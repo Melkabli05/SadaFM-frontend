@@ -1,8 +1,10 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
+  afterNextRender,
   computed,
   DestroyRef,
   inject,
+  Injector,
   isDevMode,
   PLATFORM_ID,
   Service,
@@ -10,19 +12,57 @@ import {
 } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt(): Promise<void>;
-  readonly userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+interface InstallPromptOutcome {
+  readonly outcome: 'accepted' | 'dismissed';
 }
 
-function isBeforeInstallPromptEvent(event: Event): event is BeforeInstallPromptEvent {
+interface BeforeInstallPromptEvent extends Event {
+  prompt(): Promise<void | InstallPromptOutcome>;
+  readonly userChoice?: Promise<InstallPromptOutcome>;
+}
+
+interface EarlyPwaCapture {
+  prompt: Event | null;
+  installed: boolean;
+}
+
+const INSTALLED_DISPLAY_MODES = [
+  '(display-mode: standalone)',
+  '(display-mode: minimal-ui)',
+  '(display-mode: fullscreen)',
+  '(display-mode: window-controls-overlay)',
+] as const;
+
+function isBeforeInstallPromptEvent(event: unknown): event is BeforeInstallPromptEvent {
   return (
-    'prompt' in event && typeof Reflect.get(event, 'prompt') === 'function' && 'userChoice' in event
+    typeof event === 'object' &&
+    event !== null &&
+    'prompt' in event &&
+    typeof Reflect.get(event, 'prompt') === 'function'
   );
+}
+
+function isInstallOutcome(value: unknown): value is InstallPromptOutcome {
+  if (typeof value !== 'object' || value === null || !('outcome' in value)) {
+    return false;
+  }
+  const outcome = Reflect.get(value, 'outcome');
+  return outcome === 'accepted' || outcome === 'dismissed';
 }
 
 function isStandaloneNavigator(nav: Navigator): boolean {
   return 'standalone' in nav && Reflect.get(nav, 'standalone') === true;
+}
+
+function readEarlyCapture(win: Window): EarlyPwaCapture | null {
+  const raw = Reflect.get(win, '__jtalkPwa');
+  if (typeof raw !== 'object' || raw === null) {
+    return null;
+  }
+  if ('prompt' in raw && 'installed' in raw) {
+    return raw as EarlyPwaCapture;
+  }
+  return null;
 }
 
 @Service()
@@ -30,6 +70,7 @@ export class PwaService {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly snackBar = inject(MatSnackBar);
 
   private readonly deferredPrompt = signal<BeforeInstallPromptEvent | null>(null);
@@ -39,6 +80,7 @@ export class PwaService {
   private waitingWorker: ServiceWorker | null = null;
   private initialized = false;
   private reloadingForUpdate = false;
+  private pendingHydrationPrompt: BeforeInstallPromptEvent | null = null;
 
   readonly isOnline = this.isOnlineState.asReadonly();
   readonly isStandalone = this.isStandaloneState.asReadonly();
@@ -63,39 +105,111 @@ export class PwaService {
     if (!win) return;
 
     this.isOnlineState.set(typeof navigator !== 'undefined' ? navigator.onLine : true);
-    const standaloneMedia =
-      typeof win.matchMedia === 'function' ? win.matchMedia('(display-mode: standalone)') : null;
+
+    const displayModeQueries =
+      typeof win.matchMedia === 'function'
+        ? INSTALLED_DISPLAY_MODES.map((query) => win.matchMedia(query))
+        : [];
     const navStandalone = typeof navigator !== 'undefined' && isStandaloneNavigator(navigator);
-    this.isStandaloneState.set(Boolean(standaloneMedia?.matches || navStandalone));
+    const twaReferrer = this.document.referrer.startsWith('android-app://');
+    const earlyCapture = readEarlyCapture(win);
+    const computeInstalled = (): boolean =>
+      Boolean(
+        earlyCapture?.installed ||
+          navStandalone ||
+          twaReferrer ||
+          displayModeQueries.some((media) => media.matches),
+      );
+    this.isStandaloneState.set(computeInstalled());
+
+    // Defer exposing pre-captured install UI until after SSR hydration completes to avoid NG0500.
+    const isSsrHydrating = Boolean(this.document.querySelector('[ng-server-context]'));
+    let hydrated = !isSsrHydrating;
+
+    const adoptPrompt = (event: BeforeInstallPromptEvent): void => {
+      if (this.isStandaloneState()) return;
+      if (!hydrated) {
+        this.pendingHydrationPrompt = event;
+        return;
+      }
+      this.deferredPrompt.set(event);
+    };
+
+    const adoptEarlyCapture = (): void => {
+      const captured = this.pendingHydrationPrompt ?? earlyCapture?.prompt ?? null;
+      this.pendingHydrationPrompt = null;
+      if (earlyCapture) {
+        earlyCapture.prompt = null;
+      }
+      if (earlyCapture?.installed) {
+        this.deferredPrompt.set(null);
+        this.isStandaloneState.set(true);
+        return;
+      }
+      if (isBeforeInstallPromptEvent(captured) && !this.isStandaloneState()) {
+        this.deferredPrompt.set(captured);
+      }
+    };
+
+    if (hydrated) {
+      adoptEarlyCapture();
+    } else {
+      afterNextRender(
+        () => {
+          hydrated = true;
+          adoptEarlyCapture();
+        },
+        { injector: this.injector },
+      );
+    }
 
     const onOnline = (): void => this.isOnlineState.set(true);
     const onOffline = (): void => this.isOnlineState.set(false);
     const onBeforeInstallPrompt = (event: Event): void => {
       if (!isBeforeInstallPromptEvent(event)) return;
       event.preventDefault();
-      this.deferredPrompt.set(event);
+      if (earlyCapture) {
+        earlyCapture.prompt = null;
+      }
+      adoptPrompt(event);
     };
     const onAppInstalled = (): void => {
+      if (earlyCapture) {
+        earlyCapture.prompt = null;
+        earlyCapture.installed = true;
+      }
+      this.pendingHydrationPrompt = null;
       this.deferredPrompt.set(null);
       this.isStandaloneState.set(true);
     };
-    const onDisplayModeChange = (event: MediaQueryListEvent): void => {
-      this.isStandaloneState.set(event.matches);
+    const onDisplayModeChange = (): void => {
+      const installed = computeInstalled();
+      this.isStandaloneState.set(installed);
+      if (installed) {
+        this.pendingHydrationPrompt = null;
+        this.deferredPrompt.set(null);
+      }
     };
 
     win.addEventListener('online', onOnline);
     win.addEventListener('offline', onOffline);
     win.addEventListener('beforeinstallprompt', onBeforeInstallPrompt);
     win.addEventListener('appinstalled', onAppInstalled);
-    standaloneMedia?.addEventListener('change', onDisplayModeChange);
+    for (const query of displayModeQueries) {
+      query.addEventListener('change', onDisplayModeChange);
+    }
 
     this.destroyRef.onDestroy(() => {
       win.removeEventListener('online', onOnline);
       win.removeEventListener('offline', onOffline);
       win.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt);
       win.removeEventListener('appinstalled', onAppInstalled);
-      standaloneMedia?.removeEventListener('change', onDisplayModeChange);
+      for (const query of displayModeQueries) {
+        query.removeEventListener('change', onDisplayModeChange);
+      }
     });
+
+    this.checkInstalledRelatedApps();
 
     if ('serviceWorker' in navigator) {
       this.registerServiceWorker(win);
@@ -109,11 +223,29 @@ export class PwaService {
       return;
     }
     this.deferredPrompt.set(null);
-    void promptEvent
-      .prompt()
-      .then(() => promptEvent.userChoice)
+    const win = this.document.defaultView;
+    const earlyCapture = win ? readEarlyCapture(win) : null;
+    if (earlyCapture) {
+      earlyCapture.prompt = null;
+    }
+
+    void Promise.resolve(promptEvent.prompt())
+      .then((directResult) => {
+        if (isInstallOutcome(directResult)) {
+          return directResult;
+        }
+        return promptEvent.userChoice ?? Promise.resolve({ outcome: 'dismissed' as const });
+      })
       .then(
-        ({ outcome }) => onDone?.(outcome),
+        ({ outcome }) => {
+          if (outcome === 'accepted') {
+            this.isStandaloneState.set(true);
+            if (earlyCapture) {
+              earlyCapture.installed = true;
+            }
+          }
+          onDone?.(outcome);
+        },
         () => onDone?.('dismissed'),
       );
   }
@@ -122,6 +254,28 @@ export class PwaService {
     if (!this.waitingWorker) return;
     this.reloadingForUpdate = true;
     this.waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+  }
+
+  private checkInstalledRelatedApps(): void {
+    if (typeof navigator === 'undefined') return;
+    const getRelated = Reflect.get(navigator, 'getInstalledRelatedApps');
+    if (typeof getRelated !== 'function') return;
+    try {
+      const result: unknown = getRelated.call(navigator);
+      if (result && typeof (result as Promise<unknown>).then === 'function') {
+        void (result as Promise<unknown>)
+          .then((apps) => {
+            if (Array.isArray(apps) && apps.length > 0) {
+              this.pendingHydrationPrompt = null;
+              this.deferredPrompt.set(null);
+              this.isStandaloneState.set(true);
+            }
+          })
+          .catch(() => undefined);
+      }
+    } catch {
+      // Blocked inside cross-origin iframes or unsupported contexts.
+    }
   }
 
   private registerServiceWorker(win: Window): void {
@@ -152,7 +306,7 @@ export class PwaService {
     );
 
     void navigator.serviceWorker
-      .register('/sw.js')
+      .register('/sw.js', { scope: '/', updateViaCache: 'none' })
       .then((registration) => {
         if (registration.waiting) {
           this.notifyUpdate(registration.waiting);

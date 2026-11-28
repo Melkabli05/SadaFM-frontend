@@ -43,6 +43,7 @@ export class LiveKitAudioEngine {
   private currentRoomId: string | null = null;
   private lastReportedNetworkMode: NetworkMode = 'OPTIMAL';
   private muteSyncTimer: ReturnType<typeof setTimeout> | null = null;
+  private removeAudioUnlockListeners: (() => void) | null = null;
 
   private readonly audioDevicesResource = resource<
     readonly AudioDeviceOption[],
@@ -170,6 +171,12 @@ export class LiveKitAudioEngine {
 
       this.activeConnection.set(handle);
       this.statusState.set('connected');
+      if (this.soundBlocked()) {
+        const unlocked = await this.enableAudio();
+        if (!unlocked && gen === this.generation) {
+          this.armAutoAudioUnlock();
+        }
+      }
       const effectivelySelfMuted =
         session.isSelfMuted !== undefined
           ? session.isSelfMuted
@@ -286,10 +293,35 @@ export class LiveKitAudioEngine {
       await connection.startAudio();
       if (connection !== this.activeConnection()) return false;
       this.soundBlockedState.set(false);
+      this.disarmAutoAudioUnlock();
       return true;
     } catch {
       return false;
     }
+  }
+
+  private armAutoAudioUnlock(): void {
+    if (!isPlatformBrowser(this.platformId) || this.removeAudioUnlockListeners) return;
+    const unlock = (): void => {
+      void this.enableAudio().then((ok) => {
+        if (ok) this.disarmAutoAudioUnlock();
+      });
+    };
+    const events: readonly (keyof WindowEventMap)[] = ['pointerdown', 'keydown', 'touchstart'];
+    for (const type of events) {
+      window.addEventListener(type, unlock, { capture: true, passive: true });
+    }
+    this.removeAudioUnlockListeners = () => {
+      for (const type of events) {
+        window.removeEventListener(type, unlock, true);
+      }
+      this.removeAudioUnlockListeners = null;
+    };
+  }
+
+  private disarmAutoAudioUnlock(): void {
+    this.removeAudioUnlockListeners?.();
+    this.removeAudioUnlockListeners = null;
   }
 
   async disconnect(): Promise<void> {
@@ -343,6 +375,7 @@ export class LiveKitAudioEngine {
 
   private async closeCurrent(): Promise<void> {
     this.clearMuteSyncTimer();
+    this.disarmAutoAudioUnlock();
     const conn = this.activeConnection();
     this.activeConnection.set(null);
     this.micOnState.set(false);
@@ -403,9 +436,16 @@ export class LiveKitAudioEngine {
           }
           return;
         }
-        void this.setMicrophone(false, false);
+        void this.setMicrophone(canPublish, canPublish);
       }),
-      onSoundBlocked: guard((blocked) => this.soundBlockedState.set(blocked)),
+      onSoundBlocked: guard((blocked) => {
+        this.soundBlockedState.set(blocked);
+        if (blocked) {
+          this.armAutoAudioUnlock();
+        } else {
+          this.disarmAutoAudioUnlock();
+        }
+      }),
       onLinkStatus: guard((status) => {
         const reconnected = status === 'connected' && this.status() === 'reconnecting';
         this.statusState.set(status);

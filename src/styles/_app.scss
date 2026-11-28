@@ -2061,6 +2061,18 @@ app-room-card {
   text-overflow: ellipsis;
 }
 
+.mod-req-sub {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--mat-sys-on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .mod-req-invited-chip {
   flex: 0 0 auto;
   display: inline-flex;

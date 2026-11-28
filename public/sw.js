@@ -5,7 +5,6 @@ const CACHE_NAME = 'jtalk-shell-v2';
 const OFFLINE_URL = '/offline.html';
 const PRECACHE_URLS = [
   OFFLINE_URL,
-  '/manifest.webmanifest',
   '/brand/jtalk-mark.svg',
   '/brand/jtalk-mark-dark.svg',
   '/icons/icon-192x192.png',
@@ -13,7 +12,7 @@ const PRECACHE_URLS = [
 ];
 
 const CODE_EXT_PATTERN = /\.(?:js|mjs|css)$/i;
-const ASSET_EXT_PATTERN = /\.(?:svg|png|jpg|jpeg|webp|ico|woff2?|webmanifest)$/i;
+const ASSET_EXT_PATTERN = /\.(?:svg|png|jpg|jpeg|webp|ico|woff2?)$/i;
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

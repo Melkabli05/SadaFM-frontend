@@ -187,7 +187,8 @@ export class RoomStageStore {
       ...this.resolveParticipantCard(userId, 'Listener'),
       position: index + 1,
       invited: invitedSet.has(userId),
-    }));
+    }),
+    );
   });
 
   readonly handRaised = computed(() => {

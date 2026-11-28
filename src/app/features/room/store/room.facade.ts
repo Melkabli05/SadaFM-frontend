@@ -105,7 +105,6 @@ export class RoomFacade {
   readonly audioInputDevices: Signal<readonly AudioDeviceOption[]> =
     this.roomStore.audio.audioInputDevices;
   readonly selectedAudioInputId: Signal<string | null> = this.roomStore.audio.selectedAudioInputId;
-  readonly soundBlocked: Signal<boolean> = this.roomStore.audio.soundBlocked;
   readonly micError: Signal<string | null> = this.roomStore.audio.micError;
   readonly muted: Signal<boolean> = this.roomStore.muted;
   readonly canUseMic: Signal<boolean> = this.roomStore.audio.canPublish;
@@ -150,7 +149,7 @@ export class RoomFacade {
   private readonly gifLoadingState = signal(false);
   readonly gifResults = this.gifResultsState.asReadonly();
   readonly gifLoading = this.gifLoadingState.asReadonly();
-  
+
   private readonly gifSearchSubject = new Subject<string>();
   private readonly chooseSuccessorOpenState = signal(false);
   readonly chooseSuccessorOpen: Signal<boolean> = this.chooseSuccessorOpenState.asReadonly();
@@ -212,15 +211,37 @@ export class RoomFacade {
       }
     });
 
-    effect(() => {
-      if (this.audioStatus() === 'connected' && this.soundBlocked()) {
-        untracked(() => this.enableAudio());
-      }
-    });
-
     let lastObservedRoomId: string | null = null;
     let lastObservedChatMuted = false;
     let lastObservedHostMuted = false;
+    effect(() => {
+      const activeRoomId = this.roomId();
+      const chatMuted = this.chatStore.isChatMuted();
+      const hostMuted = this.mutedByHost();
+      const onStage = this.stageStore.isCurrentUserOnStage();
+      if (activeRoomId !== lastObservedRoomId) {
+        lastObservedRoomId = activeRoomId;
+        lastObservedChatMuted = chatMuted;
+        lastObservedHostMuted = hostMuted;
+        return;
+      }
+      if (!activeRoomId) return;
+      if (chatMuted !== lastObservedChatMuted) {
+        lastObservedChatMuted = chatMuted;
+        untracked(() =>
+          this.toast.show(chatMuted ? 'You were muted in chat.' : 'You were unmuted in chat.'),
+        );
+      }
+      if (hostMuted !== lastObservedHostMuted) {
+        lastObservedHostMuted = hostMuted;
+        if (hostMuted) {
+          untracked(() => this.toast.show('Your microphone was muted by a host.'));
+        } else if (onStage) {
+          untracked(() => this.toast.show('Your microphone was unmuted by a host.'));
+        }
+      }
+    });
+
     effect(() => {
       const activeRoomId = this.roomId();
       const chatMuted = this.chatStore.isChatMuted();
@@ -353,14 +374,6 @@ export class RoomFacade {
     this.roomStore.reconnectAudio((res) => {
       this.reconnectingAudioState.set(false);
       this.handleFeedback(roomId, res, 'Audio reconnected.');
-    });
-  }
-
-  enableAudio(): void {
-    this.roomStore.audio.enableAudioPlayback((ok) => {
-      if (!this.destroyRef.destroyed) {
-        this.toast.show(ok ? 'Room audio enabled.' : 'Could not start audio playback.');
-      }
     });
   }
 
@@ -812,7 +825,7 @@ export class RoomFacade {
     if (active !== null && active !== roomId) return false;
     if (res.ok) {
       if (successMessage) {
-        this.toast.show(successMessage);
+        //this.toast.show(successMessage);
       }
       return true;
     }

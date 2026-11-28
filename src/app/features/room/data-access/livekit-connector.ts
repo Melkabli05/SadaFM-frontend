@@ -268,6 +268,13 @@ export async function defaultLiveKitConnector(
   for (const participant of room.remoteParticipants.values()) {
     syncParticipantMicState(participant);
   }
+  if (!room.canPlaybackAudio) {
+    try {
+      await room.startAudio();
+    } catch {
+      // Browser autoplay policy may require a user gesture; LiveKitAudioEngine will unlock automatically on first interaction.
+    }
+  }
   listener.onSoundBlocked(!room.canPlaybackAudio);
   return {
     setMicrophone: async (enabled: boolean) => {

@@ -27,6 +27,8 @@ export type RoomConnectionState =
 export type ListenerMenuAction =
   | 'invite'
   | 'cancel-invite'
+  | 'stage'
+  | 'approve'
   | 'dismiss-hand'
   | 'profile'
   | 'mute-chat'
