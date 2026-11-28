@@ -22,11 +22,12 @@
         <button
           matButton="tonal"
           type="button"
-          class="home-install-btn"
+          class="home-header-install-btn"
+          aria-label="Install Jtalk app"
           (click)="onInstallApp()"
         >
           <mat-icon aria-hidden="true">download</mat-icon>
-          <span>Install app</span>
+          <span>Install<span class="home-install-label-suffix"> app</span></span>
         </button>
       }
 
@@ -180,12 +181,6 @@
     <div class="home-footer-inner">
       <div class="home-footer-left">
         <span class="home-footer-note">Audio only · No camera</span>
-        @if (showInstallCta()) {
-          <button matButton="text" type="button" class="home-install-btn" (click)="onInstallApp()">
-            <mat-icon aria-hidden="true">download</mat-icon>
-            <span>Install app</span>
-          </button>
-        }
       </div>
 
       <button

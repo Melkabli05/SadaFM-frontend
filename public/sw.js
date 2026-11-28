@@ -1,18 +1,17 @@
 // Jtalk PWA Service Worker
 // Caches static shell & brand assets while strictly bypassing /api/*, SSE, Auth0, and LiveKit.
 
-const CACHE_NAME = 'jtalk-shell-v1';
+const CACHE_NAME = 'jtalk-shell-v2';
 const OFFLINE_URL = '/offline.html';
 const PRECACHE_URLS = [
   OFFLINE_URL,
-  '/manifest.webmanifest',
   '/brand/jtalk-mark.svg',
   '/brand/jtalk-mark-dark.svg',
   '/icons/icon-192x192.png',
   '/icons/icon-512x512.png',
 ];
 
-const STATIC_EXT_PATTERN = /\.(?:js|css|svg|png|jpg|jpeg|webp|ico|woff2?|webmanifest)$/i;
+const STATIC_EXT_PATTERN = /\.(?:js|css|svg|png|jpg|jpeg|webp|ico|woff2?)$/i;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

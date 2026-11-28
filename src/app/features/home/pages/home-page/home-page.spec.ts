@@ -7,6 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { AuthService } from '@auth0/auth0-angular';
 import { from } from 'rxjs';
 import { vi } from 'vitest';
+import { PwaService } from '../../../../core/services/pwa';
 import { HomeStore } from '../../store/home.store';
 import { HomePage } from './home-page';
 
@@ -125,5 +126,34 @@ describe('HomePage', () => {
       'Sign-in could not be completed. Please try again.',
     );
     fixture.destroy();
+  });
+
+  it('shows direct install buttons when beforeinstallprompt is captured and hides them after install', async () => {
+    await setup({ authenticated: false });
+    const pwa = TestBed.inject(PwaService);
+    pwa.init();
+
+    const fixture = TestBed.createComponent(HomePage);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.home-header-install-btn')).toBeNull();
+
+    const prompt = vi.fn().mockResolvedValue(undefined);
+    const installEvent = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+      prompt,
+      userChoice: Promise.resolve({ outcome: 'accepted' as const }),
+    });
+    window.dispatchEvent(installEvent);
+    fixture.detectChanges();
+
+    const headerInstallBtn = el.querySelector('.home-header-install-btn') as HTMLButtonElement | null;
+    expect(headerInstallBtn).toBeTruthy();
+    headerInstallBtn?.click();
+    expect(prompt).toHaveBeenCalledTimes(1);
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(el.querySelector('.home-header-install-btn')).toBeNull();
+    });
   });
 });

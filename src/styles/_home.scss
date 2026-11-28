@@ -51,7 +51,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   min-height: 60px;
   padding-top: env(safe-area-inset-top, 0px);
   padding-inline: clamp(1rem, 4vw, 2.5rem);
@@ -60,7 +60,7 @@
 .home-brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-height: var(--touch-min);
   color: var(--mat-sys-on-surface);
   text-decoration: none;
@@ -86,8 +86,18 @@
 .home-header-actions {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   flex-shrink: 0;
+}
+
+.home-header-install-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding-inline: 12px !important;
+}
+
+.home-install-label-suffix {
+  display: none;
 }
 
 .home-theme-btn {
@@ -97,6 +107,7 @@
 .home-signin-btn {
   white-space: nowrap;
   flex-shrink: 0;
+  padding-inline: 14px !important;
 }
 
 .home-offline-banner {
@@ -407,10 +418,6 @@
   white-space: nowrap;
 }
 
-.home-install-btn {
-  margin-inline-start: -8px;
-}
-
 .home-greeting-btn {
   appearance: none;
   border: 0;
@@ -466,6 +473,32 @@
 // ----------------------------------------------------------------------------
 // Progressive Enhancement: Large Mobile / Tablet+ (>= 40rem / 640px)
 // ----------------------------------------------------------------------------
+
+@media (min-width: 30rem) {
+  .home-header {
+    gap: 12px;
+  }
+
+  .home-brand {
+    gap: 10px;
+  }
+
+  .home-header-actions {
+    gap: 8px;
+  }
+
+  .home-header-install-btn {
+    padding-inline: 16px !important;
+  }
+
+  .home-install-label-suffix {
+    display: inline;
+  }
+
+  .home-signin-btn {
+    padding-inline: 16px !important;
+  }
+}
 
 @media (min-width: 40rem) {
   .home-header {
