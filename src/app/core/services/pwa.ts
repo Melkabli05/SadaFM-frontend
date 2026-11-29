@@ -1,5 +1,13 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
-import { computed, DestroyRef, inject, PLATFORM_ID, Service, signal } from '@angular/core';
+import {
+  computed,
+  DestroyRef,
+  inject,
+  isDevMode,
+  PLATFORM_ID,
+  Service,
+  signal,
+} from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -117,6 +125,22 @@ export class PwaService {
   }
 
   private registerServiceWorker(win: Window): void {
+    if (isDevMode()) {
+      if (typeof navigator.serviceWorker.getRegistrations === 'function') {
+        void navigator.serviceWorker
+          .getRegistrations()
+          .then((regs) => Promise.all(regs.map((reg) => reg.unregister())))
+          .catch(() => undefined);
+      }
+      if (typeof caches !== 'undefined') {
+        void caches
+          .keys()
+          .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+          .catch(() => undefined);
+      }
+      return;
+    }
+
     const onControllerChange = (): void => {
       if (!this.reloadingForUpdate) return;
       this.reloadingForUpdate = false;

@@ -18,6 +18,7 @@ import { AppTitleStrategy } from '../../../core/routing/app-title-strategy';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
 import type {
   BackendReaction,
+  CommentMentionDto,
   GifItem,
   UpdateVoiceRoomPayload,
 } from '../../../shared/models/voice-room.model';
@@ -29,10 +30,12 @@ import type {
   ListenerMenuAction,
   ProfilePreviewTarget,
   RoomListener,
+  RoomMentionCandidate,
   StageReaction,
   RoomSpeaker,
   SpeakerMenuAction,
 } from '../models/live-room.model';
+import { resolveReplySelection } from '../utils/comment-thread.utils';
 import type {
   AudioDeviceOption,
   LiveKitConnectionStatus,
@@ -91,6 +94,8 @@ export class RoomFacade {
         : (this.stageStore.room()?.handRaiseCount ?? 0),
   );
   readonly isHost: Signal<boolean> = this.stageStore.isHost;
+  readonly hostId: Signal<string | null> = this.stageStore.hostId;
+  readonly moderatorIds: Signal<ReadonlySet<string>> = this.stageStore.moderatorIds;
   readonly pendingRequests = this.stageStore.pendingRequests;
 
   readonly audioStatus: Signal<LiveKitConnectionStatus> = this.roomStore.audio.status;
@@ -106,10 +111,10 @@ export class RoomFacade {
   readonly canUseMic: Signal<boolean> = this.roomStore.audio.canPublish;
   readonly mutedByHost: Signal<boolean> = computed(
     (): boolean =>
-      this.roomStore.audio.isMutedByHost() ||
-      (this.stageStore.isCurrentUserOnStage() &&
-        this.audioStatus() === 'connected' &&
-        !this.canUseMic()),
+      this.stageStore.isCurrentUserOnStage() &&
+      (this.roomStore.audio.isMutedByHost() ||
+        this.stageStore.hostMutedIds().has(this.stageStore.currentUserId()) ||
+        (this.audioStatus() === 'connected' && !this.canUseMic())),
   );
 
   readonly speakers: Signal<readonly RoomSpeaker[]> = this.stageStore.speakers;
@@ -120,12 +125,16 @@ export class RoomFacade {
   readonly speakerReactions: Signal<ReadonlyMap<string, string>> = this.stageStore.speakerReactions;
   readonly idleWarning: Signal<boolean> = this.stageStore.idleWarning;
   readonly hostReconnecting: Signal<boolean> = this.stageStore.hostReconnecting;
+  readonly isStageFull: Signal<boolean> = this.stageStore.isStageFull;
   readonly canClaimStageSeat: Signal<boolean> = this.stageStore.canClaimStageSeat;
   readonly isModerator: Signal<boolean> = this.stageStore.isModerator;
   readonly canModerate: Signal<boolean> = this.stageStore.canModerate;
   readonly claimingSeat: Signal<boolean> = this.stageStore.claimingSeat;
   readonly togglingHand: Signal<boolean> = this.stageStore.togglingHand;
   readonly handRaised: Signal<boolean> = this.stageStore.handRaised;
+  readonly hasPendingStageInvite: Signal<boolean> = this.stageStore.hasPendingStageInvite;
+  readonly acceptingStageInvite: Signal<boolean> = this.stageStore.acceptingInvite;
+  readonly respondingStageInvite: Signal<boolean> = this.stageStore.respondingInvite;
   readonly canLeaveStage: Signal<boolean> = computed(
     (): boolean => this.stageStore.isCurrentUserOnStage() && !this.stageStore.isHost(),
   );
@@ -177,6 +186,7 @@ export class RoomFacade {
   readonly messagesLoading: Signal<boolean> = this.roomStore.messagesLoading;
   readonly chatError: Signal<boolean> = this.chatStore.chatError;
   readonly replyTarget: Signal<string | null> = this.chatStore.replyTarget;
+  readonly replyTargetCommentId: Signal<string | null> = this.chatStore.replyTargetCommentId;
   readonly correcting: Signal<boolean> = this.chatStore.correcting;
   readonly correctingCommentId: Signal<string | null> = this.chatStore.correctingCommentId;
   readonly pinnedTopic: Signal<string | null> = this.chatStore.pinnedTopic;
@@ -184,6 +194,11 @@ export class RoomFacade {
   readonly pinnedMessageId: Signal<string | null> = this.chatStore.pinnedCommentId;
   readonly chatMutedUsers: Signal<ReadonlySet<string>> = this.chatStore.chatMutedUsers;
   readonly canSendMessage: Signal<boolean> = computed((): boolean => !this.chatStore.isChatMuted());
+  readonly currentUserId: Signal<string> = this.stageStore.currentUserId;
+  readonly mentionCandidates: Signal<readonly RoomMentionCandidate[]> =
+    this.chatStore.mentionCandidates;
+  readonly roomParticipants: Signal<readonly RoomMentionCandidate[]> =
+    this.chatStore.roomParticipants;
 
   constructor() {
     effect(() => {
@@ -201,6 +216,61 @@ export class RoomFacade {
       if (this.audioStatus() === 'connected' && this.soundBlocked()) {
         untracked(() => this.enableAudio());
       }
+    });
+
+    let lastObservedRoomId: string | null = null;
+    let lastObservedChatMuted = false;
+    let lastObservedHostMuted = false;
+    effect(() => {
+      const activeRoomId = this.roomId();
+      const chatMuted = this.chatStore.isChatMuted();
+      const hostMuted = this.mutedByHost();
+      const onStage = this.stageStore.isCurrentUserOnStage();
+      if (activeRoomId !== lastObservedRoomId) {
+        lastObservedRoomId = activeRoomId;
+        lastObservedChatMuted = chatMuted;
+        lastObservedHostMuted = hostMuted;
+        return;
+      }
+      if (!activeRoomId) return;
+      if (chatMuted !== lastObservedChatMuted) {
+        lastObservedChatMuted = chatMuted;
+        untracked(() =>
+          this.toast.show(chatMuted ? 'You were muted in chat.' : 'You were unmuted in chat.'),
+        );
+      }
+      if (hostMuted !== lastObservedHostMuted) {
+        lastObservedHostMuted = hostMuted;
+        if (hostMuted) {
+          untracked(() => this.toast.show('Your microphone was muted by a host.'));
+        } else if (onStage) {
+          untracked(() => this.toast.show('Your microphone was unmuted by a host.'));
+        }
+      }
+    });
+
+    let lastNotificationId: string | null = null;
+    effect(() => {
+      const activeRoomId = this.roomId();
+      const notification = this.chatStore.latestNotification();
+      if (!activeRoomId || !notification || notification.id === lastNotificationId) return;
+      lastNotificationId = notification.id;
+      untracked(() => this.toast.show(notification.summary));
+    });
+
+    let lastStageInviteNotificationId: string | null = null;
+    effect(() => {
+      const activeRoomId = this.roomId();
+      const notification = this.stageStore.latestInviteNotification();
+      if (
+        !activeRoomId ||
+        !notification ||
+        notification.id === lastStageInviteNotificationId
+      ) {
+        return;
+      }
+      lastStageInviteNotificationId = notification.id;
+      untracked(() => this.toast.show(notification.message));
     });
 
     this.gifSearchSubject
@@ -396,22 +466,22 @@ export class RoomFacade {
         if (speaker.isYou) {
           this.toggleMute(roomId);
         } else {
-          if (speaker.muteReason === 'self') {
-            this.stageStore.runRoomCommand(
-              (id) => this.voiceRoomApi.sendOpenMicInvitation(id, speaker.id),
-              'Could not send open mic invitation.',
-              undefined,
-              (res) => this.handleFeedback(roomId, res, `Sent open mic invitation to ${speaker.name}.`),
-            );
-          } else {
-            this.stageStore.runRoomCommand(
-              (id) => this.voiceRoomApi.muteSpeaker(id, speaker.id),
-              'Could not mute speaker.',
-              undefined,
-              (res) => this.handleFeedback(roomId, res, `Muted ${speaker.name}.`),
-            );
-          }
+          this.stageStore.setSpeakerHostMuted(speaker.id, true, (res) =>
+            this.handleFeedback(roomId, res, `Muted ${speaker.name}.`),
+          );
         }
+        return;
+      case 'unmute':
+        if (speaker.isYou) {
+          this.toggleMute(roomId);
+        } else {
+          this.stageStore.setSpeakerHostMuted(speaker.id, false, (res) =>
+            this.handleFeedback(roomId, res, `Unmuted ${speaker.name}.`),
+          );
+        }
+        return;
+      case 'mute-chat':
+        this.toggleChatMuteForUser(roomId, speaker.id, speaker.name);
         return;
       case 'leave-stage':
         this.leaveStage(roomId);
@@ -457,14 +527,21 @@ export class RoomFacade {
     }
 
     switch (action) {
-      case 'stage':
-      case 'approve':
-        this.stageStore.runRoomCommand(
-          (id) => this.voiceRoomApi.promoteSpeaker(id, listener.id),
-          'Could not promote to stage.',
-          undefined,
-          (res) => this.handleFeedback(roomId, res, `${listener.name} moved to stage.`),
+      case 'invite':
+        this.stageStore.inviteToStage(listener.id, (res) =>
+          this.handleFeedback(roomId, res, `Invited ${listener.name} to stage.`),
         );
+        return;
+      case 'cancel-invite':
+        this.stageStore.cancelStageInvite(listener.id, (res) =>
+          this.handleFeedback(roomId, res, `Cancelled invitation for ${listener.name}.`),
+        );
+        return;
+      case 'dismiss-hand':
+        this.dismissHandRaise(roomId, listener.id, listener.name);
+        return;
+      case 'mute-chat':
+        this.toggleChatMuteForUser(roomId, listener.id, listener.name);
         return;
       case 'transfer-host':
         this.stageStore.runRoomCommand(
@@ -498,7 +575,10 @@ export class RoomFacade {
   }
 
   toggleHand(roomId: string): void {
-    this.stageStore.toggleHandRaised((res) => this.handleFeedback(roomId, res));
+    const wasRaised = this.handRaised();
+    this.stageStore.toggleHandRaised((res) =>
+      this.handleFeedback(roomId, res, wasRaised ? 'Hand lowered.' : 'Hand raised.'),
+    );
   }
 
   claimStageSeat(roomId: string): void {
@@ -510,11 +590,34 @@ export class RoomFacade {
   }
 
   approveRequest(roomId: string, targetId: string): void {
-    this.stageStore.runRoomCommand(
-      (id) => this.voiceRoomApi.promoteSpeaker(id, targetId),
-      'Could not promote to stage.',
-      undefined,
-      (res) => this.handleFeedback(roomId, res, 'Promoted to stage.'),
+    const name = this.stageStore.resolveDisplayName(targetId, 'Listener');
+    this.stageStore.inviteToStage(targetId, (res) =>
+      this.handleFeedback(roomId, res, `Invited ${name} to stage.`),
+    );
+  }
+
+  cancelStageInvite(roomId: string, targetId: string): void {
+    const name = this.stageStore.resolveDisplayName(targetId, 'Listener');
+    this.stageStore.cancelStageInvite(targetId, (res) =>
+      this.handleFeedback(roomId, res, `Cancelled invitation for ${name}.`),
+    );
+  }
+
+  dismissHandRaise(roomId: string, targetId: string, name?: string): void {
+    const label = name ?? this.stageStore.resolveDisplayName(targetId, 'Listener');
+    this.stageStore.dismissHandRaise(targetId, (res) =>
+      this.handleFeedback(roomId, res, `Lowered ${label}'s hand.`),
+    );
+  }
+
+  toggleChatMuteForUser(roomId: string, targetUserId: string, displayName: string): void {
+    const wasMuted = this.chatStore.chatMutedUsers().has(targetUserId);
+    this.chatStore.muteChatUser(targetUserId, (res) =>
+      this.handleFeedback(
+        roomId,
+        res,
+        wasMuted ? `Unmuted ${displayName} in chat.` : `Muted ${displayName} in chat.`,
+      ),
     );
   }
 
@@ -558,7 +661,13 @@ export class RoomFacade {
     this.chatStore.setReplyTarget(null);
   }
 
-  sendMessage(roomId: string, text: string, onSent?: () => void, tip?: string): void {
+  sendMessage(
+    roomId: string,
+    text: string,
+    onSent?: () => void,
+    tip?: string,
+    mentions?: readonly CommentMentionDto[],
+  ): void {
     if (this.sendingCommentState()) return;
     this.sendingCommentState.set(true);
     this.chatStore.sendMessage(
@@ -570,6 +679,7 @@ export class RoomFacade {
         }
       },
       tip,
+      mentions,
     );
   }
 
@@ -594,9 +704,11 @@ export class RoomFacade {
         }
         return;
       }
-      case 'reply':
-        this.chatStore.setReplyTarget(message.author, message.id);
+      case 'reply': {
+        const selection = resolveReplySelection(message, this.chatStore.messages());
+        this.chatStore.setReplyTarget(selection.displayAuthor, selection.parentCommentId);
         return;
+      }
       case 'pin':
         if (this.chatStore.pinnedCommentId() === message.id) {
           this.unpinMessage(roomId);
@@ -621,9 +733,7 @@ export class RoomFacade {
       }
       case 'mute':
         if (message.authorId) {
-          this.chatStore.muteChatUser(message.authorId, (res) =>
-            this.handleFeedback(roomId, res, `Updated chat mute for ${message.author}.`),
-          );
+          this.toggleChatMuteForUser(roomId, message.authorId, message.author);
         }
         return;
       case 'delete':
@@ -710,26 +820,16 @@ export class RoomFacade {
     return false;
   }
 
-  acceptOpenMicInvitation(roomId: string): void {
-    this.voiceRoomApi.acceptOpenMicInvitation(roomId).subscribe({
-      next: () => {
-        this.handleFeedback(roomId, { ok: true }, 'Microphone invitation accepted.');
-      },
-      error: () => {
-        this.handleFeedback(roomId, { ok: false, message: 'Could not accept microphone invitation.' });
-      },
-    });
+  acceptStageInvite(roomId: string): void {
+    this.stageStore.acceptStageInvite((res) =>
+      this.handleFeedback(roomId, res, 'Joined stage muted.'),
+    );
   }
 
-  rejectOpenMicInvitation(roomId: string): void {
-    this.voiceRoomApi.rejectOpenMicInvitation(roomId).subscribe({
-      next: () => {
-        this.handleFeedback(roomId, { ok: true });
-      },
-      error: () => {
-        this.handleFeedback(roomId, { ok: false, message: 'Could not reject microphone invitation.' });
-      },
-    });
+  declineStageInvite(roomId: string): void {
+    this.stageStore.declineStageInvite((res) =>
+      this.handleFeedback(roomId, res, 'Stage invitation declined.'),
+    );
   }
 
   private writeClipboardText(text: string, onSuccess: () => void, onError: () => void): void {

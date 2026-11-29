@@ -1,5 +1,7 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   BackendReaction,
+  type CommentMentionDto,
   GifItem,
   REACTION_CATALOG,
   type ReactionPresentation,
@@ -27,13 +29,20 @@ import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { AnimatedEmoji } from '../../../../shared/ui/animated-emoji/animated-emoji';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
+import { avatarChipClassFor } from '../../../../shared/utils/avatar-chip.utils';
 import { sanitizeUserText } from '../../../../shared/utils/form-validators';
 import {
   preloadNotoReactionAnimations,
   REACTION_BURST_DURATION_MS,
   ROOM_REACTION_LAUNCH_MS,
 } from '../../../../shared/utils/noto-emoji.utils';
-import { DiscussionMessage } from '../../models/live-room.model';
+import type {
+  CommentMention,
+  CommentTextSegment,
+  DiscussionMessage,
+  DiscussionThreadGroup,
+  RoomMentionCandidate,
+} from '../../models/live-room.model';
 import {
   canCopyMessage,
   canCorrectMessage,
@@ -43,6 +52,18 @@ import {
   isNearChatBottom,
   resolveScrollPillState,
 } from '../../utils/chat-scroll.utils';
+import {
+  applyMentionCandidate,
+  buildCommentSegments,
+  filterMentionCandidates,
+  finalizeCommentMentions,
+  findMentionTrigger,
+  formatMentionHandle,
+  prependMentionToDraft,
+  reconcileDraftMentions,
+} from '../../utils/comment-mention.utils';
+import { groupMessagesIntoThreads, resolveReplySelection } from '../../utils/comment-thread.utils';
+import { canModerateTargetUser } from '../../utils/room-moderation.utils';
 
 interface CommentReactionBurst {
   readonly id: number;
@@ -66,6 +87,7 @@ const BLOCKED_IMAGE_PATTERN =
     MatMenuModule,
     MatRippleModule,
     MatTooltipModule,
+    NgTemplateOutlet,
     SkeletonLoader,
   ],
   templateUrl: './room-discussion.html',
@@ -86,6 +108,7 @@ export class RoomDiscussion {
   readonly loading = input(false);
   readonly chatError = input.required<boolean>();
   readonly replyTarget = input<string | null>(null);
+  readonly replyTargetCommentId = input<string | null>(null);
   readonly showNewMessagesPill = signal(false);
   readonly unreadCount = signal(0);
   readonly latestMessagesLabel = computed(() => formatLatestMessagesLabel(this.unreadCount()));
@@ -97,8 +120,14 @@ export class RoomDiscussion {
   readonly topicChange = output<string>();
   readonly editingTopic = signal(false);
   readonly isHost = input(false);
+  readonly canModerate = input(false);
+  readonly moderatorIds = input<ReadonlySet<string>>(new Set());
   readonly canSend = input(true);
+  readonly currentUserId = input<string>('');
+  readonly mentionCandidates = input<readonly RoomMentionCandidate[]>([]);
+  readonly roomParticipants = input<readonly RoomMentionCandidate[]>([]);
 
+  readonly effectiveCanModerate = computed(() => this.isHost() || this.canModerate());
   readonly mutedUsers = input<ReadonlySet<string>>(new Set());
   readonly gifResults = input<readonly GifItem[]>([]);
   readonly gifLoading = input(false);
@@ -119,6 +148,17 @@ export class RoomDiscussion {
     message: DiscussionMessage;
   }>();
   readonly openProfile = output<DiscussionMessage>();
+  readonly openMentionProfile = output<string>();
+
+  readonly expandedThreadIds = signal<ReadonlySet<string>>(new Set());
+  readonly seenDirectedReplyIds = signal<ReadonlySet<string>>(new Set());
+  readonly threadGroups = computed<readonly DiscussionThreadGroup[]>(() =>
+    groupMessagesIntoThreads(
+      this.messages(),
+      this.expandedThreadIds(),
+      this.seenDirectedReplyIds(),
+    ),
+  );
 
   readonly skeletonMessages = [
     { id: 1, authorWidth: '68px', lines: 2, hasReaction: false, isReply: false },
@@ -139,6 +179,26 @@ export class RoomDiscussion {
     readonly(path, () => !this.canSend());
   });
 
+  readonly draftMentions = signal<readonly CommentMention[]>([]);
+  readonly composerCaretIndex = signal(0);
+  readonly highlightedMentionIndex = signal(0);
+  private readonly mentionDismissedAtStart = signal<number | null>(null);
+
+  readonly activeMentionTrigger = computed(() =>
+    findMentionTrigger(this.draftMessage(), this.composerCaretIndex()),
+  );
+  readonly filteredMentionCandidates = computed<readonly RoomMentionCandidate[]>(() => {
+    const trigger = this.activeMentionTrigger();
+    if (!trigger) return [];
+    return filterMentionCandidates(this.mentionCandidates(), trigger.query, 6);
+  });
+  readonly mentionMenuOpen = computed(() => {
+    const trigger = this.activeMentionTrigger();
+    if (!trigger || !this.canSend() || this.correcting()) return false;
+    if (this.mentionDismissedAtStart() === trigger.start) return false;
+    return this.filteredMentionCandidates().length > 0;
+  });
+
   private hasInitialScrolled = false;
   private lastMessageCount = 0;
   private lastBottomMessageId: string | null = null;
@@ -146,12 +206,13 @@ export class RoomDiscussion {
   private isAutoScrolling = false;
   private lastScrollTop = 0;
   private autoScrollTimer: ReturnType<typeof setTimeout> | null = null;
+  private pendingThreadAnchor: { readonly el: HTMLElement; readonly top: number } | null = null;
 
   readonly composerPlaceholder = computed(() => {
-    if (!this.canSend()) return 'Chat is currently disabled';
+    if (!this.canSend()) return 'You are muted in chat';
     if (this.correcting()) return 'Write the corrected text…';
     const target = this.replyTarget();
-    return target ? `Reply to ${target}…` : 'Say something to the room…';
+    return target ? `Reply to ${target}…` : 'Say something to the room… Type @ to mention';
   });
 
   readonly composerAriaLabel = computed(() => {
@@ -189,6 +250,19 @@ export class RoomDiscussion {
         if (!snapshot) return;
 
         const { scrollEl, bottom, nearBottom, scrollable, messageCount, lastMessageId } = snapshot;
+
+        if (this.pendingThreadAnchor) {
+          const { el, top } = this.pendingThreadAnchor;
+          this.pendingThreadAnchor = null;
+          if (el.isConnected) {
+            const deltaY = el.getBoundingClientRect().top - top;
+            if (Math.abs(deltaY) > 1) {
+              scrollEl.scrollTop += deltaY;
+              this.lastScrollTop = scrollEl.scrollTop;
+            }
+          }
+        }
+
         const delta = Math.max(0, messageCount - this.lastMessageCount);
         const appended =
           delta > 0 || (lastMessageId !== null && lastMessageId !== this.lastBottomMessageId);
@@ -234,6 +308,50 @@ export class RoomDiscussion {
     });
   }
 
+  threadToggleLabel(group: DiscussionThreadGroup): string {
+    if (group.isExpanded) {
+      return group.replyCount === 1 ? 'Hide reply' : `Hide ${group.replyCount} replies`;
+    }
+    return group.replyCount === 1 ? 'View 1 reply' : `View ${group.replyCount} replies`;
+  }
+
+  toggleThread(rootId: string, event?: Event): void {
+    const triggerEl = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    if (triggerEl) {
+      this.pendingThreadAnchor = { el: triggerEl, top: triggerEl.getBoundingClientRect().top };
+    }
+
+    const willExpand = !this.expandedThreadIds().has(rootId);
+    this.expandedThreadIds.update((prev): ReadonlySet<string> => {
+      const next = new Set(prev);
+      if (willExpand) next.add(rootId);
+      else next.delete(rootId);
+      return next;
+    });
+
+    if (willExpand) {
+      const group = this.threadGroups().find((g) => g.root.id === rootId);
+      if (group) {
+        const directedIds = group.replies.filter((r) => r.isDirectedToYou).map((r) => r.id);
+        if (directedIds.length > 0) {
+          this.seenDirectedReplyIds.update((prev): ReadonlySet<string> => {
+            const next = new Set(prev);
+            for (const id of directedIds) next.add(id);
+            return next;
+          });
+        }
+      }
+    }
+  }
+
+  commentSegments(msg: DiscussionMessage): readonly CommentTextSegment[] {
+    return buildCommentSegments(msg.text, msg.mentions, this.roomParticipants());
+  }
+
+  directedIndicatorLabel(msg: DiscussionMessage): string {
+    return msg.directedToYouReason === 'mention' ? 'Mentioned you' : 'Replied to you';
+  }
+
   onReactionMenuOpened(): void {
     preloadNotoReactionAnimations();
   }
@@ -254,8 +372,30 @@ export class RoomDiscussion {
     return canCopyMessage(msg);
   }
 
+  canMuteAuthorInChat(msg: DiscussionMessage): boolean {
+    if (msg.isYou || msg.isHost || !msg.authorId) return false;
+    return canModerateTargetUser({
+      isHost: this.isHost(),
+      isModerator: this.canModerate() && !this.isHost(),
+      currentUserId: '',
+      hostId: null,
+      moderatorIds: this.moderatorIds(),
+      targetUserId: msg.authorId,
+    });
+  }
+
+  canDeleteMessage(msg: DiscussionMessage): boolean {
+    return this.isHost() || (this.effectiveCanModerate() && !msg.isHost);
+  }
+
   hasCommentActions(msg: DiscussionMessage): boolean {
-    return this.canSend() || this.isHost() || canCopyMessage(msg);
+    return (
+      this.canSend() ||
+      this.canCopyMessage(msg) ||
+      (this.effectiveCanModerate() && this.canPinMessage(msg)) ||
+      this.canMuteAuthorInChat(msg) ||
+      this.canDeleteMessage(msg)
+    );
   }
 
   isEmojiActive(msg: DiscussionMessage, emoji: string): boolean {
@@ -343,7 +483,24 @@ export class RoomDiscussion {
   }
 
   onReplyTo(message: DiscussionMessage): void {
+    const selection = resolveReplySelection(message, this.messages());
     this.commentAction.emit({ action: 'reply', message });
+
+    if (selection.autoMentionAuthor && selection.replyToUserId) {
+      const candidate = this.roomParticipants().find((p) => p.userId === selection.replyToUserId);
+      const handle = candidate?.handle ?? formatMentionHandle(null, message.author);
+      const applied = prependMentionToDraft(this.draftMessage(), this.draftMentions(), {
+        userId: selection.replyToUserId,
+        handle,
+      });
+      this.draftMessage.set(applied.nextText);
+      this.draftMentions.set(applied.nextMentions);
+      this.composerCaretIndex.set(applied.nextText.length);
+      this.mentionDismissedAtStart.set(null);
+      this.focusComposerAt(applied.nextText.length);
+      return;
+    }
+
     this.composerInputRef()?.nativeElement.focus();
   }
 
@@ -375,9 +532,63 @@ export class RoomDiscussion {
     return cleaned || undefined;
   }
 
+  consumeMentions(sentText: string): readonly CommentMentionDto[] {
+    if (this.correcting()) return [];
+    const participants =
+      this.roomParticipants().length > 0
+        ? this.roomParticipants()
+        : this.fallbackParticipantsFromMessages();
+    return finalizeCommentMentions(sentText, this.draftMentions(), participants);
+  }
+
   onTipInput(event: Event): void {
     const value = event.target instanceof HTMLInputElement ? event.target.value : '';
     this.draftTip.set(BLOCKED_IMAGE_PATTERN.test(value) ? '' : value);
+  }
+
+  onComposerInput(event: Event): void {
+    const textarea = event.target instanceof HTMLTextAreaElement ? event.target : null;
+    if (!textarea) return;
+    const text = textarea.value;
+    const caret = textarea.selectionStart ?? text.length;
+    this.draftMentions.update((prev) => reconcileDraftMentions(text, prev));
+    this.composerCaretIndex.set(caret);
+    this.highlightedMentionIndex.set(0);
+
+    const trigger = findMentionTrigger(text, caret);
+    if (!trigger || this.mentionDismissedAtStart() !== trigger.start) {
+      this.mentionDismissedAtStart.set(null);
+    }
+  }
+
+  syncComposerCaret(): void {
+    const textarea = this.composerInputRef()?.nativeElement;
+    if (!textarea) return;
+    const caret = textarea.selectionStart ?? textarea.value.length;
+    this.composerCaretIndex.set(caret);
+    const trigger = findMentionTrigger(textarea.value, caret);
+    if (!trigger) {
+      this.mentionDismissedAtStart.set(null);
+    }
+  }
+
+  selectMentionCandidate(candidate: RoomMentionCandidate, event?: Event): void {
+    event?.preventDefault();
+    const trigger = this.activeMentionTrigger();
+    if (!trigger) return;
+
+    const applied = applyMentionCandidate(
+      this.draftMessage(),
+      trigger,
+      candidate,
+      this.draftMentions(),
+    );
+    this.draftMessage.set(applied.nextText);
+    this.draftMentions.set(applied.nextMentions);
+    this.composerCaretIndex.set(applied.nextCaret);
+    this.highlightedMentionIndex.set(0);
+    this.mentionDismissedAtStart.set(null);
+    this.focusComposerAt(applied.nextCaret);
   }
 
   onGifQueryInput(event: Event): void {
@@ -387,6 +598,7 @@ export class RoomDiscussion {
   }
 
   onSelectGif(item: GifItem): void {
+    this.expandActiveReplyThread();
     this.forceScrollBottom = true;
     this.sendGif.emit(item.url);
     const scrollEl = this.discScrollRef()?.nativeElement;
@@ -472,6 +684,7 @@ export class RoomDiscussion {
       this.composerInputRef()?.nativeElement.focus();
       return;
     }
+    this.expandActiveReplyThread();
     this.forceScrollBottom = true;
     this.sendMessage.emit(text);
     const scrollEl = this.discScrollRef()?.nativeElement;
@@ -487,11 +700,43 @@ export class RoomDiscussion {
     if (sanitizeUserText(this.draftMessage(), { allowNewlines: true }) === sent) {
       this.draftMessage.set('');
       this.draftTip.set('');
+      this.draftMentions.set([]);
+      this.composerCaretIndex.set(0);
+      this.mentionDismissedAtStart.set(null);
     }
   }
 
   onComposerKey(event: KeyboardEvent): void {
     if (event.isComposing) return;
+
+    if (this.mentionMenuOpen()) {
+      const candidates = this.filteredMentionCandidates();
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        this.highlightedMentionIndex.update((idx) => (idx + 1) % candidates.length);
+        return;
+      }
+      if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        this.highlightedMentionIndex.update(
+          (idx) => (idx - 1 + candidates.length) % candidates.length,
+        );
+        return;
+      }
+      if ((event.key === 'Enter' && !event.shiftKey) || event.key === 'Tab') {
+        const picked = candidates[this.highlightedMentionIndex()] ?? candidates[0];
+        if (picked) {
+          this.selectMentionCandidate(picked, event);
+          return;
+        }
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        this.mentionDismissedAtStart.set(this.activeMentionTrigger()?.start ?? null);
+        return;
+      }
+    }
+
     if (event.key === 'Enter' && !event.shiftKey) this.onSendMessage(event);
     if (event.key === 'Escape') this.clearReplyTarget();
   }
@@ -525,6 +770,48 @@ export class RoomDiscussion {
       this.showNewMessagesPill.set(false);
       this.unreadCount.set(0);
     }
+  }
+
+  private expandActiveReplyThread(): void {
+    const replyId = this.replyTargetCommentId();
+    if (!replyId) return;
+    const msg = this.messages().find((m) => m.id === replyId);
+    const rootId = msg?.threadRootId ?? replyId;
+    this.expandedThreadIds.update((prev): ReadonlySet<string> => {
+      if (prev.has(rootId)) return prev;
+      return new Set(prev).add(rootId);
+    });
+  }
+
+  private fallbackParticipantsFromMessages(): readonly RoomMentionCandidate[] {
+    const seen = new Set<string>();
+    const list: RoomMentionCandidate[] = [];
+    for (const msg of this.messages()) {
+      if (!msg.authorId || seen.has(msg.authorId)) continue;
+      seen.add(msg.authorId);
+      list.push({
+        userId: msg.authorId,
+        displayName: msg.author,
+        username: '',
+        handle: formatMentionHandle(null, msg.author),
+        avatarUrl: msg.avatarUrl ?? null,
+        avatarText: msg.avatarText,
+        avatarClass: msg.avatarClass || avatarChipClassFor(msg.authorId),
+        roleLabel: msg.isHost ? 'Host' : 'Participant',
+      });
+    }
+    return list;
+  }
+
+  private focusComposerAt(caretPos: number): void {
+    const textarea = this.composerInputRef()?.nativeElement;
+    if (!textarea) return;
+    queueMicrotask(() => {
+      textarea.focus();
+      if (typeof textarea.setSelectionRange === 'function') {
+        textarea.setSelectionRange(caretPos, caretPos);
+      }
+    });
   }
 
   private startProgrammaticScrollToBottom(el: HTMLDivElement, bottom = el.scrollHeight): void {

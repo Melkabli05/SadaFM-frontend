@@ -1,7 +1,7 @@
 // Jtalk PWA Service Worker
 // Caches static shell & brand assets while strictly bypassing /api/*, SSE, Auth0, and LiveKit.
 
-const CACHE_NAME = 'jtalk-shell-v1';
+const CACHE_NAME = 'jtalk-shell-v2';
 const OFFLINE_URL = '/offline.html';
 const PRECACHE_URLS = [
   OFFLINE_URL,
@@ -12,9 +12,11 @@ const PRECACHE_URLS = [
   '/icons/icon-512x512.png',
 ];
 
-const STATIC_EXT_PATTERN = /\.(?:js|css|svg|png|jpg|jpeg|webp|ico|woff2?|webmanifest)$/i;
+const CODE_EXT_PATTERN = /\.(?:js|mjs|css)$/i;
+const ASSET_EXT_PATTERN = /\.(?:svg|png|jpg|jpeg|webp|ico|woff2?|webmanifest)$/i;
 
 self.addEventListener('install', (event) => {
+  self.skipWaiting();
   event.waitUntil(
     caches
       .open(CACHE_NAME)
@@ -47,8 +49,18 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never intercept API calls, SSE streams, or auth callbacks.
-  if (url.pathname.startsWith('/api/')) return;
+  // Never intercept API calls, SSE streams, auth callbacks, or Vite dev-server modules.
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/@') ||
+    url.pathname.startsWith('/node_modules/') ||
+    url.searchParams.has('v') ||
+    url.pathname === '/main.js' ||
+    url.pathname === '/polyfills.js' ||
+    url.pathname === '/styles.css'
+  ) {
+    return;
+  }
   const accept = request.headers.get('accept') || '';
   if (accept.includes('text/event-stream')) return;
 
@@ -62,7 +74,26 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (STATIC_EXT_PATTERN.test(url.pathname)) {
+  // Network-first for JS/CSS so updated builds and dev chunks are never served stale.
+  if (CODE_EXT_PATTERN.test(url.pathname)) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok && response.type === 'basic') {
+            const clone = response.clone();
+            void caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cached = await caches.match(request);
+          return cached || new Response('', { status: 503, statusText: 'Offline' });
+        }),
+    );
+    return;
+  }
+
+  if (ASSET_EXT_PATTERN.test(url.pathname)) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
         const cached = await cache.match(request);

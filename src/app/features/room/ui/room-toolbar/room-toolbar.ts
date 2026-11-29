@@ -26,6 +26,7 @@ export class RoomToolbar {
 
   readonly isHost = input(false);
   readonly canModerate = input(false);
+  readonly isStageFull = input(false);
   readonly pendingRequests = input<readonly ToolbarPendingRequest[]>([]);
 
   readonly audioStatus = input<LiveKitConnectionStatus>('idle');
@@ -40,6 +41,9 @@ export class RoomToolbar {
   readonly openEditRoom = output<void>();
   readonly openEndRoom = output<void>();
   readonly approveRequest = output<string>();
+  readonly cancelInvite = output<string>();
+  readonly dismissRequest = output<string>();
+  readonly viewRequestProfile = output<string>();
   readonly toggleNoiseIsolation = output<void>();
   readonly selectAudioDevice = output<string>();
   readonly refreshAudioDevices = output<void>();

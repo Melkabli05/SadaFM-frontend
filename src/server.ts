@@ -129,7 +129,7 @@ async function proxyToUpstream(req: Request, res: Response, upstreamOrigin: stri
 
 const app = express();
 const angularApp = new AngularNodeAppEngine({
-  allowedHosts: ['localhost', '127.0.0.1', '[::1]'],
+  allowedHosts: ['*'],
 });
 
 /**
@@ -166,12 +166,12 @@ app.use((req, res, next) => {
 });
 
 if (isMainModule(import.meta.url) || process.env['pm_id']) {
-  const port = process.env['PORT'] || 4000;
-  app.listen(port, (error) => {
+  const port = Number(process.env['PORT']) || 3000;
+  app.listen(port, '0.0.0.0', (error) => {
     if (error) {
       throw error;
     }
-    console.log(`Node Express server listening on http://localhost:${port}`);
+    console.log(`Node Express server listening on http://0.0.0.0:${port}`);
   });
 }
 

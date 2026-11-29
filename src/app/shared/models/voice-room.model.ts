@@ -119,6 +119,10 @@ export interface RoomJoinSnapshot {
   readonly audienceCount: number;
   readonly audience: AudiencePage;
   readonly handRaiseQueue: readonly string[];
+  readonly handRaiseProfiles?: readonly ParticipantPreview[];
+  readonly hostMuted?: readonly string[];
+  readonly moderators?: readonly string[];
+  readonly pendingInvites?: readonly string[];
   readonly chat: ChatStateDto;
 }
 
@@ -133,6 +137,16 @@ export interface StageDto {
   readonly speakers: readonly string[];
   readonly handRaiseQueue: readonly string[];
   readonly moderators?: readonly string[];
+  readonly hostMuted?: readonly string[];
+  readonly pendingInvites?: readonly string[];
+}
+
+export interface CommentMentionDto {
+  readonly userId: string;
+  readonly offset: number;
+  readonly length: number;
+  readonly username?: string | null;
+  readonly displayName?: string | null;
 }
 
 export interface RoomCommentDto {
@@ -144,6 +158,7 @@ export interface RoomCommentDto {
   readonly tip?: string;
   readonly pinnedAt?: string;
   readonly replyTo?: string;
+  readonly mentions?: readonly CommentMentionDto[];
   readonly createdAt: string;
 }
 
@@ -184,6 +199,7 @@ export interface PostCommentPayload {
   readonly correctedContent?: string | null;
   readonly replyTo?: string | null;
   readonly tip?: string | null;
+  readonly mentions?: readonly CommentMentionDto[] | null;
 }
 
 export interface ReactionBurstDto {
@@ -194,10 +210,16 @@ export interface ReactionBurstDto {
 export interface RoomRealtimeEvent {
   readonly type:
     | 'STAGE_UPDATED'
+    | 'STAGE_INVITED'
+    | 'STAGE_INVITE_DECLINED'
+    | 'STAGE_INVITE_CANCELLED'
+    | 'STAGE_INVITE_EXPIRED'
     | 'HAND_RAISED'
     | 'HAND_LOWERED'
     | 'SPEAKER_RECONNECTING'
     | 'SPEAKER_RECONNECTED'
+    | 'SPEAKER_MUTED'
+    | 'SPEAKER_UNMUTED'
     | 'PRESENCE_CHANGED'
     | 'ROOM_UPDATED'
     | 'REACTIONS'

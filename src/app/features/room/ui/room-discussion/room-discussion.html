@@ -12,7 +12,7 @@
     </div>
 
     <div class="disc-head-actions">
-      @if (isHost()) {
+      @if (effectiveCanModerate()) {
         <button
           matIconButton
           type="button"
@@ -38,7 +38,7 @@
     </div>
   </div>
 
-  @if (editingTopic() && isHost()) {
+  @if (editingTopic() && effectiveCanModerate()) {
     <form class="topic-editor-form" (submit)="onSaveTopic($event, topic.value)">
       <mat-form-field class="topic-editor-field" subscriptSizing="dynamic">
         <mat-label>Pinned chat topic</mat-label>
@@ -71,7 +71,7 @@
         <span class="disc-pinned-topic-label">Topic</span>
         <p class="disc-pinned-topic-text">{{ topic }}</p>
       </div>
-      @if (isHost()) {
+      @if (effectiveCanModerate()) {
         <div class="disc-pinned-topic-actions">
           <button
             type="button"
@@ -137,194 +137,55 @@
           </div>
         }
       } @else {
-        @for (msg of messages(); track msg.id) {
-          <article
-            class="msg"
-            [class.msg-thread-reply]="msg.isThreadReply"
-            [class.msg-is-you]="msg.isYou"
-            [class.msg-correction]="!!msg.correction"
-            [attr.data-author]="msg.author"
-          >
-            @if (msg.authorId) {
-              <button
-                type="button"
-                class="msg-avatar-btn"
-                [attr.aria-label]="'View ' + msg.author + '\'s profile'"
-                (click)="openProfile.emit(msg)"
-              >
-                <span class="avatar msg-avatar" [class]="msg.avatarClass" aria-hidden="true">
-                  @if (msg.avatarUrl; as url) {
-                    <img [src]="url" [alt]="msg.author" referrerpolicy="no-referrer" />
-                  } @else {
-                    {{ msg.avatarText }}
-                  }
-                </span>
-              </button>
-            } @else {
-              <span class="avatar msg-avatar" [class]="msg.avatarClass" aria-hidden="true">
-                @if (msg.avatarUrl; as url) {
-                  <img [src]="url" [alt]="msg.author" referrerpolicy="no-referrer" />
-                } @else {
-                  {{ msg.avatarText }}
-                }
-              </span>
-            }
+        @for (group of threadGroups(); track group.root.id) {
+          <div class="msg-thread-group" [class.has-replies]="group.replyCount > 0">
+            <ng-container
+              [ngTemplateOutlet]="messageCard"
+              [ngTemplateOutletContext]="{ msg: group.root, isReply: group.root.isThreadReply ?? false }"
+            />
 
-            <div class="msg-body">
-              <div class="msg-head">
-                @if (msg.authorId) {
-                  <button
-                    type="button"
-                    class="msg-author-btn"
-                    [attr.aria-label]="'View ' + msg.author + '\'s profile'"
-                    (click)="openProfile.emit(msg)"
-                  >
-                    <b class="msg-author">{{ msg.author }}</b>
-                  </button>
-                } @else {
-                  <b class="msg-author">{{ msg.author }}</b>
-                }
-                @if (msg.isHost) {
-                  <span class="msg-role-label is-host">Host</span>
-                }
-                @if (msg.isYou) {
-                  <span class="msg-role-label">You</span>
-                }
-                <time class="msg-time">{{ msg.timeLabel }}</time>
-                @if (hasCommentActions(msg)) {
-                  <button
-                    matIconButton
-                    class="msg-more-btn"
-                    type="button"
-                    [attr.aria-label]="commentActionsAriaLabel(msg.author)"
-                    [matMenuTriggerFor]="commentActionsMenu"
-                    [matMenuTriggerData]="{ msg }"
-                  >
-                    <mat-icon>more_horiz</mat-icon>
-                  </button>
-                }
+            @if (group.replyCount > 0) {
+              <div class="msg-thread-bar">
+                <button
+                  type="button"
+                  class="msg-thread-toggle"
+                  [class.is-expanded]="group.isExpanded"
+                  [class.has-reply-to-you]="group.hasUnreadReplyToYou"
+                  [attr.aria-expanded]="group.isExpanded"
+                  (click)="toggleThread(group.root.id, $event)"
+                >
+                  <mat-icon aria-hidden="true">{{
+                    group.isExpanded ? 'expand_less' : 'subdirectory_arrow_right'
+                  }}</mat-icon>
+                  <span>{{ threadToggleLabel(group) }}</span>
+                  @if (group.hasUnreadReplyToYou) {
+                    <span class="msg-thread-unread-badge">
+                      {{
+                        group.unreadReplyToYouCount === 1
+                          ? 'Reply to you'
+                          : group.unreadReplyToYouCount + ' replies to you'
+                      }}
+                    </span>
+                  }
+                </button>
               </div>
 
-              @if (msg.gifUrl; as gif) {
-                <img class="msg-gif" [src]="gif" alt="GIF" loading="lazy" (load)="onMediaLoad()" />
-              } @else if (msg.correction; as corr) {
-                <div class="msg-correction-label">
-                  <mat-icon aria-hidden="true">edit</mat-icon>
-                  <span>Language suggestion</span>
-                </div>
-                <p class="msg-correction-original">
-                  @for (part of corr.originalParts; track $index) {
-                    <span [class.msg-diff-removed]="part.changed">{{ part.text }}</span>{{ $last ? '' : ' ' }}
+              @if (group.isExpanded) {
+                <div
+                  class="msg-thread-replies"
+                  role="group"
+                  [attr.aria-label]="'Replies to ' + group.root.author"
+                >
+                  @for (replyMsg of group.replies; track replyMsg.id) {
+                    <ng-container
+                      [ngTemplateOutlet]="messageCard"
+                      [ngTemplateOutletContext]="{ msg: replyMsg, isReply: true }"
+                    />
                   }
-                </p>
-                <div class="msg-correction-revised-row">
-                  <mat-icon class="msg-correction-arrow" aria-hidden="true">subdirectory_arrow_right</mat-icon>
-                  <p class="msg-correction-revised">
-                    @for (part of corr.correctedParts; track $index) {
-                      <span [class.msg-diff-added]="part.changed">{{ part.text }}</span>{{ $last ? '' : ' ' }}
-                    }
-                  </p>
                 </div>
-                @if (corr.tip) {
-                  <p class="msg-correction-tip">
-                    <mat-icon class="msg-correction-tip-icon" aria-hidden="true">lightbulb</mat-icon>
-                    <span><strong>Tip:</strong> {{ corr.tip }}</span>
-                  </p>
-                }
-              } @else {
-                <p class="msg-text">{{ msg.text }}</p>
               }
-
-              <div class="msg-actions">
-                <div class="msg-reactions" aria-label="Message reactions">
-                  @for (rx of msg.reactions; track rx.code) {
-                    @let chipBursting = isChipBursting(msg.id, rx.code);
-                    <span class="reaction-chip-wrap">
-                      <button
-                        type="button"
-                        matRipple
-                        class="reaction-chip"
-                        [class.is-active]="rx.active"
-                        [class.is-hovered]="hoveredChipKey() === reactionKey(msg.id, rx.code)"
-                        [class.is-bursting]="chipBursting"
-                        [disabled]="!canSend()"
-                        [attr.aria-label]="rx.label + ', ' + rx.count + ' reactions'"
-                        (pointerenter)="setHoveredChip(msg.id, rx.code)"
-                        (pointerleave)="clearHoveredChip(msg.id, rx.code)"
-                        (focus)="setHoveredChip(msg.id, rx.code)"
-                        (blur)="clearHoveredChip(msg.id, rx.code)"
-                        (click)="onToggleReactionChip(msg.id, rx.code)"
-                      >
-                        <app-animated-emoji
-                          class="reaction-chip-emoji"
-                          [code]="rx.code"
-                          [emoji]="rx.emoji"
-                          [active]="isChipAnimated(msg.id, rx.code)"
-                          [size]="18"
-                        />
-                        <span class="reaction-chip-count">{{ rx.count }}</span>
-                      </button>
-                      @if (chipBursting) {
-                        <span class="reaction-chip-floater" aria-hidden="true">
-                          <app-animated-emoji
-                            [code]="rx.code"
-                            [emoji]="rx.emoji"
-                            [active]="true"
-                            [size]="24"
-                          />
-                        </span>
-                      }
-                    </span>
-                  }
-                </div>
-
-                @if (canSend()) {
-                  <span class="msg-react-trigger-shell">
-                    <button
-                      type="button"
-                      class="msg-inline-action"
-                      aria-label="Add a reaction"
-                      [matMenuTriggerFor]="msgReactionMenu"
-                      [matMenuTriggerData]="{ msg }"
-                      (menuOpened)="onReactionMenuOpened()"
-                    >
-                      <mat-icon aria-hidden="true">add_reaction</mat-icon>
-                    </button>
-
-                    @if (messageReactionBurst(); as burst) {
-                      @if (burst.messageId === msg.id) {
-                        @for (item of [burst]; track item.id) {
-                          <span class="msg-react-floater" aria-hidden="true">
-                            <app-animated-emoji
-                              [code]="item.code"
-                              [emoji]="item.emoji"
-                              [active]="true"
-                              [size]="26"
-                            />
-                          </span>
-                        }
-                      }
-                    }
-                  </span>
-
-                  <button
-                    type="button"
-                    class="msg-inline-action msg-reply-action"
-                    (click)="onReplyTo(msg)"
-                  >
-                    Reply
-                  </button>
-
-                  @if (msg.id === correctingCommentId()) {
-                    <span class="msg-correcting-pill">
-                      <mat-icon aria-hidden="true">edit</mat-icon>
-                      <span>Correcting…</span>
-                    </span>
-                  }
-                }
-              </div>
-            </div>
-          </article>
+            }
+          </div>
         }
       }
 
@@ -333,6 +194,206 @@
       </div>
     </div>
   </div>
+
+  <ng-template #messageCard let-msg="msg" let-isReply="isReply">
+    <article
+      class="msg"
+      [class.msg-thread-reply]="isReply || msg.isThreadReply"
+      [class.msg-is-you]="msg.isYou"
+      [class.msg-directed-to-you]="msg.isDirectedToYou"
+      [class.msg-correction]="!!msg.correction"
+      [attr.data-author]="msg.author"
+      [attr.data-comment-id]="msg.id"
+    >
+      @if (msg.authorId) {
+        <button
+          type="button"
+          class="msg-avatar-btn"
+          [attr.aria-label]="'View ' + msg.author + '\'s profile'"
+          (click)="openProfile.emit(msg)"
+        >
+          <span class="avatar msg-avatar" [class]="msg.avatarClass" aria-hidden="true">
+            @if (msg.avatarUrl; as url) {
+              <img [src]="url" [alt]="msg.author" referrerpolicy="no-referrer" />
+            } @else {
+              {{ msg.avatarText }}
+            }
+          </span>
+        </button>
+      } @else {
+        <span class="avatar msg-avatar" [class]="msg.avatarClass" aria-hidden="true">
+          @if (msg.avatarUrl; as url) {
+            <img [src]="url" [alt]="msg.author" referrerpolicy="no-referrer" />
+          } @else {
+            {{ msg.avatarText }}
+          }
+        </span>
+      }
+
+      <div class="msg-body">
+        <div class="msg-head">
+          @if (msg.authorId) {
+            <button
+              type="button"
+              class="msg-author-btn"
+              [attr.aria-label]="'View ' + msg.author + '\'s profile'"
+              (click)="openProfile.emit(msg)"
+            >
+              <b class="msg-author">{{ msg.author }}</b>
+            </button>
+          } @else {
+            <b class="msg-author">{{ msg.author }}</b>
+          }
+          @if (msg.isHost) {
+            <span class="msg-role-label is-host">Host</span>
+          }
+          @if (msg.isYou) {
+            <span class="msg-role-label">You</span>
+          }
+          @if (msg.isDirectedToYou) {
+            <span class="msg-directed-badge">
+              <mat-icon aria-hidden="true">{{
+                msg.directedToYouReason === 'mention' ? 'alternate_email' : 'reply'
+              }}</mat-icon>
+              <span>{{ directedIndicatorLabel(msg) }}</span>
+            </span>
+          }
+          <time class="msg-time">{{ msg.timeLabel }}</time>
+          @if (hasCommentActions(msg)) {
+            <button
+              matIconButton
+              class="msg-more-btn"
+              type="button"
+              [attr.aria-label]="commentActionsAriaLabel(msg.author)"
+              [matMenuTriggerFor]="commentActionsMenu"
+              [matMenuTriggerData]="{ msg }"
+            >
+              <mat-icon>more_horiz</mat-icon>
+            </button>
+          }
+        </div>
+
+        @if (msg.gifUrl; as gif) {
+          <img class="msg-gif" [src]="gif" alt="GIF" loading="lazy" (load)="onMediaLoad()" />
+        } @else if (msg.correction; as corr) {
+          <div class="msg-correction-label">
+            <mat-icon aria-hidden="true">edit</mat-icon>
+            <span>Language suggestion</span>
+          </div>
+          <p class="msg-correction-original">
+            @for (part of corr.originalParts; track $index) {
+              <span [class.msg-diff-removed]="part.changed">{{ part.text }}</span>{{ $last ? '' : ' ' }}
+            }
+          </p>
+          <div class="msg-correction-revised-row">
+            <mat-icon class="msg-correction-arrow" aria-hidden="true">subdirectory_arrow_right</mat-icon>
+            <p class="msg-correction-revised">
+              @for (part of corr.correctedParts; track $index) {
+                <span [class.msg-diff-added]="part.changed">{{ part.text }}</span>{{ $last ? '' : ' ' }}
+              }
+            </p>
+          </div>
+          @if (corr.tip) {
+            <p class="msg-correction-tip">
+              <mat-icon class="msg-correction-tip-icon" aria-hidden="true">lightbulb</mat-icon>
+              <span><strong>Tip:</strong> {{ corr.tip }}</span>
+            </p>
+          }
+        } @else {
+          <p class="msg-text">@for (seg of commentSegments(msg); track $index) {@if (seg.mention; as mention) {<button type="button" class="msg-mention-token" [class.is-self]="mention.userId === currentUserId()" [attr.aria-label]="'View profile for ' + seg.text" (click)="openMentionProfile.emit(mention.userId)">{{ seg.text }}</button>} @else {{{ seg.text }}}}</p>
+        }
+
+        <div class="msg-actions">
+          <div class="msg-reactions" aria-label="Message reactions">
+            @for (rx of msg.reactions; track rx.code) {
+              @let chipBursting = isChipBursting(msg.id, rx.code);
+              <span class="reaction-chip-wrap">
+                <button
+                  type="button"
+                  matRipple
+                  class="reaction-chip"
+                  [class.is-active]="rx.active"
+                  [class.is-hovered]="hoveredChipKey() === reactionKey(msg.id, rx.code)"
+                  [class.is-bursting]="chipBursting"
+                  [disabled]="!canSend()"
+                  [attr.aria-label]="rx.label + ', ' + rx.count + ' reactions'"
+                  (pointerenter)="setHoveredChip(msg.id, rx.code)"
+                  (pointerleave)="clearHoveredChip(msg.id, rx.code)"
+                  (focus)="setHoveredChip(msg.id, rx.code)"
+                  (blur)="clearHoveredChip(msg.id, rx.code)"
+                  (click)="onToggleReactionChip(msg.id, rx.code)"
+                >
+                  <app-animated-emoji
+                    class="reaction-chip-emoji"
+                    [code]="rx.code"
+                    [emoji]="rx.emoji"
+                    [active]="isChipAnimated(msg.id, rx.code)"
+                    [size]="18"
+                  />
+                  <span class="reaction-chip-count">{{ rx.count }}</span>
+                </button>
+                @if (chipBursting) {
+                  <span class="reaction-chip-floater" aria-hidden="true">
+                    <app-animated-emoji
+                      [code]="rx.code"
+                      [emoji]="rx.emoji"
+                      [active]="true"
+                      [size]="24"
+                    />
+                  </span>
+                }
+              </span>
+            }
+          </div>
+
+          @if (canSend()) {
+            <span class="msg-react-trigger-shell">
+              <button
+                type="button"
+                class="msg-inline-action"
+                aria-label="Add a reaction"
+                [matMenuTriggerFor]="msgReactionMenu"
+                [matMenuTriggerData]="{ msg }"
+                (menuOpened)="onReactionMenuOpened()"
+              >
+                <mat-icon aria-hidden="true">add_reaction</mat-icon>
+              </button>
+
+              @if (messageReactionBurst(); as burst) {
+                @if (burst.messageId === msg.id) {
+                  @for (item of [burst]; track item.id) {
+                    <span class="msg-react-floater" aria-hidden="true">
+                      <app-animated-emoji
+                        [code]="item.code"
+                        [emoji]="item.emoji"
+                        [active]="true"
+                        [size]="26"
+                      />
+                    </span>
+                  }
+                }
+              }
+            </span>
+
+            <button
+              type="button"
+              class="msg-inline-action msg-reply-action"
+              (click)="onReplyTo(msg)"
+            >
+              Reply
+            </button>
+
+            @if (msg.id === correctingCommentId()) {
+              <span class="msg-correcting-pill">
+                <mat-icon aria-hidden="true">edit</mat-icon>
+                <span>Correcting…</span>
+              </span>
+            }
+          }
+        </div>
+      </div>
+    </article>
+  </ng-template>
 
   <div class="disc-footer">
     <div class="new-msgs-wrap" [hidden]="!hasMessages || !showNewMessagesPill()">
@@ -348,6 +409,34 @@
         <span>{{ latestMessagesLabel() }}</span>
       </button>
     </div>
+
+    @if (mentionMenuOpen()) {
+      <div class="mention-autocomplete" role="listbox" aria-label="Mention room participant">
+        @for (candidate of filteredMentionCandidates(); track candidate.userId; let idx = $index) {
+          <button
+            type="button"
+            role="option"
+            class="mention-option-btn"
+            [class.is-highlighted]="idx === highlightedMentionIndex()"
+            [attr.aria-selected]="idx === highlightedMentionIndex()"
+            (click)="selectMentionCandidate(candidate, $event)"
+          >
+            <span class="avatar mention-option-avatar" [class]="candidate.avatarClass" aria-hidden="true">
+              @if (candidate.avatarUrl; as url) {
+                <img [src]="url" [alt]="candidate.displayName" referrerpolicy="no-referrer" />
+              } @else {
+                {{ candidate.avatarText }}
+              }
+            </span>
+            <span class="mention-option-meta">
+              <span class="mention-option-name">{{ candidate.displayName }}</span>
+              <span class="mention-option-handle">@{{ candidate.handle }}</span>
+            </span>
+            <span class="mention-option-role">{{ candidate.roleLabel }}</span>
+          </button>
+        }
+      </div>
+    }
 
     @if (replyingTo) {
       <div class="reply-banner">
@@ -376,6 +465,9 @@
       <textarea
         #composerInput
         rows="1"
+        (input)="onComposerInput($event)"
+        (click)="syncComposerCaret()"
+        (keyup)="syncComposerCaret()"
         (keydown)="onComposerKey($event)"
         (paste)="onComposerPaste($event)"
         (drop)="onComposerDrop($event)"
@@ -384,6 +476,8 @@
         [formField]="messageField"
         [placeholder]="composerPlaceholder()"
         [attr.aria-label]="composerAriaLabel()"
+        [attr.aria-expanded]="mentionMenuOpen()"
+        aria-autocomplete="list"
         autocomplete="off"
         enterkeyhint="send"
       ></textarea>
@@ -456,7 +550,7 @@
           <span>Reply in thread</span>
         </button>
       }
-      @if (isHost() && canPinMessage(msg)) {
+      @if (effectiveCanModerate() && canPinMessage(msg)) {
         <button
           mat-menu-item
           type="button"
@@ -464,7 +558,7 @@
         >
           <mat-icon>push_pin</mat-icon>
           <span>{{ pinnedMessageId() === msg.id ? 'Unpin from stage' : 'Pin to Stage' }}</span>
-          <span class="ca-chip-inline">Host</span>
+          <span class="ca-chip-inline">{{ isHost() ? 'Host' : 'Mod' }}</span>
         </button>
       }
       @if (canCopyMessage(msg)) {
@@ -477,17 +571,17 @@
           <span>Copy</span>
         </button>
       }
-      @if (isHost() && !msg.isYou && msg.authorId) {
+      @if (canMuteAuthorInChat(msg) && msg.authorId) {
         <button
           mat-menu-item
           type="button"
           (click)="commentAction.emit({ action: 'mute', message: msg })"
         >
-          <mat-icon>speaker_notes_off</mat-icon>
+          <mat-icon>{{ mutedUsers().has(msg.authorId) ? 'chat' : 'speaker_notes_off' }}</mat-icon>
           <span>{{ mutedUsers().has(msg.authorId) ? 'Unmute in chat' : 'Mute in chat' }}</span>
         </button>
       }
-      @if (isHost()) {
+      @if (canDeleteMessage(msg)) {
         <button
           mat-menu-item
           class="menu-item-danger"

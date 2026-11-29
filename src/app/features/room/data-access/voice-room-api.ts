@@ -83,6 +83,10 @@ export class VoiceRoomApi {
     return this.mutate('DELETE', roomId, 'stage/raise-hand');
   }
 
+  dismissHandRaise(roomId: string, targetUserId: string): Observable<void> {
+    return this.mutate('DELETE', roomId, `stage/raise-hand/${encodeURIComponent(targetUserId)}`);
+  }
+
   promoteSpeaker(roomId: string, targetUserId: string): Observable<void> {
     return this.mutate('POST', roomId, `stage/promote/${encodeURIComponent(targetUserId)}`);
   }
@@ -101,6 +105,10 @@ export class VoiceRoomApi {
 
   muteSpeaker(roomId: string, targetUserId: string): Observable<void> {
     return this.mutate('POST', roomId, `stage/mute/${encodeURIComponent(targetUserId)}`);
+  }
+
+  unmuteSpeaker(roomId: string, targetUserId: string): Observable<void> {
+    return this.mutate('DELETE', roomId, `stage/mute/${encodeURIComponent(targetUserId)}`);
   }
 
   updateSelfMute(roomId: string, muted: boolean): Observable<void> {
@@ -177,15 +185,19 @@ export class VoiceRoomApi {
     return this.mutate('POST', roomId, 'reactions', { reaction });
   }
 
-  sendOpenMicInvitation(roomId: string, targetUserId: string): Observable<void> {
-    return this.mutate('POST', roomId, `stage/open-mic/${encodeURIComponent(targetUserId)}`);
+  inviteToStage(roomId: string, targetUserId: string): Observable<void> {
+    return this.mutate('POST', roomId, `stage/invite/${encodeURIComponent(targetUserId)}`);
   }
 
-  acceptOpenMicInvitation(roomId: string): Observable<void> {
-    return this.mutate('POST', roomId, 'stage/open-mic/accept');
+  cancelStageInvite(roomId: string, targetUserId: string): Observable<void> {
+    return this.mutate('DELETE', roomId, `stage/invite/${encodeURIComponent(targetUserId)}`);
   }
 
-  rejectOpenMicInvitation(roomId: string): Observable<void> {
-    return this.mutate('POST', roomId, 'stage/open-mic/reject');
+  acceptStageInvite(roomId: string): Observable<RoomSessionDto> {
+    return this.mutate('POST', roomId, 'stage/invite/accept');
+  }
+
+  declineStageInvite(roomId: string): Observable<void> {
+    return this.mutate('POST', roomId, 'stage/invite/decline');
   }
 }

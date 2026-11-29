@@ -249,4 +249,212 @@ describe('RoomDiscussion', () => {
     expect(fixture.componentInstance.hasCommentActions(base)).toBe(true);
     expect(fixture.componentInstance.hasCommentActions(gifMessage)).toBe(false);
   });
+
+  it('allows moderators to mute/unmute regular users in chat while protecting hosts and other moderators', () => {
+    const fixture = TestBed.createComponent(RoomDiscussion);
+    const hostMsg: DiscussionMessage = {
+      ...sampleMessages[0]!,
+      id: 'm-host',
+      authorId: 'host-1',
+      isHost: true,
+      isYou: false,
+    };
+    const modMsg: DiscussionMessage = {
+      ...sampleMessages[0]!,
+      id: 'm-mod',
+      authorId: 'mod-2',
+      isHost: false,
+      isYou: false,
+    };
+    const userMsg: DiscussionMessage = {
+      ...sampleMessages[0]!,
+      id: 'm-user',
+      authorId: 'user-3',
+      isHost: false,
+      isYou: false,
+    };
+    fixture.componentRef.setInput('messages', [hostMsg, modMsg, userMsg]);
+    fixture.componentRef.setInput('commentCountLabel', '3 comments');
+    fixture.componentRef.setInput('chatError', false);
+    fixture.componentRef.setInput('isHost', false);
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('moderatorIds', new Set(['mod-1', 'mod-2']));
+    fixture.componentRef.setInput('mutedUsers', new Set(['user-3']));
+    fixture.componentRef.setInput('canSend', false);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.canMuteAuthorInChat(hostMsg)).toBe(false);
+    expect(fixture.componentInstance.canMuteAuthorInChat(modMsg)).toBe(false);
+    expect(fixture.componentInstance.canMuteAuthorInChat(userMsg)).toBe(true);
+    expect(fixture.componentInstance.mutedUsers().has('user-3')).toBe(true);
+    expect(fixture.componentInstance.composerPlaceholder()).toBe('You are muted in chat');
+  });
+
+  it('collapses replies by default, surfaces smart Reply-to-you indicators, and preserves scroll on expand/collapse', () => {
+    const fixture = TestBed.createComponent(RoomDiscussion);
+    const parent: DiscussionMessage = {
+      ...sampleMessages[0]!,
+      id: 'p1',
+      authorId: 'me',
+      author: 'Me',
+      isYou: true,
+      text: 'How do you say this in Spanish?',
+    };
+    const reply1: DiscussionMessage = {
+      ...sampleMessages[0]!,
+      id: 'r1',
+      authorId: 'u2',
+      author: 'Sofia',
+      isHost: false,
+      isYou: false,
+      isThreadReply: true,
+      replyToId: 'p1',
+      threadRootId: 'p1',
+      replyToAuthorId: 'me',
+      replyToAuthorName: 'Me',
+      isDirectedToYou: true,
+      directedToYouReason: 'reply',
+      text: 'You can say "¿Cómo se dice esto?"',
+    };
+    const reply2: DiscussionMessage = {
+      ...sampleMessages[0]!,
+      id: 'r2',
+      authorId: 'u3',
+      author: 'Mateo',
+      isHost: false,
+      isYou: false,
+      isThreadReply: true,
+      replyToId: 'r1',
+      threadRootId: 'p1',
+      text: 'Agree with @Sofia',
+    };
+
+    fixture.componentRef.setInput('messages', [parent, reply1, reply2]);
+    fixture.componentRef.setInput('commentCountLabel', '3 messages');
+    fixture.componentRef.setInput('chatError', false);
+    fixture.detectChanges();
+
+    // Replies start collapsed
+    expect(fixture.nativeElement.querySelectorAll('article.msg').length).toBe(1);
+    const toggle = fixture.nativeElement.querySelector('.msg-thread-toggle') as HTMLButtonElement;
+    expect(toggle.textContent).toContain('View 2 replies');
+    expect(toggle.textContent).toContain('Reply to you');
+    expect(toggle.classList.contains('has-reply-to-you')).toBe(true);
+
+    // Preserve reader scroll position when toggling thread
+    const scroll = fixture.nativeElement.querySelector('#discScroll') as HTMLDivElement;
+    Object.defineProperties(scroll, {
+      scrollHeight: { value: 900, configurable: true },
+      clientHeight: { value: 300, configurable: true },
+    });
+    scroll.scrollTop = 120;
+    scroll.scrollTo = vi.fn();
+
+    toggle.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('article.msg').length).toBe(3);
+    expect(scroll.scrollTo).not.toHaveBeenCalled();
+    expect(scroll.scrollTop).toBe(120);
+
+    const directedCard = fixture.nativeElement.querySelector('[data-comment-id="r1"]') as HTMLElement;
+    expect(directedCard.classList.contains('msg-directed-to-you')).toBe(true);
+    expect(directedCard.textContent).toContain('Replied to you');
+
+    // Replying to a reply auto-prepends @Mateo in composer and emits reply action
+    const actionSpy = vi.fn();
+    fixture.componentInstance.commentAction.subscribe(actionSpy);
+    const replyBtn = fixture.nativeElement.querySelector(
+      '[data-comment-id="r2"] .msg-reply-action',
+    ) as HTMLButtonElement;
+    replyBtn.click();
+    fixture.detectChanges();
+    expect(actionSpy).toHaveBeenCalledWith({
+      action: 'reply',
+      message: expect.objectContaining({ id: 'r2' }),
+    });
+    expect(fixture.componentInstance.draftMessage()).toBe('@Mateo ');
+
+    // Collapsing again hides replies and clears seen unread Reply-to-you badge
+    toggle.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('article.msg').length).toBe(1);
+    expect(toggle.classList.contains('has-reply-to-you')).toBe(false);
+  });
+
+  it('supports @mention autocomplete selection and renders clickable mention profile tokens', () => {
+    const fixture = TestBed.createComponent(RoomDiscussion);
+    const msgWithMention: DiscussionMessage = {
+      ...sampleMessages[0]!,
+      id: 'm-mention',
+      authorId: 'u1',
+      author: 'Jilali',
+      text: 'Welcome @sofia_r to stage!',
+      mentions: [
+        { userId: 'u-sofia', offset: 8, length: 8, displayText: '@sofia_r' },
+      ],
+    };
+    fixture.componentRef.setInput('messages', [msgWithMention]);
+    fixture.componentRef.setInput('commentCountLabel', '1 message');
+    fixture.componentRef.setInput('chatError', false);
+    fixture.componentRef.setInput('roomParticipants', [
+      {
+        userId: 'u-sofia',
+        displayName: 'Sofia Ruiz',
+        username: 'sofia_r',
+        handle: 'sofia_r',
+        avatarUrl: null,
+        avatarText: 'S',
+        avatarClass: 'grad',
+        roleLabel: 'Speaker',
+      },
+    ]);
+    fixture.componentRef.setInput('mentionCandidates', [
+      {
+        userId: 'u-sofia',
+        displayName: 'Sofia Ruiz',
+        username: 'sofia_r',
+        handle: 'sofia_r',
+        avatarUrl: null,
+        avatarText: 'S',
+        avatarClass: 'grad',
+        roleLabel: 'Speaker',
+      },
+    ]);
+
+    const mentionProfileSpy = vi.fn();
+    fixture.componentInstance.openMentionProfile.subscribe(mentionProfileSpy);
+    fixture.detectChanges();
+
+    const tokenBtn = fixture.nativeElement.querySelector('.msg-mention-token') as HTMLButtonElement;
+    expect(tokenBtn.textContent).toBe('@sofia_r');
+    tokenBtn.click();
+    expect(mentionProfileSpy).toHaveBeenCalledWith('u-sofia');
+
+    // Type "@sof" in composer and select option via Enter
+    const textarea = fixture.nativeElement.querySelector('#composerInput') as HTMLTextAreaElement;
+    textarea.value = 'Hi @sof';
+    textarea.selectionStart = 7;
+    textarea.selectionEnd = 7;
+    fixture.componentInstance.draftMessage.set('Hi @sof');
+    fixture.componentInstance.onComposerInput({ target: textarea } as unknown as Event);
+    fixture.detectChanges();
+
+    const option = fixture.nativeElement.querySelector('.mention-option-btn') as HTMLButtonElement;
+    expect(option.textContent).toContain('Sofia Ruiz');
+    fixture.componentInstance.onComposerKey(new KeyboardEvent('keydown', { key: 'Enter' }));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.draftMessage()).toBe('Hi @sofia_r ');
+    expect(fixture.componentInstance.consumeMentions('Hi @sofia_r')).toEqual([
+      {
+        userId: 'u-sofia',
+        offset: 3,
+        length: 8,
+        username: 'sofia_r',
+        displayName: 'Sofia Ruiz',
+      },
+    ]);
+  });
 });
+
+

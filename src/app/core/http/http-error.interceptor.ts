@@ -13,7 +13,16 @@ const problemMessages = new Map<string, string>([
     'urn:jtalk:live-communication:problem:voice-room-not-found',
     'This voice room no longer exists.',
   ],
-  ['urn:jtalk:live-communication:problem:already-on-stage', 'You are already on stage.'],
+  ['urn:jtalk:live-communication:problem:already-on-stage', 'Already on stage.'],
+  ['urn:jtalk:live-communication:problem:stage-full', 'Stage is full right now.'],
+  [
+    'urn:jtalk:live-communication:problem:stage-invite-already-pending',
+    'A stage invitation is already pending.',
+  ],
+  [
+    'urn:jtalk:live-communication:problem:stage-invite-not-found',
+    'This stage invitation has expired or was cancelled.',
+  ],
   [
     'urn:jtalk:live-communication:problem:kicked-from-room',
     'You have been removed from this room.',

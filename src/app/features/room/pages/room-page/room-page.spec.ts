@@ -10,6 +10,7 @@ import { AuthService } from '@auth0/auth0-angular';
 import { from } from 'rxjs';
 import { vi } from 'vitest';
 import { provideNoopAuthForTests } from '../../../../core/auth/auth.providers';
+import { IdentityStore } from '../../../../core/auth/identity';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
 import type { LiveKitListener } from '../../models/livekit.model';
 import { LIVEKIT_CONNECTOR } from '../../tokens/livekit-connector.token';
@@ -418,6 +419,104 @@ describe('RoomPage', () => {
       http.expectOne('/api/v1/voice-rooms/broken-room/participants/join'),
     );
     secondAttempt.flush({ detail: 'Still down' }, { status: 503, statusText: 'Unavailable' });
+    http.verify();
+  });
+
+  it('renders Accept/Decline stage invite banner when invited and joins muted on accept', async () => {
+    TestBed.inject(IdentityStore).setProfile({
+      id: 'listener-1',
+      username: 'amina',
+      displayName: 'Amina',
+      bio: null,
+      avatarUrl: null,
+      countryCode: null,
+      nativeLanguage: 'en',
+      nativeLanguages: ['en'],
+      learningLanguages: [],
+      createdAt: '2026-01-01T00:00:00Z',
+    });
+    const fixture = TestBed.createComponent(RoomPage);
+    const store = TestBed.inject(LiveRoomStore);
+    const http = TestBed.inject(HttpTestingController);
+    vi.spyOn(store.audio, 'connect').mockResolvedValue(true);
+
+    fixture.componentRef.setInput('id', 'current');
+    fixture.detectChanges();
+    const base = '/api/v1/voice-rooms/current';
+    const join = await vi.waitFor(() => http.expectOne(base + '/participants/join'));
+    join.flush({
+      room: {
+        id: 'current',
+        title: 'Practice',
+        hostId: 'host',
+        targetLanguage: 'ar',
+        nativeLanguage: 'en',
+        maxStageSeats: 8,
+        speakers: ['host'],
+        participantCount: 2,
+        handRaiseCount: 0,
+      },
+      role: 'LISTENER',
+      canPublishAudio: false,
+      mediaUrl: 'wss://example.invalid',
+      mediaToken: 'local',
+      snapshot: {
+        speakers: [{ userId: 'host', displayName: 'Host', isReconnecting: false }],
+        audienceCount: 1,
+        audience: {
+          audiencePreview: [{ userId: 'listener-1', displayName: 'Amina' }],
+          nextCursor: null,
+          hasMoreAudience: false,
+        },
+        handRaiseQueue: [],
+        pendingInvites: ['listener-1'],
+        chat: { comments: [], muted: false, mutedUsers: [], reactions: [], topic: null },
+      },
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const prompt = fixture.nativeElement.querySelector('#stageInvitePrompt') as HTMLElement | null;
+    expect(prompt).toBeTruthy();
+    expect(prompt?.textContent).toContain("You're invited to the stage");
+
+    const acceptBtn = fixture.nativeElement.querySelector(
+      '#acceptStageInviteBtn',
+    ) as HTMLButtonElement;
+    acceptBtn.click();
+    fixture.detectChanges();
+
+    const acceptReq = await vi.waitFor(() =>
+      http.expectOne({ method: 'POST', url: base + '/stage/invite/accept' }),
+    );
+    acceptReq.flush({
+      room: {
+        id: 'current',
+        title: 'Practice',
+        hostId: 'host',
+        targetLanguage: 'ar',
+        nativeLanguage: 'en',
+        maxStageSeats: 8,
+        speakers: ['host', 'listener-1'],
+        participantCount: 2,
+        handRaiseCount: 0,
+      },
+      role: 'SPEAKER',
+      canPublishAudio: true,
+      isSelfMuted: true,
+      mediaUrl: 'wss://example.invalid',
+      mediaToken: 'speaker-token',
+    });
+    const selfMuteReq = await vi.waitFor(() =>
+      http.expectOne({ method: 'PUT', url: base + '/stage/self-mute' }),
+    );
+    expect(selfMuteReq.request.body).toEqual({ muted: true });
+    selfMuteReq.flush(null);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#stageInvitePrompt')).toBeNull();
+    expect(store.muted()).toBe(true);
     http.verify();
   });
 });

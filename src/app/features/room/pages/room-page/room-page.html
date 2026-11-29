@@ -38,6 +38,7 @@
           [handCount]="facade.handCount()"
           [isHost]="facade.isHost()"
           [canModerate]="facade.canModerate()"
+          [isStageFull]="facade.isStageFull()"
           [pendingRequests]="facade.pendingRequests()"
           [audioStatus]="facade.audioStatus()"
           [noiseIsolationEnabled]="facade.noiseIsolationEnabled()"
@@ -50,6 +51,9 @@
           (openEditRoom)="openEditRoomDialog()"
           (openEndRoom)="openEndRoomDialog()"
           (approveRequest)="facade.approveRequest(id(), $event)"
+          (cancelInvite)="facade.cancelStageInvite(id(), $event)"
+          (dismissRequest)="facade.dismissHandRaise(id(), $event)"
+          (viewRequestProfile)="openProfilePreview($event, { kind: 'listener' })"
           (toggleNoiseIsolation)="facade.toggleNoiseIsolation()"
           (selectAudioDevice)="facade.selectAudioDevice($event)"
           (refreshAudioDevices)="facade.refreshAudioDevices()"
@@ -65,6 +69,10 @@
           [stageReactions]="facade.stageReactions()"
           [speakerReactions]="facade.speakerReactions()"
           [isHost]="facade.isHost()"
+          [canModerate]="facade.canModerate()"
+          [hostId]="facade.hostId()"
+          [moderatorIds]="facade.moderatorIds()"
+          [chatMutedUsers]="facade.chatMutedUsers()"
           [hasOpenSeat]="facade.canClaimStageSeat()"
           [canUseMic]="facade.canUseMic()"
           [pinnedMessage]="facade.pinnedMessage()"
@@ -79,7 +87,12 @@
           listenerLabel="{{ facade.audienceCount() }} listening"
           [hasMore]="facade.hasMoreAudience()"
           [loading]="facade.audienceLoading()"
-          [isHost]="facade.canModerate()"
+          [isHost]="facade.isHost()"
+          [canModerate]="facade.canModerate()"
+          [isStageFull]="facade.isStageFull()"
+          [hostId]="facade.hostId()"
+          [moderatorIds]="facade.moderatorIds()"
+          [chatMutedUsers]="facade.chatMutedUsers()"
           (loadMore)="facade.loadMoreAudience(id())"
           (listenerAction)="onListenerAction($event)"
         />
@@ -93,16 +106,22 @@
           [loading]="facade.messagesLoading()"
           [chatError]="facade.chatError()"
           [replyTarget]="facade.replyTarget()"
+          [replyTargetCommentId]="facade.replyTargetCommentId()"
           [correcting]="facade.correcting()"
           [correctingCommentId]="facade.correctingCommentId()"
           [pinnedTopic]="facade.pinnedTopic()"
           [pinnedMessageId]="facade.pinnedMessageId()"
           (topicChange)="facade.updateChatTopic(id(), $event)"
           [isHost]="facade.isHost()"
+          [canModerate]="facade.canModerate()"
+          [moderatorIds]="facade.moderatorIds()"
           [mutedUsers]="facade.chatMutedUsers()"
           [gifResults]="facade.gifResults()"
           [gifLoading]="facade.gifLoading()"
           [canSend]="facade.canSendMessage()"
+          [currentUserId]="facade.currentUserId()"
+          [mentionCandidates]="facade.mentionCandidates()"
+          [roomParticipants]="facade.roomParticipants()"
           (searchGifs)="facade.searchGifs($event)"
           (sendGif)="facade.sendGif(id(), $event)"
           (retryChat)="facade.retryChat()"
@@ -113,10 +132,54 @@
           (toggleReaction)="facade.toggleMessageReaction(id(), $event.messageId, $event.reaction)"
           (commentAction)="facade.commentAction(id(), $event)"
           (openProfile)="onOpenCommentProfile($event)"
+          (openMentionProfile)="onOpenParticipantProfile($event)"
         />
       </div>
 
       <div class="room-dock-col">
+        @if (facade.hasPendingStageInvite()) {
+          <section
+            class="stage-invite-banner"
+            id="stageInvitePrompt"
+            role="region"
+            aria-live="polite"
+            aria-label="Stage invitation"
+          >
+            <div class="stage-invite-copy">
+              <span class="stage-invite-icon" aria-hidden="true">
+                <mat-icon>mic</mat-icon>
+              </span>
+              <div class="stage-invite-text">
+                <strong class="stage-invite-title">You're invited to the stage</strong>
+                <span class="stage-invite-subtitle">
+                  You will join muted and can unmute whenever you're ready.
+                </span>
+              </div>
+            </div>
+            <div class="stage-invite-actions">
+              <button
+                matButton="tonal"
+                type="button"
+                id="declineStageInviteBtn"
+                [disabled]="facade.respondingStageInvite()"
+                (click)="facade.declineStageInvite(id())"
+              >
+                <mat-icon aria-hidden="true">close</mat-icon>
+                Decline
+              </button>
+              <button
+                matButton="filled"
+                type="button"
+                id="acceptStageInviteBtn"
+                [disabled]="facade.respondingStageInvite()"
+                (click)="facade.acceptStageInvite(id())"
+              >
+                <mat-icon aria-hidden="true">check</mat-icon>
+                {{ facade.acceptingStageInvite() ? 'Joining…' : 'Accept' }}
+              </button>
+            </div>
+          </section>
+        }
         <app-room-controls
           [muted]="facade.muted()"
           [handRaised]="facade.handRaised()"

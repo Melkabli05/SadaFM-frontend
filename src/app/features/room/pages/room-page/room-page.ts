@@ -225,17 +225,29 @@ export class RoomPage {
 
   onOpenCommentProfile(msg: DiscussionMessage): void {
     if (!msg.authorId) return;
-    const speaker = this.facade.speakers().find((s) => s.id === msg.authorId);
+    this.onOpenParticipantProfile(msg.authorId);
+  }
+
+  onOpenParticipantProfile(userId: string): void {
+    if (!userId) return;
+    const speaker = this.facade.speakers().find((s) => s.id === userId);
     const target: ProfilePreviewTarget = speaker
       ? { kind: speaker.role, muted: speaker.muted }
       : { kind: 'listener' };
-    this.openProfilePreview(msg.authorId, target);
+    this.openProfilePreview(userId, target);
   }
 
   onSendMessage(text: string): void {
     const discussion = this.discussion();
     const tip = discussion?.consumeTip();
-    this.facade.sendMessage(this.id(), text, () => discussion?.clearSentDraft(text), tip);
+    const mentions = discussion?.consumeMentions(text);
+    this.facade.sendMessage(
+      this.id(),
+      text,
+      () => discussion?.clearSentDraft(text),
+      tip,
+      mentions,
+    );
   }
 
   onStageReaction(reaction: BackendReaction): void {

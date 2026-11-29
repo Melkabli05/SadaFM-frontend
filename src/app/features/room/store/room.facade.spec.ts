@@ -4,13 +4,17 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
 import { provideNoopAuthForTests } from '../../../core/auth/auth.providers';
+import { IdentityStore } from '../../../core/auth/identity';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
+import type { LiveKitListener } from '../models/livekit.model';
 import { LIVEKIT_CONNECTOR } from '../tokens/livekit-connector.token';
 import { LiveRoomStore } from './live-room-store';
 import { RoomFacade } from './room.facade';
 
 describe('RoomFacade', () => {
   const toastSpy = { show: vi.fn() };
+  let setMicrophoneSpy = vi.fn().mockResolvedValue(undefined);
+  let liveKitListener: LiveKitListener | undefined;
   const room = {
     id: 'room-1',
     hostId: 'host',
@@ -40,6 +44,7 @@ describe('RoomFacade', () => {
 
   beforeEach(() => {
     toastSpy.show.mockReset();
+    setMicrophoneSpy = vi.fn().mockResolvedValue(undefined);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -49,14 +54,22 @@ describe('RoomFacade', () => {
         { provide: ToastNotifier, useValue: toastSpy },
         {
           provide: LIVEKIT_CONNECTOR,
-          useValue: async () => ({
-            setMicrophone: vi.fn().mockResolvedValue(undefined),
-            setNoiseIsolation: vi.fn().mockResolvedValue('krisp-active'),
-            selectAudioInputDevice: vi.fn().mockResolvedValue(undefined),
-            listAudioInputDevices: vi.fn().mockResolvedValue([]),
-            startAudio: vi.fn().mockResolvedValue(undefined),
-            disconnect: vi.fn().mockResolvedValue(undefined),
-          }),
+          useValue: async (
+            _url: string,
+            _token: string,
+            _options: unknown,
+            events?: LiveKitListener,
+          ) => {
+            liveKitListener = events;
+            return {
+              setMicrophone: setMicrophoneSpy,
+              setNoiseIsolation: vi.fn().mockResolvedValue('krisp-active'),
+              selectAudioInputDevice: vi.fn().mockResolvedValue(undefined),
+              listAudioInputDevices: vi.fn().mockResolvedValue([]),
+              startAudio: vi.fn().mockResolvedValue(undefined),
+              disconnect: vi.fn().mockResolvedValue(undefined),
+            };
+          },
         },
       ],
     });
@@ -103,4 +116,344 @@ describe('RoomFacade', () => {
     await vi.waitFor(() => expect(navSpy).toHaveBeenCalledWith(['/rooms']));
     http.verify();
   });
+
+  it('prunes raised hands when users leave, dismisses raised hands, toggles speaker mute/unmute, and updates chat mute state immediately', async () => {
+    const facade = TestBed.inject(RoomFacade);
+    const http = TestBed.inject(HttpTestingController);
+
+    facade.enterRoom('room-1');
+    http.expectOne('/api/v1/voice-rooms/room-1/participants/join').flush({
+      ...session,
+      room: {
+        ...room,
+        speakers: ['host', 'sp-1'],
+        participantCount: 4,
+        handRaiseCount: 2,
+      },
+      snapshot: {
+        ...session.snapshot,
+        speakers: [
+          { userId: 'host', displayName: 'Host', isReconnecting: false },
+          { userId: 'sp-1', displayName: 'Elena', isReconnecting: false },
+        ],
+        audienceCount: 2,
+        audience: {
+          audiencePreview: [
+            { userId: 'u-1', displayName: 'Amina', avatarUrl: 'https://cdn.example.com/a.png' },
+            { userId: 'u-2', displayName: 'Kenji', avatarUrl: null },
+          ],
+          nextCursor: null,
+          hasMoreAudience: false,
+        },
+        handRaiseQueue: ['u-1', 'u-2'],
+        handRaiseProfiles: [
+          { userId: 'u-1', displayName: 'Amina', avatarUrl: 'https://cdn.example.com/a.png' },
+          { userId: 'u-2', displayName: 'Kenji', avatarUrl: null },
+        ],
+        hostMuted: [],
+        moderators: [],
+      },
+    });
+    await vi.waitFor(() => expect(facade.pendingRequests().length).toBe(2));
+    expect(facade.pendingRequests()[0]?.avatarUrl).toBe('https://cdn.example.com/a.png');
+    expect(facade.pendingRequests()[0]?.position).toBe(1);
+
+    // Dismiss u-1's raised hand
+    facade.dismissHandRaise('room-1', 'u-1');
+    http
+      .expectOne({ method: 'DELETE', url: '/api/v1/voice-rooms/room-1/stage/raise-hand/u-1' })
+      .flush(null);
+    expect(facade.pendingRequests().map((r) => r.id)).toEqual(['u-2']);
+
+    // Mute and unmute remote speaker sp-1
+    const elenaSpeaker = facade.speakers().find((s) => s.id === 'sp-1')!;
+    const openProfile = vi.fn();
+    facade.speakerAction('room-1', { speaker: elenaSpeaker, action: 'mute' }, openProfile);
+    http.expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/stage/mute/sp-1' }).flush(null);
+    expect(facade.speakers().find((s) => s.id === 'sp-1')?.muteReason).toBe('host');
+
+    facade.speakerAction(
+      'room-1',
+      { speaker: facade.speakers().find((s) => s.id === 'sp-1')!, action: 'unmute' },
+      openProfile,
+    );
+    http
+      .expectOne({ method: 'DELETE', url: '/api/v1/voice-rooms/room-1/stage/mute/sp-1' })
+      .flush(null);
+    expect(facade.speakers().find((s) => s.id === 'sp-1')?.muteReason).toBeUndefined();
+
+    // Mute and unmute u-2 in chat — updates chatMutedUsers immediately on HTTP success
+    const kenjiListener = facade.listeners().find((l) => l.id === 'u-2')!;
+    facade.listenerAction('room-1', { listener: kenjiListener, action: 'mute-chat' }, openProfile);
+    http
+      .expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/comments/mute/u-2' })
+      .flush(null);
+    expect(facade.chatMutedUsers().has('u-2')).toBe(true);
+
+    facade.listenerAction('room-1', { listener: kenjiListener, action: 'mute-chat' }, openProfile);
+    http
+      .expectOne({ method: 'DELETE', url: '/api/v1/voice-rooms/room-1/comments/mute/u-2' })
+      .flush(null);
+    expect(facade.chatMutedUsers().has('u-2')).toBe(false);
+
+    http.verify();
+  });
+
+  it('reports isStageFull when seats reach maxStageSeats and keeps mic muted by default when claiming a stage seat', async () => {
+    window.sessionStorage.clear();
+    const facade = TestBed.inject(RoomFacade);
+    const http = TestBed.inject(HttpTestingController);
+
+    facade.enterRoom('room-1');
+    http.expectOne('/api/v1/voice-rooms/room-1/participants/join').flush({
+      ...session,
+      role: 'LISTENER' as const,
+      isModerator: true,
+      canPublishAudio: false,
+      room: {
+        ...room,
+        maxStageSeats: 2,
+        speakers: ['host'],
+      },
+      snapshot: {
+        ...session.snapshot,
+        speakers: [{ userId: 'host', displayName: 'Host', isReconnecting: false }],
+        moderators: ['mod-1'],
+      },
+    });
+    await vi.waitFor(() => expect(facade.roomId()).toBe('room-1'));
+    expect(facade.isStageFull()).toBe(false);
+    expect(setMicrophoneSpy).not.toHaveBeenCalledWith(true);
+
+    facade.claimStageSeat('room-1');
+    http.expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/stage/join' }).flush({
+      ...session,
+      role: 'SPEAKER' as const,
+      isModerator: true,
+      canPublishAudio: true,
+      isSelfMuted: false,
+      room: {
+        ...room,
+        maxStageSeats: 2,
+        speakers: ['host', 'mod-1'],
+      },
+    });
+    await vi.waitFor(() => {
+      const reqs = http.match({
+        method: 'PUT',
+        url: '/api/v1/voice-rooms/room-1/stage/self-mute',
+      });
+      if (reqs.length === 0) {
+        throw new Error('Waiting for PUT /stage/self-mute');
+      }
+      expect(reqs[0]?.request.body).toEqual({ muted: true });
+      reqs[0]?.flush(null);
+    });
+    expect(facade.isStageFull()).toBe(true);
+    expect(facade.muted()).toBe(true);
+    expect(setMicrophoneSpy).not.toHaveBeenCalledWith(true);
+    expect(toastSpy.show).toHaveBeenCalledWith('Joined the stage.');
+    http.verify();
+  });
+
+  it('invites and cancels listener stage invites and notifies moderators on decline or expiration', async () => {
+    const identity = TestBed.inject(IdentityStore);
+    identity.setProfile({
+      id: 'host',
+      username: 'host',
+      displayName: 'Host',
+      bio: null,
+      avatarUrl: null,
+      countryCode: null,
+      nativeLanguage: 'en',
+      nativeLanguages: ['en'],
+      learningLanguages: [],
+      createdAt: '2026-01-01T00:00:00Z',
+    });
+    const facade = TestBed.inject(RoomFacade);
+    const http = TestBed.inject(HttpTestingController);
+
+    facade.enterRoom('room-1');
+    http.expectOne('/api/v1/voice-rooms/room-1/participants/join').flush({
+      ...session,
+      snapshot: {
+        ...session.snapshot,
+        audienceCount: 2,
+        audience: {
+          audiencePreview: [
+            { userId: 'u-1', displayName: 'Amina' },
+            { userId: 'u-2', displayName: 'Kenji' },
+          ],
+          nextCursor: null,
+          hasMoreAudience: false,
+        },
+        handRaiseQueue: ['u-1'],
+        pendingInvites: ['u-2'],
+      },
+    });
+    await vi.waitFor(() => expect(facade.listeners().length).toBe(2));
+    expect(facade.listeners().find((l) => l.id === 'u-2')?.invited).toBe(true);
+    expect(facade.listeners().find((l) => l.id === 'u-1')?.invited).toBe(false);
+
+    // Host invites u-1 from raised-hands queue (does not move immediately to stage)
+    facade.approveRequest('room-1', 'u-1');
+    http.expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/stage/invite/u-1' }).flush(null);
+    expect(facade.listeners().find((l) => l.id === 'u-1')?.invited).toBe(true);
+    expect(facade.pendingRequests()[0]?.invited).toBe(true);
+    expect(facade.speakers().map((s) => s.id)).toEqual(['host']);
+    expect(toastSpy.show).toHaveBeenCalledWith('Invited Amina to stage.');
+
+    // Cancel u-2's invite
+    facade.cancelStageInvite('room-1', 'u-2');
+    http
+      .expectOne({ method: 'DELETE', url: '/api/v1/voice-rooms/room-1/stage/invite/u-2' })
+      .flush(null);
+    expect(facade.listeners().find((l) => l.id === 'u-2')?.invited).toBe(false);
+
+    // Listener u-1 declines via realtime event
+    liveKitListener?.onRoomEvent({
+      type: 'STAGE_INVITE_DECLINED',
+      targetUserId: 'u-1',
+      stage: { speakers: ['host'], handRaiseQueue: ['u-1'] },
+      timestamp: '2026-01-01T00:00:05Z',
+    });
+    TestBed.tick();
+    expect(facade.listeners().find((l) => l.id === 'u-1')?.invited).toBe(false);
+    expect(toastSpy.show).toHaveBeenCalledWith('Amina declined the stage invitation.');
+
+    // Another invite expires via realtime event
+    liveKitListener?.onRoomEvent({
+      type: 'STAGE_INVITED',
+      targetUserId: 'u-2',
+      stage: { speakers: ['host'], handRaiseQueue: ['u-1'], pendingInvites: ['u-2'] },
+      timestamp: '2026-01-01T00:00:06Z',
+    });
+    expect(facade.listeners().find((l) => l.id === 'u-2')?.invited).toBe(true);
+
+    liveKitListener?.onRoomEvent({
+      type: 'STAGE_INVITE_EXPIRED',
+      targetUserId: 'u-2',
+      stage: { speakers: ['host'], handRaiseQueue: ['u-1'] },
+      timestamp: '2026-01-01T00:01:06Z',
+    });
+    TestBed.tick();
+    expect(facade.listeners().find((l) => l.id === 'u-2')?.invited).toBe(false);
+    expect(toastSpy.show).toHaveBeenCalledWith('Stage invitation to Kenji expired.');
+    http.verify();
+  });
+
+  it('prompts invited listener to accept muted by default or decline, and dismisses stale invite on stage-full error', async () => {
+    window.sessionStorage.clear();
+    const identity = TestBed.inject(IdentityStore);
+    identity.setProfile({
+      id: 'listener-1',
+      username: 'amina',
+      displayName: 'Amina',
+      bio: null,
+      avatarUrl: null,
+      countryCode: null,
+      nativeLanguage: 'en',
+      nativeLanguages: ['en'],
+      learningLanguages: [],
+      createdAt: '2026-01-01T00:00:00Z',
+    });
+    const facade = TestBed.inject(RoomFacade);
+    const http = TestBed.inject(HttpTestingController);
+
+    facade.enterRoom('room-1');
+    http.expectOne('/api/v1/voice-rooms/room-1/participants/join').flush({
+      ...session,
+      role: 'LISTENER' as const,
+      canPublishAudio: false,
+      snapshot: {
+        ...session.snapshot,
+        audienceCount: 1,
+        audience: {
+          audiencePreview: [{ userId: 'listener-1', displayName: 'Amina' }],
+          nextCursor: null,
+          hasMoreAudience: false,
+        },
+        pendingInvites: [],
+      },
+    });
+    await vi.waitFor(() => expect(facade.roomId()).toBe('room-1'));
+    expect(facade.hasPendingStageInvite()).toBe(false);
+
+    // Moderator invites current user
+    liveKitListener?.onRoomEvent({
+      type: 'STAGE_INVITED',
+      targetUserId: 'listener-1',
+      stage: { speakers: ['host'], handRaiseQueue: [], pendingInvites: ['listener-1'] },
+      timestamp: '2026-01-01T00:00:05Z',
+    });
+    expect(facade.hasPendingStageInvite()).toBe(true);
+
+    // Decline clears pending state
+    facade.declineStageInvite('room-1');
+    http
+      .expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/stage/invite/decline' })
+      .flush(null);
+    expect(facade.hasPendingStageInvite()).toBe(false);
+    expect(toastSpy.show).toHaveBeenCalledWith('Stage invitation declined.');
+
+    // Invited again, then accept hits 409 stage-full race condition -> clears invite & shows error
+    liveKitListener?.onRoomEvent({
+      type: 'STAGE_INVITED',
+      targetUserId: 'listener-1',
+      stage: { speakers: ['host'], handRaiseQueue: [], pendingInvites: ['listener-1'] },
+      timestamp: '2026-01-01T00:00:10Z',
+    });
+    expect(facade.hasPendingStageInvite()).toBe(true);
+
+    facade.acceptStageInvite('room-1');
+    http
+      .expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/stage/invite/accept' })
+      .flush(
+        {
+          type: 'urn:jtalk:live-communication:problem:stage-full',
+          detail: 'All 6 stage seats are taken',
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await vi.waitFor(() => expect(facade.hasPendingStageInvite()).toBe(false));
+
+    // Invited again and accepted -> joins stage with mic muted by default
+    liveKitListener?.onRoomEvent({
+      type: 'STAGE_INVITED',
+      targetUserId: 'listener-1',
+      stage: { speakers: ['host'], handRaiseQueue: [], pendingInvites: ['listener-1'] },
+      timestamp: '2026-01-01T00:00:15Z',
+    });
+    facade.acceptStageInvite('room-1');
+    http
+      .expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/stage/invite/accept' })
+      .flush({
+        ...session,
+        role: 'SPEAKER' as const,
+        canPublishAudio: true,
+        isSelfMuted: false,
+        room: {
+          ...room,
+          speakers: ['host', 'listener-1'],
+        },
+      });
+    await vi.waitFor(() => {
+      const reqs = http.match({
+        method: 'PUT',
+        url: '/api/v1/voice-rooms/room-1/stage/self-mute',
+      });
+      if (reqs.length === 0) {
+        throw new Error('Waiting for PUT /stage/self-mute');
+      }
+      expect(reqs[0]?.request.body).toEqual({ muted: true });
+      reqs[0]?.flush(null);
+    });
+    expect(facade.hasPendingStageInvite()).toBe(false);
+    expect(facade.speakers().map((s) => s.id)).toContain('listener-1');
+    expect(facade.muted()).toBe(true);
+    expect(setMicrophoneSpy).not.toHaveBeenCalledWith(true);
+    expect(toastSpy.show).toHaveBeenCalledWith('Joined stage muted.');
+    http.verify();
+  });
 });
+

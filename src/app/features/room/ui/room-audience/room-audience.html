@@ -30,6 +30,7 @@
             role="listitem"
             class="listener-tile"
             [class.is-hand-raised]="listener.handRaised"
+            [class.is-invited]="listener.invited"
             [attr.data-listener-id]="listener.id"
             [attr.data-name]="listener.name"
             [attr.aria-label]="listenerAriaLabel(listener)"
@@ -56,7 +57,15 @@
                   {{ listener.initial }}
                 }
               </span>
-              @if (listener.handRaised) {
+              @if (listener.invited) {
+                <span
+                  class="listener-badge listener-badge-invited"
+                  aria-hidden="true"
+                  title="Stage invite pending"
+                >
+                  <mat-icon>mail</mat-icon>
+                </span>
+              } @else if (listener.handRaised) {
                 <span
                   class="listener-badge listener-badge-hand"
                   aria-hidden="true"
@@ -82,24 +91,36 @@
 
     <mat-menu #listenerMenu="matMenu" class="jtalk-menu" xPosition="before">
       <ng-template matMenuContent let-listener="listener">
-        @if (isHost() && listener.handRaised) {
-          <button
-            mat-menu-item
-            type="button"
-            (click)="listenerAction.emit({ action: 'approve', listener })"
-          >
-            <mat-icon>check_circle</mat-icon>
-            <span>Approve speaker request</span>
-          </button>
-        } @else if (isHost()) {
-          <button
-            mat-menu-item
-            type="button"
-            (click)="listenerAction.emit({ action: 'stage', listener })"
-          >
-            <mat-icon>mic</mat-icon>
-            <span>Promote to stage</span>
-          </button>
+        @if (effectiveCanModerate()) {
+          @if (listener.invited) {
+            <button
+              mat-menu-item
+              type="button"
+              (click)="listenerAction.emit({ action: 'cancel-invite', listener })"
+            >
+              <mat-icon>cancel_schedule_send</mat-icon>
+              <span>Cancel stage invite</span>
+            </button>
+          } @else if (!isStageFull()) {
+            <button
+              mat-menu-item
+              type="button"
+              (click)="listenerAction.emit({ action: 'invite', listener })"
+            >
+              <mat-icon>mic</mat-icon>
+              <span>Invite to stage</span>
+            </button>
+          }
+          @if (listener.handRaised) {
+            <button
+              mat-menu-item
+              type="button"
+              (click)="listenerAction.emit({ action: 'dismiss-hand', listener })"
+            >
+              <mat-icon>do_not_touch</mat-icon>
+              <span>Lower raised hand</span>
+            </button>
+          }
         }
 
         <button
@@ -111,6 +132,17 @@
           <span>View profile</span>
         </button>
 
+        @if (canModerateTarget(listener)) {
+          <button
+            mat-menu-item
+            type="button"
+            (click)="listenerAction.emit({ action: 'mute-chat', listener })"
+          >
+            <mat-icon>{{ chatMutedUsers().has(listener.id) ? 'chat' : 'speaker_notes_off' }}</mat-icon>
+            <span>{{ chatMutedUsers().has(listener.id) ? 'Unmute in chat' : 'Mute in chat' }}</span>
+          </button>
+        }
+
         @if (isHost()) {
           <button
             mat-menu-item
@@ -121,7 +153,9 @@
             <span>Transfer host</span>
             <span class="ca-chip-inline">Host</span>
           </button>
+        }
 
+        @if (canModerateTarget(listener)) {
           <button
             mat-menu-item
             class="menu-item-danger"
