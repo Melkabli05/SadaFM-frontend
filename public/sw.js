@@ -48,12 +48,14 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never intercept API calls, SSE streams, auth callbacks, or Vite dev-server modules.
+  // Never intercept API calls, SSE streams, auth callbacks, crawler files, or Vite dev-server modules.
   if (
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/@') ||
     url.pathname.startsWith('/node_modules/') ||
     url.searchParams.has('v') ||
+    url.pathname === '/robots.txt' ||
+    url.pathname === '/sitemap.xml' ||
     url.pathname === '/main.js' ||
     url.pathname === '/polyfills.js' ||
     url.pathname === '/styles.css'

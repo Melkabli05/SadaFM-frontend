@@ -86,7 +86,7 @@
       yPosition="above"
       (closed)="clearActivePickerReaction()"
     >
-      <div class="emoji-menu-row" (keydown)="onEmojiRowKeydown($event)">
+      <div class="emoji-menu-row" tabindex="-1" (keydown)="onEmojiRowKeydown($event)">
         @for (item of reactionEmojis; track item.code) {
           <button
             mat-menu-item

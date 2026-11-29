@@ -1,4 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
+import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -12,6 +13,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 import { AppStore } from '../../core/store/app.store';
+import { ensureFlagIconsStylesheet } from '../../core/utils/flag-icons-loader';
 import { RoomsStore } from '../../features/rooms/store/rooms.store';
 import type { AppView } from '../models/layout.model';
 import { AudioRecoveryBanner } from '../ui/audio-recovery-banner/audio-recovery-banner';
@@ -35,6 +37,7 @@ import { Sidebar } from '../ui/sidebar/sidebar';
 export class MainLayout {
   readonly app = inject(AppStore);
   readonly roomsStore = inject(RoomsStore);
+  private readonly document = inject(DOCUMENT);
   private readonly breakpointObserver = inject(BreakpointObserver);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -53,7 +56,10 @@ export class MainLayout {
   });
 
   constructor() {
-    afterNextRender(() => this.roomsStore.ensureLoaded());
+    afterNextRender(() => {
+      ensureFlagIconsStylesheet(this.document);
+      this.roomsStore.ensureLoaded();
+    });
     effect(() => {
       if (this.app.needsOnboarding() && this.activeView() !== 'profile') {
         void this.router.navigate(['/profile']);

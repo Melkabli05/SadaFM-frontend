@@ -1,5 +1,5 @@
 import { inject, Service } from '@angular/core';
-import { Title } from '@angular/platform-browser';
+import { Meta, Title } from '@angular/platform-browser';
 import { RouterStateSnapshot, TitleStrategy } from '@angular/router';
 
 export const APP_BRAND_NAME = 'Jtalk';
@@ -27,12 +27,16 @@ export function formatDocumentTitle(pageTitle: string | undefined | null): strin
 @Service()
 export class AppTitleStrategy extends TitleStrategy {
   private readonly title = inject(Title);
+  private readonly meta = inject(Meta);
 
   override updateTitle(routerState: RouterStateSnapshot): void {
     this.setPageTitle(this.buildTitle(routerState));
   }
 
   setPageTitle(pageTitle: string | undefined | null): void {
-    this.title.setTitle(formatDocumentTitle(pageTitle));
+    const formatted = formatDocumentTitle(pageTitle);
+    this.title.setTitle(formatted);
+    this.meta.updateTag({ property: 'og:title', content: formatted });
+    this.meta.updateTag({ name: 'twitter:title', content: formatted });
   }
 }

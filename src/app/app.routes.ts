@@ -33,6 +33,15 @@ export const routes: Routes = [
   },
   {
     path: '**',
-    redirectTo: '',
+    title: 'Page not found',
+    data: {
+      seo: {
+        description: 'The requested page could not be found on Jtalk.',
+        robots: 'noindex, nofollow',
+        includeCanonical: false,
+      },
+    },
+    loadComponent: () =>
+      import('./features/not-found/not-found-page').then((m) => m.NotFoundPage),
   },
 ];

@@ -1,8 +1,20 @@
-import { computed, DestroyRef, inject, Service, signal } from '@angular/core';
-import { AppStore } from '../../../core/store/app.store';
-import { languageLabelFor } from '../../../core/utils/language-codes';
+import { isPlatformBrowser } from '@angular/common';
+import {
+  computed,
+  DestroyRef,
+  effect,
+  EnvironmentInjector,
+  inject,
+  PLATFORM_ID,
+  Service,
+  signal,
+  untracked,
+} from '@angular/core';
+import { IdentityStore } from '../../../core/auth/identity';
+import { ThemeService } from '../../../core/services/theme';
+import type { AppStore } from '../../../core/store/app.store';
 import type { VoiceRoomDto } from '../../../shared/models/voice-room.model';
-import { RoomsStore } from '../../rooms/store/rooms.store';
+import type { RoomsStore } from '../../rooms/store/rooms.store';
 
 export interface HomeGreeting {
   readonly text: string;
@@ -20,24 +32,38 @@ const HOME_GREETINGS: readonly [HomeGreeting, ...HomeGreeting[]] = [
 ];
 
 /**
- * Home feature store: manages the landing greeting cycle, live room preview strip,
- * and exposes global auth/theme/active-room state via {@link AppStore}.
+ * Home feature store: manages the landing greeting cycle and defers importing
+ * authenticated AppStore / RoomsStore (and LiveKit / MatDialog / countries-list bundles)
+ * unless signed in.
  */
 @Service({ autoProvided: false })
 export class HomeStore {
-  private readonly app = inject(AppStore);
-  private readonly roomsStore = inject(RoomsStore);
+  private readonly platformId = inject(PLATFORM_ID);
+  private readonly envInjector = inject(EnvironmentInjector);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly identity = inject(IdentityStore);
+  private readonly theme = inject(ThemeService);
+
+  private readonly loadedAppStore = signal<AppStore | null>(null);
+  private readonly loadedRoomsStore = signal<RoomsStore | null>(null);
+  private readonly loadedLanguageLabelFor = signal<((code: string) => string) | null>(null);
+  private authenticatedLoadPromise: Promise<void> | null = null;
+  private deferredLoadTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly greetings = HOME_GREETINGS;
   readonly greetingIndex = signal(1);
   readonly selectedRoomIndex = signal(0);
   readonly autoCyclePaused = signal(false);
 
-  readonly isAuthenticated = this.app.isAuthenticated;
-  readonly isAuthLoading = this.app.isAuthLoading;
-  readonly isDark = this.app.isDark;
-  readonly activeRoomId = this.app.activeRoomId;
-  readonly rooms = this.roomsStore.rooms;
+  readonly isAuthenticated = this.identity.isAuthenticated;
+  readonly isAuthLoading = this.identity.isLoading;
+  readonly isDark = this.theme.isDark;
+  readonly activeRoomId = computed<string | null>(
+    () => this.loadedAppStore()?.activeRoomId() ?? null,
+  );
+  readonly rooms = computed<readonly VoiceRoomDto[]>(
+    () => this.loadedRoomsStore()?.rooms() ?? [],
+  );
 
   readonly activeGreeting = computed(
     () => this.greetings[this.greetingIndex()] ?? this.greetings[0],
@@ -45,7 +71,7 @@ export class HomeStore {
 
   readonly liveSummary = computed(() => {
     if (!this.isAuthenticated()) return 'Drop-in voice rooms';
-    const count = this.roomsStore.liveCount();
+    const count = this.loadedRoomsStore()?.liveCount() ?? 0;
     if (count <= 0) return 'Start the first room';
     return count === 1 ? '1 open now' : `${count} open now`;
   });
@@ -60,7 +86,9 @@ export class HomeStore {
   readonly selectedRoomMeta = computed(() => {
     const room = this.selectedRoom();
     if (!room) return '';
-    return `${languageLabelFor(room.targetLanguage)} · ${room.speakers.length} speaking · ${room.participantCount} participant${room.participantCount === 1 ? '' : 's'} · ${room.maxStageSeats} seats`;
+    const labelFor = this.loadedLanguageLabelFor();
+    const langLabel = labelFor ? labelFor(room.targetLanguage) : room.targetLanguage;
+    return `${langLabel} · ${room.speakers.length} speaking · ${room.participantCount} participant${room.participantCount === 1 ? '' : 's'} · ${room.maxStageSeats} seats`;
   });
 
   readonly activeCounterLabel = computed(() => {
@@ -69,6 +97,17 @@ export class HomeStore {
     const current = (this.selectedRoomIndex() % total) + 1;
     return `${String(current).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
   });
+
+  constructor() {
+    effect(() => {
+      if (isPlatformBrowser(this.platformId) && this.identity.isAuthenticated()) {
+        untracked(() => this.scheduleAuthenticatedStoresLoad());
+      } else {
+        untracked(() => this.cancelScheduledLoad());
+      }
+    });
+    this.destroyRef.onDestroy(() => this.cancelScheduledLoad());
+  }
 
   cycleGreeting(): void {
     this.greetingIndex.update((i) => (i + 1) % this.greetings.length);
@@ -89,10 +128,57 @@ export class HomeStore {
   }
 
   toggleTheme(): void {
-    this.app.toggleTheme();
+    this.theme.toggle();
   }
 
   openStartRoom(destroyRef: DestroyRef): void {
-    this.app.openStartRoom(destroyRef);
+    if (!isPlatformBrowser(this.platformId)) return;
+    void this.ensureAuthenticatedStoresLoaded().then(() => {
+      if (destroyRef.destroyed || this.destroyRef.destroyed) return;
+      this.loadedAppStore()?.openStartRoom(destroyRef);
+    });
+  }
+
+  private scheduleAuthenticatedStoresLoad(): void {
+    if (
+      this.loadedAppStore() ||
+      this.authenticatedLoadPromise ||
+      this.deferredLoadTimer !== null ||
+      this.destroyRef.destroyed
+    ) {
+      return;
+    }
+    this.deferredLoadTimer = setTimeout(() => {
+      this.deferredLoadTimer = null;
+      if (!this.destroyRef.destroyed && this.identity.isAuthenticated()) {
+        void this.ensureAuthenticatedStoresLoaded();
+      }
+    }, 250);
+  }
+
+  private cancelScheduledLoad(): void {
+    if (this.deferredLoadTimer !== null) {
+      clearTimeout(this.deferredLoadTimer);
+      this.deferredLoadTimer = null;
+    }
+  }
+
+  private ensureAuthenticatedStoresLoaded(): Promise<void> {
+    if (this.loadedAppStore() && this.loadedRoomsStore()) {
+      return Promise.resolve();
+    }
+    if (!this.authenticatedLoadPromise) {
+      this.authenticatedLoadPromise = Promise.all([
+        import('../../../core/store/app.store'),
+        import('../../rooms/store/rooms.store'),
+        import('../../../core/utils/language-codes'),
+      ]).then(([appMod, roomsMod, langMod]) => {
+        if (this.destroyRef.destroyed) return;
+        this.loadedAppStore.set(this.envInjector.get(appMod.AppStore));
+        this.loadedRoomsStore.set(this.envInjector.get(roomsMod.RoomsStore));
+        this.loadedLanguageLabelFor.set(langMod.languageLabelFor);
+      });
+    }
+    return this.authenticatedLoadPromise;
   }
 }

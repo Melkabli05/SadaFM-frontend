@@ -7,7 +7,11 @@
       [src]="p.avatarUrl"
       [alt]="p.displayName"
       referrerpolicy="no-referrer"
+      role="button"
+      tabindex="0"
       (click)="openProfile.emit(p)"
+      (keydown.enter)="openProfile.emit(p)"
+      (keydown.space)="$event.preventDefault(); openProfile.emit(p)"
     />
   } @else {
     <span

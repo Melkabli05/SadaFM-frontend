@@ -10,7 +10,27 @@
       "destination": "https://live-communication-service.onrender.com/api/:path*"
     },
     {
-      "source": "/:path((?!api(?:/|$)).*)",
+      "source": "/rooms",
+      "destination": "/index.csr.html"
+    },
+    {
+      "source": "/room",
+      "destination": "/index.csr.html"
+    },
+    {
+      "source": "/room/:path*",
+      "destination": "/index.csr.html"
+    },
+    {
+      "source": "/people",
+      "destination": "/index.csr.html"
+    },
+    {
+      "source": "/profile",
+      "destination": "/index.csr.html"
+    },
+    {
+      "source": "/profile/:path*",
       "destination": "/index.csr.html"
     }
   ],
@@ -33,7 +53,42 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "public, max-age=0, must-revalidate"
+          "value": "private, no-store"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/(rooms|room|people|profile)(/.*)?",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/(robots\\.txt|sitemap\\.xml)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        }
+      ]
+    },
+    {
+      "source": "/og-image.png",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
         }
       ]
     },

@@ -159,6 +159,8 @@ app.use(
       } else if (filePath.endsWith('manifest.webmanifest')) {
         res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
         res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+      } else if (filePath.endsWith('robots.txt') || filePath.endsWith('sitemap.xml')) {
+        res.setHeader('Cache-Control', 'public, max-age=3600');
       }
     },
   }),

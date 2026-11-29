@@ -2,9 +2,12 @@ import { PathKind, required, SchemaPath, SchemaPathRules, validate } from '@angu
 
 // ASCII/C1 control characters (preserving \n and \t when allowNewlines is enabled),
 // invisible/zero-width/bidi-override characters, and blank Unicode filler characters.
+// eslint-disable-next-line no-control-regex
 const CONTROL_CHARS_WITHOUT_NEWLINE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g;
+// eslint-disable-next-line no-control-regex
 const ALL_CONTROL_CHARS = /[\u0000-\u001F\u007F-\u009F]/g;
 const INVISIBLE_AND_BLANK_CHARS =
+  // eslint-disable-next-line no-misleading-character-class
   /[\u00AD\u034F\u061C\u115F\u1160\u180E\u200B\u200E-\u200F\u202A-\u202E\u2060-\u206F\u2800\u3164\uFEFF\uFFA0]/g;
 const JOINERS_ONLY = /[\u200C\u200D]/g;
 

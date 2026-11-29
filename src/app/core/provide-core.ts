@@ -1,5 +1,5 @@
 import { httpErrorInterceptor } from './http/http-error.interceptor';
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import {
   EnvironmentProviders,
   inject,
@@ -14,7 +14,7 @@ import { MAT_SNACK_BAR_DEFAULT_OPTIONS } from '@angular/material/snack-bar';
 import {
   provideClientHydration,
   withEventReplay,
-  withNoIncrementalHydration,
+  withIncrementalHydration,
 } from '@angular/platform-browser';
 import {
   provideRouter,
@@ -26,16 +26,19 @@ import {
 import { roomFeedTransport } from './http/room-feed-transport';
 import { authBearerInterceptor } from './auth/auth-bearer.interceptor';
 import { AppTitleStrategy } from './routing/app-title-strategy';
+import { SeoService } from './seo/seo';
 
 export function provideCore(routes: Routes): EnvironmentProviders {
   return makeEnvironmentProviders([
     provideBrowserGlobalErrorListeners(),
     provideHttpClient(
+      withFetch(),
       withInterceptors([httpErrorInterceptor, authBearerInterceptor, roomFeedTransport]),
     ),
-    provideClientHydration(withEventReplay(), withNoIncrementalHydration()),
+    provideClientHydration(withEventReplay(), withIncrementalHydration()),
     provideAppInitializer(() => {
       inject(MatIconRegistry).setDefaultFontSetClass('material-icons-round');
+      inject(SeoService).init();
     }),
     {
       provide: MAT_FORM_FIELD_DEFAULT_OPTIONS,

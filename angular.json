@@ -30,7 +30,12 @@
             ],
             "styles": [
               "src/styles/tailwind.css",
-              "src/styles/main.scss"
+              "src/styles/main.scss",
+              {
+                "input": "src/styles/flag-icons.scss",
+                "bundleName": "flag-icons",
+                "inject": false
+              }
             ],
             "server": "src/main.server.ts",
             "outputMode": "server",

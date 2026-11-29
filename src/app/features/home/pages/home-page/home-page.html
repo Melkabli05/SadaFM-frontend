@@ -186,7 +186,7 @@
       <button
         type="button"
         class="home-greeting-btn"
-        aria-label="Cycle welcome greeting"
+        [attr.aria-label]="greeting.text + ' — cycle welcome greeting'"
         (click)="cycleGreeting()"
       >
         <span class="home-greeting-viewport">

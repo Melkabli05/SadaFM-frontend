@@ -617,7 +617,7 @@
     (closed)="clearActivePickerReaction()"
   >
     <ng-template matMenuContent let-msg="msg">
-      <div class="emoji-menu-row" (keydown)="onEmojiRowKeydown($event)">
+      <div class="emoji-menu-row" tabindex="-1" (keydown)="onEmojiRowKeydown($event)">
         @for (opt of reactionEmojis; track opt.code) {
           <button
             mat-menu-item
@@ -652,6 +652,7 @@
   <mat-menu #gifPickerMenu="matMenu" class="jtalk-gif-menu" yPosition="above">
     <div
       class="gif-picker"
+      tabindex="-1"
       (click)="$event.stopPropagation()"
       (keydown)="onGifPickerKeydown($event)"
     >

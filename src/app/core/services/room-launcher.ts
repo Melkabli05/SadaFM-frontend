@@ -1,9 +1,11 @@
+import { DOCUMENT } from '@angular/common';
 import { DestroyRef, inject, Service } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { IdentityStore } from '../auth/identity';
 import { errorMessage } from '../http/http-error.interceptor';
+import { ensureFlagIconsStylesheet } from '../utils/flag-icons-loader';
 import { LANGUAGE_CATALOG } from '../utils/language-codes';
 import { LAST_ROOM_PREFS_STORAGE_KEY } from '../../shared/constants/storage-keys.constants';
 import { CreateVoiceRoomPayload } from '../../shared/models/voice-room.model';
@@ -45,6 +47,7 @@ function normalizeCatalogCode(code: string | null | undefined): string | null {
 
 @Service()
 export class RoomLauncher {
+  private readonly document = inject(DOCUMENT);
   private readonly dialog = inject(MatDialog);
   private readonly identity = inject(IdentityStore);
   private readonly roomsApi = inject(RoomsApi);
@@ -67,6 +70,7 @@ export class RoomLauncher {
       return;
     }
 
+    ensureFlagIconsStylesheet(this.document);
     const dialogId = 'start-room';
     const defaults = this.resolveDefaults();
     void import('../../layout/ui/start-room-dialog/start-room-dialog').then(
