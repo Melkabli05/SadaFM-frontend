@@ -6,9 +6,13 @@ import type {
   KrispFilterController,
   LiveKitConnectionHandle,
   LiveKitListener,
+  LiveKitParticipantKind,
   LiveKitParticipantPresence,
 } from '../models/livekit.model';
-import { parseLiveKitParticipantAttributes } from '../utils/room-presence.utils';
+import {
+  isHumanParticipantKind,
+  parseLiveKitParticipantAttributes,
+} from '../utils/room-presence.utils';
 import { attachKrispNoiseIsolation } from './livekit-noise-filter';
 
 export const ROOM_EVENT_TYPES = new Set<string>([
@@ -82,7 +86,7 @@ export async function defaultLiveKitConnector(
   },
   listener: LiveKitListener,
 ): Promise<LiveKitConnectionHandle> {
-  const { ConnectionQuality, DisconnectReason, Room, RoomEvent, Track } =
+  const { ConnectionQuality, ConnectionState, DisconnectReason, ParticipantKind, Room, RoomEvent, Track } =
     await import('livekit-client');
 
   const room = new Room({
@@ -150,10 +154,33 @@ export async function defaultLiveKitConnector(
     }
   };
 
+  const mapKind = (
+    kind: (typeof ParticipantKind)[keyof typeof ParticipantKind] | undefined,
+  ): LiveKitParticipantKind => {
+    if (kind === undefined || kind === ParticipantKind.STANDARD) return 'standard';
+    switch (kind) {
+      case ParticipantKind.AGENT:
+        return 'agent';
+      case ParticipantKind.EGRESS:
+        return 'egress';
+      case ParticipantKind.SIP:
+        return 'sip';
+      case ParticipantKind.INGRESS:
+        return 'ingress';
+      default:
+        return 'other';
+    }
+  };
+
+  const isHumanParticipant = (participant: Participant): boolean =>
+    isHumanParticipantKind(mapKind(participant.kind));
+
   const reportMicState = (publication: TrackPublication, participant: Participant): void => {
+    const identity = participant.identity?.trim();
+    if (!identity || !isHumanParticipant(participant)) return;
     if (publication.source === Track.Source.Microphone) {
       listener.onMicrophoneMuted(
-        participant.identity,
+        identity,
         publication.isMuted,
         participant === room.localParticipant,
       );
@@ -164,6 +191,7 @@ export async function defaultLiveKitConnector(
     const primarySids: string[] = [];
     const secondarySids: string[] = [];
     for (const participant of room.remoteParticipants.values()) {
+      if (!isHumanParticipant(participant) || !participant.identity?.trim()) continue;
       for (const pub of participant.audioTrackPublications.values()) {
         if (!pub.trackSid) continue;
         if (lastActiveSpeakerIds.has(participant.identity) || primarySids.length < 2) {
@@ -194,9 +222,11 @@ export async function defaultLiveKitConnector(
   };
 
   const syncParticipantMicState = (participant: Participant): void => {
+    const identity = participant.identity?.trim();
+    if (!identity || !isHumanParticipant(participant)) return;
     const micPub = participant.getTrackPublication(Track.Source.Microphone);
     listener.onMicrophoneMuted(
-      participant.identity,
+      identity,
       micPub ? micPub.isMuted : true,
       participant === room.localParticipant,
     );
@@ -204,44 +234,68 @@ export async function defaultLiveKitConnector(
 
   const toPresence = (participant: Participant): LiveKitParticipantPresence =>
     parseLiveKitParticipantAttributes({
-      identity: participant.identity,
+      identity: participant.identity?.trim() ?? '',
       name: participant.name,
       attributes: participant.attributes,
       metadata: participant.metadata,
       isLocal: participant === room.localParticipant,
+      kind: mapKind(participant.kind),
+      connectionQuality: mapQuality(participant.connectionQuality),
     });
 
   const emitParticipantsSnapshot = (): void => {
-    const participants: LiveKitParticipantPresence[] = [
-      toPresence(room.localParticipant),
-      ...Array.from(room.remoteParticipants.values(), toPresence),
-    ];
-    listener.onParticipantsSnapshot?.(participants);
+    const byIdentity = new Map<string, LiveKitParticipantPresence>();
+    if (room.state === ConnectionState.Connected) {
+      const localIdentity = room.localParticipant.identity?.trim();
+      if (localIdentity) {
+        byIdentity.set(localIdentity, toPresence(room.localParticipant));
+      }
+    }
+    for (const participant of room.remoteParticipants.values()) {
+      const identity = participant.identity?.trim();
+      if (!identity) continue;
+      byIdentity.set(identity, toPresence(participant));
+    }
+    listener.onParticipantsSnapshot?.(Array.from(byIdentity.values()));
   };
 
   room
+    .on(RoomEvent.ConnectionStateChanged, (state) => {
+      if (state === ConnectionState.Connected) {
+        emitParticipantsSnapshot();
+        syncParticipantMicState(room.localParticipant);
+      }
+    })
     .on(RoomEvent.ParticipantConnected, (participant) => {
+      const identity = participant.identity?.trim();
+      if (!identity) return;
       syncParticipantMicState(participant);
       listener.onParticipantConnected?.(toPresence(participant));
     })
     .on(RoomEvent.ParticipantDisconnected, (participant) => {
-      listener.onParticipantDisconnected?.(participant.identity);
+      const identity = participant.identity?.trim();
+      if (!identity) return;
+      listener.onParticipantDisconnected?.(identity);
     })
     .on(RoomEvent.ParticipantAttributesChanged, (_changedAttributes, participant) => {
+      if (!participant.identity?.trim()) return;
       listener.onParticipantUpdated?.(toPresence(participant));
     })
     .on(RoomEvent.ParticipantMetadataChanged, (_metadata, participant) => {
+      if (!participant.identity?.trim()) return;
       listener.onParticipantUpdated?.(toPresence(participant));
     })
     .on(RoomEvent.ParticipantNameChanged, (_name, participant) => {
+      if (!participant.identity?.trim()) return;
       listener.onParticipantUpdated?.(toPresence(participant));
     })
     .on(RoomEvent.TrackPublished, (publication, participant) => {
       reportMicState(publication, participant);
     })
     .on(RoomEvent.TrackUnpublished, (publication, participant) => {
-      if (publication.source === Track.Source.Microphone) {
-        listener.onMicrophoneMuted(participant.identity, true, false);
+      const identity = participant.identity?.trim();
+      if (identity && isHumanParticipant(participant) && publication.source === Track.Source.Microphone) {
+        listener.onMicrophoneMuted(identity, true, false);
       }
     })
     .on(RoomEvent.LocalTrackUnpublished, (publication, participant) => {
@@ -281,7 +335,9 @@ export async function defaultLiveKitConnector(
       }
     })
     .on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
-      const ids = speakers.map((p) => p.identity);
+      const ids = speakers
+        .filter((p) => isHumanParticipant(p) && Boolean(p.identity?.trim()))
+        .map((p) => p.identity.trim());
       lastActiveSpeakerIds = new Set(ids);
       listener.onActiveSpeakers(ids);
     })
@@ -359,14 +415,22 @@ export async function defaultLiveKitConnector(
       }
     })
     .on(RoomEvent.ConnectionQualityChanged, (quality, participant) => {
+      const mappedQuality = mapQuality(quality);
+      const identity = participant.identity?.trim();
+      if (identity && isHumanParticipant(participant)) {
+        listener.onParticipantConnectionQuality?.(identity, mappedQuality);
+      }
       if (participant === room.localParticipant) {
-        listener.onConnectionQuality(mapQuality(quality), collectRemoteAudioSids());
+        listener.onConnectionQuality(mappedQuality, collectRemoteAudioSids());
       }
     })
     .on(RoomEvent.SignalReconnecting, () => listener.onLinkStatus('reconnecting'))
     .on(RoomEvent.Reconnecting, () => listener.onLinkStatus('reconnecting'))
     .on(RoomEvent.Reconnected, () => {
       emitParticipantsSnapshot();
+      if (room.state === ConnectionState.Connected) {
+        syncParticipantMicState(room.localParticipant);
+      }
       for (const participant of room.remoteParticipants.values()) {
         syncParticipantMicState(participant);
       }

@@ -1,5 +1,7 @@
 import type {
+  AudioQualityLevel,
   LiveKitParticipantAuthority,
+  LiveKitParticipantKind,
   LiveKitParticipantPosition,
   LiveKitParticipantPresence,
 } from '../models/livekit.model';
@@ -11,6 +13,8 @@ export interface RawLiveKitParticipantInput {
   readonly attributes?: Readonly<Record<string, string>> | null;
   readonly metadata?: string | null;
   readonly isLocal: boolean;
+  readonly kind?: LiveKitParticipantKind;
+  readonly connectionQuality?: AudioQualityLevel;
 }
 
 export interface PartitionParticipantsInput {
@@ -18,6 +22,7 @@ export interface PartitionParticipantsInput {
   readonly fallbackStageSpeakers: readonly string[];
   readonly fallbackAudienceIds: readonly string[];
   readonly graceLeaseExpiresAt: ReadonlyMap<string, number>;
+  readonly lostConnectionIds?: ReadonlySet<string>;
   readonly handRaiseQueue: readonly string[];
   readonly hostId: string | null | undefined;
   readonly nowMs: number;
@@ -28,14 +33,25 @@ export interface PartitionParticipantsResult {
   readonly stageIds: readonly string[];
   readonly reconnectingIds: ReadonlySet<string>;
   readonly audienceIds: readonly string[];
+  readonly agentIds: readonly string[];
   readonly effectiveHostId: string | null;
   readonly attributeModeratorIds: ReadonlySet<string>;
   readonly effectiveHandRaiseQueue: readonly string[];
 }
 
+export interface PartitionedParticipantMaps {
+  readonly humans: ReadonlyMap<string, LiveKitParticipantPresence>;
+  readonly agents: ReadonlyMap<string, LiveKitParticipantPresence>;
+  readonly lostIds: ReadonlySet<string>;
+}
+
 export const GRACE_LEASE_BUFFER_MS = 2000;
 export const DEFAULT_SPEAKER_LEASE_MS = 30_000;
 export const DEFAULT_HOST_LEASE_MS = 120_000;
+
+export function isHumanParticipantKind(kind: LiveKitParticipantKind | undefined): boolean {
+  return kind === undefined || kind === 'standard';
+}
 
 function parseAuthority(value: unknown): LiveKitParticipantAuthority | undefined {
   return value === 'HOST' || value === 'MODERATOR' || value === 'MEMBER' ? value : undefined;
@@ -96,16 +112,53 @@ export function parseLiveKitParticipantAttributes(
     parseSeatJoinedAt(attrs['seatJoinedAt']) ?? parseSeatJoinedAt(meta?.['seatJoinedAt']);
 
   return {
-    identity: input.identity,
+    identity: input.identity.trim(),
     name,
     attributes: attrs,
     isLocal: input.isLocal,
+    ...(input.kind ? { kind: input.kind } : {}),
+    ...(input.connectionQuality ? { connectionQuality: input.connectionQuality } : {}),
     ...(authority ? { authority } : {}),
     ...(position ? { position } : {}),
     displayName,
     avatarUrl,
     seatJoinedAt,
   };
+}
+
+export function buildConnectedParticipantMaps(
+  participants: readonly LiveKitParticipantPresence[],
+  includeLocalParticipant = true,
+): PartitionedParticipantMaps {
+  const humans = new Map<string, LiveKitParticipantPresence>();
+  const agents = new Map<string, LiveKitParticipantPresence>();
+  const lostIds = new Set<string>();
+
+  for (const participant of participants) {
+    const identity = participant.identity.trim();
+    if (!identity) continue;
+    if (participant.isLocal && !includeLocalParticipant) continue;
+
+    const normalized: LiveKitParticipantPresence =
+      identity === participant.identity ? participant : { ...participant, identity };
+
+    if (normalized.kind === 'agent') {
+      agents.set(identity, normalized);
+      continue;
+    }
+    if (!isHumanParticipantKind(normalized.kind)) {
+      continue;
+    }
+
+    humans.set(identity, normalized);
+    if (normalized.connectionQuality === 'lost') {
+      lostIds.add(identity);
+    } else {
+      lostIds.delete(identity);
+    }
+  }
+
+  return { humans, agents, lostIds };
 }
 
 export function computeGraceLeaseExpiryMs(
@@ -147,21 +200,48 @@ export function partitionRoomParticipants(
     fallbackStageSpeakers,
     fallbackAudienceIds,
     graceLeaseExpiresAt,
+    lostConnectionIds,
     handRaiseQueue,
     hostId,
     nowMs,
   } = input;
 
   const activeLeases = new Set<string>();
-  for (const [userId, expiresAtMs] of graceLeaseExpiresAt) {
+  for (const [rawUserId, expiresAtMs] of graceLeaseExpiresAt) {
+    const userId = rawUserId.trim();
     if (userId && expiresAtMs > nowMs) {
       activeLeases.add(userId);
     }
   }
 
-  if (connectedParticipants.size === 0) {
-    const stageSet = new Set(fallbackStageSpeakers);
-    const stageIds = [...fallbackStageSpeakers];
+  const dedupedHumans = new Map<string, LiveKitParticipantPresence>();
+  const agentIdSet = new Set<string>();
+  for (const participant of connectedParticipants.values()) {
+    const identity = participant.identity.trim();
+    if (!identity) continue;
+    if (participant.kind === 'agent') {
+      agentIdSet.add(identity);
+      continue;
+    }
+    if (!isHumanParticipantKind(participant.kind)) {
+      continue;
+    }
+    dedupedHumans.set(
+      identity,
+      identity === participant.identity ? participant : { ...participant, identity },
+    );
+  }
+
+  if (dedupedHumans.size === 0) {
+    const stageSet = new Set<string>();
+    const stageIds: string[] = [];
+    for (const rawId of fallbackStageSpeakers) {
+      const uid = rawId.trim();
+      if (uid && !stageSet.has(uid)) {
+        stageSet.add(uid);
+        stageIds.push(uid);
+      }
+    }
     for (const userId of activeLeases) {
       if (!stageSet.has(userId)) {
         stageSet.add(userId);
@@ -169,19 +249,25 @@ export function partitionRoomParticipants(
       }
     }
     const reconnectingIds = new Set<string>(activeLeases);
-    const audienceIds = orderListenersByRaisedHand(
-      fallbackAudienceIds,
-      handRaiseQueue,
-      stageSet,
-    );
+    const cleanedAudience: string[] = [];
+    const seenAudience = new Set<string>();
+    for (const rawId of fallbackAudienceIds) {
+      const uid = rawId.trim();
+      if (uid && !stageSet.has(uid) && !seenAudience.has(uid)) {
+        seenAudience.add(uid);
+        cleanedAudience.push(uid);
+      }
+    }
+    const audienceIds = orderListenersByRaisedHand(cleanedAudience, handRaiseQueue, stageSet);
     return {
       usingLiveKitPresence: false,
       stageIds,
       reconnectingIds,
       audienceIds,
+      agentIds: [...agentIdSet],
       effectiveHostId: hostId ?? null,
       attributeModeratorIds: new Set(),
-      effectiveHandRaiseQueue: handRaiseQueue.filter((uid) => !stageSet.has(uid)),
+      effectiveHandRaiseQueue: handRaiseQueue.filter((uid) => Boolean(uid.trim()) && !stageSet.has(uid)),
     };
   }
 
@@ -190,9 +276,16 @@ export function partitionRoomParticipants(
   const queuedFromAttributes = new Set<string>();
   const connectedStage: LiveKitParticipantPresence[] = [];
   const rawAudienceIds: string[] = [];
+  const reconnectingIds = new Set<string>();
 
-  for (const participant of connectedParticipants.values()) {
-    if (!participant.identity) continue;
+  for (const participant of dedupedHumans.values()) {
+    if (
+      participant.connectionQuality === 'lost' ||
+      lostConnectionIds?.has(participant.identity)
+    ) {
+      reconnectingIds.add(participant.identity);
+    }
+
     if (participant.authority === 'HOST') {
       hostFromAttributes = participant.identity;
     } else if (participant.authority === 'MODERATOR') {
@@ -231,7 +324,6 @@ export function partitionRoomParticipants(
 
   const stageIds = connectedStage.map((p) => p.identity);
   const stageSet = new Set(stageIds);
-  const reconnectingIds = new Set<string>();
 
   for (const userId of activeLeases) {
     reconnectingIds.add(userId);
@@ -246,7 +338,8 @@ export function partitionRoomParticipants(
   const effectiveHandRaiseQueue: string[] = [];
   const seenQueued = new Set<string>();
 
-  for (const uid of handRaiseQueue) {
+  for (const rawUid of handRaiseQueue) {
+    const uid = rawUid.trim();
     if (uid && !stageSet.has(uid) && nonStageAudienceSet.has(uid) && !seenQueued.has(uid)) {
       seenQueued.add(uid);
       effectiveHandRaiseQueue.push(uid);
@@ -270,6 +363,7 @@ export function partitionRoomParticipants(
     stageIds,
     reconnectingIds,
     audienceIds,
+    agentIds: [...agentIdSet],
     effectiveHostId,
     attributeModeratorIds,
     effectiveHandRaiseQueue,

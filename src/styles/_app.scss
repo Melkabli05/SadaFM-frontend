@@ -2356,8 +2356,9 @@ app-room-card {
   border-color: var(--host-ring);
 }
 
-.speaker-tile.is-muted .speaker-avatar {
-  opacity: 0.78;
+.speaker-tile.is-muted .speaker-avatar,
+.speaker-tile.is-reconnecting .speaker-avatar {
+  opacity: 0.72;
 }
 
 .speaker-avatar-open {
@@ -2463,6 +2464,11 @@ app-room-card {
   color: var(--mat-sys-on-error);
 }
 
+.speaker-badge-mic.is-reconnecting {
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+}
+
 .speaker-badge-wave {
   bottom: -1px;
   right: -2px;
@@ -2541,6 +2547,11 @@ app-room-card {
 
 .speaker-role-tag.is-host {
   color: var(--positive-ink);
+}
+
+.speaker-tile.is-reconnecting .speaker-role-tag {
+  display: inline;
+  color: var(--mat-sys-tertiary);
 }
 
 .stage-reactions-layer {
@@ -2909,9 +2920,18 @@ app-room-card {
   color: var(--on-positive);
 }
 
+.listener-tile.is-reconnecting .listener-avatar {
+  opacity: 0.65;
+}
+
 .listener-badge-muted {
   background: var(--mat-sys-error-container);
   color: var(--mat-sys-on-error-container);
+}
+
+.listener-badge-reconnecting {
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
 }
 
 .listener-presence-dot {

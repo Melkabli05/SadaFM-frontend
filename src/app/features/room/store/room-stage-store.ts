@@ -41,6 +41,7 @@ import {
   DEFAULT_HOST_LEASE_MS,
   DEFAULT_SPEAKER_LEASE_MS,
   GRACE_LEASE_BUFFER_MS,
+  isHumanParticipantKind,
   partitionRoomParticipants,
 } from '../utils/room-presence.utils';
 import {
@@ -105,6 +106,7 @@ export class RoomStageStore {
       fallbackStageSpeakers: this.stageState().speakers,
       fallbackAudienceIds: this.audienceIdsState(),
       graceLeaseExpiresAt: this.graceLeaseExpiresAtState(),
+      lostConnectionIds: this.audio.lostParticipantIds(),
       handRaiseQueue: this.stageState().handRaiseQueue,
       hostId: this.room()?.hostId ?? null,
       nowMs: Date.now(),
@@ -320,8 +322,10 @@ export class RoomStageStore {
   readonly listeners = computed<readonly RoomListener[]>(() => {
     const partition = this.partitionState();
     const states = this.stageRequestByUser();
+    const reconnectingIds = partition.reconnectingIds;
     return partition.audienceIds.map((userId) => ({
       ...this.resolveParticipantCard(userId, 'Listener'),
+      reconnecting: reconnectingIds.has(userId),
       stageRequest: states.get(userId) ?? { kind: 'none' },
     }));
   });
@@ -1895,22 +1899,23 @@ export class RoomStageStore {
   private handleLiveKitParticipantsSnapshot(
     participants: readonly LiveKitParticipantPresence[],
   ): void {
-    this.syncLiveKitProfilesToDirectory(participants);
+    const humans = participants.filter(
+      (p) => Boolean(p.identity.trim()) && isHumanParticipantKind(p.kind),
+    );
+    this.syncLiveKitProfilesToDirectory(humans);
     const currentHostId = this.room()?.hostId ?? null;
-    for (const participant of participants) {
-      if (participant.identity) {
-        this.clearGraceLease(participant.identity);
-        if (currentHostId && participant.identity === currentHostId) {
-          this.clearHostGraceLeaseTimer();
-          this.hostReconnectingState.set(false);
-        }
-        this.syncLiveKitParticipantMetadata(participant);
+    for (const participant of humans) {
+      this.clearGraceLease(participant.identity);
+      if (currentHostId && participant.identity === currentHostId) {
+        this.clearHostGraceLeaseTimer();
+        this.hostReconnectingState.set(false);
       }
+      this.syncLiveKitParticipantMetadata(participant);
     }
   }
 
   private handleLiveKitParticipantConnected(participant: LiveKitParticipantPresence): void {
-    if (!participant.identity) return;
+    if (!participant.identity.trim() || !isHumanParticipantKind(participant.kind)) return;
     this.clearGraceLease(participant.identity);
     if (participant.identity === this.hostId()) {
       this.clearHostGraceLeaseTimer();
@@ -1921,7 +1926,7 @@ export class RoomStageStore {
   }
 
   private handleLiveKitParticipantUpdated(participant: LiveKitParticipantPresence): void {
-    if (!participant.identity) return;
+    if (!participant.identity.trim() || !isHumanParticipantKind(participant.kind)) return;
     this.syncLiveKitProfilesToDirectory([participant]);
     this.syncLiveKitParticipantMetadata(participant);
   }

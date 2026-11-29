@@ -375,6 +375,73 @@ describe('LiveKitAudioEngine', () => {
 
     await engine.disconnect();
     expect(engine.connectedParticipants().size).toBe(0);
+    expect(engine.agentParticipants().size).toBe(0);
+    expect(engine.lostParticipantIds().size).toBe(0);
+  });
+
+  it('skips empty identities, tracks ConnectionQuality.Lost per participant, and routes AGENT/EGRESS/SIP out of human roster', async () => {
+    const { engine, getListener } = setupMockConnector();
+    await engine.connect(session);
+
+    getListener().onParticipantsSnapshot?.([
+      {
+        identity: '',
+        name: 'PreConnectLocal',
+        attributes: {},
+        isLocal: true,
+        kind: 'standard',
+      },
+      {
+        identity: 'u-host',
+        name: 'Host',
+        attributes: { authority: 'HOST', position: 'ON_STAGE' },
+        isLocal: true,
+        kind: 'standard',
+      },
+      {
+        identity: 'egress-1',
+        name: 'Recorder',
+        attributes: {},
+        isLocal: false,
+        kind: 'egress',
+      },
+      {
+        identity: 'sip-1',
+        name: 'Phone',
+        attributes: {},
+        isLocal: false,
+        kind: 'sip',
+      },
+      {
+        identity: 'agent-tutor',
+        name: 'AI Tutor',
+        attributes: {},
+        isLocal: false,
+        kind: 'agent',
+      },
+    ]);
+
+    expect(Array.from(engine.connectedParticipants().keys())).toEqual(['u-host']);
+    expect(Array.from(engine.agentParticipants().keys())).toEqual(['agent-tutor']);
+
+    getListener().onParticipantConnectionQuality?.('u-host', 'lost');
+    expect(engine.lostParticipantIds().has('u-host')).toBe(true);
+
+    getListener().onParticipantConnectionQuality?.('u-host', 'good');
+    expect(engine.lostParticipantIds().has('u-host')).toBe(false);
+
+    // Non-human egress connecting later stays out of human roster
+    getListener().onParticipantConnected?.({
+      identity: 'egress-2',
+      name: 'Backup Egress',
+      attributes: {},
+      isLocal: false,
+      kind: 'egress',
+    });
+    expect(engine.connectedParticipants().has('egress-2')).toBe(false);
+
+    getListener().onParticipantDisconnected?.('agent-tutor');
+    expect(engine.agentParticipants().has('agent-tutor')).toBe(false);
   });
 });
 

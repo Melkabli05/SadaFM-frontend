@@ -638,4 +638,107 @@ describe('RoomStageStore LiveKit SFU single-source-of-truth presence', () => {
       vi.useRealTimers();
     }
   });
+
+  it('shows ConnectionQuality.Lost as reconnecting before ICE timeout and excludes EGRESS/AGENT/SIP participants', async () => {
+    const { store, listener } = await setupWithLiveKit('host-1');
+
+    listener.onParticipantsSnapshot?.([
+      {
+        identity: 'host-1',
+        name: 'Host',
+        attributes: { authority: 'HOST', position: 'ON_STAGE', displayName: 'Host', seatJoinedAt: '1000' },
+        isLocal: true,
+        kind: 'standard',
+        authority: 'HOST',
+        position: 'ON_STAGE',
+        displayName: 'Host',
+        seatJoinedAt: 1000,
+      },
+      {
+        identity: 'sp-mobile',
+        name: 'Mobile Speaker',
+        attributes: { authority: 'MEMBER', position: 'ON_STAGE', displayName: 'Mobile Speaker', seatJoinedAt: '2000' },
+        isLocal: false,
+        kind: 'standard',
+        authority: 'MEMBER',
+        position: 'ON_STAGE',
+        displayName: 'Mobile Speaker',
+        seatJoinedAt: 2000,
+      },
+      {
+        identity: 'l-mobile',
+        name: 'Mobile Listener',
+        attributes: { authority: 'MEMBER', position: 'AUDIENCE', displayName: 'Mobile Listener' },
+        isLocal: false,
+        kind: 'standard',
+        authority: 'MEMBER',
+        position: 'AUDIENCE',
+        displayName: 'Mobile Listener',
+      },
+      {
+        identity: 'egress-rec',
+        name: 'Recorder',
+        attributes: {},
+        isLocal: false,
+        kind: 'egress',
+      },
+      {
+        identity: 'agent-tutor',
+        name: 'Tutor',
+        attributes: {},
+        isLocal: false,
+        kind: 'agent',
+      },
+      {
+        identity: 'sip-caller',
+        name: 'SIP',
+        attributes: {},
+        isLocal: false,
+        kind: 'sip',
+      },
+    ]);
+
+    expect(store.speakers().map((s) => s.id)).toEqual(['host-1', 'sp-mobile']);
+    expect(store.listeners().map((l) => l.id)).toEqual(['l-mobile']);
+
+    // Mobile OS suspends UDP socket -> ConnectionQuality.Lost fires well before 15s ICE timeout
+    listener.onParticipantConnectionQuality?.('sp-mobile', 'lost');
+    listener.onParticipantConnectionQuality?.('l-mobile', 'lost');
+
+    expect(store.speakers().find((s) => s.id === 'sp-mobile')?.reconnecting).toBe(true);
+    expect(store.listeners().find((l) => l.id === 'l-mobile')?.reconnecting).toBe(true);
+
+    // Quality recovers -> reconnecting clears immediately
+    listener.onParticipantConnectionQuality?.('sp-mobile', 'good');
+    expect(store.speakers().find((s) => s.id === 'sp-mobile')?.reconnecting).toBe(false);
+
+    // Full reconnect snapshot rebuilds cleanly and clears stale lost state
+    listener.onParticipantsSnapshot?.([
+      {
+        identity: 'host-1',
+        name: 'Host',
+        attributes: { authority: 'HOST', position: 'ON_STAGE', displayName: 'Host', seatJoinedAt: '1000' },
+        isLocal: true,
+        kind: 'standard',
+        connectionQuality: 'excellent',
+        authority: 'HOST',
+        position: 'ON_STAGE',
+        displayName: 'Host',
+        seatJoinedAt: 1000,
+      },
+      {
+        identity: 'l-mobile',
+        name: 'Mobile Listener',
+        attributes: { authority: 'MEMBER', position: 'AUDIENCE', displayName: 'Mobile Listener' },
+        isLocal: false,
+        kind: 'standard',
+        connectionQuality: 'good',
+        authority: 'MEMBER',
+        position: 'AUDIENCE',
+        displayName: 'Mobile Listener',
+      },
+    ]);
+    expect(store.speakers().map((s) => s.id)).toEqual(['host-1']);
+    expect(store.listeners().find((l) => l.id === 'l-mobile')?.reconnecting).toBe(false);
+  });
 });

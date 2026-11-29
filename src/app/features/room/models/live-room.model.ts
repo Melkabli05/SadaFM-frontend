@@ -94,6 +94,7 @@ export interface RoomListener {
   name: string;
   initial: string;
   chipClass: string;
+  reconnecting?: boolean;
   readonly stageRequest: StageRequestState;
 }
 

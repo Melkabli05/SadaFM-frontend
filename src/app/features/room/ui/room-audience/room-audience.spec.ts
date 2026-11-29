@@ -227,4 +227,25 @@ describe('RoomAudience', () => {
     expect(tile?.querySelector('.listener-avatar img')).toBeNull();
     expect(tile?.querySelector('.listener-avatar')?.textContent?.trim()).toBe('G');
   });
+
+  it('renders reconnecting indicator badge and aria-label when listener connection quality is lost', () => {
+    const fixture = TestBed.createComponent(RoomAudience);
+    fixture.componentRef.setInput('listeners', [
+      {
+        id: 'l-unstable',
+        name: 'Kenji',
+        initial: 'K',
+        chipClass: 'avatar-chip-blue',
+        reconnecting: true,
+        stageRequest: { kind: 'none' },
+      },
+    ]);
+    fixture.componentRef.setInput('listenerLabel', '1 listener');
+    fixture.detectChanges();
+
+    const tile = fixture.nativeElement.querySelector('.listener-tile') as HTMLButtonElement | null;
+    expect(tile?.classList.contains('is-reconnecting')).toBe(true);
+    expect(tile?.querySelector('.listener-badge-reconnecting')).not.toBeNull();
+    expect(tile?.getAttribute('aria-label')).toContain('reconnecting');
+  });
 });

@@ -31,6 +31,7 @@
             class="listener-tile"
             [class.is-hand-raised]="hasRaisedHand(listener)"
             [class.is-invited]="hasPendingInvite(listener)"
+            [class.is-reconnecting]="listener.reconnecting"
             [attr.data-listener-id]="listener.id"
             [attr.data-name]="listener.name"
             [attr.aria-label]="listenerAriaLabel(listener)"
@@ -57,7 +58,15 @@
                   {{ listener.initial }}
                 }
               </span>
-              @if (isHostListener(listener)) {
+              @if (listener.reconnecting) {
+                <span
+                  class="listener-badge listener-badge-reconnecting"
+                  aria-hidden="true"
+                  title="Reconnecting"
+                >
+                  <mat-icon>sync</mat-icon>
+                </span>
+              } @else if (isHostListener(listener)) {
                 <span class="listener-badge listener-badge-invited" aria-hidden="true" title="Host">
                   <mat-icon>star</mat-icon>
                 </span>

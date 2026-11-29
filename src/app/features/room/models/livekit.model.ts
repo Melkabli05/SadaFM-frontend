@@ -51,11 +51,15 @@ export type LiveKitParticipantAuthority = 'HOST' | 'MODERATOR' | 'MEMBER';
 
 export type LiveKitParticipantPosition = 'ON_STAGE' | 'AUDIENCE' | 'QUEUED';
 
+export type LiveKitParticipantKind = 'standard' | 'ingress' | 'egress' | 'sip' | 'agent' | 'other';
+
 export interface LiveKitParticipantPresence {
   readonly identity: string;
   readonly name: string;
   readonly attributes: Readonly<Record<string, string>>;
   readonly isLocal: boolean;
+  readonly kind?: LiveKitParticipantKind;
+  readonly connectionQuality?: AudioQualityLevel;
   readonly authority?: LiveKitParticipantAuthority;
   readonly position?: LiveKitParticipantPosition;
   readonly displayName?: string | null;
@@ -79,6 +83,7 @@ export interface LiveKitRoomEventHandlers {
   readonly onParticipantConnected?: (participant: LiveKitParticipantPresence) => void;
   readonly onParticipantDisconnected?: (identity: string) => void;
   readonly onParticipantUpdated?: (participant: LiveKitParticipantPresence) => void;
+  readonly onParticipantConnectionQuality?: (identity: string, quality: AudioQualityLevel) => void;
 }
 
 export interface LiveKitListener {
@@ -107,6 +112,7 @@ export interface LiveKitListener {
   readonly onParticipantConnected?: (participant: LiveKitParticipantPresence) => void;
   readonly onParticipantDisconnected?: (identity: string) => void;
   readonly onParticipantUpdated?: (participant: LiveKitParticipantPresence) => void;
+  readonly onParticipantConnectionQuality?: (identity: string, quality: AudioQualityLevel) => void;
 }
 
 export interface LiveKitConnectionHandle {

@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { LiveKitParticipantPresence } from '../models/livekit.model';
 import {
+  buildConnectedParticipantMaps,
   computeGraceLeaseExpiryMs,
   parseLiveKitParticipantAttributes,
   partitionRoomParticipants,
@@ -63,6 +64,42 @@ describe('parseLiveKitParticipantAttributes', () => {
     assert.equal(parsed.displayName, 'Kenji');
     assert.equal(parsed.avatarUrl, 'https://cdn.example.com/k.png');
     assert.equal(parsed.seatJoinedAt, null);
+  });
+});
+
+describe('buildConnectedParticipantMaps', () => {
+  it('skips empty identities, skips pre-connected localParticipant, deduplicates keys, and separates agents from egress/sip', () => {
+    const preConnect = buildConnectedParticipantMaps(
+      [
+        participant({ identity: '', isLocal: true, displayName: 'LocalBeforeConnect' }),
+        participant({ identity: '   ', isLocal: false, displayName: 'Blank' }),
+        participant({ identity: 'u-1', isLocal: false, displayName: 'OldName', kind: 'standard' }),
+        participant({ identity: 'u-1', isLocal: false, displayName: 'LatestName', kind: 'standard' }),
+        participant({ identity: 'egress-1', isLocal: false, kind: 'egress' }),
+        participant({ identity: 'sip-1', isLocal: false, kind: 'sip' }),
+        participant({ identity: 'agent-1', isLocal: false, kind: 'agent', displayName: 'AI Tutor' }),
+      ],
+      false,
+    );
+
+    assert.deepEqual([...preConnect.humans.keys()], ['u-1']);
+    assert.equal(preConnect.humans.get('u-1')?.displayName, 'LatestName');
+    assert.deepEqual([...preConnect.agents.keys()], ['agent-1']);
+
+    const whenConnected = buildConnectedParticipantMaps(
+      [
+        participant({
+          identity: 'local-1',
+          isLocal: true,
+          kind: 'standard',
+          connectionQuality: 'lost',
+        }),
+        participant({ identity: 'u-1', isLocal: false, kind: 'standard' }),
+      ],
+      true,
+    );
+    assert.deepEqual([...whenConnected.humans.keys()], ['local-1', 'u-1']);
+    assert.deepEqual([...whenConnected.lostIds], ['local-1']);
   });
 });
 
@@ -182,6 +219,68 @@ describe('partitionRoomParticipants', () => {
 
     const pruned = pruneExpiredGraceLeases(leases, expiresAtMs);
     assert.equal(pruned.size, 0);
+  });
+
+  it('marks ConnectionQuality.Lost participants as reconnecting and excludes egress/agent/sip from human buckets', () => {
+    const connected = new Map<string, LiveKitParticipantPresence>([
+      [
+        'u-host',
+        participant({
+          identity: 'u-host',
+          authority: 'HOST',
+          position: 'ON_STAGE',
+          seatJoinedAt: 1000,
+          kind: 'standard',
+          connectionQuality: 'lost',
+        }),
+      ],
+      [
+        'u-listener',
+        participant({
+          identity: 'u-listener',
+          position: 'AUDIENCE',
+          kind: 'standard',
+        }),
+      ],
+      [
+        'egress-recorder',
+        participant({
+          identity: 'egress-recorder',
+          kind: 'egress',
+        }),
+      ],
+      [
+        'ai-tutor',
+        participant({
+          identity: 'ai-tutor',
+          kind: 'agent',
+        }),
+      ],
+      [
+        'sip-bridge',
+        participant({
+          identity: 'sip-bridge',
+          kind: 'sip',
+        }),
+      ],
+    ]);
+
+    const result = partitionRoomParticipants({
+      connectedParticipants: connected,
+      fallbackStageSpeakers: [],
+      fallbackAudienceIds: [],
+      graceLeaseExpiresAt: new Map(),
+      lostConnectionIds: new Set(['u-listener']),
+      handRaiseQueue: [],
+      hostId: 'u-host',
+      nowMs: 10_000,
+    });
+
+    assert.deepEqual(result.stageIds, ['u-host']);
+    assert.deepEqual(result.audienceIds, ['u-listener']);
+    assert.deepEqual(result.agentIds, ['ai-tutor']);
+    assert.equal(result.reconnectingIds.has('u-host'), true);
+    assert.equal(result.reconnectingIds.has('u-listener'), true);
   });
 
   it('falls back to snapshot speakers and audience when LiveKit is not connected yet', () => {

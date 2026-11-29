@@ -84,9 +84,10 @@ export class RoomAudience {
   }
 
   listenerAriaLabel(listener: RoomListener): string {
+    const suffix = listener.reconnecting ? ', reconnecting' : '';
     if (this.isHostListener(listener)) {
-      return `${listener.name}, Host in audience. Open listener actions`;
+      return `${listener.name}, Host in audience${suffix}. Open listener actions`;
     }
-    return `${listener.name}, ${describeListenerStageState(listener.stageRequest)}. Open listener actions`;
+    return `${listener.name}, ${describeListenerStageState(listener.stageRequest)}${suffix}. Open listener actions`;
   }
 }

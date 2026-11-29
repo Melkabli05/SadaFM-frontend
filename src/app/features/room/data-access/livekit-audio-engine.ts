@@ -24,6 +24,10 @@ import type {
   NoiseIsolationMode,
 } from '../models/livekit.model';
 import { LIVEKIT_CONNECTOR } from '../tokens/livekit-connector.token';
+import {
+  buildConnectedParticipantMaps,
+  isHumanParticipantKind,
+} from '../utils/room-presence.utils';
 import { VoiceRoomApi } from './voice-room-api';
 
 function isBoolean(value: unknown): value is boolean {
@@ -79,6 +83,10 @@ export class LiveKitAudioEngine {
   private readonly connectedParticipantsState = signal<
     ReadonlyMap<string, LiveKitParticipantPresence>
   >(new Map());
+  private readonly agentParticipantsState = signal<
+    ReadonlyMap<string, LiveKitParticipantPresence>
+  >(new Map());
+  private readonly lostParticipantIdsState = signal<ReadonlySet<string>>(new Set());
 
   readonly status = this.statusState.asReadonly();
   readonly canPublish = this.canPublishState.asReadonly();
@@ -96,6 +104,8 @@ export class LiveKitAudioEngine {
   readonly noiseIsolationEnabled = this.noiseIsolationEnabledState.asReadonly();
   readonly noiseIsolationMode = this.noiseIsolationModeState.asReadonly();
   readonly connectedParticipants = this.connectedParticipantsState.asReadonly();
+  readonly agentParticipants = this.agentParticipantsState.asReadonly();
+  readonly lostParticipantIds = this.lostParticipantIdsState.asReadonly();
   readonly audioInputDevices = computed<readonly AudioDeviceOption[]>(() =>
     this.audioDevicesResource.hasValue() ? this.audioDevicesResource.value() : [],
   );
@@ -444,6 +454,8 @@ export class LiveKitAudioEngine {
     this.speakingIdsState.set([]);
     this.mutedIdsState.set([]);
     this.connectedParticipantsState.set(new Map());
+    this.agentParticipantsState.set(new Map());
+    this.lostParticipantIdsState.set(new Set());
     this.canPublishState.set(false);
     this.connectionQualityState.set('unknown');
     this.lastNetworkModeChangeState.set(null);
@@ -558,27 +570,61 @@ export class LiveKitAudioEngine {
         for (const h of [...this.eventHandlers]) h.onDevicesChanged?.();
       }),
       onParticipantsSnapshot: guard((participants) => {
-        const next = new Map<string, LiveKitParticipantPresence>();
-        for (const p of participants) {
-          if (p.identity) next.set(p.identity, p);
-        }
-        this.connectedParticipantsState.set(next);
-        for (const h of [...this.eventHandlers]) h.onParticipantsSnapshot?.(participants);
+        const { humans, agents, lostIds } = buildConnectedParticipantMaps(participants, true);
+        this.connectedParticipantsState.set(humans);
+        this.agentParticipantsState.set(agents);
+        this.lostParticipantIdsState.set(lostIds);
+        const humanList = Array.from(humans.values());
+        for (const h of [...this.eventHandlers]) h.onParticipantsSnapshot?.(humanList);
       }),
       onParticipantConnected: guard((participant) => {
-        if (!participant.identity) return;
+        const identity = participant.identity.trim();
+        if (!identity) return;
+        const normalized = identity === participant.identity ? participant : { ...participant, identity };
+        if (normalized.kind === 'agent') {
+          this.agentParticipantsState.update((prev) => {
+            const next = new Map(prev);
+            next.set(identity, normalized);
+            return next;
+          });
+          return;
+        }
+        if (!isHumanParticipantKind(normalized.kind)) return;
         this.connectedParticipantsState.update((prev) => {
           const next = new Map(prev);
-          next.set(participant.identity, participant);
+          next.set(identity, normalized);
           return next;
         });
-        for (const h of [...this.eventHandlers]) h.onParticipantConnected?.(participant);
+        this.lostParticipantIdsState.update((prev) => {
+          if (normalized.connectionQuality === 'lost') {
+            if (prev.has(identity)) return prev;
+            return new Set(prev).add(identity);
+          }
+          if (!prev.has(identity)) return prev;
+          const next = new Set(prev);
+          next.delete(identity);
+          return next;
+        });
+        for (const h of [...this.eventHandlers]) h.onParticipantConnected?.(normalized);
       }),
-      onParticipantDisconnected: guard((identity) => {
+      onParticipantDisconnected: guard((rawIdentity) => {
+        const identity = rawIdentity.trim();
         if (!identity) return;
         this.connectedParticipantsState.update((prev) => {
           if (!prev.has(identity)) return prev;
           const next = new Map(prev);
+          next.delete(identity);
+          return next;
+        });
+        this.agentParticipantsState.update((prev) => {
+          if (!prev.has(identity)) return prev;
+          const next = new Map(prev);
+          next.delete(identity);
+          return next;
+        });
+        this.lostParticipantIdsState.update((prev) => {
+          if (!prev.has(identity)) return prev;
+          const next = new Set(prev);
           next.delete(identity);
           return next;
         });
@@ -591,13 +637,51 @@ export class LiveKitAudioEngine {
         for (const h of [...this.eventHandlers]) h.onParticipantDisconnected?.(identity);
       }),
       onParticipantUpdated: guard((participant) => {
-        if (!participant.identity) return;
+        const identity = participant.identity.trim();
+        if (!identity) return;
+        const normalized = identity === participant.identity ? participant : { ...participant, identity };
+        if (normalized.kind === 'agent') {
+          this.agentParticipantsState.update((prev) => {
+            const next = new Map(prev);
+            next.set(identity, normalized);
+            return next;
+          });
+          return;
+        }
+        if (!isHumanParticipantKind(normalized.kind)) return;
         this.connectedParticipantsState.update((prev) => {
           const next = new Map(prev);
-          next.set(participant.identity, participant);
+          next.set(identity, normalized);
           return next;
         });
-        for (const h of [...this.eventHandlers]) h.onParticipantUpdated?.(participant);
+        if (normalized.connectionQuality !== undefined) {
+          this.lostParticipantIdsState.update((prev) => {
+            if (normalized.connectionQuality === 'lost') {
+              if (prev.has(identity)) return prev;
+              return new Set(prev).add(identity);
+            }
+            if (!prev.has(identity)) return prev;
+            const next = new Set(prev);
+            next.delete(identity);
+            return next;
+          });
+        }
+        for (const h of [...this.eventHandlers]) h.onParticipantUpdated?.(normalized);
+      }),
+      onParticipantConnectionQuality: guard((rawIdentity, quality) => {
+        const identity = rawIdentity.trim();
+        if (!identity) return;
+        this.lostParticipantIdsState.update((prev) => {
+          if (quality === 'lost') {
+            if (prev.has(identity)) return prev;
+            return new Set(prev).add(identity);
+          }
+          if (!prev.has(identity)) return prev;
+          const next = new Set(prev);
+          next.delete(identity);
+          return next;
+        });
+        for (const h of [...this.eventHandlers]) h.onParticipantConnectionQuality?.(identity, quality);
       }),
       onDisconnected: guard((terminalMessage?: string) => {
         this.activeConnection.set(null);
@@ -605,6 +689,8 @@ export class LiveKitAudioEngine {
         this.speakingIdsState.set([]);
         this.mutedIdsState.set([]);
         this.connectedParticipantsState.set(new Map());
+        this.agentParticipantsState.set(new Map());
+        this.lostParticipantIdsState.set(new Set());
         this.canPublishState.set(false);
         this.statusState.set('failed');
         if (terminalMessage) {
