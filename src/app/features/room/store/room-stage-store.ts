@@ -13,6 +13,7 @@ import {
   type RoomSessionDto,
   type RoomSnapshotDto,
   type StageDto,
+  type StageInviteInfoDto,
   type VoiceRoomDto,
 } from '../../../shared/models/voice-room.model';
 import { avatarChipClassFor } from '../../../shared/utils/avatar-chip.utils';
@@ -76,6 +77,9 @@ export class RoomStageStore {
   private readonly hostMutedIdsState = signal<ReadonlySet<string>>(new Set());
   private readonly pendingInviteIdsState = signal<ReadonlySet<string>>(new Set());
   private readonly inviteIdByUserState = signal<ReadonlyMap<string, string>>(new Map());
+  private readonly inviteDetailsByUserState = signal<ReadonlyMap<string, StageInviteInfoDto>>(
+    new Map(),
+  );
   private readonly pendingActionByUserState = signal<
     ReadonlyMap<string, StageRequestPendingAction>
   >(new Map());
@@ -158,12 +162,27 @@ export class RoomStageStore {
     if (state.kind !== 'invited' && state.kind !== 'handRaisedAndInvited') {
       return null;
     }
+    const myId = this.currentUserId();
+    const detail = myId ? this.inviteDetailsByUserState().get(myId) : undefined;
     const hostId = this.hostId();
-    const onlyHostCanInvite = this.moderatorIdsState().size === 0 && Boolean(hostId);
-    const inviterLabel = onlyHostCanInvite ? this.hostName() : 'A room host or moderator';
-    const inviterAvatarUrl = onlyHostCanInvite && hostId ? this.resolveAvatarUrl(hostId) : null;
+    const inviterId = detail?.inviterId || null;
+    let inviterLabel: string;
+    let inviterAvatarUrl: string | null;
+    let inviterChipClass: string;
+    if (inviterId) {
+      inviterLabel = this.resolveDisplayName(
+        inviterId,
+        inviterId === hostId ? 'Host' : 'Moderator',
+      );
+      inviterAvatarUrl = this.resolveAvatarUrl(inviterId);
+      inviterChipClass = avatarChipClassFor(inviterId);
+    } else {
+      const onlyHostCanInvite = this.moderatorIdsState().size === 0 && Boolean(hostId);
+      inviterLabel = onlyHostCanInvite ? this.hostName() : 'A room host or moderator';
+      inviterAvatarUrl = onlyHostCanInvite && hostId ? this.resolveAvatarUrl(hostId) : null;
+      inviterChipClass = hostId ? avatarChipClassFor(hostId) : 'avatar-chip-blue';
+    }
     const inviterInitial = (inviterLabel.trim()[0] ?? 'H').toUpperCase();
-    const inviterChipClass = hostId ? avatarChipClassFor(hostId) : 'avatar-chip-blue';
     const pending =
       state.pending === 'acceptingInvite' || state.pending === 'decliningInvite'
         ? state.pending
@@ -172,11 +191,13 @@ export class RoomStageStore {
       inviteId: state.inviteId,
       roomId,
       roomTitle: this.effectiveRoomTitle(),
+      ...(inviterId ? { inviterId } : {}),
       inviterLabel,
       inviterAvatarUrl,
       inviterInitial,
       inviterChipClass,
       hasRaisedHand: state.kind === 'handRaisedAndInvited',
+      ...(detail?.expiresAt ? { expiresAt: detail.expiresAt } : {}),
       ...(pending ? { pending } : {}),
       ...(state.error ? { error: state.error } : {}),
     };
@@ -353,6 +374,7 @@ export class RoomStageStore {
     this.hostMutedIdsState.set(session.isMutedByHost && myId ? new Set([myId]) : new Set());
     this.pendingInviteIdsState.set(new Set());
     this.inviteIdByUserState.set(new Map());
+    this.inviteDetailsByUserState.set(new Map());
     this.pendingActionByUserState.set(new Map());
     this.errorByUserState.set(new Map());
     this.acceptingInviteState.set(false);
@@ -397,6 +419,9 @@ export class RoomStageStore {
     const pendingInvites = (snapshot.pendingInvites ?? []).filter(
       (id) => !excludeFromRequests.has(id),
     );
+    const pendingInviteDetails = snapshot.pendingInviteDetails?.filter(
+      (d) => !excludeFromRequests.has(d.userId),
+    );
     this.reconnectingSpeakerIdsState.set(
       new Set(snapshot.speakers.filter((s) => s.isReconnecting).map((s) => s.userId)),
     );
@@ -411,17 +436,21 @@ export class RoomStageStore {
       }
       this.hostMutedIdsState.set(nextMuted);
     }
-    this.replacePendingInviteIds(pendingInvites);
+    this.replacePendingInviteIds(pendingInvites, pendingInviteDetails);
     this.stageState.set({
       speakers: speakerIds,
       handRaiseQueue: prunedQueue,
       ...(pendingInvites.length > 0 ? { pendingInvites } : {}),
+      ...(pendingInviteDetails && pendingInviteDetails.length > 0 ? { pendingInviteDetails } : {}),
     });
     this.roomState.update((room): VoiceRoomDto | null =>
       room ? { ...room, speakers: speakerIds, handRaiseCount: prunedQueue.length } : null,
     );
     this.applySnapshotAudience(snapshot);
-    this.resolveMissingUsers([...prunedQueue, ...pendingInvites]);
+    const inviterIds = (pendingInviteDetails ?? [])
+      .map((d) => d.inviterId)
+      .filter((uid): uid is string => Boolean(uid));
+    this.resolveMissingUsers([...prunedQueue, ...pendingInvites, ...inviterIds]);
   }
 
   applyResyncSnapshot(
@@ -464,6 +493,9 @@ export class RoomStageStore {
       const pendingInvites = (res.snapshot.pendingInvites ?? []).filter(
         (id) => !excludeFromRequests.has(id),
       );
+      const pendingInviteDetails = res.snapshot.pendingInviteDetails?.filter(
+        (d) => !excludeFromRequests.has(d.userId),
+      );
       this.reconnectingSpeakerIdsState.set(
         new Set(res.snapshot.speakers.filter((s) => s.isReconnecting).map((s) => s.userId)),
       );
@@ -472,16 +504,22 @@ export class RoomStageStore {
           new Set(res.snapshot.hostMuted.filter((id) => speakerSet.has(id))),
         );
       }
-      this.replacePendingInviteIds(pendingInvites);
+      this.replacePendingInviteIds(pendingInvites, pendingInviteDetails);
       this.stageState.set({
         speakers: speakerIds,
         handRaiseQueue: prunedQueue,
         ...(pendingInvites.length > 0 ? { pendingInvites } : {}),
+        ...(pendingInviteDetails && pendingInviteDetails.length > 0
+          ? { pendingInviteDetails }
+          : {}),
       });
       this.roomState.update((room): VoiceRoomDto | null =>
         room ? { ...room, speakers: speakerIds, handRaiseCount: prunedQueue.length } : null,
       );
-      this.resolveMissingUsers([...prunedQueue, ...pendingInvites]);
+      const inviterIds = (pendingInviteDetails ?? [])
+        .map((d) => d.inviterId)
+        .filter((uid): uid is string => Boolean(uid));
+      this.resolveMissingUsers([...prunedQueue, ...pendingInvites, ...inviterIds]);
     }
     if (this.audienceIds() === before.audience) {
       this.applySnapshotAudience(res.snapshot);
@@ -1372,6 +1410,7 @@ export class RoomStageStore {
     this.decliningInviteState.set(false);
     this.latestInviteNotificationState.set(null);
     this.inviteIdByUserState.set(new Map());
+    this.inviteDetailsByUserState.set(new Map());
     this.pendingActionByUserState.set(new Map());
     this.errorByUserState.set(new Map());
     this.reconnectingSpeakerIdsState.set(new Set());
@@ -1417,16 +1456,20 @@ export class RoomStageStore {
     const pendingInvites = (nextStage.pendingInvites ?? []).filter(
       (id) => !excludeFromRequests.has(id),
     );
+    const pendingInviteDetails = nextStage.pendingInviteDetails?.filter(
+      (d) => !excludeFromRequests.has(d.userId),
+    );
     const normalizedStage: StageDto = {
       ...nextStage,
       handRaiseQueue: prunedQueue,
       ...(pendingInvites.length > 0 ? { pendingInvites } : {}),
+      ...(pendingInviteDetails && pendingInviteDetails.length > 0 ? { pendingInviteDetails } : {}),
     };
     const demoted = prevSpeakers.filter((id) => !nextSpeakerSet.has(id));
     const promotedCount = nextStage.speakers.filter((id) => !prevSpeakerSet.has(id)).length;
 
     this.stageState.set(normalizedStage);
-    this.replacePendingInviteIds(pendingInvites);
+    this.replacePendingInviteIds(pendingInvites, pendingInviteDetails);
     if (wasMyInvitePending && myId && nextSpeakerSet.has(myId) && !this.acceptingInviteState()) {
       this.pushInviteNotification(
         'settled',
@@ -1475,10 +1518,14 @@ export class RoomStageStore {
           }
         : null,
     );
+    const inviterIds = (pendingInviteDetails ?? [])
+      .map((d) => d.inviterId)
+      .filter((uid): uid is string => Boolean(uid));
     this.resolveMissingUsers([
       ...normalizedStage.speakers,
       ...prunedQueue,
       ...pendingInvites,
+      ...inviterIds,
       ...demoted,
     ]);
   }
@@ -1498,21 +1545,43 @@ export class RoomStageStore {
     };
   }
 
-  private replacePendingInviteIds(userIds: readonly string[]): void {
+  private replacePendingInviteIds(
+    userIds: readonly string[],
+    details?: readonly StageInviteInfoDto[],
+  ): void {
     const nextSet = new Set(userIds);
     this.pendingInviteIdsState.set(nextSet);
+
+    const prevDetails = this.inviteDetailsByUserState();
+    const nextDetails = new Map<string, StageInviteInfoDto>();
+    if (details !== undefined) {
+      for (const item of details) {
+        if (nextSet.has(item.userId)) {
+          nextDetails.set(item.userId, item);
+        }
+      }
+    } else {
+      for (const uid of nextSet) {
+        const existingDetail = prevDetails.get(uid);
+        if (existingDetail) {
+          nextDetails.set(uid, existingDetail);
+        }
+      }
+    }
+    this.inviteDetailsByUserState.set(nextDetails);
+
     this.inviteIdByUserState.update((prev): ReadonlyMap<string, string> => {
       const roomKey = this.roomId() ?? 'room';
       let changed = prev.size !== nextSet.size;
       const next = new Map<string, string>();
       for (const uid of nextSet) {
+        const serverInviteId = nextDetails.get(uid)?.inviteId?.trim();
         const existing = prev.get(uid);
-        if (existing) {
-          next.set(uid, existing);
-        } else {
+        const resolved = serverInviteId || existing || `${roomKey}:${uid}:${++this.inviteIdSeq}`;
+        if (resolved !== existing) {
           changed = true;
-          next.set(uid, `${roomKey}:${uid}:${++this.inviteIdSeq}`);
         }
+        next.set(uid, resolved);
       }
       return changed ? next : prev;
     });

@@ -510,7 +510,7 @@ describe('RoomChatStore comment reactions', () => {
     expect(store.chat.latestNotification()?.kind).toBe('reply');
     expect(store.chat.latestNotification()?.summary).toContain('User B replied to your comment');
 
-    // Replying to r-1 flattens replyTo -> 'c-1' and encodes ID-backed wire mention tokens
+    // Replying to r-1 flattens replyTo -> 'c-1' and sends clean content + native structured mentions
     store.chat.setReplyTarget('User B', 'r-1');
     store.chat.sendMessage('@User B thanks!', undefined, undefined, [
       { userId: 'user-b', offset: 0, length: 7, username: null, displayName: 'User B' },
@@ -518,7 +518,7 @@ describe('RoomChatStore comment reactions', () => {
     const post = http.expectOne({ method: 'POST', url: `${base}/comments` });
     expect(post.request.body).toEqual({
       type: 'TEXT',
-      content: '<@user-b|User B> thanks!',
+      content: '@User B thanks!',
       replyTo: 'c-1',
       mentions: [{ userId: 'user-b', offset: 0, length: 7, username: null, displayName: 'User B' }],
     });
@@ -526,8 +526,9 @@ describe('RoomChatStore comment reactions', () => {
       id: 'r-2',
       type: 'TEXT',
       authorId: 'host',
-      content: '<@user-b|User B> thanks!',
+      content: '@User B thanks!',
       replyTo: 'c-1',
+      mentions: [{ userId: 'user-b', offset: 0, length: 7, username: null, displayName: 'User B' }],
       createdAt: '2026-01-01T00:00:06Z',
     });
 
@@ -545,7 +546,7 @@ describe('RoomChatStore comment reactions', () => {
         id: 'r-2',
         type: 'TEXT',
         authorId: 'host',
-        content: '<@host|Host> self mention',
+        content: '@Host self mention',
         replyTo: 'c-1',
         mentions: [{ userId: 'host', offset: 0, length: 5 }],
         createdAt: '2026-01-01T00:00:06Z',
@@ -553,14 +554,15 @@ describe('RoomChatStore comment reactions', () => {
     });
     expect(store.chat.latestNotification()?.id).toBe(beforeNotifId);
 
-    // Wire mention targeting a DIFFERENT user with the same display name ("Host") must NOT trigger self notification
+    // Native structured mention targeting a DIFFERENT user with the same display name ("Host") must NOT trigger self notification
     listener.onChatEvent({
       type: 'COMMENT_POSTED',
       comment: {
         id: 'm-other-host',
         type: 'TEXT',
         authorId: 'user-c',
-        content: 'Hey <@user-b|Host> welcome',
+        content: 'Hey @Host welcome',
+        mentions: [{ userId: 'user-b', offset: 4, length: 5, displayName: 'Host' }],
         createdAt: '2026-01-01T00:00:06.500Z',
       },
     });
@@ -573,14 +575,15 @@ describe('RoomChatStore comment reactions', () => {
     ]);
     expect(otherHostMsg?.isDirectedToYou).toBe(false);
 
-    // Wire mention from another participant targeting host triggers mention notification immediately
+    // Native mention from another participant targeting host triggers mention notification immediately
     listener.onChatEvent({
       type: 'COMMENT_POSTED',
       comment: {
         id: 'm-3',
         type: 'TEXT',
         authorId: 'user-c',
-        content: 'Hey <@host|Host> welcome',
+        content: 'Hey @Host welcome',
+        mentions: [{ userId: 'host', offset: 4, length: 5, displayName: 'Host' }],
         createdAt: '2026-01-01T00:00:07Z',
       },
     });
@@ -589,6 +592,23 @@ describe('RoomChatStore comment reactions', () => {
     const hostMentionMsg = store.chat.messages().find((m) => m.id === 'm-3');
     expect(hostMentionMsg?.text).toBe('Hey @Host welcome');
     expect(hostMentionMsg?.isDirectedToYou).toBe(true);
+
+    // Backward compatibility: legacy wire-encoded `<@userId|Fallback>` comment still decodes cleanly
+    listener.onChatEvent({
+      type: 'COMMENT_POSTED',
+      comment: {
+        id: 'm-legacy',
+        type: 'TEXT',
+        authorId: 'user-c',
+        content: 'Legacy <@user-b|Old B> ping',
+        createdAt: '2026-01-01T00:00:08Z',
+      },
+    });
+    const legacyMsg = store.chat.messages().find((m) => m.id === 'm-legacy');
+    expect(legacyMsg?.text).toBe('Legacy @User B ping');
+    expect(legacyMsg?.mentions).toEqual([
+      { userId: 'user-b', offset: 7, length: 7, displayText: '@User B' },
+    ]);
 
     http.verify();
   });

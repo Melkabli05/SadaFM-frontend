@@ -183,6 +183,54 @@ describe('RoomStageStore stage request state transitions', () => {
     expect(store.activeSelfInvite()?.inviterLabel).toBe('A room host or moderator');
   });
 
+  it('uses server pendingInviteDetails for inviteId, exact moderator inviter identity, and expiresAt', () => {
+    const { store } = setup('u-1', 'LISTENER');
+    const identity = TestBed.inject(IdentityStore);
+    identity.mergeUserSummaries([
+      {
+        id: 'mod-1',
+        username: 'mod_sara',
+        displayName: 'Sara Moderator',
+        avatarUrl: 'https://cdn.example.com/sara.png',
+        countryCode: null,
+        nativeLanguage: 'en',
+      },
+    ]);
+
+    store.applyRoomRealtimeEvent({
+      type: 'MODERATOR_ASSIGNED',
+      targetUserId: 'mod-1',
+    });
+
+    store.applyRoomRealtimeEvent({
+      type: 'STAGE_INVITED',
+      targetUserId: 'u-1',
+      stage: {
+        speakers: ['host-1'],
+        handRaiseQueue: ['u-1'],
+        pendingInvites: ['u-1'],
+        pendingInviteDetails: [
+          {
+            inviteId: 'srv-inv-42',
+            userId: 'u-1',
+            inviterId: 'mod-1',
+            expiresAt: '2026-01-01T00:05:00Z',
+          },
+        ],
+        moderators: ['mod-1'],
+      },
+      timestamp: '2026-01-01T00:04:00Z',
+    });
+
+    const invite = store.activeSelfInvite();
+    expect(invite).not.toBeNull();
+    expect(invite?.inviteId).toBe('srv-inv-42');
+    expect(invite?.inviterId).toBe('mod-1');
+    expect(invite?.inviterLabel).toBe('Sara Moderator');
+    expect(invite?.inviterAvatarUrl).toBe('https://cdn.example.com/sara.png');
+    expect(invite?.expiresAt).toBe('2026-01-01T00:05:00Z');
+  });
+
   it('recovers exact stage request state from reconnect snapshot without duplicating invite ids', () => {
     const { store } = setup('u-1', 'LISTENER');
     const inviteIdBefore = store.activeSelfInvite()?.inviteId;

@@ -24,6 +24,20 @@
     Join the speakers in {{ invite.roomTitle }}. You'll start muted and can unmute when ready.
   </p>
 
+  @if (countdownLabel(); as countdown) {
+    <div class="stage-invite-countdown">
+      <div class="stage-invite-countdown-row">
+        <mat-icon aria-hidden="true">schedule</mat-icon>
+        <span class="stage-invite-countdown-text">{{ countdown }}</span>
+      </div>
+      <mat-progress-bar
+        mode="determinate"
+        [value]="countdownPercent()"
+        [attr.aria-label]="countdown"
+      />
+    </div>
+  }
+
   @if (errorMessage(); as error) {
     <div class="stage-invite-error" role="alert">
       <mat-icon aria-hidden="true">error_outline</mat-icon>

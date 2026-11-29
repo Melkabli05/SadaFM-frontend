@@ -95,6 +95,28 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
+.stage-invite-countdown {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-xs);
+}
+
+.stage-invite-countdown-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.stage-invite-countdown-row mat-icon {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 16px;
+}
+
 .stage-invite-error {
   display: flex;
   align-items: flex-start;

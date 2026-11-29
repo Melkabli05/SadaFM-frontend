@@ -64,10 +64,12 @@ export interface ActiveStageInvite {
   readonly inviteId: string;
   readonly roomId: string;
   readonly roomTitle: string;
+  readonly inviterId?: string | null;
   readonly inviterLabel: string;
   readonly inviterAvatarUrl: string | null;
   readonly inviterInitial: string;
   readonly inviterChipClass: string;
+  readonly expiresAt?: string | null;
   readonly hasRaisedHand: boolean;
   readonly pending?: 'acceptingInvite' | 'decliningInvite';
   readonly error?: StageRequestError;

@@ -1,6 +1,7 @@
 import type { RoomMentionCandidate } from '../models/live-room.model';
 import {
   applyMentionCandidate,
+  applyResolvedMentionNames,
   buildCommentSegments,
   commentMentionsUser,
   decodeWireCommentMentions,
@@ -161,6 +162,23 @@ describe('comment-mention.utils', () => {
     );
     expect(compactEncoded.length).toBeLessThanOrEqual(500);
     expect(compactEncoded).toContain('<@u-sara-1>');
+  });
+
+  it('resolves live display names and shifts offsets cleanly for native structured mentions', () => {
+    const resolved = applyResolvedMentionNames(
+      'Hey @Sara and @Departed!',
+      [
+        { userId: 'u-sara-1', offset: 4, length: 5, displayName: 'Sara' },
+        { userId: 'u-departed', offset: 14, length: 9, displayName: 'Departed' },
+      ],
+      (uid) => (uid === 'u-sara-1' ? 'Sara Benali' : null),
+    );
+
+    expect(resolved.text).toBe('Hey @Sara Benali and @Departed!');
+    expect(resolved.mentions).toEqual([
+      { userId: 'u-sara-1', offset: 4, length: 12, displayText: '@Sara Benali' },
+      { userId: 'u-departed', offset: 21, length: 9, displayText: '@Departed' },
+    ]);
   });
 
   it('never confuses duplicate display names in commentMentionsUser or untagged plain-text scanning', () => {

@@ -114,6 +114,13 @@ export interface AudiencePage {
   readonly nextCursor: string | null;
 }
 
+export interface StageInviteInfoDto {
+  readonly userId: string;
+  readonly inviteId: string;
+  readonly inviterId?: string | null;
+  readonly expiresAt?: string | null;
+}
+
 export interface RoomJoinSnapshot {
   readonly speakers: readonly ParticipantPreview[];
   readonly audienceCount: number;
@@ -123,6 +130,7 @@ export interface RoomJoinSnapshot {
   readonly hostMuted?: readonly string[];
   readonly moderators?: readonly string[];
   readonly pendingInvites?: readonly string[];
+  readonly pendingInviteDetails?: readonly StageInviteInfoDto[];
   readonly chat: ChatStateDto;
 }
 
@@ -139,6 +147,7 @@ export interface StageDto {
   readonly moderators?: readonly string[];
   readonly hostMuted?: readonly string[];
   readonly pendingInvites?: readonly string[];
+  readonly pendingInviteDetails?: readonly StageInviteInfoDto[];
 }
 
 export interface CommentMentionDto {

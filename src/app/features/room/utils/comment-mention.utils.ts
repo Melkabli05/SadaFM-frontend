@@ -222,6 +222,65 @@ export function decodeWireCommentMentions(
 }
 
 /**
+ * Resolves native server-persisted `CommentMentionDto` spans against the live
+ * user directory so renamed users immediately reflect their current display name
+ * while departed users gracefully retain their stored snapshot (or `Former user`),
+ * keeping all mention offsets strictly aligned with the returned `text`.
+ */
+export function applyResolvedMentionNames(
+  text: string,
+  rawMentions: readonly CommentMentionDto[] | undefined,
+  resolveDisplayName: (userId: string) => string | null | undefined,
+): { readonly text: string; readonly mentions: readonly CommentMention[] } {
+  if (!text || !rawMentions?.length) {
+    return { text, mentions: [] };
+  }
+
+  const sorted = [...rawMentions].sort((a, b) => a.offset - b.offset);
+  const mentions: CommentMention[] = [];
+  let output = '';
+  let cursor = 0;
+
+  for (const mention of sorted) {
+    if (
+      !mention.userId ||
+      mention.offset < cursor ||
+      mention.length <= 1 ||
+      mention.offset + mention.length > text.length ||
+      text[mention.offset] !== '@'
+    ) {
+      continue;
+    }
+
+    output += text.slice(cursor, mention.offset);
+    const liveName = resolveDisplayName(mention.userId)?.trim() ?? '';
+    const existingSlice = text.slice(mention.offset, mention.offset + mention.length);
+    const snapshotName = mention.displayName?.trim() ?? '';
+    const renderedText = liveName
+      ? `@${liveName}`
+      : existingSlice.length > 1
+        ? existingSlice
+        : `@${snapshotName || 'Former user'}`;
+
+    mentions.push({
+      userId: mention.userId,
+      offset: output.length,
+      length: renderedText.length,
+      displayText: renderedText,
+    });
+    output += renderedText;
+    cursor = mention.offset + mention.length;
+  }
+
+  if (mentions.length === 0) {
+    return { text, mentions: [] };
+  }
+
+  output += text.slice(cursor);
+  return { text: output, mentions };
+}
+
+/**
  * Finds the active `@` mention trigger before the caret. Supports spaces in
  * multi-word display names (e.g., `@Mohammed El-Kabli`) while ignoring `@`
  * triggers belonging to already-settled mentions, immediate `@ ` whitespace,

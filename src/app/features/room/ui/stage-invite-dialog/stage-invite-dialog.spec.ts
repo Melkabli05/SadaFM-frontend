@@ -109,4 +109,50 @@ describe('StageInviteDialog', () => {
     const alert = el.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain('Microphone access is blocked');
   });
+
+  it('omits countdown bar when expiresAt is absent and ticks down accurately when provided', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+
+      // Without expiresAt -> no countdown progress bar is rendered
+      const noTimer = setup();
+      expect(
+        (noTimer.fixture.nativeElement as HTMLElement).querySelector('.stage-invite-countdown'),
+      ).toBeNull();
+      noTimer.fixture.destroy();
+      TestBed.resetTestingModule();
+
+      // With expiresAt 30s in the future -> shows countdown and ticks down cleanly
+      const expiresAt = '2026-01-01T00:00:30.000Z';
+      const timedInvite: ActiveStageInvite = { ...baseInvite, expiresAt };
+      const { fixture } = setup({
+        initialInvite: timedInvite,
+        invite: signal<ActiveStageInvite | null>(timedInvite),
+      });
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(el.querySelector('.stage-invite-countdown')).not.toBeNull();
+      expect(el.querySelector('.stage-invite-countdown-text')?.textContent?.trim()).toBe(
+        'Expires in 30s',
+      );
+      expect(el.querySelector('mat-progress-bar')).not.toBeNull();
+
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+      expect(el.querySelector('.stage-invite-countdown-text')?.textContent?.trim()).toBe(
+        'Expires in 20s',
+      );
+      expect(fixture.componentInstance.countdownPercent()).toBeCloseTo((20 / 30) * 100, 0);
+
+      vi.advanceTimersByTime(20_500);
+      fixture.detectChanges();
+      expect(el.querySelector('.stage-invite-countdown-text')?.textContent?.trim()).toBe(
+        'Invitation expiring…',
+      );
+      expect(fixture.componentInstance.countdownPercent()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
