@@ -43,7 +43,6 @@ export class LiveKitAudioEngine {
   private currentRoomId: string | null = null;
   private lastReportedNetworkMode: NetworkMode = 'OPTIMAL';
   private muteSyncTimer: ReturnType<typeof setTimeout> | null = null;
-  private removeAudioUnlockListeners: (() => void) | null = null;
 
   private readonly audioDevicesResource = resource<
     readonly AudioDeviceOption[],
@@ -171,12 +170,6 @@ export class LiveKitAudioEngine {
 
       this.activeConnection.set(handle);
       this.statusState.set('connected');
-      if (this.soundBlocked()) {
-        const unlocked = await this.enableAudio();
-        if (!unlocked && gen === this.generation) {
-          this.armAutoAudioUnlock();
-        }
-      }
       const effectivelySelfMuted =
         session.isSelfMuted !== undefined
           ? session.isSelfMuted
@@ -211,17 +204,7 @@ export class LiveKitAudioEngine {
     return ok;
   }
 
-  applyHostMute(muted: boolean): void {
-    this.isMutedByHostState.set(muted);
-    if (muted) {
-      this.canPublishState.set(false);
-      void this.setMicrophone(false, false);
-      return;
-    }
-    this.canPublishState.set(true);
-  }
-
-  async setMicrophone(enabled: boolean, persistPreference = true): Promise<boolean> {
+  async setMicrophone(enabled: boolean): Promise<boolean> {
     const connection = this.activeConnection();
     if (!connection || (enabled && !this.canPublish())) {
       this.micOnState.set(false);
@@ -231,9 +214,7 @@ export class LiveKitAudioEngine {
       await connection.setMicrophone(enabled);
       if (connection !== this.activeConnection()) return false;
       this.micOnState.set(enabled && this.activeConnection() !== null);
-      if (persistPreference) {
-        this.rememberMicMuted(this.currentRoomId, !enabled);
-      }
+      this.rememberMicMuted(this.currentRoomId, !enabled);
       this.micErrorState.set(null);
       if (enabled) {
         this.refreshAudioInputDevices();
@@ -293,35 +274,10 @@ export class LiveKitAudioEngine {
       await connection.startAudio();
       if (connection !== this.activeConnection()) return false;
       this.soundBlockedState.set(false);
-      this.disarmAutoAudioUnlock();
       return true;
     } catch {
       return false;
     }
-  }
-
-  private armAutoAudioUnlock(): void {
-    if (!isPlatformBrowser(this.platformId) || this.removeAudioUnlockListeners) return;
-    const unlock = (): void => {
-      void this.enableAudio().then((ok) => {
-        if (ok) this.disarmAutoAudioUnlock();
-      });
-    };
-    const events: readonly (keyof WindowEventMap)[] = ['pointerdown', 'keydown', 'touchstart'];
-    for (const type of events) {
-      window.addEventListener(type, unlock, { capture: true, passive: true });
-    }
-    this.removeAudioUnlockListeners = () => {
-      for (const type of events) {
-        window.removeEventListener(type, unlock, true);
-      }
-      this.removeAudioUnlockListeners = null;
-    };
-  }
-
-  private disarmAutoAudioUnlock(): void {
-    this.removeAudioUnlockListeners?.();
-    this.removeAudioUnlockListeners = null;
   }
 
   async disconnect(): Promise<void> {
@@ -375,7 +331,6 @@ export class LiveKitAudioEngine {
 
   private async closeCurrent(): Promise<void> {
     this.clearMuteSyncTimer();
-    this.disarmAutoAudioUnlock();
     const conn = this.activeConnection();
     this.activeConnection.set(null);
     this.micOnState.set(false);
@@ -416,9 +371,7 @@ export class LiveKitAudioEngine {
         );
         if (isLocal) {
           this.micOnState.set(!muted && this.activeConnection() !== null);
-          if (!this.isMutedByHost() && this.canPublish()) {
-            this.rememberMicMuted(this.currentRoomId, muted);
-          }
+          this.rememberMicMuted(this.currentRoomId, muted);
         }
       }),
       onCanPublishChanged: guard((canPublish) => {
@@ -427,16 +380,9 @@ export class LiveKitAudioEngine {
         }
         if (canPublish === this.canPublish()) return;
         this.canPublishState.set(canPublish);
-        void this.setMicrophone(canPublish, canPublish);
+        void this.setMicrophone(canPublish);
       }),
-      onSoundBlocked: guard((blocked) => {
-        this.soundBlockedState.set(blocked);
-        if (blocked) {
-          this.armAutoAudioUnlock();
-        } else {
-          this.disarmAutoAudioUnlock();
-        }
-      }),
+      onSoundBlocked: guard((blocked) => this.soundBlockedState.set(blocked)),
       onLinkStatus: guard((status) => {
         const reconnected = status === 'connected' && this.status() === 'reconnecting';
         this.statusState.set(status);

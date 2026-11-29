@@ -23,24 +23,10 @@
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
-    <link rel="icon" type="image/svg+xml" href="/brand/jtalk-mark.svg" />
-    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
-    <script>
-      (function () {
-        var state = { prompt: null, installed: false };
-        window.__jtalkPwa = state;
-        window.addEventListener('beforeinstallprompt', function (event) {
-          event.preventDefault();
-          state.prompt = event;
-        });
-        window.addEventListener('appinstalled', function () {
-          state.prompt = null;
-          state.installed = true;
-        });
-      })();
-    </script>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="brand/jtalk-mark.svg" />
+    <link rel="icon" type="image/x-icon" href="favicon.ico" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

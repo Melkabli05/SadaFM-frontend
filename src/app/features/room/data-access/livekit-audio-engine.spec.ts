@@ -239,22 +239,4 @@ describe('LiveKitAudioEngine', () => {
     expect(handle.setMicrophone).toHaveBeenCalledWith(true);
     expect(engine.micOn()).toBe(true);
   });
-
-  it('automatically unlocks blocked audio on the first user gesture without a manual button', async () => {
-    const { engine, handle, getListener } = setupMockConnector();
-    await engine.connect(session);
-
-    getListener().onSoundBlocked(true);
-    expect(engine.soundBlocked()).toBe(true);
-
-    window.dispatchEvent(new Event('pointerdown'));
-    await vi.waitFor(() => expect(engine.soundBlocked()).toBe(false));
-    expect(handle.startAudio).toHaveBeenCalledTimes(1);
-
-    // Subsequent gestures after unlock do not call startAudio again
-    window.dispatchEvent(new Event('pointerdown'));
-    await Promise.resolve();
-    expect(handle.startAudio).toHaveBeenCalledTimes(1);
-  });
 });
-

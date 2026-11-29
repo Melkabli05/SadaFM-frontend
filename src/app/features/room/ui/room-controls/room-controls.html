@@ -52,6 +52,19 @@
       </button>
     }
 
+    @if (soundBlocked()) {
+      <button
+        matButton="tonal"
+        type="button"
+        class="ctrl-invite-accept-btn"
+        id="enableAudioBtn"
+        (click)="enableAudio.emit()"
+      >
+        <mat-icon aria-hidden="true">volume_up</mat-icon>
+        <span>Enable audio</span>
+      </button>
+    }
+
     <span class="ctrl-react-shell">
       <button
         matIconButton

@@ -52,6 +52,7 @@ export class RoomControls {
   readonly canClaimStageSeat = input(false);
   readonly claimingSeat = input(false);
   readonly togglingHand = input(false);
+  readonly soundBlocked = input(false);
   readonly audioFailed = input(false);
   readonly reconnectingAudio = input(false);
   readonly micError = input<string | null>(null);
@@ -60,6 +61,7 @@ export class RoomControls {
   readonly toggleHand = output<void>();
   readonly claimStageSeat = output<void>();
   readonly toggleMute = output<void>();
+  readonly enableAudio = output<void>();
   readonly reconnectAudio = output<void>();
   readonly leaveQuietly = output<void>();
   readonly leaveStage = output<void>();

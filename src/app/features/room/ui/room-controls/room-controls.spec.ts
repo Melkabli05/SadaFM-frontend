@@ -32,25 +32,32 @@ describe('RoomControls', () => {
     expect(handSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('should display Join stage CTA when canClaimStageSeat is true and never render an Enable audio button', () => {
+  it('should display Enable audio and Join stage CTAs when soundBlocked and canClaimStageSeat are true', () => {
     const fixture = TestBed.createComponent(RoomControls);
     fixture.componentRef.setInput('muted', true);
     fixture.componentRef.setInput('handRaised', false);
     fixture.componentRef.setInput('canUseMic', false);
     fixture.componentRef.setInput('canClaimStageSeat', true);
+    fixture.componentRef.setInput('soundBlocked', true);
 
     const claimSpy = vi.fn();
+    const audioSpy = vi.fn();
     fixture.componentInstance.claimStageSeat.subscribe(claimSpy);
+    fixture.componentInstance.enableAudio.subscribe(audioSpy);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('#muteBtn')).toBeNull();
-    expect(fixture.nativeElement.querySelector('#enableAudioBtn')).toBeNull();
     const joinStageBtn: HTMLButtonElement | null =
       fixture.nativeElement.querySelector('#joinStageBtn');
+    const enableAudioBtn: HTMLButtonElement | null =
+      fixture.nativeElement.querySelector('#enableAudioBtn');
 
     expect(joinStageBtn).toBeTruthy();
+    expect(enableAudioBtn).toBeTruthy();
     joinStageBtn?.click();
+    enableAudioBtn?.click();
     expect(claimSpy).toHaveBeenCalledTimes(1);
+    expect(audioSpy).toHaveBeenCalledTimes(1);
   });
 
   it('shows Muted by host when host-muted and Retry audio when audio failed', () => {
