@@ -12,6 +12,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   input,
@@ -37,12 +38,12 @@ import {
   ROOM_REACTION_LAUNCH_MS,
 } from '../../../../shared/utils/noto-emoji.utils';
 import type {
-  CommentMention,
   CommentTextSegment,
   DiscussionMessage,
   DiscussionThreadGroup,
   RoomMentionCandidate,
 } from '../../models/live-room.model';
+import { RoomMentionHelper } from '../../services/room-mention-helper';
 import {
   canCopyMessage,
   canCorrectMessage,
@@ -52,16 +53,7 @@ import {
   isNearChatBottom,
   resolveScrollPillState,
 } from '../../utils/chat-scroll.utils';
-import {
-  applyMentionCandidate,
-  buildCommentSegments,
-  filterMentionCandidates,
-  finalizeCommentMentions,
-  findMentionTrigger,
-  formatMentionHandle,
-  prependMentionToDraft,
-  reconcileDraftMentions,
-} from '../../utils/comment-mention.utils';
+import { formatMentionHandle } from '../../utils/comment-mention.utils';
 import { groupMessagesIntoThreads, resolveReplySelection } from '../../utils/comment-thread.utils';
 import { canModerateTargetUser } from '../../utils/room-moderation.utils';
 
@@ -77,6 +69,7 @@ const BLOCKED_IMAGE_PATTERN =
 
 @Component({
   selector: 'app-room-discussion',
+  providers: [RoomMentionHelper],
   imports: [
     AnimatedEmoji,
     FormField,
@@ -95,6 +88,7 @@ const BLOCKED_IMAGE_PATTERN =
 })
 export class RoomDiscussion {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly mentionHelper = inject(RoomMentionHelper);
   private readonly chipBurstTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private messageBurstTimer: ReturnType<typeof setTimeout> | null = null;
   private messageBurstSeq = 0;
@@ -179,25 +173,12 @@ export class RoomDiscussion {
     readonly(path, () => !this.canSend());
   });
 
-  readonly draftMentions = signal<readonly CommentMention[]>([]);
-  readonly composerCaretIndex = signal(0);
-  readonly highlightedMentionIndex = signal(0);
-  private readonly mentionDismissedAtStart = signal<number | null>(null);
-
-  readonly activeMentionTrigger = computed(() =>
-    findMentionTrigger(this.draftMessage(), this.composerCaretIndex()),
-  );
-  readonly filteredMentionCandidates = computed<readonly RoomMentionCandidate[]>(() => {
-    const trigger = this.activeMentionTrigger();
-    if (!trigger) return [];
-    return filterMentionCandidates(this.mentionCandidates(), trigger.query, 6);
-  });
-  readonly mentionMenuOpen = computed(() => {
-    const trigger = this.activeMentionTrigger();
-    if (!trigger || !this.canSend() || this.correcting()) return false;
-    if (this.mentionDismissedAtStart() === trigger.start) return false;
-    return this.filteredMentionCandidates().length > 0;
-  });
+  readonly draftMentions = this.mentionHelper.mentions;
+  readonly composerCaretIndex = this.mentionHelper.caretIndex;
+  readonly highlightedMentionIndex = this.mentionHelper.highlightedIndex;
+  readonly activeMentionTrigger = this.mentionHelper.activeTrigger;
+  readonly filteredMentionCandidates = this.mentionHelper.filteredCandidates;
+  readonly mentionMenuOpen = this.mentionHelper.isMenuOpen;
 
   private hasInitialScrolled = false;
   private lastMessageCount = 0;
@@ -224,6 +205,15 @@ export class RoomDiscussion {
   readonly showCharCount = computed(() => this.draftMessage().length > 400);
 
   constructor() {
+    this.mentionHelper.bindParticipantSources({
+      participants: this.roomParticipants,
+      candidates: this.mentionCandidates,
+      currentUserId: this.currentUserId,
+    });
+    effect(() => {
+      this.mentionHelper.setEnabled(this.canSend() && !this.correcting());
+    });
+
     afterRenderEffect({
       earlyRead: () => {
         const list = this.messages();
@@ -345,7 +335,11 @@ export class RoomDiscussion {
   }
 
   commentSegments(msg: DiscussionMessage): readonly CommentTextSegment[] {
-    return buildCommentSegments(msg.text, msg.mentions, this.roomParticipants());
+    return this.mentionHelper.buildSegments(
+      msg.text,
+      msg.mentions,
+      this.fallbackParticipantsFromMessages(),
+    );
   }
 
   directedIndicatorLabel(msg: DiscussionMessage): string {
@@ -487,16 +481,13 @@ export class RoomDiscussion {
     this.commentAction.emit({ action: 'reply', message });
 
     if (selection.autoMentionAuthor && selection.replyToUserId) {
-      const candidate = this.roomParticipants().find((p) => p.userId === selection.replyToUserId);
+      const candidate = this.mentionHelper.findParticipant(selection.replyToUserId);
       const handle = candidate?.handle ?? formatMentionHandle(null, message.author);
-      const applied = prependMentionToDraft(this.draftMessage(), this.draftMentions(), {
+      const applied = this.mentionHelper.prependReplyMention(this.draftMessage(), {
         userId: selection.replyToUserId,
         handle,
       });
       this.draftMessage.set(applied.nextText);
-      this.draftMentions.set(applied.nextMentions);
-      this.composerCaretIndex.set(applied.nextText.length);
-      this.mentionDismissedAtStart.set(null);
       this.focusComposerAt(applied.nextText.length);
       return;
     }
@@ -534,11 +525,10 @@ export class RoomDiscussion {
 
   consumeMentions(sentText: string): readonly CommentMentionDto[] {
     if (this.correcting()) return [];
-    const participants =
-      this.roomParticipants().length > 0
-        ? this.roomParticipants()
-        : this.fallbackParticipantsFromMessages();
-    return finalizeCommentMentions(sentText, this.draftMentions(), participants);
+    return this.mentionHelper.generateMentionTokens(
+      sentText,
+      this.fallbackParticipantsFromMessages(),
+    );
   }
 
   onTipInput(event: Event): void {
@@ -551,43 +541,21 @@ export class RoomDiscussion {
     if (!textarea) return;
     const text = textarea.value;
     const caret = textarea.selectionStart ?? text.length;
-    this.draftMentions.update((prev) => reconcileDraftMentions(text, prev));
-    this.composerCaretIndex.set(caret);
-    this.highlightedMentionIndex.set(0);
-
-    const trigger = findMentionTrigger(text, caret);
-    if (!trigger || this.mentionDismissedAtStart() !== trigger.start) {
-      this.mentionDismissedAtStart.set(null);
-    }
+    this.mentionHelper.onInputChange(text, caret);
   }
 
   syncComposerCaret(): void {
     const textarea = this.composerInputRef()?.nativeElement;
     if (!textarea) return;
     const caret = textarea.selectionStart ?? textarea.value.length;
-    this.composerCaretIndex.set(caret);
-    const trigger = findMentionTrigger(textarea.value, caret);
-    if (!trigger) {
-      this.mentionDismissedAtStart.set(null);
-    }
+    this.mentionHelper.syncCaret(textarea.value, caret);
   }
 
   selectMentionCandidate(candidate: RoomMentionCandidate, event?: Event): void {
     event?.preventDefault();
-    const trigger = this.activeMentionTrigger();
-    if (!trigger) return;
-
-    const applied = applyMentionCandidate(
-      this.draftMessage(),
-      trigger,
-      candidate,
-      this.draftMentions(),
-    );
+    const applied = this.mentionHelper.selectCandidate(candidate, this.draftMessage());
+    if (!applied) return;
     this.draftMessage.set(applied.nextText);
-    this.draftMentions.set(applied.nextMentions);
-    this.composerCaretIndex.set(applied.nextCaret);
-    this.highlightedMentionIndex.set(0);
-    this.mentionDismissedAtStart.set(null);
     this.focusComposerAt(applied.nextCaret);
   }
 
@@ -700,9 +668,7 @@ export class RoomDiscussion {
     if (sanitizeUserText(this.draftMessage(), { allowNewlines: true }) === sent) {
       this.draftMessage.set('');
       this.draftTip.set('');
-      this.draftMentions.set([]);
-      this.composerCaretIndex.set(0);
-      this.mentionDismissedAtStart.set(null);
+      this.mentionHelper.resetComposer();
     }
   }
 
@@ -710,21 +676,18 @@ export class RoomDiscussion {
     if (event.isComposing) return;
 
     if (this.mentionMenuOpen()) {
-      const candidates = this.filteredMentionCandidates();
       if (event.key === 'ArrowDown') {
         event.preventDefault();
-        this.highlightedMentionIndex.update((idx) => (idx + 1) % candidates.length);
+        this.mentionHelper.moveHighlight(1);
         return;
       }
       if (event.key === 'ArrowUp') {
         event.preventDefault();
-        this.highlightedMentionIndex.update(
-          (idx) => (idx - 1 + candidates.length) % candidates.length,
-        );
+        this.mentionHelper.moveHighlight(-1);
         return;
       }
       if ((event.key === 'Enter' && !event.shiftKey) || event.key === 'Tab') {
-        const picked = candidates[this.highlightedMentionIndex()] ?? candidates[0];
+        const picked = this.mentionHelper.highlightedCandidate();
         if (picked) {
           this.selectMentionCandidate(picked, event);
           return;
@@ -732,7 +695,7 @@ export class RoomDiscussion {
       }
       if (event.key === 'Escape') {
         event.preventDefault();
-        this.mentionDismissedAtStart.set(this.activeMentionTrigger()?.start ?? null);
+        this.mentionHelper.dismiss();
         return;
       }
     }

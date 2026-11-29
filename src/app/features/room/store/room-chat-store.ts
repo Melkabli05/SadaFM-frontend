@@ -21,8 +21,8 @@ import type {
   DiscussionMessage,
   MessageReaction,
   RoomChatNotification,
-  RoomMentionCandidate,
 } from '../models/live-room.model';
+import { RoomMentionHelper } from '../services/room-mention-helper';
 import { commentMentionsUser, formatMentionHandle } from '../utils/comment-mention.utils';
 import { applyReactionDelta, normalizeReactionTally } from '../utils/comment-reaction.utils';
 import { resolveRootParentId } from '../utils/comment-thread.utils';
@@ -62,6 +62,7 @@ export class RoomChatStore {
   private readonly voiceRoomApi = inject(VoiceRoomApi);
   private readonly stageStore = inject(RoomStageStore);
   private readonly identity = inject(IdentityStore);
+  private readonly mentionHelper = inject(RoomMentionHelper);
   private readonly destroyRef = inject(DestroyRef);
 
   private chatRevision = 0;
@@ -120,72 +121,8 @@ export class RoomChatStore {
     this.reply()?.original != null ? (this.reply()?.commentId ?? null) : null,
   );
 
-  readonly roomParticipants = computed<readonly RoomMentionCandidate[]>(() => {
-    const directory = this.identity.userDirectory();
-    const myProfile = this.identity.me();
-    const myId = this.stageStore.currentUserId();
-    const seen = new Set<string>();
-    const list: RoomMentionCandidate[] = [];
-
-    const addCandidate = (
-      userId: string,
-      fallbackName: string,
-      roleLabel: string,
-      avatarUrlOverride?: string | null,
-    ): void => {
-      if (!userId || seen.has(userId)) return;
-      seen.add(userId);
-      const summary = directory.get(userId);
-      const isSelf = Boolean(myId && userId === myId);
-      const displayName =
-        summary?.displayName?.trim() ||
-        (isSelf ? myProfile?.displayName?.trim() : undefined) ||
-        fallbackName;
-      const username =
-        summary?.username?.trim() || (isSelf ? myProfile?.username?.trim() : undefined) || '';
-      const handle = formatMentionHandle(username, displayName);
-      const avatarUrl =
-        summary?.avatarUrl ??
-        avatarUrlOverride ??
-        (isSelf ? (myProfile?.avatarUrl ?? null) : null);
-
-      list.push({
-        userId,
-        displayName,
-        username,
-        handle,
-        avatarUrl,
-        avatarText: (displayName.trim()[0] ?? 'U').toUpperCase(),
-        avatarClass: avatarChipClassFor(userId),
-        roleLabel,
-      });
-    };
-
-    for (const speaker of this.stageStore.speakers()) {
-      addCandidate(
-        speaker.id,
-        speaker.name,
-        speaker.role === 'host' ? 'Host' : 'Speaker',
-        speaker.avatarUrl ?? null,
-      );
-    }
-    for (const listener of this.stageStore.listeners()) {
-      addCandidate(listener.id, listener.name, 'Listener', listener.avatarUrl ?? null);
-    }
-    for (const comment of this.rawComments()) {
-      addCandidate(comment.authorId, 'Participant', 'Participant');
-    }
-    if (myId && !seen.has(myId)) {
-      addCandidate(myId, myProfile?.displayName ?? 'You', 'You', myProfile?.avatarUrl ?? null);
-    }
-
-    return list;
-  });
-
-  readonly mentionCandidates = computed<readonly RoomMentionCandidate[]>(() => {
-    const myId = this.stageStore.currentUserId();
-    return this.roomParticipants().filter((p) => p.userId !== myId);
-  });
+  readonly roomParticipants = this.mentionHelper.participants;
+  readonly mentionCandidates = this.mentionHelper.mentionCandidates;
 
   readonly messages = computed<readonly DiscussionMessage[]>(() => {
     const myId = this.stageStore.currentUserId();
@@ -279,6 +216,14 @@ export class RoomChatStore {
   });
 
   constructor() {
+    this.mentionHelper.bindRoomSnapshot(() => ({
+      speakers: this.stageStore.speakers(),
+      listeners: this.stageStore.listeners(),
+      userDirectory: this.identity.userDirectory(),
+      myProfile: this.identity.me(),
+      currentUserId: this.stageStore.currentUserId(),
+      recentAuthorIds: this.rawCommentsState().map((c) => c.authorId),
+    }));
     this.destroyRef.onDestroy(() => this.clearReactionNotificationBatch());
   }
 
@@ -296,6 +241,7 @@ export class RoomChatStore {
 
   applyChatState(chatState: ChatStateDto): void {
     this.rawCommentsState.set(chatState.comments);
+    this.mentionHelper.setRecentAuthors(chatState.comments.map((c) => c.authorId));
     this.pinnedTopicState.set(chatState.topic);
     this.pinnedCommentIds.set(
       chatState.comments
@@ -650,9 +596,9 @@ export class RoomChatStore {
       case 'COMMENT_DELETED': {
         const commentId = event.commentId;
         if (!commentId) return;
-        this.rawCommentsState.update((list): readonly RoomCommentDto[] =>
-          list.filter((c) => c.id !== commentId),
-        );
+        const remaining = this.rawCommentsState().filter((c) => c.id !== commentId);
+        this.rawCommentsState.set(remaining);
+        this.mentionHelper.setRecentAuthors(remaining.map((c) => c.authorId));
         this.localCommentMentions.delete(commentId);
         this.clearCommentReactionTracking(commentId);
         this.commentReactionsState.update((prev): ReadonlyMap<string, CommentReactionTallyDto> => {
@@ -779,6 +725,7 @@ export class RoomChatStore {
     this.latestNotificationState.set(null);
     this.setReplyTarget(null);
     this.rawCommentsState.set([]);
+    this.mentionHelper.setRecentAuthors([]);
     this.commentReactionsState.set(new Map());
     this.pinnedTopicState.set(null);
     this.pinnedCommentIds.set([]);
@@ -798,6 +745,7 @@ export class RoomChatStore {
     if (comments.some((existing) => existing.id === comment.id)) return false;
     this.chatRevision++;
     this.rawCommentsState.set([...comments, comment]);
+    this.mentionHelper.addRecentAuthor(comment.authorId);
     return true;
   }
 
