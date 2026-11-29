@@ -14,6 +14,10 @@ import { IdentityStore } from '../../../../core/auth/identity';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
 import type { LiveKitListener } from '../../models/livekit.model';
 import { LIVEKIT_CONNECTOR } from '../../tokens/livekit-connector.token';
+import {
+  STAGE_MIC_PERMISSION_REQUESTER,
+  type MicPermissionResult,
+} from '../../tokens/stage-mic-permission.token';
 import { LiveRoomStore } from '../../store/live-room-store';
 import { ROOM_ROUTES } from '../../room.routes';
 import { RoomPage } from './room-page';
@@ -422,7 +426,33 @@ describe('RoomPage', () => {
     http.verify();
   });
 
-  it('renders Accept/Decline stage invite banner when invited and joins muted on accept', async () => {
+  it('opens a Material dialog on stage invite, enforces mic permission, joins muted on accept, and never opens duplicates', async () => {
+    let micResult: MicPermissionResult = {
+      granted: false,
+      message: 'Microphone access is blocked. Allow microphone permission and try again.',
+    };
+    const micRequester = vi.fn(async () => micResult);
+
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [RoomPage],
+      providers: [
+        provideHttpClient(withInterceptors([httpErrorInterceptor])),
+        provideHttpClientTesting(),
+        provideNoopAuthForTests(),
+        provideRouter(
+          [
+            { path: 'room', children: ROOM_ROUTES },
+            { path: 'rooms', component: HallwayRoute },
+          ],
+          withComponentInputBinding(),
+        ),
+        LiveRoomStore,
+        { provide: ToastNotifier, useValue: toastSpy },
+        { provide: STAGE_MIC_PERMISSION_REQUESTER, useValue: micRequester },
+      ],
+    }).compileComponents();
+
     TestBed.inject(IdentityStore).setProfile({
       id: 'listener-1',
       username: 'amina',
@@ -435,8 +465,10 @@ describe('RoomPage', () => {
       learningLanguages: [],
       createdAt: '2026-01-01T00:00:00Z',
     });
+
     const fixture = TestBed.createComponent(RoomPage);
     const store = TestBed.inject(LiveRoomStore);
+    const dialog = TestBed.inject(MatDialog);
     const http = TestBed.inject(HttpTestingController);
     vi.spyOn(store.audio, 'connect').mockResolvedValue(true);
 
@@ -464,7 +496,7 @@ describe('RoomPage', () => {
         speakers: [{ userId: 'host', displayName: 'Host', isReconnecting: false }],
         audienceCount: 1,
         audience: {
-          audiencePreview: [{ userId: 'listener-1', displayName: 'Amina' }],
+          audiencePreview: [{ userId: 'listener-1', displayName: 'Amina', isReconnecting: false }],
           nextCursor: null,
           hasMoreAudience: false,
         },
@@ -476,15 +508,28 @@ describe('RoomPage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const prompt = fixture.nativeElement.querySelector('#stageInvitePrompt') as HTMLElement | null;
-    expect(prompt).toBeTruthy();
-    expect(prompt?.textContent).toContain("You're invited to the stage");
+    // Opens exactly one Material dialog (no legacy inline banner)
+    expect(fixture.nativeElement.querySelector('#stageInvitePrompt')).toBeNull();
+    expect(dialog.openDialogs.length).toBe(1);
+    expect(document.querySelector('#stageInviteTitle')?.textContent).toContain(
+      "You're invited to the stage",
+    );
 
-    const acceptBtn = fixture.nativeElement.querySelector(
-      '#acceptStageInviteBtn',
-    ) as HTMLButtonElement;
+    // 1. Mic permission denied -> keeps dialog open with alert, does NOT hit accept endpoint
+    const acceptBtn = document.querySelector('#acceptStageInviteBtn') as HTMLButtonElement;
     acceptBtn.click();
-    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(document.querySelector('.stage-invite-error')?.textContent).toContain(
+        'Microphone access is blocked',
+      );
+    });
+    expect(dialog.openDialogs.length).toBe(1);
+    http.expectNone({ method: 'POST', url: base + '/stage/invite/accept' });
+
+    // 2. Grant mic permission and click Accept again -> calls accept, joins muted, closes dialog
+    micResult = { granted: true };
+    acceptBtn.click();
 
     const acceptReq = await vi.waitFor(() =>
       http.expectOne({ method: 'POST', url: base + '/stage/invite/accept' }),
@@ -512,11 +557,142 @@ describe('RoomPage', () => {
     );
     expect(selfMuteReq.request.body).toEqual({ muted: true });
     selfMuteReq.flush(null);
-    await fixture.whenStable();
+
+    await vi.waitFor(() => expect(dialog.openDialogs.length).toBe(0));
+    expect(store.muted()).toBe(true);
+    http.verify();
+  });
+
+  it('auto-closes the stage invite dialog without calling decline when host accepts raised hand or cancels invite, and declines on backdrop close', async () => {
+    let listener!: LiveKitListener;
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [RoomPage],
+      providers: [
+        provideHttpClient(withInterceptors([httpErrorInterceptor])),
+        provideHttpClientTesting(),
+        provideNoopAuthForTests(),
+        provideRouter(
+          [
+            { path: 'room', children: ROOM_ROUTES },
+            { path: 'rooms', component: HallwayRoute },
+          ],
+          withComponentInputBinding(),
+        ),
+        LiveRoomStore,
+        { provide: ToastNotifier, useValue: toastSpy },
+        {
+          provide: LIVEKIT_CONNECTOR,
+          useValue: async (
+            _url: string,
+            _token: string,
+            _options: unknown,
+            events: LiveKitListener,
+          ) => {
+            listener = events;
+            return {
+              setMicrophone: async () => undefined,
+              setNoiseIsolation: async () => 'webrtc-fallback' as const,
+              selectAudioInputDevice: async () => undefined,
+              listAudioInputDevices: async () => [],
+              startAudio: async () => undefined,
+              disconnect: async () => undefined,
+            };
+          },
+        },
+      ],
+    }).compileComponents();
+
+    TestBed.inject(IdentityStore).setProfile({
+      id: 'listener-1',
+      username: 'amina',
+      displayName: 'Amina',
+      bio: null,
+      avatarUrl: null,
+      countryCode: null,
+      nativeLanguage: 'en',
+      nativeLanguages: ['en'],
+      learningLanguages: [],
+      createdAt: '2026-01-01T00:00:00Z',
+    });
+
+    const fixture = TestBed.createComponent(RoomPage);
+    const dialog = TestBed.inject(MatDialog);
+    const http = TestBed.inject(HttpTestingController);
+
+    fixture.componentRef.setInput('id', 'current');
+    fixture.detectChanges();
+    const base = '/api/v1/voice-rooms/current';
+    const join = await vi.waitFor(() => http.expectOne(base + '/participants/join'));
+    join.flush({
+      room: {
+        id: 'current',
+        title: 'Practice',
+        hostId: 'host',
+        targetLanguage: 'ar',
+        nativeLanguage: 'en',
+        maxStageSeats: 8,
+        speakers: ['host'],
+        participantCount: 2,
+        handRaiseCount: 1,
+      },
+      role: 'LISTENER',
+      canPublishAudio: false,
+      mediaUrl: 'wss://example.invalid',
+      mediaToken: 'local',
+      snapshot: {
+        speakers: [{ userId: 'host', displayName: 'Host', isReconnecting: false }],
+        audienceCount: 1,
+        audience: {
+          audiencePreview: [{ userId: 'listener-1', displayName: 'Amina', isReconnecting: false }],
+          nextCursor: null,
+          hasMoreAudience: false,
+        },
+        handRaiseQueue: ['listener-1'],
+        pendingInvites: ['listener-1'],
+        chat: { comments: [], muted: false, mutedUsers: [], reactions: [], topic: null },
+      },
+    });
+    await vi.waitFor(() => expect(listener).toBeDefined());
+    fixture.detectChanges();
+    expect(dialog.openDialogs.length).toBe(1);
+
+    // Host accepts listener-1's raised hand -> STAGE_UPDATED seats listener-1 and clears invite
+    listener.onRoomEvent({
+      type: 'STAGE_UPDATED',
+      stage: { speakers: ['host', 'listener-1'], handRaiseQueue: [], pendingInvites: [] },
+      timestamp: '2026-01-01T00:00:05Z',
+    });
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('#stageInvitePrompt')).toBeNull();
-    expect(store.muted()).toBe(true);
+    await vi.waitFor(() => expect(dialog.openDialogs.length).toBe(0));
+    http.expectNone({ method: 'POST', url: base + '/stage/invite/decline' });
+    expect(toastSpy.show).toHaveBeenCalledWith(
+      'Your raised hand was accepted — you are now on stage.',
+    );
+
+    // Move back to audience and receive a fresh invite -> dismiss via backdrop (undefined result) calls decline
+    listener.onRoomEvent({
+      type: 'STAGE_UPDATED',
+      stage: { speakers: ['host'], handRaiseQueue: [], pendingInvites: [] },
+      timestamp: '2026-01-01T00:00:10Z',
+    });
+    listener.onRoomEvent({
+      type: 'STAGE_INVITED',
+      targetUserId: 'listener-1',
+      stage: { speakers: ['host'], handRaiseQueue: [], pendingInvites: ['listener-1'] },
+      timestamp: '2026-01-01T00:00:15Z',
+    });
+    fixture.detectChanges();
+    expect(dialog.openDialogs.length).toBe(1);
+
+    // Simulate Escape / backdrop dismiss closing with undefined
+    dialog.openDialogs[0]?.close(undefined);
+    const declineReq = await vi.waitFor(() =>
+      http.expectOne({ method: 'POST', url: base + '/stage/invite/decline' }),
+    );
+    declineReq.flush(null);
+    await vi.waitFor(() => expect(dialog.openDialogs.length).toBe(0));
     http.verify();
   });
 });

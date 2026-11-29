@@ -9,6 +9,11 @@ import type {
   LiveKitConnectionStatus,
   NoiseIsolationMode,
 } from '../../models/livekit.model';
+import {
+  canHostAcceptRaisedHand,
+  canHostDeclineRaisedHand,
+  hasPendingInvite,
+} from '../../utils/stage-request.utils';
 
 @Component({
   selector: 'app-room-toolbar',
@@ -41,7 +46,6 @@ export class RoomToolbar {
   readonly openEditRoom = output<void>();
   readonly openEndRoom = output<void>();
   readonly approveRequest = output<string>();
-  readonly cancelInvite = output<string>();
   readonly dismissRequest = output<string>();
   readonly viewRequestProfile = output<string>();
   readonly toggleNoiseIsolation = output<void>();
@@ -76,4 +80,25 @@ export class RoomToolbar {
         return 'Noise isolation unavailable';
     }
   });
+
+  hasPendingInvite(req: ToolbarPendingRequest): boolean {
+    return hasPendingInvite(req.stageRequest);
+  }
+
+  canAcceptRequest(req: ToolbarPendingRequest): boolean {
+    return canHostAcceptRaisedHand(req.stageRequest, this.isStageFull());
+  }
+
+  canDeclineRequest(req: ToolbarPendingRequest): boolean {
+    return canHostDeclineRaisedHand(req.stageRequest);
+  }
+
+  acceptTooltip(req: ToolbarPendingRequest): string {
+    if (this.isStageFull()) {
+      return 'Stage is full — remove a speaker to accept';
+    }
+    return this.hasPendingInvite(req)
+      ? 'Accept onto stage (settles pending invite)'
+      : 'Accept onto stage';
+  }
 }

@@ -455,6 +455,99 @@ describe('RoomDiscussion', () => {
       },
     ]);
   });
+
+  it('distinguishes self-mentions, prevents HTML injection, sets dir=auto, and exposes combobox ARIA semantics', () => {
+    const fixture = TestBed.createComponent(RoomDiscussion);
+    const msg: DiscussionMessage = {
+      ...sampleMessages[0]!,
+      id: 'm-xss-rtl',
+      authorId: 'u-host',
+      author: 'Host',
+      isYou: false,
+      text: '<script>alert(1)</script> مرحبا @me_user و @sofia_r <img src=x onerror=alert(1)>',
+    };
+    const me = {
+      userId: 'u-me',
+      displayName: 'Me User',
+      username: 'me_user',
+      handle: 'me_user',
+      avatarUrl: null,
+      avatarText: 'M',
+      avatarClass: 'grad',
+      roleLabel: 'Listener',
+    };
+    const sofia = {
+      userId: 'u-sofia',
+      displayName: 'Sofia Ruiz',
+      username: 'sofia_r',
+      handle: 'sofia_r',
+      avatarUrl: null,
+      avatarText: 'S',
+      avatarClass: 'grad',
+      roleLabel: 'Speaker',
+    };
+    const mateo = {
+      userId: 'u-mateo',
+      displayName: 'Mateo Diaz',
+      username: 'mateo_d',
+      handle: 'mateo_d',
+      avatarUrl: null,
+      avatarText: 'M',
+      avatarClass: 'grad',
+      roleLabel: 'Listener',
+    };
+
+    fixture.componentRef.setInput('messages', [msg]);
+    fixture.componentRef.setInput('commentCountLabel', '1 message');
+    fixture.componentRef.setInput('chatError', false);
+    fixture.componentRef.setInput('currentUserId', 'u-me');
+    fixture.componentRef.setInput('roomParticipants', [me, sofia, mateo]);
+    fixture.componentRef.setInput('mentionCandidates', [sofia, mateo]);
+    fixture.detectChanges();
+
+    const msgEl = fixture.nativeElement.querySelector('.msg-text') as HTMLParagraphElement;
+    expect(msgEl.getAttribute('dir')).toBe('auto');
+    expect(msgEl.querySelector('script')).toBeNull();
+    expect(msgEl.querySelector('img')).toBeNull();
+    expect(msgEl.textContent).toContain('<script>alert(1)</script>');
+    expect(msgEl.textContent).toContain('<img src=x onerror=alert(1)>');
+
+    const mentionBtns = Array.from(
+      msgEl.querySelectorAll<HTMLButtonElement>('.msg-mention-token'),
+    );
+    expect(mentionBtns.map((b) => b.textContent)).toEqual(['@me_user', '@sofia_r']);
+    expect(mentionBtns[0]?.classList.contains('is-self')).toBe(true);
+    expect(mentionBtns[1]?.classList.contains('is-self')).toBe(false);
+    expect(mentionBtns[0]?.getAttribute('dir')).toBe('auto');
+
+    // Keyboard combobox + active-descendant + polite screen-reader announcement
+    const textarea = fixture.nativeElement.querySelector('#composerInput') as HTMLTextAreaElement;
+    expect(textarea.getAttribute('role')).toBe('combobox');
+    expect(textarea.getAttribute('aria-controls')).toBeNull();
+
+    textarea.value = 'Hey @';
+    textarea.selectionStart = 5;
+    textarea.selectionEnd = 5;
+    fixture.componentInstance.draftMessage.set('Hey @');
+    fixture.componentInstance.onComposerInput({ target: textarea } as unknown as Event);
+    fixture.detectChanges();
+
+    expect(textarea.getAttribute('aria-expanded')).toBe('true');
+    expect(textarea.getAttribute('aria-controls')).toBe('mentionAutocompleteList');
+    expect(textarea.getAttribute('aria-activedescendant')).toBe('mention-opt-u-sofia');
+    expect(fixture.componentInstance.mentionAnnouncement()).toContain('2 participants available.');
+    expect(fixture.componentInstance.mentionAnnouncement()).toContain('Sofia Ruiz');
+
+    fixture.componentInstance.onComposerKey(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    fixture.detectChanges();
+    expect(textarea.getAttribute('aria-activedescendant')).toBe('mention-opt-u-mateo');
+    expect(fixture.componentInstance.mentionAnnouncement()).toContain('Mateo Diaz');
+
+    fixture.componentInstance.onComposerKey(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(textarea.getAttribute('aria-expanded')).toBe('false');
+    expect(textarea.getAttribute('aria-activedescendant')).toBeNull();
+  });
 });
 
 

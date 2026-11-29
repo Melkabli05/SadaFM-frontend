@@ -292,52 +292,57 @@ describe('RoomFacade', () => {
       },
     });
     await vi.waitFor(() => expect(facade.listeners().length).toBe(2));
-    expect(facade.listeners().find((l) => l.id === 'u-2')?.invited).toBe(true);
-    expect(facade.listeners().find((l) => l.id === 'u-1')?.invited).toBe(false);
+    expect(facade.listeners().find((l) => l.id === 'u-2')?.stageRequest.kind).toBe('invited');
+    expect(facade.listeners().find((l) => l.id === 'u-1')?.stageRequest.kind).toBe('handRaised');
 
-    // Host invites u-1 from raised-hands queue (does not move immediately to stage)
+    // Host accepts u-1 from raised-hands queue -> calls /stage/promote/u-1 directly (never /stage/invite)
     facade.approveRequest('room-1', 'u-1');
-    http.expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/stage/invite/u-1' }).flush(null);
-    expect(facade.listeners().find((l) => l.id === 'u-1')?.invited).toBe(true);
-    expect(facade.pendingRequests()[0]?.invited).toBe(true);
-    expect(facade.speakers().map((s) => s.id)).toEqual(['host']);
-    expect(toastSpy.show).toHaveBeenCalledWith('Invited Amina to stage.');
+    http.expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/stage/promote/u-1' }).flush(null);
+    expect(facade.pendingRequests().length).toBe(0);
+    expect(facade.handCount()).toBe(0);
+    expect(facade.speakers().map((s) => s.id)).toEqual(['host', 'u-1']);
 
     // Cancel u-2's invite
     facade.cancelStageInvite('room-1', 'u-2');
     http
       .expectOne({ method: 'DELETE', url: '/api/v1/voice-rooms/room-1/stage/invite/u-2' })
       .flush(null);
-    expect(facade.listeners().find((l) => l.id === 'u-2')?.invited).toBe(false);
+    expect(facade.listeners().find((l) => l.id === 'u-2')?.stageRequest.kind).toBe('none');
 
-    // Listener u-1 declines via realtime event
+    // Host invites u-2 from audience menu -> calls /stage/invite/u-2
+    const u2Listener = facade.listeners().find((l) => l.id === 'u-2')!;
+    facade.listenerAction('room-1', { action: 'invite', listener: u2Listener }, vi.fn());
+    http.expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/stage/invite/u-2' }).flush(null);
+    expect(facade.listeners().find((l) => l.id === 'u-2')?.stageRequest.kind).toBe('invited');
+
+    // Listener u-2 declines via realtime event
     liveKitListener?.onRoomEvent({
       type: 'STAGE_INVITE_DECLINED',
-      targetUserId: 'u-1',
-      stage: { speakers: ['host'], handRaiseQueue: ['u-1'] },
+      targetUserId: 'u-2',
+      stage: { speakers: ['host', 'u-1'], handRaiseQueue: [] },
       timestamp: '2026-01-01T00:00:05Z',
     });
     TestBed.tick();
-    expect(facade.listeners().find((l) => l.id === 'u-1')?.invited).toBe(false);
-    expect(toastSpy.show).toHaveBeenCalledWith('Amina declined the stage invitation.');
+    expect(facade.listeners().find((l) => l.id === 'u-2')?.stageRequest.kind).toBe('none');
+    expect(toastSpy.show).toHaveBeenCalledWith('Kenji declined the stage invitation.');
 
     // Another invite expires via realtime event
     liveKitListener?.onRoomEvent({
       type: 'STAGE_INVITED',
       targetUserId: 'u-2',
-      stage: { speakers: ['host'], handRaiseQueue: ['u-1'], pendingInvites: ['u-2'] },
+      stage: { speakers: ['host', 'u-1'], handRaiseQueue: [], pendingInvites: ['u-2'] },
       timestamp: '2026-01-01T00:00:06Z',
     });
-    expect(facade.listeners().find((l) => l.id === 'u-2')?.invited).toBe(true);
+    expect(facade.listeners().find((l) => l.id === 'u-2')?.stageRequest.kind).toBe('invited');
 
     liveKitListener?.onRoomEvent({
       type: 'STAGE_INVITE_EXPIRED',
       targetUserId: 'u-2',
-      stage: { speakers: ['host'], handRaiseQueue: ['u-1'] },
+      stage: { speakers: ['host', 'u-1'], handRaiseQueue: [] },
       timestamp: '2026-01-01T00:01:06Z',
     });
     TestBed.tick();
-    expect(facade.listeners().find((l) => l.id === 'u-2')?.invited).toBe(false);
+    expect(facade.listeners().find((l) => l.id === 'u-2')?.stageRequest.kind).toBe('none');
     expect(toastSpy.show).toHaveBeenCalledWith('Stage invitation to Kenji expired.');
     http.verify();
   });

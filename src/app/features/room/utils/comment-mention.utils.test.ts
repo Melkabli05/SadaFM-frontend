@@ -86,15 +86,68 @@ describe('comment-mention.utils', () => {
       candidates,
     );
     expect(segments).toEqual([
-      { text: 'Ask ' },
+      { kind: 'text', text: 'Ask ' },
       {
+        kind: 'mention',
         text: '@old_handle',
         mention: { userId: 'u-alice', offset: 4, length: 11, displayText: '@old_handle' },
       },
-      { text: ' for tips!' },
+      { kind: 'text', text: ' for tips!' },
     ]);
     expect(commentMentionsUser('Ask @old_handle', [{ userId: 'u-alice' }], 'u-alice', [])).toBe(
       true,
     );
+  });
+
+  it('preserves HTML/XSS payloads as plain text and parses RTL mixed scripts and 30-char handles', () => {
+    const longHandle = 'very_long_username_30_chars_01';
+    const extended: RoomMentionCandidate[] = [
+      ...candidates,
+      {
+        userId: 'u-long',
+        displayName: 'Long Handle',
+        username: longHandle,
+        handle: longHandle,
+        avatarUrl: null,
+        avatarText: 'L',
+        avatarClass: 'grad',
+        roleLabel: 'Listener',
+      },
+    ];
+
+    const xssSegments = buildCommentSegments(
+      '<script>alert(1)</script> hi @alice_m <img src=x onerror=alert(1)>',
+      undefined,
+      extended,
+    );
+    expect(xssSegments).toEqual([
+      { kind: 'text', text: '<script>alert(1)</script> hi ' },
+      {
+        kind: 'mention',
+        text: '@alice_m',
+        mention: { userId: 'u-alice', offset: 29, length: 8, displayText: '@alice_m' },
+      },
+      { kind: 'text', text: ' <img src=x onerror=alert(1)>' },
+    ]);
+
+    const rtlSegments = buildCommentSegments(
+      `مرحبا @${longHandle}، أهلاً بك`,
+      undefined,
+      extended,
+    );
+    expect(rtlSegments).toEqual([
+      { kind: 'text', text: 'مرحبا ' },
+      {
+        kind: 'mention',
+        text: `@${longHandle}`,
+        mention: {
+          userId: 'u-long',
+          offset: 6,
+          length: longHandle.length + 1,
+          displayText: `@${longHandle}`,
+        },
+      },
+      { kind: 'text', text: '، أهلاً بك' },
+    ]);
   });
 });

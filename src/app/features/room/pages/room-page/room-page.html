@@ -51,7 +51,6 @@
           (openEditRoom)="openEditRoomDialog()"
           (openEndRoom)="openEndRoomDialog()"
           (approveRequest)="facade.approveRequest(id(), $event)"
-          (cancelInvite)="facade.cancelStageInvite(id(), $event)"
           (dismissRequest)="facade.dismissHandRaise(id(), $event)"
           (viewRequestProfile)="openProfilePreview($event, { kind: 'listener' })"
           (toggleNoiseIsolation)="facade.toggleNoiseIsolation()"
@@ -137,49 +136,6 @@
       </div>
 
       <div class="room-dock-col">
-        @if (facade.hasPendingStageInvite()) {
-          <section
-            class="stage-invite-banner"
-            id="stageInvitePrompt"
-            role="region"
-            aria-live="polite"
-            aria-label="Stage invitation"
-          >
-            <div class="stage-invite-copy">
-              <span class="stage-invite-icon" aria-hidden="true">
-                <mat-icon>mic</mat-icon>
-              </span>
-              <div class="stage-invite-text">
-                <strong class="stage-invite-title">You're invited to the stage</strong>
-                <span class="stage-invite-subtitle">
-                  You will join muted and can unmute whenever you're ready.
-                </span>
-              </div>
-            </div>
-            <div class="stage-invite-actions">
-              <button
-                matButton="tonal"
-                type="button"
-                id="declineStageInviteBtn"
-                [disabled]="facade.respondingStageInvite()"
-                (click)="facade.declineStageInvite(id())"
-              >
-                <mat-icon aria-hidden="true">close</mat-icon>
-                Decline
-              </button>
-              <button
-                matButton="filled"
-                type="button"
-                id="acceptStageInviteBtn"
-                [disabled]="facade.respondingStageInvite()"
-                (click)="facade.acceptStageInvite(id())"
-              >
-                <mat-icon aria-hidden="true">check</mat-icon>
-                {{ facade.acceptingStageInvite() ? 'Joining…' : 'Accept' }}
-              </button>
-            </div>
-          </section>
-        }
         <app-room-controls
           [muted]="facade.muted()"
           [handRaised]="facade.handRaised()"

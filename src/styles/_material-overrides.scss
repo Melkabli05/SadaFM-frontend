@@ -553,6 +553,17 @@
   );
 }
 
+// Stage invite dialog: bottom-anchored sheet shape on compact mobile, centered M3 modal at tablet+
+.stage-invite-dialog-panel {
+  @include mat.dialog-overrides(
+    (
+      container-shape: 24px 24px 0 0,
+      container-color: var(--dialog-surface),
+      container-elevation-shadow: var(--elevation-2),
+    )
+  );
+}
+
 // Mobile-first progressive enhancement: tablet & desktop (>= 48rem / 768px)
 @media (min-width: 48rem) {
   :root {
@@ -569,6 +580,14 @@
     @include mat.chips-overrides(
       (
         container-height: 36px,
+      )
+    );
+  }
+
+  .stage-invite-dialog-panel {
+    @include mat.dialog-overrides(
+      (
+        container-shape: 28px,
       )
     );
   }

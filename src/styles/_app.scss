@@ -2068,31 +2068,40 @@ app-room-card {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .mod-req-invited-chip {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  padding: 1px 6px;
+  padding: 1px var(--sp-xs);
   border-radius: var(--r-s);
-  background: var(--positive-soft);
-  color: var(--positive);
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
   font-size: 0.6875rem;
   font-weight: 600;
   line-height: 1rem;
 }
 
-.mod-req-sub {
-  font-size: 0.75rem;
-  line-height: 1rem;
+.mod-menu-stage-full {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  margin: 0 var(--sp-s) var(--sp-xs);
+  padding: var(--sp-xs) var(--sp-s);
+  border-radius: var(--r-s);
+  background: var(--mat-sys-surface-container-high);
   color: var(--mat-sys-on-surface-variant);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.mod-menu-stage-full mat-icon {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 16px;
 }
 
 .mod-req-actions {
@@ -2125,14 +2134,15 @@ app-room-card {
   color: var(--mat-sys-on-tertiary-container);
 }
 
-.mod-req-btn.is-cancel-invite {
-  background: var(--positive-soft);
-  color: var(--positive);
-}
-
 .mod-req-btn.is-reject {
   background: var(--mat-sys-error-container);
   color: var(--mat-sys-on-error-container);
+}
+
+.mod-req-btn:disabled {
+  background: var(--mat-sys-surface-container-highest);
+  color: var(--mat-sys-on-surface-variant);
+  opacity: 0.48;
 }
 
 .mod-audit-row {
@@ -2900,65 +2910,6 @@ app-room-card {
 .listener-badge-muted {
   background: var(--mat-sys-error-container);
   color: var(--mat-sys-on-error-container);
-}
-
-.stage-invite-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-s) var(--sp-m);
-  padding: 10px 14px;
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
-  border-top: 1px solid var(--mat-sys-outline-variant);
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
-}
-
-.stage-invite-copy {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-s);
-  min-width: 0;
-  flex: 1 1 220px;
-}
-
-.stage-invite-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: var(--r-full);
-  flex: 0 0 34px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--mat-sys-surface);
-  color: var(--mat-sys-primary);
-}
-
-.stage-invite-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.stage-invite-title {
-  font-size: 0.875rem;
-  font-weight: 600;
-  line-height: 1.2rem;
-}
-
-.stage-invite-subtitle {
-  font-size: 0.75rem;
-  line-height: 1.05rem;
-  opacity: 0.9;
-}
-
-.stage-invite-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-xs);
-  flex: 0 0 auto;
 }
 
 .listener-presence-dot {

@@ -1,3 +1,5 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import {
   afterNextRender,
   afterRenderEffect,
@@ -12,7 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, type MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import {
   BackendReaction,
@@ -30,7 +32,9 @@ import {
   RoomSpeaker,
   SpeakerMenuAction,
 } from '../../models/live-room.model';
+import type { ActiveStageInvite } from '../../models/stage-request.model';
 import { RoomFacade } from '../../store/room.facade';
+import { STAGE_MIC_PERMISSION_REQUESTER } from '../../tokens/stage-mic-permission.token';
 import { ConfirmActionDialog } from '../../ui/confirm-action-dialog/confirm-action-dialog';
 import {
   ChooseSuccessorDialog,
@@ -45,6 +49,11 @@ import { RoomControls } from '../../ui/room-controls/room-controls';
 import { RoomDiscussion } from '../../ui/room-discussion/room-discussion';
 import { RoomStage } from '../../ui/room-stage/room-stage';
 import { RoomToolbar } from '../../ui/room-toolbar/room-toolbar';
+import {
+  StageInviteDialog,
+  type StageInviteDialogCloseReason,
+  type StageInviteDialogData,
+} from '../../ui/stage-invite-dialog/stage-invite-dialog';
 
 @Component({
   selector: 'app-room-page',
@@ -65,6 +74,9 @@ export class RoomPage {
   readonly id = input.required<string>();
   readonly facade = inject(RoomFacade);
   private readonly dialog = inject(MatDialog);
+  private readonly liveAnnouncer = inject(LiveAnnouncer);
+  private readonly breakpoints = inject(BreakpointObserver);
+  private readonly requestMicPermission = inject(STAGE_MIC_PERMISSION_REQUESTER);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly roomStageRef = viewChild<RoomStage>('roomStage');
@@ -76,8 +88,25 @@ export class RoomPage {
 
   private idleDialogOpen = false;
   private successorDialogOpen = false;
+  private activeInviteDialogRef: MatDialogRef<
+    StageInviteDialog,
+    StageInviteDialogCloseReason
+  > | null = null;
+  private activeInviteDialogId: string | null = null;
+  private readonly inviteMicError = signal<string | null>(null);
+  private readonly inviteActionError = signal<string | null>(null);
+  private readonly checkingInviteMic = signal(false);
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.closeStageInviteDialog('destroyed');
+    });
+
+    effect(() => {
+      const currentRoom = this.isCurrentRoom();
+      const invite = currentRoom ? this.facade.activeSelfInvite() : null;
+      untracked(() => this.syncStageInviteDialog(invite));
+    });
     effect(() => {
       if (!this.facade.chooseSuccessorOpen() || this.successorDialogOpen) return;
       const roomId = this.id();
@@ -347,6 +376,148 @@ export class RoomPage {
       }
       onConfirmed();
     });
+  }
+
+  private syncStageInviteDialog(invite: ActiveStageInvite | null): void {
+    if (!invite) {
+      if (this.activeInviteDialogRef) {
+        this.closeStageInviteDialog('settled');
+        void this.liveAnnouncer.announce('Stage invitation closed.', 'polite');
+      }
+      return;
+    }
+
+    if (this.activeInviteDialogRef && this.activeInviteDialogId === invite.inviteId) {
+      return;
+    }
+
+    this.closeStageInviteDialog('replaced');
+    this.inviteMicError.set(null);
+    this.inviteActionError.set(null);
+    this.checkingInviteMic.set(false);
+
+    const inviteId = invite.inviteId;
+    const roomId = invite.roomId;
+    const compact = this.breakpoints.isMatched('(max-width: 47.99rem)');
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const ref = this.dialog.open<
+      StageInviteDialog,
+      StageInviteDialogData,
+      StageInviteDialogCloseReason
+    >(StageInviteDialog, {
+      panelClass: ['jtalk-dialog-panel', 'stage-invite-dialog-panel'],
+      width: compact ? '100vw' : '420px',
+      maxWidth: compact ? '100vw' : 'calc(100vw - 24px)',
+      ...(compact ? { position: { bottom: '0' } } : {}),
+      ...(reducedMotion ? { enterAnimationDuration: '0ms', exitAnimationDuration: '0ms' } : {}),
+      ariaLabelledBy: 'stageInviteTitle',
+      ariaDescribedBy: 'stageInviteDesc',
+      restoreFocus: true,
+      data: {
+        initialInvite: invite,
+        invite: this.facade.activeSelfInvite,
+        micError: this.inviteMicError.asReadonly(),
+        actionError: this.inviteActionError.asReadonly(),
+        checkingMic: this.checkingInviteMic.asReadonly(),
+        onAccept: () => {
+          void this.handleAcceptStageInvite(roomId, inviteId);
+        },
+        onDecline: () => {
+          this.handleDeclineStageInvite(roomId, inviteId);
+        },
+      },
+    });
+
+    if (!ref) return;
+    this.activeInviteDialogRef = ref;
+    this.activeInviteDialogId = inviteId;
+    void this.liveAnnouncer.announce(`${invite.inviterLabel} invited you to join the stage.`, 'polite');
+
+    ref.afterClosed().subscribe((reason) => {
+      if (this.activeInviteDialogRef === ref) {
+        this.activeInviteDialogRef = null;
+        this.activeInviteDialogId = null;
+        this.inviteMicError.set(null);
+        this.inviteActionError.set(null);
+        this.checkingInviteMic.set(false);
+      }
+      // Backdrop click or Escape closes with `undefined`: decline on backend so invite isn't left in limbo
+      if (
+        reason === undefined &&
+        !this.destroyRef.destroyed &&
+        this.id() === roomId &&
+        this.facade.activeSelfInvite()?.inviteId === inviteId &&
+        !this.facade.respondingStageInvite()
+      ) {
+        this.facade.declineStageInvite(roomId);
+      }
+    });
+  }
+
+  private async handleAcceptStageInvite(roomId: string, inviteId: string): Promise<void> {
+    if (this.checkingInviteMic() || this.facade.respondingStageInvite()) return;
+    this.inviteMicError.set(null);
+    this.inviteActionError.set(null);
+    this.checkingInviteMic.set(true);
+
+    const permission = await this.requestMicPermission();
+    this.checkingInviteMic.set(false);
+
+    if (
+      this.destroyRef.destroyed ||
+      this.id() !== roomId ||
+      this.facade.activeSelfInvite()?.inviteId !== inviteId
+    ) {
+      return;
+    }
+
+    if (!permission.granted) {
+      this.inviteMicError.set(permission.message);
+      return;
+    }
+
+    this.facade.acceptStageInvite(roomId, (res) => {
+      if (this.destroyRef.destroyed || this.activeInviteDialogId !== inviteId) return;
+      if (res.ok) {
+        this.closeStageInviteDialog('accepted');
+        return;
+      }
+      if (res.code === 'invite-not-found' || res.code === 'stage-full') {
+        this.closeStageInviteDialog('settled');
+        return;
+      }
+      this.inviteActionError.set(res.message ?? 'Could not join the stage. Try again.');
+    });
+  }
+
+  private handleDeclineStageInvite(roomId: string, inviteId: string): void {
+    if (this.checkingInviteMic() || this.facade.respondingStageInvite()) return;
+    this.inviteMicError.set(null);
+    this.inviteActionError.set(null);
+    this.facade.declineStageInvite(roomId, (res) => {
+      if (this.destroyRef.destroyed || this.activeInviteDialogId !== inviteId) return;
+      if (res.ok || res.code === 'invite-not-found') {
+        this.closeStageInviteDialog('declined');
+        return;
+      }
+      this.inviteActionError.set(res.message ?? 'Could not decline stage invitation.');
+    });
+  }
+
+  private closeStageInviteDialog(reason: StageInviteDialogCloseReason): void {
+    const ref = this.activeInviteDialogRef;
+    this.activeInviteDialogRef = null;
+    this.activeInviteDialogId = null;
+    this.inviteMicError.set(null);
+    this.inviteActionError.set(null);
+    this.checkingInviteMic.set(false);
+    if (ref) {
+      ref.close(reason);
+    }
   }
 
   private bindVisualViewportKeyboard(): void {

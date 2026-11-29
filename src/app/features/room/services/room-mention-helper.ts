@@ -43,7 +43,7 @@ export interface RoomParticipantSnapshotInput {
 
 interface BoundParticipantSources {
   readonly participants: () => readonly RoomMentionCandidate[];
-  readonly candidates?: () => readonly RoomMentionCandidate[];
+  readonly candidates?: () => readonly RoomMentionCandidate[] | undefined;
   readonly currentUserId: () => string;
 }
 
@@ -104,7 +104,7 @@ export class RoomMentionHelper {
 
     const snapshot = this.roomSnapshotSourceState()?.() ?? this.roomSnapshotState();
     if (snapshot) {
-      return this.mergeUpserted(this.buildRosterFromSnapshot(snapshot));
+      return this.mergeUpserted(this.buildRosterFromSnapshot(snapshot, true));
     }
 
     return [...this.upsertedParticipantsState().values()];
@@ -114,12 +114,19 @@ export class RoomMentionHelper {
     const bound = this.boundSourcesState();
     if (bound?.candidates) {
       const boundCandidates = bound.candidates();
-      if (boundCandidates.length > 0) {
+      if (boundCandidates !== undefined) {
         return boundCandidates;
       }
     }
 
     const myId = this.currentUserId();
+    const snapshot = this.roomSnapshotSourceState()?.() ?? this.roomSnapshotState();
+    if (!bound && this.externalParticipantsState() === null && snapshot) {
+      return this.mergeUpserted(this.buildRosterFromSnapshot(snapshot, false)).filter(
+        (p) => p.userId !== myId,
+      );
+    }
+
     return this.participants().filter((p) => p.userId !== myId);
   });
 
@@ -222,8 +229,8 @@ export class RoomMentionHelper {
   }
 
   /**
-   * Tracks recent comment author IDs so participants who spoke in chat remain
-   * mentionable and resolvable even after leaving the stage.
+   * Tracks recent comment author IDs so historical comment mentions remain
+   * resolvable even after a participant leaves the room.
    */
   setRecentAuthors(authorIds: readonly string[]): void {
     const seen = new Set<string>();
@@ -387,6 +394,7 @@ export class RoomMentionHelper {
 
   private buildRosterFromSnapshot(
     snapshot: RoomParticipantSnapshotInput,
+    includeRecentAuthors: boolean,
   ): readonly RoomMentionCandidate[] {
     const directory = snapshot.userDirectory ?? new Map<string, UserSummaryResponse>();
     const myProfile = snapshot.myProfile ?? null;
@@ -439,12 +447,14 @@ export class RoomMentionHelper {
     for (const listener of snapshot.listeners) {
       addCandidate(listener.id, listener.name, 'Listener', listener.avatarUrl ?? null);
     }
-    const recentAuthors = snapshot.recentAuthorIds ?? this.recentAuthorIdsState();
-    for (const authorId of recentAuthors) {
-      addCandidate(authorId, 'Participant', 'Participant');
-    }
-    for (const authorId of this.recentAuthorIdsState()) {
-      addCandidate(authorId, 'Participant', 'Participant');
+    if (includeRecentAuthors) {
+      const recentAuthors = snapshot.recentAuthorIds ?? this.recentAuthorIdsState();
+      for (const authorId of recentAuthors) {
+        addCandidate(authorId, 'Participant', 'Participant');
+      }
+      for (const authorId of this.recentAuthorIdsState()) {
+        addCandidate(authorId, 'Participant', 'Participant');
+      }
     }
     if (myId && !seen.has(myId)) {
       addCandidate(myId, myProfile?.displayName ?? 'You', 'You', myProfile?.avatarUrl ?? null);

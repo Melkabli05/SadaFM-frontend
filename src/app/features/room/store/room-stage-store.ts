@@ -27,11 +27,23 @@ import type {
   StageReaction,
   ToolbarPendingRequest,
 } from '../models/live-room.model';
+import type {
+  ActiveStageInvite,
+  StageRequestError,
+  StageRequestPendingAction,
+  StageRequestState,
+} from '../models/stage-request.model';
 import {
   deriveSpeakerMuteState,
   orderListenersByRaisedHand,
   pruneHandRaiseQueue,
 } from '../utils/room-moderation.utils';
+import {
+  classifyStageProblem,
+  deriveStageRequestState,
+  hasPendingInvite,
+  hasRaisedHand,
+} from '../utils/stage-request.utils';
 
 @Service()
 export class RoomStageStore {
@@ -63,15 +75,19 @@ export class RoomStageStore {
   private readonly moderatorIdsState = signal<ReadonlySet<string>>(new Set());
   private readonly hostMutedIdsState = signal<ReadonlySet<string>>(new Set());
   private readonly pendingInviteIdsState = signal<ReadonlySet<string>>(new Set());
+  private readonly inviteIdByUserState = signal<ReadonlyMap<string, string>>(new Map());
+  private readonly pendingActionByUserState = signal<
+    ReadonlyMap<string, StageRequestPendingAction>
+  >(new Map());
+  private readonly errorByUserState = signal<ReadonlyMap<string, StageRequestError>>(new Map());
   private readonly acceptingInviteState = signal(false);
   private readonly decliningInviteState = signal(false);
   private readonly latestInviteNotificationState = signal<StageInviteNotification | null>(null);
-  private readonly invitingUserIds = new Set<string>();
-  private readonly cancellingInviteUserIds = new Set<string>();
   private readonly reactionTimers = new Map<number, ReturnType<typeof setTimeout>>();
   private nextReactionId = 0;
   private nextReactionLane = 0;
   private inviteNotificationSeq = 0;
+  private inviteIdSeq = 0;
 
   readonly room = this.roomState.asReadonly();
   readonly roomId = computed(() => this.room()?.id ?? null);
@@ -86,11 +102,84 @@ export class RoomStageStore {
   readonly isCurrentUserOnStage = computed(() =>
     this.stageState().speakers.includes(this.currentUserId()),
   );
-  readonly hasPendingStageInvite = computed(() => {
+
+  readonly stageRequestByUser = computed<ReadonlyMap<string, StageRequestState>>(() => {
+    const stage = this.stageState();
+    const speakerSet = new Set(stage.speakers);
+    const queuePosByUser = new Map<string, number>();
+    stage.handRaiseQueue.forEach((uid, index) => queuePosByUser.set(uid, index + 1));
+    const inviteIds = this.inviteIdByUserState();
+    const pendingInvites = this.pendingInviteIdsState();
+    const pendingActions = this.pendingActionByUserState();
+    const errors = this.errorByUserState();
+
+    const userIds = new Set<string>([
+      ...stage.speakers,
+      ...stage.handRaiseQueue,
+      ...pendingInvites,
+      ...this.audienceIdsState(),
+      ...pendingActions.keys(),
+      ...errors.keys(),
+    ]);
     const myId = this.currentUserId();
-    return Boolean(
-      myId && !this.isCurrentUserOnStage() && this.pendingInviteIdsState().has(myId),
-    );
+    if (myId) userIds.add(myId);
+
+    const states = new Map<string, StageRequestState>();
+    for (const userId of userIds) {
+      const inviteId = pendingInvites.has(userId) ? (inviteIds.get(userId) ?? null) : null;
+      states.set(
+        userId,
+        deriveStageRequestState({
+          onStage: speakerSet.has(userId),
+          queuePosition: queuePosByUser.get(userId) ?? 0,
+          inviteId,
+          pending: pendingActions.get(userId),
+          error: errors.get(userId),
+        }),
+      );
+    }
+    return states;
+  });
+
+  readonly currentUserStageRequest = computed<StageRequestState>(() => {
+    const myId = this.currentUserId();
+    if (!myId) return { kind: 'none' };
+    return this.stageRequestByUser().get(myId) ?? { kind: 'none' };
+  });
+
+  readonly hasPendingStageInvite = computed(() =>
+    hasPendingInvite(this.currentUserStageRequest()),
+  );
+
+  readonly activeSelfInvite = computed<ActiveStageInvite | null>(() => {
+    const roomId = this.roomId();
+    if (!roomId) return null;
+    const state = this.currentUserStageRequest();
+    if (state.kind !== 'invited' && state.kind !== 'handRaisedAndInvited') {
+      return null;
+    }
+    const hostId = this.hostId();
+    const onlyHostCanInvite = this.moderatorIdsState().size === 0 && Boolean(hostId);
+    const inviterLabel = onlyHostCanInvite ? this.hostName() : 'A room host or moderator';
+    const inviterAvatarUrl = onlyHostCanInvite && hostId ? this.resolveAvatarUrl(hostId) : null;
+    const inviterInitial = (inviterLabel.trim()[0] ?? 'H').toUpperCase();
+    const inviterChipClass = hostId ? avatarChipClassFor(hostId) : 'avatar-chip-blue';
+    const pending =
+      state.pending === 'acceptingInvite' || state.pending === 'decliningInvite'
+        ? state.pending
+        : undefined;
+    return {
+      inviteId: state.inviteId,
+      roomId,
+      roomTitle: this.effectiveRoomTitle(),
+      inviterLabel,
+      inviterAvatarUrl,
+      inviterInitial,
+      inviterChipClass,
+      hasRaisedHand: state.kind === 'handRaisedAndInvited',
+      ...(pending ? { pending } : {}),
+      ...(state.error ? { error: state.error } : {}),
+    };
   });
 
   readonly stage = this.stageState.asReadonly();
@@ -170,31 +259,25 @@ export class RoomStageStore {
   readonly listeners = computed<readonly RoomListener[]>(() => {
     const stage = this.stage();
     const speakerSet = new Set(stage.speakers);
-    const handQueue = new Set(stage.handRaiseQueue);
-    const invitedSet = this.pendingInviteIdsState();
+    const states = this.stageRequestByUser();
     return orderListenersByRaisedHand(this.audienceIds(), stage.handRaiseQueue, speakerSet).map(
       (userId) => ({
         ...this.resolveParticipantCard(userId, 'Listener'),
-        handRaised: handQueue.has(userId),
-        invited: invitedSet.has(userId),
+        stageRequest: states.get(userId) ?? { kind: 'none' },
       }),
     );
   });
 
   readonly pendingRequests = computed<readonly ToolbarPendingRequest[]>(() => {
-    const invitedSet = this.pendingInviteIdsState();
+    const states = this.stageRequestByUser();
     return this.stage().handRaiseQueue.map((userId, index) => ({
       ...this.resolveParticipantCard(userId, 'Listener'),
       position: index + 1,
-      invited: invitedSet.has(userId),
-    }),
-    );
+      stageRequest: states.get(userId) ?? { kind: 'handRaised', queuePosition: index + 1 },
+    }));
   });
 
-  readonly handRaised = computed(() => {
-    const myId = this.currentUserId();
-    return Boolean(myId && this.stage().handRaiseQueue.includes(myId));
-  });
+  readonly handRaised = computed(() => hasRaisedHand(this.currentUserStageRequest()));
 
   readonly isStageFull = computed(
     () => this.stage().speakers.length >= this.effectiveMaxSeats(),
@@ -269,6 +352,9 @@ export class RoomStageStore {
     this.moderatorIdsState.set(session.isModerator && myId ? new Set([myId]) : new Set());
     this.hostMutedIdsState.set(session.isMutedByHost && myId ? new Set([myId]) : new Set());
     this.pendingInviteIdsState.set(new Set());
+    this.inviteIdByUserState.set(new Map());
+    this.pendingActionByUserState.set(new Map());
+    this.errorByUserState.set(new Map());
     this.acceptingInviteState.set(false);
     this.decliningInviteState.set(false);
     this.roomState.set(session.room);
@@ -320,7 +406,7 @@ export class RoomStageStore {
       }
       this.hostMutedIdsState.set(nextMuted);
     }
-    this.pendingInviteIdsState.set(new Set(pendingInvites));
+    this.replacePendingInviteIds(pendingInvites);
     this.stageState.set({
       speakers: speakerIds,
       handRaiseQueue: prunedQueue,
@@ -374,7 +460,7 @@ export class RoomStageStore {
           new Set(res.snapshot.hostMuted.filter((id) => speakerSet.has(id))),
         );
       }
-      this.pendingInviteIdsState.set(new Set(pendingInvites));
+      this.replacePendingInviteIds(pendingInvites);
       this.stageState.set({
         speakers: speakerIds,
         handRaiseQueue: prunedQueue,
@@ -551,43 +637,127 @@ export class RoomStageStore {
   }
 
   dismissHandRaise(targetUserId: string, onDone?: (res: ActionFeedback) => void): void {
+    const id = this.roomId();
+    if (!id) {
+      onDone?.({ ok: false, message: 'No active room.' });
+      return;
+    }
+    if (this.pendingActionByUserState().has(targetUserId)) return;
     const generation = this.sessionGeneration;
-    this.runRoomCommand(
-      (id) => this.voiceRoomApi.dismissHandRaise(id, targetUserId),
-      'Could not dismiss raised hand.',
-      () => {
-        if (generation !== this.sessionGeneration) return;
-        this.stageState.update((curr) => ({
-          ...curr,
-          handRaiseQueue: curr.handRaiseQueue.filter((uid) => uid !== targetUserId),
-        }));
-        this.syncRoomHandCount();
-      },
-      onDone,
-    );
+    this.setUserPendingAction(targetUserId, 'decliningHand');
+    this.clearUserError(targetUserId);
+    this.voiceRoomApi
+      .dismissHandRaise(id, targetUserId)
+      .pipe(
+        finalize(() => {
+          if (generation === this.sessionGeneration) {
+            this.setUserPendingAction(targetUserId, null);
+          }
+        }),
+      )
+      .subscribe({
+        next: () => {
+          if (generation !== this.sessionGeneration) {
+            onDone?.({ ok: false });
+            return;
+          }
+          this.stageState.update((curr) => ({
+            ...curr,
+            handRaiseQueue: curr.handRaiseQueue.filter((uid) => uid !== targetUserId),
+          }));
+          this.syncRoomHandCount();
+          onDone?.({ ok: true });
+        },
+        error: (err: unknown) => {
+          if (generation === this.sessionGeneration) {
+            const { status, type } = this.readProblemInfo(err);
+            const code = classifyStageProblem(status, type);
+            if (code === 'not-in-room') {
+              this.pruneDepartedUser(targetUserId);
+            }
+          }
+          onDone?.({
+            ok: false,
+            message: errorMessage(err, 'Could not decline raised hand.'),
+          });
+        },
+      });
   }
 
   promoteToStage(targetUserId: string, onDone?: (res: ActionFeedback) => void): void {
+    const id = this.roomId();
+    if (!id) {
+      onDone?.({ ok: false, message: 'No active room.' });
+      return;
+    }
+    if (this.stageState().speakers.includes(targetUserId)) {
+      this.settleUserOntoStage(targetUserId);
+      onDone?.({ ok: true, code: 'already-on-stage' });
+      return;
+    }
+    if (this.pendingActionByUserState().has(targetUserId)) return;
+    if (this.isStageFull()) {
+      onDone?.({
+        ok: false,
+        code: 'stage-full',
+        message: 'Stage is full — remove a speaker to accept.',
+      });
+      return;
+    }
     const generation = this.sessionGeneration;
-    this.runRoomCommand(
-      (id) => this.voiceRoomApi.promoteSpeaker(id, targetUserId),
-      'Could not promote to stage.',
-      () => {
-        if (generation !== this.sessionGeneration) return;
-        this.updateHostMutedId(targetUserId, false);
-        this.updatePendingInviteId(targetUserId, false);
-        this.stageState.update((curr) => {
-          const speakers = curr.speakers.includes(targetUserId)
-            ? curr.speakers
-            : [...curr.speakers, targetUserId];
-          const handRaiseQueue = curr.handRaiseQueue.filter((uid) => uid !== targetUserId);
-          return { ...curr, speakers, handRaiseQueue };
-        });
-        this.audienceIdsState.update((ids) => ids.filter((uid) => uid !== targetUserId));
-        this.syncRoomHandCount();
-      },
-      onDone,
-    );
+    this.setUserPendingAction(targetUserId, 'acceptingHand');
+    this.clearUserError(targetUserId);
+    this.voiceRoomApi
+      .promoteSpeaker(id, targetUserId)
+      .pipe(
+        finalize(() => {
+          if (generation === this.sessionGeneration) {
+            this.setUserPendingAction(targetUserId, null);
+          }
+        }),
+      )
+      .subscribe({
+        next: () => {
+          if (generation !== this.sessionGeneration) {
+            onDone?.({ ok: false });
+            return;
+          }
+          this.settleUserOntoStage(targetUserId);
+          onDone?.({ ok: true });
+        },
+        error: (err: unknown) => {
+          if (generation === this.sessionGeneration) {
+            const { status, type } = this.readProblemInfo(err);
+            const code = classifyStageProblem(status, type);
+            if (code === 'already-on-stage') {
+              this.settleUserOntoStage(targetUserId);
+              onDone?.({ ok: true, code });
+              return;
+            }
+            if (code === 'not-in-room') {
+              this.pruneDepartedUser(targetUserId);
+              onDone?.({
+                ok: false,
+                code,
+                message: 'This listener is no longer in the room.',
+              });
+              return;
+            }
+            if (code === 'stage-full') {
+              this.replacePendingInviteIds([]);
+              const message = errorMessage(err, 'Stage is full — remove a speaker to accept.');
+              this.setUserError(targetUserId, { code, message });
+              onDone?.({ ok: false, code, message });
+              return;
+            }
+            const message = errorMessage(err, 'Could not accept raised hand.');
+            this.setUserError(targetUserId, { code, message });
+            onDone?.({ ok: false, code, message });
+            return;
+          }
+          onDone?.({ ok: false, message: errorMessage(err, 'Could not accept raised hand.') });
+        },
+      });
   }
 
   inviteToStage(targetUserId: string, onDone?: (res: ActionFeedback) => void): void {
@@ -597,22 +767,36 @@ export class RoomStageStore {
       return;
     }
     if (this.stageState().speakers.includes(targetUserId)) {
-      onDone?.({ ok: false, message: 'Already on stage.' });
+      onDone?.({ ok: false, code: 'already-on-stage', message: 'Already on stage.' });
       return;
     }
-    if (this.pendingInviteIdsState().has(targetUserId) || this.invitingUserIds.has(targetUserId)) {
-      onDone?.({ ok: false, message: 'A stage invitation is already pending.' });
+    if (
+      this.pendingInviteIdsState().has(targetUserId) ||
+      this.pendingActionByUserState().has(targetUserId)
+    ) {
+      onDone?.({
+        ok: false,
+        code: 'invite-already-pending',
+        message: 'A stage invitation is already pending.',
+      });
       return;
     }
     if (this.isStageFull()) {
-      onDone?.({ ok: false, message: 'Stage is full right now.' });
+      onDone?.({ ok: false, code: 'stage-full', message: 'Stage is full right now.' });
       return;
     }
     const generation = this.sessionGeneration;
-    this.invitingUserIds.add(targetUserId);
+    this.setUserPendingAction(targetUserId, 'inviting');
+    this.clearUserError(targetUserId);
     this.voiceRoomApi
       .inviteToStage(id, targetUserId)
-      .pipe(finalize(() => this.invitingUserIds.delete(targetUserId)))
+      .pipe(
+        finalize(() => {
+          if (generation === this.sessionGeneration) {
+            this.setUserPendingAction(targetUserId, null);
+          }
+        }),
+      )
       .subscribe({
         next: () => {
           if (generation !== this.sessionGeneration) {
@@ -624,15 +808,20 @@ export class RoomStageStore {
         },
         error: (err: unknown) => {
           if (generation === this.sessionGeneration) {
-            const { type } = this.readProblemInfo(err);
-            if (type?.endsWith(':stage-invite-already-pending')) {
+            const { status, type } = this.readProblemInfo(err);
+            const code = classifyStageProblem(status, type);
+            if (code === 'invite-already-pending') {
               this.updatePendingInviteId(targetUserId, true);
-            } else if (
-              type?.endsWith(':already-on-stage') ||
-              type?.endsWith(':not-a-participant')
-            ) {
-              this.updatePendingInviteId(targetUserId, false);
+            } else if (code === 'already-on-stage') {
+              this.settleUserOntoStage(targetUserId);
+            } else if (code === 'not-in-room') {
+              this.pruneDepartedUser(targetUserId);
+            } else if (code === 'stage-full') {
+              this.replacePendingInviteIds([]);
             }
+            const message = errorMessage(err, 'Could not send stage invitation.');
+            onDone?.({ ok: false, code, message });
+            return;
           }
           onDone?.({ ok: false, message: errorMessage(err, 'Could not send stage invitation.') });
         },
@@ -645,12 +834,19 @@ export class RoomStageStore {
       onDone?.({ ok: false, message: 'No active room.' });
       return;
     }
-    if (this.cancellingInviteUserIds.has(targetUserId)) return;
+    if (this.pendingActionByUserState().has(targetUserId)) return;
     const generation = this.sessionGeneration;
-    this.cancellingInviteUserIds.add(targetUserId);
+    this.setUserPendingAction(targetUserId, 'cancellingInvite');
+    this.clearUserError(targetUserId);
     this.voiceRoomApi
       .cancelStageInvite(id, targetUserId)
-      .pipe(finalize(() => this.cancellingInviteUserIds.delete(targetUserId)))
+      .pipe(
+        finalize(() => {
+          if (generation === this.sessionGeneration) {
+            this.setUserPendingAction(targetUserId, null);
+          }
+        }),
+      )
       .subscribe({
         next: () => {
           if (generation !== this.sessionGeneration) {
@@ -661,6 +857,21 @@ export class RoomStageStore {
           onDone?.({ ok: true });
         },
         error: (err: unknown) => {
+          if (generation === this.sessionGeneration) {
+            const { status, type } = this.readProblemInfo(err);
+            const code = classifyStageProblem(status, type);
+            if (code === 'invite-not-found') {
+              this.updatePendingInviteId(targetUserId, false);
+            } else if (code === 'not-in-room') {
+              this.pruneDepartedUser(targetUserId);
+            }
+            onDone?.({
+              ok: false,
+              code,
+              message: errorMessage(err, 'Could not cancel stage invitation.'),
+            });
+            return;
+          }
           onDone?.({
             ok: false,
             message: errorMessage(err, 'Could not cancel stage invitation.'),
@@ -680,11 +891,18 @@ export class RoomStageStore {
     const myId = this.currentUserId();
     const stageBefore = this.stage();
     this.acceptingInviteState.set(true);
+    if (myId) {
+      this.setUserPendingAction(myId, 'acceptingInvite');
+      this.clearUserError(myId);
+    }
     this.voiceRoomApi
       .acceptStageInvite(id)
       .pipe(
         finalize(() => {
-          if (generation === this.sessionGeneration) this.acceptingInviteState.set(false);
+          if (generation === this.sessionGeneration) {
+            this.acceptingInviteState.set(false);
+            if (myId) this.setUserPendingAction(myId, null);
+          }
         }),
       )
       .subscribe({
@@ -732,14 +950,21 @@ export class RoomStageStore {
         error: (err: unknown) => {
           if (generation === this.sessionGeneration && myId) {
             const { status, type } = this.readProblemInfo(err);
-            if (
-              status === 404 ||
-              type?.endsWith(':stage-invite-not-found') ||
-              type?.endsWith(':stage-full') ||
-              type?.endsWith(':already-on-stage')
-            ) {
+            const code = classifyStageProblem(status, type);
+            if (code === 'already-on-stage') {
+              this.settleUserOntoStage(myId);
+              onDone?.({ ok: true, code });
+              return;
+            }
+            if (code === 'invite-not-found' || code === 'stage-full') {
               this.updatePendingInviteId(myId, false);
             }
+            const message = errorMessage(err, 'Could not accept stage invitation.');
+            if (code === 'unknown') {
+              this.setUserError(myId, { code, message });
+            }
+            onDone?.({ ok: false, code, message });
+            return;
           }
           onDone?.({
             ok: false,
@@ -759,11 +984,18 @@ export class RoomStageStore {
     const generation = this.sessionGeneration;
     const myId = this.currentUserId();
     this.decliningInviteState.set(true);
+    if (myId) {
+      this.setUserPendingAction(myId, 'decliningInvite');
+      this.clearUserError(myId);
+    }
     this.voiceRoomApi
       .declineStageInvite(id)
       .pipe(
         finalize(() => {
-          if (generation === this.sessionGeneration) this.decliningInviteState.set(false);
+          if (generation === this.sessionGeneration) {
+            this.decliningInviteState.set(false);
+            if (myId) this.setUserPendingAction(myId, null);
+          }
         }),
       )
       .subscribe({
@@ -780,9 +1012,16 @@ export class RoomStageStore {
         error: (err: unknown) => {
           if (generation === this.sessionGeneration && myId) {
             const { status, type } = this.readProblemInfo(err);
-            if (status === 404 || type?.endsWith(':stage-invite-not-found')) {
+            const code = classifyStageProblem(status, type);
+            if (code === 'invite-not-found') {
               this.updatePendingInviteId(myId, false);
             }
+            onDone?.({
+              ok: false,
+              code,
+              message: errorMessage(err, 'Could not decline stage invitation.'),
+            });
+            return;
           }
           onDone?.({
             ok: false,
@@ -932,14 +1171,16 @@ export class RoomStageStore {
             }
             return changed ? next : prev;
           });
-          this.pendingInviteIdsState.update((prev) => {
-            let changed = false;
-            const next = new Set(prev);
-            for (const uid of leftSet) {
-              if (next.delete(uid)) changed = true;
-            }
-            return changed ? next : prev;
-          });
+          const remainingInvites = [...this.pendingInviteIdsState()].filter(
+            (uid) => !leftSet.has(uid),
+          );
+          if (remainingInvites.length !== this.pendingInviteIdsState().size) {
+            this.replacePendingInviteIds(remainingInvites);
+          }
+          for (const uid of leftSet) {
+            this.setUserPendingAction(uid, null);
+            this.clearUserError(uid);
+          }
         }
 
         this.roomState.update((curr): VoiceRoomDto | null =>
@@ -1091,8 +1332,9 @@ export class RoomStageStore {
     this.acceptingInviteState.set(false);
     this.decliningInviteState.set(false);
     this.latestInviteNotificationState.set(null);
-    this.invitingUserIds.clear();
-    this.cancellingInviteUserIds.clear();
+    this.inviteIdByUserState.set(new Map());
+    this.pendingActionByUserState.set(new Map());
+    this.errorByUserState.set(new Map());
     this.reconnectingSpeakerIdsState.set(new Set());
     this.clearReactionTimers();
     this.stageReactionsState.set([]);
@@ -1124,6 +1366,11 @@ export class RoomStageStore {
     const prevSpeakers = this.stage().speakers;
     const prevSpeakerSet = new Set(prevSpeakers);
     const nextSpeakerSet = new Set(nextStage.speakers);
+    const myId = this.currentUserId();
+    const wasMyInvitePending = Boolean(
+      myId && !prevSpeakerSet.has(myId) && this.pendingInviteIdsState().has(myId),
+    );
+    const wasMyHandRaised = Boolean(myId && this.stageState().handRaiseQueue.includes(myId));
     const prunedQueue = pruneHandRaiseQueue(nextStage.handRaiseQueue, new Set(), nextSpeakerSet);
     const pendingInvites = (nextStage.pendingInvites ?? []).filter((id) => !nextSpeakerSet.has(id));
     const normalizedStage: StageDto = {
@@ -1135,7 +1382,15 @@ export class RoomStageStore {
     const promotedCount = nextStage.speakers.filter((id) => !prevSpeakerSet.has(id)).length;
 
     this.stageState.set(normalizedStage);
-    this.pendingInviteIdsState.set(new Set(pendingInvites));
+    this.replacePendingInviteIds(pendingInvites);
+    if (wasMyInvitePending && myId && nextSpeakerSet.has(myId) && !this.acceptingInviteState()) {
+      this.pushInviteNotification(
+        'settled',
+        wasMyHandRaised
+          ? 'Your raised hand was accepted — you are now on stage.'
+          : 'You are now on stage.',
+      );
+    }
     if (nextStage.moderators) {
       this.moderatorIdsState.set(new Set(nextStage.moderators));
     }
@@ -1199,14 +1454,104 @@ export class RoomStageStore {
     };
   }
 
-  private updatePendingInviteId(userId: string, pending: boolean): void {
-    this.pendingInviteIdsState.update((prev): ReadonlySet<string> => {
-      if (pending) {
-        if (prev.has(userId)) return prev;
-        return new Set(prev).add(userId);
+  private replacePendingInviteIds(userIds: readonly string[]): void {
+    const nextSet = new Set(userIds);
+    this.pendingInviteIdsState.set(nextSet);
+    this.inviteIdByUserState.update((prev): ReadonlyMap<string, string> => {
+      const roomKey = this.roomId() ?? 'room';
+      let changed = prev.size !== nextSet.size;
+      const next = new Map<string, string>();
+      for (const uid of nextSet) {
+        const existing = prev.get(uid);
+        if (existing) {
+          next.set(uid, existing);
+        } else {
+          changed = true;
+          next.set(uid, `${roomKey}:${uid}:${++this.inviteIdSeq}`);
+        }
       }
+      return changed ? next : prev;
+    });
+  }
+
+  private updatePendingInviteId(userId: string, pending: boolean): void {
+    const current = this.pendingInviteIdsState();
+    if (pending && current.has(userId)) return;
+    if (!pending && !current.has(userId)) return;
+    const next = new Set(current);
+    if (pending) {
+      next.add(userId);
+    } else {
+      next.delete(userId);
+    }
+    this.replacePendingInviteIds([...next]);
+  }
+
+  private settleUserOntoStage(targetUserId: string): void {
+    this.updateHostMutedId(targetUserId, false);
+    this.updatePendingInviteId(targetUserId, false);
+    this.clearUserError(targetUserId);
+    this.stageState.update((curr) => {
+      const speakers = curr.speakers.includes(targetUserId)
+        ? curr.speakers
+        : [...curr.speakers, targetUserId];
+      const handRaiseQueue = curr.handRaiseQueue.filter((uid) => uid !== targetUserId);
+      const pendingInvites = curr.pendingInvites?.filter((uid) => uid !== targetUserId);
+      return {
+        ...curr,
+        speakers,
+        handRaiseQueue,
+        ...(pendingInvites && pendingInvites.length > 0
+          ? { pendingInvites }
+          : { pendingInvites: undefined }),
+      };
+    });
+    this.audienceIdsState.update((ids) => ids.filter((uid) => uid !== targetUserId));
+    this.syncRoomHandCount();
+  }
+
+  private pruneDepartedUser(targetUserId: string): void {
+    this.updatePendingInviteId(targetUserId, false);
+    this.setUserPendingAction(targetUserId, null);
+    this.clearUserError(targetUserId);
+    this.stageState.update((curr) => ({
+      ...curr,
+      handRaiseQueue: curr.handRaiseQueue.filter((uid) => uid !== targetUserId),
+    }));
+    this.audienceIdsState.update((ids) => ids.filter((uid) => uid !== targetUserId));
+    this.syncRoomHandCount();
+  }
+
+  private setUserPendingAction(
+    userId: string,
+    action: StageRequestPendingAction | null,
+  ): void {
+    this.pendingActionByUserState.update((prev): ReadonlyMap<string, StageRequestPendingAction> => {
+      if (action === null) {
+        if (!prev.has(userId)) return prev;
+        const next = new Map(prev);
+        next.delete(userId);
+        return next;
+      }
+      if (prev.get(userId) === action) return prev;
+      const next = new Map(prev);
+      next.set(userId, action);
+      return next;
+    });
+  }
+
+  private setUserError(userId: string, error: StageRequestError): void {
+    this.errorByUserState.update((prev): ReadonlyMap<string, StageRequestError> => {
+      const next = new Map(prev);
+      next.set(userId, error);
+      return next;
+    });
+  }
+
+  private clearUserError(userId: string): void {
+    this.errorByUserState.update((prev): ReadonlyMap<string, StageRequestError> => {
       if (!prev.has(userId)) return prev;
-      const next = new Set(prev);
+      const next = new Map(prev);
       next.delete(userId);
       return next;
     });

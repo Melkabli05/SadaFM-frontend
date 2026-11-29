@@ -99,7 +99,7 @@ describe('RoomMentionHelper', () => {
             name: 'Ana Gomez',
             initial: 'A',
             chipClass: 'grad',
-            handRaised: false,
+            stageRequest: { kind: 'none' },
           },
         ],
         recentAuthorIds: ['u-past'],
@@ -111,11 +111,8 @@ describe('RoomMentionHelper', () => {
         'u-ana',
         'u-past',
       ]);
-      expect(helper.mentionCandidates().map((p) => p.userId)).toEqual([
-        'u-speaker',
-        'u-ana',
-        'u-past',
-      ]);
+      // Mention picker lists active room participants only (excluding self and departed recent authors)
+      expect(helper.mentionCandidates().map((p) => p.userId)).toEqual(['u-speaker', 'u-ana']);
       expect(helper.findParticipant('u-speaker')?.roleLabel).toBe('Speaker');
       expect(helper.findParticipant('u-ana')?.handle).toBe('Ana_Gomez');
     });
@@ -241,6 +238,7 @@ describe('RoomMentionHelper', () => {
         { userId: 'u-mateo', offset: 0, length: 8, displayText: '@mateo_d' },
       ]);
       expect(segments[0]).toEqual({
+        kind: 'mention',
         text: '@mateo_d',
         mention: { userId: 'u-mateo', offset: 0, length: 8, displayText: '@mateo_d' },
       });
@@ -333,7 +331,7 @@ describe('RoomMentionHelper', () => {
       helper.addRecentAuthor('u-past');
 
       expect(helper.participants().map((p) => p.userId)).toEqual(['u-host', 'u-ana', 'u-past']);
-      expect(helper.mentionCandidates().map((p) => p.userId)).toEqual(['u-ana', 'u-past']);
+      expect(helper.mentionCandidates().map((p) => p.userId)).toEqual(['u-ana']);
       expect(helper.findParticipant('u-ana')?.roleLabel).toBe('Listener');
       expect(helper.findParticipant('u-ana')?.handle).toBe('Ana_Gomez');
     });

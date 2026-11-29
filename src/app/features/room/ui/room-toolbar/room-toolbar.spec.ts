@@ -48,6 +48,7 @@ describe('RoomToolbar', () => {
         avatarUrl: 'https://cdn.example.com/amina.png',
         chipClass: 'avatar-chip-green',
         position: 1,
+        stageRequest: { kind: 'handRaised', queuePosition: 1 },
       },
     ]);
     const viewSpy = vi.fn();
@@ -67,13 +68,16 @@ describe('RoomToolbar', () => {
 
     const profileBtn = document.querySelector('.mod-req-user') as HTMLButtonElement | null;
     expect(profileBtn?.textContent).toContain('Amina');
-    expect(profileBtn?.textContent).toContain('#1 in queue · Profile');
+    expect(profileBtn?.textContent).toContain('#1 in queue');
     expect(profileBtn?.querySelector('img')?.getAttribute('src')).toBe(
       'https://cdn.example.com/amina.png',
     );
 
     const approveBtn = document.querySelector('.mod-req-btn.is-approve') as HTMLButtonElement;
     const dismissBtn = document.querySelector('.mod-req-btn.is-reject') as HTMLButtonElement;
+    expect(approveBtn.getAttribute('aria-label')).toBe('Accept Amina onto stage');
+    expect(dismissBtn.getAttribute('aria-label')).toBe("Decline Amina's raised hand");
+    expect(approveBtn.textContent).not.toContain('mail');
     approveBtn.click();
     dismissBtn.click();
     profileBtn?.click();
@@ -83,7 +87,7 @@ describe('RoomToolbar', () => {
     expect(viewSpy).toHaveBeenCalledWith('u-2');
   });
 
-  it('should hide Invite to stage button in raised hands queue when stage is full', () => {
+  it('should disable Accept and explain why when stage is full while keeping Decline enabled', () => {
     const fixture = TestBed.createComponent(RoomToolbar);
     fixture.componentRef.setInput('roomTitle', 'Evening English Café');
     fixture.componentRef.setInput('practiseLang', 'English');
@@ -99,6 +103,7 @@ describe('RoomToolbar', () => {
         avatarUrl: null,
         chipClass: 'avatar-chip-green',
         position: 1,
+        stageRequest: { kind: 'handRaised', queuePosition: 1 },
       },
     ]);
     fixture.detectChanges();
@@ -107,11 +112,16 @@ describe('RoomToolbar', () => {
     queueBtn.click();
     fixture.detectChanges();
 
-    expect(document.querySelector('.mod-req-btn.is-approve')).toBeNull();
-    expect(document.querySelector('.mod-req-btn.is-reject')).not.toBeNull();
+    expect(document.querySelector('.mod-menu-stage-full')?.textContent).toContain(
+      'Stage is full — remove a speaker to accept.',
+    );
+    const approveBtn = document.querySelector('.mod-req-btn.is-approve') as HTMLButtonElement;
+    const rejectBtn = document.querySelector('.mod-req-btn.is-reject') as HTMLButtonElement;
+    expect(approveBtn.disabled).toBe(true);
+    expect(rejectBtn.disabled).toBe(false);
   });
 
-  it('should show Invited status and emit cancelInvite when a raised-hand listener has a pending stage invite', () => {
+  it('should allow host to accept a raised hand even when a stage invite is already pending', () => {
     const fixture = TestBed.createComponent(RoomToolbar);
     fixture.componentRef.setInput('roomTitle', 'Evening English Café');
     fixture.componentRef.setInput('practiseLang', 'English');
@@ -126,23 +136,28 @@ describe('RoomToolbar', () => {
         avatarUrl: null,
         chipClass: 'avatar-chip-green',
         position: 1,
-        invited: true,
+        stageRequest: {
+          kind: 'handRaisedAndInvited',
+          queuePosition: 1,
+          inviteId: 'room-1:u-2:1',
+        },
       },
     ]);
-    const cancelSpy = vi.fn();
-    fixture.componentInstance.cancelInvite.subscribe(cancelSpy);
+    const approveSpy = vi.fn();
+    fixture.componentInstance.approveRequest.subscribe(approveSpy);
     fixture.detectChanges();
 
     const queueBtn = fixture.nativeElement.querySelector('#modQueueBtn') as HTMLButtonElement;
     queueBtn.click();
     fixture.detectChanges();
 
-    expect(document.querySelector('.mod-req-invited-chip')?.textContent?.trim()).toBe('Invited');
-    expect(document.querySelector('.mod-req-btn.is-approve')).toBeNull();
-    const cancelBtn = document.querySelector('.mod-req-btn.is-cancel-invite') as HTMLButtonElement;
-    expect(cancelBtn).not.toBeNull();
-    cancelBtn.click();
-    expect(cancelSpy).toHaveBeenCalledWith('u-2');
+    expect(document.querySelector('.mod-req-invited-chip')?.textContent?.trim()).toBe(
+      'Invite pending',
+    );
+    const approveBtn = document.querySelector('.mod-req-btn.is-approve') as HTMLButtonElement;
+    expect(approveBtn).not.toBeNull();
+    expect(approveBtn.disabled).toBe(false);
+    approveBtn.click();
+    expect(approveSpy).toHaveBeenCalledWith('u-2');
   });
 });
-

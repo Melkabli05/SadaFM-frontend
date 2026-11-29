@@ -1,0 +1,56 @@
+@let invite = currentInvite();
+
+<div class="stage-invite-dialog-header" mat-dialog-title>
+  <div class="stage-invite-avatar-wrap" aria-hidden="true">
+    <span class="stage-invite-avatar" [class]="invite.inviterChipClass">
+      @if (invite.inviterAvatarUrl; as avatarUrl) {
+        <img [src]="avatarUrl" alt="" referrerpolicy="no-referrer" width="48" height="48" />
+      } @else {
+        {{ invite.inviterInitial }}
+      }
+    </span>
+    <span class="stage-invite-mic-badge">
+      <mat-icon>mic</mat-icon>
+    </span>
+  </div>
+  <div class="stage-invite-title-block">
+    <h2 id="stageInviteTitle" class="stage-invite-heading">You're invited to the stage</h2>
+    <p class="stage-invite-inviter">{{ invite.inviterLabel }}</p>
+  </div>
+</div>
+
+<mat-dialog-content class="stage-invite-dialog-content">
+  <p id="stageInviteDesc" class="stage-invite-subtitle">
+    Join the speakers in {{ invite.roomTitle }}. You'll start muted and can unmute when ready.
+  </p>
+
+  @if (errorMessage(); as error) {
+    <div class="stage-invite-error" role="alert">
+      <mat-icon aria-hidden="true">error_outline</mat-icon>
+      <span>{{ error }}</span>
+    </div>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end" class="stage-invite-dialog-actions">
+  <button
+    matButton="outlined"
+    type="button"
+    id="declineStageInviteBtn"
+    [disabled]="isBusy()"
+    (click)="decline()"
+  >
+    {{ isDeclining() ? 'Declining…' : 'Decline' }}
+  </button>
+  <button
+    matButton="filled"
+    type="button"
+    id="acceptStageInviteBtn"
+    cdkFocusInitial
+    [disabled]="isBusy()"
+    (click)="accept()"
+  >
+    <mat-icon aria-hidden="true">mic</mat-icon>
+    {{ isAccepting() ? 'Joining stage…' : 'Accept' }}
+  </button>
+</mat-dialog-actions>

@@ -6,6 +6,15 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type { ListenerMenuAction, RoomListener } from '../../models/live-room.model';
 import { canModerateTargetUser } from '../../utils/room-moderation.utils';
+import {
+  canHostAcceptRaisedHand,
+  canHostCancelInvite,
+  canHostDeclineRaisedHand,
+  canHostInviteListener,
+  describeListenerStageState,
+  hasPendingInvite,
+  hasRaisedHand,
+} from '../../utils/stage-request.utils';
 
 @Component({
   selector: 'app-room-audience',
@@ -45,15 +54,31 @@ export class RoomAudience {
     });
   }
 
+  hasRaisedHand(listener: RoomListener): boolean {
+    return hasRaisedHand(listener.stageRequest);
+  }
+
+  hasPendingInvite(listener: RoomListener): boolean {
+    return hasPendingInvite(listener.stageRequest);
+  }
+
+  canAcceptHand(listener: RoomListener): boolean {
+    return canHostAcceptRaisedHand(listener.stageRequest, this.isStageFull());
+  }
+
+  canDeclineHand(listener: RoomListener): boolean {
+    return canHostDeclineRaisedHand(listener.stageRequest);
+  }
+
+  canInvite(listener: RoomListener): boolean {
+    return canHostInviteListener(listener.stageRequest, this.isStageFull());
+  }
+
+  canCancelInvite(listener: RoomListener): boolean {
+    return canHostCancelInvite(listener.stageRequest);
+  }
+
   listenerAriaLabel(listener: RoomListener): string {
-    const stateParts: string[] = [];
-    if (listener.invited) {
-      stateParts.push('stage invite pending');
-    } else if (listener.handRaised) {
-      stateParts.push('hand raised');
-    } else {
-      stateParts.push('listening');
-    }
-    return `${listener.name}, ${stateParts.join(', ')}. Open listener actions`;
+    return `${listener.name}, ${describeListenerStageState(listener.stageRequest)}. Open listener actions`;
   }
 }

@@ -1,0 +1,74 @@
+export type StageRequestPendingAction =
+  | 'raisingHand'
+  | 'loweringHand'
+  | 'acceptingHand'
+  | 'decliningHand'
+  | 'inviting'
+  | 'cancellingInvite'
+  | 'acceptingInvite'
+  | 'decliningInvite'
+  | 'claimingSeat'
+  | 'leavingStage';
+
+export type StageRequestErrorCode =
+  | 'stage-full'
+  | 'already-on-stage'
+  | 'invite-already-pending'
+  | 'invite-not-found'
+  | 'cannot-raise-hand'
+  | 'not-in-room'
+  | 'unknown';
+
+export interface StageRequestError {
+  readonly code: StageRequestErrorCode;
+  readonly message: string;
+}
+
+/**
+ * Single discriminated-union representation of a participant's stage request state.
+ * Mirrors backend Redis truth (StageState.java:12-17, claim_stage_seat.lua,
+ * accept_stage_invite.lua, invite_to_stage.lua, raise_hand.lua).
+ */
+export type StageRequestState =
+  | {
+      readonly kind: 'none';
+      readonly pending?: StageRequestPendingAction;
+      readonly error?: StageRequestError;
+    }
+  | {
+      readonly kind: 'handRaised';
+      readonly queuePosition: number;
+      readonly pending?: StageRequestPendingAction;
+      readonly error?: StageRequestError;
+    }
+  | {
+      readonly kind: 'invited';
+      readonly inviteId: string;
+      readonly pending?: StageRequestPendingAction;
+      readonly error?: StageRequestError;
+    }
+  | {
+      readonly kind: 'handRaisedAndInvited';
+      readonly queuePosition: number;
+      readonly inviteId: string;
+      readonly pending?: StageRequestPendingAction;
+      readonly error?: StageRequestError;
+    }
+  | {
+      readonly kind: 'onStage';
+      readonly pending?: StageRequestPendingAction;
+      readonly error?: StageRequestError;
+    };
+
+export interface ActiveStageInvite {
+  readonly inviteId: string;
+  readonly roomId: string;
+  readonly roomTitle: string;
+  readonly inviterLabel: string;
+  readonly inviterAvatarUrl: string | null;
+  readonly inviterInitial: string;
+  readonly inviterChipClass: string;
+  readonly hasRaisedHand: boolean;
+  readonly pending?: 'acceptingInvite' | 'decliningInvite';
+  readonly error?: StageRequestError;
+}

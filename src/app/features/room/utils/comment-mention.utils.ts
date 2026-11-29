@@ -156,9 +156,10 @@ export function prependMentionToDraft(
   const trimmedLeading = currentDraft.trimStart();
   const leadingTrimmedCount = currentDraft.length - trimmedLeading.length;
 
+  const charAfterToken = trimmedLeading[token.length] ?? '';
   if (
     trimmedLeading.toLowerCase().startsWith(token.toLowerCase()) &&
-    (!trimmedLeading[token.length] || /\s/.test(trimmedLeading[token.length]!))
+    (!charAfterToken || /\s/.test(charAfterToken))
   ) {
     const normalized = reconcileDraftMentions(trimmedLeading, existingMentions);
     const hasMention = normalized.some((m) => m.offset === 0 && m.userId === candidate.userId);
@@ -295,7 +296,7 @@ export function buildCommentSegments(
   }
 
   if (validated.length === 0) {
-    return [{ text }];
+    return [{ kind: 'text', text }];
   }
 
   const segments: CommentTextSegment[] = [];
@@ -304,15 +305,15 @@ export function buildCommentSegments(
   for (const mention of validated) {
     if (mention.offset < cursor) continue;
     if (mention.offset > cursor) {
-      segments.push({ text: text.slice(cursor, mention.offset) });
+      segments.push({ kind: 'text', text: text.slice(cursor, mention.offset) });
     }
     const tokenText = text.slice(mention.offset, mention.offset + mention.length);
-    segments.push({ text: tokenText, mention });
+    segments.push({ kind: 'mention', text: tokenText, mention });
     cursor = mention.offset + mention.length;
   }
 
   if (cursor < text.length) {
-    segments.push({ text: text.slice(cursor) });
+    segments.push({ kind: 'text', text: text.slice(cursor) });
   }
 
   return segments;
@@ -339,7 +340,8 @@ export function commentMentionsUser(
 
   for (let i = 0; i < text.length; i++) {
     if (text[i] !== '@') continue;
-    if (i > 0 && MENTION_TOKEN_CHAR_PATTERN.test(text[i - 1]!)) continue;
+    const prevChar = i > 0 ? (text[i - 1] ?? '') : '';
+    if (prevChar && MENTION_TOKEN_CHAR_PATTERN.test(prevChar)) continue;
     const rest = text.slice(i + 1).toLowerCase();
     for (const handle of lowerHandles) {
       if (!rest.startsWith(handle)) continue;
@@ -380,7 +382,8 @@ function scanParticipantMentions(
       i++;
       continue;
     }
-    if (i > 0 && MENTION_TOKEN_CHAR_PATTERN.test(text[i - 1]!)) {
+    const prevChar = i > 0 ? (text[i - 1] ?? '') : '';
+    if (prevChar && MENTION_TOKEN_CHAR_PATTERN.test(prevChar)) {
       i++;
       continue;
     }

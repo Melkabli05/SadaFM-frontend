@@ -1,0 +1,135 @@
+:host {
+  display: block;
+}
+
+.stage-invite-dialog-header {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-m);
+  margin: 0;
+}
+
+.stage-invite-avatar-wrap {
+  position: relative;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+}
+
+.stage-invite-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.stage-invite-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.stage-invite-mic-badge {
+  position: absolute;
+  inset-inline-end: -2px;
+  inset-block-end: -2px;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+  border: 2px solid var(--dialog-surface);
+}
+
+.stage-invite-mic-badge mat-icon {
+  width: 13px;
+  height: 13px;
+  font-size: 13px;
+  line-height: 13px;
+}
+
+.stage-invite-title-block {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-xxs);
+}
+
+.stage-invite-heading {
+  margin: 0;
+  font-size: var(--type-dialog-title);
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--mat-sys-on-surface);
+}
+
+.stage-invite-inviter {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.3;
+  color: var(--mat-sys-on-surface-variant);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stage-invite-dialog-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-m);
+}
+
+.stage-invite-subtitle {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.stage-invite-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-s);
+  padding: var(--sp-s) var(--sp-m);
+  border-radius: var(--r-m);
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.stage-invite-error mat-icon {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+  line-height: 18px;
+  margin-top: 1px;
+}
+
+.stage-invite-dialog-actions {
+  gap: var(--sp-s);
+  flex-wrap: wrap;
+}
+
+@media (max-width: 47.99rem) {
+  .stage-invite-dialog-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding-bottom: calc(var(--sp-m) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .stage-invite-dialog-actions button {
+    width: 100%;
+    min-height: var(--touch-min);
+  }
+}

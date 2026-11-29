@@ -300,7 +300,7 @@
             </p>
           }
         } @else {
-          <p class="msg-text">@for (seg of commentSegments(msg); track $index) {@if (seg.mention; as mention) {<button type="button" class="msg-mention-token" [class.is-self]="mention.userId === currentUserId()" [attr.aria-label]="'View profile for ' + seg.text" (click)="openMentionProfile.emit(mention.userId)">{{ seg.text }}</button>} @else {{{ seg.text }}}}</p>
+          <p class="msg-text" dir="auto">@for (seg of commentSegments(msg); track $index) {@switch (seg.kind) {@case ('mention') {<button type="button" class="msg-mention-token" [class.is-self]="seg.mention.userId === currentUserId()" dir="auto" [attr.aria-label]="'View profile for ' + seg.text" (click)="openMentionProfile.emit(seg.mention.userId)">{{ seg.text }}</button>} @case ('text') {{{ seg.text }}}}}</p>
         }
 
         <div class="msg-actions">
@@ -411,14 +411,23 @@
     </div>
 
     @if (mentionMenuOpen()) {
-      <div class="mention-autocomplete" role="listbox" aria-label="Mention room participant">
+      <div
+        id="mentionAutocompleteList"
+        class="mention-autocomplete"
+        role="listbox"
+        aria-label="Mention active room participant"
+      >
         @for (candidate of filteredMentionCandidates(); track candidate.userId; let idx = $index) {
           <button
             type="button"
+            matRipple
             role="option"
+            tabindex="-1"
             class="mention-option-btn"
+            [id]="mentionOptionId(candidate.userId)"
             [class.is-highlighted]="idx === highlightedMentionIndex()"
             [attr.aria-selected]="idx === highlightedMentionIndex()"
+            (mousedown)="$event.preventDefault()"
             (click)="selectMentionCandidate(candidate, $event)"
           >
             <span class="avatar mention-option-avatar" [class]="candidate.avatarClass" aria-hidden="true">
@@ -429,14 +438,15 @@
               }
             </span>
             <span class="mention-option-meta">
-              <span class="mention-option-name">{{ candidate.displayName }}</span>
-              <span class="mention-option-handle">@{{ candidate.handle }}</span>
+              <span class="mention-option-name" dir="auto">{{ candidate.displayName }}</span>
+              <span class="mention-option-handle" dir="auto">@{{ candidate.handle }}</span>
             </span>
             <span class="mention-option-role">{{ candidate.roleLabel }}</span>
           </button>
         }
       </div>
     }
+    <span class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ mentionAnnouncement() }}</span>
 
     @if (replyingTo) {
       <div class="reply-banner">
@@ -473,10 +483,13 @@
         (drop)="onComposerDrop($event)"
         (dragover)="$event.preventDefault()"
         id="composerInput"
+        role="combobox"
         [formField]="messageField"
         [placeholder]="composerPlaceholder()"
         [attr.aria-label]="composerAriaLabel()"
         [attr.aria-expanded]="mentionMenuOpen()"
+        [attr.aria-controls]="mentionMenuOpen() ? 'mentionAutocompleteList' : null"
+        [attr.aria-activedescendant]="activeMentionOptionId()"
         aria-autocomplete="list"
         autocomplete="off"
         enterkeyhint="send"

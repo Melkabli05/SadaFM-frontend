@@ -35,6 +35,7 @@ import type {
   RoomSpeaker,
   SpeakerMenuAction,
 } from '../models/live-room.model';
+import type { ActiveStageInvite, StageRequestState } from '../models/stage-request.model';
 import { resolveReplySelection } from '../utils/comment-thread.utils';
 import type {
   AudioDeviceOption,
@@ -90,7 +91,7 @@ export class RoomFacade {
   readonly handCount: Signal<number> = computed(
     (): number =>
       this.stageStore.stage().speakers.length > 0
-        ? this.stageStore.stage().handRaiseQueue.length
+        ? this.stageStore.pendingRequests().length
         : (this.stageStore.room()?.handRaiseCount ?? 0),
   );
   readonly isHost: Signal<boolean> = this.stageStore.isHost;
@@ -131,6 +132,9 @@ export class RoomFacade {
   readonly claimingSeat: Signal<boolean> = this.stageStore.claimingSeat;
   readonly togglingHand: Signal<boolean> = this.stageStore.togglingHand;
   readonly handRaised: Signal<boolean> = this.stageStore.handRaised;
+  readonly currentUserStageRequest: Signal<StageRequestState> =
+    this.stageStore.currentUserStageRequest;
+  readonly activeSelfInvite: Signal<ActiveStageInvite | null> = this.stageStore.activeSelfInvite;
   readonly hasPendingStageInvite: Signal<boolean> = this.stageStore.hasPendingStageInvite;
   readonly acceptingStageInvite: Signal<boolean> = this.stageStore.acceptingInvite;
   readonly respondingStageInvite: Signal<boolean> = this.stageStore.respondingInvite;
@@ -214,34 +218,6 @@ export class RoomFacade {
     let lastObservedRoomId: string | null = null;
     let lastObservedChatMuted = false;
     let lastObservedHostMuted = false;
-    effect(() => {
-      const activeRoomId = this.roomId();
-      const chatMuted = this.chatStore.isChatMuted();
-      const hostMuted = this.mutedByHost();
-      const onStage = this.stageStore.isCurrentUserOnStage();
-      if (activeRoomId !== lastObservedRoomId) {
-        lastObservedRoomId = activeRoomId;
-        lastObservedChatMuted = chatMuted;
-        lastObservedHostMuted = hostMuted;
-        return;
-      }
-      if (!activeRoomId) return;
-      if (chatMuted !== lastObservedChatMuted) {
-        lastObservedChatMuted = chatMuted;
-        untracked(() =>
-          this.toast.show(chatMuted ? 'You were muted in chat.' : 'You were unmuted in chat.'),
-        );
-      }
-      if (hostMuted !== lastObservedHostMuted) {
-        lastObservedHostMuted = hostMuted;
-        if (hostMuted) {
-          untracked(() => this.toast.show('Your microphone was muted by a host.'));
-        } else if (onStage) {
-          untracked(() => this.toast.show('Your microphone was unmuted by a host.'));
-        }
-      }
-    });
-
     effect(() => {
       const activeRoomId = this.roomId();
       const chatMuted = this.chatStore.isChatMuted();
@@ -540,6 +516,9 @@ export class RoomFacade {
     }
 
     switch (action) {
+      case 'approve':
+        this.approveRequest(roomId, listener.id);
+        return;
       case 'invite':
         this.stageStore.inviteToStage(listener.id, (res) =>
           this.handleFeedback(roomId, res, `Invited ${listener.name} to stage.`),
@@ -604,8 +583,8 @@ export class RoomFacade {
 
   approveRequest(roomId: string, targetId: string): void {
     const name = this.stageStore.resolveDisplayName(targetId, 'Listener');
-    this.stageStore.inviteToStage(targetId, (res) =>
-      this.handleFeedback(roomId, res, `Invited ${name} to stage.`),
+    this.stageStore.promoteToStage(targetId, (res) =>
+      this.handleFeedback(roomId, res, `Accepted ${name} onto stage.`),
     );
   }
 
@@ -619,7 +598,7 @@ export class RoomFacade {
   dismissHandRaise(roomId: string, targetId: string, name?: string): void {
     const label = name ?? this.stageStore.resolveDisplayName(targetId, 'Listener');
     this.stageStore.dismissHandRaise(targetId, (res) =>
-      this.handleFeedback(roomId, res, `Lowered ${label}'s hand.`),
+      this.handleFeedback(roomId, res, `Declined ${label}'s raised hand.`),
     );
   }
 
@@ -833,16 +812,18 @@ export class RoomFacade {
     return false;
   }
 
-  acceptStageInvite(roomId: string): void {
-    this.stageStore.acceptStageInvite((res) =>
-      this.handleFeedback(roomId, res, 'Joined stage muted.'),
-    );
+  acceptStageInvite(roomId: string, onDone?: (res: ActionFeedback) => void): void {
+    this.stageStore.acceptStageInvite((res) => {
+      this.handleFeedback(roomId, res, 'Joined stage muted.');
+      onDone?.(res);
+    });
   }
 
-  declineStageInvite(roomId: string): void {
-    this.stageStore.declineStageInvite((res) =>
-      this.handleFeedback(roomId, res, 'Stage invitation declined.'),
-    );
+  declineStageInvite(roomId: string, onDone?: (res: ActionFeedback) => void): void {
+    this.stageStore.declineStageInvite((res) => {
+      this.handleFeedback(roomId, res, 'Stage invitation declined.');
+      onDone?.(res);
+    });
   }
 
   private writeClipboardText(text: string, onSuccess: () => void, onError: () => void): void {

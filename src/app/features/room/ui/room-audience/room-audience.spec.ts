@@ -10,14 +10,14 @@ describe('RoomAudience', () => {
       name: 'Maya',
       initial: 'M',
       chipClass: 'avatar-chip-warm',
-      handRaised: false,
+      stageRequest: { kind: 'none' },
     },
     {
       id: 'l2',
       name: 'Sofia',
       initial: 'S',
       chipClass: 'avatar-chip-blue',
-      handRaised: true,
+      stageRequest: { kind: 'handRaised', queuePosition: 1 },
     },
   ];
 
@@ -55,8 +55,12 @@ describe('RoomAudience', () => {
     expect(fixture.nativeElement.querySelector('#audienceList')).toBeNull();
   });
 
-  it('shows Invite to stage for listeners and hides it when stage is full while keeping Lower raised hand visible', () => {
+  it('shows Accept and Decline for raised hand (never Invite)', () => {
     const fixture = TestBed.createComponent(RoomAudience);
+    const emitted: { action: string; listenerId: string }[] = [];
+    fixture.componentInstance.listenerAction.subscribe((ev) =>
+      emitted.push({ action: ev.action, listenerId: ev.listener.id }),
+    );
     fixture.componentRef.setInput('listeners', listeners);
     fixture.componentRef.setInput('listenerLabel', '2 listeners');
     fixture.componentRef.setInput('canModerate', true);
@@ -64,56 +68,69 @@ describe('RoomAudience', () => {
     fixture.detectChanges();
 
     const tiles = fixture.nativeElement.querySelectorAll('.listener-tile') as NodeListOf<HTMLButtonElement>;
-    // Open menu for Maya (no raised hand) when stage has open seats
+    // Open menu for Maya (none) when stage has open seats -> Invite to stage enabled
     tiles[0]?.click();
     fixture.detectChanges();
-    let menuText = Array.from(document.querySelectorAll('.mat-mdc-menu-item')).map((el) =>
-      el.textContent?.trim(),
-    );
-    expect(menuText.some((text) => text?.includes('Invite to stage'))).toBe(true);
+    let items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')) as HTMLButtonElement[];
+    expect(items.some((el) => el.textContent?.includes('Invite to stage') && !el.disabled)).toBe(true);
 
-    // Close menu and set stage full
-    document.querySelector<HTMLElement>('.cdk-overlay-backdrop')?.click();
-    fixture.componentRef.setInput('isStageFull', true);
-    fixture.detectChanges();
-
-    // Open menu for Maya when stage is full -> Invite to stage is hidden
-    tiles[0]?.click();
-    fixture.detectChanges();
-    menuText = Array.from(document.querySelectorAll('.mat-mdc-menu-item')).map((el) =>
-      el.textContent?.trim(),
-    );
-    expect(menuText.some((text) => text?.includes('Invite to stage'))).toBe(false);
-    expect(menuText.some((text) => text?.includes('View profile'))).toBe(true);
-
-    // Close menu and open menu for Sofia (hand raised) when stage is full -> Invite hidden, Lower raised hand visible
+    // Close menu and open menu for Sofia (handRaised) -> Accept onto stage + Decline raised hand, NEVER Invite
     document.querySelector<HTMLElement>('.cdk-overlay-backdrop')?.click();
     tiles[1]?.click();
     fixture.detectChanges();
-    menuText = Array.from(document.querySelectorAll('.mat-mdc-menu-item')).map((el) =>
-      el.textContent?.trim(),
-    );
-    expect(menuText.some((text) => text?.includes('Invite to stage'))).toBe(false);
-    expect(menuText.some((text) => text?.includes('Lower raised hand'))).toBe(true);
+    items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')) as HTMLButtonElement[];
+    expect(items.some((el) => el.textContent?.includes('Invite to stage'))).toBe(false);
+    const acceptBtn = items.find((el) => el.textContent?.includes('Accept onto stage'));
+    expect(acceptBtn).toBeDefined();
+    expect(acceptBtn?.disabled).toBe(false);
+    acceptBtn?.click();
+    expect(emitted).toEqual([{ action: 'approve', listenerId: 'l2' }]);
   });
 
-  it('renders pending invite badge and switches Invite to stage to Cancel stage invite when listener is invited', () => {
+  it('disables Accept and Invite with stage-full explanation while keeping Decline enabled', () => {
+    const fixture = TestBed.createComponent(RoomAudience);
+    fixture.componentRef.setInput('listeners', listeners);
+    fixture.componentRef.setInput('listenerLabel', '2 listeners');
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('isStageFull', true);
+    fixture.detectChanges();
+
+    const tiles = fixture.nativeElement.querySelectorAll('.listener-tile') as NodeListOf<HTMLButtonElement>;
+    tiles[0]?.click();
+    fixture.detectChanges();
+    let items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')) as HTMLButtonElement[];
+    const disabledInvite = items.find((el) =>
+      el.textContent?.includes('Stage is full — remove a speaker to invite'),
+    );
+    expect(disabledInvite?.disabled).toBe(true);
+
+    document.querySelector<HTMLElement>('.cdk-overlay-backdrop')?.click();
+    tiles[1]?.click();
+    fixture.detectChanges();
+    items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')) as HTMLButtonElement[];
+    const disabledAccept = items.find((el) =>
+      el.textContent?.includes('Stage is full — remove a speaker to accept'),
+    );
+    const declineBtn = items.find((el) => el.textContent?.includes('Decline raised hand'));
+    expect(disabledAccept?.disabled).toBe(true);
+    expect(declineBtn?.disabled).toBe(false);
+  });
+
+  it('renders invite & dual handRaisedAndInvited states accurately and allows accepting even when invited', () => {
     const invitedListeners: RoomListener[] = [
       {
         id: 'l1',
         name: 'Maya',
         initial: 'M',
         chipClass: 'avatar-chip-warm',
-        handRaised: false,
-        invited: true,
+        stageRequest: { kind: 'invited', inviteId: 'room-1:l1:1' },
       },
       {
         id: 'l2',
         name: 'Sofia',
         initial: 'S',
         chipClass: 'avatar-chip-blue',
-        handRaised: true,
-        invited: false,
+        stageRequest: { kind: 'handRaisedAndInvited', queuePosition: 1, inviteId: 'room-1:l2:2' },
       },
     ];
     const fixture = TestBed.createComponent(RoomAudience);
@@ -132,13 +149,29 @@ describe('RoomAudience', () => {
     expect(tiles[0]?.querySelector('.listener-badge-invited')).not.toBeNull();
     expect(tiles[0]?.getAttribute('aria-label')).toContain('stage invite pending');
 
+    expect(tiles[1]?.classList.contains('is-hand-raised')).toBe(true);
+    expect(tiles[1]?.classList.contains('is-invited')).toBe(true);
+    expect(tiles[1]?.getAttribute('aria-label')).toContain('hand raised, stage invite pending');
+
     tiles[0]?.click();
     fixture.detectChanges();
-    const items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')) as HTMLButtonElement[];
+    let items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')) as HTMLButtonElement[];
     expect(items.some((el) => el.textContent?.includes('Invite to stage'))).toBe(false);
     const cancelBtn = items.find((el) => el.textContent?.includes('Cancel stage invite'));
     expect(cancelBtn).toBeDefined();
     cancelBtn?.click();
-    expect(emitted).toEqual([{ action: 'cancel-invite', listenerId: 'l1' }]);
+
+    tiles[1]?.click();
+    fixture.detectChanges();
+    items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')) as HTMLButtonElement[];
+    const acceptBothBtn = items.find((el) => el.textContent?.includes('Accept onto stage'));
+    expect(acceptBothBtn).toBeDefined();
+    expect(acceptBothBtn?.disabled).toBe(false);
+    acceptBothBtn?.click();
+
+    expect(emitted).toEqual([
+      { action: 'cancel-invite', listenerId: 'l1' },
+      { action: 'approve', listenerId: 'l2' },
+    ]);
   });
 });

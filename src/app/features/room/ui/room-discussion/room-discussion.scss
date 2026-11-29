@@ -5,7 +5,7 @@
 .composer-char-count {
   margin: 4px 8px 0;
   font-size: 0.75rem;
-  text-align: right;
+  text-align: end;
   color: var(--mat-sys-on-surface-variant);
 }
 
@@ -166,6 +166,10 @@
     animation: none;
     transform: translate3d(-50%, -6px, 0);
   }
+  .msg-mention-token,
+  .mention-option-btn {
+    transition: none;
+  }
 }
 
 .msg-thread-group {
@@ -175,7 +179,7 @@
 }
 
 .msg-thread-bar {
-  margin-left: 38px;
+  margin-inline-start: 38px;
   padding: 2px 0;
 }
 
@@ -241,7 +245,7 @@
 
 .msg-directed-to-you {
   background: color-mix(in srgb, var(--mat-sys-primary-container) 34%, transparent);
-  border-left: 2px solid var(--mat-sys-primary);
+  border-inline-start: 2px solid var(--mat-sys-primary);
 }
 
 .msg-directed-badge {
@@ -267,27 +271,41 @@
 
 .msg-mention-token {
   display: inline;
-  padding: 0 5px;
-  margin: 0 1px;
+  padding: 0 var(--sp-xxs);
+  margin: 0;
   border: 0;
-  border-radius: var(--r-s);
-  background: color-mix(in srgb, var(--mat-sys-primary-container) 72%, transparent);
-  color: var(--mat-sys-on-primary-container);
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--mat-sys-primary);
   font: inherit;
   font-weight: 540;
   line-height: inherit;
+  unicode-bidi: isolate;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
   cursor: pointer;
   transition: background-color 0.12s ease;
 }
 
 .msg-mention-token:hover {
-  background: var(--mat-sys-primary-container);
+  background: var(--state-hover);
   text-decoration: underline;
 }
 
+.msg-mention-token:active {
+  background: var(--state-pressed);
+}
+
 .msg-mention-token.is-self {
+  padding-inline: var(--sp-xs);
   background: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);
+}
+
+.msg-mention-token.is-self:hover {
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
 }
 
 .msg-mention-token:focus-visible {
@@ -298,11 +316,11 @@
 .mention-autocomplete {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--sp-xxs);
   max-height: 220px;
   overflow-y: auto;
-  padding: 4px;
-  border-radius: var(--r-m);
+  padding: var(--sp-xs);
+  border-radius: var(--r-l);
   border: 1px solid var(--mat-sys-outline-variant);
   background: var(--menu-bg);
   box-shadow: var(--elevation-1);
@@ -311,18 +329,24 @@
 .mention-option-btn {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-s);
   width: 100%;
-  min-height: 40px;
-  padding: 6px 8px;
+  min-height: 44px;
+  padding: var(--sp-xs) var(--sp-s);
   border: 0;
   border-radius: var(--r-s);
   background: transparent;
   color: var(--mat-sys-on-surface);
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   transition: background-color 0.12s ease;
+}
+
+@media (pointer: coarse) {
+  .mention-option-btn {
+    min-height: var(--touch-min);
+  }
 }
 
 .mention-option-btn:hover,

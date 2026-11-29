@@ -1,5 +1,6 @@
 import type { SocialStatsResponse, UserProfileResponse } from '../../../core/auth/auth.models';
 import type { ReactionPresentation } from '../../../shared/models/voice-room.model';
+import type { StageRequestState } from './stage-request.model';
 
 export interface ActionFeedback {
   readonly ok: boolean;
@@ -27,7 +28,6 @@ export type RoomConnectionState =
 export type ListenerMenuAction =
   | 'invite'
   | 'cancel-invite'
-  | 'stage'
   | 'approve'
   | 'dismiss-hand'
   | 'profile'
@@ -59,7 +59,7 @@ export interface ToolbarPendingRequest {
   readonly avatarUrl?: string | null;
   readonly chipClass: string;
   readonly position: number;
-  readonly invited?: boolean;
+  readonly stageRequest: StageRequestState;
 }
 
 export interface HostProfileDialogData {
@@ -94,8 +94,7 @@ export interface RoomListener {
   name: string;
   initial: string;
   chipClass: string;
-  handRaised: boolean;
-  invited?: boolean;
+  readonly stageRequest: StageRequestState;
 }
 
 export interface MessageReaction extends ReactionPresentation {
@@ -121,10 +120,9 @@ export interface CommentMention {
   readonly displayText: string;
 }
 
-export interface CommentTextSegment {
-  readonly text: string;
-  readonly mention?: CommentMention;
-}
+export type CommentTextSegment =
+  | { readonly kind: 'text'; readonly text: string }
+  | { readonly kind: 'mention'; readonly text: string; readonly mention: CommentMention };
 
 export interface RoomMentionCandidate {
   readonly userId: string;
@@ -186,6 +184,6 @@ export interface ProfilePreviewTarget {
 
 export interface StageInviteNotification {
   readonly id: string;
-  readonly kind: 'declined' | 'cancelled' | 'expired';
+  readonly kind: 'declined' | 'cancelled' | 'expired' | 'settled';
   readonly message: string;
 }

@@ -118,7 +118,7 @@ export class RoomDiscussion {
   readonly moderatorIds = input<ReadonlySet<string>>(new Set());
   readonly canSend = input(true);
   readonly currentUserId = input<string>('');
-  readonly mentionCandidates = input<readonly RoomMentionCandidate[]>([]);
+  readonly mentionCandidates = input<readonly RoomMentionCandidate[] | undefined>(undefined);
   readonly roomParticipants = input<readonly RoomMentionCandidate[]>([]);
 
   readonly effectiveCanModerate = computed(() => this.isHost() || this.canModerate());
@@ -179,6 +179,24 @@ export class RoomDiscussion {
   readonly activeMentionTrigger = this.mentionHelper.activeTrigger;
   readonly filteredMentionCandidates = this.mentionHelper.filteredCandidates;
   readonly mentionMenuOpen = this.mentionHelper.isMenuOpen;
+  private readonly mentionSelectionAnnouncement = signal('');
+  readonly activeMentionOptionId = computed<string | null>(() => {
+    if (!this.mentionMenuOpen()) return null;
+    const active = this.mentionHelper.highlightedCandidate();
+    return active ? this.mentionOptionId(active.userId) : null;
+  });
+  readonly mentionAnnouncement = computed<string>(() => {
+    if (this.mentionMenuOpen()) {
+      const list = this.filteredMentionCandidates();
+      const active = this.mentionHelper.highlightedCandidate();
+      const countLabel =
+        list.length === 1 ? '1 participant available.' : `${list.length} participants available.`;
+      return active
+        ? `${countLabel} ${active.displayName}, @${active.handle}, ${active.roleLabel}.`
+        : countLabel;
+    }
+    return this.mentionSelectionAnnouncement();
+  });
 
   private hasInitialScrolled = false;
   private lastMessageCount = 0;
@@ -340,6 +358,10 @@ export class RoomDiscussion {
       msg.mentions,
       this.fallbackParticipantsFromMessages(),
     );
+  }
+
+  mentionOptionId(userId: string): string {
+    return `mention-opt-${userId.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
   }
 
   directedIndicatorLabel(msg: DiscussionMessage): string {
@@ -541,6 +563,7 @@ export class RoomDiscussion {
     if (!textarea) return;
     const text = textarea.value;
     const caret = textarea.selectionStart ?? text.length;
+    this.mentionSelectionAnnouncement.set('');
     this.mentionHelper.onInputChange(text, caret);
   }
 
@@ -556,6 +579,7 @@ export class RoomDiscussion {
     const applied = this.mentionHelper.selectCandidate(candidate, this.draftMessage());
     if (!applied) return;
     this.draftMessage.set(applied.nextText);
+    this.mentionSelectionAnnouncement.set(`Mentioned ${candidate.displayName}.`);
     this.focusComposerAt(applied.nextCaret);
   }
 
@@ -668,6 +692,7 @@ export class RoomDiscussion {
     if (sanitizeUserText(this.draftMessage(), { allowNewlines: true }) === sent) {
       this.draftMessage.set('');
       this.draftTip.set('');
+      this.mentionSelectionAnnouncement.set('');
       this.mentionHelper.resetComposer();
     }
   }
@@ -695,6 +720,7 @@ export class RoomDiscussion {
       }
       if (event.key === 'Escape') {
         event.preventDefault();
+        this.mentionSelectionAnnouncement.set('');
         this.mentionHelper.dismiss();
         return;
       }

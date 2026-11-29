@@ -128,6 +128,12 @@
               <span>No raised hands right now.</span>
             </div>
           } @else {
+            @if (isStageFull()) {
+              <div class="mod-menu-stage-full" role="status">
+                <mat-icon aria-hidden="true">info</mat-icon>
+                <span>Stage is full — remove a speaker to accept.</span>
+              </div>
+            }
             <div class="mod-req-list" role="list" aria-label="Raised hands queue">
               @for (req of pendingRequests(); track req.id) {
                 <div class="mod-req-row" role="listitem" [attr.data-request-id]="req.id">
@@ -153,43 +159,32 @@
                     <span class="mod-req-meta">
                       <span class="mod-req-name">
                         {{ req.name }}
-                        @if (req.invited) {
-                          <span class="mod-req-invited-chip">Invited</span>
+                        @if (hasPendingInvite(req)) {
+                          <span class="mod-req-invited-chip">Invite pending</span>
                         }
                       </span>
                       <span class="mod-req-sub">#{{ req.position }} in queue</span>
                     </span>
                   </button>
                   <div class="mod-req-actions">
-                    @if (req.invited) {
-                      <button
-                        matIconButton
-                        type="button"
-                        class="mod-req-btn is-cancel-invite"
-                        matTooltip="Cancel stage invite"
-                        [attr.aria-label]="'Cancel stage invite for ' + req.name"
-                        (click)="$event.stopPropagation(); cancelInvite.emit(req.id)"
-                      >
-                        <mat-icon>cancel_schedule_send</mat-icon>
-                      </button>
-                    } @else if (!isStageFull()) {
-                      <button
-                        matIconButton
-                        type="button"
-                        class="mod-req-btn is-approve"
-                        matTooltip="Invite to stage"
-                        [attr.aria-label]="'Invite ' + req.name + ' to stage'"
-                        (click)="$event.stopPropagation(); approveRequest.emit(req.id)"
-                      >
-                        <mat-icon>mail</mat-icon>
-                      </button>
-                    }
+                    <button
+                      matIconButton
+                      type="button"
+                      class="mod-req-btn is-approve"
+                      [disabled]="!canAcceptRequest(req)"
+                      [matTooltip]="acceptTooltip(req)"
+                      [attr.aria-label]="'Accept ' + req.name + ' onto stage'"
+                      (click)="$event.stopPropagation(); approveRequest.emit(req.id)"
+                    >
+                      <mat-icon>check</mat-icon>
+                    </button>
                     <button
                       matIconButton
                       type="button"
                       class="mod-req-btn is-reject"
-                      matTooltip="Lower hand"
-                      [attr.aria-label]="'Lower ' + req.name + '\'s hand'"
+                      [disabled]="!canDeclineRequest(req)"
+                      matTooltip="Decline raised hand"
+                      [attr.aria-label]="'Decline ' + req.name + '\'s raised hand'"
                       (click)="$event.stopPropagation(); dismissRequest.emit(req.id)"
                     >
                       <mat-icon>close</mat-icon>
