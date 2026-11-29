@@ -47,6 +47,26 @@ export class RoomStage {
     return slots <= 2 ? 2 : slots === 3 ? 3 : 4;
   });
 
+  readonly possibleEchoSpeakerIds = computed<ReadonlySet<string>>(() => {
+    if (!this.effectiveCanModerate()) return new Set();
+    const list = this.speakers();
+    const localSpeaker = list.find((speaker) => speaker.isYou);
+    if (!localSpeaker || localSpeaker.muted || localSpeaker.reconnecting || !localSpeaker.speaking) {
+      return new Set();
+    }
+    const suspects = new Set<string>();
+    for (const speaker of list) {
+      if (!speaker.isYou && !speaker.muted && !speaker.reconnecting && speaker.speaking) {
+        suspects.add(speaker.id);
+      }
+    }
+    return suspects;
+  });
+
+  isPossibleEcho(speaker: RoomSpeaker): boolean {
+    return this.possibleEchoSpeakerIds().has(speaker.id);
+  }
+
   canModerateTarget(speaker: RoomSpeaker): boolean {
     if (speaker.isYou || speaker.role === 'host') return false;
     return canModerateTargetUser({

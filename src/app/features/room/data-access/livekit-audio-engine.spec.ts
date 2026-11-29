@@ -255,6 +255,22 @@ describe('LiveKitAudioEngine', () => {
     expect(engine.micOn()).toBe(true);
   });
 
+  it('keeps non-host speakers and moderators muted by default on stage entry until explicitly unmuted', async () => {
+    window.sessionStorage.clear();
+    const { engine, handle } = setupMockConnector();
+    await engine.connect({
+      ...session,
+      role: 'SPEAKER',
+      isModerator: true,
+      canPublishAudio: true,
+      isSelfMuted: undefined,
+    });
+
+    expect(engine.canPublish()).toBe(true);
+    expect(engine.micOn()).toBe(false);
+    expect(handle.setMicrophone).not.toHaveBeenCalledWith(true);
+  });
+
   it('automatically unlocks blocked audio on the first user gesture without a manual button', async () => {
     const { engine, handle, getListener } = setupMockConnector();
     await engine.connect(session);

@@ -87,6 +87,13 @@
             </button>
           }
         }
+
+        @if (canModerate()) {
+          <div class="mod-menu-stage-full mod-menu-echo-tip" role="note">
+            <mat-icon aria-hidden="true">hearing</mat-icon>
+            <span>Hearing echo? Watch whose ring lights up while only you talk, then mute them.</span>
+          </div>
+        }
       </mat-menu>
 
       @if (canModerate()) {

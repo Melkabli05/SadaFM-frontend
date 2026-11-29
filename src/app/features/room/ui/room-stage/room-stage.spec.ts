@@ -185,5 +185,58 @@ describe('RoomStage', () => {
     unmuteBtn?.click();
     expect(actionSpy).toHaveBeenCalledWith({ action: 'unmute', speaker: speakers[2] });
   });
+
+  it('flags possible echo speakers for hosts/moderators when another speaker activates while local user speaks', () => {
+    const fixture = TestBed.createComponent(RoomStage);
+    const speakers: readonly RoomSpeaker[] = [
+      {
+        id: 'host-you',
+        name: 'Jilali',
+        initial: 'J',
+        chipClass: 'speaker-avatar-host',
+        role: 'host',
+        isYou: true,
+        muted: false,
+        speaking: true,
+      },
+      {
+        id: 'echo-user',
+        name: 'Tariq',
+        initial: 'T',
+        chipClass: 'avatar-chip-blue',
+        role: 'speaker',
+        muted: false,
+        speaking: true,
+      },
+      {
+        id: 'quiet-user',
+        name: 'Elena',
+        initial: 'E',
+        chipClass: 'avatar-chip-lav',
+        role: 'speaker',
+        muted: false,
+        speaking: false,
+      },
+    ];
+
+    fixture.componentRef.setInput('speakers', speakers);
+    fixture.componentRef.setInput('maxSeats', 6);
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('hostId', 'host-you');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.isPossibleEcho(speakers[1]!)).toBe(true);
+    expect(fixture.componentInstance.isPossibleEcho(speakers[2]!)).toBe(false);
+
+    const echoTile = fixture.nativeElement.querySelector('[data-speaker-id="echo-user"]') as HTMLButtonElement;
+    expect(echoTile.getAttribute('data-possible-echo')).toBe('true');
+
+    echoTile.click();
+    fixture.detectChanges();
+    const menuButtons = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel button[mat-menu-item]'),
+    );
+    expect(menuButtons.some((b) => b.textContent?.includes('Mute speaker (possible echo)'))).toBe(true);
+  });
 });
 

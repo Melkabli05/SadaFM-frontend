@@ -63,7 +63,9 @@
         [class.is-muted]="speaker.muted"
         [class.is-reconnecting]="speaker.reconnecting"
         [class.is-host]="speaker.role === 'host'"
+        [class.is-possible-echo]="isPossibleEcho(speaker)"
         [attr.data-speaker-id]="speaker.id"
+        [attr.data-possible-echo]="isPossibleEcho(speaker) ? 'true' : null"
         [attr.aria-label]="speakerAriaLabel(speaker)"
         [matMenuTriggerFor]="speakerMenu"
         [matMenuTriggerData]="{ speaker }"
@@ -198,7 +200,7 @@
             (click)="speakerAction.emit({ action: 'mute', speaker })"
           >
             <mat-icon>mic_off</mat-icon>
-            <span>Mute speaker</span>
+            <span>{{ isPossibleEcho(speaker) ? 'Mute speaker (possible echo)' : 'Mute speaker' }}</span>
           </button>
         }
       }

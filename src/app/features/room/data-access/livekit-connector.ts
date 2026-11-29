@@ -1,4 +1,4 @@
-import type { Participant, TrackPublication } from 'livekit-client';
+import type { AudioCaptureOptions, AudioPreset, Participant, RoomOptions, TrackPublication } from 'livekit-client';
 import type { ChatRealtimeEvent, RoomRealtimeEvent } from '../../../shared/models/voice-room.model';
 import { CHAT_EVENTS_TOPIC, ROOM_EVENTS_TOPIC } from '../constants/room.constants';
 import type {
@@ -14,6 +14,144 @@ import {
   parseLiveKitParticipantAttributes,
 } from '../utils/room-presence.utils';
 import { attachKrispNoiseIsolation } from './livekit-noise-filter';
+
+export interface RemoteAudioTrackLike {
+  readonly kind: string;
+  readonly sid?: string;
+  attach(): HTMLMediaElement;
+  detach(element?: HTMLMediaElement): HTMLMediaElement[];
+}
+
+export function createDefaultAudioCaptureOptions(
+  preferredInputDeviceId?: string | null,
+): AudioCaptureOptions {
+  return {
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true,
+    channelCount: 1,
+    ...(preferredInputDeviceId ? { deviceId: preferredInputDeviceId } : {}),
+  };
+}
+
+export function createDefaultLiveKitRoomOptions(
+  speechPreset: AudioPreset,
+  preferredInputDeviceId?: string | null,
+): RoomOptions {
+  return {
+    disconnectOnPageLeave: false,
+    webAudioMix: false,
+    adaptiveStream: true,
+    dynacast: true,
+    audioCaptureDefaults: createDefaultAudioCaptureOptions(preferredInputDeviceId),
+    publishDefaults: {
+      dtx: true,
+      red: true,
+      audioPreset: speechPreset,
+    },
+  };
+}
+
+export function createRemoteAudioRegistry(
+  audioHost: HTMLElement,
+  options: {
+    readonly isClosingOrDeafened: () => boolean;
+    readonly isDeafened: () => boolean;
+    readonly onPlaybackInterrupted: () => void;
+  },
+) {
+  const attachedBySid = new Map<
+    string,
+    { readonly element: HTMLMediaElement; readonly detach: () => void }
+  >();
+  const elementCleanups = new Map<HTMLMediaElement, () => void>();
+
+  const attachRemoteAudio = (
+    track: RemoteAudioTrackLike,
+    trackSid: string | undefined,
+    isLocalParticipant: boolean,
+  ): HTMLMediaElement | null => {
+    if (isLocalParticipant) return null;
+    if (trackSid && attachedBySid.has(trackSid)) {
+      return null;
+    }
+
+    const element = track.attach();
+    element.autoplay = true;
+    element.setAttribute('playsinline', '');
+    element.muted = options.isDeafened();
+    if (trackSid) {
+      element.setAttribute('data-track-sid', trackSid);
+    }
+
+    const onInterrupted = (): void => {
+      if (options.isClosingOrDeafened()) return;
+      options.onPlaybackInterrupted();
+    };
+    element.addEventListener('pause', onInterrupted);
+    element.addEventListener('ended', onInterrupted);
+    const cleanup = (): void => {
+      element.removeEventListener('pause', onInterrupted);
+      element.removeEventListener('ended', onInterrupted);
+    };
+    elementCleanups.set(element, cleanup);
+
+    if (trackSid) {
+      attachedBySid.set(trackSid, {
+        element,
+        detach: () => {
+          cleanup();
+          elementCleanups.delete(element);
+          track.detach(element);
+          element.remove();
+        },
+      });
+    }
+
+    audioHost.append(element);
+    return element;
+  };
+
+  const detachRemoteAudio = (
+    track: RemoteAudioTrackLike | undefined,
+    trackSid?: string,
+  ): void => {
+    if (trackSid) {
+      const entry = attachedBySid.get(trackSid);
+      if (entry) {
+        attachedBySid.delete(trackSid);
+        entry.detach();
+      }
+    }
+    if (!track) return;
+    for (const element of track.detach()) {
+      elementCleanups.get(element)?.();
+      elementCleanups.delete(element);
+      element.remove();
+    }
+  };
+
+  const clearAll = (): void => {
+    for (const entry of attachedBySid.values()) {
+      entry.detach();
+    }
+    attachedBySid.clear();
+    for (const [element, cleanup] of elementCleanups.entries()) {
+      cleanup();
+      element.remove();
+    }
+    elementCleanups.clear();
+  };
+
+  return {
+    attachRemoteAudio,
+    detachRemoteAudio,
+    clearAll,
+    get attachedCount(): number {
+      return attachedBySid.size;
+    },
+  };
+}
 
 export const ROOM_EVENT_TYPES = new Set<string>([
   'STAGE_UPDATED',
@@ -86,21 +224,20 @@ export async function defaultLiveKitConnector(
   },
   listener: LiveKitListener,
 ): Promise<LiveKitConnectionHandle> {
-  const { ConnectionQuality, ConnectionState, DisconnectReason, ParticipantKind, Room, RoomEvent, Track } =
-    await import('livekit-client');
+  const {
+    AudioPresets,
+    ConnectionQuality,
+    ConnectionState,
+    DisconnectReason,
+    ParticipantKind,
+    Room,
+    RoomEvent,
+    Track,
+  } = await import('livekit-client');
 
-  const room = new Room({
-    disconnectOnPageLeave: false,
-    webAudioMix: false,
-    adaptiveStream: true,
-    dynacast: true,
-    audioCaptureDefaults: {
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: true,
-      ...(options.preferredInputDeviceId ? { deviceId: options.preferredInputDeviceId } : {}),
-    },
-  });
+  const room = new Room(
+    createDefaultLiveKitRoomOptions(AudioPresets.speech, options.preferredInputDeviceId),
+  );
 
   const audioHost = document.createElement('div');
   audioHost.className = 'sr-only';
@@ -114,7 +251,11 @@ export async function defaultLiveKitConnector(
   let noiseController: KrispFilterController | null = null;
   let desiredNoiseIsolation = options.initialNoiseIsolation;
   let lastActiveSpeakerIds = new Set<string>();
-  const remoteElementCleanups = new Map<HTMLMediaElement, () => void>();
+  const remoteAudioRegistry = createRemoteAudioRegistry(audioHost, {
+    isClosingOrDeafened: () => closing || deafened,
+    isDeafened: () => deafened,
+    onPlaybackInterrupted: () => listener.onPlaybackInterrupted?.(),
+  });
   let localTrackCleanup: (() => void) | null = null;
 
   const clearLocalTrackWatchers = (): void => {
@@ -123,10 +264,7 @@ export async function defaultLiveKitConnector(
   };
 
   const clearRemoteAudioElements = (): void => {
-    for (const cleanup of remoteElementCleanups.values()) {
-      cleanup();
-    }
-    remoteElementCleanups.clear();
+    remoteAudioRegistry.clearAll();
   };
 
   const onDeviceChange = (): void => {
@@ -273,6 +411,10 @@ export async function defaultLiveKitConnector(
       listener.onParticipantConnected?.(toPresence(participant));
     })
     .on(RoomEvent.ParticipantDisconnected, (participant) => {
+      for (const publication of participant.audioTrackPublications.values()) {
+        const trackSid = publication.trackSid || publication.track?.sid;
+        remoteAudioRegistry.detachRemoteAudio(publication.track, trackSid);
+      }
       const identity = participant.identity?.trim();
       if (!identity) return;
       listener.onParticipantDisconnected?.(identity);
@@ -304,35 +446,18 @@ export async function defaultLiveKitConnector(
       }
     })
     .on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
-      if (track.kind === Track.Kind.Audio) {
-        const element = track.attach();
-        element.autoplay = true;
-        element.setAttribute('playsinline', '');
-        element.muted = deafened;
-
-        const onInterrupted = (): void => {
-          if (closing || deafened) return;
-          listener.onPlaybackInterrupted?.();
-        };
-        element.addEventListener('pause', onInterrupted);
-        element.addEventListener('ended', onInterrupted);
-        remoteElementCleanups.set(element, () => {
-          element.removeEventListener('pause', onInterrupted);
-          element.removeEventListener('ended', onInterrupted);
-        });
-
-        audioHost.append(element);
+      const isLocal = (participant as Participant) === room.localParticipant || participant.isLocal;
+      if (!isLocal && track.kind === Track.Kind.Audio) {
+        const trackSid = publication.trackSid || track.sid;
+        remoteAudioRegistry.attachRemoteAudio(track, trackSid, false);
       }
       reportMicState(publication, participant);
     })
     .on(RoomEvent.TrackMuted, reportMicState)
     .on(RoomEvent.TrackUnmuted, reportMicState)
-    .on(RoomEvent.TrackUnsubscribed, (track) => {
-      for (const element of track.detach()) {
-        remoteElementCleanups.get(element)?.();
-        remoteElementCleanups.delete(element);
-        element.remove();
-      }
+    .on(RoomEvent.TrackUnsubscribed, (track, publication) => {
+      const trackSid = publication.trackSid || track.sid;
+      remoteAudioRegistry.detachRemoteAudio(track, trackSid);
     })
     .on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
       const ids = speakers
@@ -482,12 +607,8 @@ export async function defaultLiveKitConnector(
   }
   listener.onSoundBlocked(!room.canPlaybackAudio);
 
-  const captureDefaults = () => ({
-    echoCancellation: true,
-    noiseSuppression: true,
-    autoGainControl: true,
-    ...(options.preferredInputDeviceId ? { deviceId: options.preferredInputDeviceId } : {}),
-  });
+  const captureDefaults = (): AudioCaptureOptions =>
+    createDefaultAudioCaptureOptions(options.preferredInputDeviceId);
 
   return {
     setMicrophone: async (enabled: boolean) => {

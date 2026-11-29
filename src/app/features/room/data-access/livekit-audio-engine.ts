@@ -197,13 +197,15 @@ export class LiveKitAudioEngine {
       const effectivelySelfMuted =
         session.isSelfMuted !== undefined
           ? session.isSelfMuted
-          : this.wasMicMutedFor(session.room.id);
+          : this.hasMicPreferenceFor(session.room.id)
+            ? this.wasMicMutedFor(session.room.id)
+            : session.role !== 'HOST';
       const shouldEnableMic = this.canPublish() && !mutedByHost && !effectivelySelfMuted;
       if (shouldEnableMic) {
         await this.setMicrophone(true);
       } else {
         this.micOnState.set(false);
-        if (session.isSelfMuted !== undefined) {
+        if (session.isSelfMuted !== undefined || effectivelySelfMuted) {
           this.rememberMicMuted(session.room.id, effectivelySelfMuted);
         }
       }
@@ -407,6 +409,10 @@ export class LiveKitAudioEngine {
 
   private micStorageKey(roomId: string): string {
     return `${MIC_MUTED_STORAGE_KEY}:${roomId}`;
+  }
+
+  private hasMicPreferenceFor(roomId: string): boolean {
+    return this.storage.getString('session', this.micStorageKey(roomId)) !== null;
   }
 
   private wasMicMutedFor(roomId: string): boolean {

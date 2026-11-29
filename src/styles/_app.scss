@@ -2104,6 +2104,11 @@ app-room-card {
   line-height: 16px;
 }
 
+.mod-menu-echo-tip {
+  max-width: 240px;
+  margin-top: var(--sp-xs);
+}
+
 .mod-req-actions {
   display: inline-flex;
   align-items: center;
