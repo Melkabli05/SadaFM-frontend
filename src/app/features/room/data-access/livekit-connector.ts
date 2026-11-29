@@ -9,8 +9,12 @@ import type {
 } from '../models/livekit.model';
 import { attachKrispNoiseIsolation } from './livekit-noise-filter';
 
-const ROOM_EVENT_TYPES = new Set<string>([
+export const ROOM_EVENT_TYPES = new Set<string>([
   'STAGE_UPDATED',
+  'STAGE_INVITED',
+  'STAGE_INVITE_DECLINED',
+  'STAGE_INVITE_CANCELLED',
+  'STAGE_INVITE_EXPIRED',
   'HAND_RAISED',
   'HAND_LOWERED',
   'SPEAKER_RECONNECTING',
@@ -43,7 +47,7 @@ const CHAT_EVENT_TYPES = new Set<string>([
   'TOPIC_CHANGED',
 ]);
 
-function isRoomRealtimeEvent(value: unknown): value is RoomRealtimeEvent {
+export function isRoomRealtimeEvent(value: unknown): value is RoomRealtimeEvent {
   if (typeof value !== 'object' || value === null) return false;
   const type: unknown = Reflect.get(value, 'type');
   return typeof type === 'string' && ROOM_EVENT_TYPES.has(type);

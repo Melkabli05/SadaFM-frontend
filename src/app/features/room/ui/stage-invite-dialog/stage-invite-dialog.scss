@@ -142,16 +142,3 @@
   gap: var(--sp-s);
   flex-wrap: wrap;
 }
-
-@media (max-width: 47.99rem) {
-  .stage-invite-dialog-actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    padding-bottom: calc(var(--sp-m) + env(safe-area-inset-bottom, 0px));
-  }
-
-  .stage-invite-dialog-actions button {
-    width: 100%;
-    min-height: var(--touch-min);
-  }
-}

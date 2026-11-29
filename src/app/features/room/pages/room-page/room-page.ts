@@ -1,5 +1,4 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { BreakpointObserver } from '@angular/cdk/layout';
 import {
   afterNextRender,
   afterRenderEffect,
@@ -75,7 +74,6 @@ export class RoomPage {
   readonly facade = inject(RoomFacade);
   private readonly dialog = inject(MatDialog);
   private readonly liveAnnouncer = inject(LiveAnnouncer);
-  private readonly breakpoints = inject(BreakpointObserver);
   private readonly requestMicPermission = inject(STAGE_MIC_PERMISSION_REQUESTER);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -403,7 +401,6 @@ export class RoomPage {
 
     const inviteId = invite.inviteId;
     const roomId = invite.roomId;
-    const compact = this.breakpoints.isMatched('(max-width: 47.99rem)');
     const reducedMotion =
       typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&
@@ -414,10 +411,8 @@ export class RoomPage {
       StageInviteDialogData,
       StageInviteDialogCloseReason
     >(StageInviteDialog, {
-      panelClass: ['jtalk-dialog-panel', 'stage-invite-dialog-panel'],
-      width: compact ? '100vw' : '420px',
-      maxWidth: compact ? '100vw' : 'calc(100vw - 24px)',
-      ...(compact ? { position: { bottom: '0' } } : {}),
+      width: '440px',
+      maxWidth: 'calc(100vw - 24px)',
       ...(reducedMotion ? { enterAnimationDuration: '0ms', exitAnimationDuration: '0ms' } : {}),
       ariaLabelledBy: 'stageInviteTitle',
       ariaDescribedBy: 'stageInviteDesc',

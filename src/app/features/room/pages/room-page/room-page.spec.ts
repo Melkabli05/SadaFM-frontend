@@ -508,9 +508,13 @@ describe('RoomPage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    // Opens exactly one Material dialog (no legacy inline banner)
+    // Opens exactly one Material dialog (no legacy inline banner), centered like other modals
     expect(fixture.nativeElement.querySelector('#stageInvitePrompt')).toBeNull();
     expect(dialog.openDialogs.length).toBe(1);
+    const inviteDialogRef = dialog.openDialogs[0];
+    expect(inviteDialogRef?._containerInstance._config.width).toBe('440px');
+    expect(inviteDialogRef?._containerInstance._config.maxWidth).toBe('calc(100vw - 24px)');
+    expect(inviteDialogRef?._containerInstance._config.position).toBeUndefined();
     expect(document.querySelector('#stageInviteTitle')?.textContent).toContain(
       "You're invited to the stage",
     );
