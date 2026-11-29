@@ -8,6 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { debounceTime, firstValueFrom, Subject } from 'rxjs';
 import type { UserProfileResponse } from '../../../core/auth/auth.models';
@@ -158,6 +159,7 @@ export class RoomFacade {
   private readonly chooseSuccessorOpenState = signal(false);
   readonly chooseSuccessorOpen: Signal<boolean> = this.chooseSuccessorOpenState.asReadonly();
   readonly eligibleSuccessors = computed(() => {
+    const myId = this.stageStore.currentUserId();
     const mods = this.stageStore.moderatorIds();
     const speakers = this.stageStore
       .speakers()
@@ -170,14 +172,17 @@ export class RoomFacade {
         chipClass: s.chipClass,
         roleLabel: mods.has(s.id) ? 'Moderator · Speaker' : 'Speaker',
       }));
-    const listeners = this.stageStore.listeners().map((l) => ({
-      id: l.id,
-      name: l.name,
-      initial: l.initial,
-      avatarUrl: l.avatarUrl ?? null,
-      chipClass: l.chipClass,
-      roleLabel: mods.has(l.id) ? 'Moderator · Listener' : 'Listener',
-    }));
+    const listeners = this.stageStore
+      .listeners()
+      .filter((l) => l.id !== myId)
+      .map((l) => ({
+        id: l.id,
+        name: l.name,
+        initial: l.initial,
+        avatarUrl: l.avatarUrl ?? null,
+        chipClass: l.chipClass,
+        roleLabel: mods.has(l.id) ? 'Moderator · Listener' : 'Listener',
+      }));
     return [...speakers, ...listeners];
   });
   readonly audienceCount: Signal<number> = this.stageStore.audienceCount;
@@ -413,7 +418,13 @@ export class RoomFacade {
       },
       error: (err: unknown) => {
         if (!this.destroyRef.destroyed && seq === this.profilePreviewSeq) {
-          this.toast.show(errorMessage(err, 'Could not load this profile.'));
+          const isUnavailable =
+            err instanceof HttpErrorResponse && (err.status === 404 || err.status === 410);
+          this.toast.show(
+            isUnavailable
+              ? 'This profile is no longer available.'
+              : errorMessage(err, 'Could not load this profile.'),
+          );
         }
       },
     });
@@ -692,7 +703,7 @@ export class RoomFacade {
         if (message.gifUrl) return;
         const original = this.chatStore.rawComments().find((c) => c.id === message.id);
         if (original && original.type !== 'GIF') {
-          this.chatStore.setReplyTarget(message.author, original.id, original.content);
+          this.chatStore.setReplyTarget(message.author, original.id, message.text || original.content);
         }
         return;
       }

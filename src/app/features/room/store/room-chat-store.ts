@@ -23,7 +23,13 @@ import type {
   RoomChatNotification,
 } from '../models/live-room.model';
 import { RoomMentionHelper } from '../services/room-mention-helper';
-import { commentMentionsUser, formatMentionHandle } from '../utils/comment-mention.utils';
+import {
+  commentMentionsUser,
+  decodeWireCommentMentions,
+  encodeWireCommentMentions,
+  extractWireMentionUserIds,
+  hasWireCommentMentions,
+} from '../utils/comment-mention.utils';
 import { applyReactionDelta, normalizeReactionTally } from '../utils/comment-reaction.utils';
 import { resolveRootParentId } from '../utils/comment-thread.utils';
 import { computeCorrectionDiff } from '../utils/correction-diff.utils';
@@ -137,15 +143,21 @@ export class RoomChatStore {
       const tally = reactionsMap.get(comment.id);
       const reactions = this.resolveReactions(comment.id, tally);
       const isCorrection = comment.type === 'CORRECTION' && Boolean(comment.correctedContent);
+      const decoded =
+        comment.type === 'GIF'
+          ? { text: '', mentions: [], hasWireMentions: false }
+          : decodeWireCommentMentions(comment.content, (uid) =>
+              this.stageStore.resolveDisplayName(uid, ''),
+            );
       const diff = isCorrection
-        ? computeCorrectionDiff(comment.content, comment.correctedContent!)
+        ? computeCorrectionDiff(decoded.text, comment.correctedContent!)
         : null;
       const text =
         comment.type === 'GIF'
           ? ''
           : isCorrection
-            ? `${comment.content} → ${comment.correctedContent}`
-            : comment.content;
+            ? `${decoded.text} → ${comment.correctedContent}`
+            : decoded.text;
 
       const replyToId = comment.replyTo ?? null;
       const threadRootId = resolveRootParentId(comment, commentById);
@@ -156,13 +168,20 @@ export class RoomChatStore {
         : null;
 
       const rawMentions = comment.mentions ?? this.localCommentMentions.get(comment.id);
-      const mentions = this.normalizeMentionsForText(comment.content, rawMentions);
+      const mentions = decoded.hasWireMentions
+        ? decoded.mentions
+        : this.normalizeMentionsForText(decoded.text, rawMentions);
       const isYou = comment.authorId === myId;
       const mentionsMe =
         Boolean(myId) &&
         !isYou &&
         comment.type !== 'GIF' &&
-        commentMentionsUser(comment.content, rawMentions, myId, myHandles);
+        commentMentionsUser(
+          comment.content,
+          decoded.hasWireMentions ? decoded.mentions : rawMentions,
+          myId,
+          myHandles,
+        );
       const repliedToMe = Boolean(myId && !isYou && replyToAuthorId === myId);
       const isDirectedToYou = mentionsMe || repliedToMe;
       const directedToYouReason: 'mention' | 'reply' | null = mentionsMe
@@ -300,6 +319,9 @@ export class RoomChatStore {
       for (const m of c.mentions ?? []) {
         if (m.userId) idsToResolve.add(m.userId);
       }
+      for (const uid of extractWireMentionUserIds(c.content)) {
+        idsToResolve.add(uid);
+      }
     }
     this.stageStore.resolveMissingUsers([...idsToResolve]);
   }
@@ -375,11 +397,15 @@ export class RoomChatStore {
       : null;
     const cleanedMentions =
       original === null && mentions && mentions.length > 0 ? mentions : undefined;
+    const wireContent =
+      original === null && cleanedMentions
+        ? encodeWireCommentMentions(trimmed, cleanedMentions)
+        : (original ?? trimmed);
 
     this.voiceRoomApi
       .postComment(id, {
         type: original === null ? 'TEXT' : 'CORRECTION',
-        content: original ?? trimmed,
+        content: wireContent,
         ...(original !== null ? { correctedContent: trimmed } : {}),
         ...(original !== null && cleanedTip ? { tip: cleanedTip } : {}),
         ...(cleanedMentions ? { mentions: cleanedMentions } : {}),
@@ -388,7 +414,11 @@ export class RoomChatStore {
       .subscribe({
         next: (comment) => {
           if (generation === this.stageStore.generation()) {
-            if (cleanedMentions && !comment.mentions?.length) {
+            if (
+              cleanedMentions &&
+              !comment.mentions?.length &&
+              !hasWireCommentMentions(comment.content)
+            ) {
               this.localCommentMentions.set(comment.id, cleanedMentions);
             }
             this.appendCommentIfNew(comment);
@@ -586,6 +616,7 @@ export class RoomChatStore {
           const ids = [
             event.comment.authorId,
             ...(event.comment.mentions?.map((m) => m.userId) ?? []),
+            ...extractWireMentionUserIds(event.comment.content),
           ];
           this.stageStore.resolveMissingUsers(ids);
           if (isNew) {
@@ -762,15 +793,8 @@ export class RoomChatStore {
     if (!myId) return [];
     const me = this.identity.me();
     const dir = this.identity.userDirectory().get(myId);
-    const username = dir?.username || me?.username || '';
-    const displayName = dir?.displayName || me?.displayName || '';
-    const handles = new Set<string>();
-    if (username.trim()) handles.add(username.trim());
-    if (displayName.trim()) {
-      handles.add(formatMentionHandle(username, displayName));
-      handles.add(formatMentionHandle(null, displayName));
-    }
-    return [...handles];
+    const username = (dir?.username || me?.username || '').trim();
+    return username ? [username] : [];
   }
 
   private normalizeMentionsForText(

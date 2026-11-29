@@ -153,50 +153,54 @@ describe('RoomMentionHelper', () => {
       helper.dismiss();
       expect(helper.isMenuOpen()).toBe(false);
 
-      // Starting a new trigger re-opens autocomplete
-      helper.onInputChange('Hello @sof and @al', 18);
+      // Multi-word query across spaces stays open until selected
+      helper.onInputChange('Hello @sof and @Alice M', 23);
       expect(helper.isMenuOpen()).toBe(true);
       expect(helper.highlightedCandidate()?.userId).toBe('u-alice');
 
-      const selection = helper.selectHighlighted('Hello @sof and @al');
+      const selection = helper.selectHighlighted('Hello @sof and @Alice M');
       expect(selection).toEqual({
-        nextText: 'Hello @sof and @alice_m ',
-        nextCaret: 24,
+        nextText: 'Hello @sof and @Alice Martin ',
+        nextCaret: 29,
         nextMentions: [
           {
             userId: 'u-alice',
             offset: 15,
-            length: 8,
-            displayText: '@alice_m',
+            length: 13,
+            displayText: '@Alice Martin',
           },
         ],
       });
       expect(helper.isMenuOpen()).toBe(false);
 
+      // Typing regular words after the settled mention does NOT re-open autocomplete
+      helper.onInputChange('Hello @sof and @Alice Martin welcome!', 37);
+      expect(helper.isMenuOpen()).toBe(false);
+
       // Editing text before the mention shifts offset cleanly
-      helper.onInputChange('Hey! Hello @sof and @alice_m ', 5);
+      helper.onInputChange('Hey! Hello @sof and @Alice Martin ', 5);
       expect(helper.mentions()).toEqual([
         {
           userId: 'u-alice',
           offset: 20,
-          length: 8,
-          displayText: '@alice_m',
+          length: 13,
+          displayText: '@Alice Martin',
         },
       ]);
 
       // Finalizing tokens outputs backend DTOs with userId + offset + length + metadata
-      expect(helper.generateMentionTokens('Hey! Hello @sof and @alice_m')).toEqual([
+      expect(helper.generateMentionTokens('Hey! Hello @sof and @Alice Martin')).toEqual([
         {
           userId: 'u-alice',
           offset: 20,
-          length: 8,
+          length: 13,
           username: 'alice_m',
           displayName: 'Alice Martin',
         },
       ]);
     });
 
-    it('auto-prepends @handle on reply-to-reply without duplicating and resolves manual @handle tokens', () => {
+    it('auto-prepends @Display Name on reply-to-reply without duplicating and resolves manual @username tokens', () => {
       const mateo = makeCandidate({
         userId: 'u-mateo',
         displayName: 'Mateo Diaz',
@@ -210,37 +214,37 @@ describe('RoomMentionHelper', () => {
       helper.setParticipants([mateo, sofia], 'u-me');
 
       const first = helper.prependReplyMention('Great point', mateo);
-      expect(first.nextText).toBe('@mateo_d Great point');
+      expect(first.nextText).toBe('@Mateo Diaz Great point');
 
       const second = helper.prependReplyMention(first.nextText, mateo);
-      expect(second.nextText).toBe('@mateo_d Great point');
+      expect(second.nextText).toBe('@Mateo Diaz Great point');
       expect(second.nextMentions.length).toBe(1);
 
-      const finalized = helper.generateMentionTokens('@mateo_d Great point, ask @sofia_r');
+      const finalized = helper.generateMentionTokens('@Mateo Diaz Great point, ask @sofia_r');
       expect(finalized).toEqual([
         {
           userId: 'u-mateo',
           offset: 0,
-          length: 8,
+          length: 11,
           username: 'mateo_d',
           displayName: 'Mateo Diaz',
         },
         {
           userId: 'u-sofia',
-          offset: 26,
+          offset: 29,
           length: 8,
           username: 'sofia_r',
           displayName: 'Sofia Ruiz',
         },
       ]);
 
-      const segments = helper.buildSegments('@mateo_d Great point', [
-        { userId: 'u-mateo', offset: 0, length: 8, displayText: '@mateo_d' },
+      const segments = helper.buildSegments('@Mateo Diaz Great point', [
+        { userId: 'u-mateo', offset: 0, length: 11, displayText: '@Mateo Diaz' },
       ]);
       expect(segments[0]).toEqual({
         kind: 'mention',
-        text: '@mateo_d',
-        mention: { userId: 'u-mateo', offset: 0, length: 8, displayText: '@mateo_d' },
+        text: '@Mateo Diaz',
+        mention: { userId: 'u-mateo', offset: 0, length: 11, displayText: '@Mateo Diaz' },
       });
 
       helper.resetComposer();

@@ -381,77 +381,111 @@ describe('RoomDiscussion', () => {
     expect(toggle.classList.contains('has-reply-to-you')).toBe(false);
   });
 
-  it('supports @mention autocomplete selection and renders clickable mention profile tokens', () => {
+  it('supports @mention autocomplete across spaces, renders display names, and disambiguates duplicate names by userId', () => {
     const fixture = TestBed.createComponent(RoomDiscussion);
+    const saraSpeaker = {
+      userId: 'u-sara-1',
+      displayName: 'Sara',
+      username: 'sara_k',
+      handle: 'sara_k',
+      avatarUrl: null,
+      avatarText: 'S',
+      avatarClass: 'grad-a',
+      roleLabel: 'Speaker',
+    };
+    const saraListener = {
+      userId: 'u-sara-2',
+      displayName: 'Sara',
+      username: 'sara_m',
+      handle: 'sara_m',
+      avatarUrl: null,
+      avatarText: 'S',
+      avatarClass: 'grad-b',
+      roleLabel: 'Listener',
+    };
+    const mohammed = {
+      userId: 'u-mohammed',
+      displayName: 'Mohammed El-Kabli',
+      username: 'mohammed_k',
+      handle: 'mohammed_k',
+      avatarUrl: null,
+      avatarText: 'M',
+      avatarClass: 'grad',
+      roleLabel: 'Host',
+    };
+
     const msgWithMention: DiscussionMessage = {
       ...sampleMessages[0]!,
       id: 'm-mention',
       authorId: 'u1',
       author: 'Jilali',
-      text: 'Welcome @sofia_r to stage!',
+      text: 'Welcome @Sara and @Sara to stage!',
       mentions: [
-        { userId: 'u-sofia', offset: 8, length: 8, displayText: '@sofia_r' },
+        { userId: 'u-sara-1', offset: 8, length: 5, displayText: '@Sara' },
+        { userId: 'u-sara-2', offset: 18, length: 5, displayText: '@Sara' },
       ],
     };
     fixture.componentRef.setInput('messages', [msgWithMention]);
     fixture.componentRef.setInput('commentCountLabel', '1 message');
     fixture.componentRef.setInput('chatError', false);
-    fixture.componentRef.setInput('roomParticipants', [
-      {
-        userId: 'u-sofia',
-        displayName: 'Sofia Ruiz',
-        username: 'sofia_r',
-        handle: 'sofia_r',
-        avatarUrl: null,
-        avatarText: 'S',
-        avatarClass: 'grad',
-        roleLabel: 'Speaker',
-      },
-    ]);
-    fixture.componentRef.setInput('mentionCandidates', [
-      {
-        userId: 'u-sofia',
-        displayName: 'Sofia Ruiz',
-        username: 'sofia_r',
-        handle: 'sofia_r',
-        avatarUrl: null,
-        avatarText: 'S',
-        avatarClass: 'grad',
-        roleLabel: 'Speaker',
-      },
-    ]);
+    fixture.componentRef.setInput('roomParticipants', [saraSpeaker, saraListener, mohammed]);
+    fixture.componentRef.setInput('mentionCandidates', [saraSpeaker, saraListener, mohammed]);
 
     const mentionProfileSpy = vi.fn();
     fixture.componentInstance.openMentionProfile.subscribe(mentionProfileSpy);
     fixture.detectChanges();
 
-    const tokenBtn = fixture.nativeElement.querySelector('.msg-mention-token') as HTMLButtonElement;
-    expect(tokenBtn.textContent).toBe('@sofia_r');
-    tokenBtn.click();
-    expect(mentionProfileSpy).toHaveBeenCalledWith('u-sofia');
+    // Clicking each identically named "@Sara" opens its exact distinct userId
+    const tokenBtns = Array.from(
+      fixture.nativeElement.querySelectorAll('.msg-mention-token') as NodeListOf<HTMLButtonElement>,
+    );
+    expect(tokenBtns.map((b) => b.textContent)).toEqual(['@Sara', '@Sara']);
+    tokenBtns[0]!.click();
+    tokenBtns[1]!.click();
+    expect(mentionProfileSpy).toHaveBeenNthCalledWith(1, 'u-sara-1');
+    expect(mentionProfileSpy).toHaveBeenNthCalledWith(2, 'u-sara-2');
 
-    // Type "@sof" in composer and select option via Enter
+    // Dropdown disambiguates both Saras using @username and room role
     const textarea = fixture.nativeElement.querySelector('#composerInput') as HTMLTextAreaElement;
-    textarea.value = 'Hi @sof';
-    textarea.selectionStart = 7;
-    textarea.selectionEnd = 7;
-    fixture.componentInstance.draftMessage.set('Hi @sof');
+    textarea.value = 'Hi @Sa';
+    textarea.selectionStart = 6;
+    textarea.selectionEnd = 6;
+    fixture.componentInstance.draftMessage.set('Hi @Sa');
     fixture.componentInstance.onComposerInput({ target: textarea } as unknown as Event);
     fixture.detectChanges();
 
-    const option = fixture.nativeElement.querySelector('.mention-option-btn') as HTMLButtonElement;
-    expect(option.textContent).toContain('Sofia Ruiz');
+    const options = Array.from(
+      fixture.nativeElement.querySelectorAll('.mention-option-btn') as NodeListOf<HTMLButtonElement>,
+    );
+    expect(options.length).toBe(2);
+    expect(options[0]?.textContent).toContain('@sara_k');
+    expect(options[0]?.textContent).toContain('Speaker');
+    expect(options[1]?.textContent).toContain('@sara_m');
+    expect(options[1]?.textContent).toContain('Listener');
+
+    // Typing a multi-word display name with a space stays open and inserts @Display Name
+    textarea.value = 'Hi @Mohammed El';
+    textarea.selectionStart = 15;
+    textarea.selectionEnd = 15;
+    fixture.componentInstance.draftMessage.set('Hi @Mohammed El');
+    fixture.componentInstance.onComposerInput({ target: textarea } as unknown as Event);
+    fixture.detectChanges();
+
+    const mohOption = fixture.nativeElement.querySelector(
+      '.mention-option-btn',
+    ) as HTMLButtonElement;
+    expect(mohOption.textContent).toContain('Mohammed El-Kabli');
     fixture.componentInstance.onComposerKey(new KeyboardEvent('keydown', { key: 'Enter' }));
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.draftMessage()).toBe('Hi @sofia_r ');
-    expect(fixture.componentInstance.consumeMentions('Hi @sofia_r')).toEqual([
+    expect(fixture.componentInstance.draftMessage()).toBe('Hi @Mohammed El-Kabli ');
+    expect(fixture.componentInstance.consumeMentions('Hi @Mohammed El-Kabli')).toEqual([
       {
-        userId: 'u-sofia',
+        userId: 'u-mohammed',
         offset: 3,
-        length: 8,
-        username: 'sofia_r',
-        displayName: 'Sofia Ruiz',
+        length: 18,
+        username: 'mohammed_k',
+        displayName: 'Mohammed El-Kabli',
       },
     ]);
   });
@@ -515,7 +549,7 @@ describe('RoomDiscussion', () => {
     const mentionBtns = Array.from(
       msgEl.querySelectorAll<HTMLButtonElement>('.msg-mention-token'),
     );
-    expect(mentionBtns.map((b) => b.textContent)).toEqual(['@me_user', '@sofia_r']);
+    expect(mentionBtns.map((b) => b.textContent)).toEqual(['@Me User', '@Sofia Ruiz']);
     expect(mentionBtns[0]?.classList.contains('is-self')).toBe(true);
     expect(mentionBtns[1]?.classList.contains('is-self')).toBe(false);
     expect(mentionBtns[0]?.getAttribute('dir')).toBe('auto');
@@ -549,5 +583,6 @@ describe('RoomDiscussion', () => {
     expect(textarea.getAttribute('aria-activedescendant')).toBeNull();
   });
 });
+
 
 

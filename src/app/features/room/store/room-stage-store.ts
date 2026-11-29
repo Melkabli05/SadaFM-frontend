@@ -285,7 +285,7 @@ export class RoomStageStore {
 
   readonly canClaimStageSeat = computed(
     () =>
-      this.isModerator() &&
+      this.canModerate() &&
       !this.isCurrentUserOnStage() &&
       !this.isStageFull(),
   );
@@ -390,8 +390,13 @@ export class RoomStageStore {
     ]);
     const speakerIds = snapshot.speakers.map(({ userId }) => userId);
     const speakerSet = new Set(speakerIds);
-    const prunedQueue = pruneHandRaiseQueue(snapshot.handRaiseQueue, new Set(), speakerSet);
-    const pendingInvites = (snapshot.pendingInvites ?? []).filter((id) => !speakerSet.has(id));
+    const hostId = this.hostId();
+    const excludeFromRequests = new Set(speakerIds);
+    if (hostId) excludeFromRequests.add(hostId);
+    const prunedQueue = pruneHandRaiseQueue(snapshot.handRaiseQueue, new Set(), excludeFromRequests);
+    const pendingInvites = (snapshot.pendingInvites ?? []).filter(
+      (id) => !excludeFromRequests.has(id),
+    );
     this.reconnectingSpeakerIdsState.set(
       new Set(snapshot.speakers.filter((s) => s.isReconnecting).map((s) => s.userId)),
     );
@@ -448,9 +453,16 @@ export class RoomStageStore {
     if (this.stage() === before.stage) {
       const speakerIds = res.snapshot.speakers.map(({ userId }) => userId);
       const speakerSet = new Set(speakerIds);
-      const prunedQueue = pruneHandRaiseQueue(res.snapshot.handRaiseQueue, new Set(), speakerSet);
+      const hostId = res.room.hostId;
+      const excludeFromRequests = new Set(speakerIds);
+      if (hostId) excludeFromRequests.add(hostId);
+      const prunedQueue = pruneHandRaiseQueue(
+        res.snapshot.handRaiseQueue,
+        new Set(),
+        excludeFromRequests,
+      );
       const pendingInvites = (res.snapshot.pendingInvites ?? []).filter(
-        (id) => !speakerSet.has(id),
+        (id) => !excludeFromRequests.has(id),
       );
       this.reconnectingSpeakerIdsState.set(
         new Set(res.snapshot.speakers.filter((s) => s.isReconnecting).map((s) => s.userId)),
@@ -553,14 +565,17 @@ export class RoomStageStore {
             onDone?.({ ok: false });
             return;
           }
+          const myId = this.currentUserId();
+          this.roleState.set(session.role);
           if (this.stage() === stage) {
-            this.roleState.set(session.role);
-            this.stageState.set({
+            this.stageState.update((curr) => ({
+              ...curr,
               speakers: session.room.speakers,
-              handRaiseQueue: stage.handRaiseQueue.filter(
-                (userId) => userId !== this.currentUserId(),
-              ),
-            });
+              handRaiseQueue: curr.handRaiseQueue.filter((userId) => userId !== myId),
+            }));
+          }
+          if (myId) {
+            this.settleUserOntoStage(myId);
           }
           if (!this.audio.canPublish()) {
             this.audio.connectSession({ ...session, isSelfMuted: true }, (connected) => {
@@ -584,6 +599,22 @@ export class RoomStageStore {
           onDone?.({ ok: true });
         },
         error: (err: unknown) => {
+          const { status, type } = this.readProblemInfo(err);
+          const problem = classifyStageProblem(status, type);
+          if (problem === 'stage-full') {
+            onDone?.({
+              ok: false,
+              code: problem,
+              message: 'Stage is full. Move a speaker to the audience to free a seat.',
+            });
+            return;
+          }
+          if (problem === 'already-on-stage') {
+            const myId = this.currentUserId();
+            if (myId) this.settleUserOntoStage(myId);
+            onDone?.({ ok: true, code: problem });
+            return;
+          }
           onDone?.({ ok: false, message: errorMessage(err, 'Could not join the stage.') });
         },
       });
@@ -1206,8 +1237,10 @@ export class RoomStageStore {
       case 'ROOM_UPDATED': {
         const settings = event.settings;
         if (!settings) return;
-        if (settings.hostId === this.currentUserId()) this.roleState.set('HOST');
-        else if (settings.hostId && this.isHost()) {
+        const previousHostId = this.hostId();
+        const nextHostId = settings.hostId;
+        if (nextHostId === this.currentUserId()) this.roleState.set('HOST');
+        else if (nextHostId && this.isHost()) {
           this.roleState.set(
             this.stage().speakers.includes(this.currentUserId()) ? 'SPEAKER' : 'LISTENER',
           );
@@ -1219,10 +1252,13 @@ export class RoomStageStore {
                 title: settings.title,
                 topic: settings.topic ?? '',
                 maxStageSeats: settings.maxStageSeats,
-                ...(settings.hostId ? { hostId: settings.hostId } : {}),
+                ...(nextHostId ? { hostId: nextHostId } : {}),
               }
             : curr,
         );
+        if (nextHostId && nextHostId !== previousHostId) {
+          this.clearStageRequestForUser(nextHostId);
+        }
         return;
       }
       case 'REACTIONS': {
@@ -1289,8 +1325,11 @@ export class RoomStageStore {
           if (newHostId === this.currentUserId()) {
             this.roleState.set('HOST');
           } else if (this.roleState() === 'HOST') {
-            this.roleState.set('SPEAKER');
+            this.roleState.set(
+              this.stage().speakers.includes(this.currentUserId()) ? 'SPEAKER' : 'LISTENER',
+            );
           }
+          this.clearStageRequestForUser(newHostId);
         }
         return;
       }
@@ -1371,8 +1410,13 @@ export class RoomStageStore {
       myId && !prevSpeakerSet.has(myId) && this.pendingInviteIdsState().has(myId),
     );
     const wasMyHandRaised = Boolean(myId && this.stageState().handRaiseQueue.includes(myId));
-    const prunedQueue = pruneHandRaiseQueue(nextStage.handRaiseQueue, new Set(), nextSpeakerSet);
-    const pendingInvites = (nextStage.pendingInvites ?? []).filter((id) => !nextSpeakerSet.has(id));
+    const hostId = this.hostId();
+    const excludeFromRequests = new Set(nextStage.speakers);
+    if (hostId) excludeFromRequests.add(hostId);
+    const prunedQueue = pruneHandRaiseQueue(nextStage.handRaiseQueue, new Set(), excludeFromRequests);
+    const pendingInvites = (nextStage.pendingInvites ?? []).filter(
+      (id) => !excludeFromRequests.has(id),
+    );
     const normalizedStage: StageDto = {
       ...nextStage,
       handRaiseQueue: prunedQueue,
@@ -1511,14 +1555,31 @@ export class RoomStageStore {
   }
 
   private pruneDepartedUser(targetUserId: string): void {
+    this.clearStageRequestForUser(targetUserId);
+    this.audienceIdsState.update((ids) => ids.filter((uid) => uid !== targetUserId));
+  }
+
+  private clearStageRequestForUser(targetUserId: string): void {
     this.updatePendingInviteId(targetUserId, false);
     this.setUserPendingAction(targetUserId, null);
     this.clearUserError(targetUserId);
-    this.stageState.update((curr) => ({
-      ...curr,
-      handRaiseQueue: curr.handRaiseQueue.filter((uid) => uid !== targetUserId),
-    }));
-    this.audienceIdsState.update((ids) => ids.filter((uid) => uid !== targetUserId));
+    this.stageState.update((curr) => {
+      const nextQueue = curr.handRaiseQueue.filter((uid) => uid !== targetUserId);
+      const nextInvites = curr.pendingInvites?.filter((uid) => uid !== targetUserId);
+      if (
+        nextQueue.length === curr.handRaiseQueue.length &&
+        (nextInvites?.length ?? 0) === (curr.pendingInvites?.length ?? 0)
+      ) {
+        return curr;
+      }
+      return {
+        ...curr,
+        handRaiseQueue: nextQueue,
+        ...(nextInvites && nextInvites.length > 0
+          ? { pendingInvites: nextInvites }
+          : { pendingInvites: undefined }),
+      };
+    });
     this.syncRoomHandCount();
   }
 

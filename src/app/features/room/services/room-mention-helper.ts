@@ -131,7 +131,7 @@ export class RoomMentionHelper {
   });
 
   readonly activeTrigger: Signal<ActiveMentionTrigger | null> = computed(() =>
-    findMentionTrigger(this.draftTextState(), this.caretIndexState()),
+    findMentionTrigger(this.draftTextState(), this.caretIndexState(), this.mentionsState()),
   );
 
   readonly filteredCandidates: Signal<readonly RoomMentionCandidate[]> = computed(() => {
@@ -268,12 +268,13 @@ export class RoomMentionHelper {
    */
   onInputChange(text: string, caretIndex = text.length): void {
     const clampedCaret = Math.max(0, Math.min(caretIndex, text.length));
+    const reconciled = reconcileDraftMentions(text, this.mentionsState());
     this.draftTextState.set(text);
-    this.mentionsState.update((prev) => reconcileDraftMentions(text, prev));
+    this.mentionsState.set(reconciled);
     this.caretIndexState.set(clampedCaret);
     this.highlightedIndexState.set(0);
 
-    const trigger = findMentionTrigger(text, clampedCaret);
+    const trigger = findMentionTrigger(text, clampedCaret, reconciled);
     if (!trigger || this.dismissedTriggerStartState() !== trigger.start) {
       this.dismissedTriggerStartState.set(null);
     }
@@ -287,7 +288,7 @@ export class RoomMentionHelper {
     const clampedCaret = Math.max(0, Math.min(caretIndex, text.length));
     this.draftTextState.set(text);
     this.caretIndexState.set(clampedCaret);
-    if (!findMentionTrigger(text, clampedCaret)) {
+    if (!findMentionTrigger(text, clampedCaret, this.mentionsState())) {
       this.dismissedTriggerStartState.set(null);
     }
   }
@@ -310,7 +311,9 @@ export class RoomMentionHelper {
     candidate: RoomMentionCandidate,
     currentText = this.draftTextState(),
   ): MentionSelectionResult | null {
-    const trigger = findMentionTrigger(currentText, this.caretIndexState()) ?? this.activeTrigger();
+    const trigger =
+      findMentionTrigger(currentText, this.caretIndexState(), this.mentionsState()) ??
+      this.activeTrigger();
     if (!trigger) return null;
 
     const applied = applyMentionCandidate(currentText, trigger, candidate, this.mentionsState());
@@ -329,12 +332,15 @@ export class RoomMentionHelper {
   }
 
   /**
-   * Auto-prepends `@handle ` when replying to a reply without duplicating an
-   * existing leading mention for that participant.
+   * Auto-prepends `@Display Name ` when replying to a reply without duplicating
+   * an existing leading mention for that participant.
    */
   prependReplyMention(
     currentText: string,
-    candidate: Pick<RoomMentionCandidate, 'userId' | 'handle'>,
+    candidate: Pick<RoomMentionCandidate, 'userId' | 'handle'> & {
+      readonly displayName?: string | null;
+      readonly username?: string | null;
+    },
   ): ReplyMentionResult {
     const applied = prependMentionToDraft(currentText, this.mentionsState(), candidate);
     this.draftTextState.set(applied.nextText);

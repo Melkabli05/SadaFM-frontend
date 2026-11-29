@@ -57,36 +57,42 @@
                   {{ listener.initial }}
                 }
               </span>
-              @switch (listener.stageRequest.kind) {
-                @case ('handRaised') {
-                  <span
-                    class="listener-badge listener-badge-hand"
-                    aria-hidden="true"
-                    title="Hand raised"
-                  >
-                    <mat-icon>front_hand</mat-icon>
-                  </span>
-                }
-                @case ('handRaisedAndInvited') {
-                  <span
-                    class="listener-badge listener-badge-hand"
-                    aria-hidden="true"
-                    title="Hand raised · Stage invite pending"
-                  >
-                    <mat-icon>front_hand</mat-icon>
-                  </span>
-                }
-                @case ('invited') {
-                  <span
-                    class="listener-badge listener-badge-invited"
-                    aria-hidden="true"
-                    title="Stage invite pending"
-                  >
-                    <mat-icon>mail</mat-icon>
-                  </span>
-                }
-                @default {
-                  <span class="listener-presence-dot" aria-hidden="true"></span>
+              @if (isHostListener(listener)) {
+                <span class="listener-badge listener-badge-invited" aria-hidden="true" title="Host">
+                  <mat-icon>star</mat-icon>
+                </span>
+              } @else {
+                @switch (listener.stageRequest.kind) {
+                  @case ('handRaised') {
+                    <span
+                      class="listener-badge listener-badge-hand"
+                      aria-hidden="true"
+                      title="Hand raised"
+                    >
+                      <mat-icon>front_hand</mat-icon>
+                    </span>
+                  }
+                  @case ('handRaisedAndInvited') {
+                    <span
+                      class="listener-badge listener-badge-hand"
+                      aria-hidden="true"
+                      title="Hand raised · Stage invite pending"
+                    >
+                      <mat-icon>front_hand</mat-icon>
+                    </span>
+                  }
+                  @case ('invited') {
+                    <span
+                      class="listener-badge listener-badge-invited"
+                      aria-hidden="true"
+                      title="Stage invite pending"
+                    >
+                      <mat-icon>mail</mat-icon>
+                    </span>
+                  }
+                  @default {
+                    <span class="listener-presence-dot" aria-hidden="true"></span>
+                  }
                 }
               }
             </span>
@@ -104,7 +110,7 @@
 
     <mat-menu #listenerMenu="matMenu" class="jtalk-menu" xPosition="before">
       <ng-template matMenuContent let-listener="listener">
-        @if (effectiveCanModerate()) {
+        @if (effectiveCanModerate() && !isHostListener(listener)) {
           @switch (listener.stageRequest.kind) {
             @case ('handRaised') {
               <button
@@ -206,7 +212,7 @@
           </button>
         }
 
-        @if (isHost()) {
+        @if (isHost() && !isHostListener(listener)) {
           <button
             mat-menu-item
             type="button"

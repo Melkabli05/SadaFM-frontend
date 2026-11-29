@@ -262,7 +262,9 @@ export class RoomPage {
     const speaker = this.facade.speakers().find((s) => s.id === userId);
     const target: ProfilePreviewTarget = speaker
       ? { kind: speaker.role, muted: speaker.muted }
-      : { kind: 'listener' };
+      : this.facade.listeners().some((l) => l.id === userId)
+        ? { kind: 'listener' }
+        : { kind: 'member' };
     this.openProfilePreview(userId, target);
   }
 
@@ -301,10 +303,13 @@ export class RoomPage {
       return;
     }
     if (event.action === 'transfer-host') {
+      const fullStageNote = this.facade.isStageFull()
+        ? ' Because the stage is full, they will stay in the audience until a seat opens or they move a speaker off stage.'
+        : '';
       this.confirmHostAction(
         {
           title: `Make ${event.listener.name} the host?`,
-          message: `You will no longer control this room, and ${event.listener.name} will become the host.`,
+          message: `You will no longer control this room, and ${event.listener.name} will become the host.${fullStageNote}`,
           confirmLabel: 'Transfer host',
         },
         () =>

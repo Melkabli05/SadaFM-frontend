@@ -78,7 +78,14 @@ export class RoomAudience {
     return canHostCancelInvite(listener.stageRequest);
   }
 
+  isHostListener(listener: RoomListener): boolean {
+    return Boolean(this.hostId() && listener.id === this.hostId());
+  }
+
   listenerAriaLabel(listener: RoomListener): string {
+    if (this.isHostListener(listener)) {
+      return `${listener.name}, Host in audience. Open listener actions`;
+    }
     return `${listener.name}, ${describeListenerStageState(listener.stageRequest)}. Open listener actions`;
   }
 }

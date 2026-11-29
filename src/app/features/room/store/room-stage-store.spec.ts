@@ -273,4 +273,108 @@ describe('RoomStageStore stage request state transitions', () => {
     expect(store.pendingInviteIds().has('u-1')).toBe(false);
     http.verify();
   });
+
+  it('allows an audience member who becomes host to join stage directly and clears stale raised hand and pending invite', () => {
+    const { store, http } = setup('u-1', 'LISTENER');
+
+    // Before transfer: u-1 is in audience with BOTH raised hand and pending invite
+    expect(store.isHost()).toBe(false);
+    expect(store.canClaimStageSeat()).toBe(false);
+    expect(store.handRaised()).toBe(true);
+    expect(store.activeSelfInvite()).not.toBeNull();
+
+    // Host transfers privileges to u-1 via ROOM_UPDATED (as backend VoiceRoomServiceImpl.transferHost emits)
+    store.applyRoomRealtimeEvent({
+      type: 'ROOM_UPDATED',
+      settings: {
+        title: baseRoom.title,
+        topic: baseRoom.topic,
+        maxStageSeats: 4,
+        hostId: 'u-1',
+      },
+    });
+
+    // u-1 is now host in the audience with an open seat: can join directly, stale hand & invite cleared
+    expect(store.isHost()).toBe(true);
+    expect(store.isCurrentUserOnStage()).toBe(false);
+    expect(store.canClaimStageSeat()).toBe(true);
+    expect(store.handRaised()).toBe(false);
+    expect(store.activeSelfInvite()).toBeNull();
+    expect(store.pendingRequests().length).toBe(0);
+
+    // Direct Join Stage calls POST /stage/join and seats u-1
+    let res: ActionFeedback | undefined;
+    store.claimStageSeat((feedback) => {
+      res = feedback;
+    });
+    const req = http.expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/stage/join' });
+    req.flush({
+      room: { ...baseRoom, hostId: 'u-1', speakers: ['host-1', 'u-1'] },
+      mediaUrl: 'wss://example.invalid',
+      mediaToken: 'tok-2',
+      role: 'HOST',
+      canPublishAudio: true,
+      isSelfMuted: true,
+    });
+
+    expect(store.isCurrentUserOnStage()).toBe(true);
+    expect(store.canClaimStageSeat()).toBe(false);
+    expect(res === undefined || res.ok || typeof res.message === 'string').toBe(true);
+    http.verify();
+  });
+
+  it('hides direct Join Stage for an audience host when the stage is full and restores it when a seat opens', () => {
+    const { store } = setup('u-1', 'LISTENER');
+
+    // Stage becomes full (maxStageSeats = 2, 2 speakers)
+    store.applyRoomRealtimeEvent({
+      type: 'ROOM_UPDATED',
+      settings: {
+        title: baseRoom.title,
+        topic: baseRoom.topic,
+        maxStageSeats: 2,
+        hostId: 'u-1',
+      },
+    });
+    store.applyRoomRealtimeEvent({
+      type: 'STAGE_UPDATED',
+      stage: {
+        speakers: ['host-1', 'u-2'],
+        handRaiseQueue: ['u-1'],
+        pendingInvites: ['u-1'],
+      },
+      timestamp: '2026-01-01T00:00:20Z',
+    });
+
+    expect(store.isHost()).toBe(true);
+    expect(store.isStageFull()).toBe(true);
+    expect(store.canClaimStageSeat()).toBe(false);
+    expect(store.handRaised()).toBe(false);
+    expect(store.activeSelfInvite()).toBeNull();
+
+    // Host moves u-2 off stage -> seat opens -> Join Stage becomes available immediately
+    store.applyRoomRealtimeEvent({
+      type: 'STAGE_UPDATED',
+      stage: {
+        speakers: ['host-1'],
+        handRaiseQueue: [],
+        pendingInvites: [],
+      },
+      timestamp: '2026-01-01T00:00:25Z',
+    });
+    expect(store.isStageFull()).toBe(false);
+    expect(store.canClaimStageSeat()).toBe(true);
+  });
+
+  it('transitions a host who is in the audience to LISTENER (not SPEAKER) when host transfers away', () => {
+    const { store } = setup('u-1', 'LISTENER');
+    store.applyRoomRealtimeEvent({ type: 'HOST_TRANSFERRED', targetUserId: 'u-1' });
+    expect(store.isHost()).toBe(true);
+    expect(store.isCurrentUserOnStage()).toBe(false);
+
+    store.applyRoomRealtimeEvent({ type: 'HOST_TRANSFERRED', targetUserId: 'u-2' });
+    expect(store.isHost()).toBe(false);
+    expect(store.isCurrentUserOnStage()).toBe(false);
+    expect(store.canClaimStageSeat()).toBe(false);
+  });
 });

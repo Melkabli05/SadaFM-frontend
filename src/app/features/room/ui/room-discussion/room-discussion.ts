@@ -191,8 +191,9 @@ export class RoomDiscussion {
       const active = this.mentionHelper.highlightedCandidate();
       const countLabel =
         list.length === 1 ? '1 participant available.' : `${list.length} participants available.`;
+      const secondaryHandle = active?.username ? `, @${active.username}` : '';
       return active
-        ? `${countLabel} ${active.displayName}, @${active.handle}, ${active.roleLabel}.`
+        ? `${countLabel} ${active.displayName}${secondaryHandle}, ${active.roleLabel}.`
         : countLabel;
     }
     return this.mentionSelectionAnnouncement();
@@ -504,9 +505,11 @@ export class RoomDiscussion {
 
     if (selection.autoMentionAuthor && selection.replyToUserId) {
       const candidate = this.mentionHelper.findParticipant(selection.replyToUserId);
-      const handle = candidate?.handle ?? formatMentionHandle(null, message.author);
+      const displayName = candidate?.displayName ?? message.author;
+      const handle = candidate?.handle ?? formatMentionHandle(null, displayName);
       const applied = this.mentionHelper.prependReplyMention(this.draftMessage(), {
         userId: selection.replyToUserId,
+        displayName,
         handle,
       });
       this.draftMessage.set(applied.nextText);

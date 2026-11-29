@@ -510,15 +510,15 @@ describe('RoomChatStore comment reactions', () => {
     expect(store.chat.latestNotification()?.kind).toBe('reply');
     expect(store.chat.latestNotification()?.summary).toContain('User B replied to your comment');
 
-    // Replying to r-1 flattens replyTo -> 'c-1' and attaches structured mentions
+    // Replying to r-1 flattens replyTo -> 'c-1' and encodes ID-backed wire mention tokens
     store.chat.setReplyTarget('User B', 'r-1');
-    store.chat.sendMessage('@User_B thanks!', undefined, undefined, [
+    store.chat.sendMessage('@User B thanks!', undefined, undefined, [
       { userId: 'user-b', offset: 0, length: 7, username: null, displayName: 'User B' },
     ]);
     const post = http.expectOne({ method: 'POST', url: `${base}/comments` });
     expect(post.request.body).toEqual({
       type: 'TEXT',
-      content: '@User_B thanks!',
+      content: '<@user-b|User B> thanks!',
       replyTo: 'c-1',
       mentions: [{ userId: 'user-b', offset: 0, length: 7, username: null, displayName: 'User B' }],
     });
@@ -526,10 +526,16 @@ describe('RoomChatStore comment reactions', () => {
       id: 'r-2',
       type: 'TEXT',
       authorId: 'host',
-      content: '@User_B thanks!',
+      content: '<@user-b|User B> thanks!',
       replyTo: 'c-1',
       createdAt: '2026-01-01T00:00:06Z',
     });
+
+    const sentMsg = store.chat.messages().find((m) => m.id === 'r-2');
+    expect(sentMsg?.text).toBe('@User B thanks!');
+    expect(sentMsg?.mentions).toEqual([
+      { userId: 'user-b', offset: 0, length: 7, displayText: '@User B' },
+    ]);
 
     // Self comment echo does NOT trigger notification
     const beforeNotifId = store.chat.latestNotification()?.id;
@@ -539,7 +545,7 @@ describe('RoomChatStore comment reactions', () => {
         id: 'r-2',
         type: 'TEXT',
         authorId: 'host',
-        content: '@host self mention',
+        content: '<@host|Host> self mention',
         replyTo: 'c-1',
         mentions: [{ userId: 'host', offset: 0, length: 5 }],
         createdAt: '2026-01-01T00:00:06Z',
@@ -547,20 +553,42 @@ describe('RoomChatStore comment reactions', () => {
     });
     expect(store.chat.latestNotification()?.id).toBe(beforeNotifId);
 
-    // Mention from another participant triggers mention notification immediately
+    // Wire mention targeting a DIFFERENT user with the same display name ("Host") must NOT trigger self notification
+    listener.onChatEvent({
+      type: 'COMMENT_POSTED',
+      comment: {
+        id: 'm-other-host',
+        type: 'TEXT',
+        authorId: 'user-c',
+        content: 'Hey <@user-b|Host> welcome',
+        createdAt: '2026-01-01T00:00:06.500Z',
+      },
+    });
+    expect(store.chat.latestNotification()?.id).toBe(beforeNotifId);
+    const otherHostMsg = store.chat.messages().find((m) => m.id === 'm-other-host');
+    // Live display name ("User B") overrides stale snapshot ("Host"), bound strictly to user-b
+    expect(otherHostMsg?.text).toBe('Hey @User B welcome');
+    expect(otherHostMsg?.mentions).toEqual([
+      { userId: 'user-b', offset: 4, length: 7, displayText: '@User B' },
+    ]);
+    expect(otherHostMsg?.isDirectedToYou).toBe(false);
+
+    // Wire mention from another participant targeting host triggers mention notification immediately
     listener.onChatEvent({
       type: 'COMMENT_POSTED',
       comment: {
         id: 'm-3',
         type: 'TEXT',
         authorId: 'user-c',
-        content: 'Hey @host welcome',
-        mentions: [{ userId: 'host', offset: 4, length: 5 }],
+        content: 'Hey <@host|Host> welcome',
         createdAt: '2026-01-01T00:00:07Z',
       },
     });
     expect(store.chat.latestNotification()?.kind).toBe('mention');
     expect(store.chat.latestNotification()?.summary).toContain('User C mentioned you');
+    const hostMentionMsg = store.chat.messages().find((m) => m.id === 'm-3');
+    expect(hostMentionMsg?.text).toBe('Hey @Host welcome');
+    expect(hostMentionMsg?.isDirectedToYou).toBe(true);
 
     http.verify();
   });

@@ -439,7 +439,9 @@
             </span>
             <span class="mention-option-meta">
               <span class="mention-option-name" dir="auto">{{ candidate.displayName }}</span>
-              <span class="mention-option-handle" dir="auto">@{{ candidate.handle }}</span>
+              @if (candidate.username) {
+                <span class="mention-option-handle" dir="auto">@{{ candidate.username }}</span>
+              }
             </span>
             <span class="mention-option-role">{{ candidate.roleLabel }}</span>
           </button>

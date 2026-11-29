@@ -174,4 +174,35 @@ describe('RoomAudience', () => {
       { action: 'approve', listenerId: 'l2' },
     ]);
   });
+
+  it('shows Host badge and hides stage-invite and transfer-host actions when the host is in the audience', () => {
+    const fixture = TestBed.createComponent(RoomAudience);
+    fixture.componentRef.setInput('listeners', [
+      {
+        id: 'host-in-audience',
+        name: 'Amina',
+        initial: 'A',
+        chipClass: 'avatar-chip-blue',
+        stageRequest: { kind: 'none' },
+      },
+    ]);
+    fixture.componentRef.setInput('listenerLabel', '1 listener');
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('hostId', 'host-in-audience');
+    fixture.detectChanges();
+
+    const tile = fixture.nativeElement.querySelector('.listener-tile') as HTMLButtonElement;
+    expect(tile.getAttribute('aria-label')).toContain('Host in audience');
+    tile.click();
+    fixture.detectChanges();
+
+    const labels = Array.from(document.querySelectorAll('.mat-mdc-menu-item')).map(
+      (el) => el.textContent?.trim() ?? '',
+    );
+    expect(labels.some((t) => t.includes('View profile'))).toBe(true);
+    expect(labels.some((t) => t.includes('Invite to stage'))).toBe(false);
+    expect(labels.some((t) => t.includes('Transfer host'))).toBe(false);
+    expect(labels.some((t) => t.includes('Remove from room'))).toBe(false);
+  });
 });
