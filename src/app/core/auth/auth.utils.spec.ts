@@ -32,7 +32,7 @@ describe('auth.utils', () => {
       const proxyErr = new ApiError(
         new HttpErrorResponse({
           status: 500,
-          error: { type: 'urn:jtalk:proxy:problem:upstream-unavailable' },
+          error: { type: 'urn:SadaFM:proxy:problem:upstream-unavailable' },
         }),
       );
       expect(isTransientProfileError(proxyErr)).toBe(true);

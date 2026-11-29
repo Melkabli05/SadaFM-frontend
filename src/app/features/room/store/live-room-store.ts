@@ -367,7 +367,7 @@ export class LiveRoomStore {
             const missing =
               err instanceof ApiError &&
               (err.status === 404 ||
-                err.type === 'urn:jtalk:live-communication:problem:voice-room-not-found');
+                err.type === 'urn:SadaFM:live-communication:problem:voice-room-not-found');
             this.connectionStateSignal.set({
               status: missing ? 'ended' : 'error',
               message: errorMessage(

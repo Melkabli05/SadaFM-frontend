@@ -26,21 +26,21 @@ class DummyNotFound {}
 
 describe('seo.utils', () => {
   it('normalizes site origins safely and falls back on malformed values', () => {
-    expect(normalizeSiteOrigin('https://jtalk.example/some/path?x=1')).toBe('https://jtalk.example');
-    expect(normalizeSiteOrigin('javascript:alert(1)')).toBe('https://jtalk-mocha.vercel.app');
-    expect(normalizeSiteOrigin('')).toBe('https://jtalk-mocha.vercel.app');
+    expect(normalizeSiteOrigin('https://SadaFM.example/some/path?x=1')).toBe('https://SadaFM.example');
+    expect(normalizeSiteOrigin('javascript:alert(1)')).toBe('https://SadaFM-mocha.vercel.app');
+    expect(normalizeSiteOrigin('')).toBe('https://SadaFM-mocha.vercel.app');
   });
 
   it('builds canonical URLs without query params, hash fragments, or trailing slashes', () => {
     expect(normalizeCanonicalPath('/?next=/rooms#top')).toBe('/');
-    expect(buildCanonicalUrl('https://jtalk-mocha.vercel.app/', '/?code=1&state=2')).toBe(
-      'https://jtalk-mocha.vercel.app/',
+    expect(buildCanonicalUrl('https://SadaFM-mocha.vercel.app/', '/?code=1&state=2')).toBe(
+      'https://SadaFM-mocha.vercel.app/',
     );
-    expect(buildCanonicalUrl('https://jtalk-mocha.vercel.app', '/rooms/?lang=es')).toBe(
-      'https://jtalk-mocha.vercel.app/rooms',
+    expect(buildCanonicalUrl('https://SadaFM-mocha.vercel.app', '/rooms/?lang=es')).toBe(
+      'https://SadaFM-mocha.vercel.app/rooms',
     );
-    expect(buildAbsoluteAssetUrl('https://jtalk-mocha.vercel.app', '/og-image.png')).toBe(
-      'https://jtalk-mocha.vercel.app/og-image.png',
+    expect(buildAbsoluteAssetUrl('https://SadaFM-mocha.vercel.app', '/og-image.png')).toBe(
+      'https://SadaFM-mocha.vercel.app/og-image.png',
     );
   });
 
@@ -53,7 +53,7 @@ describe('seo.utils', () => {
 
   it('builds valid Organization + WebSite JSON-LD without fabricated SearchAction', () => {
     const ld = buildHomeStructuredData(
-      'https://jtalk-mocha.vercel.app',
+      'https://SadaFM-mocha.vercel.app',
       'Live audio practice rooms.',
     );
     const serialized = JSON.stringify(ld);
@@ -74,7 +74,7 @@ describe('SeoService', () => {
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
-        { provide: SITE_ORIGIN, useValue: 'https://jtalk-mocha.vercel.app' },
+        { provide: SITE_ORIGIN, useValue: 'https://SadaFM-mocha.vercel.app' },
         provideRouter([
           {
             path: '',
@@ -83,7 +83,7 @@ describe('SeoService', () => {
             data: {
               seo: {
                 description:
-                  'Practice speaking languages in live audio rooms on Jtalk. Listen in or join on stage anytime.',
+                  'Practice speaking languages in live audio rooms on SadaFM. Listen in or join on stage anytime.',
                 robots: 'index, follow',
                 includeCanonical: true,
                 ogType: 'website',
@@ -97,7 +97,7 @@ describe('SeoService', () => {
             title: 'Live rooms',
             data: {
               seo: {
-                description: 'Browse live language rooms on Jtalk.',
+                description: 'Browse live language rooms on SadaFM.',
                 robots: 'noindex, nofollow',
                 includeCanonical: false,
               } satisfies RouteSeoData,
@@ -109,7 +109,7 @@ describe('SeoService', () => {
             title: 'Page not found',
             data: {
               seo: {
-                description: 'This page could not be found on Jtalk.',
+                description: 'This page could not be found on SadaFM.',
                 robots: 'noindex, nofollow',
                 includeCanonical: false,
               } satisfies RouteSeoData,
@@ -131,24 +131,24 @@ describe('SeoService', () => {
 
   afterEach(() => {
     doc.head.querySelector('link[rel="canonical"]')?.remove();
-    doc.head.querySelector('script[data-jtalk-seo="jsonld"]')?.remove();
+    doc.head.querySelector('script[data-SadaFM-seo="jsonld"]')?.remove();
   });
 
   it('publishes indexable metadata, canonical, OG tags, and JSON-LD on /', async () => {
     await router.navigateByUrl('/?next=/rooms');
 
-    expect(title.getTitle()).toBe('Practice a language by talking · Jtalk');
+    expect(title.getTitle()).toBe('Practice a language by talking · SadaFM');
     expect(meta.getTag('name="robots"')?.content).toBe('index, follow');
-    expect(meta.getTag('property="og:url"')?.content).toBe('https://jtalk-mocha.vercel.app/');
+    expect(meta.getTag('property="og:url"')?.content).toBe('https://SadaFM-mocha.vercel.app/');
     expect(meta.getTag('property="og:image"')?.content).toBe(
-      'https://jtalk-mocha.vercel.app/og-image.png',
+      'https://SadaFM-mocha.vercel.app/og-image.png',
     );
     expect(meta.getTag('name="twitter:card"')?.content).toBe('summary_large_image');
 
     const canonical = doc.head.querySelector('link[rel="canonical"]');
-    expect(canonical?.getAttribute('href')).toBe('https://jtalk-mocha.vercel.app/');
+    expect(canonical?.getAttribute('href')).toBe('https://SadaFM-mocha.vercel.app/');
 
-    const jsonLdEl = doc.head.querySelector('script[data-jtalk-seo="jsonld"]');
+    const jsonLdEl = doc.head.querySelector('script[data-SadaFM-seo="jsonld"]');
     expect(jsonLdEl?.textContent).toContain('Organization');
     expect(jsonLdEl?.textContent).toContain('WebSite');
   });
@@ -156,17 +156,17 @@ describe('SeoService', () => {
   it('sets noindex, removes canonical, and strips JSON-LD on private and 404 routes', async () => {
     await router.navigateByUrl('/');
     expect(doc.head.querySelector('link[rel="canonical"]')).not.toBeNull();
-    expect(doc.head.querySelector('script[data-jtalk-seo="jsonld"]')).not.toBeNull();
+    expect(doc.head.querySelector('script[data-SadaFM-seo="jsonld"]')).not.toBeNull();
 
     await router.navigateByUrl('/rooms');
-    expect(title.getTitle()).toBe('Live rooms · Jtalk');
+    expect(title.getTitle()).toBe('Live rooms · SadaFM');
     expect(meta.getTag('name="robots"')?.content).toBe('noindex, nofollow');
     expect(doc.head.querySelector('link[rel="canonical"]')).toBeNull();
     expect(meta.getTag('property="og:url"')).toBeNull();
-    expect(doc.head.querySelector('script[data-jtalk-seo="jsonld"]')).toBeNull();
+    expect(doc.head.querySelector('script[data-SadaFM-seo="jsonld"]')).toBeNull();
 
     await router.navigateByUrl('/definitely-missing-url');
-    expect(title.getTitle()).toBe('Page not found · Jtalk');
+    expect(title.getTitle()).toBe('Page not found · SadaFM');
     expect(meta.getTag('name="robots"')?.content).toBe('noindex, nofollow');
     expect(doc.head.querySelector('link[rel="canonical"]')).toBeNull();
   });

@@ -503,7 +503,7 @@
 }
 
 // Emoji reaction pill menu via official Material 3 menu token overrides (zero hover state layer)
-.jtalk-emoji-menu {
+.SadaFM-emoji-menu {
   @include mat.menu-overrides(
     (
       container-shape: var(--r-full),

@@ -1,5 +1,5 @@
 // ============================================================================
-// Jtalk — Mobile-First Responsive Layout & Domain Architecture
+// SadaFM — Mobile-First Responsive Layout & Domain Architecture
 //
 // Responsive Strategy (strict mobile-first, content-driven min-width scale):
 //   - Base (< 30rem / 480px): Compact & standard mobile (320px–479px)
@@ -924,7 +924,7 @@ a[matIconButton] mat-icon {
 // 3. Menus & Emoji Pickers (Viewport-Bounded)
 // ============================================================================
 
-.jtalk-menu {
+.SadaFM-menu {
   border: 1px solid var(--outline-variant);
   min-width: min(240px, calc(100vw - 24px)) !important;
   max-width: min(312px, calc(100vw - 24px)) !important;
@@ -955,7 +955,7 @@ a[matIconButton] mat-icon {
   font-family: var(--font-code);
 }
 
-.jtalk-emoji-menu {
+.SadaFM-emoji-menu {
   border: 1px solid var(--outline-variant);
   border-radius: var(--r-full) !important;
   min-width: 0 !important;
@@ -963,12 +963,12 @@ a[matIconButton] mat-icon {
   overflow: visible !important;
 }
 
-.jtalk-emoji-menu .mat-mdc-menu-content {
+.SadaFM-emoji-menu .mat-mdc-menu-content {
   padding: 0 !important;
   overflow: visible;
 }
 
-.jtalk-emoji-menu .emoji-menu-btn.mat-mdc-menu-item {
+.SadaFM-emoji-menu .emoji-menu-btn.mat-mdc-menu-item {
   width: 44px;
   min-width: 44px;
   height: 44px;
@@ -979,12 +979,12 @@ a[matIconButton] mat-icon {
   background: transparent !important;
 }
 
-.jtalk-emoji-menu .emoji-menu-btn.mat-mdc-menu-item::before,
-.jtalk-emoji-menu .emoji-menu-btn.mat-mdc-menu-item .mat-mdc-menu-ripple {
+.SadaFM-emoji-menu .emoji-menu-btn.mat-mdc-menu-item::before,
+.SadaFM-emoji-menu .emoji-menu-btn.mat-mdc-menu-item .mat-mdc-menu-ripple {
   display: none !important;
 }
 
-.jtalk-emoji-menu .emoji-menu-btn .mat-mdc-menu-item-text {
+.SadaFM-emoji-menu .emoji-menu-btn .mat-mdc-menu-item-text {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -1076,7 +1076,7 @@ a[matIconButton] mat-icon {
   transform: translate3d(0, 0, 0) scale(1.06);
 }
 
-// Matches Jtalk Material 3 tooltip tokens (mat.tooltip-overrides: 8px radius, inverse-surface, Google Sans Flex)
+// Matches SadaFM Material 3 tooltip tokens (mat.tooltip-overrides: 8px radius, inverse-surface, Google Sans Flex)
 .emoji-menu-label {
   position: absolute;
   left: 50%;
@@ -4024,7 +4024,7 @@ app-room-card {
 // 7. Material Dialogs (Mobile-First Viewport-Bounded)
 // ============================================================================
 
-.jtalk-dialog mat-dialog-actions {
+.SadaFM-dialog mat-dialog-actions {
   flex-wrap: wrap;
   gap: var(--sp-s);
 }
@@ -4534,14 +4534,14 @@ app-avatar-art {
 }
 
 // Mobile-first snackbar clearance above floating tabbar & live room composer
-.jtalk-snackbar {
+.SadaFM-snackbar {
   margin-bottom: calc(
     var(--mobile-tabbar-height) + var(--mobile-tabbar-offset) + 8px +
       env(safe-area-inset-bottom, 0px)
   ) !important;
 }
 
-body:has(.app.room-active) .jtalk-snackbar {
+body:has(.app.room-active) .SadaFM-snackbar {
   margin-bottom: calc(118px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
@@ -4922,8 +4922,8 @@ body:has(.app.room-active) .jtalk-snackbar {
     margin-inline: auto;
   }
 
-  .jtalk-snackbar,
-  body:has(.app.room-active) .jtalk-snackbar {
+  .SadaFM-snackbar,
+  body:has(.app.room-active) .SadaFM-snackbar {
     margin-bottom: 16px !important;
   }
 }

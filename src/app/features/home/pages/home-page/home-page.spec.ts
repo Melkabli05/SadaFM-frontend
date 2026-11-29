@@ -38,7 +38,7 @@ describe('HomePage', () => {
             isLoading$: from([loading]),
             isAuthenticated$: from([authenticated]),
             user$: from([
-              authenticated ? { 'https://jtalk.app/user_id': 'u-1', name: 'Amina' } : null,
+              authenticated ? { 'https://sadafm.app/user_id': 'u-1', name: 'Amina' } : null,
             ]),
             error$: from([error]),
             getAccessTokenSilently: () => from(['tok']),
@@ -73,14 +73,14 @@ describe('HomePage', () => {
     const themeBtn = el.querySelector('.home-theme-btn') as HTMLButtonElement | null;
     const brandImg = el.querySelector('.home-brand img.brand-mark') as HTMLImageElement | null;
     expect(themeBtn).toBeTruthy();
-    expect(brandImg?.getAttribute('src')).toBe('brand/jtalk-mark.svg');
+    expect(brandImg?.getAttribute('src')).toBe('brand/SadaFM-mark.svg');
 
     themeBtn?.click();
     fixture.detectChanges();
-    expect(brandImg?.getAttribute('src')).toBe('brand/jtalk-mark-dark.svg');
+    expect(brandImg?.getAttribute('src')).toBe('brand/SadaFM-mark-dark.svg');
     themeBtn?.click();
     fixture.detectChanges();
-    expect(brandImg?.getAttribute('src')).toBe('brand/jtalk-mark.svg');
+    expect(brandImg?.getAttribute('src')).toBe('brand/SadaFM-mark.svg');
   });
 
   it('automatically redirects authenticated visitors to /rooms or sanitized ?next= target', async () => {

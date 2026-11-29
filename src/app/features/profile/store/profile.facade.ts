@@ -181,7 +181,7 @@ export class ProfileFacade {
   promptInstall(): void {
     this.pwa.promptInstall((outcome) => {
       if (outcome === 'accepted' && !this.destroyRef.destroyed) {
-        this.toast?.show('Jtalk installed.');
+        this.toast?.show('SadaFM installed.');
       }
     });
   }

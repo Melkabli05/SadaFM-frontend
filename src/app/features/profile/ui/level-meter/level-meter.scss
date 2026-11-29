@@ -41,7 +41,7 @@
 
 .level-bar.filled {
   background: var(--mat-sys-primary);
-  animation: jtalk-bar-rise 220ms cubic-bezier(0.2, 0, 0, 1) both;
+  animation: SadaFM-bar-rise 220ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
 .level-bar.filled[data-slot='2'] {
@@ -64,7 +64,7 @@
   white-space: nowrap;
 }
 
-@keyframes jtalk-bar-rise {
+@keyframes SadaFM-bar-rise {
   from {
     transform: scaleY(0.25);
     opacity: 0.4;

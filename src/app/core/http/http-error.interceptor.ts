@@ -4,47 +4,47 @@ import { catchError } from 'rxjs';
 import { SessionExpiryHandler } from './session-expiry';
 
 const problemMessages = new Map<string, string>([
-  ['urn:jtalk:user:problem:user-not-found', 'Profile not found.'],
+  ['urn:SadaFM:user:problem:user-not-found', 'Profile not found.'],
   [
-    'urn:jtalk:user:problem:no-learning-language',
+    'urn:SadaFM:user:problem:no-learning-language',
     'Add a language you’re learning to see matches.',
   ],
   [
-    'urn:jtalk:live-communication:problem:voice-room-not-found',
+    'urn:SadaFM:live-communication:problem:voice-room-not-found',
     'This room isn’t open anymore.',
   ],
-  ['urn:jtalk:live-communication:problem:already-on-stage', 'Already on stage.'],
+  ['urn:SadaFM:live-communication:problem:already-on-stage', 'Already on stage.'],
   [
-    'urn:jtalk:live-communication:problem:stage-invite-already-pending',
+    'urn:SadaFM:live-communication:problem:stage-invite-already-pending',
     'Invite already sent.',
   ],
   [
-    'urn:jtalk:live-communication:problem:stage-invite-not-found',
+    'urn:SadaFM:live-communication:problem:stage-invite-not-found',
     'This invite expired or was canceled.',
   ],
   [
-    'urn:jtalk:live-communication:problem:kicked-from-room',
+    'urn:SadaFM:live-communication:problem:kicked-from-room',
     'You were removed from this room.',
   ],
   [
-    'urn:jtalk:live-communication:problem:not-a-participant',
+    'urn:SadaFM:live-communication:problem:not-a-participant',
     'They left the room.',
   ],
   [
-    'urn:jtalk:live-communication:problem:comment-not-found',
+    'urn:SadaFM:live-communication:problem:comment-not-found',
     'Message not found.',
   ],
   [
-    'urn:jtalk:live-communication:problem:media-server-error',
+    'urn:SadaFM:live-communication:problem:media-server-error',
     'Audio connection failed. Try again.',
   ],
   [
-    'urn:jtalk:live-communication:problem:media-server-unreachable',
+    'urn:SadaFM:live-communication:problem:media-server-unreachable',
     "Audio isn't available right now. Try again soon.",
   ],
   [
-    'urn:jtalk:proxy:problem:upstream-unavailable',
-    "Jtalk isn't responding right now. Try again in a bit.",
+    'urn:SadaFM:proxy:problem:upstream-unavailable',
+    "SadaFM isn't responding right now. Try again in a bit.",
   ],
 ]);
 
@@ -69,11 +69,11 @@ function readBody(body: unknown): object | undefined {
 function messageFor(response: HttpErrorResponse, type: string, detail: string): string {
   const mapped = problemMessages.get(type);
   if (mapped) return mapped;
-  if (type === 'urn:jtalk:live-communication:problem:stage-full' && !detail) {
+  if (type === 'urn:SadaFM:live-communication:problem:stage-full' && !detail) {
     return 'Stage is full right now.';
   }
   if (
-    type === 'urn:jtalk:live-communication:problem:not-in-room' &&
+    type === 'urn:SadaFM:live-communication:problem:not-in-room' &&
     detail.includes('has not joined room')
   ) {
     return 'You left this room. Rejoin to continue.';
@@ -105,10 +105,10 @@ function messageFor(response: HttpErrorResponse, type: string, detail: string): 
         if (typeof navigator !== 'undefined' && navigator.onLine === false) {
           return "You're offline. Check your connection and try again.";
         }
-        return "Can't reach Jtalk right now. Try again soon.";
+        return "Can't reach SadaFM right now. Try again soon.";
       }
       if (response.status >= 500) {
-        return "Can't reach Jtalk right now. Try again soon.";
+        return "Can't reach SadaFM right now. Try again soon.";
       }
       return detail || 'Something went wrong.';
   }

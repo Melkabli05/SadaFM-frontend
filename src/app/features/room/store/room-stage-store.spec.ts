@@ -139,7 +139,7 @@ describe('RoomStageStore stage request state transitions', () => {
     http
       .expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/stage/promote/u-1' })
       .flush(
-        { type: 'urn:jtalk:live-communication:problem:already-on-stage' },
+        { type: 'urn:SadaFM:live-communication:problem:already-on-stage' },
         { status: 409, statusText: 'Conflict' },
       );
 
@@ -315,7 +315,7 @@ describe('RoomStageStore stage request state transitions', () => {
     http
       .expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/stage/promote/u-1' })
       .flush(
-        { type: 'urn:jtalk:live-communication:problem:not-a-participant' },
+        { type: 'urn:SadaFM:live-communication:problem:not-a-participant' },
         { status: 403, statusText: 'Forbidden' },
       );
 

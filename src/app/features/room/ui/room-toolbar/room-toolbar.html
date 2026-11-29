@@ -58,7 +58,7 @@
           }}
         </mat-icon>
       </button>
-      <mat-menu #audioMenu="matMenu" class="jtalk-menu" xPosition="before">
+      <mat-menu #audioMenu="matMenu" class="SadaFM-menu" xPosition="before">
         <div class="mod-menu-section-label">{{ audioStatusLabel() }}</div>
         <button mat-menu-item type="button" (click)="toggleNoiseIsolation.emit()">
           <mat-icon>{{ noiseIsolationEnabled() ? 'noise_aware' : 'noise_control_off' }}</mat-icon>
@@ -124,7 +124,7 @@
             </span>
           }
         </button>
-        <mat-menu #modQueueMenu="matMenu" class="jtalk-menu mod-queue-menu" xPosition="before">
+        <mat-menu #modQueueMenu="matMenu" class="SadaFM-menu mod-queue-menu" xPosition="before">
           <div class="mod-menu-header">
             <span class="mod-menu-section-label">Raised hands</span>
             <span class="mod-menu-count">{{ pendingRequests().length }}</span>
@@ -215,7 +215,7 @@
         >
           <mat-icon>ios_share</mat-icon>
         </button>
-        <mat-menu #shareMenu="matMenu" class="jtalk-menu" xPosition="before">
+        <mat-menu #shareMenu="matMenu" class="SadaFM-menu" xPosition="before">
           <button mat-menu-item type="button" (click)="copyRoomLink.emit()">
             <mat-icon>link</mat-icon>
             <span>Copy room link</span>
@@ -264,7 +264,7 @@
       >
         <mat-icon>more_vert</mat-icon>
       </button>
-      <mat-menu #mobileMoreMenu="matMenu" class="jtalk-menu" xPosition="before">
+      <mat-menu #mobileMoreMenu="matMenu" class="SadaFM-menu" xPosition="before">
         <button mat-menu-item type="button" (click)="copyRoomLink.emit()">
           <mat-icon>link</mat-icon>
           <span>Copy room link</span>

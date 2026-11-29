@@ -134,28 +134,28 @@
   font-weight: var(--mat-sys-label-large-weight);
 }
 
-.phead-jtalk-bars {
+.phead-SadaFM-bars {
   display: inline-flex;
   align-items: flex-end;
   gap: var(--sp-xxs);
   height: var(--sp-m);
 }
 
-.phead-jtalk-bars span {
+.phead-SadaFM-bars span {
   width: 3px;
   border-radius: var(--r-full);
   background: var(--mat-sys-primary);
 }
 
-.phead-jtalk-bars span:nth-child(1) {
+.phead-SadaFM-bars span:nth-child(1) {
   height: 60%;
 }
 
-.phead-jtalk-bars span:nth-child(2) {
+.phead-SadaFM-bars span:nth-child(2) {
   height: 100%;
 }
 
-.phead-jtalk-bars span:nth-child(3) {
+.phead-SadaFM-bars span:nth-child(3) {
   height: 75%;
 }
 

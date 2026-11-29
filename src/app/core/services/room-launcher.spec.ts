@@ -47,7 +47,7 @@ describe('RoomLauncher', () => {
           useValue: {
             isLoading$: from([false]),
             isAuthenticated$: from([true]),
-            user$: from([{ 'https://jtalk.app/user_id': 'u-host', name: 'Amina' }]),
+            user$: from([{ 'https://sadafm.app/user_id': 'u-host', name: 'Amina' }]),
             error$: from([null]),
             getAccessTokenSilently: () => from(['tok']),
             loginWithRedirect: vi.fn(),
@@ -162,7 +162,7 @@ describe('RoomLauncher', () => {
   });
 
   it('prefills defaults from user profile and notifies when backend returns an already-open room', async () => {
-    window.localStorage.removeItem('jtalk:last-room-prefs');
+    window.localStorage.removeItem('SadaFM:last-room-prefs');
     const launcher = TestBed.inject(RoomLauncher);
     const identity = TestBed.inject(IdentityStore);
     const httpMock = TestBed.inject(HttpTestingController);

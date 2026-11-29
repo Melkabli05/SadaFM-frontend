@@ -5,7 +5,7 @@ export type ProfileTab = 'overview' | 'edit' | 'account';
 export const PROFILE_TAB_ORDER: readonly ProfileTab[] = ['overview', 'edit', 'account'];
 export const PROFILE_CONNECTIONS_PAGE_SIZE = 30;
 
-// Backend-verified limits (JTalk-user-service: UserConstants.java, UserProperties.java, AvatarImages.java)
+// Backend-verified limits (SadaFM-user-service: UserConstants.java, UserProperties.java, AvatarImages.java)
 export const PROFILE_DISPLAY_NAME_MAX = 50;
 export const PROFILE_BIO_MAX = 300;
 export const PROFILE_USERNAME_MIN = 3;
@@ -32,12 +32,12 @@ export const PROFICIENCY_LEVELS: readonly ProficiencyLevel[] = [
 ];
 
 export const PROFILE_PROBLEM_TYPES = {
-  usernameTaken: 'urn:jtalk:user:problem:username-taken',
-  usernameChangeTooSoon: 'urn:jtalk:user:problem:username-change-too-soon',
-  avatarInvalid: 'urn:jtalk:user:problem:avatar-invalid',
-  languageConflict: 'urn:jtalk:user:problem:language-conflict',
-  tooManyLanguages: 'urn:jtalk:user:problem:too-many-languages',
-  primaryLanguageRequired: 'urn:jtalk:user:problem:primary-language-required',
+  usernameTaken: 'urn:SadaFM:user:problem:username-taken',
+  usernameChangeTooSoon: 'urn:SadaFM:user:problem:username-change-too-soon',
+  avatarInvalid: 'urn:SadaFM:user:problem:avatar-invalid',
+  languageConflict: 'urn:SadaFM:user:problem:language-conflict',
+  tooManyLanguages: 'urn:SadaFM:user:problem:too-many-languages',
+  primaryLanguageRequired: 'urn:SadaFM:user:problem:primary-language-required',
 } as const;
 
 export function parseProfileTab(raw: string | null): ProfileTab | null {

@@ -10,16 +10,16 @@ import { ThemeService } from '../../core/services/theme';
   template: `
     <div class="home-shell">
       <header class="home-header">
-        <a class="home-brand" routerLink="/" aria-label="Jtalk home">
+        <a class="home-brand" routerLink="/" aria-label="SadaFM home">
           <img
             class="brand-mark"
-            [src]="theme.isDark() ? 'brand/jtalk-mark-dark.svg' : 'brand/jtalk-mark.svg'"
+            [src]="theme.isDark() ? 'brand/SadaFM-mark-dark.svg' : 'brand/SadaFM-mark.svg'"
             alt=""
             width="24"
             height="20"
             aria-hidden="true"
           />
-          <span class="home-brand-name">Jtalk</span>
+          <span class="home-brand-name">SadaFM</span>
         </a>
 
         <div class="home-header-actions">
@@ -67,7 +67,7 @@ import { ThemeService } from '../../core/services/theme';
       <footer class="home-footer">
         <div class="home-footer-inner">
           <div class="home-footer-left">
-            <span class="home-footer-note">Jtalk · Voice rooms for language practice</span>
+            <span class="home-footer-note">SadaFM · Voice rooms for language practice</span>
           </div>
         </div>
       </footer>

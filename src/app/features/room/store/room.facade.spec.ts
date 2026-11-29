@@ -415,7 +415,7 @@ describe('RoomFacade', () => {
       .expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/stage/invite/accept' })
       .flush(
         {
-          type: 'urn:jtalk:live-communication:problem:stage-full',
+          type: 'urn:SadaFM:live-communication:problem:stage-full',
           detail: 'All 6 stage seats are taken',
         },
         { status: 409, statusText: 'Conflict' },

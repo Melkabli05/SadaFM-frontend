@@ -1,8 +1,8 @@
 import { InjectionToken } from '@angular/core';
 
-export const DEFAULT_SITE_ORIGIN = 'https://jtalk-mocha.vercel.app';
+export const DEFAULT_SITE_ORIGIN = 'https://SadaFM-mocha.vercel.app';
 export const DEFAULT_OG_IMAGE_PATH = '/og-image.png';
-export const DEFAULT_OG_IMAGE_ALT = 'Jtalk — Live audio rooms for language practice';
+export const DEFAULT_OG_IMAGE_ALT = 'SadaFM — Live audio rooms for language practice';
 
 export interface RouteSeoData {
   readonly description?: string;

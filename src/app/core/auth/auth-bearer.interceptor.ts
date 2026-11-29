@@ -10,7 +10,7 @@ import { SessionExpiryHandler } from '../http/session-expiry';
 const PUBLIC_AVATAR_PATH_RE = /\/v1\/users\/[^/]+\/avatar\/[^/]+$/;
 
 /**
- * Attaches the Auth0 Bearer access token strictly to same-origin JTalk `/api/*`
+ * Attaches the Auth0 Bearer access token strictly to same-origin SadaFM `/api/*`
  * requests (never leaking tokens to third-party origins) and skips public avatar
  * image GET requests and server-side rendering.
  */

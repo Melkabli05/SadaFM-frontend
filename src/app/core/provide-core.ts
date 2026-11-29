@@ -52,7 +52,7 @@ export function provideCore(routes: Routes): EnvironmentProviders {
       useValue: {
         maxWidth: 'calc(100vw - 24px)',
         maxHeight: 'calc(100dvh - 24px)',
-        panelClass: ['jtalk-dialog'],
+        panelClass: ['SadaFM-dialog'],
         autoFocus: 'first-tabbable',
       },
     },
@@ -62,7 +62,7 @@ export function provideCore(routes: Routes): EnvironmentProviders {
         duration: 2800,
         horizontalPosition: 'center',
         verticalPosition: 'bottom',
-        panelClass: ['jtalk-snackbar'],
+        panelClass: ['SadaFM-snackbar'],
       },
     },
     provideRouter(

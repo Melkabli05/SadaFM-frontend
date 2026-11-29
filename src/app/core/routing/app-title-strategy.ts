@@ -2,8 +2,8 @@ import { inject, Service } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { RouterStateSnapshot, TitleStrategy } from '@angular/router';
 
-export const APP_BRAND_NAME = 'Jtalk';
-export const APP_DEFAULT_TITLE = 'Jtalk — Language Speaking Practice Rooms';
+export const APP_BRAND_NAME = 'SadaFM';
+export const APP_DEFAULT_TITLE = 'SadaFM — Language Speaking Practice Rooms';
 const TITLE_SUFFIX = ` · ${APP_BRAND_NAME}`;
 
 export function formatDocumentTitle(pageTitle: string | undefined | null): string {

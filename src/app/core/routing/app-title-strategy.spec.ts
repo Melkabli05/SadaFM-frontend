@@ -31,7 +31,7 @@ describe('AppTitleStrategy', () => {
 
   it('formats static route titles with the brand suffix', async () => {
     await router.navigateByUrl('/rooms');
-    expect(title.getTitle()).toBe('Live rooms · Jtalk');
+    expect(title.getTitle()).toBe('Live rooms · SadaFM');
   });
 
   it('falls back to the default app title when a route defines no title', async () => {
@@ -41,7 +41,7 @@ describe('AppTitleStrategy', () => {
 
   it('updates the document title consistently via setPageTitle', () => {
     strategy.setPageTitle('Morning Coffee');
-    expect(title.getTitle()).toBe('Morning Coffee · Jtalk');
+    expect(title.getTitle()).toBe('Morning Coffee · SadaFM');
 
     strategy.setPageTitle('');
     expect(title.getTitle()).toBe(APP_DEFAULT_TITLE);

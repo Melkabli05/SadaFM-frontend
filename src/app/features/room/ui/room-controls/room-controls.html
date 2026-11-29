@@ -10,7 +10,7 @@
     <span>Leave</span>
   </button>
 
-  <mat-menu #leaveMenu="matMenu" class="jtalk-menu" yPosition="above">
+  <mat-menu #leaveMenu="matMenu" class="SadaFM-menu" yPosition="above">
     @if (canLeaveStage()) {
       <button mat-menu-item type="button" id="leaveStageMenuItem" (click)="leaveStage.emit()">
         <mat-icon>arrow_downward</mat-icon>
@@ -82,7 +82,7 @@
 
     <mat-menu
       #reactionMenu="matMenu"
-      class="jtalk-emoji-menu"
+      class="SadaFM-emoji-menu"
       yPosition="above"
       (closed)="clearActivePickerReaction()"
     >

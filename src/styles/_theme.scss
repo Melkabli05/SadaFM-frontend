@@ -1,8 +1,8 @@
 @use '@angular/material' as mat;
 
 // ============================================================================
-// Jtalk — Material Design 3 Foundation & NotebookLM Design Tokens
-// Translates the Jtalk / NotebookLM visual language directly into Angular
+// SadaFM — Material Design 3 Foundation & NotebookLM Design Tokens
+// Translates the SadaFM / NotebookLM visual language directly into Angular
 // Material 3's mat.theme() and --mat-sys-* system token architecture with
 // automatic light/dark adaptation via CSS color-scheme and light-dark().
 // ============================================================================
@@ -40,7 +40,7 @@ html {
     )
   );
 
-  // Override Material 3 system tokens with the verified Jtalk / NotebookLM palette
+  // Override Material 3 system tokens with the verified SadaFM / NotebookLM palette
   @include mat.theme-overrides(
     (
       // Surface & background hierarchy

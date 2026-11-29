@@ -129,7 +129,7 @@ export class PeopleStore {
   readonly needsLearningLanguage: Signal<boolean> = computed((): boolean => {
     if (this.searching()) return false;
     const err = this.matches.error();
-    return err instanceof ApiError && err.type === 'urn:jtalk:user:problem:no-learning-language';
+    return err instanceof ApiError && err.type === 'urn:SadaFM:user:problem:no-learning-language';
   });
   readonly hasMore: Signal<boolean> = computed(
     (): boolean => !this.searching() && this.matches.hasValue() && this.matches.value().hasNext,

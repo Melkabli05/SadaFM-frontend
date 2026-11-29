@@ -1,8 +1,8 @@
-export const ACTIVE_ROOM_STORAGE_KEY = 'jtalk:active-room-id';
-export const COLOR_SCHEME_STORAGE_KEY = 'jtalk:color-scheme';
-export const MIC_MUTED_STORAGE_KEY = 'jtalk:mic-muted';
-export const LAST_ROOM_PREFS_STORAGE_KEY = 'jtalk:last-room-prefs';
-export const KEEP_SCREEN_ON_STORAGE_KEY = 'jtalk:keep-screen-on';
+export const ACTIVE_ROOM_STORAGE_KEY = 'SadaFM:active-room-id';
+export const COLOR_SCHEME_STORAGE_KEY = 'SadaFM:color-scheme';
+export const MIC_MUTED_STORAGE_KEY = 'SadaFM:mic-muted';
+export const LAST_ROOM_PREFS_STORAGE_KEY = 'SadaFM:last-room-prefs';
+export const KEEP_SCREEN_ON_STORAGE_KEY = 'SadaFM:keep-screen-on';
 export const BG_AUDIO_NOTICE_DISMISSED_STORAGE_KEY =
-  'jtalk:bg-audio-notice-dismissed';
+  'SadaFM:bg-audio-notice-dismissed';
 

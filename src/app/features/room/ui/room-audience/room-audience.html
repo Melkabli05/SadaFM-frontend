@@ -117,7 +117,7 @@
       </button>
     }
 
-    <mat-menu #listenerMenu="matMenu" class="jtalk-menu" xPosition="before">
+    <mat-menu #listenerMenu="matMenu" class="SadaFM-menu" xPosition="before">
       <ng-template matMenuContent let-listener="listener">
         @if (effectiveCanModerate() && !isHostListener(listener)) {
           @switch (listener.stageRequest.kind) {

@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://jtalk-mocha.vercel.app/sitemap.xml
+Sitemap: https://SadaFM-mocha.vercel.app/sitemap.xml

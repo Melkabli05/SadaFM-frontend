@@ -9,7 +9,7 @@ const BROWSER_DIST = resolve(ROOT, 'dist/app/browser');
 const SERVER_ENTRY = resolve(ROOT, 'dist/app/server/server.mjs');
 const PORT = 3098;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
-const EXPECTED_ORIGIN = 'https://jtalk-mocha.vercel.app';
+const EXPECTED_ORIGIN = 'https://SadaFM-mocha.vercel.app';
 
 let serverProc = null;
 
@@ -27,7 +27,7 @@ async function waitForServerReady(url, timeoutMs = 15000) {
   throw new Error(`SSR server did not become ready within ${timeoutMs}ms`);
 }
 
-describe('Jtalk built SEO & SSR contract', () => {
+describe('SadaFM built SEO & SSR contract', () => {
   before(async () => {
     assert.ok(existsSync(SERVER_ENTRY), 'Expected dist/app/server/server.mjs to exist');
     serverProc = spawn('node', [SERVER_ENTRY], {
@@ -50,7 +50,7 @@ describe('Jtalk built SEO & SSR contract', () => {
     const html = await res.text();
 
     assert.match(html, /<html[^>]*\blang="en"/);
-    assert.match(html, /<title>Practise a language by talking · Jtalk<\/title>/);
+    assert.match(html, /<title>Practise a language by talking · SadaFM<\/title>/);
     assert.match(html, /<meta name="robots" content="index, follow"\s*\/?>/);
     assert.match(html, /<meta name="description" content="[^"]{80,160}"\s*\/?>/);
     assert.match(html, new RegExp(`<link rel="canonical" href="${EXPECTED_ORIGIN}/"\\s*/?>`));
@@ -109,7 +109,7 @@ describe('Jtalk built SEO & SSR contract', () => {
     assert.equal(res.status, 404);
     assert.match(res.headers.get('x-robots-tag') ?? '', /noindex,\s*nofollow/);
     const html = await res.text();
-    assert.match(html, /<title>Page not found · Jtalk<\/title>/);
+    assert.match(html, /<title>Page not found · SadaFM<\/title>/);
     assert.match(html, /<meta name="robots" content="noindex, nofollow"\s*\/?>/);
     assert.match(html, /We couldn't find/);
     assert.match(html, /href="\/"/);

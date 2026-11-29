@@ -16,7 +16,7 @@ export interface NotoEmojiAssets {
 }
 
 /**
- * Exhaustive mapping from each supported Jtalk `BackendReaction` to its verified
+ * Exhaustive mapping from each supported SadaFM `BackendReaction` to its verified
  * Google Fonts Noto Animated Emoji codepoint (`https://googlefonts.github.io/noto-emoji-animation/`).
  */
 export const NOTO_REACTION_CODEPOINTS: Readonly<Record<BackendReaction, string>> = {

@@ -13,7 +13,7 @@ export class ToastNotifier {
       duration: durationMs,
       horizontalPosition: 'center',
       verticalPosition: 'bottom',
-      panelClass: ['jtalk-snackbar'],
+      panelClass: ['SadaFM-snackbar'],
     });
   }
 
@@ -23,7 +23,7 @@ export class ToastNotifier {
       duration: durationMs,
       horizontalPosition: 'center',
       verticalPosition: 'bottom',
-      panelClass: ['jtalk-snackbar'],
+      panelClass: ['SadaFM-snackbar'],
     });
     const sub = ref.onAction().subscribe(() => {
       sub.unsubscribe();

@@ -92,7 +92,7 @@ describe('IdentityStore profile edits', () => {
     http
       .expectOne(url)
       .flush(
-        { type: 'urn:jtalk:user:problem:user-not-found' },
+        { type: 'urn:SadaFM:user:problem:user-not-found' },
         { status: 404, statusText: 'Not Found' },
       );
     await flushResources();
@@ -108,7 +108,7 @@ describe('IdentityStore profile edits', () => {
     http
       .expectOne({ method: 'GET', url })
       .flush(
-        { type: 'urn:jtalk:user:problem:user-not-found' },
+        { type: 'urn:SadaFM:user:problem:user-not-found' },
         { status: 404, statusText: 'Not Found' },
       );
     await flushResources();
@@ -131,7 +131,7 @@ describe('IdentityStore profile edits', () => {
     );
     http.expectOne({ method: 'POST', url }).flush(
       {
-        type: 'urn:jtalk:user:problem:profile-already-exists',
+        type: 'urn:SadaFM:user:problem:profile-already-exists',
         detail: 'You already have a profile',
       },
       { status: 409, statusText: 'Conflict' },

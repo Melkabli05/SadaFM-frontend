@@ -2,7 +2,7 @@ import { Routes } from '@angular/router';
 import type { RouteSeoData } from '../../core/seo/seo.models';
 
 const PRIVATE_ROOMS_SEO: RouteSeoData = {
-  description: 'Live audio language rooms on Jtalk.',
+  description: 'Live audio language rooms on SadaFM.',
   robots: 'noindex, nofollow',
   includeCanonical: false,
 };

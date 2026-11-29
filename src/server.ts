@@ -10,7 +10,7 @@ import { Readable } from 'node:stream';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
 
-const DEFAULT_USER_SERVICE_URL = 'https://jtalk-user-service.onrender.com';
+const DEFAULT_USER_SERVICE_URL = 'https://SadaFM-user-service.onrender.com';
 const DEFAULT_VOICE_SERVICE_URL = 'https://live-communication-service.onrender.com';
 
 const HOP_BY_HOP_HEADERS = new Set([
@@ -117,9 +117,9 @@ async function proxyToUpstream(req: Request, res: Response, upstreamOrigin: stri
       return;
     }
     const detail =
-      err instanceof Error ? err.message : 'Unable to reach the JTalk backend service.';
+      err instanceof Error ? err.message : 'Unable to reach the SadaFM backend service.';
     res.status(502).type('application/problem+json').json({
-      type: 'urn:jtalk:proxy:problem:upstream-unavailable',
+      type: 'urn:SadaFM:proxy:problem:upstream-unavailable',
       title: 'Backend service unavailable',
       status: 502,
       detail,

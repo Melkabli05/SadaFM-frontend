@@ -1,1 +1,1 @@
-export const JTALK_USER_ID_CLAIM = 'https://jtalk.app/user_id';
+export const SadaFM_USER_ID_CLAIM = 'https://sadafm.app/user_id';

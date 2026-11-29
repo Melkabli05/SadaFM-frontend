@@ -49,7 +49,7 @@ describe('MainLayout', () => {
           useValue: {
             isLoading$: from([false]),
             isAuthenticated$: from([true]),
-            user$: from([{ 'https://jtalk.app/user_id': 'u-1', name: 'Amina' }]),
+            user$: from([{ 'https://sadafm.app/user_id': 'u-1', name: 'Amina' }]),
             error$: from([null]),
             getAccessTokenSilently: () => from(['tok']),
             loginWithRedirect: vi.fn(),

@@ -3,7 +3,7 @@
   "rewrites": [
     {
       "source": "/api/v1/users/:path*",
-      "destination": "https://jtalk-user-service.onrender.com/api/v1/users/:path*"
+      "destination": "https://SadaFM-user-service.onrender.com/api/v1/users/:path*"
     },
     {
       "source": "/api/:path*",

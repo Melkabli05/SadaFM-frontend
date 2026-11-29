@@ -27,14 +27,14 @@ describe('httpErrorInterceptor', () => {
   it('rejects with the normalized problem and preserves the original response', async () => {
     const result = lastValueFrom(TestBed.inject(HttpClient).get('/api/profile'));
     const body = JSON.stringify({
-      type: 'urn:jtalk:user:problem:user-not-found',
+      type: 'urn:SadaFM:user:problem:user-not-found',
       detail: 'User 550e8400-e29b-41d4-a716-446655440000 was not found',
     });
     TestBed.inject(HttpTestingController)
       .expectOne('/api/profile')
       .flush(body, { status: 404, statusText: 'Not Found' });
     await expect(result).rejects.toMatchObject({
-      type: 'urn:jtalk:user:problem:user-not-found',
+      type: 'urn:SadaFM:user:problem:user-not-found',
       message: 'Profile not found.',
       status: 404,
       cause: expect.objectContaining({ error: body, url: '/api/profile' }),
@@ -42,14 +42,14 @@ describe('httpErrorInterceptor', () => {
   });
 
   it.each([
-    ['urn:jtalk:user:problem:username-taken', 409, "The username 'mona' is taken"],
-    ['urn:jtalk:live-communication:problem:stage-full', 409, 'All 8 stage seats are taken'],
+    ['urn:SadaFM:user:problem:username-taken', 409, "The username 'mona' is taken"],
+    ['urn:SadaFM:live-communication:problem:stage-full', 409, 'All 8 stage seats are taken'],
     [
-      'urn:jtalk:live-communication:problem:not-room-host',
+      'urn:SadaFM:live-communication:problem:not-room-host',
       403,
       'Only the room host can kick participants',
     ],
-    ['urn:jtalk:user:problem:cannot-follow-self', 422, 'Users cannot follow themselves'],
+    ['urn:SadaFM:user:problem:cannot-follow-self', 422, 'Users cannot follow themselves'],
   ])('passes through backend RFC 9457 detail for %s', async (type, status, detail) => {
     const result = lastValueFrom(TestBed.inject(HttpClient).post('/api/action', {}));
     TestBed.inject(HttpTestingController)
@@ -94,7 +94,7 @@ describe('httpErrorInterceptor', () => {
     );
     TestBed.inject(HttpTestingController).expectOne('/api/v1/voice-rooms/1/reactions').flush(
       {
-        type: 'urn:jtalk:live-communication:problem:reacting-too-fast',
+        type: 'urn:SadaFM:live-communication:problem:reacting-too-fast',
         status: 429,
         detail: 'Wait a moment before reacting again',
       },
@@ -107,7 +107,7 @@ describe('httpErrorInterceptor', () => {
   });
 
   it.each([
-    ['error', "Can't reach Jtalk right now"],
+    ['error', "Can't reach SadaFM right now"],
     ['timeout', 'Timed out. Try again.'],
   ])('normalizes a network %s', async (event, message) => {
     const result = lastValueFrom(TestBed.inject(HttpClient).get('/api/profile'));
@@ -121,31 +121,31 @@ describe('httpErrorInterceptor', () => {
 
   it.each([
     [
-      'urn:jtalk:user:problem:no-learning-language',
+      'urn:SadaFM:user:problem:no-learning-language',
       422,
       'Add a language you are learning, or say which one to match with (learningLang)',
       'Add a language you’re learning to see matches.',
     ],
     [
-      'urn:jtalk:live-communication:problem:not-a-participant',
+      'urn:SadaFM:live-communication:problem:not-a-participant',
       409,
       'User 550e8400-e29b-41d4-a716-446655440000 is not in this room',
       'They left the room.',
     ],
     [
-      'urn:jtalk:live-communication:problem:comment-not-found',
+      'urn:SadaFM:live-communication:problem:comment-not-found',
       404,
       "Comment 550e8400-e29b-41d4-a716-446655440000 is not in this room's chat",
       'Message not found.',
     ],
     [
-      'urn:jtalk:live-communication:problem:media-server-unreachable',
+      'urn:SadaFM:live-communication:problem:media-server-unreachable',
       503,
       'LiveKit unreachable while trying to createRoom',
       "Audio isn't available right now. Try again soon.",
     ],
     [
-      'urn:jtalk:live-communication:problem:not-in-room',
+      'urn:SadaFM:live-communication:problem:not-in-room',
       403,
       '550e8400-e29b-41d4-a716-446655440000 has not joined room room-1',
       'You left this room. Rejoin to continue.',

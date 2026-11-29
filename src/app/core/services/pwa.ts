@@ -55,7 +55,7 @@ function isStandaloneNavigator(nav: Navigator): boolean {
 }
 
 function readEarlyCapture(win: Window): EarlyPwaCapture | null {
-  const raw = Reflect.get(win, '__jtalkPwa');
+  const raw = Reflect.get(win, '__SadaFMPwa');
   if (typeof raw !== 'object' || raw === null) {
     return null;
   }
@@ -327,7 +327,7 @@ export class PwaService {
   private notifyUpdate(worker: ServiceWorker): void {
     this.waitingWorker = worker;
     this.updateAvailableState.set(true);
-    const ref = this.snackBar.open('Jtalk has an update.', 'Reload', {
+    const ref = this.snackBar.open('SadaFM has an update.', 'Reload', {
       duration: 0,
       horizontalPosition: 'center',
       verticalPosition: 'bottom',

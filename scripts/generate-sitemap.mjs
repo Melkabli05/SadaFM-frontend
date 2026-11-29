@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const DEFAULT_SITE_ORIGIN = 'https://jtalk-mocha.vercel.app';
+const DEFAULT_SITE_ORIGIN = 'https://SadaFM-mocha.vercel.app';
 
 function resolveOrigin(raw) {
   if (!raw || typeof raw !== 'string') return DEFAULT_SITE_ORIGIN;

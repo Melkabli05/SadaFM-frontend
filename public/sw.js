@@ -1,12 +1,12 @@
-// Jtalk PWA Service Worker
+// SadaFM PWA Service Worker
 // Caches static shell & brand assets while strictly bypassing /api/*, SSE, Auth0, and LiveKit.
 
-const CACHE_NAME = 'jtalk-shell-v2';
+const CACHE_NAME = 'SadaFM-shell-v2';
 const OFFLINE_URL = '/offline.html';
 const PRECACHE_URLS = [
   OFFLINE_URL,
-  '/brand/jtalk-mark.svg',
-  '/brand/jtalk-mark-dark.svg',
+  '/brand/SadaFM-mark.svg',
+  '/brand/SadaFM-mark-dark.svg',
   '/icons/icon-192x192.png',
   '/icons/icon-512x512.png',
 ];

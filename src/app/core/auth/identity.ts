@@ -14,7 +14,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { AuthService } from '@auth0/auth0-angular';
 import { catchError, finalize, map, type Observable, of, switchMap, throwError } from 'rxjs';
 import { ApiError, errorMessage, isAuthSessionError } from '../http/http-error.interceptor';
-import { JTALK_USER_ID_CLAIM } from './auth.constants';
+import { SadaFM_USER_ID_CLAIM } from './auth.constants';
 import type {
   AccountActionResult,
   CreateProfileRequest,
@@ -168,7 +168,7 @@ export class IdentityStore {
     if (!this.isAuthenticated()) return 'unauthenticated';
     if (this.meResource.isLoading() || this.meRetryingState()) return 'loading';
     const err = this.meResource.error();
-    if (err instanceof ApiError && err.type === 'urn:jtalk:user:problem:user-not-found') {
+    if (err instanceof ApiError && err.type === 'urn:SadaFM:user:problem:user-not-found') {
       return 'missing';
     }
     return err ? 'error' : 'loading';
@@ -203,7 +203,7 @@ export class IdentityStore {
     if (profileId) return profileId;
     const user = this.authUser();
     const claimId: unknown =
-      user && typeof user === 'object' ? Reflect.get(user, JTALK_USER_ID_CLAIM) : null;
+      user && typeof user === 'object' ? Reflect.get(user, SadaFM_USER_ID_CLAIM) : null;
     return typeof claimId === 'string' && claimId.length > 0 ? claimId : null;
   });
 
@@ -553,7 +553,7 @@ export class IdentityStore {
       catchError((err: unknown) => {
         if (
           err instanceof ApiError &&
-          err.type === 'urn:jtalk:user:problem:profile-already-exists'
+          err.type === 'urn:SadaFM:user:problem:profile-already-exists'
         ) {
           this.loadMe();
         }

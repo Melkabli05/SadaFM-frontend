@@ -7,7 +7,7 @@ import { PwaService } from './pwa';
 
 describe('PwaService', () => {
   beforeEach(() => {
-    Reflect.deleteProperty(window, '__jtalkPwa');
+    Reflect.deleteProperty(window, '__SadaFMPwa');
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
@@ -20,7 +20,7 @@ describe('PwaService', () => {
   });
 
   afterEach(() => {
-    Reflect.deleteProperty(window, '__jtalkPwa');
+    Reflect.deleteProperty(window, '__SadaFMPwa');
   });
 
   it('tracks online/offline events and deferred install prompts', async () => {
@@ -57,7 +57,7 @@ describe('PwaService', () => {
     const earlyEvent = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
       prompt,
     });
-    Reflect.set(window, '__jtalkPwa', { prompt: earlyEvent, installed: false });
+    Reflect.set(window, '__SadaFMPwa', { prompt: earlyEvent, installed: false });
 
     const pwa = TestBed.inject(PwaService);
     pwa.init();
@@ -75,7 +75,7 @@ describe('PwaService', () => {
   });
 
   it('hides install CTA when appinstalled fires or was captured early', () => {
-    Reflect.set(window, '__jtalkPwa', { prompt: null, installed: true });
+    Reflect.set(window, '__SadaFMPwa', { prompt: null, installed: true });
 
     const pwa = TestBed.inject(PwaService);
     pwa.init();

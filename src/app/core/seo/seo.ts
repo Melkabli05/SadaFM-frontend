@@ -20,9 +20,9 @@ import {
 } from './seo.utils';
 
 const DEFAULT_DESCRIPTION =
-  'Practice speaking languages in live audio rooms on Jtalk. Listen in or join on stage anytime.';
+  'Practice speaking languages in live audio rooms on SadaFM. Listen in or join on stage anytime.';
 const DEFAULT_ROBOTS = 'noindex, nofollow';
-const JSON_LD_SELECTOR = 'script[type="application/ld+json"][data-jtalk-seo="jsonld"]';
+const JSON_LD_SELECTOR = 'script[type="application/ld+json"][data-SadaFM-seo="jsonld"]';
 
 function collectRouteSeoData(snapshot: ActivatedRouteSnapshot): RouteSeoData {
   let merged: RouteSeoData = {};
@@ -152,7 +152,7 @@ export class SeoService {
     if (!script) {
       script = this.document.createElement('script');
       script.setAttribute('type', 'application/ld+json');
-      script.setAttribute('data-jtalk-seo', 'jsonld');
+      script.setAttribute('data-SadaFM-seo', 'jsonld');
       head.appendChild(script);
     }
     script.textContent = serializeJsonLd(payload);

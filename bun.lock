@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "jtalk-material-frontend",
+      "name": "SadaFM-material-frontend",
       "dependencies": {
         "@angular/cdk": "^22.3.0",
         "@angular/common": "^22.3.0",

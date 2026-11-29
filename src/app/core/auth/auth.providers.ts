@@ -4,7 +4,7 @@ import { EMPTY, from } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
 /**
- * Browser-only Auth0 SPA provider matching JTalk's deployed Auth0 tenant.
+ * Browser-only Auth0 SPA provider matching SadaFM's deployed Auth0 tenant.
  * Uses `cacheLocation: 'localstorage'` and refresh tokens so sessions survive
  * page reloads and LiveKit room restoration.
  */

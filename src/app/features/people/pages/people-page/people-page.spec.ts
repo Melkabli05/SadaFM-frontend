@@ -96,7 +96,7 @@ describe('PeoplePage', () => {
 
     http.expectOne('/api/v1/users/matchmaking?size=24').flush(
       {
-        type: 'urn:jtalk:user:problem:no-learning-language',
+        type: 'urn:SadaFM:user:problem:no-learning-language',
         detail: 'Add a learning language first.',
       },
       { status: 422, statusText: 'Unprocessable Entity' },

@@ -79,25 +79,25 @@ describe('stage-request.utils', () => {
 
   it('classifies RFC 9457 backend stage problem URIs accurately', () => {
     expect(
-      classifyStageProblem(409, 'urn:jtalk:live-communication:problem:stage-full'),
+      classifyStageProblem(409, 'urn:SadaFM:live-communication:problem:stage-full'),
     ).toBe('stage-full');
     expect(
-      classifyStageProblem(409, 'urn:jtalk:live-communication:problem:already-on-stage'),
+      classifyStageProblem(409, 'urn:SadaFM:live-communication:problem:already-on-stage'),
     ).toBe('already-on-stage');
     expect(
       classifyStageProblem(
         409,
-        'urn:jtalk:live-communication:problem:stage-invite-already-pending',
+        'urn:SadaFM:live-communication:problem:stage-invite-already-pending',
       ),
     ).toBe('invite-already-pending');
     expect(
-      classifyStageProblem(404, 'urn:jtalk:live-communication:problem:stage-invite-not-found'),
+      classifyStageProblem(404, 'urn:SadaFM:live-communication:problem:stage-invite-not-found'),
     ).toBe('invite-not-found');
     expect(
-      classifyStageProblem(403, 'urn:jtalk:live-communication:problem:cannot-raise-hand'),
+      classifyStageProblem(403, 'urn:SadaFM:live-communication:problem:cannot-raise-hand'),
     ).toBe('cannot-raise-hand');
     expect(
-      classifyStageProblem(403, 'urn:jtalk:live-communication:problem:not-a-participant'),
+      classifyStageProblem(403, 'urn:SadaFM:live-communication:problem:not-a-participant'),
     ).toBe('not-in-room');
     expect(classifyStageProblem(404, undefined)).toBe('invite-not-found');
     expect(classifyStageProblem(500, undefined)).toBe('unknown');

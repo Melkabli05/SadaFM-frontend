@@ -5,7 +5,7 @@ import { BrowserStorage } from './browser-storage';
 const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean';
 
 describe('BrowserStorage', () => {
-  const key = 'jtalk_browser_storage_test';
+  const key = 'SadaFM_browser_storage_test';
 
   beforeEach(() => {
     localStorage.removeItem(key);

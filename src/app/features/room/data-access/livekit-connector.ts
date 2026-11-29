@@ -242,7 +242,7 @@ export async function defaultLiveKitConnector(
   const audioHost = document.createElement('div');
   audioHost.className = 'sr-only';
   audioHost.setAttribute('aria-hidden', 'true');
-  audioHost.setAttribute('data-jtalk-audio-host', 'true');
+  audioHost.setAttribute('data-SadaFM-audio-host', 'true');
   document.body.append(audioHost);
 
   let closing = false;

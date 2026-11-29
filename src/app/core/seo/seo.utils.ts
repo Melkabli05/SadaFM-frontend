@@ -64,7 +64,7 @@ export function buildHomeStructuredData(
       {
         '@type': 'Organization',
         '@id': orgId,
-        name: 'Jtalk',
+        name: 'SadaFM',
         url: homeUrl,
         logo: {
           '@type': 'ImageObject',
@@ -76,7 +76,7 @@ export function buildHomeStructuredData(
       {
         '@type': 'WebSite',
         '@id': siteId,
-        name: 'Jtalk',
+        name: 'SadaFM',
         url: homeUrl,
         description,
         inLanguage: 'en',

@@ -26,7 +26,7 @@ describe('LiveKitAudioEngine', () => {
       participantCount: 1,
       handRaiseCount: 0,
     },
-    mediaUrl: 'wss://jtalk-eimd2bul.livekit.cloud',
+    mediaUrl: 'wss://SadaFM-eimd2bul.livekit.cloud',
     mediaToken: 'tok-123',
     role: 'HOST',
     canPublishAudio: true,

@@ -1,4 +1,4 @@
-# JTalk HTTP and realtime contracts
+# SadaFM HTTP and realtime contracts
 
 Source snapshot from the controllers, Java records and validation annotations. Path placeholders bind UUIDs except the avatar version (long) and language code (string). The method signatures below name query defaults, body types and response types. Caller parameters annotated with `@CurrentUser` are injected from the validated JWT. Clients never send them. JSON property names match record components. UUID and Instant serialize as strings. Lists are JSON arrays, maps are objects and enums use their exact names.
 
@@ -8,9 +8,9 @@ Profile batches accept 1–500 UUIDs. Search accepts up to 50 results. Page size
 
 Room lists use Micronaut's CursoredPage envelope with a content array. To fetch the next page pass the last room's createdAt and id together as afterCreatedAt and afterId. The user matchmaking endpoint has its own explicit next cursor fields. Stage size defaults to 8 and is bounded from 2 to 12. A comment allows up to 500 characters in each text field. CORRECTION requires correctedContent and TEXT disallows it. A pinned chat topic allows 200 characters. Temporal fields in events are server times.
 
-Service error identifiers below map to a lower-case, hyphenated suffix on `urn:jtalk:user:problem:` or `urn:jtalk:live-communication:problem:`. HTTP failures use status, type, title and detail. Authentication and validation can fail before the service method executes. Rate-limit responses can include Retry-After.
+Service error identifiers below map to a lower-case, hyphenated suffix on `urn:SadaFM:user:problem:` or `urn:SadaFM:live-communication:problem:`. HTTP failures use status, type, title and detail. Authentication and validation can fail before the service method executes. Rate-limit responses can include Retry-After.
 
-## jtalk-user-service
+## SadaFM-user-service
 
 Source revision `9cec42ec31730075f547003f7982ad845e20650a`.
 

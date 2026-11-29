@@ -72,7 +72,7 @@ describe('StartRoomDialog', () => {
   });
 
   it('defaults to 8 stage seats and preserves input with an inline error when submit fails', async () => {
-    const submit = vi.fn().mockResolvedValueOnce("Can't reach Jtalk right now.");
+    const submit = vi.fn().mockResolvedValueOnce("Can't reach SadaFM right now.");
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [StartRoomDialog],
@@ -104,7 +104,7 @@ describe('StartRoomDialog', () => {
     });
     expect(closeSpy).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(
-      "Can't reach Jtalk right now.",
+      "Can't reach SadaFM right now.",
     );
     expect(await title.getValue()).toBe('Tokyo Tea Chat');
   });

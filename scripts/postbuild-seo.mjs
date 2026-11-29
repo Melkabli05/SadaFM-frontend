@@ -24,22 +24,22 @@ const static404Html = `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Page not found · Jtalk</title>
+    <title>Page not found · SadaFM</title>
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <meta name="robots" content="noindex, nofollow" />
-    <meta name="description" content="The requested page could not be found on Jtalk." />
-    <link rel="icon" type="image/svg+xml" href="/brand/jtalk-mark.svg" />
+    <meta name="description" content="The requested page could not be found on SadaFM." />
+    <link rel="icon" type="image/svg+xml" href="/brand/SadaFM-mark.svg" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     ${stylesheetLinks}
   </head>
   <body>
     <div class="home-shell">
       <header class="home-header">
-        <a class="home-brand" href="/" aria-label="Jtalk home">
-          <img class="brand-mark" src="/brand/jtalk-mark.svg" alt="" width="24" height="20" aria-hidden="true" />
-          <span class="home-brand-name">Jtalk</span>
+        <a class="home-brand" href="/" aria-label="SadaFM home">
+          <img class="brand-mark" src="/brand/SadaFM-mark.svg" alt="" width="24" height="20" aria-hidden="true" />
+          <span class="home-brand-name">SadaFM</span>
         </a>
       </header>
       <main id="main-content" class="home-main">
@@ -53,10 +53,10 @@ const static404Html = `<!doctype html>
             <span class="home-title-light">We couldn't find</span>
             <span class="home-title-heavy">that page.</span>
           </h1>
-          <p class="home-lead">The link may be mistyped or the page no longer exists on Jtalk.</p>
+          <p class="home-lead">The link may be mistyped or the page no longer exists on SadaFM.</p>
           <div class="home-actions">
             <a href="/" class="btn-lg-pill home-primary-btn" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;background:var(--primary-btn);color:var(--on-primary-btn);min-height:48px;padding:0 24px;border-radius:9999px;">
-              <span>Back to Jtalk home</span>
+              <span>Back to SadaFM home</span>
             </a>
           </div>
         </section>
@@ -64,7 +64,7 @@ const static404Html = `<!doctype html>
       <footer class="home-footer">
         <div class="home-footer-inner">
           <div class="home-footer-left">
-            <span class="home-footer-note">Jtalk · Language speaking practice rooms</span>
+            <span class="home-footer-note">SadaFM · Language speaking practice rooms</span>
           </div>
         </div>
       </footer>

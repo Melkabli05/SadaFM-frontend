@@ -552,7 +552,7 @@
     }
   </div>
 
-  <mat-menu #commentActionsMenu="matMenu" class="jtalk-menu" xPosition="before">
+  <mat-menu #commentActionsMenu="matMenu" class="SadaFM-menu" xPosition="before">
     <ng-template matMenuContent let-msg="msg">
       @if (canSend()) {
         @if (canCorrectMessage(msg)) {
@@ -612,7 +612,7 @@
 
   <mat-menu
     #msgReactionMenu="matMenu"
-    class="jtalk-emoji-menu"
+    class="SadaFM-emoji-menu"
     yPosition="above"
     (closed)="clearActivePickerReaction()"
   >
@@ -649,7 +649,7 @@
     </ng-template>
   </mat-menu>
 
-  <mat-menu #gifPickerMenu="matMenu" class="jtalk-gif-menu" yPosition="above">
+  <mat-menu #gifPickerMenu="matMenu" class="SadaFM-gif-menu" yPosition="above">
     <div
       class="gif-picker"
       tabindex="-1"

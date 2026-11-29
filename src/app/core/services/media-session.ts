@@ -139,8 +139,8 @@ export class MediaSessionService {
   ): void {
     if (typeof MediaMetadata === 'undefined') return;
 
-    const cleanTitle = title.trim() || 'Jtalk Voice Room';
-    const artist = hostName?.trim() || 'Jtalk Voice Room';
+    const cleanTitle = title.trim() || 'SadaFM Voice Room';
+    const artist = hostName?.trim() || 'SadaFM Voice Room';
     const artwork: MediaImage[] = artworkUrl?.trim()
       ? [{ src: artworkUrl.trim(), sizes: '256x256', type: 'image/jpeg' }]
       : [
@@ -152,7 +152,7 @@ export class MediaSessionService {
       session.metadata = new MediaMetadata({
         title: cleanTitle,
         artist,
-        album: 'Jtalk',
+        album: 'SadaFM',
         artwork,
       });
     } catch {

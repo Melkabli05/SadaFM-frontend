@@ -58,7 +58,7 @@ describe('ProfileAccount', () => {
     expect(prefSpy).toHaveBeenCalledWith('dark');
   });
 
-  it('shows Install Jtalk app only when canInstall is true and emits signOutClicked', () => {
+  it('shows Install SadaFM app only when canInstall is true and emits signOutClicked', () => {
     const fixture = TestBed.createComponent(ProfileAccount);
     fixture.componentRef.setInput('profile', sampleProfile);
     fixture.componentRef.setInput('canInstall', true);

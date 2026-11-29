@@ -201,7 +201,7 @@ describe('ProfilePage (routed shell & overview)', () => {
     http
       .expectOne('/api/v1/users/me')
       .flush(
-        { type: 'urn:jtalk:user:problem:user-not-found' },
+        { type: 'urn:SadaFM:user:problem:user-not-found' },
         { status: 404, statusText: 'Not Found' },
       );
     await vi.waitFor(() =>

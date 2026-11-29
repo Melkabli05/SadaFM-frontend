@@ -38,7 +38,7 @@ export function sanitizeReturnUrl(
 export function isTransientProfileError(error: unknown): boolean {
   if (!(error instanceof ApiError)) return false;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
-  if (error.type === 'urn:jtalk:proxy:problem:upstream-unavailable') return true;
+  if (error.type === 'urn:SadaFM:proxy:problem:upstream-unavailable') return true;
   return (
     error.status === 0 ||
     error.status === 408 ||

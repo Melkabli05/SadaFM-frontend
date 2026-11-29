@@ -9,7 +9,7 @@ export const HOME_ROUTES: Routes = [
     data: {
       seo: {
         description:
-          'Practice speaking languages in live audio rooms on Jtalk. Listen in or join on stage anytime.',
+          'Practice speaking languages in live audio rooms on SadaFM. Listen in or join on stage anytime.',
         robots: 'index, follow',
         includeCanonical: true,
         ogType: 'website',
