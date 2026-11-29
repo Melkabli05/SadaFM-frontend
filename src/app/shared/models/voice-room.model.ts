@@ -259,9 +259,11 @@ export interface RoomRealtimeEvent {
     readonly maxStageSeats: number;
     readonly hostId?: string;
   } | null;
+  readonly expiresAt?: string | null;
   readonly profileUpdate?: {
     readonly userId: string;
-    readonly avatarUrl: string;
+    readonly avatarUrl?: string | null;
+    readonly displayName?: string | null;
   } | null;
   readonly commentId?: string | null;
 }

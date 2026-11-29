@@ -78,8 +78,10 @@ export class RoomFacade {
   readonly effectiveRoomTopic: Signal<string> = this.roomStore.effectiveRoomTopic;
   readonly practiseLangLabel: Signal<string> = this.stageStore.practiseLangLabel;
   readonly hostName: Signal<string> = this.stageStore.hostName;
-  readonly participantCount: Signal<number> = computed(
-    (): number => this.stageStore.room()?.participantCount ?? 0,
+  readonly participantCount: Signal<number> = computed((): number =>
+    this.stageStore.isLiveKitPresenceActive()
+      ? this.speakers().length + this.listeners().length
+      : (this.stageStore.room()?.participantCount ?? 0),
   );
   readonly hasOtherParticipants: Signal<boolean> = computed(() => {
     const myId = this.stageStore.currentUserId();
@@ -91,7 +93,7 @@ export class RoomFacade {
   });
   readonly handCount: Signal<number> = computed(
     (): number =>
-      this.stageStore.stage().speakers.length > 0
+      this.stageStore.isLiveKitPresenceActive() || this.stageStore.stage().speakers.length > 0
         ? this.stageStore.pendingRequests().length
         : (this.stageStore.room()?.handRaiseCount ?? 0),
   );

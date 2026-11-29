@@ -1,4 +1,4 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatRippleModule } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
@@ -21,6 +21,7 @@ import {
   imports: [MatButtonModule, MatIconModule, MatMenuModule, MatRippleModule, MatTooltipModule],
   templateUrl: './room-audience.html',
   styleUrl: './room-audience.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RoomAudience {
   readonly listeners = input.required<readonly RoomListener[]>();

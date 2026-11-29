@@ -18,6 +18,7 @@ import type {
   LiveKitConnectionHandle,
   LiveKitConnectionStatus,
   LiveKitListener,
+  LiveKitParticipantPresence,
   LiveKitRoomEventHandlers,
   NetworkModeChange,
   NoiseIsolationMode,
@@ -75,6 +76,9 @@ export class LiveKitAudioEngine {
   private readonly lastNetworkModeChangeState = signal<NetworkModeChange | null>(null);
   private readonly noiseIsolationEnabledState = signal(true);
   private readonly noiseIsolationModeState = signal<NoiseIsolationMode>('webrtc-fallback');
+  private readonly connectedParticipantsState = signal<
+    ReadonlyMap<string, LiveKitParticipantPresence>
+  >(new Map());
 
   readonly status = this.statusState.asReadonly();
   readonly canPublish = this.canPublishState.asReadonly();
@@ -91,6 +95,7 @@ export class LiveKitAudioEngine {
   readonly lastNetworkModeChange = this.lastNetworkModeChangeState.asReadonly();
   readonly noiseIsolationEnabled = this.noiseIsolationEnabledState.asReadonly();
   readonly noiseIsolationMode = this.noiseIsolationModeState.asReadonly();
+  readonly connectedParticipants = this.connectedParticipantsState.asReadonly();
   readonly audioInputDevices = computed<readonly AudioDeviceOption[]>(() =>
     this.audioDevicesResource.hasValue() ? this.audioDevicesResource.value() : [],
   );
@@ -438,6 +443,7 @@ export class LiveKitAudioEngine {
     this.deafenedState.set(false);
     this.speakingIdsState.set([]);
     this.mutedIdsState.set([]);
+    this.connectedParticipantsState.set(new Map());
     this.canPublishState.set(false);
     this.connectionQualityState.set('unknown');
     this.lastNetworkModeChangeState.set(null);
@@ -551,11 +557,54 @@ export class LiveKitAudioEngine {
         this.refreshAudioInputDevices();
         for (const h of [...this.eventHandlers]) h.onDevicesChanged?.();
       }),
+      onParticipantsSnapshot: guard((participants) => {
+        const next = new Map<string, LiveKitParticipantPresence>();
+        for (const p of participants) {
+          if (p.identity) next.set(p.identity, p);
+        }
+        this.connectedParticipantsState.set(next);
+        for (const h of [...this.eventHandlers]) h.onParticipantsSnapshot?.(participants);
+      }),
+      onParticipantConnected: guard((participant) => {
+        if (!participant.identity) return;
+        this.connectedParticipantsState.update((prev) => {
+          const next = new Map(prev);
+          next.set(participant.identity, participant);
+          return next;
+        });
+        for (const h of [...this.eventHandlers]) h.onParticipantConnected?.(participant);
+      }),
+      onParticipantDisconnected: guard((identity) => {
+        if (!identity) return;
+        this.connectedParticipantsState.update((prev) => {
+          if (!prev.has(identity)) return prev;
+          const next = new Map(prev);
+          next.delete(identity);
+          return next;
+        });
+        this.speakingIdsState.update((list) =>
+          list.includes(identity) ? list.filter((id) => id !== identity) : list,
+        );
+        this.mutedIdsState.update((list) =>
+          list.includes(identity) ? list.filter((id) => id !== identity) : list,
+        );
+        for (const h of [...this.eventHandlers]) h.onParticipantDisconnected?.(identity);
+      }),
+      onParticipantUpdated: guard((participant) => {
+        if (!participant.identity) return;
+        this.connectedParticipantsState.update((prev) => {
+          const next = new Map(prev);
+          next.set(participant.identity, participant);
+          return next;
+        });
+        for (const h of [...this.eventHandlers]) h.onParticipantUpdated?.(participant);
+      }),
       onDisconnected: guard((terminalMessage?: string) => {
         this.activeConnection.set(null);
         this.micOnState.set(false);
         this.speakingIdsState.set([]);
         this.mutedIdsState.set([]);
+        this.connectedParticipantsState.set(new Map());
         this.canPublishState.set(false);
         this.statusState.set('failed');
         if (terminalMessage) {

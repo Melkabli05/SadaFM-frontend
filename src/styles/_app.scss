@@ -2833,6 +2833,8 @@ app-room-card {
   font: inherit;
   cursor: pointer;
   scroll-snap-align: start;
+  content-visibility: auto;
+  contain-intrinsic-size: 52px 56px;
   transition:
     background-color 0.15s ease,
     transform 0.15s ease;
@@ -4790,6 +4792,7 @@ body:has(.app.room-active) .jtalk-snackbar {
     min-height: 64px;
     padding: 4px 2px;
     gap: 4px;
+    contain-intrinsic-size: 60px 64px;
   }
 
   .listener-avatar-shell {

@@ -5,6 +5,9 @@ import { vi } from 'vitest';
 import { provideNoopAuthForTests } from '../../../core/auth/auth.providers';
 import { IdentityStore } from '../../../core/auth/identity';
 import type { ActionFeedback } from '../models/live-room.model';
+import type { LiveKitListener } from '../models/livekit.model';
+import { LIVEKIT_CONNECTOR } from '../tokens/livekit-connector.token';
+import { LiveKitAudioEngine } from '../data-access/livekit-audio-engine';
 import { RoomStageStore } from './room-stage-store';
 
 describe('RoomStageStore stage request state transitions', () => {
@@ -424,5 +427,215 @@ describe('RoomStageStore stage request state transitions', () => {
     expect(store.isHost()).toBe(false);
     expect(store.isCurrentUserOnStage()).toBe(false);
     expect(store.canClaimStageSeat()).toBe(false);
+  });
+});
+
+describe('RoomStageStore LiveKit SFU single-source-of-truth presence', () => {
+  const baseRoom = {
+    id: 'room-1',
+    hostId: 'host-1',
+    title: 'Japanese Lounge',
+    topic: '',
+    targetLanguage: 'ja',
+    nativeLanguage: 'en',
+    maxStageSeats: 4,
+    speakers: ['host-1'],
+    participantCount: 1,
+    handRaiseCount: 0,
+  };
+
+  async function setupWithLiveKit(userId: string) {
+    let capturedListener!: LiveKitListener;
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAuthForTests(),
+        {
+          provide: LIVEKIT_CONNECTOR,
+          useValue: async (
+            _url: string,
+            _token: string,
+            _opts: unknown,
+            listener: LiveKitListener,
+          ) => {
+            capturedListener = listener;
+            return {
+              setMicrophone: vi.fn().mockResolvedValue(undefined),
+              setNoiseIsolation: vi.fn().mockResolvedValue('webrtc-fallback' as const),
+              selectAudioInputDevice: vi.fn().mockResolvedValue(undefined),
+              listAudioInputDevices: vi.fn().mockResolvedValue([]),
+              startAudio: vi.fn().mockResolvedValue(undefined),
+              disconnect: vi.fn().mockResolvedValue(undefined),
+            };
+          },
+        },
+      ],
+    });
+
+    const identity = TestBed.inject(IdentityStore);
+    identity.setProfile({
+      id: userId,
+      username: userId,
+      displayName: 'Host',
+      bio: null,
+      avatarUrl: null,
+      countryCode: null,
+      nativeLanguage: 'en',
+      nativeLanguages: ['en'],
+      learningLanguages: [],
+      createdAt: '2026-01-01T00:00:00Z',
+    });
+
+    const store = TestBed.inject(RoomStageStore);
+    const audio = TestBed.inject(LiveKitAudioEngine);
+    const http = TestBed.inject(HttpTestingController);
+    const session = {
+      room: baseRoom,
+      mediaUrl: 'wss://example.invalid',
+      mediaToken: 'tok',
+      role: 'HOST' as const,
+      canPublishAudio: true,
+    };
+    store.applySessionStart(session);
+    await audio.connect(session);
+
+    return { store, http, listener: capturedListener };
+  }
+
+  it('derives exhaustive stage/audience buckets from LiveKit attributes without /users/batch or silent drops', async () => {
+    const { store, http, listener } = await setupWithLiveKit('host-1');
+
+    listener.onParticipantsSnapshot?.([
+      {
+        identity: 'host-1',
+        name: 'Host',
+        attributes: { authority: 'HOST', position: 'ON_STAGE', displayName: 'Host', seatJoinedAt: '1000' },
+        isLocal: true,
+        authority: 'HOST',
+        position: 'ON_STAGE',
+        displayName: 'Host',
+        avatarUrl: null,
+        seatJoinedAt: 1000,
+      },
+      {
+        identity: 'u-mod',
+        name: 'Sara',
+        attributes: {
+          authority: 'MODERATOR',
+          position: 'ON_STAGE',
+          displayName: 'Sara Mod',
+          avatarUrl: 'https://cdn.example.com/sara.png',
+          seatJoinedAt: '2000',
+        },
+        isLocal: false,
+        authority: 'MODERATOR',
+        position: 'ON_STAGE',
+        displayName: 'Sara Mod',
+        avatarUrl: 'https://cdn.example.com/sara.png',
+        seatJoinedAt: 2000,
+      },
+      {
+        identity: 'u-no-profile',
+        name: '',
+        attributes: {},
+        isLocal: false,
+        displayName: null,
+        avatarUrl: null,
+        seatJoinedAt: null,
+      },
+    ]);
+
+    expect(store.isLiveKitPresenceActive()).toBe(true);
+    expect(store.speakers().map((s) => s.id)).toEqual(['host-1', 'u-mod']);
+    expect(store.speakers()[1]?.name).toBe('Sara Mod');
+    expect(store.speakers()[1]?.avatarUrl).toBe('https://cdn.example.com/sara.png');
+    expect(store.moderatorIds().has('u-mod')).toBe(true);
+
+    // Zero silent drops: u-no-profile lands in audience with Guest fallback + initial G
+    expect(store.listeners().map((l) => l.id)).toEqual(['u-no-profile']);
+    expect(store.listeners()[0]?.name).toBe('Guest');
+    expect(store.listeners()[0]?.initial).toBe('G');
+    expect(store.audienceCount()).toBe(1);
+    expect(store.hasMoreAudience()).toBe(false);
+
+    // ParticipantAttributesChanged moves u-no-profile onto stage immediately
+    listener.onParticipantUpdated?.({
+      identity: 'u-no-profile',
+      name: 'Kenji',
+      attributes: { authority: 'MEMBER', position: 'ON_STAGE', displayName: 'Kenji', seatJoinedAt: '3000' },
+      isLocal: false,
+      authority: 'MEMBER',
+      position: 'ON_STAGE',
+      displayName: 'Kenji',
+      avatarUrl: null,
+      seatJoinedAt: 3000,
+    });
+    expect(store.speakers().map((s) => s.id)).toEqual(['host-1', 'u-mod', 'u-no-profile']);
+    expect(store.speakers()[2]?.name).toBe('Kenji');
+    expect(store.listeners()).toEqual([]);
+
+    // Stale Redis PRESENCE_CHANGED 'left' does NOT drop connected LiveKit participants
+    store.applyRoomRealtimeEvent({
+      type: 'PRESENCE_CHANGED',
+      presence: { joined: [], left: ['u-mod', 'u-no-profile'], participantCount: 1, audienceCount: 0 },
+    });
+    expect(store.speakers().map((s) => s.id)).toEqual(['host-1', 'u-mod', 'u-no-profile']);
+
+    http.verify();
+  });
+
+  it('auto-expires reconnecting speaker ghost at expiresAt + 2s even if server expiry event drops', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+      const { store, listener } = await setupWithLiveKit('host-1');
+
+      listener.onParticipantsSnapshot?.([
+        {
+          identity: 'host-1',
+          name: 'Host',
+          attributes: { authority: 'HOST', position: 'ON_STAGE', displayName: 'Host', seatJoinedAt: '1000' },
+          isLocal: true,
+          authority: 'HOST',
+          position: 'ON_STAGE',
+          displayName: 'Host',
+          avatarUrl: null,
+          seatJoinedAt: 1000,
+        },
+        {
+          identity: 'sp-ghost',
+          name: 'Ghost',
+          attributes: { authority: 'MEMBER', position: 'ON_STAGE', displayName: 'Ghost', seatJoinedAt: '2000' },
+          isLocal: false,
+          authority: 'MEMBER',
+          position: 'ON_STAGE',
+          displayName: 'Ghost',
+          avatarUrl: null,
+          seatJoinedAt: 2000,
+        },
+      ]);
+
+      // Speaker disconnects from LiveKit and backend sends SPEAKER_RECONNECTING with expiresAt = +30s
+      listener.onParticipantDisconnected?.('sp-ghost');
+      store.applyRoomRealtimeEvent({
+        type: 'SPEAKER_RECONNECTING',
+        targetUserId: 'sp-ghost',
+        expiresAt: '2026-01-01T00:00:30.000Z',
+      });
+
+      // Still visible on stage with reconnecting: true at +31s
+      await vi.advanceTimersByTimeAsync(31_000);
+      const ghostBeforeExpiry = store.speakers().find((s) => s.id === 'sp-ghost');
+      expect(ghostBeforeExpiry?.reconnecting).toBe(true);
+      expect(ghostBeforeExpiry?.name).toBe('Ghost');
+
+      // Auto-evicted at expiresAt + 2s (32_000ms)
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(store.speakers().find((s) => s.id === 'sp-ghost')).toBeUndefined();
+      expect(store.speakers().map((s) => s.id)).toEqual(['host-1']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

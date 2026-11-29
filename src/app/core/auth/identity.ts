@@ -499,15 +499,36 @@ export class IdentityStore {
   }
 
   updateCachedAvatar(userId: string, avatarUrl: string): void {
+    this.updateCachedProfile(userId, { avatarUrl });
+  }
+
+  updateCachedProfile(
+    userId: string,
+    patch: { readonly avatarUrl?: string | null; readonly displayName?: string | null },
+  ): void {
+    const nextAvatar = patch.avatarUrl !== undefined ? patch.avatarUrl : undefined;
+    const nextName = patch.displayName?.trim() ? patch.displayName.trim() : undefined;
+    if (nextAvatar === undefined && nextName === undefined) return;
+
     if (this.me()?.id === userId) {
       this.meState.update((profile): UserProfileResponse | null =>
-        profile ? { ...profile, avatarUrl } : profile,
+        profile
+          ? {
+              ...profile,
+              ...(nextAvatar !== undefined ? { avatarUrl: nextAvatar } : {}),
+              ...(nextName !== undefined ? { displayName: nextName } : {}),
+            }
+          : profile,
       );
     }
     this.directoryCache.update((existing): ReadonlyMap<string, UserSummaryResponse> => {
       const current = existing.get(userId);
       if (!current) return existing;
-      return new Map(existing).set(userId, { ...current, avatarUrl });
+      return new Map(existing).set(userId, {
+        ...current,
+        ...(nextAvatar !== undefined ? { avatarUrl: nextAvatar } : {}),
+        ...(nextName !== undefined ? { displayName: nextName } : {}),
+      });
     });
   }
 

@@ -205,4 +205,26 @@ describe('RoomAudience', () => {
     expect(labels.some((t) => t.includes('Transfer host'))).toBe(false);
     expect(labels.some((t) => t.includes('Remove from room'))).toBe(false);
   });
+
+  it('renders Guest listeners without avatarUrl using fallback initial with zero silent drops', () => {
+    const fixture = TestBed.createComponent(RoomAudience);
+    fixture.componentRef.setInput('listeners', [
+      {
+        id: 'guest-no-profile',
+        name: 'Guest',
+        initial: 'G',
+        chipClass: 'avatar-chip-warm',
+        avatarUrl: null,
+        stageRequest: { kind: 'none' },
+      },
+    ]);
+    fixture.componentRef.setInput('listenerLabel', '1 listener');
+    fixture.detectChanges();
+
+    const tile = fixture.nativeElement.querySelector('.listener-tile') as HTMLButtonElement | null;
+    expect(tile).not.toBeNull();
+    expect(tile?.querySelector('.listener-name')?.textContent?.trim()).toBe('Guest');
+    expect(tile?.querySelector('.listener-avatar img')).toBeNull();
+    expect(tile?.querySelector('.listener-avatar')?.textContent?.trim()).toBe('G');
+  });
 });

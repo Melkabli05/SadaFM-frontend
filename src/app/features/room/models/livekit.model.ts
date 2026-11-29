@@ -47,6 +47,22 @@ export const AUDIO_RECOVERY_CONFIG = {
   maxDelayMs: 8000,
 } as const;
 
+export type LiveKitParticipantAuthority = 'HOST' | 'MODERATOR' | 'MEMBER';
+
+export type LiveKitParticipantPosition = 'ON_STAGE' | 'AUDIENCE' | 'QUEUED';
+
+export interface LiveKitParticipantPresence {
+  readonly identity: string;
+  readonly name: string;
+  readonly attributes: Readonly<Record<string, string>>;
+  readonly isLocal: boolean;
+  readonly authority?: LiveKitParticipantAuthority;
+  readonly position?: LiveKitParticipantPosition;
+  readonly displayName?: string | null;
+  readonly avatarUrl?: string | null;
+  readonly seatJoinedAt?: number | null;
+}
+
 export interface LiveKitRoomEventHandlers {
   readonly onRoomEnded?: (message: string) => void;
   readonly onReconnected?: () => void;
@@ -59,6 +75,10 @@ export interface LiveKitRoomEventHandlers {
   readonly onRoomEvent?: (event: RoomRealtimeEvent) => void;
   readonly onChatEvent?: (event: ChatRealtimeEvent) => void;
   readonly onNetworkModeChange?: (change: NetworkModeChange) => void;
+  readonly onParticipantsSnapshot?: (participants: readonly LiveKitParticipantPresence[]) => void;
+  readonly onParticipantConnected?: (participant: LiveKitParticipantPresence) => void;
+  readonly onParticipantDisconnected?: (identity: string) => void;
+  readonly onParticipantUpdated?: (participant: LiveKitParticipantPresence) => void;
 }
 
 export interface LiveKitListener {
@@ -83,6 +103,10 @@ export interface LiveKitListener {
   readonly onTrackMuteChanged?: (muted: boolean) => void;
   readonly onMediaDeviceError?: (message: string) => void;
   readonly onDevicesChanged?: () => void;
+  readonly onParticipantsSnapshot?: (participants: readonly LiveKitParticipantPresence[]) => void;
+  readonly onParticipantConnected?: (participant: LiveKitParticipantPresence) => void;
+  readonly onParticipantDisconnected?: (identity: string) => void;
+  readonly onParticipantUpdated?: (participant: LiveKitParticipantPresence) => void;
 }
 
 export interface LiveKitConnectionHandle {

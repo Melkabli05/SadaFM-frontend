@@ -6,7 +6,9 @@ import type {
   KrispFilterController,
   LiveKitConnectionHandle,
   LiveKitListener,
+  LiveKitParticipantPresence,
 } from '../models/livekit.model';
+import { parseLiveKitParticipantAttributes } from '../utils/room-presence.utils';
 import { attachKrispNoiseIsolation } from './livekit-noise-filter';
 
 export const ROOM_EVENT_TYPES = new Set<string>([
@@ -200,9 +202,39 @@ export async function defaultLiveKitConnector(
     );
   };
 
+  const toPresence = (participant: Participant): LiveKitParticipantPresence =>
+    parseLiveKitParticipantAttributes({
+      identity: participant.identity,
+      name: participant.name,
+      attributes: participant.attributes,
+      metadata: participant.metadata,
+      isLocal: participant === room.localParticipant,
+    });
+
+  const emitParticipantsSnapshot = (): void => {
+    const participants: LiveKitParticipantPresence[] = [
+      toPresence(room.localParticipant),
+      ...Array.from(room.remoteParticipants.values(), toPresence),
+    ];
+    listener.onParticipantsSnapshot?.(participants);
+  };
+
   room
     .on(RoomEvent.ParticipantConnected, (participant) => {
       syncParticipantMicState(participant);
+      listener.onParticipantConnected?.(toPresence(participant));
+    })
+    .on(RoomEvent.ParticipantDisconnected, (participant) => {
+      listener.onParticipantDisconnected?.(participant.identity);
+    })
+    .on(RoomEvent.ParticipantAttributesChanged, (_changedAttributes, participant) => {
+      listener.onParticipantUpdated?.(toPresence(participant));
+    })
+    .on(RoomEvent.ParticipantMetadataChanged, (_metadata, participant) => {
+      listener.onParticipantUpdated?.(toPresence(participant));
+    })
+    .on(RoomEvent.ParticipantNameChanged, (_name, participant) => {
+      listener.onParticipantUpdated?.(toPresence(participant));
     })
     .on(RoomEvent.TrackPublished, (publication, participant) => {
       reportMicState(publication, participant);
@@ -333,7 +365,13 @@ export async function defaultLiveKitConnector(
     })
     .on(RoomEvent.SignalReconnecting, () => listener.onLinkStatus('reconnecting'))
     .on(RoomEvent.Reconnecting, () => listener.onLinkStatus('reconnecting'))
-    .on(RoomEvent.Reconnected, () => listener.onLinkStatus('connected'))
+    .on(RoomEvent.Reconnected, () => {
+      emitParticipantsSnapshot();
+      for (const participant of room.remoteParticipants.values()) {
+        syncParticipantMicState(participant);
+      }
+      listener.onLinkStatus('connected');
+    })
     .on(RoomEvent.Disconnected, (reason) => {
       ++publicationGeneration;
       cleanupGlobalListeners();
@@ -367,6 +405,7 @@ export async function defaultLiveKitConnector(
     throw err;
   }
 
+  emitParticipantsSnapshot();
   for (const participant of room.remoteParticipants.values()) {
     syncParticipantMicState(participant);
   }

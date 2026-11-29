@@ -23,6 +23,20 @@ describe('livekit-connector room event validation', () => {
     }
   });
 
+  it('accepts grace-lease reconnecting events carrying expiresAt', () => {
+    for (const type of ['SPEAKER_RECONNECTING', 'HOST_RECONNECTING', 'SPEAKER_RECONNECTED', 'HOST_RECONNECTED'] as const) {
+      expect(ROOM_EVENT_TYPES.has(type)).toBe(true);
+      expect(
+        isRoomRealtimeEvent({
+          type,
+          roomId: 'room-1',
+          userId: 'speaker-1',
+          expiresAt: '2026-01-01T00:00:30.000Z',
+        }),
+      ).toBe(true);
+    }
+  });
+
   it('rejects malformed or unknown realtime event payloads', () => {
     expect(isRoomRealtimeEvent(null)).toBe(false);
     expect(isRoomRealtimeEvent('STAGE_INVITED')).toBe(false);

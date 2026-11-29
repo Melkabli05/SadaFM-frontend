@@ -18,6 +18,7 @@ import {
 } from '../../../shared/models/voice-room.model';
 import { avatarChipClassFor } from '../../../shared/utils/avatar-chip.utils';
 import { AUDIENCE_INITIAL_LIMIT, DEFAULT_MAX_STAGE_SEATS } from '../constants/room.constants';
+import type { LiveKitParticipantPresence } from '../models/livekit.model';
 import { LiveKitAudioEngine } from '../data-access/livekit-audio-engine';
 import { VoiceRoomApi } from '../data-access/voice-room-api';
 import type {
@@ -34,11 +35,14 @@ import type {
   StageRequestPendingAction,
   StageRequestState,
 } from '../models/stage-request.model';
+import { deriveSpeakerMuteState, pruneHandRaiseQueue } from '../utils/room-moderation.utils';
 import {
-  deriveSpeakerMuteState,
-  orderListenersByRaisedHand,
-  pruneHandRaiseQueue,
-} from '../utils/room-moderation.utils';
+  computeGraceLeaseExpiryMs,
+  DEFAULT_HOST_LEASE_MS,
+  DEFAULT_SPEAKER_LEASE_MS,
+  GRACE_LEASE_BUFFER_MS,
+  partitionRoomParticipants,
+} from '../utils/room-presence.utils';
 import {
   classifyStageProblem,
   deriveStageRequestState,
@@ -62,7 +66,7 @@ export class RoomStageStore {
   private readonly audienceLimit = signal(AUDIENCE_INITIAL_LIMIT);
 
   private readonly stageState = signal<StageDto>({ speakers: [], handRaiseQueue: [] });
-  private readonly reconnectingSpeakerIdsState = signal<ReadonlySet<string>>(new Set());
+  private readonly graceLeaseExpiresAtState = signal<ReadonlyMap<string, number>>(new Map());
   private readonly claimingSeatState = signal(false);
   private readonly leavingStageState = signal(false);
   private readonly togglingHandState = signal(false);
@@ -88,40 +92,70 @@ export class RoomStageStore {
   private readonly decliningInviteState = signal(false);
   private readonly latestInviteNotificationState = signal<StageInviteNotification | null>(null);
   private readonly reactionTimers = new Map<number, ReturnType<typeof setTimeout>>();
+  private readonly graceLeaseTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private hostGraceLeaseTimer: ReturnType<typeof setTimeout> | null = null;
   private nextReactionId = 0;
   private nextReactionLane = 0;
   private inviteNotificationSeq = 0;
   private inviteIdSeq = 0;
 
-  readonly room = this.roomState.asReadonly();
-  readonly roomId = computed(() => this.room()?.id ?? null);
-  readonly hostId = computed(() => this.room()?.hostId ?? null);
-  readonly currentUserId = computed(() => this.identity.userId() ?? '');
-  readonly isHost = computed(() => this.roleState() === 'HOST');
-  readonly moderatorIds = this.moderatorIdsState.asReadonly();
-  readonly hostMutedIds = this.hostMutedIdsState.asReadonly();
-  readonly pendingInviteIds = this.pendingInviteIdsState.asReadonly();
-  readonly isModerator = computed(() => this.moderatorIdsState().has(this.currentUserId()));
-  readonly canModerate = computed(() => this.isHost() || this.isModerator());
-  readonly isCurrentUserOnStage = computed(() =>
-    this.stageState().speakers.includes(this.currentUserId()),
+  private readonly partitionState = computed(() =>
+    partitionRoomParticipants({
+      connectedParticipants: this.audio.connectedParticipants(),
+      fallbackStageSpeakers: this.stageState().speakers,
+      fallbackAudienceIds: this.audienceIdsState(),
+      graceLeaseExpiresAt: this.graceLeaseExpiresAtState(),
+      handRaiseQueue: this.stageState().handRaiseQueue,
+      hostId: this.room()?.hostId ?? null,
+      nowMs: Date.now(),
+    }),
   );
 
+  readonly isLiveKitPresenceActive = computed(() => this.partitionState().usingLiveKitPresence);
+  readonly room = this.roomState.asReadonly();
+  readonly roomId = computed(() => this.room()?.id ?? null);
+  readonly hostId = computed(() => this.partitionState().effectiveHostId);
+  readonly currentUserId = computed(() => this.identity.userId() ?? '');
+  readonly isHost = computed(() => {
+    const myId = this.currentUserId();
+    const effectiveHost = this.hostId();
+    if (this.partitionState().usingLiveKitPresence && myId && effectiveHost) {
+      return effectiveHost === myId;
+    }
+    return this.roleState() === 'HOST';
+  });
+  readonly moderatorIds = computed<ReadonlySet<string>>(() => {
+    const base = this.moderatorIdsState();
+    const fromAttrs = this.partitionState().attributeModeratorIds;
+    if (fromAttrs.size === 0) return base;
+    const merged = new Set(base);
+    for (const uid of fromAttrs) merged.add(uid);
+    return merged;
+  });
+  readonly hostMutedIds = this.hostMutedIdsState.asReadonly();
+  readonly pendingInviteIds = this.pendingInviteIdsState.asReadonly();
+  readonly isModerator = computed(() => this.moderatorIds().has(this.currentUserId()));
+  readonly canModerate = computed(() => this.isHost() || this.isModerator());
+  readonly isCurrentUserOnStage = computed(() => {
+    const myId = this.currentUserId();
+    return Boolean(myId && this.partitionState().stageIds.includes(myId));
+  });
+
   readonly stageRequestByUser = computed<ReadonlyMap<string, StageRequestState>>(() => {
-    const stage = this.stageState();
-    const speakerSet = new Set(stage.speakers);
+    const partition = this.partitionState();
+    const speakerSet = new Set(partition.stageIds);
     const queuePosByUser = new Map<string, number>();
-    stage.handRaiseQueue.forEach((uid, index) => queuePosByUser.set(uid, index + 1));
+    partition.effectiveHandRaiseQueue.forEach((uid, index) => queuePosByUser.set(uid, index + 1));
     const inviteIds = this.inviteIdByUserState();
     const pendingInvites = this.pendingInviteIdsState();
     const pendingActions = this.pendingActionByUserState();
     const errors = this.errorByUserState();
 
     const userIds = new Set<string>([
-      ...stage.speakers,
-      ...stage.handRaiseQueue,
+      ...partition.stageIds,
+      ...partition.effectiveHandRaiseQueue,
       ...pendingInvites,
-      ...this.audienceIdsState(),
+      ...partition.audienceIds,
       ...pendingActions.keys(),
       ...errors.keys(),
     ]);
@@ -214,8 +248,13 @@ export class RoomStageStore {
   );
   readonly latestInviteNotification = this.latestInviteNotificationState.asReadonly();
   readonly audienceIds = this.audienceIdsState.asReadonly();
-  readonly audienceCount = this.audienceCountState.asReadonly();
-  readonly hasMoreAudience = this.hasMoreAudienceState.asReadonly();
+  readonly audienceCount = computed(() => {
+    const partition = this.partitionState();
+    return partition.usingLiveKitPresence ? partition.audienceIds.length : this.audienceCountState();
+  });
+  readonly hasMoreAudience = computed(() =>
+    this.partitionState().usingLiveKitPresence ? false : this.hasMoreAudienceState(),
+  );
   readonly audienceLoading = this.audienceLoadingState.asReadonly();
   readonly stageReactions = this.stageReactionsState.asReadonly();
   readonly hostReconnecting = this.hostReconnectingState.asReadonly();
@@ -237,14 +276,15 @@ export class RoomStageStore {
   readonly practiseLangLabel = computed(() => languageNameFor(this.room()?.targetLanguage));
 
   readonly hostName = computed(() => {
-    const hostId = this.room()?.hostId;
+    const hostId = this.hostId();
     return hostId
       ? this.resolveDisplayName(hostId, 'Host')
       : (this.identity.me()?.displayName ?? 'Speaker');
   });
 
   readonly speakers = computed<readonly RoomSpeaker[]>(() => {
-    const hostId = this.room()?.hostId;
+    const partition = this.partitionState();
+    const hostId = partition.effectiveHostId;
     const myId = this.currentUserId();
     const activeIds = this.audio.speakingIdSet();
     const mutedIds = this.audio.mutedIdSet();
@@ -253,8 +293,8 @@ export class RoomStageStore {
     const localMutedByHost =
       this.audio.isMutedByHost() ||
       (this.audio.status() === 'connected' && !this.audio.canPublish());
-    const reconnectingIds = this.reconnectingSpeakerIdsState();
-    return this.stage().speakers.map((userId) => {
+    const reconnectingIds = partition.reconnectingIds;
+    return partition.stageIds.map((userId) => {
       const isYou = userId === myId;
       const { muted, muteReason } = deriveSpeakerMuteState({
         userId,
@@ -278,20 +318,18 @@ export class RoomStageStore {
   });
 
   readonly listeners = computed<readonly RoomListener[]>(() => {
-    const stage = this.stage();
-    const speakerSet = new Set(stage.speakers);
+    const partition = this.partitionState();
     const states = this.stageRequestByUser();
-    return orderListenersByRaisedHand(this.audienceIds(), stage.handRaiseQueue, speakerSet).map(
-      (userId) => ({
-        ...this.resolveParticipantCard(userId, 'Listener'),
-        stageRequest: states.get(userId) ?? { kind: 'none' },
-      }),
-    );
+    return partition.audienceIds.map((userId) => ({
+      ...this.resolveParticipantCard(userId, 'Listener'),
+      stageRequest: states.get(userId) ?? { kind: 'none' },
+    }));
   });
 
   readonly pendingRequests = computed<readonly ToolbarPendingRequest[]>(() => {
+    const partition = this.partitionState();
     const states = this.stageRequestByUser();
-    return this.stage().handRaiseQueue.map((userId, index) => ({
+    return partition.effectiveHandRaiseQueue.map((userId, index) => ({
       ...this.resolveParticipantCard(userId, 'Listener'),
       position: index + 1,
       stageRequest: states.get(userId) ?? { kind: 'handRaised', queuePosition: index + 1 },
@@ -301,7 +339,7 @@ export class RoomStageStore {
   readonly handRaised = computed(() => hasRaisedHand(this.currentUserStageRequest()));
 
   readonly isStageFull = computed(
-    () => this.stage().speakers.length >= this.effectiveMaxSeats(),
+    () => this.partitionState().stageIds.length >= this.effectiveMaxSeats(),
   );
 
   readonly canClaimStageSeat = computed(
@@ -312,7 +350,16 @@ export class RoomStageStore {
   );
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.clearReactionTimers());
+    const unbindAudio = this.audio.onEvents({
+      onParticipantsSnapshot: (participants) => this.handleLiveKitParticipantsSnapshot(participants),
+      onParticipantConnected: (participant) => this.handleLiveKitParticipantConnected(participant),
+      onParticipantUpdated: (participant) => this.handleLiveKitParticipantUpdated(participant),
+    });
+    this.destroyRef.onDestroy(() => {
+      unbindAudio();
+      this.clearReactionTimers();
+      this.clearAllGraceLeases();
+    });
   }
 
   generation(): number {
@@ -324,13 +371,22 @@ export class RoomStageStore {
   }
 
   resolveDisplayName(userId: string, fallback: string): string {
-    return (
-      this.identity.userDirectory().get(userId)?.displayName ??
-      (userId === this.currentUserId() ? (this.identity.me()?.displayName ?? fallback) : fallback)
-    );
+    const lk = this.audio.connectedParticipants().get(userId);
+    const lkDisplayName = lk?.displayName?.trim();
+    if (lkDisplayName) return lkDisplayName;
+    const dirName = this.identity.userDirectory().get(userId)?.displayName?.trim();
+    if (dirName) return dirName;
+    const lkName = lk?.name?.trim();
+    if (lkName) return lkName;
+    const selfName =
+      userId === this.currentUserId() ? this.identity.me()?.displayName?.trim() : undefined;
+    if (selfName) return selfName;
+    return lk ? 'Guest' : fallback;
   }
 
   resolveAvatarUrl(userId: string): string | null {
+    const lkAvatar = this.audio.connectedParticipants().get(userId)?.avatarUrl?.trim();
+    if (lkAvatar) return lkAvatar;
     return (
       this.identity.userDirectory().get(userId)?.avatarUrl ??
       (userId === this.currentUserId() ? (this.identity.me()?.avatarUrl ?? null) : null)
@@ -339,7 +395,12 @@ export class RoomStageStore {
 
   resolveMissingUsers(ids: readonly string[]): void {
     const directory = this.identity.userDirectory();
-    const missing = ids.filter((id) => !directory.get(id)?.displayName);
+    const connected = this.audio.connectedParticipants();
+    const missing = ids.filter((id) => {
+      if (directory.get(id)?.displayName) return false;
+      const lk = connected.get(id);
+      return !(lk?.displayName?.trim() || lk?.name?.trim());
+    });
     if (missing.length > 0) {
       void this.identity.resolveUsers(missing);
     }
@@ -422,9 +483,7 @@ export class RoomStageStore {
     const pendingInviteDetails = snapshot.pendingInviteDetails?.filter(
       (d) => !excludeFromRequests.has(d.userId),
     );
-    this.reconnectingSpeakerIdsState.set(
-      new Set(snapshot.speakers.filter((s) => s.isReconnecting).map((s) => s.userId)),
-    );
+    this.syncSnapshotGraceLeases(snapshot.speakers);
     if (snapshot.moderators) {
       this.moderatorIdsState.set(new Set(snapshot.moderators));
     }
@@ -496,9 +555,7 @@ export class RoomStageStore {
       const pendingInviteDetails = res.snapshot.pendingInviteDetails?.filter(
         (d) => !excludeFromRequests.has(d.userId),
       );
-      this.reconnectingSpeakerIdsState.set(
-        new Set(res.snapshot.speakers.filter((s) => s.isReconnecting).map((s) => s.userId)),
-      );
+      this.syncSnapshotGraceLeases(res.snapshot.speakers);
       if (res.snapshot.hostMuted) {
         this.hostMutedIdsState.set(
           new Set(res.snapshot.hostMuted.filter((id) => speakerSet.has(id))),
@@ -1213,8 +1270,9 @@ export class RoomStageStore {
         const presence = event.presence;
         if (!presence) return;
         const speakers = new Set(this.stage().speakers);
-        const leftSet = new Set(presence.left);
-        if (presence.audienceCount !== undefined)
+        const connected = this.audio.connectedParticipants();
+        const leftSet = new Set(presence.left.filter((uid) => !connected.has(uid)));
+        if (presence.audienceCount !== undefined && connected.size === 0)
           this.audienceCountState.set(presence.audienceCount);
 
         let prunedHandCount = this.stage().handRaiseQueue.length;
@@ -1232,14 +1290,9 @@ export class RoomStageStore {
             }
             return changed ? next : prev;
           });
-          this.reconnectingSpeakerIdsState.update((prev) => {
-            let changed = false;
-            const next = new Set(prev);
-            for (const uid of leftSet) {
-              if (next.delete(uid)) changed = true;
-            }
-            return changed ? next : prev;
-          });
+          for (const uid of leftSet) {
+            this.clearGraceLease(uid);
+          }
           const remainingInvites = [...this.pendingInviteIdsState()].filter(
             (uid) => !leftSet.has(uid),
           );
@@ -1313,43 +1366,59 @@ export class RoomStageStore {
       }
       case 'PARTICIPANT_PROFILE_UPDATED':
         if (event.profileUpdate) {
-          this.identity.updateCachedAvatar(
-            event.profileUpdate.userId,
-            event.profileUpdate.avatarUrl,
-          );
+          this.identity.updateCachedProfile(event.profileUpdate.userId, {
+            avatarUrl: event.profileUpdate.avatarUrl,
+            displayName: event.profileUpdate.displayName,
+          });
         }
         return;
       case 'SPEAKER_RECONNECTING': {
         const userId = event.targetUserId;
         if (userId) {
-          this.reconnectingSpeakerIdsState.update((prev): ReadonlySet<string> =>
-            new Set(prev).add(userId),
+          const expireAtMs = computeGraceLeaseExpiryMs(
+            event.expiresAt,
+            Date.now(),
+            DEFAULT_SPEAKER_LEASE_MS,
           );
+          this.setGraceLease(userId, expireAtMs);
         }
         return;
       }
       case 'SPEAKER_RECONNECTED': {
         const userId = event.targetUserId;
         if (userId) {
-          this.reconnectingSpeakerIdsState.update((prev): ReadonlySet<string> => {
-            if (!prev.has(userId)) return prev;
-            const next = new Set(prev);
-            next.delete(userId);
-            return next;
-          });
+          this.clearGraceLease(userId);
         }
         return;
       }
       case 'COMMENT_PINNED':
       case 'COMMENT_UNPINNED':
         return;
-      case 'HOST_RECONNECTING':
+      case 'HOST_RECONNECTING': {
         this.hostReconnectingState.set(true);
+        const expireAtMs = computeGraceLeaseExpiryMs(
+          event.expiresAt,
+          Date.now(),
+          DEFAULT_HOST_LEASE_MS,
+        );
+        this.scheduleHostGraceLeaseExpiry(expireAtMs);
+        const hostId = this.hostId();
+        if (hostId && (this.stage().speakers.includes(hostId) || this.speakers().some((s) => s.id === hostId))) {
+          this.setGraceLease(hostId, expireAtMs);
+        }
         return;
-      case 'HOST_RECONNECTED':
+      }
+      case 'HOST_RECONNECTED': {
+        this.clearHostGraceLeaseTimer();
         this.hostReconnectingState.set(false);
+        const hostId = this.hostId();
+        if (hostId) {
+          this.clearGraceLease(hostId);
+        }
         return;
+      }
       case 'HOST_TRANSFERRED': {
+        this.clearHostGraceLeaseTimer();
         this.hostReconnectingState.set(false);
         const newHostId = event.targetUserId;
         if (newHostId) {
@@ -1413,7 +1482,7 @@ export class RoomStageStore {
     this.inviteDetailsByUserState.set(new Map());
     this.pendingActionByUserState.set(new Map());
     this.errorByUserState.set(new Map());
-    this.reconnectingSpeakerIdsState.set(new Set());
+    this.clearAllGraceLeases();
     this.clearReactionTimers();
     this.stageReactionsState.set([]);
     this.hostReconnectingState.set(false);
@@ -1470,6 +1539,11 @@ export class RoomStageStore {
 
     this.stageState.set(normalizedStage);
     this.replacePendingInviteIds(pendingInvites, pendingInviteDetails);
+    for (const leasedId of [...this.graceLeaseExpiresAtState().keys()]) {
+      if (!nextSpeakerSet.has(leasedId)) {
+        this.clearGraceLease(leasedId);
+      }
+    }
     if (wasMyInvitePending && myId && nextSpeakerSet.has(myId) && !this.acceptingInviteState()) {
       this.pushInviteNotification(
         'settled',
@@ -1816,5 +1890,212 @@ export class RoomStageStore {
       clearTimeout(timer);
     }
     this.reactionTimers.clear();
+  }
+
+  private handleLiveKitParticipantsSnapshot(
+    participants: readonly LiveKitParticipantPresence[],
+  ): void {
+    this.syncLiveKitProfilesToDirectory(participants);
+    const currentHostId = this.room()?.hostId ?? null;
+    for (const participant of participants) {
+      if (participant.identity) {
+        this.clearGraceLease(participant.identity);
+        if (currentHostId && participant.identity === currentHostId) {
+          this.clearHostGraceLeaseTimer();
+          this.hostReconnectingState.set(false);
+        }
+        this.syncLiveKitParticipantMetadata(participant);
+      }
+    }
+  }
+
+  private handleLiveKitParticipantConnected(participant: LiveKitParticipantPresence): void {
+    if (!participant.identity) return;
+    this.clearGraceLease(participant.identity);
+    if (participant.identity === this.hostId()) {
+      this.clearHostGraceLeaseTimer();
+      this.hostReconnectingState.set(false);
+    }
+    this.syncLiveKitProfilesToDirectory([participant]);
+    this.syncLiveKitParticipantMetadata(participant);
+  }
+
+  private handleLiveKitParticipantUpdated(participant: LiveKitParticipantPresence): void {
+    if (!participant.identity) return;
+    this.syncLiveKitProfilesToDirectory([participant]);
+    this.syncLiveKitParticipantMetadata(participant);
+  }
+
+  private syncLiveKitProfilesToDirectory(
+    participants: readonly LiveKitParticipantPresence[],
+  ): void {
+    const existing = this.identity.userDirectory();
+    const summaries = participants
+      .filter((p) => Boolean(p.identity && (p.displayName?.trim() || p.avatarUrl?.trim())))
+      .map((p) => {
+        const prev = existing.get(p.identity);
+        const displayName = p.displayName?.trim() || prev?.displayName || p.name?.trim() || '';
+        if (!displayName) return null;
+        return {
+          id: p.identity,
+          username: prev?.username ?? '',
+          displayName,
+          avatarUrl: p.avatarUrl?.trim() || prev?.avatarUrl || null,
+          countryCode: prev?.countryCode ?? null,
+          nativeLanguage: prev?.nativeLanguage ?? 'en',
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+    if (summaries.length > 0) {
+      this.identity.mergeUserSummaries(summaries);
+    }
+  }
+
+  private syncLiveKitParticipantMetadata(participant: LiveKitParticipantPresence): void {
+    const uid = participant.identity;
+    const myId = this.currentUserId();
+
+    if (participant.authority === 'HOST') {
+      if (this.room()?.hostId !== uid) {
+        this.roomState.update((room) => (room ? { ...room, hostId: uid } : room));
+        this.clearStageRequestForUser(uid);
+      }
+      this.moderatorIdsState.update((prev) => {
+        if (!prev.has(uid)) return prev;
+        const next = new Set(prev);
+        next.delete(uid);
+        return next;
+      });
+      if (uid === myId) {
+        this.roleState.set('HOST');
+      }
+    } else if (participant.authority === 'MODERATOR') {
+      this.moderatorIdsState.update((prev) => (prev.has(uid) ? prev : new Set(prev).add(uid)));
+      if (uid === myId && this.roleState() === 'HOST') {
+        this.roleState.set(participant.position === 'ON_STAGE' ? 'SPEAKER' : 'LISTENER');
+      }
+    } else if (participant.authority === 'MEMBER') {
+      this.moderatorIdsState.update((prev) => {
+        if (!prev.has(uid)) return prev;
+        const next = new Set(prev);
+        next.delete(uid);
+        return next;
+      });
+      if (uid === myId) {
+        this.roleState.set(participant.position === 'ON_STAGE' ? 'SPEAKER' : 'LISTENER');
+      }
+    }
+
+    if (participant.position === 'ON_STAGE') {
+      const wasPendingInvite = Boolean(
+        uid === myId && this.pendingInviteIdsState().has(uid) && !this.acceptingInviteState(),
+      );
+      const wasHandRaised = Boolean(
+        uid === myId && this.stageState().handRaiseQueue.includes(uid),
+      );
+      this.clearStageRequestForUser(uid);
+      if (wasPendingInvite) {
+        this.pushInviteNotification(
+          'settled',
+          wasHandRaised
+            ? 'Your raised hand was accepted — you are now on stage.'
+            : 'You are now on stage.',
+        );
+      }
+    } else if (participant.position === 'AUDIENCE' || participant.position === 'QUEUED') {
+      this.updateHostMutedId(uid, false);
+      if (uid === myId && participant.authority !== 'HOST') {
+        this.roleState.set('LISTENER');
+      }
+      if (participant.position === 'AUDIENCE') {
+        this.stageState.update((curr) =>
+          curr.handRaiseQueue.includes(uid)
+            ? { ...curr, handRaiseQueue: curr.handRaiseQueue.filter((id) => id !== uid) }
+            : curr,
+        );
+      } else if (participant.position === 'QUEUED') {
+        this.stageState.update((curr) =>
+          curr.handRaiseQueue.includes(uid)
+            ? curr
+            : { ...curr, handRaiseQueue: [...curr.handRaiseQueue, uid] },
+        );
+      }
+    }
+  }
+
+  private syncSnapshotGraceLeases(speakers: readonly ParticipantPreview[]): void {
+    const connected = this.audio.connectedParticipants();
+    const reconnectingSet = new Set(
+      speakers.filter((s) => s.isReconnecting && !connected.has(s.userId)).map((s) => s.userId),
+    );
+    for (const existingId of [...this.graceLeaseExpiresAtState().keys()]) {
+      if (!reconnectingSet.has(existingId)) {
+        this.clearGraceLease(existingId);
+      }
+    }
+    const now = Date.now();
+    for (const uid of reconnectingSet) {
+      if (!this.graceLeaseExpiresAtState().has(uid)) {
+        this.setGraceLease(uid, now + DEFAULT_SPEAKER_LEASE_MS + GRACE_LEASE_BUFFER_MS);
+      }
+    }
+  }
+
+  private setGraceLease(userId: string, expireAtMs: number): void {
+    this.graceLeaseExpiresAtState.update((prev) => {
+      const next = new Map(prev);
+      next.set(userId, expireAtMs);
+      return next;
+    });
+    const prevTimer = this.graceLeaseTimers.get(userId);
+    if (prevTimer !== undefined) {
+      clearTimeout(prevTimer);
+      this.graceLeaseTimers.delete(userId);
+    }
+    const delayMs = Math.max(0, expireAtMs - Date.now());
+    const timer = setTimeout(() => {
+      this.graceLeaseTimers.delete(userId);
+      this.clearGraceLease(userId);
+    }, delayMs);
+    this.graceLeaseTimers.set(userId, timer);
+  }
+
+  private clearGraceLease(userId: string): void {
+    const timer = this.graceLeaseTimers.get(userId);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      this.graceLeaseTimers.delete(userId);
+    }
+    this.graceLeaseExpiresAtState.update((prev) => {
+      if (!prev.has(userId)) return prev;
+      const next = new Map(prev);
+      next.delete(userId);
+      return next;
+    });
+  }
+
+  private scheduleHostGraceLeaseExpiry(expireAtMs: number): void {
+    this.clearHostGraceLeaseTimer();
+    const delayMs = Math.max(0, expireAtMs - Date.now());
+    this.hostGraceLeaseTimer = setTimeout(() => {
+      this.hostGraceLeaseTimer = null;
+      this.hostReconnectingState.set(false);
+    }, delayMs);
+  }
+
+  private clearHostGraceLeaseTimer(): void {
+    if (this.hostGraceLeaseTimer !== null) {
+      clearTimeout(this.hostGraceLeaseTimer);
+      this.hostGraceLeaseTimer = null;
+    }
+  }
+
+  private clearAllGraceLeases(): void {
+    this.clearHostGraceLeaseTimer();
+    for (const timer of this.graceLeaseTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.graceLeaseTimers.clear();
+    this.graceLeaseExpiresAtState.set(new Map());
   }
 }

@@ -294,5 +294,87 @@ describe('LiveKitAudioEngine', () => {
 
     unbind();
   });
+
+  it('tracks LiveKit SFU participants across snapshot, connect, attribute update, disconnect, and reconnect', async () => {
+    const { engine, getListener } = setupMockConnector();
+    await engine.connect(session);
+
+    getListener().onParticipantsSnapshot?.([
+      {
+        identity: 'u-host',
+        name: 'Host',
+        attributes: { authority: 'HOST', position: 'ON_STAGE', displayName: 'Host' },
+        isLocal: true,
+        authority: 'HOST',
+        position: 'ON_STAGE',
+        displayName: 'Host',
+        avatarUrl: null,
+        seatJoinedAt: 1000,
+      },
+      {
+        identity: 'u-1',
+        name: 'Amina',
+        attributes: { authority: 'MEMBER', position: 'AUDIENCE', displayName: 'Amina' },
+        isLocal: false,
+        authority: 'MEMBER',
+        position: 'AUDIENCE',
+        displayName: 'Amina',
+        avatarUrl: null,
+        seatJoinedAt: null,
+      },
+    ]);
+
+    expect(engine.connectedParticipants().size).toBe(2);
+
+    getListener().onParticipantConnected?.({
+      identity: 'u-2',
+      name: '',
+      attributes: {},
+      isLocal: false,
+      displayName: null,
+      avatarUrl: null,
+      seatJoinedAt: null,
+    });
+    expect(engine.connectedParticipants().has('u-2')).toBe(true);
+
+    getListener().onParticipantUpdated?.({
+      identity: 'u-2',
+      name: 'Kenji',
+      attributes: { authority: 'MODERATOR', position: 'ON_STAGE', displayName: 'Kenji' },
+      isLocal: false,
+      authority: 'MODERATOR',
+      position: 'ON_STAGE',
+      displayName: 'Kenji',
+      avatarUrl: 'https://cdn.example.com/k.png',
+      seatJoinedAt: 2000,
+    });
+    expect(engine.connectedParticipants().get('u-2')?.position).toBe('ON_STAGE');
+
+    getListener().onActiveSpeakers(['u-2']);
+    getListener().onMicrophoneMuted('u-2', true, false);
+    getListener().onParticipantDisconnected?.('u-2');
+    expect(engine.connectedParticipants().has('u-2')).toBe(false);
+    expect(engine.speakingIdSet().has('u-2')).toBe(false);
+    expect(engine.mutedIdSet().has('u-2')).toBe(false);
+
+    // Reconnect wipes and rebuilds connectedParticipants cleanly
+    getListener().onParticipantsSnapshot?.([
+      {
+        identity: 'u-host',
+        name: 'Host',
+        attributes: { authority: 'HOST', position: 'ON_STAGE' },
+        isLocal: true,
+        authority: 'HOST',
+        position: 'ON_STAGE',
+        displayName: 'Host',
+        avatarUrl: null,
+        seatJoinedAt: 1000,
+      },
+    ]);
+    expect(Array.from(engine.connectedParticipants().keys())).toEqual(['u-host']);
+
+    await engine.disconnect();
+    expect(engine.connectedParticipants().size).toBe(0);
+  });
 });
 
