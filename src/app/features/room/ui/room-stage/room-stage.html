@@ -182,7 +182,7 @@
             (click)="speakerAction.emit({ action: 'mute', speaker })"
           >
             <mat-icon>{{ speaker.muted ? 'mic' : 'mic_off' }}</mat-icon>
-            <span>{{ speaker.muted ? 'Unmute microphone' : 'Mute microphone' }}</span>
+            <span>{{ speaker.muted ? 'Unmute mic' : 'Mute mic' }}</span>
           </button>
         } @else if (isHostMuted(speaker)) {
           <button
@@ -200,7 +200,7 @@
             (click)="speakerAction.emit({ action: 'mute', speaker })"
           >
             <mat-icon>mic_off</mat-icon>
-            <span>{{ isPossibleEcho(speaker) ? 'Mute speaker (possible echo)' : 'Mute speaker' }}</span>
+            <span>{{ isPossibleEcho(speaker) ? 'Mute (possible echo)' : 'Mute speaker' }}</span>
           </button>
         }
       }

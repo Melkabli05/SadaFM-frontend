@@ -190,7 +190,7 @@ export class RoomDiscussion {
       const list = this.filteredMentionCandidates();
       const active = this.mentionHelper.highlightedCandidate();
       const countLabel =
-        list.length === 1 ? '1 participant available.' : `${list.length} participants available.`;
+        list.length === 1 ? '1 person available.' : `${list.length} people available.`;
       const secondaryHandle = active?.username ? `, @${active.username}` : '';
       return active
         ? `${countLabel} ${active.displayName}${secondaryHandle}, ${active.roleLabel}.`
@@ -209,16 +209,16 @@ export class RoomDiscussion {
   private pendingThreadAnchor: { readonly el: HTMLElement; readonly top: number } | null = null;
 
   readonly composerPlaceholder = computed(() => {
-    if (!this.canSend()) return 'You are muted in chat';
-    if (this.correcting()) return 'Write the corrected text…';
+    if (!this.canSend()) return "You're muted in chat";
+    if (this.correcting()) return 'Write the correction…';
     const target = this.replyTarget();
-    return target ? `Reply to ${target}…` : 'Say something to the room… Type @ to mention';
+    return target ? `Reply to ${target}…` : 'Say something… type @ to mention';
   });
 
   readonly composerAriaLabel = computed(() => {
-    if (this.correcting()) return 'Write the corrected text…';
+    if (this.correcting()) return 'Write the correction…';
     const target = this.replyTarget();
-    return target ? `Reply to ${target}` : 'Say something to the room';
+    return target ? `Reply to ${target}` : 'Message the room';
   });
 
   readonly showCharCount = computed(() => this.draftMessage().length > 400);
@@ -789,7 +789,7 @@ export class RoomDiscussion {
         avatarUrl: msg.avatarUrl ?? null,
         avatarText: msg.avatarText,
         avatarClass: msg.avatarClass || avatarChipClassFor(msg.authorId),
-        roleLabel: msg.isHost ? 'Host' : 'Participant',
+        roleLabel: msg.isHost ? 'Host' : 'Member',
       });
     }
     return list;

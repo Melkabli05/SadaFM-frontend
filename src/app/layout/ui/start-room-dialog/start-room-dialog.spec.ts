@@ -28,10 +28,10 @@ describe('StartRoomDialog', () => {
       await loader.getHarness(MatInputHarness.with({ selector: '#srTopicInput' }))
     ).setValue('  Travel stories  ');
     const seats = await loader.getHarness(
-      MatSelectHarness.with({ selector: '[aria-label="Stage seats, including you"]' }),
+      MatSelectHarness.with({ selector: '[aria-label="Stage seats (including you)"]' }),
     );
     await seats.clickOptions({ text: '4' });
-    await (await loader.getHarness(MatButtonHarness.with({ text: 'Open the room' }))).click();
+    await (await loader.getHarness(MatButtonHarness.with({ text: 'Open room' }))).click();
 
     expect(closeSpy).toHaveBeenCalledWith({
       title: 'Evening Spanish',
@@ -46,7 +46,7 @@ describe('StartRoomDialog', () => {
     const loader = TestbedHarnessEnvironment.loader(TestBed.createComponent(StartRoomDialog));
     const title = await loader.getHarness(MatInputHarness.with({ selector: '#srTitleInput' }));
     const topic = await loader.getHarness(MatInputHarness.with({ selector: '#srTopicInput' }));
-    const open = await loader.getHarness(MatButtonHarness.with({ text: 'Open the room' }));
+    const open = await loader.getHarness(MatButtonHarness.with({ text: 'Open room' }));
 
     await title.focus();
     await title.setValue('x'.repeat(81));
@@ -56,7 +56,7 @@ describe('StartRoomDialog', () => {
       await (
         await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: 'Title' }))
       ).getTextErrors(),
-    ).toContain('Use 80 characters or fewer.');
+    ).toContain('Max 80 characters.');
 
     await title.setValue('Practice');
     await topic.focus();
@@ -67,12 +67,12 @@ describe('StartRoomDialog', () => {
       await (
         await loader.getHarness(MatFormFieldHarness.with({ floatingLabelText: 'Topic' }))
       ).getTextErrors(),
-    ).toContain('Use 255 characters or fewer.');
+    ).toContain('Max 255 characters.');
     expect(closeSpy).not.toHaveBeenCalled();
   });
 
   it('defaults to 8 stage seats and preserves input with an inline error when submit fails', async () => {
-    const submit = vi.fn().mockResolvedValueOnce('Unable to reach JTalk right now.');
+    const submit = vi.fn().mockResolvedValueOnce("Can't reach Jtalk right now.");
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [StartRoomDialog],
@@ -92,7 +92,7 @@ describe('StartRoomDialog', () => {
     const loader = TestbedHarnessEnvironment.loader(fixture);
     const title = await loader.getHarness(MatInputHarness.with({ selector: '#srTitleInput' }));
     await title.setValue('Tokyo Tea Chat');
-    await (await loader.getHarness(MatButtonHarness.with({ text: 'Open the room' }))).click();
+    await (await loader.getHarness(MatButtonHarness.with({ text: 'Open room' }))).click();
     fixture.detectChanges();
 
     expect(submit).toHaveBeenCalledWith({
@@ -104,7 +104,7 @@ describe('StartRoomDialog', () => {
     });
     expect(closeSpy).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(
-      'Unable to reach JTalk right now.',
+      "Can't reach Jtalk right now.",
     );
     expect(await title.getValue()).toBe('Tokyo Tea Chat');
   });

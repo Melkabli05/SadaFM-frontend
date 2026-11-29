@@ -60,7 +60,7 @@ describe('HomePage', () => {
       'Learn a language by talking.',
     );
     expect(el.textContent).toContain(
-      "Drop into a room, listen first, and speak when you're ready.",
+      "Listen in first, and talk when you're ready.",
     );
     expect(el.querySelectorAll('.home-greeting').length).toBe(6);
 
@@ -123,7 +123,7 @@ describe('HomePage', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('[role="alert"]')?.textContent).toContain(
-      'Sign-in could not be completed. Please try again.',
+      "Sign-in didn't go through. Try again.",
     );
     fixture.destroy();
   });

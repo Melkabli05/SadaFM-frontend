@@ -46,7 +46,7 @@ export class RoomsFacade {
   refresh(onDone?: (ok: boolean) => void): void {
     this.store.refresh((ok) => {
       if (ok && !onDone) {
-        this.toast?.show('Rooms updated.');
+        this.toast?.show('Rooms refreshed.');
       }
       onDone?.(ok);
     });
@@ -62,15 +62,15 @@ export class RoomsFacade {
 
   pinRoom(roomId: string): void {
     const pinned = this.store.togglePin(roomId);
-    this.toast?.show(pinned ? 'Pinned to top.' : 'Unpinned.');
+    this.toast?.show(pinned ? 'Pinned.' : 'Unpinned.');
   }
 
   hideRoom(roomId: string): void {
     this.store.hideRoom(roomId);
     if (typeof this.toast?.showAction === 'function') {
-      this.toast.showAction('Hidden from list.', 'Undo', () => this.unhideRoom(roomId));
+      this.toast.showAction('Hidden.', 'Undo', () => this.unhideRoom(roomId));
     } else {
-      this.toast?.show('Hidden from list.');
+      this.toast?.show('Hidden.');
     }
   }
 

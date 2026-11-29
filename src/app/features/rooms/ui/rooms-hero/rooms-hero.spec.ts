@@ -40,7 +40,7 @@ describe('RoomsHero', () => {
 
     expect(fixture.nativeElement.querySelector('h1')?.textContent).toContain('Good morning');
     expect(fixture.nativeElement.querySelector('.hero-inner p')?.textContent).toContain(
-      'Start the day talking.',
+      'Start the day with a chat.',
     );
     expect(fixture.nativeElement.textContent).toContain('5 rooms live now');
     expect(fixture.nativeElement.querySelector('#heroStartRoomBtn')).toBeNull();
@@ -84,7 +84,7 @@ describe('RoomsHero', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.hero-inner p')?.textContent).toContain(
-      'No rooms live now. Start one.',
+      'Nothing live right now — start one.',
     );
     const startBtn: HTMLButtonElement | null =
       fixture.nativeElement.querySelector('#heroStartRoomBtn');

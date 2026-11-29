@@ -36,7 +36,7 @@ export class HostProfileDialog {
       target.kind === 'member'
         ? isYou
           ? 'Profile · You'
-          : 'Community member'
+          : 'Member'
         : [
             target.kind === 'host'
               ? 'Host'

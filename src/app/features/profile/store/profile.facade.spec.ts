@@ -107,7 +107,7 @@ describe('ProfileFacade', () => {
       .flush({ message: 'Unavailable' }, { status: 500, statusText: 'Server Error' });
 
     await vi.waitFor(() => expect(facade.connectionsStatus()).toBe('error'));
-    expect(facade.connectionsError()).toBe('Could not load accounts.');
+    expect(facade.connectionsError()).toBe("Couldn't load accounts.");
     expect(() => facade.connections()).not.toThrow();
 
     facade.retryConnections();

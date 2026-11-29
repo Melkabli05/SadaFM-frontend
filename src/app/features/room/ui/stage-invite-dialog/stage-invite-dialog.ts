@@ -84,7 +84,7 @@ export class StageInviteDialog {
   readonly countdownLabel = computed<string | null>(() => {
     const seconds = this.countdownSeconds();
     if (seconds === null) return null;
-    if (seconds <= 0) return 'Invitation expiring…';
+    if (seconds <= 0) return 'Expiring…';
     return seconds === 1 ? 'Expires in 1s' : `Expires in ${seconds}s`;
   });
 

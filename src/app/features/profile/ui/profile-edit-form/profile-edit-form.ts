@@ -193,9 +193,9 @@ export class ProfileEditForm {
   readonly canClearCountry = computed(() => true);
 
   readonly profileForm = form(this.model, (schemaPath) => {
-    trimmedRequired(schemaPath.displayName, 'Display name is required.');
+    trimmedRequired(schemaPath.displayName, 'Enter a display name.');
     maxLength(schemaPath.displayName, PROFILE_DISPLAY_NAME_MAX, {
-      message: `Use ${PROFILE_DISPLAY_NAME_MAX} characters or fewer.`,
+      message: `Max ${PROFILE_DISPLAY_NAME_MAX} characters.`,
     });
     validate(schemaPath.username, ({ value }) => {
       const serverErr = this.serverErrors().username;
@@ -209,16 +209,16 @@ export class ProfileEditForm {
       if (!PROFILE_USERNAME_PATTERN.test(normalized)) {
         return {
           kind: 'pattern',
-          message: 'Use 3–30 lowercase letters, numbers, dots, or underscores.',
+          message: '3–30 lowercase letters, numbers, dots, or underscores.',
         };
       }
       return this.usernameAvailability() === 'taken'
-        ? { kind: 'taken', message: 'This username is already taken.' }
+        ? { kind: 'taken', message: 'Already taken.' }
         : undefined;
     });
-    noBlankOnlyText(schemaPath.bio, 'Enter valid text or leave your bio blank.', true);
+    noBlankOnlyText(schemaPath.bio, 'Write something or leave your bio blank.', true);
     maxLength(schemaPath.bio, PROFILE_BIO_MAX, {
-      message: `Use ${PROFILE_BIO_MAX} characters or fewer.`,
+      message: `Max ${PROFILE_BIO_MAX} characters.`,
     });
   });
 
@@ -349,12 +349,12 @@ export class ProfileEditForm {
     if (!file) return;
 
     if (!PROFILE_AVATAR_ACCEPTED_TYPES.has(file.type)) {
-      this.uploadError.emit('Please select a JPEG or PNG image.');
+      this.uploadError.emit('Please pick a JPEG or PNG.');
       return;
     }
 
     if (file.size === 0 || file.size > PROFILE_AVATAR_MAX_BYTES) {
-      this.uploadError.emit('The picture must be at most 5 MB.');
+      this.uploadError.emit('Photo must be 5 MB or less.');
       return;
     }
 
@@ -366,12 +366,12 @@ export class ProfileEditForm {
     reader.onload = (event) => {
       const buffer = event.target?.result;
       if (!buffer || !(buffer instanceof ArrayBuffer)) {
-        this.uploadError.emit('Could not read the file.');
+        this.uploadError.emit("Couldn't read that file.");
         return;
       }
 
       if (!this.isValidImageSignature(new Uint8Array(buffer), file.type)) {
-        this.uploadError.emit('File validation failed. Please select a JPEG or PNG image.');
+        this.uploadError.emit('Please pick a valid JPEG or PNG.');
         return;
       }
 
@@ -379,7 +379,7 @@ export class ProfileEditForm {
       this.cropFileRequested.emit(file);
     };
     reader.onerror = () => {
-      this.uploadError.emit('Could not read the file.');
+      this.uploadError.emit("Couldn't read that file.");
     };
     reader.readAsArrayBuffer(file);
   }

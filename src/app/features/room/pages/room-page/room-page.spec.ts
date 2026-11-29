@@ -134,7 +134,7 @@ describe('RoomPage', () => {
 
     const audience = fixture.nativeElement.querySelector('app-room-audience') as HTMLElement;
     const more = Array.from(audience.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('Show more listeners'),
+      button.textContent?.includes('Show more'),
     );
     expect(more).toBeDefined();
     more!.click();
@@ -147,7 +147,7 @@ describe('RoomPage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(audience.textContent).toContain('Next listener');
-    expect(audience.textContent).not.toContain('Show more listeners');
+    expect(audience.textContent).not.toContain('Show more');
     http.verify();
   });
 
@@ -267,7 +267,7 @@ describe('RoomPage', () => {
     fixture.detectChanges();
 
     fixture.componentInstance.facade.toggleMute('current');
-    expect(toastSpy.show).toHaveBeenCalledWith('Join the stage to use your microphone.');
+    expect(toastSpy.show).toHaveBeenCalledWith('Join the stage to use your mic.');
   });
 
   it('redirects to /rooms and shows toast when the room ends over LiveKit', async () => {
@@ -350,7 +350,7 @@ describe('RoomPage', () => {
     listener.onDisconnected('This room has ended.');
     fixture.detectChanges();
 
-    expect(toastSpy.show).toHaveBeenCalledWith('Room closed.');
+    expect(toastSpy.show).toHaveBeenCalledWith('This room has ended.');
     expect(navigate).toHaveBeenCalledWith(['/rooms']);
     http.verify();
   });
@@ -516,7 +516,7 @@ describe('RoomPage', () => {
     expect(inviteDialogRef?._containerInstance._config.maxWidth).toBe('calc(100vw - 24px)');
     expect(inviteDialogRef?._containerInstance._config.position).toBeUndefined();
     expect(document.querySelector('#stageInviteTitle')?.textContent).toContain(
-      "You're invited to the stage",
+      "You're invited on stage",
     );
 
     // 1. Mic permission denied -> keeps dialog open with alert, does NOT hit accept endpoint
@@ -671,9 +671,7 @@ describe('RoomPage', () => {
 
     await vi.waitFor(() => expect(dialog.openDialogs.length).toBe(0));
     http.expectNone({ method: 'POST', url: base + '/stage/invite/decline' });
-    expect(toastSpy.show).toHaveBeenCalledWith(
-      'Your raised hand was accepted — you are now on stage.',
-    );
+    expect(toastSpy.show).toHaveBeenCalledWith("Hand accepted — you're on stage.");
 
     // Move back to audience and receive a fresh invite -> dismiss via backdrop (undefined result) calls decline
     listener.onRoomEvent({

@@ -119,7 +119,7 @@ export class IdentityStore {
 
   readonly authError = computed<string | null>(() => {
     const err = this.authErrorSignal();
-    return err ? errorMessage(err, 'Sign-in could not be completed. Please try again.') : null;
+    return err ? errorMessage(err, "Sign-in didn't go through. Try again.") : null;
   });
 
   private readonly meEnabled = computed(
@@ -177,7 +177,7 @@ export class IdentityStore {
   readonly profileError = computed<string | null>(() => {
     if (this.profileStatus() !== 'error') return null;
     const err = this.meResource.error();
-    return err ? errorMessage(err, 'Could not load your profile.') : null;
+    return err ? errorMessage(err, "Couldn't load your profile.") : null;
   });
 
   private readonly savingProfileState = signal(false);
@@ -305,11 +305,11 @@ export class IdentityStore {
 
   uploadAvatar(avatarBlob: Blob, onDone?: (result: ProfileSaveResult) => void): void {
     if (this.savingProfileState()) {
-      onDone?.({ ok: false, error: 'A profile save is already in progress.' });
+      onDone?.({ ok: false, error: 'Still saving your profile.' });
       return;
     }
     if (!this.hasProfile()) {
-      onDone?.({ ok: false, error: 'Load your profile before uploading a picture.' });
+      onDone?.({ ok: false, error: 'Load your profile before adding a photo.' });
       return;
     }
 
@@ -329,7 +329,7 @@ export class IdentityStore {
         error: (err: unknown) => {
           onDone?.({
             ok: false,
-            error: errorMessage(err, 'Could not upload picture.'),
+            error: errorMessage(err, "Couldn't upload photo."),
             ...(err instanceof ApiError ? { errorType: err.type } : {}),
           });
         },
@@ -342,7 +342,7 @@ export class IdentityStore {
     onDone?: (result: ProfileSaveResult) => void,
   ): void {
     if (this.savingProfileState()) {
-      onDone?.({ ok: false, error: 'A profile save is already in progress.' });
+      onDone?.({ ok: false, error: 'Still saving your profile.' });
       return;
     }
     if (!this.hasProfile() && !this.needsOnboarding()) {
@@ -375,7 +375,7 @@ export class IdentityStore {
       error: (err: unknown) => {
         onDone?.({
           ok: false,
-          error: errorMessage(err, 'Could not save profile.'),
+          error: errorMessage(err, "Couldn't save profile."),
           ...(err instanceof ApiError ? { errorType: err.type } : {}),
         });
       },
@@ -395,7 +395,7 @@ export class IdentityStore {
 
   deleteAccount(onDone?: (result: AccountActionResult) => void): void {
     if (this.deletingAccountState()) {
-      onDone?.({ ok: false, error: 'Account deletion is already in progress.' });
+      onDone?.({ ok: false, error: 'Already deleting your account.' });
       return;
     }
     this.deletingAccountState.set(true);
@@ -409,7 +409,7 @@ export class IdentityStore {
           onDone?.({ ok: true });
         },
         error: (err: unknown) => {
-          onDone?.({ ok: false, error: errorMessage(err, 'Could not delete account.') });
+          onDone?.({ ok: false, error: errorMessage(err, "Couldn't delete account.") });
         },
       });
   }

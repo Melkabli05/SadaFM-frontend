@@ -116,7 +116,7 @@ describe('ProfilePage (routed shell & overview)', () => {
     await vi.waitFor(() => {
       harness.detectChanges();
       const alert = harness.routeNativeElement?.querySelector('[role="alert"]');
-      expect(alert?.textContent).toContain('Could not load accounts.');
+      expect(alert?.textContent).toContain("Couldn't load accounts.");
     });
 
     const retryBtn = harness.routeNativeElement?.querySelector(

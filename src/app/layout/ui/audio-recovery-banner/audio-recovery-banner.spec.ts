@@ -49,7 +49,7 @@ describe('AudioRecoveryBanner', () => {
     fixture.componentInstance.dismissIosNotice.subscribe(dismissSpy);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('attempt 2 of 4');
+    expect(fixture.nativeElement.textContent).toContain('Reconnecting (2/4)');
     expect(fixture.nativeElement.querySelector('.audio-recovery-cta')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain(
       'iPhone pauses audio when locked.',

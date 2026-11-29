@@ -27,19 +27,19 @@ async function defaultStageMicPermissionRequester(): Promise<MicPermissionResult
       return {
         granted: false,
         message:
-          'Microphone access is blocked. Allow microphone permission in your browser settings, then tap Accept again.',
+          'Mic access is blocked. Allow mic access in browser settings, then tap Accept again.',
       };
     }
     if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
       return {
         granted: false,
-        message: 'No microphone was found on this device. Connect a microphone and try again.',
+        message: 'No mic found. Plug one in and try again.',
       };
     }
     return {
       granted: false,
       message:
-        'Could not access your microphone. Check your browser audio permissions and try again.',
+        "Couldn't access your mic. Check browser audio permissions and try again.",
     };
   }
 }

@@ -27,7 +27,7 @@ export type ChooseSuccessorDialogResult =
     <h2 mat-dialog-title>Choose the next host</h2>
     <mat-dialog-content class="successor-body">
       <p class="successor-copy">
-        Select someone to take over as host before you leave, or end the room for everyone.
+        Pick someone to host before you leave, or end the room for everyone.
       </p>
       <div class="successor-list" role="radiogroup" aria-label="Choose next host">
         @for (candidate of candidates; track candidate.id) {
@@ -59,7 +59,7 @@ export type ChooseSuccessorDialogResult =
     </mat-dialog-content>
     <mat-dialog-actions align="end" class="successor-actions">
       <button mat-button type="button" color="warn" (click)="endRoom()">
-        End Room for Everyone
+        End room for everyone
       </button>
       <button mat-button type="button" mat-dialog-close>Cancel</button>
       <button
@@ -69,7 +69,7 @@ export type ChooseSuccessorDialogResult =
         [disabled]="!selectedId()"
         (click)="assignHost()"
       >
-        Assign Host &amp; Leave
+        Make host &amp; leave
       </button>
     </mat-dialog-actions>
   `,

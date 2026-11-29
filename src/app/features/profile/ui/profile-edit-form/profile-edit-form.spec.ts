@@ -138,14 +138,14 @@ describe('ProfileEditForm', () => {
     };
 
     dispatchFile(new File(['webp-bytes'], 'photo.webp', { type: 'image/webp' }));
-    expect(errors).toEqual(['Please select a JPEG or PNG image.']);
+    expect(errors).toEqual(['Please pick a JPEG or PNG.']);
     expect(cropFiles).toHaveLength(0);
 
     const oversized = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'huge.jpg', {
       type: 'image/jpeg',
     });
     dispatchFile(oversized);
-    expect(errors.at(-1)).toBe('The picture must be at most 5 MB.');
+    expect(errors.at(-1)).toBe('Photo must be 5 MB or less.');
     expect(cropFiles).toHaveLength(0);
 
     const validPng = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'avatar.png', {

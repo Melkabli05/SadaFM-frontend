@@ -28,7 +28,7 @@ export class InRoomBanner {
   );
   readonly micLabel = computed(() => {
     if (this.mutedByHost()) return 'Muted by host';
-    if (this.audioStatus() !== 'connected') return 'Microphone unavailable while connecting';
-    return this.micOn() ? 'Mute microphone' : 'Unmute microphone';
+    if (this.audioStatus() !== 'connected') return 'Connecting mic…';
+    return this.micOn() ? 'Mute mic' : 'Unmute mic';
   });
 }

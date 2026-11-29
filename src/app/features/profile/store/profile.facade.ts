@@ -106,7 +106,7 @@ export class ProfileFacade {
       error: (err: unknown) => {
         this.store.setUnblocking(id, false);
         if (!this.destroyRef.destroyed) {
-          this.toast?.show(errorMessage(err, 'Could not unblock account.'));
+          this.toast?.show(errorMessage(err, "Couldn't unblock."));
         }
       },
     });
@@ -137,7 +137,7 @@ export class ProfileFacade {
       },
       error: (err: unknown) => {
         this.store.setLanguageBusy(false);
-        const msg = errorMessage(err, 'Could not update languages.');
+        const msg = errorMessage(err, "Couldn't update languages.");
         if (!this.destroyRef.destroyed) {
           this.toast?.show(msg);
         }
@@ -160,7 +160,7 @@ export class ProfileFacade {
       error: (err: unknown) => {
         this.store.setLanguageBusy(false);
         if (!this.destroyRef.destroyed) {
-          this.toast?.show(errorMessage(err, 'Could not update primary language.'));
+          this.toast?.show(errorMessage(err, "Couldn't update primary language."));
         }
       },
     });
@@ -195,9 +195,9 @@ export class ProfileFacade {
       if (this.destroyRef.destroyed) return;
       onResult?.(res);
       if (res.ok) {
-        this.toast?.show('Picture saved.');
+        this.toast?.show('Photo saved.');
       } else {
-        this.toast?.show(res.error ?? 'Could not upload picture.');
+        this.toast?.show(res.error ?? "Couldn't upload photo.");
       }
     });
   }
@@ -213,7 +213,7 @@ export class ProfileFacade {
           void this.router?.navigate(['/rooms']);
         }
       } else {
-        this.toast?.show(res.error ?? 'Could not save profile.');
+        this.toast?.show(res.error ?? "Couldn't save profile.");
       }
     });
   }

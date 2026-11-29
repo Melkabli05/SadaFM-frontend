@@ -113,7 +113,7 @@ describe('RoomToolbar', () => {
     fixture.detectChanges();
 
     expect(document.querySelector('.mod-menu-stage-full')?.textContent).toContain(
-      'Stage is full — remove a speaker to accept.',
+      'Stage is full — move someone down first.',
     );
     const approveBtn = document.querySelector('.mod-req-btn.is-approve') as HTMLButtonElement;
     const rejectBtn = document.querySelector('.mod-req-btn.is-reject') as HTMLButtonElement;

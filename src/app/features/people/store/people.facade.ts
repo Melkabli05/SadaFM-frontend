@@ -78,7 +78,7 @@ export class PeopleFacade {
       error: (err: unknown) => {
         this.store.setPending(person.id, false);
         if (!this.destroyRef.destroyed) {
-          this.toast?.show(errorMessage(err, 'Could not update follow status.'));
+          this.toast?.show(errorMessage(err, "Couldn't update follow."));
         }
       },
     });
@@ -99,7 +99,7 @@ export class PeopleFacade {
       error: (err: unknown) => {
         this.store.setPending(person.id, false);
         if (!this.destroyRef.destroyed) {
-          this.toast?.show(errorMessage(err, 'Could not block user.'));
+          this.toast?.show(errorMessage(err, "Couldn't block this user."));
         }
       },
     });
@@ -129,7 +129,7 @@ export class PeopleFacade {
       },
       error: (err: unknown) => {
         if (!this.destroyRef.destroyed && seq === this.profilePreviewSeq) {
-          this.toast?.show(errorMessage(err, 'Could not load this profile.'));
+          this.toast?.show(errorMessage(err, "Couldn't load profile."));
         }
       },
     });
@@ -153,7 +153,7 @@ export class PeopleFacade {
       return true;
     } catch (err: unknown) {
       if (!this.destroyRef.destroyed) {
-        this.toast?.show(errorMessage(err, 'Could not update follow status.'));
+        this.toast?.show(errorMessage(err, "Couldn't update follow."));
       }
       return false;
     }

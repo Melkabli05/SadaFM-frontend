@@ -1,7 +1,7 @@
 <h2 mat-dialog-title id="editModalTitle">Edit room</h2>
 <form id="editRoomForm" [formRoot]="roomForm">
   <mat-dialog-content>
-    <p>Change the title, topic or number of seats.</p>
+    <p>Change the title, topic, or seats.</p>
     <div class="dialog-form-stack">
       <mat-form-field class="full-width">
         <mat-label>Room title</mat-label>
@@ -25,7 +25,7 @@
         }
       </mat-form-field>
       <mat-form-field class="full-width">
-        <mat-label>Stage seats including the host</mat-label>
+        <mat-label>Stage seats (including host)</mat-label>
         <input matInput id="roomSeatsInput" type="number" [formField]="roomForm.maxStageSeats" />
         @for (error of roomForm.maxStageSeats().errors(); track error.kind) {
           <mat-error>{{ error.message }}</mat-error>

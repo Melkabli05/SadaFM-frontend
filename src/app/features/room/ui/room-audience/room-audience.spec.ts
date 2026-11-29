@@ -100,7 +100,7 @@ describe('RoomAudience', () => {
     fixture.detectChanges();
     let items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')) as HTMLButtonElement[];
     const disabledInvite = items.find((el) =>
-      el.textContent?.includes('Stage is full — remove a speaker to invite'),
+      el.textContent?.includes('Stage is full — move someone down first'),
     );
     expect(disabledInvite?.disabled).toBe(true);
 
@@ -109,9 +109,9 @@ describe('RoomAudience', () => {
     fixture.detectChanges();
     items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')) as HTMLButtonElement[];
     const disabledAccept = items.find((el) =>
-      el.textContent?.includes('Stage is full — remove a speaker to accept'),
+      el.textContent?.includes('Stage is full — move someone down first'),
     );
-    const declineBtn = items.find((el) => el.textContent?.includes('Decline raised hand'));
+    const declineBtn = items.find((el) => el.textContent?.includes('Decline hand'));
     expect(disabledAccept?.disabled).toBe(true);
     expect(declineBtn?.disabled).toBe(false);
   });
@@ -157,7 +157,7 @@ describe('RoomAudience', () => {
     fixture.detectChanges();
     let items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')) as HTMLButtonElement[];
     expect(items.some((el) => el.textContent?.includes('Invite to stage'))).toBe(false);
-    const cancelBtn = items.find((el) => el.textContent?.includes('Cancel stage invite'));
+    const cancelBtn = items.find((el) => el.textContent?.includes('Cancel invite'));
     expect(cancelBtn).toBeDefined();
     cancelBtn?.click();
 

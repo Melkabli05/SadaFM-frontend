@@ -123,7 +123,7 @@ describe('PeopleFacade', () => {
       .flush({ message: 'Matchmaking unavailable' }, { status: 500, statusText: 'Server Error' });
 
     await vi.waitFor(() => expect(facade.status()).toBe('error'));
-    expect(facade.error()).toBe('Could not load people.');
+    expect(facade.error()).toBe("Couldn't load people.");
     expect(() => facade.people()).not.toThrow();
     expect(facade.people()).toEqual([]);
 

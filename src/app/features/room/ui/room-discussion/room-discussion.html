@@ -47,7 +47,7 @@
           matInput
           maxlength="200"
           [value]="pinnedTopic() ?? ''"
-          placeholder="Set a topic for the chat"
+          placeholder="Add a chat topic"
         />
       </mat-form-field>
       <div class="topic-editor-actions">
@@ -100,8 +100,8 @@
     <p>
       {{
         hasMessages
-          ? 'Could not refresh chat. Try again.'
-          : "Chat couldn't connect. Check your connection and try again."
+          ? "Couldn't refresh chat. Try again."
+          : "Couldn't connect to chat. Check your connection and try again."
       }}
     </p>
     <button matButton="outlined" type="button" id="chatRetry" (click)="retryChat.emit()">
@@ -119,7 +119,7 @@
   >
     <div id="discMessages" class="disc-messages-list">
       @if (isLoading) {
-        <span class="sr-only" role="status">Loading discussion messages…</span>
+        <span class="sr-only" role="status">Loading messages…</span>
       }
       @if (isLoading && !hasMessages) {
         @for (slot of skeletonMessages; track slot.id) {
@@ -190,7 +190,7 @@
       }
 
       <div class="chat-empty" id="chatEmpty" [hidden]="isLoading || hasMessages">
-        No messages yet. Say hello to start the conversation.
+        No messages yet. Say hi to start the chat.
       </div>
     </div>
   </div>
@@ -278,7 +278,7 @@
         } @else if (msg.correction; as corr) {
           <div class="msg-correction-label">
             <mat-icon aria-hidden="true">edit</mat-icon>
-            <span>Language suggestion</span>
+            <span>Suggestion</span>
           </div>
           <p class="msg-correction-original">
             @for (part of corr.originalParts; track $index) {
@@ -415,7 +415,7 @@
         id="mentionAutocompleteList"
         class="mention-autocomplete"
         role="listbox"
-        aria-label="Mention active room participant"
+        aria-label="Mention someone in the room"
       >
         @for (candidate of filteredMentionCandidates(); track candidate.userId; let idx = $index) {
           <button
@@ -534,7 +534,7 @@
           (paste)="onComposerPaste($event)"
           (drop)="onComposerDrop($event)"
           (dragover)="$event.preventDefault()"
-          placeholder="Optional tip (e.g. grammar or phrasing note)"
+          placeholder="Optional tip (grammar or phrasing)"
           aria-label="Optional correction tip"
           autocomplete="off"
         />
@@ -557,12 +557,12 @@
       @if (canSend()) {
         @if (canCorrectMessage(msg)) {
           <button mat-menu-item type="button" (click)="onCorrectMessage(msg)">
-            <mat-icon>edit</mat-icon><span>Correct this message</span>
+            <mat-icon>edit</mat-icon><span>Correct</span>
           </button>
         }
         <button mat-menu-item type="button" (click)="onReplyTo(msg)">
           <mat-icon>reply</mat-icon>
-          <span>Reply in thread</span>
+          <span>Reply</span>
         </button>
       }
       @if (effectiveCanModerate() && canPinMessage(msg)) {
@@ -572,7 +572,7 @@
           (click)="commentAction.emit({ action: 'pin', message: msg })"
         >
           <mat-icon>push_pin</mat-icon>
-          <span>{{ pinnedMessageId() === msg.id ? 'Unpin from stage' : 'Pin to Stage' }}</span>
+          <span>{{ pinnedMessageId() === msg.id ? 'Unpin from stage' : 'Pin to stage' }}</span>
           <span class="ca-chip-inline">{{ isHost() ? 'Host' : 'Mod' }}</span>
         </button>
       }
@@ -604,7 +604,7 @@
           (click)="commentAction.emit({ action: 'delete', message: msg })"
         >
           <mat-icon>delete_outline</mat-icon>
-          <span>Delete comment</span>
+          <span>Delete</span>
         </button>
       }
     </ng-template>

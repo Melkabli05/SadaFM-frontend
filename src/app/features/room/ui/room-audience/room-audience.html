@@ -113,7 +113,7 @@
 
     @if (audienceVisible() && hasMore()) {
       <button matButton type="button" [disabled]="loading()" (click)="loadMore.emit()">
-        {{ loading() ? 'Loading listeners…' : 'Show more listeners' }}
+        {{ loading() ? 'Loading…' : 'Show more' }}
       </button>
     }
 
@@ -130,7 +130,7 @@
               >
                 <mat-icon>check_circle</mat-icon>
                 <span>
-                  {{ isStageFull() ? 'Stage is full — remove a speaker to accept' : 'Accept onto stage' }}
+                  {{ isStageFull() ? 'Stage is full — move someone down first' : 'Accept onto stage' }}
                 </span>
               </button>
               <button
@@ -140,7 +140,7 @@
                 (click)="listenerAction.emit({ action: 'dismiss-hand', listener })"
               >
                 <mat-icon>do_not_touch</mat-icon>
-                <span>Decline raised hand</span>
+                <span>Decline hand</span>
               </button>
             }
             @case ('handRaisedAndInvited') {
@@ -152,7 +152,7 @@
               >
                 <mat-icon>check_circle</mat-icon>
                 <span>
-                  {{ isStageFull() ? 'Stage is full — remove a speaker to accept' : 'Accept onto stage' }}
+                  {{ isStageFull() ? 'Stage is full — move someone down first' : 'Accept onto stage' }}
                 </span>
               </button>
               <button
@@ -162,7 +162,7 @@
                 (click)="listenerAction.emit({ action: 'dismiss-hand', listener })"
               >
                 <mat-icon>do_not_touch</mat-icon>
-                <span>Decline raised hand</span>
+                <span>Decline hand</span>
               </button>
               <button
                 mat-menu-item
@@ -171,7 +171,7 @@
                 (click)="listenerAction.emit({ action: 'cancel-invite', listener })"
               >
                 <mat-icon>cancel_schedule_send</mat-icon>
-                <span>Cancel stage invite</span>
+                <span>Cancel invite</span>
               </button>
             }
             @case ('invited') {
@@ -182,7 +182,7 @@
                 (click)="listenerAction.emit({ action: 'cancel-invite', listener })"
               >
                 <mat-icon>cancel_schedule_send</mat-icon>
-                <span>Cancel stage invite</span>
+                <span>Cancel invite</span>
               </button>
             }
             @case ('none') {
@@ -194,7 +194,7 @@
               >
                 <mat-icon>mic</mat-icon>
                 <span>
-                  {{ isStageFull() ? 'Stage is full — remove a speaker to invite' : 'Invite to stage' }}
+                  {{ isStageFull() ? 'Stage is full — move someone down first' : 'Invite to stage' }}
                 </span>
               </button>
             }

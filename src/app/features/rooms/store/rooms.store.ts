@@ -367,7 +367,7 @@ export class RoomsStore {
         error: (err: unknown) => {
           if (this.identity.isAuthenticated() && revision === this.feedRevision) {
             this.switchingFilterState.set(false);
-            this.errorState.set(errorMessage(err, 'Could not load live rooms right now.'));
+            this.errorState.set(errorMessage(err, "Couldn't load rooms right now."));
           }
           onDone?.(false);
         },

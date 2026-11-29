@@ -3,7 +3,7 @@
   id="inRoomBanner"
   [hidden]="!visible()"
   role="region"
-  [attr.aria-label]="'You are in a room: ' + roomTitle()"
+  [attr.aria-label]="'In room: ' + roomTitle()"
 >
   <div class="inroom-banner-inner">
     <span class="banner-live-pill">
@@ -44,7 +44,7 @@
         type="button"
         (click)="backToRoom.emit()"
       >
-        Back to the room
+        Back to room
       </button>
     </div>
   </div>

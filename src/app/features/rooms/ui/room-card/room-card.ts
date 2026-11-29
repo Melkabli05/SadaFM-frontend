@@ -55,7 +55,7 @@ export class RoomCard {
     const r = this.room();
     return (
       r.topic ||
-      `Practising ${languageNameFor(r.targetLanguage)} · ${languageNameFor(r.nativeLanguage)} speakers welcome`
+      `Practice ${languageNameFor(r.targetLanguage)} · ${languageNameFor(r.nativeLanguage)} speakers welcome`
     );
   });
 
@@ -102,6 +102,6 @@ export class RoomCard {
 
   readonly meta = computed(() => {
     const r = this.room();
-    return `${r.speakers.length} speaking · ${r.participantCount} participant${r.participantCount === 1 ? '' : 's'} · ${r.maxStageSeats} seats`;
+    return `${r.speakers.length} speaking · ${r.participantCount} here · ${r.maxStageSeats} seats`;
   });
 }

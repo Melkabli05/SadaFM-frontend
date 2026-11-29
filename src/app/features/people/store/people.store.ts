@@ -123,7 +123,7 @@ export class PeopleStore {
   readonly error: Signal<string | null> = computed((): string | null => {
     const err = this.searching() ? this.search.error() : this.matches.error();
     return err
-      ? errorMessage(err, this.searching() ? 'Could not search users.' : 'Could not load people.')
+      ? errorMessage(err, this.searching() ? "Couldn't search right now." : "Couldn't load people.")
       : null;
   });
   readonly needsLearningLanguage: Signal<boolean> = computed((): boolean => {

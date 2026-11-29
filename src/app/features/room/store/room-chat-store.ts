@@ -418,7 +418,7 @@ export class RoomChatStore {
           onDone?.({ ok: true });
         },
         error: (err: unknown) => {
-          onDone?.({ ok: false, message: errorMessage(err, 'Could not send message.') });
+          onDone?.({ ok: false, message: errorMessage(err, "Couldn't send message.") });
         },
       });
   }
@@ -449,7 +449,7 @@ export class RoomChatStore {
           onDone?.({ ok: true });
         },
         error: (err: unknown) => {
-          onDone?.({ ok: false, message: errorMessage(err, 'Could not send GIF.') });
+          onDone?.({ ok: false, message: errorMessage(err, "Couldn't send GIF.") });
         },
       });
   }
@@ -460,7 +460,7 @@ export class RoomChatStore {
     const generation = this.stageStore.generation();
     this.stageStore.runRoomCommand(
       (id) => this.voiceRoomApi.deleteComment(id, commentId),
-      'Could not delete message.',
+      "Couldn't delete message.",
       () => {
         if (generation === this.stageStore.generation()) {
           this.applyChatRealtimeEvent({ type: 'COMMENT_DELETED', commentId });
@@ -514,12 +514,12 @@ export class RoomChatStore {
     if (commentId) {
       const target = this.rawComments().find((c) => c.id === commentId);
       if (target?.type === 'GIF') {
-        onDone?.({ ok: false, message: 'GIFs cannot be pinned to the stage.' });
+        onDone?.({ ok: false, message: "GIFs can't be pinned to the stage." });
         return;
       }
       this.stageStore.runRoomCommand(
         (id) => this.voiceRoomApi.pinComment(id, commentId),
-        'Could not update pinned comment.',
+        "Couldn't update pinned message.",
         () => {
           if (generation === this.stageStore.generation()) {
             this.chatRevision++;
@@ -537,7 +537,7 @@ export class RoomChatStore {
     }
     this.stageStore.runRoomCommand(
       (id) => this.voiceRoomApi.unpinComment(id, pinned),
-      'Could not update pinned comment.',
+      "Couldn't update pinned message.",
       () => {
         if (generation === this.stageStore.generation()) {
           this.chatRevision++;
@@ -554,7 +554,7 @@ export class RoomChatStore {
     const generation = this.stageStore.generation();
     this.stageStore.runRoomCommand(
       (id) => (topic ? this.voiceRoomApi.pinTopic(id, topic) : this.voiceRoomApi.clearTopic(id)),
-      'Could not update chat topic.',
+      "Couldn't update chat topic.",
       () => {
         if (generation === this.stageStore.generation() && previousTopic === this.pinnedTopic()) {
           this.applyChatRealtimeEvent({ type: 'TOPIC_CHANGED', topic: topic || null });
@@ -574,7 +574,7 @@ export class RoomChatStore {
         wasMuted
           ? this.voiceRoomApi.unmuteChatUser(id, targetUserId)
           : this.voiceRoomApi.muteChatUser(id, targetUserId),
-      wasMuted ? 'Could not unmute user in chat.' : 'Could not mute user in chat.',
+      wasMuted ? "Couldn't unmute them in chat." : "Couldn't mute them in chat.",
       () => {
         if (generation === this.stageStore.generation()) {
           this.applyChatRealtimeEvent({
@@ -1056,7 +1056,7 @@ export class RoomChatStore {
         currentPending.inFlightTarget = null;
         const feedback: ActionFeedback = {
           ok: false,
-          message: errorMessage(err, 'Could not update reaction.'),
+          message: errorMessage(err, "Couldn't update reaction."),
         };
 
         if (currentPending.desired !== currentPending.confirmed) {

@@ -103,7 +103,7 @@
       @switch (connStatus) {
         @case ('loading')
         @case ('reloading') {
-          <p class="connection-empty" role="status">Loading accounts…</p>
+          <p class="connection-empty" role="status">Loading…</p>
           @if (accounts.length > 0) {
             <ng-container [ngTemplateOutlet]="connectionsRows" />
           }

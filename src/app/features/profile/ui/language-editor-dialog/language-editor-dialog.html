@@ -81,7 +81,7 @@
 
     @if (role() === 'LEARNING') {
       <mat-form-field class="full-width">
-        <mat-label>Proficiency level</mat-label>
+        <mat-label>Level</mat-label>
         <mat-select
           id="languageLevelSelect"
           [value]="level()"
@@ -96,7 +96,7 @@
             </mat-option>
           }
         </mat-select>
-        <mat-hint>Shown next to your learning languages in rooms and on your profile.</mat-hint>
+        <mat-hint>Shown on your profile and in rooms.</mat-hint>
       </mat-form-field>
     }
 

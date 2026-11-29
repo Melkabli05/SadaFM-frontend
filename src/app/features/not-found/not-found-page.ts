@@ -47,18 +47,18 @@ import { ThemeService } from '../../core/services/theme';
           </p>
 
           <h1 id="notFoundHeading" class="home-headline">
-            <span class="home-title-light">We couldn't find</span>{{ ' '
-            }}<span class="home-title-heavy">that page.</span>
+            <span class="home-title-light">Page</span>{{ ' '
+            }}<span class="home-title-heavy">not found.</span>
           </h1>
 
           <p class="home-lead">
-            The link may be mistyped or the page no longer exists on Jtalk.
+            This link doesn't work or the page moved.
           </p>
 
           <div class="home-actions">
             <a matButton="tonal" routerLink="/" class="btn-lg-pill home-primary-btn">
               <mat-icon aria-hidden="true">arrow_back</mat-icon>
-              <span>Back to Jtalk home</span>
+              <span>Go home</span>
             </a>
           </div>
         </section>
@@ -67,7 +67,7 @@ import { ThemeService } from '../../core/services/theme';
       <footer class="home-footer">
         <div class="home-footer-inner">
           <div class="home-footer-left">
-            <span class="home-footer-note">Jtalk · Language speaking practice rooms</span>
+            <span class="home-footer-note">Jtalk · Voice rooms for language practice</span>
           </div>
         </div>
       </footer>

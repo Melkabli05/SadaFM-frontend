@@ -4,7 +4,7 @@ import { BG_AUDIO_NOTICE_DISMISSED_STORAGE_KEY } from '../../shared/constants/st
 import { BrowserStorage } from './browser-storage';
 
 export const IOS_BACKGROUND_AUDIO_NOTICE =
-  'On iPhone and iPad, Safari pauses voice audio and mutes your microphone if you lock your screen or switch apps. Jtalk will reconnect automatically when you come back.';
+  'On iPhone and iPad, locking your screen pauses audio. It starts again when you come back.';
 
 function detectIosDevice(): boolean {
   if (typeof navigator === 'undefined') return false;

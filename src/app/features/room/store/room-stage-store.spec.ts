@@ -172,7 +172,7 @@ describe('RoomStageStore stage request state transitions', () => {
     expect(store.activeSelfInvite()).toBeNull();
     expect(store.currentUserStageRequest()).toEqual({ kind: 'onStage' });
     expect(store.latestInviteNotification()?.kind).toBe('settled');
-    expect(store.latestInviteNotification()?.message).toContain('raised hand was accepted');
+    expect(store.latestInviteNotification()?.message).toBe("Hand accepted — you're on stage.");
   });
 
   it('uses a neutral inviter label when room moderators exist because backend omits inviterId', () => {
@@ -183,7 +183,7 @@ describe('RoomStageStore stage request state transitions', () => {
       targetUserId: 'mod-1',
     });
 
-    expect(store.activeSelfInvite()?.inviterLabel).toBe('A room host or moderator');
+    expect(store.activeSelfInvite()?.inviterLabel).toBe('Host or moderator');
   });
 
   it('uses server pendingInviteDetails for inviteId, exact moderator inviter identity, and expiresAt', () => {

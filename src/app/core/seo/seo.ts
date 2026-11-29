@@ -20,7 +20,7 @@ import {
 } from './seo.utils';
 
 const DEFAULT_DESCRIPTION =
-  'Join live audio language practice rooms on Jtalk. Listen in, step up to the stage, and practise speaking with people worldwide.';
+  'Practice speaking languages in live audio rooms on Jtalk. Listen in or join on stage anytime.';
 const DEFAULT_ROBOTS = 'noindex, nofollow';
 const JSON_LD_SELECTOR = 'script[type="application/ld+json"][data-jtalk-seo="jsonld"]';
 

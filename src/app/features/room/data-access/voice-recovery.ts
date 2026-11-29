@@ -112,7 +112,7 @@ export class VoiceRecoveryService {
     if (!connected) {
       this.stateSignal.set({
         status: 'failed',
-        message: 'Could not start voice audio. Tap Reconnect to try again.',
+        message: "Couldn't start audio. Tap Reconnect to try again.",
       });
       return;
     }
@@ -253,7 +253,7 @@ export class VoiceRecoveryService {
     if (this.attempt >= AUDIO_RECOVERY_CONFIG.maxAttempts) {
       this.stateSignal.set({
         status: 'failed',
-        message: 'Voice connection dropped. Tap Reconnect to rejoin.',
+        message: 'Audio dropped. Tap Reconnect to rejoin.',
       });
       return;
     }
@@ -299,7 +299,7 @@ export class VoiceRecoveryService {
       if (this.activeRoomId !== roomId) return false;
 
       if (!connected) {
-        failureMessage = 'Could not reconnect voice audio.';
+        failureMessage = "Couldn't reconnect audio.";
         return false;
       }
 
@@ -309,7 +309,7 @@ export class VoiceRecoveryService {
       if (this.activeRoomId !== roomId) return false;
       failureMessage = errorMessage(
         err,
-        'Voice connection dropped. Tap Reconnect to rejoin.',
+        'Audio dropped. Tap Reconnect to rejoin.',
       );
       return false;
     } finally {

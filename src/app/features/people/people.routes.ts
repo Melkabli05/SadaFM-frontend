@@ -4,7 +4,7 @@ import { PeopleFacade } from './store/people.facade';
 import { PeopleStore } from './store/people.store';
 
 const PRIVATE_PEOPLE_SEO: RouteSeoData = {
-  description: 'Find speaking partners and connect with people inside your Jtalk account.',
+  description: 'Find language partners on Jtalk.',
   robots: 'noindex, nofollow',
   includeCanonical: false,
 };

@@ -1,15 +1,15 @@
-<h2 mat-dialog-title id="deleteModalTitle">Delete your Jtalk account?</h2>
+<h2 mat-dialog-title id="deleteModalTitle">Delete your account?</h2>
 <form (submit)="$event.preventDefault(); onConfirm()">
   <mat-dialog-content class="da-content">
-    <p class="da-lead">This action permanently removes your Jtalk data and cannot be undone:</p>
+    <p class="da-lead">This permanently deletes your Jtalk data and can't be undone:</p>
     <ul class="da-list">
-      <li>Your profile, display name, bio, and username</li>
-      <li>Your native and learning language list</li>
+      <li>Your profile, name, username, and bio</li>
+      <li>Your languages</li>
       <li>Your uploaded profile picture</li>
       <li>Your followers, following, and block list</li>
     </ul>
     <p class="da-note">
-      You will be signed out immediately.
+      You'll be signed out right away.
     </p>
     <div class="da-confirm">
       <mat-form-field class="full-width">
@@ -24,7 +24,7 @@
           [formField]="confirmField"
           cdkFocusInitial
         />
-        <mat-hint>Must match DELETE in all capital letters.</mat-hint>
+        <mat-hint>Must be all caps: DELETE.</mat-hint>
       </mat-form-field>
     </div>
   </mat-dialog-content>
@@ -37,7 +37,7 @@
       id="confirmDeleteProfile"
       [disabled]="!canDelete()"
     >
-      Delete your account
+      Delete account
     </button>
   </mat-dialog-actions>
 </form>

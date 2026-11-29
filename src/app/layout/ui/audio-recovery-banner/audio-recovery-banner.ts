@@ -37,8 +37,8 @@ export class AudioRecoveryBanner {
           icon: state.reason === 'mic-permission' ? 'mic_off' : 'volume_off',
           message:
             state.reason === 'mic-permission'
-              ? 'Microphone access was paused. Tap Resume audio to reconnect your mic.'
-              : 'Tap Resume audio to hear people in this room.',
+              ? 'Mic paused. Tap Resume audio to turn it back on.'
+              : 'Tap Resume audio to hear the room.',
           actionLabel: 'Resume audio',
           spinning: false,
         };
@@ -53,10 +53,10 @@ export class AudioRecoveryBanner {
                 : 'pause_circle',
           message:
             state.reason === 'network'
-              ? 'Network connection lost. Waiting to reconnect.'
+              ? 'Connection lost. Reconnecting…'
               : state.reason === 'device'
-                ? 'Audio device changed. Tap Resume audio if sound paused.'
-                : 'Audio was paused while away from Jtalk. Tap Resume audio to continue.',
+                ? 'Audio device switched. Tap Resume audio if sound stopped.'
+                : 'Audio paused while you were away.',
           actionLabel: state.reason === 'network' ? 'Reconnect' : 'Resume audio',
           spinning: false,
         };
@@ -64,7 +64,7 @@ export class AudioRecoveryBanner {
         return {
           tone: 'info',
           icon: 'sync',
-          message: `Reconnecting voice audio (attempt ${state.attempt} of ${AUDIO_RECOVERY_CONFIG.maxAttempts})…`,
+          message: `Reconnecting (${state.attempt}/${AUDIO_RECOVERY_CONFIG.maxAttempts})…`,
           actionLabel: null,
           spinning: true,
         };
@@ -72,7 +72,7 @@ export class AudioRecoveryBanner {
         return {
           tone: 'error',
           icon: 'error_outline',
-          message: state.message || 'Voice connection dropped. Tap Reconnect to rejoin.',
+          message: state.message || 'Audio dropped. Tap Reconnect.',
           actionLabel: 'Reconnect',
           spinning: false,
         };

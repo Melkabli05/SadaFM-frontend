@@ -607,7 +607,7 @@ describe('room session', () => {
     store.toggleSelfMic((res) => {
       micFeedback = res;
     });
-    expect(micFeedback).toEqual({ ok: false, message: 'The host muted your microphone.' });
+    expect(micFeedback).toEqual({ ok: false, message: 'The host muted your mic.' });
 
     listener.onRoomEvent({ type: 'SPEAKER_RECONNECTING', targetUserId: 'host' });
     expect(store.stage.speakers().find((s) => s.id === 'host')?.reconnecting).toBe(true);

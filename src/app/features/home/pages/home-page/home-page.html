@@ -58,18 +58,18 @@
   @if (!pwa.isOnline()) {
     <div class="offline-banner home-offline-banner" role="status" aria-live="polite">
       <mat-icon class="icon-18" aria-hidden="true">cloud_off</mat-icon>
-      <span>You're offline. Live voice rooms need an internet connection.</span>
+      <span>You're offline. Connect to join live rooms.</span>
     </div>
   }
 
   @if (sessionExpiry.sessionExpired()) {
     <div class="offline-banner home-offline-banner" role="alert">
       <mat-icon class="icon-18" aria-hidden="true">lock_clock</mat-icon>
-      <span>Your session expired. Please sign in again.</span>
+      <span>You were signed out. Sign in again.</span>
       <button
         matIconButton
         type="button"
-        aria-label="Dismiss session expired notice"
+        aria-label="Dismiss notice"
         (click)="sessionExpiry.clear()"
       >
         <mat-icon class="icon-18" aria-hidden="true">close</mat-icon>
@@ -86,7 +86,7 @@
     <section class="home-hero" aria-labelledby="homeHeroHeading">
       <p class="home-status home-anim-fade">
         <span class="home-eq" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span>Live audio</span>
+        <span>Live rooms</span>
         <span class="home-dot" aria-hidden="true">·</span>
         <span class="home-status-count">{{ liveSummary() }}</span>
       </p>
@@ -101,7 +101,7 @@
       </h1>
 
       <p class="home-lead home-anim-fade">
-        Drop into a room, listen first, and speak when you're ready.
+        Listen in first, and talk when you're ready.
       </p>
 
       <div class="home-actions home-anim-fade">
@@ -114,7 +114,7 @@
           (pointerleave)="onPrimaryMagnetLeave($event)"
           (click)="enterRooms()"
         >
-          <span>{{ isAuthCallback() ? 'Signing in…' : 'Enter live rooms' }}</span>
+          <span>{{ isAuthCallback() ? 'Signing in…' : 'Browse rooms' }}</span>
           <mat-icon class="home-primary-arrow" iconPositionEnd aria-hidden="true"
             >arrow_forward</mat-icon
           >
@@ -123,7 +123,7 @@
         @if (activeRoomId(); as roomId) {
           <a matButton="text" class="home-secondary-btn" [routerLink]="['/room', roomId]">
             <mat-icon aria-hidden="true">graphic_eq</mat-icon>
-            <span>Back to the room</span>
+            <span>Back to room</span>
           </a>
         } @else {
           <button
@@ -180,13 +180,13 @@
   <footer class="home-footer home-anim-fade">
     <div class="home-footer-inner">
       <div class="home-footer-left">
-        <span class="home-footer-note">Audio only · No camera</span>
+        <span class="home-footer-note">Voice only · No camera</span>
       </div>
 
       <button
         type="button"
         class="home-greeting-btn"
-        [attr.aria-label]="greeting.text + ' — cycle welcome greeting'"
+        [attr.aria-label]="greeting.text + ' — next greeting'"
         (click)="cycleGreeting()"
       >
         <span class="home-greeting-viewport">

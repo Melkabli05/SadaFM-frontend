@@ -24,8 +24,8 @@
           <p class="profile-loading-note">
             {{
               facade.meRetrying()
-                ? 'Waking up Jtalk server and loading your profile…'
-                : 'Loading your profile…'
+                ? 'Waking up the server…'
+                : 'Loading profile…'
             }}
           </p>
         </section>
@@ -43,7 +43,7 @@
             <div>
               <h2>Couldn't load your profile</h2>
               <p class="card-sub">
-                {{ facade.profileError() ?? 'Unable to reach Jtalk right now. Please try again.' }}
+                {{ facade.profileError() ?? "Can't reach Jtalk right now. Try again." }}
               </p>
             </div>
           </div>
@@ -70,7 +70,7 @@
             <div>
               <h2>Finish setting up your profile</h2>
               <p class="card-sub">
-                Choose your display name and languages so people know who they are practising with.
+                Pick a name and your languages so people know who they're talking with.
               </p>
             </div>
             <button matButton="outlined" type="button" (click)="facade.signOut()">
@@ -89,7 +89,7 @@
           (saved)="onOnboardingSaved($event)"
           (discarded)="facade.discardProfile()"
           (cropFileRequested)="onOnboardingCropRequested($event)"
-          (avatarPicked)="facade.notify('Picture ready to save.')"
+          (avatarPicked)="facade.notify('Photo ready to save.')"
           (uploadError)="facade.notify($event)"
           (serverErrorCleared)="clearOnboardingError($event)"
           (addLanguageRequested)="openOnboardingAddLanguage()"

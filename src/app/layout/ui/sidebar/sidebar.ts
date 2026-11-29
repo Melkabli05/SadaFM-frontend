@@ -35,7 +35,7 @@ export class Sidebar {
   readonly avatarUrl = input<string | null>(null);
   readonly inRoom = input(false);
   readonly activeView = input<AppView>('rooms');
-  readonly activeRoomTitle = input('Practice room');
+  readonly activeRoomTitle = input('Live room');
   readonly activeRoomLang = input('English');
   readonly activeRoomSeats = input(8);
   readonly activeRoomRole = input<'host' | 'speaker' | 'listener'>('listener');
@@ -61,7 +61,7 @@ export class Sidebar {
     }
   });
 
-  readonly toggleLabel = computed(() => (this.collapsed() ? 'Open sidebar' : 'Collapse sidebar'));
+  readonly toggleLabel = computed(() => (this.collapsed() ? 'Show sidebar' : 'Hide sidebar'));
 
   readonly themeIcon = computed(() => (this.colorScheme() === 'dark' ? 'light_mode' : 'dark_mode'));
 

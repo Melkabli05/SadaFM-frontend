@@ -268,7 +268,7 @@ export class LiveKitAudioEngine {
     } catch {
       if (connection === this.activeConnection()) {
         this.micOnState.set(false);
-        this.micErrorState.set('Microphone access was blocked or unavailable.');
+        this.micErrorState.set('Mic access blocked or unavailable.');
       }
       return false;
     }
@@ -314,8 +314,8 @@ export class LiveKitAudioEngine {
       this.micOnState.set(false);
       this.micErrorState.set(
         err instanceof Error && err.message
-          ? 'Microphone access was blocked or unavailable.'
-          : 'Could not enable microphone.',
+          ? 'Mic access blocked or unavailable.'
+          : "Couldn't turn on your mic.",
       );
       return false;
     }

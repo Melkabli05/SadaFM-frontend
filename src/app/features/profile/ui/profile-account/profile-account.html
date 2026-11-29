@@ -3,7 +3,7 @@
   <section class="pa-surface" aria-labelledby="appearance-h">
     <div class="pa-head">
       <h2 class="pa-title" id="appearance-h">Appearance</h2>
-      <p class="pa-sub">Match your device or choose a theme across Jtalk.</p>
+      <p class="pa-sub">Pick how Jtalk looks.</p>
     </div>
 
     <mat-button-toggle-group
@@ -48,9 +48,9 @@
         <span class="pa-setting-title" id="keepScreenOnLabel">Keep screen on in rooms</span>
         <span class="pa-setting-sub">
           @if (wakeLockSupported()) {
-            Prevents your screen from sleeping while you're in a live voice room.
+            Keeps your screen awake while you're in a room.
           } @else {
-            Not supported in this browser. Your device's screen timeout will still apply.
+            Not supported in this browser. Your screen will still time out as usual.
           }
         </span>
       </div>
@@ -69,14 +69,14 @@
         <button mat-list-item type="button" id="installAppBtn" (click)="installClicked.emit()">
           <mat-icon matListItemIcon aria-hidden="true">download</mat-icon>
           <span matListItemTitle>Install Jtalk app</span>
-          <span matListItemLine>Launch rooms directly from your home screen</span>
+          <span matListItemLine>Open rooms from your home screen</span>
         </button>
         <mat-divider />
       }
       <button mat-list-item type="button" id="accountHelpBtn" (click)="helpClicked.emit()">
         <mat-icon matListItemIcon aria-hidden="true">headset_mic</mat-icon>
         <span matListItemTitle>Audio &amp; help</span>
-        <span matListItemLine>Microphone selection and noise isolation tips</span>
+        <span matListItemLine>Mic and noise filter tips</span>
       </button>
       <mat-divider />
       <button mat-list-item type="button" id="signOutBtn" (click)="signOutClicked.emit()">
@@ -97,8 +97,7 @@
     <div class="pa-head">
       <h2 class="pa-title pa-danger-title" id="delete-h">Danger zone</h2>
       <p class="pa-sub">
-        Permanently removes your Jtalk profile, languages, uploaded photo, followers, following, and
-        block list. This can't be undone.
+        Permanently deletes your Jtalk profile, languages, photo, and connections. This can't be undone.
       </p>
     </div>
     <div class="pa-danger-actions">
@@ -111,7 +110,7 @@
         (click)="deleteClicked.emit()"
       >
         <mat-icon aria-hidden="true">delete_outline</mat-icon>
-        <span>{{ deleting() ? 'Deleting…' : 'Delete your account' }}</span>
+        <span>{{ deleting() ? 'Deleting…' : 'Delete account' }}</span>
       </button>
     </div>
   </section>

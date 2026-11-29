@@ -47,7 +47,7 @@ export class StartRoomDialog {
   readonly submitError = signal<string | null>(null);
 
   private readonly model = signal({
-    title: 'Practice room',
+    title: 'Chat & practice',
     topic: 'Just chatting',
     targetLanguage: this.data?.defaults?.targetLanguage ?? 'es',
     nativeLanguage: this.data?.defaults?.nativeLanguage ?? 'en',
@@ -57,10 +57,10 @@ export class StartRoomDialog {
   readonly roomForm = form(
     this.model,
     (schemaPath) => {
-      trimmedRequired(schemaPath.title, 'Room title is required.');
-      maxLength(schemaPath.title, 80, { message: 'Use 80 characters or fewer.' });
-      noBlankOnlyText(schemaPath.topic, 'Enter valid text or leave the topic blank.');
-      maxLength(schemaPath.topic, 255, { message: 'Use 255 characters or fewer.' });
+      trimmedRequired(schemaPath.title, 'Give the room a title.');
+      maxLength(schemaPath.title, 80, { message: 'Max 80 characters.' });
+      noBlankOnlyText(schemaPath.topic, 'Write a topic or leave it blank.');
+      maxLength(schemaPath.topic, 255, { message: 'Max 255 characters.' });
     },
     {
       submission: {

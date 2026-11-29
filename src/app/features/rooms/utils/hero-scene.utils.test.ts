@@ -34,10 +34,10 @@ describe('hero-scene.utils', () => {
     expect(getScenesForPeriod('evening').length).toBe(6);
     expect(getScenesForPeriod('night').length).toBe(6);
 
-    expect(HERO_PERIOD_SUBTITLES.morning).toBe('Start the day talking.');
-    expect(HERO_PERIOD_SUBTITLES.afternoon).toBe('Take a break. Talk a little.');
-    expect(HERO_PERIOD_SUBTITLES.evening).toBe('Wind down with a conversation.');
-    expect(HERO_PERIOD_SUBTITLES.night).toBe('Quiet hours. Small rooms, slow talk.');
+    expect(HERO_PERIOD_SUBTITLES.morning).toBe('Start the day with a chat.');
+    expect(HERO_PERIOD_SUBTITLES.afternoon).toBe('Take a quick break and talk.');
+    expect(HERO_PERIOD_SUBTITLES.evening).toBe('Wind down with an easy chat.');
+    expect(HERO_PERIOD_SUBTITLES.night).toBe('Quiet hours. Small rooms, chill talk.');
   });
 
   it('selects period-appropriate scenes and runs a deterministic 7-day cycle in season', () => {
@@ -52,7 +52,7 @@ describe('hero-scene.utils', () => {
     expect(morningIds).toContain('autumn-morning');
     expect(selectHeroScene(morningDate, 7).id).toBe(morningIds[0]);
     expect(selectHeroScene(morningDate, 0).greeting).toBe('Good morning');
-    expect(selectHeroScene(morningDate, 0).subtitle).toBe('Start the day talking.');
+    expect(selectHeroScene(morningDate, 0).subtitle).toBe('Start the day with a chat.');
 
     // Consecutive calendar days also walk all 7 scenes cleanly without repeats
     const sevenDaysMorning = Array.from(
@@ -66,12 +66,12 @@ describe('hero-scene.utils', () => {
     const a0 = selectHeroScene(afternoonDate, 0);
     expect(a0.period).toBe('afternoon');
     expect(a0.greeting).toBe('Good afternoon');
-    expect(a0.subtitle).toBe('Take a break. Talk a little.');
+    expect(a0.subtitle).toBe('Take a quick break and talk.');
 
     const e0 = selectHeroScene(eveningDate, 0);
     expect(e0.period).toBe('evening');
     expect(e0.greeting).toBe('Good evening');
-    expect(e0.subtitle).toBe('Wind down with a conversation.');
+    expect(e0.subtitle).toBe('Wind down with an easy chat.');
 
     const nightIds = Array.from({ length: 7 }, (_, i) => selectHeroScene(nightDate, i).id);
     expect(new Set(nightIds).size).toBe(7);
@@ -79,7 +79,7 @@ describe('hero-scene.utils', () => {
     expect(selectHeroScene(nightDate, 7).id).toBe(nightIds[0]);
     expect(selectHeroScene(nightDate, 0).period).toBe('night');
     expect(selectHeroScene(nightDate, 0).greeting).toBe('Good night');
-    expect(selectHeroScene(nightDate, 0).subtitle).toBe('Quiet hours. Small rooms, slow talk.');
+    expect(selectHeroScene(nightDate, 0).subtitle).toBe('Quiet hours. Small rooms, chill talk.');
   });
 
   it('includes 16 seasonal scenes (one per period per season) joining the 7-day cycle in season', () => {
@@ -132,10 +132,12 @@ describe('hero-scene.utils', () => {
     expect(formatHeroStatusPill(1, 'en', 'English')).toBe('1 room in English');
     expect(formatHeroStatusPill(0, 'ja', 'Japanese')).toBe('No rooms in Japanese');
 
-    expect(formatHeroSubtitle(morningScene, 4, 'all', 'All')).toBe('Start the day talking.');
-    expect(formatHeroSubtitle(morningScene, 0, 'all', 'All')).toBe('No rooms live now. Start one.');
+    expect(formatHeroSubtitle(morningScene, 4, 'all', 'All')).toBe('Start the day with a chat.');
+    expect(formatHeroSubtitle(morningScene, 0, 'all', 'All')).toBe(
+      'Nothing live right now — start one.',
+    );
     expect(formatHeroSubtitle(morningScene, 0, 'fr', 'French')).toBe(
-      'No rooms in French. Start one.',
+      'No French rooms right now — start one.',
     );
   });
 });

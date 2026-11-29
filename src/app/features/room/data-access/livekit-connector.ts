@@ -531,7 +531,7 @@ export async function defaultLiveKitConnector(
     })
     .on(RoomEvent.MediaDevicesError, (err) => {
       listener.onMediaDeviceError?.(
-        err instanceof Error && err.message ? err.message : 'Microphone access failed.',
+        err instanceof Error && err.message ? err.message : 'Mic access failed.',
       );
     })
     .on(RoomEvent.ParticipantPermissionsChanged, (_prev, participant) => {
@@ -572,7 +572,7 @@ export async function defaultLiveKitConnector(
       if (!closing) {
         const message =
           reason === DisconnectReason.ROOM_DELETED
-            ? 'This room has ended.'
+            ? 'Room ended.'
             : reason === DisconnectReason.PARTICIPANT_REMOVED
               ? 'You were removed from this room.'
               : undefined;
@@ -664,7 +664,7 @@ export async function defaultLiveKitConnector(
     },
     selectAudioInputDevice: async (deviceId: string) => {
       if (!(await room.switchActiveDevice('audioinput', deviceId))) {
-        throw new Error('Microphone switch failed.');
+        throw new Error('Mic switch failed.');
       }
       options.preferredInputDeviceId = deviceId;
     },
@@ -672,7 +672,7 @@ export async function defaultLiveKitConnector(
       const devices = await Room.getLocalDevices('audioinput', false);
       return devices.map((d, index) => ({
         deviceId: d.deviceId,
-        label: d.label.trim() || `Microphone ${index + 1}`,
+        label: d.label.trim() || `Mic ${index + 1}`,
       }));
     },
     startAudio: () => room.startAudio(),

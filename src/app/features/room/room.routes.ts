@@ -4,7 +4,7 @@ import type { RouteSeoData } from '../../core/seo/seo.models';
 import { LiveRoomStore } from './store/live-room-store';
 
 const PRIVATE_ROOM_SEO: RouteSeoData = {
-  description: 'Live audio room conversation on Jtalk.',
+  description: 'Live voice rooms on Jtalk.',
   robots: 'noindex, nofollow',
   includeCanonical: false,
 };

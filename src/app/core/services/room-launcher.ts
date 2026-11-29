@@ -65,7 +65,7 @@ export class RoomLauncher {
     }
 
     if (this.identity.needsOnboarding()) {
-      this.toast.show('Create your profile first to start a room.');
+      this.toast.show('Set up your profile first to start a room.');
       void this.router.navigate(['/profile']);
       return;
     }
@@ -108,7 +108,7 @@ export class RoomLauncher {
       },
       () => {
         if (!destroyRef?.destroyed) {
-          this.toast.show('Could not load the room form. Please try again.');
+          this.toast.show("Couldn't open the room form. Try again.");
         }
       },
     );
@@ -153,14 +153,14 @@ export class RoomLauncher {
       if (navigated && !destroyRef?.destroyed) {
         this.toast.show(
           reusedExisting
-            ? 'You already have a live room open — taking you back to it.'
+            ? 'You already have a room open — taking you there.'
             : 'Room open.',
         );
       }
       return null;
     } catch (err: unknown) {
       this.creatingRoom = false;
-      return errorMessage(err, 'Could not start the room.');
+      return errorMessage(err, "Couldn't start the room.");
     }
   }
 }

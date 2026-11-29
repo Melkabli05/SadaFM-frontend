@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Jtalk — Language Speaking Practice",
+  "name": "Jtalk — Language Speaking Practice Rooms",
   "short_name": "Jtalk",
-  "description": "Language speaking practice rooms, live audio stage, discussion thread, and learner profiles.",
+  "description": "Live audio rooms for language practice, stage talk, and chat.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

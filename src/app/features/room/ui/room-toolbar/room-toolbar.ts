@@ -56,28 +56,28 @@ export class RoomToolbar {
   readonly audioStatusLabel = computed(() => {
     switch (this.audioStatus()) {
       case 'connected':
-        return 'Audio connected';
+        return 'Audio on';
       case 'connecting':
-        return 'Connecting audio…';
+        return 'Connecting…';
       case 'reconnecting':
-        return 'Reconnecting audio…';
+        return 'Reconnecting…';
       case 'failed':
-        return 'Audio disconnected';
+        return 'Audio off';
       default:
-        return 'Audio idle';
+        return 'Audio ready';
     }
   });
 
   readonly noiseIsolationLabel = computed(() => {
     switch (this.noiseIsolationMode()) {
       case 'krisp-active':
-        return 'Noise isolation: On';
+        return 'Noise filter: On';
       case 'krisp-bypassed':
-        return 'Noise isolation: Off';
+        return 'Noise filter: Off';
       case 'webrtc-fallback':
-        return 'Noise reduction: Standard';
+        return 'Noise filter: Standard';
       default:
-        return 'Noise isolation unavailable';
+        return 'Noise filter unavailable';
     }
   });
 
@@ -95,10 +95,10 @@ export class RoomToolbar {
 
   acceptTooltip(req: ToolbarPendingRequest): string {
     if (this.isStageFull()) {
-      return 'Stage is full — remove a speaker to accept';
+      return 'Stage is full — move someone down first';
     }
     return this.hasPendingInvite(req)
-      ? 'Accept onto stage (settles pending invite)'
+      ? 'Accept onto stage (clears pending invite)'
       : 'Accept onto stage';
   }
 }

@@ -25,7 +25,7 @@ describe('DeleteAccountDialog', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('uploaded profile picture');
     expect(text).toContain('followers, following, and block list');
-    expect(text).toContain('Auth0');
+    expect(text).toContain('signed out right away');
 
     expect(fixture.componentInstance.canDelete()).toBe(false);
     fixture.componentInstance.onConfirm();

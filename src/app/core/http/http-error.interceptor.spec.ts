@@ -85,7 +85,7 @@ describe('httpErrorInterceptor', () => {
         statusText: 'Too Many Requests',
         headers: { 'Retry-After': '15' },
       });
-    await expect(result).rejects.toThrow('Try again in 15s');
+    await expect(result).rejects.toThrow('Too many tries. Wait 15s');
   });
 
   it('preserves backend RFC 9457 detail on 429 when Retry-After is absent', async () => {
@@ -107,8 +107,8 @@ describe('httpErrorInterceptor', () => {
   });
 
   it.each([
-    ['error', 'Unable to reach JTalk'],
-    ['timeout', 'The request timed out'],
+    ['error', "Can't reach Jtalk right now"],
+    ['timeout', 'Timed out. Try again.'],
   ])('normalizes a network %s', async (event, message) => {
     const result = lastValueFrom(TestBed.inject(HttpClient).get('/api/profile'));
     TestBed.inject(HttpTestingController).expectOne('/api/profile').error(new ProgressEvent(event));
@@ -124,31 +124,31 @@ describe('httpErrorInterceptor', () => {
       'urn:jtalk:user:problem:no-learning-language',
       422,
       'Add a language you are learning, or say which one to match with (learningLang)',
-      'Add a language you are learning on your profile to see matches.',
+      'Add a language you’re learning to see matches.',
     ],
     [
       'urn:jtalk:live-communication:problem:not-a-participant',
       409,
       'User 550e8400-e29b-41d4-a716-446655440000 is not in this room',
-      'That person is no longer in this room.',
+      'They left the room.',
     ],
     [
       'urn:jtalk:live-communication:problem:comment-not-found',
       404,
       "Comment 550e8400-e29b-41d4-a716-446655440000 is not in this room's chat",
-      'That message is no longer in this room.',
+      'Message not found.',
     ],
     [
       'urn:jtalk:live-communication:problem:media-server-unreachable',
       503,
       'LiveKit unreachable while trying to createRoom',
-      'Voice audio is temporarily unavailable. Please try again shortly.',
+      "Audio isn't available right now. Try again soon.",
     ],
     [
       'urn:jtalk:live-communication:problem:not-in-room',
       403,
       '550e8400-e29b-41d4-a716-446655440000 has not joined room room-1',
-      'You are not currently in this room. Rejoin to continue.',
+      'You left this room. Rejoin to continue.',
     ],
   ])('sanitizes technical or UUID-bearing detail for %s', async (type, status, detail, expected) => {
     const result = lastValueFrom(TestBed.inject(HttpClient).post('/api/action', {}));
@@ -182,7 +182,7 @@ describe('httpErrorInterceptor', () => {
         .error(new ProgressEvent('error'));
       await expect(result).rejects.toMatchObject({
         status: 0,
-        message: 'You appear to be offline. Check your connection and try again.',
+        message: "You're offline. Check your connection and try again.",
       });
     } finally {
       onlineSpy.mockRestore();
@@ -195,9 +195,9 @@ describe('httpErrorInterceptor', () => {
         new Error(
           "Missing Refresh Token (audience: 'https://api.jtalk.app', scope: 'openid profile email offline_access')",
         ),
-        'Could not load your profile.',
+        "Couldn't load your profile.",
       ),
-    ).toBe('Your session expired. Please sign in again.');
+    ).toBe('You were signed out. Sign in again.');
 
     expect(
       errorMessage(new Error('TypeError: Cannot read properties of undefined'), 'Could not save.'),

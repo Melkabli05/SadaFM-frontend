@@ -204,12 +204,12 @@ export class LiveRoomStore {
           this.recovery.syncConnectionResult(connected);
           if (connected && !snapshot) this.resyncRoomSnapshot(id);
           onDone?.(
-            connected ? { ok: true } : { ok: false, message: 'Could not reconnect audio stream.' },
+            connected ? { ok: true } : { ok: false, message: "Couldn't reconnect audio." },
           );
         });
       },
       error: (err: unknown) => {
-        onDone?.({ ok: false, message: errorMessage(err, 'Could not reconnect audio.') });
+        onDone?.({ ok: false, message: errorMessage(err, "Couldn't reconnect audio.") });
       },
     });
   }
@@ -246,7 +246,7 @@ export class LiveRoomStore {
       },
       error: (err: unknown) => {
         this.endingRoom = false;
-        onDone?.({ ok: false, message: errorMessage(err, 'Could not end the room.') });
+        onDone?.({ ok: false, message: errorMessage(err, "Couldn't end the room.") });
       },
     });
   }
@@ -264,7 +264,7 @@ export class LiveRoomStore {
         onDone?.({ ok: true });
       },
       error: (err: unknown) => {
-        onDone?.({ ok: false, message: errorMessage(err, 'Could not update room.') });
+        onDone?.({ ok: false, message: errorMessage(err, "Couldn't update the room.") });
       },
     });
   }
@@ -276,20 +276,20 @@ export class LiveRoomStore {
         this.audio.status() === 'connected' &&
         !this.audio.canPublish())
     ) {
-      onDone?.({ ok: false, message: 'The host muted your microphone.' });
+      onDone?.({ ok: false, message: 'The host muted your mic.' });
       return;
     }
     if (!this.audio.canPublish()) {
-      onDone?.({ ok: false, message: 'Join the stage to use your microphone.' });
+      onDone?.({ ok: false, message: 'Join the stage to use your mic.' });
       return;
     }
     if (this.audio.status() !== 'connected') {
-      onDone?.({ ok: false, message: 'Audio not ready. Please wait.' });
+      onDone?.({ ok: false, message: 'Audio is still connecting. Give it a second.' });
       return;
     }
     this.audio.toggleMic((ok) => {
       onDone?.(
-        ok ? { ok: true } : { ok: false, message: this.audio.micError() ?? 'Microphone error.' },
+        ok ? { ok: true } : { ok: false, message: this.audio.micError() ?? 'Mic error.' },
       );
     });
   }
@@ -352,7 +352,7 @@ export class LiveRoomStore {
             } else {
               this.connectionStateSignal.set({
                 status: 'error',
-                message: 'Connected to room, but voice audio could not start. Tap Retry audio.',
+                message: "You're in the room, but audio didn't start. Tap Retry audio.",
               });
             }
             onDone(true);
@@ -372,7 +372,7 @@ export class LiveRoomStore {
               status: missing ? 'ended' : 'error',
               message: errorMessage(
                 err,
-                missing ? 'This voice room no longer exists.' : 'Could not join this voice room.',
+                missing ? "This room doesn't exist anymore." : "Couldn't join this room.",
               ),
             });
           }
@@ -386,7 +386,7 @@ export class LiveRoomStore {
         if (!left.ok) {
           this.connectionStateSignal.set({
             status: 'error',
-            message: left.message ?? 'Could not leave the previous room.',
+            message: left.message ?? "Couldn't leave the previous room.",
           });
           onDone(false);
           return;
@@ -415,7 +415,7 @@ export class LiveRoomStore {
           onDone({
             ok: false,
             ...(code ? { code } : {}),
-            message: errorMessage(err, 'Could not leave the room.'),
+            message: errorMessage(err, "Couldn't leave the room."),
           });
         },
       });
@@ -437,7 +437,7 @@ export class LiveRoomStore {
             ok: false,
             message: errorMessage(
               err,
-              'Audio disconnected. The service could not confirm your departure.',
+              "Audio off — couldn't confirm you left.",
             ),
           }),
       });
@@ -519,7 +519,7 @@ export class LiveRoomStore {
           this.audio.disconnectSession();
           this.connectionStateSignal.set({
             status: 'ended',
-            message: 'This room closed because the host left.',
+            message: 'Room closed because the host left.',
           });
           return;
         }

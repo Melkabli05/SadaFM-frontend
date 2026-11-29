@@ -94,7 +94,7 @@ export class ProfileStore {
   readonly connectionsBusy: Signal<boolean> = this.connectionsRes.isLoading;
   readonly connectionsError: Signal<string | null> = computed((): string | null => {
     const err = this.connectionsRes.error();
-    return err ? errorMessage(err, 'Could not load accounts.') : null;
+    return err ? errorMessage(err, "Couldn't load accounts.") : null;
   });
 
   readonly connections: Signal<readonly UserSummaryResponse[]> = linkedSignal<

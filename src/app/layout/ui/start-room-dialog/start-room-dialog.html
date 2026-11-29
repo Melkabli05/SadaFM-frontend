@@ -32,8 +32,8 @@
 
       <div class="dialog-field-row">
         <mat-form-field class="full-width">
-          <mat-label>I want to practise</mat-label>
-          <mat-select [formField]="roomForm.targetLanguage" aria-label="I want to practise">
+          <mat-label>I want to practice</mat-label>
+          <mat-select [formField]="roomForm.targetLanguage" aria-label="I want to practice">
             @for (opt of languages; track opt.code) {
               <mat-option [value]="opt.code">
                 @if (opt.flagCountryCode; as cc) {
@@ -61,8 +61,8 @@
       </div>
 
       <mat-form-field class="full-width">
-        <mat-label>Stage seats, including you</mat-label>
-        <mat-select [formField]="roomForm.maxStageSeats" aria-label="Stage seats, including you">
+        <mat-label>Stage seats (including you)</mat-label>
+        <mat-select [formField]="roomForm.maxStageSeats" aria-label="Stage seats (including you)">
           @for (seat of seatOptions; track seat) {
             <mat-option [value]="seat">{{ seat }}</mat-option>
           }
@@ -84,7 +84,7 @@
       type="submit"
       [disabled]="roomForm().invalid() || roomForm().submitting()"
     >
-      {{ roomForm().submitting() ? 'Opening…' : 'Open the room' }}
+      {{ roomForm().submitting() ? 'Opening…' : 'Open room' }}
     </button>
   </mat-dialog-actions>
 </form>

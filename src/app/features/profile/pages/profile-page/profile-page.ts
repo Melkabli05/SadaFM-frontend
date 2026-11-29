@@ -176,11 +176,11 @@ export class ProfilePage {
       res.errorType === PROFILE_PROBLEM_TYPES.usernameTaken ||
       res.errorType === PROFILE_PROBLEM_TYPES.usernameChangeTooSoon
     ) {
-      this.onboardingErrors.set({ username: res.error ?? 'Username cannot be used.' });
+      this.onboardingErrors.set({ username: res.error ?? "Username can't be used." });
       return;
     }
     if (res.errorType === PROFILE_PROBLEM_TYPES.avatarInvalid) {
-      this.onboardingErrors.set({ avatar: res.error ?? 'Picture could not be uploaded.' });
+      this.onboardingErrors.set({ avatar: res.error ?? "Couldn't upload photo." });
     }
   }
 }

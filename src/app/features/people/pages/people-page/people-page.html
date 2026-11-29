@@ -2,8 +2,8 @@
   <mat-card class="people-panel-card" appearance="outlined" aria-labelledby="people-h">
     <div class="people-panel-head">
       <div>
-        <h1 id="people-h">Language partners</h1>
-        <p class="sub">Matched by the languages you speak and learn, or search by name.</p>
+        <h1 id="people-h">Find partners</h1>
+        <p class="sub">Matched by your languages, or search by name.</p>
       </div>
       <button
         matButton="text"
@@ -18,7 +18,7 @@
 
     <mat-form-field class="full-width people-search-field">
       <mat-icon matPrefix aria-hidden="true">search</mat-icon>
-      <mat-label>Search by name or handle</mat-label>
+      <mat-label>Search name or @handle</mat-label>
       <input
         matInput
         type="search"
@@ -26,7 +26,7 @@
         maxlength="50"
         [value]="facade.query()"
         (input)="facade.setQuery(searchField.value)"
-        placeholder="Type at least 2 characters"
+        placeholder="Type at least 2 letters"
       />
       @if (facade.query()) {
         <button
@@ -74,7 +74,7 @@
               [queryParams]="{ tab: 'edit' }"
             >
               <mat-icon aria-hidden="true">translate</mat-icon>
-              Add a learning language
+              Add a language you're learning
             </a>
           } @else {
             <button matButton="outlined" type="button" (click)="facade.refresh()">
@@ -110,8 +110,8 @@
             <p>
               {{
                 facade.searching()
-                  ? 'No users matched your search.'
-                  : 'No language partners found yet. Try searching by name.'
+                  ? 'No one matched your search.'
+                  : 'No matches yet. Try searching by name.'
               }}
             </p>
           </div>

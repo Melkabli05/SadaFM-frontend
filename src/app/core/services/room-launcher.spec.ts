@@ -219,7 +219,7 @@ describe('RoomLauncher', () => {
 
     expect(await submitPromise).toBeNull();
     expect(toastSpy.show).toHaveBeenCalledWith(
-      'You already have a live room open — taking you back to it.',
+      'You already have a room open — taking you there.',
     );
   });
 });

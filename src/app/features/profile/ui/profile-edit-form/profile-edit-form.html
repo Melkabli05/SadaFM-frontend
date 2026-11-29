@@ -6,17 +6,17 @@
       <h2 class="pe-title" id="edit-profile-h">
         {{ isOnboarding ? 'Create your profile' : 'Edit profile' }}
       </h2>
-      <p class="pe-subtitle">Name, languages, and picture shown in rooms.</p>
+      <p class="pe-subtitle">Your name, languages, and photo shown in rooms.</p>
     </header>
 
     <form class="pe-form" id="profileForm" (submit)="onSave($event)">
       <div class="pe-section">
-        <h3 class="pe-section-title">Picture</h3>
+        <h3 class="pe-section-title">Photo</h3>
         <div class="pe-avatar-row">
           <div
             class="pe-avatar-circle"
             role="img"
-            [attr.aria-label]="previewImageUrl() ? 'Current profile picture' : 'Profile initial preview'"
+            [attr.aria-label]="previewImageUrl() ? 'Current profile photo' : 'Profile initial preview'"
           >
             @if (previewImageUrl(); as currentImg) {
               <img
@@ -48,7 +48,7 @@
                 (click)="triggerAvatarUpload()"
               >
                 <mat-icon aria-hidden="true">photo_camera</mat-icon>
-                <span>{{ previewImageUrl() ? 'Change picture' : 'Upload picture' }}</span>
+                <span>{{ previewImageUrl() ? 'Change photo' : 'Upload photo' }}</span>
               </button>
               @if (pendingAvatarBlob()) {
                 <button
@@ -57,11 +57,11 @@
                   [disabled]="saving()"
                   (click)="clearPendingAvatar()"
                 >
-                  Undo pick
+                  Undo
                 </button>
               }
             </div>
-            <p class="pe-caption">JPEG or PNG, up to 5 MB. Crop before saving.</p>
+            <p class="pe-caption">JPEG or PNG, max 5 MB.</p>
             @if (serverErrors().avatar; as avatarErr) {
               <p class="pe-inline-error" role="alert">{{ avatarErr }}</p>
             }
@@ -109,14 +109,14 @@
             }
             <mat-hint>
               @if (usernameChecking()) {
-                Checking availability…
+                Checking…
               } @else if (usernameAvailability() === 'available') {
-                Username is available.
+                Available.
               } @else {
                 {{
                   isOnboarding
-                    ? 'Optional. Leave blank to generate one, or pick 3–30 letters, numbers, dots, or underscores.'
-                    : 'Lowercase letters, numbers, dots, or underscores. Can be changed once every 30 days.'
+                    ? 'Optional. Leave blank to auto-generate, or use 3–30 letters, numbers, . or _.'
+                    : 'Lowercase letters, numbers, dots, or underscores. Editable every 30 days.'
                 }}
               }
             </mat-hint>
@@ -133,8 +133,8 @@
             <p class="pe-caption">
               {{
                 isOnboarding
-                  ? 'Pick your primary native language and add any languages you are learning.'
-                  : 'Language changes save immediately.'
+                  ? 'Pick your native language and any languages you’re learning.'
+                  : 'Changes save right away.'
               }}
             </p>
           </div>
@@ -142,10 +142,10 @@
 
         @if (isOnboarding) {
           <mat-form-field class="full-width pe-onboarding-native">
-            <mat-label>Primary native language</mat-label>
+            <mat-label>Native language</mat-label>
             <mat-select
               [value]="model().nativeLanguage"
-              aria-label="Primary native language"
+              aria-label="Native language"
               (valueChange)="onOnboardingNativeChange($event)"
             >
               @for (lang of languages; track lang.code) {
@@ -213,7 +213,7 @@
               </mat-option>
             }
           </mat-autocomplete>
-          <mat-hint>Optional. Leave blank to clear your location.</mat-hint>
+          <mat-hint>Optional. Clear to remove.</mat-hint>
         </mat-form-field>
       </div>
 
@@ -230,7 +230,7 @@
             dir="auto"
             rows="4"
             [formField]="profileForm.bio"
-            placeholder="Share what you like to talk about in rooms…"
+            placeholder="Say a little about what you like to talk about…"
           ></textarea>
           @if (aboutLength() > 0) {
             <button
@@ -256,7 +256,7 @@
         [saving]="saving()"
         [canSave]="canSubmit()"
         [showDiscard]="!isOnboarding"
-        [statusLabel]="isOnboarding ? 'Ready to create your profile' : 'Unsaved changes'"
+        [statusLabel]="isOnboarding ? 'Ready to go' : 'Unsaved changes'"
         [saveLabel]="isOnboarding ? 'Create profile' : 'Save'"
         (discard)="onDiscard()"
         (save)="onSave()"

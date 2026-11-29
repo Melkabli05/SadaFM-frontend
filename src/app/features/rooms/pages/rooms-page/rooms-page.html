@@ -16,7 +16,7 @@
   <section aria-labelledby="live-h">
     <div class="section-head">
       <h2 id="live-h">Live rooms</h2>
-      <span class="sub">Pick a language. Cameras off is fine.</span>
+      <span class="sub">Pick a language. Audio only.</span>
       <button
         matButton="text"
         class="section-refresh-btn"
@@ -38,7 +38,7 @@
 
     <div class="cards mt-sp-l" [attr.aria-busy]="isLoading">
       @if (isLoading) {
-        <span class="sr-only" role="status">Loading live rooms…</span>
+        <span class="sr-only" role="status">Loading rooms…</span>
       }
       @if (isLoading && !facade.hasLoaded()) {
         @for (slot of [0, 1, 2]; track slot) {
@@ -87,7 +87,7 @@
         } @empty {
           @if (!facade.error() && !isLoading) {
             <div class="rooms-empty-hint" id="roomsEmptyHint">
-              <p>No matching rooms right now. Start one above or refresh to check again.</p>
+              <p>No rooms match right now. Start one above or check back soon.</p>
               @if (selectedFilter() !== 'all') {
                 <button matButton="outlined" type="button" (click)="onFilterChange('all')">
                   Show all languages

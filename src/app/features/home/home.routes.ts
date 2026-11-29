@@ -5,11 +5,11 @@ import { HomeStore } from './store/home.store';
 export const HOME_ROUTES: Routes = [
   {
     path: '',
-    title: 'Practise a language by talking',
+    title: 'Practice a language by talking',
     data: {
       seo: {
         description:
-          'Join live audio language practice rooms on Jtalk. Listen in, step up to the stage, and practise speaking with people worldwide.',
+          'Practice speaking languages in live audio rooms on Jtalk. Listen in or join on stage anytime.',
         robots: 'index, follow',
         includeCanonical: true,
         ogType: 'website',

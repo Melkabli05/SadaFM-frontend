@@ -1,4 +1,4 @@
-<h2 mat-dialog-title>Adjust profile photo</h2>
+<h2 mat-dialog-title>Crop photo</h2>
 <mat-dialog-content>
   @if (errorMessage(); as err) {
     <p class="crop-error" role="alert">{{ err }}</p>
@@ -19,7 +19,7 @@
           aria-label="Circular profile photo crop preview"
         ></canvas>
       </div>
-      <p class="crop-hint">Drag to position inside the circle.</p>
+      <p class="crop-hint">Drag to position.</p>
     </div>
 
     <div class="crop-zoom-row">

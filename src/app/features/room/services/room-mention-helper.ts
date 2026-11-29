@@ -456,10 +456,10 @@ export class RoomMentionHelper {
     if (includeRecentAuthors) {
       const recentAuthors = snapshot.recentAuthorIds ?? this.recentAuthorIdsState();
       for (const authorId of recentAuthors) {
-        addCandidate(authorId, 'Participant', 'Participant');
+        addCandidate(authorId, 'Member', 'Member');
       }
       for (const authorId of this.recentAuthorIdsState()) {
-        addCandidate(authorId, 'Participant', 'Participant');
+        addCandidate(authorId, 'Member', 'Member');
       }
     }
     if (myId && !seen.has(myId)) {

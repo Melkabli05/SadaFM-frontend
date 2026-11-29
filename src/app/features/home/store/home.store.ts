@@ -72,7 +72,7 @@ export class HomeStore {
   readonly liveSummary = computed(() => {
     if (!this.isAuthenticated()) return 'Drop-in voice rooms';
     const count = this.loadedRoomsStore()?.liveCount() ?? 0;
-    if (count <= 0) return 'Start the first room';
+    if (count <= 0) return 'Open a room';
     return count === 1 ? '1 open now' : `${count} open now`;
   });
 
@@ -88,7 +88,7 @@ export class HomeStore {
     if (!room) return '';
     const labelFor = this.loadedLanguageLabelFor();
     const langLabel = labelFor ? labelFor(room.targetLanguage) : room.targetLanguage;
-    return `${langLabel} · ${room.speakers.length} speaking · ${room.participantCount} participant${room.participantCount === 1 ? '' : 's'} · ${room.maxStageSeats} seats`;
+    return `${langLabel} · ${room.speakers.length} speaking · ${room.participantCount} here · ${room.maxStageSeats} seats`;
   });
 
   readonly activeCounterLabel = computed(() => {

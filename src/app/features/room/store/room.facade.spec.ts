@@ -324,7 +324,7 @@ describe('RoomFacade', () => {
     });
     TestBed.tick();
     expect(facade.listeners().find((l) => l.id === 'u-2')?.stageRequest.kind).toBe('none');
-    expect(toastSpy.show).toHaveBeenCalledWith('Kenji declined the stage invitation.');
+    expect(toastSpy.show).toHaveBeenCalledWith('Kenji declined the stage invite.');
 
     // Another invite expires via realtime event
     liveKitListener?.onRoomEvent({
@@ -343,7 +343,7 @@ describe('RoomFacade', () => {
     });
     TestBed.tick();
     expect(facade.listeners().find((l) => l.id === 'u-2')?.stageRequest.kind).toBe('none');
-    expect(toastSpy.show).toHaveBeenCalledWith('Stage invitation to Kenji expired.');
+    expect(toastSpy.show).toHaveBeenCalledWith('Stage invite to Kenji expired.');
     http.verify();
   });
 
@@ -399,7 +399,7 @@ describe('RoomFacade', () => {
       .expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/stage/invite/decline' })
       .flush(null);
     expect(facade.hasPendingStageInvite()).toBe(false);
-    expect(toastSpy.show).toHaveBeenCalledWith('Stage invitation declined.');
+    expect(toastSpy.show).toHaveBeenCalledWith('Stage invite declined.');
 
     // Invited again, then accept hits 409 stage-full race condition -> clears invite & shows error
     liveKitListener?.onRoomEvent({

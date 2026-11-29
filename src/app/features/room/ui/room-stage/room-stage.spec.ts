@@ -236,7 +236,7 @@ describe('RoomStage', () => {
     const menuButtons = Array.from(
       document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel button[mat-menu-item]'),
     );
-    expect(menuButtons.some((b) => b.textContent?.includes('Mute speaker (possible echo)'))).toBe(true);
+    expect(menuButtons.some((b) => b.textContent?.includes('Mute (possible echo)'))).toBe(true);
   });
 });
 

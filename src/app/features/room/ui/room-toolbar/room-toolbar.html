@@ -43,7 +43,7 @@
         class="room-header-icon-btn"
         id="audioSettingsBtn"
         type="button"
-        [attr.aria-label]="audioStatusLabel() + '. Audio & noise isolation settings'"
+        [attr.aria-label]="audioStatusLabel() + '. Audio settings'"
         [matTooltip]="audioStatusLabel()"
         [matMenuTriggerFor]="audioMenu"
         (click)="refreshAudioDevices.emit()"
@@ -73,7 +73,7 @@
         }
 
         @if (audioInputDevices().length > 0) {
-          <div class="mod-menu-section-label">Microphone</div>
+          <div class="mod-menu-section-label">Mic</div>
           @for (device of audioInputDevices(); track device.deviceId) {
             <button mat-menu-item type="button" (click)="selectAudioDevice.emit(device.deviceId)">
               <mat-icon>
@@ -91,7 +91,7 @@
         @if (canModerate()) {
           <div class="mod-menu-stage-full mod-menu-echo-tip" role="note">
             <mat-icon aria-hidden="true">hearing</mat-icon>
-            <span>Hearing echo? Watch whose ring lights up while only you talk, then mute them.</span>
+            <span>Hear an echo? Mute whoever's ring lights up when only you talk.</span>
           </div>
         }
       </mat-menu>
@@ -132,13 +132,13 @@
           @if (pendingRequests().length === 0) {
             <div class="mod-menu-empty">
               <mat-icon aria-hidden="true">front_hand</mat-icon>
-              <span>No raised hands right now.</span>
+              <span>No hands raised yet.</span>
             </div>
           } @else {
             @if (isStageFull()) {
               <div class="mod-menu-stage-full" role="status">
                 <mat-icon aria-hidden="true">info</mat-icon>
-                <span>Stage is full — remove a speaker to accept.</span>
+                <span>Stage is full — move someone down first.</span>
               </div>
             }
             <div class="mod-req-list" role="list" aria-label="Raised hands queue">
@@ -190,7 +190,7 @@
                       type="button"
                       class="mod-req-btn is-reject"
                       [disabled]="!canDeclineRequest(req)"
-                      matTooltip="Decline raised hand"
+                      matTooltip="Decline hand"
                       [attr.aria-label]="'Decline ' + req.name + '\'s raised hand'"
                       (click)="$event.stopPropagation(); dismissRequest.emit(req.id)"
                     >
@@ -222,7 +222,7 @@
           </button>
           <button mat-menu-item type="button" (click)="findPeople.emit()">
             <mat-icon>group</mat-icon>
-            <span>Browse language partners</span>
+            <span>Find people</span>
           </button>
         </mat-menu>
 
@@ -271,7 +271,7 @@
         </button>
         <button mat-menu-item type="button" (click)="findPeople.emit()">
           <mat-icon>group</mat-icon>
-          <span>Browse language partners</span>
+          <span>Find people</span>
         </button>
         @if (isHost()) {
           <button mat-menu-item type="button" (click)="openEditRoom.emit()">

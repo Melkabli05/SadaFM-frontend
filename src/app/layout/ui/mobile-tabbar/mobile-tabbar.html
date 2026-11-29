@@ -49,8 +49,8 @@
   matFab
   class="mobile-golive-fab"
   type="button"
-  [attr.aria-label]="inRoom() ? 'Back to the room' : 'Go live: start a room'"
-  [matTooltip]="inRoom() ? 'Back to the room' : 'Go live'"
+  [attr.aria-label]="inRoom() ? 'Back to room' : 'Start a room'"
+  [matTooltip]="inRoom() ? 'Back to room' : 'Start a room'"
   (click)="inRoom() ? backToRoom.emit() : startRoom.emit()"
 >
   <mat-icon aria-hidden="true">{{ inRoom() ? 'graphic_eq' : 'add' }}</mat-icon>

@@ -174,7 +174,7 @@ export class AppStore {
   resumeActiveRoomAudio(): void {
     this.roomStore.resumeAudioRecovery?.((ok) => {
       if (ok) {
-        this.toast.show('Voice audio resumed.');
+        this.toast.show('Audio is back on.');
       }
     });
   }
@@ -203,7 +203,7 @@ export class AppStore {
       }
       if (!destroyRef.destroyed) {
         this.toast.show(
-          res.ok ? 'Left the room.' : (res.message ?? 'Could not leave the room.'),
+          res.ok ? 'Left the room.' : (res.message ?? "Couldn't leave the room."),
         );
       }
     });
@@ -267,7 +267,7 @@ export class AppStore {
         this.roomStore.endRoom?.((res) => {
           if (!destroyRef.destroyed) {
             this.toast.show(
-              res.ok ? 'Room ended.' : (res.message ?? 'Could not end the room.'),
+              res.ok ? 'Room ended.' : (res.message ?? "Couldn't end the room."),
             );
           }
         });
@@ -276,7 +276,7 @@ export class AppStore {
       this.roomStore.leaveRoom?.((res) => {
         if (!destroyRef.destroyed) {
           this.toast.show(
-            res.ok ? 'Left the room.' : (res.message ?? 'Could not leave the room.'),
+            res.ok ? 'Left the room.' : (res.message ?? "Couldn't leave the room."),
           );
         }
       }, result.successorUserId);

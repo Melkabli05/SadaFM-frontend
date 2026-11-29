@@ -327,7 +327,7 @@ export class PwaService {
   private notifyUpdate(worker: ServiceWorker): void {
     this.waitingWorker = worker;
     this.updateAvailableState.set(true);
-    const ref = this.snackBar.open('A new version of Jtalk is ready.', 'Reload', {
+    const ref = this.snackBar.open('Jtalk has an update.', 'Reload', {
       duration: 0,
       horizontalPosition: 'center',
       verticalPosition: 'bottom',

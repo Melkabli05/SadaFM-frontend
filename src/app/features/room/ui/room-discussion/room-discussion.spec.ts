@@ -238,9 +238,9 @@ describe('RoomDiscussion', () => {
     ).map((btn) => btn.textContent?.trim() ?? '');
     expect(menuItems.some((label) => label.includes('View profile'))).toBe(false);
     expect(menuItems.some((label) => label.includes('Copy'))).toBe(false);
-    expect(menuItems.some((label) => label.includes('Pin to Stage'))).toBe(false);
-    expect(menuItems.some((label) => label.includes('Correct this message'))).toBe(false);
-    expect(menuItems.some((label) => label.includes('Reply in thread'))).toBe(true);
+    expect(menuItems.some((label) => label.includes('Pin to stage'))).toBe(false);
+    expect(menuItems.some((label) => label.includes('Correct'))).toBe(false);
+    expect(menuItems.some((label) => label.includes('Reply'))).toBe(true);
 
     // Non-host with chat disabled has no actions for a GIF message, so the overflow button hides
     fixture.componentRef.setInput('isHost', false);
@@ -287,7 +287,7 @@ describe('RoomDiscussion', () => {
     expect(fixture.componentInstance.canMuteAuthorInChat(modMsg)).toBe(false);
     expect(fixture.componentInstance.canMuteAuthorInChat(userMsg)).toBe(true);
     expect(fixture.componentInstance.mutedUsers().has('user-3')).toBe(true);
-    expect(fixture.componentInstance.composerPlaceholder()).toBe('You are muted in chat');
+    expect(fixture.componentInstance.composerPlaceholder()).toBe("You're muted in chat");
   });
 
   it('collapses replies by default, surfaces smart Reply-to-you indicators, and preserves scroll on expand/collapse', () => {
@@ -569,7 +569,7 @@ describe('RoomDiscussion', () => {
     expect(textarea.getAttribute('aria-expanded')).toBe('true');
     expect(textarea.getAttribute('aria-controls')).toBe('mentionAutocompleteList');
     expect(textarea.getAttribute('aria-activedescendant')).toBe('mention-opt-u-sofia');
-    expect(fixture.componentInstance.mentionAnnouncement()).toContain('2 participants available.');
+    expect(fixture.componentInstance.mentionAnnouncement()).toContain('2 people available.');
     expect(fixture.componentInstance.mentionAnnouncement()).toContain('Sofia Ruiz');
 
     fixture.componentInstance.onComposerKey(new KeyboardEvent('keydown', { key: 'ArrowDown' }));

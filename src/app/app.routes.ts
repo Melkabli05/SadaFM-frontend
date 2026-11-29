@@ -36,7 +36,7 @@ export const routes: Routes = [
     title: 'Page not found',
     data: {
       seo: {
-        description: 'The requested page could not be found on Jtalk.',
+        description: "That page isn't here.",
         robots: 'noindex, nofollow',
         includeCanonical: false,
       },

@@ -63,18 +63,18 @@ describe('EditRoomDialog', () => {
     const seats = await loader.getHarness(MatInputHarness.with({ selector: '#roomSeatsInput' }));
     const save = await loader.getHarness(MatButtonHarness.with({ text: 'Save' }));
     const field = await loader.getHarness(
-      MatFormFieldHarness.with({ floatingLabelText: 'Stage seats including the host' }),
+      MatFormFieldHarness.with({ floatingLabelText: 'Stage seats (including host)' }),
     );
 
     await seats.focus();
     await seats.setValue('2.5');
     await seats.blur();
     expect(await save.isDisabled()).toBe(true);
-    expect(await field.getTextErrors()).toContain('Enter a whole number of seats.');
+    expect(await field.getTextErrors()).toContain('Enter a whole number.');
 
     await seats.setValue('');
     expect(await save.isDisabled()).toBe(true);
-    expect(await field.getTextErrors()).toContain('Enter the number of stage seats.');
+    expect(await field.getTextErrors()).toContain('Enter stage seat count.');
     expect(close).not.toHaveBeenCalled();
   });
 

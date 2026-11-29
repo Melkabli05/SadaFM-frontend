@@ -140,9 +140,9 @@ export class RoomPage {
           width: '400px',
           maxWidth: 'calc(100vw - 24px)',
           data: {
-            title: 'Still there?',
-            message: 'You have been alone in this room. Tap Stay Live within 60 seconds to keep it open.',
-            confirmLabel: 'Stay Live',
+            title: 'Still around?',
+            message: "You're alone in here. Tap Stay live within 60 seconds to keep it open.",
+            confirmLabel: 'Stay live',
           },
         },
       );
@@ -191,7 +191,7 @@ export class RoomPage {
           ...this.facade.editRoomData(),
           submit: (patch) => {
             if (this.destroyRef.destroyed || this.id() !== roomId || !this.isCurrentRoom()) {
-              return Promise.resolve('You are no longer in this room.');
+              return Promise.resolve("You're not in this room anymore.");
             }
             return this.facade.saveRoomSettings(roomId, patch);
           },
@@ -289,7 +289,7 @@ export class RoomPage {
         {
           title: `Remove ${event.listener.name} from the room?`,
           message:
-            'They will be disconnected immediately and cannot rejoin this room.',
+            "They'll be removed right away and won't be able to rejoin.",
           confirmLabel: 'Remove',
           danger: true,
         },
@@ -302,12 +302,12 @@ export class RoomPage {
     }
     if (event.action === 'transfer-host') {
       const fullStageNote = this.facade.isStageFull()
-        ? ' Because the stage is full, they will stay in the audience until a seat opens or they move a speaker off stage.'
+        ? " Because the stage is full, they'll stay in the audience until a seat opens or they move someone off stage."
         : '';
       this.confirmHostAction(
         {
           title: `Make ${event.listener.name} the host?`,
-          message: `You will no longer control this room, and ${event.listener.name} will become the host.${fullStageNote}`,
+          message: `You'll hand over control of this room to ${event.listener.name}.${fullStageNote}`,
           confirmLabel: 'Transfer host',
         },
         () =>
@@ -328,7 +328,7 @@ export class RoomPage {
         {
           title: `Remove ${event.speaker.name} from the room?`,
           message:
-            'They will be disconnected immediately and cannot rejoin this room.',
+            "They'll be removed right away and won't be able to rejoin.",
           confirmLabel: 'Remove',
           danger: true,
         },
@@ -343,7 +343,7 @@ export class RoomPage {
       this.confirmHostAction(
         {
           title: `Make ${event.speaker.name} the host?`,
-          message: `You will remain on stage as a speaker, and ${event.speaker.name} will control this room.`,
+          message: `You'll stay on stage as a speaker while ${event.speaker.name} takes over as host.`,
           confirmLabel: 'Transfer host',
         },
         () =>
@@ -385,7 +385,7 @@ export class RoomPage {
     if (!invite) {
       if (this.activeInviteDialogRef) {
         this.closeStageInviteDialog('settled');
-        void this.liveAnnouncer.announce('Stage invitation closed.', 'polite');
+        void this.liveAnnouncer.announce('Stage invite closed.', 'polite');
       }
       return;
     }
@@ -435,7 +435,7 @@ export class RoomPage {
     if (!ref) return;
     this.activeInviteDialogRef = ref;
     this.activeInviteDialogId = inviteId;
-    void this.liveAnnouncer.announce(`${invite.inviterLabel} invited you to join the stage.`, 'polite');
+    void this.liveAnnouncer.announce(`${invite.inviterLabel} invited you on stage.`, 'polite');
 
     ref.afterClosed().subscribe((reason) => {
       if (this.activeInviteDialogRef === ref) {
@@ -490,7 +490,7 @@ export class RoomPage {
         this.closeStageInviteDialog('settled');
         return;
       }
-      this.inviteActionError.set(res.message ?? 'Could not join the stage. Try again.');
+      this.inviteActionError.set(res.message ?? "Couldn't join the stage. Try again.");
     });
   }
 
@@ -504,7 +504,7 @@ export class RoomPage {
         this.closeStageInviteDialog('declined');
         return;
       }
-      this.inviteActionError.set(res.message ?? 'Could not decline stage invitation.');
+      this.inviteActionError.set(res.message ?? "Couldn't decline the invite.");
     });
   }
 

@@ -14,14 +14,14 @@
     </span>
   </div>
   <div class="stage-invite-title-block">
-    <h2 id="stageInviteTitle" class="stage-invite-heading">You're invited to the stage</h2>
+    <h2 id="stageInviteTitle" class="stage-invite-heading">You're invited on stage</h2>
     <p class="stage-invite-inviter">{{ invite.inviterLabel }}</p>
   </div>
 </div>
 
 <mat-dialog-content class="stage-invite-dialog-content">
   <p id="stageInviteDesc" class="stage-invite-subtitle">
-    Join the speakers in {{ invite.roomTitle }}. You'll start muted and can unmute when ready.
+    Join the speakers in {{ invite.roomTitle }}. You'll start muted and can unmute anytime.
   </p>
 
   @if (countdownLabel(); as countdown) {
@@ -65,6 +65,6 @@
     (click)="accept()"
   >
     <mat-icon aria-hidden="true">mic</mat-icon>
-    {{ isAccepting() ? 'Joining stage…' : 'Accept' }}
+    {{ isAccepting() ? 'Joining…' : 'Accept' }}
   </button>
 </mat-dialog-actions>

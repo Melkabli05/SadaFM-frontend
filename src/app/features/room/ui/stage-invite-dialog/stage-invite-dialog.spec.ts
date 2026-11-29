@@ -54,7 +54,7 @@ describe('StageInviteDialog', () => {
     const el = fixture.nativeElement as HTMLElement;
 
     expect(el.querySelector('#stageInviteTitle')?.textContent?.trim()).toBe(
-      "You're invited to the stage",
+      "You're invited on stage",
     );
     expect(el.querySelector('.stage-invite-inviter')?.textContent?.trim()).toBe('Kenji');
     expect(el.querySelector('#stageInviteDesc')?.textContent).toContain('Evening Japanese Lounge');
@@ -83,7 +83,7 @@ describe('StageInviteDialog', () => {
     const declineBtn = el.querySelector('#declineStageInviteBtn') as HTMLButtonElement;
     expect(acceptBtn.disabled).toBe(true);
     expect(declineBtn.disabled).toBe(true);
-    expect(acceptBtn.textContent).toContain('Joining stage…');
+    expect(acceptBtn.textContent).toContain('Joining…');
 
     acceptBtn.click();
     declineBtn.click();
@@ -148,7 +148,7 @@ describe('StageInviteDialog', () => {
       vi.advanceTimersByTime(20_500);
       fixture.detectChanges();
       expect(el.querySelector('.stage-invite-countdown-text')?.textContent?.trim()).toBe(
-        'Invitation expiring…',
+        'Expiring…',
       );
       expect(fixture.componentInstance.countdownPercent()).toBe(0);
     } finally {

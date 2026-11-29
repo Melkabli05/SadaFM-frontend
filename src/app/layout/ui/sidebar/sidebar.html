@@ -84,7 +84,7 @@
 
 @if (showInRoomCard()) {
   <mat-card class="inroom-card" appearance="filled" aria-labelledby="inroom-h">
-    <h2 id="inroom-h">You are in a room</h2>
+    <h2 id="inroom-h">In a room</h2>
     <div class="inroom-live-row">
       <span class="inroom-live-pill">
         <span class="live-dot" aria-hidden="true"></span>
@@ -115,28 +115,28 @@
       matButton="tonal"
       class="btn-lg-pill inroom-back-btn"
       type="button"
-      matTooltip="Back to the room"
+      matTooltip="Back to room"
       matTooltipPosition="right"
       [matTooltipDisabled]="!collapsed()"
-      aria-label="Back to the room"
+      aria-label="Back to room"
       (click)="backToRoom.emit()"
     >
       <mat-icon class="inroom-back-icon" aria-hidden="true">graphic_eq</mat-icon>
-      <span class="inroom-back-label">Back to the room</span>
+      <span class="inroom-back-label">Back to room</span>
     </button>
   </mat-card>
 } @else if (!inRoom()) {
   <mat-card class="golive-card" appearance="filled" aria-labelledby="golive-h">
     <h2 id="golive-h">Go live</h2>
-    <p>Start a room. People join to practise.</p>
+    <p>Open a room and start talking.</p>
     <button
       matButton="tonal"
       class="btn-lg-pill golive-cta"
       type="button"
-      matTooltip="Go live"
+      matTooltip="Start a room"
       matTooltipPosition="right"
       [matTooltipDisabled]="!collapsed()"
-      aria-label="Go live: start a room"
+      aria-label="Start a room"
       (click)="startRoom.emit()"
     >
       <mat-icon aria-hidden="true">add</mat-icon>

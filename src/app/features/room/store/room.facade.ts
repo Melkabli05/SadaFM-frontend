@@ -246,9 +246,9 @@ export class RoomFacade {
       if (hostMuted !== lastObservedHostMuted) {
         lastObservedHostMuted = hostMuted;
         if (hostMuted) {
-          untracked(() => this.toast.show('Your microphone was muted by a host.'));
+          untracked(() => this.toast.show('The host muted your mic.'));
         } else if (onStage) {
-          untracked(() => this.toast.show('Your microphone was unmuted by a host.'));
+          untracked(() => this.toast.show('The host unmuted your mic.'));
         }
       }
     });
@@ -316,13 +316,13 @@ export class RoomFacade {
 
   copyRoomLink(): void {
     if (typeof navigator === 'undefined' || !navigator.clipboard || typeof window === 'undefined') {
-      this.toast.show('Copy the room URL from your address bar.');
+      this.toast.show('Copy the link from your address bar.');
       return;
     }
     this.writeClipboardText(
       window.location.href,
       () => this.toast.show('Room link copied.'),
-      () => this.toast.show('Could not copy room link.'),
+      () => this.toast.show("Couldn't copy room link."),
     );
   }
 
@@ -330,11 +330,11 @@ export class RoomFacade {
     this.roomStore.audio.toggleNoise((mode) => {
       if (this.destroyRef.destroyed) return;
       if (mode === 'krisp-active') {
-        this.toast.show('Noise isolation enabled.');
+        this.toast.show('Noise filter on.');
       } else if (mode === 'krisp-bypassed') {
-        this.toast.show('Noise isolation paused.');
+        this.toast.show('Noise filter off.');
       } else {
-        this.toast.show('Using standard noise reduction.');
+        this.toast.show('Using standard noise filter.');
       }
     });
   }
@@ -342,7 +342,7 @@ export class RoomFacade {
   selectAudioDevice(deviceId: string): void {
     this.roomStore.audio.selectInputDevice(deviceId, (ok) => {
       if (!this.destroyRef.destroyed) {
-        this.toast.show(ok ? 'Microphone switched.' : 'Could not switch microphone.');
+        this.toast.show(ok ? 'Mic switched.' : "Couldn't switch mic.");
       }
     });
   }
@@ -376,7 +376,7 @@ export class RoomFacade {
           resolve(null);
           return;
         }
-        resolve(res.message ?? 'Could not update room.');
+        resolve(res.message ?? "Couldn't update room.");
       });
     });
   }
@@ -424,8 +424,8 @@ export class RoomFacade {
             err instanceof HttpErrorResponse && (err.status === 404 || err.status === 410);
           this.toast.show(
             isUnavailable
-              ? 'This profile is no longer available.'
-              : errorMessage(err, 'Could not load this profile.'),
+              ? "This profile isn't available anymore."
+              : errorMessage(err, "Couldn't load this profile."),
           );
         }
       },
@@ -446,7 +446,7 @@ export class RoomFacade {
       return true;
     } catch (err: unknown) {
       if (!this.destroyRef.destroyed) {
-        this.toast.show(errorMessage(err, 'Could not update follow status.'));
+        this.toast.show(errorMessage(err, "Couldn't update follow."));
       }
       return false;
     }
@@ -491,7 +491,7 @@ export class RoomFacade {
       case 'audience':
         this.stageStore.runRoomCommand(
           (id) => this.voiceRoomApi.demoteSpeaker(id, speaker.id),
-          'Could not move speaker to audience.',
+          "Couldn't move speaker to audience.",
           undefined,
           (res) => this.handleFeedback(roomId, res, `${speaker.name} moved to audience.`),
         );
@@ -499,7 +499,7 @@ export class RoomFacade {
       case 'remove':
         this.stageStore.runRoomCommand(
           (id) => this.voiceRoomApi.kickParticipant(id, speaker.id),
-          'Could not remove participant.',
+          "Couldn't remove them from the room.",
           undefined,
           (res) => this.handleFeedback(roomId, res, `${speaker.name} removed from the room.`),
         );
@@ -507,7 +507,7 @@ export class RoomFacade {
       case 'transfer-host':
         this.stageStore.runRoomCommand(
           (id) => this.voiceRoomApi.transferHost(id, speaker.id),
-          'Could not transfer host role.',
+          "Couldn't transfer host.",
           undefined,
           (res) => this.handleFeedback(roomId, res, `Host role transferred to ${speaker.name}.`),
         );
@@ -539,7 +539,7 @@ export class RoomFacade {
         return;
       case 'cancel-invite':
         this.stageStore.cancelStageInvite(listener.id, (res) =>
-          this.handleFeedback(roomId, res, `Cancelled invitation for ${listener.name}.`),
+          this.handleFeedback(roomId, res, `Canceled invite for ${listener.name}.`),
         );
         return;
       case 'dismiss-hand':
@@ -551,7 +551,7 @@ export class RoomFacade {
       case 'transfer-host':
         this.stageStore.runRoomCommand(
           (id) => this.voiceRoomApi.transferHost(id, listener.id),
-          'Could not transfer host role.',
+          "Couldn't transfer host.",
           undefined,
           (res) => this.handleFeedback(roomId, res, `Host role transferred to ${listener.name}.`),
         );
@@ -559,7 +559,7 @@ export class RoomFacade {
       case 'remove':
         this.stageStore.runRoomCommand(
           (id) => this.voiceRoomApi.kickParticipant(id, listener.id),
-          'Could not remove participant.',
+          "Couldn't remove them from the room.",
           undefined,
           (res) => this.handleFeedback(roomId, res, `${listener.name} removed from room.`),
         );
@@ -572,7 +572,7 @@ export class RoomFacade {
   toggleMute(roomId: string): void {
     this.roomStore.toggleSelfMic((res) => {
       if (res.ok && !this.muted()) {
-        this.handleFeedback(roomId, res, 'Microphone enabled.');
+        this.handleFeedback(roomId, res, 'Mic on.');
       } else {
         this.handleFeedback(roomId, res);
       }
@@ -604,14 +604,14 @@ export class RoomFacade {
   cancelStageInvite(roomId: string, targetId: string): void {
     const name = this.stageStore.resolveDisplayName(targetId, 'Listener');
     this.stageStore.cancelStageInvite(targetId, (res) =>
-      this.handleFeedback(roomId, res, `Cancelled invitation for ${name}.`),
+      this.handleFeedback(roomId, res, `Canceled invite for ${name}.`),
     );
   }
 
   dismissHandRaise(roomId: string, targetId: string, name?: string): void {
     const label = name ?? this.stageStore.resolveDisplayName(targetId, 'Listener');
     this.stageStore.dismissHandRaise(targetId, (res) =>
-      this.handleFeedback(roomId, res, `Declined ${label}'s raised hand.`),
+      this.handleFeedback(roomId, res, `Declined ${label}'s hand.`),
     );
   }
 
@@ -629,7 +629,7 @@ export class RoomFacade {
   sendStageReaction(roomId: string, reaction: BackendReaction): void {
     this.stageStore.runRoomCommand(
       (id) => this.voiceRoomApi.sendReaction(id, reaction),
-      'Could not send reaction.',
+      "Couldn't send reaction.",
       undefined,
       (res) => this.handleFeedback(roomId, res),
     );
@@ -726,13 +726,13 @@ export class RoomFacade {
       case 'copy': {
         if (message.gifUrl || !message.text) return;
         if (typeof navigator === 'undefined' || !navigator.clipboard) {
-          this.toast.show('Could not copy this comment.');
+          this.toast.show("Couldn't copy message.");
           return;
         }
         this.writeClipboardText(
           message.text,
           () => this.toast.show('Copied.'),
-          () => this.toast.show('Could not copy this comment.'),
+          () => this.toast.show("Couldn't copy message."),
         );
         return;
       }
@@ -799,7 +799,7 @@ export class RoomFacade {
       if (!res.ok && res.code === 'SUCCESSOR_NOT_IN_ROOM') {
         this.leavingRoomState.set(false);
         this.chooseSuccessorOpenState.set(true);
-        this.notify('That participant is no longer in the room. Please choose someone else.');
+        this.notify("They aren't in the room anymore. Pick someone else.");
         return;
       }
       this.handleFeedback(roomId, res, 'Left the room.');
@@ -821,7 +821,7 @@ export class RoomFacade {
       }
       return true;
     }
-    this.toast.show(res.message ?? 'Action could not be completed.');
+    this.toast.show(res.message ?? "That didn't work. Try again.");
     return false;
   }
 
@@ -834,7 +834,7 @@ export class RoomFacade {
 
   declineStageInvite(roomId: string, onDone?: (res: ActionFeedback) => void): void {
     this.stageStore.declineStageInvite((res) => {
-      this.handleFeedback(roomId, res, 'Stage invitation declined.');
+      this.handleFeedback(roomId, res, 'Stage invite declined.');
       onDone?.(res);
     });
   }

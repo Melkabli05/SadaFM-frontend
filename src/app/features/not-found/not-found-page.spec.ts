@@ -21,10 +21,10 @@ describe('NotFoundPage', () => {
     expect(el.querySelectorAll('footer').length).toBe(1);
     expect(el.querySelectorAll('h1').length).toBe(1);
     expect(el.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      "We couldn't find that page.",
+      'Page not found.',
     );
 
     const homeLink = el.querySelector('main a[href="/"]') as HTMLAnchorElement | null;
-    expect(homeLink?.textContent).toContain('Back to Jtalk home');
+    expect(homeLink?.textContent).toContain('Go home');
   });
 });

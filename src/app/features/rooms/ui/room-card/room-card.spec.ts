@@ -38,7 +38,7 @@ describe('RoomCard', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Coffee in Paris');
-    expect(fixture.nativeElement.textContent).toContain('2 speaking · 6 participants · 8 seats');
+    expect(fixture.nativeElement.textContent).toContain('2 speaking · 6 here · 8 seats');
     expect(fixture.componentInstance.hostAvatar()?.displayName).toBe('Camille');
     expect(fixture.componentInstance.avatars().map((a) => a.displayName)).toEqual(['Nadia']);
     expect(fixture.nativeElement.querySelector('img[alt="Nadia"]')).toBeTruthy();

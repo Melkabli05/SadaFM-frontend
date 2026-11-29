@@ -129,7 +129,7 @@ export class AvatarCropDialog {
       }
 
       if (!bestBlob) {
-        this.errorMessage.set('Could not export the cropped picture.');
+        this.errorMessage.set("Couldn't save the cropped photo.");
         return;
       }
 
@@ -148,14 +148,14 @@ export class AvatarCropDialog {
       const height = img.naturalHeight;
       if (Math.min(width, height) < PROFILE_AVATAR_MIN_PX) {
         this.errorMessage.set(
-          `The picture must be at least ${PROFILE_AVATAR_MIN_PX} pixels on each side.`,
+          `Photo must be at least ${PROFILE_AVATAR_MIN_PX}×${PROFILE_AVATAR_MIN_PX} px.`,
         );
         this.loading.set(false);
         return;
       }
       if (Math.max(width, height) > PROFILE_AVATAR_MAX_DECODE_PX) {
         this.errorMessage.set(
-          `The picture must be at most ${PROFILE_AVATAR_MAX_DECODE_PX} pixels on each side.`,
+          `Photo can't be larger than ${PROFILE_AVATAR_MAX_DECODE_PX}×${PROFILE_AVATAR_MAX_DECODE_PX} px.`,
         );
         this.loading.set(false);
         return;
@@ -167,7 +167,7 @@ export class AvatarCropDialog {
       queueMicrotask(() => this.redraw());
     };
     img.onerror = () => {
-      this.errorMessage.set('That file could not be read as a JPEG or PNG picture.');
+      this.errorMessage.set("Couldn't open that as a JPEG or PNG.");
       this.loading.set(false);
     };
     img.src = this.sourceUrl;
@@ -216,7 +216,7 @@ export class AvatarCropDialog {
     exportCanvas.height = sidePx;
     const ctx = exportCanvas.getContext('2d');
     if (!ctx) {
-      this.errorMessage.set('Could not prepare image preview.');
+      this.errorMessage.set("Couldn't prepare preview.");
       return null;
     }
     this.drawToContext(ctx, sidePx);

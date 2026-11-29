@@ -214,7 +214,7 @@ export class RoomStageStore {
       inviterChipClass = avatarChipClassFor(inviterId);
     } else {
       const onlyHostCanInvite = this.moderatorIdsState().size === 0 && Boolean(hostId);
-      inviterLabel = onlyHostCanInvite ? this.hostName() : 'A room host or moderator';
+      inviterLabel = onlyHostCanInvite ? this.hostName() : 'Host or moderator';
       inviterAvatarUrl = onlyHostCanInvite && hostId ? this.resolveAvatarUrl(hostId) : null;
       inviterChipClass = hostId ? avatarChipClassFor(hostId) : 'avatar-chip-blue';
     }
@@ -636,7 +636,7 @@ export class RoomStageStore {
           onDone?.({ ok: true });
         },
         error: (err: unknown) => {
-          onDone?.({ ok: false, message: errorMessage(err, 'Could not load more listeners.') });
+          onDone?.({ ok: false, message: errorMessage(err, "Couldn't load more listeners.") });
         },
       });
   }
@@ -704,7 +704,7 @@ export class RoomStageStore {
             onDone?.({
               ok: false,
               code: problem,
-              message: 'Stage is full. Move a speaker to the audience to free a seat.',
+              message: 'Stage is full — move a speaker down first.',
             });
             return;
           }
@@ -714,7 +714,7 @@ export class RoomStageStore {
             onDone?.({ ok: true, code: problem });
             return;
           }
-          onDone?.({ ok: false, message: errorMessage(err, 'Could not join the stage.') });
+          onDone?.({ ok: false, message: errorMessage(err, "Couldn't join the stage.") });
         },
       });
   }
@@ -725,7 +725,7 @@ export class RoomStageStore {
     this.leavingStageState.set(true);
     this.runRoomCommand(
       (id) => this.voiceRoomApi.leaveStageSeat(id),
-      'Could not leave stage.',
+      "Couldn't leave stage.",
       () => {
         if (generation === this.sessionGeneration) {
           void this.audio.setMicrophone(false);
@@ -746,7 +746,7 @@ export class RoomStageStore {
     this.togglingHandState.set(true);
     this.runRoomCommand(
       (id) => (wasRaised ? this.voiceRoomApi.lowerHand(id) : this.voiceRoomApi.raiseHand(id)),
-      'Could not update hand state.',
+      "Couldn't update your hand.",
       () => {
         if (generation !== this.sessionGeneration || !myId) return;
         this.stageState.update((curr) => {
@@ -808,7 +808,7 @@ export class RoomStageStore {
           }
           onDone?.({
             ok: false,
-            message: errorMessage(err, 'Could not decline raised hand.'),
+            message: errorMessage(err, "Couldn't decline raised hand."),
           });
         },
       });
@@ -830,7 +830,7 @@ export class RoomStageStore {
       onDone?.({
         ok: false,
         code: 'stage-full',
-        message: 'Stage is full — remove a speaker to accept.',
+        message: 'Stage is full — move someone down first.',
       });
       return;
     }
@@ -869,23 +869,23 @@ export class RoomStageStore {
               onDone?.({
                 ok: false,
                 code,
-                message: 'This listener is no longer in the room.',
+                message: "They aren't in the room anymore.",
               });
               return;
             }
             if (code === 'stage-full') {
               this.replacePendingInviteIds([]);
-              const message = errorMessage(err, 'Stage is full — remove a speaker to accept.');
+              const message = errorMessage(err, 'Stage is full — move someone down first.');
               this.setUserError(targetUserId, { code, message });
               onDone?.({ ok: false, code, message });
               return;
             }
-            const message = errorMessage(err, 'Could not accept raised hand.');
+            const message = errorMessage(err, "Couldn't accept raised hand.");
             this.setUserError(targetUserId, { code, message });
             onDone?.({ ok: false, code, message });
             return;
           }
-          onDone?.({ ok: false, message: errorMessage(err, 'Could not accept raised hand.') });
+          onDone?.({ ok: false, message: errorMessage(err, "Couldn't accept raised hand.") });
         },
       });
   }
@@ -907,7 +907,7 @@ export class RoomStageStore {
       onDone?.({
         ok: false,
         code: 'invite-already-pending',
-        message: 'A stage invitation is already pending.',
+        message: 'Stage invite already sent.',
       });
       return;
     }
@@ -949,11 +949,11 @@ export class RoomStageStore {
             } else if (code === 'stage-full') {
               this.replacePendingInviteIds([]);
             }
-            const message = errorMessage(err, 'Could not send stage invitation.');
+            const message = errorMessage(err, "Couldn't send stage invite.");
             onDone?.({ ok: false, code, message });
             return;
           }
-          onDone?.({ ok: false, message: errorMessage(err, 'Could not send stage invitation.') });
+          onDone?.({ ok: false, message: errorMessage(err, "Couldn't send stage invite.") });
         },
       });
   }
@@ -998,13 +998,13 @@ export class RoomStageStore {
             onDone?.({
               ok: false,
               code,
-              message: errorMessage(err, 'Could not cancel stage invitation.'),
+              message: errorMessage(err, "Couldn't cancel stage invite."),
             });
             return;
           }
           onDone?.({
             ok: false,
-            message: errorMessage(err, 'Could not cancel stage invitation.'),
+            message: errorMessage(err, "Couldn't cancel stage invite."),
           });
         },
       });
@@ -1089,7 +1089,7 @@ export class RoomStageStore {
             if (code === 'invite-not-found' || code === 'stage-full') {
               this.updatePendingInviteId(myId, false);
             }
-            const message = errorMessage(err, 'Could not accept stage invitation.');
+            const message = errorMessage(err, "Couldn't accept stage invite.");
             if (code === 'unknown') {
               this.setUserError(myId, { code, message });
             }
@@ -1098,7 +1098,7 @@ export class RoomStageStore {
           }
           onDone?.({
             ok: false,
-            message: errorMessage(err, 'Could not accept stage invitation.'),
+            message: errorMessage(err, "Couldn't accept stage invite."),
           });
         },
       });
@@ -1149,13 +1149,13 @@ export class RoomStageStore {
             onDone?.({
               ok: false,
               code,
-              message: errorMessage(err, 'Could not decline stage invitation.'),
+              message: errorMessage(err, "Couldn't decline stage invite."),
             });
             return;
           }
           onDone?.({
             ok: false,
-            message: errorMessage(err, 'Could not decline stage invitation.'),
+            message: errorMessage(err, "Couldn't decline stage invite."),
           });
         },
       });
@@ -1172,7 +1172,7 @@ export class RoomStageStore {
         muted
           ? this.voiceRoomApi.muteSpeaker(id, targetUserId)
           : this.voiceRoomApi.unmuteSpeaker(id, targetUserId),
-      muted ? 'Could not mute speaker.' : 'Could not unmute speaker.',
+      muted ? "Couldn't mute speaker." : "Couldn't unmute speaker.",
       () => {
         if (generation !== this.sessionGeneration) return;
         this.updateHostMutedId(targetUserId, muted);
@@ -1208,7 +1208,7 @@ export class RoomStageStore {
         }
         if (this.canModerate() && targetId && targetId !== myId) {
           const name = this.resolveDisplayName(targetId, 'Listener');
-          this.pushInviteNotification('declined', `${name} declined the stage invitation.`);
+          this.pushInviteNotification('declined', `${name} declined the stage invite.`);
         }
         return;
       }
@@ -1227,8 +1227,8 @@ export class RoomStageStore {
           this.pushInviteNotification(
             'cancelled',
             this.isStageFull()
-              ? 'Stage invitation cancelled because the stage is full.'
-              : 'Your stage invitation was cancelled.',
+              ? 'Stage invite canceled — stage is full.'
+              : 'Your stage invite was canceled.',
           );
         }
         return;
@@ -1245,10 +1245,10 @@ export class RoomStageStore {
           this.updatePendingInviteId(targetId, false);
         }
         if (wasMyInvitePending) {
-          this.pushInviteNotification('expired', 'Your stage invitation expired.');
+          this.pushInviteNotification('expired', 'Your stage invite expired.');
         } else if (this.canModerate() && targetId && targetId !== myId) {
           const name = this.resolveDisplayName(targetId, 'Listener');
-          this.pushInviteNotification('expired', `Stage invitation to ${name} expired.`);
+          this.pushInviteNotification('expired', `Stage invite to ${name} expired.`);
         }
         return;
       }
@@ -1552,8 +1552,8 @@ export class RoomStageStore {
       this.pushInviteNotification(
         'settled',
         wasMyHandRaised
-          ? 'Your raised hand was accepted — you are now on stage.'
-          : 'You are now on stage.',
+          ? "Hand accepted — you're on stage."
+          : "You're on stage now.",
       );
     }
     if (nextStage.moderators) {
@@ -2003,8 +2003,8 @@ export class RoomStageStore {
         this.pushInviteNotification(
           'settled',
           wasHandRaised
-            ? 'Your raised hand was accepted — you are now on stage.'
-            : 'You are now on stage.',
+            ? "Hand accepted — you're on stage."
+            : "You're on stage now.",
         );
       }
     } else if (participant.position === 'AUDIENCE' || participant.position === 'QUEUED') {

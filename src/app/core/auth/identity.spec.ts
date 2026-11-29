@@ -245,7 +245,7 @@ describe('IdentityStore profile edits', () => {
     const results: { ok: boolean; error?: string }[] = [];
     identity.deleteAccount((r) => results.push(r));
     identity.deleteAccount((r) => results.push(r));
-    expect(results).toEqual([{ ok: false, error: 'Account deletion is already in progress.' }]);
+    expect(results).toEqual([{ ok: false, error: 'Already deleting your account.' }]);
 
     const req = http.expectOne({ method: 'DELETE', url: '/api/v1/users/me' });
     req.flush(null, { status: 204, statusText: 'No Content' });

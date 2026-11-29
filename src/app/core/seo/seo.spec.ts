@@ -79,11 +79,11 @@ describe('SeoService', () => {
           {
             path: '',
             pathMatch: 'full',
-            title: 'Practise a language by talking',
+            title: 'Practice a language by talking',
             data: {
               seo: {
                 description:
-                  'Join live audio language practice rooms on Jtalk. Listen in, step up to the stage, and practise speaking with people worldwide.',
+                  'Practice speaking languages in live audio rooms on Jtalk. Listen in or join on stage anytime.',
                 robots: 'index, follow',
                 includeCanonical: true,
                 ogType: 'website',
@@ -97,7 +97,7 @@ describe('SeoService', () => {
             title: 'Live rooms',
             data: {
               seo: {
-                description: 'Browse live audio language practice rooms inside your Jtalk account.',
+                description: 'Browse live language rooms on Jtalk.',
                 robots: 'noindex, nofollow',
                 includeCanonical: false,
               } satisfies RouteSeoData,
@@ -109,7 +109,7 @@ describe('SeoService', () => {
             title: 'Page not found',
             data: {
               seo: {
-                description: 'The requested page could not be found on Jtalk.',
+                description: 'This page could not be found on Jtalk.',
                 robots: 'noindex, nofollow',
                 includeCanonical: false,
               } satisfies RouteSeoData,
@@ -137,7 +137,7 @@ describe('SeoService', () => {
   it('publishes indexable metadata, canonical, OG tags, and JSON-LD on /', async () => {
     await router.navigateByUrl('/?next=/rooms');
 
-    expect(title.getTitle()).toBe('Practise a language by talking · Jtalk');
+    expect(title.getTitle()).toBe('Practice a language by talking · Jtalk');
     expect(meta.getTag('name="robots"')?.content).toBe('index, follow');
     expect(meta.getTag('property="og:url"')?.content).toBe('https://jtalk-mocha.vercel.app/');
     expect(meta.getTag('property="og:image"')?.content).toBe(

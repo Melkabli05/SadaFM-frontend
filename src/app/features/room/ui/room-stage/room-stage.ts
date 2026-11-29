@@ -107,12 +107,12 @@ export class RoomStage {
       ? 'reconnecting'
       : this.isHostMuted(speaker)
         ? 'muted by host'
-        : speaker.muted
-          ? 'muted'
-          : speaker.speaking
-            ? 'speaking'
-            : 'microphone on';
-    return `${speaker.name}, ${role}, ${state}. Open speaker options`;
+      : speaker.muted
+        ? 'muted'
+        : speaker.speaking
+          ? 'speaking'
+          : 'mic on';
+    return `${speaker.name}, ${role}, ${state}. Speaker options`;
   }
 
   focusStage(): void {

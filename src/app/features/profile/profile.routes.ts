@@ -5,7 +5,7 @@ import { ProfileFacade } from './store/profile.facade';
 import { ProfileStore } from './store/profile.store';
 
 const PRIVATE_PROFILE_SEO: RouteSeoData = {
-  description: 'Manage your Jtalk learner profile, languages, and account settings.',
+  description: 'Manage your Jtalk profile, languages, and account settings.',
   robots: 'noindex, nofollow',
   includeCanonical: false,
 };

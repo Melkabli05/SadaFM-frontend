@@ -36,6 +36,6 @@ export class LevelMeter {
   readonly label = computed(() => formatProficiencyLevel(this.level()));
   readonly ariaLabel = computed(() => {
     const text = this.label();
-    return text ? `${text} (${this.filledCount()} of 4)` : 'Proficiency not set';
+    return text ? `${text} (${this.filledCount()} of 4)` : 'Level not set';
   });
 }

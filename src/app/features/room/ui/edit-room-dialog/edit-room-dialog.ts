@@ -58,17 +58,17 @@ export class EditRoomDialog {
   readonly roomForm = form(
     this.model,
     (path) => {
-      trimmedRequired(path.title, 'Room title is required.');
-      maxLength(path.title, 80, { message: 'Use 80 characters or fewer.' });
-      noBlankOnlyText(path.topic, 'Enter valid text or leave the topic blank.');
-      maxLength(path.topic, 255, { message: 'Use 255 characters or fewer.' });
-      required(path.maxStageSeats, { message: 'Enter the number of stage seats.' });
-      min(path.maxStageSeats, 2, { message: 'Use at least 2 seats.' });
-      max(path.maxStageSeats, 12, { message: 'Use at most 12 seats.' });
+      trimmedRequired(path.title, 'Enter a room title.');
+      maxLength(path.title, 80, { message: 'Max 80 characters.' });
+      noBlankOnlyText(path.topic, 'Write a topic or leave it blank.');
+      maxLength(path.topic, 255, { message: 'Max 255 characters.' });
+      required(path.maxStageSeats, { message: 'Enter stage seat count.' });
+      min(path.maxStageSeats, 2, { message: 'At least 2 seats.' });
+      max(path.maxStageSeats, 12, { message: 'At most 12 seats.' });
       validate(path.maxStageSeats, ({ value }) => {
         const seats = value();
         if (seats !== null && !Number.isInteger(seats)) {
-          return { kind: 'integer', message: 'Enter a whole number of seats.' };
+          return { kind: 'integer', message: 'Enter a whole number.' };
         }
         return undefined;
       });

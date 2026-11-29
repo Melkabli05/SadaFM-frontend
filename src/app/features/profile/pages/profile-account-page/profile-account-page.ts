@@ -22,7 +22,7 @@ import { ProfileAccount } from '../../ui/profile-account/profile-account';
       (keepScreenOnChange)="facade.setKeepScreenOn($event)"
       (helpClicked)="
         facade.notify(
-          'Open the audio menu in a room to choose a microphone or check noise isolation.'
+          'Open the audio menu in a room to pick a mic or turn on the noise filter.'
         )
       "
       (installClicked)="facade.promptInstall()"
