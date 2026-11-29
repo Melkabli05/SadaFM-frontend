@@ -29,9 +29,33 @@ export interface NetworkModeChange {
   readonly secondarySids: readonly string[];
 }
 
+export type AudioSessionState =
+  | { readonly status: 'idle' }
+  | { readonly status: 'connecting' }
+  | { readonly status: 'live' }
+  | { readonly status: 'reconnecting'; readonly attempt: number }
+  | {
+      readonly status: 'interrupted';
+      readonly reason: 'background' | 'device' | 'network';
+    }
+  | { readonly status: 'blocked'; readonly reason: 'autoplay' | 'mic-permission' }
+  | { readonly status: 'failed'; readonly message: string };
+
+export const AUDIO_RECOVERY_CONFIG = {
+  maxAttempts: 4,
+  baseDelayMs: 1000,
+  maxDelayMs: 8000,
+} as const;
+
 export interface LiveKitRoomEventHandlers {
   readonly onRoomEnded?: (message: string) => void;
   readonly onReconnected?: () => void;
+  readonly onUnexpectedDisconnect?: () => void;
+  readonly onPlaybackInterrupted?: () => void;
+  readonly onTrackEnded?: () => void;
+  readonly onTrackMuteChanged?: (muted: boolean) => void;
+  readonly onMediaDeviceError?: (message: string) => void;
+  readonly onDevicesChanged?: () => void;
   readonly onRoomEvent?: (event: RoomRealtimeEvent) => void;
   readonly onChatEvent?: (event: ChatRealtimeEvent) => void;
   readonly onNetworkModeChange?: (change: NetworkModeChange) => void;
@@ -54,6 +78,11 @@ export interface LiveKitListener {
   readonly onRoomEvent: (event: RoomRealtimeEvent) => void;
   readonly onChatEvent: (event: ChatRealtimeEvent) => void;
   readonly onDisconnected: (terminalMessage?: string) => void;
+  readonly onPlaybackInterrupted?: () => void;
+  readonly onTrackEnded?: () => void;
+  readonly onTrackMuteChanged?: (muted: boolean) => void;
+  readonly onMediaDeviceError?: (message: string) => void;
+  readonly onDevicesChanged?: () => void;
 }
 
 export interface LiveKitConnectionHandle {
@@ -63,6 +92,8 @@ export interface LiveKitConnectionHandle {
   listAudioInputDevices(): Promise<readonly AudioDeviceOption[]>;
   startAudio(): Promise<void>;
   disconnect(): Promise<void>;
+  setDeafened?(deafened: boolean): Promise<void>;
+  recoverMicrophone?(shouldBeEnabled: boolean): Promise<boolean>;
 }
 
 export type LiveKitConnectorFn = (

@@ -203,9 +203,7 @@
             #countryAuto="matAutocomplete"
             (optionSelected)="onCountrySelected($event.option.value)"
           >
-            @if (canClearCountry()) {
-              <mat-option value="">Not set</mat-option>
-            }
+            <mat-option value="">Not set</mat-option>
             @for (country of filteredCountries(); track country.code) {
               <mat-option [value]="country.code">
                 <span class="pe-country-option">
@@ -215,13 +213,7 @@
               </mat-option>
             }
           </mat-autocomplete>
-          <mat-hint>
-            {{
-              canClearCountry()
-                ? 'Optional. Shown on your profile.'
-                : 'Select another country to update your location.'
-            }}
-          </mat-hint>
+          <mat-hint>Optional. Leave blank to clear your location.</mat-hint>
         </mat-form-field>
       </div>
 

@@ -190,7 +190,7 @@ export class ProfileEditForm {
   });
 
   readonly selectedCountryFlag = computed(() => countryFlagCodeFor(this.model().countryCode));
-  readonly canClearCountry = computed(() => !this.profile()?.countryCode);
+  readonly canClearCountry = computed(() => true);
 
   readonly profileForm = form(this.model, (schemaPath) => {
     trimmedRequired(schemaPath.displayName, 'Display name is required.');
@@ -485,7 +485,7 @@ export class ProfileEditForm {
     const value = event.target instanceof HTMLInputElement ? event.target.value : '';
     this.countryQuery.set(value);
     const trimmed = value.trim();
-    if (!trimmed && this.canClearCountry()) {
+    if (!trimmed) {
       this.model.update((m) => ({ ...m, countryCode: '' }));
       return;
     }

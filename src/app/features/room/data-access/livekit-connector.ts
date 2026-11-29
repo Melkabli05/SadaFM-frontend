@@ -80,6 +80,8 @@ export async function defaultLiveKitConnector(
     await import('livekit-client');
 
   const room = new Room({
+    disconnectOnPageLeave: false,
+    webAudioMix: false,
     adaptiveStream: true,
     dynacast: true,
     audioCaptureDefaults: {
@@ -91,15 +93,56 @@ export async function defaultLiveKitConnector(
   });
 
   const audioHost = document.createElement('div');
-  audioHost.hidden = true;
+  audioHost.className = 'sr-only';
+  audioHost.setAttribute('aria-hidden', 'true');
   audioHost.setAttribute('data-jtalk-audio-host', 'true');
   document.body.append(audioHost);
 
   let closing = false;
+  let deafened = false;
   let publicationGeneration = 0;
   let noiseController: KrispFilterController | null = null;
   let desiredNoiseIsolation = options.initialNoiseIsolation;
   let lastActiveSpeakerIds = new Set<string>();
+  const remoteElementCleanups = new Map<HTMLMediaElement, () => void>();
+  let localTrackCleanup: (() => void) | null = null;
+
+  const clearLocalTrackWatchers = (): void => {
+    localTrackCleanup?.();
+    localTrackCleanup = null;
+  };
+
+  const clearRemoteAudioElements = (): void => {
+    for (const cleanup of remoteElementCleanups.values()) {
+      cleanup();
+    }
+    remoteElementCleanups.clear();
+  };
+
+  const onDeviceChange = (): void => {
+    if (!closing) {
+      listener.onDevicesChanged?.();
+    }
+  };
+  if (
+    typeof navigator !== 'undefined' &&
+    navigator.mediaDevices &&
+    typeof navigator.mediaDevices.addEventListener === 'function'
+  ) {
+    navigator.mediaDevices.addEventListener('devicechange', onDeviceChange);
+  }
+
+  const cleanupGlobalListeners = (): void => {
+    clearLocalTrackWatchers();
+    clearRemoteAudioElements();
+    if (
+      typeof navigator !== 'undefined' &&
+      navigator.mediaDevices &&
+      typeof navigator.mediaDevices.removeEventListener === 'function'
+    ) {
+      navigator.mediaDevices.removeEventListener('devicechange', onDeviceChange);
+    }
+  };
 
   const reportMicState = (publication: TrackPublication, participant: Participant): void => {
     if (publication.source === Track.Source.Microphone) {
@@ -172,7 +215,23 @@ export async function defaultLiveKitConnector(
     })
     .on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
       if (track.kind === Track.Kind.Audio) {
-        audioHost.append(track.attach());
+        const element = track.attach();
+        element.autoplay = true;
+        element.setAttribute('playsinline', '');
+        element.muted = deafened;
+
+        const onInterrupted = (): void => {
+          if (closing || deafened) return;
+          listener.onPlaybackInterrupted?.();
+        };
+        element.addEventListener('pause', onInterrupted);
+        element.addEventListener('ended', onInterrupted);
+        remoteElementCleanups.set(element, () => {
+          element.removeEventListener('pause', onInterrupted);
+          element.removeEventListener('ended', onInterrupted);
+        });
+
+        audioHost.append(element);
       }
       reportMicState(publication, participant);
     })
@@ -180,6 +239,8 @@ export async function defaultLiveKitConnector(
     .on(RoomEvent.TrackUnmuted, reportMicState)
     .on(RoomEvent.TrackUnsubscribed, (track) => {
       for (const element of track.detach()) {
+        remoteElementCleanups.get(element)?.();
+        remoteElementCleanups.delete(element);
         element.remove();
       }
     })
@@ -201,6 +262,29 @@ export async function defaultLiveKitConnector(
     .on(RoomEvent.LocalTrackPublished, (publication) => {
       const micTrack = publication.audioTrack;
       if (publication.source !== Track.Source.Microphone || !micTrack) return;
+
+      clearLocalTrackWatchers();
+      const mediaTrack = micTrack.mediaStreamTrack;
+      if (mediaTrack) {
+        const handleEnded = (): void => {
+          if (!closing) listener.onTrackEnded?.();
+        };
+        const handleMute = (): void => {
+          if (!closing) listener.onTrackMuteChanged?.(true);
+        };
+        const handleUnmute = (): void => {
+          if (!closing) listener.onTrackMuteChanged?.(false);
+        };
+        mediaTrack.addEventListener('ended', handleEnded);
+        mediaTrack.addEventListener('mute', handleMute);
+        mediaTrack.addEventListener('unmute', handleUnmute);
+        localTrackCleanup = () => {
+          mediaTrack.removeEventListener('ended', handleEnded);
+          mediaTrack.removeEventListener('mute', handleMute);
+          mediaTrack.removeEventListener('unmute', handleUnmute);
+        };
+      }
+
       const publicationId = ++publicationGeneration;
       void (async () => {
         const controller = await attachKrispNoiseIsolation(micTrack, desiredNoiseIsolation);
@@ -213,7 +297,10 @@ export async function defaultLiveKitConnector(
       })();
     })
     .on(RoomEvent.LocalTrackUnpublished, (publication) => {
-      if (publication.source === Track.Source.Microphone) ++publicationGeneration;
+      if (publication.source === Track.Source.Microphone) {
+        ++publicationGeneration;
+        clearLocalTrackWatchers();
+      }
       if (publication.source === Track.Source.Microphone && noiseController) {
         void noiseController.dispose();
         noiseController = null;
@@ -221,6 +308,14 @@ export async function defaultLiveKitConnector(
     })
     .on(RoomEvent.AudioPlaybackStatusChanged, (canPlayback) => {
       listener.onSoundBlocked(!canPlayback);
+    })
+    .on(RoomEvent.ActiveDeviceChanged, () => {
+      listener.onDevicesChanged?.();
+    })
+    .on(RoomEvent.MediaDevicesError, (err) => {
+      listener.onMediaDeviceError?.(
+        err instanceof Error && err.message ? err.message : 'Microphone access failed.',
+      );
     })
     .on(RoomEvent.ParticipantPermissionsChanged, (_prev, participant) => {
       if (participant === room.localParticipant) {
@@ -232,10 +327,12 @@ export async function defaultLiveKitConnector(
         listener.onConnectionQuality(mapQuality(quality), collectRemoteAudioSids());
       }
     })
+    .on(RoomEvent.SignalReconnecting, () => listener.onLinkStatus('reconnecting'))
     .on(RoomEvent.Reconnecting, () => listener.onLinkStatus('reconnecting'))
     .on(RoomEvent.Reconnected, () => listener.onLinkStatus('connected'))
     .on(RoomEvent.Disconnected, (reason) => {
       ++publicationGeneration;
+      cleanupGlobalListeners();
       audioHost.remove();
       if (noiseController) {
         void noiseController.dispose();
@@ -256,6 +353,7 @@ export async function defaultLiveKitConnector(
     await room.connect(url, token);
   } catch (err) {
     closing = true;
+    cleanupGlobalListeners();
     try {
       await room.disconnect();
     } catch {
@@ -276,14 +374,56 @@ export async function defaultLiveKitConnector(
     }
   }
   listener.onSoundBlocked(!room.canPlaybackAudio);
+
+  const captureDefaults = () => ({
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true,
+    ...(options.preferredInputDeviceId ? { deviceId: options.preferredInputDeviceId } : {}),
+  });
+
   return {
     setMicrophone: async (enabled: boolean) => {
-      await room.localParticipant.setMicrophoneEnabled(enabled, {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-        ...(options.preferredInputDeviceId ? { deviceId: options.preferredInputDeviceId } : {}),
-      });
+      await room.localParticipant.setMicrophoneEnabled(enabled, captureDefaults());
+    },
+    recoverMicrophone: async (shouldBeEnabled: boolean) => {
+      if (!shouldBeEnabled) return true;
+      const pub = room.localParticipant.getTrackPublication(Track.Source.Microphone);
+      const track = pub?.audioTrack;
+      const mediaTrack = track?.mediaStreamTrack;
+      if (!pub || !track || !mediaTrack || mediaTrack.readyState === 'ended') {
+        try {
+          await room.localParticipant.setMicrophoneEnabled(false);
+        } catch {
+          /* Ignore errors clearing stale ended publication before republishing. */
+        }
+        await room.localParticipant.setMicrophoneEnabled(true, captureDefaults());
+      } else if (pub.isMuted) {
+        await room.localParticipant.setMicrophoneEnabled(true, captureDefaults());
+      }
+      const refreshed = room.localParticipant
+        .getTrackPublication(Track.Source.Microphone)
+        ?.audioTrack?.mediaStreamTrack;
+      return Boolean(refreshed && refreshed.readyState === 'live');
+    },
+    setDeafened: async (nextDeafened: boolean) => {
+      deafened = nextDeafened;
+      const elements = audioHost.querySelectorAll('audio, video');
+      for (const el of elements) {
+        if (el instanceof HTMLMediaElement) {
+          el.muted = nextDeafened;
+          if (!nextDeafened && el.paused) {
+            void el.play().catch(() => undefined);
+          }
+        }
+      }
+      if (!nextDeafened) {
+        try {
+          await room.startAudio();
+        } catch {
+          /* Autoplay unlock handled via soundBlocked state if gesture required. */
+        }
+      }
     },
     setNoiseIsolation: async (enabled: boolean) => {
       desiredNoiseIsolation = enabled;
@@ -310,6 +450,7 @@ export async function defaultLiveKitConnector(
     startAudio: () => room.startAudio(),
     disconnect: async () => {
       closing = true;
+      cleanupGlobalListeners();
       if (noiseController) {
         await noiseController.dispose();
         noiseController = null;

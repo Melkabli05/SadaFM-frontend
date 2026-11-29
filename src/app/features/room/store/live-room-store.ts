@@ -12,12 +12,17 @@ import {
 import { finalize } from 'rxjs';
 import { IdentityStore } from '../../../core/auth/identity';
 import { ApiError, errorMessage } from '../../../core/http/http-error.interceptor';
+import { AudioSessionService } from '../../../core/services/audio-session';
+import { MediaSessionService } from '../../../core/services/media-session';
+import { WakeLockService } from '../../../core/services/wake-lock';
 import type {
   RoomJoinSnapshot,
+  RoomSessionDto,
   UpdateVoiceRoomPayload,
 } from '../../../shared/models/voice-room.model';
 import { RoomsApi } from '../../rooms/data-access/rooms-api';
 import { LiveKitAudioEngine } from '../data-access/livekit-audio-engine';
+import { VoiceRecoveryService } from '../data-access/voice-recovery';
 import { VoiceRoomApi } from '../data-access/voice-room-api';
 import type { ActionFeedback, RoomConnectionState } from '../models/live-room.model';
 import type { NetworkModeChange } from '../models/livekit.model';
@@ -31,10 +36,16 @@ export class LiveRoomStore {
   private readonly roomsApi = inject(RoomsApi);
   private readonly voiceRoomApi = inject(VoiceRoomApi);
   private readonly identity = inject(IdentityStore);
+  private readonly wakeLock = inject(WakeLockService);
+  private readonly audioSession = inject(AudioSessionService);
+  private readonly mediaSession = inject(MediaSessionService);
+  private readonly recovery = inject(VoiceRecoveryService);
 
   readonly stage = inject(RoomStageStore);
   readonly chat = inject(RoomChatStore);
   readonly audio = inject(LiveKitAudioEngine);
+  readonly audioSessionState = this.recovery.audioSessionState;
+  readonly deafened = this.audio.deafened;
 
   private unbindAudioEvents: (() => void) | null = null;
   private networkModeQueue: NetworkModeChange[] = [];
@@ -45,7 +56,6 @@ export class LiveRoomStore {
   private readonly pendingTransitions: (() => void)[] = [];
   private readonly snapshotLoading = signal(false);
   private checkedPresenceForUserId: string | null = null;
-  private afkTimer: ReturnType<typeof setTimeout> | null = null;
 
   private readonly rememberedRoom = linkedSignal<boolean, string | null>({
     source: () => this.identity.isAuthenticated(),
@@ -78,24 +88,23 @@ export class LiveRoomStore {
   constructor() {
     this.destroyRef.onDestroy(() => {
       this.teardownAudioEvents();
-      this.clearAfkTimer();
+      this.deactivateBackgroundAudio();
     });
 
-    if (isPlatformBrowser(this.platformId) && typeof document !== 'undefined') {
-      const onVisibilityChange = (): void => this.evaluateBackgroundAfkGuard();
-      document.addEventListener('visibilitychange', onVisibilityChange);
-      this.destroyRef.onDestroy(() =>
-        document.removeEventListener('visibilitychange', onVisibilityChange),
+    effect(() => {
+      const id = this.stage.roomId();
+      const room = this.stage.room();
+      const micOn = this.audio.micOn();
+      const canPublish = this.audio.canPublish();
+      const deafened = this.audio.deafened();
+      if (!id || !room || !this.mediaSession.active()) return;
+      this.mediaSession.updateMetadata(
+        this.stage.effectiveRoomTitle(),
+        this.stage.hostName(),
       );
-
-      effect(() => {
-        // Re-evaluate AFK timer whenever mic state or stage membership changes while hidden.
-        this.audio.micOn();
-        this.stage.isCurrentUserOnStage();
-        this.stage.roomId();
-        this.evaluateBackgroundAfkGuard();
-      });
-    }
+      this.mediaSession.updateMicrophoneState(micOn, canPublish);
+      this.mediaSession.updatePlaybackState(deafened ? 'paused' : 'playing');
+    });
 
     effect((onCleanup) => {
       const signedIn = this.identity.isAuthenticated();
@@ -192,6 +201,7 @@ export class LiveRoomStore {
             onDone?.({ ok: false });
             return;
           }
+          this.recovery.syncConnectionResult(connected);
           if (connected && !snapshot) this.resyncRoomSnapshot(id);
           onDone?.(
             connected ? { ok: true } : { ok: false, message: 'Could not reconnect audio stream.' },
@@ -202,6 +212,14 @@ export class LiveRoomStore {
         onDone?.({ ok: false, message: errorMessage(err, 'Could not reconnect audio.') });
       },
     });
+  }
+
+  resumeAudioRecovery(onDone?: (ok: boolean) => void): void {
+    void this.recovery.resumeFromUserGesture().then((ok) => onDone?.(ok));
+  }
+
+  toggleDeafened(onDone?: (deafened: boolean) => void): void {
+    void this.audio.toggleDeafened().then((deafened) => onDone?.(deafened));
   }
 
   endRoom(onDone?: (res: ActionFeedback) => void): void {
@@ -221,6 +239,7 @@ export class LiveRoomStore {
           return;
         }
         this.teardownAudioEvents();
+        this.deactivateBackgroundAudio();
         this.resetAll();
         this.rememberRoom(null);
         this.audio.disconnectSession(() => onDone?.({ ok: true }));
@@ -320,12 +339,14 @@ export class LiveRoomStore {
           this.rememberRoom(session.room.id);
           this.bindRealtimeStreams(session.room.id);
           if (!session.snapshot) this.resyncRoomSnapshot(session.room.id);
+          this.activateBackgroundAudio(session);
 
           this.audio.connectSession(session, (connected) => {
             if (generation !== this.stage.generation()) {
               onDone(false);
               return;
             }
+            this.recovery.syncConnectionResult(connected);
             if (connected) {
               this.connectionStateSignal.set({ status: 'connected', roomId: session.room.id });
             } else {
@@ -340,6 +361,7 @@ export class LiveRoomStore {
         error: (err: unknown) => {
           if (generation === this.stage.generation()) {
             this.teardownAudioEvents();
+            this.deactivateBackgroundAudio();
             this.resetAll();
             this.rememberRoom(null);
             const missing =
@@ -383,6 +405,7 @@ export class LiveRoomStore {
       this.voiceRoomApi.leave(id, successorUserId).subscribe({
         next: () => {
           this.teardownAudioEvents();
+          this.deactivateBackgroundAudio();
           this.resetAll();
           this.rememberRoom(null);
           this.audio.disconnectSession(() => onDone({ ok: true }));
@@ -399,6 +422,7 @@ export class LiveRoomStore {
       return;
     }
     this.teardownAudioEvents();
+    this.deactivateBackgroundAudio();
     this.resetAll();
     this.rememberRoom(null);
     this.audio.disconnectSession(() => {
@@ -479,6 +503,7 @@ export class LiveRoomStore {
     this.unbindAudioEvents = this.audio.onEvents({
       onRoomEnded: (message) => {
         this.teardownAudioEvents();
+        this.deactivateBackgroundAudio();
         this.resetAll();
         this.rememberRoom(null);
         const status = message.toLowerCase().includes('removed') ? 'kicked' : 'ended';
@@ -488,9 +513,10 @@ export class LiveRoomStore {
       onRoomEvent: (event) => {
         if (event.type === 'ROOM_CLOSED_HOST_ABSENT') {
           this.teardownAudioEvents();
+          this.deactivateBackgroundAudio();
           this.resetAll();
           this.rememberRoom(null);
-          this.audio.disconnectSession(() => {});
+          this.audio.disconnectSession();
           this.connectionStateSignal.set({
             status: 'ended',
             message: 'This room closed because the host left.',
@@ -547,42 +573,42 @@ export class LiveRoomStore {
     });
   }
 
-  private evaluateBackgroundAfkGuard(): void {
-    const roomId = this.stage.roomId();
-    const shouldWatch =
-      typeof document !== 'undefined' &&
-      document.hidden &&
-      roomId !== null &&
-      this.stage.isCurrentUserOnStage() &&
-      !this.audio.micOn();
-
-    if (!shouldWatch) {
-      this.clearAfkTimer();
-      return;
-    }
-    if (this.afkTimer !== null) return;
-
-    this.afkTimer = setTimeout(() => {
-      this.afkTimer = null;
-      const activeRoomId = this.stage.roomId();
-      if (!activeRoomId || !this.stage.isCurrentUserOnStage() || this.audio.micOn()) return;
-      if (this.stage.isHost()) {
-        this.stage.applyRoomRealtimeEvent({ type: 'ROOM_IDLE_WARNING', roomId: activeRoomId });
-      } else {
-        this.stage.leaveStage();
-      }
-    }, 300_000);
+  private activateBackgroundAudio(session: RoomSessionDto): void {
+    this.audioSession.activate();
+    void this.wakeLock.setRoomActive(true);
+    this.recovery.startMonitoring(session.room.id, (recovered) =>
+      this.applyRecoveredSession(recovered),
+    );
+    this.mediaSession.activate({
+      title: this.stage.effectiveRoomTitle(),
+      hostName: this.stage.hostName(),
+      onToggleMic: () => this.toggleSelfMic(),
+      onHangUp: () => this.leaveRoom(),
+      onTogglePlayback: () => this.toggleDeafened(),
+    });
   }
 
-  private clearAfkTimer(): void {
-    if (this.afkTimer !== null) {
-      clearTimeout(this.afkTimer);
-      this.afkTimer = null;
+  private deactivateBackgroundAudio(): void {
+    this.recovery.stopMonitoring();
+    this.audioSession.deactivate();
+    void this.wakeLock.setRoomActive(false);
+    this.mediaSession.deactivate();
+  }
+
+  private applyRecoveredSession(session: RoomSessionDto): void {
+    if (this.stage.roomId() !== session.room.id) return;
+    this.stage.applySessionStart(session);
+    if (session.isChatMuted !== undefined) {
+      this.chat.setChatMuted(session.isChatMuted);
+    }
+    if (session.snapshot) {
+      this.applyJoinSnapshot(session.snapshot);
+    } else {
+      this.resyncRoomSnapshot(session.room.id);
     }
   }
 
   private resetAll(): void {
-    this.clearAfkTimer();
     this.endingRoom = false;
     this.snapshotLoading.set(false);
     this.connectionStateSignal.set({ status: 'idle' });

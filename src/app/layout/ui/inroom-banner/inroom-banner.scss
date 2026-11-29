@@ -1,3 +1,40 @@
+@use '@angular/material' as mat;
+
 :host {
   display: contents;
+}
+
+.banner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.banner-mic-btn.banner-mic-active {
+  background: var(--primary-container);
+  @include mat.icon-button-overrides(
+    (
+      icon-color: var(--on-primary-container),
+    )
+  );
+}
+
+.banner-mic-btn.banner-mic-muted {
+  background: var(--mat-sys-surface-container-high);
+  @include mat.icon-button-overrides(
+    (
+      icon-color: var(--mat-sys-on-surface-variant),
+    )
+  );
+}
+
+.banner-leave-btn {
+  background: var(--mat-sys-error-container);
+  @include mat.icon-button-overrides(
+    (
+      icon-color: var(--mat-sys-on-error-container),
+    )
+  );
 }

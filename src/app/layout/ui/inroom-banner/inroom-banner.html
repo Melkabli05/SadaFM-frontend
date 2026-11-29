@@ -6,15 +6,46 @@
   [attr.aria-label]="'You are in a room: ' + roomTitle()"
 >
   <div class="inroom-banner-inner">
-    <span class="banner-live-pill"> <span class="live-dot" aria-hidden="true"></span>Live </span>
-    <span class="banner-room-name">{{ roomTitle() }}</span>
-    <button
-      matButton="tonal"
-      class="btn-banner-pill banner-back-btn"
-      type="button"
-      (click)="backToRoom.emit()"
-    >
-      Back to the room
-    </button>
+    <span class="banner-live-pill">
+      <span class="live-dot" aria-hidden="true"></span>
+      <span>Live</span>
+    </span>
+    <span class="banner-room-name" dir="auto">{{ roomTitle() }}</span>
+    <div class="banner-actions">
+      @if (showMicControl()) {
+        <button
+          matIconButton
+          type="button"
+          class="banner-mic-btn"
+          [class.banner-mic-active]="micOn() && !micDisabled()"
+          [class.banner-mic-muted]="!micOn() || micDisabled()"
+          [disabled]="micDisabled()"
+          [attr.aria-pressed]="micOn()"
+          [attr.aria-label]="micLabel()"
+          [matTooltip]="micLabel()"
+          (click)="toggleMic.emit()"
+        >
+          <mat-icon aria-hidden="true">{{ micOn() ? 'mic' : 'mic_off' }}</mat-icon>
+        </button>
+      }
+      <button
+        matIconButton
+        type="button"
+        class="banner-leave-btn"
+        aria-label="Leave room"
+        matTooltip="Leave room"
+        (click)="leaveRoom.emit()"
+      >
+        <mat-icon aria-hidden="true">call_end</mat-icon>
+      </button>
+      <button
+        matButton="tonal"
+        class="btn-banner-pill banner-back-btn"
+        type="button"
+        (click)="backToRoom.emit()"
+      >
+        Back to the room
+      </button>
+    </div>
   </div>
 </div>

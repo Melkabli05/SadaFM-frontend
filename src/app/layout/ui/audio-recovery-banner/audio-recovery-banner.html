@@ -1,0 +1,47 @@
+@if (inRoom()) {
+  @if (statusConfig(); as cfg) {
+    <div
+      class="audio-recovery-banner"
+      [class.tone-error]="cfg.tone === 'error'"
+      [class.tone-warn]="cfg.tone === 'warn'"
+      [class.tone-info]="cfg.tone === 'info'"
+      role="status"
+      aria-live="polite"
+    >
+      <mat-icon
+        class="audio-recovery-icon"
+        [class.spinning]="cfg.spinning"
+        aria-hidden="true"
+      >
+        {{ cfg.icon }}
+      </mat-icon>
+      <span class="audio-recovery-text">{{ cfg.message }}</span>
+      @if (cfg.actionLabel; as label) {
+        <button
+          matButton="tonal"
+          type="button"
+          class="btn-banner-pill audio-recovery-cta"
+          (click)="resumeAudio.emit()"
+        >
+          {{ label }}
+        </button>
+      }
+    </div>
+  }
+
+  @if (showIosNotice()) {
+    <div class="audio-platform-notice" role="status" aria-live="polite">
+      <mat-icon class="audio-recovery-icon" aria-hidden="true">info</mat-icon>
+      <span class="audio-recovery-text">{{ iosNoticeText() }}</span>
+      <button
+        matIconButton
+        type="button"
+        class="audio-notice-dismiss"
+        aria-label="Dismiss iOS background audio notice"
+        (click)="dismissIosNotice.emit()"
+      >
+        <mat-icon aria-hidden="true">close</mat-icon>
+      </button>
+    </div>
+  }
+}

@@ -4635,9 +4635,17 @@ body:has(.app.room-active) .jtalk-snackbar {
     display: none !important;
   }
 
-  .mobile-tabbar,
-  .inroom-banner {
+  .mobile-tabbar {
     display: none !important;
+  }
+
+  .inroom-banner {
+    position: sticky;
+    top: var(--sp-s);
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: var(--r-l);
+    padding: var(--sp-s) var(--sp-m);
+    box-shadow: var(--elevation-1);
   }
 
   .main {

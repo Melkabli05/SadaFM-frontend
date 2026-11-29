@@ -208,4 +208,29 @@ describe('ProfileEditForm', () => {
     expect(saveBtn.textContent).toContain('Saving…');
     expect(discardBtn.disabled).toBe(true);
   });
+
+  it('allows clearing an existing countryCode back to null on save', () => {
+    const fixture = TestBed.createComponent(ProfileEditForm);
+    fixture.componentRef.setInput('profile', { ...sampleProfile, countryCode: 'MA' });
+    const savedSpy = vi.fn();
+    fixture.componentInstance.saved.subscribe(savedSpy);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.canClearCountry()).toBe(true);
+
+    const input = document.createElement('input');
+    input.value = '';
+    const event = new Event('input');
+    Object.defineProperty(event, 'target', { value: input });
+    fixture.componentInstance.onCountryInput(event);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.dirty()).toBe(true);
+    fixture.componentInstance.onSave();
+    expect(savedSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: expect.objectContaining({ countryCode: null }),
+      }),
+    );
+  });
 });

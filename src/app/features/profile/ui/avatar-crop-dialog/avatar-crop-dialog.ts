@@ -28,7 +28,8 @@ export interface AvatarCropDialogResult {
 }
 
 const PREVIEW_CANVAS_PX = 256;
-const JPEG_QUALITIES: readonly number[] = [0.9, 0.82, 0.72, 0.6];
+const FALLBACK_EXPORT_PX = 256;
+const JPEG_QUALITIES: readonly number[] = [0.88, 0.78, 0.65, 0.5];
 
 @Component({
   selector: 'app-avatar-crop-dialog',
@@ -119,24 +120,12 @@ export class AvatarCropDialog {
     if (!this.canApply() || !this.sourceImage) return;
     this.exporting.set(true);
     try {
-      const exportCanvas = document.createElement('canvas');
-      exportCanvas.width = PROFILE_AVATAR_EXPORT_PX;
-      exportCanvas.height = PROFILE_AVATAR_EXPORT_PX;
-      const ctx = exportCanvas.getContext('2d');
-      if (!ctx) {
-        this.errorMessage.set('Could not prepare image preview.');
-        return;
-      }
-      this.drawToContext(ctx, PROFILE_AVATAR_EXPORT_PX);
-
-      let bestBlob: Blob | null = null;
-      for (const quality of JPEG_QUALITIES) {
-        const blob = await new Promise<Blob | null>((resolve) =>
-          exportCanvas.toBlob(resolve, 'image/jpeg', quality),
-        );
-        if (!blob) continue;
-        bestBlob = blob;
-        if (blob.size <= PROFILE_AVATAR_TARGET_MAX_BYTES) break;
+      let bestBlob = await this.encodeSquareJpeg(PROFILE_AVATAR_EXPORT_PX);
+      if (!bestBlob || bestBlob.size > PROFILE_AVATAR_TARGET_MAX_BYTES) {
+        const compactBlob = await this.encodeSquareJpeg(FALLBACK_EXPORT_PX);
+        if (compactBlob && (!bestBlob || compactBlob.size < bestBlob.size)) {
+          bestBlob = compactBlob;
+        }
       }
 
       if (!bestBlob) {
@@ -219,5 +208,28 @@ export class AvatarCropDialog {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, dx, dy, drawW, drawH);
+  }
+
+  private async encodeSquareJpeg(sidePx: number): Promise<Blob | null> {
+    const exportCanvas = document.createElement('canvas');
+    exportCanvas.width = sidePx;
+    exportCanvas.height = sidePx;
+    const ctx = exportCanvas.getContext('2d');
+    if (!ctx) {
+      this.errorMessage.set('Could not prepare image preview.');
+      return null;
+    }
+    this.drawToContext(ctx, sidePx);
+
+    let bestBlob: Blob | null = null;
+    for (const quality of JPEG_QUALITIES) {
+      const blob = await new Promise<Blob | null>((resolve) =>
+        exportCanvas.toBlob(resolve, 'image/jpeg', quality),
+      );
+      if (!blob) continue;
+      bestBlob = blob;
+      if (blob.size <= PROFILE_AVATAR_TARGET_MAX_BYTES) break;
+    }
+    return bestBlob;
   }
 }

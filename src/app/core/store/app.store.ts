@@ -1,12 +1,24 @@
 import { computed, DestroyRef, inject, Service, signal } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import type { ColorScheme, ThemePreference } from '../models/theme.model';
 import { IdentityStore } from '../auth/identity';
+import { PlatformAudioNoticeService } from '../services/platform-audio-notice';
 import { PwaService } from '../services/pwa';
 import { RoomLauncher } from '../services/room-launcher';
 import { ThemeService } from '../services/theme';
 import { ToastNotifier } from '../services/toast-notifier';
+import type {
+  AudioSessionState,
+  LiveKitConnectionStatus,
+} from '../../features/room/models/livekit.model';
 import { LiveRoomStore } from '../../features/room/store/live-room-store';
+import {
+  ChooseSuccessorDialog,
+  type ChooseSuccessorDialogData,
+  type ChooseSuccessorDialogResult,
+  type SuccessorCandidate,
+} from '../../features/room/ui/choose-successor-dialog/choose-successor-dialog';
 
 export type ActiveRoomRole = 'host' | 'speaker' | 'listener';
 
@@ -21,6 +33,8 @@ export class AppStore {
   private readonly theme = inject(ThemeService);
   private readonly pwa = inject(PwaService);
   private readonly roomLauncher = inject(RoomLauncher);
+  private readonly platformAudioNotice = inject(PlatformAudioNoticeService);
+  private readonly dialog = inject(MatDialog);
   private readonly toast = inject(ToastNotifier);
   private readonly router = inject(Router);
 
@@ -68,7 +82,7 @@ export class AppStore {
         : 'listener',
   );
   readonly activeRoomHost = computed(
-    () => this.roomStore.stage.speakers().find((s) => s.role === 'host') ?? null,
+    () => this.roomStore.stage.speakers?.().find((s) => s.role === 'host') ?? null,
   );
   readonly activeRoomHostName = computed(
     () =>
@@ -82,6 +96,37 @@ export class AppStore {
       this.activeRoom()?.host?.avatarUrl ??
       (this.roomStore.stage.isHost() ? (this.me()?.avatarUrl ?? null) : null),
   );
+
+  // ---- Background Audio & Controls ---------------------------------------
+  readonly audioSessionState = computed<AudioSessionState>(() =>
+    this.roomStore.audioSessionState
+      ? this.roomStore.audioSessionState()
+      : { status: 'idle' },
+  );
+  readonly activeRoomMicOn = computed(() =>
+    this.roomStore.audio?.micOn ? this.roomStore.audio.micOn() : false,
+  );
+  readonly activeRoomCanPublish = computed(() =>
+    this.roomStore.audio?.canPublish ? this.roomStore.audio.canPublish() : false,
+  );
+  readonly activeRoomAudioStatus = computed<LiveKitConnectionStatus>(() =>
+    this.roomStore.audio?.status ? this.roomStore.audio.status() : 'idle',
+  );
+  readonly activeRoomMutedByHost = computed(() => {
+    const isMuted = this.roomStore.audio?.isMutedByHost
+      ? this.roomStore.audio.isMutedByHost()
+      : false;
+    return (
+      this.roomStore.stage.isCurrentUserOnStage() &&
+      (isMuted ||
+        (this.activeRoomAudioStatus() === 'connected' &&
+          !this.activeRoomCanPublish()))
+    );
+  });
+  readonly showIosBackgroundNotice = computed(() =>
+    this.platformAudioNotice.shouldShowNotice(this.inRoom()),
+  );
+  readonly iosBackgroundNoticeMessage = this.platformAudioNotice.message;
 
   // ---- Actions ------------------------------------------------------------
   toggleSidebar(): void {
@@ -112,8 +157,54 @@ export class AppStore {
     const roomId = this.activeRoomId();
     void this.router.navigate(roomId ? ['/room', roomId] : ['/rooms']).then(() => {
       if (roomId && !destroyRef.destroyed) {
-        this.roomStore.triggerStageFocus();
+        this.roomStore.triggerStageFocus?.();
         this.toast.show('Back in the room.');
+      }
+    });
+  }
+
+  toggleActiveRoomMic(): void {
+    this.roomStore.toggleSelfMic?.((res) => {
+      if (!res.ok && res.message) {
+        this.toast.show(res.message);
+      }
+    });
+  }
+
+  resumeActiveRoomAudio(): void {
+    this.roomStore.resumeAudioRecovery?.((ok) => {
+      if (ok) {
+        this.toast.show('Voice audio resumed.');
+      }
+    });
+  }
+
+  dismissIosBackgroundNotice(): void {
+    this.platformAudioNotice.dismiss();
+  }
+
+  leaveActiveRoom(destroyRef: DestroyRef): void {
+    const roomId = this.activeRoomId();
+    if (!roomId) return;
+
+    const candidates = this.buildSuccessorCandidates();
+    if (this.roomStore.stage.isHost() && candidates.length > 0) {
+      this.promptSuccessorAndLeave(roomId, candidates, destroyRef);
+      return;
+    }
+
+    this.roomStore.leaveRoom?.((res) => {
+      if (!res.ok && res.code === 'HOST_SUCCESSOR_REQUIRED') {
+        const retryCandidates = this.buildSuccessorCandidates();
+        if (retryCandidates.length > 0 && !destroyRef.destroyed) {
+          this.promptSuccessorAndLeave(roomId, retryCandidates, destroyRef);
+          return;
+        }
+      }
+      if (!destroyRef.destroyed) {
+        this.toast.show(
+          res.ok ? 'Left the room.' : (res.message ?? 'Could not leave the room.'),
+        );
       }
     });
   }
@@ -128,5 +219,67 @@ export class AppStore {
 
   signOut(): void {
     this.roomStore.signOut();
+  }
+
+  private buildSuccessorCandidates(): readonly SuccessorCandidate[] {
+    const myId = this.roomStore.stage.currentUserId?.() ?? this.userId() ?? '';
+    const mods = this.roomStore.stage.moderatorIds?.() ?? new Set<string>();
+    const speakers = (this.roomStore.stage.speakers?.() ?? [])
+      .filter((s) => s.id !== myId)
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        initial: s.initial,
+        avatarUrl: s.avatarUrl ?? null,
+        chipClass: s.chipClass,
+        roleLabel: mods.has(s.id) ? 'Moderator · Speaker' : 'Speaker',
+      }));
+    const listeners = (this.roomStore.stage.listeners?.() ?? [])
+      .filter((l) => l.id !== myId)
+      .map((l) => ({
+        id: l.id,
+        name: l.name,
+        initial: l.initial,
+        avatarUrl: l.avatarUrl ?? null,
+        chipClass: l.chipClass,
+        roleLabel: mods.has(l.id) ? 'Moderator · Listener' : 'Listener',
+      }));
+    return [...speakers, ...listeners];
+  }
+
+  private promptSuccessorAndLeave(
+    roomId: string,
+    candidates: readonly SuccessorCandidate[],
+    destroyRef: DestroyRef,
+  ): void {
+    const ref = this.dialog.open<
+      ChooseSuccessorDialog,
+      ChooseSuccessorDialogData,
+      ChooseSuccessorDialogResult
+    >(ChooseSuccessorDialog, {
+      width: '440px',
+      maxWidth: 'calc(100vw - 24px)',
+      data: { candidates },
+    });
+    ref.afterClosed().subscribe((result) => {
+      if (!result || destroyRef.destroyed || this.activeRoomId() !== roomId) return;
+      if (result.action === 'end-room') {
+        this.roomStore.endRoom?.((res) => {
+          if (!destroyRef.destroyed) {
+            this.toast.show(
+              res.ok ? 'Room ended.' : (res.message ?? 'Could not end the room.'),
+            );
+          }
+        });
+        return;
+      }
+      this.roomStore.leaveRoom?.((res) => {
+        if (!destroyRef.destroyed) {
+          this.toast.show(
+            res.ok ? 'Left the room.' : (res.message ?? 'Could not leave the room.'),
+          );
+        }
+      }, result.successorUserId);
+    });
   }
 }

@@ -14,13 +14,21 @@ import { map } from 'rxjs';
 import { AppStore } from '../../core/store/app.store';
 import { RoomsStore } from '../../features/rooms/store/rooms.store';
 import type { AppView } from '../models/layout.model';
+import { AudioRecoveryBanner } from '../ui/audio-recovery-banner/audio-recovery-banner';
 import { InRoomBanner } from '../ui/inroom-banner/inroom-banner';
 import { MobileTabbar } from '../ui/mobile-tabbar/mobile-tabbar';
 import { Sidebar } from '../ui/sidebar/sidebar';
 
 @Component({
   selector: 'app-main-layout',
-  imports: [RouterOutlet, MatIconModule, Sidebar, MobileTabbar, InRoomBanner],
+  imports: [
+    RouterOutlet,
+    MatIconModule,
+    Sidebar,
+    MobileTabbar,
+    InRoomBanner,
+    AudioRecoveryBanner,
+  ],
   templateUrl: './main-layout.html',
   styleUrl: './main-layout.scss',
 })
@@ -63,5 +71,21 @@ export class MainLayout {
 
   onBackToRoom(): void {
     this.app.backToRoom(this.destroyRef);
+  }
+
+  onToggleActiveMic(): void {
+    this.app.toggleActiveRoomMic();
+  }
+
+  onLeaveActiveRoom(): void {
+    this.app.leaveActiveRoom(this.destroyRef);
+  }
+
+  onResumeActiveAudio(): void {
+    this.app.resumeActiveRoomAudio();
+  }
+
+  onDismissIosNotice(): void {
+    this.app.dismissIosBackgroundNotice();
   }
 }

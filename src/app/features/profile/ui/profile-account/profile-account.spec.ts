@@ -77,4 +77,39 @@ describe('ProfileAccount', () => {
     signOutBtn.click();
     expect(signOutSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('emits keepScreenOnChange when toggling Keep screen on in rooms', () => {
+    const fixture = TestBed.createComponent(ProfileAccount);
+    fixture.componentRef.setInput('profile', sampleProfile);
+    fixture.componentRef.setInput('keepScreenOn', true);
+    fixture.componentRef.setInput('wakeLockSupported', true);
+    const toggleSpy = vi.fn();
+    fixture.componentInstance.keepScreenOnChange.subscribe(toggleSpy);
+    fixture.detectChanges();
+
+    const switchBtn = fixture.nativeElement.querySelector(
+      '#keepScreenOnToggle button[role="switch"]',
+    ) as HTMLButtonElement;
+    expect(switchBtn).toBeTruthy();
+    expect(switchBtn.disabled).toBe(false);
+    expect(switchBtn.getAttribute('aria-checked')).toBe('true');
+
+    switchBtn.click();
+    fixture.detectChanges();
+    expect(toggleSpy).toHaveBeenCalledWith(false);
+  });
+
+  it('disables Keep screen on toggle and shows fallback notice when Wake Lock is unsupported', () => {
+    const fixture = TestBed.createComponent(ProfileAccount);
+    fixture.componentRef.setInput('profile', sampleProfile);
+    fixture.componentRef.setInput('wakeLockSupported', false);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const switchBtn = host.querySelector(
+      '#keepScreenOnToggle button[role="switch"]',
+    ) as HTMLButtonElement;
+    expect(switchBtn.disabled).toBe(true);
+    expect(host.textContent).toContain('Not supported in this browser.');
+  });
 });

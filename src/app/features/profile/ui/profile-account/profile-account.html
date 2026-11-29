@@ -43,6 +43,27 @@
       </p>
     </div>
 
+    <div class="pa-setting-row">
+      <div class="pa-setting-copy">
+        <span class="pa-setting-title" id="keepScreenOnLabel">Keep screen on in rooms</span>
+        <span class="pa-setting-sub">
+          @if (wakeLockSupported()) {
+            Prevents your screen from sleeping while you're in a live voice room.
+          } @else {
+            Not supported in this browser. Your device's screen timeout will still apply.
+          }
+        </span>
+      </div>
+      <mat-slide-toggle
+        id="keepScreenOnToggle"
+        aria-labelledby="keepScreenOnLabel"
+        [checked]="keepScreenOn()"
+        [disabled]="!wakeLockSupported()"
+        (change)="keepScreenOnChange.emit($event.checked)"
+      />
+    </div>
+    <mat-divider />
+
     <mat-action-list class="pa-list">
       @if (canInstall()) {
         <button mat-list-item type="button" id="installAppBtn" (click)="installClicked.emit()">

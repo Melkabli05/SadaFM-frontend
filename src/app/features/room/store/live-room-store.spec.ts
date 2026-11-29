@@ -622,4 +622,71 @@ describe('room session', () => {
     });
     http.verify();
   });
+
+  it('keeps a muted speaker on stage when backgrounded past 5 minutes instead of self-evicting', async () => {
+    vi.useFakeTimers();
+    const originalHidden = Object.getOwnPropertyDescriptor(
+      Document.prototype,
+      'hidden',
+    );
+    try {
+      const connector = vi.fn(async () => ({
+        setMicrophone: async () => undefined,
+        setNoiseIsolation: async () => 'webrtc-fallback' as const,
+        selectAudioInputDevice: async () => undefined,
+        listAudioInputDevices: async () => [],
+        startAudio: async () => undefined,
+        disconnect: async () => undefined,
+      }));
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([]),
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          provideNoopAuthForTests(),
+          { provide: LIVEKIT_CONNECTOR, useValue: connector },
+        ],
+      });
+      TestBed.inject(IdentityStore).setProfile({
+        id: 'host',
+        username: 'host',
+        displayName: 'Host',
+        bio: null,
+        avatarUrl: null,
+        countryCode: null,
+        nativeLanguage: 'en',
+        nativeLanguages: ['en'],
+        learningLanguages: [],
+        createdAt: '2026-01-01T00:00:00Z',
+      });
+      const store = TestBed.inject(LiveRoomStore);
+      const http = TestBed.inject(HttpTestingController);
+
+      let entered: boolean | undefined;
+      store.enterRoom(room.id, (ok) => {
+        entered = ok;
+      });
+      await vi.waitFor(() =>
+        http.expectOne(base + '/participants/join').flush({
+          ...session,
+          isSelfMuted: true,
+        }),
+      );
+      await vi.waitFor(() => expect(entered).toBe(true));
+
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(360_000);
+
+      expect(store.stage.isCurrentUserOnStage()).toBe(true);
+      expect(store.stage.idleWarning()).toBe(false);
+      expect(store.audioSessionState()).toEqual({ status: 'live' });
+      http.verify();
+    } finally {
+      if (originalHidden) {
+        Object.defineProperty(document, 'hidden', originalHidden);
+      }
+      vi.useRealTimers();
+    }
+  });
 });

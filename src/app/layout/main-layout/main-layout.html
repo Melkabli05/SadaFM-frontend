@@ -2,7 +2,7 @@
 @let profileAvatarUrl = app.me()?.avatarUrl ?? null;
 @let inRoom = app.inRoom();
 @let isRoomView = activeView() === 'room';
-@let bannerVisible = inRoom && !isRoomView && isPhoneViewport();
+@let bannerVisible = inRoom && !isRoomView;
 <div
   class="app"
   id="app"
@@ -43,7 +43,21 @@
     <app-inroom-banner
       [visible]="bannerVisible"
       [roomTitle]="app.activeRoomTitle()"
+      [micOn]="app.activeRoomMicOn()"
+      [canPublish]="app.activeRoomCanPublish()"
+      [mutedByHost]="app.activeRoomMutedByHost()"
+      [audioStatus]="app.activeRoomAudioStatus()"
       (backToRoom)="onBackToRoom()"
+      (toggleMic)="onToggleActiveMic()"
+      (leaveRoom)="onLeaveActiveRoom()"
+    />
+    <app-audio-recovery-banner
+      [inRoom]="inRoom"
+      [audioState]="app.audioSessionState()"
+      [showIosNotice]="app.showIosBackgroundNotice()"
+      [iosNoticeText]="app.iosBackgroundNoticeMessage"
+      (resumeAudio)="onResumeActiveAudio()"
+      (dismissIosNotice)="onDismissIosNotice()"
     />
     <router-outlet />
   </main>

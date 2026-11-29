@@ -68,6 +68,7 @@ export class LiveKitAudioEngine {
   private readonly isMutedByHostState = signal(false);
   private readonly micErrorState = signal<string | null>(null);
   private readonly soundBlockedState = signal(false);
+  private readonly deafenedState = signal(false);
   private readonly speakingIdsState = signal<readonly string[]>([]);
   private readonly mutedIdsState = signal<readonly string[]>([]);
   private readonly connectionQualityState = signal<AudioQualityLevel>('unknown');
@@ -81,6 +82,7 @@ export class LiveKitAudioEngine {
   readonly isMutedByHost = this.isMutedByHostState.asReadonly();
   readonly micError = this.micErrorState.asReadonly();
   readonly soundBlocked = this.soundBlockedState.asReadonly();
+  readonly deafened = this.deafenedState.asReadonly();
   readonly speakingIds = this.speakingIdsState.asReadonly();
   readonly mutedIds = this.mutedIdsState.asReadonly();
   readonly speakingIdSet = computed<ReadonlySet<string>>(() => new Set(this.speakingIds()));
@@ -219,6 +221,57 @@ export class LiveKitAudioEngine {
       return;
     }
     this.canPublishState.set(true);
+  }
+
+  shouldMicrophoneBeEnabled(): boolean {
+    if (!this.canPublish() || this.isMutedByHost() || !this.currentRoomId) {
+      return false;
+    }
+    return !this.wasMicMutedFor(this.currentRoomId);
+  }
+
+  async recoverMicrophone(): Promise<boolean> {
+    const connection = this.activeConnection();
+    if (!connection) return false;
+    if (!this.shouldMicrophoneBeEnabled()) {
+      this.micOnState.set(false);
+      return true;
+    }
+    try {
+      const ok = connection.recoverMicrophone
+        ? await connection.recoverMicrophone(true)
+        : await this.setMicrophone(true, false);
+      if (connection !== this.activeConnection()) return false;
+      this.micOnState.set(ok);
+      if (ok) {
+        this.micErrorState.set(null);
+        this.refreshAudioInputDevices();
+      }
+      return ok;
+    } catch {
+      if (connection === this.activeConnection()) {
+        this.micOnState.set(false);
+        this.micErrorState.set('Microphone access was blocked or unavailable.');
+      }
+      return false;
+    }
+  }
+
+  async toggleDeafened(): Promise<boolean> {
+    const next = !this.deafenedState();
+    await this.setDeafened(next);
+    return this.deafenedState();
+  }
+
+  async setDeafened(deafened: boolean): Promise<void> {
+    this.deafenedState.set(deafened);
+    const connection = this.activeConnection();
+    if (!connection) return;
+    try {
+      await connection.setDeafened?.(deafened);
+    } catch {
+      /* Ignore deafen errors; element mute state will re-sync on playback start. */
+    }
   }
 
   async setMicrophone(enabled: boolean, persistPreference = true): Promise<boolean> {
@@ -382,6 +435,7 @@ export class LiveKitAudioEngine {
     this.isMutedByHostState.set(false);
     this.micErrorState.set(null);
     this.soundBlockedState.set(false);
+    this.deafenedState.set(false);
     this.speakingIdsState.set([]);
     this.mutedIdsState.set([]);
     this.canPublishState.set(false);
@@ -475,6 +529,28 @@ export class LiveKitAudioEngine {
       onChatEvent: guard((event) => {
         for (const h of [...this.eventHandlers]) h.onChatEvent?.(event);
       }),
+      onPlaybackInterrupted: guard(() => {
+        for (const h of [...this.eventHandlers]) h.onPlaybackInterrupted?.();
+      }),
+      onTrackEnded: guard(() => {
+        this.micOnState.set(false);
+        for (const h of [...this.eventHandlers]) h.onTrackEnded?.();
+      }),
+      onTrackMuteChanged: guard((muted) => {
+        if (muted && this.micOn()) {
+          for (const h of [...this.eventHandlers]) h.onTrackMuteChanged?.(true);
+        } else if (!muted) {
+          for (const h of [...this.eventHandlers]) h.onTrackMuteChanged?.(false);
+        }
+      }),
+      onMediaDeviceError: guard((message) => {
+        this.micErrorState.set(message);
+        for (const h of [...this.eventHandlers]) h.onMediaDeviceError?.(message);
+      }),
+      onDevicesChanged: guard(() => {
+        this.refreshAudioInputDevices();
+        for (const h of [...this.eventHandlers]) h.onDevicesChanged?.();
+      }),
       onDisconnected: guard((terminalMessage?: string) => {
         this.activeConnection.set(null);
         this.micOnState.set(false);
@@ -484,6 +560,8 @@ export class LiveKitAudioEngine {
         this.statusState.set('failed');
         if (terminalMessage) {
           for (const h of [...this.eventHandlers]) h.onRoomEnded?.(terminalMessage);
+        } else {
+          for (const h of [...this.eventHandlers]) h.onUnexpectedDisconnect?.();
         }
       }),
     };

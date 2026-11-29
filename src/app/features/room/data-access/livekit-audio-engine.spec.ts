@@ -271,5 +271,28 @@ describe('LiveKitAudioEngine', () => {
     await Promise.resolve();
     expect(handle.startAudio).toHaveBeenCalledTimes(1);
   });
+
+  it('distinguishes unexpected disconnect from terminal room closure and supports deafen & mic recovery', async () => {
+    const { engine, handle, getListener } = setupMockConnector();
+    handle.recoverMicrophone = vi.fn().mockResolvedValue(true);
+    handle.setDeafened = vi.fn().mockResolvedValue(undefined);
+
+    const onRoomEnded = vi.fn();
+    const onUnexpectedDisconnect = vi.fn();
+    const unbind = engine.onEvents({ onRoomEnded, onUnexpectedDisconnect });
+
+    await engine.connect(session);
+    expect(await engine.toggleDeafened()).toBe(true);
+    expect(handle.setDeafened).toHaveBeenCalledWith(true);
+
+    expect(await engine.recoverMicrophone()).toBe(true);
+    expect(handle.recoverMicrophone).toHaveBeenCalledWith(true);
+
+    getListener().onDisconnected(undefined);
+    expect(onUnexpectedDisconnect).toHaveBeenCalledTimes(1);
+    expect(onRoomEnded).not.toHaveBeenCalled();
+
+    unbind();
+  });
 });
 

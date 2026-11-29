@@ -27,6 +27,7 @@ import {
 import { PwaService } from '../../../core/services/pwa';
 import { ThemeService } from '../../../core/services/theme';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
+import { WakeLockService } from '../../../core/services/wake-lock';
 import { LiveRoomStore } from '../../room/store/live-room-store';
 import type { ProfileConnectionList, ProfileEditSaveEvent } from '../models/profile.model';
 import type { ProfileLanguageRow } from '../utils/profile-format.utils';
@@ -41,6 +42,7 @@ export class ProfileFacade {
   private readonly store = inject(ProfileStore);
   private readonly theme = inject(ThemeService);
   private readonly pwa = inject(PwaService);
+  private readonly wakeLock = inject(WakeLockService);
   private readonly identity = inject(IdentityStore);
   private readonly usersApi = inject(UsersApi);
   private readonly roomStore = inject(LiveRoomStore);
@@ -68,6 +70,8 @@ export class ProfileFacade {
   readonly themePreference: Signal<ThemePreference> = this.store.themePreference;
   readonly canInstall: Signal<boolean> = this.store.canInstall;
   readonly isIosInstallable: Signal<boolean> = this.store.isIosInstallable;
+  readonly keepScreenOn: Signal<boolean> = this.wakeLock.keepScreenOn;
+  readonly wakeLockSupported: boolean = this.wakeLock.supported;
   readonly connectionList: Signal<ProfileConnectionList | null> = this.store.connectionList;
   readonly connectionsStatus: Signal<ResourceStatus> = this.store.connectionsStatus;
   readonly connectionsBusy: Signal<boolean> = this.store.connectionsBusy;
@@ -180,6 +184,10 @@ export class ProfileFacade {
         this.toast?.show('Jtalk installed.');
       }
     });
+  }
+
+  setKeepScreenOn(enabled: boolean): void {
+    void this.wakeLock.setKeepScreenOn(enabled);
   }
 
   uploadAvatar(blob: Blob, onResult?: (res: ProfileSaveResult) => void): void {

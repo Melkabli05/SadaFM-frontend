@@ -15,8 +15,11 @@ import { ProfileAccount } from '../../ui/profile-account/profile-account';
       [themePreference]="facade.themePreference()"
       [canInstall]="facade.canInstall()"
       [showIosInstallHint]="facade.isIosInstallable()"
+      [keepScreenOn]="facade.keepScreenOn()"
+      [wakeLockSupported]="facade.wakeLockSupported"
       [deleting]="facade.deletingAccount()"
       (themePreferenceChange)="facade.setThemePreference($event)"
+      (keepScreenOnChange)="facade.setKeepScreenOn($event)"
       (helpClicked)="
         facade.notify(
           'Open the audio menu in a room to choose a microphone or check noise isolation.'
