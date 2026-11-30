@@ -470,6 +470,23 @@
   transform: translateY(0);
 }
 
+.home-footer-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+}
+
+.home-footer-links a {
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.home-footer-links a:hover {
+  text-decoration: underline;
+}
+
 // ----------------------------------------------------------------------------
 // Progressive Enhancement: Large Mobile / Tablet+ (>= 40rem / 640px)
 // ----------------------------------------------------------------------------

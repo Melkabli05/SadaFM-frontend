@@ -14,6 +14,7 @@ import {
   normalizeSiteOrigin,
   serializeJsonLd,
 } from './seo.utils';
+import { PUBLIC_ROUTES } from '../features/public/public.routes';
 
 @Component({ selector: 'app-seo-test-home', template: '<h1>Home</h1>' })
 class DummyHome {}
@@ -62,6 +63,20 @@ describe('seo.utils', () => {
     expect(serialized).toContain('WebApplication');
     expect(serialized).toContain('EducationalApplication');
     expect(serialized).not.toContain('SearchAction');
+  });
+});
+
+describe('public SEO routes', () => {
+  it('exposes only indexable public pages with canonical and structured data', () => {
+    expect(PUBLIC_ROUTES.length).toBe(1);
+    for (const route of PUBLIC_ROUTES) {
+      const seo = route.data?.['seo'] as RouteSeoData | undefined;
+      expect(seo?.robots).toBe('index, follow');
+      expect(seo?.includeCanonical).toBe(true);
+      expect(seo?.structuredData).toBe(true);
+      expect(typeof route.title).toBe('string');
+      expect(route.title?.length).toBeGreaterThan(0);
+    }
   });
 });
 

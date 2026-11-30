@@ -1,0 +1,94 @@
+<div class="public-shell">
+  <a class="public-skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="public-header">
+    <a class="public-brand" routerLink="/" aria-label="SadaFM home">
+      <img
+        class="brand-mark"
+        [src]="theme.isDark() ? 'brand/SadaFM-mark-dark.svg' : 'brand/SadaFM-mark.svg'"
+        alt=""
+        width="24"
+        height="20"
+        aria-hidden="true"
+      />
+      <span class="public-brand-name">SadaFM</span>
+    </a>
+    <a class="public-header-cta" routerLink="/rooms">Browse rooms</a>
+  </header>
+
+  <main id="main-content" class="public-main">
+    <p class="public-eyebrow">
+      <span>Live audio · Language practice rooms</span>
+    </p>
+
+    <h1>About SadaFM</h1>
+
+    <p class="public-lead">
+      SadaFM is a free place to practice speaking languages in live audio rooms. Listen in
+      first, and join on stage when you're ready.
+    </p>
+
+    <section aria-labelledby="whatHeading">
+      <h2 id="whatHeading">What is SadaFM?</h2>
+      <p>
+        SadaFM is a room-based app for language learners. People open live audio rooms in the
+        language they're practicing, others drop in to listen, and anyone can raise their hand
+        to speak. There are no lessons, no quizzes, and no scripts — just real conversation
+        with real people.
+      </p>
+    </section>
+
+    <section aria-labelledby="whyHeading">
+      <h2 id="whyHeading">Why audio only?</h2>
+      <p>
+        Speaking a new language is hard enough without a camera on you. With audio only, you
+        can practice from anywhere, focus on how you sound instead of how you look, and listen
+        for as long as you need before saying a word. That lower pressure is the whole point.
+      </p>
+    </section>
+
+    <section aria-labelledby="howHeading">
+      <h2 id="howHeading">How it works</h2>
+      <ol class="public-steps">
+        <li>
+          <h3>Browse live rooms</h3>
+          <p>Open the rooms list and pick a language and a room that sounds good to you.</p>
+        </li>
+        <li>
+          <h3>Listen first</h3>
+          <p>Join as a listener. Hear how people really speak — pace, rhythm, everyday words.</p>
+        </li>
+        <li>
+          <h3>Join on stage</h3>
+          <p>When you're ready, raise your hand and speak. Start your own room any time.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section aria-labelledby="faqHeading">
+      <h2 id="faqHeading">Questions, answered</h2>
+      <h3>Is SadaFM free?</h3>
+      <p>Yes. Practicing on SadaFM costs nothing.</p>
+      <h3>Do I need a camera?</h3>
+      <p>No. Rooms are audio only — there is no video at all.</p>
+      <h3>What level do I need?</h3>
+      <p>
+        Any level. You can listen for as long as you like before you speak, and nobody expects
+        perfect grammar.
+      </p>
+      <h3>Do I need an account?</h3>
+      <p>
+        You sign in to join rooms, so the people speaking are real people. Browsing the
+        homepage and reading about the app needs no account.
+      </p>
+    </section>
+
+    <a class="public-cta" routerLink="/rooms">Browse live rooms</a>
+  </main>
+
+  <footer class="public-footer">
+    <nav aria-label="More on SadaFM">
+      <a routerLink="/">Home</a>
+    </nav>
+  </footer>
+</div>

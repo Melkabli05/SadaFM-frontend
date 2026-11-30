@@ -41,6 +41,10 @@ export const serverRoutes: ServerRoute[] = [
     headers: PRIVATE_NOINDEX_HEADERS,
   },
   {
+    path: 'about',
+    renderMode: RenderMode.Prerender,
+  },
+  {
     path: '**',
     renderMode: RenderMode.Server,
     status: 404,
