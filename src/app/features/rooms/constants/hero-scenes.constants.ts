@@ -106,8 +106,8 @@ const BASE_SCENES_BY_PERIOD: Readonly<Record<DayPeriod, readonly BaseSceneTuple[
     ],
     [
       'evening-6',
-      '/assets/aistudio/image_0f621251.png',
-      'Crescent moon above an orange horizon and dark shoreline',
+      '/assets/aistudio/image_0f621251.jpg',
+      'Warm golden dusk over a calm lake with a glowing lakeside cabin',
     ],
   ],
   night: [
@@ -119,7 +119,7 @@ const BASE_SCENES_BY_PERIOD: Readonly<Record<DayPeriod, readonly BaseSceneTuple[
     [
       'night-2',
       '/assets/night/night-2.jpg',
-      'Full red moon above a dark treeline and lake',
+      'Warm lights from lakeside houses and string lights under a starry night sky',
     ],
     [
       'night-3',
@@ -149,8 +149,8 @@ type SeasonalSceneTuple = readonly [season: HeroSeason, period: DayPeriod, alt: 
 const SEASONAL_SCENE_DEFS: readonly SeasonalSceneTuple[] = [
   ['winter', 'morning', 'Frozen mountain lake framed by snowy peaks at sunrise'],
   ['winter', 'afternoon', 'Bright winter afternoon over a frozen snow-covered lake'],
-  ['winter', 'evening', 'Snowy shoreline and evening mountain light over Lake Tahoe'],
-  ['winter', 'night', 'Quiet frozen lake under winter starlight'],
+  ['winter', 'evening', 'Snowy lakeshore glowing in warm evening light'],
+  ['winter', 'night', 'Cozy lakeside cabin glowing warm under a winter night sky'],
   ['spring', 'morning', 'Fresh spring green trees along a calm lakeside in the morning'],
   ['spring', 'afternoon', 'Spring lake reflecting a clear blue afternoon sky'],
   ['spring', 'evening', 'Spring lake under a soft pink evening sky'],

@@ -27,6 +27,25 @@ describe('hero-scene.utils', () => {
     expect(resolveDayPeriod(4)).toBe('night');
   });
 
+  it('shortens the evening in autumn and winter when night comes early', () => {
+    // Late November (autumn): dark from ~17:45, so evening is 17:00-19:00
+    expect(resolveDayPeriod(17, 'autumn')).toBe('evening');
+    expect(resolveDayPeriod(18, 'autumn')).toBe('evening');
+    expect(resolveDayPeriod(19, 'autumn')).toBe('night');
+    expect(resolveDayPeriod(20, 'autumn')).toBe('night');
+    // Winter: same short evening
+    expect(resolveDayPeriod(18, 'winter')).toBe('evening');
+    expect(resolveDayPeriod(19, 'winter')).toBe('night');
+    // Spring and summer keep long evenings
+    expect(resolveDayPeriod(20, 'spring')).toBe('evening');
+    expect(resolveDayPeriod(21, 'spring')).toBe('night');
+    expect(resolveDayPeriod(21, 'summer')).toBe('evening');
+    expect(resolveDayPeriod(22, 'summer')).toBe('night');
+    // A late-November evening now resolves to night, not a sunny evening scene
+    expect(selectHeroScene(new Date(2026, 10, 21, 20, 0), 0).period).toBe('night');
+    expect(selectHeroScene(new Date(2026, 10, 21, 18, 30), 0).period).toBe('evening');
+  });
+
   it('includes all 24 local scenes grouped evenly with 6 per period and period subtitles', () => {
     expect(HERO_SCENES.length).toBe(24);
     expect(getScenesForPeriod('morning').length).toBe(6);
@@ -43,7 +62,7 @@ describe('hero-scene.utils', () => {
   it('selects period-appropriate scenes and runs a deterministic 7-day cycle in season', () => {
     const morningDate = new Date(2026, 10, 21, 9, 30);
     const afternoonDate = new Date(2026, 10, 21, 14, 15);
-    const eveningDate = new Date(2026, 10, 21, 20, 0);
+    const eveningDate = new Date(2026, 10, 21, 18, 30);
     const nightDate = new Date(2026, 10, 21, 23, 15);
 
     // Offset cycle visits all 7 scenes (6 daily + 1 autumn seasonal) and wraps on day 7
@@ -116,7 +135,7 @@ describe('hero-scene.utils', () => {
 
     const octEveningWeek = Array.from(
       { length: 7 },
-      (_, d) => selectHeroScene(new Date(2026, 9, 10 + d, 20, 0), 0).id,
+      (_, d) => selectHeroScene(new Date(2026, 9, 10 + d, 18, 0), 0).id,
     );
     expect(octEveningWeek).toContain('autumn-evening');
   });

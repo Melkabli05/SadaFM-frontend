@@ -7,10 +7,26 @@ import {
 import { DayPeriod, HeroScene, HeroSeason } from '../models/hero-scene.model';
 import { RoomLangFilter } from '../constants/rooms.constants';
 
-export function resolveDayPeriod(hour: number): DayPeriod {
+// Evenings follow the sunset: in autumn and winter it is dark early, so the
+// sunny evening pictures stop at 19:00; in spring and summer they run later.
+const EVENING_START: Readonly<Record<HeroSeason, number>> = {
+  winter: 17,
+  spring: 18,
+  summer: 18,
+  autumn: 17,
+};
+
+const NIGHT_START: Readonly<Record<HeroSeason, number>> = {
+  winter: 19,
+  spring: 21,
+  summer: 22,
+  autumn: 19,
+};
+
+export function resolveDayPeriod(hour: number, season: HeroSeason = 'summer'): DayPeriod {
   if (hour >= 5 && hour < 12) return 'morning';
-  if (hour >= 12 && hour < 18) return 'afternoon';
-  if (hour >= 18 && hour < 22) return 'evening';
+  if (hour >= 12 && hour < EVENING_START[season]) return 'afternoon';
+  if (hour >= EVENING_START[season] && hour < NIGHT_START[season]) return 'evening';
   return 'night';
 }
 
@@ -39,7 +55,8 @@ export function getScenesForContext(
 }
 
 export function selectHeroScene(date: Date, offset = 0): HeroScene {
-  const pool = getScenesForContext(resolveDayPeriod(date.getHours()), resolveHeroSeason(date));
+  const season = resolveHeroSeason(date);
+  const pool = getScenesForContext(resolveDayPeriod(date.getHours(), season), season);
   if (pool.length === 0) return DEFAULT_HERO_SCENE;
 
   const dayNumber = Math.floor(

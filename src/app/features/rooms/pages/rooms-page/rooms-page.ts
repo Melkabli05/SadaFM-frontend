@@ -79,8 +79,9 @@ export class RoomsPage {
         active: DEFAULT_HERO_SCENE,
       };
     }
+    const season = resolveHeroSeason(now);
     return {
-      scenes: getScenesForContext(resolveDayPeriod(now.getHours()), resolveHeroSeason(now)),
+      scenes: getScenesForContext(resolveDayPeriod(now.getHours(), season), season),
       active: selectHeroScene(now, this.heroOffset()),
     };
   });
