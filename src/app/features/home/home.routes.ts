@@ -5,7 +5,7 @@ import { HomeStore } from './store/home.store';
 export const HOME_ROUTES: Routes = [
   {
     path: '',
-    title: 'Practice a language by talking',
+    title: 'SadaFM — Practice a language by talking',
     data: {
       seo: {
         description:
