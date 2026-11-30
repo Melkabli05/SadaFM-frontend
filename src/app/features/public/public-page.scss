@@ -1,6 +1,7 @@
-// Shared styles for SadaFM's public content pages (/about, /learn-*).
-// Uses the Material 3 system tokens from the global theme so the pages adapt
-// to light and dark mode exactly like the homepage.
+// Layout and typography for SadaFM's public content pages (/about).
+// Interactive elements use Angular Material (mat-card, mat-button, mat-divider,
+// mat-icon) and the homepage's own header classes, so the pages match the
+// existing design system. Only page layout lives here.
 
 .public-shell {
   min-height: 100dvh;
@@ -8,82 +9,6 @@
   grid-template-rows: auto minmax(0, 1fr) auto;
   background: var(--mat-sys-background);
   color: var(--mat-sys-on-surface);
-}
-
-.public-skip-link {
-  position: fixed;
-  top: 12px;
-  left: 12px;
-  z-index: 40;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  padding: 0 16px;
-  border-radius: 999px;
-  background: var(--mat-sys-inverse-surface);
-  color: var(--mat-sys-inverse-on-surface);
-  font-size: 0.875rem;
-  font-weight: 500;
-  text-decoration: none;
-  transform: translateY(-180%);
-  transition: transform 0.16s ease;
-}
-
-.public-skip-link:focus-visible {
-  transform: translateY(0);
-}
-
-.public-header {
-  width: 100%;
-  max-width: 68rem;
-  margin-inline: auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 60px;
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-inline: clamp(1rem, 4vw, 2.5rem);
-}
-
-.public-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  color: var(--mat-sys-on-surface);
-  text-decoration: none;
-  white-space: nowrap;
-  border-radius: 8px;
-  padding: 6px 4px;
-  margin-inline-start: -4px;
-}
-
-.public-brand:hover {
-  opacity: 0.72;
-}
-
-.public-brand-name {
-  font-size: 1.1875rem;
-  line-height: 1.4rem;
-  font-weight: 600;
-}
-
-.public-header-cta {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 18px;
-  border-radius: 999px;
-  border: 1px solid var(--mat-sys-outline);
-  color: var(--mat-sys-on-surface);
-  font-size: 0.875rem;
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.public-header-cta:hover {
-  background: var(--mat-sys-surface-container);
 }
 
 .public-main {
@@ -146,68 +71,38 @@
 }
 
 .public-steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
   display: grid;
-  gap: 1.25rem;
+  gap: 1rem;
 }
 
-.public-steps li {
+.public-step-card {
   padding: 1.25rem 1.25rem 1rem;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 16px;
-  background: var(--mat-sys-surface-container-low);
 }
 
-.public-steps li p {
+.public-step-card mat-icon {
+  color: var(--mat-sys-primary);
+  margin-bottom: 0.75rem;
+}
+
+.public-step-card p {
   margin-bottom: 0.25rem;
   color: var(--mat-sys-on-surface-variant);
 }
 
-.public-language-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.5rem;
+.public-faq-card {
+  padding: 1.25rem 1.25rem 0.5rem;
 }
 
-.public-language-list a {
-  display: block;
-  padding: 0.875rem 1rem;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 12px;
-  color: var(--mat-sys-on-surface);
-  font-weight: 500;
-  text-decoration: none;
-  background: var(--mat-sys-surface-container-low);
+.public-faq-card h3 {
+  margin-top: 0.75rem;
 }
 
-.public-language-list a:hover {
-  background: var(--mat-sys-surface-container);
+.public-faq-card h3:first-child {
+  margin-top: 0;
 }
 
-.public-language-list a span {
-  color: var(--mat-sys-on-surface-variant);
-  font-weight: 400;
-}
-
-.public-cta {
-  display: inline-flex;
-  align-items: center;
-  min-height: 52px;
-  padding: 0 28px;
-  border-radius: 999px;
-  background: var(--mat-sys-primary);
-  color: var(--mat-sys-on-primary);
-  font-size: 1rem;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.public-cta:hover {
-  opacity: 0.88;
+.public-faq-card mat-divider {
+  margin: 1rem 0;
 }
 
 .public-footer {
@@ -215,7 +110,6 @@
   max-width: 68rem;
   margin-inline: auto;
   padding: 8px clamp(1rem, 4vw, 2.5rem) calc(16px + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid var(--mat-sys-outline-variant);
 }
 
 .public-footer nav {
@@ -224,6 +118,7 @@
   gap: 4px 20px;
   font-size: 0.875rem;
   line-height: 1.75rem;
+  padding-top: 12px;
 }
 
 .public-footer a {

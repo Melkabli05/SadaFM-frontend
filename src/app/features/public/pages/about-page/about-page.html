@@ -1,8 +1,8 @@
 <div class="public-shell">
-  <a class="public-skip-link" href="#main-content">Skip to main content</a>
+  <a class="home-skip-link" href="#main-content">Skip to main content</a>
 
-  <header class="public-header">
-    <a class="public-brand" routerLink="/" aria-label="SadaFM home">
+  <header class="home-header">
+    <a class="home-brand" routerLink="/" aria-label="SadaFM home">
       <img
         class="brand-mark"
         [src]="theme.isDark() ? 'brand/SadaFM-mark-dark.svg' : 'brand/SadaFM-mark.svg'"
@@ -11,9 +11,24 @@
         height="20"
         aria-hidden="true"
       />
-      <span class="public-brand-name">SadaFM</span>
+      <span class="home-brand-name">SadaFM</span>
     </a>
-    <a class="public-header-cta" routerLink="/rooms">Browse rooms</a>
+
+    <div class="home-header-actions">
+      <button
+        matIconButton
+        type="button"
+        class="home-theme-btn"
+        [attr.aria-label]="themeToggleLabel()"
+        [attr.aria-pressed]="theme.isDark()"
+        [matTooltip]="themeToggleLabel()"
+        (click)="theme.toggle()"
+      >
+        <mat-icon aria-hidden="true">{{ theme.isDark() ? 'light_mode' : 'dark_mode' }}</mat-icon>
+      </button>
+
+      <a matButton="outlined" class="home-signin-btn" routerLink="/rooms">Browse rooms</a>
+    </div>
   </header>
 
   <main id="main-content" class="public-main">
@@ -49,44 +64,58 @@
 
     <section aria-labelledby="howHeading">
       <h2 id="howHeading">How it works</h2>
-      <ol class="public-steps">
-        <li>
+      <div class="public-steps">
+        <mat-card appearance="filled" class="public-step-card">
+          <mat-icon aria-hidden="true">forum</mat-icon>
           <h3>Browse live rooms</h3>
           <p>Open the rooms list and pick a language and a room that sounds good to you.</p>
-        </li>
-        <li>
+        </mat-card>
+        <mat-card appearance="filled" class="public-step-card">
+          <mat-icon aria-hidden="true">headphones</mat-icon>
           <h3>Listen first</h3>
-          <p>Join as a listener. Hear how people really speak — pace, rhythm, everyday words.</p>
-        </li>
-        <li>
+          <p>
+            Join as a listener. Hear how people really speak — pace, rhythm, everyday words.
+          </p>
+        </mat-card>
+        <mat-card appearance="filled" class="public-step-card">
+          <mat-icon aria-hidden="true">mic</mat-icon>
           <h3>Join on stage</h3>
           <p>When you're ready, raise your hand and speak. Start your own room any time.</p>
-        </li>
-      </ol>
+        </mat-card>
+      </div>
     </section>
 
     <section aria-labelledby="faqHeading">
       <h2 id="faqHeading">Questions, answered</h2>
-      <h3>Is SadaFM free?</h3>
-      <p>Yes. Practicing on SadaFM costs nothing.</p>
-      <h3>Do I need a camera?</h3>
-      <p>No. Rooms are audio only — there is no video at all.</p>
-      <h3>What level do I need?</h3>
-      <p>
-        Any level. You can listen for as long as you like before you speak, and nobody expects
-        perfect grammar.
-      </p>
-      <h3>Do I need an account?</h3>
-      <p>
-        You sign in to join rooms, so the people speaking are real people. Browsing the
-        homepage and reading about the app needs no account.
-      </p>
+      <mat-card appearance="filled" class="public-faq-card">
+        <h3>Is SadaFM free?</h3>
+        <p>Yes. Practicing on SadaFM costs nothing.</p>
+        <mat-divider></mat-divider>
+        <h3>Do I need a camera?</h3>
+        <p>No. Rooms are audio only — there is no video at all.</p>
+        <mat-divider></mat-divider>
+        <h3>What level do I need?</h3>
+        <p>
+          Any level. You can listen for as long as you like before you speak, and nobody
+          expects perfect grammar.
+        </p>
+        <mat-divider></mat-divider>
+        <h3>Do I need an account?</h3>
+        <p>
+          You sign in to join rooms, so the people speaking are real people. Browsing the
+          homepage and reading about the app needs no account.
+        </p>
+      </mat-card>
     </section>
 
-    <a class="public-cta" routerLink="/rooms">Browse live rooms</a>
+    <a matButton="tonal" class="btn-lg-pill home-primary-btn" routerLink="/rooms">
+      <span>Browse live rooms</span>
+      <mat-icon iconPositionEnd aria-hidden="true">arrow_forward</mat-icon>
+    </a>
   </main>
 
   <footer class="public-footer">
+    <mat-divider></mat-divider>
     <nav aria-label="More on SadaFM">
       <a routerLink="/">Home</a>
     </nav>
