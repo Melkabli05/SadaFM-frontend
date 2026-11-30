@@ -27,20 +27,20 @@ class DummyNotFound {}
 describe('seo.utils', () => {
   it('normalizes site origins safely and falls back on malformed values', () => {
     expect(normalizeSiteOrigin('https://SadaFM.example/some/path?x=1')).toBe('https://SadaFM.example');
-    expect(normalizeSiteOrigin('javascript:alert(1)')).toBe('https://SadaFM-mocha.vercel.app');
-    expect(normalizeSiteOrigin('')).toBe('https://SadaFM-mocha.vercel.app');
+    expect(normalizeSiteOrigin('javascript:alert(1)')).toBe('https://sadafm.com');
+    expect(normalizeSiteOrigin('')).toBe('https://sadafm.com');
   });
 
   it('builds canonical URLs without query params, hash fragments, or trailing slashes', () => {
     expect(normalizeCanonicalPath('/?next=/rooms#top')).toBe('/');
-    expect(buildCanonicalUrl('https://SadaFM-mocha.vercel.app/', '/?code=1&state=2')).toBe(
-      'https://SadaFM-mocha.vercel.app/',
+    expect(buildCanonicalUrl('https://sadafm.com/', '/?code=1&state=2')).toBe(
+      'https://sadafm.com/',
     );
-    expect(buildCanonicalUrl('https://SadaFM-mocha.vercel.app', '/rooms/?lang=es')).toBe(
-      'https://SadaFM-mocha.vercel.app/rooms',
+    expect(buildCanonicalUrl('https://sadafm.com', '/rooms/?lang=es')).toBe(
+      'https://sadafm.com/rooms',
     );
-    expect(buildAbsoluteAssetUrl('https://SadaFM-mocha.vercel.app', '/og-image.png')).toBe(
-      'https://SadaFM-mocha.vercel.app/og-image.png',
+    expect(buildAbsoluteAssetUrl('https://sadafm.com', '/og-image.png')).toBe(
+      'https://sadafm.com/og-image.png',
     );
   });
 
@@ -53,7 +53,7 @@ describe('seo.utils', () => {
 
   it('builds valid Organization + WebSite JSON-LD without fabricated SearchAction', () => {
     const ld = buildHomeStructuredData(
-      'https://SadaFM-mocha.vercel.app',
+      'https://sadafm.com',
       'Live audio practice rooms.',
     );
     const serialized = JSON.stringify(ld);
@@ -74,7 +74,7 @@ describe('SeoService', () => {
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
-        { provide: SITE_ORIGIN, useValue: 'https://SadaFM-mocha.vercel.app' },
+        { provide: SITE_ORIGIN, useValue: 'https://sadafm.com' },
         provideRouter([
           {
             path: '',
@@ -139,14 +139,14 @@ describe('SeoService', () => {
 
     expect(title.getTitle()).toBe('Practice a language by talking · SadaFM');
     expect(meta.getTag('name="robots"')?.content).toBe('index, follow');
-    expect(meta.getTag('property="og:url"')?.content).toBe('https://SadaFM-mocha.vercel.app/');
+    expect(meta.getTag('property="og:url"')?.content).toBe('https://sadafm.com/');
     expect(meta.getTag('property="og:image"')?.content).toBe(
-      'https://SadaFM-mocha.vercel.app/og-image.png',
+      'https://sadafm.com/og-image.png',
     );
     expect(meta.getTag('name="twitter:card"')?.content).toBe('summary_large_image');
 
     const canonical = doc.head.querySelector('link[rel="canonical"]');
-    expect(canonical?.getAttribute('href')).toBe('https://SadaFM-mocha.vercel.app/');
+    expect(canonical?.getAttribute('href')).toBe('https://sadafm.com/');
 
     const jsonLdEl = doc.head.querySelector('script[data-SadaFM-seo="jsonld"]');
     expect(jsonLdEl?.textContent).toContain('Organization');

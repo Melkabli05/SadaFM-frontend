@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://SadaFM-mocha.vercel.app/sitemap.xml
+Sitemap: https://sadafm.com/sitemap.xml

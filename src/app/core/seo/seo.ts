@@ -21,7 +21,7 @@ import {
 
 const DEFAULT_DESCRIPTION =
   'Practice speaking languages in live audio rooms on SadaFM. Listen in or join on stage anytime.';
-const DEFAULT_ROBOTS = 'noindex, nofollow';
+const DEFAULT_ROBOTS = 'index, follow';
 const JSON_LD_SELECTOR = 'script[type="application/ld+json"][data-SadaFM-seo="jsonld"]';
 
 function collectRouteSeoData(snapshot: ActivatedRouteSnapshot): RouteSeoData {

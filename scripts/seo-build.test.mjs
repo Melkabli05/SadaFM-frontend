@@ -9,7 +9,7 @@ const BROWSER_DIST = resolve(ROOT, 'dist/app/browser');
 const SERVER_ENTRY = resolve(ROOT, 'dist/app/server/server.mjs');
 const PORT = 3098;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
-const EXPECTED_ORIGIN = 'https://SadaFM-mocha.vercel.app';
+const EXPECTED_ORIGIN = 'https://sadafm.com';
 
 let serverProc = null;
 
