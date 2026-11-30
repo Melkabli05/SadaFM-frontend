@@ -1,11 +1,14 @@
+// Generated at build time by scripts/generate-environment.mjs — do not edit by hand
+// and do not put real values here. Values come from Vercel env vars (production)
+// or a local .env file (see .env.example).
 import type { AppEnvironment } from './app-environment';
 
 export const environment: AppEnvironment = {
   production: true,
   apiBaseUrl: '/api',
   auth0: {
-    domain: 'dev-fffl5f080xabhazz.us.auth0.com',
-    clientId: 'LBZ64XuaiCQWOksIehjOSF7S8xWoq498',
-    audience: 'https://api.jtalk.app',
+    domain: 'YOUR_AUTH0_DOMAIN',
+    clientId: 'YOUR_AUTH0_CLIENT_ID',
+    audience: 'YOUR_AUTH0_AUDIENCE',
   },
 };
