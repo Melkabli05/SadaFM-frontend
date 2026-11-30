@@ -163,6 +163,8 @@ export interface DiscussionMessage {
   timeLabel: string;
   text: string;
   gifUrl?: string;
+  gifWidth?: number;
+  gifHeight?: number;
   correction?: MessageCorrection;
   reactions: readonly MessageReaction[];
 }

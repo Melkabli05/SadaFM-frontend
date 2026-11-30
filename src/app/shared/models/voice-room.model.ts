@@ -9,6 +9,9 @@ export interface GifItem {
   readonly previewUrl: string;
   readonly url: string;
   readonly title: string;
+  /** Feed rendition size, so the chat can reserve space and avoid layout shift. */
+  readonly width?: number;
+  readonly height?: number;
 }
 
 export const BACKEND_REACTIONS = [
@@ -169,6 +172,9 @@ export interface RoomCommentDto {
   readonly replyTo?: string;
   readonly mentions?: readonly CommentMentionDto[];
   readonly createdAt: string;
+  /** GIF feed rendition size (GIF comments only). */
+  readonly width?: number;
+  readonly height?: number;
 }
 
 export interface CommentReactionTallyDto {
@@ -209,6 +215,9 @@ export interface PostCommentPayload {
   readonly replyTo?: string | null;
   readonly tip?: string | null;
   readonly mentions?: readonly CommentMentionDto[] | null;
+  /** GIF feed rendition size (GIF comments only). */
+  readonly width?: number | null;
+  readonly height?: number | null;
 }
 
 export interface ReactionBurstDto {

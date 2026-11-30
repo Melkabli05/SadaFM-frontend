@@ -7,7 +7,9 @@
 //   1. process.env (Vercel exposes project env vars at build time)
 //   2. a local .env file (gitignored; see .env.example)
 //
-// Required: NG_APP_AUTH0_DOMAIN, NG_APP_AUTH0_CLIENT_ID, NG_APP_AUTH0_AUDIENCE.
+// Required: NG_APP_AUTH0_DOMAIN, NG_APP_AUTH0_CLIENT_ID, NG_APP_AUTH0_AUDIENCE,
+// NG_APP_KLIPY_API_KEY (the KLIPY key ships in the frontend bundle: it is a
+// client-side key for browser-originated GIF search, not a server secret).
 // Optional: NG_APP_API_BASE_URL (defaults to '/api').
 //
 // On Vercel a missing required variable fails the build loudly, so a deploy
@@ -53,12 +55,14 @@ const values = {
   auth0ClientId: get('NG_APP_AUTH0_CLIENT_ID'),
   auth0Audience: get('NG_APP_AUTH0_AUDIENCE'),
   apiBaseUrl: get('NG_APP_API_BASE_URL') || '/api',
+  klipyApiKey: get('NG_APP_KLIPY_API_KEY'),
 };
 
 const required = [
   ['NG_APP_AUTH0_DOMAIN', 'auth0Domain'],
   ['NG_APP_AUTH0_CLIENT_ID', 'auth0ClientId'],
   ['NG_APP_AUTH0_AUDIENCE', 'auth0Audience'],
+  ['NG_APP_KLIPY_API_KEY', 'klipyApiKey'],
 ];
 const missing = required.filter(([name]) => !get(name)).map(([name]) => name);
 
@@ -69,10 +73,11 @@ if (missing.length > 0) {
   if (process.env.VERCEL) {
     throw new Error(message);
   }
-  console.warn(`[generate-environment] WARNING: ${message} Using placeholder values — Auth0 login will not work until they are set.`);
+  console.warn(`[generate-environment] WARNING: ${message} Using placeholder values — Auth0 login and GIF search will not work until they are set.`);
   values.auth0Domain ||= 'YOUR_AUTH0_DOMAIN';
   values.auth0ClientId ||= 'YOUR_AUTH0_CLIENT_ID';
   values.auth0Audience ||= 'YOUR_AUTH0_AUDIENCE';
+  values.klipyApiKey ||= 'YOUR_KLIPY_API_KEY';
 }
 
 const header =
@@ -87,6 +92,7 @@ function render(production) {
     `export const environment: AppEnvironment = {\n` +
     `  production: ${production},\n` +
     `  apiBaseUrl: '${values.apiBaseUrl}',\n` +
+    `  klipyApiKey: '${values.klipyApiKey}',\n` +
     `  auth0: {\n` +
     `    domain: '${values.auth0Domain}',\n` +
     `    clientId: '${values.auth0ClientId}',\n` +

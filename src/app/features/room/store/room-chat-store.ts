@@ -10,6 +10,7 @@ import {
   type ChatStateDto,
   type CommentMentionDto,
   type CommentReactionTallyDto,
+  type GifItem,
   type RoomCommentDto,
 } from '../../../shared/models/voice-room.model';
 import { avatarChipClassFor } from '../../../shared/utils/avatar-chip.utils';
@@ -208,7 +209,13 @@ export class RoomChatStore {
         ...(mentions.length > 0 ? { mentions } : {}),
         timeLabel: formatTimeLabel(comment.createdAt),
         text,
-        ...(comment.type === 'GIF' ? { gifUrl: comment.content } : {}),
+        ...(comment.type === 'GIF'
+          ? {
+              gifUrl: comment.content,
+              ...(comment.width != null ? { gifWidth: comment.width } : {}),
+              ...(comment.height != null ? { gifHeight: comment.height } : {}),
+            }
+          : {}),
         ...(diff
           ? {
               correction: {
@@ -423,7 +430,7 @@ export class RoomChatStore {
       });
   }
 
-  sendGif(gifUrl: string, onDone?: (res: ActionFeedback) => void): void {
+  sendGif(item: GifItem, onDone?: (res: ActionFeedback) => void): void {
     const id = this.stageStore.roomId();
     if (!id) {
       onDone?.({ ok: false, message: 'No active room.' });
@@ -437,8 +444,10 @@ export class RoomChatStore {
     this.voiceRoomApi
       .postComment(id, {
         type: 'GIF',
-        content: gifUrl,
+        content: item.url,
         replyTo: replyToId,
+        width: item.width ?? null,
+        height: item.height ?? null,
       })
       .subscribe({
         next: (comment) => {

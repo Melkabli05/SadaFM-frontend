@@ -100,8 +100,8 @@
       class="gif-search-input"
       [value]="gifQuery()"
       (input)="onGifQueryInput($event)"
-      placeholder="Search GIFs…"
-      aria-label="Search GIFs"
+      placeholder="Search KLIPY"
+      aria-label="Search KLIPY"
       autocomplete="off"
     />
     @if (gifLoading()) {
@@ -120,5 +120,6 @@
         }
       </div>
     }
+    <p class="gif-attribution">Powered by KLIPY</p>
   </div>
 </mat-menu>

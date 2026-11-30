@@ -77,7 +77,15 @@
     </div>
 
     @if (msg.gifUrl; as gif) {
-      <img class="msg-gif" [src]="gif" alt="GIF" loading="lazy" (load)="mediaLoad.emit()" />
+      <img
+        class="msg-gif"
+        [src]="gif"
+        alt="GIF"
+        loading="lazy"
+        [attr.width]="msg.gifWidth"
+        [attr.height]="msg.gifHeight"
+        (load)="mediaLoad.emit()"
+      />
     } @else if (msg.correction; as corr) {
       <div class="msg-correction-label">
         <mat-icon aria-hidden="true">edit</mat-icon>

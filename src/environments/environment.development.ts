@@ -6,6 +6,7 @@ import type { AppEnvironment } from './app-environment';
 export const environment: AppEnvironment = {
   production: false,
   apiBaseUrl: '/api',
+  klipyApiKey: 'YOUR_KLIPY_API_KEY',
   auth0: {
     domain: 'YOUR_AUTH0_DOMAIN',
     clientId: 'YOUR_AUTH0_CLIENT_ID',

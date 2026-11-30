@@ -97,7 +97,7 @@ export class RoomDiscussion {
 
   readonly topicChange = output<string>();
   readonly searchGifs = output<string>();
-  readonly sendGif = output<string>();
+  readonly sendGif = output<GifItem>();
   readonly retryChat = output<void>();
   readonly refreshChat = output<void>();
   readonly replyCleared = output<void>();
@@ -484,7 +484,7 @@ export class RoomDiscussion {
   onSelectGif(item: GifItem): void {
     this.expandActiveReplyThread();
     this.forceScrollBottom = true;
-    this.sendGif.emit(item.url);
+    this.sendGif.emit(item);
     this.scrollToLatestOrResetPill();
   }
 

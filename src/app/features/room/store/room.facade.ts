@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { debounceTime, firstValueFrom, Subject } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import type { UserProfileResponse } from '../../../core/auth/auth.models';
 import { IdentityStore } from '../../../core/auth/identity';
 import { UsersApi } from '../../../core/auth/users-api';
@@ -23,6 +23,7 @@ import type {
   GifItem,
   UpdateVoiceRoomPayload,
 } from '../../../shared/models/voice-room.model';
+import { KlipyGifSearch, klipyLocaleForLanguage } from '../data-access/klipy-gifs';
 import { VoiceRoomApi } from '../data-access/voice-room-api';
 import type {
   ActionFeedback,
@@ -52,6 +53,7 @@ export class RoomFacade {
   private readonly roomStore = inject(LiveRoomStore);
   private readonly stageStore = inject(RoomStageStore);
   private readonly chatStore = inject(RoomChatStore);
+  private readonly klipy = inject(KlipyGifSearch);
   private readonly voiceRoomApi = inject(VoiceRoomApi);
   private readonly usersApi = inject(UsersApi);
   private readonly identity = inject(IdentityStore, { optional: true });
@@ -152,12 +154,10 @@ export class RoomFacade {
   );
 
   readonly listeners: Signal<readonly RoomListener[]> = this.stageStore.listeners;
-  private readonly gifResultsState = signal<readonly GifItem[]>([]);
-  private readonly gifLoadingState = signal(false);
-  readonly gifResults = this.gifResultsState.asReadonly();
-  readonly gifLoading = this.gifLoadingState.asReadonly();
+  // GIF search goes straight to KLIPY from the browser (no backend proxy).
+  readonly gifResults = this.klipy.results;
+  readonly gifLoading = this.klipy.loading;
 
-  private readonly gifSearchSubject = new Subject<string>();
   private readonly chooseSuccessorOpenState = signal(false);
   readonly chooseSuccessorOpen: Signal<boolean> = this.chooseSuccessorOpenState.asReadonly();
   readonly eligibleSuccessors = computed(() => {
@@ -277,9 +277,10 @@ export class RoomFacade {
       untracked(() => this.toast.show(notification.message));
     });
 
-    this.gifSearchSubject
-      .pipe(debounceTime(300))
-      .subscribe((query) => this.performGifSearch(query));
+    // KLIPY search locale follows the room's practice language.
+    effect(() => {
+      this.klipy.setLocale(klipyLocaleForLanguage(this.stageStore.room()?.targetLanguage));
+    });
   }
 
   enterRoom(roomId: string): void {
@@ -756,26 +757,13 @@ export class RoomFacade {
   }
 
   searchGifs(query: string): void {
-    this.gifLoadingState.set(true);
-    this.gifSearchSubject.next(query);
+    this.klipy.search(query);
   }
 
-  private performGifSearch(query: string): void {
-    this.voiceRoomApi.searchGifs(query).subscribe({
-      next: (items: readonly GifItem[]) => {
-        this.gifResultsState.set(items);
-        this.gifLoadingState.set(false);
-      },
-      error: () => {
-        this.gifLoadingState.set(false);
-      },
-    });
-  }
-
-  sendGif(roomId: string, gifUrl: string): void {
+  sendGif(roomId: string, item: GifItem): void {
     if (!this.canSendMessage() || this.sendingCommentState()) return;
     this.sendingCommentState.set(true);
-    this.chatStore.sendGif(gifUrl, (res) => {
+    this.chatStore.sendGif(item, (res) => {
       if (!this.destroyRef.destroyed && this.roomStore.roomId() === roomId) {
         this.sendingCommentState.set(false);
       }

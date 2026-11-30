@@ -6,7 +6,6 @@ import type {
   AudiencePage,
   BackendReaction,
   ChatStateDto,
-  GifItem,
   NetworkMode,
   PostCommentPayload,
   RoomCommentDto,
@@ -130,13 +129,6 @@ export class VoiceRoomApi {
 
   postComment(roomId: string, payload: PostCommentPayload): Observable<RoomCommentDto> {
     return this.mutate('POST', roomId, 'comments', payload);
-  }
-
-  searchGifs(query: string): Observable<readonly GifItem[]> {
-    const trimmed = query.trim();
-    return this.http.get<readonly GifItem[]>(`${this.base}/gifs`, {
-      ...(trimmed ? { params: { q: trimmed } } : {}),
-    });
   }
 
   deleteComment(roomId: string, commentId: string): Observable<void> {
