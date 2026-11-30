@@ -595,3 +595,22 @@
     );
   }
 }
+
+// GIF picker as a bottom sheet on phones: pinned to the bottom of the
+// *dynamic* viewport, so it always sits above the virtual keyboard while
+// the user types (no scrolling the page to see results). The CDK overlay
+// positions the panel with inline top/left, hence !important here. Desktop
+// keeps the floating menu above the trigger.
+@media (max-width: 47.99rem) {
+  .SadaFM-gif-menu {
+    position: fixed !important;
+    top: auto !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 72dvh !important;
+    border-radius: 24px 24px 0 0 !important;
+  }
+}

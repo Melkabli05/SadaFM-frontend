@@ -13,7 +13,7 @@ import type { GifItem } from '../../../shared/models/voice-room.model';
 // trending is GET api/v1/{app_key}/gifs/trending, the key is a path parameter.
 
 const KLIPY_API_BASE = 'https://api.klipy.com/api/v1';
-const KLIPY_SEARCH_PAGE_SIZE = 8;
+const KLIPY_SEARCH_PAGE_SIZE = 16;
 const KLIPY_SEARCH_DEBOUNCE_MS = 350;
 
 /**

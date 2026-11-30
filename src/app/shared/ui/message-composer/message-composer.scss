@@ -92,3 +92,18 @@
   font-size: 0.7rem;
   color: var(--mat-sys-on-surface-variant);
 }
+
+// Phones: the GIF picker is a full-width bottom sheet (see .SadaFM-gif-menu
+// in _material-overrides.scss), so the picker stretches, shows 3 columns,
+// and the grid grows to fill the visible height above the keyboard (dvh
+// shrinks as the keyboard opens).
+@media (max-width: 47.99rem) {
+  .gif-picker {
+    width: auto;
+  }
+
+  .gif-grid {
+    grid-template-columns: repeat(3, 1fr);
+    max-height: min(48dvh, 360px);
+  }
+}
