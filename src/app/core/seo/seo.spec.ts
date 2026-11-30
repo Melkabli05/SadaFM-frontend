@@ -59,6 +59,8 @@ describe('seo.utils', () => {
     const serialized = JSON.stringify(ld);
     expect(serialized).toContain('Organization');
     expect(serialized).toContain('WebSite');
+    expect(serialized).toContain('WebApplication');
+    expect(serialized).toContain('EducationalApplication');
     expect(serialized).not.toContain('SearchAction');
   });
 });

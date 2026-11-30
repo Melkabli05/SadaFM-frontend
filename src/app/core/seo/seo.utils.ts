@@ -84,6 +84,20 @@ export function buildHomeStructuredData(
           '@id': orgId,
         },
       },
+      {
+        '@type': 'WebApplication',
+        '@id': `${safeOrigin}/#webapp`,
+        name: 'SadaFM',
+        url: homeUrl,
+        description,
+        applicationCategory: 'EducationalApplication',
+        operatingSystem: 'Web',
+        offers: {
+          '@type': 'Offer',
+          price: '0',
+          priceCurrency: 'USD',
+        },
+      },
     ],
   };
 }
