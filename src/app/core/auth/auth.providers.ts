@@ -6,7 +6,9 @@ import { environment } from '../../../environments/environment';
 /**
  * Browser-only Auth0 SPA provider matching SadaFM's deployed Auth0 tenant.
  * Uses `cacheLocation: 'localstorage'` and refresh tokens so sessions survive
- * page reloads and LiveKit room restoration.
+ * page reloads and LiveKit room restoration. `useDpop: true` additionally
+ * binds access tokens to a browser key pair (RFC 9449); the auth interceptor
+ * attaches a fresh per-request DPoP proof to every `/api/*` call.
  */
 export function provideBrowserAuth0(): EnvironmentProviders {
   const redirectUri = typeof window !== 'undefined' ? window.location.origin : '';
@@ -14,6 +16,7 @@ export function provideBrowserAuth0(): EnvironmentProviders {
     domain: environment.auth0.domain,
     clientId: environment.auth0.clientId,
     useRefreshTokens: true,
+    useDpop: true,
     useRefreshTokensFallback: true,
     cacheLocation: 'localstorage',
     authorizationParams: {
