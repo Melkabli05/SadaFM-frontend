@@ -40,7 +40,8 @@ describe('RoomDiscussion', () => {
 
     fixture.componentInstance.draftMessage.set('Hola!');
     fixture.detectChanges();
-    fixture.componentInstance.onSendMessage(new Event('submit'));
+    const composerForm = fixture.nativeElement.querySelector('#composer') as HTMLFormElement;
+    composerForm.dispatchEvent(new Event('submit', { cancelable: true }));
     expect(sendSpy).toHaveBeenCalledWith('Hola!');
     expect(fixture.componentInstance.draftMessage()).toBe('Hola!');
     fixture.componentInstance.clearSentDraft('Hola!');
@@ -221,13 +222,6 @@ describe('RoomDiscussion', () => {
     fixture.componentRef.setInput('isHost', true);
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.canPinMessage(base)).toBe(true);
-    expect(fixture.componentInstance.canPinMessage(gifMessage)).toBe(false);
-    expect(fixture.componentInstance.canCorrectMessage(base)).toBe(true);
-    expect(fixture.componentInstance.canCorrectMessage(gifMessage)).toBe(false);
-    expect(fixture.componentInstance.canCopyMessage(base)).toBe(true);
-    expect(fixture.componentInstance.canCopyMessage(gifMessage)).toBe(false);
-
     // Open GIF comment overflow menu and confirm View profile, Copy, Pin, and Correct are absent
     const moreButtons = fixture.nativeElement.querySelectorAll('.msg-more-btn') as NodeListOf<HTMLButtonElement>;
     expect(moreButtons.length).toBe(2);
@@ -246,8 +240,12 @@ describe('RoomDiscussion', () => {
     fixture.componentRef.setInput('isHost', false);
     fixture.componentRef.setInput('canSend', false);
     fixture.detectChanges();
-    expect(fixture.componentInstance.hasCommentActions(base)).toBe(true);
-    expect(fixture.componentInstance.hasCommentActions(gifMessage)).toBe(false);
+    expect(
+      fixture.nativeElement.querySelector('[data-comment-id="m1"] .msg-more-btn'),
+    ).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelector('[data-comment-id="gif-1"] .msg-more-btn'),
+    ).toBeNull();
   });
 
   it('allows moderators to mute/unmute regular users in chat while protecting hosts and other moderators', () => {
@@ -283,9 +281,36 @@ describe('RoomDiscussion', () => {
     fixture.componentRef.setInput('canSend', false);
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.canMuteAuthorInChat(hostMsg)).toBe(false);
-    expect(fixture.componentInstance.canMuteAuthorInChat(modMsg)).toBe(false);
-    expect(fixture.componentInstance.canMuteAuthorInChat(userMsg)).toBe(true);
+    const readMenuLabels = (btn: HTMLButtonElement): string[] => {
+      btn.click();
+      fixture.detectChanges();
+      const menuId = btn.getAttribute('aria-controls');
+      const panel = menuId ? document.getElementById(menuId) : null;
+      const labels = Array.from(
+        panel?.querySelectorAll<HTMLButtonElement>('button[mat-menu-item]') ?? [],
+      ).map((item) => item.textContent?.trim() ?? '');
+      (document.querySelector('.cdk-overlay-backdrop') as HTMLElement | null)?.click();
+      fixture.detectChanges();
+      return labels;
+    };
+
+    const userMenuLabels = readMenuLabels(
+      fixture.nativeElement.querySelector('[data-comment-id="m-user"] .msg-more-btn') as HTMLButtonElement,
+    );
+    expect(userMenuLabels.some((label) => label.includes('Unmute in chat'))).toBe(true);
+
+    const modMenuLabels = readMenuLabels(
+      fixture.nativeElement.querySelector('[data-comment-id="m-mod"] .msg-more-btn') as HTMLButtonElement,
+    );
+    expect(modMenuLabels.some((label) => label.includes('Mute in chat'))).toBe(false);
+    expect(modMenuLabels.some((label) => label.includes('Unmute in chat'))).toBe(false);
+
+    const hostMenuLabels = readMenuLabels(
+      fixture.nativeElement.querySelector('[data-comment-id="m-host"] .msg-more-btn') as HTMLButtonElement,
+    );
+    expect(hostMenuLabels.some((label) => label.includes('Mute in chat'))).toBe(false);
+    expect(hostMenuLabels.some((label) => label.includes('Unmute in chat'))).toBe(false);
+
     expect(fixture.componentInstance.mutedUsers().has('user-3')).toBe(true);
     expect(fixture.componentInstance.composerPlaceholder()).toBe("You're muted in chat");
   });
@@ -451,7 +476,7 @@ describe('RoomDiscussion', () => {
     textarea.selectionStart = 6;
     textarea.selectionEnd = 6;
     fixture.componentInstance.draftMessage.set('Hi @Sa');
-    fixture.componentInstance.onComposerInput({ target: textarea } as unknown as Event);
+    textarea.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
     const options = Array.from(
@@ -468,14 +493,14 @@ describe('RoomDiscussion', () => {
     textarea.selectionStart = 15;
     textarea.selectionEnd = 15;
     fixture.componentInstance.draftMessage.set('Hi @Mohammed El');
-    fixture.componentInstance.onComposerInput({ target: textarea } as unknown as Event);
+    textarea.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
     const mohOption = fixture.nativeElement.querySelector(
       '.mention-option-btn',
     ) as HTMLButtonElement;
     expect(mohOption.textContent).toContain('Mohammed El-Kabli');
-    fixture.componentInstance.onComposerKey(new KeyboardEvent('keydown', { key: 'Enter' }));
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
     fixture.detectChanges();
 
     expect(fixture.componentInstance.draftMessage()).toBe('Hi @Mohammed El-Kabli ');
@@ -563,7 +588,7 @@ describe('RoomDiscussion', () => {
     textarea.selectionStart = 5;
     textarea.selectionEnd = 5;
     fixture.componentInstance.draftMessage.set('Hey @');
-    fixture.componentInstance.onComposerInput({ target: textarea } as unknown as Event);
+    textarea.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
     expect(textarea.getAttribute('aria-expanded')).toBe('true');
@@ -572,12 +597,12 @@ describe('RoomDiscussion', () => {
     expect(fixture.componentInstance.mentionAnnouncement()).toContain('2 people available.');
     expect(fixture.componentInstance.mentionAnnouncement()).toContain('Sofia Ruiz');
 
-    fixture.componentInstance.onComposerKey(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true }));
     fixture.detectChanges();
     expect(textarea.getAttribute('aria-activedescendant')).toBe('mention-opt-u-mateo');
     expect(fixture.componentInstance.mentionAnnouncement()).toContain('Mateo Diaz');
 
-    fixture.componentInstance.onComposerKey(new KeyboardEvent('keydown', { key: 'Escape' }));
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
     fixture.detectChanges();
     expect(textarea.getAttribute('aria-expanded')).toBe('false');
     expect(textarea.getAttribute('aria-activedescendant')).toBeNull();

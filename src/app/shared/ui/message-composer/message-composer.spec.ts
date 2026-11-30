@@ -1,0 +1,167 @@
+import { provideZonelessChangeDetection } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
+import type { GifItem } from '../../models/voice-room.model';
+import { MessageComposer } from './message-composer';
+
+describe('MessageComposer', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [MessageComposer],
+      providers: [provideZonelessChangeDetection()],
+    }).compileComponents();
+  });
+
+  it('emits sanitized submitMessage on Enter and preserves newline on Shift+Enter', () => {
+    const fixture = TestBed.createComponent(MessageComposer);
+    const submitSpy = vi.fn();
+    fixture.componentInstance.submitMessage.subscribe(submitSpy);
+    fixture.componentRef.setInput('inputId', 'dmInput');
+    fixture.detectChanges();
+
+    const textarea = fixture.nativeElement.querySelector('#dmInput') as HTMLTextAreaElement;
+    fixture.componentInstance.value.set('  Hello friend!  ');
+    fixture.detectChanges();
+
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, cancelable: true }));
+    expect(submitSpy).not.toHaveBeenCalled();
+
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    expect(submitSpy).toHaveBeenCalledWith('Hello friend!');
+  });
+
+  it('emits emptySubmit when submitting blank or blocked image content', () => {
+    const fixture = TestBed.createComponent(MessageComposer);
+    const submitSpy = vi.fn();
+    const emptySpy = vi.fn();
+    fixture.componentInstance.submitMessage.subscribe(submitSpy);
+    fixture.componentInstance.emptySubmit.subscribe(emptySpy);
+    fixture.detectChanges();
+
+    const formEl = fixture.nativeElement.querySelector('form') as HTMLFormElement;
+    fixture.componentInstance.value.set('   ');
+    fixture.detectChanges();
+    formEl.dispatchEvent(new Event('submit', { cancelable: true }));
+
+    expect(submitSpy).not.toHaveBeenCalled();
+    expect(emptySpy).toHaveBeenCalledTimes(1);
+
+    fixture.componentInstance.value.set('https://example.com/photo.png');
+    fixture.detectChanges();
+    formEl.dispatchEvent(new Event('submit', { cancelable: true }));
+
+    expect(submitSpy).not.toHaveBeenCalled();
+    expect(emptySpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('enforces readonly disabled state, maxLength validation, and character counter threshold', () => {
+    const fixture = TestBed.createComponent(MessageComposer);
+    fixture.componentRef.setInput('disabled', true);
+    fixture.componentRef.setInput('maxLength', 50);
+    fixture.componentRef.setInput('charCountThreshold', 40);
+    fixture.detectChanges();
+
+    const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    const sendBtn = fixture.nativeElement.querySelector('.send-btn') as HTMLButtonElement;
+    expect(textarea.readOnly).toBe(true);
+    expect(sendBtn.disabled).toBe(true);
+
+    fixture.componentRef.setInput('disabled', false);
+    fixture.componentInstance.value.set('a'.repeat(45));
+    fixture.detectChanges();
+
+    const counter = fixture.nativeElement.querySelector('.composer-char-count') as HTMLElement;
+    expect(counter.textContent).toContain('45 / 50');
+    expect(counter.classList.contains('is-over')).toBe(false);
+    expect(sendBtn.disabled).toBe(false);
+
+    fixture.componentInstance.value.set('a'.repeat(55));
+    fixture.detectChanges();
+    expect(counter.classList.contains('is-over')).toBe(true);
+    expect(sendBtn.disabled).toBe(true);
+  });
+
+  it('renders a dismissible context banner and emits contextDismiss on click or Escape', () => {
+    const fixture = TestBed.createComponent(MessageComposer);
+    const dismissSpy = vi.fn();
+    fixture.componentInstance.contextDismiss.subscribe(dismissSpy);
+    fixture.componentRef.setInput('contextLabel', 'Replying to');
+    fixture.componentRef.setInput('contextTarget', 'Sofia');
+    fixture.detectChanges();
+
+    const banner = fixture.nativeElement.querySelector('.reply-banner') as HTMLElement;
+    expect(banner.textContent).toContain('Replying to');
+    expect(banner.textContent).toContain('Sofia');
+
+    const closeBtn = banner.querySelector('.reply-banner-close') as HTMLButtonElement;
+    closeBtn.click();
+    expect(dismissSpy).toHaveBeenCalledTimes(1);
+
+    const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    expect(dismissSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('emits typing/caretChange events and lets parents intercept keydown via preventDefault', () => {
+    const fixture = TestBed.createComponent(MessageComposer);
+    const typingSpy = vi.fn();
+    const submitSpy = vi.fn();
+    fixture.componentInstance.typing.subscribe(typingSpy);
+    fixture.componentInstance.submitMessage.subscribe(submitSpy);
+    fixture.componentInstance.inputKeydown.subscribe((ev) => {
+      if (ev.key === 'Enter') ev.preventDefault();
+    });
+    fixture.componentRef.setInput('comboboxControlsId', 'mentionList');
+    fixture.componentRef.setInput('comboboxExpanded', true);
+    fixture.componentRef.setInput('comboboxActiveDescendant', 'opt-1');
+    fixture.detectChanges();
+
+    const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    expect(textarea.getAttribute('role')).toBe('combobox');
+    expect(textarea.getAttribute('aria-expanded')).toBe('true');
+    expect(textarea.getAttribute('aria-controls')).toBe('mentionList');
+    expect(textarea.getAttribute('aria-activedescendant')).toBe('opt-1');
+
+    textarea.value = 'Hey @so';
+    textarea.selectionStart = 7;
+    textarea.selectionEnd = 7;
+    textarea.dispatchEvent(new Event('input'));
+    expect(typingSpy).toHaveBeenCalledWith({ value: 'Hey @so', caretIndex: 7 });
+
+    fixture.componentInstance.value.set('Hey @so');
+    fixture.detectChanges();
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    expect(submitSpy).not.toHaveBeenCalled();
+  });
+
+  it('supports optional GIF picker search and selection', () => {
+    const fixture = TestBed.createComponent(MessageComposer);
+    const gif: GifItem = {
+      id: 'g1',
+      previewUrl: 'https://media.tenor.com/preview.gif',
+      url: 'https://media.tenor.com/full.gif',
+      title: 'Wave',
+    };
+    const searchSpy = vi.fn();
+    const selectSpy = vi.fn();
+    fixture.componentInstance.gifSearch.subscribe(searchSpy);
+    fixture.componentInstance.gifSelect.subscribe(selectSpy);
+    fixture.componentRef.setInput('gifEnabled', true);
+    fixture.componentRef.setInput('gifResults', [gif]);
+    fixture.detectChanges();
+
+    const trigger = fixture.nativeElement.querySelector('.gif-trigger-btn') as HTMLButtonElement;
+    expect(trigger).toBeTruthy();
+    trigger.click();
+    fixture.detectChanges();
+
+    const searchInput = document.querySelector('.gif-search-input') as HTMLInputElement;
+    searchInput.value = 'wave';
+    searchInput.dispatchEvent(new Event('input'));
+    expect(searchSpy).toHaveBeenCalledWith('wave');
+
+    const tile = document.querySelector('.gif-tile') as HTMLButtonElement;
+    tile.click();
+    expect(selectSpy).toHaveBeenCalledWith(gif);
+  });
+});

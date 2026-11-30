@@ -1,7 +1,6 @@
 @let isLoading = loading();
 @let hasError = chatError();
 @let hasMessages = messages().length > 0;
-@let replyingTo = replyTarget();
 
 <section class="discussion-panel" role="complementary" aria-labelledby="disc-h">
   <div class="disc-head">
@@ -95,6 +94,7 @@
       }
     </div>
   }
+
   <div class="chat-error" id="chatError" role="alert" [hidden]="!hasError || isLoading">
     <mat-icon aria-hidden="true">cloud_off</mat-icon>
     <p>
@@ -139,9 +139,23 @@
       } @else {
         @for (group of threadGroups(); track group.root.id) {
           <div class="msg-thread-group" [class.has-replies]="group.replyCount > 0">
-            <ng-container
-              [ngTemplateOutlet]="messageCard"
-              [ngTemplateOutletContext]="{ msg: group.root, isReply: group.root.isThreadReply ?? false }"
+            <app-room-comment-item
+              [message]="group.root"
+              [segments]="commentSegments(group.root)"
+              [isReply]="group.root.isThreadReply ?? false"
+              [currentUserId]="currentUserId()"
+              [canSend]="canSend()"
+              [isHost]="isHost()"
+              [canModerate]="canModerate()"
+              [moderatorIds]="moderatorIds()"
+              [mutedUsers]="mutedUsers()"
+              [pinnedMessageId]="pinnedMessageId()"
+              [isCorrecting]="group.root.id === correctingCommentId()"
+              (openProfile)="openProfile.emit($event)"
+              (openMentionProfile)="openMentionProfile.emit($event)"
+              (toggleReaction)="toggleReaction.emit($event)"
+              (commentAction)="onCommentAction($event)"
+              (mediaLoad)="onMediaLoad()"
             />
 
             @if (group.replyCount > 0) {
@@ -177,9 +191,23 @@
                   [attr.aria-label]="'Replies to ' + group.root.author"
                 >
                   @for (replyMsg of group.replies; track replyMsg.id) {
-                    <ng-container
-                      [ngTemplateOutlet]="messageCard"
-                      [ngTemplateOutletContext]="{ msg: replyMsg, isReply: true }"
+                    <app-room-comment-item
+                      [message]="replyMsg"
+                      [segments]="commentSegments(replyMsg)"
+                      [isReply]="true"
+                      [currentUserId]="currentUserId()"
+                      [canSend]="canSend()"
+                      [isHost]="isHost()"
+                      [canModerate]="canModerate()"
+                      [moderatorIds]="moderatorIds()"
+                      [mutedUsers]="mutedUsers()"
+                      [pinnedMessageId]="pinnedMessageId()"
+                      [isCorrecting]="replyMsg.id === correctingCommentId()"
+                      (openProfile)="openProfile.emit($event)"
+                      (openMentionProfile)="openMentionProfile.emit($event)"
+                      (toggleReaction)="toggleReaction.emit($event)"
+                      (commentAction)="onCommentAction($event)"
+                      (mediaLoad)="onMediaLoad()"
                     />
                   }
                 </div>
@@ -194,206 +222,6 @@
       </div>
     </div>
   </div>
-
-  <ng-template #messageCard let-msg="msg" let-isReply="isReply">
-    <article
-      class="msg"
-      [class.msg-thread-reply]="isReply || msg.isThreadReply"
-      [class.msg-is-you]="msg.isYou"
-      [class.msg-directed-to-you]="msg.isDirectedToYou"
-      [class.msg-correction]="!!msg.correction"
-      [attr.data-author]="msg.author"
-      [attr.data-comment-id]="msg.id"
-    >
-      @if (msg.authorId) {
-        <button
-          type="button"
-          class="msg-avatar-btn"
-          [attr.aria-label]="'View ' + msg.author + '\'s profile'"
-          (click)="openProfile.emit(msg)"
-        >
-          <span class="avatar msg-avatar" [class]="msg.avatarClass" aria-hidden="true">
-            @if (msg.avatarUrl; as url) {
-              <img [src]="url" [alt]="msg.author" referrerpolicy="no-referrer" />
-            } @else {
-              {{ msg.avatarText }}
-            }
-          </span>
-        </button>
-      } @else {
-        <span class="avatar msg-avatar" [class]="msg.avatarClass" aria-hidden="true">
-          @if (msg.avatarUrl; as url) {
-            <img [src]="url" [alt]="msg.author" referrerpolicy="no-referrer" />
-          } @else {
-            {{ msg.avatarText }}
-          }
-        </span>
-      }
-
-      <div class="msg-body">
-        <div class="msg-head">
-          @if (msg.authorId) {
-            <button
-              type="button"
-              class="msg-author-btn"
-              [attr.aria-label]="'View ' + msg.author + '\'s profile'"
-              (click)="openProfile.emit(msg)"
-            >
-              <b class="msg-author">{{ msg.author }}</b>
-            </button>
-          } @else {
-            <b class="msg-author">{{ msg.author }}</b>
-          }
-          @if (msg.isHost) {
-            <span class="msg-role-label is-host">Host</span>
-          }
-          @if (msg.isYou) {
-            <span class="msg-role-label">You</span>
-          }
-          @if (msg.isDirectedToYou) {
-            <span class="msg-directed-badge">
-              <mat-icon aria-hidden="true">{{
-                msg.directedToYouReason === 'mention' ? 'alternate_email' : 'reply'
-              }}</mat-icon>
-              <span>{{ directedIndicatorLabel(msg) }}</span>
-            </span>
-          }
-          <time class="msg-time">{{ msg.timeLabel }}</time>
-          @if (hasCommentActions(msg)) {
-            <button
-              matIconButton
-              class="msg-more-btn"
-              type="button"
-              [attr.aria-label]="commentActionsAriaLabel(msg.author)"
-              [matMenuTriggerFor]="commentActionsMenu"
-              [matMenuTriggerData]="{ msg }"
-            >
-              <mat-icon>more_horiz</mat-icon>
-            </button>
-          }
-        </div>
-
-        @if (msg.gifUrl; as gif) {
-          <img class="msg-gif" [src]="gif" alt="GIF" loading="lazy" (load)="onMediaLoad()" />
-        } @else if (msg.correction; as corr) {
-          <div class="msg-correction-label">
-            <mat-icon aria-hidden="true">edit</mat-icon>
-            <span>Suggestion</span>
-          </div>
-          <p class="msg-correction-original">
-            @for (part of corr.originalParts; track $index) {
-              <span [class.msg-diff-removed]="part.changed">{{ part.text }}</span>{{ $last ? '' : ' ' }}
-            }
-          </p>
-          <div class="msg-correction-revised-row">
-            <mat-icon class="msg-correction-arrow" aria-hidden="true">subdirectory_arrow_right</mat-icon>
-            <p class="msg-correction-revised">
-              @for (part of corr.correctedParts; track $index) {
-                <span [class.msg-diff-added]="part.changed">{{ part.text }}</span>{{ $last ? '' : ' ' }}
-              }
-            </p>
-          </div>
-          @if (corr.tip) {
-            <p class="msg-correction-tip">
-              <mat-icon class="msg-correction-tip-icon" aria-hidden="true">lightbulb</mat-icon>
-              <span><strong>Tip:</strong> {{ corr.tip }}</span>
-            </p>
-          }
-        } @else {
-          <p class="msg-text" dir="auto">@for (seg of commentSegments(msg); track $index) {@switch (seg.kind) {@case ('mention') {<button type="button" class="msg-mention-token" [class.is-self]="seg.mention.userId === currentUserId()" dir="auto" [attr.aria-label]="'View profile for ' + seg.text" (click)="openMentionProfile.emit(seg.mention.userId)">{{ seg.text }}</button>} @case ('text') {{{ seg.text }}}}}</p>
-        }
-
-        <div class="msg-actions">
-          <div class="msg-reactions" aria-label="Message reactions">
-            @for (rx of msg.reactions; track rx.code) {
-              @let chipBursting = isChipBursting(msg.id, rx.code);
-              <span class="reaction-chip-wrap">
-                <button
-                  type="button"
-                  matRipple
-                  class="reaction-chip"
-                  [class.is-active]="rx.active"
-                  [class.is-hovered]="hoveredChipKey() === reactionKey(msg.id, rx.code)"
-                  [class.is-bursting]="chipBursting"
-                  [disabled]="!canSend()"
-                  [attr.aria-label]="rx.label + ', ' + rx.count + ' reactions'"
-                  (pointerenter)="setHoveredChip(msg.id, rx.code)"
-                  (pointerleave)="clearHoveredChip(msg.id, rx.code)"
-                  (focus)="setHoveredChip(msg.id, rx.code)"
-                  (blur)="clearHoveredChip(msg.id, rx.code)"
-                  (click)="onToggleReactionChip(msg.id, rx.code)"
-                >
-                  <app-animated-emoji
-                    class="reaction-chip-emoji"
-                    [code]="rx.code"
-                    [emoji]="rx.emoji"
-                    [active]="isChipAnimated(msg.id, rx.code)"
-                    [size]="18"
-                  />
-                  <span class="reaction-chip-count">{{ rx.count }}</span>
-                </button>
-                @if (chipBursting) {
-                  <span class="reaction-chip-floater" aria-hidden="true">
-                    <app-animated-emoji
-                      [code]="rx.code"
-                      [emoji]="rx.emoji"
-                      [active]="true"
-                      [size]="24"
-                    />
-                  </span>
-                }
-              </span>
-            }
-          </div>
-
-          @if (canSend()) {
-            <span class="msg-react-trigger-shell">
-              <button
-                type="button"
-                class="msg-inline-action"
-                aria-label="Add a reaction"
-                [matMenuTriggerFor]="msgReactionMenu"
-                [matMenuTriggerData]="{ msg }"
-                (menuOpened)="onReactionMenuOpened()"
-              >
-                <mat-icon aria-hidden="true">add_reaction</mat-icon>
-              </button>
-
-              @if (messageReactionBurst(); as burst) {
-                @if (burst.messageId === msg.id) {
-                  @for (item of [burst]; track item.id) {
-                    <span class="msg-react-floater" aria-hidden="true">
-                      <app-animated-emoji
-                        [code]="item.code"
-                        [emoji]="item.emoji"
-                        [active]="true"
-                        [size]="26"
-                      />
-                    </span>
-                  }
-                }
-              }
-            </span>
-
-            <button
-              type="button"
-              class="msg-inline-action msg-reply-action"
-              (click)="onReplyTo(msg)"
-            >
-              Reply
-            </button>
-
-            @if (msg.id === correctingCommentId()) {
-              <span class="msg-correcting-pill">
-                <mat-icon aria-hidden="true">edit</mat-icon>
-                <span>Correcting…</span>
-              </span>
-            }
-          }
-        </div>
-      </div>
-    </article>
-  </ng-template>
 
   <div class="disc-footer">
     <div class="new-msgs-wrap" [hidden]="!hasMessages || !showNewMessagesPill()">
@@ -450,238 +278,50 @@
     }
     <span class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ mentionAnnouncement() }}</span>
 
-    @if (replyingTo) {
-      <div class="reply-banner">
-        <mat-icon aria-hidden="true">reply</mat-icon>
-        <span
-          >{{ correcting() ? 'Correcting' : 'Replying to' }} <strong>{{ replyingTo }}</strong></span
-        >
-        <button
-          matIconButton
-          type="button"
-          class="reply-banner-close"
-          aria-label="Cancel reply"
-          (click)="clearReplyTarget()"
-        >
-          <mat-icon>close</mat-icon>
-        </button>
-      </div>
-    }
-
-    <form
-      class="composer composer-enhanced"
-      id="composer"
-      aria-label="Message the room"
-      (submit)="onSendMessage($event)"
+    <app-message-composer
+      [(value)]="draftMessage"
+      formId="composer"
+      inputId="composerInput"
+      formAriaLabel="Message the room"
+      [placeholder]="composerPlaceholder()"
+      [ariaLabel]="composerAriaLabel()"
+      [disabled]="!canSend()"
+      [sending]="sending()"
+      [contextLabel]="correcting() ? 'Correcting' : 'Replying to'"
+      [contextTarget]="replyTarget()"
+      [gifEnabled]="!correcting()"
+      [gifResults]="gifResults()"
+      [gifLoading]="gifLoading()"
+      comboboxControlsId="mentionAutocompleteList"
+      [comboboxExpanded]="mentionMenuOpen()"
+      [comboboxActiveDescendant]="activeMentionOptionId()"
+      (typing)="onComposerTyping($event)"
+      (caretChange)="onComposerCaretChange($event)"
+      (inputKeydown)="onComposerKeydown($event)"
+      (submitMessage)="onSubmitMessage($event)"
+      (emptySubmit)="emptySendAttempt.emit()"
+      (contextDismiss)="clearReplyTarget()"
+      (gifSearch)="searchGifs.emit($event)"
+      (gifSelect)="onSelectGif($event)"
     >
-      <textarea
-        #composerInput
-        rows="1"
-        (input)="onComposerInput($event)"
-        (click)="syncComposerCaret()"
-        (keyup)="syncComposerCaret()"
-        (keydown)="onComposerKey($event)"
-        (paste)="onComposerPaste($event)"
-        (drop)="onComposerDrop($event)"
-        (dragover)="$event.preventDefault()"
-        id="composerInput"
-        role="combobox"
-        [formField]="messageField"
-        [placeholder]="composerPlaceholder()"
-        [attr.aria-label]="composerAriaLabel()"
-        [attr.aria-expanded]="mentionMenuOpen()"
-        [attr.aria-controls]="mentionMenuOpen() ? 'mentionAutocompleteList' : null"
-        [attr.aria-activedescendant]="activeMentionOptionId()"
-        aria-autocomplete="list"
-        autocomplete="off"
-        enterkeyhint="send"
-      ></textarea>
-
-      @if (canSend() && !correcting()) {
-        <button
-          #gifMenuTrigger="matMenuTrigger"
-          matIconButton
-          type="button"
-          class="gif-trigger-btn"
-          aria-label="Send a GIF"
-          matTooltip="Send GIF"
-          [matMenuTriggerFor]="gifPickerMenu"
-          (menuOpened)="onOpenGifPicker()"
-        >
-          <mat-icon>gif_box</mat-icon>
-        </button>
-      }
-
-      <button
-        matIconButton
-        class="send-btn"
-        type="submit"
-        [disabled]="!canSend() || sending() || !draftMessage().trim() || messageField().invalid()"
-        aria-label="Send message"
-      >
-        <mat-icon>arrow_upward</mat-icon>
-      </button>
-    </form>
-    @if (correcting()) {
-      <div class="composer-tip-row">
-        <mat-icon class="composer-tip-icon" aria-hidden="true">lightbulb</mat-icon>
-        <input
-          type="text"
-          class="composer-tip-input"
-          maxlength="200"
-          [value]="draftTip()"
-          (input)="onTipInput($event)"
-          (paste)="onComposerPaste($event)"
-          (drop)="onComposerDrop($event)"
-          (dragover)="$event.preventDefault()"
-          placeholder="Optional tip (grammar or phrasing)"
-          aria-label="Optional correction tip"
-          autocomplete="off"
-        />
-      </div>
-    }
-    @if (showCharCount()) {
-      <p
-        class="composer-char-count"
-        [class.is-over]="messageField().invalid()"
-        role="status"
-        aria-live="polite"
-      >
-        {{ draftMessage().length }} / 500
-      </p>
-    }
-  </div>
-
-  <mat-menu #commentActionsMenu="matMenu" class="SadaFM-menu" xPosition="before">
-    <ng-template matMenuContent let-msg="msg">
-      @if (canSend()) {
-        @if (canCorrectMessage(msg)) {
-          <button mat-menu-item type="button" (click)="onCorrectMessage(msg)">
-            <mat-icon>edit</mat-icon><span>Correct</span>
-          </button>
-        }
-        <button mat-menu-item type="button" (click)="onReplyTo(msg)">
-          <mat-icon>reply</mat-icon>
-          <span>Reply</span>
-        </button>
-      }
-      @if (effectiveCanModerate() && canPinMessage(msg)) {
-        <button
-          mat-menu-item
-          type="button"
-          (click)="commentAction.emit({ action: 'pin', message: msg })"
-        >
-          <mat-icon>push_pin</mat-icon>
-          <span>{{ pinnedMessageId() === msg.id ? 'Unpin from stage' : 'Pin to stage' }}</span>
-          <span class="ca-chip-inline">{{ isHost() ? 'Host' : 'Mod' }}</span>
-        </button>
-      }
-      @if (canCopyMessage(msg)) {
-        <button
-          mat-menu-item
-          type="button"
-          (click)="commentAction.emit({ action: 'copy', message: msg })"
-        >
-          <mat-icon>content_copy</mat-icon>
-          <span>Copy</span>
-        </button>
-      }
-      @if (canMuteAuthorInChat(msg) && msg.authorId) {
-        <button
-          mat-menu-item
-          type="button"
-          (click)="commentAction.emit({ action: 'mute', message: msg })"
-        >
-          <mat-icon>{{ mutedUsers().has(msg.authorId) ? 'chat' : 'speaker_notes_off' }}</mat-icon>
-          <span>{{ mutedUsers().has(msg.authorId) ? 'Unmute in chat' : 'Mute in chat' }}</span>
-        </button>
-      }
-      @if (canDeleteMessage(msg)) {
-        <button
-          mat-menu-item
-          class="menu-item-danger"
-          type="button"
-          (click)="commentAction.emit({ action: 'delete', message: msg })"
-        >
-          <mat-icon>delete_outline</mat-icon>
-          <span>Delete</span>
-        </button>
-      }
-    </ng-template>
-  </mat-menu>
-
-  <mat-menu
-    #msgReactionMenu="matMenu"
-    class="SadaFM-emoji-menu"
-    yPosition="above"
-    (closed)="clearActivePickerReaction()"
-  >
-    <ng-template matMenuContent let-msg="msg">
-      <div class="emoji-menu-row" tabindex="-1" (keydown)="onEmojiRowKeydown($event)">
-        @for (opt of reactionEmojis; track opt.code) {
-          <button
-            mat-menu-item
-            disableRipple
-            class="emoji-menu-btn"
-            type="button"
-            [class.is-active]="isEmojiActive(msg, opt.emoji)"
-            [class.is-hovered]="activePickerReaction() === opt.code"
-            [attr.aria-pressed]="isEmojiActive(msg, opt.emoji)"
-            [attr.aria-label]="'React with ' + opt.label.toLowerCase()"
-            (pointerenter)="setActivePickerReaction(opt.code)"
-            (pointerleave)="clearActivePickerReaction(opt.code)"
-            (pointerdown)="setActivePickerReaction(opt.code)"
-            (focus)="setActivePickerReaction(opt.code)"
-            (blur)="clearActivePickerReaction(opt.code)"
-            (click)="onPickCommentReaction(msg.id, opt)"
-          >
-            <span class="emoji-menu-label" aria-hidden="true">{{ opt.label }}</span>
-            <app-animated-emoji
-              class="emoji-menu-glyph"
-              [code]="opt.code"
-              [emoji]="opt.emoji"
-              [active]="activePickerReaction() === opt.code"
-              [size]="24"
-            />
-          </button>
-        }
-      </div>
-    </ng-template>
-  </mat-menu>
-
-  <mat-menu #gifPickerMenu="matMenu" class="SadaFM-gif-menu" yPosition="above">
-    <div
-      class="gif-picker"
-      tabindex="-1"
-      (click)="$event.stopPropagation()"
-      (keydown)="onGifPickerKeydown($event)"
-    >
-      <input
-        #gifSearchInput
-        type="search"
-        class="gif-search-input"
-        [value]="gifQuery()"
-        (input)="onGifQueryInput($event)"
-        placeholder="Search GIFs…"
-        aria-label="Search GIFs"
-        autocomplete="off"
-      />
-      @if (gifLoading()) {
-        <p class="gif-status">Loading GIFs…</p>
-      } @else {
-        <div class="gif-grid">
-          @for (item of gifResults(); track item.id) {
-            <button
-              type="button"
-              class="gif-tile"
-              [attr.aria-label]="item.title || 'GIF'"
-              (click)="onSelectGif(item)"
-            >
-              <img [src]="item.previewUrl" [alt]="item.title || 'GIF'" loading="lazy" />
-            </button>
-          }
+      @if (correcting()) {
+        <div class="composer-tip-row" composerExtra>
+          <mat-icon class="composer-tip-icon" aria-hidden="true">lightbulb</mat-icon>
+          <input
+            type="text"
+            class="composer-tip-input"
+            maxlength="200"
+            [value]="draftTip()"
+            (input)="onTipInput($event)"
+            (paste)="onTipPaste($event)"
+            (drop)="onTipDrop($event)"
+            (dragover)="$event.preventDefault()"
+            placeholder="Optional tip (grammar or phrasing)"
+            aria-label="Optional correction tip"
+            autocomplete="off"
+          />
         </div>
       }
-    </div>
-  </mat-menu>
+    </app-message-composer>
+  </div>
 </section>

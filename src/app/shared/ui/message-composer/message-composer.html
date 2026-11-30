@@ -1,0 +1,124 @@
+@if (contextTarget(); as target) {
+  <div class="reply-banner">
+    <mat-icon aria-hidden="true">{{ contextIcon() }}</mat-icon>
+    <span>
+      @if (contextLabel(); as label) {
+        {{ label }}
+      }
+      <strong>{{ target }}</strong>
+    </span>
+    <button
+      matIconButton
+      type="button"
+      class="reply-banner-close"
+      [attr.aria-label]="contextDismissAriaLabel()"
+      (click)="contextDismiss.emit()"
+    >
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+}
+
+<form
+  class="composer composer-enhanced"
+  [attr.id]="formId()"
+  [attr.aria-label]="formAriaLabel()"
+  (submit)="onSubmit($event)"
+>
+  <textarea
+    #composerInput
+    rows="1"
+    (input)="onInput($event)"
+    (click)="onSyncCaret()"
+    (keyup)="onSyncCaret()"
+    (keydown)="onKeydown($event)"
+    (paste)="onPaste($event)"
+    (drop)="onDrop($event)"
+    (dragover)="$event.preventDefault()"
+    [attr.id]="inputId()"
+    [attr.role]="comboboxControlsId() ? 'combobox' : null"
+    [formField]="messageField"
+    [placeholder]="placeholder()"
+    [attr.aria-label]="ariaLabel()"
+    [attr.aria-expanded]="comboboxControlsId() ? comboboxExpanded() : null"
+    [attr.aria-controls]="comboboxControlsId() && comboboxExpanded() ? comboboxControlsId() : null"
+    [attr.aria-activedescendant]="comboboxControlsId() ? comboboxActiveDescendant() : null"
+    [attr.aria-autocomplete]="comboboxControlsId() ? 'list' : null"
+    autocomplete="off"
+    enterkeyhint="send"
+  ></textarea>
+
+  @if (!disabled() && gifEnabled()) {
+    <button
+      #gifMenuTrigger="matMenuTrigger"
+      matIconButton
+      type="button"
+      class="gif-trigger-btn"
+      aria-label="Send a GIF"
+      matTooltip="Send GIF"
+      [matMenuTriggerFor]="gifPickerMenu"
+      (menuOpened)="onOpenGifPicker()"
+    >
+      <mat-icon>gif_box</mat-icon>
+    </button>
+  }
+
+  <button
+    matIconButton
+    class="send-btn"
+    type="submit"
+    [disabled]="!canSubmit()"
+    [attr.aria-label]="sendAriaLabel()"
+  >
+    <mat-icon>arrow_upward</mat-icon>
+  </button>
+</form>
+
+<ng-content select="[composerExtra]" />
+
+@if (showCharCount()) {
+  <p
+    class="composer-char-count"
+    [class.is-over]="messageField().invalid()"
+    role="status"
+    aria-live="polite"
+  >
+    {{ value().length }} / {{ maxLength() }}
+  </p>
+}
+
+<mat-menu #gifPickerMenu="matMenu" class="SadaFM-gif-menu" yPosition="above">
+  <div
+    class="gif-picker"
+    tabindex="-1"
+    (click)="$event.stopPropagation()"
+    (keydown)="onGifPickerKeydown($event)"
+  >
+    <input
+      #gifSearchInput
+      type="search"
+      class="gif-search-input"
+      [value]="gifQuery()"
+      (input)="onGifQueryInput($event)"
+      placeholder="Search GIFs…"
+      aria-label="Search GIFs"
+      autocomplete="off"
+    />
+    @if (gifLoading()) {
+      <p class="gif-status">Loading GIFs…</p>
+    } @else {
+      <div class="gif-grid">
+        @for (item of gifResults(); track item.id) {
+          <button
+            type="button"
+            class="gif-tile"
+            [attr.aria-label]="item.title || 'GIF'"
+            (click)="onSelectGif(item)"
+          >
+            <img [src]="item.previewUrl" [alt]="item.title || 'GIF'" loading="lazy" />
+          </button>
+        }
+      </div>
+    }
+  </div>
+</mat-menu>

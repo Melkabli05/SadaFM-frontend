@@ -22,6 +22,13 @@ export function sanitizeUserText(
   return withoutControls.replace(INVISIBLE_AND_BLANK_CHARS, '').trim();
 }
 
+const BLOCKED_IMAGE_PATTERN =
+  /(?:data:image\/|<img\b|!\[[^\]]*\]\([^)]+\)|https?:\/\/\S+\.(?:png|jpe?g|webp|gif|svg|bmp|avif)(?:[?#]\S*)?)/i;
+
+export function containsBlockedImage(value: string): boolean {
+  return BLOCKED_IMAGE_PATTERN.test(value);
+}
+
 export function isTrimmedNonEmpty(value: string): boolean {
   const cleaned = sanitizeUserText(value, { allowNewlines: true });
   return cleaned.replace(JOINERS_ONLY, '').trim().length > 0;

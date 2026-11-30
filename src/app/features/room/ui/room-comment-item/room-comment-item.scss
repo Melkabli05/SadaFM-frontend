@@ -1,0 +1,162 @@
+:host {
+  display: contents;
+}
+
+.msg-avatar-btn,
+.msg-author-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+
+.msg-avatar-btn {
+  border-radius: 50%;
+}
+
+.msg-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+.msg-author-btn:hover .msg-author {
+  text-decoration: underline;
+}
+
+.msg-avatar-btn:focus-visible,
+.msg-author-btn:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.msg-gif {
+  display: block;
+  max-width: 240px;
+  max-height: 200px;
+  border-radius: 12px;
+  margin-top: 4px;
+  object-fit: cover;
+}
+
+.msg-react-trigger-shell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.msg-react-floater {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + var(--sp-xxs));
+  z-index: 6;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: comment-react-float 1.2s cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+@keyframes comment-react-float {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, 4px, 0) scale(0.65);
+  }
+  20% {
+    opacity: 1;
+    transform: translate3d(-50%, -6px, 0) scale(1.08);
+  }
+  58% {
+    opacity: 1;
+    transform: translate3d(-50%, -24px, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -42px, 0) scale(0.88);
+  }
+}
+
+.msg-directed-to-you {
+  background: color-mix(in srgb, var(--mat-sys-primary-container) 34%, transparent);
+  border-inline-start: 2px solid var(--mat-sys-primary);
+}
+
+.msg-directed-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: var(--r-full);
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  flex: 0 0 auto;
+}
+
+.msg-directed-badge mat-icon {
+  width: 12px !important;
+  height: 12px !important;
+  font-size: 12px !important;
+  line-height: 12px !important;
+}
+
+.msg-mention-token {
+  display: inline;
+  padding: 0 var(--sp-xxs);
+  margin: 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--mat-sys-primary);
+  font: inherit;
+  font-weight: 540;
+  line-height: inherit;
+  unicode-bidi: isolate;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.msg-mention-token:hover {
+  background: var(--state-hover);
+  text-decoration: underline;
+}
+
+.msg-mention-token:active {
+  background: var(--state-pressed);
+}
+
+.msg-mention-token.is-self {
+  padding-inline: var(--sp-xs);
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+}
+
+.msg-mention-token.is-self:hover {
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.msg-mention-token:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msg-react-floater {
+    animation: none;
+    transform: translate3d(-50%, -6px, 0);
+  }
+
+  .msg-mention-token {
+    transition: none;
+  }
+}

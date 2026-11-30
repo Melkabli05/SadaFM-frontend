@@ -45,6 +45,13 @@ export type SpeakerMenuAction =
   | 'remove'
   | 'transfer-host';
 
+export type CommentMenuAction = 'reply' | 'pin' | 'copy' | 'correct' | 'mute' | 'delete';
+
+export interface CommentActionEvent {
+  readonly action: CommentMenuAction;
+  readonly message: DiscussionMessage;
+}
+
 export interface ConfirmActionDialogData {
   readonly title: string;
   readonly message: string;

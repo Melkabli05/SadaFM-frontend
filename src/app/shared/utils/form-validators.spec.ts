@@ -2,6 +2,7 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { form } from '@angular/forms/signals';
 import {
+  containsBlockedImage,
   isTrimmedNonEmpty,
   noBlankOnlyText,
   sanitizeUserText,
@@ -13,6 +14,15 @@ describe('form-validators', () => {
     TestBed.configureTestingModule({
       providers: [provideZonelessChangeDetection()],
     });
+  });
+
+  it('should detect blocked inline image markup, data URIs, and image URLs', () => {
+    expect(containsBlockedImage('Hello world')).toBe(false);
+    expect(containsBlockedImage('Check https://example.com/room')).toBe(false);
+    expect(containsBlockedImage('data:image/png;base64,abc')).toBe(true);
+    expect(containsBlockedImage('<img src="x">')).toBe(true);
+    expect(containsBlockedImage('![alt](https://example.com/pic)')).toBe(true);
+    expect(containsBlockedImage('https://cdn.example.com/avatar.webp?size=2')).toBe(true);
   });
 
   it('should evaluate trimmed non-empty strings and reject invisible/control-only text', () => {

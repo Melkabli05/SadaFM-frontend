@@ -1,0 +1,182 @@
+import { provideZonelessChangeDetection } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
+import type { CommentTextSegment, DiscussionMessage } from '../../models/live-room.model';
+import { RoomCommentItem } from './room-comment-item';
+
+describe('RoomCommentItem', () => {
+  const baseMessage: DiscussionMessage = {
+    id: 'm1',
+    authorId: 'u1',
+    author: 'Jilali',
+    avatarText: 'J',
+    avatarClass: 'grad',
+    timeLabel: 'Just now',
+    text: 'Welcome everyone!',
+    isHost: true,
+    isYou: false,
+    isThreadReply: false,
+    reactions: [{ code: 'CLAP', emoji: '👏', label: 'Applause', count: 1, active: false }],
+  };
+
+  const plainSegments = (text: string): readonly CommentTextSegment[] => [{ kind: 'text', text }];
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [RoomCommentItem],
+      providers: [provideZonelessChangeDetection()],
+    }).compileComponents();
+  });
+
+  it('renders author, mentions, directed indicator, and emits profile & mention events', () => {
+    const fixture = TestBed.createComponent(RoomCommentItem);
+    const openProfileSpy = vi.fn();
+    const openMentionSpy = vi.fn();
+    fixture.componentInstance.openProfile.subscribe(openProfileSpy);
+    fixture.componentInstance.openMentionProfile.subscribe(openMentionSpy);
+
+    const msg: DiscussionMessage = {
+      ...baseMessage,
+      isDirectedToYou: true,
+      directedToYouReason: 'mention',
+      text: 'Hi @Me User!',
+    };
+    const segments: readonly CommentTextSegment[] = [
+      { kind: 'text', text: 'Hi ' },
+      {
+        kind: 'mention',
+        text: '@Me User',
+        mention: { userId: 'u-me', offset: 3, length: 8, displayText: '@Me User' },
+      },
+      { kind: 'text', text: '!' },
+    ];
+
+    fixture.componentRef.setInput('message', msg);
+    fixture.componentRef.setInput('segments', segments);
+    fixture.componentRef.setInput('currentUserId', 'u-me');
+    fixture.detectChanges();
+
+    const article = fixture.nativeElement.querySelector('article.msg') as HTMLElement;
+    expect(article.classList.contains('msg-directed-to-you')).toBe(true);
+    expect(article.textContent).toContain('Mentioned you');
+
+    const authorBtn = article.querySelector('.msg-author-btn') as HTMLButtonElement;
+    authorBtn.click();
+    expect(openProfileSpy).toHaveBeenCalledWith(msg);
+
+    const mentionBtn = article.querySelector('.msg-mention-token') as HTMLButtonElement;
+    expect(mentionBtn.classList.contains('is-self')).toBe(true);
+    mentionBtn.click();
+    expect(openMentionSpy).toHaveBeenCalledWith('u-me');
+  });
+
+  it('animates reaction chips on hover/click and emits toggleReaction', () => {
+    const fixture = TestBed.createComponent(RoomCommentItem);
+    const toggleSpy = vi.fn();
+    fixture.componentInstance.toggleReaction.subscribe(toggleSpy);
+    fixture.componentRef.setInput('message', baseMessage);
+    fixture.componentRef.setInput('segments', plainSegments(baseMessage.text));
+    fixture.detectChanges();
+
+    const chip = fixture.nativeElement.querySelector('.reaction-chip') as HTMLButtonElement;
+    const emojiEl = chip.querySelector('app-animated-emoji') as HTMLElement;
+    expect(emojiEl.getAttribute('data-animated')).toBe('false');
+
+    chip.dispatchEvent(new Event('pointerenter'));
+    fixture.detectChanges();
+    expect(emojiEl.getAttribute('data-animated')).toBe('true');
+
+    chip.dispatchEvent(new Event('pointerleave'));
+    fixture.detectChanges();
+    expect(emojiEl.getAttribute('data-animated')).toBe('false');
+
+    chip.click();
+    fixture.detectChanges();
+    expect(toggleSpy).toHaveBeenCalledWith({ messageId: 'm1', reaction: 'CLAP' });
+    expect(chip.classList.contains('is-bursting')).toBe(true);
+    expect(fixture.nativeElement.querySelector('.reaction-chip-floater app-animated-emoji')).toBeTruthy();
+  });
+
+  it('enforces GIF action restrictions and moderator mute rules', () => {
+    const fixture = TestBed.createComponent(RoomCommentItem);
+    const gifMessage: DiscussionMessage = {
+      ...baseMessage,
+      id: 'gif-1',
+      text: '',
+      gifUrl: 'https://media.tenor.com/demo.gif',
+      isHost: false,
+    };
+
+    fixture.componentRef.setInput('message', gifMessage);
+    fixture.componentRef.setInput('segments', []);
+    fixture.componentRef.setInput('isHost', false);
+    fixture.componentRef.setInput('canSend', false);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.canPin()).toBe(false);
+    expect(fixture.componentInstance.canCorrect()).toBe(false);
+    expect(fixture.componentInstance.canCopy()).toBe(false);
+    expect(fixture.componentInstance.hasActions()).toBe(false);
+    expect(fixture.nativeElement.querySelector('.msg-more-btn')).toBeNull();
+
+    // Moderator can mute regular member, but not host or another moderator
+    const memberMsg: DiscussionMessage = { ...baseMessage, id: 'm-user', authorId: 'user-3', isHost: false };
+    const modMsg: DiscussionMessage = { ...baseMessage, id: 'm-mod', authorId: 'mod-2', isHost: false };
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('moderatorIds', new Set(['mod-1', 'mod-2']));
+    fixture.componentRef.setInput('message', memberMsg);
+    fixture.componentRef.setInput('segments', plainSegments(memberMsg.text));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.canMuteAuthor()).toBe(true);
+
+    fixture.componentRef.setInput('message', modMsg);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.canMuteAuthor()).toBe(false);
+
+    fixture.componentRef.setInput('message', baseMessage);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.canMuteAuthor()).toBe(false);
+  });
+
+  it('renders correction diff with tip and emits reply & mediaLoad events', () => {
+    const fixture = TestBed.createComponent(RoomCommentItem);
+    const actionSpy = vi.fn();
+    const mediaLoadSpy = vi.fn();
+    fixture.componentInstance.commentAction.subscribe(actionSpy);
+    fixture.componentInstance.mediaLoad.subscribe(mediaLoadSpy);
+
+    const correctionMsg: DiscussionMessage = {
+      ...baseMessage,
+      id: 'corr-1',
+      correction: {
+        originalParts: [{ text: 'I goed', changed: true }],
+        correctedParts: [{ text: 'I went', changed: true }],
+        tip: 'Past tense of go is irregular.',
+      },
+    };
+    fixture.componentRef.setInput('message', correctionMsg);
+    fixture.componentRef.setInput('segments', []);
+    fixture.componentRef.setInput('isCorrecting', true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Suggestion');
+    expect(fixture.nativeElement.textContent).toContain('I went');
+    expect(fixture.nativeElement.textContent).toContain('Past tense of go is irregular.');
+    expect(fixture.nativeElement.querySelector('.msg-correcting-pill')).toBeTruthy();
+
+    const replyBtn = fixture.nativeElement.querySelector('.msg-reply-action') as HTMLButtonElement;
+    replyBtn.click();
+    expect(actionSpy).toHaveBeenCalledWith({ action: 'reply', message: correctionMsg });
+
+    fixture.componentRef.setInput('message', {
+      ...baseMessage,
+      id: 'gif-2',
+      text: '',
+      gifUrl: 'https://media.tenor.com/demo.gif',
+    });
+    fixture.detectChanges();
+    const img = fixture.nativeElement.querySelector('img.msg-gif') as HTMLImageElement;
+    img.dispatchEvent(new Event('load'));
+    expect(mediaLoadSpy).toHaveBeenCalledTimes(1);
+  });
+});
