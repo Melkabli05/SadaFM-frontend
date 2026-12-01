@@ -1,3 +1,4 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import {
   DestroyRef,
   inject,
@@ -5,6 +6,8 @@ import {
   Service,
   type Signal,
 } from '@angular/core';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import type {
   LanguageType,
@@ -29,7 +32,17 @@ import { ThemeService } from '../../../core/services/theme';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
 import { WakeLockService } from '../../../core/services/wake-lock';
 import { LiveRoomStore } from '../../room/store/live-room-store';
-import type { ProfileConnectionList, ProfileEditSaveEvent } from '../models/profile.model';
+import type {
+  ProfileConnectionList,
+  ProfileEditSaveEvent,
+  ProfileLanguageEditorData,
+  ProfileLanguageEditorResult,
+} from '../models/profile.model';
+import type {
+  AvatarCropDialogData,
+  AvatarCropDialogResult,
+} from '../ui/avatar-crop-dialog/avatar-crop-dialog';
+import { LanguageEditorDialog } from '../ui/language-editor-dialog/language-editor-dialog';
 import type { ProfileLanguageRow } from '../utils/profile-format.utils';
 import { ProfileStore } from './profile.store';
 
@@ -48,6 +61,9 @@ export class ProfileFacade {
   private readonly roomStore = inject(LiveRoomStore);
   private readonly toast = inject(ToastNotifier, { optional: true });
   private readonly router = inject(Router, { optional: true });
+  private readonly dialog = inject(MatDialog);
+  private readonly bottomSheet = inject(MatBottomSheet);
+  private readonly breakpoints = inject(BreakpointObserver);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly languageBusy: Signal<boolean> = this.store.languageBusy;
@@ -237,6 +253,57 @@ export class ProfileFacade {
       } else if (res.error && !this.destroyRef.destroyed) {
         this.toast?.show(res.error);
       }
+    });
+  }
+
+  async openAvatarCropDialog(
+    file: File,
+    onCropped: (result: AvatarCropDialogResult) => void,
+  ): Promise<void> {
+    const { AvatarCropDialog } = await import('../ui/avatar-crop-dialog/avatar-crop-dialog');
+    if (this.destroyRef.destroyed) return;
+    const ref = this.dialog.open<
+      InstanceType<typeof AvatarCropDialog>,
+      AvatarCropDialogData,
+      AvatarCropDialogResult | undefined
+    >(AvatarCropDialog, {
+      data: { file },
+      width: '400px',
+      maxWidth: 'calc(100vw - 24px)',
+    });
+    ref.afterClosed().subscribe((result) => {
+      if (result && !this.destroyRef.destroyed) {
+        onCropped(result);
+      }
+    });
+  }
+
+  openLanguageEditor(
+    data: ProfileLanguageEditorData,
+    onResult: (result: ProfileLanguageEditorResult) => void,
+  ): void {
+    if (this.breakpoints.isMatched('(max-width: 767px)')) {
+      const sheetRef = this.bottomSheet.open<
+        LanguageEditorDialog,
+        ProfileLanguageEditorData,
+        ProfileLanguageEditorResult | undefined
+      >(LanguageEditorDialog, { data });
+      sheetRef.afterDismissed().subscribe((result) => {
+        if (result && !this.destroyRef.destroyed) onResult(result);
+      });
+      return;
+    }
+    const dialogRef = this.dialog.open<
+      LanguageEditorDialog,
+      ProfileLanguageEditorData,
+      ProfileLanguageEditorResult | undefined
+    >(LanguageEditorDialog, {
+      data,
+      width: '440px',
+      maxWidth: 'calc(100vw - 24px)',
+    });
+    dialogRef.afterClosed().subscribe((result) => {
+      if (result && !this.destroyRef.destroyed) onResult(result);
     });
   }
 }

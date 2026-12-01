@@ -86,56 +86,6 @@
   border-top: 1px solid var(--mat-sys-outline);
 }
 
-.pe-avatar-row {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-l);
-  flex-wrap: wrap;
-}
-
-.pe-avatar-circle {
-  width: 64px;
-  height: 64px;
-  border-radius: var(--r-full);
-  overflow: hidden;
-  flex: 0 0 auto;
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--mat-sys-outline-variant);
-}
-
-.pe-avatar-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.pe-avatar-initials {
-  font-size: var(--type-page-title);
-  font-weight: var(--mat-sys-title-large-weight);
-  line-height: 1;
-  user-select: none;
-}
-
-.pe-avatar-controls {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-s);
-  min-width: 0;
-  flex: 1 1 12rem;
-}
-
-.pe-avatar-btns {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--sp-s);
-}
-
 .pe-inline-error {
   margin: 0;
   font-size: var(--mat-sys-body-small-size);

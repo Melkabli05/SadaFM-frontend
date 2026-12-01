@@ -9,8 +9,8 @@ import { IdentityStore } from '../../../core/auth/identity';
 import { UsersApi } from '../../../core/auth/users-api';
 import { errorMessage } from '../../../core/http/http-error.interceptor';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
+import type { HostProfileDialogData } from '../../../shared/models/profile-preview.model';
 import { sanitizeUserText } from '../../../shared/utils/form-validators';
-import type { HostProfileDialogData } from '../../room/models/live-room.model';
 import { PeopleStore } from './people.store';
 
 /**

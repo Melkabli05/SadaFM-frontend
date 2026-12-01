@@ -37,63 +37,12 @@
     </div>
   </div>
 
-  @if (editingTopic() && effectiveCanModerate()) {
-    <form class="topic-editor-form" (submit)="onSaveTopic($event, topic.value)">
-      <mat-form-field class="topic-editor-field" subscriptSizing="dynamic">
-        <mat-label>Pinned chat topic</mat-label>
-        <input
-          #topic
-          matInput
-          maxlength="200"
-          [value]="pinnedTopic() ?? ''"
-          placeholder="Add a chat topic"
-        />
-      </mat-form-field>
-      <div class="topic-editor-actions">
-        <button matButton="tonal" type="submit">Save</button>
-        @if (pinnedTopic()) {
-          <button
-            matButton="text"
-            type="button"
-            (click)="topicChange.emit(''); editingTopic.set(false)"
-          >
-            Unpin
-          </button>
-        }
-        <button matButton="text" type="button" (click)="editingTopic.set(false)">Cancel</button>
-      </div>
-    </form>
-  } @else if (pinnedTopic(); as topic) {
-    <div class="disc-pinned-topic" id="pinnedChatTopic" role="note" aria-label="Pinned chat topic">
-      <mat-icon class="disc-pinned-topic-icon" aria-hidden="true">push_pin</mat-icon>
-      <div class="disc-pinned-topic-body">
-        <span class="disc-pinned-topic-label">Topic</span>
-        <p class="disc-pinned-topic-text">{{ topic }}</p>
-      </div>
-      @if (effectiveCanModerate()) {
-        <div class="disc-pinned-topic-actions">
-          <button
-            type="button"
-            class="disc-pinned-topic-btn"
-            aria-label="Edit pinned topic"
-            matTooltip="Edit topic"
-            (click)="editingTopic.set(true)"
-          >
-            <mat-icon aria-hidden="true">edit</mat-icon>
-          </button>
-          <button
-            type="button"
-            class="disc-pinned-topic-btn"
-            aria-label="Unpin chat topic"
-            matTooltip="Unpin topic"
-            (click)="topicChange.emit('')"
-          >
-            <mat-icon aria-hidden="true">close</mat-icon>
-          </button>
-        </div>
-      }
-    </div>
-  }
+  <app-room-discussion-topic
+    [pinnedTopic]="pinnedTopic()"
+    [canModerate]="effectiveCanModerate()"
+    [(editing)]="editingTopic"
+    (topicChange)="topicChange.emit($event)"
+  />
 
   <div class="chat-error" id="chatError" role="alert" [hidden]="!hasError || isLoading">
     <mat-icon aria-hidden="true">cloud_off</mat-icon>
@@ -238,45 +187,13 @@
       </button>
     </div>
 
-    @if (mentionMenuOpen()) {
-      <div
-        id="mentionAutocompleteList"
-        class="mention-autocomplete"
-        role="listbox"
-        aria-label="Mention someone in the room"
-      >
-        @for (candidate of filteredMentionCandidates(); track candidate.userId; let idx = $index) {
-          <button
-            type="button"
-            matRipple
-            role="option"
-            tabindex="-1"
-            class="mention-option-btn"
-            [id]="mentionOptionId(candidate.userId)"
-            [class.is-highlighted]="idx === highlightedMentionIndex()"
-            [attr.aria-selected]="idx === highlightedMentionIndex()"
-            (mousedown)="$event.preventDefault()"
-            (click)="selectMentionCandidate(candidate, $event)"
-          >
-            <span class="avatar mention-option-avatar" [class]="candidate.avatarClass" aria-hidden="true">
-              @if (candidate.avatarUrl; as url) {
-                <img [src]="url" [alt]="candidate.displayName" referrerpolicy="no-referrer" />
-              } @else {
-                {{ candidate.avatarText }}
-              }
-            </span>
-            <span class="mention-option-meta">
-              <span class="mention-option-name" dir="auto">{{ candidate.displayName }}</span>
-              @if (candidate.username) {
-                <span class="mention-option-handle" dir="auto">@{{ candidate.username }}</span>
-              }
-            </span>
-            <span class="mention-option-role">{{ candidate.roleLabel }}</span>
-          </button>
-        }
-      </div>
-    }
-    <span class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ mentionAnnouncement() }}</span>
+    <app-room-mention-menu
+      [open]="mentionMenuOpen()"
+      [candidates]="filteredMentionCandidates()"
+      [highlightedIndex]="highlightedMentionIndex()"
+      [announcement]="mentionAnnouncement()"
+      (candidateSelected)="selectMentionCandidate($event.candidate, $event.event)"
+    />
 
     <app-message-composer
       [(value)]="draftMessage"

@@ -1,4 +1,4 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -9,15 +9,19 @@ import type {
   LiveKitConnectionStatus,
   NoiseIsolationMode,
 } from '../../models/livekit.model';
-import {
-  canHostAcceptRaisedHand,
-  canHostDeclineRaisedHand,
-  hasPendingInvite,
-} from '../../utils/stage-request.utils';
+import { RoomAudioSettingsMenu } from '../room-audio-settings-menu/room-audio-settings-menu';
+import { RoomHandsQueueMenu } from '../room-hands-queue-menu/room-hands-queue-menu';
 
 @Component({
   selector: 'app-room-toolbar',
-  imports: [MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule],
+  imports: [
+    MatButtonModule,
+    MatIconModule,
+    MatMenuModule,
+    MatTooltipModule,
+    RoomAudioSettingsMenu,
+    RoomHandsQueueMenu,
+  ],
   templateUrl: './room-toolbar.html',
   styleUrl: './room-toolbar.scss',
 })
@@ -52,53 +56,4 @@ export class RoomToolbar {
   readonly selectAudioDevice = output<string>();
   readonly refreshAudioDevices = output<void>();
   readonly reconnectAudio = output<void>();
-
-  readonly audioStatusLabel = computed(() => {
-    switch (this.audioStatus()) {
-      case 'connected':
-        return 'Audio on';
-      case 'connecting':
-        return 'Connecting…';
-      case 'reconnecting':
-        return 'Reconnecting…';
-      case 'failed':
-        return 'Audio off';
-      default:
-        return 'Audio ready';
-    }
-  });
-
-  readonly noiseIsolationLabel = computed(() => {
-    switch (this.noiseIsolationMode()) {
-      case 'krisp-active':
-        return 'Noise filter: On';
-      case 'krisp-bypassed':
-        return 'Noise filter: Off';
-      case 'webrtc-fallback':
-        return 'Noise filter: Standard';
-      default:
-        return 'Noise filter unavailable';
-    }
-  });
-
-  hasPendingInvite(req: ToolbarPendingRequest): boolean {
-    return hasPendingInvite(req.stageRequest);
-  }
-
-  canAcceptRequest(req: ToolbarPendingRequest): boolean {
-    return canHostAcceptRaisedHand(req.stageRequest, this.isStageFull());
-  }
-
-  canDeclineRequest(req: ToolbarPendingRequest): boolean {
-    return canHostDeclineRaisedHand(req.stageRequest);
-  }
-
-  acceptTooltip(req: ToolbarPendingRequest): string {
-    if (this.isStageFull()) {
-      return 'Stage is full — move someone down first';
-    }
-    return this.hasPendingInvite(req)
-      ? 'Accept onto stage (clears pending invite)'
-      : 'Accept onto stage';
-  }
 }

@@ -1,10 +1,16 @@
-import type { ProficiencyLevel, UserProfileResponse } from '../../../core/auth/auth.models';
+import type {
+  ProficiencyLevel,
+  ProfileSaveResult,
+  UserProfileResponse,
+} from '../../../core/auth/auth.models';
 import {
   COUNTRY_CATALOG,
   countryNameFor,
   LANGUAGE_CATALOG,
   languageNameFor,
 } from '../../../core/utils/language-codes';
+import { PROFILE_PROBLEM_TYPES } from '../constants/profile.constants';
+import type { ProfileServerFieldErrors } from '../models/profile.model';
 
 export interface ProfileLanguageRow {
   readonly code: string;
@@ -262,4 +268,17 @@ export function profileInitials(name: string | null | undefined): string {
     return `${first}${second}`.toUpperCase();
   }
   return (Array.from(trimmed)[0] ?? 'J').toUpperCase();
+}
+
+export function mapProfileSaveErrors(res: ProfileSaveResult): ProfileServerFieldErrors | null {
+  if (
+    res.errorType === PROFILE_PROBLEM_TYPES.usernameTaken ||
+    res.errorType === PROFILE_PROBLEM_TYPES.usernameChangeTooSoon
+  ) {
+    return { username: res.error ?? "Username can't be used." };
+  }
+  if (res.errorType === PROFILE_PROBLEM_TYPES.avatarInvalid) {
+    return { avatar: res.error ?? "Couldn't upload photo." };
+  }
+  return null;
 }

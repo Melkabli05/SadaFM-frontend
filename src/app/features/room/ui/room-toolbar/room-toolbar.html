@@ -38,170 +38,27 @@
     </div>
 
     <div class="room-header-actions">
-      <button
-        matIconButton
-        class="room-header-icon-btn"
-        id="audioSettingsBtn"
-        type="button"
-        [attr.aria-label]="audioStatusLabel() + '. Audio settings'"
-        [matTooltip]="audioStatusLabel()"
-        [matMenuTriggerFor]="audioMenu"
-        (click)="refreshAudioDevices.emit()"
-      >
-        <mat-icon>
-          {{
-            audioStatus() === 'failed'
-              ? 'signal_wifi_off'
-              : noiseIsolationMode() === 'krisp-active'
-                ? 'noise_aware'
-                : 'graphic_eq'
-          }}
-        </mat-icon>
-      </button>
-      <mat-menu #audioMenu="matMenu" class="SadaFM-menu" xPosition="before">
-        <div class="mod-menu-section-label">{{ audioStatusLabel() }}</div>
-        <button mat-menu-item type="button" (click)="toggleNoiseIsolation.emit()">
-          <mat-icon>{{ noiseIsolationEnabled() ? 'noise_aware' : 'noise_control_off' }}</mat-icon>
-          <span>{{ noiseIsolationLabel() }}</span>
-        </button>
-
-        @if (audioStatus() === 'failed') {
-          <button mat-menu-item type="button" (click)="reconnectAudio.emit()">
-            <mat-icon>refresh</mat-icon>
-            <span>Reconnect audio</span>
-          </button>
-        }
-
-        @if (audioInputDevices().length > 0) {
-          <div class="mod-menu-section-label">Mic</div>
-          @for (device of audioInputDevices(); track device.deviceId) {
-            <button mat-menu-item type="button" (click)="selectAudioDevice.emit(device.deviceId)">
-              <mat-icon>
-                {{
-                  device.deviceId === selectedAudioInputId()
-                    ? 'radio_button_checked'
-                    : 'radio_button_unchecked'
-                }}
-              </mat-icon>
-              <span>{{ device.label }}</span>
-            </button>
-          }
-        }
-
-        @if (canModerate()) {
-          <div class="mod-menu-stage-full mod-menu-echo-tip" role="note">
-            <mat-icon aria-hidden="true">hearing</mat-icon>
-            <span>Hear an echo? Mute whoever's ring lights up when only you talk.</span>
-          </div>
-        }
-      </mat-menu>
+      <app-room-audio-settings-menu
+        [audioStatus]="audioStatus()"
+        [noiseIsolationEnabled]="noiseIsolationEnabled()"
+        [noiseIsolationMode]="noiseIsolationMode()"
+        [audioInputDevices]="audioInputDevices()"
+        [selectedAudioInputId]="selectedAudioInputId()"
+        [canModerate]="canModerate()"
+        (toggleNoiseIsolation)="toggleNoiseIsolation.emit()"
+        (selectAudioDevice)="selectAudioDevice.emit($event)"
+        (refreshAudioDevices)="refreshAudioDevices.emit()"
+        (reconnectAudio)="reconnectAudio.emit()"
+      />
 
       @if (canModerate()) {
-        <button
-          matIconButton
-          class="room-header-icon-btn room-header-queue-btn"
-          [class.is-has-requests]="pendingRequests().length > 0"
-          id="modQueueBtn"
-          type="button"
-          [attr.aria-label]="
-            pendingRequests().length > 0
-              ? 'Raised hands queue, ' + pendingRequests().length + ' waiting'
-              : 'Raised hands queue'
-          "
-          [matTooltip]="
-            pendingRequests().length > 0
-              ? pendingRequests().length +
-                ' raised ' +
-                (pendingRequests().length === 1 ? 'hand' : 'hands')
-              : 'Raised hands'
-          "
-          [matMenuTriggerFor]="modQueueMenu"
-        >
-          <mat-icon>front_hand</mat-icon>
-          @if (pendingRequests().length > 0) {
-            <span class="header-badge-count" id="pendingReqBadge">
-              {{ pendingRequests().length }}
-            </span>
-          }
-        </button>
-        <mat-menu #modQueueMenu="matMenu" class="SadaFM-menu mod-queue-menu" xPosition="before">
-          <div class="mod-menu-header">
-            <span class="mod-menu-section-label">Raised hands</span>
-            <span class="mod-menu-count">{{ pendingRequests().length }}</span>
-          </div>
-          @if (pendingRequests().length === 0) {
-            <div class="mod-menu-empty">
-              <mat-icon aria-hidden="true">front_hand</mat-icon>
-              <span>No hands raised yet.</span>
-            </div>
-          } @else {
-            @if (isStageFull()) {
-              <div class="mod-menu-stage-full" role="status">
-                <mat-icon aria-hidden="true">info</mat-icon>
-                <span>Stage is full — move someone down first.</span>
-              </div>
-            }
-            <div class="mod-req-list" role="list" aria-label="Raised hands queue">
-              @for (req of pendingRequests(); track req.id) {
-                <div class="mod-req-row" role="listitem" [attr.data-request-id]="req.id">
-                  <button
-                    type="button"
-                    class="mod-req-user"
-                    [attr.aria-label]="'View ' + req.name + '\'s profile'"
-                    (click)="viewRequestProfile.emit(req.id)"
-                  >
-                    <span class="mod-req-avatar" [class]="req.chipClass" aria-hidden="true">
-                      @if (req.avatarUrl; as url) {
-                        <img
-                          [src]="url"
-                          alt=""
-                          referrerpolicy="no-referrer"
-                          width="36"
-                          height="36"
-                        />
-                      } @else {
-                        {{ req.initial }}
-                      }
-                    </span>
-                    <span class="mod-req-meta">
-                      <span class="mod-req-name">
-                        {{ req.name }}
-                        @if (hasPendingInvite(req)) {
-                          <span class="mod-req-invited-chip">Invite pending</span>
-                        }
-                      </span>
-                      <span class="mod-req-sub">#{{ req.position }} in queue</span>
-                    </span>
-                  </button>
-                  <div class="mod-req-actions">
-                    <button
-                      matIconButton
-                      type="button"
-                      class="mod-req-btn is-approve"
-                      [disabled]="!canAcceptRequest(req)"
-                      [matTooltip]="acceptTooltip(req)"
-                      [attr.aria-label]="'Accept ' + req.name + ' onto stage'"
-                      (click)="$event.stopPropagation(); approveRequest.emit(req.id)"
-                    >
-                      <mat-icon>check</mat-icon>
-                    </button>
-                    <button
-                      matIconButton
-                      type="button"
-                      class="mod-req-btn is-reject"
-                      [disabled]="!canDeclineRequest(req)"
-                      matTooltip="Decline hand"
-                      [attr.aria-label]="'Decline ' + req.name + '\'s raised hand'"
-                      (click)="$event.stopPropagation(); dismissRequest.emit(req.id)"
-                    >
-                      <mat-icon>close</mat-icon>
-                    </button>
-                  </div>
-                </div>
-              }
-            </div>
-          }
-        </mat-menu>
+        <app-room-hands-queue-menu
+          [pendingRequests]="pendingRequests()"
+          [isStageFull]="isStageFull()"
+          (approveRequest)="approveRequest.emit($event)"
+          (dismissRequest)="dismissRequest.emit($event)"
+          (viewRequestProfile)="viewRequestProfile.emit($event)"
+        />
       }
 
       <div class="room-header-desktop-actions">

@@ -14,9 +14,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatRippleModule } from '@angular/material/core';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import {
   type BackendReaction,
@@ -46,22 +44,24 @@ import {
   isNearChatBottom,
   resolveScrollPillState,
 } from '../../utils/chat-scroll.utils';
-import { formatMentionHandle } from '../../utils/comment-mention.utils';
+import { formatMentionHandle, mentionOptionId } from '../../utils/comment-mention.utils';
 import { groupMessagesIntoThreads, resolveReplySelection } from '../../utils/comment-thread.utils';
 import { RoomCommentItem } from '../room-comment-item/room-comment-item';
+import { RoomDiscussionTopic } from '../room-discussion-topic/room-discussion-topic';
+import { RoomMentionMenu } from '../room-mention-menu/room-mention-menu';
 
 @Component({
   selector: 'app-room-discussion',
   providers: [RoomMentionHelper],
   imports: [
     MatButtonModule,
-    MatFormFieldModule,
     MatIconModule,
-    MatInputModule,
     MatRippleModule,
     MatTooltipModule,
     MessageComposer,
     RoomCommentItem,
+    RoomDiscussionTopic,
+    RoomMentionMenu,
     SkeletonLoader,
   ],
   templateUrl: './room-discussion.html',
@@ -147,7 +147,7 @@ export class RoomDiscussion {
   readonly activeMentionOptionId = computed<string | null>(() => {
     if (!this.mentionMenuOpen()) return null;
     const active = this.mentionHelper.highlightedCandidate();
-    return active ? this.mentionOptionId(active.userId) : null;
+    return active ? mentionOptionId(active.userId) : null;
   });
 
   readonly mentionAnnouncement = computed<string>(() => {
@@ -321,9 +321,7 @@ export class RoomDiscussion {
     );
   }
 
-  mentionOptionId(userId: string): string {
-    return `mention-opt-${userId.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
-  }
+  readonly mentionOptionId = mentionOptionId;
 
   onCommentAction(event: CommentActionEvent): void {
     if (event.action === 'reply') {
@@ -362,17 +360,6 @@ export class RoomDiscussion {
     if (!canCorrectMessage(message)) return;
     this.commentAction.emit({ action: 'correct', message });
     this.composerRef()?.focus();
-  }
-
-  onSaveTopic(event: Event, rawValue: string): void {
-    event.preventDefault();
-    const trimmed = sanitizeUserText(rawValue);
-    if (!trimmed && !this.pinnedTopic()) {
-      this.editingTopic.set(false);
-      return;
-    }
-    this.topicChange.emit(trimmed);
-    this.editingTopic.set(false);
   }
 
   clearReplyTarget(): void {

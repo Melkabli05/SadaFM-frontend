@@ -12,61 +12,16 @@
     <form class="pe-form" id="profileForm" (submit)="onSave($event)">
       <div class="pe-section">
         <h3 class="pe-section-title">Photo</h3>
-        <div class="pe-avatar-row">
-          <div
-            class="pe-avatar-circle"
-            role="img"
-            [attr.aria-label]="previewImageUrl() ? 'Current profile photo' : 'Profile initial preview'"
-          >
-            @if (previewImageUrl(); as currentImg) {
-              <img
-                class="pe-avatar-img"
-                [src]="currentImg"
-                alt=""
-                referrerpolicy="no-referrer"
-                (error)="onAvatarImageError(currentImg)"
-              />
-            } @else {
-              <span class="pe-avatar-initials" aria-hidden="true">{{ previewInitials() }}</span>
-            }
-          </div>
-
-          <div class="pe-avatar-controls">
-            <input
-              #avatarFileInput
-              type="file"
-              accept="image/jpeg,image/png"
-              hidden
-              (change)="onFileSelected($event)"
-            />
-            <div class="pe-avatar-btns">
-              <button
-                matButton="tonal"
-                type="button"
-                id="avatarUpload"
-                [disabled]="saving()"
-                (click)="triggerAvatarUpload()"
-              >
-                <mat-icon aria-hidden="true">photo_camera</mat-icon>
-                <span>{{ previewImageUrl() ? 'Change photo' : 'Upload photo' }}</span>
-              </button>
-              @if (pendingAvatarBlob()) {
-                <button
-                  matButton="text"
-                  type="button"
-                  [disabled]="saving()"
-                  (click)="clearPendingAvatar()"
-                >
-                  Undo
-                </button>
-              }
-            </div>
-            <p class="pe-caption">JPEG or PNG, max 5 MB.</p>
-            @if (serverErrors().avatar; as avatarErr) {
-              <p class="pe-inline-error" role="alert">{{ avatarErr }}</p>
-            }
-          </div>
-        </div>
+        <app-profile-photo-field
+          [previewImageUrl]="previewImageUrl()"
+          [previewInitials]="previewInitials()"
+          [hasPendingAvatar]="!!pendingAvatarBlob()"
+          [saving]="saving()"
+          [avatarError]="serverErrors().avatar"
+          (fileSelected)="onFileSelected($event)"
+          (clearPending)="clearPendingAvatar()"
+          (imageError)="onAvatarImageError($event)"
+        />
       </div>
 
       <hr class="pe-divider" />

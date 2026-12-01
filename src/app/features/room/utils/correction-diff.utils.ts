@@ -1,7 +1,6 @@
-export interface CorrectionDiffPart {
-  readonly text: string;
-  readonly changed: boolean;
-}
+import type { CorrectionDiffPart } from '../models/live-room.model';
+
+export type { CorrectionDiffPart };
 
 export interface CorrectionDiffResult {
   readonly originalParts: readonly CorrectionDiffPart[];
@@ -33,11 +32,13 @@ export function computeCorrectionDiff(original: string, corrected: string): Corr
 
   const dp: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
   for (let i = m - 1; i >= 0; i--) {
+    const row = dp[i];
+    if (!row) continue;
     for (let j = n - 1; j >= 0; j--) {
-      dp[i]![j] =
+      row[j] =
         origWords[i] === corrWords[j]
           ? (dp[i + 1]?.[j + 1] ?? 0) + 1
-          : Math.max(dp[i + 1]?.[j] ?? 0, dp[i]?.[j + 1] ?? 0);
+          : Math.max(dp[i + 1]?.[j] ?? 0, row[j + 1] ?? 0);
     }
   }
 
@@ -47,24 +48,29 @@ export function computeCorrectionDiff(original: string, corrected: string): Corr
   let j = 0;
 
   while (i < m && j < n) {
-    if (origWords[i] === corrWords[j]) {
-      origTokens.push({ text: origWords[i]!, changed: false });
-      corrTokens.push({ text: corrWords[j]!, changed: false });
+    const origWord = origWords[i];
+    const corrWord = corrWords[j];
+    if (origWord === undefined || corrWord === undefined) break;
+    if (origWord === corrWord) {
+      origTokens.push({ text: origWord, changed: false });
+      corrTokens.push({ text: corrWord, changed: false });
       i++;
       j++;
     } else if ((dp[i + 1]?.[j] ?? 0) >= (dp[i]?.[j + 1] ?? 0)) {
-      origTokens.push({ text: origWords[i]!, changed: true });
+      origTokens.push({ text: origWord, changed: true });
       i++;
     } else {
-      corrTokens.push({ text: corrWords[j]!, changed: true });
+      corrTokens.push({ text: corrWord, changed: true });
       j++;
     }
   }
   while (i < m) {
-    origTokens.push({ text: origWords[i++]!, changed: true });
+    const word = origWords[i++];
+    if (word !== undefined) origTokens.push({ text: word, changed: true });
   }
   while (j < n) {
-    corrTokens.push({ text: corrWords[j++]!, changed: true });
+    const word = corrWords[j++];
+    if (word !== undefined) corrTokens.push({ text: word, changed: true });
   }
 
   return {

@@ -2,7 +2,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { vi } from 'vitest';
-import type { HostProfileDialogData } from '../../models/live-room.model';
+import type { HostProfileDialogData } from '../../models/profile-preview.model';
 import { HostProfileDialog } from './host-profile-dialog';
 
 describe('HostProfileDialog', () => {

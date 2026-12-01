@@ -40,6 +40,10 @@ export function formatMentionHandle(username: string | null | undefined, display
   return cleanName || 'user';
 }
 
+export function mentionOptionId(userId: string): string {
+  return `mention-opt-${userId.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+}
+
 export function formatMentionDisplayLabel(
   candidate: Pick<RoomMentionCandidate, 'displayName' | 'handle'> & {
     readonly username?: string | null;

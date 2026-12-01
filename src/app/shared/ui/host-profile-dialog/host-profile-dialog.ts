@@ -3,9 +3,9 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
-import { languageFlagFor, languageNameFor } from '../../../../core/utils/language-codes';
-import { AvatarArt } from '../../../../shared/ui/avatar-art/avatar-art';
-import type { HostProfileDialogData } from '../../models/live-room.model';
+import { languageFlagFor, languageNameFor } from '../../../core/utils/language-codes';
+import type { HostProfileDialogData } from '../../models/profile-preview.model';
+import { AvatarArt } from '../avatar-art/avatar-art';
 
 @Component({
   selector: 'app-host-profile-dialog',

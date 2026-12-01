@@ -1,0 +1,39 @@
+@if (open()) {
+  <div
+    id="mentionAutocompleteList"
+    class="mention-autocomplete"
+    role="listbox"
+    aria-label="Mention someone in the room"
+  >
+    @for (candidate of candidates(); track candidate.userId; let idx = $index) {
+      <button
+        type="button"
+        matRipple
+        role="option"
+        tabindex="-1"
+        class="mention-option-btn"
+        [id]="optionId(candidate.userId)"
+        [class.is-highlighted]="idx === highlightedIndex()"
+        [attr.aria-selected]="idx === highlightedIndex()"
+        (mousedown)="$event.preventDefault()"
+        (click)="candidateSelected.emit({ candidate, event: $event })"
+      >
+        <span class="avatar mention-option-avatar" [class]="candidate.avatarClass" aria-hidden="true">
+          @if (candidate.avatarUrl; as url) {
+            <img [src]="url" [alt]="candidate.displayName" referrerpolicy="no-referrer" />
+          } @else {
+            {{ candidate.avatarText }}
+          }
+        </span>
+        <span class="mention-option-meta">
+          <span class="mention-option-name" dir="auto">{{ candidate.displayName }}</span>
+          @if (candidate.username) {
+            <span class="mention-option-handle" dir="auto">&#64;{{ candidate.username }}</span>
+          }
+        </span>
+        <span class="mention-option-role">{{ candidate.roleLabel }}</span>
+      </button>
+    }
+  </div>
+}
+<span class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement() }}</span>

@@ -44,6 +44,7 @@ import type {
   ProfileEditSaveEvent,
   ProfileServerFieldErrors,
 } from '../../models/profile.model';
+import { validateAvatarFileSignature } from '../../utils/avatar-file.utils';
 import {
   buildOrderedLanguageRows,
   countryFlagCodeFor,
@@ -56,6 +57,7 @@ import {
 } from '../../utils/profile-format.utils';
 import { LanguageList } from '../language-list/language-list';
 import { ProfileHeader } from '../profile-header/profile-header';
+import { ProfilePhotoField } from '../profile-photo-field/profile-photo-field';
 import { ProfileSaveBar } from '../profile-save-bar/profile-save-bar';
 
 interface ProfileFormModel {
@@ -124,6 +126,7 @@ function modelsEqual(a: ProfileFormModel, b: ProfileFormModel): boolean {
     MatSelectModule,
     LanguageList,
     ProfileHeader,
+    ProfilePhotoField,
     ProfileSaveBar,
   ],
   templateUrl: './profile-edit-form.html',
@@ -132,7 +135,7 @@ function modelsEqual(a: ProfileFormModel, b: ProfileFormModel): boolean {
 export class ProfileEditForm {
   private readonly usersApi = inject(UsersApi);
   private readonly aboutTextareaRef = viewChild<ElementRef<HTMLTextAreaElement>>('aboutTextarea');
-  private readonly fileInputRef = viewChild<ElementRef<HTMLInputElement>>('avatarFileInput');
+  private readonly photoFieldRef = viewChild(ProfilePhotoField);
 
   readonly profile = input<UserProfileResponse | null>(null);
   readonly stats = input<SocialStatsResponse | null>(null);
@@ -339,7 +342,7 @@ export class ProfileEditForm {
   }
 
   triggerAvatarUpload(): void {
-    this.fileInputRef()?.nativeElement.click();
+    this.photoFieldRef()?.triggerUpload();
   }
 
   onFileSelected(event: Event): void {
@@ -358,103 +361,13 @@ export class ProfileEditForm {
       return;
     }
 
-    this.validateFileSignature(file);
-  }
-
-  private validateFileSignature(file: File): void {
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const buffer = event.target?.result;
-      if (!buffer || !(buffer instanceof ArrayBuffer)) {
-        this.uploadError.emit("Couldn't read that file.");
-        return;
-      }
-
-      if (!this.isValidImageSignature(new Uint8Array(buffer), file.type)) {
-        this.uploadError.emit('Please pick a valid JPEG or PNG.');
-        return;
-      }
-
-      this.serverErrorCleared.emit('avatar');
-      this.cropFileRequested.emit(file);
-    };
-    reader.onerror = () => {
-      this.uploadError.emit("Couldn't read that file.");
-    };
-    reader.readAsArrayBuffer(file);
-  }
-
-  private isValidImageSignature(bytes: Uint8Array, contentType: string): boolean {
-    if (bytes.length < 4) return false;
-
-    if (contentType === 'image/jpeg') {
-      return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-    }
-
-    if (contentType === 'image/png') {
-      return (
-        bytes[0] === 0x89 &&
-        bytes[1] === 0x50 &&
-        bytes[2] === 0x4e &&
-        bytes[3] === 0x47 &&
-        bytes.length > 7 &&
-        bytes[4] === 0x0d &&
-        bytes[5] === 0x0a &&
-        bytes[6] === 0x1a &&
-        bytes[7] === 0x0a
-      );
-    }
-
-    if (this.isGifSignature(bytes)) {
-      return false;
-    }
-    if (this.isWebPSignature(bytes)) {
-      return false;
-    }
-    if (this.isSvgSignature(bytes)) {
-      return false;
-    }
-    if (this.isIcoSignature(bytes)) {
-      return false;
-    }
-
-    return false;
-  }
-
-  private isGifSignature(bytes: Uint8Array): boolean {
-    if (bytes.length < 6) return false;
-    return (
-      bytes[0] === 0x47 &&
-      bytes[1] === 0x49 &&
-      bytes[2] === 0x46 &&
-      bytes[3] === 0x38 &&
-      (bytes[4] === 0x37 || bytes[4] === 0x39) &&
-      bytes[5] === 0x61
-    );
-  }
-
-  private isWebPSignature(bytes: Uint8Array): boolean {
-    if (bytes.length < 12) return false;
-    return (
-      bytes[0] === 0x52 &&
-      bytes[1] === 0x49 &&
-      bytes[2] === 0x46 &&
-      bytes[3] === 0x46 &&
-      bytes[8] === 0x57 &&
-      bytes[9] === 0x45 &&
-      bytes[10] === 0x42 &&
-      bytes[11] === 0x50
-    );
-  }
-
-  private isSvgSignature(bytes: Uint8Array): boolean {
-    const text = new TextDecoder().decode(bytes.slice(0, Math.min(200, bytes.length)));
-    return /^\s*<svg|^\s*<\?xml.*svg/i.test(text);
-  }
-
-  private isIcoSignature(bytes: Uint8Array): boolean {
-    if (bytes.length < 4) return false;
-    return bytes[0] === 0x00 && bytes[1] === 0x00 && bytes[2] === 0x01 && bytes[3] === 0x00;
+    validateAvatarFileSignature(file, {
+      onValid: () => {
+        this.serverErrorCleared.emit('avatar');
+        this.cropFileRequested.emit(file);
+      },
+      onError: (msg) => this.uploadError.emit(msg),
+    });
   }
 
   applyCroppedAvatar(blob: Blob, previewUrl?: string): void {

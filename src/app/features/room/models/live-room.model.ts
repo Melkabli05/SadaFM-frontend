@@ -1,6 +1,16 @@
-import type { SocialStatsResponse, UserProfileResponse } from '../../../core/auth/auth.models';
-import type { ReactionPresentation } from '../../../shared/models/voice-room.model';
+import type { BackendReaction, ReactionPresentation } from '../../../shared/models/voice-room.model';
 import type { StageRequestState } from './stage-request.model';
+
+export type {
+  HostProfileDialogData,
+  ProfilePreviewTarget,
+} from '../../../shared/models/profile-preview.model';
+
+export interface ReactionBurst {
+  readonly id: number;
+  readonly code: BackendReaction;
+  readonly emoji: string;
+}
 
 export interface ActionFeedback {
   readonly ok: boolean;
@@ -67,14 +77,6 @@ export interface ToolbarPendingRequest {
   readonly chipClass: string;
   readonly position: number;
   readonly stageRequest: StageRequestState;
-}
-
-export interface HostProfileDialogData {
-  target: ProfilePreviewTarget;
-  profile: UserProfileResponse;
-  stats: SocialStatsResponse;
-  isYou: boolean;
-  onToggleFollow?: (follow: boolean) => Promise<boolean>;
 }
 
 export type RoomSpeakerRole = 'host' | 'speaker';
@@ -185,11 +187,6 @@ export interface RoomChatNotification {
   readonly threadRootId: string | null;
   readonly actorName: string;
   readonly summary: string;
-}
-
-export interface ProfilePreviewTarget {
-  kind: 'host' | 'speaker' | 'listener' | 'member';
-  muted?: boolean;
 }
 
 export interface StageInviteNotification {

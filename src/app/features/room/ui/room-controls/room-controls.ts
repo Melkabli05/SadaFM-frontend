@@ -14,12 +14,8 @@ import {
   preloadNotoReactionAnimations,
   ROOM_REACTION_LAUNCH_MS,
 } from '../../../../shared/utils/noto-emoji.utils';
-
-interface ReactionLaunchBurst {
-  readonly id: number;
-  readonly code: BackendReaction;
-  readonly emoji: string;
-}
+import type { ReactionBurst } from '../../models/live-room.model';
+import { handleReactionRowKeydown } from '../../utils/comment-reaction.utils';
 
 @Component({
   selector: 'app-room-controls',
@@ -67,7 +63,7 @@ export class RoomControls {
 
   readonly reactionEmojis = REACTION_CATALOG;
   readonly activePickerReaction = signal<BackendReaction | null>(null);
-  readonly launchBurst = signal<ReactionLaunchBurst | null>(null);
+  readonly launchBurst = signal<ReactionBurst | null>(null);
 
   constructor() {
     this.destroyRef.onDestroy(() => {
@@ -112,16 +108,5 @@ export class RoomControls {
     }, ROOM_REACTION_LAUNCH_MS);
   }
 
-  onEmojiRowKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    const row = event.currentTarget as HTMLElement;
-    const items = Array.from(row.querySelectorAll<HTMLButtonElement>('[mat-menu-item]'));
-    const index = items.indexOf(document.activeElement as HTMLButtonElement);
-    if (index === -1 || items.length === 0) return;
-
-    event.preventDefault();
-    event.stopPropagation();
-    const next = (index + (event.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length;
-    items[next]?.focus();
-  }
+  readonly onEmojiRowKeydown = handleReactionRowKeydown;
 }

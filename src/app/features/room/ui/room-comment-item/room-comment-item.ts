@@ -19,19 +19,15 @@ import type {
   CommentMenuAction,
   CommentTextSegment,
   DiscussionMessage,
+  ReactionBurst,
 } from '../../models/live-room.model';
 import {
   canCopyMessage,
   canCorrectMessage,
   canPinMessageToStage,
 } from '../../utils/chat-scroll.utils';
+import { handleReactionRowKeydown } from '../../utils/comment-reaction.utils';
 import { canModerateTargetUser } from '../../utils/room-moderation.utils';
-
-interface LocalReactionBurst {
-  readonly id: number;
-  readonly code: BackendReaction;
-  readonly emoji: string;
-}
 
 @Component({
   selector: 'app-room-comment-item',
@@ -67,7 +63,7 @@ export class RoomCommentItem {
   readonly activePickerReaction = signal<BackendReaction | null>(null);
   readonly hoveredChipCode = signal<BackendReaction | null>(null);
   readonly burstingChipCodes = signal<ReadonlySet<BackendReaction>>(new Set());
-  readonly reactionBurst = signal<LocalReactionBurst | null>(null);
+  readonly reactionBurst = signal<ReactionBurst | null>(null);
 
   readonly effectiveCanModerate = computed(() => this.isHost() || this.canModerate());
   readonly canPin = computed(() => canPinMessageToStage(this.message()));
@@ -182,18 +178,7 @@ export class RoomCommentItem {
     this.commentAction.emit({ action, message: this.message() });
   }
 
-  onEmojiRowKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    const row = event.currentTarget as HTMLElement;
-    const items = Array.from(row.querySelectorAll<HTMLButtonElement>('[mat-menu-item]'));
-    const index = items.indexOf(document.activeElement as HTMLButtonElement);
-    if (index === -1 || items.length === 0) return;
-
-    event.preventDefault();
-    event.stopPropagation();
-    const next = (index + (event.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length;
-    items[next]?.focus();
-  }
+  readonly onEmojiRowKeydown = handleReactionRowKeydown;
 
   private triggerChipBurst(code: BackendReaction): void {
     const existing = this.chipBurstTimers.get(code);

@@ -55,3 +55,19 @@ export function normalizeReactionTally(
   }
   return { counts, mine };
 }
+
+export function handleReactionRowKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  const row = event.currentTarget;
+  if (!(row instanceof HTMLElement)) return;
+  const items = Array.from(row.querySelectorAll<HTMLButtonElement>('[mat-menu-item]'));
+  const active = document.activeElement;
+  if (!(active instanceof HTMLButtonElement)) return;
+  const index = items.indexOf(active);
+  if (index === -1 || items.length === 0) return;
+
+  event.preventDefault();
+  event.stopPropagation();
+  const next = (index + (event.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length;
+  items[next]?.focus();
+}

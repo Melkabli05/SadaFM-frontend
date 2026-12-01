@@ -43,36 +43,43 @@ interface KlipyRendition {
   readonly size?: number;
 }
 
-interface KlipyMediaItem {
-  readonly id: string;
-  readonly title?: string;
-  readonly file?: {
-    readonly sm?: { readonly webp?: KlipyRendition };
-    readonly md?: { readonly gif?: KlipyRendition };
-  };
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
 }
 
-interface KlipySearchResponse {
-  readonly data?: {
-    readonly data?: readonly KlipyMediaItem[];
-  };
+function parseKlipyRendition(raw: unknown): KlipyRendition | null {
+  if (!isRecord(raw)) return null;
+  const { url, width, height, size } = raw;
+  if (typeof url !== 'string' || typeof width !== 'number' || typeof height !== 'number') {
+    return null;
+  }
+  return typeof size === 'number' ? { url, width, height, size } : { url, width, height };
 }
 
 /** Small WebP preview for the picker grid; the medium GIF for the chat feed. */
-function toGifItem(item: KlipyMediaItem): GifItem | null {
-  const previewUrl = item.file?.sm?.webp?.url;
-  const rendition = item.file?.md?.gif;
-  if (!previewUrl || !rendition?.url || rendition.width == null || rendition.height == null) {
-    return null;
-  }
+function toGifItem(raw: unknown): GifItem | null {
+  if (!isRecord(raw) || typeof raw['id'] !== 'string') return null;
+  const file = isRecord(raw['file']) ? raw['file'] : null;
+  const sm = file && isRecord(file['sm']) ? file['sm'] : null;
+  const md = file && isRecord(file['md']) ? file['md'] : null;
+  const preview = sm ? parseKlipyRendition(sm['webp']) : null;
+  const rendition = md ? parseKlipyRendition(md['gif']) : null;
+  if (!preview?.url || !rendition?.url) return null;
   return {
-    id: item.id,
-    previewUrl,
+    id: raw['id'],
+    previewUrl: preview.url,
     url: rendition.url,
-    title: item.title ?? '',
+    title: typeof raw['title'] === 'string' ? raw['title'] : '',
     width: rendition.width,
     height: rendition.height,
   };
+}
+
+function extractKlipyItems(response: unknown): readonly unknown[] {
+  if (!isRecord(response)) return [];
+  const outer = response['data'];
+  if (!isRecord(outer)) return [];
+  return Array.isArray(outer['data']) ? outer['data'] : [];
 }
 
 @Service()
@@ -112,9 +119,8 @@ export class KlipyGifSearch {
     };
   }, {
     parse: (response: unknown) => {
-      const items = (response as KlipySearchResponse | null)?.data?.data ?? [];
       const mapped: GifItem[] = [];
-      for (const item of items) {
+      for (const item of extractKlipyItems(response)) {
         const gif = toGifItem(item);
         if (gif) mapped.push(gif);
       }

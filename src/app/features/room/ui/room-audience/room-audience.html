@@ -120,84 +120,51 @@
     <mat-menu #listenerMenu="matMenu" class="SadaFM-menu" xPosition="before">
       <ng-template matMenuContent let-listener="listener">
         @if (effectiveCanModerate() && !isHostListener(listener)) {
-          @switch (listener.stageRequest.kind) {
-            @case ('handRaised') {
-              <button
-                mat-menu-item
-                type="button"
-                [disabled]="!canAcceptHand(listener)"
-                (click)="listenerAction.emit({ action: 'approve', listener })"
-              >
-                <mat-icon>check_circle</mat-icon>
-                <span>
-                  {{ isStageFull() ? 'Stage is full — move someone down first' : 'Accept onto stage' }}
-                </span>
-              </button>
-              <button
-                mat-menu-item
-                type="button"
-                [disabled]="!canDeclineHand(listener)"
-                (click)="listenerAction.emit({ action: 'dismiss-hand', listener })"
-              >
-                <mat-icon>do_not_touch</mat-icon>
-                <span>Decline hand</span>
-              </button>
-            }
-            @case ('handRaisedAndInvited') {
-              <button
-                mat-menu-item
-                type="button"
-                [disabled]="!canAcceptHand(listener)"
-                (click)="listenerAction.emit({ action: 'approve', listener })"
-              >
-                <mat-icon>check_circle</mat-icon>
-                <span>
-                  {{ isStageFull() ? 'Stage is full — move someone down first' : 'Accept onto stage' }}
-                </span>
-              </button>
-              <button
-                mat-menu-item
-                type="button"
-                [disabled]="!canDeclineHand(listener)"
-                (click)="listenerAction.emit({ action: 'dismiss-hand', listener })"
-              >
-                <mat-icon>do_not_touch</mat-icon>
-                <span>Decline hand</span>
-              </button>
-              <button
-                mat-menu-item
-                type="button"
-                [disabled]="!canCancelInvite(listener)"
-                (click)="listenerAction.emit({ action: 'cancel-invite', listener })"
-              >
-                <mat-icon>cancel_schedule_send</mat-icon>
-                <span>Cancel invite</span>
-              </button>
-            }
-            @case ('invited') {
-              <button
-                mat-menu-item
-                type="button"
-                [disabled]="!canCancelInvite(listener)"
-                (click)="listenerAction.emit({ action: 'cancel-invite', listener })"
-              >
-                <mat-icon>cancel_schedule_send</mat-icon>
-                <span>Cancel invite</span>
-              </button>
-            }
-            @case ('none') {
-              <button
-                mat-menu-item
-                type="button"
-                [disabled]="!canInvite(listener)"
-                (click)="listenerAction.emit({ action: 'invite', listener })"
-              >
-                <mat-icon>mic</mat-icon>
-                <span>
-                  {{ isStageFull() ? 'Stage is full — move someone down first' : 'Invite to stage' }}
-                </span>
-              </button>
-            }
+          @if (hasRaisedHand(listener)) {
+            <button
+              mat-menu-item
+              type="button"
+              [disabled]="!canAcceptHand(listener)"
+              (click)="listenerAction.emit({ action: 'approve', listener })"
+            >
+              <mat-icon>check_circle</mat-icon>
+              <span>
+                {{ isStageFull() ? 'Stage is full — move someone down first' : 'Accept onto stage' }}
+              </span>
+            </button>
+            <button
+              mat-menu-item
+              type="button"
+              [disabled]="!canDeclineHand(listener)"
+              (click)="listenerAction.emit({ action: 'dismiss-hand', listener })"
+            >
+              <mat-icon>do_not_touch</mat-icon>
+              <span>Decline hand</span>
+            </button>
+          }
+          @if (hasPendingInvite(listener)) {
+            <button
+              mat-menu-item
+              type="button"
+              [disabled]="!canCancelInvite(listener)"
+              (click)="listenerAction.emit({ action: 'cancel-invite', listener })"
+            >
+              <mat-icon>cancel_schedule_send</mat-icon>
+              <span>Cancel invite</span>
+            </button>
+          }
+          @if (listener.stageRequest.kind === 'none') {
+            <button
+              mat-menu-item
+              type="button"
+              [disabled]="!canInvite(listener)"
+              (click)="listenerAction.emit({ action: 'invite', listener })"
+            >
+              <mat-icon>mic</mat-icon>
+              <span>
+                {{ isStageFull() ? 'Stage is full — move someone down first' : 'Invite to stage' }}
+              </span>
+            </button>
           }
         }
 

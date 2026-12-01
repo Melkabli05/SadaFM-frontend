@@ -10,9 +10,9 @@ import { MatInputModule } from '@angular/material/input';
 import { MatListModule } from '@angular/material/list';
 import { Router, RouterLink } from '@angular/router';
 import type { DiscoveredUserResponse } from '../../../../core/auth/auth.models';
+import type { HostProfileDialogData } from '../../../../shared/models/profile-preview.model';
+import { HostProfileDialog } from '../../../../shared/ui/host-profile-dialog/host-profile-dialog';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
-import type { HostProfileDialogData } from '../../../room/models/live-room.model';
-import { HostProfileDialog } from '../../../room/ui/host-profile-dialog/host-profile-dialog';
 import { PeopleFacade } from '../../store/people.facade';
 import { PersonRow } from '../../ui/person-row/person-row';
 
