@@ -16,10 +16,12 @@
     <div class="rooms-empty-hint" role="alert">
       <p>{{ facade.roomError() }}</p>
       <div class="room-error-actions">
-        <button matButton="tonal" type="button" id="retryJoinRoomBtn" (click)="facade.retryJoin(id())">
-          <mat-icon aria-hidden="true">refresh</mat-icon>
-          Try again
-        </button>
+        @if (!facade.roomRemoved()) {
+          <button matButton="tonal" type="button" id="retryJoinRoomBtn" (click)="facade.retryJoin(id())">
+            <mat-icon aria-hidden="true">refresh</mat-icon>
+            Try again
+          </button>
+        }
         <button matButton="outlined" type="button" (click)="facade.navigateTo('/rooms')">
           <mat-icon aria-hidden="true">arrow_back</mat-icon>
           Back to rooms

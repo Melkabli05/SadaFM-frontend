@@ -251,7 +251,11 @@ export class RoomDiscussion {
           this.forceScrollBottom ||
           (appended && (nearBottom || this.isAutoScrolling))
         ) {
-          this.startProgrammaticScrollToBottom(scrollEl, bottom);
+          // Scroll to the post-render height, not the pre-render `bottom`
+          // captured in earlyRead: the new message(s) grew the list, so the
+          // old target stops short — most visible with tall/GIF messages.
+          // Reading scrollHeight now lands exactly on the newest message.
+          this.startProgrammaticScrollToBottom(scrollEl);
         } else if (appended) {
           this.showNewMessagesPill.set(true);
           this.unreadCount.update((count) => count + Math.max(1, delta));

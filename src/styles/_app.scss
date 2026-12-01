@@ -1645,8 +1645,11 @@ app-room-card {
   z-index: 40;
   display: flex;
   flex-direction: column;
-  height: 100dvh;
-  max-height: 100dvh;
+  // Sized by inset: 0 to the layout viewport, which is stable when the
+  // keyboard opens — deliberately NOT 100dvh. On iOS the dynamic viewport
+  // shrinks with the keyboard, which would double-compensate with the
+  // --room-kb-offset padding below. The JS keyboard offset is the single
+  // source of keyboard compensation (see RoomPage.bindVisualViewportKeyboard).
   min-height: 0;
   min-width: 0;
   gap: 0;

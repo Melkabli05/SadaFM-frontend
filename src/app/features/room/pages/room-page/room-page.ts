@@ -524,14 +524,31 @@ export class RoomPage {
     if (typeof window === 'undefined' || !window.visualViewport) return;
     const vv = window.visualViewport;
     const updateOffset = () => {
-      const diff = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      // Keyboard height = how much the visual viewport shrank. Do NOT subtract
+      // vv.offsetTop: on iOS Safari the browser pans the visual viewport down by
+      // roughly the keyboard height to keep the focused input visible, so
+      // subtracting offsetTop cancels the keyboard out and the offset stays 0 —
+      // that is what left the composer behind the keyboard. This page never
+      // scrolls the document (fixed full-screen layout), so there is no
+      // page-scroll offset to account for.
+      const diff = Math.max(0, window.innerHeight - vv.height);
       this.keyboardOffset.set(diff > KEYBOARD_OFFSET_THRESHOLD_PX ? Math.round(diff) : 0);
+    };
+    const updateSoon = () => {
+      // The keyboard animates in/out; recompute on the next frame too, so the
+      // offset tracks the animation even if a resize event is missed.
+      updateOffset();
+      requestAnimationFrame(updateOffset);
     };
     vv.addEventListener('resize', updateOffset);
     vv.addEventListener('scroll', updateOffset);
+    window.addEventListener('focusin', updateSoon);
+    window.addEventListener('focusout', updateSoon);
     this.destroyRef.onDestroy(() => {
       vv.removeEventListener('resize', updateOffset);
       vv.removeEventListener('scroll', updateOffset);
+      window.removeEventListener('focusin', updateSoon);
+      window.removeEventListener('focusout', updateSoon);
     });
   }
 }

@@ -74,6 +74,10 @@ export class RoomFacade {
   readonly roomId: Signal<string | null> = this.roomStore.roomId;
   readonly roomLoading: Signal<boolean> = this.roomStore.roomLoading;
   readonly roomError: Signal<string | null> = this.roomStore.roomError;
+  /** True when the join failed because the host removed this user: retrying cannot work. */
+  readonly roomRemoved: Signal<boolean> = computed(
+    (): boolean => this.roomStore.connectionState().status === 'kicked',
+  );
   readonly focusStageTick: Signal<number> = this.roomStore.focusStageTick;
 
   readonly effectiveRoomTitle: Signal<string> = this.stageStore.effectiveRoomTitle;

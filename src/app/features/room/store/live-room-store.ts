@@ -364,12 +364,17 @@ export class LiveRoomStore {
             this.deactivateBackgroundAudio();
             this.resetAll();
             this.rememberRoom(null);
+            const kicked =
+              err instanceof ApiError &&
+              err.type === 'urn:SadaFM:live-communication:problem:kicked-from-room';
             const missing =
               err instanceof ApiError &&
               (err.status === 404 ||
                 err.type === 'urn:SadaFM:live-communication:problem:voice-room-not-found');
             this.connectionStateSignal.set({
-              status: missing ? 'ended' : 'error',
+              // A removed user joins again: reuse the 'kicked' flow (toast + back to /rooms)
+              // instead of stranding them on the room page's dead-end error screen.
+              status: kicked ? 'kicked' : missing ? 'ended' : 'error',
               message: errorMessage(
                 err,
                 missing ? "This room doesn't exist anymore." : "Couldn't join this room.",
