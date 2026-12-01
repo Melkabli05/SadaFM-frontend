@@ -136,40 +136,10 @@
 
       <div class="pe-section">
         <h3 class="pe-section-title">Location</h3>
-        <mat-form-field class="full-width">
-          <mat-label>Country</mat-label>
-          @if (selectedCountryFlag(); as flagCode) {
-            <span matTextPrefix class="pe-flag-prefix">
-              <span [class]="'fi fi-' + flagCode" aria-hidden="true"></span>
-            </span>
-          }
-          <input
-            matInput
-            id="profileCountryInput"
-            type="text"
-            [value]="countryQuery()"
-            [matAutocomplete]="countryAuto"
-            placeholder="Search country…"
-            aria-label="Country"
-            (input)="onCountryInput($event)"
-            (blur)="onCountryBlur()"
-          />
-          <mat-autocomplete
-            #countryAuto="matAutocomplete"
-            (optionSelected)="onCountrySelected($event.option.value)"
-          >
-            <mat-option value="">Not set</mat-option>
-            @for (country of filteredCountries(); track country.code) {
-              <mat-option [value]="country.code">
-                <span class="pe-country-option">
-                  <span [class]="'fi fi-' + country.flagCode" aria-hidden="true"></span>
-                  <span>{{ country.name }}</span>
-                </span>
-              </mat-option>
-            }
-          </mat-autocomplete>
-          <mat-hint>Optional. Clear to remove.</mat-hint>
-        </mat-form-field>
+        <app-profile-country-field
+          [countryCode]="model().countryCode"
+          (countryCodeChange)="onCountryCodeChange($event)"
+        />
       </div>
 
       <hr class="pe-divider" />

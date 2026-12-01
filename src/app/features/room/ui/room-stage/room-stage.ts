@@ -3,7 +3,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatRippleModule } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { AnimatedEmoji } from '../../../../shared/ui/animated-emoji/animated-emoji';
 import type {
   DiscussionMessage,
   RoomSpeaker,
@@ -11,10 +10,19 @@ import type {
   StageReaction,
 } from '../../models/live-room.model';
 import { canModerateTargetUser } from '../../utils/room-moderation.utils';
+import { RoomStageReactionsLayer } from '../room-stage-reactions-layer/room-stage-reactions-layer';
+import { RoomStageSpeakerTile } from '../room-stage-speaker-tile/room-stage-speaker-tile';
 
 @Component({
   selector: 'app-room-stage',
-  imports: [AnimatedEmoji, MatButtonModule, MatIconModule, MatMenuModule, MatRippleModule],
+  imports: [
+    MatButtonModule,
+    MatIconModule,
+    MatMenuModule,
+    MatRippleModule,
+    RoomStageReactionsLayer,
+    RoomStageSpeakerTile,
+  ],
   templateUrl: './room-stage.html',
   styleUrl: './room-stage.scss',
 })
@@ -93,26 +101,6 @@ export class RoomStage {
 
   canLeaveOwnStage(speaker: RoomSpeaker): boolean {
     return Boolean(speaker.isYou) && speaker.role !== 'host';
-  }
-
-  speakerRoleLabel(speaker: RoomSpeaker): string {
-    if (speaker.reconnecting) return 'Reconnecting…';
-    if (speaker.role === 'host') return 'Host';
-    return speaker.isYou ? 'You' : '';
-  }
-
-  speakerAriaLabel(speaker: RoomSpeaker): string {
-    const role = speaker.role === 'host' ? 'Host' : 'Speaker';
-    const state = speaker.reconnecting
-      ? 'reconnecting'
-      : this.isHostMuted(speaker)
-        ? 'muted by host'
-      : speaker.muted
-        ? 'muted'
-        : speaker.speaking
-          ? 'speaking'
-          : 'mic on';
-    return `${speaker.name}, ${role}, ${state}. Speaker options`;
   }
 
   focusStage(): void {

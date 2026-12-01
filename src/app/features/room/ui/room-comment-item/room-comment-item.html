@@ -1,5 +1,15 @@
 @let msg = message();
 
+<ng-template #authorAvatar>
+  <span class="avatar msg-avatar" [class]="msg.avatarClass" aria-hidden="true">
+    @if (msg.avatarUrl; as url) {
+      <img [src]="url" [alt]="msg.author" referrerpolicy="no-referrer" />
+    } @else {
+      {{ msg.avatarText }}
+    }
+  </span>
+</ng-template>
+
 <article
   class="msg"
   [class.msg-thread-reply]="isReply() || msg.isThreadReply"
@@ -16,22 +26,10 @@
       [attr.aria-label]="'View ' + msg.author + '\'s profile'"
       (click)="openProfile.emit(msg)"
     >
-      <span class="avatar msg-avatar" [class]="msg.avatarClass" aria-hidden="true">
-        @if (msg.avatarUrl; as url) {
-          <img [src]="url" [alt]="msg.author" referrerpolicy="no-referrer" />
-        } @else {
-          {{ msg.avatarText }}
-        }
-      </span>
+      <ng-container *ngTemplateOutlet="authorAvatar" />
     </button>
   } @else {
-    <span class="avatar msg-avatar" [class]="msg.avatarClass" aria-hidden="true">
-      @if (msg.avatarUrl; as url) {
-        <img [src]="url" [alt]="msg.author" referrerpolicy="no-referrer" />
-      } @else {
-        {{ msg.avatarText }}
-      }
-    </span>
+    <ng-container *ngTemplateOutlet="authorAvatar" />
   }
 
   <div class="msg-body">
@@ -87,102 +85,19 @@
         (load)="mediaLoad.emit()"
       />
     } @else if (msg.correction; as corr) {
-      <div class="msg-correction-label">
-        <mat-icon aria-hidden="true">edit</mat-icon>
-        <span>Suggestion</span>
-      </div>
-      <p class="msg-correction-original">
-        @for (part of corr.originalParts; track $index) {
-          <span [class.msg-diff-removed]="part.changed">{{ part.text }}</span>{{ $last ? '' : ' ' }}
-        }
-      </p>
-      <div class="msg-correction-revised-row">
-        <mat-icon class="msg-correction-arrow" aria-hidden="true">subdirectory_arrow_right</mat-icon>
-        <p class="msg-correction-revised">
-          @for (part of corr.correctedParts; track $index) {
-            <span [class.msg-diff-added]="part.changed">{{ part.text }}</span>{{ $last ? '' : ' ' }}
-          }
-        </p>
-      </div>
-      @if (corr.tip) {
-        <p class="msg-correction-tip">
-          <mat-icon class="msg-correction-tip-icon" aria-hidden="true">lightbulb</mat-icon>
-          <span><strong>Tip:</strong> {{ corr.tip }}</span>
-        </p>
-      }
+      <app-room-comment-correction [correction]="corr" />
     } @else {
       <p class="msg-text" dir="auto">@for (seg of segments(); track $index) {@switch (seg.kind) {@case ('mention') {<button type="button" class="msg-mention-token" [class.is-self]="seg.mention.userId === currentUserId()" dir="auto" [attr.aria-label]="'View profile for ' + seg.text" (click)="openMentionProfile.emit(seg.mention.userId)">{{ seg.text }}</button>} @case ('text') {{{ seg.text }}}}}</p>
     }
 
     <div class="msg-actions">
-      <div class="msg-reactions" aria-label="Message reactions">
-        @for (rx of msg.reactions; track rx.code) {
-          @let chipBursting = isChipBursting(rx.code);
-          <span class="reaction-chip-wrap">
-            <button
-              type="button"
-              matRipple
-              class="reaction-chip"
-              [class.is-active]="rx.active"
-              [class.is-hovered]="hoveredChipCode() === rx.code"
-              [class.is-bursting]="chipBursting"
-              [disabled]="!canSend()"
-              [attr.aria-label]="rx.label + ', ' + rx.count + ' reactions'"
-              (pointerenter)="setHoveredChip(rx.code)"
-              (pointerleave)="clearHoveredChip(rx.code)"
-              (focus)="setHoveredChip(rx.code)"
-              (blur)="clearHoveredChip(rx.code)"
-              (click)="onToggleReactionChip(rx.code)"
-            >
-              <app-animated-emoji
-                class="reaction-chip-emoji"
-                [code]="rx.code"
-                [emoji]="rx.emoji"
-                [active]="isChipAnimated(rx.code)"
-                [size]="18"
-              />
-              <span class="reaction-chip-count">{{ rx.count }}</span>
-            </button>
-            @if (chipBursting) {
-              <span class="reaction-chip-floater" aria-hidden="true">
-                <app-animated-emoji
-                  [code]="rx.code"
-                  [emoji]="rx.emoji"
-                  [active]="true"
-                  [size]="24"
-                />
-              </span>
-            }
-          </span>
-        }
-      </div>
+      <app-room-comment-reactions
+        [reactions]="msg.reactions"
+        [canSend]="canSend()"
+        (toggleReaction)="toggleReaction.emit({ messageId: msg.id, reaction: $event })"
+      />
 
       @if (canSend()) {
-        <span class="msg-react-trigger-shell">
-          <button
-            type="button"
-            class="msg-inline-action"
-            aria-label="Add a reaction"
-            [matMenuTriggerFor]="msgReactionMenu"
-            (menuOpened)="onReactionMenuOpened()"
-          >
-            <mat-icon aria-hidden="true">add_reaction</mat-icon>
-          </button>
-
-          @if (reactionBurst(); as burst) {
-            @for (item of [burst]; track item.id) {
-              <span class="msg-react-floater" aria-hidden="true">
-                <app-animated-emoji
-                  [code]="item.code"
-                  [emoji]="item.emoji"
-                  [active]="true"
-                  [size]="26"
-                />
-              </span>
-            }
-          }
-        </span>
-
         <button
           type="button"
           class="msg-inline-action msg-reply-action"
@@ -240,44 +155,5 @@
         <span>Delete</span>
       </button>
     }
-  </ng-template>
-</mat-menu>
-
-<mat-menu
-  #msgReactionMenu="matMenu"
-  class="SadaFM-emoji-menu"
-  yPosition="above"
-  (closed)="clearActivePickerReaction()"
->
-  <ng-template matMenuContent>
-    <div class="emoji-menu-row" tabindex="-1" (keydown)="onEmojiRowKeydown($event)">
-      @for (opt of reactionEmojis; track opt.code) {
-        <button
-          mat-menu-item
-          disableRipple
-          class="emoji-menu-btn"
-          type="button"
-          [class.is-active]="isEmojiActive(opt.emoji)"
-          [class.is-hovered]="activePickerReaction() === opt.code"
-          [attr.aria-pressed]="isEmojiActive(opt.emoji)"
-          [attr.aria-label]="'React with ' + opt.label.toLowerCase()"
-          (pointerenter)="setActivePickerReaction(opt.code)"
-          (pointerleave)="clearActivePickerReaction(opt.code)"
-          (pointerdown)="setActivePickerReaction(opt.code)"
-          (focus)="setActivePickerReaction(opt.code)"
-          (blur)="clearActivePickerReaction(opt.code)"
-          (click)="onPickReaction(opt)"
-        >
-          <span class="emoji-menu-label" aria-hidden="true">{{ opt.label }}</span>
-          <app-animated-emoji
-            class="emoji-menu-glyph"
-            [code]="opt.code"
-            [emoji]="opt.emoji"
-            [active]="activePickerReaction() === opt.code"
-            [size]="24"
-          />
-        </button>
-      }
-    </div>
   </ng-template>
 </mat-menu>

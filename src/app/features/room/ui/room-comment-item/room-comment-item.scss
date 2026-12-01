@@ -45,41 +45,6 @@
   object-fit: cover;
 }
 
-.msg-react-trigger-shell {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-
-.msg-react-floater {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + var(--sp-xxs));
-  z-index: 6;
-  pointer-events: none;
-  will-change: transform, opacity;
-  animation: comment-react-float 1.2s cubic-bezier(0.2, 0, 0, 1) forwards;
-}
-
-@keyframes comment-react-float {
-  0% {
-    opacity: 0;
-    transform: translate3d(-50%, 4px, 0) scale(0.65);
-  }
-  20% {
-    opacity: 1;
-    transform: translate3d(-50%, -6px, 0) scale(1.08);
-  }
-  58% {
-    opacity: 1;
-    transform: translate3d(-50%, -24px, 0) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(-50%, -42px, 0) scale(0.88);
-  }
-}
-
 .msg-directed-to-you {
   background: color-mix(in srgb, var(--mat-sys-primary-container) 34%, transparent);
   border-inline-start: 2px solid var(--mat-sys-primary);
@@ -151,11 +116,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .msg-react-floater {
-    animation: none;
-    transform: translate3d(-50%, -6px, 0);
-  }
-
   .msg-mention-token {
     transition: none;
   }

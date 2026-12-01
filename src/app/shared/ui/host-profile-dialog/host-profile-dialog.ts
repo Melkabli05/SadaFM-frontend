@@ -1,11 +1,28 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, type MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { languageFlagFor, languageNameFor } from '../../../core/utils/language-codes';
 import type { HostProfileDialogData } from '../../models/profile-preview.model';
 import { AvatarArt } from '../avatar-art/avatar-art';
+
+export function openHostProfileDialog(
+  dialog: MatDialog,
+  data: HostProfileDialogData,
+  onViewOwnProfile: () => void,
+): void {
+  const ref = dialog.open<HostProfileDialog, HostProfileDialogData, string>(HostProfileDialog, {
+    width: '560px',
+    maxWidth: 'calc(100vw - 24px)',
+    data,
+  });
+  ref.afterClosed().subscribe((action) => {
+    if (data.isYou && action === 'view-profile') {
+      onViewOwnProfile();
+    }
+  });
+}
 
 @Component({
   selector: 'app-host-profile-dialog',

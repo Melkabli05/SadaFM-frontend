@@ -52,68 +52,10 @@
       </button>
     }
 
-    <span class="ctrl-react-shell">
-      <button
-        matIconButton
-        class="ctrl-action-btn"
-        type="button"
-        id="reactBtn"
-        aria-label="Open reaction picker"
-        matTooltip="React"
-        [matMenuTriggerFor]="reactionMenu"
-        (menuOpened)="onReactionMenuOpened()"
-      >
-        <mat-icon>mood</mat-icon>
-      </button>
-
-      @if (launchBurst(); as burst) {
-        @for (item of [burst]; track item.id) {
-          <span class="ctrl-react-burst" aria-hidden="true">
-            <app-animated-emoji
-              [code]="item.code"
-              [emoji]="item.emoji"
-              [active]="true"
-              [size]="30"
-            />
-          </span>
-        }
-      }
-    </span>
-
-    <mat-menu
-      #reactionMenu="matMenu"
-      class="SadaFM-emoji-menu"
-      yPosition="above"
-      (closed)="clearActivePickerReaction()"
-    >
-      <div class="emoji-menu-row" tabindex="-1" (keydown)="onEmojiRowKeydown($event)">
-        @for (item of reactionEmojis; track item.code) {
-          <button
-            mat-menu-item
-            disableRipple
-            class="emoji-menu-btn"
-            type="button"
-            [class.is-hovered]="activePickerReaction() === item.code"
-            [attr.aria-label]="'React with ' + item.label.toLowerCase()"
-            (pointerenter)="setActivePickerReaction(item.code)"
-            (pointerleave)="clearActivePickerReaction(item.code)"
-            (pointerdown)="setActivePickerReaction(item.code)"
-            (focus)="setActivePickerReaction(item.code)"
-            (blur)="clearActivePickerReaction(item.code)"
-            (click)="onPickReaction(item)"
-          >
-            <span class="emoji-menu-label" aria-hidden="true">{{ item.label }}</span>
-            <app-animated-emoji
-              class="emoji-menu-glyph"
-              [code]="item.code"
-              [emoji]="item.emoji"
-              [active]="activePickerReaction() === item.code"
-              [size]="24"
-            />
-          </button>
-        }
-      </div>
-    </mat-menu>
+    <app-room-reaction-picker
+      variant="control"
+      (reactionPicked)="reactionPicked.emit($event.code)"
+    />
 
     @if (canClaimStageSeat()) {
       <button

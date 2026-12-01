@@ -8,13 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
-import type { UserProfileResponse } from '../../../core/auth/auth.models';
-import { IdentityStore } from '../../../core/auth/identity';
-import { UsersApi } from '../../../core/auth/users-api';
-import { errorMessage } from '../../../core/http/http-error.interceptor';
 import { AppTitleStrategy } from '../../../core/routing/app-title-strategy';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
 import type {
@@ -23,6 +17,7 @@ import type {
   GifItem,
   UpdateVoiceRoomPayload,
 } from '../../../shared/models/voice-room.model';
+import { ProfilePreviewService } from '../../../shared/services/profile-preview';
 import { KlipyGifSearch, klipyLocaleForLanguage } from '../data-access/klipy-gifs';
 import { VoiceRoomApi } from '../data-access/voice-room-api';
 import type {
@@ -55,14 +50,11 @@ export class RoomFacade {
   private readonly chatStore = inject(RoomChatStore);
   private readonly klipy = inject(KlipyGifSearch);
   private readonly voiceRoomApi = inject(VoiceRoomApi);
-  private readonly usersApi = inject(UsersApi);
-  private readonly identity = inject(IdentityStore, { optional: true });
+  private readonly profilePreviews = inject(ProfilePreviewService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastNotifier);
   private readonly destroyRef = inject(DestroyRef);
   private readonly titleStrategy = inject(AppTitleStrategy);
-
-  private profilePreviewSeq = 0;
 
   private readonly sendingCommentState = signal(false);
   readonly sendingComment: Signal<boolean> = this.sendingCommentState.asReadonly();
@@ -402,59 +394,15 @@ export class RoomFacade {
     target: ProfilePreviewTarget,
     onReady: (data: HostProfileDialogData) => void,
   ): void {
-    const seq = ++this.profilePreviewSeq;
-    this.usersApi.getUser(id, 'socialStats').subscribe({
-      next: (profile) => {
-        if (this.destroyRef.destroyed || seq !== this.profilePreviewSeq) return;
-        const isYou = id === this.stageStore.currentUserId();
-        const stats = profile.socialStats ?? {
-          followerCount: 0,
-          followingCount: 0,
-          followedByMe: false,
-          followsMe: false,
-        };
-        onReady({
-          profile,
-          stats,
-          target,
-          isYou,
-          onToggleFollow: isYou
-            ? undefined
-            : (follow) => this.toggleFollowUser(profile, follow),
-        });
-      },
-      error: (err: unknown) => {
-        if (!this.destroyRef.destroyed && seq === this.profilePreviewSeq) {
-          const isUnavailable =
-            err instanceof HttpErrorResponse && (err.status === 404 || err.status === 410);
-          this.toast.show(
-            isUnavailable
-              ? "This profile isn't available anymore."
-              : errorMessage(err, "Couldn't load this profile."),
-          );
-        }
-      },
+    this.profilePreviews.loadPreview({
+      userId: id,
+      target,
+      currentUserId: this.stageStore.currentUserId(),
+      destroyRef: this.destroyRef,
+      onReady,
+      notFoundMessage: "This profile isn't available anymore.",
+      fallbackErrorMessage: "Couldn't load this profile.",
     });
-  }
-
-  private async toggleFollowUser(profile: UserProfileResponse, follow: boolean): Promise<boolean> {
-    try {
-      await firstValueFrom(
-        follow ? this.usersApi.follow(profile.id) : this.usersApi.unfollow(profile.id),
-      );
-      this.identity?.refreshSocialStats();
-      if (!this.destroyRef.destroyed) {
-        this.toast.show(
-          follow ? `Following ${profile.displayName}.` : `Unfollowed ${profile.displayName}.`,
-        );
-      }
-      return true;
-    } catch (err: unknown) {
-      if (!this.destroyRef.destroyed) {
-        this.toast.show(errorMessage(err, "Couldn't update follow."));
-      }
-      return false;
-    }
   }
 
   speakerAction(

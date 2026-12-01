@@ -1,20 +1,15 @@
-import {
-  Component,
-  computed,
-  ElementRef,
-  input,
-  model,
-  output,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, computed, ElementRef, input, model, output, viewChild } from '@angular/core';
 import { form, FormField, maxLength, readonly } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import type { GifItem } from '../../models/voice-room.model';
-import { containsBlockedImage, sanitizeUserText } from '../../utils/form-validators';
+import {
+  blockDroppedImage,
+  blockPastedImage,
+  containsBlockedImage,
+  sanitizeUserText,
+} from '../../utils/form-validators';
+import { GifPickerMenu } from '../gif-picker-menu/gif-picker-menu';
 
 export interface MessageComposerInputEvent {
   readonly value: string;
@@ -23,14 +18,12 @@ export interface MessageComposerInputEvent {
 
 @Component({
   selector: 'app-message-composer',
-  imports: [FormField, MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule],
+  imports: [FormField, GifPickerMenu, MatButtonModule, MatIconModule],
   templateUrl: './message-composer.html',
   styleUrl: './message-composer.scss',
 })
 export class MessageComposer {
   private readonly textareaRef = viewChild<ElementRef<HTMLTextAreaElement>>('composerInput');
-  private readonly gifMenuTrigger = viewChild<MatMenuTrigger>('gifMenuTrigger');
-  private readonly gifSearchInputRef = viewChild<ElementRef<HTMLInputElement>>('gifSearchInput');
 
   readonly value = model('');
   readonly placeholder = input('Write a message…');
@@ -66,8 +59,6 @@ export class MessageComposer {
   readonly contextDismiss = output<void>();
   readonly gifSearch = output<string>();
   readonly gifSelect = output<GifItem>();
-
-  readonly gifQuery = signal('');
 
   readonly messageField = form(this.value, (path) => {
     maxLength(path, () => this.maxLength());
@@ -129,29 +120,12 @@ export class MessageComposer {
 
   onPaste(event: ClipboardEvent): void {
     if (!this.blockImages()) return;
-    const clipboard = event.clipboardData;
-    if (!clipboard) return;
-    const hasImageFile =
-      clipboard.files.length > 0 ||
-      Array.from(clipboard.items).some(
-        (item) => item.kind === 'file' || item.type.startsWith('image/'),
-      );
-    const pastedText = clipboard.getData('text/plain');
-    if (hasImageFile || containsBlockedImage(pastedText)) {
-      event.preventDefault();
-    }
+    blockPastedImage(event);
   }
 
   onDrop(event: DragEvent): void {
     if (!this.blockImages()) return;
-    if (event.dataTransfer?.files?.length) {
-      event.preventDefault();
-      return;
-    }
-    const droppedText = event.dataTransfer?.getData('text/plain') ?? '';
-    if (containsBlockedImage(droppedText)) {
-      event.preventDefault();
-    }
+    blockDroppedImage(event);
   }
 
   onSubmit(event: Event): void {
@@ -164,31 +138,5 @@ export class MessageComposer {
       return;
     }
     this.submitMessage.emit(text);
-  }
-
-  onOpenGifPicker(): void {
-    if (this.gifResults().length === 0 && this.gifQuery().length === 0) {
-      this.gifSearch.emit('');
-    }
-    this.gifSearchInputRef()?.nativeElement.focus();
-  }
-
-  onGifQueryInput(event: Event): void {
-    const value = event.target instanceof HTMLInputElement ? event.target.value : '';
-    this.gifQuery.set(value);
-    this.gifSearch.emit(value);
-  }
-
-  onSelectGif(item: GifItem): void {
-    this.gifSelect.emit(item);
-    this.gifMenuTrigger()?.closeMenu();
-  }
-
-  onGifPickerKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
-      this.gifMenuTrigger()?.closeMenu();
-      return;
-    }
-    event.stopPropagation();
   }
 }

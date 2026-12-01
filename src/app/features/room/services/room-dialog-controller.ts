@@ -1,10 +1,9 @@
 import { DestroyRef, effect, inject, Injectable, type Signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import type { UpdateVoiceRoomPayload } from '../../../shared/models/voice-room.model';
-import { HostProfileDialog } from '../../../shared/ui/host-profile-dialog/host-profile-dialog';
+import { openHostProfileDialog } from '../../../shared/ui/host-profile-dialog/host-profile-dialog';
 import type {
   ConfirmActionDialogData,
-  HostProfileDialogData,
   ProfilePreviewTarget,
 } from '../models/live-room.model';
 import { RoomFacade } from '../store/room.facade';
@@ -123,16 +122,8 @@ export class RoomDialogController {
   openProfilePreview(id: string, target: ProfilePreviewTarget): void {
     this.facade.loadProfilePreview(id, target, (data) => {
       if (this.destroyRef.destroyed) return;
-      const ref = this.dialog.open<HostProfileDialog, HostProfileDialogData, string>(
-        HostProfileDialog,
-        {
-          width: '560px',
-          maxWidth: 'calc(100vw - 24px)',
-          data,
-        },
-      );
-      ref.afterClosed().subscribe((action) => {
-        if (!this.destroyRef.destroyed && data.isYou && action === 'view-profile') {
+      openHostProfileDialog(this.dialog, data, () => {
+        if (!this.destroyRef.destroyed) {
           this.facade.navigateTo('/profile');
         }
       });

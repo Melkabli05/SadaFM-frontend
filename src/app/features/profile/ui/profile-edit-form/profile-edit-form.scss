@@ -103,18 +103,6 @@
   unicode-bidi: isolate;
 }
 
-.pe-flag-prefix {
-  display: inline-flex;
-  align-items: center;
-  padding-inline-end: var(--sp-s);
-}
-
-.pe-country-option {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-s);
-}
-
 .pe-onboarding-native {
   margin-block-end: var(--sp-xs);
 }

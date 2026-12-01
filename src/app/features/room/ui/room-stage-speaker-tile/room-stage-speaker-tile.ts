@@ -1,0 +1,141 @@
+import { Component, computed, input } from '@angular/core';
+import { MatRippleModule } from '@angular/material/core';
+import { MatIconModule } from '@angular/material/icon';
+import { type MatMenu, MatMenuModule } from '@angular/material/menu';
+import { AnimatedEmoji } from '../../../../shared/ui/animated-emoji/animated-emoji';
+import type { RoomSpeaker } from '../../models/live-room.model';
+
+@Component({
+  selector: 'app-room-stage-speaker-tile',
+  imports: [AnimatedEmoji, MatIconModule, MatMenuModule, MatRippleModule],
+  styles: `
+    :host {
+      display: contents;
+    }
+
+    .speaker-tile.is-reconnecting .speaker-avatar {
+      opacity: 0.65;
+    }
+  `,
+  template: `
+    @let sp = speaker();
+    <button
+      type="button"
+      class="speaker-tile"
+      [class.is-speaking]="sp.speaking && !sp.muted && !sp.reconnecting"
+      [class.is-muted]="sp.muted"
+      [class.is-reconnecting]="sp.reconnecting"
+      [class.is-host]="sp.role === 'host'"
+      [class.is-possible-echo]="possibleEcho()"
+      [attr.data-speaker-id]="sp.id"
+      [attr.data-possible-echo]="possibleEcho() ? 'true' : null"
+      [attr.aria-label]="ariaLabel()"
+      [matMenuTriggerFor]="menu()"
+      [matMenuTriggerData]="{ speaker: sp }"
+    >
+      <span class="speaker-avatar-shell">
+        <span class="speaker-avatar" [class]="sp.chipClass" matRipple>
+          @if (sp.avatarUrl; as url) {
+            <img
+              [src]="url"
+              alt=""
+              referrerpolicy="no-referrer"
+              width="100%"
+              height="100%"
+              style="object-fit: cover; border-radius: inherit"
+            />
+          } @else {
+            {{ sp.initial }}
+          }
+        </span>
+
+        @if (sp.role === 'host') {
+          <span class="speaker-badge speaker-badge-host" aria-hidden="true" title="Host">
+            <mat-icon>star</mat-icon>
+          </span>
+        }
+
+        @if (reactionEmoji(); as speakerEmoji) {
+          <span class="speaker-badge speaker-badge-reaction" aria-hidden="true">
+            <app-animated-emoji [emoji]="speakerEmoji" [active]="true" [size]="18" />
+          </span>
+        }
+
+        @if (sp.reconnecting) {
+          <span
+            class="speaker-badge speaker-badge-mic is-reconnecting"
+            title="Reconnecting"
+            aria-hidden="true"
+          >
+            <mat-icon>sync</mat-icon>
+          </span>
+        } @else if (sp.muted) {
+          <span
+            class="speaker-badge speaker-badge-mic is-muted"
+            [class.is-host-muted]="isHostMuted()"
+            [attr.id]="sp.isYou ? 'hostMicBadge' : null"
+            [title]="isHostMuted() ? 'Muted by host' : 'Muted'"
+            aria-hidden="true"
+          >
+            <mat-icon>mic_off</mat-icon>
+          </span>
+        } @else if (sp.speaking) {
+          <span class="speaker-badge speaker-badge-wave" aria-hidden="true">
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+          </span>
+        } @else if (sp.isYou) {
+          <span class="speaker-badge speaker-badge-mic" id="hostMicBadge" aria-hidden="true">
+            <mat-icon>mic</mat-icon>
+          </span>
+        }
+      </span>
+
+      <span class="speaker-name-row">
+        <span class="speaker-name">{{ sp.name }}</span>
+        @if (roleLabel(); as label) {
+          <span
+            class="speaker-role-tag"
+            [class.is-host]="sp.role === 'host' && !sp.reconnecting"
+          >
+            {{ label }}
+          </span>
+        }
+      </span>
+    </button>
+  `,
+})
+export class RoomStageSpeakerTile {
+  readonly speaker = input.required<RoomSpeaker>();
+  readonly reactionEmoji = input<string | undefined>(undefined);
+  readonly possibleEcho = input(false);
+  readonly menu = input.required<MatMenu>();
+
+  readonly isHostMuted = computed(() => {
+    const sp = this.speaker();
+    return sp.muted && sp.muteReason === 'host';
+  });
+
+  readonly roleLabel = computed(() => {
+    const sp = this.speaker();
+    if (sp.reconnecting) return 'Reconnecting…';
+    if (sp.role === 'host') return 'Host';
+    return sp.isYou ? 'You' : '';
+  });
+
+  readonly ariaLabel = computed(() => {
+    const sp = this.speaker();
+    const role = sp.role === 'host' ? 'Host' : 'Speaker';
+    const state = sp.reconnecting
+      ? 'reconnecting'
+      : this.isHostMuted()
+        ? 'muted by host'
+        : sp.muted
+          ? 'muted'
+          : sp.speaking
+            ? 'speaking'
+            : 'mic on';
+    return `${sp.name}, ${role}, ${state}. Speaker options`;
+  });
+}

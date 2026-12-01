@@ -29,6 +29,31 @@ export function containsBlockedImage(value: string): boolean {
   return BLOCKED_IMAGE_PATTERN.test(value);
 }
 
+export function blockPastedImage(event: ClipboardEvent): void {
+  const clipboard = event.clipboardData;
+  if (!clipboard) return;
+  const hasImageFile =
+    clipboard.files.length > 0 ||
+    Array.from(clipboard.items).some(
+      (item) => item.kind === 'file' || item.type.startsWith('image/'),
+    );
+  const pastedText = clipboard.getData('text/plain');
+  if (hasImageFile || containsBlockedImage(pastedText)) {
+    event.preventDefault();
+  }
+}
+
+export function blockDroppedImage(event: DragEvent): void {
+  if (event.dataTransfer?.files?.length) {
+    event.preventDefault();
+    return;
+  }
+  const droppedText = event.dataTransfer?.getData('text/plain') ?? '';
+  if (containsBlockedImage(droppedText)) {
+    event.preventDefault();
+  }
+}
+
 export function isTrimmedNonEmpty(value: string): boolean {
   const cleaned = sanitizeUserText(value, { allowNewlines: true });
   return cleaned.replace(JOINERS_ONLY, '').trim().length > 0;

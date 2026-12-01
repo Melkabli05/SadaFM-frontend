@@ -1,9 +1,7 @@
 import {
   afterNextRender,
-  afterRenderEffect,
   Component,
   computed,
-  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -27,7 +25,12 @@ import {
 } from '../../../../shared/ui/message-composer/message-composer';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { avatarChipClassFor } from '../../../../shared/utils/avatar-chip.utils';
-import { containsBlockedImage, sanitizeUserText } from '../../../../shared/utils/form-validators';
+import {
+  blockDroppedImage,
+  blockPastedImage,
+  containsBlockedImage,
+  sanitizeUserText,
+} from '../../../../shared/utils/form-validators';
 import { preloadNotoReactionAnimations } from '../../../../shared/utils/noto-emoji.utils';
 import type {
   CommentActionEvent,
@@ -36,14 +39,9 @@ import type {
   DiscussionThreadGroup,
   RoomMentionCandidate,
 } from '../../models/live-room.model';
+import { RoomChatScrollController } from '../../services/room-chat-scroll-controller';
 import { RoomMentionHelper } from '../../services/room-mention-helper';
-import {
-  canCorrectMessage,
-  canScrollChat,
-  formatLatestMessagesLabel,
-  isNearChatBottom,
-  resolveScrollPillState,
-} from '../../utils/chat-scroll.utils';
+import { canCorrectMessage } from '../../utils/chat-scroll.utils';
 import { formatMentionHandle, mentionOptionId } from '../../utils/comment-mention.utils';
 import { groupMessagesIntoThreads, resolveReplySelection } from '../../utils/comment-thread.utils';
 import { RoomCommentItem } from '../room-comment-item/room-comment-item';
@@ -52,7 +50,7 @@ import { RoomMentionMenu } from '../room-mention-menu/room-mention-menu';
 
 @Component({
   selector: 'app-room-discussion',
-  providers: [RoomMentionHelper],
+  providers: [RoomChatScrollController, RoomMentionHelper],
   imports: [
     MatButtonModule,
     MatIconModule,
@@ -68,7 +66,7 @@ import { RoomMentionMenu } from '../room-mention-menu/room-mention-menu';
   styleUrl: './room-discussion.scss',
 })
 export class RoomDiscussion {
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly scroller = inject(RoomChatScrollController);
   private readonly mentionHelper = inject(RoomMentionHelper);
   private readonly discScrollRef = viewChild<ElementRef<HTMLDivElement>>('discScroll');
   private readonly composerRef = viewChild(MessageComposer);
@@ -111,9 +109,9 @@ export class RoomDiscussion {
   readonly openProfile = output<DiscussionMessage>();
   readonly openMentionProfile = output<string>();
 
-  readonly showNewMessagesPill = signal(false);
-  readonly unreadCount = signal(0);
-  readonly latestMessagesLabel = computed(() => formatLatestMessagesLabel(this.unreadCount()));
+  readonly showNewMessagesPill = this.scroller.showNewMessagesPill;
+  readonly unreadCount = this.scroller.unreadCount;
+  readonly latestMessagesLabel = this.scroller.latestMessagesLabel;
   readonly draftMessage = signal('');
   readonly draftTip = signal('');
   readonly editingTopic = signal(false);
@@ -177,14 +175,7 @@ export class RoomDiscussion {
     return target ? `Reply to ${target}` : 'Message the room';
   });
 
-  private hasInitialScrolled = false;
-  private lastMessageCount = 0;
-  private lastBottomMessageId: string | null = null;
-  private forceScrollBottom = false;
-  private isAutoScrolling = false;
-  private lastScrollTop = 0;
-  private autoScrollTimer: ReturnType<typeof setTimeout> | null = null;
-  private pendingThreadAnchor: { readonly el: HTMLElement; readonly top: number } | null = null;
+  readonly mentionOptionId = mentionOptionId;
 
   constructor() {
     this.mentionHelper.bindParticipantSources({
@@ -196,84 +187,15 @@ export class RoomDiscussion {
       this.mentionHelper.setEnabled(this.canSend() && !this.correcting());
     });
 
-    afterRenderEffect({
-      earlyRead: () => {
-        const list = this.messages();
-        if (list.length === 0 && (this.loading() || this.chatError())) return null;
-        const scrollEl = this.discScrollRef()?.nativeElement;
-        if (!scrollEl) return null;
-        const metrics = {
-          scrollTop: scrollEl.scrollTop,
-          scrollHeight: scrollEl.scrollHeight,
-          clientHeight: scrollEl.clientHeight,
-        };
-        const latest = list.at(-1);
-        return {
-          scrollEl,
-          bottom: metrics.scrollHeight,
-          nearBottom: isNearChatBottom(metrics),
-          scrollable: canScrollChat(metrics),
-          messageCount: list.length,
-          lastMessageId: latest?.id ?? null,
-        };
-      },
-      write: (readResult) => {
-        const snapshot = readResult();
-        if (!snapshot) return;
-
-        const { scrollEl, bottom, nearBottom, scrollable, messageCount, lastMessageId } = snapshot;
-
-        if (this.pendingThreadAnchor) {
-          const { el, top } = this.pendingThreadAnchor;
-          this.pendingThreadAnchor = null;
-          if (el.isConnected) {
-            const deltaY = el.getBoundingClientRect().top - top;
-            if (Math.abs(deltaY) > 1) {
-              scrollEl.scrollTop += deltaY;
-              this.lastScrollTop = scrollEl.scrollTop;
-            }
-          }
-        }
-
-        const delta = Math.max(0, messageCount - this.lastMessageCount);
-        const appended =
-          delta > 0 || (lastMessageId !== null && lastMessageId !== this.lastBottomMessageId);
-        this.lastMessageCount = messageCount;
-        this.lastBottomMessageId = lastMessageId;
-
-        if (!this.hasInitialScrolled) {
-          this.hasInitialScrolled = true;
-          scrollEl.scrollTop = bottom;
-          this.lastScrollTop = scrollEl.scrollTop;
-          this.showNewMessagesPill.set(false);
-          this.unreadCount.set(0);
-        } else if (
-          this.forceScrollBottom ||
-          (appended && (nearBottom || this.isAutoScrolling))
-        ) {
-          // Scroll to the post-render height, not the pre-render `bottom`
-          // captured in earlyRead: the new message(s) grew the list, so the
-          // old target stops short — most visible with tall/GIF messages.
-          // Reading scrollHeight now lands exactly on the newest message.
-          this.startProgrammaticScrollToBottom(scrollEl);
-        } else if (appended) {
-          this.showNewMessagesPill.set(true);
-          this.unreadCount.update((count) => count + Math.max(1, delta));
-        } else if (!scrollable) {
-          this.showNewMessagesPill.set(false);
-          this.unreadCount.set(0);
-          this.clearAutoScroll();
-        }
-        this.forceScrollBottom = false;
-      },
+    this.scroller.bind({
+      scrollEl: this.discScrollRef,
+      messages: this.messages,
+      loading: this.loading,
+      chatError: this.chatError,
     });
 
     afterNextRender(() => {
       preloadNotoReactionAnimations();
-    });
-
-    this.destroyRef.onDestroy(() => {
-      this.clearAutoScroll();
     });
   }
 
@@ -287,7 +209,7 @@ export class RoomDiscussion {
   toggleThread(rootId: string, event?: Event): void {
     const triggerEl = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
     if (triggerEl) {
-      this.pendingThreadAnchor = { el: triggerEl, top: triggerEl.getBoundingClientRect().top };
+      this.scroller.captureThreadAnchor(triggerEl);
     }
 
     const willExpand = !this.expandedThreadIds().has(rootId);
@@ -320,8 +242,6 @@ export class RoomDiscussion {
       this.fallbackParticipantsFromMessages(),
     );
   }
-
-  readonly mentionOptionId = mentionOptionId;
 
   onCommentAction(event: CommentActionEvent): void {
     if (event.action === 'reply') {
@@ -396,28 +316,11 @@ export class RoomDiscussion {
   }
 
   onTipPaste(event: ClipboardEvent): void {
-    const clipboard = event.clipboardData;
-    if (!clipboard) return;
-    const hasImageFile =
-      clipboard.files.length > 0 ||
-      Array.from(clipboard.items).some(
-        (item) => item.kind === 'file' || item.type.startsWith('image/'),
-      );
-    const pastedText = clipboard.getData('text/plain');
-    if (hasImageFile || containsBlockedImage(pastedText)) {
-      event.preventDefault();
-    }
+    blockPastedImage(event);
   }
 
   onTipDrop(event: DragEvent): void {
-    if (event.dataTransfer?.files?.length) {
-      event.preventDefault();
-      return;
-    }
-    const droppedText = event.dataTransfer?.getData('text/plain') ?? '';
-    if (containsBlockedImage(droppedText)) {
-      event.preventDefault();
-    }
+    blockDroppedImage(event);
   }
 
   onComposerTyping(event: MessageComposerInputEvent): void {
@@ -467,64 +370,28 @@ export class RoomDiscussion {
 
   onSubmitMessage(text: string): void {
     this.expandActiveReplyThread();
-    this.forceScrollBottom = true;
+    this.scroller.markForceScrollBottom();
     this.sendMessage.emit(text);
-    this.scrollToLatestOrResetPill();
+    this.scroller.scrollToLatest();
   }
 
   onSelectGif(item: GifItem): void {
     this.expandActiveReplyThread();
-    this.forceScrollBottom = true;
+    this.scroller.markForceScrollBottom();
     this.sendGif.emit(item);
-    this.scrollToLatestOrResetPill();
+    this.scroller.scrollToLatest();
   }
 
   onMediaLoad(): void {
-    const scrollEl = this.discScrollRef()?.nativeElement;
-    if (!scrollEl) return;
-    const metrics = {
-      scrollTop: scrollEl.scrollTop,
-      scrollHeight: scrollEl.scrollHeight,
-      clientHeight: scrollEl.clientHeight,
-    };
-    if (this.isAutoScrolling || isNearChatBottom(metrics, 160)) {
-      this.startProgrammaticScrollToBottom(scrollEl);
-    }
+    this.scroller.onMediaLoad();
   }
 
   onScrollMessages(): void {
-    const scrollEl = this.discScrollRef()?.nativeElement;
-    if (!scrollEl) return;
-    const next = resolveScrollPillState({
-      metrics: {
-        scrollTop: scrollEl.scrollTop,
-        scrollHeight: scrollEl.scrollHeight,
-        clientHeight: scrollEl.clientHeight,
-      },
-      previousScrollTop: this.lastScrollTop,
-      isAutoScrolling: this.isAutoScrolling,
-      currentUnreadCount: this.unreadCount(),
-    });
-    this.lastScrollTop = scrollEl.scrollTop;
-    this.showNewMessagesPill.set(next.showPill);
-    this.unreadCount.set(next.unreadCount);
-    if (!next.isAutoScrolling) {
-      this.clearAutoScroll();
-    }
+    this.scroller.onScroll();
   }
 
   onJumpToNewest(): void {
-    this.scrollToLatestOrResetPill();
-  }
-
-  private scrollToLatestOrResetPill(): void {
-    const scrollEl = this.discScrollRef()?.nativeElement;
-    if (scrollEl) {
-      this.startProgrammaticScrollToBottom(scrollEl);
-    } else {
-      this.showNewMessagesPill.set(false);
-      this.unreadCount.set(0);
-    }
+    this.scroller.scrollToLatest();
   }
 
   private expandActiveReplyThread(): void {
@@ -556,35 +423,5 @@ export class RoomDiscussion {
       });
     }
     return list;
-  }
-
-  private startProgrammaticScrollToBottom(el: HTMLDivElement, bottom = el.scrollHeight): void {
-    this.showNewMessagesPill.set(false);
-    this.unreadCount.set(0);
-    this.isAutoScrolling = true;
-    if (this.autoScrollTimer !== null) {
-      clearTimeout(this.autoScrollTimer);
-    }
-    this.autoScrollTimer = setTimeout(() => {
-      this.autoScrollTimer = null;
-      this.isAutoScrolling = false;
-    }, 650);
-    this.scrollToBottomSmooth(el, bottom);
-  }
-
-  private clearAutoScroll(): void {
-    this.isAutoScrolling = false;
-    if (this.autoScrollTimer !== null) {
-      clearTimeout(this.autoScrollTimer);
-      this.autoScrollTimer = null;
-    }
-  }
-
-  private scrollToBottomSmooth(el: HTMLDivElement, bottom = el.scrollHeight): void {
-    if (typeof el.scrollTo === 'function') {
-      el.scrollTo({ top: bottom, behavior: 'smooth' });
-    } else {
-      el.scrollTop = bottom;
-    }
   }
 }

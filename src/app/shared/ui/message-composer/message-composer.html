@@ -49,18 +49,12 @@
   ></textarea>
 
   @if (!disabled() && gifEnabled()) {
-    <button
-      #gifMenuTrigger="matMenuTrigger"
-      matIconButton
-      type="button"
-      class="gif-trigger-btn"
-      aria-label="Send a GIF"
-      matTooltip="Send GIF"
-      [matMenuTriggerFor]="gifPickerMenu"
-      (menuOpened)="onOpenGifPicker()"
-    >
-      <mat-icon>gif_box</mat-icon>
-    </button>
+    <app-gif-picker-menu
+      [results]="gifResults()"
+      [loading]="gifLoading()"
+      (queryChange)="gifSearch.emit($event)"
+      (selectGif)="gifSelect.emit($event)"
+    />
   }
 
   <button
@@ -86,40 +80,3 @@
     {{ value().length }} / {{ maxLength() }}
   </p>
 }
-
-<mat-menu #gifPickerMenu="matMenu" class="SadaFM-gif-menu" yPosition="above">
-  <div
-    class="gif-picker"
-    tabindex="-1"
-    (click)="$event.stopPropagation()"
-    (keydown)="onGifPickerKeydown($event)"
-  >
-    <input
-      #gifSearchInput
-      type="search"
-      class="gif-search-input"
-      [value]="gifQuery()"
-      (input)="onGifQueryInput($event)"
-      placeholder="Search KLIPY"
-      aria-label="Search KLIPY"
-      autocomplete="off"
-    />
-    @if (gifLoading()) {
-      <p class="gif-status">Loading GIFs…</p>
-    } @else {
-      <div class="gif-grid">
-        @for (item of gifResults(); track item.id) {
-          <button
-            type="button"
-            class="gif-tile"
-            [attr.aria-label]="item.title || 'GIF'"
-            (click)="onSelectGif(item)"
-          >
-            <img [src]="item.previewUrl" [alt]="item.title || 'GIF'" loading="lazy" />
-          </button>
-        }
-      </div>
-    }
-    <p class="gif-attribution">Powered by KLIPY</p>
-  </div>
-</mat-menu>

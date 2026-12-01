@@ -1,15 +1,14 @@
 import { DestroyRef, inject, type ResourceStatus, Service, type Signal } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
-import type {
-  DiscoveredUserResponse,
-  UserProfileResponse,
-} from '../../../core/auth/auth.models';
+import type { DiscoveredUserResponse } from '../../../core/auth/auth.models';
 import { IdentityStore } from '../../../core/auth/identity';
 import { UsersApi } from '../../../core/auth/users-api';
 import { errorMessage } from '../../../core/http/http-error.interceptor';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
 import type { HostProfileDialogData } from '../../../shared/models/profile-preview.model';
+import { ProfilePreviewService } from '../../../shared/services/profile-preview';
+import { openHostProfileDialog } from '../../../shared/ui/host-profile-dialog/host-profile-dialog';
 import { sanitizeUserText } from '../../../shared/utils/form-validators';
 import { PeopleStore } from './people.store';
 
@@ -23,11 +22,11 @@ export class PeopleFacade {
   private readonly destroyRef = inject(DestroyRef);
   private readonly usersApi = inject(UsersApi);
   private readonly identity = inject(IdentityStore);
+  private readonly profilePreviews = inject(ProfilePreviewService);
   private readonly toast = inject(ToastNotifier, { optional: true });
+  private readonly dialog = inject(MatDialog, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly router = inject(Router, { optional: true });
-
-  private profilePreviewSeq = 0;
 
   readonly query: Signal<string> = this.store.query;
   readonly searching: Signal<boolean> = this.store.searching;
@@ -105,57 +104,27 @@ export class PeopleFacade {
     });
   }
 
-  loadProfilePreview(id: string, onReady: (data: HostProfileDialogData) => void): void {
-    const seq = ++this.profilePreviewSeq;
-    this.usersApi.getUser(id, 'socialStats').subscribe({
-      next: (profile) => {
-        if (this.destroyRef.destroyed || seq !== this.profilePreviewSeq) return;
-        const isYou = id === this.identity.userId();
-        const stats = profile.socialStats ?? {
-          followerCount: 0,
-          followingCount: 0,
-          followedByMe: false,
-          followsMe: false,
-        };
-        onReady({
-          profile,
-          stats,
-          target: { kind: 'member' },
-          isYou,
-          onToggleFollow: isYou
-            ? undefined
-            : (follow) => this.toggleFollowFromPreview(profile, follow),
-        });
-      },
-      error: (err: unknown) => {
-        if (!this.destroyRef.destroyed && seq === this.profilePreviewSeq) {
-          this.toast?.show(errorMessage(err, "Couldn't load profile."));
+  openPersonProfile(person: DiscoveredUserResponse): void {
+    const dialog = this.dialog;
+    if (!dialog) return;
+    this.loadProfilePreview(person.id, (data) => {
+      if (this.destroyRef.destroyed) return;
+      openHostProfileDialog(dialog, data, () => {
+        if (!this.destroyRef.destroyed) {
+          void this.router?.navigate(['/profile']);
         }
-      },
+      });
     });
   }
 
-  private async toggleFollowFromPreview(
-    profile: UserProfileResponse,
-    follow: boolean,
-  ): Promise<boolean> {
-    try {
-      await firstValueFrom(
-        follow ? this.usersApi.follow(profile.id) : this.usersApi.unfollow(profile.id),
-      );
-      this.store.setFollowOverride(profile.id, follow);
-      this.identity.refreshSocialStats();
-      if (!this.destroyRef.destroyed) {
-        this.toast?.show(
-          follow ? `Following ${profile.displayName}.` : `Unfollowed ${profile.displayName}.`,
-        );
-      }
-      return true;
-    } catch (err: unknown) {
-      if (!this.destroyRef.destroyed) {
-        this.toast?.show(errorMessage(err, "Couldn't update follow."));
-      }
-      return false;
-    }
+  loadProfilePreview(id: string, onReady: (data: HostProfileDialogData) => void): void {
+    this.profilePreviews.loadPreview({
+      userId: id,
+      target: { kind: 'member' },
+      currentUserId: this.identity.userId(),
+      destroyRef: this.destroyRef,
+      onReady,
+      onFollowChanged: (profileId, followed) => this.store.setFollowOverride(profileId, followed),
+    });
   }
 }

@@ -12,7 +12,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { form, FormField, maxLength, validate } from '@angular/forms/signals';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { type ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -26,7 +25,7 @@ import type {
   UserProfileResponse,
 } from '../../../../core/auth/auth.models';
 import { UsersApi } from '../../../../core/auth/users-api';
-import { COUNTRY_CATALOG, LANGUAGE_CATALOG } from '../../../../core/utils/language-codes';
+import { LANGUAGE_CATALOG } from '../../../../core/utils/language-codes';
 import {
   noBlankOnlyText,
   sanitizeUserText,
@@ -47,8 +46,6 @@ import type {
 import { validateAvatarFileSignature } from '../../utils/avatar-file.utils';
 import {
   buildOrderedLanguageRows,
-  countryFlagCodeFor,
-  displayCountryName,
   displayLanguageName,
   languageBaseCode,
   normalizeUsername,
@@ -56,6 +53,7 @@ import {
   type ProfileLanguageRow,
 } from '../../utils/profile-format.utils';
 import { LanguageList } from '../language-list/language-list';
+import { ProfileCountryField } from '../profile-country-field/profile-country-field';
 import { ProfileHeader } from '../profile-header/profile-header';
 import { ProfilePhotoField } from '../profile-photo-field/profile-photo-field';
 import { ProfileSaveBar } from '../profile-save-bar/profile-save-bar';
@@ -67,23 +65,6 @@ interface ProfileFormModel {
   countryCode: string;
   bio: string;
 }
-
-interface CountryOption {
-  readonly code: string;
-  readonly name: string;
-  readonly flagCode: string;
-  readonly searchText: string;
-}
-
-const COUNTRY_OPTIONS: readonly CountryOption[] = COUNTRY_CATALOG.map((entry) => {
-  const name = displayCountryName(entry.code) || entry.name;
-  return {
-    code: entry.code,
-    name,
-    flagCode: entry.flagCode,
-    searchText: `${name} ${entry.name} ${entry.code}`.toLowerCase(),
-  };
-}).sort((a, b) => a.name.localeCompare(b.name));
 
 function toFormModel(p: UserProfileResponse | null): ProfileFormModel {
   if (!p) {
@@ -118,13 +99,13 @@ function modelsEqual(a: ProfileFormModel, b: ProfileFormModel): boolean {
   selector: 'app-profile-edit-form',
   imports: [
     FormField,
-    MatAutocompleteModule,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
     MatSelectModule,
     LanguageList,
+    ProfileCountryField,
     ProfileHeader,
     ProfilePhotoField,
     ProfileSaveBar,
@@ -136,6 +117,7 @@ export class ProfileEditForm {
   private readonly usersApi = inject(UsersApi);
   private readonly aboutTextareaRef = viewChild<ElementRef<HTMLTextAreaElement>>('aboutTextarea');
   private readonly photoFieldRef = viewChild(ProfilePhotoField);
+  private readonly countryFieldRef = viewChild(ProfileCountryField);
 
   readonly profile = input<UserProfileResponse | null>(null);
   readonly stats = input<SocialStatsResponse | null>(null);
@@ -176,23 +158,6 @@ export class ProfileEditForm {
   private readonly savedModel = computed(() => toFormModel(this.profile()), { equal: modelsEqual });
   readonly model = linkedSignal<ProfileFormModel>(() => ({ ...this.savedModel() }));
 
-  readonly countryQuery = linkedSignal<string>(() => {
-    const code = this.model().countryCode;
-    return code ? displayCountryName(code) : '';
-  });
-
-  readonly filteredCountries = computed<readonly CountryOption[]>(() => {
-    const q = this.countryQuery().trim().toLowerCase();
-    const currentName = this.model().countryCode
-      ? displayCountryName(this.model().countryCode).toLowerCase()
-      : '';
-    if (!q || q === currentName) {
-      return COUNTRY_OPTIONS.slice(0, 60);
-    }
-    return COUNTRY_OPTIONS.filter((opt) => opt.searchText.includes(q)).slice(0, 40);
-  });
-
-  readonly selectedCountryFlag = computed(() => countryFlagCodeFor(this.model().countryCode));
   readonly canClearCountry = computed(() => true);
 
   readonly profileForm = form(this.model, (schemaPath) => {
@@ -394,31 +359,12 @@ export class ProfileEditForm {
     }
   }
 
-  onCountryInput(event: Event): void {
-    const value = event.target instanceof HTMLInputElement ? event.target.value : '';
-    this.countryQuery.set(value);
-    const trimmed = value.trim();
-    if (!trimmed) {
-      this.model.update((m) => ({ ...m, countryCode: '' }));
-      return;
-    }
-    const lower = trimmed.toLowerCase();
-    const exact = COUNTRY_OPTIONS.find(
-      (opt) => opt.name.toLowerCase() === lower || opt.code.toLowerCase() === lower,
-    );
-    if (exact) {
-      this.model.update((m) => ({ ...m, countryCode: exact.code }));
-    }
-  }
-
-  onCountrySelected(code: string): void {
+  onCountryCodeChange(code: string): void {
     this.model.update((m) => ({ ...m, countryCode: code }));
-    this.countryQuery.set(code ? displayCountryName(code) : '');
   }
 
-  onCountryBlur(): void {
-    const current = this.model().countryCode;
-    this.countryQuery.set(current ? displayCountryName(current) : '');
+  onCountryInput(event: Event): void {
+    this.countryFieldRef()?.onCountryInput(event);
   }
 
   onOnboardingNativeChange(code: string): void {
@@ -471,9 +417,7 @@ export class ProfileEditForm {
     this.usernameChecking.set(false);
     this.usernameAvailability.set(null);
     this.model.set({ ...this.savedModel() });
-    this.countryQuery.set(
-      this.savedModel().countryCode ? displayCountryName(this.savedModel().countryCode) : '',
-    );
+    this.countryFieldRef()?.syncQuery();
     this.serverErrorCleared.emit('username');
     this.serverErrorCleared.emit('avatar');
     this.discarded.emit();
