@@ -9,10 +9,6 @@ import type {
   PreferencesPatch,
   UserPreferences,
 } from '../../../../core/preferences/preferences.store';
-import {
-  LANGUAGE_FILTER_CHIPS,
-  parseRoomLangFilter,
-} from '../../../rooms/constants/rooms.constants';
 
 @Component({
   selector: 'app-profile-preferences',
@@ -34,7 +30,6 @@ export class ProfilePreferences {
   readonly preferencesError = input(false);
   readonly preferencesChange = output<PreferencesPatch>();
   readonly preferencesRetry = output<void>();
-  readonly roomLanguages = LANGUAGE_FILTER_CHIPS;
   readonly notificationOptions = [
     { key: 'hostWentLive', title: 'When hosts go live' },
     { key: 'roomDirectInvite', title: 'Room invites' },
@@ -47,13 +42,6 @@ export class ProfilePreferences {
     enabled: boolean,
   ): void {
     this.preferencesChange.emit({ notifications: { [key]: enabled } });
-  }
-
-  roomLanguage(preferences: UserPreferences): string {
-    return (
-      preferences.roomLanguages?.map(parseRoomLangFilter).find((language) => language !== 'all') ??
-      'all'
-    );
   }
 
   saveQuietHours(start: HTMLInputElement, end: HTMLInputElement, timezone: string): void {

@@ -11,22 +11,6 @@
   }
 
   @if (preferences(); as prefs) {
-    <mat-form-field class="pa-select" floatLabel="always" subscriptSizing="dynamic">
-      <mat-label>Room language</mat-label>
-      <mat-select
-        [value]="roomLanguage(prefs)"
-        [disabled]="!preferencesOnline()"
-        (selectionChange)="
-          preferencesChange.emit({ roomLanguages: $event.value === 'all' ? [] : [$event.value] })
-        "
-      >
-        @for (language of roomLanguages; track language.value) {
-          <mat-option [value]="language.value">{{ language.label }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
-
-    <mat-divider />
     <h3 class="pa-group-title">Notifications</h3>
 
     @for (option of notificationOptions; track option.key) {

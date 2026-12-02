@@ -11,7 +11,7 @@ describe('ProfilePreferences', () => {
     }).compileComponents();
   });
 
-  it('renders every section when an older response omits room languages', async () => {
+  it('renders notification and privacy controls', async () => {
     const fixture = TestBed.createComponent(ProfilePreferences);
     fixture.componentRef.setInput('preferences', {
       theme: 'SYSTEM',
@@ -33,7 +33,7 @@ describe('ProfilePreferences', () => {
       Array.from(host.querySelectorAll('[role="combobox"]'), (select) =>
         select.textContent?.trim(),
       ),
-    ).toEqual(['All languages', 'Everyone']);
+    ).toEqual(['Everyone']);
     expect(host.querySelectorAll('[role="switch"][aria-checked="true"]')).toHaveLength(5);
   });
 
