@@ -751,6 +751,12 @@ a[matIconButton] mat-icon {
 }
 
 .mobile-tab-pill mat-icon {
+  @include mat.icon-overrides(
+    (
+      color: var(--mat-sys-on-surface-variant),
+    )
+  );
+  color: var(--mat-sys-on-surface-variant);
   font-variation-settings:
     'FILL' 0,
     'wght' 350,
@@ -766,6 +772,7 @@ a[matIconButton] mat-icon {
   color: inherit;
 }
 
+.mobile-tab-nav .mobile-tab-dock .mobile-tab.active.mat-mdc-button-base,
 .mobile-tab.active {
   background: var(--primary-btn);
   color: var(--on-primary-btn);
@@ -777,7 +784,17 @@ a[matIconButton] mat-icon {
   );
 }
 
+.mobile-tab.active .mobile-tab-pill {
+  color: var(--on-primary-btn);
+}
+
 .mobile-tab.active .mobile-tab-pill mat-icon {
+  @include mat.icon-overrides(
+    (
+      color: var(--on-primary-btn),
+    )
+  );
+  color: var(--on-primary-btn);
   font-variation-settings:
     'FILL' 1,
     'wght' 500,
