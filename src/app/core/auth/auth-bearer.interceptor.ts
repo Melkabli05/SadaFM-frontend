@@ -5,13 +5,12 @@ import { AuthService } from '@auth0/auth0-angular';
 import { catchError, switchMap, take, throwError } from 'rxjs';
 import { API_BASE_URL } from '../http/api-base-url.token';
 import { SessionExpiryHandler } from '../http/session-expiry';
-import { buildAuthHeaders$, isDpopProtectedUrl } from './dpop-headers';
+import { buildAuthHeaders$ } from './dpop-headers';
 
 const PUBLIC_AVATAR_PATH_RE = /\/v1\/users\/[^/]+\/avatar\/[^/]+$/;
 
 /**
- * Attaches the Auth0 access token (DPoP-bound for `user-service` `/v1/users` & `/v1/notifications`,
- * Bearer for `live-communication-service`) strictly to SadaFM `/api/*` requests and skips
+ * Attaches the Auth0 Bearer access token strictly to SadaFM `/api/*` requests and skips
  * public avatar image GET requests and server-side rendering.
  */
 export const authBearerInterceptor: HttpInterceptorFn = (req, next) => {
@@ -34,7 +33,6 @@ export const authBearerInterceptor: HttpInterceptorFn = (req, next) => {
   }
 
   const sessionExpiry = inject(SessionExpiryHandler);
-  const needsDpop = isDpopProtectedUrl(req.url);
 
   return auth.isAuthenticated$.pipe(
     take(1),
@@ -42,14 +40,11 @@ export const authBearerInterceptor: HttpInterceptorFn = (req, next) => {
       if (!authenticated) {
         return next(req);
       }
-      return buildAuthHeaders$(auth, req.url, req.method, needsDpop).pipe(
+      return buildAuthHeaders$(auth).pipe(
         switchMap((headers) => {
           const setHeaders: Record<string, string> = {};
           if (headers.Authorization) {
             setHeaders['Authorization'] = headers.Authorization;
-          }
-          if (headers.DPoP) {
-            setHeaders['DPoP'] = headers.DPoP;
           }
           return next(req.clone({ setHeaders })).pipe(
             catchError((error: unknown) => {

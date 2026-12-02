@@ -31,7 +31,7 @@ describe('NotificationStreamService & SSE parser', () => {
     expect(computeBackoffWithJitterMs(10, 1)).toBe(30_000);
   });
 
-  it('connects with DPoP headers, sends Last-Event-ID on reconnect, and broadcasts frames', async () => {
+  it('connects with Bearer headers, sends Last-Event-ID on reconnect, and broadcasts frames', async () => {
     const originalFetch = globalThis.fetch;
     const originalBc = globalThis.BroadcastChannel;
     const posted: unknown[] = [];
@@ -93,8 +93,8 @@ describe('NotificationStreamService & SSE parser', () => {
 
     try {
       await vi.waitFor(() => expect(received).toEqual(['n1']));
-      expect(capturedHeaders[0]?.['Authorization']).toBe('DPoP jwt-1');
-      expect(capturedHeaders[0]?.['DPoP']).toBe('proof-1');
+      expect(capturedHeaders[0]?.['Authorization']).toBe('Bearer jwt-1');
+      expect(capturedHeaders[0]?.['DPoP']).toBeUndefined();
       expect(posted).toHaveLength(1);
     } finally {
       stop();

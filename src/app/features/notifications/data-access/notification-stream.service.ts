@@ -3,7 +3,7 @@ import { inject, PLATFORM_ID, Service } from '@angular/core';
 import { AuthService } from '@auth0/auth0-angular';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../../environments/environment';
-import { buildAuthHeaders$, isDpopProtectedUrl } from '../../../core/auth/dpop-headers';
+import { buildAuthHeaders$ } from '../../../core/auth/dpop-headers';
 import type {
   NotificationBroadcastMessage,
   NotificationDto,
@@ -171,9 +171,7 @@ export class NotificationStreamService {
     const streamUrl = environment.notificationsStreamUrl || '/api/v1/notifications/stream';
     const refresh = this.forceTokenRefresh;
     this.forceTokenRefresh = false;
-    const headersMap = await firstValueFrom(
-      buildAuthHeaders$(this.auth, streamUrl, 'GET', isDpopProtectedUrl(streamUrl), refresh),
-    );
+    const headersMap = await firstValueFrom(buildAuthHeaders$(this.auth, refresh));
     if (!headersMap.Authorization) {
       throw new Error('Missing access token for notification stream');
     }
@@ -181,7 +179,6 @@ export class NotificationStreamService {
     const headers: Record<string, string> = {
       Accept: 'text/event-stream',
       Authorization: headersMap.Authorization,
-      ...(headersMap.DPoP ? { DPoP: headersMap.DPoP } : {}),
       ...(this.lastEventId ? { 'Last-Event-ID': this.lastEventId } : {}),
     };
 
