@@ -114,9 +114,9 @@
               [attr.aria-label]="(following ? 'Unfollow ' : 'Follow ') + account.displayName"
               (click)="onToggleFollow(account)"
             >
-              <mat-icon class="cdlg-action-icon" aria-hidden="true">{{
-                following ? 'check' : 'person_add'
-              }}</mat-icon>
+              @if (!following) {
+                <mat-icon class="cdlg-action-icon" aria-hidden="true">person_add</mat-icon>
+              }
               <span>{{ following ? 'Following' : 'Follow' }}</span>
             </button>
           }

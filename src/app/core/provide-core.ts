@@ -7,10 +7,14 @@ import {
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
+import { MAT_AUTOCOMPLETE_DEFAULT_OPTIONS } from '@angular/material/autocomplete';
 import { MAT_BUTTON_TOGGLE_DEFAULT_OPTIONS } from '@angular/material/button-toggle';
+import { MAT_CHIPS_DEFAULT_OPTIONS } from '@angular/material/chips';
 import { MAT_DIALOG_DEFAULT_OPTIONS } from '@angular/material/dialog';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MatIconRegistry } from '@angular/material/icon';
+import { MAT_LIST_CONFIG } from '@angular/material/list';
+import { MAT_SELECT_CONFIG } from '@angular/material/select';
 import { MAT_SNACK_BAR_DEFAULT_OPTIONS } from '@angular/material/snack-bar';
 import {
   provideClientHydration,
@@ -71,6 +75,30 @@ export function provideCore(routes: Routes): EnvironmentProviders {
       useValue: {
         hideSingleSelectionIndicator: true,
         hideMultipleSelectionIndicator: true,
+      },
+    },
+    {
+      provide: MAT_CHIPS_DEFAULT_OPTIONS,
+      useValue: {
+        hideSingleSelectionIndicator: true,
+      },
+    },
+    {
+      provide: MAT_SELECT_CONFIG,
+      useValue: {
+        hideSingleSelectionIndicator: true,
+      },
+    },
+    {
+      provide: MAT_AUTOCOMPLETE_DEFAULT_OPTIONS,
+      useValue: {
+        hideSingleSelectionIndicator: true,
+      },
+    },
+    {
+      provide: MAT_LIST_CONFIG,
+      useValue: {
+        hideSingleSelectionIndicator: true,
       },
     },
     provideRouter(

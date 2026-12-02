@@ -32,8 +32,20 @@ describe('PersonRow', () => {
     expect(fixture.nativeElement.textContent).toContain('@amira_lang');
     expect(fixture.nativeElement.textContent).toContain('Speaks Arabic');
 
-    const btn: HTMLButtonElement | null = fixture.nativeElement.querySelector('button');
+    const btn: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+      '.directory-list-meta button',
+    );
     btn?.click();
     expect(spy).toHaveBeenCalledWith(samplePerson);
+  });
+
+  it('does not render a checkmark icon when already following', () => {
+    const fixture = TestBed.createComponent(PersonRow);
+    fixture.componentRef.setInput('person', { ...samplePerson, followedByMe: true });
+    fixture.detectChanges();
+
+    const followBtn = fixture.nativeElement.querySelector('.directory-list-meta button') as HTMLButtonElement;
+    expect(followBtn.textContent).toContain('Following');
+    expect(followBtn.querySelector('mat-icon')).toBeNull();
   });
 });

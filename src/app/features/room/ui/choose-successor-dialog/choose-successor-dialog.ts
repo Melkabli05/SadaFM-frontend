@@ -1,7 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
 
 export interface SuccessorCandidate {
   readonly id: string;
@@ -22,7 +21,7 @@ export type ChooseSuccessorDialogResult =
 
 @Component({
   selector: 'app-choose-successor-dialog',
-  imports: [MatDialogModule, MatButtonModule, MatIconModule],
+  imports: [MatDialogModule, MatButtonModule],
   template: `
     <h2 mat-dialog-title>Choose the next host</h2>
     <mat-dialog-content class="successor-body">
@@ -50,9 +49,6 @@ export type ChooseSuccessorDialogResult =
               <span class="successor-name">{{ candidate.name }}</span>
               <span class="successor-role">{{ candidate.roleLabel }}</span>
             </span>
-            @if (selectedId() === candidate.id) {
-              <mat-icon class="successor-check">check_circle</mat-icon>
-            }
           </button>
         }
       </div>
@@ -142,10 +138,6 @@ export type ChooseSuccessorDialogResult =
     .successor-role {
       font-size: 0.78rem;
       opacity: 0.75;
-    }
-    .successor-check {
-      color: var(--mat-sys-primary);
-      flex-shrink: 0;
     }
     .successor-actions {
       flex-wrap: wrap;

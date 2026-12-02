@@ -107,6 +107,7 @@ describe('ProfileConnectionsDialog', () => {
       true,
     );
     expect(host.querySelectorAll('.cdlg-action-btn')[0]?.textContent).toContain('Following');
+    expect(host.querySelectorAll('.cdlg-action-btn')[0]?.querySelector('mat-icon')).toBeNull();
 
     // Local search filter works across name/handle/language and clears cleanly
     const searchInput = host.querySelector('#connectionsSearchInput') as HTMLInputElement;

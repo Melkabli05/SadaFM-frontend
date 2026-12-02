@@ -40,7 +40,9 @@
       [disabled]="busy()"
       (click)="followToggle.emit(p)"
     >
-      <mat-icon aria-hidden="true">{{ p.followedByMe ? 'check' : 'person_add' }}</mat-icon>
+      @if (!p.followedByMe) {
+        <mat-icon aria-hidden="true">person_add</mat-icon>
+      }
       {{ p.followedByMe ? 'Following' : 'Follow' }}
     </button>
     <button
