@@ -2,17 +2,17 @@
   <h2 class="pa-title" id="preferences-h">Preferences</h2>
 
   @if (!preferencesOnline()) {
-    <p class="pa-sub" role="status">Reconnect to change account preferences.</p>
+    <p class="pa-sub" role="status">You’re offline.</p>
   } @else if (preferencesError()) {
     <div class="pa-setting-row">
-      <p class="pa-sub" role="status">Couldn’t load your preferences.</p>
+      <p class="pa-sub" role="status">Couldn’t load preferences.</p>
       <button matButton="text" type="button" (click)="preferencesRetry.emit()">Retry</button>
     </div>
   }
 
   @if (preferences(); as prefs) {
     <mat-form-field class="pa-select">
-      <mat-label>Default room language</mat-label>
+      <mat-label>Room language</mat-label>
       <mat-select
         [value]="roomLanguage(prefs)"
         [disabled]="!preferencesOnline()"
@@ -52,7 +52,7 @@
           >
         }
       </summary>
-      <p class="pa-sub">Pause notifications during these hours in {{ timezone }}.</p>
+      <p class="pa-sub">Time zone: {{ timezone }}</p>
       <div class="pa-time-fields">
         <mat-form-field>
           <mat-label>Start time</mat-label>
@@ -102,7 +102,7 @@
     <mat-divider />
     <h3 class="pa-group-title">Privacy</h3>
     <mat-form-field class="pa-select">
-      <mat-label>Who can invite you to rooms</mat-label>
+      <mat-label>Who can invite you?</mat-label>
       <mat-select
         [value]="prefs.privacy.allowRoomInvites"
         [disabled]="!preferencesOnline()"
@@ -116,8 +116,8 @@
 
     <div class="pa-setting-row">
       <div class="pa-setting-copy">
-        <span class="pa-setting-title" id="online-status-label">Show live status on your profile</span>
-        <span class="pa-setting-sub">Room listings and rosters still show room activity.</span>
+        <span class="pa-setting-title" id="online-status-label">Show live status on profile</span>
+        <span class="pa-setting-sub">You’re still visible in rooms.</span>
       </div>
       <mat-slide-toggle
         aria-labelledby="online-status-label"

@@ -36,8 +36,8 @@ export class ProfilePreferences {
   readonly preferencesRetry = output<void>();
   readonly roomLanguages = LANGUAGE_FILTER_CHIPS;
   readonly notificationOptions = [
-    { key: 'hostWentLive', title: 'Hosts going live' },
-    { key: 'roomDirectInvite', title: 'Room invitations' },
+    { key: 'hostWentLive', title: 'When hosts go live' },
+    { key: 'roomDirectInvite', title: 'Room invites' },
     { key: 'commentMentions', title: 'Comment mentions' },
     { key: 'newFollower', title: 'New followers' },
   ] as const;
@@ -59,7 +59,7 @@ export class ProfilePreferences {
   saveQuietHours(start: HTMLInputElement, end: HTMLInputElement, timezone: string): void {
     if (!start.reportValidity() || !end.reportValidity()) return;
     if (start.value === end.value) {
-      end.setCustomValidity('Choose an end time different from the start time.');
+      end.setCustomValidity('Start and end times must differ.');
       end.reportValidity();
       return;
     }

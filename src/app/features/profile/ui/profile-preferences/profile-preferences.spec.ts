@@ -39,6 +39,6 @@ describe('ProfilePreferences', () => {
     fixture.componentRef.setInput('preferencesOnline', false);
     fixture.detectChanges();
     expect(toggle.disabled).toBe(true);
-    expect(host.textContent).toContain('Reconnect to change account preferences.');
+    expect(host.textContent).toContain('You’re offline.');
   });
 });
