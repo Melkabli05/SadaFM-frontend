@@ -28,7 +28,8 @@ function mergeDeduplicated(
   const seen = new Set(existing.map((item) => item.id));
   const additions = incoming.filter((item) => !seen.has(item.id));
   if (additions.length === 0) return existing;
-  return prepend ? [...additions, ...existing] : [...existing, ...additions];
+  const merged = prepend ? [...additions, ...existing] : [...existing, ...additions];
+  return merged.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 @Service()

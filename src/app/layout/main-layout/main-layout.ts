@@ -9,9 +9,11 @@ import {
   inject,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
+import { ToastNotifier } from '../../core/services/toast-notifier';
 import { AppStore } from '../../core/store/app.store';
 import { ensureFlagIconsStylesheet } from '../../core/utils/flag-icons-loader';
 import { NotificationsStore } from '../../features/notifications/store/notifications.store';
@@ -26,6 +28,7 @@ import { Sidebar } from '../ui/sidebar/sidebar';
   selector: 'app-main-layout',
   imports: [
     RouterOutlet,
+    MatButtonModule,
     MatIconModule,
     Sidebar,
     MobileTabbar,
@@ -43,6 +46,7 @@ export class MainLayout {
   private readonly breakpointObserver = inject(BreakpointObserver);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(ToastNotifier, { optional: true });
 
   readonly isPhoneViewport = toSignal(
     this.breakpointObserver.observe('(max-width: 767px)').pipe(map((state) => state.matches)),
@@ -97,5 +101,15 @@ export class MainLayout {
 
   onDismissIosNotice(): void {
     this.app.dismissIosBackgroundNotice();
+  }
+
+  onEnablePushFromBanner(): void {
+    this.notificationsStore.enablePushFromClick((ok) => {
+      if (ok) {
+        this.toast?.show('Live alerts enabled.');
+      } else if (this.notificationsStore.pushCapability() === 'denied') {
+        this.toast?.show('Notifications are blocked in your browser settings.');
+      }
+    });
   }
 }

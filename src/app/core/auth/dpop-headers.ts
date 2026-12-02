@@ -33,9 +33,11 @@ export function buildAuthHeaders$(
   url: string,
   method: string,
   requireDpop: boolean,
+  forceRefresh = false,
 ): Observable<AuthHeaderSet> {
   return auth
     .getAccessTokenSilently({
+      ...(forceRefresh ? { cacheMode: 'off' } : {}),
       authorizationParams: { audience: environment.auth0.audience },
     })
     .pipe(

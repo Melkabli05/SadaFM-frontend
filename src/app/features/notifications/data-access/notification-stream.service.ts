@@ -90,6 +90,7 @@ export class NotificationStreamService {
   private channel: BroadcastChannel | null = null;
   private lastEventId: string | null = null;
   private retryAttempt = 0;
+  private forceTokenRefresh = false;
   private running = false;
 
   start(handlers: StreamHandlers): () => void {
@@ -145,6 +146,7 @@ export class NotificationStreamService {
     this.channel = null;
     this.lastEventId = null;
     this.retryAttempt = 0;
+    this.forceTokenRefresh = false;
   }
 
   private async connectLoop(signal: AbortSignal, handlers: StreamHandlers): Promise<void> {
@@ -167,8 +169,10 @@ export class NotificationStreamService {
       return;
     }
     const streamUrl = environment.notificationsStreamUrl || '/api/v1/notifications/stream';
+    const refresh = this.forceTokenRefresh;
+    this.forceTokenRefresh = false;
     const headersMap = await firstValueFrom(
-      buildAuthHeaders$(this.auth, streamUrl, 'GET', isDpopProtectedUrl(streamUrl)),
+      buildAuthHeaders$(this.auth, streamUrl, 'GET', isDpopProtectedUrl(streamUrl), refresh),
     );
     if (!headersMap.Authorization) {
       throw new Error('Missing access token for notification stream');
@@ -188,6 +192,9 @@ export class NotificationStreamService {
       signal,
     });
     if (!response.ok || !response.body) {
+      if (response.status === 401 || response.status === 403) {
+        this.forceTokenRefresh = true;
+      }
       throw new Error(`Notification SSE stream returned ${response.status}`);
     }
 
