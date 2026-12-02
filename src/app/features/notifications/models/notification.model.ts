@@ -42,6 +42,16 @@ export type PushCapability =
   | 'denied'
   | 'unsupported';
 
+export type NotificationFilter = 'all' | 'unread' | 'live' | 'social';
+
+export type NotificationRoomStatus = 'live' | 'ended' | 'unknown';
+
+export interface NotificationGroup {
+  readonly key: 'today' | 'earlier';
+  readonly label: string;
+  readonly items: readonly NotificationDto[];
+}
+
 export type NotificationBroadcastMessage =
   | { readonly type: 'NEW_NOTIFICATION'; readonly item: NotificationDto }
   | { readonly type: 'MARK_ONE_READ'; readonly id: string }

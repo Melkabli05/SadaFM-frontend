@@ -818,17 +818,20 @@ a[matIconButton] mat-icon {
 
 .push-softask-banner {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--sp-s);
+  gap: var(--sp-s) var(--sp-m);
   padding: var(--sp-s) var(--sp-m);
-  margin: var(--sp-s) var(--sp-m) 0;
-  border-radius: var(--r-md, 14px);
-  background: var(--mat-sys-surface-container-high, rgba(15, 23, 42, 0.06));
+  margin: var(--sp-s) 0 var(--sp-m);
+  border-radius: var(--r-l);
+  background: var(--mat-sys-surface-container-low);
+  border: 1px solid var(--outline);
   font-size: 0.875rem;
+  color: var(--on-surface);
 }
 
 .push-softask-text {
-  flex: 1;
+  flex: 1 1 12rem;
   min-width: 0;
 }
 
@@ -5133,7 +5136,8 @@ body:has(.app.room-active) .SadaFM-snackbar {
     font-size: 0.9375rem;
   }
 
-  .people-panel-card {
+  .people-panel-card,
+  .notifications-panel-card {
     max-width: var(--reading-max-width);
     margin-inline: auto;
   }

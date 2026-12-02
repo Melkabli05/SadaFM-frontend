@@ -1,0 +1,74 @@
+@let n = item();
+@let status = roomStatus();
+<div
+  class="notif-row"
+  role="listitem"
+  [class.unread]="!n.read"
+  [class.is-live]="status === 'live'"
+>
+  <button type="button" class="notif-row-trigger" (click)="open.emit(n)">
+    <span class="notif-avatar-wrap" aria-hidden="true">
+      @if (n.actorAvatar && !avatarFailed()) {
+        <img
+          class="avatar notif-avatar-img"
+          [src]="n.actorAvatar"
+          alt=""
+          referrerpolicy="no-referrer"
+          (error)="avatarFailed.set(true)"
+        />
+      } @else {
+        <span class="avatar notif-avatar-fallback" [class]="chipClass()">
+          {{ avatarInitial() }}
+        </span>
+      }
+      <span class="notif-type-badge" [attr.data-type]="n.type">
+        <mat-icon>{{ typeIcon() }}</mat-icon>
+      </span>
+    </span>
+
+    <span class="notif-copy">
+      <span class="notif-meta">
+        <span>{{ typeLabel() }}</span>
+        @if (timeLabel(); as time) {
+          <span aria-hidden="true">·</span>
+          <span class="notif-time">{{ time }}</span>
+        }
+        @if (status === 'live') {
+          <span aria-hidden="true">·</span>
+          <span class="notif-live-cue">
+            <mat-icon aria-hidden="true">graphic_eq</mat-icon>
+            <span>Live now</span>
+          </span>
+        } @else if (status === 'ended') {
+          <span aria-hidden="true">·</span>
+          <span class="notif-ended-cue">Ended</span>
+        }
+      </span>
+
+      <span class="notif-title">{{ n.title || 'Notification' }}</span>
+
+      @if (n.body) {
+        <span class="notif-body">{{ n.body }}</span>
+      }
+    </span>
+  </button>
+
+  @if (!n.read) {
+    <div class="notif-row-aside">
+      <button
+        matIconButton
+        type="button"
+        class="notif-mark-read-btn"
+        aria-label="Mark notification as read"
+        matTooltip="Mark as read"
+        (click)="markRead.emit(n.id)"
+      >
+        <span class="notif-unread-dot" aria-hidden="true"></span>
+      </button>
+    </div>
+  } @else if (status === 'live') {
+    <div class="notif-row-aside notif-row-aside-arrow" aria-hidden="true">
+      <mat-icon class="icon-18">arrow_forward</mat-icon>
+    </div>
+  }
+</div>

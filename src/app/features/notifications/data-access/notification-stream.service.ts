@@ -1,4 +1,4 @@
-import { isPlatformBrowser } from '@angular/common';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { inject, PLATFORM_ID, Service } from '@angular/core';
 import { AuthService } from '@auth0/auth0-angular';
 import { firstValueFrom } from 'rxjs';
@@ -13,9 +13,14 @@ const LOCK_NAME = 'sadafm-notifications-sse';
 const CHANNEL_NAME = 'sadafm-notifications';
 const BASE_RETRY_MS = 2_000;
 const MAX_RETRY_MS = 30_000;
+const RESUME_RECONCILE_THRESHOLD_MS = 15_000;
 
 export interface ParsedSseResult {
-  readonly events: readonly { readonly id: string | null; readonly event: string | null; readonly data: string }[];
+  readonly events: readonly {
+    readonly id: string | null;
+    readonly event: string | null;
+    readonly data: string;
+  }[];
   readonly remainder: string;
 }
 
@@ -75,22 +80,31 @@ export interface StreamHandlers {
   readonly onNotification: (item: NotificationDto, fromSiblingTab: boolean) => void;
   readonly onMarkOneRead: (id: string) => void;
   readonly onMarkAllRead: () => void;
+  readonly onReconnect?: () => void;
 }
 
 /**
  * Maintains a single authenticated `fetch()` SSE connection per browser session across tabs
- * using Web Locks (`navigator.locks`) and relays state updates to sibling tabs via `BroadcastChannel`.
+ * using Web Locks (`navigator.locks`), pauses cleanly when offline, wakes immediately on
+ * network/visibility restoration, and relays updates to sibling tabs via `BroadcastChannel`.
  */
 @Service()
 export class NotificationStreamService {
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly document = inject(DOCUMENT);
   private readonly auth = inject(AuthService, { optional: true });
 
-  private activeController: AbortController | null = null;
+  private sessionController: AbortController | null = null;
+  private attemptController: AbortController | null = null;
   private channel: BroadcastChannel | null = null;
+  private wakeBackoff: (() => void) | null = null;
+  private cleanupListeners: (() => void) | null = null;
   private lastEventId: string | null = null;
   private retryAttempt = 0;
   private forceTokenRefresh = false;
+  private hasOpenedOnce = false;
+  private streamConnected = false;
+  private hiddenSinceMs: number | null = null;
   private running = false;
 
   start(handlers: StreamHandlers): () => void {
@@ -99,7 +113,7 @@ export class NotificationStreamService {
     }
     this.running = true;
     const sessionController = new AbortController();
-    this.activeController = sessionController;
+    this.sessionController = sessionController;
 
     if (typeof BroadcastChannel !== 'undefined') {
       const bc = new BroadcastChannel(CHANNEL_NAME);
@@ -116,6 +130,8 @@ export class NotificationStreamService {
         }
       });
     }
+
+    this.attachLifecycleListeners(handlers);
 
     const runLeaderLoop = () => this.connectLoop(sessionController.signal, handlers);
 
@@ -135,32 +151,110 @@ export class NotificationStreamService {
   }
 
   broadcast(message: NotificationBroadcastMessage): void {
-    this.channel?.postMessage(message);
+    try {
+      this.channel?.postMessage(message);
+    } catch {
+      // Ignore closed channel races during teardown.
+    }
   }
 
   stop(): void {
     this.running = false;
-    this.activeController?.abort();
-    this.activeController = null;
+    this.cleanupListeners?.();
+    this.cleanupListeners = null;
+    this.attemptController?.abort();
+    this.attemptController = null;
+    this.sessionController?.abort();
+    this.sessionController = null;
+    this.wakeBackoff?.();
+    this.wakeBackoff = null;
     this.channel?.close();
     this.channel = null;
     this.lastEventId = null;
     this.retryAttempt = 0;
     this.forceTokenRefresh = false;
+    this.hasOpenedOnce = false;
+    this.streamConnected = false;
+    this.hiddenSinceMs = null;
   }
 
-  private async connectLoop(signal: AbortSignal, handlers: StreamHandlers): Promise<void> {
-    while (!signal.aborted && this.running) {
-      try {
-        await this.openSingleConnection(signal, handlers);
-      } catch {
-        // Reconnect below with jittered exponential backoff.
+  private attachLifecycleListeners(handlers: StreamHandlers): void {
+    const win = this.document.defaultView;
+    const onOffline = (): void => {
+      this.attemptController?.abort();
+    };
+    const onOnline = (): void => {
+      if (!this.running) return;
+      this.retryAttempt = 0;
+      this.wakeBackoff?.();
+      if (this.hasOpenedOnce) {
+        handlers.onReconnect?.();
       }
-      if (signal.aborted || !this.running) {
+    };
+    const onVisibilityChange = (): void => {
+      if (!this.running) return;
+      if (this.document.visibilityState === 'hidden') {
+        this.hiddenSinceMs = Date.now();
+        return;
+      }
+      const hiddenDuration =
+        this.hiddenSinceMs !== null ? Date.now() - this.hiddenSinceMs : 0;
+      this.hiddenSinceMs = null;
+      if (!this.streamConnected) {
+        this.retryAttempt = 0;
+        this.wakeBackoff?.();
+      }
+      if (hiddenDuration >= RESUME_RECONCILE_THRESHOLD_MS) {
+        handlers.onReconnect?.();
+      }
+    };
+
+    win?.addEventListener('offline', onOffline);
+    win?.addEventListener('online', onOnline);
+    this.document.addEventListener('visibilitychange', onVisibilityChange);
+
+    this.cleanupListeners = () => {
+      win?.removeEventListener('offline', onOffline);
+      win?.removeEventListener('online', onOnline);
+      this.document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }
+
+  private async connectLoop(sessionSignal: AbortSignal, handlers: StreamHandlers): Promise<void> {
+    while (!sessionSignal.aborted && this.running) {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        await this.waitForOnlineOrAbort(sessionSignal);
+        continue;
+      }
+
+      const attemptController = new AbortController();
+      this.attemptController = attemptController;
+      const onSessionAbort = () => attemptController.abort();
+      sessionSignal.addEventListener('abort', onSessionAbort, { once: true });
+
+      try {
+        await this.openSingleConnection(attemptController.signal, handlers);
+      } catch {
+        // Reconnect below with jittered exponential backoff unless stopped.
+      } finally {
+        this.streamConnected = false;
+        sessionSignal.removeEventListener('abort', onSessionAbort);
+        if (this.attemptController === attemptController) {
+          this.attemptController = null;
+        }
+      }
+
+      if (sessionSignal.aborted || !this.running) {
         break;
       }
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        await this.waitForOnlineOrAbort(sessionSignal);
+        continue;
+      }
+
       const delayMs = computeBackoffWithJitterMs(this.retryAttempt++);
-      await sleepWithSignal(delayMs, signal);
+      await this.sleepOrWake(delayMs, sessionSignal);
     }
   }
 
@@ -195,7 +289,14 @@ export class NotificationStreamService {
       throw new Error(`Notification SSE stream returned ${response.status}`);
     }
 
+    const reconnecting = this.hasOpenedOnce;
+    this.hasOpenedOnce = true;
+    this.streamConnected = true;
     this.retryAttempt = 0;
+    if (reconnecting) {
+      handlers.onReconnect?.();
+    }
+
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
@@ -229,22 +330,44 @@ export class NotificationStreamService {
       reader.releaseLock();
     }
   }
-}
 
-function sleepWithSignal(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    if (signal.aborted) {
-      resolve();
-      return;
+  private sleepOrWake(ms: number, signal: AbortSignal): Promise<void> {
+    return new Promise((resolve) => {
+      if (signal.aborted) {
+        resolve();
+        return;
+      }
+      const finish = () => {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', finish);
+        if (this.wakeBackoff === finish) {
+          this.wakeBackoff = null;
+        }
+        resolve();
+      };
+      const timer = setTimeout(finish, ms);
+      this.wakeBackoff = finish;
+      signal.addEventListener('abort', finish, { once: true });
+    });
+  }
+
+  private waitForOnlineOrAbort(signal: AbortSignal): Promise<void> {
+    const win = this.document.defaultView;
+    if (!win || signal.aborted) {
+      return Promise.resolve();
     }
-    const timer = setTimeout(() => {
-      signal.removeEventListener('abort', onAbort);
-      resolve();
-    }, ms);
-    const onAbort = () => {
-      clearTimeout(timer);
-      resolve();
-    };
-    signal.addEventListener('abort', onAbort, { once: true });
-  });
+    return new Promise((resolve) => {
+      const finish = () => {
+        win.removeEventListener('online', finish);
+        signal.removeEventListener('abort', finish);
+        if (this.wakeBackoff === finish) {
+          this.wakeBackoff = null;
+        }
+        resolve();
+      };
+      this.wakeBackoff = finish;
+      win.addEventListener('online', finish, { once: true });
+      signal.addEventListener('abort', finish, { once: true });
+    });
+  }
 }

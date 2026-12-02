@@ -135,4 +135,49 @@ describe('NotificationsStore', () => {
     expect(store.unreadCount()).toBe(0);
     expect(broadcastSpy).toHaveBeenCalledWith({ type: 'MARK_ALL_READ' });
   });
+
+  it('filters categories, tracks live vs ended room status, and avoids navigating into closed rooms', async () => {
+    const store = TestBed.inject(NotificationsStore);
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.tick();
+
+    const liveItem = {
+      ...makeNotification('n-live', 'HOST_WENT_LIVE', false),
+      referenceId: 'room-live',
+    };
+    const endedItem = {
+      ...makeNotification('n-ended', 'ROOM_DIRECT_INVITE', false),
+      referenceId: 'room-closed',
+    };
+    const socialItem = {
+      ...makeNotification('n-social', 'NEW_FOLLOWER', true),
+      referenceId: null,
+    };
+
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 2 });
+    http
+      .expectOne('/api/v1/notifications?size=20')
+      .flush({ content: [liveItem, endedItem, socialItem] });
+
+    await vi.waitFor(() => expect(store.items()).toHaveLength(3));
+
+    store.syncLiveRooms([{ id: 'room-live' }], true);
+    expect(store.roomStatusFor(liveItem)).toBe('live');
+    expect(store.roomStatusFor(endedItem)).toBe('ended');
+    expect(store.roomStatusFor(socialItem)).toBe('unknown');
+
+    expect(store.filterCounts()).toEqual({ all: 3, unread: 2, live: 2, social: 1 });
+    store.setFilter('social');
+    expect(store.filteredItems().map((i) => i.id)).toEqual(['n-social']);
+    store.setFilter('unread');
+    expect(store.filteredItems().map((i) => i.id)).toEqual(['n-live', 'n-ended']);
+
+    store.openNotification(endedItem);
+    http.expectOne('/api/v1/notifications/n-ended/read').flush(null);
+    expect(navigateSpy).toHaveBeenCalledWith(['/rooms']);
+
+    store.openNotification(liveItem);
+    http.expectOne('/api/v1/notifications/n-live/read').flush(null);
+    expect(navigateSpy).toHaveBeenCalledWith(['/room', 'room-live']);
+  });
 });

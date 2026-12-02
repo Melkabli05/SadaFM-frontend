@@ -1,34 +1,59 @@
 <div class="view view-notifications">
   <mat-card class="notifications-panel-card" appearance="outlined" aria-labelledby="notifications-h">
-    <div class="notifications-panel-head">
-      <div>
+    <header class="notifications-panel-head">
+      <div class="notifications-title-block">
         <h1 id="notifications-h">Notifications</h1>
-        <p class="sub">Live rooms from hosts you follow, invites, and replies.</p>
+        <p class="sub notifications-sub">{{ subtitleText() }}</p>
       </div>
+
       <div class="notifications-head-actions">
         <button
-          matButton="text"
+          matIconButton
           type="button"
-          [disabled]="store.loading()"
+          class="notifications-refresh-btn"
+          aria-label="Refresh notifications"
+          matTooltip="Refresh"
+          [disabled]="store.loading() || store.refreshing()"
           (click)="store.refresh()"
         >
-          <mat-icon aria-hidden="true">refresh</mat-icon>
-          Refresh
+          <mat-icon [class.is-spinning]="store.refreshing()" aria-hidden="true">refresh</mat-icon>
         </button>
-        <button
-          matButton="tonal"
-          type="button"
-          [disabled]="!canMarkAllRead()"
-          (click)="store.markAllRead()"
-        >
-          <mat-icon aria-hidden="true">done_all</mat-icon>
-          Mark all as read
-        </button>
+
+        @if (canMarkAllRead()) {
+          <button
+            matButton="tonal"
+            type="button"
+            class="notifications-mark-all-btn"
+            (click)="store.markAllRead()"
+          >
+            <mat-icon aria-hidden="true">mark_email_read</mat-icon>
+            <span>Mark all read</span>
+          </button>
+        }
       </div>
+    </header>
+
+    <div class="notifications-filter-bar" role="tablist" aria-label="Filter notifications">
+      @for (tab of filterTabs(); track tab.id) {
+        @let selected = store.filter() === tab.id;
+        <button
+          type="button"
+          role="tab"
+          class="notifications-filter-tab"
+          [class.active]="selected"
+          [attr.aria-selected]="selected"
+          (click)="setFilter(tab.id)"
+        >
+          <span>{{ tab.label }}</span>
+          @if (tab.count > 0 && tab.id !== 'all') {
+            <span class="notifications-filter-count">{{ tab.count > 99 ? '99+' : tab.count }}</span>
+          }
+        </button>
+      }
     </div>
 
     @let capability = store.pushCapability();
-    @if (store.showPushSoftAsk() || (capability === 'ios-browser-tab' && !store.pushDismissed())) {
+    @if (store.showInboxPushBanner()) {
       <div class="notifications-push-banner" role="region" aria-label="Push alerts">
         <mat-icon class="notifications-push-icon" aria-hidden="true">
           {{ capability === 'ios-browser-tab' ? 'ios_share' : 'notifications_active' }}
@@ -37,29 +62,31 @@
           @if (capability === 'ios-browser-tab') {
             <p class="notifications-push-title">Add SadaFM to your Home Screen</p>
             <p class="notifications-push-sub">
-              Tap Share, then Add to Home Screen to receive live host alerts on iOS.
+              Tap Share, then Add to Home Screen to get live room alerts on iOS.
             </p>
           } @else {
             <p class="notifications-push-title">Never miss a live room</p>
             <p class="notifications-push-sub">
-              Get OS alerts when hosts you follow go live or invite you directly.
+              Get instant alerts when hosts you follow go live or invite you.
             </p>
           }
         </div>
         <div class="notifications-push-actions">
           @if (capability === 'promptable') {
             <button
-              matButton="filled"
+              matButton="tonal"
               type="button"
+              class="notifications-push-cta"
               [disabled]="store.pushSubscribing()"
               (click)="onEnablePush()"
             >
-              Enable alerts
+              Turn on
             </button>
           }
           <button
             matIconButton
             type="button"
+            class="notifications-push-close"
             aria-label="Dismiss notification prompt"
             (click)="store.dismissPushSoftAsk()"
           >
@@ -77,16 +104,18 @@
         <span class="sr-only">Loading notifications…</span>
         @for (slot of [0, 1, 2, 3]; track slot) {
           <div class="notifications-skeleton-row" aria-hidden="true">
-            <app-skeleton-loader variant="circle" width="40px" height="40px" />
+            <app-skeleton-loader variant="circle" width="44px" height="44px" />
             <div class="notifications-skeleton-text">
-              <app-skeleton-loader variant="text" width="180px" height="16px" />
-              <app-skeleton-loader variant="text" width="240px" height="13px" />
+              <app-skeleton-loader variant="text" width="130px" height="12px" />
+              <app-skeleton-loader variant="text" width="210px" height="15px" />
+              <app-skeleton-loader variant="text" width="260px" height="13px" />
             </div>
           </div>
         }
       </div>
     } @else if (err && items.length === 0) {
       <div class="notifications-state-hint" role="alert">
+        <mat-icon class="notifications-empty-icon" aria-hidden="true">cloud_off</mat-icon>
         <p>{{ err }}</p>
         <button matButton="outlined" type="button" (click)="store.refresh()">
           <mat-icon aria-hidden="true">refresh</mat-icon>
@@ -94,52 +123,44 @@
         </button>
       </div>
     } @else {
-      <div class="notifications-list" role="list">
-        @for (item of items; track item.id; let first = $first) {
-          @if (!first) {
-            <mat-divider />
+      @let activeGroups = groups();
+      @if (activeGroups.length > 0) {
+        <div class="notifications-groups">
+          @for (group of activeGroups; track group.key) {
+            <section class="notifications-group" [attr.aria-label]="group.label">
+              @if (showGroupLabels()) {
+                <h2 class="notifications-group-label">{{ group.label }}</h2>
+              }
+              <div class="notifications-list" role="list">
+                @for (item of group.items; track item.id; let first = $first) {
+                  @if (!first) {
+                    <mat-divider class="notifications-divider" />
+                  }
+                  <app-notification-row
+                    [item]="item"
+                    [roomStatus]="store.roomStatusFor(item)"
+                    [nowMs]="nowMs()"
+                    (open)="store.openNotification($event)"
+                    (markRead)="store.markRead($event)"
+                  />
+                }
+              </div>
+            </section>
           }
-          <button
-            type="button"
-            class="notification-row"
-            role="listitem"
-            [class.unread]="!item.read"
-            (click)="store.openNotification(item)"
-          >
-            <span class="notification-avatar" aria-hidden="true">
-              @if (item.actorAvatar; as avatarUrl) {
-                <img [src]="avatarUrl" alt="" referrerpolicy="no-referrer" />
-              } @else {
-                <span>{{ avatarInitial(item) }}</span>
-              }
-              <span class="notification-type-badge">
-                <mat-icon>{{ iconFor(item.type) }}</mat-icon>
-              </span>
-            </span>
+        </div>
+      } @else {
+        <div class="notifications-state-hint">
+          <mat-icon class="notifications-empty-icon" aria-hidden="true">notifications_none</mat-icon>
+          <p>{{ emptyMessage() }}</p>
+          @if (store.filter() !== 'all') {
+            <button matButton="outlined" type="button" (click)="setFilter('all')">
+              Show all alerts
+            </button>
+          }
+        </div>
+      }
 
-            <span class="notification-body">
-              <span class="notification-title-row">
-                <span class="notification-title">{{ item.title || 'Notification' }}</span>
-                <span class="notification-time">{{ relativeTime(item.createdAt) }}</span>
-              </span>
-              @if (item.body) {
-                <span class="notification-text">{{ item.body }}</span>
-              }
-            </span>
-
-            @if (!item.read) {
-              <span class="notification-unread-dot" aria-label="Unread"></span>
-            }
-          </button>
-        } @empty {
-          <div class="notifications-state-hint">
-            <mat-icon class="notifications-empty-icon" aria-hidden="true">notifications_none</mat-icon>
-            <p>You're all caught up.</p>
-          </div>
-        }
-      </div>
-
-      @if (store.hasMore()) {
+      @if (store.hasMore() && store.filter() === 'all') {
         <div class="notifications-load-more">
           <button
             matButton="outlined"

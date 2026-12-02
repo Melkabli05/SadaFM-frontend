@@ -343,8 +343,9 @@
   );
 }
 
-// People panel card
-.people-panel-card {
+// People & Notifications panel cards
+.people-panel-card,
+.notifications-panel-card {
   @include mat.card-overrides(
     (
       outlined-container-shape: 28px,

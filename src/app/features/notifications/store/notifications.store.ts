@@ -17,7 +17,18 @@ import { ToastNotifier } from '../../../core/services/toast-notifier';
 import { NotificationStreamService } from '../data-access/notification-stream.service';
 import { NOTIFICATIONS_PAGE_SIZE, NotificationsApi } from '../data-access/notifications-api';
 import { PushNotificationsService } from '../data-access/push-notifications.service';
-import type { NotificationDto } from '../models/notification.model';
+import type {
+  NotificationDto,
+  NotificationFilter,
+  NotificationRoomStatus,
+} from '../models/notification.model';
+import {
+  isRoomNotification,
+  isSocialNotification,
+  matchesNotificationFilter,
+} from '../utils/notification.utils';
+
+const RECONCILE_MIN_GAP_MS = 10_000;
 
 function mergeDeduplicated(
   existing: readonly NotificationDto[],
@@ -70,13 +81,46 @@ export class NotificationsStore {
     },
   });
 
+  private readonly filterState = signal<NotificationFilter>('all');
   private readonly loadingMoreState = signal(false);
   private readonly hasMoreState = signal(true);
+  private readonly liveRoomIdsState = signal<ReadonlySet<string>>(new Set());
+  private readonly roomsLoadedState = signal(false);
+  private lastReconcileMs = 0;
 
   readonly unreadCount = this.unreadState.asReadonly();
   readonly items = this.itemsState.asReadonly();
+  readonly filter = this.filterState.asReadonly();
+
+  readonly filteredItems = computed(() => {
+    const active = this.filterState();
+    const all = this.itemsState();
+    return active === 'all' ? all : all.filter((item) => matchesNotificationFilter(item, active));
+  });
+
+  readonly filterCounts = computed(() => {
+    const all = this.itemsState();
+    let unread = 0;
+    let live = 0;
+    let social = 0;
+    for (const item of all) {
+      if (!item.read) unread++;
+      if (isRoomNotification(item.type)) live++;
+      if (isSocialNotification(item.type)) social++;
+    }
+    return {
+      all: all.length,
+      unread: Math.max(unread, this.unreadState()),
+      live,
+      social,
+    };
+  });
+
   readonly loading = computed(
     () => this.inboxResource.isLoading() && this.itemsState().length === 0,
+  );
+  readonly refreshing = computed(
+    () => this.inboxResource.isLoading() && this.itemsState().length > 0,
   );
   readonly loadingMore = this.loadingMoreState.asReadonly();
   readonly hasMore = computed(
@@ -84,13 +128,20 @@ export class NotificationsStore {
   );
   readonly error = computed<string | null>(() => {
     const err = this.inboxResource.error();
-    return err ? errorMessage(err, "Couldn't load notifications. Render may be waking up.") : null;
+    return err ? errorMessage(err, "Couldn't load notifications right now.") : null;
   });
 
   readonly pushCapability = this.push.capability;
   readonly pushSubscribing = this.push.subscribing;
   readonly pushDismissed = this.push.dismissed ?? signal(false).asReadonly();
   readonly showPushSoftAsk = computed(() => this.enabled() && this.push.shouldShowSoftAsk());
+  readonly showInboxPushBanner = computed(() => {
+    if (!this.enabled() || this.pushDismissed()) {
+      return false;
+    }
+    const cap = this.pushCapability();
+    return cap === 'promptable' || cap === 'ios-browser-tab';
+  });
 
   constructor() {
     effect((onCleanup) => {
@@ -102,6 +153,7 @@ export class NotificationsStore {
           untracked(() => this.handleIncoming(item, fromSiblingTab)),
         onMarkOneRead: (id) => untracked(() => this.applyLocalMarkRead(id)),
         onMarkAllRead: () => untracked(() => this.applyLocalMarkAllRead()),
+        onReconnect: () => untracked(() => this.reconcileOnResume()),
       });
       onCleanup(stop);
     });
@@ -114,8 +166,28 @@ export class NotificationsStore {
     this.destroyRef.onDestroy(() => this.stream.stop());
   }
 
+  setFilter(filter: NotificationFilter): void {
+    this.filterState.set(filter);
+  }
+
+  syncLiveRooms(rooms: readonly { readonly id: string }[], loaded: boolean): void {
+    this.roomsLoadedState.set(loaded);
+    this.liveRoomIdsState.set(new Set(rooms.map((room) => room.id)));
+  }
+
+  roomStatusFor(item: NotificationDto): NotificationRoomStatus {
+    if (!isRoomNotification(item.type) || !item.referenceId) {
+      return 'unknown';
+    }
+    if (this.liveRoomIdsState().has(item.referenceId)) {
+      return 'live';
+    }
+    return this.roomsLoadedState() ? 'ended' : 'unknown';
+  }
+
   refresh(): void {
     if (!this.enabled()) return;
+    this.lastReconcileMs = Date.now();
     this.hasMoreState.set(true);
     this.unreadResource.reload();
     this.inboxResource.reload();
@@ -144,10 +216,11 @@ export class NotificationsStore {
 
   markRead(id: string): void {
     const target = this.itemsState().find((item) => item.id === id);
-    if (target && !target.read) {
-      this.applyLocalMarkRead(id);
-      this.stream.broadcast({ type: 'MARK_ONE_READ', id });
+    if (!target || target.read) {
+      return;
     }
+    this.applyLocalMarkRead(id);
+    this.stream.broadcast({ type: 'MARK_ONE_READ', id });
     this.api.markRead(id).subscribe({
       error: () => {
         // Optimistic update remains; next refresh reconciles if server failed.
@@ -174,6 +247,11 @@ export class NotificationsStore {
       void this.router.navigate(['/people']);
       return;
     }
+    if (isRoomNotification(item.type) && this.roomStatusFor(item) === 'ended') {
+      this.toast?.show('That room has ended.');
+      void this.router.navigate(['/rooms']);
+      return;
+    }
     if (item.referenceId) {
       void this.router.navigate(['/room', item.referenceId]);
       return;
@@ -185,12 +263,33 @@ export class NotificationsStore {
     this.push.requestAndSubscribe(onDone);
   }
 
+  enablePushWithFeedback(): void {
+    this.enablePushFromClick((ok) => {
+      if (ok) {
+        this.toast?.show('Live alerts enabled.');
+      } else if (this.pushCapability() === 'denied') {
+        this.toast?.show('Notifications are blocked in your browser settings.');
+      }
+    });
+  }
+
   dismissPushSoftAsk(): void {
     this.push.dismissSoftAsk();
   }
 
   recordHighIntent(): void {
     this.push.recordHighIntent();
+  }
+
+  private reconcileOnResume(): void {
+    if (!this.enabled()) return;
+    const now = Date.now();
+    if (now - this.lastReconcileMs < RECONCILE_MIN_GAP_MS) {
+      return;
+    }
+    this.lastReconcileMs = now;
+    this.unreadResource.reload();
+    this.inboxResource.reload();
   }
 
   private handleIncoming(item: NotificationDto, fromSiblingTab: boolean): void {
@@ -209,16 +308,19 @@ export class NotificationsStore {
 
   private maybeShowInAppBanner(item: NotificationDto): void {
     if (!this.toast) return;
-    const inRoom = /^\/room(\/|$)/.test(this.router.url);
+    const url = this.router.url;
+    if (/^\/notifications(\/|$|\?)/.test(url)) {
+      return;
+    }
+    const inRoom = /^\/room(\/|$)/.test(url);
     if (inRoom && (item.type === 'HOST_WENT_LIVE' || item.type === 'NEW_FOLLOWER')) {
-      // Suppress routine alerts to silent badge updates while inside a voice room.
       return;
     }
     if (inRoom && item.type !== 'ROOM_DIRECT_INVITE' && item.type !== 'COMMENT_MENTION') {
       return;
     }
     const label = item.title || 'New notification';
-    const action = item.referenceId && item.type !== 'NEW_FOLLOWER' ? 'Open' : 'View';
+    const action = isRoomNotification(item.type) && item.referenceId ? 'Join' : 'View';
     this.toast.showAction(label, action, () => this.openNotification(item));
   }
 
