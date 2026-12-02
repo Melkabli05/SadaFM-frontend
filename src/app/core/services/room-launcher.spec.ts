@@ -222,4 +222,28 @@ describe('RoomLauncher', () => {
       'You already have a room open — taking you there.',
     );
   });
+
+  it('uses preferredTargetLanguage filter and avoids native/target collision', async () => {
+    window.localStorage.removeItem('SadaFM:last-room-prefs');
+    const launcher = TestBed.inject(RoomLauncher);
+    const identity = TestBed.inject(IdentityStore);
+    identity.setProfile({
+      id: 'u-host',
+      username: 'amina',
+      displayName: 'Amina',
+      nativeLanguage: 'fr',
+      nativeLanguages: ['fr'],
+      learningLanguages: [{ languageCode: 'ja' }],
+      createdAt: '2026-01-01T00:00:00Z',
+    });
+
+    launcher.openStartRoom(undefined, 'fr');
+    await vi.waitFor(() => expect(dialogSpy.open).toHaveBeenCalledTimes(1));
+    const dialogConfig = dialogSpy.open.mock.calls[0]?.[1];
+    expect(dialogConfig?.data?.defaults).toEqual({
+      targetLanguage: 'fr',
+      nativeLanguage: 'en',
+      maxStageSeats: 8,
+    });
+  });
 });

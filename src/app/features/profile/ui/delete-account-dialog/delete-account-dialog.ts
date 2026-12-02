@@ -17,7 +17,7 @@ export class DeleteAccountDialog {
   readonly confirmModel = signal('');
   readonly confirmField = form(this.confirmModel);
 
-  readonly canDelete = computed(() => this.confirmModel() === 'DELETE');
+  readonly canDelete = computed(() => this.confirmModel().trim() === 'DELETE');
 
   onConfirm(): void {
     if (!this.canDelete()) return;

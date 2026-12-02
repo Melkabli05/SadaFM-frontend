@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { form, FormField, FormRoot, maxLength } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -6,6 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { CreateVoiceRoomPayload } from '../../../shared/models/voice-room.model';
 import { LANGUAGE_CATALOG } from '../../../core/utils/language-codes';
 import {
@@ -23,6 +24,11 @@ export interface StartRoomDialogData {
 
 const DEFAULT_MAX_STAGE_SEATS = 8;
 
+export function defaultRoomTitleForLanguage(code: string): string {
+  const match = LANGUAGE_CATALOG.find((lang) => lang.code === code);
+  return match ? `${match.name} practice` : 'Chat & practice';
+}
+
 @Component({
   selector: 'app-start-room-dialog',
   imports: [
@@ -34,6 +40,7 @@ const DEFAULT_MAX_STAGE_SEATS = 8;
     MatSelectModule,
     MatButtonModule,
     MatIconModule,
+    MatTooltipModule,
   ],
   templateUrl: './start-room-dialog.html',
   styleUrl: './start-room-dialog.scss',
@@ -45,13 +52,25 @@ export class StartRoomDialog {
   readonly languages = LANGUAGE_CATALOG;
   readonly seatOptions = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
   readonly submitError = signal<string | null>(null);
+  readonly showMoreOptions = signal(false);
+  private readonly titleCustomized = signal(false);
 
-  private readonly model = signal({
-    title: 'Chat & practice',
+  private readonly initialTarget = this.data?.defaults?.targetLanguage ?? 'es';
+  private readonly initialNative = this.data?.defaults?.nativeLanguage ?? 'en';
+
+  readonly model = signal({
+    title: defaultRoomTitleForLanguage(this.initialTarget),
     topic: 'Just chatting',
-    targetLanguage: this.data?.defaults?.targetLanguage ?? 'es',
-    nativeLanguage: this.data?.defaults?.nativeLanguage ?? 'en',
+    targetLanguage: this.initialTarget,
+    nativeLanguage: this.initialNative,
     maxStageSeats: this.data?.defaults?.maxStageSeats ?? DEFAULT_MAX_STAGE_SEATS,
+  });
+
+  readonly moreSummary = computed(() => {
+    const { topic, maxStageSeats } = this.model();
+    const cleanTopic = sanitizeUserText(topic) || 'Just chatting';
+    const shortTopic = cleanTopic.length > 26 ? `${cleanTopic.slice(0, 25)}…` : cleanTopic;
+    return `${shortTopic} · ${maxStageSeats} seats`;
   });
 
   readonly roomForm = form(
@@ -86,4 +105,33 @@ export class StartRoomDialog {
       },
     },
   );
+
+  onTitleInput(): void {
+    this.titleCustomized.set(true);
+  }
+
+  onTargetLanguageChange(nextTarget: string): void {
+    this.model.update((prev) => ({
+      ...prev,
+      targetLanguage: nextTarget,
+      title: this.titleCustomized() ? prev.title : defaultRoomTitleForLanguage(nextTarget),
+    }));
+  }
+
+  swapLanguages(): void {
+    this.model.update((prev) => {
+      const nextTarget = prev.nativeLanguage;
+      const nextNative = prev.targetLanguage;
+      return {
+        ...prev,
+        targetLanguage: nextTarget,
+        nativeLanguage: nextNative,
+        title: this.titleCustomized() ? prev.title : defaultRoomTitleForLanguage(nextTarget),
+      };
+    });
+  }
+
+  toggleMoreOptions(): void {
+    this.showMoreOptions.update((open) => !open);
+  }
 }

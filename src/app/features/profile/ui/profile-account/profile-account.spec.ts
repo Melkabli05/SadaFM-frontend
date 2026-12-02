@@ -100,6 +100,6 @@ describe('ProfileAccount', () => {
       '#keepScreenOnToggle button[role="switch"]',
     ) as HTMLButtonElement;
     expect(switchBtn.disabled).toBe(true);
-    expect(host.textContent).toContain('Not supported in this browser.');
+    expect(host.textContent).toContain('Not supported on this browser.');
   });
 });

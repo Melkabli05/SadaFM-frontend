@@ -176,6 +176,13 @@ export class ProfileStore {
     readAuthString(this.identity.authUser(), 'email'),
   );
 
+  readonly suggestedDisplayName: Signal<string> = computed(() => {
+    const user = this.identity.authUser();
+    const candidate = readAuthString(user, 'name') ?? readAuthString(user, 'nickname');
+    if (!candidate || candidate.includes('@')) return '';
+    return candidate.slice(0, 60);
+  });
+
   readonly maxLanguages = PROFILE_MAX_LANGUAGES;
   readonly languageRows: Signal<readonly ProfileLanguageRow[]> = computed(() => {
     const me = this.me();

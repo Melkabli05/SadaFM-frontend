@@ -4,10 +4,10 @@ import { BG_AUDIO_NOTICE_DISMISSED_STORAGE_KEY } from '../../shared/constants/st
 import { BrowserStorage } from './browser-storage';
 
 export const IOS_BACKGROUND_AUDIO_NOTICE =
-  'On iPhone and iPad, locking your screen or switching apps can pause audio. Tap Resume if needed.';
+  'Locking your screen on iOS can pause audio — tap Resume anytime.';
 
 export const IOS_PWA_BACKGROUND_AUDIO_NOTICE =
-  'For uninterrupted mic while using other apps, keep SadaFM open in Safari or tap Resume if another app plays audio.';
+  'Keep SadaFM open in Safari if another app pauses your mic.';
 
 function detectIosDevice(): boolean {
   if (typeof navigator === 'undefined') return false;

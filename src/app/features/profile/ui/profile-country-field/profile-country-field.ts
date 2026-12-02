@@ -1,6 +1,8 @@
 import { Component, computed, linkedSignal, model } from '@angular/core';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { COUNTRY_CATALOG } from '../../../../core/utils/language-codes';
 import { countryFlagCodeFor, displayCountryName } from '../../utils/profile-format.utils';
@@ -24,7 +26,13 @@ const COUNTRY_OPTIONS: readonly CountryOption[] = COUNTRY_CATALOG.map((entry) =>
 
 @Component({
   selector: 'app-profile-country-field',
-  imports: [MatAutocompleteModule, MatFormFieldModule, MatInputModule],
+  imports: [
+    MatAutocompleteModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+  ],
   styles: `
     :host {
       display: contents;
@@ -61,6 +69,17 @@ const COUNTRY_OPTIONS: readonly CountryOption[] = COUNTRY_CATALOG.map((entry) =>
         (input)="onCountryInput($event)"
         (blur)="onCountryBlur()"
       />
+      @if (countryCode() || countryQuery()) {
+        <button
+          matIconButton
+          matSuffix
+          type="button"
+          aria-label="Clear country"
+          (click)="clearCountry()"
+        >
+          <mat-icon aria-hidden="true">close</mat-icon>
+        </button>
+      }
       <mat-autocomplete
         #countryAuto="matAutocomplete"
         (optionSelected)="onCountrySelected($event.option.value)"
@@ -75,7 +94,6 @@ const COUNTRY_OPTIONS: readonly CountryOption[] = COUNTRY_CATALOG.map((entry) =>
           </mat-option>
         }
       </mat-autocomplete>
-      <mat-hint>Optional. Clear to remove.</mat-hint>
     </mat-form-field>
   `,
 })
@@ -128,5 +146,10 @@ export class ProfileCountryField {
   syncQuery(): void {
     const current = this.countryCode();
     this.countryQuery.set(current ? displayCountryName(current) : '');
+  }
+
+  clearCountry(): void {
+    this.countryCode.set('');
+    this.countryQuery.set('');
   }
 }

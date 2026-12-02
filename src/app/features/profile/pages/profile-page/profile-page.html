@@ -65,9 +65,7 @@
           <div class="profile-onboarding-head">
             <div>
               <h2>Finish setting up your profile</h2>
-              <p class="card-sub">
-                Pick a name and your languages so people know who they're talking with.
-              </p>
+              <p class="card-sub">Choose your name and languages to join rooms.</p>
             </div>
             <button matButton="outlined" type="button" (click)="store.signOut()">
               <mat-icon aria-hidden="true">logout</mat-icon>
@@ -77,6 +75,7 @@
         </mat-card>
 
         <app-profile-onboarding-form
+          [initialDisplayName]="store.suggestedDisplayName()"
           [saving]="store.savingProfile()"
           [serverErrors]="onboardingErrors()"
           [usernameChecking]="store.usernameChecking()"

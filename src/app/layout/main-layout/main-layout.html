@@ -38,7 +38,7 @@
     @if (!isRoomView && !app.isOnline()) {
       <div class="offline-banner" role="status" aria-live="polite">
         <mat-icon class="icon-18" aria-hidden="true">cloud_off</mat-icon>
-        <span>You're offline. We'll reconnect when you're back online.</span>
+        <span>You're offline — reconnecting when back online.</span>
       </div>
     }
     <app-inroom-banner
@@ -61,7 +61,12 @@
         (resumeAudio)="onResumeActiveAudio()"
         (dismissIosNotice)="onDismissIosNotice()"
       />
-      @if (notificationsStore.showPushSoftAsk() && activeView() !== 'notifications') {
+      @if (
+        !inRoom &&
+        app.isOnline() &&
+        notificationsStore.showPushSoftAsk() &&
+        activeView() !== 'notifications'
+      ) {
         <div class="push-softask-banner" role="region" aria-label="Enable live alerts">
           <mat-icon class="icon-18" aria-hidden="true">
             {{
@@ -72,9 +77,9 @@
           </mat-icon>
           <span class="push-softask-text">
             @if (notificationsStore.pushCapability() === 'ios-browser-tab') {
-              Tap Share -> Add to Home Screen for live host alerts.
+              Add to Home Screen for live host alerts.
             } @else {
-              Enable live alerts when hosts you follow go live?
+              Get alerts when hosts you follow go live?
             }
           </span>
           @if (notificationsStore.pushCapability() === 'promptable') {
@@ -84,7 +89,7 @@
               [disabled]="notificationsStore.pushSubscribing()"
               (click)="onEnablePushFromBanner()"
             >
-              Enable
+              Turn on
             </button>
           }
           <button

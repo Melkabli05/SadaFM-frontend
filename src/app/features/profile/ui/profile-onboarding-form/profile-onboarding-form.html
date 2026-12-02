@@ -27,8 +27,8 @@
         </span>
       </button>
       <div class="pof-avatar-meta">
-        <span class="pof-label">Photo (optional)</span>
-        <span class="pof-hint">Tap to pick a JPEG or PNG, max 5 MB.</span>
+        <span class="pof-label">Photo</span>
+        <span class="pof-hint">Optional · JPEG or PNG, max 5 MB</span>
         @if (pendingPreviewUrl()) {
           <button matButton="text" type="button" [disabled]="saving()" (click)="clearPendingAvatar()">
             Remove photo
@@ -81,7 +81,7 @@
           } @else if (usernameAvailability() === 'available') {
             Available.
           } @else {
-            Optional. Leave blank to auto-generate, or 3–30 lowercase letters, numbers, . or _.
+            Optional · auto-generated if blank
           }
         </mat-hint>
       </mat-form-field>
@@ -89,7 +89,7 @@
 
     <div class="pof-section">
       <h4 class="pof-section-title">Languages</h4>
-      <p class="pof-hint">Pick at least one native language and any languages you're learning.</p>
+      <p class="pof-hint">At least 1 native language required.</p>
       @if (serverErrors().languages; as langErr) {
         <p class="pof-error" role="alert">{{ langErr }}</p>
       }

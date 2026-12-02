@@ -24,6 +24,7 @@ describe('StartRoomDialog', () => {
     await (
       await loader.getHarness(MatInputHarness.with({ selector: '#srTitleInput' }))
     ).setValue('  Evening Spanish  ');
+    await (await loader.getHarness(MatButtonHarness.with({ selector: '#srMoreOptionsBtn' }))).click();
     await (
       await loader.getHarness(MatInputHarness.with({ selector: '#srTopicInput' }))
     ).setValue('  Travel stories  ');
@@ -42,10 +43,28 @@ describe('StartRoomDialog', () => {
     });
   });
 
+  it('auto-updates title with language selection and swaps languages in one tap', async () => {
+    const loader = TestbedHarnessEnvironment.loader(TestBed.createComponent(StartRoomDialog));
+    const title = await loader.getHarness(MatInputHarness.with({ selector: '#srTitleInput' }));
+
+    expect(await title.getValue()).toBe('Spanish practice');
+
+    await (await loader.getHarness(MatButtonHarness.with({ selector: '#srSwapLangsBtn' }))).click();
+    expect(await title.getValue()).toBe('English practice');
+
+    await (await loader.getHarness(MatButtonHarness.with({ text: 'Open room' }))).click();
+    expect(closeSpy).toHaveBeenCalledWith({
+      title: 'English practice',
+      topic: 'Just chatting',
+      targetLanguage: 'en',
+      nativeLanguage: 'es',
+      maxStageSeats: 8,
+    });
+  });
+
   it('shows which text field exceeds the limit and blocks submission', async () => {
     const loader = TestbedHarnessEnvironment.loader(TestBed.createComponent(StartRoomDialog));
     const title = await loader.getHarness(MatInputHarness.with({ selector: '#srTitleInput' }));
-    const topic = await loader.getHarness(MatInputHarness.with({ selector: '#srTopicInput' }));
     const open = await loader.getHarness(MatButtonHarness.with({ text: 'Open room' }));
 
     await title.focus();
@@ -59,6 +78,8 @@ describe('StartRoomDialog', () => {
     ).toContain('Max 80 characters.');
 
     await title.setValue('Practice');
+    await (await loader.getHarness(MatButtonHarness.with({ selector: '#srMoreOptionsBtn' }))).click();
+    const topic = await loader.getHarness(MatInputHarness.with({ selector: '#srTopicInput' }));
     await topic.focus();
     await topic.setValue('x'.repeat(256));
     await topic.blur();
@@ -91,6 +112,7 @@ describe('StartRoomDialog', () => {
     const fixture = TestBed.createComponent(StartRoomDialog);
     const loader = TestbedHarnessEnvironment.loader(fixture);
     const title = await loader.getHarness(MatInputHarness.with({ selector: '#srTitleInput' }));
+    expect(await title.getValue()).toBe('Japanese practice');
     await title.setValue('Tokyo Tea Chat');
     await (await loader.getHarness(MatButtonHarness.with({ text: 'Open room' }))).click();
     fixture.detectChanges();

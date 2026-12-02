@@ -37,8 +37,8 @@ export class AudioRecoveryBanner {
           icon: state.reason === 'mic-permission' ? 'mic_off' : 'volume_off',
           message:
             state.reason === 'mic-permission'
-              ? 'Mic paused. Tap Resume audio to turn it back on.'
-              : 'Tap Resume audio to hear the room.',
+              ? 'Mic paused'
+              : 'Tap Resume audio to listen.',
           actionLabel: 'Resume audio',
           spinning: false,
         };
@@ -55,8 +55,8 @@ export class AudioRecoveryBanner {
             state.reason === 'network'
               ? 'Connection lost. Reconnecting…'
               : state.reason === 'device'
-                ? 'Audio device switched. Tap Resume audio if sound stopped.'
-                : 'Audio paused while you were away.',
+                ? 'Audio device changed'
+                : 'Audio paused in background',
           actionLabel: state.reason === 'network' ? 'Reconnect' : 'Resume audio',
           spinning: false,
         };
@@ -72,7 +72,7 @@ export class AudioRecoveryBanner {
         return {
           tone: 'error',
           icon: 'error_outline',
-          message: state.message || 'Audio dropped. Tap Reconnect.',
+          message: state.message || 'Audio disconnected',
           actionLabel: 'Reconnect',
           spinning: false,
         };

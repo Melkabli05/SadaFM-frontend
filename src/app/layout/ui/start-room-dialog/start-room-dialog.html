@@ -15,6 +15,7 @@
           id="srTitleInput"
           type="text"
           [formField]="roomForm.title"
+          (input)="onTitleInput()"
           cdkFocusInitial
         />
         @for (error of roomForm.title().errors(); track error.kind) {
@@ -22,18 +23,14 @@
         }
       </mat-form-field>
 
-      <mat-form-field class="full-width">
-        <mat-label>Topic</mat-label>
-        <input matInput id="srTopicInput" type="text" [formField]="roomForm.topic" />
-        @for (error of roomForm.topic().errors(); track error.kind) {
-          <mat-error>{{ error.message }}</mat-error>
-        }
-      </mat-form-field>
-
-      <div class="dialog-field-row">
+      <div class="sr-lang-row">
         <mat-form-field class="full-width">
           <mat-label>I want to practice</mat-label>
-          <mat-select [formField]="roomForm.targetLanguage" aria-label="I want to practice">
+          <mat-select
+            [value]="model().targetLanguage"
+            (valueChange)="onTargetLanguageChange($event)"
+            aria-label="I want to practice"
+          >
             @for (opt of languages; track opt.code) {
               <mat-option [value]="opt.code">
                 @if (opt.flagCountryCode; as cc) {
@@ -44,6 +41,18 @@
             }
           </mat-select>
         </mat-form-field>
+
+        <button
+          matIconButton
+          type="button"
+          class="sr-swap-btn"
+          id="srSwapLangsBtn"
+          aria-label="Swap languages"
+          matTooltip="Swap languages"
+          (click)="swapLanguages()"
+        >
+          <mat-icon aria-hidden="true">swap_horiz</mat-icon>
+        </button>
 
         <mat-form-field class="full-width">
           <mat-label>For speakers of</mat-label>
@@ -60,14 +69,38 @@
         </mat-form-field>
       </div>
 
-      <mat-form-field class="full-width">
-        <mat-label>Stage seats (including you)</mat-label>
-        <mat-select [formField]="roomForm.maxStageSeats" aria-label="Stage seats (including you)">
-          @for (seat of seatOptions; track seat) {
-            <mat-option [value]="seat">{{ seat }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
+      <button
+        matButton="text"
+        type="button"
+        id="srMoreOptionsBtn"
+        class="sr-more-toggle"
+        [attr.aria-expanded]="showMoreOptions()"
+        (click)="toggleMoreOptions()"
+      >
+        <mat-icon aria-hidden="true">{{ showMoreOptions() ? 'expand_less' : 'tune' }}</mat-icon>
+        <span>{{ showMoreOptions() ? 'Hide topic & seats' : 'Topic & seats · ' + moreSummary() }}</span>
+      </button>
+
+      @if (showMoreOptions()) {
+        <div class="sr-more-panel">
+          <mat-form-field class="full-width">
+            <mat-label>Topic</mat-label>
+            <input matInput id="srTopicInput" type="text" [formField]="roomForm.topic" />
+            @for (error of roomForm.topic().errors(); track error.kind) {
+              <mat-error>{{ error.message }}</mat-error>
+            }
+          </mat-form-field>
+
+          <mat-form-field class="full-width">
+            <mat-label>Stage seats (including you)</mat-label>
+            <mat-select [formField]="roomForm.maxStageSeats" aria-label="Stage seats (including you)">
+              @for (seat of seatOptions; track seat) {
+                <mat-option [value]="seat">{{ seat }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+      }
 
       @if (submitError(); as error) {
         <p class="dialog-submit-error" role="alert">{{ error }}</p>

@@ -204,9 +204,18 @@ export class ProfileLanguagesSection {
     this.addCode.set(exact ? exact.code : '');
   }
 
-  onAddOptionSelected(code: string): void {
+  onAddOptionSelected(code: string, autoAdd = false): void {
     this.addCode.set(code);
     this.addQuery.set(displayLanguageName(code) || code);
+    if (autoAdd && this.canAdd()) {
+      this.addSelectedLanguage();
+    }
+  }
+
+  onAddEnter(event: Event): void {
+    if (!this.canAdd()) return;
+    event.preventDefault();
+    this.addSelectedLanguage();
   }
 
   onAddRoleChange(role: LanguageType): void {

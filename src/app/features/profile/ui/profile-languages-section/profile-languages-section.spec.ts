@@ -77,5 +77,10 @@ describe('ProfileLanguagesSection', () => {
     fixture.detectChanges();
     expect(comp.dirty()).toBe(false);
     expect(comp.draftRows().map((r) => r.code)).toEqual(['ar', 'en']);
+
+    // Selecting an option from autocomplete in UI mode auto-adds immediately
+    comp.onAddOptionSelected('es', true);
+    fixture.detectChanges();
+    expect(comp.draftRows().map((r) => r.code)).toEqual(['ar', 'en', 'es']);
   });
 });

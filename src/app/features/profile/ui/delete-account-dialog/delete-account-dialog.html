@@ -1,15 +1,8 @@
 <h2 mat-dialog-title id="deleteModalTitle">Delete your account?</h2>
 <form (submit)="$event.preventDefault(); onConfirm()">
   <mat-dialog-content class="da-content">
-    <p class="da-lead">This permanently deletes your SadaFM data and can't be undone:</p>
-    <ul class="da-list">
-      <li>Your profile, name, username, and bio</li>
-      <li>Your languages</li>
-      <li>Your uploaded profile picture</li>
-      <li>Your followers, following, and block list</li>
-    </ul>
-    <p class="da-note">
-      You'll be signed out right away.
+    <p class="da-lead">
+      This permanently deletes your profile, languages, photo, and connections, and signs you out.
     </p>
     <div class="da-confirm">
       <mat-form-field class="full-width">
@@ -24,7 +17,6 @@
           [formField]="confirmField"
           cdkFocusInitial
         />
-        <mat-hint>Must be all caps: DELETE.</mat-hint>
       </mat-form-field>
     </div>
   </mat-dialog-content>

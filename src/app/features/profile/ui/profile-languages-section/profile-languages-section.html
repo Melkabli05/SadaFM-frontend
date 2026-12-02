@@ -13,7 +13,7 @@
         (click)="applyBrowserSuggestion()"
       >
         <mat-icon aria-hidden="true">translate</mat-icon>
-        <span>Use browser language: {{ suggestion.displayName }}</span>
+        <span>Use {{ suggestion.displayName }}</span>
       </button>
     </div>
   }
@@ -130,10 +130,11 @@
           [disabled]="isBusy"
           placeholder="Search language…"
           (input)="onAddInput($event)"
+          (keydown.enter)="onAddEnter($event)"
         />
         <mat-autocomplete
           #langAuto="matAutocomplete"
-          (optionSelected)="onAddOptionSelected($event.option.value)"
+          (optionSelected)="onAddOptionSelected($event.option.value, true)"
         >
           @for (opt of filteredOptions(); track opt.code) {
             <mat-option [value]="opt.code">

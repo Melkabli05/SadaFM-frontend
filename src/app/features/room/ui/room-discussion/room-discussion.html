@@ -49,8 +49,8 @@
     <p>
       {{
         hasMessages
-          ? "Couldn't refresh chat. Try again."
-          : "Couldn't connect to chat. Check your connection and try again."
+          ? "Couldn't refresh chat."
+          : "Couldn't connect — check your connection."
       }}
     </p>
     <button matButton="outlined" type="button" id="chatRetry" (click)="retryChat.emit()">
@@ -167,7 +167,7 @@
       }
 
       <div class="chat-empty" id="chatEmpty" [hidden]="isLoading || hasMessages">
-        No messages yet. Say hi to start the chat.
+        No messages yet. Say hi!
       </div>
     </div>
   </div>

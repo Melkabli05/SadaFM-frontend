@@ -2,7 +2,6 @@
   <section class="pa-surface" aria-labelledby="appearance-h">
     <div class="pa-head">
       <h2 class="pa-title" id="appearance-h">Appearance</h2>
-      <p class="pa-sub">Pick how SadaFM looks.</p>
     </div>
 
     <mat-button-toggle-group
@@ -44,11 +43,11 @@
       <div class="pa-setting-copy">
         <span class="pa-setting-title" id="keepScreenOnLabel">Keep screen on in rooms</span>
         <span class="pa-setting-sub">
-          @if (wakeLockSupported()) {
-            Keeps your screen awake while you're in a room.
-          } @else {
-            Not supported in this browser. Your screen will still time out as usual.
-          }
+          {{
+            wakeLockSupported()
+              ? 'Prevents screen sleep during rooms.'
+              : 'Not supported on this browser.'
+          }}
         </span>
       </div>
       <mat-slide-toggle
@@ -70,13 +69,11 @@
       >
         <mat-icon matListItemIcon aria-hidden="true">block</mat-icon>
         <span matListItemTitle>Blocked accounts</span>
-        <span matListItemLine>People you've blocked</span>
       </button>
       <mat-divider />
       <button mat-list-item type="button" id="accountHelpBtn" (click)="helpClicked.emit()">
         <mat-icon matListItemIcon aria-hidden="true">headset_mic</mat-icon>
         <span matListItemTitle>Audio &amp; help</span>
-        <span matListItemLine>Mic and noise filter tips</span>
       </button>
       <mat-divider />
       <button mat-list-item type="button" id="signOutBtn" (click)="signOutClicked.emit()">
@@ -97,7 +94,6 @@
           <button mat-list-item type="button" id="installAppBtn" (click)="installClicked.emit()">
             <mat-icon matListItemIcon aria-hidden="true">download</mat-icon>
             <span matListItemTitle>Install SadaFM app</span>
-            <span matListItemLine>Open rooms from your home screen</span>
           </button>
         </mat-action-list>
       }
@@ -105,7 +101,7 @@
       @if (showIosInstallHint()) {
         <p class="pa-ios-hint" id="iosInstallHint">
           <mat-icon class="icon-18" aria-hidden="true">ios_share</mat-icon>
-          <span>To install on iPhone or iPad, tap Share in Safari and choose Add to Home Screen.</span>
+          <span>In Safari, tap Share then Add to Home Screen.</span>
         </p>
       }
     </section>
@@ -113,7 +109,7 @@
 
   <footer class="pa-footer" aria-labelledby="delete-h">
     <p class="pa-footer-note" id="delete-h">
-      Need to leave permanently? You can remove your profile, languages, photo, and connections.
+      Permanently removes your profile, languages, and connections.
     </p>
     <button
       matButton="text"

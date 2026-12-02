@@ -60,4 +60,12 @@ describe('ProfileOnboardingForm', () => {
     expect(isValidImageSignature(fakePng, 'image/png')).toBe(false);
     expect(isValidImageSignature(validJpeg, 'image/jpeg')).toBe(true);
   });
+
+  it('prefills display name from initialDisplayName when provided', () => {
+    const fixture = TestBed.createComponent(ProfileOnboardingForm);
+    fixture.componentRef.setInput('initialDisplayName', 'Amina');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.model().displayName).toBe('Amina');
+  });
 });

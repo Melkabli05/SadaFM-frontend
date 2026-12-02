@@ -5,6 +5,7 @@ import {
   ElementRef,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   viewChild,
@@ -65,6 +66,7 @@ interface OnboardingFormModel {
 export class ProfileOnboardingForm {
   private readonly fileInputRef = viewChild<ElementRef<HTMLInputElement>>('avatarFileInput');
 
+  readonly initialDisplayName = input('');
   readonly saving = input(false);
   readonly serverErrors = input<ProfileServerFieldErrors>({});
   readonly usernameChecking = input(false);
@@ -80,11 +82,23 @@ export class ProfileOnboardingForm {
   readonly bioMax = PROFILE_BIO_MAX;
   readonly maxLanguages = PROFILE_MAX_LANGUAGES;
 
-  readonly model = signal<OnboardingFormModel>({
-    displayName: '',
-    username: '',
-    countryCode: '',
-    bio: '',
+  readonly model = linkedSignal<string, OnboardingFormModel>({
+    source: () => this.initialDisplayName(),
+    computation: (suggestedName, previous) => {
+      const prev = previous?.value;
+      const trimmedSuggestion = suggestedName.trim();
+      if (prev) {
+        return prev.displayName.trim().length > 0 || !trimmedSuggestion
+          ? prev
+          : { ...prev, displayName: trimmedSuggestion };
+      }
+      return {
+        displayName: trimmedSuggestion,
+        username: '',
+        countryCode: '',
+        bio: '',
+      };
+    },
   });
 
   readonly languageDrafts = signal<readonly ProfileLanguageDraft[]>([]);

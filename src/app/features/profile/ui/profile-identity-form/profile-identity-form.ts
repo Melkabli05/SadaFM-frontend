@@ -75,7 +75,7 @@ function equalIdentity(a: IdentityDraftValue, b: IdentityDraftValue): boolean {
           } @else if (usernameAvailability() === 'available') {
             Available.
           } @else {
-            Lowercase letters, numbers, dots, or underscores. Editable every 30 days.
+            Editable every 30 days.
           }
         </mat-hint>
       </mat-form-field>

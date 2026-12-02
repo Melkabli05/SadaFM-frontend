@@ -56,7 +56,11 @@ export class RoomsFacade {
   }
 
   startRoom(destroyRef?: DestroyRef): void {
-    this.roomLauncher?.openStartRoom(destroyRef ?? this.destroyRef);
+    const activeFilter = this.store.targetLanguage();
+    this.roomLauncher?.openStartRoom(
+      destroyRef ?? this.destroyRef,
+      activeFilter === 'all' ? null : activeFilter,
+    );
   }
 
   joinRoom(roomId: string): void {

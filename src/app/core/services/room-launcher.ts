@@ -56,7 +56,7 @@ export class RoomLauncher {
   private readonly toast = inject(ToastNotifier);
   private creatingRoom = false;
 
-  openStartRoom(destroyRef?: DestroyRef): void {
+  openStartRoom(destroyRef?: DestroyRef, preferredTargetLanguage?: string | null): void {
     if (this.creatingRoom) return;
 
     if (!this.identity.isAuthenticated()) {
@@ -72,7 +72,7 @@ export class RoomLauncher {
 
     ensureFlagIconsStylesheet(this.document);
     const dialogId = 'start-room';
-    const defaults = this.resolveDefaults();
+    const defaults = this.resolveDefaults(preferredTargetLanguage);
     void import('../../layout/ui/start-room-dialog/start-room-dialog').then(
       (dialogModule) => {
         if (destroyRef?.destroyed || this.creatingRoom || this.dialog.getDialogById(dialogId)) {
@@ -114,7 +114,9 @@ export class RoomLauncher {
     );
   }
 
-  private resolveDefaults(): StartRoomDialogData['defaults'] {
+  private resolveDefaults(
+    preferredTargetLanguage?: string | null,
+  ): StartRoomDialogData['defaults'] {
     const saved = this.storage.getJson<SavedRoomPrefs | null>(
       'local',
       LAST_ROOM_PREFS_STORAGE_KEY,
@@ -124,9 +126,15 @@ export class RoomLauncher {
     const me = this.identity.me();
     const profileLearn = normalizeCatalogCode(me?.learningLanguages[0]?.languageCode);
     const profileNative = normalizeCatalogCode(me?.nativeLanguage);
-    const nativeLanguage = saved?.nativeLanguage ?? profileNative ?? 'en';
+    const preferredTarget = normalizeCatalogCode(preferredTargetLanguage);
+    const nativeCandidate = saved?.nativeLanguage ?? profileNative ?? 'en';
     const targetLanguage =
-      saved?.targetLanguage ?? profileLearn ?? (nativeLanguage === 'es' ? 'en' : 'es');
+      preferredTarget ??
+      saved?.targetLanguage ??
+      profileLearn ??
+      (nativeCandidate === 'es' ? 'en' : 'es');
+    const nativeLanguage =
+      nativeCandidate === targetLanguage ? (targetLanguage === 'en' ? 'es' : 'en') : nativeCandidate;
     return {
       targetLanguage,
       nativeLanguage,
