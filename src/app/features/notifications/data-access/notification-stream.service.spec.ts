@@ -105,13 +105,18 @@ describe('NotificationStreamService & SSE parser', () => {
     try {
       await vi.waitFor(() => expect(received).toEqual(['n1']));
       expect(openSpy).toHaveBeenCalledTimes(1);
+      expect(service.streamHealthy()).toBe(true);
       expect(capturedHeaders[0]?.['Authorization']).toBe('Bearer jwt-1');
       expect(capturedHeaders[0]?.['DPoP']).toBeUndefined();
-      expect(posted).toHaveLength(1);
-      expect(posted[0]).toMatchObject({
-        type: 'NEW_NOTIFICATION',
-        eventId: '2026-12-02T00:00:00Z|n1',
-      });
+      expect(posted).toEqual(
+        expect.arrayContaining([
+          { type: 'LEADER_HEARTBEAT' },
+          expect.objectContaining({
+            type: 'NEW_NOTIFICATION',
+            eventId: '2026-12-02T00:00:00Z|n1',
+          }),
+        ]),
+      );
 
       // Simulate receiving a sibling cursor broadcast and rollback message
       listeners.get('message')?.({
@@ -135,6 +140,7 @@ describe('NotificationStreamService & SSE parser', () => {
       expect(received).toEqual(['n1', 'n2']);
     } finally {
       stop();
+      expect(service.streamHealthy()).toBe(false);
       Reflect.set(globalThis, 'fetch', originalFetch);
       Reflect.set(globalThis, 'BroadcastChannel', originalBc);
     }

@@ -1,5 +1,5 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
-import { inject, PLATFORM_ID, Service } from '@angular/core';
+import { inject, PLATFORM_ID, Service, signal } from '@angular/core';
 import { AuthService } from '@auth0/auth0-angular';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../../environments/environment';
@@ -11,9 +11,13 @@ import type {
 
 const LOCK_NAME = 'sadafm-notifications-sse';
 const CHANNEL_NAME = 'sadafm-notifications';
+const DEFAULT_STREAM_PATH = '/api/v1/notifications/stream';
 const BASE_RETRY_MS = 2_000;
 const MAX_RETRY_MS = 30_000;
 const RESUME_RECONCILE_THRESHOLD_MS = 3_000;
+const SSE_IDLE_TIMEOUT_MS = 45_000;
+const LEADER_HEARTBEAT_INTERVAL_MS = 10_000;
+const LOCK_STARVATION_MS = 8_000;
 
 export interface ParsedSseResult {
   readonly events: readonly {
@@ -103,9 +107,9 @@ export interface StreamHandlers {
 }
 
 /**
- * Maintains a single authenticated `fetch()` SSE connection per browser session across tabs
- * using Web Locks (`navigator.locks`), pauses cleanly when offline, wakes immediately on
- * network/visibility restoration, and relays updates to sibling tabs via `BroadcastChannel`.
+ * Maintains a resilient authenticated `fetch()` SSE connection per browser session across tabs
+ * using Web Locks (`navigator.locks`) with frozen-leader starvation protection, heartbeat idle
+ * timeout detection, same-origin proxy fallback, and cross-tab `BroadcastChannel` sync.
  */
 @Service()
 export class NotificationStreamService {
@@ -113,18 +117,27 @@ export class NotificationStreamService {
   private readonly document = inject(DOCUMENT);
   private readonly auth = inject(AuthService, { optional: true });
 
+  private readonly streamHealthyState = signal(false);
+  readonly streamHealthy = this.streamHealthyState.asReadonly();
+
   private sessionController: AbortController | null = null;
+  private lockController: AbortController | null = null;
   private attemptController: AbortController | null = null;
   private channel: BroadcastChannel | null = null;
   private wakeBackoff: (() => void) | null = null;
   private cleanupListeners: (() => void) | null = null;
+  private lockWatchdogTimer: ReturnType<typeof setTimeout> | null = null;
   private lastEventId: string | null = null;
   private retryAttempt = 0;
   private retryAfterOverrideMs: number | null = null;
+  private streamUrlIndex = 0;
   private forceTokenRefresh = false;
   private hasOpenedOnce = false;
   private sawSiblingActivity = false;
   private streamConnected = false;
+  private connectLoopStarted = false;
+  private lastLeaderHeartbeatMs = 0;
+  private lastBroadcastHeartbeatMs = 0;
   private hiddenSinceMs: number | null = null;
   private running = false;
 
@@ -144,10 +157,13 @@ export class NotificationStreamService {
         if (!msg || typeof msg !== 'object') return;
         this.sawSiblingActivity = true;
         if (msg.type === 'NEW_NOTIFICATION') {
+          this.noteSiblingHeartbeat();
           if (msg.eventId) {
             this.lastEventId = msg.eventId;
           }
           handlers.onNotification(msg.item, true);
+        } else if (msg.type === 'LEADER_HEARTBEAT') {
+          this.noteSiblingHeartbeat();
         } else if (msg.type === 'MARK_ONE_READ') {
           handlers.onMarkOneRead(msg.id);
         } else if (msg.type === 'ROLLBACK_ONE_READ') {
@@ -162,18 +178,33 @@ export class NotificationStreamService {
 
     this.attachLifecycleListeners(handlers);
 
-    const runLeaderLoop = () => this.connectLoop(sessionController.signal, handlers);
+    const startDirectLoop = () => {
+      if (this.connectLoopStarted || sessionController.signal.aborted || !this.running) {
+        return Promise.resolve();
+      }
+      this.connectLoopStarted = true;
+      this.clearLockWatchdog();
+      return this.connectLoop(sessionController.signal, handlers);
+    };
 
     if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+      const lockController = new AbortController();
+      this.lockController = lockController;
+      sessionController.signal.addEventListener('abort', () => lockController.abort(), {
+        once: true,
+      });
+
+      this.scheduleLockWatchdog(startDirectLoop);
+
       void navigator.locks
-        .request(LOCK_NAME, { mode: 'exclusive', signal: sessionController.signal }, () =>
-          runLeaderLoop(),
+        .request(LOCK_NAME, { mode: 'exclusive', signal: lockController.signal }, () =>
+          startDirectLoop(),
         )
         .catch(() => {
-          // AbortError on stop/unmount is expected when releasing lock request.
+          // AbortError on stop/unmount or lock starvation takeover is expected.
         });
     } else {
-      void runLeaderLoop();
+      void startDirectLoop();
     }
 
     return () => this.stop();
@@ -189,10 +220,14 @@ export class NotificationStreamService {
 
   stop(): void {
     this.running = false;
+    this.streamHealthyState.set(false);
+    this.clearLockWatchdog();
     this.cleanupListeners?.();
     this.cleanupListeners = null;
     this.attemptController?.abort();
     this.attemptController = null;
+    this.lockController?.abort();
+    this.lockController = null;
     this.sessionController?.abort();
     this.sessionController = null;
     this.wakeBackoff?.();
@@ -202,16 +237,79 @@ export class NotificationStreamService {
     this.lastEventId = null;
     this.retryAttempt = 0;
     this.retryAfterOverrideMs = null;
+    this.streamUrlIndex = 0;
     this.forceTokenRefresh = false;
     this.hasOpenedOnce = false;
     this.sawSiblingActivity = false;
     this.streamConnected = false;
+    this.connectLoopStarted = false;
+    this.lastLeaderHeartbeatMs = 0;
+    this.lastBroadcastHeartbeatMs = 0;
     this.hiddenSinceMs = null;
+  }
+
+  private scheduleLockWatchdog(startDirectLoop: () => Promise<void>): void {
+    this.clearLockWatchdog();
+    this.lockWatchdogTimer = setTimeout(() => {
+      this.lockWatchdogTimer = null;
+      if (!this.running || this.connectLoopStarted || !this.sessionController) {
+        return;
+      }
+      if (this.hasFreshSiblingHeartbeat()) {
+        this.scheduleLockWatchdog(startDirectLoop);
+        return;
+      }
+      if (this.document.visibilityState === 'hidden') {
+        this.streamHealthyState.set(false);
+        this.scheduleLockWatchdog(startDirectLoop);
+        return;
+      }
+      this.lockController?.abort();
+      this.lockController = null;
+      void startDirectLoop();
+    }, LOCK_STARVATION_MS);
+  }
+
+  private clearLockWatchdog(): void {
+    if (this.lockWatchdogTimer !== null) {
+      clearTimeout(this.lockWatchdogTimer);
+      this.lockWatchdogTimer = null;
+    }
+  }
+
+  private noteSiblingHeartbeat(): void {
+    this.lastLeaderHeartbeatMs = Date.now();
+    this.streamHealthyState.set(true);
+  }
+
+  private hasFreshSiblingHeartbeat(): boolean {
+    return (
+      this.lastLeaderHeartbeatMs > 0 &&
+      Date.now() - this.lastLeaderHeartbeatMs < SSE_IDLE_TIMEOUT_MS
+    );
+  }
+
+  private emitLeaderHeartbeat(force = false): void {
+    const now = Date.now();
+    this.lastLeaderHeartbeatMs = now;
+    if (!force && now - this.lastBroadcastHeartbeatMs < LEADER_HEARTBEAT_INTERVAL_MS) {
+      return;
+    }
+    this.lastBroadcastHeartbeatMs = now;
+    this.broadcast({ type: 'LEADER_HEARTBEAT' });
+  }
+
+  private resolveStreamUrls(): readonly string[] {
+    const configured = environment.notificationsStreamUrl?.trim() || DEFAULT_STREAM_PATH;
+    return configured !== DEFAULT_STREAM_PATH
+      ? [configured, DEFAULT_STREAM_PATH]
+      : [DEFAULT_STREAM_PATH];
   }
 
   private attachLifecycleListeners(handlers: StreamHandlers): void {
     const win = this.document.defaultView;
     const onOffline = (): void => {
+      this.streamHealthyState.set(false);
       this.attemptController?.abort();
     };
     const onOnline = (): void => {
@@ -259,6 +357,7 @@ export class NotificationStreamService {
     }
     while (!sessionSignal.aborted && this.running) {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        this.streamHealthyState.set(false);
         await this.waitForOnlineOrAbort(sessionSignal);
         continue;
       }
@@ -268,12 +367,21 @@ export class NotificationStreamService {
       const onSessionAbort = () => attemptController.abort();
       sessionSignal.addEventListener('abort', onSessionAbort, { once: true });
 
+      const urls = this.resolveStreamUrls();
+      const targetUrl = urls[this.streamUrlIndex % urls.length] ?? DEFAULT_STREAM_PATH;
+      let openedThisAttempt = false;
+
       try {
-        await this.openSingleConnection(attemptController.signal, handlers);
+        openedThisAttempt = await this.openSingleConnection(
+          targetUrl,
+          attemptController,
+          handlers,
+        );
       } catch {
         // Reconnect below with jittered exponential backoff unless stopped.
       } finally {
         this.streamConnected = false;
+        this.streamHealthyState.set(this.hasFreshSiblingHeartbeat());
         sessionSignal.removeEventListener('abort', onSessionAbort);
         if (this.attemptController === attemptController) {
           this.attemptController = null;
@@ -282,6 +390,10 @@ export class NotificationStreamService {
 
       if (sessionSignal.aborted || !this.running) {
         break;
+      }
+
+      if (!openedThisAttempt && urls.length > 1) {
+        this.streamUrlIndex = (this.streamUrlIndex + 1) % urls.length;
       }
 
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -296,11 +408,15 @@ export class NotificationStreamService {
     }
   }
 
-  private async openSingleConnection(signal: AbortSignal, handlers: StreamHandlers): Promise<void> {
+  private async openSingleConnection(
+    streamUrl: string,
+    attemptController: AbortController,
+    handlers: StreamHandlers,
+  ): Promise<boolean> {
     if (!this.auth) {
-      return;
+      return false;
     }
-    const streamUrl = environment.notificationsStreamUrl || '/api/v1/notifications/stream';
+    const signal = attemptController.signal;
     const refresh = this.forceTokenRefresh;
     this.forceTokenRefresh = false;
     const headersMap = await firstValueFrom(buildAuthHeaders$(this.auth, refresh));
@@ -333,8 +449,11 @@ export class NotificationStreamService {
     const reconnecting = this.hasOpenedOnce || this.sawSiblingActivity;
     this.hasOpenedOnce = true;
     this.streamConnected = true;
+    this.streamHealthyState.set(true);
     this.retryAttempt = 0;
     this.retryAfterOverrideMs = null;
+    this.emitLeaderHeartbeat(true);
+
     if (reconnecting) {
       handlers.onReconnect?.();
     } else {
@@ -347,10 +466,11 @@ export class NotificationStreamService {
 
     try {
       while (!signal.aborted) {
-        const { done, value } = await reader.read();
+        const { done, value } = await this.readChunkWithIdleTimeout(reader, attemptController);
         if (done) {
           break;
         }
+        this.emitLeaderHeartbeat();
         buffer += decoder.decode(value, { stream: true });
         const parsed = parseSseFrames(buffer);
         buffer = parsed.remainder;
@@ -370,12 +490,35 @@ export class NotificationStreamService {
               });
             }
           } catch {
-            // Ignore non-JSON frames.
+            // Ignore non-JSON frames (e.g. heartbeat comments).
           }
         }
       }
     } finally {
       reader.releaseLock();
+    }
+    return true;
+  }
+
+  private async readChunkWithIdleTimeout(
+    reader: ReadableStreamDefaultReader<Uint8Array>,
+    attemptController: AbortController,
+  ): Promise<ReadableStreamReadResult<Uint8Array>> {
+    let idleTimer: ReturnType<typeof setTimeout> | null = null;
+    try {
+      return await Promise.race([
+        reader.read(),
+        new Promise<ReadableStreamReadResult<Uint8Array>>((_, reject) => {
+          idleTimer = setTimeout(() => {
+            attemptController.abort();
+            reject(new Error('Notification SSE heartbeat timeout'));
+          }, SSE_IDLE_TIMEOUT_MS);
+        }),
+      ]);
+    } finally {
+      if (idleTimer !== null) {
+        clearTimeout(idleTimer);
+      }
     }
   }
 

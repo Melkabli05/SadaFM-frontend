@@ -36,6 +36,9 @@ import {
 
 const RECONCILE_MIN_GAP_MS = 10_000;
 const FORCE_RECONCILE_MIN_GAP_MS = 1_500;
+const PAGE_SAFETY_POLL_MS = 15_000;
+const DEGRADED_PAGE_POLL_MS = 4_000;
+const DEGRADED_BG_POLL_MS = 15_000;
 const RECENT_LIVE_GRACE_MS = 12_000;
 const MIN_PEOPLE_SEARCH_LENGTH = 2;
 
@@ -184,6 +187,10 @@ export class NotificationsStore {
   private readonly roomsLoadedState = signal(false);
   private readonly recentlyLiveRoomsState = signal<ReadonlyMap<string, number>>(new Map());
   private readonly activeRoomIdState = signal<string | null>(null);
+  private readonly notificationsPageActiveState = signal(false);
+  private readonly pageVisibleState = signal(
+    isPlatformBrowser(this.platformId) ? this.document.visibilityState !== 'hidden' : true,
+  );
   private readonly attemptedAvatarLookupIds = new Set<string>();
   private lastReconcileMs = 0;
 
@@ -279,6 +286,38 @@ export class NotificationsStore {
         onReconnect: () => untracked(() => this.reconcileOnResume(true)),
       });
       onCleanup(stop);
+    });
+
+    if (isPlatformBrowser(this.platformId)) {
+      const onVisibilityChange = (): void => {
+        this.pageVisibleState.set(this.document.visibilityState !== 'hidden');
+      };
+      this.document.addEventListener('visibilitychange', onVisibilityChange);
+      this.destroyRef.onDestroy(() =>
+        this.document.removeEventListener('visibilitychange', onVisibilityChange),
+      );
+    }
+
+    effect((onCleanup) => {
+      if (!this.enabled() || !this.pageVisibleState()) {
+        return;
+      }
+      const onPage = this.notificationsPageActiveState();
+      const streamHealthy = this.stream.streamHealthy ? this.stream.streamHealthy() : true;
+      const intervalMs = onPage
+        ? streamHealthy
+          ? PAGE_SAFETY_POLL_MS
+          : DEGRADED_PAGE_POLL_MS
+        : streamHealthy
+          ? 0
+          : DEGRADED_BG_POLL_MS;
+      if (intervalMs <= 0) {
+        return;
+      }
+      const timer = setInterval(() => {
+        untracked(() => this.reconcileOnResume(true, true));
+      }, intervalMs);
+      onCleanup(() => clearInterval(timer));
     });
 
     effect(() => {
@@ -436,6 +475,13 @@ export class NotificationsStore {
     this.reconcileOnResume(false);
   }
 
+  setNotificationsPageActive(active: boolean): void {
+    this.notificationsPageActiveState.set(active);
+    if (active && this.enabled() && this.inboxResource.hasValue()) {
+      this.reconcileOnResume(true, true);
+    }
+  }
+
   loadMore(): void {
     if (!this.enabled() || this.loadingMoreState() || !this.hasMore()) return;
     const current = this.itemsState();
@@ -581,8 +627,11 @@ export class NotificationsStore {
     this.push.recordHighIntent();
   }
 
-  private reconcileOnResume(force = false): void {
+  private reconcileOnResume(force = false, skipIfLoading = false): void {
     if (!this.enabled()) return;
+    if (skipIfLoading && (this.inboxResource.isLoading() || this.unreadResource.isLoading())) {
+      return;
+    }
     const now = Date.now();
     const minGap = force ? FORCE_RECONCILE_MIN_GAP_MS : RECONCILE_MIN_GAP_MS;
     if (now - this.lastReconcileMs < minGap) {

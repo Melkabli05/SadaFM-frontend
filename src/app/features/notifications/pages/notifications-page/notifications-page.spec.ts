@@ -52,6 +52,7 @@ describe('NotificationsPage', () => {
 
   const liveRoomIds = signal<ReadonlySet<string>>(new Set(['r1']));
   const syncOnFocus = vi.fn();
+  const setNotificationsPageActive = vi.fn();
 
   beforeEach(async () => {
     filter.set('all');
@@ -65,6 +66,7 @@ describe('NotificationsPage', () => {
     openActorProfile.mockClear();
     dismissPushSoftAsk.mockClear();
     syncOnFocus.mockClear();
+    setNotificationsPageActive.mockClear();
 
     await TestBed.configureTestingModule({
       imports: [NotificationsPage],
@@ -100,6 +102,7 @@ describe('NotificationsPage', () => {
             },
             refresh: vi.fn(),
             syncOnFocus,
+            setNotificationsPageActive,
             loadMore: vi.fn(),
             markRead,
             openNotification,
@@ -192,5 +195,9 @@ describe('NotificationsPage', () => {
     avatarButtons[1]?.click();
     expect(openActorProfile).toHaveBeenCalledWith(SAMPLE_ITEMS[0]);
     expect(openNotification).not.toHaveBeenCalled();
+
+    expect(setNotificationsPageActive).toHaveBeenCalledWith(true);
+    fixture.destroy();
+    expect(setNotificationsPageActive).toHaveBeenCalledWith(false);
   });
 });

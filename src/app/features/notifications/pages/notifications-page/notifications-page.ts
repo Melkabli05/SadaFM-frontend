@@ -133,6 +133,7 @@ export class NotificationsPage {
     });
 
     if (isPlatformBrowser(this.platformId)) {
+      this.store.setNotificationsPageActive?.(true);
       const timer = setInterval(() => this.nowMs.set(Date.now()), RELATIVE_TIME_TICK_MS);
       const onVisibilityChange = (): void => {
         if (this.document.visibilityState === 'visible') {
@@ -140,10 +141,18 @@ export class NotificationsPage {
           this.store.syncOnFocus?.();
         }
       };
+      const onWindowFocus = (): void => {
+        this.nowMs.set(Date.now());
+        this.store.syncOnFocus?.();
+      };
+      const win = this.document.defaultView;
       this.document.addEventListener('visibilitychange', onVisibilityChange);
+      win?.addEventListener('focus', onWindowFocus);
       this.destroyRef.onDestroy(() => {
+        this.store.setNotificationsPageActive?.(false);
         clearInterval(timer);
         this.document.removeEventListener('visibilitychange', onVisibilityChange);
+        win?.removeEventListener('focus', onWindowFocus);
         for (const handle of this.highlightTimers.values()) {
           clearTimeout(handle);
         }

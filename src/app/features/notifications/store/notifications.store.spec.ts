@@ -58,6 +58,7 @@ describe('NotificationsStore', () => {
   const userDirectorySig = signal<ReadonlyMap<string, UserSummaryResponse>>(new Map());
   const clickedNotificationSig = signal<ClickedPushNotification | null>(null);
   const incomingPushSig = signal<IncomingPushMessage | null>(null);
+  const streamHealthySig = signal(true);
 
   beforeEach(() => {
     handlers = null;
@@ -76,6 +77,7 @@ describe('NotificationsStore', () => {
     userDirectorySig.set(new Map());
     clickedNotificationSig.set(null);
     incomingPushSig.set(null);
+    streamHealthySig.set(true);
 
     TestBed.configureTestingModule({
       providers: [
@@ -117,6 +119,7 @@ describe('NotificationsStore', () => {
         {
           provide: NotificationStreamService,
           useValue: {
+            streamHealthy: streamHealthySig.asReadonly(),
             start: (h: StreamHandlers) => {
               handlers = h;
               return vi.fn();
@@ -519,5 +522,47 @@ describe('NotificationsStore', () => {
 
     await vi.waitFor(() => expect(store.unreadCount()).toBe(1));
     expect(store.items().map((item) => item.id)).toEqual(['n-missed']);
+  });
+
+  it('reconciles immediately when NotificationsPage opens and polls at 4s when SSE is degraded', async () => {
+    vi.useFakeTimers();
+    try {
+      const store = TestBed.inject(NotificationsStore);
+      const http = TestBed.inject(HttpTestingController);
+      TestBed.tick();
+
+      http.expectOne('/api/v1/notifications/unread-count').flush({ count: 0 });
+      http.expectOne('/api/v1/notifications?size=20').flush({ content: [] });
+      await vi.waitFor(() => expect(store.loading()).toBe(false));
+
+      vi.advanceTimersByTime(2_000);
+      streamHealthySig.set(false);
+      store.setNotificationsPageActive(true);
+      TestBed.tick();
+
+      http.expectOne('/api/v1/notifications/unread-count').flush({ count: 1 });
+      http
+        .expectOne('/api/v1/notifications?size=20')
+        .flush({ content: [makeNotification('n-entry', 'NEW_FOLLOWER', false)] });
+      await vi.waitFor(() => expect(store.items().map((i) => i.id)).toEqual(['n-entry']));
+
+      vi.advanceTimersByTime(4_000);
+      TestBed.tick();
+      http.expectOne('/api/v1/notifications/unread-count').flush({ count: 2 });
+      http.expectOne('/api/v1/notifications?size=20').flush({
+        content: [
+          makeNotification('n-polled', 'HOST_WENT_LIVE', false),
+          makeNotification('n-entry', 'NEW_FOLLOWER', false),
+        ],
+      });
+      await vi.waitFor(() =>
+        expect(store.items().map((i) => i.id)).toEqual(['n-polled', 'n-entry']),
+      );
+
+      store.setNotificationsPageActive(false);
+      TestBed.tick();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
