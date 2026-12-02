@@ -26,6 +26,141 @@
     </mat-button-toggle-group>
   </section>
 
+  <section class="pa-surface" aria-labelledby="preferences-h">
+    <h2 class="pa-title" id="preferences-h">Preferences</h2>
+
+    @if (!preferencesOnline()) {
+      <p class="pa-sub" role="status">Reconnect to change account preferences.</p>
+    } @else if (preferencesError()) {
+      <div class="pa-setting-row">
+        <p class="pa-sub" role="status">Couldn’t load your preferences.</p>
+        <button matButton="text" type="button" (click)="preferencesRetry.emit()">Retry</button>
+      </div>
+    }
+
+    @if (preferences(); as prefs) {
+      <mat-form-field class="pa-select">
+        <mat-label>Default room language</mat-label>
+        <mat-select
+          [value]="roomLanguage(prefs)"
+          [disabled]="!preferencesOnline()"
+          (selectionChange)="
+            preferencesChange.emit({ roomLanguages: $event.value === 'all' ? [] : [$event.value] })
+          "
+        >
+          @for (language of roomLanguages; track language.value) {
+            <mat-option [value]="language.value">{{ language.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-divider />
+      <h3 class="pa-group-title">Notifications</h3>
+
+      @for (option of notificationOptions; track option.key) {
+        <div class="pa-setting-row">
+          <span class="pa-setting-title" [id]="option.key + '-label'">{{ option.title }}</span>
+          <mat-slide-toggle
+            [aria-labelledby]="option.key + '-label'"
+            [checked]="prefs.notifications[option.key]"
+            [disabled]="!preferencesOnline()"
+            (change)="setNotificationPreference(option.key, $event.checked)"
+          />
+        </div>
+      }
+
+      @let quiet = prefs.notifications.quietHours;
+      @let timezone = quiet?.timezone ?? deviceTimezone;
+      <details class="pa-quiet-hours">
+        <summary class="pa-setting-title">
+          Quiet hours
+          @if (quiet) {
+            <span class="pa-setting-sub"
+              >{{ quiet.start.slice(0, 5) }}–{{ quiet.end.slice(0, 5) }}</span
+            >
+          }
+        </summary>
+        <p class="pa-sub">Pause notifications during these hours in {{ timezone }}.</p>
+        <div class="pa-time-fields">
+          <mat-form-field>
+            <mat-label>Start time</mat-label>
+            <input
+              matInput
+              #start
+              type="time"
+              required
+              [disabled]="!preferencesOnline()"
+              [value]="quiet?.start?.slice(0, 5) ?? ''"
+              (input)="end.setCustomValidity('')"
+            />
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>End time</mat-label>
+            <input
+              matInput
+              #end
+              type="time"
+              required
+              [disabled]="!preferencesOnline()"
+              [value]="quiet?.end?.slice(0, 5) ?? ''"
+              (input)="end.setCustomValidity('')"
+            />
+          </mat-form-field>
+        </div>
+        <button
+          matButton="outlined"
+          type="button"
+          [disabled]="!preferencesOnline()"
+          (click)="saveQuietHours(start, end, timezone)"
+        >
+          Save hours
+        </button>
+        @if (quiet) {
+          <button
+            matButton="text"
+            type="button"
+            [disabled]="!preferencesOnline()"
+            (click)="preferencesChange.emit({ notifications: { quietHours: null } })"
+          >
+            Turn off
+          </button>
+        }
+      </details>
+
+      <mat-divider />
+      <h3 class="pa-group-title">Privacy</h3>
+      <mat-form-field class="pa-select">
+        <mat-label>Who can invite you to rooms</mat-label>
+        <mat-select
+          [value]="prefs.privacy.allowRoomInvites"
+          [disabled]="!preferencesOnline()"
+          (selectionChange)="
+            preferencesChange.emit({ privacy: { allowRoomInvites: $event.value } })
+          "
+        >
+          <mat-option value="EVERYONE">Everyone</mat-option>
+          <mat-option value="FOLLOWING">People you follow</mat-option>
+          <mat-option value="NOBODY">Nobody</mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <div class="pa-setting-row">
+        <div class="pa-setting-copy">
+          <span class="pa-setting-title" id="online-status-label">Show online status</span>
+          <span class="pa-setting-sub">Let others see when you’re in a live room.</span>
+        </div>
+        <mat-slide-toggle
+          aria-labelledby="online-status-label"
+          [checked]="prefs.privacy.showOnlineStatus"
+          [disabled]="!preferencesOnline()"
+          (change)="preferencesChange.emit({ privacy: { showOnlineStatus: $event.checked } })"
+        />
+      </div>
+    } @else if (!preferencesError() && preferencesOnline()) {
+      <p class="pa-sub" role="status">Loading preferences…</p>
+    }
+  </section>
+
   <section class="pa-surface" aria-labelledby="account-h">
     <div class="pa-head">
       <h2 class="pa-title" id="account-h">Account &amp; rooms</h2>

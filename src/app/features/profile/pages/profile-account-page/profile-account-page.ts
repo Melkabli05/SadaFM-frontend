@@ -3,6 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
+import { PreferencesStore } from '../../../../core/preferences/preferences.store';
 import { ProfileStore } from '../../store/profile.store';
 import { DeleteAccountDialog } from '../../ui/delete-account-dialog/delete-account-dialog';
 import { ProfileAccount } from '../../ui/profile-account/profile-account';
@@ -41,12 +42,7 @@ import { ProfileAccount } from '../../ui/profile-account/profile-account';
     <div class="view view-profile">
       <div class="profile-wrap">
         <header class="pa-page-head">
-          <a
-            matButton="text"
-            routerLink="/profile"
-            id="accountBackLink"
-            class="pa-back-link"
-          >
+          <a matButton="text" routerLink="/profile" id="accountBackLink" class="pa-back-link">
             <mat-icon aria-hidden="true">arrow_back</mat-icon>
             <span>Back to profile</span>
           </a>
@@ -54,6 +50,11 @@ import { ProfileAccount } from '../../ui/profile-account/profile-account';
         </header>
 
         <app-profile-account
+          [preferences]="preferences.preferences()"
+          [preferencesOnline]="preferences.online()"
+          [preferencesError]="!!preferences.error()"
+          (preferencesChange)="preferences.update($event)"
+          (preferencesRetry)="preferences.reload()"
           [authEmail]="store.authEmail()"
           [themePreference]="store.themePreference()"
           [canInstall]="store.canInstall()"
@@ -73,6 +74,7 @@ import { ProfileAccount } from '../../ui/profile-account/profile-account';
   `,
 })
 export class ProfileAccountPage {
+  readonly preferences = inject(PreferencesStore);
   readonly store = inject(ProfileStore);
   private readonly dialog = inject(MatDialog);
 

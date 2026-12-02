@@ -191,6 +191,10 @@ export class PreferencesStore {
       .subscribe();
   }
 
+  reload(): void {
+    this.resource.reload();
+  }
+
   update(patch: PreferencesPatch): boolean {
     const owner = this.owner();
     if (!owner || !this.saved() || !this.online()) return false;

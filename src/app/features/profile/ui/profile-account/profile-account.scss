@@ -154,3 +154,30 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+.pa-group-title {
+  margin: 0;
+  font: var(--mat-sys-title-medium);
+  color: var(--mat-sys-on-surface);
+}
+
+.pa-select {
+  width: min(100%, 22rem);
+}
+
+.pa-quiet-hours > summary {
+  cursor: pointer;
+  align-content: center;
+  min-height: var(--touch-min);
+}
+
+.pa-quiet-hours > .pa-sub {
+  margin-block: var(--sp-s);
+}
+
+.pa-time-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--sp-s);
+  max-width: 22rem;
+}
