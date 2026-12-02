@@ -49,10 +49,12 @@ it('batches optimistic changes and restores the saved preferences after a failed
   const store = TestBed.inject(PreferencesStore);
   const http = TestBed.inject(HttpTestingController);
   TestBed.tick();
-  http.expectOne({ method: 'GET', url }).flush(defaults);
+  const { roomLanguages, ...response } = defaults;
+  http.expectOne({ method: 'GET', url }).flush(response);
   await Promise.resolve();
   TestBed.tick();
 
+  expect(store.preferences()?.roomLanguages).toEqual(roomLanguages);
   expect(store.update({ notifications: { newFollower: false } })).toBe(true);
   expect(store.update({ notifications: { hostWentLive: false } })).toBe(true);
   expect(store.preferences()?.notifications.newFollower).toBe(false);

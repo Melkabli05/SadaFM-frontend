@@ -57,6 +57,14 @@ export type PreferencesPatch = Partial<Omit<UserPreferences, 'notifications' | '
   readonly privacy?: Partial<UserPreferences['privacy']>;
 };
 
+type PreferencesResponse = Omit<UserPreferences, 'roomLanguages'> & {
+  readonly roomLanguages?: readonly string[] | null;
+};
+
+function normalizePreferences(response: PreferencesResponse): UserPreferences {
+  return { ...response, roomLanguages: response.roomLanguages ?? [] };
+}
+
 function mergePatch(first: PreferencesPatch, second: PreferencesPatch): PreferencesPatch {
   return {
     ...first,
@@ -81,8 +89,9 @@ export class PreferencesStore {
   private readonly owner = computed(() =>
     this.browser && this.identity.isAuthenticated() ? this.identity.me()?.id : undefined,
   );
-  private readonly resource = httpResource<UserPreferences>(() =>
-    this.owner() ? { url: this.url, cache: 'no-cache', transferCache: false } : undefined,
+  private readonly resource = httpResource<UserPreferences>(
+    () => (this.owner() ? { url: this.url, cache: 'no-cache', transferCache: false } : undefined),
+    { parse: (response: unknown) => normalizePreferences(response as PreferencesResponse) },
   );
   private readonly saved = linkedSignal({
     source: () => ({
@@ -167,9 +176,10 @@ export class PreferencesStore {
           if (Object.keys(patch).length === 0) return EMPTY;
           this.queued.set({});
           this.inFlight.set(patch);
-          return this.http.patch<UserPreferences>(this.url, patch).pipe(
-            tap((saved) => {
+          return this.http.patch<PreferencesResponse>(this.url, patch).pipe(
+            tap((response) => {
               if (owner !== this.owner()) return;
+              const saved = normalizePreferences(response);
               this.saved.set(saved);
               this.resource.set(saved);
               this.inFlight.set({});
