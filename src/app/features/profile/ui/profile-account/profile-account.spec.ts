@@ -11,37 +11,6 @@ describe('ProfileAccount', () => {
     }).compileComponents();
   });
 
-  it('emits a partial notification change and disables synced controls offline', () => {
-    const fixture = TestBed.createComponent(ProfileAccount);
-    fixture.componentRef.setInput('preferences', {
-      theme: 'SYSTEM',
-      uiLanguage: 'en',
-      roomLanguages: ['fr'],
-      notifications: {
-        hostWentLive: true,
-        roomDirectInvite: true,
-        commentMentions: true,
-        newFollower: true,
-      },
-      privacy: { allowRoomInvites: 'EVERYONE', showOnlineStatus: true },
-    });
-    const changes = vi.fn();
-    fixture.componentInstance.preferencesChange.subscribe(changes);
-    fixture.detectChanges();
-
-    const host = fixture.nativeElement as HTMLElement;
-    const toggle = host.querySelector<HTMLButtonElement>(
-      '[role="switch"][aria-labelledby="newFollower-label"]',
-    )!;
-    toggle.click();
-    expect(changes).toHaveBeenCalledWith({ notifications: { newFollower: false } });
-
-    fixture.componentRef.setInput('preferencesOnline', false);
-    fixture.detectChanges();
-    expect(toggle.disabled).toBe(true);
-    expect(host.textContent).toContain('Reconnect to change account preferences.');
-  });
-
   it('shows private email without repeating public profile identity, hides App section when not installable, and renders quiet Delete account action', () => {
     const fixture = TestBed.createComponent(ProfileAccount);
     fixture.componentRef.setInput('authEmail', 'jilali@example.com');

@@ -83,6 +83,9 @@ describe('ProfilePage (routed profile, per-section editing & redirects)', () => 
     await vi.waitFor(() => expect(router.url).toBe('/profile/account'));
     harness.detectChanges();
     expect(harness.routeNativeElement?.querySelector('app-profile-header')).toBeNull();
+    expect(
+      harness.routeNativeElement?.querySelector('app-profile-preferences #preferences-h'),
+    ).toBeTruthy();
   });
 
   it('edits About, Identity, Languages, and Location independently with partial PATCH payloads, Saved status, and error retention', async () => {

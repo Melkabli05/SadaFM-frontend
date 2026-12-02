@@ -7,10 +7,11 @@ import { PreferencesStore } from '../../../../core/preferences/preferences.store
 import { ProfileStore } from '../../store/profile.store';
 import { DeleteAccountDialog } from '../../ui/delete-account-dialog/delete-account-dialog';
 import { ProfileAccount } from '../../ui/profile-account/profile-account';
+import { ProfilePreferences } from '../../ui/profile-preferences/profile-preferences';
 
 @Component({
   selector: 'app-profile-account-page',
-  imports: [MatButtonModule, MatIconModule, RouterLink, ProfileAccount],
+  imports: [MatButtonModule, MatIconModule, RouterLink, ProfileAccount, ProfilePreferences],
   styles: `
     :host {
       display: block;
@@ -50,11 +51,6 @@ import { ProfileAccount } from '../../ui/profile-account/profile-account';
         </header>
 
         <app-profile-account
-          [preferences]="preferences.preferences()"
-          [preferencesOnline]="preferences.online()"
-          [preferencesError]="!!preferences.error()"
-          (preferencesChange)="preferences.update($event)"
-          (preferencesRetry)="preferences.reload()"
           [authEmail]="store.authEmail()"
           [themePreference]="store.themePreference()"
           [canInstall]="store.canInstall()"
@@ -68,7 +64,15 @@ import { ProfileAccount } from '../../ui/profile-account/profile-account';
           (installClicked)="store.promptInstall()"
           (signOutClicked)="store.signOut()"
           (deleteClicked)="openDeleteDialog()"
-        />
+        >
+          <app-profile-preferences
+            [preferences]="preferences.preferences()"
+            [preferencesOnline]="preferences.online()"
+            [preferencesError]="!!preferences.error()"
+            (preferencesChange)="preferences.update($event)"
+            (preferencesRetry)="preferences.reload()"
+          />
+        </app-profile-account>
       </div>
     </div>
   `,
