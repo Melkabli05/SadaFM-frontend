@@ -1,0 +1,210 @@
+@let isDrawer = variant() === 'drawer';
+
+<ng-template #inboxBody>
+  <header class="notifications-panel-head">
+    <div class="notifications-title-row">
+      <h1 [id]="headingId()">Notifications</h1>
+      <div class="notifications-head-actions">
+        @if (canClearActiveTab() && !store.loading()) {
+          <button
+            matButton="text"
+            type="button"
+            id="notificationsClearTabBtn"
+            class="notifications-clear-all-btn"
+            [attr.aria-label]="clearTabAriaLabel()"
+            [disabled]="store.clearing() || store.loading()"
+            (click)="onClearTab()"
+          >
+            <mat-icon aria-hidden="true">clear_all</mat-icon>
+            <span>{{ clearTabLabel() }}</span>
+          </button>
+        }
+        <button
+          matIconButton
+          type="button"
+          class="notifications-refresh-btn"
+          aria-label="Refresh notifications"
+          matTooltip="Refresh"
+          [disabled]="store.loading() || store.refreshing()"
+          (click)="onRefresh()"
+        >
+          <mat-icon [class.is-spinning]="store.refreshing()" aria-hidden="true">refresh</mat-icon>
+        </button>
+        @if (isDrawer) {
+          <button
+            matIconButton
+            type="button"
+            class="notifications-drawer-close-btn"
+            aria-label="Close notifications"
+            matTooltip="Close"
+            (click)="closeRequested.emit()"
+          >
+            <mat-icon aria-hidden="true">close</mat-icon>
+          </button>
+        }
+      </div>
+    </div>
+
+    <p class="sub notifications-sub">{{ subtitleText() }}</p>
+
+    <div class="sr-only" aria-live="polite" aria-atomic="true">{{ liveAnnouncement() }}</div>
+  </header>
+
+  <div class="notifications-filter-bar" role="tablist" aria-label="Filter notifications">
+    @for (tab of filterTabs(); track tab.id) {
+      @let selected = store.filter() === tab.id;
+      <button
+        type="button"
+        role="tab"
+        class="notifications-filter-tab"
+        [class.active]="selected"
+        [attr.aria-selected]="selected"
+        (click)="setFilter(tab.id)"
+      >
+        <span>{{ tab.label }}</span>
+        @if (tab.count > 0 && tab.id !== 'all') {
+          <span class="notifications-filter-count">{{ tab.count > 99 ? '99+' : tab.count }}</span>
+        }
+      </button>
+    }
+  </div>
+
+  <div class="notifications-scroll-region">
+    @let capability = store.pushCapability();
+    @if (store.showInboxPushBanner()) {
+      <div class="notifications-push-banner" role="region" aria-label="Push alerts">
+        <mat-icon class="notifications-push-icon" aria-hidden="true">
+          {{ capability === 'ios-browser-tab' ? 'ios_share' : 'notifications_active' }}
+        </mat-icon>
+        <div class="notifications-push-copy">
+          @if (capability === 'ios-browser-tab') {
+            <p class="notifications-push-title">Add SadaFM to Home Screen</p>
+            <p class="notifications-push-sub">
+              Tap Share, then Add to Home Screen for iOS alerts.
+            </p>
+          } @else {
+            <p class="notifications-push-title">Get live room alerts</p>
+            <p class="notifications-push-sub">
+              Know when hosts you follow go live or invite you.
+            </p>
+          }
+        </div>
+        <div class="notifications-push-actions">
+          @if (capability === 'promptable') {
+            <button
+              matButton="tonal"
+              type="button"
+              class="notifications-push-cta"
+              [disabled]="store.pushSubscribing()"
+              (click)="onEnablePush()"
+            >
+              {{ store.pushSubscribing() ? 'Enabling…' : 'Turn on' }}
+            </button>
+          }
+          <button
+            matIconButton
+            type="button"
+            class="notifications-push-close"
+            aria-label="Dismiss notification prompt"
+            (click)="store.dismissPushSoftAsk()"
+          >
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+      </div>
+    }
+
+    @let items = store.items();
+    @let err = store.error();
+
+    @if (store.loading()) {
+      <div class="notifications-loading-list" role="status" aria-busy="true">
+        <span class="sr-only">Loading notifications…</span>
+        @for (slot of [0, 1, 2, 3]; track slot) {
+          <div class="notifications-skeleton-row" aria-hidden="true">
+            <app-skeleton-loader variant="circle" width="44px" height="44px" />
+            <div class="notifications-skeleton-text">
+              <app-skeleton-loader variant="text" width="130px" height="12px" />
+              <app-skeleton-loader variant="text" width="210px" height="15px" />
+              <app-skeleton-loader variant="text" width="260px" height="13px" />
+            </div>
+          </div>
+        }
+      </div>
+    } @else if (err && items.length === 0) {
+      <div class="notifications-state-hint" role="alert">
+        <mat-icon class="notifications-empty-icon" aria-hidden="true">cloud_off</mat-icon>
+        <p>{{ err }}</p>
+        <button matButton="outlined" type="button" (click)="store.refresh()">
+          <mat-icon aria-hidden="true">refresh</mat-icon>
+          Retry
+        </button>
+      </div>
+    } @else {
+      @let activeGroups = groups();
+      @if (activeGroups.length > 0) {
+        <div class="notifications-groups">
+          @for (group of activeGroups; track group.key) {
+            <section class="notifications-group" [attr.aria-label]="group.label">
+              @if (showGroupLabels()) {
+                <h2 class="notifications-group-label">{{ group.label }}</h2>
+              }
+              <div class="notifications-list" role="list">
+                @for (item of group.items; track item.id; let first = $first) {
+                  @if (!first) {
+                    <mat-divider class="notifications-divider" />
+                  }
+                  <app-notification-row
+                    [item]="item"
+                    [roomStatus]="store.roomStatusFor(item)"
+                    [nowMs]="nowMs()"
+                    [isNew]="freshArrivalIds().has(item.id)"
+                    (open)="onOpenNotification($event)"
+                    (openProfile)="onOpenActorProfile($event)"
+                    (markRead)="store.markRead($event)"
+                    (remove)="store.deleteNotification($event)"
+                  />
+                }
+              </div>
+            </section>
+          }
+        </div>
+      } @else {
+        <div class="notifications-state-hint">
+          <mat-icon class="notifications-empty-icon" aria-hidden="true">notifications_none</mat-icon>
+          <p>{{ emptyMessage() }}</p>
+          @if (store.filter() !== 'all') {
+            <button matButton="outlined" type="button" (click)="setFilter('all')">
+              Show all notifications
+            </button>
+          }
+        </div>
+      }
+
+      @if (store.hasMore() && store.filter() === 'all') {
+        <div class="notifications-load-more">
+          <button
+            matButton="outlined"
+            type="button"
+            [disabled]="store.loadingMore()"
+            (click)="store.loadMore()"
+          >
+            {{ store.loadingMore() ? 'Loading…' : 'Load more' }}
+          </button>
+        </div>
+      }
+    }
+  </div>
+</ng-template>
+
+@if (isDrawer) {
+  <section class="notifications-drawer-panel" [attr.aria-labelledby]="headingId()">
+    <ng-container *ngTemplateOutlet="inboxBody" />
+  </section>
+} @else {
+  <div class="view view-notifications">
+    <mat-card class="notifications-panel-card" appearance="outlined" [attr.aria-labelledby]="headingId()">
+      <ng-container *ngTemplateOutlet="inboxBody" />
+    </mat-card>
+  </div>
+}

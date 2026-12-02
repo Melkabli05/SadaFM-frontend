@@ -1,14 +1,20 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { Sidebar } from './sidebar';
 
+@Component({ selector: 'app-sidebar-test-stub', template: '' })
+class SidebarTestStub {}
+
 describe('Sidebar', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [Sidebar],
-      providers: [provideZonelessChangeDetection(), provideRouter([])],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([{ path: 'people', component: SidebarTestStub }]),
+      ],
     }).compileComponents();
   });
 
@@ -119,5 +125,35 @@ describe('Sidebar', () => {
     expect(btn).toBeTruthy();
     btn?.click();
     expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('should emit toggleNotifications when clicking Alerts and closeNotifications on other nav items', async () => {
+    const fixture = TestBed.createComponent(Sidebar);
+    fixture.componentRef.setInput('collapsed', false);
+    fixture.componentRef.setInput('notificationsOpen', false);
+    const toggleSpy = vi.fn();
+    const closeSpy = vi.fn();
+    fixture.componentInstance.toggleNotifications.subscribe(toggleSpy);
+    fixture.componentInstance.closeNotifications.subscribe(closeSpy);
+    fixture.detectChanges();
+
+    const alertsBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+      '[data-view="notifications"]',
+    );
+    expect(alertsBtn).toBeTruthy();
+    expect(alertsBtn?.getAttribute('aria-expanded')).toBe('false');
+    alertsBtn?.click();
+    expect(toggleSpy).toHaveBeenCalledTimes(1);
+
+    fixture.componentRef.setInput('notificationsOpen', true);
+    fixture.detectChanges();
+    expect(alertsBtn?.getAttribute('aria-expanded')).toBe('true');
+    expect(alertsBtn?.classList.contains('active')).toBe(true);
+
+    const peopleLink: HTMLAnchorElement | null =
+      fixture.nativeElement.querySelector('[data-view="people"]');
+    peopleLink?.click();
+    expect(closeSpy).toHaveBeenCalledTimes(1);
+    await fixture.whenStable();
   });
 });

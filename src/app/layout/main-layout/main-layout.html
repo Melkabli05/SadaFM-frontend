@@ -29,41 +29,69 @@
     [activeRoomHostName]="app.activeRoomHostName()"
     [activeRoomHostAvatarUrl]="app.activeRoomHostAvatarUrl()"
     [colorScheme]="app.colorScheme()"
+    [notificationsOpen]="showNotificationsDrawer()"
     (toggleCollapse)="toggleSidebar()"
+    (toggleNotifications)="toggleNotificationsDrawer()"
+    (closeNotifications)="closeNotificationsDrawer()"
     (startRoom)="onOpenStartRoom()"
     (backToRoom)="onBackToRoom()"
     (openHostProfile)="onOpenHostProfile()"
     (toggleTheme)="app.toggleTheme()"
   />
 
-  <main id="main-content" class="main">
-    <app-inroom-banner
-      [visible]="bannerVisible"
-      [roomTitle]="app.activeRoomTitle()"
-      [micOn]="app.activeRoomMicOn()"
-      [canPublish]="app.activeRoomCanPublish()"
-      [mutedByHost]="app.activeRoomMutedByHost()"
-      [audioStatus]="app.activeRoomAudioStatus()"
-      (backToRoom)="onBackToRoom()"
-      (toggleMic)="onToggleActiveMic()"
-      (leaveRoom)="onLeaveActiveRoom()"
-    />
-    @if (!isRoomView) {
-      @if (!app.isOnline()) {
-        <div class="offline-banner" role="status" aria-live="polite">
-          <mat-icon class="icon-18" aria-hidden="true">cloud_off</mat-icon>
-          <span>You're offline — reconnecting when back online.</span>
-        </div>
-      } @else {
-        <app-audio-recovery-banner
-          [inRoom]="inRoom"
-          [audioState]="app.audioSessionState()"
-          (resumeAudio)="onResumeActiveAudio()"
+  <mat-sidenav-container class="app-drawer-container" [hasBackdrop]="true">
+    <mat-sidenav
+      position="start"
+      mode="over"
+      class="notifications-drawer"
+      role="dialog"
+      aria-label="Notifications"
+      [opened]="showNotificationsDrawer()"
+      [autoFocus]="'first-tabbable'"
+      (closedStart)="closeNotificationsDrawer()"
+    >
+      @if (showNotificationsDrawer()) {
+        <app-notification-inbox
+          variant="drawer"
+          headingId="notifications-drawer-h"
+          [active]="showNotificationsDrawer()"
+          (closeRequested)="closeNotificationsDrawer()"
+          (itemActivated)="closeNotificationsDrawer()"
         />
       }
-    }
-    <router-outlet />
-  </main>
+    </mat-sidenav>
+
+    <mat-sidenav-content class="app-drawer-content">
+      <main id="main-content" class="main">
+        <app-inroom-banner
+          [visible]="bannerVisible"
+          [roomTitle]="app.activeRoomTitle()"
+          [micOn]="app.activeRoomMicOn()"
+          [canPublish]="app.activeRoomCanPublish()"
+          [mutedByHost]="app.activeRoomMutedByHost()"
+          [audioStatus]="app.activeRoomAudioStatus()"
+          (backToRoom)="onBackToRoom()"
+          (toggleMic)="onToggleActiveMic()"
+          (leaveRoom)="onLeaveActiveRoom()"
+        />
+        @if (!isRoomView) {
+          @if (!app.isOnline()) {
+            <div class="offline-banner" role="status" aria-live="polite">
+              <mat-icon class="icon-18" aria-hidden="true">cloud_off</mat-icon>
+              <span>You're offline — reconnecting when back online.</span>
+            </div>
+          } @else {
+            <app-audio-recovery-banner
+              [inRoom]="inRoom"
+              [audioState]="app.audioSessionState()"
+              (resumeAudio)="onResumeActiveAudio()"
+            />
+          }
+        }
+        <router-outlet />
+      </main>
+    </mat-sidenav-content>
+  </mat-sidenav-container>
 </div>
 
 @if (!isRoomView) {

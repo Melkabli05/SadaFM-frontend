@@ -865,6 +865,9 @@ export class NotificationsStore {
     if (activeRoomId && item.referenceId === activeRoomId && item.type !== 'NEW_FOLLOWER') {
       return;
     }
+    if (this.notificationsPageActiveState()) {
+      return;
+    }
     const url = this.router.url;
     if (/^\/notifications(\/|$|\?)/.test(url)) {
       return;

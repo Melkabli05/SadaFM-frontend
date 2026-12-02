@@ -4,18 +4,23 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { computed, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { provideRouter } from '@angular/router';
+import { Component } from '@angular/core';
+import { provideRouter, Router } from '@angular/router';
 import { AuthService } from '@auth0/auth0-angular';
-import { from } from 'rxjs';
+import { BehaviorSubject, from } from 'rxjs';
 import { vi } from 'vitest';
 import { LiveRoomStore } from '../../features/room/store/live-room-store';
 import { VoiceRoomDto } from '../../shared/models/voice-room.model';
 import { ToastNotifier } from '../../core/services/toast-notifier';
 import { MainLayout } from './main-layout';
 
+@Component({ selector: 'app-test-stub', template: '' })
+class TestStubPage {}
+
 describe('MainLayout', () => {
+  const phoneBreakpoint$ = new BehaviorSubject({ matches: false, breakpoints: {} });
   const breakpointStub = {
-    observe: () => from([{ matches: false, breakpoints: {} }]),
+    observe: () => phoneBreakpoint$.asObservable(),
   };
   const dialogSpy = {
     getDialogById: vi.fn(() => undefined),
@@ -35,6 +40,7 @@ describe('MainLayout', () => {
 
   beforeEach(async () => {
     room.set(null);
+    phoneBreakpoint$.next({ matches: false, breakpoints: {} });
     dialogSpy.open.mockClear();
     toastSpy.show.mockClear();
     await TestBed.configureTestingModule({
@@ -43,7 +49,10 @@ describe('MainLayout', () => {
         provideZonelessChangeDetection(),
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideRouter([]),
+        provideRouter([
+          { path: 'rooms', component: TestStubPage },
+          { path: 'notifications', component: TestStubPage },
+        ]),
         {
           provide: AuthService,
           useValue: {
@@ -151,5 +160,45 @@ describe('MainLayout', () => {
 
     fixture.componentInstance.onOpenStartRoom();
     await vi.waitFor(() => expect(dialogSpy.open).toHaveBeenCalled());
+  });
+
+  it('opens and closes the Material notifications drawer on desktop/tablet and redirects /notifications to /rooms', async () => {
+    const fixture = TestBed.createComponent(MainLayout);
+    const router = TestBed.inject(Router);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('mat-sidenav-container')).toBeTruthy();
+    expect(fixture.componentInstance.showNotificationsDrawer()).toBe(false);
+    expect(fixture.nativeElement.querySelector('app-notification-inbox')).toBeNull();
+
+    // Clicking sidebar Alerts toggles the Material drawer in place
+    const alertsBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+      'app-sidebar [data-view="notifications"]',
+    );
+    alertsBtn?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.showNotificationsDrawer()).toBe(true);
+    expect(fixture.nativeElement.querySelector('app-notification-inbox')).toBeTruthy();
+    const closeBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+      '.notifications-drawer-close-btn',
+    );
+    expect(closeBtn).toBeTruthy();
+    closeBtn?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.showNotificationsDrawer()).toBe(false);
+
+    // Direct navigation to /notifications on desktop/tablet opens drawer and redirects to /rooms
+    await router.navigateByUrl('/notifications');
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      expect(fixture.componentInstance.showNotificationsDrawer()).toBe(true);
+      expect(router.url).toBe('/rooms');
+    });
+
+    // Switching to phone viewport closes the desktop drawer
+    phoneBreakpoint$.next({ matches: true, breakpoints: {} });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.showNotificationsDrawer()).toBe(false);
   });
 });

@@ -1,7 +1,12 @@
 @let name = profileName();
 @let collapseText = toggleLabel();
 <div class="brand">
-  <a class="brand-link" routerLink="/rooms" aria-label="SadaFM rooms">
+  <a
+    class="brand-link"
+    routerLink="/rooms"
+    aria-label="SadaFM rooms"
+    (click)="closeNotifications.emit()"
+  >
     <img
       class="brand-mark"
       [src]="colorScheme() === 'dark' ? 'brand/SadaFM-mark-dark.svg' : 'brand/SadaFM-mark.svg'"
@@ -32,13 +37,15 @@
     class="nav-pill-item"
     data-view="rooms"
     routerLink="/rooms"
-    routerLinkActive="active"
+    routerLinkActive="route-active"
     #roomsRla="routerLinkActive"
-    [activated]="roomsRla.isActive"
+    [class.active]="!notificationsOpen() && roomsRla.isActive"
+    [activated]="!notificationsOpen() && roomsRla.isActive"
     ariaCurrentWhenActive="page"
     matTooltip="Rooms"
     matTooltipPosition="right"
     [matTooltipDisabled]="!collapsed()"
+    (click)="closeNotifications.emit()"
   >
     <mat-icon matListItemIcon class="icon-20" aria-hidden="true">mic</mat-icon>
     <span matListItemTitle class="tab-label">Rooms</span>
@@ -50,13 +57,15 @@
     class="nav-pill-item"
     data-view="people"
     routerLink="/people"
-    routerLinkActive="active"
+    routerLinkActive="route-active"
     #peopleRla="routerLinkActive"
-    [activated]="peopleRla.isActive"
+    [class.active]="!notificationsOpen() && peopleRla.isActive"
+    [activated]="!notificationsOpen() && peopleRla.isActive"
     ariaCurrentWhenActive="page"
     matTooltip="People"
     matTooltipPosition="right"
     [matTooltipDisabled]="!collapsed()"
+    (click)="closeNotifications.emit()"
   >
     <mat-icon matListItemIcon class="icon-20" aria-hidden="true">group</mat-icon>
     <span matListItemTitle class="tab-label">People</span>
@@ -67,31 +76,34 @@
     class="nav-pill-item"
     data-view="profile"
     routerLink="/profile"
-    routerLinkActive="active"
+    routerLinkActive="route-active"
     [routerLinkActiveOptions]="{ exact: true }"
     #profileRla="routerLinkActive"
-    [activated]="profileRla.isActive"
+    [class.active]="!notificationsOpen() && profileRla.isActive"
+    [activated]="!notificationsOpen() && profileRla.isActive"
     ariaCurrentWhenActive="page"
     matTooltip="Profile"
     matTooltipPosition="right"
     [matTooltipDisabled]="!collapsed()"
+    (click)="closeNotifications.emit()"
   >
     <mat-icon matListItemIcon class="icon-20" aria-hidden="true">person</mat-icon>
     <span matListItemTitle class="tab-label">Profile</span>
   </a>
 
-  <a
+  <button
     mat-list-item
+    type="button"
     class="nav-pill-item"
     data-view="notifications"
-    routerLink="/notifications"
-    routerLinkActive="active"
-    #notificationsRla="routerLinkActive"
-    [activated]="notificationsRla.isActive"
-    ariaCurrentWhenActive="page"
+    [class.active]="notificationsOpen() || activeView() === 'notifications'"
+    [activated]="notificationsOpen() || activeView() === 'notifications'"
+    [attr.aria-expanded]="notificationsOpen()"
+    aria-haspopup="dialog"
     matTooltip="Notifications"
     matTooltipPosition="right"
     [matTooltipDisabled]="!collapsed()"
+    (click)="toggleNotifications.emit()"
   >
     <mat-icon matListItemIcon class="icon-20" aria-hidden="true">notifications</mat-icon>
     <span matListItemTitle class="tab-label">Alerts</span>
@@ -100,7 +112,7 @@
         {{ unreadNotificationsCount() > 99 ? '99+' : unreadNotificationsCount() }}
       </span>
     }
-  </a>
+  </button>
 </mat-nav-list>
 
 <div class="sidebar-spacer"></div>
@@ -159,7 +171,7 @@
       matTooltipPosition="right"
       [matTooltipDisabled]="!collapsed()"
       aria-label="Back to room"
-      (click)="backToRoom.emit()"
+      (click)="closeNotifications.emit(); backToRoom.emit()"
     >
       <mat-icon class="inroom-back-icon" aria-hidden="true">graphic_eq</mat-icon>
       <span class="inroom-back-label">Back to room</span>
@@ -177,7 +189,7 @@
       matTooltipPosition="right"
       [matTooltipDisabled]="!collapsed()"
       aria-label="Start a room"
-      (click)="startRoom.emit()"
+      (click)="closeNotifications.emit(); startRoom.emit()"
     >
       <mat-icon aria-hidden="true">add</mat-icon>
       <span class="golive-cta-label">Start a room</span>
@@ -215,6 +227,7 @@
   [matTooltip]="'Account settings'"
   matTooltipPosition="right"
   [matTooltipDisabled]="!collapsed()"
+  (click)="closeNotifications.emit()"
 >
   <span class="avatar grad" aria-hidden="true">
     @if (avatarUrl(); as url) {

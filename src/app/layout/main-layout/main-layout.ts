@@ -7,14 +7,18 @@ import {
   DestroyRef,
   effect,
   inject,
+  signal,
+  untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
+import { MatSidenavModule } from '@angular/material/sidenav';
 import { Router, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 import { AppStore } from '../../core/store/app.store';
 import { ensureFlagIconsStylesheet } from '../../core/utils/flag-icons-loader';
 import { NotificationsStore } from '../../features/notifications/store/notifications.store';
+import { NotificationInbox } from '../../features/notifications/ui/notification-inbox/notification-inbox';
 import { RoomsStore } from '../../features/rooms/store/rooms.store';
 import type { AppView } from '../models/layout.model';
 import { AudioRecoveryBanner } from '../ui/audio-recovery-banner/audio-recovery-banner';
@@ -27,10 +31,12 @@ import { Sidebar } from '../ui/sidebar/sidebar';
   imports: [
     RouterOutlet,
     MatIconModule,
+    MatSidenavModule,
     Sidebar,
     MobileTabbar,
     InRoomBanner,
     AudioRecoveryBanner,
+    NotificationInbox,
   ],
   templateUrl: './main-layout.html',
   styleUrl: './main-layout.scss',
@@ -47,6 +53,11 @@ export class MainLayout {
   readonly isPhoneViewport = toSignal(
     this.breakpointObserver.observe('(max-width: 767px)').pipe(map((state) => state.matches)),
     { initialValue: false },
+  );
+
+  private readonly notificationsDrawerOpenState = signal(false);
+  readonly showNotificationsDrawer = computed(
+    () => !this.isPhoneViewport() && this.notificationsDrawerOpenState(),
   );
 
   readonly activeView = computed<AppView>(() => {
@@ -70,6 +81,16 @@ export class MainLayout {
       }
     });
     effect(() => {
+      if (this.isPhoneViewport()) {
+        untracked(() => this.notificationsDrawerOpenState.set(false));
+      } else if (this.activeView() === 'notifications' && !this.app.needsOnboarding()) {
+        untracked(() => {
+          this.notificationsDrawerOpenState.set(true);
+          void this.router.navigate(['/rooms'], { replaceUrl: true });
+        });
+      }
+    });
+    effect(() => {
       this.notificationsStore.syncLiveRooms(
         this.roomsStore.rooms(),
         this.roomsStore.hasLoaded(),
@@ -82,6 +103,17 @@ export class MainLayout {
 
   toggleSidebar(): void {
     this.app.toggleSidebar();
+  }
+
+  toggleNotificationsDrawer(): void {
+    if (this.isPhoneViewport()) {
+      return;
+    }
+    this.notificationsDrawerOpenState.update((open) => !open);
+  }
+
+  closeNotificationsDrawer(): void {
+    this.notificationsDrawerOpenState.set(false);
   }
 
   onOpenStartRoom(): void {

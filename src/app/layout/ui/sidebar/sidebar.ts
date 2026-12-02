@@ -44,8 +44,11 @@ export class Sidebar {
   readonly activeRoomHostName = input<string | null>(null);
   readonly activeRoomHostAvatarUrl = input<string | null>(null);
   readonly colorScheme = input<ColorScheme>('light');
+  readonly notificationsOpen = input(false);
 
   readonly toggleCollapse = output<void>();
+  readonly toggleNotifications = output<void>();
+  readonly closeNotifications = output<void>();
   readonly startRoom = output<void>();
   readonly backToRoom = output<void>();
   readonly openHostProfile = output<void>();
