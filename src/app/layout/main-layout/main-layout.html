@@ -35,12 +35,6 @@
   />
 
   <main id="main-content" class="main">
-    @if (!isRoomView && !app.isOnline()) {
-      <div class="offline-banner" role="status" aria-live="polite">
-        <mat-icon class="icon-18" aria-hidden="true">cloud_off</mat-icon>
-        <span>You're offline — reconnecting when back online.</span>
-      </div>
-    }
     <app-inroom-banner
       [visible]="bannerVisible"
       [roomTitle]="app.activeRoomTitle()"
@@ -53,54 +47,17 @@
       (leaveRoom)="onLeaveActiveRoom()"
     />
     @if (!isRoomView) {
-      <app-audio-recovery-banner
-        [inRoom]="inRoom"
-        [audioState]="app.audioSessionState()"
-        [showIosNotice]="app.showIosBackgroundNotice()"
-        [iosNoticeText]="app.iosBackgroundNoticeMessage"
-        (resumeAudio)="onResumeActiveAudio()"
-        (dismissIosNotice)="onDismissIosNotice()"
-      />
-      @if (
-        !inRoom &&
-        app.isOnline() &&
-        notificationsStore.showPushSoftAsk() &&
-        activeView() !== 'notifications'
-      ) {
-        <div class="push-softask-banner" role="region" aria-label="Enable live alerts">
-          <mat-icon class="icon-18" aria-hidden="true">
-            {{
-              notificationsStore.pushCapability() === 'ios-browser-tab'
-                ? 'ios_share'
-                : 'notifications_active'
-            }}
-          </mat-icon>
-          <span class="push-softask-text">
-            @if (notificationsStore.pushCapability() === 'ios-browser-tab') {
-              Add to Home Screen for live host alerts.
-            } @else {
-              Get alerts when hosts you follow go live?
-            }
-          </span>
-          @if (notificationsStore.pushCapability() === 'promptable') {
-            <button
-              matButton="tonal"
-              type="button"
-              [disabled]="notificationsStore.pushSubscribing()"
-              (click)="onEnablePushFromBanner()"
-            >
-              Turn on
-            </button>
-          }
-          <button
-            matIconButton
-            type="button"
-            aria-label="Dismiss"
-            (click)="notificationsStore.dismissPushSoftAsk()"
-          >
-            <mat-icon>close</mat-icon>
-          </button>
+      @if (!app.isOnline()) {
+        <div class="offline-banner" role="status" aria-live="polite">
+          <mat-icon class="icon-18" aria-hidden="true">cloud_off</mat-icon>
+          <span>You're offline — reconnecting when back online.</span>
         </div>
+      } @else {
+        <app-audio-recovery-banner
+          [inRoom]="inRoom"
+          [audioState]="app.audioSessionState()"
+          (resumeAudio)="onResumeActiveAudio()"
+        />
       }
     }
     <router-outlet />

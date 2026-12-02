@@ -10,7 +10,6 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { AppTitleStrategy } from '../../../core/routing/app-title-strategy';
-import { PlatformAudioNoticeService } from '../../../core/services/platform-audio-notice';
 import { PwaService } from '../../../core/services/pwa';
 import { ThemeService } from '../../../core/services/theme';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
@@ -62,7 +61,6 @@ export class RoomFacade {
   private readonly destroyRef = inject(DestroyRef);
   private readonly titleStrategy = inject(AppTitleStrategy);
   private readonly pwa = inject(PwaService);
-  private readonly platformAudioNotice = inject(PlatformAudioNoticeService);
   private readonly theme = inject(ThemeService);
   private readonly documentPip = inject(DocumentPipService);
 
@@ -128,10 +126,6 @@ export class RoomFacade {
   readonly micError: Signal<string | null> = this.roomStore.audio.micError;
   readonly muted: Signal<boolean> = this.roomStore.muted;
   readonly canUseMic: Signal<boolean> = this.roomStore.audio.canPublish;
-  readonly showIosBackgroundNotice: Signal<boolean> = computed(() =>
-    this.platformAudioNotice.shouldShowNotice(Boolean(this.roomId())),
-  );
-  readonly iosBackgroundNoticeMessage = this.platformAudioNotice.message;
   readonly canUseMiniPlayer: boolean = this.documentPip.supported;
   readonly miniPlayerOpen: Signal<boolean> = this.documentPip.isOpen;
   readonly mutedByHost: Signal<boolean> = computed(
@@ -337,10 +331,6 @@ export class RoomFacade {
     void this.router.navigate([path]);
   }
 
-  notify(message: string): void {
-    this.toast.show(message);
-  }
-
   copyRoomLink(): void {
     if (typeof navigator === 'undefined' || !navigator.clipboard || typeof window === 'undefined') {
       this.toast.show('Copy the link from your address bar.');
@@ -403,52 +393,31 @@ export class RoomFacade {
   }
 
   toggleNoiseIsolation(): void {
-    this.roomStore.audio.toggleNoise((mode) => {
-      if (this.destroyRef.destroyed) return;
-      if (mode === 'krisp-active') {
-        this.toast.show('Noise filter on.');
-      } else if (mode === 'krisp-bypassed') {
-        this.toast.show('Noise filter off.');
-      } else {
-        this.toast.show('Using standard noise filter.');
-      }
-    });
+    this.roomStore.audio.toggleNoise();
   }
 
   selectAudioDevice(deviceId: string): void {
     this.roomStore.audio.selectInputDevice(deviceId, (ok) => {
-      if (!this.destroyRef.destroyed) {
-        this.toast.show(ok ? 'Mic switched.' : "Couldn't switch mic.");
+      if (!ok && !this.destroyRef.destroyed) {
+        this.toast.show("Couldn't switch mic.");
       }
     });
   }
 
   selectAudioOutputDevice(deviceId: string): void {
     this.roomStore.audio.selectOutputDevice(deviceId, (ok) => {
-      if (!this.destroyRef.destroyed) {
-        this.toast.show(ok ? 'Speaker switched.' : "Couldn't switch speaker.");
+      if (!ok && !this.destroyRef.destroyed) {
+        this.toast.show("Couldn't switch speaker.");
       }
     });
   }
 
   toggleDeafened(): void {
-    this.roomStore.toggleDeafened((deafened) => {
-      if (!this.destroyRef.destroyed) {
-        this.toast.show(deafened ? 'Room audio muted.' : 'Room audio on.');
-      }
-    });
+    this.roomStore.toggleDeafened();
   }
 
   resumeAudioRecovery(): void {
-    this.roomStore.resumeAudioRecovery((ok) => {
-      if (ok && !this.destroyRef.destroyed) {
-        this.toast.show('Audio is back on.');
-      }
-    });
-  }
-
-  dismissIosBackgroundNotice(): void {
-    this.platformAudioNotice.dismiss();
+    this.roomStore.resumeAudioRecovery();
   }
 
   refreshAudioDevices(): void {
@@ -460,7 +429,7 @@ export class RoomFacade {
     this.reconnectingAudioState.set(true);
     this.roomStore.reconnectAudio((res) => {
       this.reconnectingAudioState.set(false);
-      this.handleFeedback(roomId, res, 'Audio reconnected.');
+      this.handleFeedback(roomId, res);
     });
   }
 
@@ -469,14 +438,13 @@ export class RoomFacade {
   }
 
   updateRoom(roomId: string, payload: UpdateVoiceRoomPayload): void {
-    this.roomStore.updateRoom(payload, (res) => this.handleFeedback(roomId, res, 'Room updated.'));
+    this.roomStore.updateRoom(payload, (res) => this.handleFeedback(roomId, res));
   }
 
   saveRoomSettings(roomId: string, payload: UpdateVoiceRoomPayload): Promise<string | null> {
     return new Promise((resolve) => {
       this.roomStore.updateRoom(payload, (res) => {
         if (res.ok) {
-          this.handleFeedback(roomId, res, 'Room updated.');
           resolve(null);
           return;
         }
@@ -488,7 +456,7 @@ export class RoomFacade {
   endRoom(roomId: string): void {
     this.leavingRoomState.set(true);
     this.roomStore.endRoom((res) => {
-      if (this.handleFeedback(roomId, res, 'Room ended.')) {
+      if (this.handleFeedback(roomId, res)) {
         void this.router.navigate(['/rooms']);
         return;
       }
@@ -529,7 +497,7 @@ export class RoomFacade {
           this.toggleMute(roomId);
         } else {
           this.stageStore.setSpeakerHostMuted(speaker.id, true, (res) =>
-            this.handleFeedback(roomId, res, `Muted ${speaker.name}.`),
+            this.handleFeedback(roomId, res),
           );
         }
         return;
@@ -538,12 +506,12 @@ export class RoomFacade {
           this.toggleMute(roomId);
         } else {
           this.stageStore.setSpeakerHostMuted(speaker.id, false, (res) =>
-            this.handleFeedback(roomId, res, `Unmuted ${speaker.name}.`),
+            this.handleFeedback(roomId, res),
           );
         }
         return;
       case 'mute-chat':
-        this.toggleChatMuteForUser(roomId, speaker.id, speaker.name);
+        this.toggleChatMuteForUser(roomId, speaker.id);
         return;
       case 'leave-stage':
         this.leaveStage(roomId);
@@ -553,7 +521,7 @@ export class RoomFacade {
           (id) => this.voiceRoomApi.demoteSpeaker(id, speaker.id),
           "Couldn't move speaker to audience.",
           undefined,
-          (res) => this.handleFeedback(roomId, res, `${speaker.name} moved to audience.`),
+          (res) => this.handleFeedback(roomId, res),
         );
         return;
       case 'remove':
@@ -561,7 +529,7 @@ export class RoomFacade {
           (id) => this.voiceRoomApi.kickParticipant(id, speaker.id),
           "Couldn't remove them from the room.",
           undefined,
-          (res) => this.handleFeedback(roomId, res, `${speaker.name} removed from the room.`),
+          (res) => this.handleFeedback(roomId, res),
         );
         return;
       case 'transfer-host':
@@ -569,7 +537,7 @@ export class RoomFacade {
           (id) => this.voiceRoomApi.transferHost(id, speaker.id),
           "Couldn't transfer host.",
           undefined,
-          (res) => this.handleFeedback(roomId, res, `Host role transferred to ${speaker.name}.`),
+          (res) => this.handleFeedback(roomId, res),
         );
         return;
       default:
@@ -593,27 +561,23 @@ export class RoomFacade {
         this.approveRequest(roomId, listener.id);
         return;
       case 'invite':
-        this.stageStore.inviteToStage(listener.id, (res) =>
-          this.handleFeedback(roomId, res, `Invited ${listener.name} to stage.`),
-        );
+        this.stageStore.inviteToStage(listener.id, (res) => this.handleFeedback(roomId, res));
         return;
       case 'cancel-invite':
-        this.stageStore.cancelStageInvite(listener.id, (res) =>
-          this.handleFeedback(roomId, res, `Canceled invite for ${listener.name}.`),
-        );
+        this.stageStore.cancelStageInvite(listener.id, (res) => this.handleFeedback(roomId, res));
         return;
       case 'dismiss-hand':
-        this.dismissHandRaise(roomId, listener.id, listener.name);
+        this.dismissHandRaise(roomId, listener.id);
         return;
       case 'mute-chat':
-        this.toggleChatMuteForUser(roomId, listener.id, listener.name);
+        this.toggleChatMuteForUser(roomId, listener.id);
         return;
       case 'transfer-host':
         this.stageStore.runRoomCommand(
           (id) => this.voiceRoomApi.transferHost(id, listener.id),
           "Couldn't transfer host.",
           undefined,
-          (res) => this.handleFeedback(roomId, res, `Host role transferred to ${listener.name}.`),
+          (res) => this.handleFeedback(roomId, res),
         );
         return;
       case 'remove':
@@ -621,7 +585,7 @@ export class RoomFacade {
           (id) => this.voiceRoomApi.kickParticipant(id, listener.id),
           "Couldn't remove them from the room.",
           undefined,
-          (res) => this.handleFeedback(roomId, res, `${listener.name} removed from room.`),
+          (res) => this.handleFeedback(roomId, res),
         );
         return;
       default:
@@ -630,60 +594,35 @@ export class RoomFacade {
   }
 
   toggleMute(roomId: string): void {
-    this.roomStore.toggleSelfMic((res) => {
-      if (res.ok && !this.muted()) {
-        this.handleFeedback(roomId, res, 'Mic on.');
-      } else {
-        this.handleFeedback(roomId, res);
-      }
-    });
+    this.roomStore.toggleSelfMic((res) => this.handleFeedback(roomId, res));
   }
 
   toggleHand(roomId: string): void {
-    const wasRaised = this.handRaised();
-    this.stageStore.toggleHandRaised((res) =>
-      this.handleFeedback(roomId, res, wasRaised ? 'Hand lowered.' : 'Hand raised.'),
-    );
+    this.stageStore.toggleHandRaised((res) => this.handleFeedback(roomId, res));
   }
 
   claimStageSeat(roomId: string): void {
-    this.stageStore.claimStageSeat((res) => this.handleFeedback(roomId, res, 'Joined the stage.'));
+    this.stageStore.claimStageSeat((res) => this.handleFeedback(roomId, res));
   }
 
   leaveStage(roomId: string): void {
-    this.stageStore.leaveStage((res) => this.handleFeedback(roomId, res, 'Returned to audience.'));
+    this.stageStore.leaveStage((res) => this.handleFeedback(roomId, res));
   }
 
   approveRequest(roomId: string, targetId: string): void {
-    const name = this.stageStore.resolveDisplayName(targetId, 'Listener');
-    this.stageStore.promoteToStage(targetId, (res) =>
-      this.handleFeedback(roomId, res, `Accepted ${name} onto stage.`),
-    );
+    this.stageStore.promoteToStage(targetId, (res) => this.handleFeedback(roomId, res));
   }
 
   cancelStageInvite(roomId: string, targetId: string): void {
-    const name = this.stageStore.resolveDisplayName(targetId, 'Listener');
-    this.stageStore.cancelStageInvite(targetId, (res) =>
-      this.handleFeedback(roomId, res, `Canceled invite for ${name}.`),
-    );
+    this.stageStore.cancelStageInvite(targetId, (res) => this.handleFeedback(roomId, res));
   }
 
-  dismissHandRaise(roomId: string, targetId: string, name?: string): void {
-    const label = name ?? this.stageStore.resolveDisplayName(targetId, 'Listener');
-    this.stageStore.dismissHandRaise(targetId, (res) =>
-      this.handleFeedback(roomId, res, `Declined ${label}'s hand.`),
-    );
+  dismissHandRaise(roomId: string, targetId: string): void {
+    this.stageStore.dismissHandRaise(targetId, (res) => this.handleFeedback(roomId, res));
   }
 
-  toggleChatMuteForUser(roomId: string, targetUserId: string, displayName: string): void {
-    const wasMuted = this.chatStore.chatMutedUsers().has(targetUserId);
-    this.chatStore.muteChatUser(targetUserId, (res) =>
-      this.handleFeedback(
-        roomId,
-        res,
-        wasMuted ? `Unmuted ${displayName} in chat.` : `Muted ${displayName} in chat.`,
-      ),
-    );
+  toggleChatMuteForUser(roomId: string, targetUserId: string): void {
+    this.chatStore.muteChatUser(targetUserId, (res) => this.handleFeedback(roomId, res));
   }
 
   sendStageReaction(roomId: string, reaction: BackendReaction): void {
@@ -700,26 +639,15 @@ export class RoomFacade {
   }
 
   updateChatTopic(roomId: string, text: string): void {
-    this.chatStore.setChatTopic(text, (res) =>
-      this.handleFeedback(roomId, res, 'Chat topic updated.'),
-    );
+    this.chatStore.setChatTopic(text, (res) => this.handleFeedback(roomId, res));
   }
 
   retryChat(onDone?: (ok: boolean) => void): void {
-    this.chatStore.reloadMessages((ok) => {
-      if (ok && !this.destroyRef.destroyed) {
-        this.toast.show('Chat loaded.');
-      }
-      onDone?.(ok);
-    });
+    this.chatStore.reloadMessages(onDone);
   }
 
   refreshChat(): void {
-    this.chatStore.reloadMessages((ok) => {
-      if (ok && !this.destroyRef.destroyed) {
-        this.toast.show('Chat updated.');
-      }
-    });
+    this.chatStore.reloadMessages();
   }
 
   clearReplyTarget(): void {
@@ -778,9 +706,7 @@ export class RoomFacade {
         if (this.chatStore.pinnedCommentId() === message.id) {
           this.unpinMessage(roomId);
         } else if (!message.gifUrl) {
-          this.chatStore.pinMessage(message.id, (res) =>
-            this.handleFeedback(roomId, res, 'Pinned comment.'),
-          );
+          this.chatStore.pinMessage(message.id, (res) => this.handleFeedback(roomId, res));
         }
         return;
       case 'copy': {
@@ -798,13 +724,11 @@ export class RoomFacade {
       }
       case 'mute':
         if (message.authorId) {
-          this.toggleChatMuteForUser(roomId, message.authorId, message.author);
+          this.toggleChatMuteForUser(roomId, message.authorId);
         }
         return;
       case 'delete':
-        this.chatStore.deleteMessage(message.id, (res) =>
-          this.handleFeedback(roomId, res, 'Deleted.'),
-        );
+        this.chatStore.deleteMessage(message.id, (res) => this.handleFeedback(roomId, res));
         return;
       default:
         return;
@@ -812,7 +736,7 @@ export class RoomFacade {
   }
 
   unpinMessage(roomId: string): void {
-    this.chatStore.pinMessage(null, (res) => this.handleFeedback(roomId, res, 'Unpinned.'));
+    this.chatStore.pinMessage(null, (res) => this.handleFeedback(roomId, res));
   }
 
   searchGifs(query: string): void {
@@ -846,10 +770,10 @@ export class RoomFacade {
       if (!res.ok && res.code === 'SUCCESSOR_NOT_IN_ROOM') {
         this.leavingRoomState.set(false);
         this.chooseSuccessorOpenState.set(true);
-        this.notify("They aren't in the room anymore. Pick someone else.");
+        this.toast.show("They aren't in the room anymore. Pick someone else.");
         return;
       }
-      this.handleFeedback(roomId, res, 'Left the room.');
+      this.handleFeedback(roomId, res);
       if (!this.destroyRef.destroyed && this.roomStore.roomId() !== roomId) {
         void this.router.navigate(['/rooms']);
         return;
@@ -858,30 +782,25 @@ export class RoomFacade {
     }, successorUserId);
   }
 
-  private handleFeedback(roomId: string, res: ActionFeedback, successMessage?: string): boolean {
+  private handleFeedback(roomId: string, res: ActionFeedback): boolean {
     if (this.destroyRef.destroyed) return false;
     const active = this.roomStore.roomId();
     if (active !== null && active !== roomId) return false;
-    if (res.ok) {
-      if (successMessage) {
-        //this.toast.show(successMessage);
-      }
-      return true;
-    }
+    if (res.ok) return true;
     this.toast.show(res.message ?? "That didn't work. Try again.");
     return false;
   }
 
   acceptStageInvite(roomId: string, onDone?: (res: ActionFeedback) => void): void {
     this.stageStore.acceptStageInvite((res) => {
-      this.handleFeedback(roomId, res, 'Joined stage muted.');
+      this.handleFeedback(roomId, res);
       onDone?.(res);
     });
   }
 
   declineStageInvite(roomId: string, onDone?: (res: ActionFeedback) => void): void {
     this.stageStore.declineStageInvite((res) => {
-      this.handleFeedback(roomId, res, 'Stage invite declined.');
+      this.handleFeedback(roomId, res);
       onDone?.(res);
     });
   }

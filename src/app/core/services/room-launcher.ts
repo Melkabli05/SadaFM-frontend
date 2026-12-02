@@ -65,7 +65,6 @@ export class RoomLauncher {
     }
 
     if (this.identity.needsOnboarding()) {
-      this.toast.show('Set up your profile first to start a room.');
       void this.router.navigate(['/profile']);
       return;
     }
@@ -158,12 +157,8 @@ export class RoomLauncher {
       } satisfies SavedRoomPrefs);
       const reusedExisting = session.room.title !== config.title;
       const navigated = await this.router.navigate(['/room', session.room.id]);
-      if (navigated && !destroyRef?.destroyed) {
-        this.toast.show(
-          reusedExisting
-            ? 'You already have a room open — taking you there.'
-            : 'Room open.',
-        );
+      if (navigated && reusedExisting && !destroyRef?.destroyed) {
+        this.toast.show('You already have a room open — taking you there.');
       }
       return null;
     } catch (err: unknown) {

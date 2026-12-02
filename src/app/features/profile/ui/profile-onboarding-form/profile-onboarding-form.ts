@@ -77,6 +77,7 @@ export class ProfileOnboardingForm {
   readonly avatarError = output<string>();
   readonly usernameChanged = output<string>();
   readonly serverErrorCleared = output<'username' | 'avatar' | 'languages'>();
+  readonly signOut = output<void>();
 
   readonly displayNameMax = PROFILE_DISPLAY_NAME_MAX;
   readonly bioMax = PROFILE_BIO_MAX;

@@ -80,15 +80,14 @@
             <mat-icon class="icon-18" aria-hidden="true">cloud_off</mat-icon>
             <span>You're offline — reconnecting when back online.</span>
           </div>
+        } @else {
+          <app-audio-recovery-banner
+            [inRoom]="true"
+            [showReconnecting]="false"
+            [audioState]="facade.audioSessionState()"
+            (resumeAudio)="facade.resumeAudioRecovery()"
+          />
         }
-        <app-audio-recovery-banner
-          [inRoom]="true"
-          [audioState]="facade.audioSessionState()"
-          [showIosNotice]="facade.showIosBackgroundNotice()"
-          [iosNoticeText]="facade.iosBackgroundNoticeMessage"
-          (resumeAudio)="facade.resumeAudioRecovery()"
-          (dismissIosNotice)="facade.dismissIosBackgroundNotice()"
-        />
       </div>
 
       <div class="room-top-col">
@@ -158,7 +157,6 @@
           (refreshChat)="facade.refreshChat()"
           (replyCleared)="facade.clearReplyTarget()"
           (sendMessage)="onSendMessage($event)"
-          (emptySendAttempt)="facade.notify('Write something first.')"
           (toggleReaction)="facade.toggleMessageReaction(id(), $event.messageId, $event.reaction)"
           (commentAction)="facade.commentAction(id(), $event)"
           (openProfile)="onOpenCommentProfile($event)"

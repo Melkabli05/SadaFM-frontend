@@ -13,6 +13,14 @@
   gap: var(--sp-l);
 }
 
+.pof-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-m);
+  flex-wrap: wrap;
+}
+
 .pof-title,
 .pof-section-title,
 .pof-error {
@@ -23,6 +31,7 @@
   color: var(--mat-sys-on-surface);
   font-size: var(--mat-sys-title-large-size);
   font-weight: var(--mat-sys-title-large-weight);
+  margin-block-end: var(--sp-xxs);
 }
 
 .pof-form,

@@ -324,13 +324,6 @@ export class ProfileStore {
       next: () => {
         this.setConnectionFollowOverride(account.id, nextFollow);
         this.identity.refreshSocialStats();
-        if (!this.destroyRef.destroyed) {
-          this.toast?.show(
-            nextFollow
-              ? `Following ${account.displayName}.`
-              : `Unfollowed ${account.displayName}.`,
-          );
-        }
       },
       error: (err: unknown) => {
         if (!this.destroyRef.destroyed) {
@@ -531,8 +524,8 @@ export class ProfileStore {
       if (this.destroyRef.destroyed) return;
       onResult?.(res);
       if (res.ok) {
-        this.toast?.show(wasOnboarding ? 'Profile created.' : 'Profile saved.');
         if (wasOnboarding) {
+          this.toast?.show('Profile created.');
           void this.router?.navigate(['/rooms']);
         }
       } else {
@@ -554,19 +547,11 @@ export class ProfileStore {
   }
 
   promptInstall(): void {
-    this.pwa.promptInstall((outcome) => {
-      if (outcome === 'accepted' && !this.destroyRef.destroyed) {
-        this.toast?.show('SadaFM installed.');
-      }
-    });
+    this.pwa.promptInstall();
   }
 
   setKeepScreenOn(enabled: boolean): void {
     void this.wakeLock.setKeepScreenOn(enabled);
-  }
-
-  notify(message: string): void {
-    this.toast?.show(message);
   }
 
   signOut(): void {

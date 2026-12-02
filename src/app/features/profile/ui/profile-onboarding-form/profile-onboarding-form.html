@@ -1,5 +1,14 @@
 <section class="pof-card" aria-labelledby="onboardingFormTitle">
-  <h3 class="pof-title" id="onboardingFormTitle">Create your profile</h3>
+  <header class="pof-header" id="profileOnboardingBanner">
+    <div>
+      <h2 class="pof-title" id="onboardingFormTitle">Finish setting up your profile</h2>
+      <p class="pof-hint">Add your name and languages to join rooms.</p>
+    </div>
+    <button matButton="outlined" type="button" (click)="signOut.emit()">
+      <mat-icon aria-hidden="true">logout</mat-icon>
+      Sign out
+    </button>
+  </header>
 
   <form class="pof-form" id="profileOnboardingForm" (submit)="onSubmit($event)">
     <div class="pof-avatar-row">
@@ -28,7 +37,7 @@
       </button>
       <div class="pof-avatar-meta">
         <span class="pof-label">Photo</span>
-        <span class="pof-hint">Optional · JPEG or PNG, max 5 MB</span>
+        <span class="pof-hint">JPEG or PNG, up to 5 MB</span>
         @if (pendingPreviewUrl()) {
           <button matButton="text" type="button" [disabled]="saving()" (click)="clearPendingAvatar()">
             Remove photo
@@ -81,7 +90,7 @@
           } @else if (usernameAvailability() === 'available') {
             Available.
           } @else {
-            Optional · auto-generated if blank
+            Auto-generated if left blank
           }
         </mat-hint>
       </mat-form-field>
@@ -89,7 +98,9 @@
 
     <div class="pof-section">
       <h4 class="pof-section-title">Languages</h4>
-      <p class="pof-hint">At least 1 native language required.</p>
+      @if (!hasPrimaryNative()) {
+        <p class="pof-hint">Pick at least 1 native language.</p>
+      }
       @if (serverErrors().languages; as langErr) {
         <p class="pof-error" role="alert">{{ langErr }}</p>
       }

@@ -9,7 +9,6 @@ import {
   inject,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { Router, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
@@ -27,7 +26,6 @@ import { Sidebar } from '../ui/sidebar/sidebar';
   selector: 'app-main-layout',
   imports: [
     RouterOutlet,
-    MatButtonModule,
     MatIconModule,
     Sidebar,
     MobileTabbar,
@@ -101,13 +99,5 @@ export class MainLayout {
 
   onResumeActiveAudio(): void {
     this.app.resumeActiveRoomAudio();
-  }
-
-  onDismissIosNotice(): void {
-    this.app.dismissIosBackgroundNotice();
-  }
-
-  onEnablePushFromBanner(): void {
-    this.notificationsStore.enablePushWithFeedback();
   }
 }

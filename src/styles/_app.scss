@@ -816,25 +816,6 @@ a[matIconButton] mat-icon {
   }
 }
 
-.push-softask-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-s) var(--sp-m);
-  padding: var(--sp-s) var(--sp-m);
-  margin: var(--sp-s) 0 var(--sp-m);
-  border-radius: var(--r-l);
-  background: var(--mat-sys-surface-container-low);
-  border: 1px solid var(--outline);
-  font-size: 0.875rem;
-  color: var(--on-surface);
-}
-
-.push-softask-text {
-  flex: 1 1 12rem;
-  min-width: 0;
-}
-
 .mobile-tab-pill mat-icon {
   @include mat.icon-overrides(
     (

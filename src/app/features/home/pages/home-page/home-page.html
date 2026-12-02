@@ -60,9 +60,7 @@
       <mat-icon class="icon-18" aria-hidden="true">cloud_off</mat-icon>
       <span>You're offline. Connect to join live rooms.</span>
     </div>
-  }
-
-  @if (sessionExpiry.sessionExpired()) {
+  } @else if (sessionExpiry.sessionExpired()) {
     <div class="offline-banner home-offline-banner" role="alert">
       <mat-icon class="icon-18" aria-hidden="true">lock_clock</mat-icon>
       <span>You were signed out. Sign in again.</span>

@@ -28,20 +28,4 @@
       }
     </div>
   }
-
-  @if (showIosNotice()) {
-    <div class="audio-platform-notice" role="status" aria-live="polite">
-      <mat-icon class="audio-recovery-icon" aria-hidden="true">info</mat-icon>
-      <span class="audio-recovery-text">{{ iosNoticeText() }}</span>
-      <button
-        matIconButton
-        type="button"
-        class="audio-notice-dismiss"
-        aria-label="Dismiss notice"
-        (click)="dismissIosNotice.emit()"
-      >
-        <mat-icon aria-hidden="true">close</mat-icon>
-      </button>
-    </div>
-  }
 }

@@ -158,7 +158,7 @@ describe('RoomLauncher', () => {
     expect(connect).toHaveBeenCalledWith(expect.objectContaining({ mediaToken: 'join-token' }));
     expect(roomStore.resumeRoomId()).toBe(joinedRoom.id);
     expect(router.url).toBe('/room/room-abc-123');
-    expect(toastSpy.show).toHaveBeenCalledWith('Room open.');
+    expect(toastSpy.show).not.toHaveBeenCalled();
   });
 
   it('prefills defaults from user profile and notifies when backend returns an already-open room', async () => {

@@ -73,11 +73,6 @@ export class PeopleFacade {
         if (followed) {
           this.pushNotifications?.recordHighIntent();
         }
-        if (!this.destroyRef.destroyed) {
-          this.toast?.show(
-            followed ? `Following ${person.displayName}.` : `Unfollowed ${person.displayName}.`,
-          );
-        }
       },
       error: (err: unknown) => {
         this.store.setPending(person.id, false);

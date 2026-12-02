@@ -3,7 +3,6 @@ import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import type { ColorScheme, ThemePreference } from '../models/theme.model';
 import { IdentityStore } from '../auth/identity';
-import { PlatformAudioNoticeService } from '../services/platform-audio-notice';
 import { PwaService } from '../services/pwa';
 import { RoomLauncher } from '../services/room-launcher';
 import { ThemeService } from '../services/theme';
@@ -33,7 +32,6 @@ export class AppStore {
   private readonly theme = inject(ThemeService);
   private readonly pwa = inject(PwaService);
   private readonly roomLauncher = inject(RoomLauncher);
-  private readonly platformAudioNotice = inject(PlatformAudioNoticeService);
   private readonly dialog = inject(MatDialog);
   private readonly toast = inject(ToastNotifier);
   private readonly router = inject(Router);
@@ -123,10 +121,6 @@ export class AppStore {
           !this.activeRoomCanPublish()))
     );
   });
-  readonly showIosBackgroundNotice = computed(() =>
-    this.platformAudioNotice.shouldShowNotice(this.inRoom()),
-  );
-  readonly iosBackgroundNoticeMessage = this.platformAudioNotice.message;
 
   constructor() {
     effect(() => {
@@ -164,7 +158,6 @@ export class AppStore {
     void this.router.navigate(roomId ? ['/room', roomId] : ['/rooms']).then(() => {
       if (roomId && !destroyRef.destroyed) {
         this.roomStore.triggerStageFocus?.();
-        this.toast.show('Back in the room.');
       }
     });
   }
@@ -178,15 +171,7 @@ export class AppStore {
   }
 
   resumeActiveRoomAudio(): void {
-    this.roomStore.resumeAudioRecovery?.((ok) => {
-      if (ok) {
-        this.toast.show('Audio is back on.');
-      }
-    });
-  }
-
-  dismissIosBackgroundNotice(): void {
-    this.platformAudioNotice.dismiss();
+    this.roomStore.resumeAudioRecovery?.();
   }
 
   leaveActiveRoom(destroyRef: DestroyRef): void {
@@ -207,10 +192,8 @@ export class AppStore {
           return;
         }
       }
-      if (!destroyRef.destroyed) {
-        this.toast.show(
-          res.ok ? 'Left the room.' : (res.message ?? "Couldn't leave the room."),
-        );
+      if (!res.ok && !destroyRef.destroyed) {
+        this.toast.show(res.message ?? "Couldn't leave the room.");
       }
     });
   }
@@ -271,19 +254,15 @@ export class AppStore {
       if (!result || destroyRef.destroyed || this.activeRoomId() !== roomId) return;
       if (result.action === 'end-room') {
         this.roomStore.endRoom?.((res) => {
-          if (!destroyRef.destroyed) {
-            this.toast.show(
-              res.ok ? 'Room ended.' : (res.message ?? "Couldn't end the room."),
-            );
+          if (!res.ok && !destroyRef.destroyed) {
+            this.toast.show(res.message ?? "Couldn't end the room.");
           }
         });
         return;
       }
       this.roomStore.leaveRoom?.((res) => {
-        if (!destroyRef.destroyed) {
-          this.toast.show(
-            res.ok ? 'Left the room.' : (res.message ?? "Couldn't leave the room."),
-          );
+        if (!res.ok && !destroyRef.destroyed) {
+          this.toast.show(res.message ?? "Couldn't leave the room.");
         }
       }, result.successorUserId);
     });

@@ -2,8 +2,7 @@
   display: block;
 }
 
-.audio-recovery-banner,
-.audio-platform-notice {
+.audio-recovery-banner {
   display: flex;
   align-items: center;
   gap: var(--sp-s);
@@ -15,14 +14,12 @@
   line-height: var(--mat-sys-body-medium-line-height);
 }
 
-:host-context(.room-banner-col) .audio-recovery-banner,
-:host-context(.room-banner-col) .audio-platform-notice {
+:host-context(.room-banner-col) .audio-recovery-banner {
   margin: 6px 10px;
 }
 
 @media (min-width: 48rem) {
-  :host-context(.room-banner-col) .audio-recovery-banner,
-  :host-context(.room-banner-col) .audio-platform-notice {
+  :host-context(.room-banner-col) .audio-recovery-banner {
     margin: var(--sp-s) var(--sp-l);
   }
 }
@@ -42,11 +39,6 @@
   color: var(--mat-sys-on-error-container);
 }
 
-.audio-platform-notice {
-  background: var(--mat-sys-surface-container-low);
-  color: var(--mat-sys-on-surface-variant);
-}
-
 .audio-recovery-icon {
   flex: 0 0 auto;
 }
@@ -60,8 +52,7 @@
   min-width: 0;
 }
 
-.audio-recovery-cta,
-.audio-notice-dismiss {
+.audio-recovery-cta {
   flex: 0 0 auto;
 }
 

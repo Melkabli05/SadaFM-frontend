@@ -19,7 +19,6 @@ import { IdentityStore } from '../../../../core/auth/identity';
 import { SessionExpiryHandler } from '../../../../core/http/session-expiry';
 import { PwaService } from '../../../../core/services/pwa';
 import { ThemeService } from '../../../../core/services/theme';
-import { ToastNotifier } from '../../../../core/services/toast-notifier';
 import { VoiceRoomDto } from '../../../../shared/models/voice-room.model';
 import {
   EASE_EDITORIAL,
@@ -43,7 +42,6 @@ export class HomePage {
   readonly identity = inject(IdentityStore);
   readonly theme = inject(ThemeService);
   readonly pwa = inject(PwaService);
-  private readonly toast = inject(ToastNotifier, { optional: true });
   readonly sessionExpiry = inject(SessionExpiryHandler);
   readonly activeRoomId = this.store.activeRoomId;
 
@@ -176,11 +174,7 @@ export class HomePage {
   readonly showInstallCta = this.pwa.canInstall;
 
   onInstallApp(): void {
-    this.pwa.promptInstall((outcome) => {
-      if (outcome === 'accepted' && !this.destroyRef.destroyed) {
-        this.toast?.show('SadaFM installed.');
-      }
-    });
+    this.pwa.promptInstall();
   }
 
   private prefersReducedMotion(): boolean {

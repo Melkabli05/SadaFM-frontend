@@ -164,7 +164,7 @@ describe('PeopleFacade', () => {
     expect(facade.busyIds().has('alice')).toBe(false);
     expect(facade.people().find((p) => p.id === 'alice')?.followedByMe).toBe(true);
     expect(identityMock.refreshSocialStats).toHaveBeenCalledTimes(1);
-    expect(toastSpy.show).toHaveBeenCalledWith('Following Alice.');
+    expect(toastSpy.show).not.toHaveBeenCalled();
 
     facade.blockUser(bob);
     expect(facade.busyIds().has('bob')).toBe(true);

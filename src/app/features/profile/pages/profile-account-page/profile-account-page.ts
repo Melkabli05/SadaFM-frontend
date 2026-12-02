@@ -63,11 +63,6 @@ import { ProfileAccount } from '../../ui/profile-account/profile-account';
           [deleting]="store.deletingAccount()"
           (themePreferenceChange)="store.setThemePreference($event)"
           (keepScreenOnChange)="store.setKeepScreenOn($event)"
-          (helpClicked)="
-            store.notify(
-              'Open the audio menu in a room to pick a mic or turn on the noise filter.'
-            )
-          "
           (blockedAccountsClicked)="store.openConnectionsDialog('blocks')"
           (installClicked)="store.promptInstall()"
           (signOutClicked)="store.signOut()"

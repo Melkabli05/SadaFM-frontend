@@ -93,7 +93,7 @@ describe('RoomFacade', () => {
     const patchReq = http.expectOne({ method: 'PATCH', url: '/api/v1/voice-rooms/room-1' });
     patchReq.flush({ ...room, title: 'Updated Hour', topic: 'Travel', maxStageSeats: 8 });
     expect(facade.effectiveRoomTitle()).toBe('Updated Hour');
-    expect(toastSpy.show).toHaveBeenCalledWith('Room updated.');
+    expect(toastSpy.show).not.toHaveBeenCalled();
 
     let cleared = false;
     facade.sendMessage('room-1', 'Hola', () => {
@@ -252,7 +252,7 @@ describe('RoomFacade', () => {
     expect(facade.isStageFull()).toBe(true);
     expect(facade.muted()).toBe(true);
     expect(setMicrophoneSpy).not.toHaveBeenCalledWith(true);
-    expect(toastSpy.show).toHaveBeenCalledWith('Joined the stage.');
+    expect(toastSpy.show).not.toHaveBeenCalled();
     http.verify();
   });
 
@@ -399,7 +399,7 @@ describe('RoomFacade', () => {
       .expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/stage/invite/decline' })
       .flush(null);
     expect(facade.hasPendingStageInvite()).toBe(false);
-    expect(toastSpy.show).toHaveBeenCalledWith('Stage invite declined.');
+    expect(toastSpy.show).not.toHaveBeenCalled();
 
     // Invited again, then accept hits 409 stage-full race condition -> clears invite & shows error
     liveKitListener?.onRoomEvent({
@@ -421,6 +421,8 @@ describe('RoomFacade', () => {
         { status: 409, statusText: 'Conflict' },
       );
     await vi.waitFor(() => expect(facade.hasPendingStageInvite()).toBe(false));
+    expect(toastSpy.show).toHaveBeenCalledWith("Couldn't accept stage invite.");
+    toastSpy.show.mockClear();
 
     // Invited again and accepted -> joins stage with mic muted by default
     liveKitListener?.onRoomEvent({
@@ -457,7 +459,7 @@ describe('RoomFacade', () => {
     expect(facade.speakers().map((s) => s.id)).toContain('listener-1');
     expect(facade.muted()).toBe(true);
     expect(setMicrophoneSpy).not.toHaveBeenCalledWith(true);
-    expect(toastSpy.show).toHaveBeenCalledWith('Joined stage muted.');
+    expect(toastSpy.show).not.toHaveBeenCalled();
     http.verify();
   });
 });

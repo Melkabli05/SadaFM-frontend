@@ -45,6 +45,8 @@ describe('RoomsFacade', () => {
           provide: IdentityStore,
           useValue: {
             isAuthenticated: signedIn,
+            userDirectory: signal(new Map()),
+            me: signal(null),
           },
         },
       ],
@@ -351,7 +353,14 @@ describe('RoomsFacade', () => {
       providers: [
         provideHttpClient(withInterceptors([httpErrorInterceptor, roomFeedTransport])),
         provideHttpClientTesting(),
-        { provide: IdentityStore, useValue: { isAuthenticated: signedIn } },
+        {
+          provide: IdentityStore,
+          useValue: {
+            isAuthenticated: signedIn,
+            userDirectory: signal(new Map()),
+            me: signal(null),
+          },
+        },
         { provide: ToastNotifier, useValue: { show, showAction } },
       ],
     });
@@ -362,16 +371,16 @@ describe('RoomsFacade', () => {
     store.pinRoom('room-2');
     expect(store.pinnedIdsSet().has('room-2')).toBe(true);
     expect(store.rooms().map((r) => r.id)).toEqual(['room-2', 'room']);
-    expect(show).toHaveBeenCalledWith('Pinned to top.');
+    expect(show).not.toHaveBeenCalled();
 
     store.pinRoom('room-2');
     expect(store.pinnedIdsSet().has('room-2')).toBe(false);
     expect(store.rooms().map((r) => r.id)).toEqual(['room', 'room-2']);
-    expect(show).toHaveBeenCalledWith('Unpinned.');
+    expect(show).not.toHaveBeenCalled();
 
     store.hideRoom('room-2');
     expect(store.rooms().map((r) => r.id)).toEqual(['room']);
-    expect(showAction).toHaveBeenCalledWith('Hidden from list.', 'Undo', expect.any(Function));
+    expect(showAction).toHaveBeenCalledWith('Hidden.', 'Undo', expect.any(Function));
 
     undoCallback?.();
     expect(store.rooms().map((r) => r.id)).toEqual(['room', 'room-2']);
@@ -415,7 +424,14 @@ describe('RoomsFacade', () => {
       providers: [
         provideHttpClient(withInterceptors([httpErrorInterceptor, roomFeedTransport])),
         provideHttpClientTesting(),
-        { provide: IdentityStore, useValue: { isAuthenticated: signedIn } },
+        {
+          provide: IdentityStore,
+          useValue: {
+            isAuthenticated: signedIn,
+            userDirectory: signal(new Map()),
+            me: signal(null),
+          },
+        },
         { provide: PwaService, useValue: { isOnline: online.asReadonly() } },
       ],
     });

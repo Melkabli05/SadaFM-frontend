@@ -114,7 +114,23 @@ export class ProfileLanguagesSection {
     { equal: draftsEqual },
   );
 
-  readonly draftRows = linkedSignal<readonly ProfileLanguageDraft[]>(() => [...this.savedDrafts()]);
+  readonly draftRows = linkedSignal<readonly ProfileLanguageDraft[]>(() => {
+    const saved = this.savedDrafts();
+    if (saved.length > 0 || !this.suggestBrowserLanguage()) {
+      return [...saved];
+    }
+    const suggestion = suggestBrowserNativeLanguage();
+    return suggestion
+      ? [
+          {
+            code: suggestion.code,
+            role: 'NATIVE',
+            isPrimaryNative: true,
+            level: null,
+          },
+        ]
+      : [];
+  });
 
   readonly addQuery = signal('');
   readonly addCode = signal('');

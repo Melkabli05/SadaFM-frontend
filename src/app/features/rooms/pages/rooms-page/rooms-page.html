@@ -15,8 +15,7 @@
 
   <section aria-labelledby="live-h">
     <div class="section-head">
-      <h2 id="live-h">Live rooms</h2>
-      <span class="sub">Audio only</span>
+      <h2 id="live-h">Live rooms <span class="sub">Audio only</span></h2>
       <button
         matButton="text"
         class="section-refresh-btn"
@@ -85,19 +84,12 @@
             (notInterested)="facade.hideRoom($event.id)"
           />
         } @empty {
-          @if (!facade.error() && !isLoading) {
+          @if (!facade.error() && !isLoading && selectedFilter() !== 'all') {
             <div class="rooms-empty-hint" id="roomsEmptyHint">
-              <p>No live rooms match right now.</p>
-              @if (selectedFilter() !== 'all') {
-                <button matButton="outlined" type="button" (click)="onFilterChange('all')">
-                  Show all languages
-                </button>
-              } @else {
-                <button matButton="outlined" type="button" (click)="facade.refresh()">
-                  <mat-icon aria-hidden="true">refresh</mat-icon>
-                  Refresh rooms
-                </button>
-              }
+              <p>No live {{ activeFilterLabel() }} rooms right now.</p>
+              <button matButton="outlined" type="button" (click)="onFilterChange('all')">
+                Show all languages
+              </button>
             </div>
           }
         }

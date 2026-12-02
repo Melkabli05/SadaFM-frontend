@@ -100,7 +100,6 @@ export class RoomDiscussion {
   readonly refreshChat = output<void>();
   readonly replyCleared = output<void>();
   readonly sendMessage = output<string>();
-  readonly emptySendAttempt = output<void>();
   readonly toggleReaction = output<{
     messageId: string;
     reaction: BackendReaction;
@@ -166,7 +165,7 @@ export class RoomDiscussion {
     if (!this.canSend()) return "You're muted in chat";
     if (this.correcting()) return 'Write the correction…';
     const target = this.replyTarget();
-    return target ? `Reply to ${target}…` : 'Say something… type @ to mention';
+    return target ? `Reply to ${target}…` : 'Say something…';
   });
 
   readonly composerAriaLabel = computed(() => {

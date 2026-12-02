@@ -1,6 +1,6 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -11,6 +11,7 @@ import { IdentityStore } from '../../../../core/auth/identity';
 import { httpErrorInterceptor } from '../../../../core/http/http-error.interceptor';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
 import { PeopleFacade } from '../../store/people.facade';
+import { PeopleStore } from '../../store/people.store';
 import { PeoplePage } from './people-page';
 
 describe('PeoplePage', () => {
@@ -25,6 +26,7 @@ describe('PeoplePage', () => {
         provideHttpClient(withInterceptors([httpErrorInterceptor])),
         provideHttpClientTesting(),
         provideNoopAuthForTests(),
+        PeopleStore,
         PeopleFacade,
         provideRouter([{ path: 'people', component: PeoplePage }]),
         { provide: ToastNotifier, useValue: toastSpy },
@@ -76,10 +78,13 @@ describe('PeoplePage', () => {
           provide: IdentityStore,
           useValue: {
             isAuthenticated: () => true,
+            userId: signal(null),
+            userDirectory: signal(new Map()),
             mergeUserSummaries: vi.fn(),
             refreshSocialStats: vi.fn(),
           },
         },
+        PeopleStore,
         PeopleFacade,
         provideRouter([
           { path: 'people', component: PeoplePage },
@@ -108,7 +113,7 @@ describe('PeoplePage', () => {
     expect(page.facade.needsLearningLanguage()).toBe(true);
     const cta = harness.routeNativeElement?.querySelector<HTMLAnchorElement>('#addLearningLangCta');
     expect(cta).toBeTruthy();
-    expect(cta?.getAttribute('href')).toBe('/profile?tab=edit');
+    expect(cta?.getAttribute('href')).toBe('/profile#languages');
     http.verify();
   });
 });

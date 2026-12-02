@@ -47,12 +47,7 @@ export class RoomsFacade {
   }
 
   refresh(onDone?: (ok: boolean) => void): void {
-    this.store.refresh((ok) => {
-      if (ok && !onDone) {
-        this.toast?.show('Rooms refreshed.');
-      }
-      onDone?.(ok);
-    });
+    this.store.refresh(onDone);
   }
 
   startRoom(destroyRef?: DestroyRef): void {
@@ -68,8 +63,7 @@ export class RoomsFacade {
   }
 
   pinRoom(roomId: string): void {
-    const pinned = this.store.togglePin(roomId);
-    this.toast?.show(pinned ? 'Pinned.' : 'Unpinned.');
+    this.store.togglePin(roomId);
   }
 
   hideRoom(roomId: string): void {

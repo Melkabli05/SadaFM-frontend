@@ -92,7 +92,7 @@ import type {
       @if (canModerate()) {
         <div class="mod-menu-stage-full mod-menu-echo-tip" role="note">
           <mat-icon aria-hidden="true">hearing</mat-icon>
-          <span>Echo? Mute the speaker whose ring lights up when you talk.</span>
+          <span>Echo? Mute the highlighted speaker.</span>
         </div>
       }
     </mat-menu>

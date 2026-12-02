@@ -394,8 +394,11 @@ describe('RoomPage', () => {
     );
     kick.flush(null, { status: 204, statusText: 'No Content' });
     await vi.waitFor(() =>
-      expect(toastSpy.show).toHaveBeenCalledWith('Sam removed from the room.'),
+      expect(
+        fixture.componentInstance.facade.speakers().some((s) => s.id === 'guest-1'),
+      ).toBe(false),
     );
+    expect(toastSpy.show).not.toHaveBeenCalled();
     http.verify();
   });
 
@@ -788,10 +791,14 @@ describe('RoomPage', () => {
     expect(bannerHost?.querySelector('.room-inline-offline-banner')?.textContent).toContain(
       "You're offline",
     );
+    expect(bannerHost?.querySelector('app-audio-recovery-banner')).toBeNull();
+
+    window.dispatchEvent(new Event('online'));
+    fixture.detectChanges();
+    expect(bannerHost?.querySelector('.room-inline-offline-banner')).toBeNull();
     const banner = bannerHost?.querySelector('app-audio-recovery-banner');
     expect(banner).not.toBeNull();
     expect(banner?.textContent).toContain('Resume audio');
-    window.dispatchEvent(new Event('online'));
     http.verify();
   });
 });

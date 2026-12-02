@@ -21,6 +21,7 @@ describe('ProfileOnboardingForm', () => {
     comp.saved.subscribe(savedSpy);
 
     expect(comp.canSubmit()).toBe(false);
+    expect(comp.hasPrimaryNative()).toBe(true);
 
     comp.model.set({
       displayName: 'Nadia',
@@ -29,7 +30,7 @@ describe('ProfileOnboardingForm', () => {
       bio: 'Hello!',
     });
     fixture.detectChanges();
-    expect(comp.canSubmit()).toBe(false);
+    expect(comp.canSubmit()).toBe(true);
 
     comp.onLanguagesChange([
       { code: 'ar', role: 'NATIVE', isPrimaryNative: true, level: null },

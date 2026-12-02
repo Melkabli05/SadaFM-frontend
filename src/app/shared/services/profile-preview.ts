@@ -78,11 +78,6 @@ export class ProfilePreviewService {
       );
       onFollowChanged?.(profile.id, follow);
       this.identity?.refreshSocialStats();
-      if (!destroyRef.destroyed) {
-        this.toast?.show(
-          follow ? `Following ${profile.displayName}.` : `Unfollowed ${profile.displayName}.`,
-        );
-      }
       return true;
     } catch (err: unknown) {
       if (!destroyRef.destroyed) {

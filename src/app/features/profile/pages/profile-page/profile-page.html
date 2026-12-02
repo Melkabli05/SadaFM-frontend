@@ -57,23 +57,6 @@
       }
 
       @case ('missing') {
-        <mat-card
-          class="profile-card profile-state-card"
-          appearance="outlined"
-          id="profileOnboardingBanner"
-        >
-          <div class="profile-onboarding-head">
-            <div>
-              <h2>Finish setting up your profile</h2>
-              <p class="card-sub">Choose your name and languages to join rooms.</p>
-            </div>
-            <button matButton="outlined" type="button" (click)="store.signOut()">
-              <mat-icon aria-hidden="true">logout</mat-icon>
-              Sign out
-            </button>
-          </div>
-        </mat-card>
-
         <app-profile-onboarding-form
           [initialDisplayName]="store.suggestedDisplayName()"
           [saving]="store.savingProfile()"
@@ -85,6 +68,7 @@
           (avatarError)="onOnboardingAvatarError($event)"
           (usernameChanged)="store.checkUsernameAvailability($event)"
           (serverErrorCleared)="clearOnboardingError($event)"
+          (signOut)="store.signOut()"
         />
       }
 

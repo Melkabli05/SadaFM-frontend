@@ -265,9 +265,7 @@ export class NotificationsStore {
 
   enablePushWithFeedback(): void {
     this.enablePushFromClick((ok) => {
-      if (ok) {
-        this.toast?.show('Live alerts enabled.');
-      } else if (this.pushCapability() === 'denied') {
+      if (!ok && this.pushCapability() === 'denied') {
         this.toast?.show('Notifications are blocked in your browser settings.');
       }
     });

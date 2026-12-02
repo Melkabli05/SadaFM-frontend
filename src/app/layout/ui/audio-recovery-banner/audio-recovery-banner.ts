@@ -15,11 +15,9 @@ import {
 export class AudioRecoveryBanner {
   readonly inRoom = input.required<boolean>();
   readonly audioState = input.required<AudioSessionState>();
-  readonly showIosNotice = input(false);
-  readonly iosNoticeText = input('');
+  readonly showReconnecting = input(true);
 
   readonly resumeAudio = output<void>();
-  readonly dismissIosNotice = output<void>();
 
   readonly statusConfig = computed<{
     readonly tone: 'warn' | 'error' | 'info';
@@ -61,6 +59,7 @@ export class AudioRecoveryBanner {
           spinning: false,
         };
       case 'reconnecting':
+        if (!this.showReconnecting()) return null;
         return {
           tone: 'info',
           icon: 'sync',
