@@ -144,7 +144,9 @@ export class ProfilePage implements HasUnsavedProfileChanges {
   private readonly savedTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   constructor() {
+    this.store.setProfilePageActive(true);
     this.destroyRef.onDestroy(() => {
+      this.store.setProfilePageActive(false);
       this.revokeAvatarPreview();
       for (const timer of this.savedTimers.values()) {
         clearTimeout(timer);

@@ -79,6 +79,8 @@
             [stats]="stats"
             [isOwner]="true"
             [isLive]="store.isInLiveRoom()"
+            [newFollowersCount]="store.newFollowersCount()"
+            [recentFollowers]="store.recentNewFollowers()"
             [pendingAvatarPreviewUrl]="pendingAvatarPreviewUrl()"
             [avatarUploading]="avatarUploading()"
             [avatarError]="avatarError()"

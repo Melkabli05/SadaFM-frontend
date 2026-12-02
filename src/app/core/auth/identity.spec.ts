@@ -341,4 +341,45 @@ describe('IdentityStore profile edits', () => {
     );
     http.verify();
   });
+
+  it('updates followingCount optimistically and polls lightweight /social snapshot on syncSocialStatsSnapshot', async () => {
+    const identity = TestBed.inject(IdentityStore);
+    const http = TestBed.inject(HttpTestingController);
+    await flushResources();
+    http.expectOne('/api/v1/users/me').flush({
+      id: 'me-1',
+      username: 'me',
+      displayName: 'Me',
+      nativeLanguage: 'en',
+      nativeLanguages: ['en'],
+      learningLanguages: [],
+      createdAt: '2026-01-01T00:00:00Z',
+      socialStats: {
+        followerCount: 4,
+        followingCount: 2,
+        followedByMe: false,
+        followsMe: false,
+      },
+    });
+    await flushResources();
+
+    identity.adjustFollowingCount(1);
+    expect(identity.socialStats()?.followingCount).toBe(3);
+
+    identity.adjustFollowingCount(-10);
+    expect(identity.socialStats()?.followingCount).toBe(0);
+
+    identity.syncSocialStatsSnapshot();
+    const socialReq = http.expectOne('/api/v1/users/me-1/social');
+    expect(socialReq.request.method).toBe('GET');
+    socialReq.flush({
+      followerCount: 5,
+      followingCount: 3,
+      followedByMe: false,
+      followsMe: false,
+    });
+    expect(identity.socialStats()?.followerCount).toBe(5);
+    expect(identity.socialStats()?.followingCount).toBe(3);
+    http.verify();
+  });
 });

@@ -19,6 +19,7 @@ import type {
   AccountActionResult,
   CreateProfileRequest,
   LanguageMatrixResponse,
+  NewFollowerNotice,
   ProfileLoadStatus,
   ProfileSaveInput,
   ProfileSaveResult,
@@ -188,6 +189,11 @@ export class IdentityStore {
   private readonly deletingAccountState = signal(false);
   readonly deletingAccount = this.deletingAccountState.asReadonly();
 
+  private readonly newFollowerNoticesState = signal<readonly NewFollowerNotice[]>([]);
+  readonly newFollowerNotices = this.newFollowerNoticesState.asReadonly();
+  private readonly followerNoticeAckHandlers = new Set<() => void>();
+  private statsSnapshotInFlight = false;
+
   private readonly directoryCache = signal<ReadonlyMap<string, UserSummaryResponse>>(new Map());
   private readonly inFlightBatchIds = new Set<string>();
 
@@ -292,6 +298,81 @@ export class IdentityStore {
 
   refreshSocialStats(): void {
     this.loadMe();
+  }
+
+  adjustFollowingCount(delta: number): void {
+    if (!delta) return;
+    this.meState.update((profile): UserProfileResponse | null => {
+      if (!profile) return profile;
+      const current = profile.socialStats ?? {
+        followerCount: 0,
+        followingCount: 0,
+        followedByMe: false,
+        followsMe: false,
+      };
+      return {
+        ...profile,
+        socialStats: {
+          ...current,
+          followingCount: Math.max(0, current.followingCount + delta),
+        },
+      };
+    });
+  }
+
+  syncSocialStatsSnapshot(): void {
+    if (!this.meEnabled() || this.statsSnapshotInFlight) return;
+    const userId = this.me()?.id;
+    if (!userId) {
+      this.loadMe();
+      return;
+    }
+    this.statsSnapshotInFlight = true;
+    this.usersApi
+      .getSocialStats(userId)
+      .pipe(
+        finalize(() => {
+          this.statsSnapshotInFlight = false;
+        }),
+      )
+      .subscribe({
+        next: (stats) => {
+          this.meState.update((profile): UserProfileResponse | null => {
+            if (!profile || profile.id !== userId) return profile;
+            const prev = profile.socialStats;
+            if (
+              prev &&
+              prev.followerCount === stats.followerCount &&
+              prev.followingCount === stats.followingCount &&
+              prev.followedByMe === stats.followedByMe &&
+              prev.followsMe === stats.followsMe
+            ) {
+              return profile;
+            }
+            return { ...profile, socialStats: stats };
+          });
+        },
+        error: () => {
+          // Non-fatal: the next focus or interval sync will retry cleanly.
+        },
+      });
+  }
+
+  syncNewFollowerNotices(notices: readonly NewFollowerNotice[]): void {
+    this.newFollowerNoticesState.set(notices);
+  }
+
+  registerFollowerNoticeAckHandler(handler: () => void): () => void {
+    this.followerNoticeAckHandlers.add(handler);
+    return () => {
+      this.followerNoticeAckHandlers.delete(handler);
+    };
+  }
+
+  acknowledgeNewFollowerNotices(): void {
+    for (const handler of this.followerNoticeAckHandlers) {
+      handler();
+    }
   }
 
   patchMe(patch: UpdateProfileRequest): Observable<UserProfileResponse> {
@@ -453,8 +534,10 @@ export class IdentityStore {
   private clearCachedState(): void {
     this.resetMeRetry();
     this.meState.set(null);
+    this.newFollowerNoticesState.set([]);
     this.directoryCache.set(new Map());
     this.inFlightBatchIds.clear();
+    this.statsSnapshotInFlight = false;
   }
 
   private cancelMeRetryTimer(): void {

@@ -1,12 +1,16 @@
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   computed,
   DestroyRef,
+  effect,
   inject,
   linkedSignal,
+  PLATFORM_ID,
   type ResourceStatus,
   Service,
   type Signal,
   signal,
+  untracked,
 } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
@@ -15,6 +19,7 @@ import type {
   ConnectionUserResponse,
   FollowListResponse,
   LanguageMatrixResponse,
+  NewFollowerNotice,
   ProfileLoadStatus,
   ProfileSaveInput,
   ProfileSaveResult,
@@ -71,6 +76,9 @@ interface ConnectionsRequest {
   readonly page: number;
 }
 
+const PROFILE_SOCIAL_SYNC_MIN_GAP_MS = 2_500;
+const PROFILE_LIVE_POLL_MS = 8_000;
+
 function readAuthString(user: unknown, key: string): string | null {
   if (!user || typeof user !== 'object') return null;
   const value: unknown = Reflect.get(user, key);
@@ -91,6 +99,8 @@ function toSaveError(err: unknown, fallback: string): ProfileSaveResult {
  */
 @Service({ autoProvided: false })
 export class ProfileStore {
+  private readonly platformId = inject(PLATFORM_ID);
+  private readonly document = inject(DOCUMENT);
   private readonly app = inject(AppStore);
   private readonly identity = inject(IdentityStore);
   private readonly usersApi = inject(UsersApi);
@@ -124,6 +134,17 @@ export class ProfileStore {
   readonly followBusyIds: Signal<ReadonlySet<string>> = this.followBusyIdsState.asReadonly();
 
   private readonly followOverridesState = signal<ReadonlyMap<string, boolean>>(new Map());
+  private readonly profilePageActiveState = signal(false);
+  private readonly pageVisibleState = signal(
+    isPlatformBrowser(this.platformId) ? this.document.visibilityState !== 'hidden' : true,
+  );
+  private readonly liveFollowerGainState = signal(0);
+  private readonly sessionNewFollowerIdsState = signal<ReadonlySet<string>>(new Set());
+
+  private observedProfileId: string | null = null;
+  private baselineFollowerCount: number | null = null;
+  private openFollowersDialogCount: number | null = null;
+  private lastSocialSyncMs = 0;
 
   private readonly connectionsRequest = signal<ConnectionsRequest | null>(null);
   private readonly connectionsRes = this.usersApi.connectionsResource(() => {
@@ -228,8 +249,106 @@ export class ProfileStore {
     return !Array.isArray(page) && (page.page + 1) * page.size < page.total;
   });
 
+  readonly unreadFollowerNotices: Signal<readonly NewFollowerNotice[]> = computed(
+    () => this.identity.newFollowerNotices?.() ?? [],
+  );
+
+  readonly newFollowersCount: Signal<number> = computed(() =>
+    Math.max(this.unreadFollowerNotices().length, this.liveFollowerGainState()),
+  );
+
+  readonly recentNewFollowers: Signal<readonly NewFollowerNotice[]> = computed(() => {
+    const notices = this.unreadFollowerNotices();
+    if (notices.length === 0) return [];
+    const seen = new Set<string>();
+    const unique: NewFollowerNotice[] = [];
+    for (const notice of notices) {
+      if (!seen.has(notice.id)) {
+        seen.add(notice.id);
+        unique.push(notice);
+        if (unique.length >= 3) break;
+      }
+    }
+    return unique;
+  });
+
   constructor() {
     this.destroyRef.onDestroy(() => this.cancelUsernameCheck());
+
+    effect(() => {
+      const profile = this.me();
+      const stats = this.socialStats();
+      untracked(() => {
+        const nextId = profile?.id ?? null;
+        if (nextId !== this.observedProfileId) {
+          this.observedProfileId = nextId;
+          this.baselineFollowerCount = stats?.followerCount ?? null;
+          this.liveFollowerGainState.set(0);
+          this.sessionNewFollowerIdsState.set(new Set());
+          return;
+        }
+        if (!stats) return;
+        if (this.baselineFollowerCount === null) {
+          this.baselineFollowerCount = stats.followerCount;
+          return;
+        }
+        const delta = stats.followerCount - this.baselineFollowerCount;
+        if (delta === 0) return;
+        this.baselineFollowerCount = stats.followerCount;
+        if (delta > 0) {
+          if (this.connectionList() !== 'followers') {
+            this.liveFollowerGainState.update((prev) => prev + delta);
+          }
+        } else {
+          this.liveFollowerGainState.update((prev) => Math.max(0, prev + delta));
+        }
+
+        if (
+          this.connectionList() === 'followers' &&
+          this.connectionsRes.hasValue() &&
+          this.openFollowersDialogCount !== stats.followerCount
+        ) {
+          this.openFollowersDialogCount = stats.followerCount;
+          this.loadConnections('followers');
+        }
+      });
+    });
+
+    if (isPlatformBrowser(this.platformId)) {
+      const onVisibilityChange = (): void => {
+        const visible = this.document.visibilityState !== 'hidden';
+        this.pageVisibleState.set(visible);
+        if (visible && (this.profilePageActiveState() || this.connectionList() !== null)) {
+          this.syncSocialStats(false);
+        }
+      };
+      const onFocus = (): void => {
+        if (this.profilePageActiveState() || this.connectionList() !== null) {
+          this.syncSocialStats(false);
+        }
+      };
+      this.document.addEventListener('visibilitychange', onVisibilityChange);
+      const win = this.document.defaultView;
+      win?.addEventListener('focus', onFocus);
+      this.destroyRef.onDestroy(() => {
+        this.document.removeEventListener('visibilitychange', onVisibilityChange);
+        win?.removeEventListener('focus', onFocus);
+      });
+    }
+
+    effect((onCleanup) => {
+      if (
+        !this.hasProfile() ||
+        !this.pageVisibleState() ||
+        (!this.profilePageActiveState() && this.connectionList() === null)
+      ) {
+        return;
+      }
+      const timer = setInterval(() => {
+        untracked(() => this.syncSocialStats(true));
+      }, PROFILE_LIVE_POLL_MS);
+      onCleanup(() => clearInterval(timer));
+    });
   }
 
   checkUsernameAvailability(rawUsername: string): void {
@@ -268,6 +387,41 @@ export class ProfileStore {
     this.usernameSub = null;
   }
 
+  setProfilePageActive(active: boolean): void {
+    this.profilePageActiveState.set(active);
+    if (active && this.hasProfile()) {
+      this.syncSocialStats(false);
+    }
+  }
+
+  syncSocialStats(force = false): void {
+    if (!this.hasProfile()) return;
+    const now = Date.now();
+    if (!force && now - this.lastSocialSyncMs < PROFILE_SOCIAL_SYNC_MIN_GAP_MS) {
+      return;
+    }
+    this.lastSocialSyncMs = now;
+    this.identity.syncSocialStatsSnapshot?.();
+  }
+
+  isNewFollower(userId: string): boolean {
+    if (this.sessionNewFollowerIdsState().has(userId)) return true;
+    return this.unreadFollowerNotices().some((notice) => notice.id === userId);
+  }
+
+  acknowledgeNewFollowers(): void {
+    const unreadIds = this.unreadFollowerNotices().map((notice) => notice.id);
+    if (unreadIds.length > 0 && this.connectionList() === 'followers') {
+      this.sessionNewFollowerIdsState.update((prev) => {
+        const next = new Set(prev);
+        for (const id of unreadIds) next.add(id);
+        return next;
+      });
+    }
+    this.liveFollowerGainState.set(0);
+    this.identity.acknowledgeNewFollowerNotices?.();
+  }
+
   loadMe(): void {
     this.identity.loadMe();
   }
@@ -280,6 +434,8 @@ export class ProfileStore {
     this.connectionsRequest.set(null);
     this.followOverridesState.set(new Map());
     this.followBusyIdsState.set(new Set());
+    this.sessionNewFollowerIdsState.set(new Set());
+    this.openFollowersDialogCount = null;
   }
 
   loadConnections(list: ProfileConnectionList, append = false): void {
@@ -294,6 +450,21 @@ export class ProfileStore {
     const page = append && previousPage && !Array.isArray(previousPage) ? previousPage.page + 1 : 0;
     if (!append && current?.list !== list) {
       this.followOverridesState.set(new Map());
+    }
+    if (!append && list === 'followers') {
+      this.openFollowersDialogCount = this.socialStats()?.followerCount ?? null;
+      const unreadIds = this.unreadFollowerNotices().map((notice) => notice.id);
+      if (unreadIds.length > 0) {
+        this.sessionNewFollowerIdsState.update((prev) => {
+          const next = new Set(prev);
+          for (const id of unreadIds) next.add(id);
+          return next;
+        });
+      }
+      if (this.newFollowersCount() > 0) {
+        this.liveFollowerGainState.set(0);
+        this.identity.acknowledgeNewFollowerNotices?.();
+      }
     }
     if (current?.userId === userId && current.list === list && current.page === page) {
       this.connectionsRes.reload();
@@ -348,6 +519,7 @@ export class ProfileStore {
     req$.pipe(finalize(() => this.setFollowBusy(account.id, false))).subscribe({
       next: () => {
         this.setConnectionFollowOverride(account.id, nextFollow);
+        this.identity.adjustFollowingCount?.(nextFollow ? 1 : -1);
         this.identity.refreshSocialStats();
       },
       error: (err: unknown) => {
@@ -616,6 +788,7 @@ export class ProfileStore {
   }
 
   openConnectionsDialog(list: ProfileConnectionList): void {
+    this.syncSocialStats(false);
     this.loadConnections(list);
     if (this.destroyRef.destroyed) return;
     const ref = this.dialog.open<ProfileConnectionsDialog, ProfileConnectionsDialogData, void>(

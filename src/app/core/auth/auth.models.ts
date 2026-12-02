@@ -65,6 +65,14 @@ export interface SocialStatsResponse {
   readonly followsMe: boolean;
 }
 
+export interface NewFollowerNotice {
+  readonly id: string;
+  readonly notificationId?: string;
+  readonly displayName: string;
+  readonly avatarUrl: string | null;
+  readonly createdAt?: string;
+}
+
 export interface CreateProfileRequest {
   readonly username?: string;
   readonly displayName: string;

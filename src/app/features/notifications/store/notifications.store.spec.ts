@@ -565,4 +565,30 @@ describe('NotificationsStore', () => {
       vi.useRealTimers();
     }
   });
+
+  it('refreshes social stats when post-hydration reconciliation discovers a NEW_FOLLOWER and marks follower alerts read', async () => {
+    const store = TestBed.inject(NotificationsStore);
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.tick();
+
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 0 });
+    http.expectOne('/api/v1/notifications?size=20').flush({ content: [] });
+    await vi.waitFor(() => expect(store.loading()).toBe(false));
+    expect(refreshSocialStatsSpy).not.toHaveBeenCalled();
+
+    handlers?.onOpen?.();
+    TestBed.tick();
+
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 1 });
+    http
+      .expectOne('/api/v1/notifications?size=20')
+      .flush({ content: [makeNotification('n-new-fol', 'NEW_FOLLOWER', false)] });
+
+    await vi.waitFor(() => expect(store.unreadFollowerNotifications()).toHaveLength(1));
+    expect(refreshSocialStatsSpy).toHaveBeenCalledTimes(1);
+
+    store.markFollowerNotificationsRead();
+    http.expectOne('/api/v1/notifications/n-new-fol/read').flush(null);
+    expect(store.unreadFollowerNotifications()).toHaveLength(0);
+  });
 });

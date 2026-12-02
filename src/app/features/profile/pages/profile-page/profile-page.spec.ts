@@ -589,4 +589,114 @@ describe('ProfilePage (routed profile, per-section editing & redirects)', () => 
     });
     http.verify();
   });
+
+  it('reflects real-time follower/following updates, displays new follower callout, and marks New in Followers dialog', async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [ProfilePage],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAuthForTests(),
+        provideRouter([{ path: 'profile', children: PROFILE_ROUTES }]),
+        { provide: ToastNotifier, useValue: toastSpy },
+      ],
+    }).compileComponents();
+
+    const identity = TestBed.inject(IdentityStore);
+    const http = TestBed.inject(HttpTestingController);
+    const ackSpy = vi.fn();
+    identity.registerFollowerNoticeAckHandler(ackSpy);
+
+    identity.setProfile({
+      id: 'me-1',
+      displayName: 'Yuki',
+      username: 'yuki',
+      avatarUrl: null,
+      nativeLanguage: 'ja',
+      nativeLanguages: ['ja'],
+      learningLanguages: [],
+      countryCode: 'JP',
+      bio: '',
+      createdAt: '2026-01-01T00:00:00Z',
+      socialStats: {
+        followerCount: 1,
+        followingCount: 2,
+        followedByMe: false,
+        followsMe: false,
+      },
+    });
+
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/profile');
+    harness.detectChanges();
+
+    // Real-time following increment updates #followingCountBtn without refresh
+    identity.adjustFollowingCount(1);
+    harness.detectChanges();
+    expect(
+      harness.routeNativeElement?.querySelector('#followingCountBtn')?.textContent,
+    ).toContain('3 following');
+
+    // New unread follower notice + stat increment reflects in #followersCountBtn
+    identity.syncNewFollowerNotices([
+      { id: 'u-2', notificationId: 'n-2', displayName: 'Amira', avatarUrl: null },
+    ]);
+    identity.setProfile({
+      ...identity.me()!,
+      socialStats: {
+        followerCount: 2,
+        followingCount: 3,
+        followedByMe: false,
+        followsMe: false,
+      },
+    });
+    harness.detectChanges();
+
+    const followersBtn = harness.routeNativeElement?.querySelector(
+      '#followersCountBtn',
+    ) as HTMLButtonElement;
+    expect(followersBtn.textContent).toContain('2 followers');
+    expect(
+      harness.routeNativeElement?.querySelector('#newFollowersCallout')?.textContent,
+    ).toContain('+1 · Amira');
+
+    // Opening Followers marks notices acknowledged and highlights Amira with "New" inside dialog
+    followersBtn.click();
+    harness.detectChanges();
+    TestBed.tick();
+    expect(ackSpy).toHaveBeenCalledTimes(1);
+
+    http.expectOne('/api/v1/users/me-1/followers?page=0&size=30').flush({
+      content: [
+        {
+          id: 'u-2',
+          displayName: 'Amira',
+          username: 'amira',
+          avatarUrl: null,
+          nativeLanguage: 'ar',
+          followedByMe: false,
+          followsMe: true,
+        },
+      ],
+      page: 0,
+      size: 30,
+      total: 2,
+    });
+
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(document.querySelector('#profileConnectionsPanel .cdlg-new-badge')?.textContent).toBe(
+        'New',
+      );
+    });
+
+    (document.querySelector('#connectionsDialogCloseBtn') as HTMLButtonElement).click();
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(document.querySelector('#profileConnectionsPanel')).toBeNull();
+    });
+    http.verify();
+  });
 });

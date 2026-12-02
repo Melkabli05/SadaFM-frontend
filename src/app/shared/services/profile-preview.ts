@@ -77,6 +77,7 @@ export class ProfilePreviewService {
         follow ? this.usersApi.follow(profile.id) : this.usersApi.unfollow(profile.id),
       );
       onFollowChanged?.(profile.id, follow);
+      this.identity?.adjustFollowingCount?.(follow ? 1 : -1);
       this.identity?.refreshSocialStats();
       return true;
     } catch (err: unknown) {

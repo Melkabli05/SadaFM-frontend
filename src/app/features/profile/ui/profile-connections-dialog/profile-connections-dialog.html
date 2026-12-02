@@ -87,6 +87,9 @@
             <span class="cdlg-identity">
               <span class="cdlg-name-row">
                 <span class="cdlg-name" dir="auto">{{ account.displayName }}</span>
+                @if (!isSelf(account) && isNewFollower(account)) {
+                  <span class="cdlg-new-badge" title="New follower">New</span>
+                }
                 @if (partner) {
                   <span class="cdlg-partner-badge" title="You follow each other">
                     <mat-icon class="cdlg-partner-icon" aria-hidden="true">sync_alt</mat-icon>

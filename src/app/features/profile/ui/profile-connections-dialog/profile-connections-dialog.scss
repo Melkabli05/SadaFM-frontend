@@ -224,6 +224,21 @@
   white-space: nowrap;
 }
 
+.cdlg-new-badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: var(--r-s);
+  background: var(--tertiary-container);
+  color: var(--on-tertiary-container);
+  border: 1px solid color-mix(in srgb, var(--positive) 28%, transparent);
+  font-size: 0.6875rem;
+  font-weight: var(--mat-sys-title-small-weight);
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+
 .cdlg-partner-badge {
   flex: 0 0 auto;
   display: inline-flex;

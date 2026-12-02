@@ -79,7 +79,7 @@ export class ProfileConnectionsDialog {
   });
 
   onSegmentChange(value: unknown): void {
-    if (value === 'followers' || value === 'following') {
+    if ((value === 'followers' || value === 'following') && value !== this.activeList()) {
       this.filterQuery.set('');
       this.store.loadConnections(value);
     }
@@ -120,6 +120,10 @@ export class ProfileConnectionsDialog {
       return this.store.isPartnerConnection(account, this.activeList());
     }
     return this.isFollowing(account) && this.isFollowsMe(account);
+  }
+
+  isNewFollower(account: UserSummaryResponse | ConnectionUserResponse): boolean {
+    return this.activeList() === 'followers' && (this.store.isNewFollower?.(account.id) ?? false);
   }
 
   isFollowBusy(userId: string): boolean {

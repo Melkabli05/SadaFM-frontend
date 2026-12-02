@@ -69,6 +69,7 @@ export class PeopleFacade {
       next: () => {
         this.store.setPending(person.id, false);
         this.store.setFollowOverride(person.id, followed);
+        this.identity.adjustFollowingCount?.(followed ? 1 : -1);
         this.identity.refreshSocialStats();
         if (followed) {
           this.pushNotifications?.recordHighIntent();
@@ -90,6 +91,9 @@ export class PeopleFacade {
       next: () => {
         this.store.setPending(person.id, false);
         this.store.markBlocked(person.id);
+        if (person.followedByMe) {
+          this.identity.adjustFollowingCount?.(-1);
+        }
         this.identity.refreshSocialStats();
         if (!this.destroyRef.destroyed) {
           this.toast?.show(`Blocked ${person.displayName}.`);

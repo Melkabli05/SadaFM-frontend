@@ -98,4 +98,42 @@ describe('ProfileHeader', () => {
     expect(fixture.nativeElement.querySelector('#profileSpeakChip')).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('Speaks English');
   });
+
+  it('renders creative new-follower callout with mini avatar, name, and live count bump animations', () => {
+    const fixture = TestBed.createComponent(ProfileHeader);
+    fixture.componentRef.setInput('profile', sampleProfile);
+    fixture.componentRef.setInput('stats', sampleStats);
+    fixture.componentRef.setInput('newFollowersCount', 1);
+    fixture.componentRef.setInput('recentFollowers', [
+      { id: 'u-2', displayName: 'Amira', avatarUrl: null },
+    ]);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const btn = host.querySelector('#followersCountBtn') as HTMLButtonElement;
+    expect(btn.classList.contains('has-new-followers')).toBe(true);
+    expect(btn.getAttribute('aria-label')).toContain('1 follower, 1 new: Amira');
+    expect(host.querySelector('#newFollowersCallout')?.textContent).toContain('+1 · Amira');
+    expect(host.querySelectorAll('.phead-new-avatar')).toHaveLength(1);
+    expect(host.querySelector('.phead-new-avatar')?.textContent?.trim()).toBe('A');
+
+    // Live increment triggers upward bump class and multi-follower summary
+    fixture.componentRef.setInput('stats', { ...sampleStats, followerCount: 3 });
+    fixture.componentRef.setInput('newFollowersCount', 2);
+    fixture.componentRef.setInput('recentFollowers', [
+      { id: 'u-2', displayName: 'Amira', avatarUrl: null },
+      { id: 'u-3', displayName: 'Tariq', avatarUrl: null },
+    ]);
+    fixture.detectChanges();
+
+    expect(btn.classList.contains('is-bumping-up')).toBe(true);
+    expect(host.querySelector('#newFollowersCallout')?.textContent).toContain('+2 new');
+    expect(host.querySelectorAll('.phead-new-avatar')).toHaveLength(2);
+    expect(btn.getAttribute('aria-label')).toContain('3 followers, 2 new: Amira, Tariq');
+
+    // Non-owner views omit personal new-follower badges
+    fixture.componentRef.setInput('isOwner', false);
+    fixture.detectChanges();
+    expect(host.querySelector('#newFollowersCallout')).toBeNull();
+  });
 });

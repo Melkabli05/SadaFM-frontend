@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
-import type { UserSummaryResponse } from '../../../core/auth/auth.models';
+import type { NewFollowerNotice, UserSummaryResponse } from '../../../core/auth/auth.models';
 import { IdentityStore } from '../../../core/auth/identity';
 import { errorMessage } from '../../../core/http/http-error.interceptor';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
@@ -192,6 +192,8 @@ export class NotificationsStore {
     isPlatformBrowser(this.platformId) ? this.document.visibilityState !== 'hidden' : true,
   );
   private readonly attemptedAvatarLookupIds = new Set<string>();
+  private readonly seenFollowerIds = new Set<string>();
+  private hydratedInboxOnce = false;
   private lastReconcileMs = 0;
 
   readonly unreadCount = this.unreadState.asReadonly();
@@ -233,6 +235,10 @@ export class NotificationsStore {
       social,
     };
   });
+
+  readonly unreadFollowerNotifications = computed<readonly NotificationDto[]>(() =>
+    this.items().filter((item) => item.type === 'NEW_FOLLOWER' && !item.read),
+  );
 
   readonly loading = computed(
     () => this.inboxResource.isLoading() && this.itemsState().length === 0,
@@ -415,6 +421,51 @@ export class NotificationsStore {
       }
     });
 
+    // Sync unread NEW_FOLLOWER notices to IdentityStore so ProfileHeader reflects new followers immediately.
+    effect(() => {
+      if (!this.enabled()) {
+        untracked(() => this.identity.syncNewFollowerNotices?.([]));
+        return;
+      }
+      const notices: NewFollowerNotice[] = this.unreadFollowerNotifications().map((item) => ({
+        id: item.actorId?.trim() || item.referenceId?.trim() || item.id,
+        notificationId: item.id,
+        displayName: item.actorName?.trim() || 'Someone',
+        avatarUrl: item.actorAvatar?.trim() || null,
+        createdAt: item.createdAt,
+      }));
+      untracked(() => this.identity.syncNewFollowerNotices?.(notices));
+    });
+
+    // Trigger social-stats refresh when post-hydration inbox reconciliation discovers a new follower.
+    effect(() => {
+      if (!this.enabled() || !this.inboxResource.hasValue()) return;
+      const content = this.inboxResource.value().content;
+      untracked(() => {
+        let foundNewFollowerAfterInit = false;
+        for (const item of content) {
+          if (item.type !== 'NEW_FOLLOWER') continue;
+          if (!this.seenFollowerIds.has(item.id)) {
+            this.seenFollowerIds.add(item.id);
+            if (this.hydratedInboxOnce && !item.read) {
+              foundNewFollowerAfterInit = true;
+            }
+          }
+        }
+        this.hydratedInboxOnce = true;
+        if (foundNewFollowerAfterInit) {
+          this.identity.refreshSocialStats?.();
+        }
+      });
+    });
+
+    const unregisterFollowerAck = this.identity.registerFollowerNoticeAckHandler?.(() =>
+      this.markFollowerNotificationsRead(),
+    );
+    if (unregisterFollowerAck) {
+      this.destroyRef.onDestroy(unregisterFollowerAck);
+    }
+
     this.destroyRef.onDestroy(() => this.stream.stop());
   }
 
@@ -550,6 +601,13 @@ export class NotificationsStore {
         this.toast?.show("Couldn't mark notifications read.");
       },
     });
+  }
+
+  markFollowerNotificationsRead(): void {
+    const unreadFollowers = this.unreadFollowerNotifications();
+    for (const item of unreadFollowers) {
+      this.markRead(item.id);
+    }
   }
 
   openActorProfile(item: NotificationDto): void {
@@ -695,6 +753,7 @@ export class NotificationsStore {
     }
 
     if (item.type === 'NEW_FOLLOWER') {
+      this.seenFollowerIds.add(item.id);
       this.identity.refreshSocialStats?.();
     }
 
@@ -796,6 +855,8 @@ export class NotificationsStore {
     this.activeRoomIdState.set(null);
     this.pendingReadIds.clear();
     this.attemptedAvatarLookupIds.clear();
+    this.seenFollowerIds.clear();
+    this.hydratedInboxOnce = false;
     this.markAllReadInFlight = false;
     this.lastReconcileMs = 0;
   }
