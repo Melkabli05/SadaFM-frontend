@@ -13,6 +13,8 @@ import {
   untracked,
 } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { SwUpdate } from '@angular/service-worker';
+import { filter } from 'rxjs';
 
 interface InstallPromptOutcome {
   readonly outcome: 'accepted' | 'dismissed';
@@ -74,6 +76,7 @@ export class PwaService {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly swUpdate = inject(SwUpdate, { optional: true });
 
   private readonly deferredPrompt = signal<BeforeInstallPromptEvent | null>(null);
   private readonly isOnlineState = signal(true);
@@ -104,7 +107,7 @@ export class PwaService {
   constructor() {
     effect(() => {
       const deferred = this.deferUpdatePromptState();
-      if (!deferred && this.pendingUpdatePrompt && this.waitingWorker) {
+      if (!deferred && this.pendingUpdatePrompt && (this.waitingWorker || this.swUpdate?.isEnabled)) {
         untracked(() => {
           this.pendingUpdatePrompt = false;
           this.showUpdateSnackbar();
@@ -271,6 +274,13 @@ export class PwaService {
   }
 
   applyUpdate(): void {
+    const win = this.document.defaultView;
+    if (this.swUpdate?.isEnabled) {
+      void this.swUpdate.activateUpdate().then(() => {
+        win?.location.reload();
+      });
+      return;
+    }
     if (!this.waitingWorker) return;
     this.reloadingForUpdate = true;
     this.waitingWorker.postMessage({ type: 'SKIP_WAITING' });
@@ -315,6 +325,14 @@ export class PwaService {
       return;
     }
 
+    if (this.swUpdate?.isEnabled) {
+      const sub = this.swUpdate.versionUpdates
+        .pipe(filter((event) => event.type === 'VERSION_READY'))
+        .subscribe(() => this.notifyUpdate());
+      this.destroyRef.onDestroy(() => sub.unsubscribe());
+      return;
+    }
+
     const onControllerChange = (): void => {
       if (!this.reloadingForUpdate) return;
       this.reloadingForUpdate = false;
@@ -344,8 +362,8 @@ export class PwaService {
       .catch(() => undefined);
   }
 
-  private notifyUpdate(worker: ServiceWorker): void {
-    this.waitingWorker = worker;
+  private notifyUpdate(worker?: ServiceWorker): void {
+    this.waitingWorker = worker ?? null;
     this.updateAvailableState.set(true);
     if (this.deferUpdatePromptState()) {
       this.pendingUpdatePrompt = true;

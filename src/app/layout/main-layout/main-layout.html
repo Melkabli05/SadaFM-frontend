@@ -16,6 +16,7 @@
   <app-sidebar
     [collapsed]="app.sidebarCollapsed()"
     [liveRoomsCount]="roomsStore.liveCount()"
+    [unreadNotificationsCount]="notificationsStore.unreadCount()"
     [profileName]="profileName"
     [avatarUrl]="profileAvatarUrl"
     [inRoom]="inRoom"
@@ -60,6 +61,42 @@
         (resumeAudio)="onResumeActiveAudio()"
         (dismissIosNotice)="onDismissIosNotice()"
       />
+      @if (notificationsStore.showPushSoftAsk() && activeView() !== 'notifications') {
+        <div class="push-softask-banner" role="region" aria-label="Enable live alerts">
+          <mat-icon class="icon-18" aria-hidden="true">
+            {{
+              notificationsStore.pushCapability() === 'ios-browser-tab'
+                ? 'ios_share'
+                : 'notifications_active'
+            }}
+          </mat-icon>
+          <span class="push-softask-text">
+            @if (notificationsStore.pushCapability() === 'ios-browser-tab') {
+              Tap Share -> Add to Home Screen for live host alerts.
+            } @else {
+              Enable live alerts when hosts you follow go live?
+            }
+          </span>
+          @if (notificationsStore.pushCapability() === 'promptable') {
+            <button
+              matButton="tonal"
+              type="button"
+              [disabled]="notificationsStore.pushSubscribing()"
+              (click)="onEnablePushFromBanner()"
+            >
+              Enable
+            </button>
+          }
+          <button
+            matIconButton
+            type="button"
+            aria-label="Dismiss"
+            (click)="notificationsStore.dismissPushSoftAsk()"
+          >
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+      }
     }
     <router-outlet />
   </main>
@@ -70,6 +107,7 @@
     [profileName]="profileName"
     [avatarUrl]="profileAvatarUrl"
     [inRoom]="inRoom"
+    [unreadNotificationsCount]="notificationsStore.unreadCount()"
     (startRoom)="onOpenStartRoom()"
     (backToRoom)="onBackToRoom()"
   />
