@@ -43,12 +43,20 @@
           [isStageFull]="facade.isStageFull()"
           [pendingRequests]="facade.pendingRequests()"
           [audioStatus]="facade.audioStatus()"
+          [audioSessionState]="facade.audioSessionState()"
+          [audioQuality]="facade.audioQuality()"
+          [deafened]="facade.deafened()"
           [noiseIsolationEnabled]="facade.noiseIsolationEnabled()"
           [noiseIsolationMode]="facade.noiseIsolationMode()"
           [audioInputDevices]="facade.audioInputDevices()"
           [selectedAudioInputId]="facade.selectedAudioInputId()"
+          [audioOutputDevices]="facade.audioOutputDevices()"
+          [selectedAudioOutputId]="facade.selectedAudioOutputId()"
+          [canUseMiniPlayer]="facade.canUseMiniPlayer"
+          [miniPlayerOpen]="facade.miniPlayerOpen()"
           (backToRooms)="facade.navigateTo('/rooms')"
           (copyRoomLink)="facade.copyRoomLink()"
+          (shareRoomLink)="facade.shareRoomLink()"
           (findPeople)="facade.navigateTo('/people')"
           (openEditRoom)="openEditRoomDialog()"
           (openEndRoom)="openEndRoomDialog()"
@@ -56,9 +64,30 @@
           (dismissRequest)="facade.dismissHandRaise(id(), $event)"
           (viewRequestProfile)="openProfilePreview($event, { kind: 'listener' })"
           (toggleNoiseIsolation)="facade.toggleNoiseIsolation()"
+          (toggleDeafened)="facade.toggleDeafened()"
           (selectAudioDevice)="facade.selectAudioDevice($event)"
+          (selectAudioOutputDevice)="facade.selectAudioOutputDevice($event)"
           (refreshAudioDevices)="facade.refreshAudioDevices()"
           (reconnectAudio)="facade.reconnectAudio(id())"
+          (resumeAudio)="facade.resumeAudioRecovery()"
+          (toggleMiniPlayer)="facade.toggleMiniPlayer(id())"
+        />
+      </div>
+
+      <div class="room-banner-col">
+        @if (!facade.isOnline()) {
+          <div class="offline-banner room-inline-offline-banner" role="status" aria-live="polite">
+            <mat-icon class="icon-18" aria-hidden="true">cloud_off</mat-icon>
+            <span>You're offline. We'll reconnect when you're back online.</span>
+          </div>
+        }
+        <app-audio-recovery-banner
+          [inRoom]="true"
+          [audioState]="facade.audioSessionState()"
+          [showIosNotice]="facade.showIosBackgroundNotice()"
+          [iosNoticeText]="facade.iosBackgroundNoticeMessage"
+          (resumeAudio)="facade.resumeAudioRecovery()"
+          (dismissIosNotice)="facade.dismissIosBackgroundNotice()"
         />
       </div>
 

@@ -120,6 +120,8 @@ export interface LiveKitConnectionHandle {
   setNoiseIsolation(enabled: boolean): Promise<NoiseIsolationMode>;
   selectAudioInputDevice(deviceId: string): Promise<void>;
   listAudioInputDevices(): Promise<readonly AudioDeviceOption[]>;
+  selectAudioOutputDevice?(deviceId: string): Promise<void>;
+  listAudioOutputDevices?(): Promise<readonly AudioDeviceOption[]>;
   startAudio(): Promise<void>;
   disconnect(): Promise<void>;
   setDeafened?(deafened: boolean): Promise<void>;
@@ -132,6 +134,7 @@ export type LiveKitConnectorFn = (
   options: {
     initialNoiseIsolation: boolean;
     preferredInputDeviceId: string | null;
+    preferredOutputDeviceId?: string | null;
   },
   listener: LiveKitListener,
 ) => Promise<LiveKitConnectionHandle>;

@@ -2,6 +2,10 @@ import { AudioPresets } from 'livekit-client';
 import { vi } from 'vitest';
 import type { RoomRealtimeEvent } from '../../../shared/models/voice-room.model';
 import {
+  createBackgroundAudioKeepAlive,
+  createSilentWavDataUrl,
+} from './background-audio-keepalive';
+import {
   createDefaultAudioCaptureOptions,
   createDefaultLiveKitRoomOptions,
   createRemoteAudioRegistry,
@@ -135,5 +139,33 @@ describe('livekit-connector room event validation', () => {
     expect(registry.attachedCount).toBe(0);
 
     audioHost.remove();
+  });
+
+  it('builds a silent WAV keep-alive URI and manages its looped audio element lifecycle', () => {
+    const uri = createSilentWavDataUrl();
+    expect(uri.startsWith('data:audio/wav;base64,')).toBe(true);
+    const decoded = atob(uri.replace('data:audio/wav;base64,', ''));
+    expect(decoded.slice(0, 4)).toBe('RIFF');
+    expect(decoded.slice(8, 12)).toBe('WAVE');
+
+    const host = document.createElement('div');
+    document.body.append(host);
+    const keepAlive = createBackgroundAudioKeepAlive(host);
+    const playSpy = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    const pauseSpy = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+
+    keepAlive.start();
+    const el = host.querySelector('audio[data-sadafm-keepalive="true"]') as HTMLAudioElement | null;
+    expect(el).not.toBeNull();
+    expect(el?.loop).toBe(true);
+    expect(playSpy).toHaveBeenCalledTimes(1);
+
+    keepAlive.pause();
+    keepAlive.dispose();
+    expect(host.querySelector('audio[data-sadafm-keepalive="true"]')).toBeNull();
+
+    playSpy.mockRestore();
+    pauseSpy.mockRestore();
+    host.remove();
   });
 });

@@ -160,4 +160,68 @@ describe('RoomToolbar', () => {
     approveBtn.click();
     expect(approveSpy).toHaveBeenCalledWith('u-2');
   });
+
+  it('should display audio connection pill states and emit resume, undeafen, and mini-player actions', () => {
+    const fixture = TestBed.createComponent(RoomToolbar);
+    fixture.componentRef.setInput('audioStatus', 'connected');
+    fixture.componentRef.setInput('audioSessionState', { status: 'blocked', reason: 'autoplay' });
+    fixture.componentRef.setInput('canUseMiniPlayer', true);
+    const resumeSpy = vi.fn();
+    const deafenSpy = vi.fn();
+    const miniPlayerSpy = vi.fn();
+    fixture.componentInstance.resumeAudio.subscribe(resumeSpy);
+    fixture.componentInstance.toggleDeafened.subscribe(deafenSpy);
+    fixture.componentInstance.toggleMiniPlayer.subscribe(miniPlayerSpy);
+    fixture.detectChanges();
+
+    const pill = fixture.nativeElement.querySelector('#roomAudioStatusPill') as HTMLButtonElement;
+    expect(pill).not.toBeNull();
+    expect(pill.textContent).toContain('Tap to hear');
+    pill.click();
+    expect(resumeSpy).toHaveBeenCalledTimes(1);
+
+    fixture.componentRef.setInput('deafened', true);
+    fixture.detectChanges();
+    expect(pill.textContent).toContain('Deafened');
+    pill.click();
+    expect(deafenSpy).toHaveBeenCalledTimes(1);
+
+    const miniBtn = fixture.nativeElement.querySelector('#roomMiniPlayerBtn') as HTMLButtonElement;
+    expect(miniBtn).not.toBeNull();
+    miniBtn.click();
+    expect(miniPlayerSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('should emit speaker audio output selection and share action from toolbar menus', () => {
+    const fixture = TestBed.createComponent(RoomToolbar);
+    fixture.componentRef.setInput('audioOutputDevices', [
+      { deviceId: 'spk-1', label: 'AirPods Pro' },
+    ]);
+    fixture.componentRef.setInput('selectedAudioOutputId', 'spk-1');
+    const outputSpy = vi.fn();
+    const shareSpy = vi.fn();
+    fixture.componentInstance.selectAudioOutputDevice.subscribe(outputSpy);
+    fixture.componentInstance.shareRoomLink.subscribe(shareSpy);
+    fixture.detectChanges();
+
+    const audioBtn = fixture.nativeElement.querySelector('#audioSettingsBtn') as HTMLButtonElement;
+    audioBtn.click();
+    fixture.detectChanges();
+
+    const speakerItem = Array.from(document.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('AirPods Pro'),
+    );
+    expect(speakerItem).toBeDefined();
+    speakerItem?.click();
+    expect(outputSpy).toHaveBeenCalledWith('spk-1');
+
+    const mobileMoreBtn = fixture.nativeElement.querySelector('#roomMoreBtn') as HTMLButtonElement;
+    mobileMoreBtn.click();
+    fixture.detectChanges();
+
+    const shareItem = document.querySelector('#mobileShareRoomMenuItem') as HTMLButtonElement | null;
+    expect(shareItem).not.toBeNull();
+    shareItem?.click();
+    expect(shareSpy).toHaveBeenCalledTimes(1);
+  });
 });

@@ -103,6 +103,7 @@ export class LiveRoomStore {
       this.mediaSession.updateMetadata(
         this.stage.effectiveRoomTitle(),
         this.stage.hostName(),
+        this.resolveHostArtworkUrl(),
       );
       this.mediaSession.updateMicrophoneState(micOn, canPublish);
       this.mediaSession.updatePlaybackState(deafened ? 'paused' : 'playing');
@@ -592,10 +593,19 @@ export class LiveRoomStore {
     this.mediaSession.activate({
       title: this.stage.effectiveRoomTitle(),
       hostName: this.stage.hostName(),
+      artworkUrl: this.resolveHostArtworkUrl(),
       onToggleMic: () => this.toggleSelfMic(),
       onHangUp: () => this.leaveRoom(),
       onTogglePlayback: () => this.toggleDeafened(),
     });
+  }
+
+  private resolveHostArtworkUrl(): string | null {
+    return (
+      this.stage.speakers().find((speaker) => speaker.role === 'host')?.avatarUrl ??
+      this.stage.room()?.host?.avatarUrl ??
+      null
+    );
   }
 
   private deactivateBackgroundAudio(): void {

@@ -26,6 +26,7 @@ import {
 } from '../../models/live-room.model';
 import { RoomDialogController } from '../../services/room-dialog-controller';
 import { StageInviteDialogController } from '../../services/stage-invite-dialog-controller';
+import { AudioRecoveryBanner } from '../../../../layout/ui/audio-recovery-banner/audio-recovery-banner';
 import { RoomFacade } from '../../store/room.facade';
 import { RoomAudience } from '../../ui/room-audience/room-audience';
 import { RoomControls } from '../../ui/room-controls/room-controls';
@@ -39,6 +40,7 @@ import { RoomToolbar } from '../../ui/room-toolbar/room-toolbar';
   imports: [
     MatButtonModule,
     MatIconModule,
+    AudioRecoveryBanner,
     RoomToolbar,
     RoomStage,
     RoomAudience,

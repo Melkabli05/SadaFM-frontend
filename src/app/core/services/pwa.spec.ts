@@ -90,4 +90,30 @@ describe('PwaService', () => {
     window.dispatchEvent(lateEvent);
     expect(pwa.canInstall()).toBe(false);
   });
+
+  it('defers the update snackbar while in a room and shows it after leaving', () => {
+    const snackBar = TestBed.inject(MatSnackBar);
+    const openSpy = vi.spyOn(snackBar, 'open');
+    const pwa = TestBed.inject(PwaService);
+    pwa.setDeferUpdatePrompt(true);
+
+    const fakeWorker = { postMessage: vi.fn() } as unknown as ServiceWorker;
+    Reflect.apply(
+      Reflect.get(pwa, 'notifyUpdate') as (w: ServiceWorker) => void,
+      pwa,
+      [fakeWorker],
+    );
+
+    expect(pwa.updateAvailable()).toBe(true);
+    expect(openSpy).not.toHaveBeenCalled();
+
+    pwa.setDeferUpdatePrompt(false);
+    TestBed.tick();
+
+    expect(openSpy).toHaveBeenCalledWith(
+      'SadaFM has an update.',
+      'Reload',
+      expect.objectContaining({ duration: 0 }),
+    );
+  });
 });

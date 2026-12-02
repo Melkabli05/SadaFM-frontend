@@ -3,16 +3,16 @@ import {
   afterNextRender,
   computed,
   DestroyRef,
+  effect,
   inject,
   Injector,
   isDevMode,
   PLATFORM_ID,
   Service,
   signal,
+  untracked,
 } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { SwUpdate } from '@angular/service-worker';
-import { filter } from 'rxjs';
 
 interface InstallPromptOutcome {
   readonly outcome: 'accepted' | 'dismissed';
@@ -74,13 +74,16 @@ export class PwaService {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly snackBar = inject(MatSnackBar);
-  private readonly swUpdate = inject(SwUpdate, { optional: true });
 
   private readonly deferredPrompt = signal<BeforeInstallPromptEvent | null>(null);
   private readonly isOnlineState = signal(true);
   private readonly isStandaloneState = signal(false);
   private readonly updateAvailableState = signal(false);
+  private readonly deferUpdatePromptState = signal(false);
+  private waitingWorker: ServiceWorker | null = null;
+  private pendingUpdatePrompt = false;
   private initialized = false;
+  private reloadingForUpdate = false;
   private pendingHydrationPrompt: BeforeInstallPromptEvent | null = null;
 
   readonly isOnline = this.isOnlineState.asReadonly();
@@ -97,6 +100,22 @@ export class PwaService {
     const isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
     return isIos && isSafari;
   });
+
+  constructor() {
+    effect(() => {
+      const deferred = this.deferUpdatePromptState();
+      if (!deferred && this.pendingUpdatePrompt && this.waitingWorker) {
+        untracked(() => {
+          this.pendingUpdatePrompt = false;
+          this.showUpdateSnackbar();
+        });
+      }
+    });
+  }
+
+  setDeferUpdatePrompt(defer: boolean): void {
+    this.deferUpdatePromptState.set(defer);
+  }
 
   init(): void {
     if (this.initialized || !isPlatformBrowser(this.platformId)) return;
@@ -213,7 +232,7 @@ export class PwaService {
     this.checkInstalledRelatedApps();
 
     if ('serviceWorker' in navigator) {
-      this.registerServiceWorker();
+      this.registerServiceWorker(win);
     }
   }
 
@@ -252,11 +271,9 @@ export class PwaService {
   }
 
   applyUpdate(): void {
-    const win = this.document.defaultView;
-    if (!this.swUpdate?.isEnabled) return;
-    void this.swUpdate.activateUpdate().then(() => {
-      win?.location.reload();
-    });
+    if (!this.waitingWorker) return;
+    this.reloadingForUpdate = true;
+    this.waitingWorker.postMessage({ type: 'SKIP_WAITING' });
   }
 
   private checkInstalledRelatedApps(): void {
@@ -281,7 +298,7 @@ export class PwaService {
     }
   }
 
-  private registerServiceWorker(): void {
+  private registerServiceWorker(win: Window): void {
     if (isDevMode()) {
       if (typeof navigator.serviceWorker.getRegistrations === 'function') {
         void navigator.serviceWorker
@@ -298,18 +315,47 @@ export class PwaService {
       return;
     }
 
-    if (!this.swUpdate?.isEnabled) {
-      return;
-    }
+    const onControllerChange = (): void => {
+      if (!this.reloadingForUpdate) return;
+      this.reloadingForUpdate = false;
+      win.location.reload();
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+    this.destroyRef.onDestroy(() =>
+      navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange),
+    );
 
-    const sub = this.swUpdate.versionUpdates
-      .pipe(filter((event) => event.type === 'VERSION_READY'))
-      .subscribe(() => this.notifyUpdate());
-    this.destroyRef.onDestroy(() => sub.unsubscribe());
+    void navigator.serviceWorker
+      .register('/sw.js', { scope: '/', updateViaCache: 'none' })
+      .then((registration) => {
+        if (registration.waiting) {
+          this.notifyUpdate(registration.waiting);
+        }
+        registration.addEventListener('updatefound', () => {
+          const installing = registration.installing;
+          if (!installing) return;
+          installing.addEventListener('statechange', () => {
+            if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+              this.notifyUpdate(installing);
+            }
+          });
+        });
+      })
+      .catch(() => undefined);
   }
 
-  private notifyUpdate(): void {
+  private notifyUpdate(worker: ServiceWorker): void {
+    this.waitingWorker = worker;
     this.updateAvailableState.set(true);
+    if (this.deferUpdatePromptState()) {
+      this.pendingUpdatePrompt = true;
+      return;
+    }
+    this.pendingUpdatePrompt = false;
+    this.showUpdateSnackbar();
+  }
+
+  private showUpdateSnackbar(): void {
     const ref = this.snackBar.open('SadaFM has an update.', 'Reload', {
       duration: 0,
       horizontalPosition: 'center',

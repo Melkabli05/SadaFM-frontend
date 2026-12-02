@@ -6,6 +6,25 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  },
+  "shortcuts": [
+    {
+      "name": "Browse live rooms",
+      "short_name": "Rooms",
+      "description": "See live language practice rooms",
+      "url": "/rooms",
+      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Start a room",
+      "short_name": "Start room",
+      "description": "Open a new live voice room",
+      "url": "/rooms?action=start",
+      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
   "prefer_related_applications": false,
   "theme_color": "#F8F7F4",
   "background_color": "#F8F7F4",

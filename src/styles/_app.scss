@@ -1751,6 +1751,16 @@ app-room-card {
   min-width: 0;
 }
 
+.room-banner-col {
+  flex: 0 0 auto;
+  min-width: 0;
+  background: var(--mat-sys-surface);
+}
+
+.room-inline-offline-banner {
+  margin: 6px 10px;
+}
+
 .room-top-col {
   flex: 0 0 auto;
   display: flex;
@@ -1828,6 +1838,72 @@ app-room-card {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.room-audio-pill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--r-full);
+  font: inherit;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1rem;
+  white-space: nowrap;
+}
+
+.room-audio-pill mat-icon {
+  width: 13px !important;
+  height: 13px !important;
+  font-size: 13px !important;
+  line-height: 13px !important;
+}
+
+.room-audio-pill mat-icon.spinning {
+  animation: room-pill-spin 1.4s linear infinite;
+}
+
+.room-audio-pill.tone-warn {
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+}
+
+.room-audio-pill.tone-error {
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
+.room-audio-pill.tone-info {
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.room-audio-pill.is-interactive {
+  cursor: pointer;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  transition: filter 0.14s ease, transform 0.14s ease;
+}
+
+.room-audio-pill.is-interactive:hover {
+  filter: brightness(0.96);
+}
+
+.room-audio-pill.is-interactive:active {
+  transform: scale(0.97);
+}
+
+.room-audio-pill.is-interactive:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@keyframes room-pill-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .room-header-meta {
@@ -1919,6 +1995,11 @@ app-room-card {
 .room-header-icon-btn:hover {
   background: var(--state-hover) !important;
   color: var(--mat-sys-on-surface) !important;
+}
+
+.room-header-icon-btn.is-active {
+  background: var(--mat-sys-primary-container) !important;
+  color: var(--mat-sys-on-primary-container) !important;
 }
 
 .room-header-end-btn {
@@ -4758,9 +4839,10 @@ body:has(.app.room-active) .SadaFM-snackbar {
   .room-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) clamp(320px, 34vw, 392px);
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
     grid-template-areas:
       'header header'
+      'banner banner'
       'top chat'
       'dock chat';
     border-radius: var(--r-xl);
@@ -4770,6 +4852,15 @@ body:has(.app.room-active) .SadaFM-snackbar {
 
   .room-head-col {
     grid-area: header;
+  }
+
+  .room-banner-col {
+    grid-area: banner;
+    background: transparent;
+  }
+
+  .room-inline-offline-banner {
+    margin: var(--sp-s) var(--sp-l) 0;
   }
 
   .room-top-col {
@@ -5316,6 +5407,88 @@ body:has(.app.room-active) .SadaFM-snackbar {
   display: flex;
   align-items: flex-start;
   gap: var(--sp-s);
+}
+
+// ---- Landscape Phone Support (<= 500px height in landscape) ----
+@media (max-height: 500px) and (orientation: landscape) {
+  .view-room {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+    background: var(--mat-sys-background);
+  }
+
+  .room-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(240px, 0.95fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'header header'
+      'banner banner'
+      'top chat'
+      'dock chat';
+    border-radius: 0;
+    border: 0;
+  }
+
+  .room-head-col {
+    grid-area: header;
+  }
+
+  .room-banner-col {
+    grid-area: banner;
+  }
+
+  .room-top-col {
+    grid-area: top;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0;
+    gap: 0;
+    scrollbar-width: thin;
+  }
+
+  .room-chat-col {
+    grid-area: chat;
+    border-left: 1px solid var(--mat-sys-outline-variant);
+    background: var(--surface-elevated);
+  }
+
+  .room-dock-col {
+    grid-area: dock;
+    border-top: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  .room-header {
+    padding: 4px 8px 4px 4px;
+  }
+
+  .room-header-topic {
+    display: none;
+  }
+
+  .stage-wrap {
+    padding: 6px 8px;
+    border-radius: 0;
+    border: 0;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  .speaker-avatar-shell {
+    width: 40px;
+    height: 40px;
+  }
+
+  .speaker-avatar {
+    width: 36px;
+    height: 36px;
+  }
+
+  .room-controls {
+    padding: 4px 10px calc(4px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 // ---- Reduced Motion Accessibility ----

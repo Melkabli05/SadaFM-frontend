@@ -18,9 +18,28 @@ export type ExtendedMediaSessionAction =
   | 'togglemicrophone'
   | 'hangup';
 
+export interface DocumentPictureInPictureRequestOptions {
+  readonly width?: number;
+  readonly height?: number;
+  readonly disallowReturnToOpener?: boolean;
+}
+
+export interface DocumentPictureInPicture extends EventTarget {
+  readonly window: Window | null;
+  requestWindow(options?: DocumentPictureInPictureRequestOptions): Promise<Window>;
+}
+
 declare global {
   interface Navigator {
     readonly audioSession?: BrowserAudioSession;
+  }
+
+  interface Window {
+    readonly documentPictureInPicture?: DocumentPictureInPicture;
+  }
+
+  interface HTMLMediaElement {
+    setSinkId?(sinkId: string): Promise<void>;
   }
 
   interface MediaSession {

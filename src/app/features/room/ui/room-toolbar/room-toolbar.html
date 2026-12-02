@@ -15,6 +15,37 @@
       <div class="room-header-title-row">
         <span class="room-live-dot" aria-label="Live"></span>
         <h1 class="room-header-title" id="roomTitle">{{ roomTitle() }}</h1>
+        @if (audioPill(); as pill) {
+          @if (pill.action === 'none') {
+            <span
+              id="roomAudioStatusPill"
+              class="room-audio-pill"
+              [class.tone-warn]="pill.tone === 'warn'"
+              [class.tone-error]="pill.tone === 'error'"
+              [class.tone-info]="pill.tone === 'info'"
+              [matTooltip]="pill.tooltip"
+              role="status"
+            >
+              <mat-icon [class.spinning]="pill.spinning" aria-hidden="true">{{ pill.icon }}</mat-icon>
+              <span>{{ pill.label }}</span>
+            </span>
+          } @else {
+            <button
+              type="button"
+              id="roomAudioStatusPill"
+              class="room-audio-pill is-interactive"
+              [class.tone-warn]="pill.tone === 'warn'"
+              [class.tone-error]="pill.tone === 'error'"
+              [class.tone-info]="pill.tone === 'info'"
+              [matTooltip]="pill.tooltip"
+              [attr.aria-label]="pill.tooltip"
+              (click)="onAudioPillClick(pill.action)"
+            >
+              <mat-icon [class.spinning]="pill.spinning" aria-hidden="true">{{ pill.icon }}</mat-icon>
+              <span>{{ pill.label }}</span>
+            </button>
+          }
+        }
       </div>
       <p class="room-header-meta" aria-label="Room details">
         <span>{{ practiseLang() }}</span>
@@ -40,13 +71,18 @@
     <div class="room-header-actions">
       <app-room-audio-settings-menu
         [audioStatus]="audioStatus()"
+        [deafened]="deafened()"
         [noiseIsolationEnabled]="noiseIsolationEnabled()"
         [noiseIsolationMode]="noiseIsolationMode()"
         [audioInputDevices]="audioInputDevices()"
         [selectedAudioInputId]="selectedAudioInputId()"
+        [audioOutputDevices]="audioOutputDevices()"
+        [selectedAudioOutputId]="selectedAudioOutputId()"
         [canModerate]="canModerate()"
         (toggleNoiseIsolation)="toggleNoiseIsolation.emit()"
+        (toggleDeafened)="toggleDeafened.emit()"
         (selectAudioDevice)="selectAudioDevice.emit($event)"
+        (selectAudioOutputDevice)="selectAudioOutputDevice.emit($event)"
         (refreshAudioDevices)="refreshAudioDevices.emit()"
         (reconnectAudio)="reconnectAudio.emit()"
       />
@@ -62,6 +98,22 @@
       }
 
       <div class="room-header-desktop-actions">
+        @if (canUseMiniPlayer()) {
+          <button
+            matIconButton
+            class="room-header-icon-btn"
+            [class.is-active]="miniPlayerOpen()"
+            id="roomMiniPlayerBtn"
+            type="button"
+            [attr.aria-pressed]="miniPlayerOpen()"
+            [attr.aria-label]="miniPlayerOpen() ? 'Close mini controls' : 'Pop out mini controls'"
+            [matTooltip]="miniPlayerOpen() ? 'Close mini controls' : 'Pop out mini controls'"
+            (click)="toggleMiniPlayer.emit()"
+          >
+            <mat-icon>picture_in_picture_alt</mat-icon>
+          </button>
+        }
+
         <button
           matIconButton
           class="room-header-icon-btn"
@@ -76,6 +128,10 @@
           <button mat-menu-item type="button" (click)="copyRoomLink.emit()">
             <mat-icon>link</mat-icon>
             <span>Copy room link</span>
+          </button>
+          <button mat-menu-item type="button" (click)="shareRoomLink.emit()">
+            <mat-icon>share</mat-icon>
+            <span>Share room</span>
           </button>
           <button mat-menu-item type="button" (click)="findPeople.emit()">
             <mat-icon>group</mat-icon>
@@ -122,6 +178,10 @@
         <mat-icon>more_vert</mat-icon>
       </button>
       <mat-menu #mobileMoreMenu="matMenu" class="SadaFM-menu" xPosition="before">
+        <button mat-menu-item type="button" id="mobileShareRoomMenuItem" (click)="shareRoomLink.emit()">
+          <mat-icon>share</mat-icon>
+          <span>Share room</span>
+        </button>
         <button mat-menu-item type="button" (click)="copyRoomLink.emit()">
           <mat-icon>link</mat-icon>
           <span>Copy room link</span>

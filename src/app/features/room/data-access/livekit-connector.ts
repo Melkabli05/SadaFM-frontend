@@ -13,6 +13,7 @@ import {
   isHumanParticipantKind,
   parseLiveKitParticipantAttributes,
 } from '../utils/room-presence.utils';
+import { createBackgroundAudioKeepAlive } from './background-audio-keepalive';
 import { attachKrispNoiseIsolation } from './livekit-noise-filter';
 
 export interface RemoteAudioTrackLike {
@@ -57,6 +58,7 @@ export function createRemoteAudioRegistry(
   options: {
     readonly isClosingOrDeafened: () => boolean;
     readonly isDeafened: () => boolean;
+    readonly getSinkId?: () => string | null;
     readonly onPlaybackInterrupted: () => void;
   },
 ) {
@@ -80,6 +82,10 @@ export function createRemoteAudioRegistry(
     element.autoplay = true;
     element.setAttribute('playsinline', '');
     element.muted = options.isDeafened();
+    const sinkId = options.getSinkId?.();
+    if (sinkId && typeof element.setSinkId === 'function') {
+      void element.setSinkId(sinkId).catch(() => undefined);
+    }
     if (trackSid) {
       element.setAttribute('data-track-sid', trackSid);
     }
@@ -221,6 +227,7 @@ export async function defaultLiveKitConnector(
   options: {
     initialNoiseIsolation: boolean;
     preferredInputDeviceId: string | null;
+    preferredOutputDeviceId?: string | null;
   },
   listener: LiveKitListener,
 ): Promise<LiveKitConnectionHandle> {
@@ -245,6 +252,8 @@ export async function defaultLiveKitConnector(
   audioHost.setAttribute('data-SadaFM-audio-host', 'true');
   document.body.append(audioHost);
 
+  const keepAlive = createBackgroundAudioKeepAlive(audioHost);
+  let preferredOutputDeviceId = options.preferredOutputDeviceId ?? null;
   let closing = false;
   let deafened = false;
   let publicationGeneration = 0;
@@ -254,6 +263,7 @@ export async function defaultLiveKitConnector(
   const remoteAudioRegistry = createRemoteAudioRegistry(audioHost, {
     isClosingOrDeafened: () => closing || deafened,
     isDeafened: () => deafened,
+    getSinkId: () => preferredOutputDeviceId,
     onPlaybackInterrupted: () => listener.onPlaybackInterrupted?.(),
   });
   let localTrackCleanup: (() => void) | null = null;
@@ -281,6 +291,7 @@ export async function defaultLiveKitConnector(
   }
 
   const cleanupGlobalListeners = (): void => {
+    keepAlive.dispose();
     clearLocalTrackWatchers();
     clearRemoteAudioElements();
     if (
@@ -525,6 +536,11 @@ export async function defaultLiveKitConnector(
     })
     .on(RoomEvent.AudioPlaybackStatusChanged, (canPlayback) => {
       listener.onSoundBlocked(!canPlayback);
+      if (canPlayback && !deafened && !closing) {
+        keepAlive.start();
+      } else {
+        keepAlive.pause();
+      }
     })
     .on(RoomEvent.ActiveDeviceChanged, () => {
       listener.onDevicesChanged?.();
@@ -606,6 +622,9 @@ export async function defaultLiveKitConnector(
     }
   }
   listener.onSoundBlocked(!room.canPlaybackAudio);
+  if (room.canPlaybackAudio && !deafened) {
+    keepAlive.start();
+  }
 
   const captureDefaults = (): AudioCaptureOptions =>
     createDefaultAudioCaptureOptions(options.preferredInputDeviceId);
@@ -636,6 +655,9 @@ export async function defaultLiveKitConnector(
     },
     setDeafened: async (nextDeafened: boolean) => {
       deafened = nextDeafened;
+      if (nextDeafened) {
+        keepAlive.pause();
+      }
       const elements = audioHost.querySelectorAll('audio, video');
       for (const el of elements) {
         if (el instanceof HTMLMediaElement) {
@@ -648,6 +670,7 @@ export async function defaultLiveKitConnector(
       if (!nextDeafened) {
         try {
           await room.startAudio();
+          keepAlive.start();
         } catch {
           /* Autoplay unlock handled via soundBlocked state if gesture required. */
         }
@@ -675,7 +698,50 @@ export async function defaultLiveKitConnector(
         label: d.label.trim() || `Mic ${index + 1}`,
       }));
     },
-    startAudio: () => room.startAudio(),
+    selectAudioOutputDevice: async (deviceId: string) => {
+      let switched = false;
+      try {
+        switched = await room.switchActiveDevice('audiooutput', deviceId);
+      } catch {
+        switched = false;
+      }
+      const elements = audioHost.querySelectorAll('audio, video');
+      let appliedSink = false;
+      for (const el of elements) {
+        if (el instanceof HTMLMediaElement && typeof el.setSinkId === 'function') {
+          try {
+            await el.setSinkId(deviceId);
+            appliedSink = true;
+          } catch {
+            // Continue applying to remaining audio elements
+          }
+        }
+      }
+      await keepAlive.setSinkId(deviceId);
+      if (!switched && !appliedSink && elements.length > 0) {
+        throw new Error('Speaker switch failed.');
+      }
+      preferredOutputDeviceId = deviceId;
+    },
+    listAudioOutputDevices: async () => {
+      if (
+        typeof HTMLMediaElement === 'undefined' ||
+        typeof HTMLMediaElement.prototype.setSinkId !== 'function'
+      ) {
+        return [];
+      }
+      const devices = await Room.getLocalDevices('audiooutput', false);
+      return devices.map((d, index) => ({
+        deviceId: d.deviceId,
+        label: d.label.trim() || `Speaker ${index + 1}`,
+      }));
+    },
+    startAudio: async () => {
+      await room.startAudio();
+      if (!deafened && !closing) {
+        keepAlive.start();
+      }
+    },
     disconnect: async () => {
       closing = true;
       cleanupGlobalListeners();

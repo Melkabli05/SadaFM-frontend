@@ -15,6 +15,18 @@
   line-height: var(--mat-sys-body-medium-line-height);
 }
 
+:host-context(.room-banner-col) .audio-recovery-banner,
+:host-context(.room-banner-col) .audio-platform-notice {
+  margin: 6px 10px;
+}
+
+@media (min-width: 48rem) {
+  :host-context(.room-banner-col) .audio-recovery-banner,
+  :host-context(.room-banner-col) .audio-platform-notice {
+    margin: var(--sp-s) var(--sp-l);
+  }
+}
+
 .audio-recovery-banner.tone-warn {
   background: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);

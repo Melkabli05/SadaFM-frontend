@@ -1,4 +1,4 @@
-import { computed, DestroyRef, inject, Service, signal } from '@angular/core';
+import { computed, DestroyRef, effect, inject, Service, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import type { ColorScheme, ThemePreference } from '../models/theme.model';
@@ -127,6 +127,12 @@ export class AppStore {
     this.platformAudioNotice.shouldShowNotice(this.inRoom()),
   );
   readonly iosBackgroundNoticeMessage = this.platformAudioNotice.message;
+
+  constructor() {
+    effect(() => {
+      this.pwa.setDeferUpdatePrompt?.(this.inRoom());
+    });
+  }
 
   // ---- Actions ------------------------------------------------------------
   toggleSidebar(): void {

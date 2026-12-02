@@ -697,4 +697,101 @@ describe('RoomPage', () => {
     await vi.waitFor(() => expect(dialog.openDialogs.length).toBe(0));
     http.verify();
   });
+
+  it('renders audio recovery banner and offline banner inside the room layout on mobile-safe slot', async () => {
+    let listener!: LiveKitListener;
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [RoomPage],
+      providers: [
+        provideHttpClient(withInterceptors([httpErrorInterceptor])),
+        provideHttpClientTesting(),
+        provideNoopAuthForTests(),
+        provideRouter(
+          [
+            { path: 'room', children: ROOM_ROUTES },
+            { path: 'rooms', component: HallwayRoute },
+          ],
+          withComponentInputBinding(),
+        ),
+        LiveRoomStore,
+        {
+          provide: LIVEKIT_CONNECTOR,
+          useValue: async (
+            _url: string,
+            _token: string,
+            _options: unknown,
+            events: LiveKitListener,
+          ) => {
+            listener = events;
+            return {
+              setMicrophone: async () => undefined,
+              setNoiseIsolation: async () => 'webrtc-fallback' as const,
+              selectAudioInputDevice: async () => undefined,
+              listAudioInputDevices: async () => [],
+              selectAudioOutputDevice: async () => undefined,
+              listAudioOutputDevices: async () => [],
+              startAudio: async () => undefined,
+              disconnect: async () => undefined,
+            };
+          },
+        },
+        { provide: ToastNotifier, useValue: toastSpy },
+        { provide: MatDialog, useValue: dialogSpy },
+      ],
+    }).compileComponents();
+
+    const { PwaService } = await import('../../../../core/services/pwa');
+    TestBed.inject(PwaService).init();
+
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(RoomPage);
+    fixture.componentRef.setInput('id', 'current');
+    fixture.detectChanges();
+
+    const join = await vi.waitFor(() =>
+      http.expectOne('/api/v1/voice-rooms/current/participants/join'),
+    );
+    join.flush({
+      room: {
+        id: 'current',
+        title: 'Practice',
+        hostId: 'host',
+        targetLanguage: 'ar',
+        nativeLanguage: 'en',
+        maxStageSeats: 8,
+        speakers: ['host'],
+        participantCount: 1,
+        handRaiseCount: 0,
+      },
+      role: 'LISTENER',
+      canPublishAudio: false,
+      mediaUrl: 'wss://example.invalid',
+      mediaToken: 'token',
+      snapshot: {
+        speakers: [{ userId: 'host', displayName: 'Host', isReconnecting: false }],
+        audienceCount: 0,
+        audience: { audiencePreview: [], nextCursor: null, hasMoreAudience: false },
+        handRaiseQueue: [],
+        chat: { comments: [], muted: false, mutedUsers: [], reactions: [], topic: null },
+      },
+    });
+    await vi.waitFor(() => expect(listener).toBeDefined());
+
+    listener.onLinkStatus('connected');
+    listener.onSoundBlocked(true);
+    window.dispatchEvent(new Event('offline'));
+    fixture.detectChanges();
+
+    const bannerHost = fixture.nativeElement.querySelector('.room-layout .room-banner-col');
+    expect(bannerHost).not.toBeNull();
+    expect(bannerHost?.querySelector('.room-inline-offline-banner')?.textContent).toContain(
+      "You're offline",
+    );
+    const banner = bannerHost?.querySelector('app-audio-recovery-banner');
+    expect(banner).not.toBeNull();
+    expect(banner?.textContent).toContain('Resume audio');
+    window.dispatchEvent(new Event('online'));
+    http.verify();
+  });
 });

@@ -67,6 +67,23 @@ export class LiveKitAudioEngine {
     },
   });
 
+  private readonly audioOutputDevicesResource = resource<
+    readonly AudioDeviceOption[],
+    LiveKitConnectionHandle | undefined
+  >({
+    params: () => this.activeConnection() ?? undefined,
+    defaultValue: [],
+    loader: async ({ params: connection, abortSignal }) => {
+      if (!connection.listAudioOutputDevices) return [];
+      try {
+        const devices = await connection.listAudioOutputDevices();
+        return abortSignal.aborted ? [] : devices;
+      } catch {
+        return [];
+      }
+    },
+  });
+
   private readonly statusState = signal<LiveKitConnectionStatus>('idle');
   private readonly canPublishState = signal(false);
   private readonly micOnState = signal(false);
@@ -109,6 +126,9 @@ export class LiveKitAudioEngine {
   readonly audioInputDevices = computed<readonly AudioDeviceOption[]>(() =>
     this.audioDevicesResource.hasValue() ? this.audioDevicesResource.value() : [],
   );
+  readonly audioOutputDevices = computed<readonly AudioDeviceOption[]>(() =>
+    this.audioOutputDevicesResource.hasValue() ? this.audioOutputDevicesResource.value() : [],
+  );
   private readonly selectedAudioInputIdState = linkedSignal<
     readonly AudioDeviceOption[],
     string | null
@@ -117,6 +137,14 @@ export class LiveKitAudioEngine {
     computation: (devices, previous) => previous?.value ?? devices[0]?.deviceId ?? null,
   });
   readonly selectedAudioInputId = this.selectedAudioInputIdState.asReadonly();
+  private readonly selectedAudioOutputIdState = linkedSignal<
+    readonly AudioDeviceOption[],
+    string | null
+  >({
+    source: () => this.audioOutputDevices(),
+    computation: (devices, previous) => previous?.value ?? devices[0]?.deviceId ?? null,
+  });
+  readonly selectedAudioOutputId = this.selectedAudioOutputIdState.asReadonly();
 
   constructor() {
     this.destroyRef.onDestroy(() => {
@@ -151,6 +179,10 @@ export class LiveKitAudioEngine {
     void this.selectAudioInputDevice(deviceId).then((ok) => onDone?.(ok));
   }
 
+  selectOutputDevice(deviceId: string, onDone?: (ok: boolean) => void): void {
+    void this.selectAudioOutputDevice(deviceId).then((ok) => onDone?.(ok));
+  }
+
   enableAudioPlayback(onDone?: (ok: boolean) => void): void {
     void this.enableAudio().then((ok) => onDone?.(ok));
   }
@@ -177,6 +209,7 @@ export class LiveKitAudioEngine {
         {
           initialNoiseIsolation: this.noiseIsolationEnabled(),
           preferredInputDeviceId: this.selectedAudioInputId(),
+          preferredOutputDeviceId: this.selectedAudioOutputId(),
         },
         this.createListener(gen),
       );
@@ -337,6 +370,13 @@ export class LiveKitAudioEngine {
   refreshAudioInputDevices(): void {
     if (this.activeConnection()) {
       this.audioDevicesResource.reload();
+      this.audioOutputDevicesResource.reload();
+    }
+  }
+
+  refreshAudioOutputDevices(): void {
+    if (this.activeConnection()) {
+      this.audioOutputDevicesResource.reload();
     }
   }
 
@@ -350,6 +390,22 @@ export class LiveKitAudioEngine {
       await connection.selectAudioInputDevice(deviceId);
       if (connection !== this.activeConnection()) return false;
       this.selectedAudioInputIdState.set(deviceId);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async selectAudioOutputDevice(deviceId: string): Promise<boolean> {
+    const connection = this.activeConnection();
+    if (!connection?.selectAudioOutputDevice) {
+      this.selectedAudioOutputIdState.set(deviceId);
+      return true;
+    }
+    try {
+      await connection.selectAudioOutputDevice(deviceId);
+      if (connection !== this.activeConnection()) return false;
+      this.selectedAudioOutputIdState.set(deviceId);
       return true;
     } catch {
       return false;

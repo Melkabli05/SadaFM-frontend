@@ -141,11 +141,16 @@ export class MediaSessionService {
 
     const cleanTitle = title.trim() || 'SadaFM Voice Room';
     const artist = hostName?.trim() || 'SadaFM Voice Room';
-    const artwork: MediaImage[] = artworkUrl?.trim()
-      ? [{ src: artworkUrl.trim(), sizes: '256x256', type: 'image/jpeg' }]
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin ? window.location.origin : '';
+    const toAbsoluteUrl = (path: string): string =>
+      path.startsWith('/') && origin ? `${origin}${path}` : path;
+    const trimmedArtwork = artworkUrl?.trim();
+    const artwork: MediaImage[] = trimmedArtwork
+      ? [{ src: toAbsoluteUrl(trimmedArtwork), sizes: '256x256' }]
       : [
-          { src: DEFAULT_ARTWORK_URL, sizes: '192x192', type: 'image/png' },
-          { src: DEFAULT_ARTWORK_LG_URL, sizes: '512x512', type: 'image/png' },
+          { src: toAbsoluteUrl(DEFAULT_ARTWORK_URL), sizes: '192x192', type: 'image/png' },
+          { src: toAbsoluteUrl(DEFAULT_ARTWORK_LG_URL), sizes: '512x512', type: 'image/png' },
         ];
 
     try {

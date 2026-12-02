@@ -1,7 +1,11 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BG_AUDIO_NOTICE_DISMISSED_STORAGE_KEY } from '../../shared/constants/storage-keys.constants';
-import { PlatformAudioNoticeService } from './platform-audio-notice';
+import {
+  IOS_BACKGROUND_AUDIO_NOTICE,
+  IOS_PWA_BACKGROUND_AUDIO_NOTICE,
+  PlatformAudioNoticeService,
+} from './platform-audio-notice';
 
 describe('PlatformAudioNoticeService', () => {
   const originalUa = Object.getOwnPropertyDescriptor(navigator, 'userAgent');
@@ -12,6 +16,10 @@ describe('PlatformAudioNoticeService', () => {
   const originalTouchPoints = Object.getOwnPropertyDescriptor(
     navigator,
     'maxTouchPoints',
+  );
+  const originalStandalone = Object.getOwnPropertyDescriptor(
+    navigator,
+    'standalone',
   );
 
   beforeEach(() => {
@@ -29,6 +37,11 @@ describe('PlatformAudioNoticeService', () => {
     if (originalTouchPoints) {
       Object.defineProperty(navigator, 'maxTouchPoints', originalTouchPoints);
     }
+    if (originalStandalone) {
+      Object.defineProperty(navigator, 'standalone', originalStandalone);
+    } else {
+      Reflect.deleteProperty(navigator, 'standalone');
+    }
   });
 
   it('shows one-time notice on iPhone and persists dismissal', () => {
@@ -44,6 +57,8 @@ describe('PlatformAudioNoticeService', () => {
     const service = TestBed.inject(PlatformAudioNoticeService);
 
     expect(service.isIos()).toBe(true);
+    expect(service.isIosStandalone()).toBe(false);
+    expect(service.message).toBe(IOS_BACKGROUND_AUDIO_NOTICE);
     expect(service.shouldShowNotice(false)).toBe(false);
     expect(service.shouldShowNotice(true)).toBe(true);
 
@@ -52,6 +67,27 @@ describe('PlatformAudioNoticeService', () => {
     expect(localStorage.getItem(BG_AUDIO_NOTICE_DISMISSED_STORAGE_KEY)).toBe(
       'true',
     );
+  });
+
+  it('tailors the notice for installed iOS standalone PWAs', () => {
+    Object.defineProperty(navigator, 'userAgent', {
+      configurable: true,
+      value:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15',
+    });
+    Object.defineProperty(navigator, 'standalone', {
+      configurable: true,
+      value: true,
+    });
+
+    TestBed.configureTestingModule({
+      providers: [provideZonelessChangeDetection()],
+    });
+    const service = TestBed.inject(PlatformAudioNoticeService);
+
+    expect(service.isIos()).toBe(true);
+    expect(service.isIosStandalone()).toBe(true);
+    expect(service.message).toBe(IOS_PWA_BACKGROUND_AUDIO_NOTICE);
   });
 
   it('detects iPadOS reporting MacIntel with touch points > 1', () => {

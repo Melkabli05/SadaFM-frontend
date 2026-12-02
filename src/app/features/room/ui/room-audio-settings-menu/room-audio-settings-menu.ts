@@ -41,6 +41,11 @@ import type {
         <span>{{ noiseIsolationLabel() }}</span>
       </button>
 
+      <button mat-menu-item type="button" id="toggleDeafenMenuItem" (click)="toggleDeafened.emit()">
+        <mat-icon>{{ deafened() ? 'volume_off' : 'volume_up' }}</mat-icon>
+        <span>{{ deafened() ? 'Unmute room audio' : 'Mute room audio' }}</span>
+      </button>
+
       @if (audioStatus() === 'failed') {
         <button mat-menu-item type="button" (click)="reconnectAudio.emit()">
           <mat-icon>refresh</mat-icon>
@@ -64,6 +69,26 @@ import type {
         }
       }
 
+      @if (audioOutputDevices().length > 0) {
+        <div class="mod-menu-section-label">Speaker</div>
+        @for (device of audioOutputDevices(); track device.deviceId) {
+          <button
+            mat-menu-item
+            type="button"
+            (click)="selectAudioOutputDevice.emit(device.deviceId)"
+          >
+            <mat-icon>
+              {{
+                device.deviceId === selectedAudioOutputId()
+                  ? 'radio_button_checked'
+                  : 'radio_button_unchecked'
+              }}
+            </mat-icon>
+            <span>{{ device.label }}</span>
+          </button>
+        }
+      }
+
       @if (canModerate()) {
         <div class="mod-menu-stage-full mod-menu-echo-tip" role="note">
           <mat-icon aria-hidden="true">hearing</mat-icon>
@@ -75,18 +100,26 @@ import type {
 })
 export class RoomAudioSettingsMenu {
   readonly audioStatus = input<LiveKitConnectionStatus>('idle');
+  readonly deafened = input(false);
   readonly noiseIsolationEnabled = input(true);
   readonly noiseIsolationMode = input<NoiseIsolationMode>('webrtc-fallback');
   readonly audioInputDevices = input<readonly AudioDeviceOption[]>([]);
   readonly selectedAudioInputId = input<string | null>(null);
+  readonly audioOutputDevices = input<readonly AudioDeviceOption[]>([]);
+  readonly selectedAudioOutputId = input<string | null>(null);
   readonly canModerate = input(false);
 
   readonly toggleNoiseIsolation = output<void>();
+  readonly toggleDeafened = output<void>();
   readonly selectAudioDevice = output<string>();
+  readonly selectAudioOutputDevice = output<string>();
   readonly refreshAudioDevices = output<void>();
   readonly reconnectAudio = output<void>();
 
   readonly audioStatusLabel = computed(() => {
+    if (this.deafened()) {
+      return 'Room audio muted';
+    }
     switch (this.audioStatus()) {
       case 'connected':
         return 'Audio on';

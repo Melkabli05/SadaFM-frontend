@@ -10,6 +10,9 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { AppTitleStrategy } from '../../../core/routing/app-title-strategy';
+import { PlatformAudioNoticeService } from '../../../core/services/platform-audio-notice';
+import { PwaService } from '../../../core/services/pwa';
+import { ThemeService } from '../../../core/services/theme';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
 import type {
   BackendReaction,
@@ -36,9 +39,12 @@ import type { ActiveStageInvite, StageRequestState } from '../models/stage-reque
 import { resolveReplySelection } from '../utils/comment-thread.utils';
 import type {
   AudioDeviceOption,
+  AudioQualityLevel,
+  AudioSessionState,
   LiveKitConnectionStatus,
   NoiseIsolationMode,
 } from '../models/livekit.model';
+import { DocumentPipService } from '../services/document-pip';
 import { LiveRoomStore } from './live-room-store';
 import { RoomChatStore } from './room-chat-store';
 import { RoomStageStore } from './room-stage-store';
@@ -55,6 +61,10 @@ export class RoomFacade {
   private readonly toast = inject(ToastNotifier);
   private readonly destroyRef = inject(DestroyRef);
   private readonly titleStrategy = inject(AppTitleStrategy);
+  private readonly pwa = inject(PwaService);
+  private readonly platformAudioNotice = inject(PlatformAudioNoticeService);
+  private readonly theme = inject(ThemeService);
+  private readonly documentPip = inject(DocumentPipService);
 
   private readonly sendingCommentState = signal(false);
   readonly sendingComment: Signal<boolean> = this.sendingCommentState.asReadonly();
@@ -100,16 +110,30 @@ export class RoomFacade {
   readonly moderatorIds: Signal<ReadonlySet<string>> = this.stageStore.moderatorIds;
   readonly pendingRequests = this.stageStore.pendingRequests;
 
+  readonly isOnline: Signal<boolean> = this.pwa.isOnline;
   readonly audioStatus: Signal<LiveKitConnectionStatus> = this.roomStore.audio.status;
+  readonly audioSessionState: Signal<AudioSessionState> = this.roomStore.audioSessionState;
+  readonly audioQuality: Signal<AudioQualityLevel> = this.roomStore.audio.connectionQuality;
+  readonly deafened: Signal<boolean> = this.roomStore.deafened;
   readonly audioFailed: Signal<boolean> = computed((): boolean => this.audioStatus() === 'failed');
   readonly noiseIsolationEnabled: Signal<boolean> = this.roomStore.audio.noiseIsolationEnabled;
   readonly noiseIsolationMode: Signal<NoiseIsolationMode> = this.roomStore.audio.noiseIsolationMode;
   readonly audioInputDevices: Signal<readonly AudioDeviceOption[]> =
     this.roomStore.audio.audioInputDevices;
   readonly selectedAudioInputId: Signal<string | null> = this.roomStore.audio.selectedAudioInputId;
+  readonly audioOutputDevices: Signal<readonly AudioDeviceOption[]> =
+    this.roomStore.audio.audioOutputDevices;
+  readonly selectedAudioOutputId: Signal<string | null> =
+    this.roomStore.audio.selectedAudioOutputId;
   readonly micError: Signal<string | null> = this.roomStore.audio.micError;
   readonly muted: Signal<boolean> = this.roomStore.muted;
   readonly canUseMic: Signal<boolean> = this.roomStore.audio.canPublish;
+  readonly showIosBackgroundNotice: Signal<boolean> = computed(() =>
+    this.platformAudioNotice.shouldShowNotice(Boolean(this.roomId())),
+  );
+  readonly iosBackgroundNoticeMessage = this.platformAudioNotice.message;
+  readonly canUseMiniPlayer: boolean = this.documentPip.supported;
+  readonly miniPlayerOpen: Signal<boolean> = this.documentPip.isOpen;
   readonly mutedByHost: Signal<boolean> = computed(
     (): boolean =>
       this.stageStore.isCurrentUserOnStage() &&
@@ -277,6 +301,12 @@ export class RoomFacade {
     effect(() => {
       this.klipy.setLocale(klipyLocaleForLanguage(this.stageStore.room()?.targetLanguage));
     });
+
+    effect(() => {
+      if (!this.roomId()) {
+        untracked(() => this.documentPip.close());
+      }
+    });
   }
 
   enterRoom(roomId: string): void {
@@ -323,6 +353,55 @@ export class RoomFacade {
     );
   }
 
+  shareRoomLink(): void {
+    if (typeof navigator === 'undefined' || typeof window === 'undefined') {
+      this.copyRoomLink();
+      return;
+    }
+    const shareFn = navigator.share;
+    if (typeof shareFn !== 'function') {
+      this.copyRoomLink();
+      return;
+    }
+    const title = this.effectiveRoomTitle() || 'SadaFM Voice Room';
+    const text = `Join "${title}" (${this.practiseLangLabel()}) on SadaFM`;
+    void shareFn
+      .call(navigator, { title, text, url: window.location.href })
+      .catch((err: unknown) => {
+        if (err instanceof Error && err.name === 'AbortError') return;
+        this.copyRoomLink();
+      });
+  }
+
+  toggleMiniPlayer(roomId: string): void {
+    if (this.documentPip.isOpen()) {
+      this.documentPip.close();
+      return;
+    }
+    const viewState = computed(() => ({
+      roomTitle: this.effectiveRoomTitle(),
+      language: this.practiseLangLabel(),
+      activeSpeakers: this.speakers()
+        .filter((s) => s.speaking && !s.muted)
+        .map((s) => s.name),
+      canUseMic: this.canUseMic(),
+      muted: this.muted(),
+      mutedByHost: this.mutedByHost(),
+      canRaiseHand: this.canRaiseHand(),
+      handRaised: this.handRaised(),
+      deafened: this.deafened(),
+      audioSessionState: this.audioSessionState(),
+      isDark: this.theme.isDark(),
+    }));
+    void this.documentPip.open(viewState, {
+      onToggleMute: () => this.toggleMute(roomId),
+      onToggleHand: () => this.toggleHand(roomId),
+      onToggleDeafened: () => this.toggleDeafened(),
+      onResumeAudio: () => this.resumeAudioRecovery(),
+      onLeaveRoom: () => this.leaveQuietly(roomId),
+    });
+  }
+
   toggleNoiseIsolation(): void {
     this.roomStore.audio.toggleNoise((mode) => {
       if (this.destroyRef.destroyed) return;
@@ -342,6 +421,34 @@ export class RoomFacade {
         this.toast.show(ok ? 'Mic switched.' : "Couldn't switch mic.");
       }
     });
+  }
+
+  selectAudioOutputDevice(deviceId: string): void {
+    this.roomStore.audio.selectOutputDevice(deviceId, (ok) => {
+      if (!this.destroyRef.destroyed) {
+        this.toast.show(ok ? 'Speaker switched.' : "Couldn't switch speaker.");
+      }
+    });
+  }
+
+  toggleDeafened(): void {
+    this.roomStore.toggleDeafened((deafened) => {
+      if (!this.destroyRef.destroyed) {
+        this.toast.show(deafened ? 'Room audio muted.' : 'Room audio on.');
+      }
+    });
+  }
+
+  resumeAudioRecovery(): void {
+    this.roomStore.resumeAudioRecovery((ok) => {
+      if (ok && !this.destroyRef.destroyed) {
+        this.toast.show('Audio is back on.');
+      }
+    });
+  }
+
+  dismissIosBackgroundNotice(): void {
+    this.platformAudioNotice.dismiss();
   }
 
   refreshAudioDevices(): void {
