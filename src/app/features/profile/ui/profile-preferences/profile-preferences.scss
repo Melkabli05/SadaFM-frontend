@@ -10,13 +10,14 @@
   width: min(100%, 22rem);
 }
 
-.pa-quiet-hours > summary {
-  cursor: pointer;
-  align-content: center;
-  min-height: var(--touch-min);
+.pa-quiet-hours.mat-expansion-panel {
+  background: var(--mat-sys-surface-container-low);
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: var(--r-m);
+  box-shadow: none;
 }
 
-.pa-quiet-hours > .pa-sub {
+.pa-quiet-hours .pa-sub {
   margin-block: var(--sp-s);
 }
 

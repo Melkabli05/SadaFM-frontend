@@ -27,61 +27,83 @@
 
     @let quiet = prefs.notifications.quietHours;
     @let timezone = quiet?.timezone ?? deviceTimezone;
-    <details class="pa-quiet-hours">
-      <summary class="pa-setting-title">
-        Quiet hours
-        @if (quiet) {
-          <span class="pa-setting-sub"
-            >{{ quiet.start.slice(0, 5) }}–{{ quiet.end.slice(0, 5) }}</span
-          >
+    <mat-expansion-panel class="pa-quiet-hours">
+      <mat-expansion-panel-header>
+        <mat-panel-title>Quiet hours</mat-panel-title>
+        <mat-panel-description>
+          {{ quiet ? quiet.start.slice(0, 5) + '–' + quiet.end.slice(0, 5) : 'Off' }}
+        </mat-panel-description>
+      </mat-expansion-panel-header>
+      <ng-template matExpansionPanelContent>
+        <p class="pa-sub">Pause notifications · {{ timezone.replaceAll('_', ' ') }}</p>
+        <div class="pa-time-fields">
+          <mat-form-field subscriptSizing="dynamic">
+            <mat-label>Start time</mat-label>
+            <input
+              matInput
+              [matTimepicker]="startPicker"
+              [(ngModel)]="startTime"
+              #startModel="ngModel"
+              required
+              [disabled]="!preferencesOnline()"
+            />
+            <mat-timepicker-toggle
+              matIconSuffix
+              [for]="startPicker"
+              aria-label="Choose start time"
+            />
+            <mat-timepicker #startPicker interval="30m" />
+            <mat-error>Enter a valid start time</mat-error>
+          </mat-form-field>
+          <mat-form-field subscriptSizing="dynamic">
+            <mat-label>End time</mat-label>
+            <input
+              matInput
+              [matTimepicker]="endPicker"
+              [(ngModel)]="endTime"
+              #endModel="ngModel"
+              required
+              [disabled]="!preferencesOnline()"
+            />
+            <mat-timepicker-toggle matIconSuffix [for]="endPicker" aria-label="Choose end time" />
+            <mat-timepicker #endPicker interval="30m" />
+            <mat-error>Enter a valid end time</mat-error>
+          </mat-form-field>
+        </div>
+        @if (startValue() && startValue() === endValue()) {
+          <p class="pa-sub" role="status">Choose different times.</p>
+        } @else if (startValue() && endValue() && startValue() > endValue()) {
+          <p class="pa-sub">Ends the next day.</p>
         }
-      </summary>
-      <p class="pa-sub">Time zone: {{ timezone }}</p>
-      <div class="pa-time-fields">
-        <mat-form-field subscriptSizing="dynamic">
-          <mat-label>Start time</mat-label>
-          <input
-            matInput
-            #start
-            type="time"
-            required
-            [disabled]="!preferencesOnline()"
-            [value]="quiet?.start?.slice(0, 5) ?? ''"
-            (input)="end.setCustomValidity('')"
-          />
-        </mat-form-field>
-        <mat-form-field subscriptSizing="dynamic">
-          <mat-label>End time</mat-label>
-          <input
-            matInput
-            #end
-            type="time"
-            required
-            [disabled]="!preferencesOnline()"
-            [value]="quiet?.end?.slice(0, 5) ?? ''"
-            (input)="end.setCustomValidity('')"
-          />
-        </mat-form-field>
-      </div>
-      <button
-        matButton="outlined"
-        type="button"
-        [disabled]="!preferencesOnline()"
-        (click)="saveQuietHours(start, end, timezone)"
-      >
-        Save hours
-      </button>
-      @if (quiet) {
-        <button
-          matButton="text"
-          type="button"
-          [disabled]="!preferencesOnline()"
-          (click)="preferencesChange.emit({ notifications: { quietHours: null } })"
-        >
-          Turn off
-        </button>
-      }
-    </details>
+        <mat-action-row>
+          @if (quiet) {
+            <button
+              matButton="text"
+              type="button"
+              [disabled]="!preferencesOnline()"
+              (click)="preferencesChange.emit({ notifications: { quietHours: null } })"
+            >
+              Turn off
+            </button>
+          }
+          <button
+            matButton="filled"
+            type="button"
+            [disabled]="
+              !preferencesOnline() ||
+              startModel.invalid ||
+              endModel.invalid ||
+              !startValue() ||
+              !endValue() ||
+              startValue() === endValue()
+            "
+            (click)="saveQuietHours(timezone)"
+          >
+            {{ quiet ? 'Save hours' : 'Turn on' }}
+          </button>
+        </mat-action-row>
+      </ng-template>
+    </mat-expansion-panel>
 
     <mat-divider />
     <h3 class="pa-group-title">Privacy</h3>
