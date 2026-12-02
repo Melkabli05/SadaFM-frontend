@@ -499,4 +499,25 @@ describe('NotificationsStore', () => {
     expect(enriched?.actorName).toBe('Jilali 2');
     expect(enriched?.actorAvatar).toBe('https://cdn.example/jilali.png');
   });
+
+  it('reconciles missed notifications when SSE opens after the initial inbox snapshot already resolved', async () => {
+    const store = TestBed.inject(NotificationsStore);
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.tick();
+
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 0 });
+    http.expectOne('/api/v1/notifications?size=20').flush({ content: [] });
+    await vi.waitFor(() => expect(store.loading()).toBe(false));
+
+    handlers?.onOpen?.();
+    TestBed.tick();
+
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 1 });
+    http
+      .expectOne('/api/v1/notifications?size=20')
+      .flush({ content: [makeNotification('n-missed', 'NEW_FOLLOWER', false)] });
+
+    await vi.waitFor(() => expect(store.unreadCount()).toBe(1));
+    expect(store.items().map((item) => item.id)).toEqual(['n-missed']);
+  });
 });

@@ -35,6 +35,11 @@ export interface UserSummaryResponse {
   readonly nativeLanguage: string;
 }
 
+export interface ConnectionUserResponse extends UserSummaryResponse {
+  readonly followedByMe: boolean;
+  readonly followsMe: boolean;
+}
+
 export interface DiscoveredUserResponse extends UserSummaryResponse {
   readonly followedByMe: boolean;
 }
@@ -47,7 +52,7 @@ export interface UserPageResponse {
 }
 
 export interface FollowListResponse {
-  readonly content: readonly UserSummaryResponse[];
+  readonly content: readonly ConnectionUserResponse[];
   readonly page: number;
   readonly size: number;
   readonly total: number;

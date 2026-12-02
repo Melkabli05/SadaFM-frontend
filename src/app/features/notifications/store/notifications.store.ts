@@ -270,6 +270,12 @@ export class NotificationsStore {
         onRollbackOneRead: (id) => untracked(() => this.applyLocalMarkUnread(id)),
         onMarkAllRead: () => untracked(() => this.applyLocalMarkAllRead()),
         onSyncInbox: () => untracked(() => this.reconcileOnResume(true)),
+        onOpen: () =>
+          untracked(() => {
+            if (this.inboxResource.hasValue()) {
+              this.reconcileOnResume(true);
+            }
+          }),
         onReconnect: () => untracked(() => this.reconcileOnResume(true)),
       });
       onCleanup(stop);

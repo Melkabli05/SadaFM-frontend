@@ -12,6 +12,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { catchError, concat, finalize, last, map, type Observable, of, type Subscription } from 'rxjs';
 import type {
+  ConnectionUserResponse,
   FollowListResponse,
   LanguageMatrixResponse,
   ProfileLoadStatus,
@@ -200,13 +201,14 @@ export class ProfileStore {
     return err ? errorMessage(err, "Couldn't load accounts.") : null;
   });
 
-  readonly connections: Signal<readonly UserSummaryResponse[]> = linkedSignal<
-    {
-      request: ConnectionsRequest | null;
-      page: FollowListResponse | UserSummaryResponse[] | undefined;
-    },
-    readonly UserSummaryResponse[]
-  >({
+  readonly connections: Signal<readonly (UserSummaryResponse | ConnectionUserResponse)[]> =
+    linkedSignal<
+      {
+        request: ConnectionsRequest | null;
+        page: FollowListResponse | UserSummaryResponse[] | undefined;
+      },
+      readonly (UserSummaryResponse | ConnectionUserResponse)[]
+    >({
     source: () => ({
       request: this.connectionsRequest(),
       page: this.connectionsRes.hasValue() ? this.connectionsRes.value() : undefined,
@@ -290,6 +292,9 @@ export class ProfileStore {
     }
     const previousPage = this.connectionsRes.hasValue() ? this.connectionsRes.value() : undefined;
     const page = append && previousPage && !Array.isArray(previousPage) ? previousPage.page + 1 : 0;
+    if (!append && current?.list !== list) {
+      this.followOverridesState.set(new Map());
+    }
     if (current?.userId === userId && current.list === list && current.page === page) {
       this.connectionsRes.reload();
     } else {
@@ -297,13 +302,33 @@ export class ProfileStore {
     }
   }
 
-  isFollowingConnection(account: UserSummaryResponse, list: ProfileConnectionList): boolean {
+  isFollowingConnection(
+    account: UserSummaryResponse | ConnectionUserResponse,
+    list: ProfileConnectionList,
+  ): boolean {
     const override = this.followOverridesState().get(account.id);
     if (override !== undefined) return override;
     if ('followedByMe' in account && typeof account.followedByMe === 'boolean') {
       return account.followedByMe;
     }
     return list === 'following' || this.knownFollowingIdsState().has(account.id);
+  }
+
+  isFollowsMeConnection(
+    account: UserSummaryResponse | ConnectionUserResponse,
+    list: ProfileConnectionList,
+  ): boolean {
+    if ('followsMe' in account && typeof account.followsMe === 'boolean') {
+      return account.followsMe;
+    }
+    return list === 'followers';
+  }
+
+  isPartnerConnection(
+    account: UserSummaryResponse | ConnectionUserResponse,
+    list: ProfileConnectionList,
+  ): boolean {
+    return this.isFollowingConnection(account, list) && this.isFollowsMeConnection(account, list);
   }
 
   setConnectionFollowOverride(userId: string, followed: boolean): void {

@@ -92,16 +92,19 @@ describe('NotificationStreamService & SSE parser', () => {
 
     const service = TestBed.inject(NotificationStreamService);
     const received: string[] = [];
+    const openSpy = vi.fn();
     const reconnectSpy = vi.fn();
     const stop = service.start({
       onNotification: (item) => received.push(item.id),
       onMarkOneRead: vi.fn(),
       onMarkAllRead: vi.fn(),
+      onOpen: openSpy,
       onReconnect: reconnectSpy,
     });
 
     try {
       await vi.waitFor(() => expect(received).toEqual(['n1']));
+      expect(openSpy).toHaveBeenCalledTimes(1);
       expect(capturedHeaders[0]?.['Authorization']).toBe('Bearer jwt-1');
       expect(capturedHeaders[0]?.['DPoP']).toBeUndefined();
       expect(posted).toHaveLength(1);

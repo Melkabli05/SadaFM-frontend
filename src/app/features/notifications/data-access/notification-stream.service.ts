@@ -13,7 +13,7 @@ const LOCK_NAME = 'sadafm-notifications-sse';
 const CHANNEL_NAME = 'sadafm-notifications';
 const BASE_RETRY_MS = 2_000;
 const MAX_RETRY_MS = 30_000;
-const RESUME_RECONCILE_THRESHOLD_MS = 15_000;
+const RESUME_RECONCILE_THRESHOLD_MS = 3_000;
 
 export interface ParsedSseResult {
   readonly events: readonly {
@@ -98,6 +98,7 @@ export interface StreamHandlers {
   readonly onMarkAllRead: () => void;
   readonly onRollbackOneRead?: (id: string) => void;
   readonly onSyncInbox?: () => void;
+  readonly onOpen?: () => void;
   readonly onReconnect?: () => void;
 }
 
@@ -336,6 +337,8 @@ export class NotificationStreamService {
     this.retryAfterOverrideMs = null;
     if (reconnecting) {
       handlers.onReconnect?.();
+    } else {
+      handlers.onOpen?.();
     }
 
     const reader = response.body.getReader();

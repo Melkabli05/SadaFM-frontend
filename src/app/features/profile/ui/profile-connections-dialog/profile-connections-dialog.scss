@@ -208,12 +208,41 @@
   flex: 1 1 auto;
 }
 
+.cdlg-name-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  min-width: 0;
+}
+
 .cdlg-name {
+  min-width: 0;
   color: var(--mat-sys-on-surface);
   font-weight: var(--mat-sys-title-small-weight);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.cdlg-partner-badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: var(--r-s);
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  font-size: 0.6875rem;
+  font-weight: var(--mat-sys-title-small-weight);
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+
+.cdlg-partner-icon {
+  font-size: 13px;
+  width: 13px;
+  height: 13px;
 }
 
 .cdlg-meta {

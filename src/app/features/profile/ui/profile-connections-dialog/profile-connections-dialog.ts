@@ -4,7 +4,10 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import type { UserSummaryResponse } from '../../../../core/auth/auth.models';
+import type {
+  ConnectionUserResponse,
+  UserSummaryResponse,
+} from '../../../../core/auth/auth.models';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import type { ProfileConnectionList } from '../../models/profile.model';
 import type { ProfileStore } from '../../store/profile.store';
@@ -56,7 +59,9 @@ export class ProfileConnectionsDialog {
     return count !== undefined ? `Following (${count})` : 'Following';
   });
 
-  readonly filteredConnections = computed<readonly UserSummaryResponse[]>(() => {
+  readonly filteredConnections = computed<
+    readonly (UserSummaryResponse | ConnectionUserResponse)[]
+  >(() => {
     const items = this.store.connections();
     const query = this.normalizedQuery();
     if (!query) return items;
@@ -89,26 +94,43 @@ export class ProfileConnectionsDialog {
     this.filterQuery.set('');
   }
 
-  isSelf(account: UserSummaryResponse): boolean {
+  isSelf(account: UserSummaryResponse | ConnectionUserResponse): boolean {
     return account.id === this.store.me?.()?.id;
   }
 
-  isFollowing(account: UserSummaryResponse): boolean {
+  isFollowing(account: UserSummaryResponse | ConnectionUserResponse): boolean {
     return (
       this.store.isFollowingConnection?.(account, this.activeList()) ??
       this.activeList() === 'following'
     );
   }
 
+  isFollowsMe(account: UserSummaryResponse | ConnectionUserResponse): boolean {
+    if (this.store.isFollowsMeConnection) {
+      return this.store.isFollowsMeConnection(account, this.activeList());
+    }
+    if ('followsMe' in account && typeof account.followsMe === 'boolean') {
+      return account.followsMe;
+    }
+    return this.activeList() === 'followers';
+  }
+
+  isPartner(account: UserSummaryResponse | ConnectionUserResponse): boolean {
+    if (this.store.isPartnerConnection) {
+      return this.store.isPartnerConnection(account, this.activeList());
+    }
+    return this.isFollowing(account) && this.isFollowsMe(account);
+  }
+
   isFollowBusy(userId: string): boolean {
     return this.store.followBusyIds?.().has(userId) ?? false;
   }
 
-  onToggleFollow(account: UserSummaryResponse): void {
+  onToggleFollow(account: UserSummaryResponse | ConnectionUserResponse): void {
     this.store.toggleConnectionFollow?.(account, !this.isFollowing(account));
   }
 
-  onOpenProfile(account: UserSummaryResponse): void {
+  onOpenProfile(account: UserSummaryResponse | ConnectionUserResponse): void {
     this.store.openConnectionProfile?.(account);
   }
 

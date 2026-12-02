@@ -68,6 +68,8 @@
     <ul class="cdlg-list" aria-live="polite">
       @for (account of visibleItems; track account.id) {
         @let following = isFollowing(account);
+        @let followsMe = isFollowsMe(account);
+        @let partner = list !== 'blocks' && !isSelf(account) && isPartner(account);
         <li class="cdlg-row">
           <button
             type="button"
@@ -83,7 +85,15 @@
               }
             </span>
             <span class="cdlg-identity">
-              <span class="cdlg-name" dir="auto">{{ account.displayName }}</span>
+              <span class="cdlg-name-row">
+                <span class="cdlg-name" dir="auto">{{ account.displayName }}</span>
+                @if (partner) {
+                  <span class="cdlg-partner-badge" title="You follow each other">
+                    <mat-icon class="cdlg-partner-icon" aria-hidden="true">sync_alt</mat-icon>
+                    <span>Partner</span>
+                  </span>
+                }
+              </span>
               <span class="cdlg-meta">
                 <span class="cdlg-handle" dir="ltr">&#64;{{ account.username }}</span>
                 @if (languageLabel(account.nativeLanguage); as lang) {
@@ -111,13 +121,16 @@
               class="cdlg-action-btn"
               [class.is-following]="following"
               [disabled]="isFollowBusy(account.id)"
-              [attr.aria-label]="(following ? 'Unfollow ' : 'Follow ') + account.displayName"
+              [attr.aria-label]="
+                (following ? 'Unfollow ' : followsMe ? 'Follow back ' : 'Follow ') +
+                account.displayName
+              "
               (click)="onToggleFollow(account)"
             >
               @if (!following) {
                 <mat-icon class="cdlg-action-icon" aria-hidden="true">person_add</mat-icon>
               }
-              <span>{{ following ? 'Following' : 'Follow' }}</span>
+              <span>{{ following ? 'Following' : followsMe ? 'Follow back' : 'Follow' }}</span>
             </button>
           }
         </li>

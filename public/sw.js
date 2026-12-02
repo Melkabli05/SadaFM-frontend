@@ -253,20 +253,28 @@ self.addEventListener('push', (event) => {
   };
 
   event.waitUntil(
-    Promise.all([
-      self.registration.showNotification(title, options),
-      self.clients
-        .matchAll({ type: 'window', includeUncontrolled: true })
-        .then((clientList) => {
-          for (const client of clientList) {
-            client.postMessage({
-              type: 'SADA_PUSH_MESSAGE',
-              payload: raw,
-            });
-          }
-        })
-        .catch(() => undefined),
-    ]),
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then((clientList) => {
+        const hasVisibleFocusedClient = clientList.some(
+          (client) =>
+            typeof client.url === 'string' &&
+            client.url.startsWith(self.location.origin) &&
+            client.focused &&
+            client.visibilityState === 'visible',
+        );
+        for (const client of clientList) {
+          client.postMessage({
+            type: 'SADA_PUSH_MESSAGE',
+            payload: raw,
+          });
+        }
+        if (!hasVisibleFocusedClient) {
+          return self.registration.showNotification(title, options);
+        }
+        return undefined;
+      })
+      .catch(() => self.registration.showNotification(title, options)),
   );
 });
 
