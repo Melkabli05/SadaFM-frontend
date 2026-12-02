@@ -30,14 +30,14 @@
     <mat-expansion-panel class="pa-quiet-hours">
       <mat-expansion-panel-header>
         <mat-panel-title>Quiet hours</mat-panel-title>
-        <mat-panel-description>
+        <mat-panel-description class="pa-quiet-summary" [class.pa-quiet-summary-active]="!!quiet">
           {{ quiet ? quiet.start.slice(0, 5) + '–' + quiet.end.slice(0, 5) : 'Off' }}
         </mat-panel-description>
       </mat-expansion-panel-header>
       <ng-template matExpansionPanelContent>
-        <p class="pa-sub">Pause notifications · {{ timezone.replaceAll('_', ' ') }}</p>
+        <p class="pa-sub pa-quiet-timezone">{{ timezone.replaceAll('_', ' ') }}</p>
         <div class="pa-time-fields">
-          <mat-form-field subscriptSizing="dynamic">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Start time</mat-label>
             <input
               matInput
@@ -55,7 +55,7 @@
             <mat-timepicker #startPicker interval="30m" />
             <mat-error>Enter a valid start time</mat-error>
           </mat-form-field>
-          <mat-form-field subscriptSizing="dynamic">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>End time</mat-label>
             <input
               matInput
@@ -75,7 +75,7 @@
         } @else if (startValue() && endValue() && startValue() > endValue()) {
           <p class="pa-sub">Ends the next day.</p>
         }
-        <mat-action-row>
+        <mat-action-row class="pa-quiet-actions">
           @if (quiet) {
             <button
               matButton="text"
@@ -87,7 +87,7 @@
             </button>
           }
           <button
-            matButton="filled"
+            matButton="tonal"
             type="button"
             [disabled]="
               !preferencesOnline() ||
