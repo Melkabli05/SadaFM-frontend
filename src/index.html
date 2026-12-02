@@ -6,6 +6,12 @@
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var scheme = localStorage.getItem('SadaFM:color-scheme');
+        if (scheme === 'light' || scheme === 'dark') document.documentElement.style.colorScheme = scheme;
+      } catch {}
+    </script>
     <meta name="theme-color" content="#F8F7F4" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#131314" media="(prefers-color-scheme: dark)" />
     <meta name="mobile-web-app-capable" content="yes" />

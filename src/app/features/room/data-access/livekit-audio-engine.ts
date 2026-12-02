@@ -10,7 +10,11 @@ import {
   signal,
 } from '@angular/core';
 import { BrowserStorage } from '../../../core/services/browser-storage';
-import { MIC_MUTED_STORAGE_KEY } from '../../../shared/constants/storage-keys.constants';
+import {
+  AUDIO_INPUT_STORAGE_KEY,
+  AUDIO_OUTPUT_STORAGE_KEY,
+  MIC_MUTED_STORAGE_KEY,
+} from '../../../shared/constants/storage-keys.constants';
 import type { NetworkMode, RoomSessionDto } from '../../../shared/models/voice-room.model';
 import type {
   AudioDeviceOption,
@@ -100,9 +104,9 @@ export class LiveKitAudioEngine {
   private readonly connectedParticipantsState = signal<
     ReadonlyMap<string, LiveKitParticipantPresence>
   >(new Map());
-  private readonly agentParticipantsState = signal<
-    ReadonlyMap<string, LiveKitParticipantPresence>
-  >(new Map());
+  private readonly agentParticipantsState = signal<ReadonlyMap<string, LiveKitParticipantPresence>>(
+    new Map(),
+  );
   private readonly lostParticipantIdsState = signal<ReadonlySet<string>>(new Set());
 
   readonly status = this.statusState.asReadonly();
@@ -134,7 +138,13 @@ export class LiveKitAudioEngine {
     string | null
   >({
     source: () => this.audioInputDevices(),
-    computation: (devices, previous) => previous?.value ?? devices[0]?.deviceId ?? null,
+    computation: (devices, previous) => {
+      const preferred = previous?.value ?? this.storage.getString('local', AUDIO_INPUT_STORAGE_KEY);
+      if (devices.length === 0 || devices.some((device) => device.deviceId === preferred)) {
+        return preferred;
+      }
+      return devices[0]?.deviceId ?? null;
+    },
   });
   readonly selectedAudioInputId = this.selectedAudioInputIdState.asReadonly();
   private readonly selectedAudioOutputIdState = linkedSignal<
@@ -142,7 +152,14 @@ export class LiveKitAudioEngine {
     string | null
   >({
     source: () => this.audioOutputDevices(),
-    computation: (devices, previous) => previous?.value ?? devices[0]?.deviceId ?? null,
+    computation: (devices, previous) => {
+      const preferred =
+        previous?.value ?? this.storage.getString('local', AUDIO_OUTPUT_STORAGE_KEY);
+      if (devices.length === 0 || devices.some((device) => device.deviceId === preferred)) {
+        return preferred;
+      }
+      return devices[0]?.deviceId ?? null;
+    },
   });
   readonly selectedAudioOutputId = this.selectedAudioOutputIdState.asReadonly();
 
@@ -384,12 +401,14 @@ export class LiveKitAudioEngine {
     const connection = this.activeConnection();
     if (!connection) {
       this.selectedAudioInputIdState.set(deviceId);
+      this.storage.setString('local', AUDIO_INPUT_STORAGE_KEY, deviceId);
       return true;
     }
     try {
       await connection.selectAudioInputDevice(deviceId);
       if (connection !== this.activeConnection()) return false;
       this.selectedAudioInputIdState.set(deviceId);
+      this.storage.setString('local', AUDIO_INPUT_STORAGE_KEY, deviceId);
       return true;
     } catch {
       return false;
@@ -400,12 +419,14 @@ export class LiveKitAudioEngine {
     const connection = this.activeConnection();
     if (!connection?.selectAudioOutputDevice) {
       this.selectedAudioOutputIdState.set(deviceId);
+      this.storage.setString('local', AUDIO_OUTPUT_STORAGE_KEY, deviceId);
       return true;
     }
     try {
       await connection.selectAudioOutputDevice(deviceId);
       if (connection !== this.activeConnection()) return false;
       this.selectedAudioOutputIdState.set(deviceId);
+      this.storage.setString('local', AUDIO_OUTPUT_STORAGE_KEY, deviceId);
       return true;
     } catch {
       return false;
@@ -642,7 +663,8 @@ export class LiveKitAudioEngine {
       onParticipantConnected: guard((participant) => {
         const identity = participant.identity.trim();
         if (!identity) return;
-        const normalized = identity === participant.identity ? participant : { ...participant, identity };
+        const normalized =
+          identity === participant.identity ? participant : { ...participant, identity };
         if (normalized.kind === 'agent') {
           this.agentParticipantsState.update((prev) => {
             const next = new Map(prev);
@@ -701,7 +723,8 @@ export class LiveKitAudioEngine {
       onParticipantUpdated: guard((participant) => {
         const identity = participant.identity.trim();
         if (!identity) return;
-        const normalized = identity === participant.identity ? participant : { ...participant, identity };
+        const normalized =
+          identity === participant.identity ? participant : { ...participant, identity };
         if (normalized.kind === 'agent') {
           this.agentParticipantsState.update((prev) => {
             const next = new Map(prev);
@@ -743,7 +766,8 @@ export class LiveKitAudioEngine {
           next.delete(identity);
           return next;
         });
-        for (const h of [...this.eventHandlers]) h.onParticipantConnectionQuality?.(identity, quality);
+        for (const h of [...this.eventHandlers])
+          h.onParticipantConnectionQuality?.(identity, quality);
       }),
       onDisconnected: guard((terminalMessage?: string) => {
         this.activeConnection.set(null);

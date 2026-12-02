@@ -14,6 +14,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
+import { PreferencesStore } from '../../../../core/preferences/preferences.store';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { DEFAULT_HERO_SCENE } from '../../constants/hero-scenes.constants';
 import {
@@ -50,6 +51,7 @@ import {
 export class RoomsPage {
   readonly facade = inject(RoomsFacade);
   readonly isInRoom = this.facade.isInRoom;
+  private readonly preferences = inject(PreferencesStore);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -61,9 +63,14 @@ export class RoomsPage {
   });
 
   readonly filterChips = LANGUAGE_FILTER_CHIPS;
-  readonly selectedFilter = linkedSignal<RoomLangFilter>(() =>
-    parseRoomLangFilter(this.queryParams().get('lang')),
-  );
+  readonly selectedFilter = linkedSignal<RoomLangFilter>(() => {
+    const routeFilter = this.queryParams().get('lang');
+    if (routeFilter !== null) return parseRoomLangFilter(routeFilter);
+    const preferred = this.preferences
+      .preferences()
+      ?.roomLanguages.find((language) => parseRoomLangFilter(language) !== 'all');
+    return parseRoomLangFilter(preferred ?? null);
+  });
 
   readonly activeFilterLabel = computed(
     () => this.filterChips.find((c) => c.value === this.selectedFilter())?.label ?? 'All languages',
@@ -116,6 +123,7 @@ export class RoomsPage {
 
   onFilterChange(filter: RoomLangFilter): void {
     this.selectedFilter.set(filter);
+    this.preferences.update({ roomLanguages: filter === 'all' ? [] : [filter] });
     this.facade.setTargetLanguage(filter, this.route);
   }
 

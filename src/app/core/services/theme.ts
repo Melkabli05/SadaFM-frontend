@@ -1,11 +1,8 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { computed, DestroyRef, inject, PLATFORM_ID, Service, signal } from '@angular/core';
 import { COLOR_SCHEME_STORAGE_KEY } from '../../shared/constants/storage-keys.constants';
-import {
-  type ColorScheme,
-  isColorScheme,
-  type ThemePreference,
-} from '../models/theme.model';
+import { type ColorScheme, isColorScheme, type ThemePreference } from '../models/theme.model';
+import { Subject } from 'rxjs';
 import { BrowserStorage } from './browser-storage';
 
 // Matches --mat-sys-background: light-dark(#F8F7F4, #131314) in src/styles/_theme.scss
@@ -24,6 +21,8 @@ export class ThemeService {
   private readonly preferenceState = signal<ThemePreference>('system');
   private readonly systemScheme = signal<ColorScheme>('light');
 
+  private readonly changes = new Subject<ThemePreference>();
+  readonly preferenceChanges = this.changes.asObservable();
   readonly preference = this.preferenceState.asReadonly();
   readonly colorScheme = computed<ColorScheme>(() => {
     const pref = this.preferenceState();
@@ -54,7 +53,7 @@ export class ThemeService {
 
     const saved = this.storage.getString('local', COLOR_SCHEME_STORAGE_KEY);
     if (isColorScheme(saved)) {
-      this.setPreference(saved);
+      this.applySyncedPreference(saved);
       return;
     }
 
@@ -64,6 +63,11 @@ export class ThemeService {
   }
 
   setPreference(preference: ThemePreference): void {
+    this.applySyncedPreference(preference);
+    this.changes.next(preference);
+  }
+
+  applySyncedPreference(preference: ThemePreference): void {
     this.preferenceState.set(preference);
     if (!isPlatformBrowser(this.platformId)) return;
 

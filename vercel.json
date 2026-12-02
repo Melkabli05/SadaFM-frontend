@@ -52,7 +52,7 @@
   ],
   "headers": [
     {
-      "source": "/api/:path((?!v1/users/[^/]+/avatar/).*)",
+      "source": "/api/:path((?!v1/users/[^/]+/avatar/|v1/users/me/preferences(?:/|$)).*)",
       "headers": [
         {
           "key": "Cache-Control",

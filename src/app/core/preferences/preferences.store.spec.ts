@@ -1,0 +1,69 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
+import { afterEach, expect, it, vi } from 'vitest';
+import { IdentityStore } from '../auth/identity';
+import { ThemeService } from '../services/theme';
+import { ToastNotifier } from '../services/toast-notifier';
+import { PreferencesStore, type UserPreferences } from './preferences.store';
+
+const url = '/api/v1/users/me/preferences';
+const defaults: UserPreferences = {
+  theme: 'SYSTEM',
+  uiLanguage: 'en',
+  roomLanguages: [],
+  notifications: {
+    hostWentLive: true,
+    roomDirectInvite: true,
+    commentMentions: true,
+    newFollower: true,
+  },
+  privacy: { allowRoomInvites: 'EVERYONE', showOnlineStatus: true },
+};
+
+afterEach(() => {
+  vi.useRealTimers();
+  localStorage.removeItem('SadaFM:ui-language');
+});
+
+it('batches optimistic changes and restores the saved preferences after a failed write', async () => {
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'],
+  });
+  const showAction = vi.fn();
+  const preferenceChanges = new Subject<string>();
+  TestBed.configureTestingModule({
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      {
+        provide: IdentityStore,
+        useValue: { isAuthenticated: signal(true), me: signal({ id: 'alice' }) },
+      },
+      { provide: ThemeService, useValue: { preferenceChanges, applySyncedPreference: vi.fn() } },
+      { provide: ToastNotifier, useValue: { showAction } },
+    ],
+  });
+  const store = TestBed.inject(PreferencesStore);
+  const http = TestBed.inject(HttpTestingController);
+  TestBed.tick();
+  http.expectOne({ method: 'GET', url }).flush(defaults);
+  await Promise.resolve();
+  TestBed.tick();
+
+  expect(store.update({ notifications: { newFollower: false } })).toBe(true);
+  expect(store.update({ notifications: { hostWentLive: false } })).toBe(true);
+  expect(store.preferences()?.notifications.newFollower).toBe(false);
+  await vi.advanceTimersByTimeAsync(300);
+
+  const write = http.expectOne({ method: 'PATCH', url });
+  expect(write.request.body).toEqual({
+    notifications: { newFollower: false, hostWentLive: false },
+  });
+  write.flush(null, { status: 503, statusText: 'Unavailable' });
+  expect(store.preferences()?.notifications).toEqual(defaults.notifications);
+  expect(showAction).toHaveBeenCalledOnce();
+  http.verify();
+});
