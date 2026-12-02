@@ -17,12 +17,23 @@ export const routes: Routes = [
         loadChildren: () => import('./features/rooms/rooms.routes').then((m) => m.ROOMS_ROUTES),
       },
       {
+        path: 'rooms/:id',
+        redirectTo: '/room/:id',
+      },
+      {
         path: 'room',
         loadChildren: () => import('./features/room/room.routes').then((m) => m.ROOM_ROUTES),
       },
       {
         path: 'people',
         loadChildren: () => import('./features/people/people.routes').then((m) => m.PEOPLE_ROUTES),
+      },
+      {
+        path: 'notifications',
+        loadChildren: () =>
+          import('./features/notifications/notifications.routes').then(
+            (m) => m.NOTIFICATIONS_ROUTES,
+          ),
       },
       {
         path: 'profile',

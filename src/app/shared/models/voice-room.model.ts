@@ -234,6 +234,7 @@ export interface RoomRealtimeEvent {
     | 'STAGE_INVITE_EXPIRED'
     | 'HAND_RAISED'
     | 'HAND_LOWERED'
+    | 'HAND_RAISE_APPROVED'
     | 'SPEAKER_RECONNECTING'
     | 'SPEAKER_RECONNECTED'
     | 'SPEAKER_MUTED'

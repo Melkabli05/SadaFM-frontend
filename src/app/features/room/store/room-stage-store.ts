@@ -1189,6 +1189,12 @@ export class RoomStageStore {
         this.applyStageEventPayload(event.stage, event.timestamp);
         return;
       }
+      case 'HAND_RAISE_APPROVED': {
+        if (event.stage) {
+          this.applyStageEventPayload(event.stage, event.timestamp);
+        }
+        return;
+      }
       case 'STAGE_INVITED': {
         if (event.stage) {
           this.applyStageEventPayload(event.stage, event.timestamp);

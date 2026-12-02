@@ -27,6 +27,7 @@ export class MobileTabbar {
   readonly profileName = input('Jilali');
   readonly avatarUrl = input<string | null>(null);
   readonly inRoom = input(false);
+  readonly unreadNotificationsCount = input(0);
 
   readonly startRoom = output<void>();
   readonly backToRoom = output<void>();

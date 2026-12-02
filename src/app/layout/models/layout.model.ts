@@ -1,1 +1,1 @@
-export type AppView = 'rooms' | 'room' | 'people' | 'profile';
+export type AppView = 'rooms' | 'room' | 'people' | 'notifications' | 'profile';

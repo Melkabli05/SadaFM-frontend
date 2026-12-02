@@ -1,0 +1,156 @@
+<div class="view view-notifications">
+  <mat-card class="notifications-panel-card" appearance="outlined" aria-labelledby="notifications-h">
+    <div class="notifications-panel-head">
+      <div>
+        <h1 id="notifications-h">Notifications</h1>
+        <p class="sub">Live rooms from hosts you follow, invites, and replies.</p>
+      </div>
+      <div class="notifications-head-actions">
+        <button
+          matButton="text"
+          type="button"
+          [disabled]="store.loading()"
+          (click)="store.refresh()"
+        >
+          <mat-icon aria-hidden="true">refresh</mat-icon>
+          Refresh
+        </button>
+        <button
+          matButton="tonal"
+          type="button"
+          [disabled]="!canMarkAllRead()"
+          (click)="store.markAllRead()"
+        >
+          <mat-icon aria-hidden="true">done_all</mat-icon>
+          Mark all as read
+        </button>
+      </div>
+    </div>
+
+    @let capability = store.pushCapability();
+    @if (store.showPushSoftAsk() || capability === 'ios-browser-tab') {
+      <div class="notifications-push-banner" role="region" aria-label="Push alerts">
+        <mat-icon class="notifications-push-icon" aria-hidden="true">
+          {{ capability === 'ios-browser-tab' ? 'ios_share' : 'notifications_active' }}
+        </mat-icon>
+        <div class="notifications-push-copy">
+          @if (capability === 'ios-browser-tab') {
+            <p class="notifications-push-title">Add SadaFM to your Home Screen</p>
+            <p class="notifications-push-sub">
+              Tap Share, then Add to Home Screen to receive live host alerts on iOS.
+            </p>
+          } @else {
+            <p class="notifications-push-title">Never miss a live room</p>
+            <p class="notifications-push-sub">
+              Get OS alerts when hosts you follow go live or invite you directly.
+            </p>
+          }
+        </div>
+        <div class="notifications-push-actions">
+          @if (capability === 'promptable') {
+            <button
+              matButton="filled"
+              type="button"
+              [disabled]="store.pushSubscribing()"
+              (click)="onEnablePush()"
+            >
+              Enable alerts
+            </button>
+          }
+          <button
+            matIconButton
+            type="button"
+            aria-label="Dismiss notification prompt"
+            (click)="store.dismissPushSoftAsk()"
+          >
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+      </div>
+    }
+
+    @let items = store.items();
+    @let err = store.error();
+
+    @if (store.loading()) {
+      <div class="notifications-loading-list" role="status" aria-busy="true">
+        <span class="sr-only">Loading notifications…</span>
+        @for (slot of [0, 1, 2, 3]; track slot) {
+          <div class="notifications-skeleton-row" aria-hidden="true">
+            <app-skeleton-loader variant="circle" width="40px" height="40px" />
+            <div class="notifications-skeleton-text">
+              <app-skeleton-loader variant="text" width="180px" height="16px" />
+              <app-skeleton-loader variant="text" width="240px" height="13px" />
+            </div>
+          </div>
+        }
+      </div>
+    } @else if (err && items.length === 0) {
+      <div class="notifications-state-hint" role="alert">
+        <p>{{ err }}</p>
+        <button matButton="outlined" type="button" (click)="store.refresh()">
+          <mat-icon aria-hidden="true">refresh</mat-icon>
+          Retry
+        </button>
+      </div>
+    } @else {
+      <div class="notifications-list" role="list">
+        @for (item of items; track item.id; let first = $first) {
+          @if (!first) {
+            <mat-divider />
+          }
+          <button
+            type="button"
+            class="notification-row"
+            role="listitem"
+            [class.unread]="!item.read"
+            (click)="store.openNotification(item)"
+          >
+            <span class="notification-avatar" aria-hidden="true">
+              @if (item.actorAvatar; as avatarUrl) {
+                <img [src]="avatarUrl" alt="" referrerpolicy="no-referrer" />
+              } @else {
+                <span>{{ avatarInitial(item) }}</span>
+              }
+              <span class="notification-type-badge">
+                <mat-icon>{{ iconFor(item.type) }}</mat-icon>
+              </span>
+            </span>
+
+            <span class="notification-body">
+              <span class="notification-title-row">
+                <span class="notification-title">{{ item.title || 'Notification' }}</span>
+                <span class="notification-time">{{ relativeTime(item.createdAt) }}</span>
+              </span>
+              @if (item.body) {
+                <span class="notification-text">{{ item.body }}</span>
+              }
+            </span>
+
+            @if (!item.read) {
+              <span class="notification-unread-dot" aria-label="Unread"></span>
+            }
+          </button>
+        } @empty {
+          <div class="notifications-state-hint">
+            <mat-icon class="notifications-empty-icon" aria-hidden="true">notifications_none</mat-icon>
+            <p>You're all caught up.</p>
+          </div>
+        }
+      </div>
+
+      @if (store.hasMore()) {
+        <div class="notifications-load-more">
+          <button
+            matButton="outlined"
+            type="button"
+            [disabled]="store.loadingMore()"
+            (click)="store.loadMore()"
+          >
+            {{ store.loadingMore() ? 'Loading…' : 'Load more' }}
+          </button>
+        </div>
+      }
+    }
+  </mat-card>
+</div>

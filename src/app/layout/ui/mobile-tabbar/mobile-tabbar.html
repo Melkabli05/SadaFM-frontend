@@ -27,6 +27,28 @@
     <a
       matButton
       class="mobile-tab"
+      routerLink="/notifications"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      [attr.aria-label]="
+        unreadNotificationsCount() > 0
+          ? 'Alerts (' + unreadNotificationsCount() + ' unread)'
+          : 'Alerts'
+      "
+    >
+      <span class="mobile-tab-pill">
+        <mat-icon class="icon-24" aria-hidden="true">notifications</mat-icon>
+        @if (unreadNotificationsCount() > 0) {
+          <span class="mobile-tab-badge" aria-hidden="true">
+            {{ unreadNotificationsCount() > 99 ? '99+' : unreadNotificationsCount() }}
+          </span>
+        }
+      </span>
+      <span class="mobile-tab-label">Alerts</span>
+    </a>
+    <a
+      matButton
+      class="mobile-tab"
       routerLink="/profile"
       routerLinkActive="active"
       ariaCurrentWhenActive="page"

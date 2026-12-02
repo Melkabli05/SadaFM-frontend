@@ -31,6 +31,7 @@ import type { AppView } from '../../models/layout.model';
 export class Sidebar {
   readonly collapsed = input.required<boolean>();
   readonly liveRoomsCount = input(4);
+  readonly unreadNotificationsCount = input(0);
   readonly profileName = input('Jilali');
   readonly avatarUrl = input<string | null>(null);
   readonly inRoom = input(false);

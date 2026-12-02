@@ -6,6 +6,8 @@ import type { AppEnvironment } from './app-environment';
 export const environment: AppEnvironment = {
   production: false,
   apiBaseUrl: '/api',
+  notificationsStreamUrl: '/api/v1/notifications/stream',
+  vapidPublicKey: '',
   klipyApiKey: 'YOUR_KLIPY_API_KEY',
   auth0: {
     domain: 'YOUR_AUTH0_DOMAIN',

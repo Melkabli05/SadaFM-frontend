@@ -16,6 +16,11 @@ export const serverRoutes: ServerRoute[] = [
     headers: PRIVATE_NOINDEX_HEADERS,
   },
   {
+    path: 'rooms/**',
+    renderMode: RenderMode.Client,
+    headers: PRIVATE_NOINDEX_HEADERS,
+  },
+  {
     path: 'room',
     renderMode: RenderMode.Client,
     headers: PRIVATE_NOINDEX_HEADERS,
@@ -27,6 +32,11 @@ export const serverRoutes: ServerRoute[] = [
   },
   {
     path: 'people',
+    renderMode: RenderMode.Client,
+    headers: PRIVATE_NOINDEX_HEADERS,
+  },
+  {
+    path: 'notifications',
     renderMode: RenderMode.Client,
     headers: PRIVATE_NOINDEX_HEADERS,
   },

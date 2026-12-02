@@ -14,6 +14,7 @@ import { Router, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 import { AppStore } from '../../core/store/app.store';
 import { ensureFlagIconsStylesheet } from '../../core/utils/flag-icons-loader';
+import { NotificationsStore } from '../../features/notifications/store/notifications.store';
 import { RoomsStore } from '../../features/rooms/store/rooms.store';
 import type { AppView } from '../models/layout.model';
 import { AudioRecoveryBanner } from '../ui/audio-recovery-banner/audio-recovery-banner';
@@ -37,6 +38,7 @@ import { Sidebar } from '../ui/sidebar/sidebar';
 export class MainLayout {
   readonly app = inject(AppStore);
   readonly roomsStore = inject(RoomsStore);
+  readonly notificationsStore = inject(NotificationsStore);
   private readonly document = inject(DOCUMENT);
   private readonly breakpointObserver = inject(BreakpointObserver);
   private readonly router = inject(Router);
@@ -52,7 +54,9 @@ export class MainLayout {
     const url = finalUrl ? this.router.serializeUrl(finalUrl) : this.router.url;
     const path = (url.split('?')[0] ?? '').split('#')[0] ?? '';
     const seg = path.replace(/^\/+/, '').split('/')[0] ?? '';
-    return seg === 'room' || seg === 'people' || seg === 'profile' ? seg : 'rooms';
+    return seg === 'room' || seg === 'people' || seg === 'notifications' || seg === 'profile'
+      ? seg
+      : 'rooms';
   });
 
   constructor() {

@@ -15,6 +15,7 @@ import { ApiError, errorMessage } from '../../../core/http/http-error.intercepto
 import { AudioSessionService } from '../../../core/services/audio-session';
 import { MediaSessionService } from '../../../core/services/media-session';
 import { WakeLockService } from '../../../core/services/wake-lock';
+import { PushNotificationsService } from '../../notifications/data-access/push-notifications.service';
 import type {
   RoomJoinSnapshot,
   RoomSessionDto,
@@ -40,6 +41,7 @@ export class LiveRoomStore {
   private readonly audioSession = inject(AudioSessionService);
   private readonly mediaSession = inject(MediaSessionService);
   private readonly recovery = inject(VoiceRecoveryService);
+  private readonly pushNotifications = inject(PushNotificationsService, { optional: true });
 
   readonly stage = inject(RoomStageStore);
   readonly chat = inject(RoomChatStore);
@@ -152,6 +154,9 @@ export class LiveRoomStore {
   leaveRoom(onDone?: (res: ActionFeedback) => void, successorUserId?: string | null): void {
     this.runSerialized((release) => {
       this.exitRoom((res) => {
+        if (res.ok && !this.signingOut) {
+          this.pushNotifications?.recordHighIntent();
+        }
         release();
         onDone?.(res);
       }, successorUserId);

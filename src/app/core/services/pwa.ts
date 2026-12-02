@@ -11,6 +11,8 @@ import {
   signal,
 } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { SwUpdate } from '@angular/service-worker';
+import { filter } from 'rxjs';
 
 interface InstallPromptOutcome {
   readonly outcome: 'accepted' | 'dismissed';
@@ -72,14 +74,13 @@ export class PwaService {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly swUpdate = inject(SwUpdate, { optional: true });
 
   private readonly deferredPrompt = signal<BeforeInstallPromptEvent | null>(null);
   private readonly isOnlineState = signal(true);
   private readonly isStandaloneState = signal(false);
   private readonly updateAvailableState = signal(false);
-  private waitingWorker: ServiceWorker | null = null;
   private initialized = false;
-  private reloadingForUpdate = false;
   private pendingHydrationPrompt: BeforeInstallPromptEvent | null = null;
 
   readonly isOnline = this.isOnlineState.asReadonly();
@@ -212,7 +213,7 @@ export class PwaService {
     this.checkInstalledRelatedApps();
 
     if ('serviceWorker' in navigator) {
-      this.registerServiceWorker(win);
+      this.registerServiceWorker();
     }
   }
 
@@ -251,9 +252,11 @@ export class PwaService {
   }
 
   applyUpdate(): void {
-    if (!this.waitingWorker) return;
-    this.reloadingForUpdate = true;
-    this.waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+    const win = this.document.defaultView;
+    if (!this.swUpdate?.isEnabled) return;
+    void this.swUpdate.activateUpdate().then(() => {
+      win?.location.reload();
+    });
   }
 
   private checkInstalledRelatedApps(): void {
@@ -278,7 +281,7 @@ export class PwaService {
     }
   }
 
-  private registerServiceWorker(win: Window): void {
+  private registerServiceWorker(): void {
     if (isDevMode()) {
       if (typeof navigator.serviceWorker.getRegistrations === 'function') {
         void navigator.serviceWorker
@@ -295,37 +298,17 @@ export class PwaService {
       return;
     }
 
-    const onControllerChange = (): void => {
-      if (!this.reloadingForUpdate) return;
-      this.reloadingForUpdate = false;
-      win.location.reload();
-    };
-    navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
-    this.destroyRef.onDestroy(() =>
-      navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange),
-    );
+    if (!this.swUpdate?.isEnabled) {
+      return;
+    }
 
-    void navigator.serviceWorker
-      .register('/sw.js', { scope: '/', updateViaCache: 'none' })
-      .then((registration) => {
-        if (registration.waiting) {
-          this.notifyUpdate(registration.waiting);
-        }
-        registration.addEventListener('updatefound', () => {
-          const installing = registration.installing;
-          if (!installing) return;
-          installing.addEventListener('statechange', () => {
-            if (installing.state === 'installed' && navigator.serviceWorker.controller) {
-              this.notifyUpdate(installing);
-            }
-          });
-        });
-      })
-      .catch(() => undefined);
+    const sub = this.swUpdate.versionUpdates
+      .pipe(filter((event) => event.type === 'VERSION_READY'))
+      .subscribe(() => this.notifyUpdate());
+    this.destroyRef.onDestroy(() => sub.unsubscribe());
   }
 
-  private notifyUpdate(worker: ServiceWorker): void {
-    this.waitingWorker = worker;
+  private notifyUpdate(): void {
     this.updateAvailableState.set(true);
     const ref = this.snackBar.open('SadaFM has an update.', 'Reload', {
       duration: 0,

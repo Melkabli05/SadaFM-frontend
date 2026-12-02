@@ -30,6 +30,7 @@ import type {
 import { isTransientProfileError, sanitizeReturnUrl } from './auth.utils';
 import { UsersApi } from './users-api';
 import { SessionExpiryHandler } from '../http/session-expiry';
+import { PushNotificationsService } from '../../features/notifications/data-access/push-notifications.service';
 
 const ME_RETRY_DELAYS_MS: readonly number[] = [2000, 4000];
 
@@ -103,6 +104,7 @@ export class IdentityStore {
   private readonly auth = inject(AuthService, { optional: true });
   private readonly usersApi = inject(UsersApi);
   private readonly sessionExpiry = inject(SessionExpiryHandler);
+  private readonly pushNotifications = inject(PushNotificationsService, { optional: true });
 
   readonly isLoading = this.auth
     ? toSignal(this.auth.isLoading$, { initialValue: isPlatformBrowser(this.platformId) })
@@ -430,10 +432,21 @@ export class IdentityStore {
   }
 
   signOut(): void {
-    this.clearCachedState();
-    if (!this.auth || !isPlatformBrowser(this.platformId)) return;
-    this.auth.logout({ logoutParams: { returnTo: window.location.origin } }).subscribe({
-      error: () => window.location.assign('/'),
+    const auth = this.auth;
+    const isBrowser = isPlatformBrowser(this.platformId);
+    const cleanup = this.pushNotifications
+      ? Promise.race([
+          this.pushNotifications.unsubscribeOnLogout(),
+          new Promise<void>((resolve) => setTimeout(resolve, 1500)),
+        ])
+      : Promise.resolve();
+
+    void cleanup.finally(() => {
+      this.clearCachedState();
+      if (!auth || !isBrowser) return;
+      auth.logout({ logoutParams: { returnTo: window.location.origin } }).subscribe({
+        error: () => window.location.assign('/'),
+      });
     });
   }
 

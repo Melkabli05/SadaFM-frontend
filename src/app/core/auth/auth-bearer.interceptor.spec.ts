@@ -82,4 +82,28 @@ describe('authenticated HTTP requests', () => {
     }
     expect(token).not.toHaveBeenCalled();
   });
+
+  it('attaches DPoP headers for user-service and notification endpoints when generateDpopProof is available', async () => {
+    const auth = TestBed.inject(AuthService) as unknown as {
+      generateDpopProof?: (params: { url: string; method: string; accessToken: string }) => unknown;
+    };
+    const proofFn = vi.fn(() => from(['dpop-proof-jwt']));
+    auth.generateDpopProof = proofFn;
+
+    const result = lastValueFrom(
+      TestBed.inject(HttpClient).get('/api/v1/notifications?size=20'),
+    );
+    const request = TestBed.inject(HttpTestingController).expectOne(
+      '/api/v1/notifications?size=20',
+    );
+    expect(request.request.headers.get('Authorization')).toBe('DPoP test-token');
+    expect(request.request.headers.get('DPoP')).toBe('dpop-proof-jwt');
+    expect(proofFn).toHaveBeenCalledWith({
+      url: `${window.location.origin}/api/v1/notifications`,
+      method: 'GET',
+      accessToken: 'test-token',
+    });
+    request.flush({ content: [] });
+    await result;
+  });
 });

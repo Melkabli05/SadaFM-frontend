@@ -140,6 +140,10 @@ app.use('/api/v1/users', (req, res) => {
   void proxyToUpstream(req, res, userServiceOrigin);
 });
 
+app.use('/api/v1/notifications', (req, res) => {
+  void proxyToUpstream(req, res, userServiceOrigin);
+});
+
 app.use('/api', (req, res) => {
   void proxyToUpstream(req, res, voiceServiceOrigin);
 });
@@ -153,7 +157,7 @@ app.use(
     index: false,
     redirect: false,
     setHeaders: (res, filePath) => {
-      if (filePath.endsWith('sw.js')) {
+      if (filePath.endsWith('sw.js') || filePath.endsWith('ngsw-worker.js')) {
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         res.setHeader('Service-Worker-Allowed', '/');
       } else if (filePath.endsWith('manifest.webmanifest')) {

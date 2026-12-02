@@ -6,6 +6,7 @@ import { IdentityStore } from '../../../core/auth/identity';
 import { UsersApi } from '../../../core/auth/users-api';
 import { errorMessage } from '../../../core/http/http-error.interceptor';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
+import { PushNotificationsService } from '../../notifications/data-access/push-notifications.service';
 import type { HostProfileDialogData } from '../../../shared/models/profile-preview.model';
 import { ProfilePreviewService } from '../../../shared/services/profile-preview';
 import { openHostProfileDialog } from '../../../shared/ui/host-profile-dialog/host-profile-dialog';
@@ -24,6 +25,7 @@ export class PeopleFacade {
   private readonly identity = inject(IdentityStore);
   private readonly profilePreviews = inject(ProfilePreviewService);
   private readonly toast = inject(ToastNotifier, { optional: true });
+  private readonly pushNotifications = inject(PushNotificationsService, { optional: true });
   private readonly dialog = inject(MatDialog, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly router = inject(Router, { optional: true });
@@ -68,6 +70,9 @@ export class PeopleFacade {
         this.store.setPending(person.id, false);
         this.store.setFollowOverride(person.id, followed);
         this.identity.refreshSocialStats();
+        if (followed) {
+          this.pushNotifications?.recordHighIntent();
+        }
         if (!this.destroyRef.destroyed) {
           this.toast?.show(
             followed ? `Following ${person.displayName}.` : `Unfollowed ${person.displayName}.`,

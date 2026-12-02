@@ -5,4 +5,6 @@ export const LAST_ROOM_PREFS_STORAGE_KEY = 'SadaFM:last-room-prefs';
 export const KEEP_SCREEN_ON_STORAGE_KEY = 'SadaFM:keep-screen-on';
 export const BG_AUDIO_NOTICE_DISMISSED_STORAGE_KEY =
   'SadaFM:bg-audio-notice-dismissed';
+export const PUSH_PROMPT_DISMISSED_STORAGE_KEY = 'SadaFM:push-prompt-dismissed';
+export const PUSH_HIGH_INTENT_STORAGE_KEY = 'SadaFM:push-high-intent';
 

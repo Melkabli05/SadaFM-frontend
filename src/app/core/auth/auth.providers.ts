@@ -15,6 +15,7 @@ export function provideBrowserAuth0(): EnvironmentProviders {
     clientId: environment.auth0.clientId,
     useRefreshTokens: true,
     useRefreshTokensFallback: true,
+    useDpop: true,
     cacheLocation: 'localstorage',
     authorizationParams: {
       redirect_uri: redirectUri,
@@ -39,6 +40,7 @@ export function provideServerAuthStub(): Provider {
       getAccessTokenSilently: () => EMPTY,
       loginWithRedirect: () => EMPTY,
       logout: () => EMPTY,
+      generateDpopProof: () => EMPTY,
     },
   };
 }

@@ -53,6 +53,10 @@ export class VoiceRoomApi {
     return this.mutate('POST', roomId, 'keepalive');
   }
 
+  inviteToRoom(roomId: string, targetUserId: string): Observable<void> {
+    return this.mutate('POST', roomId, 'invites', { targetUserId });
+  }
+
   leave(roomId: string, successorUserId?: string | null): Observable<void> {
     return this.mutate(
       'POST',

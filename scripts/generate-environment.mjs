@@ -55,6 +55,8 @@ const values = {
   auth0ClientId: get('NG_APP_AUTH0_CLIENT_ID'),
   auth0Audience: get('NG_APP_AUTH0_AUDIENCE'),
   apiBaseUrl: get('NG_APP_API_BASE_URL') || '/api',
+  notificationsStreamUrl: get('NG_APP_NOTIFICATIONS_STREAM_URL'),
+  vapidPublicKey: get('NG_APP_VAPID_PUBLIC_KEY'),
   klipyApiKey: get('NG_APP_KLIPY_API_KEY'),
 };
 
@@ -86,12 +88,19 @@ const header =
   '// or a local .env file (see .env.example).\n';
 
 function render(production) {
+  const streamUrl =
+    values.notificationsStreamUrl ||
+    (production
+      ? 'https://SadaFM-user-service.onrender.com/api/v1/notifications/stream'
+      : '/api/v1/notifications/stream');
   return (
     `${header}import type { AppEnvironment } from './app-environment';\n` +
     `\n` +
     `export const environment: AppEnvironment = {\n` +
     `  production: ${production},\n` +
     `  apiBaseUrl: '${values.apiBaseUrl}',\n` +
+    `  notificationsStreamUrl: '${streamUrl}',\n` +
+    `  vapidPublicKey: '${values.vapidPublicKey}',\n` +
     `  klipyApiKey: '${values.klipyApiKey}',\n` +
     `  auth0: {\n` +
     `    domain: '${values.auth0Domain}',\n` +

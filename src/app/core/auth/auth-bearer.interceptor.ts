@@ -3,16 +3,16 @@ import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject, PLATFORM_ID } from '@angular/core';
 import { AuthService } from '@auth0/auth0-angular';
 import { catchError, switchMap, take, throwError } from 'rxjs';
-import { environment } from '../../../environments/environment';
 import { API_BASE_URL } from '../http/api-base-url.token';
 import { SessionExpiryHandler } from '../http/session-expiry';
+import { buildAuthHeaders$, isDpopProtectedUrl } from './dpop-headers';
 
 const PUBLIC_AVATAR_PATH_RE = /\/v1\/users\/[^/]+\/avatar\/[^/]+$/;
 
 /**
- * Attaches the Auth0 Bearer access token strictly to same-origin SadaFM `/api/*`
- * requests (never leaking tokens to third-party origins) and skips public avatar
- * image GET requests and server-side rendering.
+ * Attaches the Auth0 access token (DPoP-bound for `user-service` `/v1/users` & `/v1/notifications`,
+ * Bearer for `live-communication-service`) strictly to SadaFM `/api/*` requests and skips
+ * public avatar image GET requests and server-side rendering.
  */
 export const authBearerInterceptor: HttpInterceptorFn = (req, next) => {
   const platformId = inject(PLATFORM_ID);
@@ -34,6 +34,7 @@ export const authBearerInterceptor: HttpInterceptorFn = (req, next) => {
   }
 
   const sessionExpiry = inject(SessionExpiryHandler);
+  const needsDpop = isDpopProtectedUrl(req.url);
 
   return auth.isAuthenticated$.pipe(
     take(1),
@@ -41,28 +42,25 @@ export const authBearerInterceptor: HttpInterceptorFn = (req, next) => {
       if (!authenticated) {
         return next(req);
       }
-      return auth
-        .getAccessTokenSilently({
-          authorizationParams: { audience: environment.auth0.audience },
-        })
-        .pipe(
-          switchMap((token) =>
-            next(
-              req.clone({
-                setHeaders: {
-                  Authorization: `Bearer ${token}`,
-                },
-              }),
-            ).pipe(
-              catchError((error: unknown) => {
-                if (error instanceof HttpErrorResponse && error.status === 401) {
-                  sessionExpiry.handle();
-                }
-                return throwError(() => error);
-              }),
-            ),
-          ),
-        );
+      return buildAuthHeaders$(auth, req.url, req.method, needsDpop).pipe(
+        switchMap((headers) => {
+          const setHeaders: Record<string, string> = {};
+          if (headers.Authorization) {
+            setHeaders['Authorization'] = headers.Authorization;
+          }
+          if (headers.DPoP) {
+            setHeaders['DPoP'] = headers.DPoP;
+          }
+          return next(req.clone({ setHeaders })).pipe(
+            catchError((error: unknown) => {
+              if (error instanceof HttpErrorResponse && error.status === 401) {
+                sessionExpiry.handle();
+              }
+              return throwError(() => error);
+            }),
+          );
+        }),
+      );
     }),
   );
 };

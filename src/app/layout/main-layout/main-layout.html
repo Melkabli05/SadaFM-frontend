@@ -16,6 +16,7 @@
   <app-sidebar
     [collapsed]="app.sidebarCollapsed()"
     [liveRoomsCount]="roomsStore.liveCount()"
+    [unreadNotificationsCount]="notificationsStore.unreadCount()"
     [profileName]="profileName"
     [avatarUrl]="profileAvatarUrl"
     [inRoom]="inRoom"
@@ -68,6 +69,7 @@
     [profileName]="profileName"
     [avatarUrl]="profileAvatarUrl"
     [inRoom]="inRoom"
+    [unreadNotificationsCount]="notificationsStore.unreadCount()"
     (startRoom)="onOpenStartRoom()"
     (backToRoom)="onBackToRoom()"
   />
