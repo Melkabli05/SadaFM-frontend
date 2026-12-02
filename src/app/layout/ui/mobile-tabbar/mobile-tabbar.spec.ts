@@ -22,6 +22,10 @@ describe('MobileTabbar', () => {
 
     const tabs = fixture.nativeElement.querySelectorAll('.mobile-tab');
     expect(tabs.length).toBe(4);
+    const labels = Array.from(tabs as NodeListOf<Element>).map((el) =>
+      el.querySelector('.mobile-tab-label')?.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Rooms', 'People', 'Profile', 'Alerts']);
     expect(fixture.nativeElement.textContent).not.toContain('Room\n');
     expect(fixture.nativeElement.querySelector('.mobile-tab-badge')?.textContent?.trim()).toBe('3');
     expect(fixture.componentInstance.avatarInitial()).toBe('N');

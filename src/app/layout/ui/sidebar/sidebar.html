@@ -65,6 +65,24 @@
   <a
     mat-list-item
     class="nav-pill-item"
+    data-view="profile"
+    routerLink="/profile"
+    routerLinkActive="active"
+    [routerLinkActiveOptions]="{ exact: true }"
+    #profileRla="routerLinkActive"
+    [activated]="profileRla.isActive"
+    ariaCurrentWhenActive="page"
+    matTooltip="Profile"
+    matTooltipPosition="right"
+    [matTooltipDisabled]="!collapsed()"
+  >
+    <mat-icon matListItemIcon class="icon-20" aria-hidden="true">person</mat-icon>
+    <span matListItemTitle class="tab-label">Profile</span>
+  </a>
+
+  <a
+    mat-list-item
+    class="nav-pill-item"
     data-view="notifications"
     routerLink="/notifications"
     routerLinkActive="active"
@@ -82,24 +100,6 @@
         {{ unreadNotificationsCount() > 99 ? '99+' : unreadNotificationsCount() }}
       </span>
     }
-  </a>
-
-  <a
-    mat-list-item
-    class="nav-pill-item"
-    data-view="profile"
-    routerLink="/profile"
-    routerLinkActive="active"
-    [routerLinkActiveOptions]="{ exact: true }"
-    #profileRla="routerLinkActive"
-    [activated]="profileRla.isActive"
-    ariaCurrentWhenActive="page"
-    matTooltip="Profile"
-    matTooltipPosition="right"
-    [matTooltipDisabled]="!collapsed()"
-  >
-    <mat-icon matListItemIcon class="icon-20" aria-hidden="true">person</mat-icon>
-    <span matListItemTitle class="tab-label">Profile</span>
   </a>
 </mat-nav-list>
 

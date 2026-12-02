@@ -20,6 +20,10 @@ describe('Sidebar', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('[data-view="room"]')).toBeNull();
+    const views = Array.from(
+      fixture.nativeElement.querySelectorAll('.nav-pill-item') as NodeListOf<Element>,
+    ).map((el) => el.getAttribute('data-view'));
+    expect(views).toEqual(['rooms', 'people', 'profile', 'notifications']);
     const cta: HTMLButtonElement | null = fixture.nativeElement.querySelector('.golive-cta');
     expect(cta).toBeTruthy();
     cta?.click();

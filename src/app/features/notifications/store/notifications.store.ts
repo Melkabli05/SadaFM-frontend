@@ -89,6 +89,7 @@ export class NotificationsStore {
 
   readonly pushCapability = this.push.capability;
   readonly pushSubscribing = this.push.subscribing;
+  readonly pushDismissed = this.push.dismissed ?? signal(false).asReadonly();
   readonly showPushSoftAsk = computed(() => this.enabled() && this.push.shouldShowSoftAsk());
 
   constructor() {

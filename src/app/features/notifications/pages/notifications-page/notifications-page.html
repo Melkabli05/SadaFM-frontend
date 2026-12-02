@@ -28,7 +28,7 @@
     </div>
 
     @let capability = store.pushCapability();
-    @if (store.showPushSoftAsk() || capability === 'ios-browser-tab') {
+    @if (store.showPushSoftAsk() || (capability === 'ios-browser-tab' && !store.pushDismissed())) {
       <div class="notifications-push-banner" role="region" aria-label="Push alerts">
         <mat-icon class="notifications-push-icon" aria-hidden="true">
           {{ capability === 'ios-browser-tab' ? 'ios_share' : 'notifications_active' }}
