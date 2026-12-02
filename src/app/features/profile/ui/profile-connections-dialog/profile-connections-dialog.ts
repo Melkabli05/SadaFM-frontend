@@ -1,9 +1,11 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import type { UserSummaryResponse } from '../../../../core/auth/auth.models';
+import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import type { ProfileConnectionList } from '../../models/profile.model';
 import type { ProfileStore } from '../../store/profile.store';
 import { displayLanguageName, profileInitials } from '../../utils/profile-format.utils';
@@ -21,6 +23,7 @@ export interface ProfileConnectionsDialogData {
     MatButtonToggleModule,
     MatDialogModule,
     MatIconModule,
+    SkeletonLoader,
   ],
   templateUrl: './profile-connections-dialog.html',
   styleUrl: './profile-connections-dialog.scss',
@@ -30,6 +33,10 @@ export class ProfileConnectionsDialog {
 
   readonly store = this.data.store;
   readonly mode = this.data.mode;
+  readonly skeletonRows = [0, 1, 2, 3] as const;
+
+  readonly filterQuery = signal('');
+  readonly normalizedQuery = computed(() => this.filterQuery().trim().toLowerCase());
 
   readonly activeList = computed<ProfileConnectionList>(
     () => this.store.connectionList() ?? (this.mode === 'blocks' ? 'blocks' : 'followers'),
@@ -39,10 +46,70 @@ export class ProfileConnectionsDialog {
     this.mode === 'blocks' ? 'Blocked accounts' : 'Connections',
   );
 
+  readonly followersLabel = computed(() => {
+    const count = this.store.socialStats?.()?.followerCount;
+    return count !== undefined ? `Followers (${count})` : 'Followers';
+  });
+
+  readonly followingLabel = computed(() => {
+    const count = this.store.socialStats?.()?.followingCount;
+    return count !== undefined ? `Following (${count})` : 'Following';
+  });
+
+  readonly filteredConnections = computed<readonly UserSummaryResponse[]>(() => {
+    const items = this.store.connections();
+    const query = this.normalizedQuery();
+    if (!query) return items;
+    return items.filter((account) => {
+      const name = account.displayName.toLowerCase();
+      const handle = account.username.toLowerCase();
+      const lang = this.languageLabel(account.nativeLanguage).toLowerCase();
+      return (
+        name.includes(query) ||
+        handle.includes(query) ||
+        `@${handle}`.includes(query) ||
+        lang.includes(query)
+      );
+    });
+  });
+
   onSegmentChange(value: unknown): void {
     if (value === 'followers' || value === 'following') {
+      this.filterQuery.set('');
       this.store.loadConnections(value);
     }
+  }
+
+  onSearchInput(event: Event): void {
+    const input = event.target as HTMLInputElement | null;
+    this.filterQuery.set(input?.value ?? '');
+  }
+
+  clearSearch(): void {
+    this.filterQuery.set('');
+  }
+
+  isSelf(account: UserSummaryResponse): boolean {
+    return account.id === this.store.me?.()?.id;
+  }
+
+  isFollowing(account: UserSummaryResponse): boolean {
+    return (
+      this.store.isFollowingConnection?.(account, this.activeList()) ??
+      this.activeList() === 'following'
+    );
+  }
+
+  isFollowBusy(userId: string): boolean {
+    return this.store.followBusyIds?.().has(userId) ?? false;
+  }
+
+  onToggleFollow(account: UserSummaryResponse): void {
+    this.store.toggleConnectionFollow?.(account, !this.isFollowing(account));
+  }
+
+  onOpenProfile(account: UserSummaryResponse): void {
+    this.store.openConnectionProfile?.(account);
   }
 
   initialsFor(name: string): string {

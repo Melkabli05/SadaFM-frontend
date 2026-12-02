@@ -36,6 +36,8 @@ import { ThemeService } from '../../../core/services/theme';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
 import { WakeLockService } from '../../../core/services/wake-lock';
 import { AppStore } from '../../../core/store/app.store';
+import { ProfilePreviewService } from '../../../shared/services/profile-preview';
+import { openHostProfileDialog } from '../../../shared/ui/host-profile-dialog/host-profile-dialog';
 import { LiveRoomStore } from '../../room/store/live-room-store';
 import {
   PROFILE_CONNECTIONS_PAGE_SIZE,
@@ -91,6 +93,7 @@ export class ProfileStore {
   private readonly app = inject(AppStore);
   private readonly identity = inject(IdentityStore);
   private readonly usersApi = inject(UsersApi);
+  private readonly profilePreviews = inject(ProfilePreviewService);
   private readonly theme = inject(ThemeService);
   private readonly pwa = inject(PwaService);
   private readonly wakeLock = inject(WakeLockService);
@@ -116,12 +119,40 @@ export class ProfileStore {
   private readonly unblockingIdsState = signal<ReadonlySet<string>>(new Set());
   readonly unblockingIds: Signal<ReadonlySet<string>> = this.unblockingIdsState.asReadonly();
 
+  private readonly followBusyIdsState = signal<ReadonlySet<string>>(new Set());
+  readonly followBusyIds: Signal<ReadonlySet<string>> = this.followBusyIdsState.asReadonly();
+
+  private readonly followOverridesState = signal<ReadonlyMap<string, boolean>>(new Map());
+
   private readonly connectionsRequest = signal<ConnectionsRequest | null>(null);
   private readonly connectionsRes = this.usersApi.connectionsResource(() => {
     const req = this.connectionsRequest();
     return req
       ? { userId: req.userId, list: req.list, page: req.page, size: PROFILE_CONNECTIONS_PAGE_SIZE }
       : undefined;
+  });
+
+  private readonly knownFollowingIdsState = linkedSignal<
+    {
+      list: ProfileConnectionList | null;
+      page: FollowListResponse | UserSummaryResponse[] | undefined;
+    },
+    ReadonlySet<string>
+  >({
+    source: () => ({
+      list: this.connectionsRequest()?.list ?? null,
+      page: this.connectionsRes.hasValue() ? this.connectionsRes.value() : undefined,
+    }),
+    computation: ({ list, page }, previous) => {
+      const prev = previous?.value ?? new Set<string>();
+      if (list === null) return new Set<string>();
+      if (list !== 'following' || !page) return prev;
+      const rows = Array.isArray(page) ? page : page.content;
+      if (rows.length === 0) return prev;
+      const next = new Set(prev);
+      for (const row of rows) next.add(row.id);
+      return next;
+    },
   });
 
   readonly me: Signal<UserProfileResponse | null> = this.app.me;
@@ -238,6 +269,8 @@ export class ProfileStore {
 
   closeConnections(): void {
     this.connectionsRequest.set(null);
+    this.followOverridesState.set(new Map());
+    this.followBusyIdsState.set(new Set());
   }
 
   loadConnections(list: ProfileConnectionList, append = false): void {
@@ -255,6 +288,65 @@ export class ProfileStore {
     } else {
       this.connectionsRequest.set({ userId, list, page });
     }
+  }
+
+  isFollowingConnection(account: UserSummaryResponse, list: ProfileConnectionList): boolean {
+    const override = this.followOverridesState().get(account.id);
+    if (override !== undefined) return override;
+    if ('followedByMe' in account && typeof account.followedByMe === 'boolean') {
+      return account.followedByMe;
+    }
+    return list === 'following' || this.knownFollowingIdsState().has(account.id);
+  }
+
+  setConnectionFollowOverride(userId: string, followed: boolean): void {
+    this.followOverridesState.update((prev): ReadonlyMap<string, boolean> => {
+      const next = new Map(prev);
+      next.set(userId, followed);
+      return next;
+    });
+  }
+
+  toggleConnectionFollow(account: UserSummaryResponse, nextFollow: boolean): void {
+    if (this.followBusyIdsState().has(account.id) || account.id === this.me()?.id) return;
+    this.setFollowBusy(account.id, true);
+    const req$ = nextFollow
+      ? this.usersApi.follow(account.id)
+      : this.usersApi.unfollow(account.id);
+    req$.pipe(finalize(() => this.setFollowBusy(account.id, false))).subscribe({
+      next: () => {
+        this.setConnectionFollowOverride(account.id, nextFollow);
+        this.identity.refreshSocialStats();
+        if (!this.destroyRef.destroyed) {
+          this.toast?.show(
+            nextFollow
+              ? `Following ${account.displayName}.`
+              : `Unfollowed ${account.displayName}.`,
+          );
+        }
+      },
+      error: (err: unknown) => {
+        if (!this.destroyRef.destroyed) {
+          this.toast?.show(errorMessage(err, "Couldn't update follow."));
+        }
+      },
+    });
+  }
+
+  openConnectionProfile(account: UserSummaryResponse): void {
+    this.profilePreviews.loadPreview({
+      userId: account.id,
+      target: { kind: 'member' },
+      currentUserId: this.me()?.id,
+      destroyRef: this.destroyRef,
+      onFollowChanged: (profileId, followed) =>
+        this.setConnectionFollowOverride(profileId, followed),
+      onReady: (data) => {
+        openHostProfileDialog(this.dialog, data, () => {
+          void this.router?.navigate(['/profile']);
+        });
+      },
+    });
   }
 
   unblock(id: string): void {
@@ -518,7 +610,7 @@ export class ProfileStore {
         },
         width: '460px',
         maxWidth: 'calc(100vw - 24px)',
-        maxHeight: '85dvh',
+        maxHeight: '88dvh',
       },
     );
     ref.afterClosed().subscribe(() => {
@@ -530,6 +622,15 @@ export class ProfileStore {
 
   private setUnblocking(id: string, busy: boolean): void {
     this.unblockingIdsState.update((prev): ReadonlySet<string> => {
+      const next = new Set(prev);
+      if (busy) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  private setFollowBusy(id: string, busy: boolean): void {
+    this.followBusyIdsState.update((prev): ReadonlySet<string> => {
       const next = new Set(prev);
       if (busy) next.add(id);
       else next.delete(id);

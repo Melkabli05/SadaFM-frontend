@@ -1,9 +1,11 @@
 @let list = activeList();
 @let items = store.connections();
+@let visibleItems = filteredConnections();
 @let connStatus = store.connectionsStatus();
+@let query = filterQuery();
 
 <div class="cdlg-head">
-  <h2 mat-dialog-title id="connectionsDialogTitle">{{ dialogTitle() }}</h2>
+  <h2 mat-dialog-title class="cdlg-title" id="connectionsDialogTitle">{{ dialogTitle() }}</h2>
   <button
     matIconButton
     type="button"
@@ -16,25 +18,63 @@
   </button>
 </div>
 
-<mat-dialog-content class="cdlg-content" id="profileConnectionsPanel">
-  @if (mode === 'social') {
-    <mat-button-toggle-group
-      class="cdlg-toggle"
-      hideSingleSelectionIndicator
-      aria-label="Connection lists"
-      [value]="list"
-      (valueChange)="onSegmentChange($event)"
-    >
-      <mat-button-toggle value="followers" id="connectionsFollowersTab">Followers</mat-button-toggle>
-      <mat-button-toggle value="following" id="connectionsFollowingTab">Following</mat-button-toggle>
-    </mat-button-toggle-group>
-  }
+@if (mode === 'social' || items.length > 0) {
+  <div class="cdlg-controls">
+    @if (mode === 'social') {
+      <mat-button-toggle-group
+        class="cdlg-toggle"
+        hideSingleSelectionIndicator
+        aria-label="Connection lists"
+        [value]="list"
+        (valueChange)="onSegmentChange($event)"
+      >
+        <mat-button-toggle value="followers" id="connectionsFollowersTab">{{ followersLabel() }}</mat-button-toggle>
+        <mat-button-toggle value="following" id="connectionsFollowingTab">{{ followingLabel() }}</mat-button-toggle>
+      </mat-button-toggle-group>
+    }
 
+    <div class="cdlg-search">
+      <mat-icon class="cdlg-search-icon" aria-hidden="true">search</mat-icon>
+      <input
+        type="search"
+        class="cdlg-search-input"
+        id="connectionsSearchInput"
+        [value]="query"
+        (input)="onSearchInput($event)"
+        placeholder="Filter by name, @handle, or language"
+        aria-label="Filter connections"
+        autocomplete="off"
+        autocapitalize="none"
+        spellcheck="false"
+      />
+      @if (query) {
+        <button
+          matIconButton
+          type="button"
+          class="cdlg-search-clear"
+          id="connectionsSearchClearBtn"
+          aria-label="Clear filter"
+          (click)="clearSearch()"
+        >
+          <mat-icon aria-hidden="true">close</mat-icon>
+        </button>
+      }
+    </div>
+  </div>
+}
+
+<mat-dialog-content class="cdlg-content" id="profileConnectionsPanel">
   <ng-template #connectionsRows>
     <ul class="cdlg-list" aria-live="polite">
-      @for (account of items; track account.id) {
+      @for (account of visibleItems; track account.id) {
+        @let following = isFollowing(account);
         <li class="cdlg-row">
-          <div class="cdlg-person">
+          <button
+            type="button"
+            class="cdlg-person"
+            [attr.aria-label]="'View ' + account.displayName + '\'s profile'"
+            (click)="onOpenProfile(account)"
+          >
             <span class="cdlg-avatar" aria-hidden="true">
               @if (account.avatarUrl; as avatar) {
                 <img [src]="avatar" alt="" referrerpolicy="no-referrer" />
@@ -42,17 +82,17 @@
                 <span>{{ initialsFor(account.displayName) }}</span>
               }
             </span>
-            <div class="cdlg-identity">
+            <span class="cdlg-identity">
               <span class="cdlg-name" dir="auto">{{ account.displayName }}</span>
               <span class="cdlg-meta">
                 <span class="cdlg-handle" dir="ltr">&#64;{{ account.username }}</span>
                 @if (languageLabel(account.nativeLanguage); as lang) {
-                  <span aria-hidden="true">·</span>
-                  <span>{{ lang }}</span>
+                  <span class="cdlg-dot" aria-hidden="true">·</span>
+                  <span class="cdlg-lang">{{ lang }}</span>
                 }
               </span>
-            </div>
-          </div>
+            </span>
+          </button>
 
           @if (list === 'blocks') {
             <button
@@ -64,22 +104,46 @@
             >
               {{ store.unblockingIds().has(account.id) ? 'Unblocking…' : 'Unblock' }}
             </button>
+          } @else if (!isSelf(account)) {
+            <button
+              [matButton]="following ? 'outlined' : 'tonal'"
+              type="button"
+              class="cdlg-action-btn"
+              [class.is-following]="following"
+              [disabled]="isFollowBusy(account.id)"
+              [attr.aria-label]="(following ? 'Unfollow ' : 'Follow ') + account.displayName"
+              (click)="onToggleFollow(account)"
+            >
+              <mat-icon class="cdlg-action-icon" aria-hidden="true">{{
+                following ? 'check' : 'person_add'
+              }}</mat-icon>
+              <span>{{ following ? 'Following' : 'Follow' }}</span>
+            </button>
           }
         </li>
       } @empty {
-        <li class="cdlg-empty">
-          @switch (list) {
-            @case ('followers') {
-              No followers yet.
+        @if (items.length > 0 && normalizedQuery()) {
+          <li class="cdlg-empty cdlg-empty-filtered">
+            <span>No matching accounts for "{{ query.trim() }}".</span>
+            <button matButton="text" type="button" class="cdlg-clear-filter-btn" (click)="clearSearch()">
+              Clear filter
+            </button>
+          </li>
+        } @else {
+          <li class="cdlg-empty">
+            @switch (list) {
+              @case ('followers') {
+                No followers yet.
+              }
+              @case ('following') {
+                Not following anyone yet.
+              }
+              @case ('blocks') {
+                No blocked accounts.
+              }
             }
-            @case ('following') {
-              Not following anyone yet.
-            }
-            @case ('blocks') {
-              No blocked accounts.
-            }
-          }
-        </li>
+          </li>
+        }
       }
     </ul>
 
@@ -92,7 +156,7 @@
           [disabled]="store.connectionsBusy()"
           (click)="store.loadConnections(list, true)"
         >
-          Load more
+          {{ store.connectionsBusy() ? 'Loading…' : 'Load more' }}
         </button>
       </div>
     }
@@ -101,9 +165,23 @@
   @switch (connStatus) {
     @case ('loading')
     @case ('reloading') {
-      <p class="cdlg-empty" role="status">Loading…</p>
       @if (items.length > 0) {
         <ng-container [ngTemplateOutlet]="connectionsRows" />
+      } @else {
+        <ul class="cdlg-list cdlg-skeleton-list" role="status" aria-label="Loading connections">
+          @for (row of skeletonRows; track row) {
+            <li class="cdlg-row cdlg-skeleton-row" aria-hidden="true">
+              <div class="cdlg-person-skeleton">
+                <app-skeleton-loader variant="circle" width="40px" height="40px" />
+                <div class="cdlg-identity-skeleton">
+                  <app-skeleton-loader variant="text" width="54%" height="14px" />
+                  <app-skeleton-loader variant="text" width="38%" height="12px" />
+                </div>
+              </div>
+              <app-skeleton-loader variant="pill" width="84px" height="36px" />
+            </li>
+          }
+        </ul>
       }
     }
     @case ('error') {
