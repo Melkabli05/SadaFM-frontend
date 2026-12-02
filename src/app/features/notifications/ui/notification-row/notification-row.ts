@@ -13,6 +13,8 @@ import { avatarChipClassFor } from '../../../../shared/utils/avatar-chip.utils';
 import type { NotificationDto, NotificationRoomStatus } from '../../models/notification.model';
 import {
   formatNotificationTime,
+  isRoomNotification,
+  notificationActionLabel,
   notificationTypeIcon,
   notificationTypeLabel,
 } from '../../utils/notification.utils';
@@ -28,6 +30,7 @@ export class NotificationRow {
   readonly item = input.required<NotificationDto>();
   readonly roomStatus = input<NotificationRoomStatus>('unknown');
   readonly nowMs = input(Date.now());
+  readonly isNew = input(false);
 
   readonly open = output<NotificationDto>();
   readonly markRead = output<string>();
@@ -39,6 +42,16 @@ export class NotificationRow {
 
   readonly typeLabel = computed(() => notificationTypeLabel(this.item().type));
   readonly typeIcon = computed(() => notificationTypeIcon(this.item().type));
+  readonly actionLabel = computed(() =>
+    notificationActionLabel(this.item().type, this.roomStatus()),
+  );
+  readonly isLiveRoomAction = computed(
+    () => this.roomStatus() === 'live' && isRoomNotification(this.item().type),
+  );
+  readonly isCommentType = computed(() => {
+    const type = this.item().type;
+    return type === 'COMMENT_MENTION' || type === 'COMMENT_REPLY';
+  });
   readonly timeLabel = computed(() =>
     formatNotificationTime(this.item().createdAt, this.nowMs()),
   );

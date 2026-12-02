@@ -111,3 +111,208 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+
+function readNonEmptyString(obj, key) {
+  if (!obj || typeof obj !== 'object') return null;
+  const val = obj[key];
+  return typeof val === 'string' && val.trim().length > 0 ? val.trim() : null;
+}
+
+function normalizeSameOriginPath(raw) {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed, self.location.origin);
+    if (parsed.origin === self.location.origin) {
+      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    }
+  } catch {
+    // Ignore malformed URLs.
+  }
+  return null;
+}
+
+function resolvePushTargetUrl(data, action) {
+  const actionMap = data && typeof data === 'object' ? data.onActionClick : null;
+  if (action && actionMap && actionMap[action] && typeof actionMap[action].url === 'string') {
+    const normalized = normalizeSameOriginPath(actionMap[action].url);
+    if (normalized) return normalized;
+  }
+  if (actionMap && actionMap.default && typeof actionMap.default.url === 'string') {
+    const normalized = normalizeSameOriginPath(actionMap.default.url);
+    if (normalized) return normalized;
+  }
+  const direct =
+    normalizeSameOriginPath(readNonEmptyString(data, 'url')) ||
+    normalizeSameOriginPath(readNonEmptyString(data, 'clickUrl'));
+  if (direct) return direct;
+
+  const type = readNonEmptyString(data, 'type');
+  const referenceId = readNonEmptyString(data, 'referenceId');
+  const actorName = readNonEmptyString(data, 'actorName');
+
+  if (type === 'NEW_FOLLOWER') {
+    return actorName && actorName.length >= 2
+      ? `/people?q=${encodeURIComponent(actorName)}`
+      : '/people';
+  }
+  if (
+    type === 'HOST_WENT_LIVE' ||
+    type === 'ROOM_DIRECT_INVITE' ||
+    type === 'COMMENT_MENTION' ||
+    type === 'COMMENT_REPLY'
+  ) {
+    return referenceId ? `/room/${encodeURIComponent(referenceId)}` : '/rooms';
+  }
+  if (referenceId) {
+    return `/room/${encodeURIComponent(referenceId)}`;
+  }
+  return '/notifications';
+}
+
+function defaultTitleForPushType(type, actorName) {
+  const actor = actorName || 'Someone';
+  switch (type) {
+    case 'HOST_WENT_LIVE':
+      return `${actor} went live`;
+    case 'ROOM_DIRECT_INVITE':
+      return `${actor} invited you to a room`;
+    case 'COMMENT_MENTION':
+      return `${actor} mentioned you`;
+    case 'COMMENT_REPLY':
+      return `${actor} replied to your comment`;
+    case 'NEW_FOLLOWER':
+      return `${actor} started following you`;
+    default:
+      return 'SadaFM';
+  }
+}
+
+self.addEventListener('push', (event) => {
+  let raw = {};
+  if (event.data) {
+    try {
+      raw = event.data.json();
+    } catch {
+      raw = { title: 'SadaFM', body: event.data.text() };
+    }
+  }
+
+  const envelope = raw && typeof raw === 'object' && raw.notification ? raw.notification : raw;
+  const rawData =
+    envelope && typeof envelope === 'object' && envelope.data && typeof envelope.data === 'object'
+      ? { ...raw, ...envelope.data }
+      : { ...(raw && typeof raw === 'object' ? raw : {}) };
+
+  const type = readNonEmptyString(rawData, 'type');
+  const referenceId = readNonEmptyString(rawData, 'referenceId');
+  const actorName = readNonEmptyString(rawData, 'actorName');
+  const notificationId =
+    readNonEmptyString(rawData, 'notificationId') || readNonEmptyString(rawData, 'id');
+  const targetUrl = resolvePushTargetUrl(rawData);
+
+  const title =
+    readNonEmptyString(envelope, 'title') || defaultTitleForPushType(type, actorName);
+  const body = readNonEmptyString(envelope, 'body') || '';
+  const icon = readNonEmptyString(envelope, 'icon') || '/icons/icon-192x192.png';
+  const badge = readNonEmptyString(envelope, 'badge') || '/icons/icon-maskable-192x192.png';
+  const fallbackTag =
+    type && referenceId && (type === 'HOST_WENT_LIVE' || type === 'ROOM_DIRECT_INVITE')
+      ? `sadafm:${type}:${referenceId}`
+      : notificationId
+        ? `sadafm:${notificationId}`
+        : `sadafm:${type || 'alert'}`;
+  const tag = readNonEmptyString(envelope, 'tag') || fallbackTag;
+
+  const data = {
+    ...rawData,
+    ...(notificationId ? { notificationId } : {}),
+    ...(type ? { type } : {}),
+    ...(referenceId ? { referenceId } : {}),
+    ...(actorName ? { actorName } : {}),
+    url: targetUrl,
+    onActionClick:
+      rawData.onActionClick || {
+        default: { operation: 'navigateLastFocusedOrOpen', url: targetUrl },
+      },
+  };
+
+  const options = {
+    body,
+    icon,
+    badge,
+    tag,
+    renotify: Boolean(envelope && envelope.renotify),
+    requireInteraction: type === 'ROOM_DIRECT_INVITE' || Boolean(envelope && envelope.requireInteraction),
+    ...(Array.isArray(envelope && envelope.actions) ? { actions: envelope.actions } : {}),
+    data,
+  };
+
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(title, options),
+      self.clients
+        .matchAll({ type: 'window', includeUncontrolled: true })
+        .then((clientList) => {
+          for (const client of clientList) {
+            client.postMessage({
+              type: 'SADA_PUSH_MESSAGE',
+              payload: raw,
+            });
+          }
+        })
+        .catch(() => undefined),
+    ]),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const data = (event.notification && event.notification.data) || {};
+  const targetUrl = resolvePushTargetUrl(data, event.action);
+  const notificationId =
+    readNonEmptyString(data, 'notificationId') || readNonEmptyString(data, 'id');
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then(async (clientList) => {
+        const originClients = clientList.filter(
+          (c) => typeof c.url === 'string' && c.url.startsWith(self.location.origin),
+        );
+        const preferred =
+          originClients.find((c) => c.focused) ||
+          originClients.find((c) => c.visibilityState === 'visible') ||
+          originClients[0];
+
+        if (preferred) {
+          if (preferred.url.endsWith('/offline.html') && typeof preferred.navigate === 'function') {
+            await preferred.navigate(targetUrl).catch(() => undefined);
+            if (typeof preferred.focus === 'function') {
+              await preferred.focus().catch(() => undefined);
+            }
+            return;
+          }
+          if (typeof preferred.focus === 'function') {
+            await preferred.focus().catch(() => undefined);
+          }
+          preferred.postMessage({
+            type: 'SADA_PUSH_CLICK',
+            notificationId,
+            url: targetUrl,
+            data,
+          });
+          return;
+        }
+
+        if (typeof self.clients.openWindow === 'function') {
+          await self.clients.openWindow(targetUrl);
+        }
+      }),
+  );
+});
+

@@ -1,4 +1,4 @@
-import { isPlatformBrowser } from '@angular/common';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   computed,
   DestroyRef,
@@ -11,6 +11,7 @@ import {
   untracked,
 } from '@angular/core';
 import { Router } from '@angular/router';
+import type { UserSummaryResponse } from '../../../core/auth/auth.models';
 import { IdentityStore } from '../../../core/auth/identity';
 import { errorMessage } from '../../../core/http/http-error.interceptor';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
@@ -29,6 +30,9 @@ import {
 } from '../utils/notification.utils';
 
 const RECONCILE_MIN_GAP_MS = 10_000;
+const FORCE_RECONCILE_MIN_GAP_MS = 1_500;
+const RECENT_LIVE_GRACE_MS = 12_000;
+const MIN_PEOPLE_SEARCH_LENGTH = 2;
 
 function mergeDeduplicated(
   existing: readonly NotificationDto[],
@@ -43,9 +47,29 @@ function mergeDeduplicated(
   return merged.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
+function overlayItemActor(
+  item: NotificationDto,
+  directory: ReadonlyMap<string, UserSummaryResponse> | undefined,
+): NotificationDto {
+  if (!directory || !item.actorId) return item;
+  const profile = directory.get(item.actorId);
+  if (!profile) return item;
+  const nextName = profile.displayName?.trim() || item.actorName;
+  const nextAvatar = profile.avatarUrl !== undefined ? profile.avatarUrl : item.actorAvatar;
+  if (nextName === item.actorName && nextAvatar === item.actorAvatar) {
+    return item;
+  }
+  return {
+    ...item,
+    actorName: nextName,
+    actorAvatar: nextAvatar,
+  };
+}
+
 @Service()
 export class NotificationsStore {
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private readonly identity = inject(IdentityStore);
   private readonly api = inject(NotificationsApi);
@@ -61,11 +85,21 @@ export class NotificationsStore {
   private readonly unreadResource = this.api.unreadCountResource(() => this.enabled());
   private readonly inboxResource = this.api.inboxResource(() => this.enabled());
 
+  private readonly pendingReadIds = new Set<string>();
+  private markAllReadInFlight = false;
+
   private readonly unreadState = linkedSignal<number | undefined, number>({
     source: () => (this.unreadResource.hasValue() ? this.unreadResource.value().count : undefined),
     computation: (fetched, previous) => {
       if (!this.enabled()) return 0;
-      return fetched !== undefined ? Math.max(0, fetched) : (previous?.value ?? 0);
+      if (this.markAllReadInFlight) return 0;
+      if (fetched === undefined) return previous?.value ?? 0;
+      const base = Math.max(0, fetched);
+      if (this.pendingReadIds.size === 0) return base;
+      const pendingInList = this.itemsState().filter((item) =>
+        this.pendingReadIds.has(item.id),
+      ).length;
+      return Math.max(0, base - pendingInList);
     },
   });
 
@@ -77,7 +111,16 @@ export class NotificationsStore {
     computation: (fetched, previous) => {
       if (!this.enabled()) return [];
       if (fetched === undefined) return previous?.value ?? [];
-      return mergeDeduplicated(fetched, previous?.value ?? [], false);
+      const merged = mergeDeduplicated(fetched, previous?.value ?? [], false);
+      if (this.markAllReadInFlight) {
+        return merged.map((item) => (item.read ? item : { ...item, read: true }));
+      }
+      if (this.pendingReadIds.size > 0) {
+        return merged.map((item) =>
+          !item.read && this.pendingReadIds.has(item.id) ? { ...item, read: true } : item,
+        );
+      }
+      return merged;
     },
   });
 
@@ -86,20 +129,34 @@ export class NotificationsStore {
   private readonly hasMoreState = signal(true);
   private readonly liveRoomIdsState = signal<ReadonlySet<string>>(new Set());
   private readonly roomsLoadedState = signal(false);
+  private readonly recentlyLiveRoomsState = signal<ReadonlyMap<string, number>>(new Map());
+  private readonly activeRoomIdState = signal<string | null>(null);
   private lastReconcileMs = 0;
 
   readonly unreadCount = this.unreadState.asReadonly();
-  readonly items = this.itemsState.asReadonly();
   readonly filter = this.filterState.asReadonly();
+
+  readonly items = computed<readonly NotificationDto[]>(() => {
+    const directory = this.identity.userDirectory?.();
+    const raw = this.itemsState();
+    if (!directory || directory.size === 0) return raw;
+    let changed = false;
+    const next = raw.map((item) => {
+      const updated = overlayItemActor(item, directory);
+      if (updated !== item) changed = true;
+      return updated;
+    });
+    return changed ? next : raw;
+  });
 
   readonly filteredItems = computed(() => {
     const active = this.filterState();
-    const all = this.itemsState();
+    const all = this.items();
     return active === 'all' ? all : all.filter((item) => matchesNotificationFilter(item, active));
   });
 
   readonly filterCounts = computed(() => {
-    const all = this.itemsState();
+    const all = this.items();
     let unread = 0;
     let live = 0;
     let social = 0;
@@ -146,14 +203,20 @@ export class NotificationsStore {
   constructor() {
     effect((onCleanup) => {
       if (!this.enabled()) {
+        untracked(() => this.resetEphemeralState());
         return;
       }
+      untracked(() => {
+        void this.push.syncIfGranted?.(true);
+      });
       const stop = this.stream.start({
         onNotification: (item, fromSiblingTab) =>
           untracked(() => this.handleIncoming(item, fromSiblingTab)),
         onMarkOneRead: (id) => untracked(() => this.applyLocalMarkRead(id)),
+        onRollbackOneRead: (id) => untracked(() => this.applyLocalMarkUnread(id)),
         onMarkAllRead: () => untracked(() => this.applyLocalMarkAllRead()),
-        onReconnect: () => untracked(() => this.reconcileOnResume()),
+        onSyncInbox: () => untracked(() => this.reconcileOnResume(true)),
+        onReconnect: () => untracked(() => this.reconcileOnResume(true)),
       });
       onCleanup(stop);
     });
@@ -163,6 +226,84 @@ export class NotificationsStore {
       this.push.syncAppBadge(count);
     });
 
+    // Automatically clear unread alerts for the room the user is currently inside.
+    effect(() => {
+      const enabled = this.enabled();
+      const activeRoomId = this.activeRoomIdState();
+      const items = this.itemsState();
+      if (!enabled || !activeRoomId) return;
+      const unreadInActiveRoom = items.filter(
+        (item) =>
+          !item.read && item.type !== 'NEW_FOLLOWER' && item.referenceId === activeRoomId,
+      );
+      if (unreadInActiveRoom.length === 0) return;
+      untracked(() => {
+        for (const item of unreadInActiveRoom) {
+          this.markRead(item.id);
+        }
+      });
+    });
+
+    // Tapping an OS push notification marks that notification read and avoids dead room pages.
+    effect(() => {
+      const clicked = this.push.clickedNotification?.() ?? null;
+      if (!clicked || !this.enabled()) return;
+      untracked(() => {
+        if (clicked.id) {
+          this.markRead(clicked.id);
+        }
+        if (
+          clicked.referenceId &&
+          clicked.type &&
+          clicked.type !== 'NEW_FOLLOWER' &&
+          this.roomsLoadedState() &&
+          !this.liveRoomIdsState().has(clicked.referenceId) &&
+          !(
+            (this.recentlyLiveRoomsState().get(clicked.referenceId) ?? 0) > Date.now()
+          )
+        ) {
+          this.toast?.show('That room has ended.');
+          void this.router.navigate(['/rooms']);
+        }
+      });
+    });
+
+    // Foreground OS push deliveries update or reconcile the inbox immediately even if SSE lagged.
+    effect(() => {
+      const incoming = this.push.incomingPush?.() ?? null;
+      if (!incoming || !this.enabled()) return;
+      untracked(() => {
+        if (incoming.item) {
+          this.handleIncoming(incoming.item, false);
+        } else {
+          this.reconcileOnResume(true);
+        }
+      });
+    });
+
+    // Batch-resolve actors missing cached directory metadata.
+    effect(() => {
+      const enabled = this.enabled();
+      const items = this.itemsState();
+      const directory = this.identity.userDirectory?.();
+      if (!enabled || !this.identity.resolveUsers || items.length === 0) return;
+      const missingIds = Array.from(
+        new Set(
+          items
+            .filter(
+              (item) =>
+                item.actorId &&
+                !directory?.has(item.actorId) &&
+                (!item.actorName || !item.actorAvatar),
+            )
+            .map((item) => item.actorId),
+        ),
+      );
+      if (missingIds.length > 0) {
+        untracked(() => this.identity.resolveUsers?.(missingIds));
+      }
+    });
+
     this.destroyRef.onDestroy(() => this.stream.stop());
   }
 
@@ -170,16 +311,42 @@ export class NotificationsStore {
     this.filterState.set(filter);
   }
 
+  syncActiveRoom(roomId: string | null): void {
+    this.activeRoomIdState.set(roomId);
+  }
+
   syncLiveRooms(rooms: readonly { readonly id: string }[], loaded: boolean): void {
+    const liveIds = new Set(rooms.map((room) => room.id));
     this.roomsLoadedState.set(loaded);
-    this.liveRoomIdsState.set(new Set(rooms.map((room) => room.id)));
+    this.liveRoomIdsState.set(liveIds);
+
+    const recent = this.recentlyLiveRoomsState();
+    if (recent.size > 0) {
+      const now = Date.now();
+      const next = new Map<string, number>();
+      let changed = false;
+      for (const [id, expiresAt] of recent.entries()) {
+        if (liveIds.has(id) || expiresAt <= now) {
+          changed = true;
+        } else {
+          next.set(id, expiresAt);
+        }
+      }
+      if (changed) {
+        this.recentlyLiveRoomsState.set(next);
+      }
+    }
   }
 
   roomStatusFor(item: NotificationDto): NotificationRoomStatus {
-    if (!isRoomNotification(item.type) || !item.referenceId) {
+    if (item.type === 'NEW_FOLLOWER' || !item.referenceId) {
       return 'unknown';
     }
     if (this.liveRoomIdsState().has(item.referenceId)) {
+      return 'live';
+    }
+    const recentExpiry = this.recentlyLiveRoomsState().get(item.referenceId);
+    if (recentExpiry !== undefined && recentExpiry > Date.now()) {
       return 'live';
     }
     return this.roomsLoadedState() ? 'ended' : 'unknown';
@@ -191,6 +358,10 @@ export class NotificationsStore {
     this.hasMoreState.set(true);
     this.unreadResource.reload();
     this.inboxResource.reload();
+  }
+
+  syncOnFocus(): void {
+    this.reconcileOnResume(false);
   }
 
   loadMore(): void {
@@ -208,35 +379,57 @@ export class NotificationsStore {
           this.hasMoreState.set(false);
         }
       },
-      error: () => {
+      error: (err: unknown) => {
         this.loadingMoreState.set(false);
+        this.toast?.show(errorMessage(err, "Couldn't load older notifications."));
       },
     });
   }
 
   markRead(id: string): void {
     const target = this.itemsState().find((item) => item.id === id);
-    if (!target || target.read) {
+    if (!target || target.read || this.pendingReadIds.has(id)) {
       return;
     }
+    this.pendingReadIds.add(id);
     this.applyLocalMarkRead(id);
     this.stream.broadcast({ type: 'MARK_ONE_READ', id });
     this.api.markRead(id).subscribe({
+      next: () => {
+        this.pendingReadIds.delete(id);
+      },
       error: () => {
-        // Optimistic update remains; next refresh reconciles if server failed.
+        this.pendingReadIds.delete(id);
+        this.applyLocalMarkUnread(id);
+        this.stream.broadcast({ type: 'ROLLBACK_ONE_READ', id });
+        this.unreadResource.reload();
+        this.toast?.show("Couldn't mark notification read.");
       },
     });
   }
 
   markAllRead(): void {
-    if (this.unreadState() === 0 && this.itemsState().every((item) => item.read)) {
+    const items = this.itemsState();
+    if (this.unreadState() === 0 && items.every((item) => item.read)) {
       return;
     }
+    const unreadIdsBefore = new Set(items.filter((item) => !item.read).map((item) => item.id));
+    const unreadCountBefore = this.unreadState();
+
+    this.markAllReadInFlight = true;
     this.applyLocalMarkAllRead();
     this.stream.broadcast({ type: 'MARK_ALL_READ' });
     this.api.markAllRead().subscribe({
+      next: () => {
+        this.markAllReadInFlight = false;
+      },
       error: () => {
+        this.markAllReadInFlight = false;
+        this.restoreUnreadBatch(unreadIdsBefore, unreadCountBefore);
+        this.stream.broadcast({ type: 'SYNC_INBOX' });
         this.unreadResource.reload();
+        this.inboxResource.reload();
+        this.toast?.show("Couldn't mark notifications read.");
       },
     });
   }
@@ -244,10 +437,16 @@ export class NotificationsStore {
   openNotification(item: NotificationDto): void {
     this.markRead(item.id);
     if (item.type === 'NEW_FOLLOWER') {
-      void this.router.navigate(['/people']);
+      const searchQuery = item.actorName?.trim() ?? '';
+      void this.router.navigate(
+        ['/people'],
+        searchQuery.length >= MIN_PEOPLE_SEARCH_LENGTH
+          ? { queryParams: { q: searchQuery } }
+          : undefined,
+      );
       return;
     }
-    if (isRoomNotification(item.type) && this.roomStatusFor(item) === 'ended') {
+    if (item.referenceId && this.roomStatusFor(item) === 'ended') {
       this.toast?.show('That room has ended.');
       void this.router.navigate(['/rooms']);
       return;
@@ -279,10 +478,11 @@ export class NotificationsStore {
     this.push.recordHighIntent();
   }
 
-  private reconcileOnResume(): void {
+  private reconcileOnResume(force = false): void {
     if (!this.enabled()) return;
     const now = Date.now();
-    if (now - this.lastReconcileMs < RECONCILE_MIN_GAP_MS) {
+    const minGap = force ? FORCE_RECONCILE_MIN_GAP_MS : RECONCILE_MIN_GAP_MS;
+    if (now - this.lastReconcileMs < minGap) {
       return;
     }
     this.lastReconcileMs = now;
@@ -299,6 +499,30 @@ export class NotificationsStore {
     if (!item.read) {
       this.unreadState.update((count) => count + 1);
     }
+
+    if (
+      isRoomNotification(item.type) &&
+      item.referenceId &&
+      !this.liveRoomIdsState().has(item.referenceId)
+    ) {
+      const roomId = item.referenceId;
+      this.recentlyLiveRoomsState.update((prev) =>
+        new Map(prev).set(roomId, Date.now() + RECENT_LIVE_GRACE_MS),
+      );
+    }
+
+    if (item.type === 'NEW_FOLLOWER') {
+      this.identity.refreshSocialStats?.();
+    }
+
+    const activeRoomId = this.activeRoomIdState();
+    if (activeRoomId && item.referenceId === activeRoomId && item.type !== 'NEW_FOLLOWER') {
+      if (!item.read && !fromSiblingTab) {
+        this.markRead(item.id);
+      }
+      return;
+    }
+
     if (!fromSiblingTab) {
       this.maybeShowInAppBanner(item);
     }
@@ -306,6 +530,13 @@ export class NotificationsStore {
 
   private maybeShowInAppBanner(item: NotificationDto): void {
     if (!this.toast) return;
+    if (this.document.visibilityState === 'hidden') {
+      return;
+    }
+    const activeRoomId = this.activeRoomIdState();
+    if (activeRoomId && item.referenceId === activeRoomId && item.type !== 'NEW_FOLLOWER') {
+      return;
+    }
     const url = this.router.url;
     if (/^\/notifications(\/|$|\?)/.test(url)) {
       return;
@@ -338,10 +569,50 @@ export class NotificationsStore {
     }
   }
 
+  private applyLocalMarkUnread(id: string): void {
+    let incremented = false;
+    this.itemsState.update((items) =>
+      items.map((item) => {
+        if (item.id === id && item.read) {
+          incremented = true;
+          return { ...item, read: false };
+        }
+        return item;
+      }),
+    );
+    if (incremented) {
+      this.unreadState.update((count) => count + 1);
+    }
+  }
+
+  private restoreUnreadBatch(unreadIds: ReadonlySet<string>, unreadCount: number): void {
+    if (unreadIds.size > 0) {
+      this.itemsState.update((items) =>
+        items.map((item) =>
+          unreadIds.has(item.id) && item.read ? { ...item, read: false } : item,
+        ),
+      );
+    }
+    this.unreadState.set(Math.max(unreadCount, unreadIds.size));
+  }
+
   private applyLocalMarkAllRead(): void {
     this.itemsState.update((items) =>
       items.map((item) => (item.read ? item : { ...item, read: true })),
     );
     this.unreadState.set(0);
+  }
+
+  private resetEphemeralState(): void {
+    this.filterState.set('all');
+    this.loadingMoreState.set(false);
+    this.hasMoreState.set(true);
+    this.liveRoomIdsState.set(new Set());
+    this.roomsLoadedState.set(false);
+    this.recentlyLiveRoomsState.set(new Map());
+    this.activeRoomIdState.set(null);
+    this.pendingReadIds.clear();
+    this.markAllReadInFlight = false;
+    this.lastReconcileMs = 0;
   }
 }

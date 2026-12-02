@@ -53,6 +53,12 @@ export interface NotificationGroup {
 }
 
 export type NotificationBroadcastMessage =
-  | { readonly type: 'NEW_NOTIFICATION'; readonly item: NotificationDto }
+  | {
+      readonly type: 'NEW_NOTIFICATION';
+      readonly item: NotificationDto;
+      readonly eventId?: string | null;
+    }
   | { readonly type: 'MARK_ONE_READ'; readonly id: string }
-  | { readonly type: 'MARK_ALL_READ' };
+  | { readonly type: 'ROLLBACK_ONE_READ'; readonly id: string }
+  | { readonly type: 'MARK_ALL_READ' }
+  | { readonly type: 'SYNC_INBOX' };

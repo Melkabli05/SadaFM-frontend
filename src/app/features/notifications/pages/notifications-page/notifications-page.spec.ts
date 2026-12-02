@@ -49,15 +49,20 @@ describe('NotificationsPage', () => {
   const markRead = vi.fn();
   const dismissPushSoftAsk = vi.fn(() => showInboxPushBanner.set(false));
 
+  const liveRoomIds = signal<ReadonlySet<string>>(new Set(['r1']));
+  const syncOnFocus = vi.fn();
+
   beforeEach(async () => {
     filter.set('all');
     items.set(SAMPLE_ITEMS);
     unreadCount.set(1);
     showInboxPushBanner.set(true);
     pushCapability.set('promptable');
+    liveRoomIds.set(new Set(['r1']));
     markAllRead.mockClear();
     markRead.mockClear();
     dismissPushSoftAsk.mockClear();
+    syncOnFocus.mockClear();
 
     await TestBed.configureTestingModule({
       imports: [NotificationsPage],
@@ -75,8 +80,8 @@ describe('NotificationsPage', () => {
             filterCounts: computed(() => ({
               all: items().length,
               unread: items().filter((i) => !i.read).length,
-              live: 1,
-              social: 1,
+              live: items().filter((i) => i.type === 'HOST_WENT_LIVE' || i.type === 'ROOM_DIRECT_INVITE').length,
+              social: items().filter((i) => i.type === 'NEW_FOLLOWER' || i.type === 'COMMENT_MENTION' || i.type === 'COMMENT_REPLY').length,
             })),
             loading: signal(false).asReadonly(),
             refreshing: signal(false).asReadonly(),
@@ -87,9 +92,12 @@ describe('NotificationsPage', () => {
             pushSubscribing: signal(false).asReadonly(),
             showInboxPushBanner: showInboxPushBanner.asReadonly(),
             setFilter: (f: NotificationFilter) => filter.set(f),
-            roomStatusFor: (item: NotificationDto) =>
-              item.referenceId === 'r1' ? 'live' : 'unknown',
+            roomStatusFor: (item: NotificationDto) => {
+              if (!item.referenceId || item.type === 'NEW_FOLLOWER') return 'unknown';
+              return liveRoomIds().has(item.referenceId) ? 'live' : 'ended';
+            },
             refresh: vi.fn(),
+            syncOnFocus,
             loadMore: vi.fn(),
             markRead,
             markAllRead,
@@ -128,5 +136,46 @@ describe('NotificationsPage', () => {
     items.set(SAMPLE_ITEMS.slice(1));
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('No unread alerts right now.');
+  });
+
+  it('updates DOM list, unread header, fresh arrival animation, and room live->ended state in real time', () => {
+    const fixture = TestBed.createComponent(NotificationsPage);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.notifications-sub')?.textContent).toContain(
+      '1 unread alert',
+    );
+    expect(fixture.nativeElement.querySelectorAll('.notif-row.is-new')).toHaveLength(0);
+
+    // Real-time incoming notification arrives
+    const incoming: NotificationDto = {
+      id: 'n3',
+      actorId: 'u3',
+      actorName: 'Tariq',
+      actorAvatar: null,
+      type: 'COMMENT_MENTION',
+      referenceId: 'r1',
+      title: 'Tariq mentioned you',
+      body: '@you check this phrase!',
+      read: false,
+      createdAt: new Date().toISOString(),
+    };
+    items.set([incoming, ...SAMPLE_ITEMS]);
+    unreadCount.set(2);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('app-notification-row')).toHaveLength(3);
+    expect(fixture.nativeElement.querySelector('.notifications-sub')?.textContent).toContain(
+      '2 unread alerts',
+    );
+    const freshRows = fixture.nativeElement.querySelectorAll('.notif-row.is-new');
+    expect(freshRows).toHaveLength(1);
+    expect(freshRows[0]?.getAttribute('data-type')).toBe('COMMENT_MENTION');
+
+    // Room ends in real time: Live now flips to Ended
+    liveRoomIds.set(new Set());
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('Live now');
+    expect(fixture.nativeElement.textContent).toContain('Ended');
   });
 });

@@ -3,8 +3,11 @@
 <div
   class="notif-row"
   role="listitem"
+  [attr.data-type]="n.type"
   [class.unread]="!n.read"
   [class.is-live]="status === 'live'"
+  [class.is-ended]="status === 'ended'"
+  [class.is-new]="isNew()"
 >
   <button type="button" class="notif-row-trigger" (click)="open.emit(n)">
     <span class="notif-avatar-wrap" aria-hidden="true">
@@ -28,7 +31,7 @@
 
     <span class="notif-copy">
       <span class="notif-meta">
-        <span>{{ typeLabel() }}</span>
+        <span class="notif-type-label" [attr.data-type]="n.type">{{ typeLabel() }}</span>
         @if (timeLabel(); as time) {
           <span aria-hidden="true">·</span>
           <span class="notif-time">{{ time }}</span>
@@ -48,27 +51,49 @@
       <span class="notif-title">{{ n.title || 'Notification' }}</span>
 
       @if (n.body) {
-        <span class="notif-body">{{ n.body }}</span>
+        @if (isCommentType()) {
+          <span class="notif-comment-quote">{{ n.body }}</span>
+        } @else {
+          <span class="notif-body">{{ n.body }}</span>
+        }
       }
+
+      <span class="notif-action-cue" [attr.data-type]="n.type">
+        <span>{{ actionLabel() }}</span>
+        <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+      </span>
     </span>
   </button>
 
-  @if (!n.read) {
+  @if (!n.read || isLiveRoomAction()) {
     <div class="notif-row-aside">
-      <button
-        matIconButton
-        type="button"
-        class="notif-mark-read-btn"
-        aria-label="Mark notification as read"
-        matTooltip="Mark as read"
-        (click)="markRead.emit(n.id)"
-      >
-        <span class="notif-unread-dot" aria-hidden="true"></span>
-      </button>
+      @if (isLiveRoomAction()) {
+        <button
+          matButton="tonal"
+          type="button"
+          class="notif-quick-action-btn"
+          (click)="open.emit(n)"
+        >
+          <mat-icon aria-hidden="true">podcasts</mat-icon>
+          <span>Join</span>
+        </button>
+      }
+      @if (!n.read) {
+        <button
+          matIconButton
+          type="button"
+          class="notif-mark-read-btn"
+          aria-label="Mark notification as read"
+          matTooltip="Mark as read"
+          (click)="markRead.emit(n.id)"
+        >
+          <span class="notif-unread-dot" aria-hidden="true"></span>
+        </button>
+      }
     </div>
-  } @else if (status === 'live') {
+  } @else {
     <div class="notif-row-aside notif-row-aside-arrow" aria-hidden="true">
-      <mat-icon class="icon-18">arrow_forward</mat-icon>
+      <mat-icon class="icon-18">chevron_right</mat-icon>
     </div>
   }
 </div>

@@ -2,8 +2,12 @@ import {
   formatNotificationTime,
   groupNotificationsByDay,
   matchesNotificationFilter,
+  normalizeSameOriginUrl,
+  notificationActionLabel,
   notificationTypeIcon,
   notificationTypeLabel,
+  parseNotificationFromPushData,
+  resolvePushClickUrl,
 } from './notification.utils';
 import type { NotificationDto } from '../models/notification.model';
 
@@ -55,7 +59,7 @@ describe('notification utils', () => {
     expect(groups[1]?.items.map((i) => i.id)).toEqual(['n2']);
   });
 
-  it('filters by unread, live room, and social categories and maps labels/icons', () => {
+  it('filters by unread, live room, and social categories and maps labels/icons/actions', () => {
     const live = makeItem('n1', 'HOST_WENT_LIVE', false, '2026-12-02T10:00:00Z');
     const social = makeItem('n2', 'COMMENT_REPLY', true, '2026-12-02T09:00:00Z');
 
@@ -67,5 +71,62 @@ describe('notification utils', () => {
 
     expect(notificationTypeLabel('HOST_WENT_LIVE')).toBe('Went live');
     expect(notificationTypeIcon('ROOM_DIRECT_INVITE')).toBe('mail');
+    expect(notificationActionLabel('HOST_WENT_LIVE', 'live')).toBe('Join live room');
+    expect(notificationActionLabel('HOST_WENT_LIVE', 'ended')).toBe('Browse rooms');
+    expect(notificationActionLabel('ROOM_DIRECT_INVITE', 'live')).toBe('Accept invite');
+    expect(notificationActionLabel('COMMENT_MENTION', 'live')).toBe('Jump to mention');
+    expect(notificationActionLabel('COMMENT_REPLY', 'live')).toBe('View reply');
+    expect(notificationActionLabel('NEW_FOLLOWER')).toBe('Find in People');
+  });
+
+  it('resolves push click targets safely across direct URLs, semantic types, and origin checks', () => {
+    expect(normalizeSameOriginUrl('https://sadafm.com/room/r1?tab=chat', 'https://sadafm.com')).toBe(
+      '/room/r1?tab=chat',
+    );
+    expect(normalizeSameOriginUrl('https://evil.example/phish', 'https://sadafm.com')).toBeNull();
+    expect(normalizeSameOriginUrl('//evil.example/phish', 'https://sadafm.com')).toBeNull();
+
+    expect(
+      resolvePushClickUrl({ type: 'NEW_FOLLOWER', actorName: 'Nadia' }),
+    ).toBe('/people?q=Nadia');
+    expect(
+      resolvePushClickUrl({ type: 'COMMENT_MENTION', referenceId: 'room-42' }),
+    ).toBe('/room/room-42');
+    expect(
+      resolvePushClickUrl({
+        onActionClick: { default: { url: '/room/r-1' }, join: { url: '/room/r-2' } },
+      }, 'join'),
+    ).toBe('/room/r-2');
+    expect(resolvePushClickUrl({})).toBe('/notifications');
+  });
+
+  it('parses foreground Web Push payloads into NotificationDto when complete', () => {
+    const parsed = parseNotificationFromPushData({
+      notification: {
+        title: 'Youssef replied',
+        body: 'Great pronunciation!',
+        data: {
+          notificationId: 'n-77',
+          type: 'COMMENT_REPLY',
+          actorId: 'u-7',
+          actorName: 'Youssef',
+          referenceId: 'room-9',
+          createdAt: '2026-12-02T11:00:00Z',
+        },
+      },
+    });
+    expect(parsed).toEqual({
+      id: 'n-77',
+      actorId: 'u-7',
+      actorName: 'Youssef',
+      actorAvatar: null,
+      type: 'COMMENT_REPLY',
+      referenceId: 'room-9',
+      title: 'Youssef replied',
+      body: 'Great pronunciation!',
+      read: false,
+      createdAt: '2026-12-02T11:00:00Z',
+    });
+    expect(parseNotificationFromPushData({ title: 'Ping' })).toBeNull();
   });
 });

@@ -12,6 +12,7 @@ import { PushNotificationsService } from './push-notifications.service';
 
 describe('PushNotificationsService', () => {
   const clicks$ = new Subject<{ action: string; notification: NotificationOptions & { title: string } }>();
+  const messages$ = new Subject<object>();
   const requestSubscription = vi.fn();
   const unsubscribe = vi.fn().mockResolvedValue(undefined);
   const navigateByUrl = vi.fn().mockResolvedValue(true);
@@ -40,8 +41,12 @@ describe('PushNotificationsService', () => {
           provide: SwPush,
           useValue: {
             isEnabled: true,
-            subscription: of({ endpoint: 'https://push.test/ep-1' }),
+            subscription: of({
+              endpoint: 'https://push.test/ep-1',
+              getKey: () => new Uint8Array([1, 2, 3, 4]).buffer,
+            }),
             notificationClicks: clicks$.asObservable(),
+            messages: messages$.asObservable(),
             requestSubscription,
             unsubscribe,
           },
@@ -71,7 +76,7 @@ describe('PushNotificationsService', () => {
     expect(push.shouldShowSoftAsk()).toBe(false);
   });
 
-  it('subscribes via SwPush directly and unsubscribes cleanly on logout', async () => {
+  it('subscribes via SwPush directly, auto-heals granted subscriptions once, and cleans up on logout', async () => {
     const fakeKey = new Uint8Array([1, 2, 3, 4]).buffer;
     requestSubscription.mockResolvedValue({
       endpoint: 'https://push.test/ep-1',
@@ -94,6 +99,11 @@ describe('PushNotificationsService', () => {
     });
     await vi.waitFor(() => expect(okResult).toBe(true));
 
+    // When already synced in session, syncIfGranted avoids redundant POSTs
+    Reflect.set(globalThis, 'Notification', { permission: 'granted' });
+    await push.syncIfGranted(true);
+    http.expectNone('/api/v1/notifications/push-subscriptions');
+
     const logoutPromise = push.unsubscribeOnLogout();
     await vi.waitFor(() => {
       const req = http.expectOne('/api/v1/notifications/push-subscriptions');
@@ -103,5 +113,48 @@ describe('PushNotificationsService', () => {
     });
     await logoutPromise;
     expect(unsubscribe).toHaveBeenCalledTimes(1);
+
+    // After logout cleared syncedEndpoint, syncIfGranted re-registers once
+    const syncPromise = push.syncIfGranted(true);
+    await vi.waitFor(() => {
+      const req = http.expectOne('/api/v1/notifications/push-subscriptions');
+      expect(req.request.method).toBe('POST');
+      req.flush(null);
+    });
+    await syncPromise;
+  });
+
+  it('routes fallback push notification URLs, derives type routes, and emits foreground messages', () => {
+    const push = TestBed.inject(PushNotificationsService);
+    clicks$.next({
+      action: 'default',
+      notification: {
+        title: 'Alice invited you',
+        data: { url: '/room/r-99', notificationId: 'n-99', type: 'ROOM_DIRECT_INVITE', referenceId: 'r-99' },
+      },
+    });
+
+    expect(navigateByUrl).toHaveBeenCalledWith('/room/r-99');
+    expect(push.clickedNotification()?.id).toBe('n-99');
+
+    clicks$.next({
+      action: 'default',
+      notification: {
+        title: 'Nadia followed you',
+        data: { notificationId: 'n-100', type: 'NEW_FOLLOWER', actorName: 'Nadia' },
+      },
+    });
+    expect(navigateByUrl).toHaveBeenCalledWith('/people?q=Nadia');
+    expect(push.clickedNotification()?.type).toBe('NEW_FOLLOWER');
+
+    messages$.next({
+      notification: {
+        title: 'Sami went live',
+        body: 'French café',
+        data: { notificationId: 'n-101', type: 'HOST_WENT_LIVE', referenceId: 'r-101', actorName: 'Sami' },
+      },
+    });
+    expect(push.incomingPush()?.item?.id).toBe('n-101');
+    expect(push.incomingPush()?.item?.type).toBe('HOST_WENT_LIVE');
   });
 });

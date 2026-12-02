@@ -4,13 +4,18 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { vi } from 'vitest';
+import type { UserSummaryResponse } from '../../../core/auth/auth.models';
 import { IdentityStore } from '../../../core/auth/identity';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
 import {
   NotificationStreamService,
   type StreamHandlers,
 } from '../data-access/notification-stream.service';
-import { PushNotificationsService } from '../data-access/push-notifications.service';
+import {
+  type ClickedPushNotification,
+  type IncomingPushMessage,
+  PushNotificationsService,
+} from '../data-access/push-notifications.service';
 import type { NotificationDto } from '../models/notification.model';
 import { NotificationsStore } from './notifications.store';
 
@@ -37,25 +42,47 @@ describe('NotificationsStore', () => {
   let handlers: StreamHandlers | null = null;
   let routerUrl = '/rooms';
   const showActionSpy = vi.fn();
+  const showToastSpy = vi.fn();
   const broadcastSpy = vi.fn();
   const navigateSpy = vi.fn().mockResolvedValue(true);
+  const refreshSocialStatsSpy = vi.fn();
+  const syncIfGrantedSpy = vi.fn().mockResolvedValue(undefined);
   const hasProfileSig = signal(true);
+  const userDirectorySig = signal<ReadonlyMap<string, UserSummaryResponse>>(new Map());
+  const clickedNotificationSig = signal<ClickedPushNotification | null>(null);
+  const incomingPushSig = signal<IncomingPushMessage | null>(null);
 
   beforeEach(() => {
     handlers = null;
     routerUrl = '/rooms';
     showActionSpy.mockReset();
+    showToastSpy.mockReset();
     broadcastSpy.mockReset();
     navigateSpy.mockReset().mockResolvedValue(true);
+    refreshSocialStatsSpy.mockReset();
+    syncIfGrantedSpy.mockReset().mockResolvedValue(undefined);
     hasProfileSig.set(true);
+    userDirectorySig.set(new Map());
+    clickedNotificationSig.set(null);
+    incomingPushSig.set(null);
 
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: IdentityStore, useValue: { hasProfile: hasProfileSig.asReadonly() } },
-        { provide: ToastNotifier, useValue: { showAction: showActionSpy, show: vi.fn() } },
+        {
+          provide: IdentityStore,
+          useValue: {
+            hasProfile: hasProfileSig.asReadonly(),
+            userDirectory: userDirectorySig.asReadonly(),
+            refreshSocialStats: refreshSocialStatsSpy,
+          },
+        },
+        {
+          provide: ToastNotifier,
+          useValue: { showAction: showActionSpy, show: showToastSpy },
+        },
         {
           provide: Router,
           useValue: {
@@ -83,7 +110,10 @@ describe('NotificationsStore', () => {
             capability: signal('promptable').asReadonly(),
             subscribing: signal(false).asReadonly(),
             shouldShowSoftAsk: signal(false).asReadonly(),
+            clickedNotification: clickedNotificationSig.asReadonly(),
+            incomingPush: incomingPushSig.asReadonly(),
             syncAppBadge: vi.fn(),
+            syncIfGranted: syncIfGrantedSpy,
             requestAndSubscribe: vi.fn(),
             dismissSoftAsk: vi.fn(),
             recordHighIntent: vi.fn(),
@@ -118,6 +148,7 @@ describe('NotificationsStore', () => {
     handlers?.onNotification(makeNotification('n2', 'NEW_FOLLOWER', false), false);
     expect(store.unreadCount()).toBe(2);
     expect(showActionSpy).not.toHaveBeenCalled();
+    expect(refreshSocialStatsSpy).toHaveBeenCalledTimes(1);
 
     handlers?.onNotification(makeNotification('n3', 'ROOM_DIRECT_INVITE', false), false);
     expect(store.unreadCount()).toBe(3);
@@ -136,7 +167,7 @@ describe('NotificationsStore', () => {
     expect(broadcastSpy).toHaveBeenCalledWith({ type: 'MARK_ALL_READ' });
   });
 
-  it('filters categories, tracks live vs ended room status, and avoids navigating into closed rooms', async () => {
+  it('filters categories, tracks live vs ended room status, deep-links followers, and overlays actor updates', async () => {
     const store = TestBed.inject(NotificationsStore);
     const http = TestBed.inject(HttpTestingController);
     TestBed.tick();
@@ -149,35 +180,164 @@ describe('NotificationsStore', () => {
       ...makeNotification('n-ended', 'ROOM_DIRECT_INVITE', false),
       referenceId: 'room-closed',
     };
+    const endedMention = {
+      ...makeNotification('n-mention', 'COMMENT_MENTION', false),
+      referenceId: 'room-closed',
+    };
     const socialItem = {
       ...makeNotification('n-social', 'NEW_FOLLOWER', true),
       referenceId: null,
     };
 
-    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 2 });
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 3 });
     http
       .expectOne('/api/v1/notifications?size=20')
-      .flush({ content: [liveItem, endedItem, socialItem] });
+      .flush({ content: [liveItem, endedItem, endedMention, socialItem] });
 
-    await vi.waitFor(() => expect(store.items()).toHaveLength(3));
+    await vi.waitFor(() => expect(store.items()).toHaveLength(4));
 
     store.syncLiveRooms([{ id: 'room-live' }], true);
     expect(store.roomStatusFor(liveItem)).toBe('live');
     expect(store.roomStatusFor(endedItem)).toBe('ended');
+    expect(store.roomStatusFor(endedMention)).toBe('ended');
     expect(store.roomStatusFor(socialItem)).toBe('unknown');
 
-    expect(store.filterCounts()).toEqual({ all: 3, unread: 2, live: 2, social: 1 });
+    expect(store.filterCounts()).toEqual({ all: 4, unread: 3, live: 2, social: 2 });
     store.setFilter('social');
-    expect(store.filteredItems().map((i) => i.id)).toEqual(['n-social']);
+    expect(store.filteredItems().map((i) => i.id)).toEqual(['n-mention', 'n-social']);
     store.setFilter('unread');
-    expect(store.filteredItems().map((i) => i.id)).toEqual(['n-live', 'n-ended']);
+    expect(store.filteredItems().map((i) => i.id)).toEqual(['n-live', 'n-ended', 'n-mention']);
 
-    store.openNotification(endedItem);
-    http.expectOne('/api/v1/notifications/n-ended/read').flush(null);
+    store.openNotification(endedMention);
+    http.expectOne('/api/v1/notifications/n-mention/read').flush(null);
     expect(navigateSpy).toHaveBeenCalledWith(['/rooms']);
+
+    store.openNotification(socialItem);
+    expect(navigateSpy).toHaveBeenCalledWith(['/people'], { queryParams: { q: 'Alice' } });
 
     store.openNotification(liveItem);
     http.expectOne('/api/v1/notifications/n-live/read').flush(null);
     expect(navigateSpy).toHaveBeenCalledWith(['/room', 'room-live']);
+
+    // Directory update propagates live onto notification items
+    userDirectorySig.set(
+      new Map([
+        [
+          'actor-1',
+          {
+            id: 'actor-1',
+            username: 'alice_new',
+            displayName: 'Alice Updated',
+            avatarUrl: 'https://cdn.example/new.png',
+            nativeLanguage: 'en',
+          },
+        ],
+      ]),
+    );
+    expect(store.items()[0]?.actorName).toBe('Alice Updated');
+    expect(store.items()[0]?.actorAvatar).toBe('https://cdn.example/new.png');
+  });
+
+  it('rolls back optimistic read state on HTTP errors', async () => {
+    const store = TestBed.inject(NotificationsStore);
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.tick();
+
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 2 });
+    http.expectOne('/api/v1/notifications?size=20').flush({
+      content: [
+        makeNotification('n1', 'HOST_WENT_LIVE', false),
+        makeNotification('n2', 'ROOM_DIRECT_INVITE', false),
+      ],
+    });
+    await vi.waitFor(() => expect(store.unreadCount()).toBe(2));
+
+    // Single markRead rollback
+    store.markRead('n1');
+    expect(store.unreadCount()).toBe(1);
+    http
+      .expectOne('/api/v1/notifications/n1/read')
+      .flush('fail', { status: 500, statusText: 'Server Error' });
+    expect(store.unreadCount()).toBe(2);
+    expect(store.items()[0]?.read).toBe(false);
+    expect(broadcastSpy).toHaveBeenCalledWith({ type: 'ROLLBACK_ONE_READ', id: 'n1' });
+    TestBed.tick();
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 2 });
+    await vi.waitFor(() => expect(store.unreadCount()).toBe(2));
+
+    // markAllRead rollback
+    store.markAllRead();
+    expect(store.unreadCount()).toBe(0);
+    http
+      .expectOne('/api/v1/notifications/mark-all-read')
+      .flush('fail', { status: 500, statusText: 'Server Error' });
+    expect(store.unreadCount()).toBe(2);
+    expect(store.items().every((i) => !i.read)).toBe(true);
+    expect(broadcastSpy).toHaveBeenCalledWith({ type: 'SYNC_INBOX' });
+    TestBed.tick();
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 2 });
+    http.expectOne('/api/v1/notifications?size=20').flush({
+      content: [
+        makeNotification('n1', 'HOST_WENT_LIVE', false),
+        makeNotification('n2', 'ROOM_DIRECT_INVITE', false),
+      ],
+    });
+  });
+
+  it('auto-clears same-room alerts in active room, keeps fresh live grace status, and marks clicked push read', async () => {
+    const store = TestBed.inject(NotificationsStore);
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.tick();
+
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 1 });
+    http.expectOne('/api/v1/notifications?size=20').flush({
+      content: [makeNotification('n-push', 'HOST_WENT_LIVE', false)],
+    });
+    await vi.waitFor(() => expect(store.items()).toHaveLength(1));
+
+    // Fresh live room arrives via SSE before hallway snapshot updates
+    store.syncLiveRooms([], true);
+    const freshLive = {
+      ...makeNotification('n-fresh', 'HOST_WENT_LIVE', false),
+      referenceId: 'room-fresh',
+    };
+    handlers?.onNotification(freshLive, false);
+    expect(store.roomStatusFor(freshLive)).toBe('live');
+
+    // Entering the active room suppresses toast & marks alert read automatically
+    store.syncActiveRoom('room-active');
+    const sameRoomInvite = {
+      ...makeNotification('n-same', 'ROOM_DIRECT_INVITE', false),
+      referenceId: 'room-active',
+    };
+    handlers?.onNotification(sameRoomInvite, false);
+    http.expectOne('/api/v1/notifications/n-same/read').flush(null);
+    expect(showActionSpy).toHaveBeenCalledTimes(1); // Only n-fresh toasted, NOT n-same
+    expect(store.items().find((i) => i.id === 'n-same')?.read).toBe(true);
+
+    // Clicking an OS push notification marks it read
+    clickedNotificationSig.set({ id: 'n-push', seq: 1 });
+    TestBed.tick();
+    http.expectOne('/api/v1/notifications/n-push/read').flush(null);
+    expect(store.items().find((i) => i.id === 'n-push')?.read).toBe(true);
+
+    // Foreground OS push delivery adds to inbox live without waiting for SSE
+    incomingPushSig.set({
+      item: makeNotification('n-fg-push', 'COMMENT_REPLY', false),
+      seq: 1,
+    });
+    TestBed.tick();
+    expect(store.items().some((i) => i.id === 'n-fg-push')).toBe(true);
+
+    // Clicking a push for an already-ended room redirects cleanly to /rooms
+    clickedNotificationSig.set({
+      id: 'n-ended-push',
+      type: 'HOST_WENT_LIVE',
+      referenceId: 'room-dead',
+      seq: 2,
+    });
+    TestBed.tick();
+    expect(showToastSpy).toHaveBeenCalledWith('That room has ended.');
+    expect(navigateSpy).toHaveBeenCalledWith(['/rooms']);
   });
 });

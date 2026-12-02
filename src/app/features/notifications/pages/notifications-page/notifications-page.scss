@@ -44,6 +44,19 @@
 .notifications-refresh-btn {
   width: 44px !important;
   height: 44px !important;
+
+  mat-icon.is-spinning {
+    animation: notifSpin 900ms linear infinite;
+  }
+}
+
+@keyframes notifSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .notifications-mark-all-btn {
@@ -108,7 +121,7 @@
 .notifications-filter-count {
   font-size: 0.78rem;
   font-variant-numeric: tabular-nums;
-  opacity: 0.85;
+  opacity: 0.88;
 }
 
 .notifications-push-banner {
@@ -275,5 +288,9 @@
 @media (prefers-reduced-motion: reduce) {
   .notifications-filter-tab {
     transition: none;
+  }
+
+  .notifications-refresh-btn mat-icon.is-spinning {
+    animation: none;
   }
 }

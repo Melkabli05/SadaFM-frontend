@@ -76,10 +76,28 @@ export function computeBackoffWithJitterMs(attempt: number, random = Math.random
   return Math.round(Math.min(MAX_RETRY_MS, exp * jitterFactor));
 }
 
+export function parseRetryAfterMs(header: string | null, nowMs = Date.now()): number | null {
+  if (!header) return null;
+  const trimmed = header.trim();
+  if (!trimmed) return null;
+  const seconds = Number(trimmed);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.min(60_000, Math.max(BASE_RETRY_MS, Math.round(seconds * 1000)));
+  }
+  const targetMs = Date.parse(trimmed);
+  if (!Number.isNaN(targetMs)) {
+    const delta = targetMs - nowMs;
+    return Math.min(60_000, Math.max(BASE_RETRY_MS, delta));
+  }
+  return null;
+}
+
 export interface StreamHandlers {
   readonly onNotification: (item: NotificationDto, fromSiblingTab: boolean) => void;
   readonly onMarkOneRead: (id: string) => void;
   readonly onMarkAllRead: () => void;
+  readonly onRollbackOneRead?: (id: string) => void;
+  readonly onSyncInbox?: () => void;
   readonly onReconnect?: () => void;
 }
 
@@ -101,8 +119,10 @@ export class NotificationStreamService {
   private cleanupListeners: (() => void) | null = null;
   private lastEventId: string | null = null;
   private retryAttempt = 0;
+  private retryAfterOverrideMs: number | null = null;
   private forceTokenRefresh = false;
   private hasOpenedOnce = false;
+  private sawSiblingActivity = false;
   private streamConnected = false;
   private hiddenSinceMs: number | null = null;
   private running = false;
@@ -121,12 +141,20 @@ export class NotificationStreamService {
       bc.addEventListener('message', (event: MessageEvent<NotificationBroadcastMessage>) => {
         const msg = event.data;
         if (!msg || typeof msg !== 'object') return;
+        this.sawSiblingActivity = true;
         if (msg.type === 'NEW_NOTIFICATION') {
+          if (msg.eventId) {
+            this.lastEventId = msg.eventId;
+          }
           handlers.onNotification(msg.item, true);
         } else if (msg.type === 'MARK_ONE_READ') {
           handlers.onMarkOneRead(msg.id);
+        } else if (msg.type === 'ROLLBACK_ONE_READ') {
+          handlers.onRollbackOneRead?.(msg.id);
         } else if (msg.type === 'MARK_ALL_READ') {
           handlers.onMarkAllRead();
+        } else if (msg.type === 'SYNC_INBOX') {
+          handlers.onSyncInbox?.();
         }
       });
     }
@@ -172,8 +200,10 @@ export class NotificationStreamService {
     this.channel = null;
     this.lastEventId = null;
     this.retryAttempt = 0;
+    this.retryAfterOverrideMs = null;
     this.forceTokenRefresh = false;
     this.hasOpenedOnce = false;
+    this.sawSiblingActivity = false;
     this.streamConnected = false;
     this.hiddenSinceMs = null;
   }
@@ -186,8 +216,9 @@ export class NotificationStreamService {
     const onOnline = (): void => {
       if (!this.running) return;
       this.retryAttempt = 0;
+      this.retryAfterOverrideMs = null;
       this.wakeBackoff?.();
-      if (this.hasOpenedOnce) {
+      if (this.hasOpenedOnce || this.sawSiblingActivity) {
         handlers.onReconnect?.();
       }
     };
@@ -202,6 +233,7 @@ export class NotificationStreamService {
       this.hiddenSinceMs = null;
       if (!this.streamConnected) {
         this.retryAttempt = 0;
+        this.retryAfterOverrideMs = null;
         this.wakeBackoff?.();
       }
       if (hiddenDuration >= RESUME_RECONCILE_THRESHOLD_MS) {
@@ -221,6 +253,9 @@ export class NotificationStreamService {
   }
 
   private async connectLoop(sessionSignal: AbortSignal, handlers: StreamHandlers): Promise<void> {
+    if (!this.auth) {
+      return;
+    }
     while (!sessionSignal.aborted && this.running) {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         await this.waitForOnlineOrAbort(sessionSignal);
@@ -253,7 +288,9 @@ export class NotificationStreamService {
         continue;
       }
 
-      const delayMs = computeBackoffWithJitterMs(this.retryAttempt++);
+      const delayMs =
+        this.retryAfterOverrideMs ?? computeBackoffWithJitterMs(this.retryAttempt++);
+      this.retryAfterOverrideMs = null;
       await this.sleepOrWake(delayMs, sessionSignal);
     }
   }
@@ -267,6 +304,7 @@ export class NotificationStreamService {
     this.forceTokenRefresh = false;
     const headersMap = await firstValueFrom(buildAuthHeaders$(this.auth, refresh));
     if (!headersMap.Authorization) {
+      this.forceTokenRefresh = true;
       throw new Error('Missing access token for notification stream');
     }
 
@@ -285,14 +323,17 @@ export class NotificationStreamService {
     if (!response.ok || !response.body) {
       if (response.status === 401 || response.status === 403) {
         this.forceTokenRefresh = true;
+      } else if (response.status === 429) {
+        this.retryAfterOverrideMs = parseRetryAfterMs(response.headers?.get?.('Retry-After') ?? null);
       }
       throw new Error(`Notification SSE stream returned ${response.status}`);
     }
 
-    const reconnecting = this.hasOpenedOnce;
+    const reconnecting = this.hasOpenedOnce || this.sawSiblingActivity;
     this.hasOpenedOnce = true;
     this.streamConnected = true;
     this.retryAttempt = 0;
+    this.retryAfterOverrideMs = null;
     if (reconnecting) {
       handlers.onReconnect?.();
     }
@@ -319,7 +360,11 @@ export class NotificationStreamService {
             const payload = JSON.parse(frame.data) as NotificationDto;
             if (payload && typeof payload.id === 'string') {
               handlers.onNotification(payload, false);
-              this.broadcast({ type: 'NEW_NOTIFICATION', item: payload });
+              this.broadcast({
+                type: 'NEW_NOTIFICATION',
+                item: payload,
+                ...(frame.id ? { eventId: frame.id } : {}),
+              });
             }
           } catch {
             // Ignore non-JSON frames.

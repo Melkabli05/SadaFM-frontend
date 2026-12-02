@@ -1,12 +1,14 @@
-import { isPlatformBrowser } from '@angular/common';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   PLATFORM_ID,
   signal,
+  untracked,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -19,7 +21,8 @@ import { NotificationsStore } from '../../store/notifications.store';
 import { NotificationRow } from '../../ui/notification-row/notification-row';
 import { groupNotificationsByDay } from '../../utils/notification.utils';
 
-const RELATIVE_TIME_TICK_MS = 60_000;
+const RELATIVE_TIME_TICK_MS = 30_000;
+const FRESH_ARRIVAL_HIGHLIGHT_MS = 3_000;
 
 @Component({
   selector: 'app-notifications-page',
@@ -39,9 +42,16 @@ const RELATIVE_TIME_TICK_MS = 60_000;
 export class NotificationsPage {
   readonly store = inject(NotificationsStore);
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
 
+  private readonly knownIds = new Set<string>();
+  private baselineReady = false;
+  private readonly highlightTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
   readonly nowMs = signal(Date.now());
+  readonly freshArrivalIds = signal<ReadonlySet<string>>(new Set());
+  readonly liveAnnouncement = signal('');
 
   readonly canMarkAllRead = computed(
     () => this.store.unreadCount() > 0 || this.store.items().some((item) => !item.read),
@@ -90,10 +100,62 @@ export class NotificationsPage {
   });
 
   constructor() {
+    effect(() => {
+      const items = this.store.items();
+      const loading = this.store.loading();
+      untracked(() => {
+        this.nowMs.set(Date.now());
+        if (!this.baselineReady) {
+          if (!loading || items.length > 0) {
+            for (const item of items) {
+              this.knownIds.add(item.id);
+            }
+            this.baselineReady = true;
+          }
+          return;
+        }
+        const incoming = items.filter((item) => !this.knownIds.has(item.id));
+        if (incoming.length === 0) {
+          return;
+        }
+        for (const item of incoming) {
+          this.knownIds.add(item.id);
+          this.markFreshArrival(item.id);
+        }
+        const latest = incoming[0];
+        if (latest) {
+          this.liveAnnouncement.set(
+            incoming.length === 1
+              ? `New notification: ${latest.title || 'Notification'}`
+              : `${incoming.length} new notifications`,
+          );
+        }
+      });
+    });
+
     if (isPlatformBrowser(this.platformId)) {
       const timer = setInterval(() => this.nowMs.set(Date.now()), RELATIVE_TIME_TICK_MS);
-      this.destroyRef.onDestroy(() => clearInterval(timer));
+      const onVisibilityChange = (): void => {
+        if (this.document.visibilityState === 'visible') {
+          this.nowMs.set(Date.now());
+          this.store.syncOnFocus?.();
+        }
+      };
+      this.document.addEventListener('visibilitychange', onVisibilityChange);
+      this.destroyRef.onDestroy(() => {
+        clearInterval(timer);
+        this.document.removeEventListener('visibilitychange', onVisibilityChange);
+        for (const handle of this.highlightTimers.values()) {
+          clearTimeout(handle);
+        }
+        this.highlightTimers.clear();
+      });
     }
+  }
+
+  onRefresh(): void {
+    this.nowMs.set(Date.now());
+    this.store.refresh();
   }
 
   setFilter(filter: NotificationFilter): void {
@@ -102,5 +164,23 @@ export class NotificationsPage {
 
   onEnablePush(): void {
     this.store.enablePushWithFeedback();
+  }
+
+  private markFreshArrival(id: string): void {
+    this.freshArrivalIds.update((prev) => new Set(prev).add(id));
+    const existing = this.highlightTimers.get(id);
+    if (existing) {
+      clearTimeout(existing);
+    }
+    const handle = setTimeout(() => {
+      this.highlightTimers.delete(id);
+      this.freshArrivalIds.update((prev) => {
+        if (!prev.has(id)) return prev;
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    }, FRESH_ARRIVAL_HIGHLIGHT_MS);
+    this.highlightTimers.set(id, handle);
   }
 }

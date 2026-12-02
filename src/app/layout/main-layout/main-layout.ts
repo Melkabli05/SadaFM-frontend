@@ -75,6 +75,9 @@ export class MainLayout {
         this.roomsStore.hasLoaded(),
       );
     });
+    effect(() => {
+      this.notificationsStore.syncActiveRoom(this.app.activeRoomId());
+    });
   }
 
   toggleSidebar(): void {

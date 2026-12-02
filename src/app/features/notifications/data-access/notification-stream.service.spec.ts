@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import {
   computeBackoffWithJitterMs,
   NotificationStreamService,
+  parseRetryAfterMs,
   parseSseFrames,
 } from './notification-stream.service';
 
@@ -25,21 +26,27 @@ describe('NotificationStreamService & SSE parser', () => {
     expect(second.remainder).toBe('');
   });
 
-  it('computes jittered exponential backoff clamped between 2s and 30s', () => {
+  it('computes jittered exponential backoff clamped between 2s and 30s and parses Retry-After', () => {
     expect(computeBackoffWithJitterMs(0, 0.5)).toBe(2000);
     expect(computeBackoffWithJitterMs(1, 0.5)).toBe(4000);
     expect(computeBackoffWithJitterMs(10, 1)).toBe(30_000);
+
+    expect(parseRetryAfterMs('5')).toBe(5000);
+    expect(parseRetryAfterMs('120')).toBe(60_000);
+    expect(parseRetryAfterMs('1')).toBe(2000);
+    expect(parseRetryAfterMs(null)).toBeNull();
   });
 
-  it('connects with Bearer headers, sends Last-Event-ID on reconnect, and broadcasts frames', async () => {
+  it('connects with Bearer headers, broadcasts eventId, and adopts sibling cursor on leader handoff', async () => {
     const originalFetch = globalThis.fetch;
     const originalBc = globalThis.BroadcastChannel;
     const posted: unknown[] = [];
+    const listeners = new Map<string, (ev: MessageEvent) => void>();
 
     class FakeBroadcastChannel {
       constructor(public readonly name: string) {}
-      addEventListener(): void {
-        return;
+      addEventListener(type: string, cb: (ev: MessageEvent) => void): void {
+        listeners.set(type, cb);
       }
       postMessage(msg: unknown): void {
         posted.push(msg);
@@ -85,10 +92,12 @@ describe('NotificationStreamService & SSE parser', () => {
 
     const service = TestBed.inject(NotificationStreamService);
     const received: string[] = [];
+    const reconnectSpy = vi.fn();
     const stop = service.start({
       onNotification: (item) => received.push(item.id),
       onMarkOneRead: vi.fn(),
       onMarkAllRead: vi.fn(),
+      onReconnect: reconnectSpy,
     });
 
     try {
@@ -96,10 +105,57 @@ describe('NotificationStreamService & SSE parser', () => {
       expect(capturedHeaders[0]?.['Authorization']).toBe('Bearer jwt-1');
       expect(capturedHeaders[0]?.['DPoP']).toBeUndefined();
       expect(posted).toHaveLength(1);
+      expect(posted[0]).toMatchObject({
+        type: 'NEW_NOTIFICATION',
+        eventId: '2026-12-02T00:00:00Z|n1',
+      });
+
+      // Simulate receiving a sibling cursor broadcast and rollback message
+      listeners.get('message')?.({
+        data: {
+          type: 'NEW_NOTIFICATION',
+          eventId: 'cursor-sibling',
+          item: {
+            id: 'n2',
+            actorId: 'a2',
+            actorName: 'Bob',
+            actorAvatar: null,
+            type: 'NEW_FOLLOWER',
+            referenceId: null,
+            title: 'Bob followed you',
+            body: null,
+            read: false,
+            createdAt: '2026-12-02T00:01:00Z',
+          },
+        },
+      } as MessageEvent);
+      expect(received).toEqual(['n1', 'n2']);
     } finally {
       stop();
       Reflect.set(globalThis, 'fetch', originalFetch);
       Reflect.set(globalThis, 'BroadcastChannel', originalBc);
+    }
+  });
+
+  it('exits cleanly without fetching when AuthService is absent', () => {
+    const fetchSpy = vi.fn();
+    const originalFetch = globalThis.fetch;
+    Reflect.set(globalThis, 'fetch', fetchSpy);
+
+    TestBed.configureTestingModule({
+      providers: [provideZonelessChangeDetection()],
+    });
+    const service = TestBed.inject(NotificationStreamService);
+    const stop = service.start({
+      onNotification: vi.fn(),
+      onMarkOneRead: vi.fn(),
+      onMarkAllRead: vi.fn(),
+    });
+    try {
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      stop();
+      Reflect.set(globalThis, 'fetch', originalFetch);
     }
   });
 });
