@@ -76,7 +76,10 @@ export function isNotificationClickable(
   item: NotificationDto,
   roomStatus: NotificationRoomStatus = 'unknown',
 ): boolean {
-  return !(item.type === 'HOST_WENT_LIVE' && roomStatus === 'ended');
+  if (item.type === 'NEW_FOLLOWER') {
+    return true;
+  }
+  return roomStatus !== 'ended';
 }
 
 export function formatNotificationTitle(item: NotificationDto): string {
@@ -107,7 +110,7 @@ export function notificationActionLabel(
     return 'View profile';
   }
   if (roomStatus === 'ended') {
-    return type === 'HOST_WENT_LIVE' ? 'Room ended' : 'Browse rooms';
+    return 'Room ended';
   }
   switch (type) {
     case 'HOST_WENT_LIVE':

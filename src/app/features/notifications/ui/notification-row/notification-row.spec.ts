@@ -94,32 +94,34 @@ describe('NotificationRow', () => {
     }
   });
 
-  it('disables clicking when a went-live notification room has ended while keeping mark-read available', () => {
-    const fixture = TestBed.createComponent(NotificationRow);
-    fixture.componentRef.setInput('item', SAMPLE);
-    fixture.componentRef.setInput('roomStatus', 'ended');
-    const openSpy = vi.fn();
-    const markReadSpy = vi.fn();
-    fixture.componentInstance.open.subscribe(openSpy);
-    fixture.componentInstance.markRead.subscribe(markReadSpy);
-    fixture.detectChanges();
+  it('disables clicking when a room notification has ended while keeping mark-read available', () => {
+    for (const type of ['HOST_WENT_LIVE', 'ROOM_DIRECT_INVITE', 'COMMENT_MENTION', 'COMMENT_REPLY'] as const) {
+      const fixture = TestBed.createComponent(NotificationRow);
+      fixture.componentRef.setInput('item', { ...SAMPLE, type });
+      fixture.componentRef.setInput('roomStatus', 'ended');
+      const openSpy = vi.fn();
+      const markReadSpy = vi.fn();
+      fixture.componentInstance.open.subscribe(openSpy);
+      fixture.componentInstance.markRead.subscribe(markReadSpy);
+      fixture.detectChanges();
 
-    const row: HTMLElement | null = fixture.nativeElement.querySelector('.notif-row');
-    expect(row?.classList.contains('is-unclickable')).toBe(true);
+      const row: HTMLElement | null = fixture.nativeElement.querySelector('.notif-row');
+      expect(row?.classList.contains('is-unclickable')).toBe(true);
 
-    const trigger: HTMLButtonElement | null =
-      fixture.nativeElement.querySelector('.notif-row-trigger');
-    expect(trigger?.disabled).toBe(true);
-    trigger?.click();
-    expect(openSpy).not.toHaveBeenCalled();
+      const trigger: HTMLButtonElement | null =
+        fixture.nativeElement.querySelector('.notif-row-trigger');
+      expect(trigger?.disabled).toBe(true);
+      trigger?.click();
+      expect(openSpy).not.toHaveBeenCalled();
 
-    expect(fixture.nativeElement.querySelector('.notif-action-cue')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.notif-row-aside-arrow')).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('This room has ended');
+      expect(fixture.nativeElement.querySelector('.notif-action-cue')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.notif-row-aside-arrow')).toBeNull();
+      expect(fixture.nativeElement.textContent).toContain('This room has ended');
 
-    const markBtn: HTMLButtonElement | null =
-      fixture.nativeElement.querySelector('.notif-mark-read-btn');
-    markBtn?.click();
-    expect(markReadSpy).toHaveBeenCalledWith('n-1');
+      const markBtn: HTMLButtonElement | null =
+        fixture.nativeElement.querySelector('.notif-mark-read-btn');
+      markBtn?.click();
+      expect(markReadSpy).toHaveBeenCalledWith('n-1');
+    }
   });
 });

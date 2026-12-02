@@ -28,11 +28,11 @@
     animation: notifSlideIn 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
-  &.is-ended:not(.unread) {
+  &.is-ended {
     .notif-title,
     .notif-body,
     .notif-comment-quote {
-      opacity: 0.78;
+      opacity: 0.74;
     }
   }
 
@@ -40,7 +40,7 @@
     &[data-type='HOST_WENT_LIVE'] {
       background: light-dark(rgba(10, 125, 63, 0.065), rgba(109, 213, 140, 0.095));
 
-      &:hover {
+      &:not(.is-unclickable):hover {
         background: light-dark(rgba(10, 125, 63, 0.1), rgba(109, 213, 140, 0.145));
       }
     }
@@ -48,7 +48,7 @@
     &[data-type='ROOM_DIRECT_INVITE'] {
       background: light-dark(rgba(11, 87, 208, 0.065), rgba(168, 199, 250, 0.105));
 
-      &:hover {
+      &:not(.is-unclickable):hover {
         background: light-dark(rgba(11, 87, 208, 0.1), rgba(168, 199, 250, 0.15));
       }
     }
@@ -56,7 +56,7 @@
     &[data-type='COMMENT_MENTION'] {
       background: light-dark(rgba(0, 74, 119, 0.055), rgba(194, 231, 255, 0.085));
 
-      &:hover {
+      &:not(.is-unclickable):hover {
         background: light-dark(rgba(0, 74, 119, 0.09), rgba(194, 231, 255, 0.13));
       }
     }
@@ -64,7 +64,7 @@
     &[data-type='COMMENT_REPLY'] {
       background: light-dark(rgba(101, 61, 185, 0.055), rgba(197, 173, 255, 0.09));
 
-      &:hover {
+      &:not(.is-unclickable):hover {
         background: light-dark(rgba(101, 61, 185, 0.09), rgba(197, 173, 255, 0.135));
       }
     }
@@ -72,7 +72,7 @@
     &[data-type='NEW_FOLLOWER'] {
       background: light-dark(rgba(0, 121, 107, 0.055), rgba(128, 203, 196, 0.09));
 
-      &:hover {
+      &:not(.is-unclickable):hover {
         background: light-dark(rgba(0, 121, 107, 0.09), rgba(128, 203, 196, 0.135));
       }
     }

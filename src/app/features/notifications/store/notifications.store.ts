@@ -49,7 +49,14 @@ function mergeDeduplicated(
   const additions = incoming.filter((item) => !seen.has(item.id));
   if (additions.length === 0) return existing;
   const merged = prepend ? [...additions, ...existing] : [...existing, ...additions];
-  return merged.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return merged.sort((a, b) => {
+    const ta = Date.parse(a.createdAt);
+    const tb = Date.parse(b.createdAt);
+    if (!Number.isNaN(ta) && !Number.isNaN(tb) && ta !== tb) {
+      return tb - ta;
+    }
+    return b.createdAt.localeCompare(a.createdAt);
+  });
 }
 
 function overlayItemActor(

@@ -226,17 +226,18 @@ describe('NotificationsStore', () => {
     store.setFilter('unread');
     expect(store.filteredItems().map((i) => i.id)).toEqual(['n-live', 'n-ended', 'n-mention']);
 
-    store.openNotification(endedMention);
-    http.expectOne('/api/v1/notifications/n-mention/read').flush(null);
-    expect(navigateSpy).toHaveBeenCalledWith(['/rooms']);
-
-    // Clicking an ended HOST_WENT_LIVE notification does nothing
+    // Clicking any ended room notification does nothing
     navigateSpy.mockClear();
+    store.openNotification(endedMention);
+    store.openNotification(endedItem);
     const endedLive = {
       ...makeNotification('n-ended-live', 'HOST_WENT_LIVE', false),
       referenceId: 'room-closed',
     };
     store.openNotification(endedLive);
+    http.expectNone('/api/v1/notifications/n-mention/read');
+    http.expectNone('/api/v1/notifications/n-ended/read');
+    http.expectNone('/api/v1/notifications/n-ended-live/read');
     expect(navigateSpy).not.toHaveBeenCalled();
 
     // Clicking a follower notification opens the existing profile modal

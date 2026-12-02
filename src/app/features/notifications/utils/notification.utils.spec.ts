@@ -75,19 +75,22 @@ describe('notification utils', () => {
     expect(notificationTypeIcon('ROOM_DIRECT_INVITE')).toBe('mail');
     expect(notificationActionLabel('HOST_WENT_LIVE', 'live')).toBe('Join live room');
     expect(notificationActionLabel('HOST_WENT_LIVE', 'ended')).toBe('Room ended');
+    expect(notificationActionLabel('ROOM_DIRECT_INVITE', 'ended')).toBe('Room ended');
     expect(notificationActionLabel('ROOM_DIRECT_INVITE', 'live')).toBe('Accept invite');
     expect(notificationActionLabel('COMMENT_MENTION', 'live')).toBe('View mention');
     expect(notificationActionLabel('COMMENT_REPLY', 'live')).toBe('View reply');
     expect(notificationActionLabel('NEW_FOLLOWER')).toBe('View profile');
 
+    const follower = makeItem('n3', 'NEW_FOLLOWER', false, '2026-12-02T10:00:00Z');
     expect(isNotificationClickable(live, 'live')).toBe(true);
     expect(isNotificationClickable(live, 'ended')).toBe(false);
-    expect(isNotificationClickable(social, 'ended')).toBe(true);
+    expect(isNotificationClickable(social, 'ended')).toBe(false);
+    expect(isNotificationClickable(follower, 'unknown')).toBe(true);
 
     expect(formatNotificationTitle({ ...live, title: null })).toBe('Amina started a live room');
     expect(
       formatNotificationTitle({
-        ...makeItem('n3', 'NEW_FOLLOWER', false, '2026-12-02T10:00:00Z'),
+        ...follower,
         title: 'Notification',
       }),
     ).toBe('Amina started following you');
