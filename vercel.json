@@ -6,12 +6,16 @@
       "destination": "https://SadaFM-user-service.onrender.com/api/v1/users/:path*"
     },
     {
-      "source": "/api/v1/notifications/:path*",
-      "destination": "https://SadaFM-user-service.onrender.com/api/v1/notifications/:path*"
+      "source": "/api/v1/notifications",
+      "destination": "https://SadaFM-user-service.onrender.com/api/v1/notifications"
     },
     {
-      "source": "/api/:path*",
-      "destination": "https://live-communication-service.onrender.com/api/:path*"
+      "source": "/api/v1/notifications/:path((?!internal(?:/|$)).+)",
+      "destination": "https://SadaFM-user-service.onrender.com/api/v1/notifications/:path"
+    },
+    {
+      "source": "/api/:path((?!v1/notifications/internal(?:/|$)).*)",
+      "destination": "https://live-communication-service.onrender.com/api/:path"
     },
     {
       "source": "/rooms",

@@ -136,6 +136,10 @@ const angularApp = new AngularNodeAppEngine({
  * Reverse proxy mirroring vercel.json rewrites so local development, SSR preview,
  * and Render CORS restrictions work seamlessly over same-origin /api/* paths.
  */
+app.use('/api/v1/notifications/internal', (_req, res) => {
+  res.status(404).end();
+});
+
 app.use('/api/v1/users', (req, res) => {
   void proxyToUpstream(req, res, userServiceOrigin);
 });
