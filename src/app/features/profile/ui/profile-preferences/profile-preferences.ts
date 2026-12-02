@@ -51,7 +51,7 @@ export class ProfilePreferences {
 
   roomLanguage(preferences: UserPreferences): string {
     return (
-      preferences.roomLanguages.map(parseRoomLangFilter).find((language) => language !== 'all') ??
+      preferences.roomLanguages?.map(parseRoomLangFilter).find((language) => language !== 'all') ??
       'all'
     );
   }

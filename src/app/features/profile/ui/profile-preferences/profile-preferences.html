@@ -11,7 +11,7 @@
   }
 
   @if (preferences(); as prefs) {
-    <mat-form-field class="pa-select">
+    <mat-form-field class="pa-select" floatLabel="always" subscriptSizing="dynamic">
       <mat-label>Room language</mat-label>
       <mat-select
         [value]="roomLanguage(prefs)"
@@ -54,7 +54,7 @@
       </summary>
       <p class="pa-sub">Time zone: {{ timezone }}</p>
       <div class="pa-time-fields">
-        <mat-form-field>
+        <mat-form-field subscriptSizing="dynamic">
           <mat-label>Start time</mat-label>
           <input
             matInput
@@ -66,7 +66,7 @@
             (input)="end.setCustomValidity('')"
           />
         </mat-form-field>
-        <mat-form-field>
+        <mat-form-field subscriptSizing="dynamic">
           <mat-label>End time</mat-label>
           <input
             matInput
@@ -101,7 +101,7 @@
 
     <mat-divider />
     <h3 class="pa-group-title">Privacy</h3>
-    <mat-form-field class="pa-select">
+    <mat-form-field class="pa-select" floatLabel="always" subscriptSizing="dynamic">
       <mat-label>Who can invite you?</mat-label>
       <mat-select
         [value]="prefs.privacy.allowRoomInvites"

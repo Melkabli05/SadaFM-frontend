@@ -11,6 +11,32 @@ describe('ProfilePreferences', () => {
     }).compileComponents();
   });
 
+  it('renders every section when an older response omits room languages', async () => {
+    const fixture = TestBed.createComponent(ProfilePreferences);
+    fixture.componentRef.setInput('preferences', {
+      theme: 'SYSTEM',
+      uiLanguage: 'en',
+      notifications: {
+        hostWentLive: true,
+        roomDirectInvite: true,
+        commentMentions: true,
+        newFollower: true,
+      },
+      privacy: { allowRoomInvites: 'EVERYONE', showOnlineStatus: true },
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(
+      Array.from(host.querySelectorAll('[role="combobox"]'), (select) =>
+        select.textContent?.trim(),
+      ),
+    ).toEqual(['All languages', 'Everyone']);
+    expect(host.querySelectorAll('[role="switch"][aria-checked="true"]')).toHaveLength(5);
+  });
+
   it('emits a partial notification change and disables synced controls offline', () => {
     const fixture = TestBed.createComponent(ProfilePreferences);
     fixture.componentRef.setInput('preferences', {
