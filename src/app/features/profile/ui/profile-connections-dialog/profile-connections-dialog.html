@@ -1,0 +1,124 @@
+@let list = activeList();
+@let items = store.connections();
+@let connStatus = store.connectionsStatus();
+
+<div class="cdlg-head">
+  <h2 mat-dialog-title id="connectionsDialogTitle">{{ dialogTitle() }}</h2>
+  <button
+    matIconButton
+    type="button"
+    mat-dialog-close
+    class="cdlg-close-btn"
+    id="connectionsDialogCloseBtn"
+    aria-label="Close"
+  >
+    <mat-icon aria-hidden="true">close</mat-icon>
+  </button>
+</div>
+
+<mat-dialog-content class="cdlg-content" id="profileConnectionsPanel">
+  @if (mode === 'social') {
+    <mat-button-toggle-group
+      class="cdlg-toggle"
+      aria-label="Connection lists"
+      [value]="list"
+      (valueChange)="onSegmentChange($event)"
+    >
+      <mat-button-toggle value="followers" id="connectionsFollowersTab">Followers</mat-button-toggle>
+      <mat-button-toggle value="following" id="connectionsFollowingTab">Following</mat-button-toggle>
+    </mat-button-toggle-group>
+  }
+
+  <ng-template #connectionsRows>
+    <ul class="cdlg-list" aria-live="polite">
+      @for (account of items; track account.id) {
+        <li class="cdlg-row">
+          <div class="cdlg-person">
+            <span class="cdlg-avatar" aria-hidden="true">
+              @if (account.avatarUrl; as avatar) {
+                <img [src]="avatar" alt="" referrerpolicy="no-referrer" />
+              } @else {
+                <span>{{ initialsFor(account.displayName) }}</span>
+              }
+            </span>
+            <div class="cdlg-identity">
+              <span class="cdlg-name" dir="auto">{{ account.displayName }}</span>
+              <span class="cdlg-meta">
+                <span class="cdlg-handle" dir="ltr">&#64;{{ account.username }}</span>
+                @if (languageLabel(account.nativeLanguage); as lang) {
+                  <span aria-hidden="true">·</span>
+                  <span>{{ lang }}</span>
+                }
+              </span>
+            </div>
+          </div>
+
+          @if (list === 'blocks') {
+            <button
+              matButton="outlined"
+              type="button"
+              class="cdlg-unblock-btn"
+              [disabled]="store.unblockingIds().has(account.id)"
+              (click)="store.unblock(account.id)"
+            >
+              {{ store.unblockingIds().has(account.id) ? 'Unblocking…' : 'Unblock' }}
+            </button>
+          }
+        </li>
+      } @empty {
+        <li class="cdlg-empty">
+          @switch (list) {
+            @case ('followers') {
+              No followers yet.
+            }
+            @case ('following') {
+              Not following anyone yet.
+            }
+            @case ('blocks') {
+              No blocked accounts.
+            }
+          }
+        </li>
+      }
+    </ul>
+
+    @if (store.moreConnections()) {
+      <div class="cdlg-more">
+        <button
+          matButton="outlined"
+          type="button"
+          class="cdlg-more-btn"
+          [disabled]="store.connectionsBusy()"
+          (click)="store.loadConnections(list, true)"
+        >
+          Load more
+        </button>
+      </div>
+    }
+  </ng-template>
+
+  @switch (connStatus) {
+    @case ('loading')
+    @case ('reloading') {
+      <p class="cdlg-empty" role="status">Loading…</p>
+      @if (items.length > 0) {
+        <ng-container [ngTemplateOutlet]="connectionsRows" />
+      }
+    }
+    @case ('error') {
+      <div class="cdlg-error" role="alert">
+        <p>{{ store.connectionsError() }}</p>
+        <button matButton="outlined" type="button" (click)="store.retryConnections()">
+          <mat-icon aria-hidden="true">refresh</mat-icon>
+          Retry
+        </button>
+      </div>
+    }
+    @case ('idle')
+    @case ('resolved')
+    @case ('local') {
+      <ng-container [ngTemplateOutlet]="connectionsRows" />
+    }
+    @default never;
+  }
+</mat-dialog-content>

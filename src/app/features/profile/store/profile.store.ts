@@ -52,6 +52,10 @@ import type {
   AvatarCropDialogResult,
 } from '../ui/avatar-crop-dialog/avatar-crop-dialog';
 import {
+  ProfileConnectionsDialog,
+  type ProfileConnectionsDialogData,
+} from '../ui/profile-connections-dialog/profile-connections-dialog';
+import {
   buildOrderedLanguageRows,
   languageBaseCode,
   normalizeUsername,
@@ -498,6 +502,28 @@ export class ProfileStore {
     ref.afterClosed().subscribe((result) => {
       if (result && !this.destroyRef.destroyed) {
         onCropped(result);
+      }
+    });
+  }
+
+  openConnectionsDialog(list: ProfileConnectionList): void {
+    this.loadConnections(list);
+    if (this.destroyRef.destroyed) return;
+    const ref = this.dialog.open<ProfileConnectionsDialog, ProfileConnectionsDialogData, void>(
+      ProfileConnectionsDialog,
+      {
+        data: {
+          store: this,
+          mode: list === 'blocks' ? 'blocks' : 'social',
+        },
+        width: '460px',
+        maxWidth: 'calc(100vw - 24px)',
+        maxHeight: '85dvh',
+      },
+    );
+    ref.afterClosed().subscribe(() => {
+      if (!this.destroyRef.destroyed) {
+        this.closeConnections();
       }
     });
   }

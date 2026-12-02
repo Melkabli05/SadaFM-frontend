@@ -318,7 +318,20 @@ describe('ProfilePage (routed profile, per-section editing & redirects)', () => 
     http.verify();
   });
 
-  it('opens connections panel from follower count click, handles errors, and recovers via Retry', async () => {
+  it('opens connections dialog from follower count click, handles errors, recovers via Retry, and closes cleanly', async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [ProfilePage],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAuthForTests(),
+        provideRouter([{ path: 'profile', children: PROFILE_ROUTES }]),
+        { provide: ToastNotifier, useValue: toastSpy },
+      ],
+    }).compileComponents();
+
     const identity = TestBed.inject(IdentityStore);
     identity.setProfile({
       id: 'me-1',
@@ -344,10 +357,13 @@ describe('ProfilePage (routed profile, per-section editing & redirects)', () => 
     await harness.navigateByUrl('/profile');
     harness.detectChanges();
 
+    expect(harness.routeNativeElement?.querySelector('#profileConnectionsPanel')).toBeNull();
+
     const followersBtn = harness.routeNativeElement?.querySelector(
       '#followersCountBtn',
     ) as HTMLButtonElement;
     followersBtn.click();
+    harness.detectChanges();
     TestBed.tick();
 
     http
@@ -356,11 +372,11 @@ describe('ProfilePage (routed profile, per-section editing & redirects)', () => 
 
     await vi.waitFor(() => {
       harness.detectChanges();
-      const alert = harness.routeNativeElement?.querySelector('[role="alert"]');
+      const alert = document.querySelector('#profileConnectionsPanel [role="alert"]');
       expect(alert?.textContent).toContain("Couldn't load accounts.");
     });
 
-    const retryBtn = harness.routeNativeElement?.querySelector(
+    const retryBtn = document.querySelector(
       '#profileConnectionsPanel [role="alert"] button',
     ) as HTMLButtonElement;
     retryBtn.click();
@@ -383,7 +399,13 @@ describe('ProfilePage (routed profile, per-section editing & redirects)', () => 
 
     await vi.waitFor(() => {
       harness.detectChanges();
-      expect(harness.routeNativeElement?.textContent).toContain('Amira');
+      expect(document.querySelector('#profileConnectionsPanel')?.textContent).toContain('Amira');
+    });
+
+    (document.querySelector('#connectionsDialogCloseBtn') as HTMLButtonElement).click();
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(document.querySelector('#profileConnectionsPanel')).toBeNull();
     });
     http.verify();
   });

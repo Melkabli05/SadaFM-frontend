@@ -26,7 +26,6 @@ import type {
 import { ProfileStore } from '../../store/profile.store';
 import { EditableSection } from '../../ui/editable-section/editable-section';
 import { ProfileAboutForm } from '../../ui/profile-about-form/profile-about-form';
-import { ProfileConnectionsPanel } from '../../ui/profile-connections-panel/profile-connections-panel';
 import { ProfileCountryField } from '../../ui/profile-country-field/profile-country-field';
 import { ProfileHeader } from '../../ui/profile-header/profile-header';
 import { ProfileIdentityForm } from '../../ui/profile-identity-form/profile-identity-form';
@@ -63,7 +62,6 @@ function fragmentToSectionId(fragment: string | null): ProfileSectionId | null {
     SkeletonLoader,
     EditableSection,
     ProfileAboutForm,
-    ProfileConnectionsPanel,
     ProfileCountryField,
     ProfileHeader,
     ProfileIdentityForm,
@@ -379,7 +377,7 @@ export class ProfilePage implements HasUnsavedProfileChanges {
 
   // Connections
   openConnections(list: ProfileConnectionList): void {
-    this.store.loadConnections(list);
+    this.store.openConnectionsDialog(list);
   }
 
   // Onboarding

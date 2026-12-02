@@ -61,6 +61,17 @@
     <mat-divider />
 
     <mat-action-list class="pa-list">
+      <button
+        mat-list-item
+        type="button"
+        id="blockedAccountsBtn"
+        (click)="blockedAccountsClicked.emit()"
+      >
+        <mat-icon matListItemIcon aria-hidden="true">block</mat-icon>
+        <span matListItemTitle>Blocked accounts</span>
+        <span matListItemLine>People you've blocked</span>
+      </button>
+      <mat-divider />
       <button mat-list-item type="button" id="accountHelpBtn" (click)="helpClicked.emit()">
         <mat-icon matListItemIcon aria-hidden="true">headset_mic</mat-icon>
         <span matListItemTitle>Audio &amp; help</span>

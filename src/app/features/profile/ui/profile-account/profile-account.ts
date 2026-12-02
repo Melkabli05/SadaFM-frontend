@@ -32,6 +32,7 @@ export class ProfileAccount {
   readonly themePreferenceChange = output<ThemePreference>();
   readonly keepScreenOnChange = output<boolean>();
   readonly helpClicked = output<void>();
+  readonly blockedAccountsClicked = output<void>();
   readonly installClicked = output<void>();
   readonly signOutClicked = output<void>();
   readonly deleteClicked = output<void>();

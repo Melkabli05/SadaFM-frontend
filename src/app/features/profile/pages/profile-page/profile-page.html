@@ -254,21 +254,6 @@
               />
             </div>
           </app-editable-section>
-
-          <app-profile-connections-panel
-            [activeList]="store.connectionList()"
-            [status]="store.connectionsStatus()"
-            [accounts]="store.connections()"
-            [busy]="store.connectionsBusy()"
-            [error]="store.connectionsError()"
-            [more]="store.moreConnections()"
-            [unblockingIds]="store.unblockingIds()"
-            (listSelected)="openConnections($event)"
-            (loadMore)="store.loadConnections($event, true)"
-            (retry)="store.retryConnections()"
-            (closed)="store.closeConnections()"
-            (unblock)="store.unblock($event)"
-          />
         </div>
       }
 

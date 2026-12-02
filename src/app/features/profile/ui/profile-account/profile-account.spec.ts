@@ -15,7 +15,9 @@ describe('ProfileAccount', () => {
     const fixture = TestBed.createComponent(ProfileAccount);
     fixture.componentRef.setInput('authEmail', 'jilali@example.com');
     const deleteSpy = vi.fn();
+    const blockedSpy = vi.fn();
     fixture.componentInstance.deleteClicked.subscribe(deleteSpy);
+    fixture.componentInstance.blockedAccountsClicked.subscribe(blockedSpy);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
@@ -24,6 +26,11 @@ describe('ProfileAccount', () => {
     expect(host.textContent).not.toContain('Danger zone');
     expect(host.querySelector('#accountAppSection')).toBeNull();
     expect(host.querySelector('#installAppBtn')).toBeNull();
+
+    const blockedBtn = host.querySelector('#blockedAccountsBtn') as HTMLButtonElement;
+    expect(blockedBtn).toBeTruthy();
+    blockedBtn.click();
+    expect(blockedSpy).toHaveBeenCalledTimes(1);
 
     const btn = host.querySelector('#deleteAccountBtn') as HTMLButtonElement;
     btn.click();

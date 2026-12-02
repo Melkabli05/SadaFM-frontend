@@ -68,6 +68,7 @@ import { ProfileAccount } from '../../ui/profile-account/profile-account';
               'Open the audio menu in a room to pick a mic or turn on the noise filter.'
             )
           "
+          (blockedAccountsClicked)="store.openConnectionsDialog('blocks')"
           (installClicked)="store.promptInstall()"
           (signOutClicked)="store.signOut()"
           (deleteClicked)="openDeleteDialog()"
