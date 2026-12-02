@@ -35,6 +35,7 @@
   <a
     mat-list-item
     class="nav-pill-item"
+    [disableRipple]="true"
     data-view="rooms"
     routerLink="/rooms"
     routerLinkActive="route-active"
@@ -55,6 +56,7 @@
   <a
     mat-list-item
     class="nav-pill-item"
+    [disableRipple]="true"
     data-view="people"
     routerLink="/people"
     routerLinkActive="route-active"
@@ -71,30 +73,11 @@
     <span matListItemTitle class="tab-label">People</span>
   </a>
 
-  <a
-    mat-list-item
-    class="nav-pill-item"
-    data-view="profile"
-    routerLink="/profile"
-    routerLinkActive="route-active"
-    [routerLinkActiveOptions]="{ exact: true }"
-    #profileRla="routerLinkActive"
-    [class.active]="!notificationsOpen() && profileRla.isActive"
-    [activated]="!notificationsOpen() && profileRla.isActive"
-    ariaCurrentWhenActive="page"
-    matTooltip="Profile"
-    matTooltipPosition="right"
-    [matTooltipDisabled]="!collapsed()"
-    (click)="closeNotifications.emit()"
-  >
-    <mat-icon matListItemIcon class="icon-20" aria-hidden="true">person</mat-icon>
-    <span matListItemTitle class="tab-label">Profile</span>
-  </a>
-
   <button
     mat-list-item
     type="button"
     class="nav-pill-item"
+    [disableRipple]="true"
     data-view="notifications"
     [class.active]="notificationsOpen() || activeView() === 'notifications'"
     [activated]="notificationsOpen() || activeView() === 'notifications'"
@@ -220,11 +203,11 @@
 <a
   class="account"
   matRipple
-  routerLink="/profile/account"
+  routerLink="/profile"
   routerLinkActive="active"
   ariaCurrentWhenActive="page"
-  [attr.aria-label]="'Account settings — ' + name"
-  [matTooltip]="'Account settings'"
+  [attr.aria-label]="'Profile — ' + name"
+  [matTooltip]="'Profile'"
   matTooltipPosition="right"
   [matTooltipDisabled]="!collapsed()"
   (click)="closeNotifications.emit()"
@@ -238,6 +221,6 @@
   </span>
   <span>
     <span class="account-name">{{ name }}</span>
-    <span class="account-sub">Account settings</span>
+    <span class="account-sub">Profile</span>
   </span>
 </a>

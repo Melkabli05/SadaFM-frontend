@@ -5269,6 +5269,26 @@ body:has(.app.room-active) .SadaFM-snackbar {
     display: inline-flex;
   }
 
+  .mainnav-list .nav-pill-item[data-view='notifications'] .tab-count,
+  .mainnav-list .nav-pill-item[data-view='notifications'].active .tab-count {
+    position: static;
+    min-width: 0;
+    height: auto;
+    margin: 0 var(--sp-l) 0 28px !important;
+    padding: var(--sp-xxs) var(--sp-s);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    background: var(--mat-sys-surface-container);
+    color: var(--mat-sys-on-surface-variant);
+    box-shadow: none;
+  }
+
+  .mainnav-list .nav-pill-item[data-view='notifications'].active .tab-count {
+    background: rgba(255, 255, 255, 0.55);
+    color: var(--on-primary-btn);
+  }
+
   .golive-card {
     background: var(--card) !important;
     border: 1px solid var(--mat-sys-outline) !important;

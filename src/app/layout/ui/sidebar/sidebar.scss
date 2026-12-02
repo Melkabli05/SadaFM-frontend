@@ -2,3 +2,9 @@
 :host {
   box-sizing: border-box;
 }
+
+.mainnav-list .nav-pill-item {
+  --mat-list-list-item-hover-state-layer-opacity: 0;
+  --mat-list-list-item-focus-state-layer-opacity: 0;
+  --mat-list-list-item-pressed-state-layer-opacity: 0;
+}
