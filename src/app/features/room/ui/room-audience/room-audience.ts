@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, input, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatRippleModule } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
@@ -21,11 +21,9 @@ import {
   imports: [MatButtonModule, MatIconModule, MatMenuModule, MatRippleModule, MatTooltipModule],
   templateUrl: './room-audience.html',
   styleUrl: './room-audience.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RoomAudience {
   readonly listeners = input.required<readonly RoomListener[]>();
-  readonly audienceVisible = signal(true);
   readonly listenerLabel = input.required<string>();
   readonly hasMore = input(false);
   readonly loading = input(false);
@@ -35,24 +33,17 @@ export class RoomAudience {
   readonly hostId = input<string | null>(null);
   readonly moderatorIds = input<ReadonlySet<string>>(new Set());
   readonly chatMutedUsers = input<ReadonlySet<string>>(new Set());
-  readonly effectiveCanModerate = computed(() => this.isHost() || this.canModerate());
-  readonly hasAudience = computed(() => this.listeners().length > 0 || this.hasMore());
 
   readonly loadMore = output<void>();
-  readonly listenerAction = output<{
-    action: ListenerMenuAction;
-    listener: RoomListener;
-  }>();
+  readonly listenerAction = output<{ action: ListenerMenuAction; listener: RoomListener }>();
 
-  canModerateTarget(listener: RoomListener): boolean {
-    return canModerateTargetUser({
-      isHost: this.isHost(),
-      isModerator: this.canModerate() && !this.isHost(),
-      currentUserId: '',
-      hostId: this.hostId(),
-      moderatorIds: this.moderatorIds(),
-      targetUserId: listener.id,
-    });
+  readonly audienceVisible = signal(true);
+  readonly hasAudience = computed(() => this.listeners().length > 0);
+  readonly effectiveCanModerate = computed(() => this.isHost() || this.canModerate());
+
+  isHostListener(listener: RoomListener): boolean {
+    const hostId = this.hostId();
+    return Boolean(hostId && listener.id === hostId);
   }
 
   hasRaisedHand(listener: RoomListener): boolean {
@@ -71,23 +62,32 @@ export class RoomAudience {
     return canHostDeclineRaisedHand(listener.stageRequest);
   }
 
-  canInvite(listener: RoomListener): boolean {
-    return canHostInviteListener(listener.stageRequest, this.isStageFull());
-  }
-
   canCancelInvite(listener: RoomListener): boolean {
     return canHostCancelInvite(listener.stageRequest);
   }
 
-  isHostListener(listener: RoomListener): boolean {
-    return Boolean(this.hostId() && listener.id === this.hostId());
+  canInvite(listener: RoomListener): boolean {
+    return canHostInviteListener(listener.stageRequest, this.isStageFull());
+  }
+
+  canModerateTarget(listener: RoomListener): boolean {
+    if (this.isHostListener(listener)) return false;
+    return canModerateTargetUser({
+      isHost: this.isHost(),
+      isModerator: this.canModerate() && !this.isHost(),
+      currentUserId: '',
+      hostId: this.hostId(),
+      moderatorIds: this.moderatorIds(),
+      targetUserId: listener.id,
+    });
   }
 
   listenerAriaLabel(listener: RoomListener): string {
-    const suffix = listener.reconnecting ? ', reconnecting' : '';
-    if (this.isHostListener(listener)) {
-      return `${listener.name}, Host in audience${suffix}. Listener options`;
-    }
-    return `${listener.name}, ${describeListenerStageState(listener.stageRequest)}${suffix}. Listener options`;
+    const status = listener.reconnecting
+      ? 'reconnecting'
+      : this.isHostListener(listener)
+        ? 'Host in audience'
+        : describeListenerStageState(listener.stageRequest);
+    return `${listener.name}, ${status}`;
   }
 }

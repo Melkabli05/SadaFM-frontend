@@ -1,3 +1,5 @@
+@use '@angular/material' as mat;
+
 // ============================================================================
 // SadaFM — Mobile-First Responsive Layout & Domain Architecture
 //
@@ -676,11 +678,12 @@ a[matIconButton] mat-icon {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: stretch;
   gap: 2px;
-  --mat-toolbar-container-background-color: light-dark(
-    rgba(255, 255, 255, 0.92),
-    rgba(30, 31, 32, 0.92)
+  @include mat.toolbar-overrides(
+    (
+      container-background-color: light-dark(rgba(255, 255, 255, 0.92), rgba(30, 31, 32, 0.92)),
+      container-text-color: var(--mat-sys-on-surface-variant),
+    )
   );
-  --mat-toolbar-container-text-color: var(--mat-sys-on-surface-variant);
   background: light-dark(rgba(255, 255, 255, 0.92), rgba(30, 31, 32, 0.92));
   backdrop-filter: blur(24px) saturate(180%);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
@@ -693,10 +696,15 @@ a[matIconButton] mat-icon {
   min-width: 0 !important;
   min-height: var(--touch-min);
   height: 100% !important;
-  --mat-text-button-container-height: 100%;
-  --mat-text-button-horizontal-padding: 6px;
-  --mat-text-button-label-text-color: var(--mat-sys-on-surface-variant);
-  --mat-text-button-container-shape: var(--r-full);
+  @include mat.button-overrides(
+    (
+      text-container-height: 100%,
+      text-horizontal-padding: 6px,
+      text-label-text-color: var(--mat-sys-on-surface-variant),
+      text-state-layer-color: var(--mat-sys-on-surface-variant),
+      text-container-shape: var(--r-full),
+    )
+  );
   display: flex !important;
   flex-direction: column;
   align-items: center;
@@ -725,6 +733,7 @@ a[matIconButton] mat-icon {
   gap: 2px;
   min-width: 0;
   max-width: 100%;
+  color: inherit;
 }
 
 .mobile-tab:active {
@@ -754,12 +763,18 @@ a[matIconButton] mat-icon {
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
+  color: inherit;
 }
 
 .mobile-tab.active {
   background: var(--primary-btn);
   color: var(--on-primary-btn);
-  --mat-text-button-label-text-color: var(--on-primary-btn);
+  @include mat.button-overrides(
+    (
+      text-label-text-color: var(--on-primary-btn),
+      text-state-layer-color: var(--on-primary-btn),
+    )
+  );
 }
 
 .mobile-tab.active .mobile-tab-pill mat-icon {
@@ -772,6 +787,7 @@ a[matIconButton] mat-icon {
 
 .mobile-tab.active .mobile-tab-label {
   font-weight: 600;
+  color: var(--on-primary-btn);
 }
 
 .mobile-tab .mobile-tab-pill .avatar {
@@ -790,9 +806,16 @@ a[matIconButton] mat-icon {
   flex: 0 0 var(--mobile-tabbar-height);
   width: var(--mobile-tabbar-height) !important;
   height: var(--mobile-tabbar-height) !important;
-  --mat-fab-container-color: var(--primary-btn);
-  --mat-fab-foreground-color: var(--on-primary-btn);
-  --mat-fab-container-shape: var(--r-full);
+  @include mat.fab-overrides(
+    (
+      container-color: var(--primary-btn),
+      foreground-color: var(--on-primary-btn),
+      container-shape: var(--r-full),
+      small-container-color: var(--primary-btn),
+      small-foreground-color: var(--on-primary-btn),
+      small-container-shape: var(--r-full),
+    )
+  );
   border-radius: var(--r-full) !important;
   border: 1px solid var(--mat-sys-outline-variant);
   background: var(--primary-btn);

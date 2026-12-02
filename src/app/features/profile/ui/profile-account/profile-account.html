@@ -7,6 +7,7 @@
 
     <mat-button-toggle-group
       class="pa-theme-group"
+      hideSingleSelectionIndicator
       [value]="themePreference()"
       aria-label="Theme preference"
       (change)="themePreferenceChange.emit($event.value)"

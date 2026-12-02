@@ -20,6 +20,7 @@
   @if (mode === 'social') {
     <mat-button-toggle-group
       class="cdlg-toggle"
+      hideSingleSelectionIndicator
       aria-label="Connection lists"
       [value]="list"
       (valueChange)="onSegmentChange($event)"
