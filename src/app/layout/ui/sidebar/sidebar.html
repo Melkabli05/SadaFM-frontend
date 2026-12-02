@@ -68,6 +68,7 @@
     data-view="profile"
     routerLink="/profile"
     routerLinkActive="active"
+    [routerLinkActiveOptions]="{ exact: true }"
     #profileRla="routerLinkActive"
     [activated]="profileRla.isActive"
     ariaCurrentWhenActive="page"
@@ -168,11 +169,11 @@
 <a
   class="account"
   matRipple
-  routerLink="/profile"
+  routerLink="/profile/account"
   routerLinkActive="active"
   ariaCurrentWhenActive="page"
-  [attr.aria-label]="'Profile — ' + name"
-  [matTooltip]="name"
+  [attr.aria-label]="'Account settings — ' + name"
+  [matTooltip]="'Account settings'"
   matTooltipPosition="right"
   [matTooltipDisabled]="!collapsed()"
 >
@@ -185,6 +186,6 @@
   </span>
   <span>
     <span class="account-name">{{ name }}</span>
-    <span class="account-sub">Your account</span>
+    <span class="account-sub">Account settings</span>
   </span>
 </a>

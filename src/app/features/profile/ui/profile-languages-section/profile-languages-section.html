@@ -1,0 +1,208 @@
+@let items = displayRows();
+@let isEditing = editing();
+@let isBusy = busy();
+
+<div class="pls-root">
+  @if (isEditing && browserSuggestion(); as suggestion) {
+    <div class="pls-suggestion">
+      <button
+        matButton="outlined"
+        type="button"
+        id="useBrowserLanguageBtn"
+        [disabled]="isBusy"
+        (click)="applyBrowserSuggestion()"
+      >
+        <mat-icon aria-hidden="true">translate</mat-icon>
+        <span>Use browser language: {{ suggestion.displayName }}</span>
+      </button>
+    </div>
+  }
+
+  @if (items.length > 0) {
+    <ul class="pls-list" [attr.aria-busy]="isBusy || null">
+      @for (row of items; track row.code) {
+        <li class="pls-row" [attr.data-lang-code]="row.code">
+          <div class="pls-main">
+            @if (row.flagCountryCode; as cc) {
+              <span class="pls-flag" [class]="'fi fi-' + cc" aria-hidden="true"></span>
+            } @else {
+              <mat-icon class="pls-fallback-icon" aria-hidden="true">translate</mat-icon>
+            }
+
+            <div class="pls-names">
+              <span class="pls-title">
+                <span class="pls-display">{{ row.displayName }}</span>
+                @if (row.nativeName; as native) {
+                  <span class="pls-native" [attr.lang]="row.code" dir="auto">{{ native }}</span>
+                }
+              </span>
+              <span class="pls-role-label">
+                @if (row.role === 'NATIVE') {
+                  {{ row.isPrimaryNative ? 'Native · Primary' : 'Native' }}
+                } @else {
+                  Learning
+                }
+              </span>
+            </div>
+          </div>
+
+          @if (isEditing) {
+            <div class="pls-edit-controls">
+              @if (!row.isPrimaryNative) {
+                <mat-form-field class="pls-select-field" subscriptSizing="dynamic">
+                  <mat-label>Role</mat-label>
+                  <mat-select
+                    [value]="row.role"
+                    [disabled]="isBusy"
+                    [attr.aria-label]="'Role for ' + row.displayName"
+                    (valueChange)="changeRowRole(row.code, $event)"
+                  >
+                    <mat-option value="NATIVE">Native</mat-option>
+                    <mat-option value="LEARNING">Learning</mat-option>
+                  </mat-select>
+                </mat-form-field>
+              }
+
+              @if (row.role === 'LEARNING') {
+                <mat-form-field class="pls-select-field" subscriptSizing="dynamic">
+                  <mat-label>Level</mat-label>
+                  <mat-select
+                    [value]="row.level ?? 'BEGINNER'"
+                    [disabled]="isBusy"
+                    [attr.aria-label]="'Level for ' + row.displayName"
+                    (valueChange)="changeRowLevel(row.code, $event)"
+                  >
+                    @for (lvl of proficiencyLevels; track lvl) {
+                      <mat-option [value]="lvl">{{ formatLevel(lvl) }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+              }
+
+              @if (row.role === 'NATIVE' && !row.isPrimaryNative && allowSetPrimary()) {
+                <button
+                  matButton="text"
+                  type="button"
+                  class="pls-primary-btn"
+                  [disabled]="isBusy"
+                  (click)="makePrimary(row.code)"
+                >
+                  Make primary
+                </button>
+              }
+
+              @if (!row.isPrimaryNative) {
+                <button
+                  matIconButton
+                  type="button"
+                  class="pls-remove-btn"
+                  [disabled]="isBusy"
+                  [attr.aria-label]="'Remove ' + row.displayName"
+                  matTooltip="Remove"
+                  (click)="removeRow(row.code)"
+                >
+                  <mat-icon aria-hidden="true">close</mat-icon>
+                </button>
+              }
+            </div>
+          } @else if (row.role === 'LEARNING' && row.level) {
+            <div class="pls-trail">
+              <app-level-meter [level]="row.level" />
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="pls-empty">No languages listed yet.</p>
+  }
+
+  @if (isEditing && !atLimit()) {
+    <div class="pls-add-bar" id="addLanguageRow">
+      <mat-form-field class="pls-add-search" subscriptSizing="dynamic">
+        <mat-label>Add language</mat-label>
+        <input
+          matInput
+          id="addLanguageInput"
+          type="text"
+          [value]="addQuery()"
+          [matAutocomplete]="langAuto"
+          [disabled]="isBusy"
+          placeholder="Search language…"
+          (input)="onAddInput($event)"
+        />
+        <mat-autocomplete
+          #langAuto="matAutocomplete"
+          (optionSelected)="onAddOptionSelected($event.option.value)"
+        >
+          @for (opt of filteredOptions(); track opt.code) {
+            <mat-option [value]="opt.code">
+              <span class="pls-opt">
+                @if (opt.flagCountryCode; as cc) {
+                  <span [class]="'fi fi-' + cc" aria-hidden="true"></span>
+                }
+                <span>{{ opt.displayName }}</span>
+                @if (opt.nativeName; as nat) {
+                  <span class="pls-opt-native" dir="auto">{{ nat }}</span>
+                }
+              </span>
+            </mat-option>
+          }
+        </mat-autocomplete>
+      </mat-form-field>
+
+      @if (hasNative()) {
+        <mat-form-field class="pls-select-field" subscriptSizing="dynamic">
+          <mat-label>Role</mat-label>
+          <mat-select
+            id="addLanguageRoleSelect"
+            [value]="addRole()"
+            [disabled]="isBusy"
+            aria-label="New language role"
+            (valueChange)="onAddRoleChange($event)"
+          >
+            <mat-option value="LEARNING">Learning</mat-option>
+            <mat-option value="NATIVE">Native</mat-option>
+          </mat-select>
+        </mat-form-field>
+      }
+
+      @if (!hasNative() || addRole() === 'LEARNING') {
+        @if (hasNative()) {
+          <mat-form-field class="pls-select-field" subscriptSizing="dynamic">
+            <mat-label>Level</mat-label>
+            <mat-select
+              id="addLanguageLevelSelect"
+              [value]="addLevel()"
+              [disabled]="isBusy"
+              aria-label="New language proficiency"
+              (valueChange)="addLevel.set($event)"
+            >
+              @for (lvl of proficiencyLevels; track lvl) {
+                <mat-option [value]="lvl">{{ formatLevel(lvl) }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+      }
+
+      <button
+        matButton="outlined"
+        type="button"
+        id="addLanguageBtn"
+        class="pls-add-btn"
+        [disabled]="!canAdd()"
+        (click)="addSelectedLanguage()"
+      >
+        <mat-icon aria-hidden="true">add</mat-icon>
+        <span>Add</span>
+      </button>
+    </div>
+  }
+
+  @if (isEditing) {
+    <div class="pls-footer">
+      <span class="pls-counter" aria-live="polite">{{ countText() }} languages</span>
+    </div>
+  }
+</div>

@@ -1,7 +1,6 @@
 import type { Routes } from '@angular/router';
 import type { RouteSeoData } from '../../core/seo/seo.models';
 import { unsavedProfileGuard } from './guards/unsaved-profile.guard';
-import { ProfileFacade } from './store/profile.facade';
 import { ProfileStore } from './store/profile.store';
 
 const PRIVATE_PROFILE_SEO: RouteSeoData = {
@@ -13,30 +12,25 @@ const PRIVATE_PROFILE_SEO: RouteSeoData = {
 export const PROFILE_ROUTES: Routes = [
   {
     path: '',
-    providers: [ProfileStore, ProfileFacade],
-    loadComponent: () => import('./pages/profile-page/profile-page').then((m) => m.ProfilePage),
+    providers: [ProfileStore],
     children: [
       {
         path: '',
         pathMatch: 'full',
         title: 'Profile',
         data: { seo: PRIVATE_PROFILE_SEO },
+        canDeactivate: [unsavedProfileGuard],
         loadComponent: () =>
-          import('./pages/profile-overview-page/profile-overview-page').then(
-            (m) => m.ProfileOverviewPage,
-          ),
+          import('./pages/profile-page/profile-page').then((m) => m.ProfilePage),
       },
       {
         path: 'edit',
-        title: 'Edit profile',
-        data: { seo: PRIVATE_PROFILE_SEO },
-        canDeactivate: [unsavedProfileGuard],
-        loadComponent: () =>
-          import('./pages/profile-edit-page/profile-edit-page').then((m) => m.ProfileEditPage),
+        pathMatch: 'full',
+        redirectTo: '',
       },
       {
         path: 'account',
-        title: 'Account',
+        title: 'Account settings',
         data: { seo: PRIVATE_PROFILE_SEO },
         loadComponent: () =>
           import('./pages/profile-account-page/profile-account-page').then(

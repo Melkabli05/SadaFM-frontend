@@ -1,4 +1,7 @@
-@let status = facade.profileStatus();
+@let status = store.profileStatus();
+@let me = store.me();
+@let stats = store.socialStats() ?? null;
+
 <div class="view view-profile">
   <div class="profile-wrap">
     @switch (status) {
@@ -11,22 +14,15 @@
           id="profileLoadingState"
         >
           <div class="profile-skeleton-top">
-            <app-skeleton-loader variant="circle" width="72px" height="72px" />
+            <app-skeleton-loader variant="circle" width="64px" height="64px" />
             <div class="profile-skeleton-lines">
               <app-skeleton-loader width="190px" height="24px" />
               <app-skeleton-loader width="140px" height="16px" />
-              <div class="profile-skeleton-bars" aria-hidden="true">
-                <span></span><span></span><span></span>
-                <app-skeleton-loader width="128px" height="16px" />
-              </div>
+              <app-skeleton-loader width="128px" height="16px" />
             </div>
           </div>
           <p class="profile-loading-note">
-            {{
-              facade.meRetrying()
-                ? 'Waking up the server…'
-                : 'Loading profile…'
-            }}
+            {{ store.meRetrying() ? 'Waking up the server…' : 'Loading profile…' }}
           </p>
         </section>
       }
@@ -43,16 +39,16 @@
             <div>
               <h2>Couldn't load your profile</h2>
               <p class="card-sub">
-                {{ facade.profileError() ?? "Can't reach SadaFM right now. Try again." }}
+                {{ store.profileError() ?? "Can't reach SadaFM right now. Try again." }}
               </p>
             </div>
           </div>
           <div class="profile-action-row">
-            <button matButton="tonal" type="button" (click)="facade.loadMe()">
+            <button matButton="tonal" type="button" (click)="store.loadMe()">
               <mat-icon aria-hidden="true">refresh</mat-icon>
               Retry
             </button>
-            <button matButton="outlined" type="button" (click)="facade.signOut()">
+            <button matButton="outlined" type="button" (click)="store.signOut()">
               <mat-icon aria-hidden="true">logout</mat-icon>
               Sign out
             </button>
@@ -73,70 +69,207 @@
                 Pick a name and your languages so people know who they're talking with.
               </p>
             </div>
-            <button matButton="outlined" type="button" (click)="facade.signOut()">
+            <button matButton="outlined" type="button" (click)="store.signOut()">
               <mat-icon aria-hidden="true">logout</mat-icon>
               Sign out
             </button>
           </div>
         </mat-card>
 
-        <app-profile-edit-form
-          [profile]="null"
-          [stats]="null"
-          [onboarding]="true"
-          [saving]="facade.savingProfile()"
+        <app-profile-onboarding-form
+          [saving]="store.savingProfile()"
           [serverErrors]="onboardingErrors()"
+          [usernameChecking]="store.usernameChecking()"
+          [usernameAvailability]="store.usernameAvailability()"
           (saved)="onOnboardingSaved($event)"
-          (discarded)="facade.discardProfile()"
           (cropFileRequested)="onOnboardingCropRequested($event)"
-          (avatarPicked)="facade.notify('Photo ready to save.')"
-          (uploadError)="facade.notify($event)"
+          (avatarError)="onOnboardingAvatarError($event)"
+          (usernameChanged)="store.checkUsernameAvailability($event)"
           (serverErrorCleared)="clearOnboardingError($event)"
-          (addLanguageRequested)="openOnboardingAddLanguage()"
-          (editLanguageRequested)="openOnboardingEditLanguage($event)"
         />
       }
 
       @case ('ready') {
-        <nav
-          mat-tab-nav-bar
-          class="profile-nav-bar"
-          [tabPanel]="profileTabPanel"
-          aria-label="Profile sections"
-        >
-          <a
-            mat-tab-link
-            routerLink="/profile"
-            routerLinkActive
-            #overviewLink="routerLinkActive"
-            [routerLinkActiveOptions]="{ exact: true }"
-            [active]="overviewLink.isActive"
-          >
-            Overview
-          </a>
-          <a
-            mat-tab-link
-            routerLink="/profile/edit"
-            routerLinkActive
-            #editLink="routerLinkActive"
-            [active]="editLink.isActive"
-          >
-            Edit
-          </a>
-          <a
-            mat-tab-link
-            routerLink="/profile/account"
-            routerLinkActive
-            #accountLink="routerLinkActive"
-            [active]="accountLink.isActive"
-          >
-            Account
-          </a>
-        </nav>
+        <div class="profile-stack">
+          <app-profile-header
+            [profile]="me"
+            [stats]="stats"
+            [isOwner]="true"
+            [isLive]="store.isInLiveRoom()"
+            [pendingAvatarPreviewUrl]="pendingAvatarPreviewUrl()"
+            [avatarUploading]="avatarUploading()"
+            [avatarError]="avatarError()"
+            [avatarSavedMessage]="avatarSavedMessage()"
+            (avatarFileSelected)="onAvatarFileSelected($event)"
+            (avatarValidationError)="onAvatarValidationError($event)"
+            (avatarSaved)="onAvatarSave()"
+            (avatarCancelled)="onAvatarCancel()"
+            (openConnections)="openConnections($event)"
+          />
 
-        <mat-tab-nav-panel #profileTabPanel class="profile-route-panel">
-          <router-outlet />
-        </mat-tab-nav-panel>
+          <app-editable-section
+            sectionTitle="About"
+            sectionId="aboutSection"
+            [editing]="isSectionEditing('about')"
+            [dirty]="aboutDirty()"
+            [saving]="aboutSaving()"
+            [canSave]="aboutCanSave()"
+            [errorMessage]="aboutError()"
+            [savedMessage]="savedMessages().about ?? null"
+            (editingChange)="onSectionEditingChange('about', $event)"
+            (saved)="onAboutSave()"
+            (cancelled)="onAboutCancel()"
+            (retried)="onAboutSave()"
+          >
+            <div sectionView>
+              @if (trimmedBio(); as bioText) {
+                <p class="profile-bio-text" id="aboutBioText" dir="auto">{{ bioText }}</p>
+              } @else {
+                <button
+                  type="button"
+                  class="profile-empty-prompt"
+                  id="addBioPromptBtn"
+                  (click)="openSection('about')"
+                >
+                  <mat-icon aria-hidden="true">edit_note</mat-icon>
+                  <span>Add a short bio so people know what you like to talk about</span>
+                </button>
+              }
+            </div>
+            <div sectionEdit>
+              <app-profile-about-form
+                [savedBio]="me?.bio ?? ''"
+                (dirtyChange)="aboutDirty.set($event)"
+                (canSaveChange)="aboutCanSave.set($event)"
+              />
+            </div>
+          </app-editable-section>
+
+          <app-editable-section
+            sectionTitle="Languages"
+            sectionId="languagesSection"
+            [editing]="isSectionEditing('languages')"
+            [dirty]="languagesDirty()"
+            [saving]="store.languageBusy()"
+            [canSave]="languagesCanSave()"
+            [errorMessage]="languagesError()"
+            [savedMessage]="savedMessages().languages ?? null"
+            (editingChange)="onSectionEditingChange('languages', $event)"
+            (saved)="onLanguagesSave()"
+            (cancelled)="onLanguagesCancel()"
+            (retried)="onLanguagesSave()"
+          >
+            <div sectionView>
+              <app-profile-languages-section [rows]="store.languageRows()" [editing]="false" />
+            </div>
+            <div sectionEdit>
+              <app-profile-languages-section
+                [rows]="store.languageRows()"
+                [editing]="true"
+                [busy]="store.languageBusy()"
+                [maxLanguages]="store.maxLanguages"
+                (draftChange)="languagesDraft.set($event)"
+                (dirtyChange)="languagesDirty.set($event)"
+                (canSaveChange)="languagesCanSave.set($event)"
+              />
+            </div>
+          </app-editable-section>
+
+          <app-editable-section
+            sectionTitle="Location"
+            sectionId="locationSection"
+            [editing]="isSectionEditing('location')"
+            [dirty]="locationDirty()"
+            [saving]="locationSaving()"
+            [errorMessage]="locationError()"
+            [savedMessage]="savedMessages().location ?? null"
+            (editingChange)="onSectionEditingChange('location', $event)"
+            (saved)="onLocationSave()"
+            (cancelled)="onLocationCancel()"
+            (retried)="onLocationSave()"
+          >
+            <div sectionView>
+              @if (savedCountryName(); as countryName) {
+                <p class="profile-location-value" id="profileLocationValue">
+                  @if (savedCountryFlag(); as flagCode) {
+                    <span [class]="'fi fi-' + flagCode" aria-hidden="true"></span>
+                  }
+                  <span>{{ countryName }}</span>
+                </p>
+              } @else {
+                <button
+                  type="button"
+                  class="profile-empty-prompt"
+                  id="addLocationPromptBtn"
+                  (click)="openSection('location')"
+                >
+                  <mat-icon aria-hidden="true">public</mat-icon>
+                  <span>Add your country</span>
+                </button>
+              }
+            </div>
+            <div sectionEdit>
+              <app-profile-country-field
+                [countryCode]="locationDraft()"
+                (countryCodeChange)="locationDraft.set($event)"
+              />
+            </div>
+          </app-editable-section>
+
+          <app-editable-section
+            sectionTitle="Identity"
+            sectionId="identitySection"
+            [editing]="isSectionEditing('identity')"
+            [dirty]="identityDirty()"
+            [saving]="identitySaving()"
+            [canSave]="identityCanSave()"
+            [errorMessage]="identityError()"
+            [savedMessage]="savedMessages().identity ?? null"
+            (editingChange)="onSectionEditingChange('identity', $event)"
+            (saved)="onIdentitySave()"
+            (cancelled)="onIdentityCancel()"
+            (retried)="onIdentitySave()"
+          >
+            <div sectionView class="profile-identity-grid">
+              <div class="profile-identity-row">
+                <span class="profile-field-label">Display name</span>
+                <span class="profile-field-val" dir="auto">{{ me?.displayName }}</span>
+              </div>
+              <div class="profile-identity-row">
+                <span class="profile-field-label">Username</span>
+                <span class="profile-field-val profile-handle" dir="ltr">&#64;{{ me?.username }}</span>
+              </div>
+            </div>
+            <div sectionEdit>
+              <app-profile-identity-form
+                [savedDisplayName]="me?.displayName ?? ''"
+                [savedUsername]="me?.username ?? ''"
+                [serverUsernameError]="identityServerUsernameError()"
+                [usernameChecking]="store.usernameChecking()"
+                [usernameAvailability]="store.usernameAvailability()"
+                (usernameChanged)="store.checkUsernameAvailability($event)"
+                (serverErrorCleared)="identityServerUsernameError.set(null)"
+                (dirtyChange)="identityDirty.set($event)"
+                (canSaveChange)="identityCanSave.set($event)"
+              />
+            </div>
+          </app-editable-section>
+
+          <app-profile-connections-panel
+            [activeList]="store.connectionList()"
+            [status]="store.connectionsStatus()"
+            [accounts]="store.connections()"
+            [busy]="store.connectionsBusy()"
+            [error]="store.connectionsError()"
+            [more]="store.moreConnections()"
+            [unblockingIds]="store.unblockingIds()"
+            (listSelected)="openConnections($event)"
+            (loadMore)="store.loadConnections($event, true)"
+            (retry)="store.retryConnections()"
+            (closed)="store.closeConnections()"
+            (unblock)="store.unblock($event)"
+          />
+        </div>
       }
 
       @default never;

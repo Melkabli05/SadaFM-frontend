@@ -45,6 +45,9 @@ describe('Sidebar', () => {
     fixture.componentRef.setInput('avatarUrl', '/avatars/avatar-03.svg');
     fixture.detectChanges();
 
+    const accountLink: HTMLAnchorElement | null =
+      fixture.nativeElement.querySelector('a.account');
+    expect(accountLink?.getAttribute('href')).toBe('/profile/account');
     const img: HTMLImageElement | null =
       fixture.nativeElement.querySelector('.account .avatar img');
     expect(img).toBeTruthy();

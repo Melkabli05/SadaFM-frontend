@@ -1,60 +1,90 @@
-@let isCompact = compact();
 @let img = avatarSrc();
 @let nativeLang = primaryNative();
 @let learnLang = primaryLearning();
+@let hasPendingAvatar = !!pendingAvatarPreviewUrl();
 
-<section
-  class="phead-surface"
-  [class.phead-compact]="isCompact"
-  [attr.aria-labelledby]="isCompact ? null : 'profileName'"
->
+<section class="phead-surface" aria-labelledby="profileName">
   <div class="phead-top">
-    <div
-      class="phead-avatar"
-      [class.phead-avatar-live]="isLive()"
-      [attr.id]="isCompact ? 'livePreviewAvatar' : 'profileHeaderAvatar'"
-      role="img"
-      [attr.aria-label]="avatarAriaLabel()"
-    >
-      @if (img) {
-        <img
-          [src]="img"
-          alt=""
-          referrerpolicy="no-referrer"
-          (error)="onImageError(img)"
+    <div class="phead-avatar-wrap">
+      @if (isOwner()) {
+        <input
+          #avatarFileInput
+          type="file"
+          id="profileAvatarInput"
+          accept="image/jpeg,image/png"
+          hidden
+          (change)="onFileInputChange($event)"
         />
+        <button
+          type="button"
+          class="phead-avatar phead-avatar-btn"
+          id="profileHeaderAvatar"
+          [class.phead-avatar-live]="isLive()"
+          [disabled]="avatarUploading()"
+          [attr.aria-label]="avatarAriaLabel()"
+          (click)="onAvatarTap()"
+        >
+          @if (img) {
+            <img [src]="img" alt="" referrerpolicy="no-referrer" (error)="onImageError(img)" />
+          } @else {
+            <span class="phead-initials" aria-hidden="true">{{ initials() }}</span>
+          }
+          @if (avatarUploading()) {
+            <span class="phead-avatar-busy" aria-hidden="true">
+              <mat-progress-spinner mode="indeterminate" diameter="22" strokeWidth="2" />
+            </span>
+          } @else {
+            <span class="phead-camera-badge" aria-hidden="true">
+              <mat-icon>photo_camera</mat-icon>
+            </span>
+          }
+          @if (isLive()) {
+            <span class="phead-live-dot" aria-label="In a live room"></span>
+          }
+        </button>
       } @else {
-        <span class="phead-initials" aria-hidden="true">{{ initials() }}</span>
-      }
-      @if (isLive()) {
-        <span class="phead-live-dot" aria-label="In a live room"></span>
+        <div
+          class="phead-avatar"
+          id="profileHeaderAvatar"
+          [class.phead-avatar-live]="isLive()"
+          role="img"
+          [attr.aria-label]="avatarAriaLabel()"
+        >
+          @if (img) {
+            <img [src]="img" alt="" referrerpolicy="no-referrer" (error)="onImageError(img)" />
+          } @else {
+            <span class="phead-initials" aria-hidden="true">{{ initials() }}</span>
+          }
+          @if (isLive()) {
+            <span class="phead-live-dot" aria-label="In a live room"></span>
+          }
+        </div>
       }
     </div>
 
     <div class="phead-identity">
-      @if (isCompact) {
-        <p class="phead-name" id="livePreviewName" dir="auto">{{ name() }}</p>
-      } @else {
+      <div class="phead-name-row">
         <h1 class="phead-name" id="profileName" dir="auto">{{ name() }}</h1>
-      }
+
+        @if (isOwner()) {
+          <a
+            matButton="outlined"
+            routerLink="/profile/account"
+            class="phead-settings-btn"
+            id="profileSettingsLink"
+          >
+            <mat-icon aria-hidden="true">settings</mat-icon>
+            <span>Settings</span>
+          </a>
+        }
+      </div>
 
       <p class="phead-meta">
         @if (username(); as handle) {
-          <span
-            class="phead-handle"
-            [attr.id]="isCompact ? 'livePreviewHandle' : 'profileHandle'"
-            dir="ltr"
-            >&#64;{{ handle }}</span
-          >
-        }
-        @if (location(); as country) {
-          @if (username()) {
-            <span class="phead-sep" aria-hidden="true">·</span>
-          }
-          <span class="phead-meta-item">{{ country }}</span>
+          <span class="phead-handle" id="profileHandle" dir="ltr">&#64;{{ handle }}</span>
         }
         @if (joined(); as joinedMonth) {
-          @if (username() || location()) {
+          @if (username()) {
             <span class="phead-sep" aria-hidden="true">·</span>
           }
           <span class="phead-meta-item">Joined {{ joinedMonth }}</span>
@@ -62,26 +92,17 @@
       </p>
 
       @if (nativeLang || learnLang) {
-        <div class="phead-pair" aria-label="Languages">
-          <span class="phead-SadaFM-bars" aria-hidden="true">
-            <span></span><span></span><span></span>
-          </span>
+        <div class="phead-pair" aria-label="Focal language pair">
           @if (nativeLang) {
-            <span
-              class="phead-pair-lang"
-              [attr.id]="isCompact ? 'liveSpeakChip' : 'profileSpeakChip'"
-              >{{ nativeLang }}</span
-            >
+            <span class="phead-pair-lang" id="profileSpeakChip">{{ nativeLang }}</span>
           }
           @if (nativeLang && learnLang) {
             <mat-icon class="phead-pair-arrow" aria-hidden="true">arrow_forward</mat-icon>
           }
           @if (learnLang) {
-            <span
-              class="phead-pair-lang phead-pair-learning"
-              [attr.id]="isCompact ? 'liveLearnChip' : 'profileLearnChip'"
-              >{{ learnLang }}</span
-            >
+            <span class="phead-pair-lang phead-pair-learning" id="profileLearnChip">{{
+              learnLang
+            }}</span>
           }
           @if (extraLanguageCount(); as extra) {
             <span class="phead-pair-more">+{{ extra }}</span>
@@ -89,53 +110,78 @@
         </div>
       }
     </div>
-
-    @if (!isCompact && isOwner()) {
-      <div class="phead-action">
-        <button
-          matButton="tonal"
-          type="button"
-          id="headerEditProfileBtn"
-          (click)="editProfile.emit()"
-        >
-          <mat-icon aria-hidden="true">edit</mat-icon>
-          Edit profile
-        </button>
-      </div>
-    }
   </div>
+
+  @if (hasPendingAvatar || avatarError() || avatarSavedMessage()) {
+    <div class="phead-avatar-bar">
+      @if (hasPendingAvatar) {
+        <div class="phead-avatar-actions" id="avatarPendingBar">
+          <span class="phead-avatar-hint">
+            {{ avatarUploading() ? 'Uploading photo…' : 'New photo ready' }}
+          </span>
+          <div class="phead-avatar-btns">
+            <button
+              matButton="text"
+              type="button"
+              id="avatarCancelBtn"
+              [disabled]="avatarUploading()"
+              (click)="avatarCancelled.emit()"
+            >
+              Cancel
+            </button>
+            <button
+              matButton="tonal"
+              type="button"
+              id="avatarSaveBtn"
+              [disabled]="avatarUploading()"
+              (click)="avatarSaved.emit()"
+            >
+              @if (avatarUploading()) {
+                <mat-progress-spinner
+                  class="phead-spinner"
+                  mode="indeterminate"
+                  diameter="16"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                />
+                <span>Saving…</span>
+              } @else {
+                <span>Save photo</span>
+              }
+            </button>
+          </div>
+        </div>
+      }
+      @if (avatarError(); as err) {
+        <p class="phead-avatar-error" role="alert" id="avatarUploadError">{{ err }}</p>
+      }
+      @if (!hasPendingAvatar && avatarSavedMessage(); as savedStatus) {
+        <span class="phead-avatar-saved" role="status" aria-live="polite">
+          <mat-icon class="phead-saved-icon" aria-hidden="true">check</mat-icon>
+          <span>{{ savedStatus }}</span>
+        </span>
+      }
+    </div>
+  }
 
   <div class="phead-counts">
-    @if (isCompact) {
-      <span class="phead-count-static">
-        <strong>{{ followers().formattedCount }}</strong> {{ followers().unit }}
-      </span>
-      <span class="phead-count-static">
-        <strong>{{ following().formattedCount }}</strong> {{ following().unit }}
-      </span>
-    } @else {
-      <button
-        type="button"
-        class="phead-count-btn"
-        id="followersCountBtn"
-        [attr.aria-label]="followers().fullText"
-        (click)="openConnections.emit('followers')"
-      >
-        <strong>{{ followers().formattedCount }}</strong><span>{{ ' ' + followers().unit }}</span>
-      </button>
-      <button
-        type="button"
-        class="phead-count-btn"
-        id="followingCountBtn"
-        [attr.aria-label]="following().fullText"
-        (click)="openConnections.emit('following')"
-      >
-        <strong>{{ following().formattedCount }}</strong><span>{{ ' ' + following().unit }}</span>
-      </button>
-    }
+    <button
+      type="button"
+      class="phead-count-btn"
+      id="followersCountBtn"
+      [attr.aria-label]="followers().fullText"
+      (click)="openConnections.emit('followers')"
+    >
+      <strong>{{ followers().formattedCount }}</strong><span>{{ ' ' + followers().unit }}</span>
+    </button>
+    <button
+      type="button"
+      class="phead-count-btn"
+      id="followingCountBtn"
+      [attr.aria-label]="following().fullText"
+      (click)="openConnections.emit('following')"
+    >
+      <strong>{{ following().formattedCount }}</strong><span>{{ ' ' + following().unit }}</span>
+    </button>
   </div>
-
-  @if (isCompact && previewBio(); as bioText) {
-    <p class="phead-preview-bio" id="livePreviewBio" dir="auto">{{ bioText }}</p>
-  }
 </section>

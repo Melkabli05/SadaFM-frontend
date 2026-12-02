@@ -1,76 +1,393 @@
-import { Component, computed, effect, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
-import { MatTabsModule } from '@angular/material/tabs';
-import {
-  ActivatedRoute,
-  Router,
-  RouterLink,
-  RouterLinkActive,
-  RouterOutlet,
-} from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import type { ProfileSaveResult } from '../../../../core/auth/auth.models';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { parseProfileTab } from '../../constants/profile.constants';
+import type { HasUnsavedProfileChanges } from '../../guards/unsaved-profile.guard';
 import type {
+  ProfileConnectionList,
   ProfileEditSaveEvent,
+  ProfileLanguageDraft,
+  ProfileSectionId,
   ProfileServerFieldErrors,
 } from '../../models/profile.model';
-import { ProfileFacade } from '../../store/profile.facade';
-import { ProfileEditForm } from '../../ui/profile-edit-form/profile-edit-form';
+import { ProfileStore } from '../../store/profile.store';
+import { EditableSection } from '../../ui/editable-section/editable-section';
+import { ProfileAboutForm } from '../../ui/profile-about-form/profile-about-form';
+import { ProfileConnectionsPanel } from '../../ui/profile-connections-panel/profile-connections-panel';
+import { ProfileCountryField } from '../../ui/profile-country-field/profile-country-field';
+import { ProfileHeader } from '../../ui/profile-header/profile-header';
+import { ProfileIdentityForm } from '../../ui/profile-identity-form/profile-identity-form';
+import { ProfileLanguagesSection } from '../../ui/profile-languages-section/profile-languages-section';
+import { ProfileOnboardingForm } from '../../ui/profile-onboarding-form/profile-onboarding-form';
 import {
+  countryFlagCodeFor,
+  displayCountryName,
   mapProfileSaveErrors,
-  type ProfileLanguageRow,
 } from '../../utils/profile-format.utils';
+
+function fragmentToSectionId(fragment: string | null): ProfileSectionId | null {
+  switch (fragment) {
+    case 'identity':
+      return 'identity';
+    case 'languages':
+      return 'languages';
+    case 'location':
+      return 'location';
+    case 'bio':
+    case 'about':
+      return 'about';
+    default:
+      return null;
+  }
+}
 
 @Component({
   selector: 'app-profile-page',
   imports: [
-    RouterLink,
-    RouterLinkActive,
-    RouterOutlet,
     MatButtonModule,
     MatCardModule,
     MatIconModule,
-    MatTabsModule,
     SkeletonLoader,
-    ProfileEditForm,
+    EditableSection,
+    ProfileAboutForm,
+    ProfileConnectionsPanel,
+    ProfileCountryField,
+    ProfileHeader,
+    ProfileIdentityForm,
+    ProfileLanguagesSection,
+    ProfileOnboardingForm,
   ],
   templateUrl: './profile-page.html',
   styleUrl: './profile-page.scss',
+  host: {
+    '(window:beforeunload)': 'onBeforeUnload($event)',
+  },
 })
-export class ProfilePage {
-  readonly facade = inject(ProfileFacade);
+export class ProfilePage implements HasUnsavedProfileChanges {
+  readonly store = inject(ProfileStore);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly onboardingForm = viewChild(ProfileEditForm);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private readonly onboardingForm = viewChild(ProfileOnboardingForm);
+  private readonly identityForm = viewChild(ProfileIdentityForm);
+  private readonly languagesSection = viewChild(ProfileLanguagesSection);
+  private readonly countryField = viewChild(ProfileCountryField);
+  private readonly aboutForm = viewChild(ProfileAboutForm);
 
   readonly onboardingErrors = signal<ProfileServerFieldErrors>({});
+
+  // Avatar editing state
+  private readonly pendingAvatarBlob = signal<Blob | null>(null);
+  readonly pendingAvatarPreviewUrl = signal<string | null>(null);
+  readonly avatarUploading = signal(false);
+  readonly avatarError = signal<string | null>(null);
+  readonly avatarSavedMessage = signal<string | null>(null);
+
+  // Section open & saved banners
+  readonly editingSections = signal<ReadonlySet<ProfileSectionId>>(new Set());
+  readonly savedMessages = signal<Partial<Record<ProfileSectionId, string | null>>>({});
+
+  // Identity section state
+  readonly identityDirty = signal(false);
+  readonly identityCanSave = signal(false);
+  readonly identitySaving = signal(false);
+  readonly identityError = signal<string | null>(null);
+  readonly identityServerUsernameError = signal<string | null>(null);
+
+  // Languages section state
+  readonly languagesDraft = signal<readonly ProfileLanguageDraft[]>([]);
+  readonly languagesDirty = signal(false);
+  readonly languagesCanSave = signal(false);
+  readonly languagesError = signal<string | null>(null);
+
+  // Location section state
+  readonly locationDraft = signal<string>('');
+  readonly locationSaving = signal(false);
+  readonly locationError = signal<string | null>(null);
+  readonly savedCountryCode = computed(() => this.store.me()?.countryCode?.toUpperCase() ?? '');
+  readonly savedCountryName = computed(() => displayCountryName(this.savedCountryCode()));
+  readonly savedCountryFlag = computed(() => countryFlagCodeFor(this.savedCountryCode()));
+  readonly locationDirty = computed(
+    () =>
+      this.editingSections().has('location') &&
+      this.locationDraft().toUpperCase() !== this.savedCountryCode(),
+  );
+
+  // About section state
+  readonly aboutDirty = signal(false);
+  readonly aboutCanSave = signal(false);
+  readonly aboutSaving = signal(false);
+  readonly aboutError = signal<string | null>(null);
+  readonly trimmedBio = computed(() => this.store.me()?.bio?.trim() ?? '');
 
   private readonly queryParams = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
   });
+  private readonly fragment = toSignal(this.route.fragment, {
+    initialValue: this.route.snapshot.fragment,
+  });
 
   readonly legacyTabTarget = computed(() => parseProfileTab(this.queryParams().get('tab')));
 
+  private readonly savedTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.revokeAvatarPreview();
+      for (const timer of this.savedTimers.values()) {
+        clearTimeout(timer);
+      }
+      this.savedTimers.clear();
+    });
+
     effect(() => {
       const legacyTab = this.legacyTabTarget();
       if (!legacyTab) return;
-      const commands = legacyTab === 'overview' ? ['/profile'] : ['/profile', legacyTab];
-      void this.router.navigate(commands, {
+      if (legacyTab === 'account') {
+        void this.router.navigate(['/profile', 'account'], {
+          queryParams: { tab: null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        });
+        return;
+      }
+      void this.router.navigate(['/profile'], {
         queryParams: { tab: null },
         queryParamsHandling: 'merge',
         replaceUrl: true,
+        ...(legacyTab === 'edit' && !this.fragment() ? { fragment: 'identity' } : {}),
+      });
+    });
+
+    effect(() => {
+      const target = fragmentToSectionId(this.fragment());
+      if (!target || this.store.profileStatus() !== 'ready') return;
+      this.openSection(target);
+      queueMicrotask(() => {
+        if (this.destroyRef.destroyed) return;
+        document
+          .getElementById(`${target}Section`)
+          ?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
       });
     });
   }
 
+  hasUnsavedChanges(): boolean {
+    if (this.pendingAvatarBlob() !== null) return true;
+    return (
+      (this.isSectionEditing('identity') && this.identityDirty()) ||
+      (this.isSectionEditing('languages') && this.languagesDirty()) ||
+      this.locationDirty() ||
+      (this.isSectionEditing('about') && this.aboutDirty())
+    );
+  }
+
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (!this.hasUnsavedChanges()) return;
+    event.preventDefault();
+  }
+
+  isSectionEditing(id: ProfileSectionId): boolean {
+    return this.editingSections().has(id);
+  }
+
+  openSection(id: ProfileSectionId): void {
+    if (id === 'location') {
+      this.locationDraft.set(this.savedCountryCode());
+      this.locationError.set(null);
+    } else if (id === 'identity') {
+      this.identityError.set(null);
+      this.identityServerUsernameError.set(null);
+      this.store.checkUsernameAvailability(this.store.me()?.username ?? '');
+    } else if (id === 'languages') {
+      this.languagesError.set(null);
+    } else if (id === 'about') {
+      this.aboutError.set(null);
+    }
+    this.clearSectionSavedMessage(id);
+    this.editingSections.update((prev) => new Set(prev).add(id));
+  }
+
+  onSectionEditingChange(id: ProfileSectionId, next: boolean): void {
+    if (next) {
+      this.openSection(id);
+    } else {
+      this.closeSection(id);
+    }
+  }
+
+  // Identity handlers
+  onIdentityCancel(): void {
+    this.identityForm()?.reset();
+    this.identityDirty.set(false);
+    this.identityCanSave.set(false);
+    this.identityError.set(null);
+    this.identityServerUsernameError.set(null);
+    this.closeSection('identity');
+  }
+
+  onIdentitySave(): void {
+    const form = this.identityForm();
+    if (!form || this.identitySaving() || !this.identityCanSave()) return;
+    const patch = form.buildPatch();
+    this.identitySaving.set(true);
+    this.identityError.set(null);
+    this.identityServerUsernameError.set(null);
+    this.store.patchSection(patch).subscribe((res) => {
+      this.identitySaving.set(false);
+      if (res.ok) {
+        this.identityDirty.set(false);
+        this.identityCanSave.set(false);
+        this.closeSection('identity');
+        this.flashSavedMessage('identity');
+        return;
+      }
+      const mapped = mapProfileSaveErrors(res);
+      if (mapped?.username) {
+        this.identityServerUsernameError.set(mapped.username);
+      }
+      this.identityError.set(res.error ?? "Couldn't save identity.");
+    });
+  }
+
+  // Languages handlers
+  onLanguagesCancel(): void {
+    this.languagesSection()?.reset();
+    this.languagesDirty.set(false);
+    this.languagesCanSave.set(false);
+    this.languagesError.set(null);
+    this.closeSection('languages');
+  }
+
+  onLanguagesSave(): void {
+    if (this.store.languageBusy() || !this.languagesCanSave()) return;
+    this.languagesError.set(null);
+    this.store.syncLanguages(this.languagesDraft()).subscribe((res) => {
+      if (res.ok) {
+        this.languagesDirty.set(false);
+        this.languagesCanSave.set(false);
+        this.closeSection('languages');
+        this.flashSavedMessage('languages');
+        return;
+      }
+      this.languagesError.set(res.error ?? "Couldn't update languages.");
+    });
+  }
+
+  // Location handlers
+  onLocationCancel(): void {
+    this.locationDraft.set(this.savedCountryCode());
+    this.countryField()?.syncQuery();
+    this.locationError.set(null);
+    this.closeSection('location');
+  }
+
+  onLocationSave(): void {
+    if (this.locationSaving() || !this.locationDirty()) return;
+    const nextCode = this.locationDraft().trim().toUpperCase();
+    this.locationSaving.set(true);
+    this.locationError.set(null);
+    this.store.patchSection({ countryCode: nextCode }).subscribe((res) => {
+      this.locationSaving.set(false);
+      if (res.ok) {
+        this.closeSection('location');
+        this.flashSavedMessage('location');
+        return;
+      }
+      this.locationError.set(res.error ?? "Couldn't save location.");
+    });
+  }
+
+  // About handlers
+  onAboutCancel(): void {
+    this.aboutForm()?.reset();
+    this.aboutDirty.set(false);
+    this.aboutCanSave.set(false);
+    this.aboutError.set(null);
+    this.closeSection('about');
+  }
+
+  onAboutSave(): void {
+    const form = this.aboutForm();
+    if (!form || this.aboutSaving() || !this.aboutCanSave()) return;
+    const bio = form.sanitizedBio();
+    this.aboutSaving.set(true);
+    this.aboutError.set(null);
+    this.store.patchSection({ bio }).subscribe((res) => {
+      this.aboutSaving.set(false);
+      if (res.ok) {
+        this.aboutDirty.set(false);
+        this.aboutCanSave.set(false);
+        this.closeSection('about');
+        this.flashSavedMessage('about');
+        return;
+      }
+      this.aboutError.set(res.error ?? "Couldn't save bio.");
+    });
+  }
+
+  // Avatar crop + preview + upload
+  onAvatarFileSelected(file: File): void {
+    this.avatarError.set(null);
+    this.avatarSavedMessage.set(null);
+    void this.store.openAvatarCropDialog(file, (result) => {
+      this.revokeAvatarPreview();
+      this.pendingAvatarBlob.set(result.blob);
+      this.pendingAvatarPreviewUrl.set(result.previewUrl);
+    });
+  }
+
+  onAvatarValidationError(message: string): void {
+    this.avatarError.set(message);
+  }
+
+  onAvatarSave(): void {
+    const blob = this.pendingAvatarBlob();
+    if (!blob || this.avatarUploading()) return;
+    this.avatarUploading.set(true);
+    this.avatarError.set(null);
+    this.store.uploadAvatar$(blob).subscribe((res) => {
+      this.avatarUploading.set(false);
+      if (res.ok) {
+        this.clearPendingAvatar();
+        this.flashAvatarSaved();
+        return;
+      }
+      this.avatarError.set(res.error ?? "Couldn't upload photo.");
+    });
+  }
+
+  onAvatarCancel(): void {
+    if (this.avatarUploading()) return;
+    this.clearPendingAvatar();
+    this.avatarError.set(null);
+  }
+
+  // Connections
+  openConnections(list: ProfileConnectionList): void {
+    this.store.loadConnections(list);
+  }
+
+  // Onboarding
   onOnboardingSaved(event: ProfileEditSaveEvent): void {
     this.onboardingErrors.set({});
-    this.facade.saveProfile(event, (res) => this.handleOnboardingResult(res));
+    this.store.createProfile(event.input, event.avatarBlob, (res) =>
+      this.handleOnboardingResult(res),
+    );
   }
 
   clearOnboardingError(field: 'username' | 'avatar' | 'languages'): void {
@@ -78,44 +395,13 @@ export class ProfilePage {
   }
 
   onOnboardingCropRequested(file: File): void {
-    void this.facade.openAvatarCropDialog(file, (result) => {
+    void this.store.openAvatarCropDialog(file, (result) => {
       this.onboardingForm()?.applyCroppedAvatar(result.blob, result.previewUrl);
     });
   }
 
-  openOnboardingAddLanguage(): void {
-    const formComp = this.onboardingForm();
-    if (!formComp) return;
-    this.facade.openLanguageEditor(
-      {
-        mode: 'add',
-        existingCodes: formComp.languageRows().map((row) => row.code),
-        primaryNativeCode: formComp.model().nativeLanguage,
-        allowNativeRole: false,
-      },
-      (result) => {
-        formComp.upsertOnboardingLearning(result.code, result.level ?? 'BEGINNER');
-      },
-    );
-  }
-
-  openOnboardingEditLanguage(row: ProfileLanguageRow): void {
-    const formComp = this.onboardingForm();
-    if (!formComp || row.isPrimaryNative) return;
-    this.facade.openLanguageEditor(
-      {
-        mode: 'edit',
-        existingCodes: formComp.languageRows().map((r) => r.code),
-        primaryNativeCode: formComp.model().nativeLanguage,
-        initialCode: row.code,
-        initialRole: 'LEARNING',
-        initialLevel: row.level ?? 'BEGINNER',
-        allowNativeRole: false,
-      },
-      (result) => {
-        formComp.upsertOnboardingLearning(result.code, result.level ?? 'BEGINNER');
-      },
-    );
+  onOnboardingAvatarError(message: string): void {
+    this.onboardingErrors.update((prev) => ({ ...prev, avatar: message }));
   }
 
   private handleOnboardingResult(res: ProfileSaveResult): void {
@@ -125,8 +411,69 @@ export class ProfilePage {
       return;
     }
     const mapped = mapProfileSaveErrors(res);
-    if (mapped) {
-      this.onboardingErrors.set(mapped);
+    this.onboardingErrors.set(
+      mapped ?? {
+        languages: res.error ?? "Couldn't create profile.",
+      },
+    );
+  }
+
+  private closeSection(id: ProfileSectionId): void {
+    this.editingSections.update((prev) => {
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+  }
+
+  private clearSectionSavedMessage(id: ProfileSectionId): void {
+    const existing = this.savedTimers.get(id);
+    if (existing) {
+      clearTimeout(existing);
+      this.savedTimers.delete(id);
+    }
+    this.savedMessages.update((prev) => ({ ...prev, [id]: null }));
+  }
+
+  private flashSavedMessage(id: ProfileSectionId): void {
+    this.clearSectionSavedMessage(id);
+    this.savedMessages.update((prev) => ({ ...prev, [id]: 'Saved' }));
+    const timer = setTimeout(() => {
+      this.savedTimers.delete(id);
+      if (!this.destroyRef.destroyed) {
+        this.savedMessages.update((prev) => ({ ...prev, [id]: null }));
+      }
+    }, 3000);
+    this.savedTimers.set(id, timer);
+  }
+
+  private flashAvatarSaved(): void {
+    const existing = this.savedTimers.get('avatar');
+    if (existing) {
+      clearTimeout(existing);
+      this.savedTimers.delete('avatar');
+    }
+    this.avatarSavedMessage.set('Saved');
+    const timer = setTimeout(() => {
+      this.savedTimers.delete('avatar');
+      if (!this.destroyRef.destroyed) {
+        this.avatarSavedMessage.set(null);
+      }
+    }, 3000);
+    this.savedTimers.set('avatar', timer);
+  }
+
+  private clearPendingAvatar(): void {
+    this.revokeAvatarPreview();
+    this.pendingAvatarBlob.set(null);
+    this.pendingAvatarPreviewUrl.set(null);
+  }
+
+  private revokeAvatarPreview(): void {
+    const url = this.pendingAvatarPreviewUrl();
+    if (url?.startsWith('blob:')) {
+      URL.revokeObjectURL(url);
     }
   }
 }

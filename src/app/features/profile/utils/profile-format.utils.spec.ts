@@ -6,10 +6,12 @@ import {
   formatFollowingLabel,
   formatJoinedMonth,
   formatProficiencyLevel,
+  mapProfileSaveErrors,
   nativeLanguageName,
   normalizeUsername,
   proficiencyBarsCount,
   profileInitials,
+  suggestBrowserNativeLanguage,
 } from './profile-format.utils';
 
 describe('profile-format.utils', () => {
@@ -67,4 +69,31 @@ describe('profile-format.utils', () => {
     expect(profileInitials('Yuki Sato')).toBe('YS');
     expect(profileInitials('محمد علي')).toBe('مع');
   });
+
+  it('suggests browser native language via Intl.DisplayNames and maps server field errors', () => {
+    const suggested = suggestBrowserNativeLanguage('ar-MA', 'en');
+    expect(suggested).toEqual({
+      code: 'ar',
+      displayName: 'Arabic',
+      nativeName: 'العربية',
+    });
+    expect(suggestBrowserNativeLanguage('zz-ZZ', 'en')).toBeNull();
+
+    expect(
+      mapProfileSaveErrors({
+        ok: false,
+        error: 'Username is taken',
+        errorType: 'urn:SadaFM:user:problem:username-taken',
+      }),
+    ).toEqual({ username: 'Username is taken' });
+
+    expect(
+      mapProfileSaveErrors({
+        ok: false,
+        error: 'Too many languages',
+        errorType: 'urn:SadaFM:user:problem:too-many-languages',
+      }),
+    ).toEqual({ languages: 'Too many languages' });
+  });
 });
+

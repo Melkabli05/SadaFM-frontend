@@ -1,0 +1,141 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.pls-root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-m);
+}
+
+.pls-suggestion button,
+.pls-primary-btn,
+.pls-remove-btn,
+.pls-add-btn {
+  min-height: var(--touch-min);
+}
+
+.pls-remove-btn {
+  min-width: var(--touch-min);
+}
+
+.pls-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-m);
+  flex-wrap: wrap;
+  padding-block: var(--sp-m);
+  border-block-start: 1px solid var(--mat-sys-outline);
+  min-height: var(--touch-min);
+}
+
+.pls-row:first-child {
+  border-block-start: 0;
+  padding-block-start: 0;
+}
+
+.pls-main {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-m);
+  min-width: 0;
+  flex: 1 1 11rem;
+}
+
+.pls-flag {
+  width: var(--icon-l);
+  height: var(--icon-m);
+  border-radius: var(--r-xs);
+  flex: 0 0 auto;
+}
+
+.pls-fallback-icon {
+  color: var(--muted);
+  flex: 0 0 auto;
+}
+
+.pls-names {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-xxs);
+  min-width: 0;
+}
+
+.pls-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--sp-xs) var(--sp-s);
+}
+
+.pls-display {
+  color: var(--mat-sys-on-surface);
+  font-size: var(--mat-sys-body-large-size);
+  font-weight: var(--mat-sys-title-small-weight);
+}
+
+.pls-native {
+  color: var(--muted);
+  font-size: var(--mat-sys-body-medium-size);
+  unicode-bidi: isolate;
+}
+
+.pls-role-label,
+.pls-empty,
+.pls-counter,
+.pls-opt-native {
+  color: var(--muted);
+  font-size: var(--mat-sys-body-small-size);
+}
+
+.pls-edit-controls,
+.pls-trail {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-s);
+  flex-wrap: wrap;
+}
+
+.pls-select-field {
+  width: 9rem;
+}
+
+.pls-add-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-s);
+  flex-wrap: wrap;
+  padding-block-start: var(--sp-s);
+  border-block-start: 1px solid var(--mat-sys-outline);
+}
+
+.pls-add-search {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.pls-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-s);
+}
+
+.pls-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.pls-empty {
+  margin: 0;
+  font-size: var(--mat-sys-body-medium-size);
+}

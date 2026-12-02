@@ -1,0 +1,151 @@
+<section class="pof-card" aria-labelledby="onboardingFormTitle">
+  <h3 class="pof-title" id="onboardingFormTitle">Create your profile</h3>
+
+  <form class="pof-form" id="profileOnboardingForm" (submit)="onSubmit($event)">
+    <div class="pof-avatar-row">
+      <input
+        #avatarFileInput
+        type="file"
+        accept="image/jpeg,image/png"
+        hidden
+        (change)="onFileSelected($event)"
+      />
+      <button
+        type="button"
+        class="pof-avatar-btn"
+        [disabled]="saving()"
+        aria-label="Choose profile photo"
+        (click)="triggerAvatarPick()"
+      >
+        @if (pendingPreviewUrl(); as img) {
+          <img [src]="img" alt="" />
+        } @else {
+          <span class="pof-initials" aria-hidden="true">{{ previewInitials() }}</span>
+        }
+        <span class="pof-camera-badge" aria-hidden="true">
+          <mat-icon>photo_camera</mat-icon>
+        </span>
+      </button>
+      <div class="pof-avatar-meta">
+        <span class="pof-label">Photo (optional)</span>
+        <span class="pof-hint">Tap to pick a JPEG or PNG, max 5 MB.</span>
+        @if (pendingPreviewUrl()) {
+          <button matButton="text" type="button" [disabled]="saving()" (click)="clearPendingAvatar()">
+            Remove photo
+          </button>
+        }
+        @if (serverErrors().avatar; as avatarErr) {
+          <p class="pof-error" role="alert">{{ avatarErr }}</p>
+        }
+      </div>
+    </div>
+
+    <div class="pof-section">
+      <h4 class="pof-section-title">Identity</h4>
+      <mat-form-field class="full-width">
+        <mat-label>Display name</mat-label>
+        <input
+          matInput
+          id="onboardingDisplayName"
+          type="text"
+          dir="auto"
+          [formField]="onboardingForm.displayName"
+          autocomplete="name"
+        />
+        @for (error of onboardingForm.displayName().errors(); track error.kind) {
+          <mat-error>{{ error.message }}</mat-error>
+        }
+        <mat-hint align="end">{{ displayNameLength() }} / {{ displayNameMax }}</mat-hint>
+      </mat-form-field>
+
+      <mat-form-field class="full-width">
+        <mat-label>Username</mat-label>
+        <span matTextPrefix class="pof-at-prefix" aria-hidden="true">&#64;</span>
+        <input
+          matInput
+          id="onboardingUsername"
+          type="text"
+          dir="ltr"
+          class="pof-ltr"
+          [formField]="onboardingForm.username"
+          [errorStateMatcher]="usernameErrorMatcher"
+          autocomplete="username"
+          (input)="onUsernameInput()"
+        />
+        @for (error of onboardingForm.username().errors(); track error.kind) {
+          <mat-error>{{ error.message }}</mat-error>
+        }
+        <mat-hint>
+          @if (usernameChecking()) {
+            Checking…
+          } @else if (usernameAvailability() === 'available') {
+            Available.
+          } @else {
+            Optional. Leave blank to auto-generate, or 3–30 lowercase letters, numbers, . or _.
+          }
+        </mat-hint>
+      </mat-form-field>
+    </div>
+
+    <div class="pof-section">
+      <h4 class="pof-section-title">Languages</h4>
+      <p class="pof-hint">Pick at least one native language and any languages you're learning.</p>
+      @if (serverErrors().languages; as langErr) {
+        <p class="pof-error" role="alert">{{ langErr }}</p>
+      }
+      <app-profile-languages-section
+        [rows]="[]"
+        [editing]="true"
+        [busy]="saving()"
+        [maxLanguages]="maxLanguages"
+        [allowSetPrimary]="true"
+        [suggestBrowserLanguage]="true"
+        (draftChange)="onLanguagesChange($event)"
+      />
+    </div>
+
+    <div class="pof-section">
+      <h4 class="pof-section-title">Location</h4>
+      <app-profile-country-field
+        [countryCode]="model().countryCode"
+        (countryCodeChange)="onCountryChange($event)"
+      />
+    </div>
+
+    <div class="pof-section">
+      <h4 class="pof-section-title">About</h4>
+      <mat-form-field class="full-width">
+        <mat-label>Short bio</mat-label>
+        <textarea
+          matInput
+          id="onboardingBio"
+          dir="auto"
+          rows="3"
+          [formField]="onboardingForm.bio"
+          placeholder="Say a little about what you like to talk about…"
+        ></textarea>
+        @for (error of onboardingForm.bio().errors(); track error.kind) {
+          <mat-error>{{ error.message }}</mat-error>
+        }
+        <mat-hint align="end">{{ bioLength() }} / {{ bioMax }}</mat-hint>
+      </mat-form-field>
+    </div>
+
+    <div class="pof-submit-row">
+      <button matButton="filled" type="submit" id="createProfileBtn" [disabled]="!canSubmit()">
+        @if (saving()) {
+          <mat-progress-spinner
+            class="pof-spinner"
+            mode="indeterminate"
+            diameter="16"
+            strokeWidth="2"
+            aria-hidden="true"
+          />
+          <span>Creating…</span>
+        } @else {
+          <span>Create profile</span>
+        }
+      </button>
+    </div>
+  </form>
+</section>

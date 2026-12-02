@@ -5,7 +5,7 @@ export type ProfileTab = 'overview' | 'edit' | 'account';
 export const PROFILE_TAB_ORDER: readonly ProfileTab[] = ['overview', 'edit', 'account'];
 export const PROFILE_CONNECTIONS_PAGE_SIZE = 30;
 
-// Backend-verified limits (SadaFM-user-service: UserConstants.java, UserProperties.java, AvatarImages.java)
+// Backend-verified limits (docs/api.md:7,63,65,75-90 — SadaFM-user-service)
 export const PROFILE_DISPLAY_NAME_MAX = 50;
 export const PROFILE_BIO_MAX = 300;
 export const PROFILE_USERNAME_MIN = 3;

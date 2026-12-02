@@ -270,6 +270,31 @@ export function profileInitials(name: string | null | undefined): string {
   return (Array.from(trimmed)[0] ?? 'J').toUpperCase();
 }
 
+export function suggestBrowserNativeLanguage(
+  browserLocale?: string,
+  uiLocale = resolveUiLocale(),
+): { readonly code: string; readonly displayName: string; readonly nativeName: string | null } | null {
+  const raw =
+    browserLocale?.trim() ||
+    (typeof navigator !== 'undefined' ? navigator.language?.trim() : '') ||
+    '';
+  if (!raw) return null;
+
+  const lower = raw.toLowerCase();
+  const base = languageBaseCode(raw);
+  const match =
+    LANGUAGE_CATALOG.find((entry) => entry.code.toLowerCase() === lower) ??
+    LANGUAGE_CATALOG.find((entry) => entry.code.toLowerCase() === base);
+  if (!match) return null;
+
+  const displayName = displayLanguageName(match.code, uiLocale) || match.name;
+  return {
+    code: match.code,
+    displayName,
+    nativeName: nativeLanguageName(match.code, displayName),
+  };
+}
+
 export function mapProfileSaveErrors(res: ProfileSaveResult): ProfileServerFieldErrors | null {
   if (
     res.errorType === PROFILE_PROBLEM_TYPES.usernameTaken ||
@@ -280,5 +305,13 @@ export function mapProfileSaveErrors(res: ProfileSaveResult): ProfileServerField
   if (res.errorType === PROFILE_PROBLEM_TYPES.avatarInvalid) {
     return { avatar: res.error ?? "Couldn't upload photo." };
   }
+  if (
+    res.errorType === PROFILE_PROBLEM_TYPES.languageConflict ||
+    res.errorType === PROFILE_PROBLEM_TYPES.tooManyLanguages ||
+    res.errorType === PROFILE_PROBLEM_TYPES.primaryLanguageRequired
+  ) {
+    return { languages: res.error ?? "Couldn't update languages." };
+  }
   return null;
 }
+

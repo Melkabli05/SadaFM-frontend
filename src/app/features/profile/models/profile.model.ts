@@ -29,6 +29,19 @@ export interface ProfileLanguageEditorResult {
 
 export interface ProfileServerFieldErrors {
   readonly username?: string | null;
+  readonly displayName?: string | null;
+  readonly bio?: string | null;
+  readonly countryCode?: string | null;
   readonly avatar?: string | null;
   readonly languages?: string | null;
 }
+
+export type ProfileSectionId = 'identity' | 'languages' | 'location' | 'about';
+
+export interface ProfileLanguageDraft {
+  readonly code: string;
+  readonly role: LanguageType;
+  readonly isPrimaryNative: boolean;
+  readonly level: ProficiencyLevel | null;
+}
+

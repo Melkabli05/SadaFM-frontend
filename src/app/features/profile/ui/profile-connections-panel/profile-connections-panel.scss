@@ -1,11 +1,5 @@
 :host {
   display: block;
-}
-
-.overview-page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-l);
   min-width: 0;
 }
 
@@ -33,6 +27,13 @@
   max-width: 24rem;
 }
 
+.connections-close-btn,
+.connection-unblock-btn,
+.connections-more-btn,
+.connections-blocked-trigger {
+  min-height: var(--touch-min);
+}
+
 .connections-list {
   list-style: none;
   margin: 0;
@@ -47,13 +48,13 @@
   justify-content: space-between;
   gap: var(--sp-m);
   padding-block: var(--sp-m);
-  border-top: 1px solid var(--mat-sys-outline);
+  border-block-start: 1px solid var(--mat-sys-outline);
   min-height: var(--touch-min);
 }
 
 .connection-row:first-child {
-  border-top: 0;
-  padding-top: 0;
+  border-block-start: 0;
+  padding-block-start: 0;
 }
 
 .connection-identity {
@@ -94,12 +95,8 @@
   margin: 0;
 }
 
-.connections-more {
-  display: flex;
-  justify-content: flex-start;
-}
-
-.overview-quiet-links {
+.connections-more,
+.connections-quiet-links {
   display: flex;
   justify-content: flex-start;
 }

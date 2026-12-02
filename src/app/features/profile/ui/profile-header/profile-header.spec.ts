@@ -1,7 +1,8 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
-import { SocialStatsResponse, UserProfileResponse } from '../../../../core/auth/auth.models';
+import type { SocialStatsResponse, UserProfileResponse } from '../../../../core/auth/auth.models';
 import { ProfileHeader } from './profile-header';
 
 describe('ProfileHeader', () => {
@@ -28,17 +29,15 @@ describe('ProfileHeader', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ProfileHeader],
-      providers: [provideZonelessChangeDetection()],
+      providers: [provideZonelessChangeDetection(), provideRouter([])],
     }).compileComponents();
   });
 
-  it('renders identity, focal language pair, pluralized counts, and emits actions', () => {
+  it('renders identity, focal language pair, pluralized counts, Settings link, and tappable avatar', () => {
     const fixture = TestBed.createComponent(ProfileHeader);
     fixture.componentRef.setInput('profile', sampleProfile);
     fixture.componentRef.setInput('stats', sampleStats);
-    const editSpy = vi.fn();
     const connSpy = vi.fn();
-    fixture.componentInstance.editProfile.subscribe(editSpy);
     fixture.componentInstance.openConnections.subscribe(connSpy);
     fixture.detectChanges();
 
@@ -48,24 +47,47 @@ describe('ProfileHeader', () => {
     expect(host.querySelector('.phead-pair')?.textContent).toContain('Arabic');
     expect(host.querySelector('.phead-pair')?.textContent).toContain('English');
     expect(host.querySelector('#followersCountBtn')?.textContent).toContain('1 follower');
-    expect(host.querySelector('.phead-avatar-live')).toBeNull();
+    expect(host.querySelector('#profileSettingsLink')?.getAttribute('href')).toBe('/profile/account');
+    expect(host.querySelector('#headerEditProfileBtn')).toBeNull();
+    expect(host.querySelector('#profileHeaderAvatar')?.tagName).toBe('BUTTON');
+    expect(host.querySelector('.phead-camera-badge')).toBeTruthy();
 
     (host.querySelector('#followersCountBtn') as HTMLButtonElement).click();
     expect(connSpy).toHaveBeenCalledWith('followers');
-
-    (host.querySelector('#headerEditProfileBtn') as HTMLButtonElement).click();
-    expect(editSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('renders live ring indicator only when isLive is true', () => {
+  it('shows pending avatar Save/Cancel bar and emits avatarSaved/avatarCancelled', () => {
     const fixture = TestBed.createComponent(ProfileHeader);
     fixture.componentRef.setInput('profile', sampleProfile);
+    fixture.componentRef.setInput('pendingAvatarPreviewUrl', 'blob:preview-1');
+    const saveSpy = vi.fn();
+    const cancelSpy = vi.fn();
+    fixture.componentInstance.avatarSaved.subscribe(saveSpy);
+    fixture.componentInstance.avatarCancelled.subscribe(cancelSpy);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('#avatarPendingBar')).toBeTruthy();
+    (host.querySelector('#avatarSaveBtn') as HTMLButtonElement).click();
+    expect(saveSpy).toHaveBeenCalledTimes(1);
+
+    (host.querySelector('#avatarCancelBtn') as HTMLButtonElement).click();
+    expect(cancelSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders live ring indicator only when isLive is true and omits camera badge for non-owners', () => {
+    const fixture = TestBed.createComponent(ProfileHeader);
+    fixture.componentRef.setInput('profile', sampleProfile);
+    fixture.componentRef.setInput('isOwner', false);
     fixture.componentRef.setInput('isLive', true);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('.phead-avatar-live')).toBeTruthy();
     expect(host.querySelector('.phead-live-dot')?.getAttribute('aria-label')).toContain('live room');
+    expect(host.querySelector('#profileSettingsLink')).toBeNull();
+    expect(host.querySelector('.phead-camera-badge')).toBeNull();
+    expect(host.querySelector('#profileHeaderAvatar')?.tagName).toBe('DIV');
   });
 
   it('does not fabricate Speaks English when profile is null', () => {

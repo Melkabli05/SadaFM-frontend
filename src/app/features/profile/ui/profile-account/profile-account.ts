@@ -5,7 +5,6 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import type { UserProfileResponse } from '../../../../core/auth/auth.models';
 import type { ThemePreference } from '../../../../core/models/theme.model';
 
 @Component({
@@ -22,7 +21,6 @@ import type { ThemePreference } from '../../../../core/models/theme.model';
   styleUrl: './profile-account.scss',
 })
 export class ProfileAccount {
-  readonly profile = input<UserProfileResponse | null>(null);
   readonly authEmail = input<string | null>(null);
   readonly themePreference = input<ThemePreference>('system');
   readonly canInstall = input(false);
