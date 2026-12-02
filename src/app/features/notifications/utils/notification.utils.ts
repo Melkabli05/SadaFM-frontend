@@ -72,15 +72,42 @@ export function notificationTypeIcon(type: NotificationType): string {
   }
 }
 
+export function isNotificationClickable(
+  item: NotificationDto,
+  roomStatus: NotificationRoomStatus = 'unknown',
+): boolean {
+  return !(item.type === 'HOST_WENT_LIVE' && roomStatus === 'ended');
+}
+
+export function formatNotificationTitle(item: NotificationDto): string {
+  const raw = item.title?.trim();
+  if (raw && raw.toLowerCase() !== 'notification') {
+    return raw;
+  }
+  const actor = item.actorName?.trim() || 'Someone';
+  switch (item.type) {
+    case 'HOST_WENT_LIVE':
+      return `${actor} started a live room`;
+    case 'ROOM_DIRECT_INVITE':
+      return `${actor} invited you to join a room`;
+    case 'COMMENT_MENTION':
+      return `${actor} mentioned you in a room`;
+    case 'COMMENT_REPLY':
+      return `${actor} replied to your comment`;
+    case 'NEW_FOLLOWER':
+      return `${actor} started following you`;
+  }
+}
+
 export function notificationActionLabel(
   type: NotificationType,
   roomStatus: NotificationRoomStatus = 'unknown',
 ): string {
   if (type === 'NEW_FOLLOWER') {
-    return 'Find in People';
+    return 'View profile';
   }
   if (roomStatus === 'ended') {
-    return 'Browse rooms';
+    return type === 'HOST_WENT_LIVE' ? 'Room ended' : 'Browse rooms';
   }
   switch (type) {
     case 'HOST_WENT_LIVE':
@@ -88,7 +115,7 @@ export function notificationActionLabel(
     case 'ROOM_DIRECT_INVITE':
       return 'Accept invite';
     case 'COMMENT_MENTION':
-      return 'Jump to mention';
+      return 'View mention';
     case 'COMMENT_REPLY':
       return 'View reply';
   }

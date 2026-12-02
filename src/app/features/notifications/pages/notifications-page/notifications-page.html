@@ -1,13 +1,8 @@
 <div class="view view-notifications">
   <mat-card class="notifications-panel-card" appearance="outlined" aria-labelledby="notifications-h">
     <header class="notifications-panel-head">
-      <div class="notifications-title-block">
+      <div class="notifications-title-row">
         <h1 id="notifications-h">Notifications</h1>
-        <p class="sub notifications-sub">{{ subtitleText() }}</p>
-      </div>
-      <div class="sr-only" aria-live="polite" aria-atomic="true">{{ liveAnnouncement() }}</div>
-
-      <div class="notifications-head-actions">
         <button
           matIconButton
           type="button"
@@ -19,7 +14,10 @@
         >
           <mat-icon [class.is-spinning]="store.refreshing()" aria-hidden="true">refresh</mat-icon>
         </button>
+      </div>
 
+      <div class="notifications-sub-row">
+        <p class="sub notifications-sub">{{ subtitleText() }}</p>
         @if (canMarkAllRead()) {
           <button
             matButton="tonal"
@@ -32,6 +30,8 @@
           </button>
         }
       </div>
+
+      <div class="sr-only" aria-live="polite" aria-atomic="true">{{ liveAnnouncement() }}</div>
     </header>
 
     <div class="notifications-filter-bar" role="tablist" aria-label="Filter notifications">
@@ -156,7 +156,7 @@
           <p>{{ emptyMessage() }}</p>
           @if (store.filter() !== 'all') {
             <button matButton="outlined" type="button" (click)="setFilter('all')">
-              Show all alerts
+              Show all notifications
             </button>
           }
         </div>

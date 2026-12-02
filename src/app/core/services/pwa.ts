@@ -12,9 +12,15 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { SwUpdate } from '@angular/service-worker';
+import {
+  MatSnackBar,
+  type MatSnackBarRef,
+  type TextOnlySnackBar,
+} from '@angular/material/snack-bar';
+import { SwUpdate, type VersionReadyEvent } from '@angular/service-worker';
 import { filter } from 'rxjs';
+import { PWA_PROMPTED_VERSION_KEY } from '../../shared/constants/storage-keys.constants';
+import { BrowserStorage } from './browser-storage';
 
 interface InstallPromptOutcome {
   readonly outcome: 'accepted' | 'dismissed';
@@ -77,6 +83,7 @@ export class PwaService {
   private readonly injector = inject(Injector);
   private readonly snackBar = inject(MatSnackBar);
   private readonly swUpdate = inject(SwUpdate, { optional: true });
+  private readonly storage = inject(BrowserStorage, { optional: true });
 
   private readonly deferredPrompt = signal<BeforeInstallPromptEvent | null>(null);
   private readonly isOnlineState = signal(true);
@@ -85,6 +92,9 @@ export class PwaService {
   private readonly deferUpdatePromptState = signal(false);
   private waitingWorker: ServiceWorker | null = null;
   private pendingUpdatePrompt = false;
+  private pendingUpdateVersionHash: string | null = null;
+  private readonly notifiedVersionHashes = new Set<string>();
+  private updateSnackBarRef: MatSnackBarRef<TextOnlySnackBar> | null = null;
   private initialized = false;
   private reloadingForUpdate = false;
   private pendingHydrationPrompt: BeforeInstallPromptEvent | null = null;
@@ -275,10 +285,16 @@ export class PwaService {
 
   applyUpdate(): void {
     const win = this.document.defaultView;
+    if (this.pendingUpdateVersionHash) {
+      this.markVersionPrompted(this.pendingUpdateVersionHash);
+    }
     if (this.swUpdate?.isEnabled) {
-      void this.swUpdate.activateUpdate().then(() => {
-        win?.location.reload();
-      });
+      void this.swUpdate
+        .activateUpdate()
+        .catch(() => undefined)
+        .then(() => {
+          win?.location.reload();
+        });
       return;
     }
     if (!this.waitingWorker) return;
@@ -327,8 +343,14 @@ export class PwaService {
 
     if (this.swUpdate?.isEnabled) {
       const sub = this.swUpdate.versionUpdates
-        .pipe(filter((event) => event.type === 'VERSION_READY'))
-        .subscribe(() => this.notifyUpdate());
+        .pipe(
+          filter(
+            (event): event is VersionReadyEvent =>
+              event.type === 'VERSION_READY' &&
+              event.currentVersion.hash !== event.latestVersion.hash,
+          ),
+        )
+        .subscribe((event) => this.notifyUpdate(undefined, event.latestVersion.hash));
       this.destroyRef.onDestroy(() => sub.unsubscribe());
       return;
     }
@@ -362,8 +384,27 @@ export class PwaService {
       .catch(() => undefined);
   }
 
-  private notifyUpdate(worker?: ServiceWorker): void {
+  private hasPromptedVersion(versionHash: string): boolean {
+    if (this.notifiedVersionHashes.has(versionHash)) {
+      return true;
+    }
+    return this.storage?.getString('local', PWA_PROMPTED_VERSION_KEY) === versionHash;
+  }
+
+  private markVersionPrompted(versionHash: string): void {
+    this.notifiedVersionHashes.add(versionHash);
+    this.storage?.setString('local', PWA_PROMPTED_VERSION_KEY, versionHash);
+  }
+
+  private notifyUpdate(worker?: ServiceWorker, versionHash?: string): void {
+    if (versionHash && this.hasPromptedVersion(versionHash)) {
+      return;
+    }
+    if (!versionHash && worker && this.waitingWorker === worker && this.updateSnackBarRef) {
+      return;
+    }
     this.waitingWorker = worker ?? null;
+    this.pendingUpdateVersionHash = versionHash ?? null;
     this.updateAvailableState.set(true);
     if (this.deferUpdatePromptState()) {
       this.pendingUpdatePrompt = true;
@@ -374,12 +415,31 @@ export class PwaService {
   }
 
   private showUpdateSnackbar(): void {
+    if (this.updateSnackBarRef) {
+      return;
+    }
+    const versionHash = this.pendingUpdateVersionHash;
+    if (versionHash) {
+      if (this.hasPromptedVersion(versionHash)) {
+        return;
+      }
+      this.markVersionPrompted(versionHash);
+    }
     const ref = this.snackBar.open('SadaFM has an update.', 'Reload', {
       duration: 0,
       horizontalPosition: 'center',
       verticalPosition: 'bottom',
     });
-    const sub = ref.onAction().subscribe(() => this.applyUpdate());
-    this.destroyRef.onDestroy(() => sub.unsubscribe());
+    this.updateSnackBarRef = ref;
+    const actionSub = ref.onAction().subscribe(() => this.applyUpdate());
+    const dismissSub = ref.afterDismissed?.().subscribe(() => {
+      if (this.updateSnackBarRef === ref) {
+        this.updateSnackBarRef = null;
+      }
+    });
+    this.destroyRef.onDestroy(() => {
+      actionSub.unsubscribe();
+      dismissSub?.unsubscribe();
+    });
   }
 }

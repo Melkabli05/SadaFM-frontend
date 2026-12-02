@@ -19,7 +19,8 @@
           "/index.csr.html",
           "/manifest.webmanifest",
           "/*.css",
-          "/*.js"
+          "/*.js",
+          "!/sw.js"
         ]
       }
     },

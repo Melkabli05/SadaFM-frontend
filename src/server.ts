@@ -164,6 +164,12 @@ app.use(
       if (filePath.endsWith('sw.js') || filePath.endsWith('ngsw-worker.js')) {
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         res.setHeader('Service-Worker-Allowed', '/');
+      } else if (
+        filePath.endsWith('ngsw.json') ||
+        filePath.endsWith('index.html') ||
+        filePath.endsWith('index.csr.html')
+      ) {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
       } else if (filePath.endsWith('manifest.webmanifest')) {
         res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
         res.setHeader('Cache-Control', 'no-cache, must-revalidate');

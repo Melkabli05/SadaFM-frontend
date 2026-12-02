@@ -9,17 +9,21 @@
 
 .notifications-panel-head {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--sp-m);
+  flex-direction: column;
+  gap: var(--sp-xs);
   margin-bottom: var(--sp-m);
 }
 
-.notifications-title-block {
-  min-width: 0;
+.notifications-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-m);
+  width: 100%;
 
   h1 {
-    margin: 0 0 var(--sp-xs);
+    margin: 0;
+    min-width: 0;
     font-size: var(--type-page-title);
     line-height: 1.25;
     font-weight: 420;
@@ -27,18 +31,20 @@
   }
 }
 
+.notifications-sub-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--sp-s);
+  min-height: 40px;
+}
+
 .notifications-sub {
   margin: 0;
   color: var(--muted);
   font-size: 0.9375rem;
   font-variant-numeric: tabular-nums;
-}
-
-.notifications-head-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-xs);
-  flex-shrink: 0;
 }
 
 .notifications-refresh-btn {
@@ -257,11 +263,6 @@
 }
 
 @media (max-width: 36rem) {
-  .notifications-panel-head {
-    flex-wrap: wrap;
-    align-items: center;
-  }
-
   .notifications-push-banner {
     flex-wrap: wrap;
     padding: 12px;

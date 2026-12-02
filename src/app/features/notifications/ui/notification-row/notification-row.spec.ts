@@ -66,9 +66,9 @@ describe('NotificationRow', () => {
     }[] = [
       { type: 'HOST_WENT_LIVE', label: 'Went live', cue: 'Join live room', expectsQuote: false },
       { type: 'ROOM_DIRECT_INVITE', label: 'Room invite', cue: 'Accept invite', expectsQuote: false },
-      { type: 'COMMENT_MENTION', label: 'Mention', cue: 'Jump to mention', expectsQuote: true },
+      { type: 'COMMENT_MENTION', label: 'Mention', cue: 'View mention', expectsQuote: true },
       { type: 'COMMENT_REPLY', label: 'Reply', cue: 'View reply', expectsQuote: true },
-      { type: 'NEW_FOLLOWER', label: 'New follower', cue: 'Find in People', expectsQuote: false },
+      { type: 'NEW_FOLLOWER', label: 'New follower', cue: 'View profile', expectsQuote: false },
     ];
 
     for (const c of cases) {
@@ -92,5 +92,34 @@ describe('NotificationRow', () => {
         c.expectsQuote,
       );
     }
+  });
+
+  it('disables clicking when a went-live notification room has ended while keeping mark-read available', () => {
+    const fixture = TestBed.createComponent(NotificationRow);
+    fixture.componentRef.setInput('item', SAMPLE);
+    fixture.componentRef.setInput('roomStatus', 'ended');
+    const openSpy = vi.fn();
+    const markReadSpy = vi.fn();
+    fixture.componentInstance.open.subscribe(openSpy);
+    fixture.componentInstance.markRead.subscribe(markReadSpy);
+    fixture.detectChanges();
+
+    const row: HTMLElement | null = fixture.nativeElement.querySelector('.notif-row');
+    expect(row?.classList.contains('is-unclickable')).toBe(true);
+
+    const trigger: HTMLButtonElement | null =
+      fixture.nativeElement.querySelector('.notif-row-trigger');
+    expect(trigger?.disabled).toBe(true);
+    trigger?.click();
+    expect(openSpy).not.toHaveBeenCalled();
+
+    expect(fixture.nativeElement.querySelector('.notif-action-cue')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.notif-row-aside-arrow')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('This room has ended');
+
+    const markBtn: HTMLButtonElement | null =
+      fixture.nativeElement.querySelector('.notif-mark-read-btn');
+    markBtn?.click();
+    expect(markReadSpy).toHaveBeenCalledWith('n-1');
   });
 });

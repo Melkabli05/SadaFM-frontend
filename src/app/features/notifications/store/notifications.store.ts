@@ -10,11 +10,14 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import type { UserSummaryResponse } from '../../../core/auth/auth.models';
 import { IdentityStore } from '../../../core/auth/identity';
 import { errorMessage } from '../../../core/http/http-error.interceptor';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
+import { ProfilePreviewService } from '../../../shared/services/profile-preview';
+import { openHostProfileDialog } from '../../../shared/ui/host-profile-dialog/host-profile-dialog';
 import { NotificationStreamService } from '../data-access/notification-stream.service';
 import { NOTIFICATIONS_PAGE_SIZE, NotificationsApi } from '../data-access/notifications-api';
 import { PushNotificationsService } from '../data-access/push-notifications.service';
@@ -24,6 +27,8 @@ import type {
   NotificationRoomStatus,
 } from '../models/notification.model';
 import {
+  formatNotificationTitle,
+  isNotificationClickable,
   isRoomNotification,
   isSocialNotification,
   matchesNotificationFilter,
@@ -76,6 +81,8 @@ export class NotificationsStore {
   private readonly stream = inject(NotificationStreamService);
   private readonly push = inject(PushNotificationsService);
   private readonly toast = inject(ToastNotifier, { optional: true });
+  private readonly dialog = inject(MatDialog, { optional: true });
+  private readonly profilePreviews = inject(ProfilePreviewService, { optional: true });
   private readonly router = inject(Router);
 
   private readonly enabled = computed(
@@ -435,8 +442,32 @@ export class NotificationsStore {
   }
 
   openNotification(item: NotificationDto): void {
+    const roomStatus = this.roomStatusFor(item);
+    if (!isNotificationClickable(item, roomStatus)) {
+      return;
+    }
     this.markRead(item.id);
     if (item.type === 'NEW_FOLLOWER') {
+      const targetUserId = item.actorId?.trim() || item.referenceId?.trim() || '';
+      if (targetUserId && this.dialog && this.profilePreviews) {
+        const dialog = this.dialog;
+        this.profilePreviews.loadPreview({
+          userId: targetUserId,
+          target: { kind: 'member' },
+          currentUserId: this.identity.userId?.() ?? null,
+          destroyRef: this.destroyRef,
+          notFoundMessage: "That profile isn't available anymore.",
+          onReady: (data) => {
+            if (this.destroyRef.destroyed) return;
+            openHostProfileDialog(dialog, data, () => {
+              if (!this.destroyRef.destroyed) {
+                void this.router.navigate(['/profile']);
+              }
+            });
+          },
+        });
+        return;
+      }
       const searchQuery = item.actorName?.trim() ?? '';
       void this.router.navigate(
         ['/people'],
@@ -446,7 +477,7 @@ export class NotificationsStore {
       );
       return;
     }
-    if (item.referenceId && this.roomStatusFor(item) === 'ended') {
+    if (item.referenceId && roomStatus === 'ended') {
       this.toast?.show('That room has ended.');
       void this.router.navigate(['/rooms']);
       return;
@@ -548,7 +579,7 @@ export class NotificationsStore {
     if (inRoom && item.type !== 'ROOM_DIRECT_INVITE' && item.type !== 'COMMENT_MENTION') {
       return;
     }
-    const label = item.title || 'New notification';
+    const label = formatNotificationTitle(item);
     const action = isRoomNotification(item.type) && item.referenceId ? 'Join' : 'View';
     this.toast.showAction(label, action, () => this.openNotification(item));
   }

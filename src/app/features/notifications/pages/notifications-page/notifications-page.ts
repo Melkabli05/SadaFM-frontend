@@ -19,7 +19,10 @@ import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-l
 import type { NotificationFilter } from '../../models/notification.model';
 import { NotificationsStore } from '../../store/notifications.store';
 import { NotificationRow } from '../../ui/notification-row/notification-row';
-import { groupNotificationsByDay } from '../../utils/notification.utils';
+import {
+  formatNotificationTitle,
+  groupNotificationsByDay,
+} from '../../utils/notification.utils';
 
 const RELATIVE_TIME_TICK_MS = 30_000;
 const FRESH_ARRIVAL_HIGHLIGHT_MS = 3_000;
@@ -79,21 +82,21 @@ export class NotificationsPage {
   readonly subtitleText = computed(() => {
     const unread = this.store.unreadCount();
     if (unread > 0) {
-      return unread === 1 ? '1 unread alert' : `${unread} unread alerts`;
+      return unread === 1 ? '1 unread notification' : `${unread} unread notifications`;
     }
     return this.store.items().length > 0
-      ? 'All caught up on rooms and mentions'
-      : 'Live rooms from hosts you follow, invites, and replies.';
+      ? "You're all caught up on rooms and activity"
+      : 'See when hosts you follow go live, invite you, or reply.';
   });
 
   readonly emptyMessage = computed(() => {
     switch (this.store.filter()) {
       case 'unread':
-        return 'No unread alerts right now.';
+        return 'No unread notifications right now.';
       case 'live':
-        return 'No live room alerts or invites yet.';
+        return 'No live rooms or invites yet.';
       case 'social':
-        return 'No replies, mentions, or follower alerts yet.';
+        return 'No replies, mentions, or new followers yet.';
       default:
         return "You're all caught up.";
     }
@@ -126,7 +129,7 @@ export class NotificationsPage {
         if (latest) {
           this.liveAnnouncement.set(
             incoming.length === 1
-              ? `New notification: ${latest.title || 'Notification'}`
+              ? `New notification: ${formatNotificationTitle(latest)}`
               : `${incoming.length} new notifications`,
           );
         }

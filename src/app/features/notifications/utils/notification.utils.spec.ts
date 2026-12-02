@@ -1,6 +1,8 @@
 import {
   formatNotificationTime,
+  formatNotificationTitle,
   groupNotificationsByDay,
+  isNotificationClickable,
   matchesNotificationFilter,
   normalizeSameOriginUrl,
   notificationActionLabel,
@@ -72,11 +74,23 @@ describe('notification utils', () => {
     expect(notificationTypeLabel('HOST_WENT_LIVE')).toBe('Went live');
     expect(notificationTypeIcon('ROOM_DIRECT_INVITE')).toBe('mail');
     expect(notificationActionLabel('HOST_WENT_LIVE', 'live')).toBe('Join live room');
-    expect(notificationActionLabel('HOST_WENT_LIVE', 'ended')).toBe('Browse rooms');
+    expect(notificationActionLabel('HOST_WENT_LIVE', 'ended')).toBe('Room ended');
     expect(notificationActionLabel('ROOM_DIRECT_INVITE', 'live')).toBe('Accept invite');
-    expect(notificationActionLabel('COMMENT_MENTION', 'live')).toBe('Jump to mention');
+    expect(notificationActionLabel('COMMENT_MENTION', 'live')).toBe('View mention');
     expect(notificationActionLabel('COMMENT_REPLY', 'live')).toBe('View reply');
-    expect(notificationActionLabel('NEW_FOLLOWER')).toBe('Find in People');
+    expect(notificationActionLabel('NEW_FOLLOWER')).toBe('View profile');
+
+    expect(isNotificationClickable(live, 'live')).toBe(true);
+    expect(isNotificationClickable(live, 'ended')).toBe(false);
+    expect(isNotificationClickable(social, 'ended')).toBe(true);
+
+    expect(formatNotificationTitle({ ...live, title: null })).toBe('Amina started a live room');
+    expect(
+      formatNotificationTitle({
+        ...makeItem('n3', 'NEW_FOLLOWER', false, '2026-12-02T10:00:00Z'),
+        title: 'Notification',
+      }),
+    ).toBe('Amina started following you');
   });
 
   it('resolves push click targets safely across direct URLs, semantic types, and origin checks', () => {

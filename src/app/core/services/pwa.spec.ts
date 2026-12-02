@@ -1,13 +1,16 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { of } from 'rxjs';
+import { SwUpdate, type VersionReadyEvent } from '@angular/service-worker';
+import { of, Subject } from 'rxjs';
 import { vi } from 'vitest';
+import { PWA_PROMPTED_VERSION_KEY } from '../../shared/constants/storage-keys.constants';
 import { PwaService } from './pwa';
 
 describe('PwaService', () => {
   beforeEach(() => {
     Reflect.deleteProperty(window, '__SadaFMPwa');
+    window.localStorage.removeItem(PWA_PROMPTED_VERSION_KEY);
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
@@ -21,6 +24,7 @@ describe('PwaService', () => {
 
   afterEach(() => {
     Reflect.deleteProperty(window, '__SadaFMPwa');
+    window.localStorage.removeItem(PWA_PROMPTED_VERSION_KEY);
   });
 
   it('tracks online/offline events and deferred install prompts', async () => {
@@ -115,5 +119,55 @@ describe('PwaService', () => {
       'Reload',
       expect.objectContaining({ duration: 0 }),
     );
+  });
+
+  it('shows the update snackbar only once per version hash across refreshes and ignores matching hashes', () => {
+    TestBed.resetTestingModule();
+    const versionUpdates$ = new Subject<VersionReadyEvent>();
+    const openSpy = vi.fn(() => ({
+      onAction: () => of(undefined),
+      afterDismissed: () => of(undefined),
+    }));
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: MatSnackBar, useValue: { open: openSpy } },
+        {
+          provide: SwUpdate,
+          useValue: {
+            isEnabled: true,
+            versionUpdates: versionUpdates$.asObservable(),
+            activateUpdate: vi.fn().mockResolvedValue(true),
+          },
+        },
+      ],
+    });
+
+    const pwa = TestBed.inject(PwaService);
+    Reflect.apply(
+      Reflect.get(pwa, 'notifyUpdate') as (w: ServiceWorker | undefined, h: string) => void,
+      pwa,
+      [undefined, 'hash-v2'],
+    );
+    expect(openSpy).toHaveBeenCalledTimes(1);
+
+    // Repeating the same version hash (e.g., on page refresh) does not reopen the snackbar
+    Reflect.apply(
+      Reflect.get(pwa, 'notifyUpdate') as (w: ServiceWorker | undefined, h: string) => void,
+      pwa,
+      [undefined, 'hash-v2'],
+    );
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem(PWA_PROMPTED_VERSION_KEY)).toBe('hash-v2');
+
+    // A genuinely new version hash notifies again once
+    Reflect.apply(
+      Reflect.get(pwa, 'notifyUpdate') as (w: ServiceWorker | undefined, h: string) => void,
+      pwa,
+      [undefined, 'hash-v3'],
+    );
+    expect(openSpy).toHaveBeenCalledTimes(2);
+    expect(window.localStorage.getItem(PWA_PROMPTED_VERSION_KEY)).toBe('hash-v3');
   });
 });

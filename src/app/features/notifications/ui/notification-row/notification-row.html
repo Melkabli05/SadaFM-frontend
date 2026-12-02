@@ -1,5 +1,6 @@
 @let n = item();
 @let status = roomStatus();
+@let canClick = clickable();
 <div
   class="notif-row"
   role="listitem"
@@ -7,9 +8,16 @@
   [class.unread]="!n.read"
   [class.is-live]="status === 'live'"
   [class.is-ended]="status === 'ended'"
+  [class.is-unclickable]="!canClick"
   [class.is-new]="isNew()"
 >
-  <button type="button" class="notif-row-trigger" (click)="open.emit(n)">
+  <button
+    type="button"
+    class="notif-row-trigger"
+    [disabled]="!canClick"
+    [attr.aria-disabled]="!canClick ? 'true' : null"
+    (click)="onRowClick()"
+  >
     <span class="notif-avatar-wrap" aria-hidden="true">
       @if (n.actorAvatar && !avatarFailed()) {
         <img
@@ -48,7 +56,7 @@
         }
       </span>
 
-      <span class="notif-title">{{ n.title || 'Notification' }}</span>
+      <span class="notif-title">{{ displayTitle() }}</span>
 
       @if (n.body) {
         @if (isCommentType()) {
@@ -58,10 +66,14 @@
         }
       }
 
-      <span class="notif-action-cue" [attr.data-type]="n.type">
-        <span>{{ actionLabel() }}</span>
-        <mat-icon aria-hidden="true">arrow_forward</mat-icon>
-      </span>
+      @if (canClick) {
+        <span class="notif-action-cue" [attr.data-type]="n.type">
+          <span>{{ actionLabel() }}</span>
+          <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+        </span>
+      } @else {
+        <span class="notif-ended-note">This room has ended</span>
+      }
     </span>
   </button>
 
@@ -72,7 +84,7 @@
           matButton="tonal"
           type="button"
           class="notif-quick-action-btn"
-          (click)="open.emit(n)"
+          (click)="onRowClick()"
         >
           <mat-icon aria-hidden="true">podcasts</mat-icon>
           <span>Join</span>
@@ -91,7 +103,7 @@
         </button>
       }
     </div>
-  } @else {
+  } @else if (canClick) {
     <div class="notif-row-aside notif-row-aside-arrow" aria-hidden="true">
       <mat-icon class="icon-18">chevron_right</mat-icon>
     </div>

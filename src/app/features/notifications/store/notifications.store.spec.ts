@@ -2,11 +2,14 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
+import { of } from 'rxjs';
 import { vi } from 'vitest';
 import type { UserSummaryResponse } from '../../../core/auth/auth.models';
 import { IdentityStore } from '../../../core/auth/identity';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
+import { ProfilePreviewService } from '../../../shared/services/profile-preview';
 import {
   NotificationStreamService,
   type StreamHandlers,
@@ -47,7 +50,10 @@ describe('NotificationsStore', () => {
   const navigateSpy = vi.fn().mockResolvedValue(true);
   const refreshSocialStatsSpy = vi.fn();
   const syncIfGrantedSpy = vi.fn().mockResolvedValue(undefined);
+  const dialogOpenSpy = vi.fn(() => ({ afterClosed: () => of(undefined) }));
+  const loadPreviewSpy = vi.fn();
   const hasProfileSig = signal(true);
+  const userIdSig = signal<string | null>('current-user');
   const userDirectorySig = signal<ReadonlyMap<string, UserSummaryResponse>>(new Map());
   const clickedNotificationSig = signal<ClickedPushNotification | null>(null);
   const incomingPushSig = signal<IncomingPushMessage | null>(null);
@@ -61,7 +67,10 @@ describe('NotificationsStore', () => {
     navigateSpy.mockReset().mockResolvedValue(true);
     refreshSocialStatsSpy.mockReset();
     syncIfGrantedSpy.mockReset().mockResolvedValue(undefined);
+    dialogOpenSpy.mockReset().mockImplementation(() => ({ afterClosed: () => of(undefined) }));
+    loadPreviewSpy.mockReset();
     hasProfileSig.set(true);
+    userIdSig.set('current-user');
     userDirectorySig.set(new Map());
     clickedNotificationSig.set(null);
     incomingPushSig.set(null);
@@ -75,9 +84,18 @@ describe('NotificationsStore', () => {
           provide: IdentityStore,
           useValue: {
             hasProfile: hasProfileSig.asReadonly(),
+            userId: userIdSig.asReadonly(),
             userDirectory: userDirectorySig.asReadonly(),
             refreshSocialStats: refreshSocialStatsSpy,
           },
+        },
+        {
+          provide: MatDialog,
+          useValue: { open: dialogOpenSpy },
+        },
+        {
+          provide: ProfilePreviewService,
+          useValue: { loadPreview: loadPreviewSpy },
         },
         {
           provide: ToastNotifier,
@@ -212,8 +230,40 @@ describe('NotificationsStore', () => {
     http.expectOne('/api/v1/notifications/n-mention/read').flush(null);
     expect(navigateSpy).toHaveBeenCalledWith(['/rooms']);
 
+    // Clicking an ended HOST_WENT_LIVE notification does nothing
+    navigateSpy.mockClear();
+    const endedLive = {
+      ...makeNotification('n-ended-live', 'HOST_WENT_LIVE', false),
+      referenceId: 'room-closed',
+    };
+    store.openNotification(endedLive);
+    expect(navigateSpy).not.toHaveBeenCalled();
+
+    // Clicking a follower notification opens the existing profile modal
+    loadPreviewSpy.mockImplementation(({ onReady }) => {
+      onReady({
+        profile: {
+          id: 'actor-1',
+          username: 'alice',
+          displayName: 'Alice',
+          avatarUrl: null,
+          nativeLanguages: ['en'],
+          learningLanguages: [],
+        },
+        stats: { followerCount: 4, followingCount: 2, followedByMe: false, followsMe: true },
+        target: { kind: 'member' },
+        isYou: false,
+      });
+    });
     store.openNotification(socialItem);
-    expect(navigateSpy).toHaveBeenCalledWith(['/people'], { queryParams: { q: 'Alice' } });
+    expect(loadPreviewSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'actor-1',
+        target: { kind: 'member' },
+      }),
+    );
+    expect(dialogOpenSpy).toHaveBeenCalledTimes(1);
+    expect(navigateSpy).not.toHaveBeenCalled();
 
     store.openNotification(liveItem);
     http.expectOne('/api/v1/notifications/n-live/read').flush(null);

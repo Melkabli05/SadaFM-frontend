@@ -132,10 +132,14 @@ describe('NotificationsPage', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('app-notification-row')).toHaveLength(1);
 
+    const titleRow = fixture.nativeElement.querySelector('.notifications-title-row');
+    expect(titleRow?.querySelector('#notifications-h')?.textContent).toContain('Notifications');
+    expect(titleRow?.querySelector('.notifications-refresh-btn')).toBeTruthy();
+
     unreadCount.set(0);
     items.set(SAMPLE_ITEMS.slice(1));
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('No unread alerts right now.');
+    expect(fixture.nativeElement.textContent).toContain('No unread notifications right now.');
   });
 
   it('updates DOM list, unread header, fresh arrival animation, and room live->ended state in real time', () => {
@@ -143,7 +147,7 @@ describe('NotificationsPage', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.notifications-sub')?.textContent).toContain(
-      '1 unread alert',
+      '1 unread notification',
     );
     expect(fixture.nativeElement.querySelectorAll('.notif-row.is-new')).toHaveLength(0);
 
@@ -166,7 +170,7 @@ describe('NotificationsPage', () => {
 
     expect(fixture.nativeElement.querySelectorAll('app-notification-row')).toHaveLength(3);
     expect(fixture.nativeElement.querySelector('.notifications-sub')?.textContent).toContain(
-      '2 unread alerts',
+      '2 unread notifications',
     );
     const freshRows = fixture.nativeElement.querySelectorAll('.notif-row.is-new');
     expect(freshRows).toHaveLength(1);
