@@ -85,6 +85,43 @@ export class NotificationsPage {
       : 'See when hosts you follow go live, invite you, or reply.';
   });
 
+  readonly clearTabLabel = computed(() => {
+    switch (this.store.filter()) {
+      case 'unread':
+        return 'Clear unread';
+      case 'live':
+        return 'Clear rooms';
+      case 'social':
+        return 'Clear social';
+      default:
+        return 'Clear all';
+    }
+  });
+
+  readonly clearTabAriaLabel = computed(() => {
+    switch (this.store.filter()) {
+      case 'unread':
+        return 'Clear all unread notifications';
+      case 'live':
+        return 'Clear all room notifications';
+      case 'social':
+        return 'Clear all social notifications';
+      default:
+        return 'Clear all notifications';
+    }
+  });
+
+  readonly canClearActiveTab = computed(() => {
+    switch (this.store.filter()) {
+      case 'all':
+        return this.store.items().length > 0 || this.store.unreadCount() > 0;
+      case 'unread':
+        return this.store.filteredItems().length > 0 || this.store.unreadCount() > 0;
+      default:
+        return this.store.filteredItems().length > 0;
+    }
+  });
+
   readonly emptyMessage = computed(() => {
     switch (this.store.filter()) {
       case 'unread':
@@ -164,6 +201,25 @@ export class NotificationsPage {
   onRefresh(): void {
     this.nowMs.set(Date.now());
     this.store.refresh();
+  }
+
+  onClearTab(): void {
+    const active = this.store.filter();
+    this.store.clearNotifications(active);
+    switch (active) {
+      case 'unread':
+        this.liveAnnouncement.set('Cleared unread notifications');
+        break;
+      case 'live':
+        this.liveAnnouncement.set('Cleared room notifications');
+        break;
+      case 'social':
+        this.liveAnnouncement.set('Cleared social notifications');
+        break;
+      default:
+        this.liveAnnouncement.set('Cleared all notifications');
+        break;
+    }
   }
 
   setFilter(filter: NotificationFilter): void {

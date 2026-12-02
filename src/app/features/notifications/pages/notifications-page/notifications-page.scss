@@ -38,6 +38,24 @@
   font-variant-numeric: tabular-nums;
 }
 
+.notifications-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  flex-shrink: 0;
+}
+
+.notifications-clear-all-btn {
+  min-height: 40px;
+  white-space: nowrap;
+  color: var(--on-variant) !important;
+
+  &:hover:not(:disabled),
+  &:focus-visible:not(:disabled) {
+    color: var(--on-surface) !important;
+  }
+}
+
 .notifications-refresh-btn {
   width: 44px !important;
   height: 44px !important;
@@ -256,6 +274,16 @@
   .notifications-panel-head {
     gap: 2px;
     margin-bottom: var(--sp-s);
+  }
+
+  .notifications-title-row {
+    gap: var(--sp-xs);
+  }
+
+  .notifications-clear-all-btn {
+    min-height: 36px;
+    padding-inline: 8px !important;
+    font-size: 0.8125rem;
   }
 
   .notifications-sub {

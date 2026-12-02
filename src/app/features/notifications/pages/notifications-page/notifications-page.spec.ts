@@ -51,6 +51,9 @@ describe('NotificationsPage', () => {
   const dismissPushSoftAsk = vi.fn(() => showInboxPushBanner.set(false));
 
   const liveRoomIds = signal<ReadonlySet<string>>(new Set(['r1']));
+  const clearing = signal(false);
+  const deleteNotification = vi.fn();
+  const clearNotifications = vi.fn();
   const syncOnFocus = vi.fn();
   const setNotificationsPageActive = vi.fn();
 
@@ -61,10 +64,13 @@ describe('NotificationsPage', () => {
     showInboxPushBanner.set(true);
     pushCapability.set('promptable');
     liveRoomIds.set(new Set(['r1']));
+    clearing.set(false);
     markRead.mockClear();
     openNotification.mockClear();
     openActorProfile.mockClear();
     dismissPushSoftAsk.mockClear();
+    deleteNotification.mockClear();
+    clearNotifications.mockClear();
     syncOnFocus.mockClear();
     setNotificationsPageActive.mockClear();
 
@@ -88,6 +94,7 @@ describe('NotificationsPage', () => {
               social: items().filter((i) => i.type === 'NEW_FOLLOWER' || i.type === 'COMMENT_MENTION' || i.type === 'COMMENT_REPLY').length,
             })),
             loading: signal(false).asReadonly(),
+            clearing: clearing.asReadonly(),
             refreshing: signal(false).asReadonly(),
             loadingMore: signal(false).asReadonly(),
             hasMore: signal(false).asReadonly(),
@@ -105,6 +112,8 @@ describe('NotificationsPage', () => {
             setNotificationsPageActive,
             loadMore: vi.fn(),
             markRead,
+            deleteNotification,
+            clearNotifications,
             openNotification,
             openActorProfile,
             enablePushWithFeedback: vi.fn(),
@@ -199,5 +208,49 @@ describe('NotificationsPage', () => {
     expect(setNotificationsPageActive).toHaveBeenCalledWith(true);
     fixture.destroy();
     expect(setNotificationsPageActive).toHaveBeenCalledWith(false);
+  });
+
+  it('shows contextual clear button in every tab and supports clearing a single notification row', () => {
+    const fixture = TestBed.createComponent(NotificationsPage);
+    fixture.detectChanges();
+
+    const tabs = fixture.nativeElement.querySelectorAll(
+      '.notifications-filter-tab',
+    ) as NodeListOf<HTMLButtonElement>;
+
+    const expectations: readonly { index: number; filter: NotificationFilter; label: string }[] = [
+      { index: 0, filter: 'all', label: 'Clear all' },
+      { index: 1, filter: 'unread', label: 'Clear unread' },
+      { index: 2, filter: 'live', label: 'Clear rooms' },
+      { index: 3, filter: 'social', label: 'Clear social' },
+    ];
+
+    for (const step of expectations) {
+      tabs[step.index]?.click();
+      fixture.detectChanges();
+
+      const clearBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+        '#notificationsClearTabBtn',
+      );
+      expect(clearBtn).toBeTruthy();
+      expect(clearBtn?.textContent).toContain(step.label);
+
+      clearBtn?.click();
+      expect(clearNotifications).toHaveBeenCalledWith(step.filter);
+
+      const rowClearBtn: HTMLButtonElement | null =
+        fixture.nativeElement.querySelector('.notif-clear-btn');
+      expect(rowClearBtn).toBeTruthy();
+      rowClearBtn?.click();
+    }
+
+    expect(clearNotifications).toHaveBeenCalledTimes(4);
+    expect(deleteNotification).toHaveBeenCalledTimes(4);
+
+    // Hides clear button when the active tab has no items
+    items.set([]);
+    unreadCount.set(0);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#notificationsClearTabBtn')).toBeNull();
   });
 });

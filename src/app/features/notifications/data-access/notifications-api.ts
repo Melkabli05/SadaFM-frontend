@@ -3,6 +3,7 @@ import { inject, Service } from '@angular/core';
 import type { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import type {
+  NotificationFilter,
   NotificationPageDto,
   PushSubscriptionPayload,
   UnreadCountDto,
@@ -50,6 +51,17 @@ export class NotificationsApi {
 
   markAllRead(): Observable<void> {
     return this.http.post<void>(`${this.base}/mark-all-read`, {});
+  }
+
+  deleteOne(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.base}/${encodeURIComponent(id)}`);
+  }
+
+  clearFilter(filter: NotificationFilter = 'all'): Observable<void> {
+    return this.http.delete<void>(
+      this.base,
+      filter === 'all' ? undefined : { params: { filter } },
+    );
   }
 
   registerPushSubscription(payload: PushSubscriptionPayload): Observable<void> {

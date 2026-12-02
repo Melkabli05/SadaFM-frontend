@@ -7,6 +7,7 @@ import { buildAuthHeaders$ } from '../../../core/auth/dpop-headers';
 import type {
   NotificationBroadcastMessage,
   NotificationDto,
+  NotificationFilter,
 } from '../models/notification.model';
 
 const LOCK_NAME = 'sadafm-notifications-sse';
@@ -101,6 +102,8 @@ export interface StreamHandlers {
   readonly onMarkOneRead: (id: string) => void;
   readonly onMarkAllRead: () => void;
   readonly onRollbackOneRead?: (id: string) => void;
+  readonly onDeleteOne?: (id: string) => void;
+  readonly onClearFilter?: (filter: NotificationFilter) => void;
   readonly onSyncInbox?: () => void;
   readonly onOpen?: () => void;
   readonly onReconnect?: () => void;
@@ -170,6 +173,10 @@ export class NotificationStreamService {
           handlers.onRollbackOneRead?.(msg.id);
         } else if (msg.type === 'MARK_ALL_READ') {
           handlers.onMarkAllRead();
+        } else if (msg.type === 'DELETE_ONE') {
+          handlers.onDeleteOne?.(msg.id);
+        } else if (msg.type === 'CLEAR_FILTER') {
+          handlers.onClearFilter?.(msg.filter);
         } else if (msg.type === 'SYNC_INBOX') {
           handlers.onSyncInbox?.();
         }

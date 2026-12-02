@@ -3,17 +3,33 @@
     <header class="notifications-panel-head">
       <div class="notifications-title-row">
         <h1 id="notifications-h">Notifications</h1>
-        <button
-          matIconButton
-          type="button"
-          class="notifications-refresh-btn"
-          aria-label="Refresh notifications"
-          matTooltip="Refresh"
-          [disabled]="store.loading() || store.refreshing()"
-          (click)="onRefresh()"
-        >
-          <mat-icon [class.is-spinning]="store.refreshing()" aria-hidden="true">refresh</mat-icon>
-        </button>
+        <div class="notifications-head-actions">
+          @if (canClearActiveTab() && !store.loading()) {
+            <button
+              matButton="text"
+              type="button"
+              id="notificationsClearTabBtn"
+              class="notifications-clear-all-btn"
+              [attr.aria-label]="clearTabAriaLabel()"
+              [disabled]="store.clearing() || store.loading()"
+              (click)="onClearTab()"
+            >
+              <mat-icon aria-hidden="true">clear_all</mat-icon>
+              <span>{{ clearTabLabel() }}</span>
+            </button>
+          }
+          <button
+            matIconButton
+            type="button"
+            class="notifications-refresh-btn"
+            aria-label="Refresh notifications"
+            matTooltip="Refresh"
+            [disabled]="store.loading() || store.refreshing()"
+            (click)="onRefresh()"
+          >
+            <mat-icon [class.is-spinning]="store.refreshing()" aria-hidden="true">refresh</mat-icon>
+          </button>
+        </div>
       </div>
 
       <p class="sub notifications-sub">{{ subtitleText() }}</p>
@@ -132,6 +148,7 @@
                     (open)="store.openNotification($event)"
                     (openProfile)="store.openActorProfile($event)"
                     (markRead)="store.markRead($event)"
+                    (remove)="store.deleteNotification($event)"
                   />
                 }
               </div>

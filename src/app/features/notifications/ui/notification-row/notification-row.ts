@@ -38,6 +38,7 @@ export class NotificationRow {
   readonly open = output<NotificationDto>();
   readonly openProfile = output<NotificationDto>();
   readonly markRead = output<string>();
+  readonly remove = output<string>();
 
   readonly avatarFailed = linkedSignal<string | null, boolean>({
     source: () => this.item().actorAvatar,
@@ -80,5 +81,10 @@ export class NotificationRow {
     event.stopPropagation();
     if (!this.item().actorId?.trim()) return;
     this.openProfile.emit(this.item());
+  }
+
+  onRemoveClick(event: Event): void {
+    event.stopPropagation();
+    this.remove.emit(this.item().id);
   }
 }

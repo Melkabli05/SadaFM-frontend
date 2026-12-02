@@ -142,18 +142,21 @@ export class NotificationsStore {
   private readonly inboxResource = this.api.inboxResource(() => this.enabled());
 
   private readonly pendingReadIds = new Set<string>();
+  private readonly pendingDeleteIds = new Set<string>();
   private markAllReadInFlight = false;
+  private pendingClearFilter: NotificationFilter | null = null;
 
   private readonly unreadState = linkedSignal<number | undefined, number>({
     source: () => (this.unreadResource.hasValue() ? this.unreadResource.value().count : undefined),
     computation: (fetched, previous) => {
       if (!this.enabled()) return 0;
       if (this.markAllReadInFlight) return 0;
+      if (this.pendingClearFilter === 'all' || this.pendingClearFilter === 'unread') return 0;
       if (fetched === undefined) return previous?.value ?? 0;
       const base = Math.max(0, fetched);
-      if (this.pendingReadIds.size === 0) return base;
-      const pendingInList = this.itemsState().filter((item) =>
-        this.pendingReadIds.has(item.id),
+      if (this.pendingReadIds.size === 0 && this.pendingDeleteIds.size === 0) return base;
+      const pendingInList = this.itemsState().filter(
+        (item) => this.pendingReadIds.has(item.id) || this.pendingDeleteIds.has(item.id),
       ).length;
       return Math.max(0, base - pendingInList);
     },
@@ -167,7 +170,14 @@ export class NotificationsStore {
     computation: (fetched, previous) => {
       if (!this.enabled()) return [];
       if (fetched === undefined) return previous?.value ?? [];
-      const merged = mergeDeduplicated(fetched, previous?.value ?? [], false);
+      let merged = mergeDeduplicated(fetched, previous?.value ?? [], false);
+      if (this.pendingDeleteIds.size > 0) {
+        merged = merged.filter((item) => !this.pendingDeleteIds.has(item.id));
+      }
+      if (this.pendingClearFilter) {
+        const activeClear = this.pendingClearFilter;
+        merged = merged.filter((item) => !matchesNotificationFilter(item, activeClear));
+      }
       if (this.markAllReadInFlight) {
         return merged.map((item) => (item.read ? item : { ...item, read: true }));
       }
@@ -181,6 +191,7 @@ export class NotificationsStore {
   });
 
   private readonly filterState = signal<NotificationFilter>('all');
+  private readonly clearingState = signal(false);
   private readonly loadingMoreState = signal(false);
   private readonly hasMoreState = signal(true);
   private readonly liveRoomIdsState = signal<ReadonlySet<string>>(new Set());
@@ -243,6 +254,7 @@ export class NotificationsStore {
   readonly loading = computed(
     () => this.inboxResource.isLoading() && this.itemsState().length === 0,
   );
+  readonly clearing = this.clearingState.asReadonly();
   readonly refreshing = computed(
     () => this.inboxResource.isLoading() && this.itemsState().length > 0,
   );
@@ -282,6 +294,8 @@ export class NotificationsStore {
         onMarkOneRead: (id) => untracked(() => this.applyLocalMarkRead(id)),
         onRollbackOneRead: (id) => untracked(() => this.applyLocalMarkUnread(id)),
         onMarkAllRead: () => untracked(() => this.applyLocalMarkAllRead()),
+        onDeleteOne: (id) => untracked(() => this.applyLocalDeleteOne(id)),
+        onClearFilter: (filter) => untracked(() => this.applyLocalClearFilter(filter)),
         onSyncInbox: () => untracked(() => this.reconcileOnResume(true)),
         onOpen: () =>
           untracked(() => {
@@ -610,6 +624,78 @@ export class NotificationsStore {
     }
   }
 
+  deleteNotification(id: string): void {
+    const target = this.itemsState().find((item) => item.id === id);
+    if (!target || this.pendingDeleteIds.has(id)) {
+      return;
+    }
+    this.pendingDeleteIds.add(id);
+    this.applyLocalDeleteOne(id);
+    this.stream.broadcast({ type: 'DELETE_ONE', id });
+    this.api.deleteOne(id).subscribe({
+      next: () => {
+        this.pendingDeleteIds.delete(id);
+      },
+      error: () => {
+        this.pendingDeleteIds.delete(id);
+        this.itemsState.update((existing) => mergeDeduplicated(existing, [target], true));
+        if (!target.read) {
+          this.unreadState.update((count) => count + 1);
+        }
+        this.stream.broadcast({ type: 'SYNC_INBOX' });
+        this.unreadResource.reload();
+        this.toast?.show("Couldn't clear notification.");
+      },
+    });
+  }
+
+  clearNotifications(filter: NotificationFilter = this.filterState()): void {
+    if (this.clearingState()) {
+      return;
+    }
+    const items = this.itemsState();
+    const removed =
+      filter === 'all'
+        ? items
+        : items.filter((item) => matchesNotificationFilter(item, filter));
+    const hasUnreadRemaining =
+      (filter === 'all' || filter === 'unread') && this.unreadState() > 0;
+    if (removed.length === 0 && !hasUnreadRemaining) {
+      return;
+    }
+
+    const unreadBefore = this.unreadState();
+    this.clearingState.set(true);
+    this.pendingClearFilter = filter;
+    this.applyLocalClearFilter(filter);
+    this.stream.broadcast({ type: 'CLEAR_FILTER', filter });
+
+    this.api.clearFilter(filter).subscribe({
+      next: () => {
+        this.clearingState.set(false);
+        this.pendingClearFilter = null;
+        this.lastReconcileMs = Date.now();
+        this.unreadResource.reload();
+        this.inboxResource.reload();
+      },
+      error: () => {
+        this.clearingState.set(false);
+        this.pendingClearFilter = null;
+        if (removed.length > 0) {
+          this.itemsState.update((existing) => mergeDeduplicated(existing, removed, true));
+        }
+        this.unreadState.set(unreadBefore);
+        if (filter === 'all') {
+          this.hasMoreState.set(true);
+        }
+        this.stream.broadcast({ type: 'SYNC_INBOX' });
+        this.unreadResource.reload();
+        this.inboxResource.reload();
+        this.toast?.show("Couldn't clear notifications.");
+      },
+    });
+  }
+
   openActorProfile(item: NotificationDto): void {
     const targetUserId =
       item.actorId?.trim() ||
@@ -845,8 +931,44 @@ export class NotificationsStore {
     this.unreadState.set(0);
   }
 
+  private applyLocalDeleteOne(id: string): void {
+    let removedUnread = false;
+    this.itemsState.update((items) => {
+      const target = items.find((item) => item.id === id);
+      if (!target) return items;
+      if (!target.read) removedUnread = true;
+      return items.filter((item) => item.id !== id);
+    });
+    if (removedUnread) {
+      this.unreadState.update((count) => Math.max(0, count - 1));
+    }
+  }
+
+  private applyLocalClearFilter(filter: NotificationFilter): void {
+    if (filter === 'all') {
+      this.itemsState.set([]);
+      this.unreadState.set(0);
+      this.hasMoreState.set(false);
+      return;
+    }
+    let removedUnreadCount = 0;
+    this.itemsState.update((items) =>
+      items.filter((item) => {
+        const match = matchesNotificationFilter(item, filter);
+        if (match && !item.read) removedUnreadCount++;
+        return !match;
+      }),
+    );
+    if (filter === 'unread') {
+      this.unreadState.set(0);
+    } else if (removedUnreadCount > 0) {
+      this.unreadState.update((count) => Math.max(0, count - removedUnreadCount));
+    }
+  }
+
   private resetEphemeralState(): void {
     this.filterState.set('all');
+    this.clearingState.set(false);
     this.loadingMoreState.set(false);
     this.hasMoreState.set(true);
     this.liveRoomIdsState.set(new Set());
@@ -854,6 +976,8 @@ export class NotificationsStore {
     this.recentlyLiveRoomsState.set(new Map());
     this.activeRoomIdState.set(null);
     this.pendingReadIds.clear();
+    this.pendingDeleteIds.clear();
+    this.pendingClearFilter = null;
     this.attemptedAvatarLookupIds.clear();
     this.seenFollowerIds.clear();
     this.hydratedInboxOnce = false;

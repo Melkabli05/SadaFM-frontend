@@ -61,5 +61,7 @@ export type NotificationBroadcastMessage =
   | { readonly type: 'MARK_ONE_READ'; readonly id: string }
   | { readonly type: 'ROLLBACK_ONE_READ'; readonly id: string }
   | { readonly type: 'MARK_ALL_READ' }
+  | { readonly type: 'DELETE_ONE'; readonly id: string }
+  | { readonly type: 'CLEAR_FILTER'; readonly filter: NotificationFilter }
   | { readonly type: 'SYNC_INBOX' }
   | { readonly type: 'LEADER_HEARTBEAT' };

@@ -591,4 +591,106 @@ describe('NotificationsStore', () => {
     http.expectOne('/api/v1/notifications/n-new-fol/read').flush(null);
     expect(store.unreadFollowerNotifications()).toHaveLength(0);
   });
+
+  it('deletes a single notification optimistically, broadcasts DELETE_ONE, and rolls back on failure', async () => {
+    const store = TestBed.inject(NotificationsStore);
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.tick();
+
+    const unreadLive = makeNotification('n-del-1', 'HOST_WENT_LIVE', false);
+    const readSocial = makeNotification('n-del-2', 'NEW_FOLLOWER', true);
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 1 });
+    http.expectOne('/api/v1/notifications?size=20').flush({ content: [unreadLive, readSocial] });
+    await vi.waitFor(() => expect(store.items()).toHaveLength(2));
+
+    // Success path
+    store.deleteNotification('n-del-1');
+    expect(store.items().map((i) => i.id)).toEqual(['n-del-2']);
+    expect(store.unreadCount()).toBe(0);
+    expect(broadcastSpy).toHaveBeenCalledWith({ type: 'DELETE_ONE', id: 'n-del-1' });
+    http
+      .expectOne((req) => req.method === 'DELETE' && req.url === '/api/v1/notifications/n-del-1')
+      .flush(null);
+
+    // Error rollback path
+    store.deleteNotification('n-del-2');
+    expect(store.items()).toHaveLength(0);
+    http
+      .expectOne((req) => req.method === 'DELETE' && req.url === '/api/v1/notifications/n-del-2')
+      .flush('fail', { status: 500, statusText: 'Server Error' });
+    expect(store.items().map((i) => i.id)).toEqual(['n-del-2']);
+    expect(broadcastSpy).toHaveBeenCalledWith({ type: 'SYNC_INBOX' });
+    expect(showToastSpy).toHaveBeenCalledWith("Couldn't clear notification.");
+    TestBed.tick();
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 0 });
+  });
+
+  it('clears notifications per tab (all, unread, live, social), syncs BroadcastChannel, and rolls back on error', async () => {
+    const store = TestBed.inject(NotificationsStore);
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.tick();
+
+    const liveUnread = makeNotification('n-live', 'HOST_WENT_LIVE', false);
+    const socialRead = makeNotification('n-soc', 'NEW_FOLLOWER', true);
+    const replyUnread = makeNotification('n-rep', 'COMMENT_REPLY', false);
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 2 });
+    http.expectOne('/api/v1/notifications?size=20').flush({
+      content: [liveUnread, socialRead, replyUnread],
+    });
+    await vi.waitFor(() => expect(store.items()).toHaveLength(3));
+
+    // Clear only 'live' tab
+    store.clearNotifications('live');
+    expect(store.items().map((i) => i.id)).toEqual(['n-soc', 'n-rep']);
+    expect(store.unreadCount()).toBe(1);
+    expect(broadcastSpy).toHaveBeenCalledWith({ type: 'CLEAR_FILTER', filter: 'live' });
+    http
+      .expectOne(
+        (req) =>
+          req.method === 'DELETE' &&
+          req.url === '/api/v1/notifications' &&
+          req.params.get('filter') === 'live',
+      )
+      .flush(null);
+    TestBed.tick();
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 1 });
+    http.expectOne('/api/v1/notifications?size=20').flush({ content: [socialRead, replyUnread] });
+    await vi.waitFor(() => expect(store.clearing()).toBe(false));
+
+    // Error rollback when clearing 'social'
+    store.clearNotifications('social');
+    expect(store.items()).toHaveLength(0);
+    expect(store.unreadCount()).toBe(0);
+    http
+      .expectOne(
+        (req) =>
+          req.method === 'DELETE' &&
+          req.url === '/api/v1/notifications' &&
+          req.params.get('filter') === 'social',
+      )
+      .flush('fail', { status: 500, statusText: 'Server Error' });
+    expect(store.items().map((i) => i.id)).toEqual(['n-soc', 'n-rep']);
+    expect(store.unreadCount()).toBe(1);
+    expect(showToastSpy).toHaveBeenCalledWith("Couldn't clear notifications.");
+    TestBed.tick();
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 1 });
+    http.expectOne('/api/v1/notifications?size=20').flush({ content: [socialRead, replyUnread] });
+    await vi.waitFor(() => expect(store.clearing()).toBe(false));
+
+    // Clear 'all' omits filter param
+    store.clearNotifications('all');
+    expect(store.items()).toHaveLength(0);
+    expect(store.unreadCount()).toBe(0);
+    http
+      .expectOne(
+        (req) =>
+          req.method === 'DELETE' &&
+          req.url === '/api/v1/notifications' &&
+          !req.params.has('filter'),
+      )
+      .flush(null);
+    TestBed.tick();
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 0 });
+    http.expectOne('/api/v1/notifications?size=20').flush({ content: [] });
+  });
 });

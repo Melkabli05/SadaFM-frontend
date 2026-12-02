@@ -188,4 +188,28 @@ describe('NotificationRow', () => {
       expect(markReadSpy).toHaveBeenCalledWith('n-1');
     }
   });
+
+  it('renders clear button on both unread live and read ended notifications and emits remove without triggering open', () => {
+    for (const cfg of [
+      { read: false, roomStatus: 'live' as const },
+      { read: true, roomStatus: 'ended' as const },
+    ]) {
+      const fixture = TestBed.createComponent(NotificationRow);
+      fixture.componentRef.setInput('item', { ...SAMPLE, read: cfg.read });
+      fixture.componentRef.setInput('roomStatus', cfg.roomStatus);
+      const openSpy = vi.fn();
+      const removeSpy = vi.fn();
+      fixture.componentInstance.open.subscribe(openSpy);
+      fixture.componentInstance.remove.subscribe(removeSpy);
+      fixture.detectChanges();
+
+      const clearBtn: HTMLButtonElement | null =
+        fixture.nativeElement.querySelector('.notif-clear-btn');
+      expect(clearBtn).toBeTruthy();
+      clearBtn?.click();
+
+      expect(removeSpy).toHaveBeenCalledWith('n-1');
+      expect(openSpy).not.toHaveBeenCalled();
+    }
+  });
 });

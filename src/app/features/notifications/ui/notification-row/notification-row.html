@@ -85,35 +85,39 @@
     </span>
   </button>
 
-  @if (!n.read || isLiveRoomAction()) {
-    <div class="notif-row-aside">
-      @if (isLiveRoomAction()) {
-        <button
-          matButton="tonal"
-          type="button"
-          class="notif-quick-action-btn"
-          (click)="onRowClick()"
-        >
-          <mat-icon aria-hidden="true">podcasts</mat-icon>
-          <span>Join</span>
-        </button>
-      }
-      @if (!n.read) {
-        <button
-          matIconButton
-          type="button"
-          class="notif-mark-read-btn"
-          aria-label="Mark notification as read"
-          matTooltip="Mark as read"
-          (click)="markRead.emit(n.id)"
-        >
-          <span class="notif-unread-dot" aria-hidden="true"></span>
-        </button>
-      }
-    </div>
-  } @else if (canClick) {
-    <div class="notif-row-aside notif-row-aside-arrow" aria-hidden="true">
-      <mat-icon class="icon-18">chevron_right</mat-icon>
-    </div>
-  }
+  <div class="notif-row-aside">
+    @if (isLiveRoomAction()) {
+      <button
+        matButton="tonal"
+        type="button"
+        class="notif-quick-action-btn"
+        (click)="onRowClick()"
+      >
+        <mat-icon aria-hidden="true">podcasts</mat-icon>
+        <span>Join</span>
+      </button>
+    }
+    @if (!n.read) {
+      <button
+        matIconButton
+        type="button"
+        class="notif-mark-read-btn"
+        aria-label="Mark notification as read"
+        matTooltip="Mark as read"
+        (click)="markRead.emit(n.id)"
+      >
+        <span class="notif-unread-dot" aria-hidden="true"></span>
+      </button>
+    }
+    <button
+      matIconButton
+      type="button"
+      class="notif-clear-btn"
+      [attr.aria-label]="'Clear notification: ' + displayTitle()"
+      matTooltip="Clear"
+      (click)="onRemoveClick($event)"
+    >
+      <mat-icon aria-hidden="true">close</mat-icon>
+    </button>
+  </div>
 </div>
