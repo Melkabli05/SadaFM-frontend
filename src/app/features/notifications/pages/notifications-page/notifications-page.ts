@@ -56,10 +56,6 @@ export class NotificationsPage {
   readonly freshArrivalIds = signal<ReadonlySet<string>>(new Set());
   readonly liveAnnouncement = signal('');
 
-  readonly canMarkAllRead = computed(
-    () => this.store.unreadCount() > 0 || this.store.items().some((item) => !item.read),
-  );
-
   readonly filterTabs = computed(() => {
     const counts = this.store.filterCounts();
     return [

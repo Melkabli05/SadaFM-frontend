@@ -166,6 +166,8 @@ describe('NotificationRow', () => {
 
       const row: HTMLElement | null = fixture.nativeElement.querySelector('.notif-row');
       expect(row?.classList.contains('is-unclickable')).toBe(true);
+      expect(row?.classList.contains('is-live')).toBe(false);
+      expect(row?.classList.contains('is-ended')).toBe(true);
 
       const trigger: HTMLButtonElement | null =
         fixture.nativeElement.querySelector('.notif-row-trigger');

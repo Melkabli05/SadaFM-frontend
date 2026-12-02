@@ -45,7 +45,6 @@ describe('NotificationsPage', () => {
   const unreadCount = signal(1);
   const showInboxPushBanner = signal(true);
   const pushCapability = signal<PushCapability>('promptable');
-  const markAllRead = vi.fn();
   const markRead = vi.fn();
   const openNotification = vi.fn();
   const openActorProfile = vi.fn();
@@ -61,7 +60,6 @@ describe('NotificationsPage', () => {
     showInboxPushBanner.set(true);
     pushCapability.set('promptable');
     liveRoomIds.set(new Set(['r1']));
-    markAllRead.mockClear();
     markRead.mockClear();
     openNotification.mockClear();
     openActorProfile.mockClear();
@@ -104,7 +102,6 @@ describe('NotificationsPage', () => {
             syncOnFocus,
             loadMore: vi.fn(),
             markRead,
-            markAllRead,
             openNotification,
             openActorProfile,
             enablePushWithFeedback: vi.fn(),
@@ -140,6 +137,7 @@ describe('NotificationsPage', () => {
     const titleRow = fixture.nativeElement.querySelector('.notifications-title-row');
     expect(titleRow?.querySelector('#notifications-h')?.textContent).toContain('Notifications');
     expect(titleRow?.querySelector('.notifications-refresh-btn')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.notifications-mark-all-btn')).toBeNull();
 
     unreadCount.set(0);
     items.set(SAMPLE_ITEMS.slice(1));

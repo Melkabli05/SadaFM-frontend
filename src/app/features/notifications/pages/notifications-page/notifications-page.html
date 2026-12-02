@@ -16,20 +16,7 @@
         </button>
       </div>
 
-      <div class="notifications-sub-row">
-        <p class="sub notifications-sub">{{ subtitleText() }}</p>
-        @if (canMarkAllRead()) {
-          <button
-            matButton="tonal"
-            type="button"
-            class="notifications-mark-all-btn"
-            (click)="store.markAllRead()"
-          >
-            <mat-icon aria-hidden="true">mark_email_read</mat-icon>
-            <span>Mark all read</span>
-          </button>
-        }
-      </div>
+      <p class="sub notifications-sub">{{ subtitleText() }}</p>
 
       <div class="sr-only" aria-live="polite" aria-atomic="true">{{ liveAnnouncement() }}</div>
     </header>
