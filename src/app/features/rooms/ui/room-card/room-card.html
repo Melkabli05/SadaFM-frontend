@@ -39,18 +39,21 @@
     <div class="room-avatars-row">
       <div class="stack">
         @for (av of avatars(); track av.userId) {
-          <span
+          <button
+            type="button"
             class="avatar"
             [class]="av.chipClass"
+            [attr.aria-label]="'View ' + av.displayName + '\'s profile'"
             [matTooltip]="av.displayName"
             matTooltipPosition="above"
+            (click)="onAvatarClick($event, av.userId)"
           >
             @if (av.avatarUrl; as url) {
               <img [src]="url" [alt]="av.displayName" referrerpolicy="no-referrer" />
             } @else {
               {{ av.initial }}
             }
-          </span>
+          </button>
         }
         @if (moreCount(); as more) {
           <span class="avatar more">{{ more }}</span>
@@ -58,18 +61,21 @@
       </div>
 
       @if (hostAvatar(); as host) {
-        <span
+        <button
+          type="button"
           class="avatar room-host-avatar"
           [class]="host.chipClass"
+          [attr.aria-label]="'View ' + host.displayName + '\'s profile (Host)'"
           [matTooltip]="host.displayName + ' (Host)'"
           matTooltipPosition="above"
+          (click)="onAvatarClick($event, host.userId)"
         >
           @if (host.avatarUrl; as url) {
             <img [src]="url" [alt]="host.displayName" referrerpolicy="no-referrer" />
           } @else {
             {{ host.initial }}
           }
-        </span>
+        </button>
       }
     </div>
     <p class="room-meta">{{ meta() }}</p>

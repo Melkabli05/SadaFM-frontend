@@ -82,6 +82,7 @@
             (join)="facade.joinRoom($event.id)"
             (pin)="facade.pinRoom($event.id)"
             (notInterested)="facade.hideRoom($event.id)"
+            (openProfile)="facade.openUserProfile($event)"
           />
         } @empty {
           @if (!facade.error() && !isLoading && selectedFilter() !== 'all') {

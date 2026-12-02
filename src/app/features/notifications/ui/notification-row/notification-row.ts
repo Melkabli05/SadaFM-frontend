@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,18 +13,18 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { avatarChipClassFor } from '../../../../shared/utils/avatar-chip.utils';
 import type { NotificationDto, NotificationRoomStatus } from '../../models/notification.model';
 import {
+  formatNotificationBody,
   formatNotificationTime,
   formatNotificationTitle,
   isNotificationClickable,
   isRoomNotification,
-  notificationActionLabel,
   notificationTypeIcon,
   notificationTypeLabel,
 } from '../../utils/notification.utils';
 
 @Component({
   selector: 'app-notification-row',
-  imports: [MatButtonModule, MatIconModule, MatTooltipModule],
+  imports: [NgTemplateOutlet, MatButtonModule, MatIconModule, MatTooltipModule],
   templateUrl: './notification-row.html',
   styleUrl: './notification-row.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,6 +36,7 @@ export class NotificationRow {
   readonly isNew = input(false);
 
   readonly open = output<NotificationDto>();
+  readonly openProfile = output<NotificationDto>();
   readonly markRead = output<string>();
 
   readonly avatarFailed = linkedSignal<string | null, boolean>({
@@ -45,11 +47,9 @@ export class NotificationRow {
   readonly typeLabel = computed(() => notificationTypeLabel(this.item().type));
   readonly typeIcon = computed(() => notificationTypeIcon(this.item().type));
   readonly displayTitle = computed(() => formatNotificationTitle(this.item()));
+  readonly displayBody = computed(() => formatNotificationBody(this.item()));
   readonly clickable = computed(() =>
     isNotificationClickable(this.item(), this.roomStatus()),
-  );
-  readonly actionLabel = computed(() =>
-    notificationActionLabel(this.item().type, this.roomStatus()),
   );
   readonly isLiveRoomAction = computed(
     () => this.roomStatus() === 'live' && isRoomNotification(this.item().type),
@@ -66,11 +66,19 @@ export class NotificationRow {
   );
   readonly avatarInitial = computed(() => {
     const trimmed = this.item().actorName?.trim();
-    return trimmed ? trimmed.charAt(0).toUpperCase() : 'S';
+    if (trimmed) return trimmed.charAt(0).toUpperCase();
+    const titleInitial = this.displayTitle().trim().charAt(0).toUpperCase();
+    return titleInitial || 'S';
   });
 
   onRowClick(): void {
     if (!this.clickable()) return;
     this.open.emit(this.item());
+  }
+
+  onAvatarClick(event: Event): void {
+    event.stopPropagation();
+    if (!this.item().actorId?.trim()) return;
+    this.openProfile.emit(this.item());
   }
 }

@@ -7,6 +7,8 @@ import { PwaService } from '../services/pwa';
 import { RoomLauncher } from '../services/room-launcher';
 import { ThemeService } from '../services/theme';
 import { ToastNotifier } from '../services/toast-notifier';
+import { ProfilePreviewService } from '../../shared/services/profile-preview';
+import { openHostProfileDialog } from '../../shared/ui/host-profile-dialog/host-profile-dialog';
 import type {
   AudioSessionState,
   LiveKitConnectionStatus,
@@ -33,6 +35,7 @@ export class AppStore {
   private readonly pwa = inject(PwaService);
   private readonly roomLauncher = inject(RoomLauncher);
   private readonly dialog = inject(MatDialog);
+  private readonly profilePreviews = inject(ProfilePreviewService, { optional: true });
   private readonly toast = inject(ToastNotifier);
   private readonly router = inject(Router);
 
@@ -81,6 +84,9 @@ export class AppStore {
   );
   readonly activeRoomHost = computed(
     () => this.roomStore.stage.speakers?.().find((s) => s.role === 'host') ?? null,
+  );
+  readonly activeRoomHostId = computed(
+    () => this.activeRoomHost()?.id ?? this.activeRoom()?.hostId ?? null,
   );
   readonly activeRoomHostName = computed(
     () =>
@@ -159,6 +165,27 @@ export class AppStore {
       if (roomId && !destroyRef.destroyed) {
         this.roomStore.triggerStageFocus?.();
       }
+    });
+  }
+
+  openActiveRoomHostProfile(destroyRef: DestroyRef): void {
+    const hostId = this.activeRoomHostId()?.trim();
+    if (!hostId || !this.profilePreviews) return;
+    const hostSpeaker = this.activeRoomHost();
+    this.profilePreviews.loadPreview({
+      userId: hostId,
+      target: { kind: 'host', muted: hostSpeaker?.muted ?? false },
+      currentUserId: this.userId() ?? null,
+      destroyRef,
+      notFoundMessage: "That profile isn't available anymore.",
+      onReady: (data) => {
+        if (destroyRef.destroyed) return;
+        openHostProfileDialog(this.dialog, data, () => {
+          if (!destroyRef.destroyed) {
+            void this.router.navigate(['/profile']);
+          }
+        });
+      },
     });
   }
 

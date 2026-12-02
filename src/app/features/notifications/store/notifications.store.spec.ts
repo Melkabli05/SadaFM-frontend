@@ -49,6 +49,7 @@ describe('NotificationsStore', () => {
   const broadcastSpy = vi.fn();
   const navigateSpy = vi.fn().mockResolvedValue(true);
   const refreshSocialStatsSpy = vi.fn();
+  const resolveUsersSpy = vi.fn();
   const syncIfGrantedSpy = vi.fn().mockResolvedValue(undefined);
   const dialogOpenSpy = vi.fn(() => ({ afterClosed: () => of(undefined) }));
   const loadPreviewSpy = vi.fn();
@@ -66,6 +67,7 @@ describe('NotificationsStore', () => {
     broadcastSpy.mockReset();
     navigateSpy.mockReset().mockResolvedValue(true);
     refreshSocialStatsSpy.mockReset();
+    resolveUsersSpy.mockReset();
     syncIfGrantedSpy.mockReset().mockResolvedValue(undefined);
     dialogOpenSpy.mockReset().mockImplementation(() => ({ afterClosed: () => of(undefined) }));
     loadPreviewSpy.mockReset();
@@ -87,6 +89,7 @@ describe('NotificationsStore', () => {
             userId: userIdSig.asReadonly(),
             userDirectory: userDirectorySig.asReadonly(),
             refreshSocialStats: refreshSocialStatsSpy,
+            resolveUsers: resolveUsersSpy,
           },
         },
         {
@@ -240,7 +243,7 @@ describe('NotificationsStore', () => {
     http.expectNone('/api/v1/notifications/n-ended-live/read');
     expect(navigateSpy).not.toHaveBeenCalled();
 
-    // Clicking a follower notification opens the existing profile modal
+    // Clicking a follower notification or any actor avatar opens the existing profile modal
     loadPreviewSpy.mockImplementation(({ onReady }) => {
       onReady({
         profile: {
@@ -264,6 +267,10 @@ describe('NotificationsStore', () => {
       }),
     );
     expect(dialogOpenSpy).toHaveBeenCalledTimes(1);
+    expect(navigateSpy).not.toHaveBeenCalled();
+
+    store.openActorProfile(endedLive);
+    expect(dialogOpenSpy).toHaveBeenCalledTimes(2);
     expect(navigateSpy).not.toHaveBeenCalled();
 
     store.openNotification(liveItem);
@@ -390,5 +397,106 @@ describe('NotificationsStore', () => {
     TestBed.tick();
     expect(showToastSpy).toHaveBeenCalledWith('That room has ended.');
     expect(navigateSpy).toHaveBeenCalledWith(['/rooms']);
+  });
+
+  it('force-resolves missing actor avatars on incoming SSE items even when userDirectory has a cached null-avatar entry, and preserves item avatar', async () => {
+    userDirectorySig.set(
+      new Map([
+        [
+          'actor-2',
+          {
+            id: 'actor-2',
+            username: 'omar',
+            displayName: 'Omar',
+            avatarUrl: null,
+            nativeLanguage: 'ar',
+          },
+        ],
+        [
+          'actor-3',
+          {
+            id: 'actor-3',
+            username: 'lina',
+            displayName: 'Lina',
+            avatarUrl: null,
+            nativeLanguage: 'ar',
+          },
+        ],
+      ]),
+    );
+
+    const store = TestBed.inject(NotificationsStore);
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.tick();
+
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 0 });
+    http.expectOne('/api/v1/notifications?size=20').flush({ content: [] });
+    await vi.waitFor(() => expect(store.loading()).toBe(false));
+
+    routerUrl = '/notifications';
+    handlers?.onNotification(
+      {
+        ...makeNotification('n-live-2', 'HOST_WENT_LIVE', false),
+        actorId: 'actor-2',
+        actorName: 'Omar',
+        actorAvatar: null,
+      },
+      false,
+    );
+    expect(resolveUsersSpy).toHaveBeenCalledWith(['actor-2'], true);
+
+    handlers?.onNotification(
+      {
+        ...makeNotification('n-live-3', 'NEW_FOLLOWER', false),
+        actorId: 'actor-3',
+        actorName: 'Lina',
+        actorAvatar: 'https://cdn.example/lina.png',
+      },
+      false,
+    );
+    expect(store.items().find((item) => item.id === 'n-live-3')?.actorAvatar).toBe(
+      'https://cdn.example/lina.png',
+    );
+
+    // Incomplete Web Push stub (missing actorId/actorName/actorAvatar) triggers inbox reconcile
+    // and gets enriched in place if SSE delivers the full NotificationDto afterward.
+    incomingPushSig.set({
+      item: {
+        id: 'n-push-stub',
+        actorId: '',
+        actorName: null,
+        actorAvatar: null,
+        type: 'NEW_FOLLOWER',
+        referenceId: null,
+        title: 'Jilali 2 followed you',
+        body: 'Tap to see people on SadaFM.',
+        read: false,
+        createdAt: '2026-12-02T10:00:00Z',
+      },
+      seq: 2,
+    });
+    TestBed.tick();
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 1 });
+    http.expectOne('/api/v1/notifications?size=20').flush({ content: [] });
+
+    handlers?.onNotification(
+      {
+        id: 'n-push-stub',
+        actorId: 'actor-4',
+        actorName: 'Jilali 2',
+        actorAvatar: 'https://cdn.example/jilali.png',
+        type: 'NEW_FOLLOWER',
+        referenceId: null,
+        title: 'Jilali 2 followed you',
+        body: 'Tap to see people on SadaFM.',
+        read: false,
+        createdAt: '2026-12-02T10:00:00Z',
+      },
+      false,
+    );
+    const enriched = store.items().find((item) => item.id === 'n-push-stub');
+    expect(enriched?.actorId).toBe('actor-4');
+    expect(enriched?.actorName).toBe('Jilali 2');
+    expect(enriched?.actorAvatar).toBe('https://cdn.example/jilali.png');
   });
 });

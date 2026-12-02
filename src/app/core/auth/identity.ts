@@ -471,12 +471,16 @@ export class IdentityStore {
     this.lastRetriedError = null;
   }
 
-  resolveUsers(ids: readonly string[]): void {
+  resolveUsers(ids: readonly string[], force = false): void {
     if (!this.isAuthenticated() || ids.length === 0) return;
 
     const currentMap = this.userDirectory();
     const missing = Array.from(
-      new Set(ids.filter((id) => id && !currentMap.has(id) && !this.inFlightBatchIds.has(id))),
+      new Set(
+        ids.filter(
+          (id) => id && !this.inFlightBatchIds.has(id) && (force || !currentMap.has(id)),
+        ),
+      ),
     );
     if (missing.length === 0) return;
 

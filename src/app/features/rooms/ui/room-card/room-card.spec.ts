@@ -47,4 +47,28 @@ describe('RoomCard', () => {
     joinBtn?.click();
     expect(spy).toHaveBeenCalledWith(sampleRoom);
   });
+
+  it('should emit openProfile when clicking speaker or host avatars without triggering join', () => {
+    const fixture = TestBed.createComponent(RoomCard);
+    fixture.componentRef.setInput('room', sampleRoom);
+    const joinSpy = vi.fn();
+    const profileSpy = vi.fn();
+    fixture.componentInstance.join.subscribe(joinSpy);
+    fixture.componentInstance.openProfile.subscribe(profileSpy);
+    fixture.detectChanges();
+
+    const speakerBtn: HTMLButtonElement | null =
+      fixture.nativeElement.querySelector('.stack button.avatar');
+    const hostBtn: HTMLButtonElement | null =
+      fixture.nativeElement.querySelector('button.room-host-avatar');
+
+    expect(speakerBtn).toBeTruthy();
+    expect(hostBtn).toBeTruthy();
+
+    speakerBtn?.click();
+    hostBtn?.click();
+
+    expect(profileSpy.mock.calls).toEqual([['speaker'], ['host']]);
+    expect(joinSpy).not.toHaveBeenCalled();
+  });
 });

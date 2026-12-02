@@ -44,6 +44,7 @@ export class RoomCard {
   readonly join = output<VoiceRoomDto>();
   readonly pin = output<VoiceRoomDto>();
   readonly notInterested = output<VoiceRoomDto>();
+  readonly openProfile = output<string>();
 
   readonly langKey = computed(() => {
     const code = (this.room().targetLanguage.split('-')[0] ?? '').toLowerCase();
@@ -104,4 +105,10 @@ export class RoomCard {
     const r = this.room();
     return `${r.speakers.length} speaking · ${r.participantCount} here · ${r.maxStageSeats} seats`;
   });
+
+  onAvatarClick(event: Event, userId: string): void {
+    event.stopPropagation();
+    if (!userId) return;
+    this.openProfile.emit(userId);
+  }
 }

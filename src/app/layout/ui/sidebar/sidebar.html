@@ -117,13 +117,30 @@
     </div>
     <p class="inroom-meta">{{ activeRoomLang() }} · {{ activeRoomSeats() }} seats</p>
     <div class="inroom-host">
-      <span class="inroom-host-avatar" aria-hidden="true">
-        @if (resolvedHostAvatarUrl(); as hostUrl) {
-          <img [src]="hostUrl" [alt]="resolvedHostName()" referrerpolicy="no-referrer" />
-        } @else {
-          <span class="inroom-host-initial">{{ resolvedHostInitial() }}</span>
-        }
-      </span>
+      @if (activeRoomHostId()) {
+        <button
+          type="button"
+          class="inroom-host-avatar inroom-host-avatar-btn"
+          [attr.aria-label]="'View ' + resolvedHostName() + '\'s profile'"
+          [matTooltip]="'View ' + resolvedHostName() + '\'s profile'"
+          matTooltipPosition="right"
+          (click)="openHostProfile.emit()"
+        >
+          @if (resolvedHostAvatarUrl(); as hostUrl) {
+            <img [src]="hostUrl" [alt]="resolvedHostName()" referrerpolicy="no-referrer" />
+          } @else {
+            <span class="inroom-host-initial">{{ resolvedHostInitial() }}</span>
+          }
+        </button>
+      } @else {
+        <span class="inroom-host-avatar" aria-hidden="true">
+          @if (resolvedHostAvatarUrl(); as hostUrl) {
+            <img [src]="hostUrl" [alt]="resolvedHostName()" referrerpolicy="no-referrer" />
+          } @else {
+            <span class="inroom-host-initial">{{ resolvedHostInitial() }}</span>
+          }
+        </span>
+      }
       <div>
         <p class="inroom-host-name">{{ resolvedHostName() }}</p>
         <p class="inroom-host-role">{{ activeRoomRoleLabel() }}</p>

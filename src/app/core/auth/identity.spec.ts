@@ -294,4 +294,51 @@ describe('IdentityStore profile edits', () => {
       vi.useRealTimers();
     }
   });
+
+  it('resolveUsers skips cached users by default and force-refreshes batch summaries when requested', async () => {
+    const identity = TestBed.inject(IdentityStore);
+    const http = TestBed.inject(HttpTestingController);
+    await flushResources();
+    http.expectOne('/api/v1/users/me').flush({
+      id: 'me-1',
+      username: 'me',
+      displayName: 'Me',
+      nativeLanguage: 'en',
+      nativeLanguages: ['en'],
+      learningLanguages: [],
+      createdAt: '2026-01-01T00:00:00Z',
+    });
+
+    identity.mergeUserSummaries([
+      {
+        id: 'actor-2',
+        username: 'omar',
+        displayName: 'Omar',
+        avatarUrl: null,
+        nativeLanguage: 'ar',
+      },
+    ]);
+
+    identity.resolveUsers(['actor-2']);
+    http.expectNone('/api/v1/users/batch');
+
+    identity.resolveUsers(['actor-2'], true);
+    const req = http.expectOne('/api/v1/users/batch');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ ids: ['actor-2'] });
+    req.flush([
+      {
+        id: 'actor-2',
+        username: 'omar',
+        displayName: 'Omar',
+        avatarUrl: 'https://cdn.example/omar.png',
+        nativeLanguage: 'ar',
+      },
+    ]);
+
+    expect(identity.userDirectory().get('actor-2')?.avatarUrl).toBe(
+      'https://cdn.example/omar.png',
+    );
+    http.verify();
+  });
 });

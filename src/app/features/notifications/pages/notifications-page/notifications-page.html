@@ -143,6 +143,7 @@
                     [nowMs]="nowMs()"
                     [isNew]="freshArrivalIds().has(item.id)"
                     (open)="store.openNotification($event)"
+                    (openProfile)="store.openActorProfile($event)"
                     (markRead)="store.markRead($event)"
                   />
                 }

@@ -102,6 +102,20 @@ export function formatNotificationTitle(item: NotificationDto): string {
   }
 }
 
+const GENERIC_NOTIFICATION_BODY_RE = /^(?:tap|click)\s+to\b/i;
+
+export function formatNotificationBody(item: NotificationDto): string | null {
+  const raw = item.body?.trim();
+  if (!raw) return null;
+  if (GENERIC_NOTIFICATION_BODY_RE.test(raw)) {
+    return null;
+  }
+  if (raw.toLowerCase() === formatNotificationTitle(item).trim().toLowerCase()) {
+    return null;
+  }
+  return raw;
+}
+
 export function notificationActionLabel(
   type: NotificationType,
   roomStatus: NotificationRoomStatus = 'unknown',

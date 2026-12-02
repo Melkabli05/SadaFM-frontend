@@ -1,4 +1,5 @@
 import {
+  formatNotificationBody,
   formatNotificationTime,
   formatNotificationTitle,
   groupNotificationsByDay,
@@ -94,6 +95,16 @@ describe('notification utils', () => {
         title: 'Notification',
       }),
     ).toBe('Amina started following you');
+
+    expect(
+      formatNotificationBody({ ...follower, body: 'Tap to see people on SadaFM.' }),
+    ).toBeNull();
+    expect(formatNotificationBody({ ...live, body: 'Click to open this room' })).toBeNull();
+    expect(
+      formatNotificationBody({ ...live, title: 'Amina went live', body: 'Amina went live' }),
+    ).toBeNull();
+    expect(formatNotificationBody({ ...live, body: 'Arabic Café' })).toBe('Arabic Café');
+    expect(formatNotificationBody({ ...live, body: '   ' })).toBeNull();
   });
 
   it('resolves push click targets safely across direct URLs, semantic types, and origin checks', () => {

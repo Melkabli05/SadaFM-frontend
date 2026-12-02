@@ -263,9 +263,38 @@
 }
 
 @media (max-width: 36rem) {
+  .notifications-panel-card {
+    padding: 12px 10px !important;
+  }
+
+  .notifications-panel-head {
+    gap: 2px;
+    margin-bottom: var(--sp-s);
+  }
+
+  .notifications-sub-row {
+    min-height: 32px;
+    gap: var(--sp-xs);
+  }
+
+  .notifications-sub {
+    font-size: 0.85rem;
+  }
+
+  .notifications-mark-all-btn {
+    min-height: 34px;
+  }
+
+  .notifications-filter-bar {
+    margin-bottom: var(--sp-s);
+    padding: 3px;
+  }
+
   .notifications-push-banner {
     flex-wrap: wrap;
-    padding: 12px;
+    gap: var(--sp-s);
+    padding: 10px 12px;
+    margin-bottom: var(--sp-m);
   }
 
   .notifications-push-actions {
@@ -273,16 +302,26 @@
   }
 
   .notifications-filter-tab {
-    min-height: 44px;
-    padding: 6px 12px;
+    min-height: 36px;
+    padding: 4px 10px;
+    font-size: 0.8125rem;
+  }
+
+  .notifications-groups {
+    gap: var(--sp-m);
+  }
+
+  .notifications-group {
+    gap: 2px;
   }
 
   .notifications-group-label {
-    padding-inline: 8px;
+    padding: 2px 6px;
+    font-size: 0.75rem;
   }
 
   .notifications-divider {
-    margin-left: 60px !important;
+    margin-left: 52px !important;
   }
 }
 

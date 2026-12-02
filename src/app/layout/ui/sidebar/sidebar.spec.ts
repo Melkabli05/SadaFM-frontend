@@ -102,4 +102,22 @@ describe('Sidebar', () => {
     );
     expect(fixture.nativeElement.querySelector('.inroom-crown')).toBeTruthy();
   });
+
+  it('should emit openHostProfile when clicking the in-room host avatar button', () => {
+    const fixture = TestBed.createComponent(Sidebar);
+    fixture.componentRef.setInput('collapsed', false);
+    fixture.componentRef.setInput('inRoom', true);
+    fixture.componentRef.setInput('activeView', 'rooms');
+    fixture.componentRef.setInput('activeRoomHostId', 'host-1');
+    fixture.componentRef.setInput('activeRoomHostName', 'Nadia');
+    const spy = vi.fn();
+    fixture.componentInstance.openHostProfile.subscribe(spy);
+    fixture.detectChanges();
+
+    const btn: HTMLButtonElement | null =
+      fixture.nativeElement.querySelector('.inroom-host-avatar-btn');
+    expect(btn).toBeTruthy();
+    btn?.click();
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
 });

@@ -92,6 +92,10 @@ export class MainLayout {
     this.app.backToRoom(this.destroyRef);
   }
 
+  onOpenHostProfile(): void {
+    this.app.openActiveRoomHostProfile(this.destroyRef);
+  }
+
   onToggleActiveMic(): void {
     this.app.toggleActiveRoomMic();
   }

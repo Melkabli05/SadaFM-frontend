@@ -57,18 +57,49 @@ describe('NotificationRow', () => {
     expect(openSpy).toHaveBeenCalledTimes(2);
   });
 
-  it('renders distinct semantic type badges, comment snippets, and action cues for all notification types', () => {
+  it('renders distinct semantic type badges and comment snippets while stripping generic tap-to prompts', () => {
     const cases: readonly {
       type: NotificationDto['type'];
       label: string;
-      cue: string;
+      body: string | null;
+      expectedBody: string | null;
       expectsQuote: boolean;
     }[] = [
-      { type: 'HOST_WENT_LIVE', label: 'Went live', cue: 'Join live room', expectsQuote: false },
-      { type: 'ROOM_DIRECT_INVITE', label: 'Room invite', cue: 'Accept invite', expectsQuote: false },
-      { type: 'COMMENT_MENTION', label: 'Mention', cue: 'View mention', expectsQuote: true },
-      { type: 'COMMENT_REPLY', label: 'Reply', cue: 'View reply', expectsQuote: true },
-      { type: 'NEW_FOLLOWER', label: 'New follower', cue: 'View profile', expectsQuote: false },
+      {
+        type: 'HOST_WENT_LIVE',
+        label: 'Went live',
+        body: 'Morning Arabic Café',
+        expectedBody: 'Morning Arabic Café',
+        expectsQuote: false,
+      },
+      {
+        type: 'ROOM_DIRECT_INVITE',
+        label: 'Room invite',
+        body: 'Evening Tea Lounge',
+        expectedBody: 'Evening Tea Lounge',
+        expectsQuote: false,
+      },
+      {
+        type: 'COMMENT_MENTION',
+        label: 'Mention',
+        body: 'Sample preview body',
+        expectedBody: 'Sample preview body',
+        expectsQuote: true,
+      },
+      {
+        type: 'COMMENT_REPLY',
+        label: 'Reply',
+        body: 'Great tip!',
+        expectedBody: 'Great tip!',
+        expectsQuote: true,
+      },
+      {
+        type: 'NEW_FOLLOWER',
+        label: 'New follower',
+        body: 'Tap to see people on SadaFM.',
+        expectedBody: null,
+        expectsQuote: false,
+      },
     ];
 
     for (const c of cases) {
@@ -77,7 +108,7 @@ describe('NotificationRow', () => {
         ...SAMPLE,
         id: `n-${c.type}`,
         type: c.type,
-        body: 'Sample preview body',
+        body: c.body,
       });
       fixture.componentRef.setInput('roomStatus', c.type === 'NEW_FOLLOWER' ? 'unknown' : 'live');
       fixture.componentRef.setInput('isNew', true);
@@ -87,10 +118,38 @@ describe('NotificationRow', () => {
       expect(row?.getAttribute('data-type')).toBe(c.type);
       expect(row?.classList.contains('is-new')).toBe(true);
       expect(fixture.nativeElement.textContent).toContain(c.label);
-      expect(fixture.nativeElement.textContent).toContain(c.cue);
+      expect(fixture.nativeElement.querySelector('.notif-action-cue')).toBeNull();
       expect(Boolean(fixture.nativeElement.querySelector('.notif-comment-quote'))).toBe(
         c.expectsQuote,
       );
+      if (c.expectedBody) {
+        expect(fixture.nativeElement.textContent).toContain(c.expectedBody);
+      } else {
+        expect(fixture.nativeElement.querySelector('.notif-body')).toBeNull();
+        expect(fixture.nativeElement.textContent).not.toContain('Tap to see people');
+      }
+    }
+  });
+
+  it('emits openProfile when clicking the actor avatar on live or ended notifications without triggering open', () => {
+    for (const status of ['live', 'ended'] as const) {
+      const fixture = TestBed.createComponent(NotificationRow);
+      fixture.componentRef.setInput('item', SAMPLE);
+      fixture.componentRef.setInput('roomStatus', status);
+      const openSpy = vi.fn();
+      const openProfileSpy = vi.fn();
+      fixture.componentInstance.open.subscribe(openSpy);
+      fixture.componentInstance.openProfile.subscribe(openProfileSpy);
+      fixture.detectChanges();
+
+      const avatarBtn: HTMLButtonElement | null =
+        fixture.nativeElement.querySelector('.notif-avatar-btn');
+      expect(avatarBtn).toBeTruthy();
+      expect(avatarBtn?.disabled).toBe(false);
+      avatarBtn?.click();
+
+      expect(openProfileSpy).toHaveBeenCalledWith(SAMPLE);
+      expect(openSpy).not.toHaveBeenCalled();
     }
   });
 
@@ -115,8 +174,11 @@ describe('NotificationRow', () => {
       expect(openSpy).not.toHaveBeenCalled();
 
       expect(fixture.nativeElement.querySelector('.notif-action-cue')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.notif-ended-note')).toBeNull();
       expect(fixture.nativeElement.querySelector('.notif-row-aside-arrow')).toBeNull();
-      expect(fixture.nativeElement.textContent).toContain('This room has ended');
+      expect(fixture.nativeElement.querySelector('.notif-ended-cue')?.textContent).toContain(
+        'Ended',
+      );
 
       const markBtn: HTMLButtonElement | null =
         fixture.nativeElement.querySelector('.notif-mark-read-btn');

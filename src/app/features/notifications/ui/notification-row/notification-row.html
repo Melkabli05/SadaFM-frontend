@@ -1,6 +1,26 @@
 @let n = item();
 @let status = roomStatus();
 @let canClick = clickable();
+@let actorLabel = n.actorName?.trim() || 'user';
+<ng-template #avatarContent>
+  @if (n.actorAvatar && !avatarFailed()) {
+    <img
+      class="avatar notif-avatar-img"
+      [src]="n.actorAvatar"
+      alt=""
+      referrerpolicy="no-referrer"
+      (error)="avatarFailed.set(true)"
+    />
+  } @else {
+    <span class="avatar notif-avatar-fallback" [class]="chipClass()">
+      {{ avatarInitial() }}
+    </span>
+  }
+  <span class="notif-type-badge" [attr.data-type]="n.type" aria-hidden="true">
+    <mat-icon>{{ typeIcon() }}</mat-icon>
+  </span>
+</ng-template>
+
 <div
   class="notif-row"
   role="listitem"
@@ -11,6 +31,22 @@
   [class.is-unclickable]="!canClick"
   [class.is-new]="isNew()"
 >
+  @if (n.actorId?.trim()) {
+    <button
+      type="button"
+      class="notif-avatar-btn"
+      [attr.aria-label]="'View ' + actorLabel + '\'s profile'"
+      [matTooltip]="'View ' + actorLabel + '\'s profile'"
+      (click)="onAvatarClick($event)"
+    >
+      <ng-container *ngTemplateOutlet="avatarContent" />
+    </button>
+  } @else {
+    <span class="notif-avatar-btn is-static" aria-hidden="true">
+      <ng-container *ngTemplateOutlet="avatarContent" />
+    </span>
+  }
+
   <button
     type="button"
     class="notif-row-trigger"
@@ -18,25 +54,6 @@
     [attr.aria-disabled]="!canClick ? 'true' : null"
     (click)="onRowClick()"
   >
-    <span class="notif-avatar-wrap" aria-hidden="true">
-      @if (n.actorAvatar && !avatarFailed()) {
-        <img
-          class="avatar notif-avatar-img"
-          [src]="n.actorAvatar"
-          alt=""
-          referrerpolicy="no-referrer"
-          (error)="avatarFailed.set(true)"
-        />
-      } @else {
-        <span class="avatar notif-avatar-fallback" [class]="chipClass()">
-          {{ avatarInitial() }}
-        </span>
-      }
-      <span class="notif-type-badge" [attr.data-type]="n.type">
-        <mat-icon>{{ typeIcon() }}</mat-icon>
-      </span>
-    </span>
-
     <span class="notif-copy">
       <span class="notif-meta">
         <span class="notif-type-label" [attr.data-type]="n.type">{{ typeLabel() }}</span>
@@ -58,21 +75,12 @@
 
       <span class="notif-title">{{ displayTitle() }}</span>
 
-      @if (n.body) {
+      @if (displayBody(); as body) {
         @if (isCommentType()) {
-          <span class="notif-comment-quote">{{ n.body }}</span>
+          <span class="notif-comment-quote">{{ body }}</span>
         } @else {
-          <span class="notif-body">{{ n.body }}</span>
+          <span class="notif-body">{{ body }}</span>
         }
-      }
-
-      @if (canClick) {
-        <span class="notif-action-cue" [attr.data-type]="n.type">
-          <span>{{ actionLabel() }}</span>
-          <mat-icon aria-hidden="true">arrow_forward</mat-icon>
-        </span>
-      } @else {
-        <span class="notif-ended-note">This room has ended</span>
       }
     </span>
   </button>

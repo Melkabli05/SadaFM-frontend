@@ -1,8 +1,12 @@
 import { computed, DestroyRef, inject, Service, type Signal } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
+import { IdentityStore } from '../../../core/auth/identity';
 import { RoomLauncher } from '../../../core/services/room-launcher';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
 import type { VoiceRoomDto } from '../../../shared/models/voice-room.model';
+import { ProfilePreviewService } from '../../../shared/services/profile-preview';
+import { openHostProfileDialog } from '../../../shared/ui/host-profile-dialog/host-profile-dialog';
 import { LiveRoomStore } from '../../room/store/live-room-store';
 import type { RoomLangFilter } from '../constants/rooms.constants';
 import type { RoomFeedEvent } from '../models/room-feed.model';
@@ -16,6 +20,9 @@ import { RoomsStore } from './rooms.store';
 export class RoomsFacade {
   private readonly store = inject(RoomsStore);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly identity = inject(IdentityStore, { optional: true });
+  private readonly dialog = inject(MatDialog, { optional: true });
+  private readonly profilePreviews = inject(ProfilePreviewService, { optional: true });
   private readonly toast = inject(ToastNotifier, { optional: true });
   private readonly router = inject(Router, { optional: true });
   private readonly roomLauncher = inject(RoomLauncher, { optional: true });
@@ -77,6 +84,28 @@ export class RoomsFacade {
 
   unhideRoom(roomId: string): void {
     this.store.unhideRoom(roomId);
+  }
+
+  openUserProfile(userId: string): void {
+    const trimmed = userId.trim();
+    if (!trimmed || !this.dialog || !this.profilePreviews) return;
+    const dialog = this.dialog;
+    const currentUserId = this.identity?.userId?.() ?? this.identity?.me?.()?.id ?? null;
+    this.profilePreviews.loadPreview({
+      userId: trimmed,
+      target: { kind: 'member' },
+      currentUserId,
+      destroyRef: this.destroyRef,
+      notFoundMessage: "That profile isn't available anymore.",
+      onReady: (data) => {
+        if (this.destroyRef.destroyed) return;
+        openHostProfileDialog(dialog, data, () => {
+          if (!this.destroyRef.destroyed) {
+            void this.router?.navigate(['/profile']);
+          }
+        });
+      },
+    });
   }
 
   applyFeedEvent(event: RoomFeedEvent): void {

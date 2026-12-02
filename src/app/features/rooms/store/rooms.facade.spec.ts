@@ -2,12 +2,15 @@ import { HttpEventType, provideHttpClient, withInterceptors } from '@angular/com
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { IdentityStore } from '../../../core/auth/identity';
 import { httpErrorInterceptor } from '../../../core/http/http-error.interceptor';
 import { roomFeedTransport } from '../../../core/http/room-feed-transport';
 import { PwaService } from '../../../core/services/pwa';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
+import { ProfilePreviewService } from '../../../shared/services/profile-preview';
 import { RoomsFacade } from './rooms.facade';
 
 describe('RoomsFacade', () => {
@@ -453,5 +456,53 @@ describe('RoomsFacade', () => {
     await flushResources();
     expect(resumedFeed.cancelled).toBe(true);
     http.verify();
+  });
+
+  it('opens the profile modal when openUserProfile is called', () => {
+    const dialogOpenSpy = vi.fn(() => ({ afterClosed: () => of(undefined) }));
+    const loadPreviewSpy = vi.fn(({ onReady }) => {
+      onReady({
+        profile: {
+          id: 'host',
+          username: 'host',
+          displayName: 'Host',
+          avatarUrl: null,
+          nativeLanguages: ['ar'],
+          learningLanguages: [],
+        },
+        stats: { followerCount: 1, followingCount: 0, followedByMe: false, followsMe: false },
+        target: { kind: 'member' },
+        isYou: false,
+      });
+    });
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([httpErrorInterceptor, roomFeedTransport])),
+        provideHttpClientTesting(),
+        {
+          provide: IdentityStore,
+          useValue: {
+            isAuthenticated: signedIn,
+            userDirectory: signal(new Map()),
+            me: signal(null),
+          },
+        },
+        { provide: MatDialog, useValue: { open: dialogOpenSpy } },
+        { provide: ProfilePreviewService, useValue: { loadPreview: loadPreviewSpy } },
+      ],
+    });
+
+    const facade = TestBed.inject(RoomsFacade);
+    facade.openUserProfile('host');
+
+    expect(loadPreviewSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'host',
+        target: { kind: 'member' },
+      }),
+    );
+    expect(dialogOpenSpy).toHaveBeenCalledTimes(1);
   });
 });

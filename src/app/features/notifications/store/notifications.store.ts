@@ -59,6 +59,43 @@ function mergeDeduplicated(
   });
 }
 
+function mergeIncomingNotification(
+  existing: NotificationDto,
+  incoming: NotificationDto,
+): NotificationDto {
+  const actorId = existing.actorId?.trim() || incoming.actorId?.trim() || '';
+  const actorName = incoming.actorName?.trim() || existing.actorName?.trim() || null;
+  const actorAvatar = incoming.actorAvatar?.trim() || existing.actorAvatar?.trim() || null;
+  const referenceId = existing.referenceId?.trim() || incoming.referenceId?.trim() || null;
+  const title =
+    existing.title?.trim() && existing.title.trim().toLowerCase() !== 'notification'
+      ? existing.title
+      : (incoming.title?.trim() || existing.title);
+  const body = existing.body?.trim() ? existing.body : (incoming.body?.trim() || existing.body);
+  const read = existing.read || incoming.read;
+  if (
+    actorId === existing.actorId &&
+    actorName === existing.actorName &&
+    actorAvatar === existing.actorAvatar &&
+    referenceId === existing.referenceId &&
+    title === existing.title &&
+    body === existing.body &&
+    read === existing.read
+  ) {
+    return existing;
+  }
+  return {
+    ...existing,
+    actorId,
+    actorName,
+    actorAvatar,
+    referenceId,
+    title,
+    body,
+    read,
+  };
+}
+
 function overlayItemActor(
   item: NotificationDto,
   directory: ReadonlyMap<string, UserSummaryResponse> | undefined,
@@ -67,7 +104,9 @@ function overlayItemActor(
   const profile = directory.get(item.actorId);
   if (!profile) return item;
   const nextName = profile.displayName?.trim() || item.actorName;
-  const nextAvatar = profile.avatarUrl !== undefined ? profile.avatarUrl : item.actorAvatar;
+  const profileAvatar = profile.avatarUrl?.trim() || null;
+  const itemAvatar = item.actorAvatar?.trim() || null;
+  const nextAvatar = profileAvatar ?? itemAvatar;
   if (nextName === item.actorName && nextAvatar === item.actorAvatar) {
     return item;
   }
@@ -145,6 +184,7 @@ export class NotificationsStore {
   private readonly roomsLoadedState = signal(false);
   private readonly recentlyLiveRoomsState = signal<ReadonlyMap<string, number>>(new Map());
   private readonly activeRoomIdState = signal<string | null>(null);
+  private readonly attemptedAvatarLookupIds = new Set<string>();
   private lastReconcileMs = 0;
 
   readonly unreadCount = this.unreadState.asReadonly();
@@ -289,32 +329,44 @@ export class NotificationsStore {
       untracked(() => {
         if (incoming.item) {
           this.handleIncoming(incoming.item, false);
+          if (!incoming.item.actorId?.trim() || !incoming.item.actorName?.trim()) {
+            this.reconcileOnResume(true);
+          }
         } else {
           this.reconcileOnResume(true);
         }
       });
     });
 
-    // Batch-resolve actors missing cached directory metadata.
+    // Batch-resolve actors missing cached directory metadata or avatar URLs.
     effect(() => {
       const enabled = this.enabled();
       const items = this.itemsState();
       const directory = this.identity.userDirectory?.();
       if (!enabled || !this.identity.resolveUsers || items.length === 0) return;
-      const missingIds = Array.from(
-        new Set(
-          items
-            .filter(
-              (item) =>
-                item.actorId &&
-                !directory?.has(item.actorId) &&
-                (!item.actorName || !item.actorAvatar),
-            )
-            .map((item) => item.actorId),
-        ),
-      );
-      if (missingIds.length > 0) {
-        untracked(() => this.identity.resolveUsers?.(missingIds));
+
+      const uncachedIds = new Set<string>();
+      const forceRefreshIds = new Set<string>();
+
+      for (const item of items) {
+        if (!item.actorId) continue;
+        const missingItemFields = !item.actorName?.trim() || !item.actorAvatar?.trim();
+        if (!missingItemFields) continue;
+
+        const cached = directory?.get(item.actorId);
+        if (!cached) {
+          uncachedIds.add(item.actorId);
+        } else if (!cached.avatarUrl?.trim() && !this.attemptedAvatarLookupIds.has(item.actorId)) {
+          this.attemptedAvatarLookupIds.add(item.actorId);
+          forceRefreshIds.add(item.actorId);
+        }
+      }
+
+      if (uncachedIds.size > 0) {
+        untracked(() => this.identity.resolveUsers?.(Array.from(uncachedIds)));
+      }
+      if (forceRefreshIds.size > 0) {
+        untracked(() => this.identity.resolveUsers?.(Array.from(forceRefreshIds), true));
       }
     });
 
@@ -448,6 +500,39 @@ export class NotificationsStore {
     });
   }
 
+  openActorProfile(item: NotificationDto): void {
+    const targetUserId =
+      item.actorId?.trim() ||
+      (item.type === 'NEW_FOLLOWER' ? item.referenceId?.trim() : '') ||
+      '';
+    if (targetUserId && this.dialog && this.profilePreviews) {
+      const dialog = this.dialog;
+      this.profilePreviews.loadPreview({
+        userId: targetUserId,
+        target: { kind: 'member' },
+        currentUserId: this.identity.userId?.() ?? null,
+        destroyRef: this.destroyRef,
+        notFoundMessage: "That profile isn't available anymore.",
+        onReady: (data) => {
+          if (this.destroyRef.destroyed) return;
+          openHostProfileDialog(dialog, data, () => {
+            if (!this.destroyRef.destroyed) {
+              void this.router.navigate(['/profile']);
+            }
+          });
+        },
+      });
+      return;
+    }
+    const searchQuery = item.actorName?.trim() ?? '';
+    void this.router.navigate(
+      ['/people'],
+      searchQuery.length >= MIN_PEOPLE_SEARCH_LENGTH
+        ? { queryParams: { q: searchQuery } }
+        : undefined,
+    );
+  }
+
   openNotification(item: NotificationDto): void {
     const roomStatus = this.roomStatusFor(item);
     if (!isNotificationClickable(item, roomStatus)) {
@@ -455,33 +540,7 @@ export class NotificationsStore {
     }
     this.markRead(item.id);
     if (item.type === 'NEW_FOLLOWER') {
-      const targetUserId = item.actorId?.trim() || item.referenceId?.trim() || '';
-      if (targetUserId && this.dialog && this.profilePreviews) {
-        const dialog = this.dialog;
-        this.profilePreviews.loadPreview({
-          userId: targetUserId,
-          target: { kind: 'member' },
-          currentUserId: this.identity.userId?.() ?? null,
-          destroyRef: this.destroyRef,
-          notFoundMessage: "That profile isn't available anymore.",
-          onReady: (data) => {
-            if (this.destroyRef.destroyed) return;
-            openHostProfileDialog(dialog, data, () => {
-              if (!this.destroyRef.destroyed) {
-                void this.router.navigate(['/profile']);
-              }
-            });
-          },
-        });
-        return;
-      }
-      const searchQuery = item.actorName?.trim() ?? '';
-      void this.router.navigate(
-        ['/people'],
-        searchQuery.length >= MIN_PEOPLE_SEARCH_LENGTH
-          ? { queryParams: { q: searchQuery } }
-          : undefined,
-      );
+      this.openActorProfile(item);
       return;
     }
     if (item.referenceId && roomStatus === 'ended') {
@@ -528,14 +587,45 @@ export class NotificationsStore {
     this.inboxResource.reload();
   }
 
-  private handleIncoming(item: NotificationDto, fromSiblingTab: boolean): void {
-    const alreadyExists = this.itemsState().some((existing) => existing.id === item.id);
-    if (alreadyExists) {
+  private handleIncoming(rawItem: NotificationDto, fromSiblingTab: boolean): void {
+    const item: NotificationDto = {
+      ...rawItem,
+      actorId: rawItem.actorId?.trim() || '',
+      actorName: rawItem.actorName?.trim() || null,
+      actorAvatar: rawItem.actorAvatar?.trim() || null,
+    };
+    const existing = this.itemsState().find((entry) => entry.id === item.id);
+    if (existing) {
+      const enriched = mergeIncomingNotification(existing, item);
+      if (enriched !== existing) {
+        this.itemsState.update((items) =>
+          items.map((entry) => (entry.id === item.id ? enriched : entry)),
+        );
+      }
+      if (
+        enriched.actorId &&
+        (!enriched.actorName || !enriched.actorAvatar) &&
+        this.identity.resolveUsers
+      ) {
+        const cached = this.identity.userDirectory?.()?.get(enriched.actorId);
+        if (!cached || !cached.avatarUrl?.trim()) {
+          this.attemptedAvatarLookupIds.add(enriched.actorId);
+          this.identity.resolveUsers([enriched.actorId], true);
+        }
+      }
       return;
     }
-    this.itemsState.update((existing) => mergeDeduplicated(existing, [item], true));
+    this.itemsState.update((items) => mergeDeduplicated(items, [item], true));
     if (!item.read) {
       this.unreadState.update((count) => count + 1);
+    }
+
+    if (item.actorId && (!item.actorName || !item.actorAvatar) && this.identity.resolveUsers) {
+      const cached = this.identity.userDirectory?.()?.get(item.actorId);
+      if (!cached || !cached.avatarUrl?.trim()) {
+        this.attemptedAvatarLookupIds.add(item.actorId);
+        this.identity.resolveUsers([item.actorId], true);
+      }
     }
 
     if (
@@ -650,6 +740,7 @@ export class NotificationsStore {
     this.recentlyLiveRoomsState.set(new Map());
     this.activeRoomIdState.set(null);
     this.pendingReadIds.clear();
+    this.attemptedAvatarLookupIds.clear();
     this.markAllReadInFlight = false;
     this.lastReconcileMs = 0;
   }

@@ -25,12 +25,14 @@
     [activeRoomLang]="app.activeRoomLang()"
     [activeRoomSeats]="app.activeRoomSeats()"
     [activeRoomRole]="app.activeRoomRole()"
+    [activeRoomHostId]="app.activeRoomHostId()"
     [activeRoomHostName]="app.activeRoomHostName()"
     [activeRoomHostAvatarUrl]="app.activeRoomHostAvatarUrl()"
     [colorScheme]="app.colorScheme()"
     (toggleCollapse)="toggleSidebar()"
     (startRoom)="onOpenStartRoom()"
     (backToRoom)="onBackToRoom()"
+    (openHostProfile)="onOpenHostProfile()"
     (toggleTheme)="app.toggleTheme()"
   />
 

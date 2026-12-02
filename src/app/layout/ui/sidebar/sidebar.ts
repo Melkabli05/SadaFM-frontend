@@ -40,6 +40,7 @@ export class Sidebar {
   readonly activeRoomLang = input('English');
   readonly activeRoomSeats = input(8);
   readonly activeRoomRole = input<'host' | 'speaker' | 'listener'>('listener');
+  readonly activeRoomHostId = input<string | null>(null);
   readonly activeRoomHostName = input<string | null>(null);
   readonly activeRoomHostAvatarUrl = input<string | null>(null);
   readonly colorScheme = input<ColorScheme>('light');
@@ -47,6 +48,7 @@ export class Sidebar {
   readonly toggleCollapse = output<void>();
   readonly startRoom = output<void>();
   readonly backToRoom = output<void>();
+  readonly openHostProfile = output<void>();
   readonly toggleTheme = output<void>();
 
   readonly showInRoomCard = computed(() => this.inRoom() && this.activeView() !== 'room');

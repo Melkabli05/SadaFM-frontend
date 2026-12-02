@@ -47,6 +47,8 @@ describe('NotificationsPage', () => {
   const pushCapability = signal<PushCapability>('promptable');
   const markAllRead = vi.fn();
   const markRead = vi.fn();
+  const openNotification = vi.fn();
+  const openActorProfile = vi.fn();
   const dismissPushSoftAsk = vi.fn(() => showInboxPushBanner.set(false));
 
   const liveRoomIds = signal<ReadonlySet<string>>(new Set(['r1']));
@@ -61,6 +63,8 @@ describe('NotificationsPage', () => {
     liveRoomIds.set(new Set(['r1']));
     markAllRead.mockClear();
     markRead.mockClear();
+    openNotification.mockClear();
+    openActorProfile.mockClear();
     dismissPushSoftAsk.mockClear();
     syncOnFocus.mockClear();
 
@@ -101,7 +105,8 @@ describe('NotificationsPage', () => {
             loadMore: vi.fn(),
             markRead,
             markAllRead,
-            openNotification: vi.fn(),
+            openNotification,
+            openActorProfile,
             enablePushWithFeedback: vi.fn(),
             dismissPushSoftAsk,
           },
@@ -181,5 +186,13 @@ describe('NotificationsPage', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).not.toContain('Live now');
     expect(fixture.nativeElement.textContent).toContain('Ended');
+
+    // Clicking the actor avatar opens their profile even when the room has ended
+    const avatarButtons = fixture.nativeElement.querySelectorAll(
+      '.notif-avatar-btn',
+    ) as NodeListOf<HTMLButtonElement>;
+    avatarButtons[1]?.click();
+    expect(openActorProfile).toHaveBeenCalledWith(SAMPLE_ITEMS[0]);
+    expect(openNotification).not.toHaveBeenCalled();
   });
 });
