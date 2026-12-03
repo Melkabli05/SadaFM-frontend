@@ -35,7 +35,7 @@
       (filterChange)="onFilterChange($event)"
     />
 
-    <div class="cards mt-sp-l" [attr.aria-busy]="isLoading">
+    <div class="cards" [attr.aria-busy]="isLoading">
       @if (isLoading) {
         <span class="sr-only" role="status">Loading rooms…</span>
       }

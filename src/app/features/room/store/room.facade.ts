@@ -363,31 +363,58 @@ export class RoomFacade {
       });
   }
 
-  toggleMiniPlayer(roomId: string): void {
+  toggleMiniPlayer(roomId: string, onEndRoom?: () => void): void {
     if (this.documentPip.isOpen()) {
       this.documentPip.close();
       return;
     }
-    const viewState = computed(() => ({
-      roomTitle: this.effectiveRoomTitle(),
-      language: this.practiseLangLabel(),
-      activeSpeakers: this.speakers()
-        .filter((s) => s.speaking && !s.muted)
-        .map((s) => s.name),
-      canUseMic: this.canUseMic(),
-      muted: this.muted(),
-      mutedByHost: this.mutedByHost(),
-      canRaiseHand: this.canRaiseHand(),
-      handRaised: this.handRaised(),
-      deafened: this.deafened(),
-      audioSessionState: this.audioSessionState(),
-      isDark: this.theme.isDark(),
-    }));
+    const viewState = computed(() => {
+      const msgs = this.messages();
+      const last = msgs.length > 0 ? msgs[msgs.length - 1] : null;
+      return {
+        roomTitle: this.effectiveRoomTitle(),
+        language: this.practiseLangLabel(),
+        participantCount: this.participantCount(),
+        speakers: this.speakers().map((s) => ({
+          id: s.id,
+          name: s.name,
+          initial: s.initial,
+          avatarUrl: s.avatarUrl ?? null,
+          chipClass: s.chipClass,
+          role: s.role,
+          muted: s.muted,
+          speaking: s.speaking,
+        })),
+        activeSpeakers: this.speakers()
+          .filter((s) => s.speaking && !s.muted)
+          .map((s) => s.name),
+        isHost: this.isHost(),
+        canModerate: this.canModerate(),
+        handCount: this.handCount(),
+        latestMessage: last
+          ? {
+              id: last.id,
+              author: last.author,
+              text: last.gifUrl ? 'Sent a GIF' : last.text,
+            }
+          : null,
+        canUseMic: this.canUseMic(),
+        muted: this.muted(),
+        mutedByHost: this.mutedByHost(),
+        canRaiseHand: this.canRaiseHand(),
+        handRaised: this.handRaised(),
+        deafened: this.deafened(),
+        audioSessionState: this.audioSessionState(),
+        isDark: this.theme.isDark(),
+      };
+    });
     void this.documentPip.open(viewState, {
       onToggleMute: () => this.toggleMute(roomId),
       onToggleHand: () => this.toggleHand(roomId),
       onToggleDeafened: () => this.toggleDeafened(),
+      onSendReaction: (reaction) => this.sendStageReaction(roomId, reaction),
       onResumeAudio: () => this.resumeAudioRecovery(),
+      onEndRoom: onEndRoom ?? (() => this.endRoom(roomId)),
       onLeaveRoom: () => this.leaveQuietly(roomId),
     });
   }

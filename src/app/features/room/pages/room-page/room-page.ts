@@ -110,6 +110,10 @@ export class RoomPage {
     this.dialogs.openEndRoom(roomId, () => this.isStillInRoom(roomId));
   }
 
+  toggleMiniPlayer(): void {
+    this.facade.toggleMiniPlayer(this.id(), () => this.openEndRoomDialog());
+  }
+
   openProfilePreview(id: string, target: ProfilePreviewTarget): void {
     this.dialogs.openProfilePreview(id, target);
   }
