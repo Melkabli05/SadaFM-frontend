@@ -110,7 +110,9 @@ export function formatNotificationBody(item: NotificationDto): string | null {
   if (GENERIC_NOTIFICATION_BODY_RE.test(raw)) {
     return null;
   }
-  if (raw.toLowerCase() === formatNotificationTitle(item).trim().toLowerCase()) {
+  const normalizedRaw = raw.toLowerCase();
+  const normalizedTitle = formatNotificationTitle(item).trim().toLowerCase();
+  if (normalizedRaw === normalizedTitle || normalizedTitle.endsWith(normalizedRaw)) {
     return null;
   }
   return raw;

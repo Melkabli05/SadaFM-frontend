@@ -5,12 +5,14 @@ import {
   computed,
   DestroyRef,
   effect,
+  ElementRef,
   inject,
   input,
   output,
   PLATFORM_ID,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -55,6 +57,8 @@ export class NotificationInbox {
   readonly closeRequested = output<void>();
   readonly itemActivated = output<void>();
 
+  private readonly scrollRegion = viewChild<ElementRef<HTMLElement>>('scrollRegion');
+
   private readonly knownIds = new Set<string>();
   private baselineReady = false;
   private readonly highlightTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -62,6 +66,13 @@ export class NotificationInbox {
   readonly nowMs = signal(Date.now());
   readonly freshArrivalIds = signal<ReadonlySet<string>>(new Set());
   readonly liveAnnouncement = signal('');
+
+  readonly showPushPrompt = computed(() => {
+    if (this.variant() === 'drawer' && typeof this.store.showPushSoftAsk === 'function') {
+      return this.store.showPushSoftAsk();
+    }
+    return this.store.showInboxPushBanner();
+  });
 
   readonly filterTabs = computed(() => {
     const counts = this.store.filterCounts();
@@ -241,7 +252,44 @@ export class NotificationInbox {
   }
 
   setFilter(filter: NotificationFilter): void {
+    if (this.store.filter() === filter) {
+      return;
+    }
     this.store.setFilter(filter);
+    const region = this.scrollRegion()?.nativeElement;
+    if (region) {
+      region.scrollTop = 0;
+    }
+  }
+
+  onFilterTabKeydown(event: KeyboardEvent, index: number): void {
+    const tabs = this.filterTabs();
+    let nextIndex = -1;
+    switch (event.key) {
+      case 'ArrowRight':
+        nextIndex = (index + 1) % tabs.length;
+        break;
+      case 'ArrowLeft':
+        nextIndex = (index - 1 + tabs.length) % tabs.length;
+        break;
+      case 'Home':
+        nextIndex = 0;
+        break;
+      case 'End':
+        nextIndex = tabs.length - 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    const nextTab = tabs[nextIndex];
+    if (!nextTab) {
+      return;
+    }
+    this.setFilter(nextTab.id);
+    const tablist = (event.currentTarget as HTMLElement | null)?.closest('[role="tablist"]');
+    const tabButtons = tablist?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    tabButtons?.item(nextIndex)?.focus();
   }
 
   onOpenNotification(item: NotificationDto): void {

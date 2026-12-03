@@ -212,4 +212,25 @@ describe('NotificationRow', () => {
       expect(openSpy).not.toHaveBeenCalled();
     }
   });
+
+  it('omits redundant quick-join button in compact drawer mode while preserving live dot and interactions', () => {
+    const fixture = TestBed.createComponent(NotificationRow);
+    fixture.componentRef.setInput('item', SAMPLE);
+    fixture.componentRef.setInput('roomStatus', 'live');
+    fixture.componentRef.setInput('compact', true);
+    const openSpy = vi.fn();
+    fixture.componentInstance.open.subscribe(openSpy);
+    fixture.detectChanges();
+
+    const row: HTMLElement | null = fixture.nativeElement.querySelector('.notif-row');
+    expect(row?.classList.contains('is-compact')).toBe(true);
+    expect(fixture.nativeElement.querySelector('.notif-quick-action-btn')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.notif-live-dot')).toBeTruthy();
+    expect(fixture.nativeElement.textContent).toContain('Live now');
+
+    const trigger: HTMLButtonElement | null =
+      fixture.nativeElement.querySelector('.notif-row-trigger');
+    trigger?.click();
+    expect(openSpy).toHaveBeenCalledWith(SAMPLE);
+  });
 });

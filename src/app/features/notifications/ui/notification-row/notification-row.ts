@@ -34,6 +34,7 @@ export class NotificationRow {
   readonly roomStatus = input<NotificationRoomStatus>('unknown');
   readonly nowMs = input(Date.now());
   readonly isNew = input(false);
+  readonly compact = input(false);
 
   readonly open = output<NotificationDto>();
   readonly openProfile = output<NotificationDto>();

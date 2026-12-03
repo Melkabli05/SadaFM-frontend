@@ -47,10 +47,11 @@
       role="dialog"
       aria-label="Notifications"
       [opened]="showNotificationsDrawer()"
-      [autoFocus]="'first-tabbable'"
+      [autoFocus]="'first-heading'"
       (closedStart)="closeNotificationsDrawer()"
+      (closed)="onNotificationsDrawerClosed()"
     >
-      @if (showNotificationsDrawer()) {
+      @if (renderNotificationsDrawer()) {
         <app-notification-inbox
           variant="drawer"
           headingId="notifications-drawer-h"

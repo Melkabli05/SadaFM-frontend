@@ -1,9 +1,13 @@
 @let isDrawer = variant() === 'drawer';
 
 <ng-template #inboxBody>
+  @if (isDrawer && (store.refreshing() || store.clearing())) {
+    <div class="notifications-sync-bar" aria-hidden="true"></div>
+  }
+
   <header class="notifications-panel-head">
     <div class="notifications-title-row">
-      <h1 [id]="headingId()">Notifications</h1>
+      <h1 [id]="headingId()" [attr.tabindex]="isDrawer ? -1 : null">Notifications</h1>
       <div class="notifications-head-actions">
         @if (canClearActiveTab() && !store.loading()) {
           <button
@@ -15,22 +19,25 @@
             [disabled]="store.clearing() || store.loading()"
             (click)="onClearTab()"
           >
-            <mat-icon aria-hidden="true">clear_all</mat-icon>
+            @if (!isDrawer) {
+              <mat-icon aria-hidden="true">clear_all</mat-icon>
+            }
             <span>{{ clearTabLabel() }}</span>
           </button>
         }
-        <button
-          matIconButton
-          type="button"
-          class="notifications-refresh-btn"
-          aria-label="Refresh notifications"
-          matTooltip="Refresh"
-          [disabled]="store.loading() || store.refreshing()"
-          (click)="onRefresh()"
-        >
-          <mat-icon [class.is-spinning]="store.refreshing()" aria-hidden="true">refresh</mat-icon>
-        </button>
-        @if (isDrawer) {
+        @if (!isDrawer) {
+          <button
+            matIconButton
+            type="button"
+            class="notifications-refresh-btn"
+            aria-label="Refresh notifications"
+            matTooltip="Refresh"
+            [disabled]="store.loading() || store.refreshing()"
+            (click)="onRefresh()"
+          >
+            <mat-icon [class.is-spinning]="store.refreshing()" aria-hidden="true">refresh</mat-icon>
+          </button>
+        } @else {
           <button
             matIconButton
             type="button"
@@ -45,13 +52,15 @@
       </div>
     </div>
 
-    <p class="sub notifications-sub">{{ subtitleText() }}</p>
+    @if (!isDrawer) {
+      <p class="sub notifications-sub">{{ subtitleText() }}</p>
+    }
 
     <div class="sr-only" aria-live="polite" aria-atomic="true">{{ liveAnnouncement() }}</div>
   </header>
 
   <div class="notifications-filter-bar" role="tablist" aria-label="Filter notifications">
-    @for (tab of filterTabs(); track tab.id) {
+    @for (tab of filterTabs(); track tab.id; let i = $index) {
       @let selected = store.filter() === tab.id;
       <button
         type="button"
@@ -59,7 +68,9 @@
         class="notifications-filter-tab"
         [class.active]="selected"
         [attr.aria-selected]="selected"
+        [attr.tabindex]="selected ? 0 : -1"
         (click)="setFilter(tab.id)"
+        (keydown)="onFilterTabKeydown($event, i)"
       >
         <span>{{ tab.label }}</span>
         @if (tab.count > 0 && tab.id !== 'all') {
@@ -69,24 +80,32 @@
     }
   </div>
 
-  <div class="notifications-scroll-region">
+  <div #scrollRegion class="notifications-scroll-region">
     @let capability = store.pushCapability();
-    @if (store.showInboxPushBanner()) {
+    @if (showPushPrompt()) {
       <div class="notifications-push-banner" role="region" aria-label="Push alerts">
         <mat-icon class="notifications-push-icon" aria-hidden="true">
           {{ capability === 'ios-browser-tab' ? 'ios_share' : 'notifications_active' }}
         </mat-icon>
         <div class="notifications-push-copy">
           @if (capability === 'ios-browser-tab') {
-            <p class="notifications-push-title">Add SadaFM to Home Screen</p>
-            <p class="notifications-push-sub">
-              Tap Share, then Add to Home Screen for iOS alerts.
+            <p class="notifications-push-title">
+              {{ isDrawer ? 'Add to Home Screen' : 'Add SadaFM to Home Screen' }}
             </p>
+            @if (!isDrawer) {
+              <p class="notifications-push-sub">
+                Tap Share, then Add to Home Screen for iOS alerts.
+              </p>
+            }
           } @else {
-            <p class="notifications-push-title">Get live room alerts</p>
-            <p class="notifications-push-sub">
-              Know when hosts you follow go live or invite you.
+            <p class="notifications-push-title">
+              {{ isDrawer ? 'Enable live room alerts' : 'Get live room alerts' }}
             </p>
+            @if (!isDrawer) {
+              <p class="notifications-push-sub">
+                Know when hosts you follow go live or invite you.
+              </p>
+            }
           }
         </div>
         <div class="notifications-push-actions">
@@ -118,15 +137,16 @@
     @let err = store.error();
 
     @if (store.loading()) {
+      @let avatarSize = isDrawer ? '40px' : '44px';
       <div class="notifications-loading-list" role="status" aria-busy="true">
         <span class="sr-only">Loading notifications…</span>
         @for (slot of [0, 1, 2, 3]; track slot) {
           <div class="notifications-skeleton-row" aria-hidden="true">
-            <app-skeleton-loader variant="circle" width="44px" height="44px" />
+            <app-skeleton-loader variant="circle" [width]="avatarSize" [height]="avatarSize" />
             <div class="notifications-skeleton-text">
-              <app-skeleton-loader variant="text" width="130px" height="12px" />
-              <app-skeleton-loader variant="text" width="210px" height="15px" />
-              <app-skeleton-loader variant="text" width="260px" height="13px" />
+              <app-skeleton-loader variant="text" width="112px" height="12px" />
+              <app-skeleton-loader variant="text" width="76%" height="15px" />
+              <app-skeleton-loader variant="text" width="54%" height="13px" />
             </div>
           </div>
         }
@@ -150,8 +170,13 @@
                 <h2 class="notifications-group-label">{{ group.label }}</h2>
               }
               <div class="notifications-list" role="list">
-                @for (item of group.items; track item.id; let first = $first) {
-                  @if (!first) {
+                @for (item of group.items; track item.id; let first = $first; let idx = $index) {
+                  @let prevItem = idx > 0 ? group.items[idx - 1] : null;
+                  @let skipLiveDivider =
+                    isDrawer &&
+                    (store.roomStatusFor(item) === 'live' ||
+                      (!!prevItem && store.roomStatusFor(prevItem) === 'live'));
+                  @if (!first && !skipLiveDivider) {
                     <mat-divider class="notifications-divider" />
                   }
                   <app-notification-row
@@ -159,6 +184,7 @@
                     [roomStatus]="store.roomStatusFor(item)"
                     [nowMs]="nowMs()"
                     [isNew]="freshArrivalIds().has(item.id)"
+                    [compact]="isDrawer"
                     (open)="onOpenNotification($event)"
                     (openProfile)="onOpenActorProfile($event)"
                     (markRead)="store.markRead($event)"
@@ -171,7 +197,9 @@
         </div>
       } @else {
         <div class="notifications-state-hint">
-          <mat-icon class="notifications-empty-icon" aria-hidden="true">notifications_none</mat-icon>
+          <mat-icon class="notifications-empty-icon" aria-hidden="true">
+            {{ store.filter() === 'unread' ? 'done_all' : 'notifications_none' }}
+          </mat-icon>
           <p>{{ emptyMessage() }}</p>
           @if (store.filter() !== 'all') {
             <button matButton="outlined" type="button" (click)="setFilter('all')">

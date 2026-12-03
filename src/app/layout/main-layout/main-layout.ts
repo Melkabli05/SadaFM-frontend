@@ -56,8 +56,12 @@ export class MainLayout {
   );
 
   private readonly notificationsDrawerOpenState = signal(false);
+  private readonly notificationsDrawerMountedState = signal(false);
   readonly showNotificationsDrawer = computed(
     () => !this.isPhoneViewport() && this.notificationsDrawerOpenState(),
+  );
+  readonly renderNotificationsDrawer = computed(
+    () => !this.isPhoneViewport() && this.notificationsDrawerMountedState(),
   );
 
   readonly activeView = computed<AppView>(() => {
@@ -82,9 +86,13 @@ export class MainLayout {
     });
     effect(() => {
       if (this.isPhoneViewport()) {
-        untracked(() => this.notificationsDrawerOpenState.set(false));
+        untracked(() => {
+          this.notificationsDrawerOpenState.set(false);
+          this.notificationsDrawerMountedState.set(false);
+        });
       } else if (this.activeView() === 'notifications' && !this.app.needsOnboarding()) {
         untracked(() => {
+          this.notificationsDrawerMountedState.set(true);
           this.notificationsDrawerOpenState.set(true);
           void this.router.navigate(['/rooms'], { replaceUrl: true });
         });
@@ -109,11 +117,22 @@ export class MainLayout {
     if (this.isPhoneViewport()) {
       return;
     }
-    this.notificationsDrawerOpenState.update((open) => !open);
+    if (this.notificationsDrawerOpenState()) {
+      this.closeNotificationsDrawer();
+    } else {
+      this.notificationsDrawerMountedState.set(true);
+      this.notificationsDrawerOpenState.set(true);
+    }
   }
 
   closeNotificationsDrawer(): void {
     this.notificationsDrawerOpenState.set(false);
+  }
+
+  onNotificationsDrawerClosed(): void {
+    if (!this.notificationsDrawerOpenState()) {
+      this.notificationsDrawerMountedState.set(false);
+    }
   }
 
   onOpenStartRoom(): void {

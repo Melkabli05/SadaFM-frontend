@@ -30,6 +30,7 @@
   [class.is-ended]="status === 'ended'"
   [class.is-unclickable]="!canClick"
   [class.is-new]="isNew()"
+  [class.is-compact]="compact()"
 >
   @if (n.actorId?.trim()) {
     <button
@@ -64,7 +65,7 @@
         @if (status === 'live') {
           <span aria-hidden="true">·</span>
           <span class="notif-live-cue">
-            <mat-icon aria-hidden="true">graphic_eq</mat-icon>
+            <span class="notif-live-dot" aria-hidden="true"></span>
             <span>Live now</span>
           </span>
         } @else if (status === 'ended') {
@@ -86,7 +87,7 @@
   </button>
 
   <div class="notif-row-aside">
-    @if (isLiveRoomAction()) {
+    @if (isLiveRoomAction() && !compact()) {
       <button
         matButton="tonal"
         type="button"

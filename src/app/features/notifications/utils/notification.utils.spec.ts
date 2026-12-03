@@ -103,6 +103,9 @@ describe('notification utils', () => {
     expect(
       formatNotificationBody({ ...live, title: 'Amina went live', body: 'Amina went live' }),
     ).toBeNull();
+    expect(
+      formatNotificationBody({ ...follower, title: null, body: 'Started following you' }),
+    ).toBeNull();
     expect(formatNotificationBody({ ...live, body: 'Arabic Café' })).toBe('Arabic Café');
     expect(formatNotificationBody({ ...live, body: '   ' })).toBeNull();
   });

@@ -25,6 +25,9 @@ describe('NotificationInbox', () => {
   const filter = signal<NotificationFilter>('all');
   const items = signal<readonly NotificationDto[]>(SAMPLE_ITEMS);
   const unreadCount = signal(1);
+  const refreshing = signal(false);
+  const showInboxPushBanner = signal(false);
+  const showPushSoftAsk = signal(false);
   const openNotification = vi.fn();
   const openActorProfile = vi.fn();
   const setNotificationsPageActive = vi.fn();
@@ -33,6 +36,9 @@ describe('NotificationInbox', () => {
     filter.set('all');
     items.set(SAMPLE_ITEMS);
     unreadCount.set(1);
+    refreshing.set(false);
+    showInboxPushBanner.set(false);
+    showPushSoftAsk.set(false);
     openNotification.mockClear();
     openActorProfile.mockClear();
     setNotificationsPageActive.mockClear();
@@ -58,13 +64,14 @@ describe('NotificationInbox', () => {
             })),
             loading: signal(false).asReadonly(),
             clearing: signal(false).asReadonly(),
-            refreshing: signal(false).asReadonly(),
+            refreshing: refreshing.asReadonly(),
             loadingMore: signal(false).asReadonly(),
             hasMore: signal(false).asReadonly(),
             error: signal<string | null>(null).asReadonly(),
-            pushCapability: signal('unsupported').asReadonly(),
+            pushCapability: signal('promptable').asReadonly(),
             pushSubscribing: signal(false).asReadonly(),
-            showInboxPushBanner: signal(false).asReadonly(),
+            showInboxPushBanner: showInboxPushBanner.asReadonly(),
+            showPushSoftAsk: showPushSoftAsk.asReadonly(),
             setFilter: (f: NotificationFilter) => filter.set(f),
             roomStatusFor: () => 'live' as const,
             refresh: vi.fn(),
@@ -84,7 +91,7 @@ describe('NotificationInbox', () => {
     }).compileComponents();
   });
 
-  it('renders close button and emits closeRequested and itemActivated in drawer mode', () => {
+  it('renders close button, declutters drawer header/rows, and emits closeRequested and itemActivated in drawer mode', () => {
     const fixture = TestBed.createComponent(NotificationInbox);
     fixture.componentRef.setInput('variant', 'drawer');
     fixture.componentRef.setInput('headingId', 'notifications-drawer-h');
@@ -95,9 +102,13 @@ describe('NotificationInbox', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.notifications-drawer-panel')).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('#notifications-drawer-h')?.textContent).toContain(
-      'Notifications',
-    );
+    const heading: HTMLElement | null = fixture.nativeElement.querySelector('#notifications-drawer-h');
+    expect(heading?.textContent).toContain('Notifications');
+    expect(heading?.getAttribute('tabindex')).toBe('-1');
+    expect(fixture.nativeElement.querySelector('.notifications-refresh-btn')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.notifications-sub')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.notif-row.is-compact')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.notif-quick-action-btn')).toBeNull();
 
     const closeBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector(
       '.notifications-drawer-close-btn',
@@ -111,5 +122,35 @@ describe('NotificationInbox', () => {
     trigger?.click();
     expect(openNotification).toHaveBeenCalledWith(SAMPLE_ITEMS[0]);
     expect(activatedSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses smart push gating, top sync bar, and keyboard tablist navigation in drawer mode', () => {
+    showInboxPushBanner.set(true);
+    showPushSoftAsk.set(false);
+    const fixture = TestBed.createComponent(NotificationInbox);
+    fixture.componentRef.setInput('variant', 'drawer');
+    fixture.detectChanges();
+
+    // Soft-ask gating prevents low-intent banner clutter inside the desktop drawer
+    expect(fixture.nativeElement.querySelector('.notifications-push-banner')).toBeNull();
+
+    showPushSoftAsk.set(true);
+    refreshing.set(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.notifications-sync-bar')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.notifications-push-banner')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.notifications-push-sub')).toBeNull();
+
+    const tabs = fixture.nativeElement.querySelectorAll(
+      '[role="tab"]',
+    ) as NodeListOf<HTMLButtonElement>;
+    tabs[0]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.detectChanges();
+    expect(filter()).toBe('unread');
+    expect(tabs[1]?.getAttribute('aria-selected')).toBe('true');
+
+    tabs[1]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    fixture.detectChanges();
+    expect(filter()).toBe('social');
   });
 });

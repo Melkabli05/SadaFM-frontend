@@ -187,6 +187,12 @@ describe('MainLayout', () => {
     closeBtn?.click();
     fixture.detectChanges();
     expect(fixture.componentInstance.showNotificationsDrawer()).toBe(false);
+    // Remains mounted until MatSidenav finishes slide-out animation
+    expect(fixture.componentInstance.renderNotificationsDrawer()).toBe(true);
+    fixture.componentInstance.onNotificationsDrawerClosed();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.renderNotificationsDrawer()).toBe(false);
+    expect(fixture.nativeElement.querySelector('app-notification-inbox')).toBeNull();
 
     // Direct navigation to /notifications on desktop/tablet opens drawer and redirects to /rooms
     await router.navigateByUrl('/notifications');
