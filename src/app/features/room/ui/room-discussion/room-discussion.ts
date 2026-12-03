@@ -91,6 +91,7 @@ export class RoomDiscussion {
   readonly mutedUsers = input<ReadonlySet<string>>(new Set());
   readonly gifResults = input<readonly GifItem[]>([]);
   readonly gifLoading = input(false);
+  readonly gifError = input(false);
   readonly sending = input(false);
 
   readonly topicChange = output<string>();

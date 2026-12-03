@@ -52,6 +52,7 @@
     <app-gif-picker-menu
       [results]="gifResults()"
       [loading]="gifLoading()"
+      [error]="gifError()"
       (queryChange)="gifSearch.emit($event)"
       (selectGif)="gifSelect.emit($event)"
     />

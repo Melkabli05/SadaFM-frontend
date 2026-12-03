@@ -171,6 +171,7 @@ export class RoomFacade {
   // GIF search goes straight to KLIPY from the browser (no backend proxy).
   readonly gifResults = this.klipy.results;
   readonly gifLoading = this.klipy.loading;
+  readonly gifError = this.klipy.error;
 
   private readonly chooseSuccessorOpenState = signal(false);
   readonly chooseSuccessorOpen: Signal<boolean> = this.chooseSuccessorOpenState.asReadonly();

@@ -163,5 +163,15 @@ describe('MessageComposer', () => {
     const tile = document.querySelector('.gif-tile') as HTMLButtonElement;
     tile.click();
     expect(selectSpy).toHaveBeenCalledWith(gif);
+
+    fixture.componentRef.setInput('gifResults', []);
+    fixture.detectChanges();
+    trigger.click();
+    fixture.detectChanges();
+    expect(document.querySelector('.gif-status')?.textContent).toContain('No GIFs found.');
+
+    fixture.componentRef.setInput('gifError', true);
+    fixture.detectChanges();
+    expect(document.querySelector('.gif-status')?.textContent).toContain("Couldn't load GIFs.");
   });
 });

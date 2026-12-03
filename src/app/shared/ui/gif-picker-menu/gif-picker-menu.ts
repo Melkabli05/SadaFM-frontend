@@ -133,6 +133,10 @@ import type { GifItem } from '../../models/voice-room.model';
         />
         @if (loading()) {
           <p class="gif-status">Loading GIFs…</p>
+        } @else if (error() && results().length === 0) {
+          <p class="gif-status">Couldn't load GIFs.</p>
+        } @else if (results().length === 0) {
+          <p class="gif-status">No GIFs found.</p>
         } @else {
           <div class="gif-grid">
             @for (item of results(); track item.id) {
@@ -142,7 +146,12 @@ import type { GifItem } from '../../models/voice-room.model';
                 [attr.aria-label]="item.title || 'GIF'"
                 (click)="onSelect(item)"
               >
-                <img [src]="item.previewUrl" [alt]="item.title || 'GIF'" loading="lazy" />
+                <img
+                  [src]="item.previewUrl"
+                  [alt]="item.title || 'GIF'"
+                  loading="lazy"
+                  referrerpolicy="no-referrer"
+                />
               </button>
             }
           </div>
@@ -158,6 +167,7 @@ export class GifPickerMenu {
 
   readonly results = input<readonly GifItem[]>([]);
   readonly loading = input(false);
+  readonly error = input(false);
 
   readonly queryChange = output<string>();
   readonly selectGif = output<GifItem>();

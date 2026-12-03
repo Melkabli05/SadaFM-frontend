@@ -46,6 +46,7 @@ export class MessageComposer {
   readonly gifEnabled = input(false);
   readonly gifResults = input<readonly GifItem[]>([]);
   readonly gifLoading = input(false);
+  readonly gifError = input(false);
 
   readonly comboboxControlsId = input<string | null>(null);
   readonly comboboxExpanded = input(false);
