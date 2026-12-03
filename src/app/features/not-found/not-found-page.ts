@@ -19,7 +19,7 @@ import { ThemeService } from '../../core/services/theme';
             height="20"
             aria-hidden="true"
           />
-          <span class="home-brand-name">SadaFM</span>
+          <span class="home-brand-name"><span class="brand-sada">Sada</span><span class="brand-fm">FM</span></span>
         </a>
 
         <div class="home-header-actions">

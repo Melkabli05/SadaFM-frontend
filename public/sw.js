@@ -1,7 +1,7 @@
 // SadaFM PWA Service Worker
 // Caches static shell & brand assets while strictly bypassing /api/*, SSE, Auth0, and LiveKit.
 
-const CACHE_NAME = 'SadaFM-shell-v2';
+const CACHE_NAME = 'SadaFM-shell-v4';
 const OFFLINE_URL = '/offline.html';
 const PRECACHE_URLS = [
   OFFLINE_URL,
