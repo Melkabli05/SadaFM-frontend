@@ -1246,11 +1246,24 @@ export class RoomStageStore {
         return;
       }
       case 'ACTIVITY_CLEARED': {
-        if (event.engagement) {
-          this.applyEngagementUpdate(event.engagement);
-        } else {
-          this.engagementState.update((state) => state ? { ...state, activity: null, myGuess: null } : state);
-        }
+        const update = event.engagement;
+        const current = this.engagementState();
+        if (update && current && update.revision < current.revision) return;
+        if (update) this.applyEngagementUpdate(update);
+        this.engagementState.update((state) => {
+          const snapshot: EngagementSnapshot = state ?? {
+            revision: update?.revision ?? 0,
+            serverNow: update?.serverNow ?? Date.now(),
+            microMicEnabled: update?.microMicEnabled ?? false,
+          };
+          return {
+            ...snapshot,
+            revision: update?.revision ?? snapshot.revision,
+            serverNow: update?.serverNow ?? snapshot.serverNow,
+            activity: null,
+            myGuess: null,
+          };
+        });
         return;
       }
       case 'MIC_INVITE': {

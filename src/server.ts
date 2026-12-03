@@ -129,7 +129,14 @@ async function proxyToUpstream(req: Request, res: Response, upstreamOrigin: stri
 
 const app = express();
 const angularApp = new AngularNodeAppEngine({
-  allowedHosts: ['*'],
+  allowedHosts: [
+    'sadafm.com',
+    'www.sadafm.com',
+    'jtalk-mocha.vercel.app',
+    'localhost',
+    '127.0.0.1',
+    '::1',
+  ],
 });
 
 /**

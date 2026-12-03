@@ -120,8 +120,8 @@ import type { GifItem } from '../../models/voice-room.model';
           class="gif-search-input"
           [value]="query()"
           (input)="onQueryInput($event)"
-          placeholder="Search KLIPY"
-          aria-label="Search KLIPY"
+          placeholder="Search GIFs"
+          aria-label="Search GIFs"
           autocomplete="off"
         />
         @if (loading()) {

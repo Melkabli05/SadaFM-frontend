@@ -74,6 +74,34 @@ describe('RoomStageStore stage request state transitions', () => {
     });
   });
 
+  it('clears activity when the realtime serializer omits the null activity field', () => {
+    const { store } = setup('host-1', 'HOST');
+
+    store.applyRoomRealtimeEvent({
+      type: 'ACTIVITY_UPDATED',
+      engagement: {
+        revision: 1,
+        serverNow: 1_000,
+        activity: {
+          id: 'activity-1',
+          type: 'HOT_SEAT',
+          authorId: 'host-1',
+          startedAt: 1_000,
+          prompt: 'Coffee or tea?',
+        },
+      },
+    });
+    store.setMyActivityGuess(2);
+
+    store.applyRoomRealtimeEvent({
+      type: 'ACTIVITY_CLEARED',
+      engagement: { revision: 2, serverNow: 2_000 },
+    });
+
+    expect(store.engagement()?.activity).toBeNull();
+    expect(store.engagement()?.myGuess).toBeNull();
+  });
+
   it('accepting a raised hand when an invite is already pending calls promote and settles both states', () => {
     const { store, http } = setup('host-1', 'HOST');
 
