@@ -9,23 +9,89 @@
   </div>
 
   @if (pinnedMessage(); as pinned) {
-    <div class="stage-pinned-banner" id="pinnedMessageBanner">
-      <mat-icon aria-hidden="true">push_pin</mat-icon>
-      <span class="stage-pinned-text">
-        <strong>{{ pinned.author }}:</strong> {{ pinned.text }}
-      </span>
-      @if (effectiveCanModerate()) {
-        <button
-          matIconButton
-          type="button"
-          class="stage-pinned-close"
-          aria-label="Unpin message"
-          (click)="unpinMessage.emit()"
-        >
-          <mat-icon>close</mat-icon>
-        </button>
-      }
-    </div>
+    @let pinMeta = pinnedPresentation();
+    <article
+      class="stage-pinned-banner"
+      id="pinnedMessageBanner"
+      [attr.aria-label]="pinMeta?.ariaLabel"
+    >
+      <div class="stage-pinned-avatar-wrap" aria-hidden="true">
+        <span class="stage-pinned-avatar" [class]="pinned.avatarClass">
+          @if (pinned.avatarUrl; as url) {
+            <img [src]="url" alt="" referrerpolicy="no-referrer" />
+          } @else {
+            {{ pinned.avatarText }}
+          }
+        </span>
+        <span class="stage-pinned-seal">
+          <mat-icon>push_pin</mat-icon>
+        </span>
+      </div>
+
+      <div class="stage-pinned-content">
+        <div class="stage-pinned-meta">
+          <span class="stage-pinned-author">{{ pinned.author }}</span>
+          @if (pinned.isHost) {
+            <span class="stage-pinned-sep" aria-hidden="true">·</span>
+            <span class="stage-pinned-role">Host</span>
+          }
+          <span class="stage-pinned-sep" aria-hidden="true">·</span>
+          <span class="stage-pinned-kind">{{ pinMeta?.kindLabel }}</span>
+          @if (pinned.timeLabel) {
+            <span class="stage-pinned-sep" aria-hidden="true">·</span>
+            <time class="stage-pinned-time">{{ pinned.timeLabel }}</time>
+          }
+        </div>
+
+        @if (pinMeta?.hasCorrection) {
+          <p class="stage-pinned-text stage-pinned-correction" dir="auto">
+            @if (pinMeta?.originalText) {
+              <span class="stage-pinned-orig">{{ pinMeta?.originalText }}</span>
+              <mat-icon class="stage-pinned-corr-arrow" aria-hidden="true">arrow_forward</mat-icon>
+            }
+            <span class="stage-pinned-revised">{{ pinMeta?.correctedText }}</span>
+          </p>
+          @if (pinMeta?.tipText; as tip) {
+            <p class="stage-pinned-tip" dir="auto">{{ tip }}</p>
+          }
+        } @else {
+          <p class="stage-pinned-text" dir="auto" [class.is-expanded]="pinnedExpanded()">
+            {{ pinMeta?.bodyText || pinned.text }}
+          </p>
+          @if (pinMeta?.canExpand) {
+            <button
+              type="button"
+              class="stage-pinned-more"
+              [attr.aria-expanded]="pinnedExpanded()"
+              (click)="togglePinnedExpanded()"
+            >
+              {{ pinnedExpanded() ? 'Show less' : 'Read more' }}
+            </button>
+          }
+        }
+      </div>
+
+      <div class="stage-pinned-aside">
+        <span class="stage-pinned-wave" aria-hidden="true">
+          <span></span>
+          <span></span>
+          <span></span>
+          <span></span>
+        </span>
+        @if (effectiveCanModerate()) {
+          <button
+            matIconButton
+            type="button"
+            class="stage-pinned-close"
+            aria-label="Unpin message"
+            matTooltip="Unpin from stage"
+            (click)="unpinMessage.emit()"
+          >
+            <mat-icon>close</mat-icon>
+          </button>
+        }
+      </div>
+    </article>
   }
 
   <app-room-stage-reactions-layer [reactions]="stageReactions()" />

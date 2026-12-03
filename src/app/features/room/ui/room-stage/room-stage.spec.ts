@@ -1,6 +1,6 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { RoomSpeaker } from '../../models/live-room.model';
+import type { DiscussionMessage, RoomSpeaker } from '../../models/live-room.model';
 import { RoomStage } from './room-stage';
 
 describe('RoomStage', () => {
@@ -238,5 +238,92 @@ describe('RoomStage', () => {
     );
     expect(menuButtons.some((b) => b.textContent?.includes('Mute (possible echo)'))).toBe(true);
   });
+
+  it('renders a pinned stage note card with author, long-note toggle, and moderator unpin', () => {
+    const fixture = TestBed.createComponent(RoomStage);
+    const longPinned: DiscussionMessage = {
+      id: 'pin-1',
+      author: 'Amira',
+      avatarText: 'A',
+      avatarClass: 'avatar-chip-blue',
+      isHost: true,
+      timeLabel: '20:14',
+      text: 'Share one idiom you heard in conversation this week, explain the setting where it makes sense, and try using it naturally in a short sentence.',
+      reactions: [],
+    };
+    const unpinSpy = vi.fn();
+    fixture.componentInstance.unpinMessage.subscribe(unpinSpy);
+    fixture.componentRef.setInput('speakers', sampleSpeakers);
+    fixture.componentRef.setInput('maxSeats', 8);
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('pinnedMessage', longPinned);
+    fixture.detectChanges();
+
+    const banner = fixture.nativeElement.querySelector('#pinnedMessageBanner') as HTMLElement | null;
+    expect(banner).toBeTruthy();
+    expect(banner?.textContent).toContain('Amira');
+    expect(banner?.textContent).toContain('Host');
+    expect(banner?.textContent).toContain('Stage note');
+    expect(banner?.textContent).toContain('Share one idiom');
+
+    const textEl = banner?.querySelector('.stage-pinned-text') as HTMLElement | null;
+    expect(textEl?.getAttribute('dir')).toBe('auto');
+    expect(textEl?.classList.contains('is-expanded')).toBe(false);
+
+    const moreBtn = banner?.querySelector('.stage-pinned-more') as HTMLButtonElement | null;
+    expect(moreBtn?.textContent?.trim()).toBe('Read more');
+    moreBtn?.click();
+    fixture.detectChanges();
+    expect(textEl?.classList.contains('is-expanded')).toBe(true);
+    expect(moreBtn?.textContent?.trim()).toBe('Show less');
+
+    const unpinBtn = banner?.querySelector('[aria-label="Unpin message"]') as HTMLButtonElement | null;
+    expect(unpinBtn).toBeTruthy();
+    unpinBtn?.click();
+    expect(unpinSpy).toHaveBeenCalledOnce();
+
+    fixture.componentRef.setInput('isHost', false);
+    fixture.componentRef.setInput('canModerate', false);
+    fixture.detectChanges();
+    expect(banner?.querySelector('[aria-label="Unpin message"]')).toBeNull();
+  });
+
+  it('renders pinned language corrections cleanly as a Phrase tip', () => {
+    const fixture = TestBed.createComponent(RoomStage);
+    const pinnedCorrection: DiscussionMessage = {
+      id: 'pin-corr',
+      author: 'Tariq',
+      avatarText: 'T',
+      avatarClass: 'avatar-chip-green',
+      timeLabel: '20:18',
+      text: 'I am agree → I agree',
+      correction: {
+        originalParts: [
+          { text: 'I', changed: false },
+          { text: 'am', changed: true },
+          { text: 'agree', changed: false },
+        ],
+        correctedParts: [
+          { text: 'I', changed: false },
+          { text: 'agree', changed: true },
+        ],
+        tip: 'Drop "am" before agree.',
+      },
+      reactions: [],
+    };
+    fixture.componentRef.setInput('speakers', sampleSpeakers);
+    fixture.componentRef.setInput('maxSeats', 8);
+    fixture.componentRef.setInput('pinnedMessage', pinnedCorrection);
+    fixture.detectChanges();
+
+    const banner = fixture.nativeElement.querySelector('#pinnedMessageBanner') as HTMLElement;
+    expect(banner.textContent).toContain('Phrase tip');
+    expect(banner.querySelector('.stage-pinned-orig')?.textContent?.trim()).toBe('I am agree');
+    expect(banner.querySelector('.stage-pinned-revised')?.textContent?.trim()).toBe('I agree');
+    expect(banner.querySelector('.stage-pinned-tip')?.textContent?.trim()).toBe(
+      'Drop "am" before agree.',
+    );
+  });
 });
+
 

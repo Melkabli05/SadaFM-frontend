@@ -518,6 +518,17 @@
   );
 }
 
+.stage-pinned-close {
+  @include mat.icon-button-overrides(
+    (
+      icon-color: var(--muted),
+      icon-size: 18px,
+      state-layer-size: 32px,
+      touch-target-size: 44px,
+    )
+  );
+}
+
 // Sidebar Material Nav List (NotebookLM pill active rail items)
 .mainnav-list {
   @include mat.list-overrides(

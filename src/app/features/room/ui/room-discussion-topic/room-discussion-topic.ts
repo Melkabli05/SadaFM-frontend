@@ -33,33 +33,44 @@ import { sanitizeUserText } from '../../../../shared/utils/form-validators';
       </form>
     } @else if (pinnedTopic(); as topic) {
       <div class="disc-pinned-topic" id="pinnedChatTopic" role="note" aria-label="Pinned chat topic">
-        <mat-icon class="disc-pinned-topic-icon" aria-hidden="true">push_pin</mat-icon>
-        <div class="disc-pinned-topic-body">
-          <span class="disc-pinned-topic-label">Topic</span>
-          <p class="disc-pinned-topic-text">{{ topic }}</p>
-        </div>
-        @if (canModerate()) {
-          <div class="disc-pinned-topic-actions">
-            <button
-              type="button"
-              class="disc-pinned-topic-btn"
-              aria-label="Edit pinned topic"
-              matTooltip="Edit topic"
-              (click)="editing.set(true)"
-            >
-              <mat-icon aria-hidden="true">edit</mat-icon>
-            </button>
-            <button
-              type="button"
-              class="disc-pinned-topic-btn"
-              aria-label="Unpin chat topic"
-              matTooltip="Unpin topic"
-              (click)="topicChange.emit('')"
-            >
-              <mat-icon aria-hidden="true">close</mat-icon>
-            </button>
+        <div class="disc-pinned-topic-card">
+          <span class="disc-pinned-topic-seal" aria-hidden="true">
+            <mat-icon class="disc-pinned-topic-icon">push_pin</mat-icon>
+          </span>
+          <div class="disc-pinned-topic-body">
+            <div class="disc-pinned-topic-meta">
+              <span class="disc-pinned-topic-label">Room topic</span>
+              <span class="disc-pinned-topic-wave" aria-hidden="true">
+                <span></span>
+                <span></span>
+                <span></span>
+              </span>
+            </div>
+            <p class="disc-pinned-topic-text" dir="auto">{{ topic }}</p>
           </div>
-        }
+          @if (canModerate()) {
+            <div class="disc-pinned-topic-actions">
+              <button
+                type="button"
+                class="disc-pinned-topic-btn"
+                aria-label="Edit pinned topic"
+                matTooltip="Edit topic"
+                (click)="editing.set(true)"
+              >
+                <mat-icon aria-hidden="true">edit</mat-icon>
+              </button>
+              <button
+                type="button"
+                class="disc-pinned-topic-btn"
+                aria-label="Unpin chat topic"
+                matTooltip="Unpin topic"
+                (click)="topicChange.emit('')"
+              >
+                <mat-icon aria-hidden="true">close</mat-icon>
+              </button>
+            </div>
+          }
+        </div>
       </div>
     }
   `,

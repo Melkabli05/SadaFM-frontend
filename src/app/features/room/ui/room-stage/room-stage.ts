@@ -1,8 +1,17 @@
-import { Component, computed, ElementRef, input, output, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  ElementRef,
+  input,
+  linkedSignal,
+  output,
+  viewChild,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatRippleModule } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import type {
   DiscussionMessage,
   RoomSpeaker,
@@ -10,6 +19,7 @@ import type {
   StageReaction,
 } from '../../models/live-room.model';
 import { canModerateTargetUser } from '../../utils/room-moderation.utils';
+import { buildStagePinnedPresentation } from '../../utils/stage-pinned.utils';
 import { RoomStageReactionsLayer } from '../room-stage-reactions-layer/room-stage-reactions-layer';
 import { RoomStageSpeakerTile } from '../room-stage-speaker-tile/room-stage-speaker-tile';
 
@@ -20,6 +30,7 @@ import { RoomStageSpeakerTile } from '../room-stage-speaker-tile/room-stage-spea
     MatIconModule,
     MatMenuModule,
     MatRippleModule,
+    MatTooltipModule,
     RoomStageReactionsLayer,
     RoomStageSpeakerTile,
   ],
@@ -49,6 +60,18 @@ export class RoomStage {
   readonly unpinMessage = output<void>();
 
   readonly effectiveCanModerate = computed(() => this.isHost() || this.canModerate());
+  readonly pinnedPresentation = computed(() => {
+    const msg = this.pinnedMessage();
+    return msg ? buildStagePinnedPresentation(msg) : null;
+  });
+  readonly pinnedExpanded = linkedSignal({
+    source: () => this.pinnedMessage()?.id ?? null,
+    computation: () => false,
+  });
+
+  togglePinnedExpanded(): void {
+    this.pinnedExpanded.update((open) => !open);
+  }
 
   readonly stageColumns = computed<2 | 3 | 4>(() => {
     const slots = this.speakers().length + (this.hasOpenSeat() ? 1 : 0);
