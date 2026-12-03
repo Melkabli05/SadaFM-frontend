@@ -1,7 +1,29 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
+import type { UserPreferences } from '../../../../core/preferences/preferences.store';
 import { ProfilePreferences } from './profile-preferences';
+
+function makePrefs(overrides?: Partial<UserPreferences>): UserPreferences {
+  return {
+    theme: 'SYSTEM',
+    uiLanguage: 'en',
+    roomLanguages: [],
+    notifications: {
+      hostWentLive: true,
+      roomDirectInvite: true,
+      commentMentions: true,
+      newFollower: true,
+      quietHours: null,
+      ...overrides?.notifications,
+    },
+    privacy: {
+      allowRoomInvites: 'EVERYONE',
+      showOnlineStatus: true,
+      ...overrides?.privacy,
+    },
+  };
+}
 
 describe('ProfilePreferences', () => {
   beforeEach(async () => {
@@ -11,60 +33,67 @@ describe('ProfilePreferences', () => {
     }).compileComponents();
   });
 
-  it('renders notification and privacy controls', async () => {
+  it('renders notification and privacy controls with smart summary and segmented invite radiogroup', async () => {
     const fixture = TestBed.createComponent(ProfilePreferences);
-    fixture.componentRef.setInput('preferences', {
-      theme: 'SYSTEM',
-      uiLanguage: 'en',
-      notifications: {
-        hostWentLive: true,
-        roomDirectInvite: true,
-        commentMentions: true,
-        newFollower: true,
-      },
-      privacy: { allowRoomInvites: 'EVERYONE', showOnlineStatus: true },
-    });
+    fixture.componentRef.setInput('preferences', makePrefs());
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    expect(
-      Array.from(host.querySelectorAll('[role="combobox"]'), (select) =>
-        select.textContent?.trim(),
-      ),
-    ).toEqual(['Everyone']);
+    const radios = Array.from(host.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+    expect(radios.map((radio) => radio.textContent?.trim())).toEqual([
+      'Everyone',
+      'Following',
+      'Nobody',
+    ]);
+    expect(radios[0]?.getAttribute('aria-checked')).toBe('true');
+    expect(host.textContent).toContain('4 of 4 active');
     expect(host.querySelectorAll('[role="switch"][aria-checked="true"]')).toHaveLength(5);
+    expect(host.querySelector('#quietHoursToggle button[role="switch"]')?.getAttribute('aria-checked')).toBe('false');
   });
 
-  it('offers an overnight quiet-hours schedule and blocks matching times', async () => {
+  it('reflects cross-setting invite privacy context and supports pause-all and keyboard segmented nav', () => {
     const fixture = TestBed.createComponent(ProfilePreferences);
-    fixture.componentRef.setInput('preferences', {
-      theme: 'SYSTEM',
-      uiLanguage: 'en',
-      roomLanguages: [],
-      notifications: {
-        hostWentLive: true,
-        roomDirectInvite: true,
-        commentMentions: true,
-        newFollower: true,
-      },
-      privacy: { allowRoomInvites: 'EVERYONE', showOnlineStatus: true },
-    });
+    fixture.componentRef.setInput(
+      'preferences',
+      makePrefs({ privacy: { allowRoomInvites: 'NOBODY', showOnlineStatus: true } }),
+    );
     const changes = vi.fn();
     fixture.componentInstance.preferencesChange.subscribe(changes);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    host.querySelector<HTMLElement>('mat-expansion-panel-header')!.click();
+    expect(host.textContent).toContain('Paused while room invites are turned off');
+    expect(host.textContent).toContain('Room invites are turned off for everyone.');
+
+    host.querySelector<HTMLButtonElement>('#prefToggleAllBtn')!.click();
+    expect(changes).toHaveBeenCalledWith({
+      notifications: {
+        hostWentLive: false,
+        roomDirectInvite: false,
+        commentMentions: false,
+        newFollower: false,
+      },
+    });
+
+    const nobodyRadio = host.querySelectorAll<HTMLButtonElement>('[role="radio"]')[2]!;
+    nobodyRadio.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    expect(changes).toHaveBeenCalledWith({ privacy: { allowRoomInvites: 'FOLLOWING' } });
+  });
+
+  it('toggles quiet hours in one tap, applies presets directly, and validates custom hours', async () => {
+    const fixture = TestBed.createComponent(ProfilePreferences);
+    fixture.componentRef.setInput('preferences', makePrefs());
+    const changes = vi.fn();
+    fixture.componentInstance.preferencesChange.subscribe(changes);
     fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    const turnOn = Array.from(host.querySelectorAll('button')).find(
-      (button) => button.textContent?.trim() === 'Turn on',
+
+    const host = fixture.nativeElement as HTMLElement;
+    const quietSwitch = host.querySelector<HTMLButtonElement>(
+      '#quietHoursToggle button[role="switch"]',
     )!;
-    expect(host.textContent).toContain('Ends the next day.');
-    turnOn.click();
+    quietSwitch.click();
     expect(changes).toHaveBeenCalledWith({
       notifications: {
         quietHours: {
@@ -75,40 +104,66 @@ describe('ProfilePreferences', () => {
       },
     });
 
+    fixture.componentRef.setInput(
+      'preferences',
+      makePrefs({
+        notifications: {
+          hostWentLive: true,
+          roomDirectInvite: true,
+          commentMentions: true,
+          newFollower: true,
+          quietHours: { start: '22:00', end: '07:00', timezone: 'UTC' },
+        },
+      }),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const presets = Array.from(host.querySelectorAll<HTMLButtonElement>('.pp-preset-btn'));
+    expect(presets).toHaveLength(3);
+    presets[2]!.click();
+    expect(changes).toHaveBeenCalledWith({
+      notifications: {
+        quietHours: { start: '09:00', end: '17:00', timezone: 'UTC' },
+      },
+    });
+
+    // Editing custom times shows Save schedule button and blocks identical start/end times
+    fixture.componentInstance.startTime.set(new Date(2000, 0, 1, 21, 0));
+    fixture.componentInstance.endTime.set(new Date(2000, 0, 1, 6, 0));
+    fixture.detectChanges();
+    expect(host.textContent).toContain('Ends next morning');
+    const saveBtn = host.querySelector<HTMLButtonElement>('#saveQuietHoursBtn')!;
+    expect(saveBtn.disabled).toBe(false);
+    saveBtn.click();
+    expect(changes).toHaveBeenCalledWith({
+      notifications: {
+        quietHours: { start: '21:00', end: '06:00', timezone: 'UTC' },
+      },
+    });
+
     fixture.componentInstance.endTime.set(fixture.componentInstance.startTime());
     fixture.detectChanges();
-    expect(turnOn.disabled).toBe(true);
-    expect(host.textContent).toContain('Choose different times.');
+    expect(saveBtn.disabled).toBe(true);
+    expect(host.textContent).toContain('Start and end times must differ.');
   });
 
-  it('emits a partial notification change and disables synced controls offline', () => {
+  it('shows skeleton while loading and disables controls cleanly when offline', () => {
     const fixture = TestBed.createComponent(ProfilePreferences);
-    fixture.componentRef.setInput('preferences', {
-      theme: 'SYSTEM',
-      uiLanguage: 'en',
-      roomLanguages: ['fr'],
-      notifications: {
-        hostWentLive: true,
-        roomDirectInvite: true,
-        commentMentions: true,
-        newFollower: true,
-      },
-      privacy: { allowRoomInvites: 'EVERYONE', showOnlineStatus: true },
-    });
-    const changes = vi.fn();
-    fixture.componentInstance.preferencesChange.subscribe(changes);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[aria-busy="true"]')).toBeTruthy();
+
+    fixture.componentRef.setInput('preferences', makePrefs());
+    fixture.componentRef.setInput('preferencesOnline', false);
+    fixture.detectChanges();
+
     const toggle = host.querySelector<HTMLButtonElement>(
       '[role="switch"][aria-labelledby="newFollower-label"]',
     )!;
-    toggle.click();
-    expect(changes).toHaveBeenCalledWith({ notifications: { newFollower: false } });
-
-    fixture.componentRef.setInput('preferencesOnline', false);
-    fixture.detectChanges();
     expect(toggle.disabled).toBe(true);
-    expect(host.textContent).toContain('You’re offline.');
+    expect(host.textContent).toContain('Offline — changes pause until you reconnect.');
   });
 });

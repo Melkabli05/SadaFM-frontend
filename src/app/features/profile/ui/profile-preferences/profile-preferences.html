@@ -1,44 +1,115 @@
-<section class="pa-surface" aria-labelledby="preferences-h">
-  <h2 class="pa-title" id="preferences-h">Preferences</h2>
-
-  @if (!preferencesOnline()) {
-    <p class="pa-sub" role="status">You’re offline.</p>
-  } @else if (preferencesError()) {
-    <div class="pa-setting-row">
-      <p class="pa-sub" role="status">Couldn’t load preferences.</p>
+@if (!preferencesOnline() || preferencesError()) {
+  <div class="pp-status-bar" role="status">
+    <mat-icon aria-hidden="true">{{ !preferencesOnline() ? 'cloud_off' : 'error_outline' }}</mat-icon>
+    <span>
+      {{
+        !preferencesOnline()
+          ? 'Offline — changes pause until you reconnect.'
+          : 'Couldn’t load your preferences.'
+      }}
+    </span>
+    @if (preferencesOnline() && preferencesError()) {
       <button matButton="text" type="button" (click)="preferencesRetry.emit()">Retry</button>
-    </div>
-  }
-
-  @if (preferences(); as prefs) {
-    <h3 class="pa-group-title">Notifications</h3>
-
-    @for (option of notificationOptions; track option.key) {
-      <div class="pa-setting-row">
-        <span class="pa-setting-title" [id]="option.key + '-label'">{{ option.title }}</span>
-        <mat-slide-toggle
-          [aria-labelledby]="option.key + '-label'"
-          [checked]="prefs.notifications[option.key]"
-          [disabled]="!preferencesOnline()"
-          (change)="setNotificationPreference(option.key, $event.checked)"
-        />
-      </div>
     }
+  </div>
+}
 
-    @let quiet = prefs.notifications.quietHours;
-    @let timezone = quiet?.timezone ?? deviceTimezone;
-    <mat-expansion-panel class="pa-quiet-hours">
-      <mat-expansion-panel-header>
-        <mat-panel-title>Quiet hours</mat-panel-title>
-        <mat-panel-description class="pa-quiet-summary" [class.pa-quiet-summary-active]="!!quiet">
-          {{ quiet ? quiet.start.slice(0, 5) + '–' + quiet.end.slice(0, 5) : 'Off' }}
-        </mat-panel-description>
-      </mat-expansion-panel-header>
-      <ng-template matExpansionPanelContent>
-        <p class="pa-sub pa-quiet-timezone">{{ timezone.replaceAll('_', ' ') }}</p>
-        <div class="pa-time-fields">
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <mat-label>Start time</mat-label>
+@if (preferences(); as prefs) {
+  @let quiet = prefs.notifications.quietHours;
+  @let timezone = resolvedTimezone();
+  @let quietInfo = activeQuietInfo();
+  @let draftInfo = draftQuietInfo();
+
+  <section class="pa-surface" aria-labelledby="preferences-h">
+    <header class="pp-card-head">
+      <div class="pp-card-head-copy">
+        <h2 class="pa-title" id="preferences-h">Notifications</h2>
+        <p class="pa-sub pp-summary">{{ alertsSummaryText() }}</p>
+      </div>
+      <button
+        matButton="text"
+        type="button"
+        id="prefToggleAllBtn"
+        class="pp-head-action"
+        [disabled]="!preferencesOnline()"
+        (click)="toggleAllNotifications()"
+      >
+        {{ enabledAlertCount() > 0 ? 'Pause all' : 'Turn all on' }}
+      </button>
+    </header>
+
+    <div class="pp-rows">
+      @for (option of notificationOptions; track option.key; let last = $last) {
+        @let dimmedInvite =
+          option.key === 'roomDirectInvite' && prefs.privacy.allowRoomInvites === 'NOBODY';
+        <div class="pa-setting-row" [class.pp-row-muted]="dimmedInvite">
+          <div class="pa-setting-copy">
+            <span class="pa-setting-title" [id]="option.key + '-label'">{{ option.title }}</span>
+            <span class="pa-setting-sub">{{ notificationDescription(option) }}</span>
+          </div>
+          <mat-slide-toggle
+            [aria-labelledby]="option.key + '-label'"
+            [checked]="prefs.notifications[option.key]"
+            [disabled]="!preferencesOnline()"
+            (change)="setNotificationPreference(option.key, $event.checked)"
+          />
+        </div>
+        @if (!last) {
+          <mat-divider />
+        }
+      }
+    </div>
+
+    <mat-divider />
+
+    <div class="pa-setting-row pp-quiet-head">
+      <div class="pa-setting-copy">
+        <span class="pa-setting-title" id="quiet-hours-label">
+          Quiet hours
+          @if (quiet && quietInfo.activeNow) {
+            <span class="pp-inline-active">· Active now</span>
+          }
+        </span>
+        <span class="pa-setting-sub pp-tabular">
+          @if (quiet) {
+            {{ quiet.start.slice(0, 5) }}–{{ quiet.end.slice(0, 5) }} · {{ quietInfo.durationLabel }}
+            · {{ timezoneCity() }}
+          } @else {
+            Mute alerts automatically during set hours
+          }
+        </span>
+      </div>
+      <mat-slide-toggle
+        id="quietHoursToggle"
+        aria-labelledby="quiet-hours-label"
+        [checked]="!!quiet"
+        [disabled]="!preferencesOnline()"
+        (change)="toggleQuietHours($event.checked, timezone)"
+      />
+    </div>
+
+    @if (quiet) {
+      <div class="pp-quiet-editor">
+        <div class="pp-presets" role="group" aria-label="Quiet schedule presets">
+          @for (preset of quietPresets; track preset.id) {
+            @let selected = activeQuietPreset() === preset.id;
+            <button
+              type="button"
+              class="pp-preset-btn"
+              [class.is-active]="selected"
+              [attr.aria-pressed]="selected"
+              [disabled]="!preferencesOnline()"
+              (click)="applyQuietPreset(preset, timezone)"
+            >
+              <span class="pp-preset-name">{{ preset.label }}</span>
+              <span class="pp-preset-range pp-tabular">{{ preset.rangeLabel }}</span>
+            </button>
+          }
+        </div>
+
+        <div class="pp-time-fields">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" hideRequiredMarker>
+            <mat-label>Start</mat-label>
             <input
               matInput
               [matTimepicker]="startPicker"
@@ -55,8 +126,9 @@
             <mat-timepicker #startPicker interval="30m" />
             <mat-error>Enter a valid start time</mat-error>
           </mat-form-field>
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <mat-label>End time</mat-label>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" hideRequiredMarker>
+            <mat-label>End</mat-label>
             <input
               matInput
               [matTimepicker]="endPicker"
@@ -65,74 +137,110 @@
               required
               [disabled]="!preferencesOnline()"
             />
-            <mat-timepicker-toggle matIconSuffix [for]="endPicker" aria-label="Choose end time" />
+            <mat-timepicker-toggle
+              matIconSuffix
+              [for]="endPicker"
+              aria-label="Choose end time"
+            />
             <mat-timepicker #endPicker interval="30m" />
             <mat-error>Enter a valid end time</mat-error>
           </mat-form-field>
         </div>
-        @if (startValue() && startValue() === endValue()) {
-          <p class="pa-sub" role="status">Choose different times.</p>
-        } @else if (startValue() && endValue() && startValue() > endValue()) {
-          <p class="pa-sub">Ends the next day.</p>
-        }
-        <mat-action-row class="pa-quiet-actions">
-          @if (quiet) {
+
+        <div class="pp-quiet-foot">
+          @if (startValue() && startValue() === endValue()) {
+            <p class="pp-validation" role="status">Start and end times must differ.</p>
+          } @else if (draftInfo.valid) {
+            <p class="pa-setting-sub pp-tabular">
+              {{ draftInfo.overnight ? 'Ends next morning' : 'Same-day schedule' }} ·
+              {{ draftInfo.durationLabel }} · {{ timezoneCity() }}
+            </p>
+          }
+          @if (quietHasPendingChanges()) {
             <button
-              matButton="text"
+              matButton="tonal"
               type="button"
-              [disabled]="!preferencesOnline()"
-              (click)="preferencesChange.emit({ notifications: { quietHours: null } })"
+              id="saveQuietHoursBtn"
+              [disabled]="
+                !preferencesOnline() ||
+                startModel.invalid ||
+                endModel.invalid ||
+                !draftInfo.valid
+              "
+              (click)="saveQuietHours(timezone)"
             >
-              Turn off
+              Save schedule
             </button>
           }
+        </div>
+      </div>
+    }
+  </section>
+
+  <section class="pa-surface" aria-labelledby="pref-privacy-h">
+    <header class="pp-card-head">
+      <h2 class="pa-title" id="pref-privacy-h">Privacy</h2>
+    </header>
+
+    <div class="pp-invite-block">
+      <div class="pa-setting-copy">
+        <span class="pa-setting-title" id="invites-policy-label">Who can invite you</span>
+        <span class="pa-setting-sub">{{ invitePolicyDescription() }}</span>
+      </div>
+
+      <div
+        class="pp-segmented"
+        role="radiogroup"
+        aria-labelledby="invites-policy-label"
+      >
+        @for (option of invitePolicyOptions; track option.value; let i = $index) {
+          @let active = prefs.privacy.allowRoomInvites === option.value;
           <button
-            matButton="tonal"
             type="button"
-            [disabled]="
-              !preferencesOnline() ||
-              startModel.invalid ||
-              endModel.invalid ||
-              !startValue() ||
-              !endValue() ||
-              startValue() === endValue()
-            "
-            (click)="saveQuietHours(timezone)"
+            role="radio"
+            class="pp-segment-btn"
+            [class.is-active]="active"
+            [attr.aria-checked]="active"
+            [attr.tabindex]="active ? 0 : -1"
+            [disabled]="!preferencesOnline()"
+            (click)="setInvitePolicy(option.value)"
+            (keydown)="onInvitePolicyKeydown($event, i)"
           >
-            {{ quiet ? 'Save hours' : 'Turn on' }}
+            {{ option.label }}
           </button>
-        </mat-action-row>
-      </ng-template>
-    </mat-expansion-panel>
+        }
+      </div>
+    </div>
 
     <mat-divider />
-    <h3 class="pa-group-title">Privacy</h3>
-    <mat-form-field class="pa-select" floatLabel="always" subscriptSizing="dynamic">
-      <mat-label>Who can invite you?</mat-label>
-      <mat-select
-        [value]="prefs.privacy.allowRoomInvites"
-        [disabled]="!preferencesOnline()"
-        (selectionChange)="preferencesChange.emit({ privacy: { allowRoomInvites: $event.value } })"
-      >
-        <mat-option value="EVERYONE">Everyone</mat-option>
-        <mat-option value="FOLLOWING">People you follow</mat-option>
-        <mat-option value="NOBODY">Nobody</mat-option>
-      </mat-select>
-    </mat-form-field>
 
     <div class="pa-setting-row">
       <div class="pa-setting-copy">
         <span class="pa-setting-title" id="online-status-label">Show live status on profile</span>
-        <span class="pa-setting-sub">You’re still visible in rooms.</span>
+        <span class="pa-setting-sub">
+          Room hosts and listeners can still see you inside rooms.
+        </span>
       </div>
       <mat-slide-toggle
+        id="showOnlineStatusToggle"
         aria-labelledby="online-status-label"
         [checked]="prefs.privacy.showOnlineStatus"
         [disabled]="!preferencesOnline()"
         (change)="preferencesChange.emit({ privacy: { showOnlineStatus: $event.checked } })"
       />
     </div>
-  } @else if (!preferencesError() && preferencesOnline()) {
-    <p class="pa-sub" role="status">Loading preferences…</p>
-  }
-</section>
+  </section>
+} @else if (!preferencesError() && preferencesOnline()) {
+  <section class="pa-surface" aria-busy="true" aria-labelledby="preferences-h">
+    <h2 class="pa-title" id="preferences-h">Notifications</h2>
+    @for (slot of [0, 1, 2, 3]; track slot) {
+      <div class="pp-skeleton-row" aria-hidden="true">
+        <div class="pp-skeleton-copy">
+          <app-skeleton-loader variant="text" width="46%" height="16px" />
+          <app-skeleton-loader variant="text" width="72%" height="13px" />
+        </div>
+        <app-skeleton-loader variant="pill" width="52px" height="32px" />
+      </div>
+    }
+  </section>
+}
