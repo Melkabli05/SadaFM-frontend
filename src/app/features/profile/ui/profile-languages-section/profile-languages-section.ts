@@ -1,23 +1,33 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import {
   Component,
   computed,
   DestroyRef,
   effect,
+  ElementRef,
   inject,
   input,
   linkedSignal,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { MatAutocompleteModule, MatAutocompleteTrigger } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type { LanguageType, ProficiencyLevel } from '../../../../core/auth/auth.models';
-import { LANGUAGE_CATALOG } from '../../../../core/utils/language-codes';
+import {
+  normalizeSearchText,
+  partitionPickerOptions,
+  type PickerOptionItem,
+} from '../../../../core/utils/picker-search.utils';
+import { getIndexedLanguageOptions } from '../../../../shared/ui/searchable-picker-dialog/picker-catalogs';
+import { openSearchablePicker } from '../../../../shared/ui/searchable-picker-dialog/searchable-picker-dialog';
 import { PROFICIENCY_LEVELS, PROFILE_MAX_LANGUAGES } from '../../constants/profile.constants';
 import type { ProfileLanguageDraft } from '../../models/profile.model';
 import {
@@ -30,26 +40,6 @@ import {
   suggestBrowserNativeLanguage,
 } from '../../utils/profile-format.utils';
 import { LevelMeter } from '../level-meter/level-meter';
-
-interface LanguageCatalogOption {
-  readonly code: string;
-  readonly displayName: string;
-  readonly nativeName: string | null;
-  readonly flagCountryCode: string | null;
-  readonly searchText: string;
-}
-
-const CATALOG_OPTIONS: readonly LanguageCatalogOption[] = LANGUAGE_CATALOG.map((entry) => {
-  const displayName = displayLanguageName(entry.code) || entry.name;
-  const nativeName = nativeLanguageName(entry.code, displayName);
-  return {
-    code: entry.code,
-    displayName,
-    nativeName,
-    flagCountryCode: entry.flagCountryCode,
-    searchText: `${displayName} ${entry.name} ${nativeName ?? ''} ${entry.code}`.toLowerCase(),
-  };
-}).sort((a, b) => a.displayName.localeCompare(b.displayName));
 
 function toDrafts(rows: readonly ProfileLanguageRow[]): readonly ProfileLanguageDraft[] {
   return rows.map((row) => ({
@@ -94,6 +84,11 @@ function draftsEqual(
 })
 export class ProfileLanguagesSection {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly dialog = inject(MatDialog);
+  private readonly breakpoints = inject(BreakpointObserver);
+  private readonly autocompleteTrigger = viewChild(MatAutocompleteTrigger);
+  private readonly addLanguageInputRef = viewChild<ElementRef<HTMLInputElement>>('addLanguageInput');
+  private readonly indexedLanguages = getIndexedLanguageOptions();
 
   readonly rows = input<readonly ProfileLanguageRow[]>([]);
   readonly editing = input(false);
@@ -166,13 +161,29 @@ export class ProfileLanguagesSection {
     return alreadyListed ? null : suggestion;
   });
 
-  readonly filteredOptions = computed<readonly LanguageCatalogOption[]>(() => {
-    const usedBases = new Set(this.draftRows().map((r) => languageBaseCode(r.code)));
-    const q = this.addQuery().trim().toLowerCase();
-    return CATALOG_OPTIONS.filter(
-      (opt) =>
-        !usedBases.has(languageBaseCode(opt.code)) && (!q || opt.searchText.includes(q)),
-    ).slice(0, 40);
+  readonly excludedBaseCodes = computed<ReadonlySet<string>>(
+    () => new Set(this.draftRows().map((r) => languageBaseCode(r.code))),
+  );
+
+  readonly partition = computed(() =>
+    partitionPickerOptions(this.indexedLanguages, this.addQuery(), {
+      excludedValues: this.excludedBaseCodes(),
+      maxSearchResults: 60,
+    }),
+  );
+
+  readonly filteredOptions = computed<readonly PickerOptionItem[]>(() => {
+    const part = this.partition();
+    return part.mode === 'browse' ? [...part.popular, ...part.rest] : part.results;
+  });
+
+  readonly searchStatus = computed(() => {
+    const part = this.partition();
+    if (part.mode !== 'search') return '';
+    if (part.totalCount === 0) return 'No matching languages';
+    return part.totalCount === 1
+      ? '1 matching language'
+      : `${part.totalCount} matching languages`;
   });
 
   readonly canAdd = computed(
@@ -206,18 +217,20 @@ export class ProfileLanguagesSection {
   onAddInput(event: Event): void {
     const value = event.target instanceof HTMLInputElement ? event.target.value : '';
     this.addQuery.set(value);
-    const trimmed = value.trim().toLowerCase();
-    if (!trimmed) {
+    const normalized = normalizeSearchText(value);
+    if (!normalized) {
       this.addCode.set('');
       return;
     }
-    const usedBases = new Set(this.draftRows().map((r) => languageBaseCode(r.code)));
-    const exact = CATALOG_OPTIONS.find(
-      (opt) =>
-        !usedBases.has(languageBaseCode(opt.code)) &&
-        (opt.displayName.toLowerCase() === trimmed || opt.code.toLowerCase() === trimmed),
+    const usedBases = this.excludedBaseCodes();
+    const exact = this.indexedLanguages.find(
+      (entry) =>
+        !usedBases.has(languageBaseCode(entry.item.value)) &&
+        (entry.normalizedCode === normalized ||
+          entry.normalizedLabel === normalized ||
+          entry.normalizedTerms.includes(normalized)),
     );
-    this.addCode.set(exact ? exact.code : '');
+    this.addCode.set(exact ? exact.item.value : '');
   }
 
   onAddOptionSelected(code: string, autoAdd = false): void {
@@ -228,10 +241,50 @@ export class ProfileLanguagesSection {
     }
   }
 
+  clearAddSearch(reopen = false, event?: Event): void {
+    event?.stopPropagation();
+    this.addQuery.set('');
+    this.addCode.set('');
+    if (reopen) {
+      this.addLanguageInputRef()?.nativeElement.focus({ preventScroll: true });
+      this.autocompleteTrigger()?.openPanel();
+    }
+  }
+
+  openBrowseLanguages(event?: Event): void {
+    event?.stopPropagation();
+    if (this.busy() || this.atLimit()) return;
+    this.autocompleteTrigger()?.closePanel();
+    this.addLanguageInputRef()?.nativeElement.blur();
+    if (event?.currentTarget instanceof HTMLElement) {
+      event.currentTarget.focus({ preventScroll: true });
+    }
+    openSearchablePicker(this.dialog, this.breakpoints, {
+      title: 'Add language',
+      searchLabel: 'Search languages',
+      searchPlaceholder: 'Language, native name, or code…',
+      allGroupLabel: 'All languages',
+      emptyNoun: 'languages',
+      options: this.indexedLanguages,
+      excludedValues: this.excludedBaseCodes(),
+    }).subscribe((selected) => {
+      if (selected) {
+        this.onAddOptionSelected(selected, true);
+      }
+    });
+  }
+
   onAddEnter(event: Event): void {
-    if (!this.canAdd()) return;
-    event.preventDefault();
-    this.addSelectedLanguage();
+    if (this.canAdd()) {
+      event.preventDefault();
+      this.addSelectedLanguage();
+      return;
+    }
+    const part = this.partition();
+    if (part.mode === 'search' && part.results.length === 1) {
+      event.preventDefault();
+      this.onAddOptionSelected(part.results[0]!.value, true);
+    }
   }
 
   onAddRoleChange(role: LanguageType): void {

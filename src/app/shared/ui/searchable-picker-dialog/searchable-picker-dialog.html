@@ -1,0 +1,215 @@
+@let part = partition();
+
+<div class="dialog-header-row">
+  <h2 mat-dialog-title id="pickerDialogTitle" tabindex="-1" cdkFocusInitial>{{ data.title }}</h2>
+  <button
+    matIconButton
+    type="button"
+    class="dialog-close-btn"
+    aria-label="Close"
+    [mat-dialog-close]="undefined"
+  >
+    <mat-icon aria-hidden="true">close</mat-icon>
+  </button>
+</div>
+
+<div class="spd-search-wrap">
+  <mat-form-field class="full-width" appearance="outline" subscriptSizing="dynamic">
+    <mat-icon matTextPrefix aria-hidden="true">search</mat-icon>
+    <input
+      #searchInput
+      matInput
+      id="pickerSearchInput"
+      type="text"
+      inputmode="search"
+      enterkeyhint="search"
+      autocomplete="off"
+      autocapitalize="words"
+      autocorrect="off"
+      spellcheck="false"
+      [placeholder]="data.searchPlaceholder ?? 'Search…'"
+      [attr.aria-label]="data.searchLabel ?? data.title"
+      [value]="query()"
+      (input)="onQueryInput($event)"
+      (keydown.enter)="onSearchEnter($event)"
+      (keydown)="onSearchKeydown($event)"
+    />
+    @if (query()) {
+      <button
+        matIconButton
+        matSuffix
+        type="button"
+        id="pickerClearSearchBtn"
+        aria-label="Clear search"
+        (click)="clearSearch()"
+      >
+        <mat-icon aria-hidden="true">close</mat-icon>
+      </button>
+    }
+  </mat-form-field>
+
+  <p class="spd-sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
+</div>
+
+<mat-dialog-content class="spd-content">
+  <div #listbox class="spd-listbox" role="listbox" [attr.aria-label]="data.title">
+    @if (data.allowClear && part.mode === 'browse') {
+      <button
+        type="button"
+        role="option"
+        class="spd-option"
+        [class.is-selected]="!data.selectedValue"
+        [attr.aria-selected]="!data.selectedValue"
+        (click)="select('')"
+        (keydown)="onOptionKeydown($event)"
+      >
+        <span class="spd-option-main">
+          <mat-icon class="spd-fallback-icon" aria-hidden="true">public_off</mat-icon>
+          <span class="spd-option-copy">
+            <span class="spd-option-label">{{ data.clearLabel ?? 'Not set' }}</span>
+          </span>
+        </span>
+        @if (!data.selectedValue) {
+          <mat-icon class="spd-check" aria-hidden="true">check</mat-icon>
+        }
+      </button>
+    }
+
+    @if (part.mode === 'browse') {
+      @if (part.popular.length > 0) {
+        <div class="spd-group" role="group" aria-labelledby="spdPopularHeading">
+          <div class="spd-group-heading" id="spdPopularHeading">Popular</div>
+          @for (opt of part.popular; track opt.value) {
+            @let selected = isSelected(opt.value);
+            <button
+              type="button"
+              role="option"
+              class="spd-option"
+              [class.is-selected]="selected"
+              [attr.aria-selected]="selected"
+              [attr.data-picker-value]="opt.value"
+              (click)="select(opt.value)"
+              (keydown)="onOptionKeydown($event)"
+            >
+              <span class="spd-option-main">
+                @if (opt.flagCode; as cc) {
+                  <span class="spd-flag" [class]="'fi fi-' + cc" aria-hidden="true"></span>
+                } @else {
+                  <mat-icon class="spd-fallback-icon" aria-hidden="true">translate</mat-icon>
+                }
+                <span class="spd-option-copy">
+                  <span class="spd-option-label">{{ opt.label }}</span>
+                  @if (opt.sublabel; as sub) {
+                    <span
+                      class="spd-option-sub"
+                      [attr.lang]="opt.value"
+                      [attr.dir]="opt.rtlSublabel ? 'rtl' : 'auto'"
+                    >
+                      {{ sub }}
+                    </span>
+                  }
+                </span>
+              </span>
+              @if (selected) {
+                <mat-icon class="spd-check" aria-hidden="true">check</mat-icon>
+              }
+            </button>
+          }
+        </div>
+      }
+
+      @if (part.popular.length > 0 && part.rest.length > 0) {
+        <mat-divider />
+      }
+
+      @if (part.rest.length > 0) {
+        <div class="spd-group" role="group" aria-labelledby="spdAllHeading">
+          <div class="spd-group-heading" id="spdAllHeading">{{ data.allGroupLabel ?? 'All' }}</div>
+          @for (opt of part.rest; track opt.value) {
+            @let selected = isSelected(opt.value);
+            <button
+              type="button"
+              role="option"
+              class="spd-option"
+              [class.is-selected]="selected"
+              [attr.aria-selected]="selected"
+              [attr.data-picker-value]="opt.value"
+              (click)="select(opt.value)"
+              (keydown)="onOptionKeydown($event)"
+            >
+              <span class="spd-option-main">
+                @if (opt.flagCode; as cc) {
+                  <span class="spd-flag" [class]="'fi fi-' + cc" aria-hidden="true"></span>
+                } @else {
+                  <mat-icon class="spd-fallback-icon" aria-hidden="true">translate</mat-icon>
+                }
+                <span class="spd-option-copy">
+                  <span class="spd-option-label">{{ opt.label }}</span>
+                  @if (opt.sublabel; as sub) {
+                    <span
+                      class="spd-option-sub"
+                      [attr.lang]="opt.value"
+                      [attr.dir]="opt.rtlSublabel ? 'rtl' : 'auto'"
+                    >
+                      {{ sub }}
+                    </span>
+                  }
+                </span>
+              </span>
+              @if (selected) {
+                <mat-icon class="spd-check" aria-hidden="true">check</mat-icon>
+              }
+            </button>
+          }
+        </div>
+      }
+    } @else {
+      @if (part.results.length > 0) {
+        <div class="spd-group">
+          @for (opt of part.results; track opt.value) {
+            @let selected = isSelected(opt.value);
+            <button
+              type="button"
+              role="option"
+              class="spd-option"
+              [class.is-selected]="selected"
+              [attr.aria-selected]="selected"
+              [attr.data-picker-value]="opt.value"
+              (click)="select(opt.value)"
+              (keydown)="onOptionKeydown($event)"
+            >
+              <span class="spd-option-main">
+                @if (opt.flagCode; as cc) {
+                  <span class="spd-flag" [class]="'fi fi-' + cc" aria-hidden="true"></span>
+                } @else {
+                  <mat-icon class="spd-fallback-icon" aria-hidden="true">translate</mat-icon>
+                }
+                <span class="spd-option-copy">
+                  <span class="spd-option-label">{{ opt.label }}</span>
+                  @if (opt.sublabel; as sub) {
+                    <span
+                      class="spd-option-sub"
+                      [attr.lang]="opt.value"
+                      [attr.dir]="opt.rtlSublabel ? 'rtl' : 'auto'"
+                    >
+                      {{ sub }}
+                    </span>
+                  }
+                </span>
+              </span>
+              @if (selected) {
+                <mat-icon class="spd-check" aria-hidden="true">check</mat-icon>
+              }
+            </button>
+          }
+        </div>
+      } @else {
+        <div class="spd-empty" id="pickerEmptyState">
+          <mat-icon aria-hidden="true">search_off</mat-icon>
+          <p>No matches for “{{ query().trim() }}”</p>
+          <button matButton="tonal" type="button" (click)="clearSearch()">Clear search</button>
+        </div>
+      }
+    }
+  </div>
+</mat-dialog-content>

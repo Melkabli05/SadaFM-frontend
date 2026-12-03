@@ -1,5 +1,8 @@
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MAT_DIALOG_DEFAULT_OPTIONS } from '@angular/material/dialog';
+import { POPULAR_LANGUAGE_CODES } from '../../../../core/utils/language-codes';
 import type { ProfileLanguageRow } from '../../utils/profile-format.utils';
 import { ProfileLanguagesSection } from './profile-languages-section';
 
@@ -28,8 +31,18 @@ describe('ProfileLanguagesSection', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ProfileLanguagesSection],
-      providers: [provideZonelessChangeDetection()],
+      providers: [
+        provideZonelessChangeDetection(),
+        {
+          provide: MAT_DIALOG_DEFAULT_OPTIONS,
+          useValue: { enterAnimationDuration: '0ms', exitAnimationDuration: '0ms' },
+        },
+      ],
     }).compileComponents();
+  });
+
+  afterEach(() => {
+    TestBed.inject(OverlayContainer).ngOnDestroy();
   });
 
   it('supports unified view mode and inline add/edit/make-primary/remove/reset in edit mode', () => {
@@ -82,5 +95,52 @@ describe('ProfileLanguagesSection', () => {
     comp.onAddOptionSelected('es', true);
     fixture.detectChanges();
     expect(comp.draftRows().map((r) => r.code)).toEqual(['ar', 'en', 'es']);
+  });
+
+  it('orders popular languages first, excludes already-added languages, and matches aliases', async () => {
+    const fixture = TestBed.createComponent(ProfileLanguagesSection);
+    fixture.componentRef.setInput('rows', sampleRows);
+    fixture.componentRef.setInput('editing', true);
+    fixture.detectChanges();
+
+    const comp = fixture.componentInstance;
+    const browsePart = comp.partition();
+    expect(browsePart.mode).toBe('browse');
+    expect(browsePart.popular.map((l) => l.value)).toEqual(
+      POPULAR_LANGUAGE_CODES.filter((code) => code !== 'ar' && code !== 'en'),
+    );
+    expect(browsePart.rest.some((l) => l.value === 'zu')).toBe(true);
+
+    const input = fixture.nativeElement.querySelector('#addLanguageInput') as HTMLInputElement;
+    input.value = 'mandarin';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(comp.partition().results[0]?.value).toBe('zh');
+
+    input.value = 'espanol';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(comp.partition().results[0]?.value).toBe('es');
+
+    const clearBtn = fixture.nativeElement.querySelector('#clearAddLanguageBtn') as HTMLButtonElement;
+    expect(clearBtn).toBeTruthy();
+    clearBtn.click();
+    fixture.detectChanges();
+    expect(comp.addQuery()).toBe('');
+
+    const browseBtn = fixture.nativeElement.querySelector('#browseLanguagesBtn') as HTMLButtonElement;
+    browseBtn.click();
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 30));
+
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    const koOption = overlay.querySelector('button[data-picker-value="ko"]') as HTMLButtonElement;
+    expect(koOption).toBeTruthy();
+    koOption.click();
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 50));
+    fixture.detectChanges();
+
+    expect(comp.draftRows().map((r) => r.code)).toEqual(['ar', 'en', 'ko']);
   });
 });

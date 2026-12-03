@@ -118,13 +118,22 @@
   }
 
   @if (isEditing && !atLimit()) {
+    @let langPart = partition();
     <div class="pls-add-bar" id="addLanguageRow">
       <mat-form-field class="pls-add-search" subscriptSizing="dynamic">
         <mat-label>Add language</mat-label>
         <input
+          #addLanguageInput
           matInput
           id="addLanguageInput"
           type="text"
+          inputmode="search"
+          enterkeyhint="search"
+          autocomplete="off"
+          autocapitalize="words"
+          autocorrect="off"
+          spellcheck="false"
+          aria-autocomplete="list"
           [value]="addQuery()"
           [matAutocomplete]="langAuto"
           [disabled]="isBusy"
@@ -132,25 +141,93 @@
           (input)="onAddInput($event)"
           (keydown.enter)="onAddEnter($event)"
         />
+        <div matSuffix class="pls-suffix">
+          @if (addQuery()) {
+            <button
+              matIconButton
+              type="button"
+              id="clearAddLanguageBtn"
+              aria-label="Clear language search"
+              matTooltip="Clear"
+              [disabled]="isBusy"
+              (mousedown)="$event.preventDefault(); $event.stopPropagation()"
+              (click)="clearAddSearch(true, $event)"
+            >
+              <mat-icon aria-hidden="true">close</mat-icon>
+            </button>
+          }
+          <button
+            matIconButton
+            type="button"
+            id="browseLanguagesBtn"
+            aria-label="Browse all languages"
+            matTooltip="Browse languages"
+            [disabled]="isBusy"
+            (mousedown)="$event.preventDefault(); $event.stopPropagation()"
+            (click)="openBrowseLanguages($event)"
+          >
+            <mat-icon aria-hidden="true">expand_more</mat-icon>
+          </button>
+        </div>
         <mat-autocomplete
           #langAuto="matAutocomplete"
           (optionSelected)="onAddOptionSelected($event.option.value, true)"
         >
-          @for (opt of filteredOptions(); track opt.code) {
-            <mat-option [value]="opt.code">
-              <span class="pls-opt">
-                @if (opt.flagCountryCode; as cc) {
-                  <span [class]="'fi fi-' + cc" aria-hidden="true"></span>
+          @if (langPart.mode === 'browse') {
+            @if (langPart.popular.length > 0) {
+              <mat-optgroup label="Popular">
+                @for (opt of langPart.popular; track opt.value) {
+                  <mat-option [value]="opt.value">
+                    <span class="pls-opt">
+                      @if (opt.flagCode; as cc) {
+                        <span [class]="'fi fi-' + cc" aria-hidden="true"></span>
+                      }
+                      <span>{{ opt.label }}</span>
+                      @if (opt.sublabel; as nat) {
+                        <span class="pls-opt-native" dir="auto">{{ nat }}</span>
+                      }
+                    </span>
+                  </mat-option>
                 }
-                <span>{{ opt.displayName }}</span>
-                @if (opt.nativeName; as nat) {
-                  <span class="pls-opt-native" dir="auto">{{ nat }}</span>
+              </mat-optgroup>
+            }
+            @if (langPart.rest.length > 0) {
+              <mat-optgroup label="All languages">
+                @for (opt of langPart.rest; track opt.value) {
+                  <mat-option [value]="opt.value">
+                    <span class="pls-opt">
+                      @if (opt.flagCode; as cc) {
+                        <span [class]="'fi fi-' + cc" aria-hidden="true"></span>
+                      }
+                      <span>{{ opt.label }}</span>
+                      @if (opt.sublabel; as nat) {
+                        <span class="pls-opt-native" dir="auto">{{ nat }}</span>
+                      }
+                    </span>
+                  </mat-option>
                 }
-              </span>
-            </mat-option>
+              </mat-optgroup>
+            }
+          } @else {
+            @for (opt of langPart.results; track opt.value) {
+              <mat-option [value]="opt.value">
+                <span class="pls-opt">
+                  @if (opt.flagCode; as cc) {
+                    <span [class]="'fi fi-' + cc" aria-hidden="true"></span>
+                  }
+                  <span>{{ opt.label }}</span>
+                  @if (opt.sublabel; as nat) {
+                    <span class="pls-opt-native" dir="auto">{{ nat }}</span>
+                  }
+                </span>
+              </mat-option>
+            } @empty {
+              <mat-option disabled value="">No matching languages</mat-option>
+            }
           }
         </mat-autocomplete>
       </mat-form-field>
+      <span class="pls-sr-only" role="status" aria-live="polite">{{ searchStatus() }}</span>
 
       @if (hasNative()) {
         <mat-form-field class="pls-select-field" subscriptSizing="dynamic">

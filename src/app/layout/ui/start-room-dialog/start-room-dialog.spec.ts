@@ -1,7 +1,8 @@
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MAT_DIALOG_DEFAULT_OPTIONS, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
@@ -15,8 +16,18 @@ describe('StartRoomDialog', () => {
     closeSpy.mockReset();
     TestBed.configureTestingModule({
       imports: [StartRoomDialog],
-      providers: [{ provide: MatDialogRef, useValue: { close: closeSpy } }],
+      providers: [
+        { provide: MatDialogRef, useValue: { close: closeSpy } },
+        {
+          provide: MAT_DIALOG_DEFAULT_OPTIONS,
+          useValue: { enterAnimationDuration: '0ms', exitAnimationDuration: '0ms' },
+        },
+      ],
     });
+  });
+
+  afterEach(() => {
+    TestBed.inject(OverlayContainer).ngOnDestroy();
   });
 
   it('submits trimmed room settings from the Material controls', async () => {
@@ -60,6 +71,44 @@ describe('StartRoomDialog', () => {
       nativeLanguage: 'es',
       maxStageSeats: 8,
     });
+  });
+
+  it('opens a popular-first searchable picker for room languages and searches aliases', async () => {
+    const fixture = TestBed.createComponent(StartRoomDialog);
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+    const targetBtn = fixture.nativeElement.querySelector('#srTargetLanguageBtn') as HTMLButtonElement;
+    targetBtn.click();
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 30));
+
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    const popularHeading = overlay.querySelector('#spdPopularHeading');
+    expect(popularHeading?.textContent?.trim()).toBe('Popular');
+
+    const firstOptions = Array.from(overlay.querySelectorAll('button[role="option"]')).map((el) =>
+      el.getAttribute('data-picker-value'),
+    );
+    expect(firstOptions.slice(0, 4)).toEqual(['en', 'es', 'fr', 'ar']);
+
+    const searchInput = overlay.querySelector('#pickerSearchInput') as HTMLInputElement;
+    searchInput.value = 'nihongo';
+    searchInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const jpOption = overlay.querySelector(
+      'button[data-picker-value="ja"]',
+    ) as HTMLButtonElement;
+    expect(jpOption).toBeTruthy();
+    jpOption.click();
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 50));
+    fixture.detectChanges();
+
+    const title = await loader.getHarness(MatInputHarness.with({ selector: '#srTitleInput' }));
+    expect(await title.getValue()).toBe('Japanese practice');
+    expect(
+      fixture.nativeElement.querySelector('#srTargetLanguageBtn')?.textContent,
+    ).toContain('Japanese');
   });
 
   it('shows which text field exceeds the limit and blocks submission', async () => {

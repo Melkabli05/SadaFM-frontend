@@ -1,14 +1,22 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, computed, inject, signal } from '@angular/core';
 import { form, FormField, FormRoot, maxLength } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  MatDialog,
+  MatDialogModule,
+  MatDialogRef,
+} from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { CreateVoiceRoomPayload } from '../../../shared/models/voice-room.model';
 import { LANGUAGE_CATALOG } from '../../../core/utils/language-codes';
+import { CreateVoiceRoomPayload } from '../../../shared/models/voice-room.model';
+import { getIndexedLanguageOptions } from '../../../shared/ui/searchable-picker-dialog/picker-catalogs';
+import { openSearchablePicker } from '../../../shared/ui/searchable-picker-dialog/searchable-picker-dialog';
 import {
   noBlankOnlyText,
   sanitizeUserText,
@@ -46,10 +54,16 @@ export function defaultRoomTitleForLanguage(code: string): string {
   styleUrl: './start-room-dialog.scss',
 })
 export class StartRoomDialog {
+  private readonly dialog = inject(MatDialog);
+  private readonly breakpoints = inject(BreakpointObserver);
   private readonly dialogRef = inject(MatDialogRef<StartRoomDialog, CreateVoiceRoomPayload>);
   private readonly data = inject<StartRoomDialogData | null>(MAT_DIALOG_DATA, { optional: true });
 
-  readonly languages = LANGUAGE_CATALOG;
+  private readonly indexedLanguages = getIndexedLanguageOptions();
+  private readonly languageByCode = new Map(
+    this.indexedLanguages.map((entry) => [entry.item.value, entry.item]),
+  );
+
   readonly seatOptions = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
   readonly submitError = signal<string | null>(null);
   readonly showMoreOptions = signal(false);
@@ -65,6 +79,14 @@ export class StartRoomDialog {
     nativeLanguage: this.initialNative,
     maxStageSeats: this.data?.defaults?.maxStageSeats ?? DEFAULT_MAX_STAGE_SEATS,
   });
+
+  readonly targetLanguageOption = computed(
+    () => this.languageByCode.get(this.model().targetLanguage) ?? null,
+  );
+
+  readonly nativeLanguageOption = computed(
+    () => this.languageByCode.get(this.model().nativeLanguage) ?? null,
+  );
 
   readonly moreSummary = computed(() => {
     const { topic, maxStageSeats } = this.model();
@@ -108,6 +130,30 @@ export class StartRoomDialog {
 
   onTitleInput(): void {
     this.titleCustomized.set(true);
+  }
+
+  pickLanguage(field: 'targetLanguage' | 'nativeLanguage'): void {
+    const isTarget = field === 'targetLanguage';
+    const current = this.model()[field];
+    openSearchablePicker(this.dialog, this.breakpoints, {
+      title: isTarget ? 'I want to practice' : 'For speakers of',
+      searchLabel: isTarget ? 'Search practice language' : 'Search speaker language',
+      searchPlaceholder: 'Language, native name, or code…',
+      allGroupLabel: 'All languages',
+      emptyNoun: 'languages',
+      options: this.indexedLanguages,
+      selectedValue: current,
+    }).subscribe((selected) => {
+      if (!selected) return;
+      if (isTarget) {
+        this.onTargetLanguageChange(selected);
+      } else {
+        this.model.update((prev) => ({
+          ...prev,
+          nativeLanguage: selected,
+        }));
+      }
+    });
   }
 
   onTargetLanguageChange(nextTarget: string): void {
