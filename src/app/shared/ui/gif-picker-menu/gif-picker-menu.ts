@@ -82,13 +82,6 @@ import type { GifItem } from '../../models/voice-room.model';
       color: var(--mat-sys-on-surface-variant);
     }
 
-    .gif-attribution {
-      margin: 2px 0 0;
-      text-align: end;
-      font-size: 0.7rem;
-      color: var(--mat-sys-on-surface-variant);
-    }
-
     @media (max-width: 47.99rem) {
       .gif-picker {
         width: auto;
@@ -156,7 +149,6 @@ import type { GifItem } from '../../models/voice-room.model';
             }
           </div>
         }
-        <p class="gif-attribution">Powered by KLIPY</p>
       </div>
     </mat-menu>
   `,
