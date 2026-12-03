@@ -34,7 +34,7 @@ import type { GifItem } from '../../models/voice-room.model';
       border: 1px solid var(--mat-sys-outline-variant);
       background: var(--mat-sys-surface-container-low);
       color: var(--mat-sys-on-surface);
-      font-size: 0.85rem;
+      font-size: max(1rem, 16px);
       outline: none;
     }
 

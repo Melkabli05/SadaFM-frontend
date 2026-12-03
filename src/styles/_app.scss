@@ -184,6 +184,12 @@
   box-sizing: border-box;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+
 html,
 body {
   margin: 0;
@@ -200,7 +206,7 @@ body {
   font-size: 1rem;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  text-size-adjust: 100%;
+  touch-action: manipulation;
 }
 
 img,
@@ -214,8 +220,31 @@ video {
 }
 
 button,
-a {
+a,
+input:not([type='range']),
+textarea,
+select,
+label,
+summary,
+[role='button'] {
   touch-action: manipulation;
+}
+
+// Prevent iOS Safari / WKWebView focus auto-zoom globally (>= 16px on form inputs)
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='button']):not([type='submit']):not([type='reset']),
+textarea,
+select,
+[contenteditable]:not([contenteditable='false']) {
+  font-size: max(1rem, 16px);
+}
+
+@media (any-pointer: coarse), (hover: none) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='button']):not([type='submit']):not([type='reset']),
+  textarea,
+  select,
+  [contenteditable]:not([contenteditable='false']) {
+    font-size: max(1rem, 16px) !important;
+  }
 }
 
 button {
@@ -4157,7 +4186,7 @@ button.room-host-avatar,
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: max(1rem, 16px);
   outline: none;
 }
 
@@ -5208,8 +5237,10 @@ body:has(.app.room-active) .SadaFM-snackbar {
     background: var(--surface-elevated);
   }
 
-  .composer-enhanced textarea {
-    font-size: 0.9375rem;
+  @media (pointer: fine) and (hover: hover) {
+    .composer-enhanced textarea {
+      font-size: 0.9375rem;
+    }
   }
 
   .people-panel-card,
