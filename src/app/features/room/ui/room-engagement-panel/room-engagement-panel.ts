@@ -128,7 +128,8 @@ export class RoomEngagementPanel {
   setDurationMinutes(event: Event): void {
     const input = event.currentTarget as HTMLInputElement;
     const minutes = Number(input.value);
-    const valid = input.value !== '' && input.validity.valid && Number.isInteger(minutes);
+    const valid = input.value !== '' && input.validity.valid && Number.isInteger(minutes)
+      && minutes >= 1 && minutes <= 5;
     this.durationInputValid.set(valid);
     if (valid) this.durationMinutes.set(minutes);
   }

@@ -14,9 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import {
   blockDroppedImage,
@@ -32,21 +30,22 @@ import {
 
 @Component({
   selector: 'app-room-discussion-topic',
-  imports: [MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, MatTooltipModule],
+  imports: [MatButtonModule, MatIconModule, MatTooltipModule],
   styles: ':host { display: contents; }',
   template: `
     @if (editing() && canModerate()) {
       <form
         #editorForm
         class="topic-editor-form"
+        aria-label="Pin a chat topic"
         (submit)="onSave($event)"
         (keydown.escape)="onEscape($event)"
       >
-        <mat-form-field class="topic-editor-field" subscriptSizing="dynamic">
-          <mat-label>Chat topic</mat-label>
+        <div class="topic-editor-pill">
+          <mat-icon class="topic-editor-pin" aria-hidden="true">push_pin</mat-icon>
           <input
             #topicInput
-            matInput
+            type="text"
             class="topic-editor-input"
             dir="auto"
             inputmode="text"
@@ -54,45 +53,58 @@ import {
             autocomplete="off"
             autocapitalize="sentences"
             spellcheck="true"
+            aria-label="Chat topic"
             [attr.maxlength]="maxLength"
             [value]="draft()"
+            [placeholder]="pinnedTopic() ? 'Update chat topic…' : 'Set a chat topic…'"
             (input)="onDraftInput($event)"
             (focus)="onInputFocus()"
             (paste)="onPaste($event)"
             (drop)="onDrop($event)"
             (dragover)="$event.preventDefault()"
-            placeholder="Ask a question or share a prompt…"
           />
-          @if (draft().length > 0) {
+          @if (draft().length >= 160) {
+            <span
+              class="topic-editor-remaining"
+              [class.is-urgent]="maxLength - draft().length <= 15"
+              aria-hidden="true"
+            >
+              {{ maxLength - draft().length }}
+            </span>
+          }
+          <div class="topic-editor-actions">
+            @if (draft().length > 0) {
+              <button
+                type="button"
+                class="topic-editor-clear"
+                aria-label="Clear topic draft"
+                matTooltip="Clear"
+                (click)="onClearDraft()"
+              >
+                <mat-icon aria-hidden="true">cancel</mat-icon>
+              </button>
+            }
             <button
               matIconButton
-              matSuffix
-              type="button"
-              class="topic-editor-clear"
-              aria-label="Clear topic draft"
-              matTooltip="Clear"
-              (click)="onClearDraft()"
+              type="submit"
+              class="topic-editor-submit"
+              aria-label="Pin topic"
+              matTooltip="Pin topic"
+              [disabled]="!canSave()"
             >
-              <mat-icon aria-hidden="true">close</mat-icon>
+              <mat-icon aria-hidden="true">check</mat-icon>
             </button>
-          }
-        </mat-form-field>
-        <div class="topic-editor-footer">
-          <span
-            class="topic-editor-count"
-            [class.is-near-limit]="draft().length >= 175"
-            aria-hidden="true"
-          >
-            {{ draft().length }} / {{ maxLength }}
-          </span>
-          <div class="topic-editor-actions">
-            @if (pinnedTopic()) {
-              <button matButton="text" type="button" (click)="onUnpin()">Remove</button>
-            }
-            <button matButton="text" type="button" (click)="onCancel()">Cancel</button>
-            <button matButton="tonal" type="submit" [disabled]="!canSave()">Pin topic</button>
           </div>
         </div>
+        <button
+          type="button"
+          class="topic-editor-cancel"
+          aria-label="Cancel editing topic"
+          matTooltip="Cancel"
+          (click)="onCancel()"
+        >
+          <mat-icon aria-hidden="true">close</mat-icon>
+        </button>
       </form>
     } @else if (topicPresentation(); as topicMeta) {
       <div
@@ -292,11 +304,6 @@ export class RoomDiscussionTopic {
     if (!canSaveTopicDraft(raw, this.pinnedTopic())) return;
     const normalized = normalizeTopicDraft(raw);
     this.topicChange.emit(normalized);
-    this.editing.set(false);
-  }
-
-  onUnpin(): void {
-    this.topicChange.emit('');
     this.editing.set(false);
   }
 

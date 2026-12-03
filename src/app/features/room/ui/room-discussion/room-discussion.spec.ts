@@ -216,7 +216,7 @@ describe('RoomDiscussion', () => {
     expect(banner?.querySelector('.disc-pinned-topic-cta')).toBeNull();
     expect(fixture.nativeElement.querySelector('.reply-banner')).toBeNull();
 
-    // Editing inline topic validates unchanged/image input, supports clear button, and saves cleaned text
+    // Editing inline topic uses mini pill input: validates unchanged/image input, supports clear button & cancel, and saves cleaned text
     const editBtn = banner?.querySelector('[aria-label="Edit pinned topic"]') as HTMLButtonElement | null;
     editBtn?.click();
     fixture.detectChanges();
@@ -227,12 +227,22 @@ describe('RoomDiscussion', () => {
     ) as HTMLButtonElement;
     expect(topicInput.getAttribute('enterkeyhint')).toBe('done');
     expect(saveBtn.disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector('.topic-editor-remaining')).toBeNull();
+
+    // Remaining counter only appears near the 200-char limit
+    topicInput.value = 'x'.repeat(175);
+    topicInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector('.topic-editor-remaining')?.textContent?.trim(),
+    ).toBe('25');
 
     // Clear button empties draft and enables fresh entry
     (fixture.nativeElement.querySelector('.topic-editor-clear') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(topicInput.value).toBe('');
     expect(saveBtn.disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector('.topic-editor-remaining')).toBeNull();
 
     // Blocked image URLs are rejected
     topicInput.value = 'https://example.com/photo.png';
@@ -249,6 +259,18 @@ describe('RoomDiscussion', () => {
     saveBtn.click();
     fixture.detectChanges();
     expect(topicSpy).toHaveBeenCalledWith('What phrase made you smile today?');
+
+    // Cancel button closes editor cleanly without changing topic
+    (
+      fixture.nativeElement.querySelector('[aria-label="Edit pinned topic"]') as HTMLButtonElement | null
+    )?.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.topic-editor-form')).toBeTruthy();
+    (
+      fixture.nativeElement.querySelector('.topic-editor-cancel') as HTMLButtonElement | null
+    )?.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.topic-editor-form')).toBeNull();
 
     // Unpin button still emits empty string
     const unpinBtn = fixture.nativeElement.querySelector(

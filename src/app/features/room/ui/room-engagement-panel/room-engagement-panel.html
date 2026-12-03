@@ -144,11 +144,11 @@
         @if (mode() === 'HOT_SEAT') {
           <label>Prompt<input maxlength="200" [value]="prompt()" (input)="setText('prompt', $event)" placeholder="Unpopular opinion about coffee" /></label>
           @if (isHost()) {
-            <label>Turn length (minutes, up to 60)
-              <input type="number" min="1" max="60" step="1" required [value]="durationMinutes()" (input)="setDurationMinutes($event)" />
+            <label>Turn length (minutes, up to 5)
+              <input type="number" min="1" max="5" step="1" required [value]="durationMinutes()" (input)="setDurationMinutes($event)" />
             </label>
             @if (!durationInputValid()) {
-              <p role="alert">Enter a whole number between 1 and 60 minutes.</p>
+              <p role="alert">Enter a whole number between 1 and 5 minutes.</p>
             }
           } @else {
             <p>Only the host can set a turn length.</p>

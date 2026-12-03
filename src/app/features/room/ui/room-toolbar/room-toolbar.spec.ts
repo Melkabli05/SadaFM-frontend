@@ -224,4 +224,48 @@ describe('RoomToolbar', () => {
     shareItem?.click();
     expect(shareSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('should emit copy, share, and findPeople from desktop #shareRoomBtn without duplicating mobile overflow inside desktop actions', () => {
+    const fixture = TestBed.createComponent(RoomToolbar);
+    const copySpy = vi.fn();
+    const shareSpy = vi.fn();
+    const findSpy = vi.fn();
+    fixture.componentInstance.copyRoomLink.subscribe(copySpy);
+    fixture.componentInstance.shareRoomLink.subscribe(shareSpy);
+    fixture.componentInstance.findPeople.subscribe(findSpy);
+    fixture.detectChanges();
+
+    const desktopActions = fixture.nativeElement.querySelector(
+      '.room-header-desktop-actions',
+    ) as HTMLElement;
+    const shareBtn = desktopActions.querySelector('#shareRoomBtn') as HTMLButtonElement | null;
+    expect(shareBtn).not.toBeNull();
+    expect(desktopActions.querySelector('#roomMoreBtn')).toBeNull();
+
+    shareBtn!.click();
+    fixture.detectChanges();
+
+    const items = Array.from(document.querySelectorAll('.cdk-overlay-pane button[mat-menu-item]'));
+    const copyItem = items.find((b) => b.textContent?.includes('Copy room link')) as
+      | HTMLButtonElement
+      | undefined;
+    const shareItem = items.find((b) => b.textContent?.includes('Share room')) as
+      | HTMLButtonElement
+      | undefined;
+    const findItem = items.find((b) => b.textContent?.includes('Find people')) as
+      | HTMLButtonElement
+      | undefined;
+
+    expect(copyItem).toBeDefined();
+    expect(shareItem).toBeDefined();
+    expect(findItem).toBeDefined();
+
+    copyItem?.click();
+    shareItem?.click();
+    findItem?.click();
+
+    expect(copySpy).toHaveBeenCalledTimes(1);
+    expect(shareSpy).toHaveBeenCalledTimes(1);
+    expect(findSpy).toHaveBeenCalledTimes(1);
+  });
 });
