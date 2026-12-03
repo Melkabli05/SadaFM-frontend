@@ -149,7 +149,7 @@ describe('RoomDiscussion', () => {
     expect(fixture.nativeElement.querySelector('.reaction-chip-floater app-animated-emoji')).toBeTruthy();
   });
 
-  it('renders a sticky pinned chat topic banner at the top of chat, focuses composer on reply, and lets hosts edit or unpin it', () => {
+  it('supports expandable pinned topics, full Reply in chat context banner lifecycle, and mobile-friendly inline topic editing', () => {
     const fixture = TestBed.createComponent(RoomDiscussion);
     fixture.componentRef.setInput('messages', sampleMessages);
     fixture.componentRef.setInput('commentCountLabel', '1 comment');
@@ -171,6 +171,7 @@ describe('RoomDiscussion', () => {
     expect(textEl?.getAttribute('dir')).toBe('auto');
     expect(textEl?.classList.contains('is-expanded')).toBe(false);
 
+    // Expanding shows full text; tapping Reply in chat auto-collapses and activates composer context banner
     const moreBtn = banner?.querySelector('.disc-pinned-topic-more') as HTMLButtonElement | null;
     expect(moreBtn?.textContent?.trim()).toBe('Show more');
     moreBtn?.click();
@@ -183,13 +184,76 @@ describe('RoomDiscussion', () => {
     const replyCta = banner?.querySelector('.disc-pinned-topic-cta') as HTMLButtonElement | null;
     expect(replyCta?.textContent).toContain('Reply in chat');
     replyCta?.click();
-    expect(focusSpy).toHaveBeenCalledOnce();
+    fixture.detectChanges();
 
+    expect(focusSpy).toHaveBeenCalledOnce();
+    expect(textEl?.classList.contains('is-expanded')).toBe(false);
+    expect(replyCta?.getAttribute('aria-pressed')).toBe('true');
+    expect(replyCta?.classList.contains('is-active')).toBe(true);
+    expect(fixture.nativeElement.querySelector('.reply-banner')?.textContent).toContain('Topic');
+    expect(composerInput.getAttribute('placeholder')).toBe('Reply to pinned topic…');
+
+    // Dismissing composer banner exits topic reply mode
+    (fixture.nativeElement.querySelector('.reply-banner-close') as HTMLButtonElement | null)?.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.reply-banner')).toBeNull();
+    expect(replyCta?.getAttribute('aria-pressed')).toBe('false');
+
+    // Re-engaging topic reply, then clearing after sending a message
+    replyCta?.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.reply-banner')).toBeTruthy();
+    fixture.componentInstance.draftMessage.set('In morning tea!');
+    fixture.componentInstance.clearSentDraft('In morning tea!');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.reply-banner')).toBeNull();
+
+    // Chat mute hides Reply in chat CTA and prevents topic reply banner
+    replyCta?.click();
+    fixture.detectChanges();
     fixture.componentRef.setInput('canSend', false);
     fixture.detectChanges();
     expect(banner?.querySelector('.disc-pinned-topic-cta')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.reply-banner')).toBeNull();
 
-    const unpinBtn = banner?.querySelector('[aria-label="Unpin chat topic"]') as HTMLButtonElement | null;
+    // Editing inline topic validates unchanged/image input, supports clear button, and saves cleaned text
+    const editBtn = banner?.querySelector('[aria-label="Edit pinned topic"]') as HTMLButtonElement | null;
+    editBtn?.click();
+    fixture.detectChanges();
+
+    const topicInput = fixture.nativeElement.querySelector('.topic-editor-input') as HTMLInputElement;
+    const saveBtn = fixture.nativeElement.querySelector(
+      '.topic-editor-actions button[type="submit"]',
+    ) as HTMLButtonElement;
+    expect(topicInput.getAttribute('enterkeyhint')).toBe('done');
+    expect(saveBtn.disabled).toBe(true);
+
+    // Clear button empties draft and enables fresh entry
+    (fixture.nativeElement.querySelector('.topic-editor-clear') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(topicInput.value).toBe('');
+    expect(saveBtn.disabled).toBe(true);
+
+    // Blocked image URLs are rejected
+    topicInput.value = 'https://example.com/photo.png';
+    topicInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(topicInput.value).toBe('');
+    expect(saveBtn.disabled).toBe(true);
+
+    // Valid new topic enables Pin topic and submits cleanly
+    topicInput.value = '  What phrase made you smile today?  ';
+    topicInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(saveBtn.disabled).toBe(false);
+    saveBtn.click();
+    fixture.detectChanges();
+    expect(topicSpy).toHaveBeenCalledWith('What phrase made you smile today?');
+
+    // Unpin button still emits empty string
+    const unpinBtn = fixture.nativeElement.querySelector(
+      '#pinnedChatTopic [aria-label="Unpin chat topic"]',
+    ) as HTMLButtonElement | null;
     unpinBtn?.click();
     expect(topicSpy).toHaveBeenCalledWith('');
   });

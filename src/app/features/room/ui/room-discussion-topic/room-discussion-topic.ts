@@ -1,12 +1,16 @@
 import {
+  afterRenderEffect,
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
+  inject,
   input,
   linkedSignal,
   model,
   output,
+  signal,
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -14,8 +18,17 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { sanitizeUserText } from '../../../../shared/utils/form-validators';
-import { buildDiscussionTopicPresentation } from '../../utils/discussion-topic.utils';
+import {
+  blockDroppedImage,
+  blockPastedImage,
+  containsBlockedImage,
+} from '../../../../shared/utils/form-validators';
+import {
+  buildDiscussionTopicPresentation,
+  canSaveTopicDraft,
+  normalizeTopicDraft,
+  TOPIC_MAX_LENGTH,
+} from '../../utils/discussion-topic.utils';
 
 @Component({
   selector: 'app-room-discussion-topic',
@@ -24,29 +37,60 @@ import { buildDiscussionTopicPresentation } from '../../utils/discussion-topic.u
   template: `
     @if (editing() && canModerate()) {
       <form
+        #editorForm
         class="topic-editor-form"
         (submit)="onSave($event)"
-        (keydown.escape)="onCancel()"
+        (keydown.escape)="onEscape($event)"
       >
         <mat-form-field class="topic-editor-field" subscriptSizing="dynamic">
           <mat-label>Chat topic</mat-label>
           <input
             #topicInput
             matInput
-            maxlength="200"
+            class="topic-editor-input"
+            dir="auto"
+            inputmode="text"
+            enterkeyhint="done"
+            autocomplete="off"
+            autocapitalize="sentences"
+            spellcheck="true"
+            [attr.maxlength]="maxLength"
             [value]="draft()"
             (input)="onDraftInput($event)"
+            (focus)="onInputFocus()"
+            (paste)="onPaste($event)"
+            (drop)="onDrop($event)"
+            (dragover)="$event.preventDefault()"
             placeholder="Ask a question or share a prompt…"
           />
+          @if (draft().length > 0) {
+            <button
+              matIconButton
+              matSuffix
+              type="button"
+              class="topic-editor-clear"
+              aria-label="Clear topic draft"
+              matTooltip="Clear"
+              (click)="onClearDraft()"
+            >
+              <mat-icon aria-hidden="true">close</mat-icon>
+            </button>
+          }
         </mat-form-field>
         <div class="topic-editor-footer">
-          <span class="topic-editor-count" aria-hidden="true">{{ draft().length }}/200</span>
+          <span
+            class="topic-editor-count"
+            [class.is-near-limit]="draft().length >= 175"
+            aria-hidden="true"
+          >
+            {{ draft().length }} / {{ maxLength }}
+          </span>
           <div class="topic-editor-actions">
             @if (pinnedTopic()) {
               <button matButton="text" type="button" (click)="onUnpin()">Remove</button>
             }
             <button matButton="text" type="button" (click)="onCancel()">Cancel</button>
-            <button matButton="tonal" type="submit">Pin topic</button>
+            <button matButton="tonal" type="submit" [disabled]="!canSave()">Pin topic</button>
           </div>
         </div>
       </form>
@@ -57,28 +101,35 @@ import { buildDiscussionTopicPresentation } from '../../utils/discussion-topic.u
         role="note"
         [attr.aria-label]="topicMeta.ariaLabel"
       >
-        <div class="disc-pinned-topic-card">
+        <div class="disc-pinned-topic-card" [class.is-replying]="replying()">
           <span class="disc-pinned-topic-seal" aria-hidden="true">
             <mat-icon class="disc-pinned-topic-icon">push_pin</mat-icon>
           </span>
 
           <div class="disc-pinned-topic-content">
-            <p class="disc-pinned-topic-text" dir="auto" [class.is-expanded]="expanded()">
+            <p
+              #topicText
+              class="disc-pinned-topic-text"
+              dir="auto"
+              [class.is-expanded]="expanded()"
+            >
               {{ topicMeta.text }}
             </p>
-            @if (canReply() || topicMeta.canExpand) {
+            @if (canReply() || showExpandControl()) {
               <div class="disc-pinned-topic-footer">
                 @if (canReply()) {
                   <button
                     type="button"
                     class="disc-pinned-topic-cta"
+                    [class.is-active]="replying()"
+                    [attr.aria-pressed]="replying()"
                     (click)="engageTopic.emit()"
                   >
                     <mat-icon aria-hidden="true">chat_bubble_outline</mat-icon>
                     <span>Reply in chat</span>
                   </button>
                 }
-                @if (topicMeta.canExpand) {
+                @if (showExpandControl()) {
                   <button
                     type="button"
                     class="disc-pinned-topic-more"
@@ -120,11 +171,16 @@ import { buildDiscussionTopicPresentation } from '../../utils/discussion-topic.u
   `,
 })
 export class RoomDiscussionTopic {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly topicInputRef = viewChild<ElementRef<HTMLInputElement>>('topicInput');
+  private readonly editorFormRef = viewChild<ElementRef<HTMLFormElement>>('editorForm');
+  private readonly topicTextRef = viewChild<ElementRef<HTMLParagraphElement>>('topicText');
 
+  readonly maxLength = TOPIC_MAX_LENGTH;
   readonly pinnedTopic = input<string | null>(null);
   readonly canModerate = input(false);
   readonly canReply = input(true);
+  readonly replying = input(false);
   readonly editing = model(false);
 
   readonly topicChange = output<string>();
@@ -139,8 +195,25 @@ export class RoomDiscussionTopic {
     source: () => ({ open: this.editing(), topic: this.pinnedTopic() ?? '' }),
     computation: ({ topic }) => topic,
   });
+  readonly canSave = computed(() => canSaveTopicDraft(this.draft(), this.pinnedTopic()));
+
+  private readonly measuredOverflow = signal<boolean | null>(null);
+  readonly showExpandControl = computed(() => {
+    const meta = this.topicPresentation();
+    if (!meta) return false;
+    if (this.expanded()) return true;
+    const measured = this.measuredOverflow();
+    return measured !== null ? measured : meta.canExpand;
+  });
 
   constructor() {
+    let observer: ResizeObserver | null = null;
+
+    effect(() => {
+      this.pinnedTopic();
+      this.measuredOverflow.set(null);
+    });
+
     effect(() => {
       if (!this.editing()) return;
       const inputEl = this.topicInputRef()?.nativeElement;
@@ -152,6 +225,31 @@ export class RoomDiscussionTopic {
         });
       }
     });
+
+    effect(() => {
+      observer?.disconnect();
+      observer = null;
+      const textEl = this.topicTextRef()?.nativeElement;
+      if (!textEl || typeof ResizeObserver === 'undefined') return;
+      observer = new ResizeObserver(() => this.measureTopicOverflow(textEl));
+      observer.observe(textEl);
+    });
+
+    afterRenderEffect({
+      read: () => {
+        const textEl = this.topicTextRef()?.nativeElement;
+        if (!textEl) return;
+        this.topicPresentation();
+        this.expanded();
+        this.measureTopicOverflow(textEl);
+      },
+    });
+
+    this.destroyRef.onDestroy(() => observer?.disconnect());
+  }
+
+  collapse(): void {
+    this.expanded.set(false);
   }
 
   toggleExpanded(): void {
@@ -159,18 +257,41 @@ export class RoomDiscussionTopic {
   }
 
   onDraftInput(event: Event): void {
-    const value = event.target instanceof HTMLInputElement ? event.target.value : '';
-    this.draft.set(value);
+    const raw = event.target instanceof HTMLInputElement ? event.target.value : '';
+    if (containsBlockedImage(raw)) {
+      if (event.target instanceof HTMLInputElement) {
+        event.target.value = this.draft();
+      }
+      return;
+    }
+    this.draft.set(raw);
+  }
+
+  onPaste(event: ClipboardEvent): void {
+    blockPastedImage(event);
+  }
+
+  onDrop(event: DragEvent): void {
+    blockDroppedImage(event);
+  }
+
+  onInputFocus(): void {
+    const formEl = this.editorFormRef()?.nativeElement;
+    if (!formEl || typeof formEl.scrollIntoView !== 'function') return;
+    requestAnimationFrame(() => formEl.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+  }
+
+  onClearDraft(): void {
+    this.draft.set('');
+    this.topicInputRef()?.nativeElement.focus();
   }
 
   onSave(event: Event): void {
     event.preventDefault();
-    const trimmed = sanitizeUserText(this.draft());
-    if (!trimmed && !this.pinnedTopic()) {
-      this.editing.set(false);
-      return;
-    }
-    this.topicChange.emit(trimmed);
+    const raw = this.draft();
+    if (!canSaveTopicDraft(raw, this.pinnedTopic())) return;
+    const normalized = normalizeTopicDraft(raw);
+    this.topicChange.emit(normalized);
     this.editing.set(false);
   }
 
@@ -181,5 +302,19 @@ export class RoomDiscussionTopic {
 
   onCancel(): void {
     this.editing.set(false);
+  }
+
+  onEscape(event: Event): void {
+    event.stopPropagation();
+    this.topicInputRef()?.nativeElement.blur();
+    this.editing.set(false);
+  }
+
+  private measureTopicOverflow(textEl: HTMLParagraphElement): void {
+    if (textEl.clientHeight <= 0 || this.expanded()) return;
+    const isOverflowing = textEl.scrollHeight > textEl.clientHeight + 2;
+    if (this.measuredOverflow() !== isOverflowing) {
+      this.measuredOverflow.set(isOverflowing);
+    }
   }
 }

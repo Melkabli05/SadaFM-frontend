@@ -44,6 +44,7 @@ import { RoomMentionHelper } from '../../services/room-mention-helper';
 import { canCorrectMessage } from '../../utils/chat-scroll.utils';
 import { formatMentionHandle, mentionOptionId } from '../../utils/comment-mention.utils';
 import { groupMessagesIntoThreads, resolveReplySelection } from '../../utils/comment-thread.utils';
+import { buildDiscussionTopicPresentation } from '../../utils/discussion-topic.utils';
 import { RoomCommentItem } from '../room-comment-item/room-comment-item';
 import { RoomDiscussionTopic } from '../room-discussion-topic/room-discussion-topic';
 import { RoomMentionMenu } from '../room-mention-menu/room-mention-menu';
@@ -70,6 +71,7 @@ export class RoomDiscussion {
   private readonly mentionHelper = inject(RoomMentionHelper);
   private readonly discScrollRef = viewChild<ElementRef<HTMLDivElement>>('discScroll');
   private readonly composerRef = viewChild(MessageComposer);
+  private readonly topicRef = viewChild(RoomDiscussionTopic);
 
   readonly messages = input.required<readonly DiscussionMessage[]>();
   readonly commentCountLabel = input.required<string>();
@@ -115,6 +117,7 @@ export class RoomDiscussion {
   readonly draftMessage = signal('');
   readonly draftTip = signal('');
   readonly editingTopic = signal(false);
+  readonly replyingToTopic = signal(false);
   readonly effectiveCanModerate = computed(() => this.isHost() || this.canModerate());
 
   readonly expandedThreadIds = signal<ReadonlySet<string>>(new Set());
@@ -162,17 +165,55 @@ export class RoomDiscussion {
     return this.mentionSelectionAnnouncement();
   });
 
+  readonly topicReplyPreview = computed<string | null>(() => {
+    if (
+      !this.canSend() ||
+      !this.replyingToTopic() ||
+      this.editingTopic() ||
+      this.replyTarget() ||
+      this.correcting()
+    ) {
+      return null;
+    }
+    return buildDiscussionTopicPresentation(this.pinnedTopic())?.replyPreview ?? null;
+  });
+
+  readonly activeComposerContextLabel = computed<string | null>(() => {
+    if (this.correcting()) return 'Correcting';
+    if (this.replyTarget()) return 'Replying to';
+    if (this.topicReplyPreview()) return 'Topic';
+    return null;
+  });
+
+  readonly activeComposerContextTarget = computed<string | null>(
+    () => this.replyTarget() ?? this.topicReplyPreview(),
+  );
+
+  readonly activeComposerContextIcon = computed<string>(() => {
+    if (this.correcting()) return 'edit_note';
+    if (this.replyTarget()) return 'reply';
+    return 'push_pin';
+  });
+
+  readonly activeComposerDismissLabel = computed<string>(() =>
+    this.topicReplyPreview() ? 'Cancel topic reply' : 'Cancel reply',
+  );
+
   readonly composerPlaceholder = computed(() => {
     if (!this.canSend()) return "You're muted in chat";
     if (this.correcting()) return 'Write the correction…';
     const target = this.replyTarget();
-    return target ? `Reply to ${target}…` : 'Say something…';
+    if (target) return `Reply to ${target}…`;
+    if (this.topicReplyPreview()) return 'Reply to pinned topic…';
+    return 'Say something…';
   });
 
   readonly composerAriaLabel = computed(() => {
     if (this.correcting()) return 'Write the correction…';
     const target = this.replyTarget();
-    return target ? `Reply to ${target}` : 'Message the room';
+    if (target) return `Reply to ${target}`;
+    if (this.topicReplyPreview()) return 'Reply to pinned topic';
+    return 'Message the room';
   });
 
   readonly mentionOptionId = mentionOptionId;
@@ -185,6 +226,23 @@ export class RoomDiscussion {
     });
     effect(() => {
       this.mentionHelper.setEnabled(this.canSend() && !this.correcting());
+    });
+
+    let lastTopicText: string | null = null;
+    effect(() => {
+      const normalizedTopic = this.pinnedTopic()?.trim() || null;
+      const changed = normalizedTopic !== lastTopicText;
+      lastTopicText = normalizedTopic;
+      if (
+        changed ||
+        !normalizedTopic ||
+        !this.canSend() ||
+        Boolean(this.replyTarget()) ||
+        this.correcting() ||
+        this.editingTopic()
+      ) {
+        this.replyingToTopic.set(false);
+      }
     });
 
     this.scroller.bind({
@@ -277,7 +335,12 @@ export class RoomDiscussion {
   }
 
   onEngageTopic(): void {
-    if (!this.canSend()) return;
+    if (!this.canSend() || !this.pinnedTopic()?.trim()) return;
+    if (this.replyTarget()) {
+      this.replyCleared.emit();
+    }
+    this.topicRef()?.collapse();
+    this.replyingToTopic.set(true);
     this.composerRef()?.focus();
   }
 
@@ -289,7 +352,10 @@ export class RoomDiscussion {
 
   clearReplyTarget(): void {
     this.draftTip.set('');
-    this.replyCleared.emit();
+    this.replyingToTopic.set(false);
+    if (this.replyTarget()) {
+      this.replyCleared.emit();
+    }
   }
 
   consumeTip(): string | undefined {
@@ -310,6 +376,7 @@ export class RoomDiscussion {
     if (sanitizeUserText(this.draftMessage(), { allowNewlines: true }) === sent) {
       this.draftMessage.set('');
       this.draftTip.set('');
+      this.replyingToTopic.set(false);
       this.mentionSelectionAnnouncement.set('');
       this.mentionHelper.resetComposer();
     }
@@ -382,6 +449,7 @@ export class RoomDiscussion {
 
   onSelectGif(item: GifItem): void {
     this.expandActiveReplyThread();
+    this.replyingToTopic.set(false);
     this.scroller.markForceScrollBottom();
     this.sendGif.emit(item);
     this.scroller.scrollToLatest();

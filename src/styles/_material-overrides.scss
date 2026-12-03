@@ -529,6 +529,30 @@
   );
 }
 
+.topic-editor-clear {
+  @include mat.icon-button-overrides(
+    (
+      icon-color: var(--muted),
+      icon-size: 18px,
+      state-layer-size: 36px,
+      touch-target-size: 44px,
+    )
+  );
+}
+
+.topic-editor-actions {
+  @include mat.button-overrides(
+    (
+      tonal-container-height: 40px,
+      tonal-horizontal-padding: 16px,
+      tonal-label-text-size: 0.875rem,
+      text-container-height: 40px,
+      text-horizontal-padding: 10px,
+      text-label-text-size: 0.875rem,
+    )
+  );
+}
+
 // Sidebar Material Nav List (NotebookLM pill active rail items)
 .mainnav-list {
   @include mat.list-overrides(
