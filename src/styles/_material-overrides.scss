@@ -603,6 +603,14 @@
 // positions the panel with inline top/left, hence !important here. Desktop
 // keeps the floating menu above the trigger.
 @media (max-width: 47.99rem) {
+  .spd-sheet-panel {
+    @include mat.dialog-overrides(
+      (
+        container-shape: 24px 24px 0 0,
+      )
+    );
+  }
+
   .SadaFM-gif-menu {
     position: fixed !important;
     top: auto !important;

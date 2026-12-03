@@ -33,6 +33,8 @@ function resolveCurrentLocale(): string {
   return 'en';
 }
 
+const RTL_SCRIPT_RE = /[\u0591-\u07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
+
 export function buildLanguagePickerItems(
   locale = resolveCurrentLocale(),
 ): readonly PickerOptionItem[] {
@@ -45,8 +47,14 @@ export function buildLanguagePickerItems(
       value: entry.code,
       label: localized,
       sublabel,
+      sublabelLang: entry.code,
       flagCode: entry.flagCountryCode,
-      rtlSublabel: entry.code === 'ar' || entry.code === 'fa' || entry.code === 'he' || entry.code === 'ur',
+      rtlSublabel:
+        entry.code === 'ar' ||
+        entry.code === 'fa' ||
+        entry.code === 'he' ||
+        entry.code === 'ur' ||
+        (sublabel ? RTL_SCRIPT_RE.test(sublabel) : false),
       popularRank: POPULAR_LANG_RANK.get(entry.code),
       searchTerms: [
         localized,
@@ -71,7 +79,9 @@ export function buildCountryPickerItems(
       value: entry.code,
       label: localized,
       sublabel,
+      sublabelLang: null,
       flagCode: entry.flagCode,
+      rtlSublabel: sublabel ? RTL_SCRIPT_RE.test(sublabel) : false,
       popularRank: POPULAR_COUNTRY_RANK.get(entry.code),
       searchTerms: [
         localized,

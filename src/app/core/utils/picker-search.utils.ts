@@ -2,6 +2,7 @@ export interface PickerOptionItem {
   readonly value: string;
   readonly label: string;
   readonly sublabel?: string | null;
+  readonly sublabelLang?: string | null;
   readonly flagCode?: string | null;
   readonly rtlSublabel?: boolean;
   readonly popularRank?: number;
@@ -25,7 +26,7 @@ export interface PickerPartition<T extends PickerOptionItem = PickerOptionItem> 
   readonly totalCount: number;
 }
 
-const COMBINING_MARKS_RE = /[\u0300-\u036f]/g;
+const COMBINING_MARKS_RE = /[\u0300-\u036f\u064B-\u065F\u0670]/g;
 const PUNCTUATION_RE = /['’`\-_.,/()]+/g;
 const WHITESPACE_RE = /\s+/g;
 
@@ -35,6 +36,13 @@ export function normalizeSearchText(value: string | null | undefined): string {
     .normalize('NFD')
     .replace(COMBINING_MARKS_RE, '')
     .toLowerCase()
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ı/g, 'i')
+    .replace(/ß/g, 'ss')
+    .replace(/ø/g, 'o')
+    .replace(/æ/g, 'ae')
+    .replace(/œ/g, 'oe')
+    .replace(/ł/g, 'l')
     .replace(PUNCTUATION_RE, ' ')
     .replace(WHITESPACE_RE, ' ')
     .trim();

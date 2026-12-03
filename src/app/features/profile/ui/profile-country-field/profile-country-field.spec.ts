@@ -100,4 +100,100 @@ describe('ProfileCountryField', () => {
 
     expect(comp.countryCode()).toBe('JP');
   });
+
+  it('commits unambiguous search match on Enter and omits region codes from lang attribute in picker', async () => {
+    const fixture = TestBed.createComponent(ProfileCountryField);
+    fixture.detectChanges();
+
+    const comp = fixture.componentInstance;
+    const input = fixture.nativeElement.querySelector('#profileCountryInput') as HTMLInputElement;
+
+    input.value = 'brasil';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    fixture.detectChanges();
+    expect(comp.countryCode()).toBe('BR');
+
+    const browseBtn = fixture.nativeElement.querySelector(
+      '#browseCountriesBtn',
+    ) as HTMLButtonElement;
+    browseBtn.click();
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 30));
+
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    const maSub = overlay.querySelector(
+      'button[data-picker-value="MA"] .spd-option-sub',
+    ) as HTMLElement;
+    expect(maSub).toBeTruthy();
+    expect(maSub.getAttribute('dir')).toBe('rtl');
+    expect(maSub.hasAttribute('lang')).toBe(false);
+  });
+
+  it('renders an accessible touch trigger that opens the mobile bottom-sheet picker', async () => {
+    TestBed.resetTestingModule();
+    const { BreakpointObserver } = await import('@angular/cdk/layout');
+    const { of } = await import('rxjs');
+
+    await TestBed.configureTestingModule({
+      imports: [ProfileCountryField],
+      providers: [
+        provideZonelessChangeDetection(),
+        {
+          provide: MAT_DIALOG_DEFAULT_OPTIONS,
+          useValue: { enterAnimationDuration: '0ms', exitAnimationDuration: '0ms' },
+        },
+        {
+          provide: BreakpointObserver,
+          useValue: {
+            observe: () => of({ matches: true, breakpoints: {} }),
+            isMatched: () => true,
+          },
+        },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(ProfileCountryField);
+    const comp = fixture.componentInstance;
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#profileCountryInput')).toBeNull();
+    const pickerBtn = fixture.nativeElement.querySelector(
+      '#profileCountryPickerBtn',
+    ) as HTMLButtonElement;
+    expect(pickerBtn).toBeTruthy();
+    expect(pickerBtn.getAttribute('aria-haspopup')).toBe('dialog');
+
+    pickerBtn.click();
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 30));
+
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    expect(overlay.querySelector('.spd-sheet-panel')).toBeTruthy();
+
+    const pickerInput = overlay.querySelector('#pickerSearchInput') as HTMLInputElement;
+    pickerInput.value = 'الامارات';
+    pickerInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const aeOption = overlay.querySelector(
+      'button[data-picker-value="AE"]',
+    ) as HTMLButtonElement;
+    expect(aeOption).toBeTruthy();
+    aeOption.click();
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 50));
+    fixture.detectChanges();
+
+    expect(comp.countryCode()).toBe('AE');
+
+    const clearBtn = fixture.nativeElement.querySelector('#clearCountryBtn') as HTMLButtonElement;
+    expect(clearBtn).toBeTruthy();
+    clearBtn.click();
+    fixture.detectChanges();
+    expect(comp.countryCode()).toBe('');
+  });
 });
+

@@ -38,6 +38,7 @@ export interface SearchablePickerDialogData {
   readonly excludedValues?: ReadonlySet<string>;
   readonly allowClear?: boolean;
   readonly clearLabel?: string;
+  readonly fallbackIcon?: string;
 }
 
 export function openSearchablePicker(
@@ -49,6 +50,7 @@ export function openSearchablePicker(
   const config: MatDialogConfig<SearchablePickerDialogData> = isMobile
     ? {
         data,
+        panelClass: 'spd-sheet-panel',
         width: '100vw',
         maxWidth: '100vw',
         maxHeight: '86dvh',
@@ -118,6 +120,12 @@ export class SearchablePickerDialog {
     afterNextRender(() => {
       if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: fine)').matches) {
         this.searchInputRef()?.nativeElement.focus({ preventScroll: true });
+      }
+      if (this.data.selectedValue) {
+        const selectedEl = this.listboxRef()?.nativeElement.querySelector<HTMLElement>(
+          'button[aria-selected="true"]',
+        );
+        selectedEl?.scrollIntoView?.({ block: 'nearest' });
       }
     });
   }

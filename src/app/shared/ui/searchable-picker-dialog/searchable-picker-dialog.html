@@ -60,6 +60,7 @@
         class="spd-option"
         [class.is-selected]="!data.selectedValue"
         [attr.aria-selected]="!data.selectedValue"
+        data-picker-value=""
         (click)="select('')"
         (keydown)="onOptionKeydown($event)"
       >
@@ -95,14 +96,16 @@
                 @if (opt.flagCode; as cc) {
                   <span class="spd-flag" [class]="'fi fi-' + cc" aria-hidden="true"></span>
                 } @else {
-                  <mat-icon class="spd-fallback-icon" aria-hidden="true">translate</mat-icon>
+                  <mat-icon class="spd-fallback-icon" aria-hidden="true">{{
+                    data.fallbackIcon ?? 'translate'
+                  }}</mat-icon>
                 }
                 <span class="spd-option-copy">
                   <span class="spd-option-label">{{ opt.label }}</span>
                   @if (opt.sublabel; as sub) {
                     <span
                       class="spd-option-sub"
-                      [attr.lang]="opt.value"
+                      [attr.lang]="opt.sublabelLang ?? null"
                       [attr.dir]="opt.rtlSublabel ? 'rtl' : 'auto'"
                     >
                       {{ sub }}
@@ -141,14 +144,16 @@
                 @if (opt.flagCode; as cc) {
                   <span class="spd-flag" [class]="'fi fi-' + cc" aria-hidden="true"></span>
                 } @else {
-                  <mat-icon class="spd-fallback-icon" aria-hidden="true">translate</mat-icon>
+                  <mat-icon class="spd-fallback-icon" aria-hidden="true">{{
+                    data.fallbackIcon ?? 'translate'
+                  }}</mat-icon>
                 }
                 <span class="spd-option-copy">
                   <span class="spd-option-label">{{ opt.label }}</span>
                   @if (opt.sublabel; as sub) {
                     <span
                       class="spd-option-sub"
-                      [attr.lang]="opt.value"
+                      [attr.lang]="opt.sublabelLang ?? null"
                       [attr.dir]="opt.rtlSublabel ? 'rtl' : 'auto'"
                     >
                       {{ sub }}
@@ -182,14 +187,16 @@
                 @if (opt.flagCode; as cc) {
                   <span class="spd-flag" [class]="'fi fi-' + cc" aria-hidden="true"></span>
                 } @else {
-                  <mat-icon class="spd-fallback-icon" aria-hidden="true">translate</mat-icon>
+                  <mat-icon class="spd-fallback-icon" aria-hidden="true">{{
+                    data.fallbackIcon ?? 'translate'
+                  }}</mat-icon>
                 }
                 <span class="spd-option-copy">
                   <span class="spd-option-label">{{ opt.label }}</span>
                   @if (opt.sublabel; as sub) {
                     <span
                       class="spd-option-sub"
-                      [attr.lang]="opt.value"
+                      [attr.lang]="opt.sublabelLang ?? null"
                       [attr.dir]="opt.rtlSublabel ? 'rtl' : 'auto'"
                     >
                       {{ sub }}

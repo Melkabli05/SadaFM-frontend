@@ -29,6 +29,8 @@
 }
 
 .spd-content {
+  flex: 1 1 auto;
+  min-height: 0;
   padding-block-start: var(--sp-xs);
   padding-block-end: calc(var(--sp-l) + env(safe-area-inset-bottom, 0px));
   overscroll-behavior: contain;
@@ -69,6 +71,7 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+  touch-action: manipulation;
   transition: background-color 140ms var(--_ease);
 
   &:hover {

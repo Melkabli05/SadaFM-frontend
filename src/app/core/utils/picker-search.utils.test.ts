@@ -111,3 +111,18 @@ test('browseAll overrides current query and excludedValues filters out already-s
     false,
   );
 });
+
+test('country search normalizes Arabic alef variants, European scripts, and multilingual aliases', () => {
+  const uaeNoHamza = partitionPickerOptions(indexedCountries, 'الامارات');
+  assert.equal(uaeNoHamza.results[0]?.value, 'AE');
+
+  const ksaArabic = partitionPickerOptions(indexedCountries, 'السعودية');
+  assert.equal(ksaArabic.results[0]?.value, 'SA');
+
+  const deutschland = partitionPickerOptions(indexedCountries, 'Deutschland');
+  assert.equal(deutschland.results[0]?.value, 'DE');
+
+  const brasil = partitionPickerOptions(indexedCountries, 'Brasil');
+  assert.equal(brasil.results[0]?.value, 'BR');
+});
+
