@@ -35,7 +35,7 @@
           @for (statement of statements; track $index) {
             <li>
               <span>{{ statement }}</span>
-              @if (active.oddIndex == null) {
+              @if (active.oddIndex === null || active.oddIndex === undefined) {
                 <button matButton="outlined" type="button" [attr.aria-label]="'Vote for statement ' + ($index + 1)" (click)="guess.emit({ activityId: active.id, choice: $index })">{{ $index + 1 }}</button>
               } @else {
                 <span class="truth-result">{{ active.oddIndex === $index ? 'Odd one' : 'Natural' }} · {{ active.counts?.[$index] ?? 0 }} votes</span>
@@ -61,7 +61,7 @@
       }
       @if (canModerate()) {
         <div class="activity-actions">
-          @if (active.type === 'TWO_TRUTHS' && active.statements && active.oddIndex == null) {
+          @if (active.type === 'TWO_TRUTHS' && active.statements && (active.oddIndex === null || active.oddIndex === undefined)) {
             <button matButton="tonal" type="button" (click)="revealActivity.emit(active.id)">Reveal answer</button>
           }
           @if (active.type === 'FINISH_SENTENCE') {
@@ -143,12 +143,16 @@
         </label>
         @if (mode() === 'HOT_SEAT') {
           <label>Prompt<input maxlength="200" [value]="prompt()" (input)="setText('prompt', $event)" placeholder="Unpopular opinion about coffee" /></label>
-          <label>Turn length
-            <select [value]="duration()" (change)="setDuration($event)">
-              <option value="60">60 seconds</option>
-              <option value="120">120 seconds</option>
-            </select>
-          </label>
+          @if (isHost()) {
+            <label>Turn length (minutes, up to 60)
+              <input type="number" min="1" max="60" step="1" required [value]="durationMinutes()" (input)="setDurationMinutes($event)" />
+            </label>
+            @if (!durationInputValid()) {
+              <p role="alert">Enter a whole number between 1 and 60 minutes.</p>
+            }
+          } @else {
+            <p>Only the host can set a turn length.</p>
+          }
         }
         @if (mode() === 'TWO_TRUTHS') {
           <label>Statement one<input maxlength="140" [value]="statementOne()" (input)="setText('statementOne', $event)" /></label>
@@ -165,7 +169,7 @@
         @if (mode() === 'FINISH_SENTENCE') {
           <label>Opening sentence<input maxlength="160" [value]="stem()" (input)="setText('stem', $event)" placeholder="I was five minutes late when…" /></label>
         }
-        <button matButton="filled" type="button" (click)="launchActivity()">Start activity</button>
+        <button matButton="filled" type="button" [disabled]="mode() === 'HOT_SEAT' && isHost() && !durationInputValid()" (click)="launchActivity()">Start activity</button>
       </div>
 
       @if (!poll() || poll()?.status === 'CLOSED') {

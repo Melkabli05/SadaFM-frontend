@@ -21,6 +21,7 @@ export class RoomEngagementPanel {
   readonly listeners = input<readonly RoomListener[]>([]);
   readonly speakers = input<readonly RoomSpeaker[]>([]);
   readonly canModerate = input(false);
+  readonly isHost = input(false);
   readonly currentUserId = input('');
   readonly isStageFull = input(false);
   readonly canJoinMicroMic = input(false);
@@ -29,7 +30,7 @@ export class RoomEngagementPanel {
     readonly type: EngagementMode;
     readonly prompt?: string;
     readonly stem?: string;
-    readonly durationSeconds?: 60 | 120;
+    readonly durationSeconds?: number;
     readonly statements?: readonly string[];
     readonly oddIndex?: number;
   }>();
@@ -60,7 +61,8 @@ export class RoomEngagementPanel {
   readonly statementTwo = signal('');
   readonly statementThree = signal('');
   readonly oddIndex = signal(2);
-  readonly duration = signal<60 | 120>(60);
+  readonly durationMinutes = signal(1);
+  readonly durationInputValid = signal(true);
   readonly pollQuestion = signal('');
   readonly pollOptionA = signal('');
   readonly pollOptionB = signal('');
@@ -123,8 +125,12 @@ export class RoomEngagementPanel {
     else this.mode.set('HOT_SEAT');
   }
 
-  setDuration(event: Event): void {
-    this.duration.set((event.currentTarget as HTMLSelectElement).value === '120' ? 120 : 60);
+  setDurationMinutes(event: Event): void {
+    const input = event.currentTarget as HTMLInputElement;
+    const minutes = Number(input.value);
+    const valid = input.value !== '' && input.validity.valid && Number.isInteger(minutes);
+    this.durationInputValid.set(valid);
+    if (valid) this.durationMinutes.set(minutes);
   }
 
   setOddIndex(event: Event): void {
@@ -151,7 +157,12 @@ export class RoomEngagementPanel {
 
   launchActivity(): void {
     if (this.mode() === 'HOT_SEAT') {
-      this.startActivity.emit({ type: 'HOT_SEAT', prompt: this.prompt().trim(), durationSeconds: this.duration() });
+      if (this.isHost() && !this.durationInputValid()) return;
+      this.startActivity.emit({
+        type: 'HOT_SEAT',
+        prompt: this.prompt().trim(),
+        ...(this.isHost() ? { durationSeconds: this.durationMinutes() * 60 } : {}),
+      });
       return;
     }
     if (this.mode() === 'FINISH_SENTENCE') {

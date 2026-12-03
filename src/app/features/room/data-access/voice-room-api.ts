@@ -125,7 +125,7 @@ export class VoiceRoomApi {
     readonly prompt?: string;
     readonly stem?: string;
     readonly speakerUserId?: string;
-    readonly durationSeconds?: 60 | 120;
+    readonly durationSeconds?: number;
     readonly statements?: readonly string[];
     readonly oddIndex?: number;
   }): Observable<EngagementUpdate> {
