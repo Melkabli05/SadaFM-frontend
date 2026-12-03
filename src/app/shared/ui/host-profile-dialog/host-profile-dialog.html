@@ -22,11 +22,24 @@
         class="hp-view-btn"
         type="button"
         id="hostProfileFollowBtn"
-        [disabled]="followBusy()"
+        [disabled]="followBusy() || alertsBusy()"
         (click)="onToggleFollow()"
       >
         <mat-icon aria-hidden="true">{{ following() ? 'person_remove' : 'person_add' }}</mat-icon>
         {{ following() ? 'Following' : 'Follow' }}
+      </button>
+    }
+    @if (following() && data.onLiveAlertsMutedChange && liveAlertsMuted.hasValue()) {
+      @let muted = liveAlertsMuted.value();
+      <button
+        matIconButton
+        type="button"
+        [attr.aria-label]="muted ? 'Unmute live alerts' : 'Mute live alerts'"
+        [matTooltip]="muted ? 'Unmute live alerts' : 'Mute live alerts'"
+        [disabled]="followBusy() || alertsBusy()"
+        (click)="onToggleLiveAlerts()"
+      >
+        <mat-icon aria-hidden="true">{{ muted ? 'notifications_off' : 'notifications' }}</mat-icon>
       </button>
     }
     <button

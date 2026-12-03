@@ -49,6 +49,11 @@ describe('HostProfileDialog', () => {
 
   it('toggles follow state and updates follower count for another participant', async () => {
     const onToggleFollow = vi.fn().mockResolvedValue(true);
+    const loadLiveAlertsMuted = vi.fn().mockResolvedValue(false);
+    const onLiveAlertsMutedChange = vi
+      .fn()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
       imports: [HostProfileDialog],
@@ -60,6 +65,8 @@ describe('HostProfileDialog', () => {
             ...data,
             isYou: false,
             onToggleFollow,
+            loadLiveAlertsMuted,
+            onLiveAlertsMutedChange,
           },
         },
         { provide: MatDialogRef, useValue: { close: vi.fn() } },
@@ -69,14 +76,37 @@ describe('HostProfileDialog', () => {
     const fixture = TestBed.createComponent(HostProfileDialog);
     fixture.detectChanges();
 
-    const followBtn = fixture.nativeElement.querySelector('#hostProfileFollowBtn') as HTMLButtonElement;
+    const followBtn = fixture.nativeElement.querySelector(
+      '#hostProfileFollowBtn',
+    ) as HTMLButtonElement;
     expect(followBtn).toBeTruthy();
     expect(followBtn.textContent).toContain('Follow');
+    expect(fixture.nativeElement.querySelector('[aria-label="Mute live alerts"]')).toBeNull();
+    expect(loadLiveAlertsMuted).not.toHaveBeenCalled();
 
     await fixture.componentInstance.onToggleFollow();
     fixture.detectChanges();
     expect(onToggleFollow).toHaveBeenCalledWith(true);
     expect(followBtn.textContent).toContain('Following');
-    expect(fixture.nativeElement.querySelector('#hostProfileFollowerCount')?.textContent).toBe('16');
+    expect(fixture.nativeElement.querySelector('#hostProfileFollowerCount')?.textContent).toBe(
+      '16',
+    );
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const alerts = fixture.nativeElement.querySelector(
+      '[aria-label="Mute live alerts"]',
+    ) as HTMLButtonElement;
+    expect(alerts).toBeTruthy();
+    await fixture.componentInstance.onToggleLiveAlerts();
+    fixture.detectChanges();
+    expect(alerts.getAttribute('aria-label')).toBe('Mute live alerts');
+    await fixture.componentInstance.onToggleLiveAlerts();
+    fixture.detectChanges();
+    expect(alerts.getAttribute('aria-label')).toBe('Unmute live alerts');
+
+    await fixture.componentInstance.onToggleFollow();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[aria-label="Unmute live alerts"]')).toBeNull();
   });
 });

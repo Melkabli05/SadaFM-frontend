@@ -100,6 +100,19 @@ export class UsersApi {
     return this.http.post<void>(`${this.base}/${encodeURIComponent(userId)}/follow`, null);
   }
 
+  getFollowLiveNotifications(userId: string): Observable<{ muted: boolean }> {
+    return this.http.get<{ muted: boolean }>(
+      `${this.base}/${encodeURIComponent(userId)}/follow/live-notifications`,
+    );
+  }
+
+  updateFollowLiveNotifications(userId: string, muted: boolean): Observable<void> {
+    return this.http.patch<void>(
+      `${this.base}/${encodeURIComponent(userId)}/follow/live-notifications`,
+      { muted },
+    );
+  }
+
   unfollow(userId: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/${encodeURIComponent(userId)}/follow`);
   }

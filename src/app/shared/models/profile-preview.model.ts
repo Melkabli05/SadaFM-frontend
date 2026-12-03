@@ -10,5 +10,7 @@ export interface HostProfileDialogData {
   profile: UserProfileResponse;
   stats: SocialStatsResponse;
   isYou: boolean;
+  loadLiveAlertsMuted?: () => Promise<boolean>;
+  onLiveAlertsMutedChange?: (muted: boolean) => Promise<boolean>;
   onToggleFollow?: (follow: boolean) => Promise<boolean>;
 }

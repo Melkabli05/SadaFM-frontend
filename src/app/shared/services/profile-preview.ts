@@ -44,6 +44,25 @@ export class ProfilePreviewService {
           stats,
           target: options.target,
           isYou,
+          loadLiveAlertsMuted: isYou
+            ? undefined
+            : async () =>
+                (await firstValueFrom(this.usersApi.getFollowLiveNotifications(profile.id))).muted,
+          onLiveAlertsMutedChange: isYou
+            ? undefined
+            : async (muted) => {
+                try {
+                  await firstValueFrom(
+                    this.usersApi.updateFollowLiveNotifications(profile.id, muted),
+                  );
+                  return true;
+                } catch (err: unknown) {
+                  if (!options.destroyRef.destroyed) {
+                    this.toast?.show(errorMessage(err, "Couldn't update live alerts."));
+                  }
+                  return false;
+                }
+              },
           onToggleFollow: isYou
             ? undefined
             : (follow) =>
