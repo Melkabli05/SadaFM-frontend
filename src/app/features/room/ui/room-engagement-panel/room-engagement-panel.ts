@@ -29,7 +29,7 @@ export class RoomEngagementPanel {
     readonly type: EngagementMode;
     readonly prompt?: string;
     readonly stem?: string;
-    readonly durationSeconds?: 60 | 90;
+    readonly durationSeconds?: 60 | 120;
     readonly statements?: readonly string[];
     readonly oddIndex?: number;
   }>();
@@ -60,7 +60,7 @@ export class RoomEngagementPanel {
   readonly statementTwo = signal('');
   readonly statementThree = signal('');
   readonly oddIndex = signal(2);
-  readonly duration = signal<60 | 90>(60);
+  readonly duration = signal<60 | 120>(60);
   readonly pollQuestion = signal('');
   readonly pollOptionA = signal('');
   readonly pollOptionB = signal('');
@@ -124,7 +124,7 @@ export class RoomEngagementPanel {
   }
 
   setDuration(event: Event): void {
-    this.duration.set((event.currentTarget as HTMLSelectElement).value === '90' ? 90 : 60);
+    this.duration.set((event.currentTarget as HTMLSelectElement).value === '120' ? 120 : 60);
   }
 
   setOddIndex(event: Event): void {

@@ -634,7 +634,7 @@ export class RoomFacade {
     readonly type: EngagementMode;
     readonly prompt?: string;
     readonly stem?: string;
-    readonly durationSeconds?: 60 | 90;
+    readonly durationSeconds?: 60 | 120;
     readonly statements?: readonly string[];
     readonly oddIndex?: number;
   }): void {
