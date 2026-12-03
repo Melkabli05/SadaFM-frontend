@@ -9,12 +9,18 @@ import {
   untracked,
 } from '@angular/core';
 import { Router } from '@angular/router';
+import { errorMessage } from '../../../core/http/http-error.interceptor';
 import { AppTitleStrategy } from '../../../core/routing/app-title-strategy';
 import { PwaService } from '../../../core/services/pwa';
 import { ThemeService } from '../../../core/services/theme';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
 import type {
   BackendReaction,
+  EngagementMode,
+  EngagementSnapshot,
+  EngagementUpdate,
+  PollChoice,
+  RoomMicInvite,
   CommentMentionDto,
   GifItem,
   UpdateVoiceRoomPayload,
@@ -44,6 +50,7 @@ import type {
   NoiseIsolationMode,
 } from '../models/livekit.model';
 import { DocumentPipService } from '../services/document-pip';
+import type { Observable } from 'rxjs';
 import { LiveRoomStore } from './live-room-store';
 import { RoomChatStore } from './room-chat-store';
 import { RoomStageStore } from './room-stage-store';
@@ -137,6 +144,8 @@ export class RoomFacade {
   );
 
   readonly speakers: Signal<readonly RoomSpeaker[]> = this.stageStore.speakers;
+  readonly engagement: Signal<EngagementSnapshot | null> = this.stageStore.engagement;
+  readonly activeMicInvite: Signal<RoomMicInvite | null> = this.stageStore.activeMicInvite;
   readonly effectiveMaxSeats: Signal<number> = this.stageStore.effectiveMaxSeats;
   readonly stageReactions: Signal<readonly StageReaction[]> = this.stageStore.stageReactions;
   readonly stageReaction: Signal<StageReaction | null> = this.stageStore.stageReaction;
@@ -619,6 +628,96 @@ export class RoomFacade {
       default:
         return;
     }
+  }
+
+  startActivity(roomId: string, payload: {
+    readonly type: EngagementMode;
+    readonly prompt?: string;
+    readonly stem?: string;
+    readonly durationSeconds?: 60 | 90;
+    readonly statements?: readonly string[];
+    readonly oddIndex?: number;
+  }): void {
+    this.runEngagement(this.voiceRoomApi.startActivity(roomId, payload));
+  }
+
+  revealActivity(roomId: string, activityId: string): void {
+    this.runEngagement(this.voiceRoomApi.revealActivity(roomId, activityId));
+  }
+
+  nextActivityTurn(roomId: string, activityId: string): void {
+    this.runEngagement(this.voiceRoomApi.nextActivityTurn(roomId, activityId));
+  }
+
+  submitStatements(roomId: string, activityId: string, statements: readonly string[], oddIndex: number): void {
+    this.runEngagement(this.voiceRoomApi.submitStatements(roomId, { id: activityId, statements, oddIndex }));
+  }
+
+  guessActivity(roomId: string, activityId: string, choice: number): void {
+    this.voiceRoomApi.guessActivity(roomId, activityId, choice).subscribe({
+      next: () => this.stageStore.setMyActivityGuess(choice),
+      error: (error: unknown) => this.toast.show(errorMessage(error, 'Could not save your guess.')),
+    });
+  }
+
+  clearActivity(roomId: string): void {
+    this.runRoomAction(this.voiceRoomApi.clearActivity(roomId), 'Could not clear the activity.');
+  }
+
+  openPoll(roomId: string, question: string, optionA: string, optionB: string): void {
+    this.runEngagement(this.voiceRoomApi.openPoll(roomId, question, optionA, optionB));
+  }
+
+  votePoll(roomId: string, pollId: string, choice: PollChoice): void {
+    this.voiceRoomApi.votePoll(roomId, pollId, choice).subscribe({
+      next: (update) => {
+        this.stageStore.applyEngagementUpdate(update);
+        this.stageStore.setMyPollVote(choice);
+      },
+      error: (error: unknown) => this.toast.show(errorMessage(error, 'Could not save your vote.')),
+    });
+  }
+
+  closePoll(roomId: string, pollId: string): void {
+    this.runEngagement(this.voiceRoomApi.closePoll(roomId, pollId));
+  }
+
+  toggleMicroMic(roomId: string, enabled: boolean): void {
+    this.runRoomAction(this.voiceRoomApi.toggleMicroMic(roomId, enabled), 'Could not update Micro-Mic.');
+  }
+
+  joinMicroMic(roomId: string): void {
+    this.runRoomAction(this.voiceRoomApi.joinMicroMic(roomId), 'Micro-Mic is unavailable.');
+  }
+
+  inviteToMic(roomId: string, targetUserId: string, note: string): void {
+    this.runRoomAction(this.voiceRoomApi.inviteToMic(roomId, targetUserId, note), 'Could not send the mic invite.');
+  }
+
+  respondToMicInvite(roomId: string, inviteId: string, accept: boolean): void {
+    this.voiceRoomApi.respondToMicInvite(roomId, inviteId, accept).subscribe({
+      next: () => this.stageStore.clearMicInvite(),
+      error: (error: unknown) => this.toast.show(errorMessage(error, 'The mic invite expired.')),
+    });
+  }
+
+  promoteMicroMic(roomId: string, targetUserId: string): void {
+    this.runRoomAction(this.voiceRoomApi.promoteMicroMic(roomId, targetUserId), 'Could not start the Micro-Mic pass.');
+  }
+
+  extendMicroMic(roomId: string, targetUserId: string): void {
+    this.runRoomAction(this.voiceRoomApi.extendMicroMic(roomId, targetUserId), 'Could not extend the Micro-Mic pass.');
+  }
+
+  private runEngagement(request: Observable<EngagementUpdate>): void {
+    request.subscribe({
+      next: (update) => this.stageStore.applyEngagementUpdate(update),
+      error: (error: unknown) => this.toast.show(errorMessage(error, 'Could not update room activity.')),
+    });
+  }
+
+  private runRoomAction(request: Observable<void>, fallback: string): void {
+    request.subscribe({ error: (error: unknown) => this.toast.show(errorMessage(error, fallback)) });
   }
 
   toggleMute(roomId: string): void {

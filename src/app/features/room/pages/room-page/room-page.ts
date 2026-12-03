@@ -31,6 +31,7 @@ import { RoomFacade } from '../../store/room.facade';
 import { RoomAudience } from '../../ui/room-audience/room-audience';
 import { RoomControls } from '../../ui/room-controls/room-controls';
 import { RoomDiscussion } from '../../ui/room-discussion/room-discussion';
+import { RoomEngagementPanel } from '../../ui/room-engagement-panel/room-engagement-panel';
 import { RoomStage } from '../../ui/room-stage/room-stage';
 import { RoomToolbar } from '../../ui/room-toolbar/room-toolbar';
 
@@ -46,6 +47,7 @@ import { RoomToolbar } from '../../ui/room-toolbar/room-toolbar';
     RoomAudience,
     RoomControls,
     RoomDiscussion,
+    RoomEngagementPanel,
     SkeletonLoader,
   ],
   templateUrl: './room-page.html',

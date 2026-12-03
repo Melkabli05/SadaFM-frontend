@@ -65,6 +65,8 @@ export interface LiveKitParticipantPresence {
   readonly displayName?: string | null;
   readonly avatarUrl?: string | null;
   readonly seatJoinedAt?: number | null;
+  readonly seatMode?: 'STANDARD' | 'MICRO_MIC';
+  readonly softExpiresAt?: number | null;
 }
 
 export interface LiveKitRoomEventHandlers {

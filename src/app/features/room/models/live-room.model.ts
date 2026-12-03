@@ -95,6 +95,8 @@ export interface RoomSpeaker {
   muteReason?: MuteReason;
   speaking: boolean;
   reconnecting?: boolean;
+  seatMode?: 'STANDARD' | 'MICRO_MIC';
+  softExpiresAt?: number | null;
 }
 
 export interface RoomListener {

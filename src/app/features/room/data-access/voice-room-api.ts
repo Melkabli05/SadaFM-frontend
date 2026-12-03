@@ -4,6 +4,8 @@ import type { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import type {
   AudiencePage,
+  EngagementUpdate,
+  PollChoice,
   BackendReaction,
   ChatStateDto,
   NetworkMode,
@@ -116,6 +118,74 @@ export class VoiceRoomApi {
 
   updateSelfMute(roomId: string, muted: boolean): Observable<void> {
     return this.mutate('PUT', roomId, 'stage/self-mute', { muted });
+  }
+
+  startActivity(roomId: string, payload: {
+    readonly type: 'HOT_SEAT' | 'TWO_TRUTHS' | 'FINISH_SENTENCE';
+    readonly prompt?: string;
+    readonly stem?: string;
+    readonly speakerUserId?: string;
+    readonly durationSeconds?: 60 | 90;
+    readonly statements?: readonly string[];
+    readonly oddIndex?: number;
+  }): Observable<EngagementUpdate> {
+    return this.mutate('POST', roomId, 'activity', payload);
+  }
+
+  revealActivity(roomId: string, id: string): Observable<EngagementUpdate> {
+    return this.mutate('POST', roomId, 'activity/reveal', { id });
+  }
+
+  nextActivityTurn(roomId: string, id: string): Observable<EngagementUpdate> {
+    return this.mutate('POST', roomId, 'activity/next-turn', { id });
+  }
+
+  submitStatements(roomId: string, payload: { readonly id: string; readonly statements: readonly string[]; readonly oddIndex: number }): Observable<EngagementUpdate> {
+    return this.mutate('POST', roomId, 'activity/statements', payload);
+  }
+
+  guessActivity(roomId: string, id: string, choice: number): Observable<void> {
+    return this.mutate('POST', roomId, 'activity/guess', { id, choice });
+  }
+
+  clearActivity(roomId: string): Observable<void> {
+    return this.mutate('DELETE', roomId, 'activity');
+  }
+
+  openPoll(roomId: string, question: string, optionA: string, optionB: string): Observable<EngagementUpdate> {
+    return this.mutate('POST', roomId, 'activity/poll', { question, optionA, optionB });
+  }
+
+  votePoll(roomId: string, id: string, choice: PollChoice): Observable<EngagementUpdate> {
+    return this.mutate('POST', roomId, 'activity/poll/vote', { id, choice });
+  }
+
+  closePoll(roomId: string, id: string): Observable<EngagementUpdate> {
+    return this.mutate('DELETE', roomId, 'activity/poll', { id });
+  }
+
+  toggleMicroMic(roomId: string, enabled: boolean): Observable<void> {
+    return this.mutate('POST', roomId, 'stage/micro-mic', { enabled });
+  }
+
+  joinMicroMic(roomId: string): Observable<void> {
+    return this.mutate('POST', roomId, 'stage/micro-mic/join');
+  }
+
+  promoteMicroMic(roomId: string, targetUserId: string): Observable<void> {
+    return this.mutate('POST', roomId, `stage/promote/${encodeURIComponent(targetUserId)}`, { mode: 'MICRO_MIC' });
+  }
+
+  extendMicroMic(roomId: string, targetUserId: string): Observable<void> {
+    return this.mutate('POST', roomId, `stage/micro-mic/extend/${encodeURIComponent(targetUserId)}`);
+  }
+
+  inviteToMic(roomId: string, targetUserId: string, note?: string): Observable<void> {
+    return this.mutate('POST', roomId, `stage/invite/${encodeURIComponent(targetUserId)}`, { note });
+  }
+
+  respondToMicInvite(roomId: string, id: string, accept: boolean): Observable<void> {
+    return this.mutate('POST', roomId, 'stage/invite/respond', { id, accept });
   }
 
   updateNetworkMode(

@@ -6,6 +6,10 @@ import { languageNameFor } from '../../../core/utils/language-codes';
 import {
   emojiForReaction,
   isBackendReaction,
+  type EngagementSnapshot,
+  type EngagementUpdate,
+  type PollChoice,
+  type RoomMicInvite,
   type BackendRoomRole,
   type ParticipantPreview,
   type RoomJoinSnapshot,
@@ -62,6 +66,10 @@ export class RoomStageStore {
   private lastStageEventAt = 0;
 
   private readonly roomState = signal<VoiceRoomDto | null>(null);
+  private readonly engagementState = signal<EngagementSnapshot | null>(null);
+  private readonly activeMicInviteState = signal<RoomMicInvite | null>(null);
+  readonly engagement = this.engagementState.asReadonly();
+  readonly activeMicInvite = this.activeMicInviteState.asReadonly();
   private readonly roleState = signal<BackendRoomRole>('LISTENER');
   private readonly audienceCursor = signal<string | null>(null);
   private readonly audienceLimit = signal(AUDIENCE_INITIAL_LIMIT);
@@ -307,8 +315,11 @@ export class RoomStageStore {
         remoteMutedIds: mutedIds,
       });
       const reconnecting = reconnectingIds.has(userId);
+      const participant = this.audio.connectedParticipants().get(userId);
       return {
         ...this.resolveParticipantCard(userId, 'Speaker'),
+        ...(participant?.seatMode ? { seatMode: participant.seatMode } : {}),
+        ...(participant?.softExpiresAt ? { softExpiresAt: participant.softExpiresAt } : {}),
         role: hostId === userId ? 'host' : 'speaker',
         isYou,
         muted,
@@ -445,6 +456,8 @@ export class RoomStageStore {
     this.acceptingInviteState.set(false);
     this.decliningInviteState.set(false);
     this.roomState.set(session.room);
+    this.engagementState.set(null);
+    this.activeMicInviteState.set(null);
     this.stageState.set({ speakers: session.room.speakers, handRaiseQueue: [] });
     const existing = this.identity.userDirectory();
     const summaries = [
@@ -470,6 +483,7 @@ export class RoomStageStore {
   }
 
   applyJoinSnapshot(snapshot: RoomJoinSnapshot): void {
+    this.engagementState.set(snapshot.engagement ?? null);
     this.cachePreviews([
       ...snapshot.speakers,
       ...snapshot.audience.audiencePreview,
@@ -1181,8 +1195,72 @@ export class RoomStageStore {
     );
   }
 
+  applyEngagementUpdate(update: EngagementUpdate): void {
+    this.engagementState.update((previous) => {
+      const current: EngagementSnapshot = previous ?? {
+        revision: 0,
+        serverNow: update.serverNow,
+        microMicEnabled: false,
+      };
+      if (update.revision < current.revision) return current;
+      const hasActivity = Object.hasOwn(update, 'activity');
+      const hasPoll = Object.hasOwn(update, 'poll');
+      const activityChanged = hasActivity && (update.activity?.id ?? null) !== (current.activity?.id ?? null);
+      const pollChanged = hasPoll && (update.poll?.id ?? null) !== (current.poll?.id ?? null);
+      return {
+        ...current,
+        revision: update.revision,
+        serverNow: update.serverNow,
+        ...(hasActivity ? { activity: update.activity ?? null } : {}),
+        ...(hasPoll ? { poll: update.poll ?? null } : {}),
+        ...(activityChanged ? { myGuess: null } : {}),
+        ...(pollChanged ? { myPollVote: null } : {}),
+        ...(update.microMicEnabled !== undefined && update.microMicEnabled !== null
+          ? { microMicEnabled: update.microMicEnabled }
+          : {}),
+      };
+    });
+  }
+
+  setMyActivityGuess(guess: number): void {
+    this.engagementState.update((state) => state ? { ...state, myGuess: guess } : state);
+  }
+
+  setMyPollVote(vote: PollChoice): void {
+    this.engagementState.update((state) => state ? { ...state, myPollVote: vote } : state);
+  }
+
+  clearMicInvite(): void {
+    this.activeMicInviteState.set(null);
+  }
+
   applyRoomRealtimeEvent(event: RoomRealtimeEvent): void {
     switch (event.type) {
+      case 'ACTIVITY_UPDATED':
+      case 'ACTIVITY_REVEALED':
+      case 'POLL_OPENED':
+      case 'POLL_UPDATED':
+      case 'POLL_CLOSED':
+      case 'MICRO_MIC_UPDATED': {
+        if (event.engagement) this.applyEngagementUpdate(event.engagement);
+        return;
+      }
+      case 'ACTIVITY_CLEARED': {
+        if (event.engagement) {
+          this.applyEngagementUpdate(event.engagement);
+        } else {
+          this.engagementState.update((state) => state ? { ...state, activity: null, myGuess: null } : state);
+        }
+        return;
+      }
+      case 'MIC_INVITE': {
+        this.activeMicInviteState.set(event.engagement?.invite ?? null);
+        return;
+      }
+      case 'MIC_INVITE_DECLINED': {
+        if (this.canModerate()) this.pushInviteNotification('declined', 'A listener passed on the mic invitation.');
+        return;
+      }
       case 'STAGE_UPDATED':
       case 'HAND_RAISED':
       case 'HAND_LOWERED': {
@@ -1481,6 +1559,8 @@ export class RoomStageStore {
 
   reset(): void {
     this.sessionGeneration++;
+    this.engagementState.set(null);
+    this.activeMicInviteState.set(null);
     this.audienceLoadingState.set(false);
     this.claimingSeatState.set(false);
     this.leavingStageState.set(false);

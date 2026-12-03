@@ -38,7 +38,6 @@
           [hostName]="facade.hostName()"
           [peopleCount]="facade.participantCount()"
           [handCount]="facade.handCount()"
-          [isHost]="facade.isHost()"
           [canModerate]="facade.canModerate()"
           [isStageFull]="facade.isStageFull()"
           [pendingRequests]="facade.pendingRequests()"
@@ -109,6 +108,33 @@
           (endRoom)="openEndRoomDialog()"
           (claimSeat)="facade.claimStageSeat(id())"
           (unpinMessage)="facade.unpinMessage(id())"
+        />
+
+        <app-room-engagement-panel
+          [snapshot]="facade.engagement()"
+          [micInvite]="facade.activeMicInvite()"
+          [listeners]="facade.listeners()"
+          [speakers]="facade.speakers()"
+          [canModerate]="facade.canModerate()"
+          [currentUserId]="facade.currentUserId()"
+          [isStageFull]="facade.isStageFull()"
+          [canJoinMicroMic]="facade.engagement()?.microMicEnabled ?? false"
+          (startActivity)="facade.startActivity(id(), $event)"
+          (revealActivity)="facade.revealActivity(id(), $event)"
+          (nextTurn)="facade.nextActivityTurn(id(), $event)"
+          (submitStatements)="facade.submitStatements(id(), $event.activityId, $event.statements, $event.oddIndex)"
+          (guess)="facade.guessActivity(id(), $event.activityId, $event.choice)"
+          (clearActivity)="facade.clearActivity(id())"
+          (openPoll)="facade.openPoll(id(), $event.question, $event.optionA, $event.optionB)"
+          (votePoll)="facade.votePoll(id(), $event.pollId, $event.choice)"
+          (closePoll)="facade.closePoll(id(), $event)"
+          (toggleMicroMic)="facade.toggleMicroMic(id(), $event)"
+          (joinMicroMic)="facade.joinMicroMic(id())"
+          (inviteToMic)="facade.inviteToMic(id(), $event.userId, $event.note)"
+          (respondToMicInvite)="facade.respondToMicInvite(id(), $event.inviteId, $event.accept)"
+          (promoteMicroMic)="facade.promoteMicroMic(id(), $event)"
+          (extendMicroMic)="facade.extendMicroMic(id(), $event)"
+          (leaveStage)="facade.leaveStage(id())"
         />
 
         <app-room-audience

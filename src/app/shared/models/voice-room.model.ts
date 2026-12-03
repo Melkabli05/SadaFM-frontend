@@ -124,6 +124,59 @@ export interface StageInviteInfoDto {
   readonly expiresAt?: string | null;
 }
 
+export type EngagementMode = 'HOT_SEAT' | 'TWO_TRUTHS' | 'FINISH_SENTENCE';
+export type PollChoice = 'A' | 'B';
+
+export interface RoomActivity {
+  readonly id: string;
+  readonly type: EngagementMode;
+  readonly authorId: string;
+  readonly startedAt: number;
+  readonly endsAt?: number | null;
+  readonly prompt?: string | null;
+  readonly statements?: readonly string[] | null;
+  readonly speakerUserId?: string | null;
+  readonly turn?: number | null;
+  readonly oddIndex?: number | null;
+  readonly counts?: readonly number[] | null;
+}
+
+export interface RoomPoll {
+  readonly id: string;
+  readonly question: string;
+  readonly optionA: string;
+  readonly optionB: string;
+  readonly status: 'OPEN' | 'CLOSED';
+  readonly countA: number;
+  readonly countB: number;
+}
+
+export interface RoomMicInvite {
+  readonly id: string;
+  readonly inviterId: string;
+  readonly expiresAt: number;
+  readonly note?: string | null;
+}
+
+export interface EngagementSnapshot {
+  readonly revision: number;
+  readonly serverNow: number;
+  readonly activity?: RoomActivity | null;
+  readonly poll?: RoomPoll | null;
+  readonly myPollVote?: PollChoice | null;
+  readonly myGuess?: number | null;
+  readonly microMicEnabled: boolean;
+}
+
+export interface EngagementUpdate {
+  readonly revision: number;
+  readonly serverNow: number;
+  readonly activity?: RoomActivity | null;
+  readonly poll?: RoomPoll | null;
+  readonly microMicEnabled?: boolean | null;
+  readonly invite?: RoomMicInvite | null;
+}
+
 export interface RoomJoinSnapshot {
   readonly speakers: readonly ParticipantPreview[];
   readonly audienceCount: number;
@@ -135,6 +188,7 @@ export interface RoomJoinSnapshot {
   readonly pendingInvites?: readonly string[];
   readonly pendingInviteDetails?: readonly StageInviteInfoDto[];
   readonly chat: ChatStateDto;
+  readonly engagement?: EngagementSnapshot | null;
 }
 
 export interface RoomSnapshotDto {
@@ -228,6 +282,15 @@ export interface ReactionBurstDto {
 export interface RoomRealtimeEvent {
   readonly type:
     | 'STAGE_UPDATED'
+    | 'ACTIVITY_UPDATED'
+    | 'ACTIVITY_REVEALED'
+    | 'ACTIVITY_CLEARED'
+    | 'POLL_OPENED'
+    | 'POLL_UPDATED'
+    | 'POLL_CLOSED'
+    | 'MIC_INVITE'
+    | 'MIC_INVITE_DECLINED'
+    | 'MICRO_MIC_UPDATED'
     | 'STAGE_INVITED'
     | 'STAGE_INVITE_DECLINED'
     | 'STAGE_INVITE_CANCELLED'
@@ -276,6 +339,7 @@ export interface RoomRealtimeEvent {
     readonly displayName?: string | null;
   } | null;
   readonly commentId?: string | null;
+  readonly engagement?: EngagementUpdate | null;
 }
 
 export interface ChatRealtimeEvent {

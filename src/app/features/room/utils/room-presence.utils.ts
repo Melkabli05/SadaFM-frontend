@@ -110,6 +110,8 @@ export function parseLiveKitParticipantAttributes(
     parseNonEmptyString(attrs['avatarUrl']) ?? parseNonEmptyString(meta?.['avatarUrl']);
   const seatJoinedAt =
     parseSeatJoinedAt(attrs['seatJoinedAt']) ?? parseSeatJoinedAt(meta?.['seatJoinedAt']);
+  const seatMode = attrs['seatMode'] === 'MICRO_MIC' || meta?.['seatMode'] === 'MICRO_MIC' ? 'MICRO_MIC' : undefined;
+  const softExpiresAt = parseSeatJoinedAt(attrs['softExpiresAt']) ?? parseSeatJoinedAt(meta?.['softExpiresAt']);
 
   return {
     identity: input.identity.trim(),
@@ -123,6 +125,8 @@ export function parseLiveKitParticipantAttributes(
     displayName,
     avatarUrl,
     seatJoinedAt,
+    ...(seatMode ? { seatMode } : {}),
+    ...(softExpiresAt ? { softExpiresAt } : {}),
   };
 }
 
