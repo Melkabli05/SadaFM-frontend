@@ -149,19 +149,45 @@ describe('RoomDiscussion', () => {
     expect(fixture.nativeElement.querySelector('.reaction-chip-floater app-animated-emoji')).toBeTruthy();
   });
 
-  it('renders a sticky pinned chat topic banner at the top of chat and lets hosts unpin it', () => {
+  it('renders a sticky pinned chat topic banner at the top of chat, focuses composer on reply, and lets hosts edit or unpin it', () => {
     const fixture = TestBed.createComponent(RoomDiscussion);
     fixture.componentRef.setInput('messages', sampleMessages);
     fixture.componentRef.setInput('commentCountLabel', '1 comment');
     fixture.componentRef.setInput('chatError', false);
     fixture.componentRef.setInput('isHost', true);
-    fixture.componentRef.setInput('pinnedTopic', 'Share one phrase you learned today');
+    fixture.componentRef.setInput('canSend', true);
+    fixture.componentRef.setInput(
+      'pinnedTopic',
+      'Share one phrase you learned today in conversation, tell us when it fits naturally, and try using it in a sentence.',
+    );
     const topicSpy = vi.fn();
     fixture.componentInstance.topicChange.subscribe(topicSpy);
     fixture.detectChanges();
 
     const banner = fixture.nativeElement.querySelector('#pinnedChatTopic') as HTMLElement | null;
     expect(banner?.textContent).toContain('Share one phrase you learned today');
+
+    const textEl = banner?.querySelector('.disc-pinned-topic-text') as HTMLElement | null;
+    expect(textEl?.getAttribute('dir')).toBe('auto');
+    expect(textEl?.classList.contains('is-expanded')).toBe(false);
+
+    const moreBtn = banner?.querySelector('.disc-pinned-topic-more') as HTMLButtonElement | null;
+    expect(moreBtn?.textContent?.trim()).toBe('Show more');
+    moreBtn?.click();
+    fixture.detectChanges();
+    expect(textEl?.classList.contains('is-expanded')).toBe(true);
+    expect(moreBtn?.textContent?.trim()).toBe('Show less');
+
+    const composerInput = fixture.nativeElement.querySelector('#composerInput') as HTMLTextAreaElement;
+    const focusSpy = vi.spyOn(composerInput, 'focus');
+    const replyCta = banner?.querySelector('.disc-pinned-topic-cta') as HTMLButtonElement | null;
+    expect(replyCta?.textContent).toContain('Reply in chat');
+    replyCta?.click();
+    expect(focusSpy).toHaveBeenCalledOnce();
+
+    fixture.componentRef.setInput('canSend', false);
+    fixture.detectChanges();
+    expect(banner?.querySelector('.disc-pinned-topic-cta')).toBeNull();
 
     const unpinBtn = banner?.querySelector('[aria-label="Unpin chat topic"]') as HTMLButtonElement | null;
     unpinBtn?.click();

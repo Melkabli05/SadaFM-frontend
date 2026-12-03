@@ -276,6 +276,11 @@ export class RoomDiscussion {
     this.composerRef()?.focus();
   }
 
+  onEngageTopic(): void {
+    if (!this.canSend()) return;
+    this.composerRef()?.focus();
+  }
+
   onCorrectMessage(message: DiscussionMessage): void {
     if (!canCorrectMessage(message)) return;
     this.commentAction.emit({ action: 'correct', message });

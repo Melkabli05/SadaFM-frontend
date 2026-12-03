@@ -40,8 +40,10 @@
   <app-room-discussion-topic
     [pinnedTopic]="pinnedTopic()"
     [canModerate]="effectiveCanModerate()"
+    [canReply]="canSend()"
     [(editing)]="editingTopic"
     (topicChange)="topicChange.emit($event)"
+    (engageTopic)="onEngageTopic()"
   />
 
   <div class="chat-error" id="chatError" role="alert" [hidden]="!hasError || isLoading">
