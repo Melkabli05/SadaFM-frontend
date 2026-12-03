@@ -1,7 +1,6 @@
 import type { CorrectionDiffPart, DiscussionMessage } from '../models/live-room.model';
 
 export interface StagePinnedPresentation {
-  readonly kindLabel: 'Phrase tip' | 'Stage note';
   readonly hasCorrection: boolean;
   readonly originalText: string;
   readonly correctedText: string;
@@ -32,27 +31,25 @@ export function buildStagePinnedPresentation(pinned: DiscussionMessage): StagePi
       ? `${originalText ? `${originalText} to ` : ''}${correctedText}`
       : pinned.text.trim();
     return {
-      kindLabel: 'Phrase tip',
       hasCorrection: true,
       originalText,
       correctedText,
       tipText,
       bodyText: pinned.text.trim(),
       canExpand: false,
-      ariaLabel: `Pinned phrase tip from ${author}: ${summary}`,
+      ariaLabel: `Pinned by ${author}: ${summary}`,
     };
   }
 
   const bodyText = pinned.text.trim();
   const lineCount = bodyText ? bodyText.split(/\r?\n/).length : 0;
   return {
-    kindLabel: 'Stage note',
     hasCorrection: false,
     originalText: '',
     correctedText: '',
     tipText: null,
     bodyText,
     canExpand: bodyText.length > EXPAND_CHAR_THRESHOLD || lineCount >= EXPAND_LINE_THRESHOLD,
-    ariaLabel: `Pinned stage note from ${author}: ${bodyText}`,
+    ariaLabel: `Pinned by ${author}: ${bodyText}`,
   };
 }

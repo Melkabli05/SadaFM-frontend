@@ -34,20 +34,8 @@ import { sanitizeUserText } from '../../../../shared/utils/form-validators';
     } @else if (pinnedTopic(); as topic) {
       <div class="disc-pinned-topic" id="pinnedChatTopic" role="note" aria-label="Pinned chat topic">
         <div class="disc-pinned-topic-card">
-          <span class="disc-pinned-topic-seal" aria-hidden="true">
-            <mat-icon class="disc-pinned-topic-icon">push_pin</mat-icon>
-          </span>
-          <div class="disc-pinned-topic-body">
-            <div class="disc-pinned-topic-meta">
-              <span class="disc-pinned-topic-label">Room topic</span>
-              <span class="disc-pinned-topic-wave" aria-hidden="true">
-                <span></span>
-                <span></span>
-                <span></span>
-              </span>
-            </div>
-            <p class="disc-pinned-topic-text" dir="auto">{{ topic }}</p>
-          </div>
+          <mat-icon class="disc-pinned-topic-icon" aria-hidden="true">push_pin</mat-icon>
+          <p class="disc-pinned-topic-text" dir="auto">{{ topic }}</p>
           @if (canModerate()) {
             <div class="disc-pinned-topic-actions">
               <button

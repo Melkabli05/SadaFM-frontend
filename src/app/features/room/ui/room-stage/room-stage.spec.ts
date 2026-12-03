@@ -263,7 +263,6 @@ describe('RoomStage', () => {
     expect(banner).toBeTruthy();
     expect(banner?.textContent).toContain('Amira');
     expect(banner?.textContent).toContain('Host');
-    expect(banner?.textContent).toContain('Stage note');
     expect(banner?.textContent).toContain('Share one idiom');
 
     const textEl = banner?.querySelector('.stage-pinned-text') as HTMLElement | null;
@@ -271,7 +270,7 @@ describe('RoomStage', () => {
     expect(textEl?.classList.contains('is-expanded')).toBe(false);
 
     const moreBtn = banner?.querySelector('.stage-pinned-more') as HTMLButtonElement | null;
-    expect(moreBtn?.textContent?.trim()).toBe('Read more');
+    expect(moreBtn?.textContent?.trim()).toBe('Show more');
     moreBtn?.click();
     fixture.detectChanges();
     expect(textEl?.classList.contains('is-expanded')).toBe(true);
@@ -288,7 +287,7 @@ describe('RoomStage', () => {
     expect(banner?.querySelector('[aria-label="Unpin message"]')).toBeNull();
   });
 
-  it('renders pinned language corrections cleanly as a Phrase tip', () => {
+  it('renders pinned language corrections cleanly without cluttered badges', () => {
     const fixture = TestBed.createComponent(RoomStage);
     const pinnedCorrection: DiscussionMessage = {
       id: 'pin-corr',
@@ -317,7 +316,7 @@ describe('RoomStage', () => {
     fixture.detectChanges();
 
     const banner = fixture.nativeElement.querySelector('#pinnedMessageBanner') as HTMLElement;
-    expect(banner.textContent).toContain('Phrase tip');
+    expect(banner.textContent).toContain('Tariq');
     expect(banner.querySelector('.stage-pinned-orig')?.textContent?.trim()).toBe('I am agree');
     expect(banner.querySelector('.stage-pinned-revised')?.textContent?.trim()).toBe('I agree');
     expect(banner.querySelector('.stage-pinned-tip')?.textContent?.trim()).toBe(

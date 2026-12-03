@@ -16,19 +16,18 @@ function makeMessage(overrides: Partial<DiscussionMessage> = {}): DiscussionMess
   };
 }
 
-test('buildStagePinnedPresentation formats a concise stage note without expand toggle', () => {
+test('buildStagePinnedPresentation formats a concise pinned message without expand toggle', () => {
   const result = buildStagePinnedPresentation(makeMessage());
-  assert.equal(result.kindLabel, 'Stage note');
   assert.equal(result.hasCorrection, false);
   assert.equal(result.canExpand, false);
   assert.equal(result.bodyText, 'Try describing your morning routine without checking notes.');
   assert.equal(
     result.ariaLabel,
-    'Pinned stage note from Amira: Try describing your morning routine without checking notes.',
+    'Pinned by Amira: Try describing your morning routine without checking notes.',
   );
 });
 
-test('buildStagePinnedPresentation enables expand toggle for long or multi-line notes', () => {
+test('buildStagePinnedPresentation enables expand toggle for long or multi-line messages', () => {
   const longText =
     'Let us each share two expressions we picked up this week, explain when a native speaker would actually use them, and practice them aloud together.';
   const longResult = buildStagePinnedPresentation(makeMessage({ text: longText }));
@@ -60,11 +59,10 @@ test('buildStagePinnedPresentation formats pinned language corrections cleanly',
     }),
   );
 
-  assert.equal(corrected.kindLabel, 'Phrase tip');
   assert.equal(corrected.hasCorrection, true);
   assert.equal(corrected.originalText, 'I am agree');
   assert.equal(corrected.correctedText, 'I agree');
   assert.equal(corrected.tipText, 'Use agree directly as a verb.');
   assert.equal(corrected.canExpand, false);
-  assert.equal(corrected.ariaLabel, 'Pinned phrase tip from Tariq: I am agree to I agree');
+  assert.equal(corrected.ariaLabel, 'Pinned by Tariq: I am agree to I agree');
 });
