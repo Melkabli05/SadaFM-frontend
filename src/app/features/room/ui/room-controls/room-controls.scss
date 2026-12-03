@@ -1,3 +1,11 @@
 :host {
   display: contents;
 }
+
+.room-controls-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-shrink: 0;
+}
