@@ -40,7 +40,7 @@
   </div>
 </div>
 
-<mat-dialog-content class="studio-content">
+<mat-dialog-content class="studio-content" [attr.dir]="contentDirection()">
   @if (activeTab() === 'warmup' || activeTab() === 'submit-truths') {
     @if (canModerate() && activeTab() !== 'submit-truths') {
       <div class="studio-section-head">
@@ -74,8 +74,31 @@
     }
 
     @if (showTopicSearchBar()) {
-      <div class="studio-topic-toolbar" role="region" aria-label="Filter and search topics">
+      <div
+        class="studio-topic-toolbar"
+        role="region"
+        aria-label="Choose prompt language, category, and topics"
+      >
         <div class="studio-select-pair">
+          <mat-form-field class="studio-language-field" subscriptSizing="dynamic">
+            <mat-label>Prompt language</mat-label>
+            <mat-select
+              id="studioLanguageSelect"
+              [value]="selectedContentLanguageOption().id"
+              (selectionChange)="onContentLanguageChange($event.value)"
+              aria-label="Prompt language"
+            >
+              @for (option of contentLanguageOptions(); track option.id) {
+                <mat-option [value]="option.id">
+                  <span dir="auto">{{ option.label }}</span>
+                </mat-option>
+              }
+            </mat-select>
+            @if (hasFallbackContentLanguage()) {
+              <mat-hint>Some languages use English prompts.</mat-hint>
+            }
+          </mat-form-field>
+
           <mat-form-field class="studio-category-field" subscriptSizing="dynamic">
             <mat-label>Topic</mat-label>
             <mat-select

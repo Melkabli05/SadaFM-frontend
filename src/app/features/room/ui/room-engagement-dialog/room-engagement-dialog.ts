@@ -31,6 +31,10 @@ import type {
 } from '../../../../shared/models/voice-room.model';
 import type { EngagementContentFetchOptions } from '../../data-access/engagement-content-catalog';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
+import {
+  engagementLanguageOptions,
+  type EngagementLanguageSource,
+} from '../../utils/engagement-content-language';
 import type {
   EngagementSuggestion,
   EngagementSuggestionMode,
@@ -160,6 +164,8 @@ export interface RoomEngagementDialogData {
   readonly roomTitle?: SignalInput<string>;
   readonly roomTopic?: SignalInput<string>;
   readonly practiseLang?: SignalInput<string>;
+  readonly nativeLanguage?: SignalInput<string>;
+  readonly speakingLanguage?: SignalInput<string>;
   readonly snapshot: SignalInput<EngagementSnapshot | null>;
   readonly listeners: SignalInput<readonly RoomListener[]>;
   readonly speakers: SignalInput<readonly RoomSpeaker[]>;
@@ -228,6 +234,22 @@ export class RoomEngagementDialog implements OnInit {
   readonly roomTitle = computed(() => readSignalInput(this.data.roomTitle ?? ''));
   readonly roomTopic = computed(() => readSignalInput(this.data.roomTopic ?? ''));
   readonly practiseLang = computed(() => readSignalInput(this.data.practiseLang ?? ''));
+  readonly nativeLanguage = computed(() => readSignalInput(this.data.nativeLanguage ?? 'en'));
+  readonly speakingLanguage = computed(() =>
+    readSignalInput(this.data.speakingLanguage ?? this.practiseLang()),
+  );
+  readonly contentLanguageOptions = computed(() =>
+    engagementLanguageOptions(this.nativeLanguage(), this.speakingLanguage()),
+  );
+  readonly hasFallbackContentLanguage = computed(() =>
+    this.contentLanguageOptions().some((option) => option.usesFallback),
+  );
+  readonly selectedContentLanguage = signal<EngagementLanguageSource>('speaking');
+  readonly selectedContentLanguageOption = computed(() => {
+    const options = this.contentLanguageOptions();
+    return options.find((option) => option.id === this.selectedContentLanguage()) ?? options[0]!;
+  });
+  readonly contentDirection = computed(() => this.selectedContentLanguageOption().direction);
   readonly snapshot = computed(() => readSignalInput(this.data.snapshot));
   readonly listeners = computed(() => readSignalInput(this.data.listeners));
   readonly speakers = computed(() => readSignalInput(this.data.speakers));
@@ -599,7 +621,22 @@ export class RoomEngagementDialog implements OnInit {
   private fetchSuggestionsForControls(refresh: boolean): void {
     const categoryId = this.selectedCategoryId();
     const typedQuery = this.topicSearchDraft().trim();
-    this.data.onLoadContent({ categoryId, query: typedQuery, mode: this.mode(), refresh });
+    this.data.onLoadContent({
+      categoryId,
+      query: typedQuery,
+      mode: this.mode(),
+      refresh,
+      language: this.selectedContentLanguageOption().code,
+    });
+  }
+
+  onContentLanguageChange(language: EngagementLanguageSource): void {
+    this.selectedContentLanguage.set(language);
+    this.selectedQuizSuggestion.set(null);
+    this.selectedWordSuggestion.set(null);
+    this.selectedHotSeatSuggestion.set(null);
+    this.selectedStorySuggestion.set(null);
+    this.fetchSuggestionsForControls(true);
   }
 
   onCategoryChange(categoryId: EngagementCategoryId): void {

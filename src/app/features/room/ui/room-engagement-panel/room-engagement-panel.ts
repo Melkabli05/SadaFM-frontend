@@ -129,6 +129,8 @@ export class RoomEngagementPanel {
   readonly contentLoading = input(false);
   readonly roomTopic = input('');
   readonly practiseLang = input('');
+  readonly nativeLanguage = input('en');
+  readonly speakingLanguage = input('en');
   readonly keyboardOpen = input(false);
   readonly chatScrolled = input(false);
   readonly externalPeekHost = input(false);
@@ -1234,6 +1236,8 @@ export class RoomEngagementPanel {
       roomTitle: this.roomTitle,
       roomTopic: this.roomTopic,
       practiseLang: this.practiseLang,
+      nativeLanguage: this.nativeLanguage,
+      speakingLanguage: this.speakingLanguage,
       snapshot: this.snapshot,
       listeners: this.listeners,
       speakers: this.speakers,

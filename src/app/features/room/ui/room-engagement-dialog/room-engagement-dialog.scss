@@ -44,6 +44,17 @@
   gap: 8px;
 }
 
+.studio-select-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.studio-language-field {
+  flex: 1 1 12rem;
+  min-width: min(100%, 12rem);
+}
+
 .studio-section-head {
   display: flex;
   align-items: center;
@@ -78,7 +89,7 @@
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
@@ -294,7 +305,7 @@
   background: transparent;
   color: var(--mat-sys-on-surface);
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;

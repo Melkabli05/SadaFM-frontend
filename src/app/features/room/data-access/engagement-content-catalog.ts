@@ -14,6 +14,7 @@ import { engagementSuggestionsForLanguage } from '../utils/engagement-content-pa
 export interface EngagementContentFetchOptions extends Partial<SuggestionQueryContext> {
   readonly refresh?: boolean;
   readonly mode?: EngagementSuggestionMode;
+  readonly language?: string;
 }
 
 @Service()
