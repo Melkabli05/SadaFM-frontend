@@ -18,6 +18,7 @@ import type {
 import {
   buildEngagementPeekModel,
   type EngagementPeekButton,
+  type QuizChainPeekMeta,
 } from '../../utils/room-engagement-peek.utils';
 
 @Component({
@@ -31,6 +32,7 @@ export class RoomEngagementPeek {
   readonly visiblePoll = input<RoomPoll | null>(null);
   readonly focus = input<'activity' | 'poll'>('activity');
   readonly canExpand = input(true);
+  readonly chainMeta = input<QuizChainPeekMeta | null>(null);
 
   readonly guess = output<{ readonly activityId: string; readonly choice: number }>();
   readonly votePoll = output<{ readonly pollId: string; readonly choice: PollChoice }>();
@@ -47,6 +49,7 @@ export class RoomEngagementPeek {
       focus: this.focus(),
       nowMs: this.now(),
       serverOffsetMs: this.serverOffset(),
+      chainMeta: this.chainMeta(),
     }),
   );
 

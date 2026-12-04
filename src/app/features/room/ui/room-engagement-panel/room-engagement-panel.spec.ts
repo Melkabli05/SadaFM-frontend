@@ -753,4 +753,176 @@ describe('RoomEngagementPanel', () => {
 
     TestBed.inject(MatDialog).closeAll();
   });
+
+  it('filters trivia & word clues by category and topic search, and launches multi-quiz chains via select', () => {
+    const now = Date.now();
+    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const suggestionRequests: unknown[] = [];
+    const launchedChains: unknown[] = [];
+    const advanced: boolean[] = [];
+    const endedChains: boolean[] = [];
+
+    fixture.componentInstance.requestSuggestions.subscribe((opts) => suggestionRequests.push(opts));
+    fixture.componentInstance.startQuizChain.subscribe((chain) => launchedChains.push(chain));
+    fixture.componentInstance.advanceQuizChain.subscribe(() => advanced.push(true));
+    fixture.componentInstance.endQuizChain.subscribe(() => endedChains.push(true));
+
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('currentUserId', 'host-1');
+    fixture.componentRef.setInput('speakers', speakers);
+    fixture.componentRef.setInput('listeners', listeners);
+    fixture.componentRef.setInput('remoteSuggestions', [
+      {
+        id: 'sci-q1',
+        mode: 'QUIZ_ROUND',
+        text: 'What particle has zero electric charge?',
+        options: ['Neutron', 'Proton', 'Electron', 'Positron'],
+        answerIndex: 0,
+        categoryId: 'science',
+        categoryLabel: 'Science & Nature',
+        provider: 'OPEN_TRIVIA_DB',
+        sourceUrl: 'https://opentdb.com/api_config.php',
+        attribution: 'Open Trivia DB · CC BY-SA 4.0',
+      },
+      {
+        id: 'geo-q1',
+        mode: 'QUIZ_ROUND',
+        text: 'Which river flows through Cairo?',
+        options: ['Nile', 'Amazon', 'Danube', 'Thames'],
+        answerIndex: 0,
+        categoryId: 'geography',
+        categoryLabel: 'Geography & Travel',
+        provider: 'OPEN_TRIVIA_DB',
+        sourceUrl: 'https://opentdb.com/api_config.php',
+        attribution: 'Open Trivia DB · CC BY-SA 4.0',
+      },
+    ]);
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: now,
+      microMicEnabled: false,
+    });
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const quizMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
+      button.textContent?.includes('Quick quiz'),
+    ) as HTMLButtonElement;
+    quizMode.click();
+    fixture.detectChanges();
+
+    // Open Category <mat-select> and pick "Science & Nature"
+    const categoryTrigger = document.querySelector('#studioCategorySelect') as HTMLElement;
+    expect(categoryTrigger).not.toBeNull();
+    categoryTrigger.click();
+    fixture.detectChanges();
+
+    const scienceOpt = Array.from(document.querySelectorAll('mat-option')).find((opt) =>
+      opt.textContent?.includes('Science & Nature'),
+    ) as HTMLElement | undefined;
+    expect(scienceOpt).toBeDefined();
+    scienceOpt?.click();
+    fixture.detectChanges();
+
+    expect(suggestionRequests).toContainEqual(
+      expect.objectContaining({ categoryId: 'science', refresh: false }),
+    );
+    expect(document.querySelectorAll('.studio-remote-suggestion').length).toBe(1);
+    expect(document.querySelector('.studio-remote-suggestion')?.textContent).toContain('Neutron');
+
+    // Submit topic search query
+    const searchInput = document.querySelector('#studioTopicSearchInput') as HTMLInputElement;
+    searchInput.value = 'electric';
+    searchInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (document.querySelector('#studioSearchSubmitBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(suggestionRequests).toContainEqual(
+      expect.objectContaining({ categoryId: 'science', query: 'electric', refresh: true }),
+    );
+
+    // Clear search so all science quizzes are eligible for chaining
+    (document.querySelector('[aria-label="Clear topic search"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    // Select 3 quizzes in a row via <mat-select>
+    const countSelect = document.querySelector('#quizChainCountSelect') as HTMLElement;
+    countSelect.click();
+    fixture.detectChanges();
+    const threeOpt = Array.from(document.querySelectorAll('mat-option')).find((opt) =>
+      opt.textContent?.includes('3 quizzes in a row'),
+    ) as HTMLElement | undefined;
+    expect(threeOpt).toBeDefined();
+    threeOpt?.click();
+    fixture.detectChanges();
+
+    const launchBtn = document.querySelector('#launchEngagementBtn') as HTMLButtonElement;
+    expect(launchBtn.textContent).toContain('Start 3-quiz chain');
+    launchBtn.click();
+    fixture.detectChanges();
+
+    expect(launchedChains.length).toBe(1);
+    expect(launchedChains[0]).toMatchObject({
+      categoryLabel: 'Science & Nature',
+      durationSeconds: 120,
+    });
+    expect((launchedChains[0] as { items: unknown[] }).items.length).toBe(3);
+
+    // Render live card with quizChainProgress active
+    fixture.componentRef.setInput('quizChainProgress', {
+      currentNumber: 1,
+      totalCount: 3,
+      remainingCount: 2,
+      categoryLabel: 'Science & Nature',
+    });
+    fixture.componentRef.setInput('snapshot', {
+      revision: 2,
+      serverNow: now,
+      microMicEnabled: false,
+      activity: {
+        id: 'quiz-chain-1',
+        type: 'QUIZ_ROUND',
+        authorId: 'host-1',
+        startedAt: now,
+        prompt: 'What particle has zero electric charge?',
+        options: ['Neutron', 'Proton', 'Electron', 'Positron'],
+        answerIndex: null,
+      },
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.engage-chain-pill')?.textContent).toContain(
+      'Quiz 1 of 3',
+    );
+    const nextChainBtn = fixture.nativeElement.querySelector(
+      '#nextChainQuizBtn',
+    ) as HTMLButtonElement | null;
+    expect(nextChainBtn?.textContent).toContain('Next quiz (2 left)');
+    nextChainBtn?.click();
+    expect(advanced.length).toBe(1);
+
+    // Moderator overflow menu offers Cancel remaining chain
+    (fixture.nativeElement.querySelector('#activityMoreMenuBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const cancelChainItem = Array.from(document.querySelectorAll('[mat-menu-item]')).find((btn) =>
+      btn.textContent?.includes('Cancel remaining chain'),
+    ) as HTMLButtonElement | undefined;
+    expect(cancelChainItem).toBeDefined();
+    cancelChainItem?.click();
+    fixture.detectChanges();
+    expect(endedChains.length).toBe(1);
+
+    // Live Peek Strip shows Quiz 1/3 when collapsed
+    fixture.componentRef.setInput('keyboardOpen', true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.live-peek-meta')?.textContent).toContain(
+      'Quiz 1/3',
+    );
+
+    TestBed.inject(MatDialog).closeAll();
+  });
 });

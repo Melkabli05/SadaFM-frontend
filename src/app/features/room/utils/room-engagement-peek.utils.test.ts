@@ -122,4 +122,18 @@ test('buildEngagementPeekModel creates 1/2/3 buttons for Two Truths & Quick Quiz
   });
   assert.equal(revealedPeek?.buttons.length, 0);
   assert.equal(revealedPeek?.prompt, 'Answer: Gamma');
+
+  const chainPeek = buildEngagementPeekModel({
+    snapshot,
+    visiblePoll: null,
+    focus: 'activity',
+    nowMs: now,
+    chainMeta: {
+      currentNumber: 2,
+      totalCount: 5,
+      remainingCount: 3,
+      categoryLabel: 'Science & Nature',
+    },
+  });
+  assert.equal(chainPeek?.metaLabel, 'Quiz 2/5 · 3 answered');
 });

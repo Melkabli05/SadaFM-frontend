@@ -29,12 +29,19 @@ export interface LiveEngagementPeek {
   readonly switchLabel: string | null;
 }
 
+export interface QuizChainPeekMeta {
+  readonly currentNumber: number;
+  readonly totalCount: number;
+  readonly categoryLabel: string;
+}
+
 export interface BuildEngagementPeekParams {
   readonly snapshot: EngagementSnapshot | null;
   readonly visiblePoll: RoomPoll | null;
   readonly focus: 'activity' | 'poll';
   readonly nowMs: number;
   readonly serverOffsetMs?: number;
+  readonly chainMeta?: QuizChainPeekMeta | null;
 }
 
 export function formatPeekTimer(seconds: number | null): string | null {
@@ -79,7 +86,7 @@ export function activityPeekIcon(type: EngagementMode): string {
 export function buildEngagementPeekModel(
   params: BuildEngagementPeekParams,
 ): LiveEngagementPeek | null {
-  const { snapshot, visiblePoll, focus, nowMs, serverOffsetMs = 0 } = params;
+  const { snapshot, visiblePoll, focus, nowMs, serverOffsetMs = 0, chainMeta = null } = params;
   const activity = snapshot?.activity ?? null;
 
   if (!activity && !visiblePoll) return null;
@@ -178,9 +185,14 @@ export function buildEngagementPeekModel(
   } else if (activity.type === 'QUIZ_ROUND') {
     const options = activity.options ?? [];
     const revealed = activity.answerIndex !== null && activity.answerIndex !== undefined;
+    const chainTag =
+      chainMeta && chainMeta.totalCount > 1
+        ? `Quiz ${chainMeta.currentNumber}/${chainMeta.totalCount}`
+        : null;
     if (revealed) {
       const answer = options[activity.answerIndex ?? -1] ?? '';
       prompt = answer ? `Answer: ${answer}` : prompt || 'Quiz revealed';
+      if (chainTag) metaLabel = chainTag;
     } else if (options.length > 0) {
       prompt = prompt || 'Pick the right answer';
       buttons = options.map((option, index) => ({
@@ -194,7 +206,9 @@ export function buildEngagementPeekModel(
       if (pickedIdx != null && options[pickedIdx]) {
         hint = `Picked #${pickedIdx + 1}: ${options[pickedIdx]}`;
       }
-      metaLabel = totalVotes > 0 ? `${totalVotes} answered` : '';
+      metaLabel = [chainTag, totalVotes > 0 ? `${totalVotes} answered` : '']
+        .filter(Boolean)
+        .join(' · ');
     }
   } else if (activity.type === 'WORD_CHALLENGE') {
     prompt = activity.answerText ? `Answer: ${activity.answerText}` : prompt;

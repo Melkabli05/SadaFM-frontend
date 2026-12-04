@@ -11,17 +11,31 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import type {
   EngagementMode,
   EngagementSnapshot,
   EngagementContentSourceReference,
 } from '../../../../shared/models/voice-room.model';
+import type { EngagementSuggestionFetchOptions } from '../../data-access/engagement-suggestions-api';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
 import {
   sourceReferenceForSuggestion,
   type EngagementSuggestion,
 } from '../../models/engagement-suggestion.model';
+import {
+  buildQuizChainQueue,
+  ENGAGEMENT_CATEGORIES,
+  filterSuggestionsByCategoryAndQuery,
+  getEngagementCategoryOption,
+  matchesCategoryAndSearch,
+  QUIZ_CHAIN_COUNT_OPTIONS,
+  quizChainItemFromPreset,
+  quizChainItemFromSuggestion,
+  type EngagementCategoryId,
+  type QuizChainItem,
+} from '../../utils/engagement-categories';
 import {
   formatWordMask,
   getSmartEngagementSuggestions,
@@ -59,7 +73,7 @@ const STUDIO_GAME_OPTIONS: readonly StudioGameOption[] = [
     mode: 'QUIZ_ROUND',
     icon: 'quiz',
     title: 'Quick quiz',
-    tagline: 'Room trivia & idioms',
+    tagline: 'Topic trivia & quiz chains',
   },
   {
     mode: 'WORD_CHALLENGE',
@@ -90,6 +104,12 @@ export interface StartActivityRequest {
   readonly source?: EngagementContentSourceReference;
 }
 
+export interface StartQuizChainRequest {
+  readonly items: readonly QuizChainItem[];
+  readonly categoryLabel: string;
+  readonly durationSeconds?: number;
+}
+
 export interface RoomEngagementDialogData {
   readonly initialTab: EngagementStudioTab;
   readonly canModerate: boolean;
@@ -97,7 +117,7 @@ export interface RoomEngagementDialogData {
   readonly isStageFull: boolean;
   readonly remoteSuggestions: Signal<readonly EngagementSuggestion[]>;
   readonly remoteSuggestionsLoading: Signal<boolean>;
-  readonly onLoadSuggestions: () => void;
+  readonly onLoadSuggestions: (options?: EngagementSuggestionFetchOptions) => void;
   readonly roomTitle?: string;
   readonly roomTopic?: string;
   readonly practiseLang?: string;
@@ -108,6 +128,7 @@ export interface RoomEngagementDialogData {
   readonly preselectedNote?: string;
   readonly pendingSubmitActivityId?: string;
   readonly onStartActivity: (payload: StartActivityRequest) => void;
+  readonly onStartQuizChain?: (payload: StartQuizChainRequest) => void;
   readonly onSubmitStatements: (payload: {
     readonly activityId: string;
     readonly statements: readonly string[];
@@ -134,8 +155,8 @@ export function openEngagementStudio(
   dialog.open<RoomEngagementDialog, RoomEngagementDialogData, void>(RoomEngagementDialog, {
     data,
     autoFocus: 'first-tabbable',
-    maxWidth: isMobile ? '100vw' : '560px',
-    width: isMobile ? '100vw' : '560px',
+    maxWidth: isMobile ? '100vw' : '580px',
+    width: isMobile ? '100vw' : '580px',
     ...(isMobile ? { panelClass: 'spd-sheet-panel' } : {}),
   });
 }
@@ -149,6 +170,7 @@ export function openEngagementStudio(
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatSelectModule,
     MatSlideToggleModule,
   ],
   templateUrl: './room-engagement-dialog.html',
@@ -166,6 +188,8 @@ export class RoomEngagementDialog implements OnInit {
     listenerCount: this.data.listeners.length,
   });
 
+  readonly categories = ENGAGEMENT_CATEGORIES;
+  readonly quizChainCounts = QUIZ_CHAIN_COUNT_OPTIONS;
   readonly durationChoices = [1, 2, 3, 5] as const;
 
   readonly orderedGameOptions = computed(() => {
@@ -188,7 +212,24 @@ export class RoomEngagementDialog implements OnInit {
   readonly prompt = signal(this.smart.hotSeatPrompts[0] ?? '');
   readonly stem = signal(this.smart.finishSentenceStems[0] ?? '');
 
-  // Quiz state: supports local presets, remote trivia, and custom authoring
+  // Shared category + search across Trivia & Topic Explorer modes
+  readonly selectedCategoryId = signal<EngagementCategoryId>('all');
+  readonly topicSearchDraft = signal('');
+  readonly quizChainCount = signal<number>(1);
+  readonly selectedCategoryLabel = computed(
+    () => getEngagementCategoryOption(this.selectedCategoryId()).label,
+  );
+  readonly hasActiveTopicFilter = computed(
+    () => this.selectedCategoryId() !== 'all' || this.topicSearchDraft().trim().length > 0,
+  );
+  readonly showTopicSearchBar = computed(
+    () =>
+      this.data.canModerate &&
+      this.activeTab() === 'warmup' &&
+      this.mode() !== 'TWO_TRUTHS',
+  );
+
+  // Quiz state: supports local presets, remote trivia, quiz chains, and custom authoring
   readonly quizCustomMode = signal(false);
   readonly selectedQuizPreset = signal<SmartQuizPreset | null>(this.smart.quizPresets[0] ?? null);
   readonly selectedQuizSuggestion = signal<EngagementSuggestion | null>(null);
@@ -199,7 +240,7 @@ export class RoomEngagementDialog implements OnInit {
   readonly customQuizOption4 = signal('');
   readonly customQuizAnswerIndex = signal<0 | 1 | 2 | 3>(0);
 
-  // Word clue state: supports local themed packs, remote clues, and custom authoring
+  // Word clue state: supports local themed packs, remote topic clues, and custom authoring
   readonly wordCustomMode = signal(false);
   readonly selectedWordPreset = signal<SmartWordCluePreset | null>(
     this.smart.wordCluePresets[0] ?? null,
@@ -229,16 +270,99 @@ export class RoomEngagementDialog implements OnInit {
   readonly selectedStorySuggestion = signal<EngagementSuggestion | null>(null);
 
   readonly hotSeatSuggestions = computed(() =>
-    this.remoteSuggestions().filter((suggestion) => suggestion.mode === 'HOT_SEAT'),
+    filterSuggestionsByCategoryAndQuery(
+      this.remoteSuggestions().filter((suggestion) => suggestion.mode === 'HOT_SEAT'),
+      this.selectedCategoryId(),
+      this.topicSearchDraft(),
+    ),
   );
   readonly storySuggestions = computed(() =>
-    this.remoteSuggestions().filter((suggestion) => suggestion.mode === 'FINISH_SENTENCE'),
+    filterSuggestionsByCategoryAndQuery(
+      this.remoteSuggestions().filter((suggestion) => suggestion.mode === 'FINISH_SENTENCE'),
+      this.selectedCategoryId(),
+      this.topicSearchDraft(),
+    ),
   );
   readonly quizSuggestions = computed(() =>
-    this.remoteSuggestions().filter((suggestion) => suggestion.mode === 'QUIZ_ROUND'),
+    filterSuggestionsByCategoryAndQuery(
+      this.remoteSuggestions().filter((suggestion) => suggestion.mode === 'QUIZ_ROUND'),
+      this.selectedCategoryId(),
+      this.topicSearchDraft(),
+    ),
   );
   readonly wordSuggestions = computed(() =>
-    this.remoteSuggestions().filter((suggestion) => suggestion.mode === 'WORD_CHALLENGE'),
+    filterSuggestionsByCategoryAndQuery(
+      this.remoteSuggestions().filter((suggestion) => suggestion.mode === 'WORD_CHALLENGE'),
+      this.selectedCategoryId(),
+      this.topicSearchDraft(),
+    ),
+  );
+
+  readonly filteredQuizPresets = computed(() => {
+    const categoryId = this.selectedCategoryId();
+    const query = this.topicSearchDraft();
+    return this.smart.quizPresets.filter((preset) =>
+      matchesCategoryAndSearch(
+        {
+          text: preset.question,
+          options: preset.options,
+          categoryLabel: preset.label,
+        },
+        categoryId,
+        query,
+      ),
+    );
+  });
+
+  readonly activeQuizPreset = computed(() => {
+    const list = this.filteredQuizPresets();
+    const explicit = this.selectedQuizPreset();
+    if (explicit && list.some((item) => item.id === explicit.id)) return explicit;
+    return list[0] ?? null;
+  });
+
+  readonly filteredWordPresets = computed(() => {
+    const categoryId = this.selectedCategoryId();
+    const query = this.topicSearchDraft();
+    return this.smart.wordCluePresets.filter((preset) =>
+      matchesCategoryAndSearch(
+        {
+          text: preset.clue,
+          answerText: preset.answerText,
+          categoryLabel: preset.category,
+        },
+        categoryId,
+        query,
+      ),
+    );
+  });
+
+  readonly activeWordPreset = computed(() => {
+    const list = this.filteredWordPresets();
+    const explicit = this.selectedWordPreset();
+    if (explicit && list.some((item) => item.id === explicit.id)) return explicit;
+    return list[0] ?? null;
+  });
+
+  readonly preferredFirstChainItem = computed<QuizChainItem | null>(() => {
+    const selectedSug = this.selectedQuizSuggestion();
+    if (selectedSug) {
+      const converted = quizChainItemFromSuggestion(selectedSug);
+      if (converted) return converted;
+    }
+    const preset = this.activeQuizPreset();
+    return preset ? quizChainItemFromPreset(preset) : null;
+  });
+
+  readonly queuedQuizItems = computed(() =>
+    buildQuizChainQueue({
+      categoryId: this.selectedCategoryId(),
+      query: this.topicSearchDraft(),
+      remoteSuggestions: this.remoteSuggestions(),
+      localPresets: this.smart.quizPresets,
+      preferredFirst: this.preferredFirstChainItem(),
+      count: this.quizChainCount(),
+    }),
   );
 
   readonly filteredTruthsTemplates = computed(() => {
@@ -316,11 +440,19 @@ export class RoomEngagementDialog implements OnInit {
     }
     if (this.mode() === 'QUIZ_ROUND') {
       if (this.quizCustomMode()) return this.hasValidCustomQuiz();
-      return this.selectedQuizSuggestion() !== null || this.selectedQuizPreset() !== null;
+      return (
+        this.selectedQuizSuggestion() !== null ||
+        this.activeQuizPreset() !== null ||
+        this.queuedQuizItems().length > 0
+      );
     }
     if (this.mode() === 'WORD_CHALLENGE') {
       if (this.wordCustomMode()) return this.hasValidCustomWord();
-      return this.selectedWordSuggestion() !== null || this.selectedWordPreset() !== null;
+      return (
+        this.selectedWordSuggestion() !== null ||
+        this.activeWordPreset() !== null ||
+        this.wordSuggestions().length > 0
+      );
     }
     return this.stem().trim().length > 0;
   });
@@ -332,8 +464,13 @@ export class RoomEngagementDialog implements OnInit {
         return 'Start hot seat';
       case 'TWO_TRUTHS':
         return 'Start two truths';
-      case 'QUIZ_ROUND':
+      case 'QUIZ_ROUND': {
+        if (!this.quizCustomMode() && this.quizChainCount() > 1) {
+          const total = this.queuedQuizItems().length;
+          if (total > 1) return `Start ${total}-quiz chain`;
+        }
         return 'Start quiz';
+      }
       case 'WORD_CHALLENGE':
         return 'Start word clue';
       case 'FINISH_SENTENCE':
@@ -368,7 +505,52 @@ export class RoomEngagementDialog implements OnInit {
   private requestSuggestions(): void {
     if (!this.data.canModerate || this.suggestionsRequested) return;
     this.suggestionsRequested = true;
-    this.data.onLoadSuggestions();
+    this.fetchSuggestionsForControls(false);
+  }
+
+  private fetchSuggestionsForControls(refresh: boolean): void {
+    if (!this.data.canModerate) return;
+    const categoryId = this.selectedCategoryId();
+    const query = this.topicSearchDraft().trim();
+    const quizCount = Math.max(8, this.quizChainCount());
+    this.data.onLoadSuggestions({ categoryId, query, quizCount, refresh });
+  }
+
+  onCategoryChange(categoryId: EngagementCategoryId): void {
+    this.selectedCategoryId.set(categoryId);
+    this.selectedQuizSuggestion.set(null);
+    this.selectedWordSuggestion.set(null);
+    this.fetchSuggestionsForControls(false);
+  }
+
+  onQuizChainCountChange(count: number): void {
+    this.quizChainCount.set(count);
+    if (count > 1) {
+      this.quizCustomMode.set(false);
+    }
+    this.fetchSuggestionsForControls(false);
+  }
+
+  submitTopicSearch(event?: Event): void {
+    event?.preventDefault();
+    this.selectedQuizSuggestion.set(null);
+    this.selectedWordSuggestion.set(null);
+    this.fetchSuggestionsForControls(true);
+  }
+
+  clearTopicSearch(): void {
+    this.topicSearchDraft.set('');
+    this.selectedQuizSuggestion.set(null);
+    this.selectedWordSuggestion.set(null);
+    this.fetchSuggestionsForControls(false);
+  }
+
+  resetTopicFilters(): void {
+    this.selectedCategoryId.set('all');
+    this.topicSearchDraft.set('');
+    this.selectedQuizSuggestion.set(null);
+    this.selectedWordSuggestion.set(null);
+    this.fetchSuggestionsForControls(false);
   }
 
   selectTab(tab: EngagementStudioTab): void {
@@ -436,6 +618,11 @@ export class RoomEngagementDialog implements OnInit {
     this.selectedQuizSuggestion.set(suggestion);
   }
 
+  launchQuizSuggestion(suggestion: EngagementSuggestion): void {
+    this.applyQuizSuggestion(suggestion);
+    this.launchWarmup();
+  }
+
   enableCustomQuiz(): void {
     this.quizCustomMode.set(true);
   }
@@ -455,6 +642,11 @@ export class RoomEngagementDialog implements OnInit {
     this.wordCustomMode.set(false);
     this.selectedWordPreset.set(null);
     this.selectedWordSuggestion.set(suggestion);
+  }
+
+  launchWordSuggestion(suggestion: EngagementSuggestion): void {
+    this.applyWordSuggestion(suggestion);
+    this.launchWarmup();
   }
 
   enableCustomWord(): void {
@@ -600,6 +792,19 @@ export class RoomEngagementDialog implements OnInit {
         return;
       }
 
+      if (this.quizChainCount() > 1 && this.data.onStartQuizChain) {
+        const chainItems = this.queuedQuizItems();
+        if (chainItems.length > 1) {
+          this.data.onStartQuizChain({
+            items: chainItems,
+            categoryLabel: this.selectedCategoryLabel(),
+            ...(this.data.isHost ? { durationSeconds: this.durationMinutes() * 60 } : {}),
+          });
+          this.dialogRef.close();
+          return;
+        }
+      }
+
       const selectedSuggestion = this.selectedQuizSuggestion();
       if (selectedSuggestion?.options && selectedSuggestion.answerIndex !== undefined) {
         this.data.onStartActivity({
@@ -614,14 +819,28 @@ export class RoomEngagementDialog implements OnInit {
         return;
       }
 
-      const preset = this.selectedQuizPreset();
-      if (!preset) return;
+      const preset = this.activeQuizPreset();
+      if (preset) {
+        this.data.onStartActivity({
+          type: 'QUIZ_ROUND',
+          prompt: preset.question,
+          options: preset.options,
+          answerIndex: preset.answerIndex,
+          ...(this.data.isHost ? { durationSeconds: this.durationMinutes() * 60 } : {}),
+        });
+        this.dialogRef.close();
+        return;
+      }
+
+      const fallbackQuiz = this.quizSuggestions()[0];
+      if (!fallbackQuiz?.options || fallbackQuiz.answerIndex === undefined) return;
       this.data.onStartActivity({
         type: 'QUIZ_ROUND',
-        prompt: preset.question,
-        options: preset.options,
-        answerIndex: preset.answerIndex,
+        prompt: fallbackQuiz.text,
+        options: fallbackQuiz.options,
+        answerIndex: fallbackQuiz.answerIndex,
         ...(this.data.isHost ? { durationSeconds: this.durationMinutes() * 60 } : {}),
+        source: sourceReferenceForSuggestion(fallbackQuiz),
       });
       this.dialogRef.close();
       return;
@@ -650,12 +869,24 @@ export class RoomEngagementDialog implements OnInit {
         return;
       }
 
-      const preset = this.selectedWordPreset();
-      if (!preset) return;
+      const preset = this.activeWordPreset();
+      if (preset) {
+        this.data.onStartActivity({
+          type: 'WORD_CHALLENGE',
+          prompt: preset.clue,
+          answerText: preset.answerText,
+        });
+        this.dialogRef.close();
+        return;
+      }
+
+      const fallbackWord = this.wordSuggestions()[0];
+      if (!fallbackWord?.answerText) return;
       this.data.onStartActivity({
         type: 'WORD_CHALLENGE',
-        prompt: preset.clue,
-        answerText: preset.answerText,
+        prompt: fallbackWord.text,
+        answerText: fallbackWord.answerText,
+        source: sourceReferenceForSuggestion(fallbackWord),
       });
       this.dialogRef.close();
       return;

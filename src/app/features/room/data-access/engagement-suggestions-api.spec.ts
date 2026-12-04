@@ -93,4 +93,63 @@ describe('EngagementSuggestionsApi', () => {
       suggestions.find((suggestion) => suggestion.provider === 'WIKIPEDIA')?.sourceUrl,
     ).toContain('es.wikipedia.org');
   });
+
+  it('searches Wikipedia and Open Trivia DB by category, keyword query, and quiz count, returning multiple topics', async () => {
+    const api = TestBed.inject(EngagementSuggestionsApi);
+    const http = TestBed.inject(HttpTestingController);
+    const responsePromise = lastValueFrom(
+      api.get('en', { categoryId: 'science', query: 'quantum', quizCount: 10 }),
+    );
+    const requests = http.match(() => true);
+
+    expect(requests).toHaveLength(3);
+    const wikiReq = requests[1]!.request;
+    const triviaReq = requests[2]!.request;
+    expect(wikiReq.params.get('generator')).toBe('search');
+    expect(wikiReq.params.get('gsrsearch')).toBe('quantum');
+    expect(wikiReq.params.get('gsrlimit')).toBe('6');
+    expect(wikiReq.params.get('exlimit')).toBe('max');
+    expect(triviaReq.params.get('category')).toBe('17');
+    expect(triviaReq.params.get('amount')).toBe('10');
+
+    requests[0]!.flush({ data: [] });
+    requests[1]!.flush({
+      query: {
+        pages: {
+          '101': {
+            index: 1,
+            title: 'Quantum mechanics',
+            extract: 'Quantum mechanics is a fundamental theory in physics.',
+          },
+          '102': {
+            index: 2,
+            title: 'Quantum computing',
+            extract: 'Quantum computing uses collective properties of quantum states.',
+          },
+        },
+      },
+    });
+    requests[2]!.flush({
+      response_code: 0,
+      results: [
+        {
+          category: 'Science%20%26%20Nature',
+          question: 'What%20is%20a%20qubit%3F',
+          correct_answer: 'Quantum%20bit',
+          incorrect_answers: ['Classical%20byte', 'Photon%20lens', 'Proton%20beam'],
+        },
+      ],
+    });
+
+    const { suggestions } = await responsePromise;
+    const wordClues = suggestions.filter((s) => s.mode === 'WORD_CHALLENGE');
+    const hotSeats = suggestions.filter((s) => s.mode === 'HOT_SEAT');
+    const quizzes = suggestions.filter((s) => s.mode === 'QUIZ_ROUND');
+
+    expect(wordClues.map((w) => w.answerText)).toEqual(['Quantum mechanics', 'Quantum computing']);
+    expect(hotSeats).toHaveLength(2);
+    expect(wordClues[0]?.categoryId).toBe('science');
+    expect(quizzes[0]?.categoryId).toBe('science');
+    expect(quizzes[0]?.categoryLabel).toBe('Science & Nature');
+  });
 });

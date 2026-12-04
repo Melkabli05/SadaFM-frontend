@@ -16,6 +16,14 @@ import type {
   EngagementSuggestionsResponse,
 } from '../models/engagement-suggestion.model';
 import {
+  buildWikipediaSearchQuery,
+  getEngagementCategoryOption,
+  normalizeSuggestionQueryContext,
+  suggestionCacheKey,
+  type EngagementCategoryId,
+  type SuggestionQueryContext,
+} from '../utils/engagement-categories';
+import {
   parseTatoebaSuggestions,
   parseTriviaSuggestions,
   parseWikipediaSuggestion,
@@ -47,41 +55,53 @@ interface SuggestionCacheEntry {
   readonly response: EngagementSuggestionsResponse;
 }
 
+export interface EngagementSuggestionFetchOptions extends Partial<SuggestionQueryContext> {
+  readonly refresh?: boolean;
+}
+
 @Service()
 export class EngagementSuggestionsApi {
   private readonly http = inject(HttpClient);
   private readonly cache = new Map<string, SuggestionCacheEntry>();
   private readonly inFlight = new Map<string, Observable<EngagementSuggestionsResponse>>();
 
-  get(language: string): Observable<EngagementSuggestionsResponse> {
+  get(
+    language: string,
+    options?: EngagementSuggestionFetchOptions,
+  ): Observable<EngagementSuggestionsResponse> {
     const languageCode = language.trim().toLowerCase().split('-')[0] ?? '';
     if (!languageCode) return of({ suggestions: [] });
 
-    const cached = this.cache.get(languageCode);
-    if (cached && cached.expiresAt > Date.now()) return of(cached.response);
+    const ctx = normalizeSuggestionQueryContext(options);
+    const cacheKey = suggestionCacheKey(languageCode, ctx);
 
-    const existing = this.inFlight.get(languageCode);
+    if (!options?.refresh) {
+      const cached = this.cache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) return of(cached.response);
+    }
+
+    const existing = this.inFlight.get(cacheKey);
     if (existing) return existing;
 
     const request = forkJoin({
       tatoeba: this.fetchTatoeba(languageCode),
-      wikipedia: this.fetchWikipedia(languageCode),
-      trivia: languageCode === 'en' ? this.fetchTrivia() : of([]),
+      wikipedia: this.fetchWikipedia(languageCode, ctx.categoryId, ctx.query),
+      trivia: languageCode === 'en' ? this.fetchTrivia(ctx.categoryId, ctx.quizCount) : of([]),
     }).pipe(
       map(({ tatoeba, wikipedia, trivia }) => ({
         suggestions: [...tatoeba, ...wikipedia, ...trivia],
       })),
       tap((response) =>
-        this.cache.set(languageCode, {
+        this.cache.set(cacheKey, {
           response,
           expiresAt: Date.now() + CACHE_DURATION_MS,
         }),
       ),
-      finalize(() => this.inFlight.delete(languageCode)),
+      finalize(() => this.inFlight.delete(cacheKey)),
       shareReplay({ bufferSize: 1, refCount: false }),
     );
 
-    this.inFlight.set(languageCode, request);
+    this.inFlight.set(cacheKey, request);
     return request;
   }
 
@@ -105,39 +125,66 @@ export class EngagementSuggestionsApi {
       );
   }
 
-  private fetchWikipedia(languageCode: string): Observable<readonly EngagementSuggestion[]> {
+  private fetchWikipedia(
+    languageCode: string,
+    categoryId: EngagementCategoryId,
+    query: string,
+  ): Observable<readonly EngagementSuggestion[]> {
     if (!WIKIPEDIA_LANGUAGE_CODES.has(languageCode)) return of([]);
 
+    const searchQuery = buildWikipediaSearchQuery(categoryId, query, languageCode);
+    let params = new HttpParams()
+      .set('action', 'query')
+      .set('prop', 'extracts|info')
+      .set('inprop', 'url')
+      .set('exintro', '1')
+      .set('exlimit', 'max')
+      .set('exchars', '280')
+      .set('explaintext', '1')
+      .set('format', 'json')
+      .set('origin', '*');
+
+    if (searchQuery) {
+      params = params
+        .set('generator', 'search')
+        .set('gsrsearch', searchQuery)
+        .set('gsrnamespace', '0')
+        .set('gsrlimit', '6');
+    } else {
+      params = params
+        .set('generator', 'random')
+        .set('grnnamespace', '0')
+        .set('grnlimit', '6');
+    }
+
     return this.http
-      .get<unknown>(`https://${languageCode}.wikipedia.org/w/api.php`, {
-        params: new HttpParams()
-          .set('action', 'query')
-          .set('generator', 'random')
-          .set('grnnamespace', '0')
-          .set('prop', 'extracts|info')
-          .set('inprop', 'url')
-          .set('exintro', '1')
-          .set('explaintext', '1')
-          .set('format', 'json')
-          .set('origin', '*'),
-      })
+      .get<unknown>(`https://${languageCode}.wikipedia.org/w/api.php`, { params })
       .pipe(
-        map((response) => parseWikipediaSuggestion(response, languageCode)),
+        map((response) => parseWikipediaSuggestion(response, languageCode, categoryId)),
         timeout({ first: 5_000 }),
         catchError(() => of([])),
       );
   }
 
-  private fetchTrivia(): Observable<readonly EngagementSuggestion[]> {
+  private fetchTrivia(
+    categoryId: EngagementCategoryId,
+    quizCount: number,
+  ): Observable<readonly EngagementSuggestion[]> {
+    const categoryOption = getEngagementCategoryOption(categoryId);
+    const amount = Math.min(15, Math.max(8, quizCount));
+    let params = new HttpParams()
+      .set('amount', String(amount))
+      .set('type', 'multiple')
+      .set('encode', 'url3986');
+
+    if (categoryOption.triviaCategoryId !== null) {
+      params = params.set('category', String(categoryOption.triviaCategoryId));
+    }
+
     return this.http
-      .get<unknown>('https://opentdb.com/api.php', {
-        params: new HttpParams()
-          .set('amount', '8')
-          .set('type', 'multiple')
-          .set('encode', 'url3986'),
-      })
+      .get<unknown>('https://opentdb.com/api.php', { params })
       .pipe(
-        map(parseTriviaSuggestions),
+        map((response) => parseTriviaSuggestions(response, categoryId)),
         timeout({ first: 5_000 }),
         catchError(() => of([])),
       );

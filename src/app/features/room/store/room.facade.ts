@@ -54,8 +54,19 @@ import type {
 import { DocumentPipService } from '../services/document-pip';
 import { RoomRecapService } from '../services/room-recap.service';
 import { finalize, type Observable } from 'rxjs';
-import { EngagementSuggestionsApi } from '../data-access/engagement-suggestions-api';
+import {
+  EngagementSuggestionsApi,
+  type EngagementSuggestionFetchOptions,
+} from '../data-access/engagement-suggestions-api';
 import type { EngagementSuggestion } from '../models/engagement-suggestion.model';
+import {
+  createQuizChainState,
+  normalizeSuggestionQueryContext,
+  popNextQuizFromChain,
+  suggestionCacheKey,
+  type QuizChainItem,
+  type QuizChainState,
+} from '../utils/engagement-categories';
 import { LiveRoomStore } from './live-room-store';
 import { RoomChatStore } from './room-chat-store';
 import { RoomStageStore } from './room-stage-store';
@@ -95,6 +106,21 @@ export class RoomFacade {
   readonly engagementSuggestions = this.engagementSuggestionsState.asReadonly();
   readonly engagementSuggestionsLoading = this.engagementSuggestionsLoadingState.asReadonly();
   private loadedSuggestionContext = '';
+  private suggestionRequestSeq = 0;
+
+  private readonly quizChainStateSignal = signal<QuizChainState | null>(null);
+  private readonly quizChainDurationSecondsSignal = signal<number | null>(null);
+  readonly quizChainProgress = computed(() => {
+    const chain = this.quizChainStateSignal();
+    const active = this.stageStore.engagement()?.activity;
+    if (!chain || active?.type !== 'QUIZ_ROUND') return null;
+    return {
+      currentNumber: chain.currentIndex,
+      totalCount: chain.totalCount,
+      remainingCount: chain.queue.length,
+      categoryLabel: chain.categoryLabel,
+    };
+  });
   readonly roomLoading: Signal<boolean> = this.roomStore.roomLoading;
   readonly roomError: Signal<string | null> = this.roomStore.roomError;
   /** True when the join failed because the host removed this user: retrying cannot work. */
@@ -351,7 +377,25 @@ export class RoomFacade {
 
     effect(() => {
       if (!this.roomId()) {
-        untracked(() => this.documentPip.close());
+        untracked(() => {
+          this.documentPip.close();
+          this.quizChainStateSignal.set(null);
+          this.quizChainDurationSecondsSignal.set(null);
+        });
+      }
+    });
+
+    let hadQuizActivity = false;
+    effect(() => {
+      const activityType = this.engagement()?.activity?.type ?? null;
+      if (activityType === 'QUIZ_ROUND') {
+        hadQuizActivity = true;
+      } else if (hadQuizActivity) {
+        hadQuizActivity = false;
+        untracked(() => {
+          this.quizChainStateSignal.set(null);
+          this.quizChainDurationSecondsSignal.set(null);
+        });
       }
     });
   }
@@ -696,34 +740,115 @@ export class RoomFacade {
       readonly source?: EngagementContentSourceReference;
     },
   ): void {
+    this.quizChainStateSignal.set(null);
+    this.quizChainDurationSecondsSignal.set(null);
     this.runEngagement(this.voiceRoomApi.startActivity(roomId, payload));
   }
 
-  loadEngagementSuggestions(): void {
+  startQuizChain(
+    roomId: string,
+    payload: {
+      readonly items: readonly QuizChainItem[];
+      readonly categoryLabel: string;
+      readonly durationSeconds?: number;
+    },
+  ): void {
+    const started = createQuizChainState(payload.items, payload.categoryLabel);
+    if (!started) return;
+    const { firstItem, chainState } = started;
+    const durationSeconds = payload.durationSeconds;
+    this.voiceRoomApi
+      .startActivity(roomId, {
+        type: 'QUIZ_ROUND',
+        prompt: firstItem.prompt,
+        options: firstItem.options,
+        answerIndex: firstItem.answerIndex,
+        ...(durationSeconds ? { durationSeconds } : {}),
+        ...(firstItem.source ? { source: firstItem.source } : {}),
+      })
+      .subscribe({
+        next: (update) => {
+          this.quizChainStateSignal.set(chainState);
+          this.quizChainDurationSecondsSignal.set(durationSeconds ?? null);
+          this.stageStore.applyEngagementUpdate(update);
+        },
+        error: (error: unknown) => this.toast.show(errorMessage(error, 'Could not start quiz chain.')),
+      });
+  }
+
+  advanceQuizChain(roomId: string): void {
+    const popped = popNextQuizFromChain(this.quizChainStateSignal());
+    if (!popped) return;
+    const { nextItem, nextState } = popped;
+    const durationSeconds = this.quizChainDurationSecondsSignal();
+    this.voiceRoomApi
+      .startActivity(roomId, {
+        type: 'QUIZ_ROUND',
+        prompt: nextItem.prompt,
+        options: nextItem.options,
+        answerIndex: nextItem.answerIndex,
+        ...(durationSeconds ? { durationSeconds } : {}),
+        ...(nextItem.source ? { source: nextItem.source } : {}),
+      })
+      .subscribe({
+        next: (update) => {
+          this.quizChainStateSignal.set(nextState);
+          this.stageStore.applyEngagementUpdate(update);
+        },
+        error: (error: unknown) => this.toast.show(errorMessage(error, 'Could not load next quiz.')),
+      });
+  }
+
+  stopQuizChain(): void {
+    this.quizChainStateSignal.set(null);
+    this.quizChainDurationSecondsSignal.set(null);
+  }
+
+  loadEngagementSuggestions(options?: EngagementSuggestionFetchOptions): void {
     const roomId = this.roomId();
     const language = this.targetLanguageCode();
-    if (!this.canModerate() || !roomId || !language || this.engagementSuggestionsLoading()) return;
+    if (!this.canModerate() || !roomId || !language) return;
 
-    const context = `${roomId}:${language}`;
-    if (this.loadedSuggestionContext === context) return;
+    const normalized = normalizeSuggestionQueryContext(options);
+    const context = `${roomId}:${suggestionCacheKey(language, normalized)}`;
+    if (!options?.refresh && this.loadedSuggestionContext === context) return;
 
+    const requestSeq = ++this.suggestionRequestSeq;
     this.loadedSuggestionContext = '';
-    this.engagementSuggestionsState.set([]);
-    this.engagementSuggestionsLoadingState.set(true);
+    if (!options?.refresh) {
+      this.engagementSuggestionsLoadingState.set(true);
+    } else {
+      this.engagementSuggestionsLoadingState.set(true);
+    }
+
     this.engagementSuggestionsApi
-      .get(language)
+      .get(language, options)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.engagementSuggestionsLoadingState.set(false)),
+        finalize(() => {
+          if (requestSeq === this.suggestionRequestSeq) {
+            this.engagementSuggestionsLoadingState.set(false);
+          }
+        }),
       )
       .subscribe({
         next: (response) => {
-          if (this.roomId() !== roomId || this.targetLanguageCode() !== language) return;
+          if (
+            requestSeq !== this.suggestionRequestSeq ||
+            this.roomId() !== roomId ||
+            this.targetLanguageCode() !== language
+          ) {
+            return;
+          }
           this.loadedSuggestionContext = context;
           this.engagementSuggestionsState.set(response.suggestions);
         },
         error: () => {
-          if (this.roomId() === roomId && this.targetLanguageCode() === language) {
+          if (
+            requestSeq === this.suggestionRequestSeq &&
+            this.roomId() === roomId &&
+            this.targetLanguageCode() === language
+          ) {
             this.engagementSuggestionsState.set([]);
           }
         },
@@ -787,6 +912,8 @@ export class RoomFacade {
   }
 
   clearActivity(roomId: string): void {
+    this.quizChainStateSignal.set(null);
+    this.quizChainDurationSecondsSignal.set(null);
     this.runRoomAction(this.voiceRoomApi.clearActivity(roomId), 'Could not clear the activity.');
   }
 

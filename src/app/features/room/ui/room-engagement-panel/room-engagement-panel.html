@@ -155,6 +155,7 @@
             [visiblePoll]="visiblePoll()"
             [focus]="effectiveMobileCardFocus()"
             [canExpand]="!keyboardOpen() && !chatScrolled()"
+            [chainMeta]="quizChainProgress()"
             (guess)="guess.emit($event)"
             (votePoll)="votePoll.emit($event)"
             (focusChange)="selectMobileCard($event)"
@@ -245,6 +246,11 @@
               </div>
 
               <div class="engage-card-head-right">
+                @if (active.type === 'QUIZ_ROUND' && quizChainProgress(); as chain) {
+                  <span class="engage-chain-pill" [attr.title]="chain.categoryLabel">
+                    Quiz {{ chain.currentNumber }} of {{ chain.totalCount }}
+                  </span>
+                }
                 @if (active.endsAt) {
                   <span
                     class="engage-timer"
@@ -271,6 +277,22 @@
                     <mat-icon aria-hidden="true">more_vert</mat-icon>
                   </button>
                   <mat-menu #activityMoreMenu="matMenu">
+                    @if (
+                      active.type === 'QUIZ_ROUND' &&
+                      quizChainProgress();
+                      as chain
+                    ) {
+                      @if (chain.remainingCount > 0) {
+                        <button mat-menu-item type="button" (click)="advanceQuizChain.emit()">
+                          <mat-icon aria-hidden="true">skip_next</mat-icon>
+                          <span>Next quiz ({{ chain.remainingCount }} left)</span>
+                        </button>
+                        <button mat-menu-item type="button" (click)="endQuizChain.emit()">
+                          <mat-icon aria-hidden="true">playlist_remove</mat-icon>
+                          <span>Cancel remaining chain</span>
+                        </button>
+                      }
+                    }
                     <button mat-menu-item type="button" (click)="openStudio('warmup')">
                       <mat-icon aria-hidden="true">swap_horiz</mat-icon>
                       <span>Switch game</span>
@@ -625,8 +647,12 @@
               }
             </div>
 
+            @let hasNextChainQuiz =
+              canModerate() &&
+              active.type === 'QUIZ_ROUND' &&
+              (quizChainProgress()?.remainingCount ?? 0) > 0;
             @if (
-              (canModerate() && (isUnrevealedGuessGame() || active.type === 'FINISH_SENTENCE' || (active.type === 'HOT_SEAT' && nextChainSpeaker() && nextChainSpeaker()!.id !== activeTurnSpeaker()?.id))) ||
+              (canModerate() && (isUnrevealedGuessGame() || hasNextChainQuiz || active.type === 'FINISH_SENTENCE' || (active.type === 'HOT_SEAT' && nextChainSpeaker() && nextChainSpeaker()!.id !== activeTurnSpeaker()?.id))) ||
               (!canModerate() && isCurrentUserOnStage() && (active.type === 'HOT_SEAT' || active.type === 'FINISH_SENTENCE') && nextChainSpeaker() && nextChainSpeaker()!.id !== currentUserId())
             ) {
               @let nextSpeaker = nextChainSpeaker();
@@ -640,6 +666,17 @@
                     (click)="onRevealTruths(active.id)"
                   >
                     Reveal answer
+                  </button>
+                }
+                @if (hasNextChainQuiz && quizChainProgress(); as chain) {
+                  <button
+                    [matButton]="isQuizRevealed() ? 'filled' : 'tonal'"
+                    type="button"
+                    id="nextChainQuizBtn"
+                    class="btn-banner-pill"
+                    (click)="advanceQuizChain.emit()"
+                  >
+                    Next quiz ({{ chain.remainingCount }} left)
                   </button>
                 }
                 @if (canModerate() && active.type === 'FINISH_SENTENCE') {

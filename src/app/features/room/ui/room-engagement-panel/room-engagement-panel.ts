@@ -41,10 +41,12 @@ import {
   pickNextChainSpeaker,
   STORY_TWIST_STARTERS,
 } from '../../utils/room-engagement-suggestions';
+import type { EngagementSuggestionFetchOptions } from '../../data-access/engagement-suggestions-api';
 import {
   type EngagementStudioTab,
   openEngagementStudio,
   type StartActivityRequest,
+  type StartQuizChainRequest,
 } from '../room-engagement-dialog/room-engagement-dialog';
 import { RoomEngagementPeek } from '../room-engagement-peek/room-engagement-peek';
 
@@ -108,9 +110,18 @@ export class RoomEngagementPanel {
   readonly chatScrolled = input(false);
   readonly externalPeekHost = input(false);
   readonly quietSparkDelayMs = input(4_000);
+  readonly quizChainProgress = input<{
+    readonly currentNumber: number;
+    readonly totalCount: number;
+    readonly remainingCount: number;
+    readonly categoryLabel: string;
+  } | null>(null);
 
   readonly startActivity = output<StartActivityRequest>();
-  readonly requestSuggestions = output<void>();
+  readonly startQuizChain = output<StartQuizChainRequest>();
+  readonly advanceQuizChain = output<void>();
+  readonly endQuizChain = output<void>();
+  readonly requestSuggestions = output<EngagementSuggestionFetchOptions | undefined>();
   readonly revealActivity = output<string>();
   readonly nextTurn = output<string>();
   readonly submitStatements = output<{
@@ -618,7 +629,7 @@ export class RoomEngagementPanel {
       isStageFull: this.isStageFull(),
       remoteSuggestions: this.remoteSuggestions,
       remoteSuggestionsLoading: this.remoteSuggestionsLoading,
-      onLoadSuggestions: () => this.requestSuggestions.emit(),
+      onLoadSuggestions: (options) => this.requestSuggestions.emit(options),
       roomTitle: this.roomTitle(),
       roomTopic: this.roomTopic(),
       practiseLang: this.practiseLang(),
@@ -634,6 +645,7 @@ export class RoomEngagementPanel {
         }
         this.startActivity.emit(payload);
       },
+      onStartQuizChain: (payload) => this.startQuizChain.emit(payload),
       onSubmitStatements: (payload) => {
         if (payload.oddExplanation) {
           this.storedExplanations.update((map) =>
