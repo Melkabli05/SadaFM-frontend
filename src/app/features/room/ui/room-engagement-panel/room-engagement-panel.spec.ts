@@ -63,7 +63,7 @@ describe('RoomEngagementPanel', () => {
     expect(fixture.nativeElement.querySelector('.engagement-floating-banner')).toBeNull();
   });
 
-  it('opens the Engagement Studio modal, applies a Hot Seat starter preset, and emits startActivity', () => {
+  it('opens the Engagement Studio modal pre-filled with room-tailored ideas and emits startActivity in 1 tap', () => {
     const fixture = TestBed.createComponent(RoomEngagementPanel);
     const started: unknown[] = [];
     fixture.componentInstance.startActivity.subscribe((payload) => started.push(payload));
@@ -71,6 +71,8 @@ describe('RoomEngagementPanel', () => {
     fixture.componentRef.setInput('canModerate', true);
     fixture.componentRef.setInput('isHost', true);
     fixture.componentRef.setInput('currentUserId', 'host-1');
+    fixture.componentRef.setInput('roomTitle', 'Tokyo Travel Stories');
+    fixture.componentRef.setInput('practiseLang', 'Japanese');
     fixture.componentRef.setInput('speakers', speakers);
     fixture.componentRef.setInput('listeners', listeners);
     fixture.componentRef.setInput('snapshot', {
@@ -87,9 +89,13 @@ describe('RoomEngagementPanel', () => {
     openBtn?.click();
     fixture.detectChanges();
 
-    const presetBtn = document.querySelector('.studio-preset-chip') as HTMLButtonElement | null;
-    expect(presetBtn).not.toBeNull();
-    presetBtn?.click();
+    expect(document.querySelector('.studio-context-badge')?.textContent).toContain(
+      'Tokyo Travel Stories',
+    );
+
+    const shuffleBtn = document.querySelector('#shuffleHotSeatBtn') as HTMLButtonElement | null;
+    expect(shuffleBtn).not.toBeNull();
+    shuffleBtn?.click();
     fixture.detectChanges();
 
     const launchBtn = document.querySelector('#launchEngagementBtn') as HTMLButtonElement | null;
@@ -106,7 +112,7 @@ describe('RoomEngagementPanel', () => {
     TestBed.inject(MatDialog).closeAll();
   });
 
-  it('highlights selected Two Truths guess, supports collapsing active cards, and displays reveal outcome', () => {
+  it('uses a non-spamming screen-reader live region, auto-collapses on mobile keyboardOpen, and previews next chain speaker', () => {
     const now = Date.now();
     const baseSnapshot: EngagementSnapshot = {
       revision: 2,
@@ -137,42 +143,94 @@ describe('RoomEngagementPanel', () => {
     const guesses: { activityId: string; choice: number }[] = [];
     fixture.componentInstance.guess.subscribe((g) => guesses.push(g));
 
-    fixture.componentRef.setInput('canModerate', false);
-    fixture.componentRef.setInput('currentUserId', 'l-1');
-    fixture.componentRef.setInput('canJoinMicroMic', true);
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('currentUserId', 'host-1');
     fixture.componentRef.setInput('speakers', speakers);
     fixture.componentRef.setInput('listeners', listeners);
     fixture.componentRef.setInput('snapshot', baseSnapshot);
     fixture.detectChanges();
 
+    // Cards must NOT carry aria-live directly (prevents 1s timer tick speech spam).
+    const card = fixture.nativeElement.querySelector('.engage-card') as HTMLElement | null;
+    expect(card?.getAttribute('aria-live')).toBeNull();
+
+    // Dedicated sr-only live region announces meaningful transitions.
+    const srRegion = fixture.nativeElement.querySelector('.sr-only[aria-live="polite"]');
+    expect(srRegion?.textContent).toContain('Three statements are ready to guess.');
+
     const options = fixture.nativeElement.querySelectorAll(
       '.truth-option.is-interactive',
     ) as NodeListOf<HTMLButtonElement>;
     expect(options.length).toBe(3);
-    expect(options[1]?.classList.contains('is-selected')).toBe(true);
-
     options[2]?.click();
     expect(guesses).toEqual([{ activityId: 'act-1', choice: 2 }]);
 
-    const collapseBtn = fixture.nativeElement.querySelector(
-      '.engage-collapse-btn',
-    ) as HTMLButtonElement | null;
-    collapseBtn?.click();
+    // Opening mobile soft keyboard automatically collapses active cards to keep chat visible.
+    fixture.componentRef.setInput('keyboardOpen', true);
     fixture.detectChanges();
     const collapsedBar = fixture.nativeElement.querySelector('.engagement-collapsed-bar');
     expect(collapsedBar?.textContent).toContain('Two truths');
     expect(collapsedBar?.textContent).toContain('Poll');
 
-    (collapsedBar as HTMLButtonElement | null)?.click();
+    // Closing keyboard restores cards cleanly.
+    fixture.componentRef.setInput('keyboardOpen', false);
+    fixture.detectChanges();
+
     fixture.componentRef.setInput('snapshot', {
       ...baseSnapshot,
       activity: { ...baseSnapshot.activity!, oddIndex: 1 },
     });
     fixture.detectChanges();
+    expect(srRegion?.textContent).toContain('statement 2 was the odd one');
 
-    expect(fixture.nativeElement.querySelector('.truth-feedback')?.textContent).toContain(
-      'You spotted the odd one!',
-    );
+    // Finish the sentence previews the next speaker name on the pass button.
+    fixture.componentRef.setInput('snapshot', {
+      revision: 3,
+      serverNow: now,
+      microMicEnabled: false,
+      activity: {
+        id: 'act-chain',
+        type: 'FINISH_SENTENCE',
+        authorId: 'host-1',
+        speakerUserId: 'host-1',
+        turn: 1,
+        prompt: 'I arrived five minutes late when…',
+        startedAt: now,
+      },
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Pass to Tariq');
+  });
+
+  it('shows a dismissible 1-tap Smart Spark when the stage is quiet and launches immediately', () => {
+    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const started: unknown[] = [];
+    fixture.componentInstance.startActivity.subscribe((payload) => started.push(payload));
+
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('currentUserId', 'host-1');
+    fixture.componentRef.setInput('roomTopic', 'Coffee habits');
+    fixture.componentRef.setInput('quietSparkDelayMs', 0);
+    fixture.componentRef.setInput('speakers', speakers);
+    fixture.componentRef.setInput('listeners', listeners);
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: Date.now(),
+      microMicEnabled: false,
+    });
+    fixture.detectChanges();
+
+    const sparkLaunch = fixture.nativeElement.querySelector(
+      '#launchSmartSparkBtn',
+    ) as HTMLButtonElement | null;
+    expect(sparkLaunch).not.toBeNull();
+    sparkLaunch?.click();
+    fixture.detectChanges();
+
+    expect(started.length).toBe(1);
+    expect(started[0]).toMatchObject({ type: 'HOT_SEAT' });
+    expect(fixture.nativeElement.querySelector('.smart-spark-bar')).toBeNull();
   });
 
   it('shows non-blocking floating banners for Mic Invite and expired 30s Micro-Mic turns', () => {

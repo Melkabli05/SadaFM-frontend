@@ -16,6 +16,10 @@ import {
   openEngagementStudio,
   type StartActivityRequest,
 } from '../room-engagement-dialog/room-engagement-dialog';
+import {
+  getSmartEngagementSuggestions,
+  pickNextChainSpeaker,
+} from '../../utils/room-engagement-suggestions';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
 
@@ -38,6 +42,11 @@ export class RoomEngagementPanel {
   readonly currentUserId = input('');
   readonly isStageFull = input(false);
   readonly canJoinMicroMic = input(false);
+  readonly roomTitle = input('');
+  readonly roomTopic = input('');
+  readonly practiseLang = input('');
+  readonly keyboardOpen = input(false);
+  readonly quietSparkDelayMs = input(20_000);
 
   readonly startActivity = output<StartActivityRequest>();
   readonly revealActivity = output<string>();
@@ -66,17 +75,43 @@ export class RoomEngagementPanel {
 
   readonly now = signal(Date.now());
   readonly cardsCollapsed = signal(false);
+  readonly sparkDismissed = signal(false);
+  readonly liveAnnouncement = signal('');
   private readonly serverOffset = signal(0);
+  private readonly quietSince = signal<number | null>(null);
 
   readonly ringCircumference = RING_CIRCUMFERENCE;
   readonly activity = computed(() => this.snapshot()?.activity ?? null);
   readonly poll = computed(() => this.snapshot()?.poll ?? null);
   readonly microMicEnabled = computed(() => this.snapshot()?.microMicEnabled ?? false);
   readonly hasActiveCards = computed(() => Boolean(this.activity() || this.poll()));
+  readonly effectiveCardsCollapsed = computed(() => this.cardsCollapsed() || this.keyboardOpen());
+
+  readonly smartSuggestions = computed(() =>
+    getSmartEngagementSuggestions({
+      roomTitle: this.roomTitle(),
+      roomTopic: this.roomTopic(),
+      practiseLang: this.practiseLang(),
+      speakerCount: this.speakers().length,
+      listenerCount: this.listeners().length,
+    }),
+  );
 
   readonly isCurrentUserOnStage = computed(() => {
     const myId = this.currentUserId();
     return Boolean(myId && this.speakers().some((speaker) => speaker.id === myId));
+  });
+
+  readonly someoneSpeaking = computed(() => this.speakers().some((speaker) => speaker.speaking));
+  readonly totalPeopleInRoom = computed(() => this.speakers().length + this.listeners().length);
+
+  readonly showQuietSpark = computed(() => {
+    if (!this.canModerate() || this.sparkDismissed()) return false;
+    if (this.activity() || this.poll() || this.keyboardOpen()) return false;
+    if (this.totalPeopleInRoom() < 2) return false;
+    const since = this.quietSince();
+    if (since === null) return false;
+    return this.now() - since >= this.quietSparkDelayMs();
   });
 
   readonly activitySeconds = computed(() => this.remaining(this.activity()?.endsAt));
@@ -122,12 +157,16 @@ export class RoomEngagementPanel {
   readonly chainSpeaker = computed(() => {
     const speakerId = this.activity()?.speakerUserId;
     if (!speakerId) return null;
-    const match = this.speakers().find((s) => s.id === speakerId);
-    if (match) return match;
-    const listener = this.listeners().find((l) => l.id === speakerId);
-    if (listener) return listener;
-    return null;
+    return (
+      this.speakers().find((s) => s.id === speakerId) ??
+      this.listeners().find((l) => l.id === speakerId) ??
+      null
+    );
   });
+
+  readonly nextChainSpeaker = computed(() =>
+    pickNextChainSpeaker(this.speakers(), this.activity()?.speakerUserId),
+  );
 
   readonly truthsTotalVotes = computed(() => {
     const counts = this.activity()?.counts;
@@ -191,6 +230,105 @@ export class RoomEngagementPanel {
       const state = this.snapshot();
       if (state) this.serverOffset.set(state.serverNow - Date.now());
     });
+
+    // Track quiet stage periods cleanly for optional 1-tap Spark suggestion.
+    effect(() => {
+      const isQuietCandidate =
+        this.canModerate() &&
+        !this.activity() &&
+        !this.poll() &&
+        !this.someoneSpeaking() &&
+        this.totalPeopleInRoom() >= 2;
+      if (!isQuietCandidate) {
+        this.quietSince.set(null);
+        if (this.activity() || this.poll()) {
+          this.sparkDismissed.set(false);
+        }
+        return;
+      }
+      if (this.quietSince() === null) {
+        this.quietSince.set(Date.now());
+      }
+    });
+
+    // Announce only meaningful room activity/poll/mic transitions to screen readers (never 1s ticks).
+    let prevActivityKey = '';
+    let prevTruthsReady = false;
+    let prevTruthsRevealed = false;
+    let prevPollKey = '';
+    let prevInviteId = '';
+    let prevMicroExpired = false;
+    let prevTenSecWarnedForId = '';
+    let prevWrapUpForId = '';
+
+    effect(() => {
+      const active = this.activity();
+      const activeKey = active ? `${active.id}:${active.type}:${active.prompt ?? ''}` : '';
+      if (activeKey && activeKey !== prevActivityKey) {
+        prevActivityKey = activeKey;
+        prevTenSecWarnedForId = '';
+        prevWrapUpForId = '';
+        this.liveAnnouncement.set(
+          active?.prompt
+            ? `${this.activityLabel(active.type)}: ${active.prompt}`
+            : `${this.activityLabel(active!.type)} started`,
+        );
+      } else if (!activeKey) {
+        prevActivityKey = '';
+      }
+
+      const truthsReady = Boolean(active?.type === 'TWO_TRUTHS' && active.statements?.length);
+      if (truthsReady && !prevTruthsReady) {
+        this.liveAnnouncement.set('Three statements are ready to guess.');
+      }
+      prevTruthsReady = truthsReady;
+
+      const revealed = this.isTruthsRevealed();
+      if (revealed && !prevTruthsRevealed && active) {
+        const odd = (active.oddIndex ?? 0) + 1;
+        this.liveAnnouncement.set(`Answer revealed: statement ${odd} was the odd one.`);
+      }
+      prevTruthsRevealed = revealed;
+
+      const secs = this.activitySeconds();
+      if (active && secs !== null) {
+        if (secs === 10 && prevTenSecWarnedForId !== active.id) {
+          prevTenSecWarnedForId = active.id;
+          this.liveAnnouncement.set('10 seconds left on the current turn.');
+        } else if (secs === 0 && prevWrapUpForId !== active.id) {
+          prevWrapUpForId = active.id;
+          this.liveAnnouncement.set('Time is up — wrap up your thought.');
+        }
+      }
+
+      const activePoll = this.poll();
+      const pollKey = activePoll ? `${activePoll.id}:${activePoll.status}` : '';
+      if (pollKey && pollKey !== prevPollKey) {
+        prevPollKey = pollKey;
+        this.liveAnnouncement.set(
+          activePoll?.status === 'CLOSED'
+            ? `Poll closed: ${activePoll.question}`
+            : `New poll: ${activePoll!.question}`,
+        );
+      } else if (!pollKey) {
+        prevPollKey = '';
+      }
+
+      const invite = this.visibleMicInvite();
+      if (invite && invite.id !== prevInviteId) {
+        prevInviteId = invite.id;
+        this.liveAnnouncement.set(`${this.micInviteSender()} invited you to speak.`);
+      } else if (!invite) {
+        prevInviteId = '';
+      }
+
+      const microExpired = Boolean(this.myMicroMic() && this.microMicSeconds() === 0);
+      if (microExpired && !prevMicroExpired) {
+        this.liveAnnouncement.set('Your 30-second Micro-Mic turn is up.');
+      }
+      prevMicroExpired = microExpired;
+    });
+
     const timer = setInterval(() => this.now.set(Date.now()), 1000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
@@ -207,6 +345,9 @@ export class RoomEngagementPanel {
       canModerate: this.canModerate(),
       isHost: this.isHost(),
       isStageFull: this.isStageFull(),
+      roomTitle: this.roomTitle(),
+      roomTopic: this.roomTopic(),
+      practiseLang: this.practiseLang(),
       snapshot: this.snapshot(),
       listeners: this.listeners(),
       speakers: this.speakers(),
@@ -220,6 +361,27 @@ export class RoomEngagementPanel {
       onPromoteMicroMic: (userId) => this.promoteMicroMic.emit(userId),
       onExtendMicroMic: (userId) => this.extendMicroMic.emit(userId),
     });
+  }
+
+  launchSmartSpark(): void {
+    const spark = this.smartSuggestions().smartSpark;
+    this.sparkDismissed.set(true);
+    if (spark.mode === 'FINISH_SENTENCE') {
+      this.startActivity.emit({
+        type: 'FINISH_SENTENCE',
+        stem: spark.stem ?? spark.preview,
+      });
+      return;
+    }
+    this.startActivity.emit({
+      type: 'HOT_SEAT',
+      prompt: spark.prompt ?? spark.preview,
+      ...(this.isHost() && spark.durationSeconds ? { durationSeconds: spark.durationSeconds } : {}),
+    });
+  }
+
+  dismissQuietSpark(): void {
+    this.sparkDismissed.set(true);
   }
 
   openInviteStudio(listenerId: string): void {

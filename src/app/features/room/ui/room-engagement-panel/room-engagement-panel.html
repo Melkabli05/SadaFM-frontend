@@ -1,4 +1,6 @@
 <section class="engagement-shell" aria-label="Room activities">
+  <span class="sr-only" aria-live="polite" aria-atomic="true">{{ liveAnnouncement() }}</span>
+
   @if (showLauncherBar()) {
     <div class="engagement-bar">
       @if (canModerate()) {
@@ -53,6 +55,38 @@
         </div>
       }
 
+      @if (showQuietSpark()) {
+        @let spark = smartSuggestions().smartSpark;
+        <div class="smart-spark-bar" role="region" aria-label="Suggested warm-up">
+          <div class="smart-spark-copy">
+            <mat-icon aria-hidden="true">auto_awesome</mat-icon>
+            <span dir="auto">
+              <strong>{{ spark.badge }}:</strong> {{ spark.preview }}
+            </span>
+          </div>
+          <div class="smart-spark-actions">
+            <button
+              matButton="tonal"
+              type="button"
+              class="btn-banner-pill"
+              id="launchSmartSparkBtn"
+              (click)="launchSmartSpark()"
+            >
+              Launch
+            </button>
+            <button
+              type="button"
+              class="engage-collapse-btn"
+              id="dismissSmartSparkBtn"
+              aria-label="Dismiss suggestion"
+              (click)="dismissQuietSpark()"
+            >
+              <mat-icon aria-hidden="true">close</mat-icon>
+            </button>
+          </div>
+        </div>
+      }
+
       @if (canJoinMicroMic() && !isCurrentUserOnStage()) {
         <div class="micro-mic-bridge" role="region" aria-label="30-second Micro-Mic pass">
           <div class="micro-mic-bridge-copy">
@@ -78,24 +112,27 @@
   }
 
   @if (hasActiveCards()) {
-    @if (cardsCollapsed()) {
+    @if (effectiveCardsCollapsed()) {
       <button
         type="button"
         class="engagement-collapsed-bar"
-        aria-expanded="false"
+        [attr.aria-expanded]="false"
+        [disabled]="keyboardOpen()"
         (click)="toggleCardsCollapsed()"
       >
         <mat-icon aria-hidden="true">bolt</mat-icon>
         <span class="engagement-collapsed-summary">{{ collapsedSummary() }}</span>
-        <span class="engagement-collapsed-cta">
-          Show
-          <mat-icon aria-hidden="true">expand_more</mat-icon>
-        </span>
+        @if (!keyboardOpen()) {
+          <span class="engagement-collapsed-cta">
+            Show
+            <mat-icon aria-hidden="true">expand_more</mat-icon>
+          </span>
+        }
       </button>
     } @else {
       <div class="engagement-cards-grid" [class.has-two]="activity() && poll()">
         @if (activity(); as active) {
-          <article class="engage-card" aria-live="polite">
+          <article class="engage-card">
             <header class="engage-card-head">
               <div class="engage-card-title-group">
                 <mat-icon class="engage-card-icon" aria-hidden="true">
@@ -117,9 +154,10 @@
                 @if (active.endsAt) {
                   <span
                     class="engage-timer"
+                    role="timer"
                     [class.is-ending]="isActivityEndingSoon()"
                     [class.is-wrap]="isActivityWrapUp()"
-                    [attr.aria-label]="formatTimer(activitySeconds())"
+                    [attr.aria-label]="'Remaining time: ' + formatTimer(activitySeconds())"
                   >
                     <svg class="engage-ring-svg" viewBox="0 0 28 28" aria-hidden="true">
                       <circle class="engage-ring-track" cx="14" cy="14" r="11" />
@@ -132,7 +170,7 @@
                         [style.stroke-dashoffset]="activityRingOffset()"
                       />
                     </svg>
-                    <span>{{ formatTimer(activitySeconds()) }}</span>
+                    <span aria-hidden="true">{{ formatTimer(activitySeconds()) }}</span>
                   </span>
                 } @else if (active.type === 'FINISH_SENTENCE' && active.turn) {
                   <span class="engage-turn-chip">Turn {{ active.turn }}</span>
@@ -264,13 +302,18 @@
                   </button>
                 }
                 @if (active.type === 'FINISH_SENTENCE') {
+                  @let nextSpeaker = nextChainSpeaker();
                   <button
                     matButton="tonal"
                     type="button"
                     class="btn-banner-pill"
                     (click)="nextTurn.emit(active.id)"
                   >
-                    Next speaker
+                    {{
+                      nextSpeaker && nextSpeaker.id !== active.speakerUserId
+                        ? 'Pass to ' + nextSpeaker.name
+                        : 'Next speaker'
+                    }}
                   </button>
                 }
                 <button matButton="text" type="button" (click)="openStudio('warmup')">
@@ -285,7 +328,7 @@
         }
 
         @if (poll(); as activePoll) {
-          <article class="engage-card" aria-live="polite">
+          <article class="engage-card">
             <header class="engage-card-head">
               <div class="engage-card-title-group">
                 <mat-icon class="engage-card-icon" aria-hidden="true">thumbs_up_down</mat-icon>
@@ -381,8 +424,8 @@
     <div
       class="engagement-floating-banner micro-mic-banner"
       [class.is-expired]="microMicSeconds() === 0"
-      role="status"
-      aria-live="polite"
+      role="region"
+      aria-label="30-second Micro-Mic status"
     >
       <div class="floating-banner-body">
         <mat-icon aria-hidden="true">{{ microMicSeconds() === 0 ? 'schedule' : 'timer' }}</mat-icon>
@@ -409,7 +452,7 @@
   }
 
   @if (visibleMicInvite(); as invite) {
-    <div class="engagement-floating-banner mic-invite-banner" role="status" aria-live="polite">
+    <div class="engagement-floating-banner mic-invite-banner" role="region" aria-label="Mic invitation">
       <div class="floating-banner-progress" aria-hidden="true">
         <span [style.width.%]="inviteProgressPercent()"></span>
       </div>

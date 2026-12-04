@@ -9,6 +9,13 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import type { EngagementMode, EngagementSnapshot } from '../../../../shared/models/voice-room.model';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
+import {
+  getSmartEngagementSuggestions,
+  hasDuplicateEntries,
+  type SmartPollPreset,
+  type SmartTruthsTemplate,
+  sortListenersForMicInvite,
+} from '../../utils/room-engagement-suggestions';
 
 export type EngagementStudioTab = 'warmup' | 'poll' | 'mic' | 'submit-truths';
 
@@ -26,6 +33,9 @@ export interface RoomEngagementDialogData {
   readonly canModerate: boolean;
   readonly isHost: boolean;
   readonly isStageFull: boolean;
+  readonly roomTitle?: string;
+  readonly roomTopic?: string;
+  readonly practiseLang?: string;
   readonly snapshot: EngagementSnapshot | null;
   readonly listeners: readonly RoomListener[];
   readonly speakers: readonly RoomSpeaker[];
@@ -47,53 +57,6 @@ export interface RoomEngagementDialogData {
   readonly onPromoteMicroMic: (userId: string) => void;
   readonly onExtendMicroMic: (userId: string) => void;
 }
-
-interface PollPreset {
-  readonly label: string;
-  readonly question: string;
-  readonly optionA: string;
-  readonly optionB: string;
-}
-
-const HOT_SEAT_PRESETS: readonly string[] = [
-  'Unpopular opinion about coffee or tea',
-  "Describe your day in 3 sentences without 'good' or 'nice'",
-  'Your funniest travel or commute mistake',
-  'One small habit you changed this year',
-];
-
-const FINISH_LINE_PRESETS: readonly string[] = [
-  'I was five minutes late to the station when…',
-  'The strangest dish I ever ordered was…',
-  'Halfway through the flight, I realized my bag belonged to…',
-];
-
-const POLL_PRESETS: readonly PollPreset[] = [
-  {
-    label: 'Morning vs. Night',
-    question: 'When is your brain sharpest for language practice?',
-    optionA: 'Morning practice',
-    optionB: 'Late-night practice',
-  },
-  {
-    label: 'Formal vs. Slang',
-    question: 'What do you want more of in this room?',
-    optionA: 'Natural slang',
-    optionB: 'Formal phrasing',
-  },
-  {
-    label: 'Subtitles',
-    question: 'Watching movies in your target language:',
-    optionA: 'Target subtitles on',
-    optionB: 'No subtitles at all',
-  },
-];
-
-const INVITE_NOTE_PRESETS: readonly string[] = [
-  'Great chat note—want to share it aloud?',
-  'Care to try your sentence on mic?',
-  'Quick 30s thought?',
-];
 
 export function openEngagementStudio(
   dialog: MatDialog,
@@ -128,10 +91,14 @@ export class RoomEngagementDialog {
   private readonly dialogRef = inject(MatDialogRef<RoomEngagementDialog, void>);
   readonly data = inject<RoomEngagementDialogData>(MAT_DIALOG_DATA);
 
-  readonly hotSeatPresets = HOT_SEAT_PRESETS;
-  readonly finishLinePresets = FINISH_LINE_PRESETS;
-  readonly pollPresets = POLL_PRESETS;
-  readonly inviteNotePresets = INVITE_NOTE_PRESETS;
+  readonly smart = getSmartEngagementSuggestions({
+    roomTitle: this.data.roomTitle,
+    roomTopic: this.data.roomTopic,
+    practiseLang: this.data.practiseLang,
+    speakerCount: this.data.speakers.length,
+    listenerCount: this.data.listeners.length,
+  });
+
   readonly durationChoices = [1, 2, 3, 5] as const;
 
   readonly activeTab = signal<EngagementStudioTab>(
@@ -142,21 +109,25 @@ export class RoomEngagementDialog {
         : 'warmup',
   );
   readonly mode = signal<EngagementMode>(this.data.canModerate ? 'HOT_SEAT' : 'TWO_TRUTHS');
-  readonly prompt = signal('');
-  readonly stem = signal('');
-  readonly durationMinutes = signal(2);
+  readonly prompt = signal(this.smart.hotSeatPrompts[0] ?? '');
+  readonly stem = signal(this.smart.finishSentenceStems[0] ?? '');
+  readonly durationMinutes = signal<number>(this.smart.recommendedDurationMinutes);
   readonly statementOne = signal('');
   readonly statementTwo = signal('');
   readonly statementThree = signal('');
   readonly oddIndex = signal(2);
 
-  readonly pollQuestion = signal('');
-  readonly pollOptionA = signal('');
-  readonly pollOptionB = signal('');
+  readonly pollQuestion = signal(this.smart.pollPresets[0]?.question ?? '');
+  readonly pollOptionA = signal(this.smart.pollPresets[0]?.optionA ?? '');
+  readonly pollOptionB = signal(this.smart.pollPresets[0]?.optionB ?? '');
 
   readonly microMicEnabled = signal(this.data.snapshot?.microMicEnabled ?? false);
-  readonly inviteNote = signal('');
+  readonly inviteNote = signal(this.smart.inviteNotes[0] ?? '');
   readonly listenerQuery = signal('');
+
+  private hotSeatIndex = 0;
+  private finishLineIndex = 0;
+  private pollPresetIndex = 0;
 
   readonly isSubmittingPendingTruths = computed(
     () => this.activeTab() === 'submit-truths' && Boolean(this.data.pendingSubmitActivityId),
@@ -175,16 +146,25 @@ export class RoomEngagementDialog {
     }
   });
 
-  readonly hasThreeStatements = computed(() =>
-    [this.statementOne(), this.statementTwo(), this.statementThree()].every(
-      (item) => item.trim().length > 0,
-    ),
+  readonly truthsHasDuplicate = computed(() =>
+    hasDuplicateEntries([this.statementOne(), this.statementTwo(), this.statementThree()]),
+  );
+
+  readonly hasThreeDistinctStatements = computed(
+    () =>
+      [this.statementOne(), this.statementTwo(), this.statementThree()].every(
+        (item) => item.trim().length > 0,
+      ) && !this.truthsHasDuplicate(),
+  );
+
+  readonly pollHasDuplicate = computed(() =>
+    hasDuplicateEntries([this.pollOptionA(), this.pollOptionB()]),
   );
 
   readonly canLaunchWarmup = computed(() => {
-    if (this.isSubmittingPendingTruths()) return this.hasThreeStatements();
+    if (this.isSubmittingPendingTruths()) return this.hasThreeDistinctStatements();
     if (!this.data.canModerate || this.mode() === 'TWO_TRUTHS') {
-      return this.hasThreeStatements();
+      return this.hasThreeDistinctStatements();
     }
     if (this.mode() === 'HOT_SEAT') {
       return this.prompt().trim().length > 0;
@@ -196,22 +176,21 @@ export class RoomEngagementDialog {
     () =>
       this.pollQuestion().trim().length > 0 &&
       this.pollOptionA().trim().length > 0 &&
-      this.pollOptionB().trim().length > 0,
+      this.pollOptionB().trim().length > 0 &&
+      !this.pollHasDuplicate(),
   );
 
   readonly microSpeakers = computed(() =>
     this.data.speakers.filter((speaker) => speaker.seatMode === 'MICRO_MIC'),
   );
 
-  readonly orderedListeners = computed(() => {
-    const query = this.listenerQuery().trim().toLowerCase();
-    const targetId = this.data.preselectedListenerId;
-    const filtered = query
-      ? this.data.listeners.filter((listener) => listener.name.toLowerCase().includes(query))
-      : [...this.data.listeners];
-    if (!targetId) return filtered;
-    return [...filtered].sort((a, b) => (a.id === targetId ? -1 : b.id === targetId ? 1 : 0));
-  });
+  readonly orderedListeners = computed(() =>
+    sortListenersForMicInvite(
+      this.data.listeners,
+      this.data.preselectedListenerId,
+      this.listenerQuery(),
+    ),
+  );
 
   selectTab(tab: EngagementStudioTab): void {
     this.activeTab.set(tab);
@@ -225,14 +204,49 @@ export class RoomEngagementDialog {
     this.prompt.set(text);
   }
 
+  shuffleHotSeatPrompt(): void {
+    const list = this.smart.hotSeatPrompts;
+    if (list.length === 0) return;
+    this.hotSeatIndex = (this.hotSeatIndex + 1) % list.length;
+    this.prompt.set(list[this.hotSeatIndex] ?? '');
+  }
+
   applyFinishLinePreset(text: string): void {
     this.stem.set(text);
   }
 
-  applyPollPreset(preset: PollPreset): void {
+  shuffleFinishLineStem(): void {
+    const list = this.smart.finishSentenceStems;
+    if (list.length === 0) return;
+    this.finishLineIndex = (this.finishLineIndex + 1) % list.length;
+    this.stem.set(list[this.finishLineIndex] ?? '');
+  }
+
+  applyTruthsTemplate(template: SmartTruthsTemplate): void {
+    this.statementOne.set(template.statements[0]);
+    this.statementTwo.set(template.statements[1]);
+    this.statementThree.set(template.statements[2]);
+    this.oddIndex.set(template.oddIndex);
+  }
+
+  clearTruths(): void {
+    this.statementOne.set('');
+    this.statementTwo.set('');
+    this.statementThree.set('');
+  }
+
+  applyPollPreset(preset: SmartPollPreset): void {
     this.pollQuestion.set(preset.question);
     this.pollOptionA.set(preset.optionA);
     this.pollOptionB.set(preset.optionB);
+  }
+
+  shufflePollPreset(): void {
+    const list = this.smart.pollPresets;
+    if (list.length === 0) return;
+    this.pollPresetIndex = (this.pollPresetIndex + 1) % list.length;
+    const preset = list[this.pollPresetIndex];
+    if (preset) this.applyPollPreset(preset);
   }
 
   applyInviteNotePreset(note: string): void {
@@ -242,6 +256,25 @@ export class RoomEngagementDialog {
   onMicroMicToggle(enabled: boolean): void {
     this.microMicEnabled.set(enabled);
     this.data.onToggleMicroMic(enabled);
+  }
+
+  isListenerInvited(listener: RoomListener): boolean {
+    return (
+      listener.stageRequest.kind === 'invited' ||
+      listener.stageRequest.kind === 'handRaisedAndInvited'
+    );
+  }
+
+  listenerStatusLabel(listener: RoomListener): string | null {
+    if (listener.id === this.data.preselectedListenerId) return 'Selected';
+    if (
+      listener.stageRequest.kind === 'handRaised' ||
+      listener.stageRequest.kind === 'handRaisedAndInvited'
+    ) {
+      return 'Hand raised';
+    }
+    if (listener.stageRequest.kind === 'invited') return 'Invited';
+    return null;
   }
 
   launchWarmup(): void {
