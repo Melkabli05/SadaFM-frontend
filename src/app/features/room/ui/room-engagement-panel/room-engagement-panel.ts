@@ -120,7 +120,6 @@ export class RoomEngagementPanel {
   readonly pollAutoCloseMs = input(45_000);
   readonly quizChainAdvanceDelayMs = input(4_500);
   readonly storyTurnAutoAdvanceMs = input(20_000);
-  readonly autoArchiveDelayMs = input(9_000);
   readonly autopilotDefault = input(true);
   readonly quizChainProgress = input<{
     readonly currentNumber: number;
@@ -173,7 +172,6 @@ export class RoomEngagementPanel {
   readonly cardsCollapsedChange = output<boolean>();
   readonly mobileFocusChange = output<'activity' | 'poll'>();
   readonly pollDismissed = output<string>();
-  readonly activityArchived = output<string>();
 
   readonly now = signal(Date.now());
   readonly cardsCollapsed = signal(false);
@@ -186,9 +184,6 @@ export class RoomEngagementPanel {
   readonly autopilotActive = computed(() => this.autopilotDefault() && !this.autopilotPaused());
 
   private readonly dismissedPollId = signal<string | null>(null);
-  private readonly autoArchivedActivityId = signal<string | null>(null);
-  readonly archivingActivityId = signal<string | null>(null);
-  readonly archivingPollId = signal<string | null>(null);
   private readonly serverOffset = signal(0);
   private readonly quietSince = signal<number | null>(null);
   private readonly lastSpeechAt = signal<number | null>(null);
@@ -206,11 +201,7 @@ export class RoomEngagementPanel {
   readonly microMicIntents = MICRO_MIC_INTENTS;
   readonly storyTwistStarters = STORY_TWIST_STARTERS;
   readonly rawActivity = computed(() => this.snapshot()?.activity ?? null);
-  readonly activity = computed(() => {
-    const active = this.rawActivity();
-    if (!active) return null;
-    return this.autoArchivedActivityId() === active.id ? null : active;
-  });
+  readonly activity = this.rawActivity;
   readonly poll = computed(() => this.snapshot()?.poll ?? null);
   readonly visiblePoll = computed(() => {
     const activePoll = this.poll();
@@ -218,14 +209,7 @@ export class RoomEngagementPanel {
       ? null
       : activePoll;
   });
-  readonly peekSnapshot = computed(() => {
-    const snap = this.snapshot();
-    if (!snap) return null;
-    if (snap.activity?.id && this.autoArchivedActivityId() === snap.activity.id) {
-      return { ...snap, activity: null };
-    }
-    return snap;
-  });
+  readonly peekSnapshot = this.snapshot;
 
   readonly localReactionCounts = linkedSignal<string, Partial<Record<BackendReaction, number>>>({
     source: () => `${this.activity()?.id ?? ''}:${this.visiblePoll()?.id ?? ''}`,
@@ -425,21 +409,6 @@ export class RoomEngagementPanel {
       (active.type === 'WORD_CHALLENGE' && !this.isWordChallengeRevealed())
     );
   });
-  readonly isFinishedRound = computed(() => {
-    const active = this.activity();
-    if (!active) return false;
-    if (active.type === 'TWO_TRUTHS' && this.isTruthsRevealed()) return true;
-    if (active.type === 'WORD_CHALLENGE' && this.isWordChallengeRevealed()) return true;
-    if (
-      active.type === 'QUIZ_ROUND' &&
-      this.isQuizRevealed() &&
-      (this.quizChainProgress()?.remainingCount ?? 0) === 0
-    ) {
-      return true;
-    }
-    return false;
-  });
-
   readonly resolvedTruthExplanation = computed(() => {
     const active = this.activity();
     if (!active || active.type !== 'TWO_TRUTHS' || !this.isTruthsRevealed()) return null;
@@ -551,19 +520,6 @@ export class RoomEngagementPanel {
       }
     });
 
-    // Reset archive state when a brand new activity ID arrives or clears.
-    effect(() => {
-      const raw = this.rawActivity();
-      const archivedId = untracked(() => this.autoArchivedActivityId());
-      if (archivedId && (!raw || raw.id !== archivedId)) {
-        untracked(() => this.autoArchivedActivityId.set(null));
-      }
-      const fadingId = untracked(() => this.archivingActivityId());
-      if (fadingId && (!raw || raw.id !== fadingId)) {
-        untracked(() => this.archivingActivityId.set(null));
-      }
-    });
-
     // Enforce single-card focus on mobile when a new card opens alongside an existing card.
     let prevVisibleActivityId: string | null | undefined = undefined;
     let prevVisiblePollId: string | null | undefined = undefined;
@@ -615,55 +571,30 @@ export class RoomEngagementPanel {
       });
     });
 
-    // Autopilot 1: Poll auto-close (all voted or timeout) & closed poll ~9s auto-archive.
+    // Autopilot 1: Poll auto-close (all voted or timeout). Closed results stay until dismissed.
     effect((onCleanup) => {
       const activePoll = this.visiblePoll();
-      if (!activePoll) {
-        untracked(() => this.archivingPollId.set(null));
-        return;
-      }
+      if (!activePoll || activePoll.status !== 'OPEN') return;
       if (!this.autopilotActive()) return;
 
       const observedAt = this.observeStateTimestamp(`poll:${activePoll.id}:${activePoll.status}`);
-      if (activePoll.status === 'OPEN') {
-        if (!this.canModerate()) return;
-        const actionKey = `closePoll:${activePoll.id}`;
+      if (!this.canModerate()) return;
+      const actionKey = `closePoll:${activePoll.id}`;
+      if (this.autoActedKeys.has(actionKey)) return;
+
+      const people = this.totalPeopleInRoom();
+      const totalVotes = activePoll.countA + activePoll.countB;
+      const allVoted = people >= 2 && totalVotes >= people;
+      const elapsed = Date.now() - observedAt;
+      const closeDelay = allVoted ? 1_500 : Math.max(1_000, this.pollAutoCloseMs() - elapsed);
+      const stagger = this.isHost() ? 0 : 1_500;
+
+      const closeTimer = setTimeout(() => {
         if (this.autoActedKeys.has(actionKey)) return;
-
-        const people = this.totalPeopleInRoom();
-        const totalVotes = activePoll.countA + activePoll.countB;
-        const allVoted = people >= 2 && totalVotes >= people;
-        const elapsed = Date.now() - observedAt;
-        const closeDelay = allVoted ? 1_500 : Math.max(1_000, this.pollAutoCloseMs() - elapsed);
-        const stagger = this.isHost() ? 0 : 1_500;
-
-        const closeTimer = setTimeout(() => {
-          if (this.autoActedKeys.has(actionKey)) return;
-          this.autoActedKeys.add(actionKey);
-          this.closePoll.emit(activePoll.id);
-        }, closeDelay + stagger);
-        onCleanup(() => clearTimeout(closeTimer));
-        return;
-      }
-
-      if (activePoll.status === 'CLOSED') {
-        const elapsed = Date.now() - observedAt;
-        const archiveDelay = Math.max(400, this.autoArchiveDelayMs() - elapsed);
-        const fadeTimer = setTimeout(
-          () => this.archivingPollId.set(activePoll.id),
-          Math.max(0, archiveDelay - 350),
-        );
-        const archiveTimer = setTimeout(() => {
-          this.archivingPollId.set(null);
-          this.dismissedPollId.set(activePoll.id);
-          this.pollDismissed.emit(activePoll.id);
-          this.liveAnnouncement.set('Poll results moved to recap.');
-        }, archiveDelay);
-        onCleanup(() => {
-          clearTimeout(fadeTimer);
-          clearTimeout(archiveTimer);
-        });
-      }
+        this.autoActedKeys.add(actionKey);
+        this.closePoll.emit(activePoll.id);
+      }, closeDelay + stagger);
+      onCleanup(() => clearTimeout(closeTimer));
     });
 
     // Autopilot 2: Hot Seat & Story Chain automatic turn rotation.
@@ -717,7 +648,7 @@ export class RoomEngagementPanel {
       }
     });
 
-    // Autopilot 3: Quiz/Two-Truths auto-reveal, Quiz chain auto-advance, and finished-round ~9s archive.
+    // Autopilot 3: Quiz/Two-Truths auto-reveal and quiz-chain auto-advance.
     effect((onCleanup) => {
       const active = this.activity();
       if (!active || !this.autopilotActive()) return;
@@ -773,30 +704,6 @@ export class RoomEngagementPanel {
         }, delay);
         onCleanup(() => clearTimeout(advanceTimer));
         return;
-      }
-
-      if (this.isFinishedRound()) {
-        const observedAt = this.observeStateTimestamp(`finished:${active.id}`);
-        const archiveDelay = Math.max(400, this.autoArchiveDelayMs() - (Date.now() - observedAt));
-        const fadeTimer = setTimeout(
-          () => this.archivingActivityId.set(active.id),
-          Math.max(0, archiveDelay - 350),
-        );
-        const archiveTimer = setTimeout(() => {
-          this.archivingActivityId.set(null);
-          this.autoArchivedActivityId.set(active.id);
-          this.activityArchived.emit(active.id);
-          this.liveAnnouncement.set(`${this.activityLabel(active.type)} moved to recap.`);
-          const clearKey = `clear:${active.id}`;
-          if (this.canModerate() && !this.autoActedKeys.has(clearKey)) {
-            this.autoActedKeys.add(clearKey);
-            this.clearActivity.emit();
-          }
-        }, archiveDelay);
-        onCleanup(() => {
-          clearTimeout(fadeTimer);
-          clearTimeout(archiveTimer);
-        });
       }
     });
 

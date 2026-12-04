@@ -1317,7 +1317,7 @@ describe('RoomEngagementPanel', () => {
     }
   });
 
-  it('runs autopilot for Hot Seat rotation, Story idle pass, Quiz reveal/advance, Poll close, and 9s archive', () => {
+  it('keeps completed activity and closed poll visible until dismissed', () => {
     vi.useFakeTimers();
     try {
       const startMs = Date.now();
@@ -1387,9 +1387,8 @@ describe('RoomEngagementPanel', () => {
       vi.advanceTimersByTime(6_100);
       expect(nextTurns).toEqual(['story-auto-1']);
 
-      // 3. Quiz all-voted auto-reveal -> chain advance -> final 9s archive + Poll auto-close & archive
+      // 3. Quiz all-voted auto-reveal -> chain advance -> Poll auto-close
       fixture.componentRef.setInput('quizChainAdvanceDelayMs', 4_000);
-      fixture.componentRef.setInput('autoArchiveDelayMs', 8_000);
       fixture.componentRef.setInput('quizChainProgress', {
         currentNumber: 1,
         totalCount: 2,
@@ -1511,9 +1510,15 @@ describe('RoomEngagementPanel', () => {
 
       vi.advanceTimersByTime(8_100);
       fixture.detectChanges();
+      expect(dismissedPolls).toEqual([]);
+      expect(cleared).toEqual([]);
+      expect(fixture.nativeElement.querySelector('#activityEngagementCard')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('#pollEngagementCard')).not.toBeNull();
+
+      (fixture.nativeElement.querySelector('#dismissClosedPollBtn') as HTMLButtonElement).click();
+      fixture.detectChanges();
       expect(dismissedPolls).toEqual(['poll-auto-1']);
-      expect(cleared.length).toBe(1);
-      expect(fixture.nativeElement.querySelector('#activityEngagementCard')).toBeNull();
+      expect(fixture.nativeElement.querySelector('#activityEngagementCard')).not.toBeNull();
       expect(fixture.nativeElement.querySelector('#pollEngagementCard')).toBeNull();
 
       // 4. Pausing auto-pacing stops automatic reveal/rotation until resumed

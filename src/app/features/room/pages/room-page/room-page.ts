@@ -81,7 +81,6 @@ export class RoomPage {
   readonly engagementCardsCollapsed = signal(false);
   readonly mobilePeekFocus = signal<'activity' | 'poll'>('activity');
   readonly dismissedPeekPollId = signal<string | null>(null);
-  readonly archivedPeekActivityId = signal<string | null>(null);
   readonly activeTurnSpeakerId = signal<string | null>(null);
   readonly nextTurnSpeakerId = signal<string | null>(null);
   readonly selfMicroMicIntent = signal<MicroMicIntent | null>(null);
@@ -90,14 +89,7 @@ export class RoomPage {
     this.breakpoints.observe('(max-width: 47.99rem)').pipe(map((state) => state.matches)),
     { initialValue: false },
   );
-  readonly peekEngagementSnapshot = computed(() => {
-    const snap = this.facade.engagement();
-    if (!snap) return null;
-    if (snap.activity?.id && this.archivedPeekActivityId() === snap.activity.id) {
-      return { ...snap, activity: null };
-    }
-    return snap;
-  });
+  readonly peekEngagementSnapshot = this.facade.engagement;
   readonly peekVisiblePoll = computed(() => {
     const activePoll = this.facade.engagement()?.poll ?? null;
     return activePoll?.status === 'CLOSED' && this.dismissedPeekPollId() === activePoll.id
@@ -126,14 +118,6 @@ export class RoomPage {
       const currentRoom = this.isCurrentRoom();
       const invite = currentRoom ? this.facade.activeSelfInvite() : null;
       untracked(() => this.stageInviteDialogs.sync(invite, () => this.id()));
-    });
-
-    effect(() => {
-      const act = this.facade.engagement()?.activity ?? null;
-      const archivedId = untracked(() => this.archivedPeekActivityId());
-      if (archivedId && (!act || act.id !== archivedId)) {
-        untracked(() => this.archivedPeekActivityId.set(null));
-      }
     });
 
     let wasOnMicroMic = false;

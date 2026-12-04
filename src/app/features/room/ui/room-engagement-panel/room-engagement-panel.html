@@ -221,7 +221,6 @@
             class="engage-card"
             id="activityEngagementCard"
             [attr.data-mode]="active.type"
-            [class.is-archiving]="archivingActivityId() === active.id"
             [class.is-mobile-hidden]="
               hasTwoActiveCards() && effectiveMobileCardFocus() !== 'activity'
             "
@@ -584,13 +583,9 @@
                   </p>
                 }
                 @if (isQuizRevealed() && autopilotActive()) {
-                  <p class="engage-auto-caption" role="status">
-                    {{
-                      (quizChainProgress()?.remainingCount ?? 0) > 0
-                        ? 'Next question coming up…'
-                        : 'Saving to recap shortly'
-                    }}
-                  </p>
+                  @if ((quizChainProgress()?.remainingCount ?? 0) > 0) {
+                    <p class="engage-auto-caption" role="status">Next question coming up…</p>
+                  }
                 }
               }
             }
@@ -605,9 +600,6 @@
                     <mat-icon aria-hidden="true">celebration</mat-icon>
                     <span>Answer: {{ active.answerText }}</span>
                   </p>
-                  @if (autopilotActive()) {
-                    <p class="engage-auto-caption" role="status">Saving to recap shortly</p>
-                  }
                 }
               </div>
             }
@@ -693,9 +685,6 @@
                       <mat-icon aria-hidden="true">lightbulb</mat-icon>
                       <span>{{ why }}</span>
                     </p>
-                  }
-                  @if (autopilotActive()) {
-                    <p class="engage-auto-caption" role="status">Saving to recap shortly</p>
                   }
                 }
               } @else {
@@ -840,7 +829,6 @@
             class="engage-card"
             id="pollEngagementCard"
             data-mode="POLL"
-            [class.is-archiving]="archivingPollId() === activePoll.id"
             [class.is-mobile-hidden]="hasTwoActiveCards() && effectiveMobileCardFocus() !== 'poll'"
           >
             <header class="engage-card-head">
@@ -977,10 +965,6 @@
                 >
               </button>
             </div>
-
-            @if (activePoll.status === 'CLOSED' && autopilotActive()) {
-              <p class="engage-auto-caption" role="status">Saving to recap shortly</p>
-            }
 
             @if (canModerate() && activePoll.status !== 'OPEN') {
               <footer class="engage-card-actions">
