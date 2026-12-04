@@ -13,6 +13,8 @@ import {
   formatWordGuessMessage,
   formatWordHintMessage,
   formatWordSolveAnnouncement,
+  getRoomSystemMessageKind,
+  isRoomSystemMessageText,
   pickNextWordHintIndex,
   scoreForWordSolve,
   sortWordLeaderboard,
@@ -108,8 +110,16 @@ test('extractLatestWordHint and evaluateRoomWordGuesses ignore pre-round message
     points: 90,
     elapsedSec: 4.5,
   });
+  assert.equal(announcement, 'Maya solved the word! (#1 · +90 pts · 4.5s)');
+  assert.equal(/\p{Extended_Pictographic}/u.test(announcement), false);
+
   const parsed = extractWordSolveAnnouncements(
-    [makeMsg('ann-1', 'Host', announcement, { authorId: 'host-1', createdAtMs: 105_000 })],
+    [
+      makeMsg('ann-1', 'System', announcement, { createdAtMs: 105_000 }),
+      makeMsg('ann-legacy', 'Host', '🎯 Sam solved the word! (#2 · +75 pts · 7.0s)', {
+        createdAtMs: 108_000,
+      }),
+    ],
     {
       minTimestampMs: startedAt,
       resolveParticipant: (name) => (name === 'Maya' ? { userId: 'u-1', isYou: false } : null),
@@ -117,6 +127,23 @@ test('extractLatestWordHint and evaluateRoomWordGuesses ignore pre-round message
   );
   assert.equal(parsed[0]?.name, 'Maya');
   assert.equal(parsed[0]?.points, 90);
+  assert.equal(parsed[1]?.name, 'Sam');
+  assert.equal(parsed[1]?.points, 75);
+});
+
+test('system message detection flags hints, solve announcements, and truth notes, but not player guesses or story lines', () => {
+  assert.equal(getRoomSystemMessageKind('Word hint: i _ _ _ _ _ _ _ _ _ (10 letters)'), 'hint');
+  assert.equal(
+    getRoomSystemMessageKind('Jilali solved the word! (#1 · +90 pts · 14.3s)'),
+    'result',
+  );
+  assert.equal(
+    getRoomSystemMessageKind('Why #2 was odd: I actually dislike sushi.'),
+    'explanation',
+  );
+  assert.equal(isRoomSystemMessageText('Guess: imagination'), false);
+  assert.equal(isRoomSystemMessageText('Story: Then the train stopped.'), false);
+  assert.equal(isRoomSystemMessageText('Hello everyone!'), false);
 });
 
 test('applyRoundSolversToLeaderboard tracks cumulative points and active streaks across rounds', () => {

@@ -1718,7 +1718,10 @@ describe('RoomEngagementPanel', () => {
     ]);
     hostFixture.detectChanges();
     expect(hostFixture.nativeElement.querySelector('.engage-word-pulse')?.textContent).toContain(
-      'Noor is close!',
+      'Noor is close',
+    );
+    expect(hostFixture.nativeElement.querySelector('.engage-word-pulse')?.textContent).not.toContain(
+      '🔥',
     );
 
     hostFixture.componentRef.setInput('messages', [
@@ -1754,12 +1757,16 @@ describe('RoomEngagementPanel', () => {
       points: 90,
       elapsedSec: 4,
     });
-    expect(hostFixture.nativeElement.querySelector('.engage-word-podium')?.textContent).toContain(
-      'Maya',
-    );
+    const podiumText = hostFixture.nativeElement.querySelector('.engage-word-podium')?.textContent ?? '';
+    expect(podiumText).toContain('Maya');
+    expect(podiumText).toContain('#1');
+    expect(podiumText).not.toMatch(/🥇|🥈|🥉|🔥|🏆/);
     expect(
       hostFixture.nativeElement.querySelector('#toggleWordLeaderboardBtn')?.textContent,
     ).toContain('Maya (90 pts');
+    expect(
+      hostFixture.nativeElement.querySelector('#toggleWordLeaderboardBtn')?.textContent,
+    ).not.toContain('🏆');
 
     // 5. Reveal answer shows green tiles, Practice aloud CTA, and Next word button
     hostFixture.componentRef.setInput('snapshot', {
@@ -1789,10 +1796,14 @@ describe('RoomEngagementPanel', () => {
     (hostFixture.nativeElement.querySelector('#nextChainWordBtn') as HTMLButtonElement).click();
     expect(advancedWordChains).toEqual([true]);
 
-    // 6. Listener perspective: submits guess inside card input and renders chat hint tiles without answer
+    // 6. Listener perspective: submits guess inside card input, renders chat hint tiles without answer, and emits solve badge event
     const listenerFixture = TestBed.createComponent(RoomEngagementPanel);
     const submittedGuesses: string[] = [];
+    const currentUserSolves: { readonly activityId: string; readonly rank: number }[] = [];
     listenerFixture.componentInstance.submitWordGuess.subscribe((g) => submittedGuesses.push(g));
+    listenerFixture.componentInstance.currentUserSolvedWord.subscribe((s) =>
+      currentUserSolves.push(s),
+    );
     listenerFixture.componentRef.setInput('canModerate', false);
     listenerFixture.componentRef.setInput('currentUserId', 'l-1');
     listenerFixture.componentRef.setInput('speakers', speakers);
@@ -1800,10 +1811,11 @@ describe('RoomEngagementPanel', () => {
     listenerFixture.componentRef.setInput('messages', [
       {
         id: 'h-1',
-        authorId: 'host-1',
-        author: 'Tariq',
-        avatarText: 'T',
-        avatarClass: 'c1',
+        author: 'System',
+        avatarText: 'SYS',
+        avatarClass: 'msg-system-avatar',
+        isSystem: true,
+        systemKind: 'hint',
         timeLabel: 'now',
         createdAtMs: now + 1_000,
         text: 'Word hint: e _ p _ _ _ _ o (8 letters)',
@@ -1835,5 +1847,41 @@ describe('RoomEngagementPanel', () => {
       listenerFixture.nativeElement.querySelector('#submitWordGuessBtn') as HTMLButtonElement
     ).click();
     expect(submittedGuesses).toEqual(['espresso']);
+
+    listenerFixture.componentRef.setInput('messages', [
+      {
+        id: 'h-1',
+        author: 'System',
+        avatarText: 'SYS',
+        avatarClass: 'msg-system-avatar',
+        isSystem: true,
+        systemKind: 'hint',
+        timeLabel: 'now',
+        createdAtMs: now + 1_000,
+        text: 'Word hint: e _ p _ _ _ _ o (8 letters)',
+        reactions: [],
+      },
+      {
+        id: 'r-1',
+        author: 'System',
+        avatarText: 'SYS',
+        avatarClass: 'msg-system-avatar',
+        isSystem: true,
+        systemKind: 'result',
+        timeLabel: 'now',
+        createdAtMs: now + 3_000,
+        text: 'Maya solved the word! (#1 · +90 pts · 3.0s)',
+        reactions: [],
+      },
+    ]);
+    listenerFixture.detectChanges();
+
+    expect(currentUserSolves).toEqual([
+      expect.objectContaining({ activityId: 'wc-listener-1', rank: 1 }),
+    ]);
+    const feedbackText =
+      listenerFixture.nativeElement.querySelector('.engage-word-feedback')?.textContent ?? '';
+    expect(feedbackText).toContain('Solved');
+    expect(/\p{Extended_Pictographic}/u.test(feedbackText)).toBe(false);
   });
 });

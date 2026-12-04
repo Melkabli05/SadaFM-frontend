@@ -2,7 +2,10 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { vi } from 'vitest';
+import { provideNoopAuthForTests } from '../../../core/auth/auth.providers';
+import { IdentityStore } from '../../../core/auth/identity';
 import type { HostProfileDialogData } from '../../models/profile-preview.model';
+import { EngagementAchievementsService } from '../../services/engagement-achievements.service';
 import { HostProfileDialog } from './host-profile-dialog';
 
 describe('HostProfileDialog', () => {
@@ -25,17 +28,38 @@ describe('HostProfileDialog', () => {
   };
 
   beforeEach(async () => {
+    window.localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [HostProfileDialog],
       providers: [
         provideZonelessChangeDetection(),
+        provideNoopAuthForTests(),
         { provide: MAT_DIALOG_DATA, useValue: data },
         { provide: MatDialogRef, useValue: { close: vi.fn() } },
       ],
     }).compileComponents();
   });
 
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
   it('should render host profile preview details', () => {
+    TestBed.inject(IdentityStore).setProfile({
+      id: 'u1',
+      displayName: 'Jilali',
+      username: 'jilali_dev',
+      avatarUrl: null,
+      nativeLanguage: 'ar',
+      nativeLanguages: ['ar'],
+      learningLanguages: [],
+      countryCode: 'MA',
+      bio: null,
+      createdAt: '2024-05-01T00:00:00Z',
+    });
+    const achievements = TestBed.inject(EngagementAchievementsService);
+    achievements.recordWordSolve({ activityId: 'wc-hpd-1', rank: 2, points: 75, elapsedSec: 5 });
+
     const fixture = TestBed.createComponent(HostProfileDialog);
     fixture.detectChanges();
 
@@ -44,6 +68,9 @@ describe('HostProfileDialog', () => {
     );
     expect(fixture.nativeElement.querySelector('#hostProfileStatus')?.textContent).toContain(
       'Host · On mic · You',
+    );
+    expect(fixture.nativeElement.querySelector('#hostProfileBadgeStat')?.textContent).toContain(
+      '1Badge',
     );
   });
 
@@ -59,6 +86,7 @@ describe('HostProfileDialog', () => {
       imports: [HostProfileDialog],
       providers: [
         provideZonelessChangeDetection(),
+        provideNoopAuthForTests(),
         {
           provide: MAT_DIALOG_DATA,
           useValue: {
@@ -75,6 +103,7 @@ describe('HostProfileDialog', () => {
 
     const fixture = TestBed.createComponent(HostProfileDialog);
     fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#hostProfileBadgeStat')).toBeNull();
 
     const followBtn = fixture.nativeElement.querySelector(
       '#hostProfileFollowBtn',

@@ -4032,6 +4032,7 @@ button.room-host-avatar,
   border-radius: 999px;
   font-size: 0.75rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   background: var(--mat-sys-surface-container-high);
   color: var(--mat-sys-on-surface);
   border: 1px solid var(--mat-sys-outline-variant);
@@ -4045,6 +4046,12 @@ button.room-host-avatar,
 .engage-solver-chip.is-you {
   border-color: color-mix(in srgb, var(--positive) 60%, var(--mat-sys-outline-variant));
   background: color-mix(in srgb, var(--positive) 14%, var(--mat-sys-surface));
+}
+
+.engage-solver-rank {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--mat-sys-primary);
 }
 
 .engage-solver-score {
@@ -4096,7 +4103,18 @@ button.room-host-avatar,
   cursor: default;
 }
 
+.engage-inline-icon {
+  width: 15px !important;
+  height: 15px !important;
+  font-size: 15px !important;
+  line-height: 15px !important;
+  flex: 0 0 auto;
+}
+
 .engage-word-feedback {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   margin: 2px 0 0;
   font-size: 0.8125rem;
   font-weight: 600;
@@ -4124,6 +4142,7 @@ button.room-host-avatar,
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   width: 100%;
   min-height: 36px;
   padding: 2px 4px;
@@ -4135,6 +4154,14 @@ button.room-host-avatar,
   font-weight: 600;
   cursor: pointer;
   text-align: start;
+}
+
+.engage-word-lb-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .engage-word-lb-list {
@@ -4162,6 +4189,7 @@ button.room-host-avatar,
 
 .engage-word-lb-rank {
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--mat-sys-on-surface-variant);
   min-width: 22px;
 }
@@ -4179,6 +4207,13 @@ button.room-host-avatar,
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.engage-word-streak {
+  color: var(--mat-sys-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -5613,6 +5648,11 @@ button.room-host-avatar,
 
 .msg-role-label.is-mod {
   color: var(--mat-sys-primary);
+}
+
+.msg-role-label.is-system {
+  color: var(--mat-sys-on-surface-variant);
+  font-weight: 560;
 }
 
 .msg-hand-flag {

@@ -92,6 +92,13 @@
       <b>{{ data.stats.followingCount }}</b>
       <span class="hp-stat-label">Following</span>
     </span>
+    @let badgeCount = earnedBadgesCount();
+    @if (badgeCount !== null) {
+      <span class="hp-stat" id="hostProfileBadgeStat">
+        <b>{{ badgeCount }}</b>
+        <span class="hp-stat-label">{{ badgeCount === 1 ? 'Badge' : 'Badges' }}</span>
+      </span>
+    }
   </div>
 
   <div class="hp-langs">

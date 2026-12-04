@@ -70,6 +70,7 @@ describe('ProfilePage (routed profile, per-section editing & redirects)', () => 
     harness.detectChanges();
     expect(harness.routeNativeElement?.querySelector('nav[mat-tab-nav-bar]')).toBeNull();
     expect(harness.routeNativeElement?.querySelector('app-profile-header')).toBeTruthy();
+    expect(harness.routeNativeElement?.querySelector('app-profile-achievements')).toBeTruthy();
     expect(harness.routeNativeElement?.textContent).toContain('1 follower');
     expect(harness.routeNativeElement?.textContent).not.toContain('1 Followers');
     expect(harness.routeNativeElement?.querySelector('#addBioPromptBtn')).toBeTruthy();

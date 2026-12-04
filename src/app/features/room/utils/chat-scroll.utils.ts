@@ -77,17 +77,21 @@ export function formatLatestMessagesLabel(unreadCount: number): string {
 }
 
 /**
- * GIF messages cannot be pinned to the stage banner.
+ * GIF and system messages cannot be pinned to the stage banner.
  */
-export function canPinMessageToStage(message: Pick<DiscussionMessage, 'gifUrl'>): boolean {
-  return !message.gifUrl;
+export function canPinMessageToStage(
+  message: Pick<DiscussionMessage, 'gifUrl' | 'isSystem'>,
+): boolean {
+  return !message.gifUrl && !message.isSystem;
 }
 
 /**
- * GIF messages cannot be language-corrected.
+ * GIF and system messages cannot be language-corrected.
  */
-export function canCorrectMessage(message: Pick<DiscussionMessage, 'gifUrl'>): boolean {
-  return !message.gifUrl;
+export function canCorrectMessage(
+  message: Pick<DiscussionMessage, 'gifUrl' | 'isSystem'>,
+): boolean {
+  return !message.gifUrl && !message.isSystem;
 }
 
 /**

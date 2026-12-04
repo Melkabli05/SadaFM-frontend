@@ -59,6 +59,27 @@
   border-end-start-radius: 0;
 }
 
+.msg-system {
+  background: color-mix(in srgb, var(--mat-sys-surface-container) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 78%, transparent);
+}
+
+.msg-system-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-primary);
+  border: 1px solid var(--mat-sys-outline-variant);
+}
+
+.msg-system-icon {
+  width: 16px !important;
+  height: 16px !important;
+  font-size: 16px !important;
+  line-height: 16px !important;
+}
+
 .msg-directed-badge {
   display: inline-flex;
   align-items: center;

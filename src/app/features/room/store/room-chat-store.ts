@@ -34,6 +34,7 @@ import {
 import { applyReactionDelta, normalizeReactionTally } from '../utils/comment-reaction.utils';
 import { resolveRootParentId } from '../utils/comment-thread.utils';
 import { computeCorrectionDiff } from '../utils/correction-diff.utils';
+import { getRoomSystemMessageKind, isRoomSystemMessageText } from '../utils/word-clue-game.utils';
 import { RoomStageStore } from './room-stage-store';
 
 const REACTION_NOTIFICATION_BATCH_MS = 2500;
@@ -191,6 +192,33 @@ export class RoomChatStore {
           : null;
 
       const parsedCreatedAtMs = Date.parse(comment.createdAt);
+      const systemKind =
+        comment.type !== 'GIF' && !isCorrection ? getRoomSystemMessageKind(resolved.text) : null;
+
+      if (systemKind) {
+        return {
+          id: comment.id,
+          author: 'System',
+          avatarUrl: null,
+          avatarText: 'SYS',
+          avatarClass: 'msg-system-avatar',
+          isHost: false,
+          isYou: false,
+          isSystem: true,
+          systemKind,
+          isThreadReply: false,
+          replyToId: null,
+          threadRootId: null,
+          replyToAuthorId: null,
+          replyToAuthorName: null,
+          isDirectedToYou: false,
+          directedToYouReason: null,
+          timeLabel: formatTimeLabel(comment.createdAt),
+          ...(Number.isFinite(parsedCreatedAtMs) ? { createdAtMs: parsedCreatedAtMs } : {}),
+          text,
+          reactions: EMPTY_REACTIONS,
+        };
+      }
 
       return {
         id: comment.id,
@@ -801,6 +829,7 @@ export class RoomChatStore {
   }
 
   private maybeNotifyPostedComment(comment: RoomCommentDto): void {
+    if (comment.type !== 'GIF' && isRoomSystemMessageText(comment.content)) return;
     const myId = this.stageStore.currentUserId();
     if (!myId || comment.authorId === myId) return;
     if (this.emittedCommentNotificationIds.has(comment.id)) return;
@@ -848,6 +877,7 @@ export class RoomChatStore {
     const byId = new Map<string, RoomCommentDto>(raw.map((c) => [c.id, c]));
     const targetComment = byId.get(commentId);
     if (!targetComment || targetComment.authorId !== myId) return;
+    if (targetComment.type !== 'GIF' && isRoomSystemMessageText(targetComment.content)) return;
 
     const actorName = this.stageStore.resolveDisplayName(actorUserId, 'Someone');
     this.reactionBatchActors.set(actorUserId, actorName);

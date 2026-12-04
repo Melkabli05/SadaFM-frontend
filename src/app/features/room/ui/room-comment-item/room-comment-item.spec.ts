@@ -216,4 +216,61 @@ describe('RoomCommentItem', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.canInviteAuthorToMic()).toBe(false);
   });
+
+  it('renders system word hints, solve results, and truth explanations as System without Host/You tags or reply/reaction controls', () => {
+    const fixture = TestBed.createComponent(RoomCommentItem);
+    const openProfileSpy = vi.fn();
+    fixture.componentInstance.openProfile.subscribe(openProfileSpy);
+
+    const systemHint: DiscussionMessage = {
+      id: 'sys-hint-1',
+      author: 'System',
+      avatarText: 'SYS',
+      avatarClass: 'msg-system-avatar',
+      timeLabel: 'Just now',
+      text: 'Word hint: _ r o _ (4 letters)',
+      isHost: false,
+      isYou: false,
+      isSystem: true,
+      systemKind: 'hint',
+      reactions: [],
+    };
+
+    fixture.componentRef.setInput('message', systemHint);
+    fixture.componentRef.setInput('segments', plainSegments(systemHint.text));
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('canSend', true);
+    fixture.detectChanges();
+
+    const article = fixture.nativeElement.querySelector('article.msg') as HTMLElement;
+    expect(article.classList.contains('msg-system')).toBe(true);
+    expect(article.querySelector('.msg-author')?.textContent).toBe('System');
+    expect(article.querySelector('.msg-role-label.is-system')?.textContent).toBe('Word hint');
+    expect(article.textContent).not.toContain('Host');
+    expect(article.textContent).not.toContain('You');
+    expect(article.querySelector('.msg-author-btn')).toBeNull();
+    expect(article.querySelector('.msg-avatar-btn')).toBeNull();
+    expect(article.querySelector('.msg-actions')).toBeNull();
+    expect(article.querySelector('.msg-reply-action')).toBeNull();
+
+    expect(fixture.componentInstance.canPin()).toBe(false);
+    expect(fixture.componentInstance.canCorrect()).toBe(false);
+    expect(fixture.componentInstance.canReply()).toBe(false);
+    expect(fixture.componentInstance.canSaveToNotes()).toBe(false);
+    expect(fixture.componentInstance.canInviteAuthorToMic()).toBe(false);
+    expect(fixture.componentInstance.canMuteAuthor()).toBe(false);
+    expect(fixture.componentInstance.canCopy()).toBe(true);
+    expect(openProfileSpy).not.toHaveBeenCalled();
+
+    fixture.componentRef.setInput('message', {
+      ...systemHint,
+      id: 'sys-res-1',
+      systemKind: 'result',
+      text: 'Amir solved the word! (#1 · +100 pts · 4.2s)',
+    });
+    fixture.detectChanges();
+    expect(article.querySelector('.msg-role-label.is-system')?.textContent).toBe('Round result');
+    expect(article.querySelector('.msg-actions')).toBeNull();
+  });
 });

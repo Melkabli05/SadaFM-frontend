@@ -6,6 +6,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatIconModule } from '@angular/material/icon';
 import { languageFlagFor, languageNameFor } from '../../../core/utils/language-codes';
 import type { HostProfileDialogData } from '../../models/profile-preview.model';
+import { EngagementAchievementsService } from '../../services/engagement-achievements.service';
 import { AvatarArt } from '../avatar-art/avatar-art';
 
 export function openHostProfileDialog(
@@ -40,11 +41,15 @@ export function openHostProfileDialog(
 })
 export class HostProfileDialog {
   readonly data = inject<HostProfileDialogData>(MAT_DIALOG_DATA);
+  private readonly achievements = inject(EngagementAchievementsService, { optional: true });
 
   readonly following = signal(this.data.stats.followedByMe);
   readonly followerCount = signal(this.data.stats.followerCount);
   readonly followBusy = signal(false);
   readonly alertsBusy = signal(false);
+  readonly earnedBadgesCount = computed<number | null>(() =>
+    this.data.isYou ? (this.achievements?.unlockedCount() ?? 0) : null,
+  );
   readonly liveAlertsMuted = resource({
     params: () =>
       !this.data.isYou && this.following() ? this.data.loadLiveAlertsMuted : undefined,

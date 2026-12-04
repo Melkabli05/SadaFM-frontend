@@ -666,10 +666,11 @@
                     }
                     @if (wordGuessEval()?.hasCloseGuess) {
                       <span class="engage-word-pulse" role="status">
-                        🔥 {{ wordGuessEval()?.lastCloseAuthor || 'Someone' }} is close!
+                        <mat-icon class="engage-inline-icon" aria-hidden="true">near_me</mat-icon>
+                        <span>{{ wordGuessEval()?.lastCloseAuthor || 'Someone' }} is close</span>
                       </span>
                     } @else if (wordTileGroups().length === 0) {
-                      <span class="engage-word-stat">Guess below or in chat!</span>
+                      <span class="engage-word-stat">Guess below or in chat.</span>
                     }
                   </div>
                 }
@@ -683,17 +684,7 @@
                         [class.is-first]="solver.rank === 1"
                         [class.is-you]="solver.isYou"
                       >
-                        <span class="engage-solver-rank">
-                          {{
-                            solver.rank === 1
-                              ? '🥇'
-                              : solver.rank === 2
-                                ? '🥈'
-                                : solver.rank === 3
-                                  ? '🥉'
-                                  : '#' + solver.rank
-                          }}
-                        </span>
+                        <span class="engage-solver-rank">#{{ solver.rank }}</span>
                         <span class="engage-solver-name">{{
                           solver.isYou ? 'You' : solver.name
                         }}</span>
@@ -744,18 +735,20 @@
                     [class.is-miss]="fb.outcome === 'miss'"
                   >
                     @if (fb.outcome === 'exact') {
-                      <span>🏆 You cracked it!</span>
+                      <mat-icon class="engage-inline-icon" aria-hidden="true">check_circle</mat-icon>
+                      <span>Solved</span>
                     } @else if (fb.outcome === 'close') {
-                      <span>🔥 Almost! Check the spelling.</span>
+                      <mat-icon class="engage-inline-icon" aria-hidden="true">bolt</mat-icon>
+                      <span>Close — check spelling</span>
                     } @else if (!isWordChallengeRevealed()) {
-                      <span>Not “{{ fb.guessText }}” — try again!</span>
+                      <span>Not “{{ fb.guessText }}” — try again</span>
                     }
                   </p>
                 }
 
                 @if (isWordChallengeRevealed() && active.answerText) {
                   <p class="truth-feedback engage-word-answer" dir="auto">
-                    <mat-icon aria-hidden="true">celebration</mat-icon>
+                    <mat-icon aria-hidden="true">check_circle</mat-icon>
                     <span>Answer: {{ active.answerText }}</span>
                   </p>
                   @if (autopilotActive() && (wordChainProgress()?.remainingCount ?? 0) > 0) {
@@ -773,12 +766,11 @@
                       [attr.aria-expanded]="showWordLeaderboard()"
                       (click)="toggleWordLeaderboard()"
                     >
-                      <span>
-                        🏆 Standings ·
-                        {{ leader.isYou ? 'You' : leader.name }} ({{ leader.points }} pts
-                        @if (leader.streak > 1) {
-                          · 🔥{{ leader.streak }}
-                        })
+                      <span class="engage-word-lb-summary">
+                        <mat-icon class="engage-inline-icon" aria-hidden="true">leaderboard</mat-icon>
+                        <span>
+                          Standings · {{ leader.isYou ? 'You' : leader.name }} ({{ leader.points }} pts@if (leader.streak > 1) { · {{ leader.streak }} streak})
+                        </span>
                       </span>
                       <mat-icon aria-hidden="true">{{
                         showWordLeaderboard() ? 'expand_less' : 'expand_more'
@@ -794,7 +786,7 @@
                             }}</span>
                             <span class="engage-word-lb-meta">
                               @if (entry.streak > 1) {
-                                <span>🔥{{ entry.streak }}</span>
+                                <span class="engage-word-streak">{{ entry.streak }} streak</span>
                               }
                               <strong>{{ entry.points }} pts</strong>
                             </span>

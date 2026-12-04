@@ -183,6 +183,8 @@
           (submitWordGuess)="facade.submitWordGuess(id(), $event)"
           (shareWordHint)="facade.shareWordHint(id(), $event.pattern, $event.letterCount)"
           (announceWordSolve)="facade.announceWordSolve(id(), $event)"
+          (currentUserSolvedWord)="facade.recordCurrentUserWordSolve($event)"
+          (wordRoundClosedUnsolved)="facade.recordWordRoundClosedUnsolved($event)"
           (practiceWord)="facade.practiceWordOutLoud(id(), $event)"
           (nominateSpeaker)="facade.nominateNextSpeaker(id(), $event)"
           (activeTurnChange)="onTurnSpotlightChange($event)"

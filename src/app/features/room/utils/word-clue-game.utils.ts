@@ -1,4 +1,6 @@
-import type { DiscussionMessage } from '../models/live-room.model';
+import type { DiscussionMessage, RoomSystemMessageKind } from '../models/live-room.model';
+
+export type { RoomSystemMessageKind };
 
 export interface WordTile {
   readonly char: string;
@@ -51,20 +53,34 @@ export interface EvaluatedWordGuessesResult {
   } | null;
 }
 
-const SYNC_MESSAGE_PATTERNS: readonly RegExp[] = [
-  /^\s*Word hint:/i,
-  /^\s*🎯\s+/u,
-  /^\s*Story:/i,
-  /^\s*Why #\d+ was odd:/i,
-];
-
 const HINT_MESSAGE_REGEX = /^\s*Word hint:\s*(.+?)(?:\s*\((\d+)\s*letters?\))?\s*$/i;
 const SOLVE_ANNOUNCE_REGEX =
-  /^\s*🎯\s+(.+?)\s+solved the word!\s*\(#(\d+)\s*·\s*\+(\d+)\s*pts\s*·\s*([\d.]+)s\)\s*$/i;
+  /^\s*(?:🎯\s+)?(.+?)\s+solved the word!\s*\(#(\d+)\s*·\s*\+(\d+)\s*pts\s*·\s*([\d.]+)s\)\s*$/iu;
+const TRUTH_EXPLANATION_REGEX = /^\s*Why #\d+ was odd:/i;
 const GUESS_PREFIX_REGEX = /^\s*Guess:\s*(.+)$/i;
+
+const SYNC_MESSAGE_PATTERNS: readonly RegExp[] = [
+  /^\s*Word hint:/i,
+  SOLVE_ANNOUNCE_REGEX,
+  /^\s*🎯\s+/u,
+  /^\s*Story:/i,
+  TRUTH_EXPLANATION_REGEX,
+];
 
 export function isRevealableChar(ch: string): boolean {
   return /[\p{L}\p{N}]/u.test(ch);
+}
+
+export function getRoomSystemMessageKind(text: string): RoomSystemMessageKind | null {
+  if (!text) return null;
+  if (/^\s*Word hint:/i.test(text)) return 'hint';
+  if (SOLVE_ANNOUNCE_REGEX.test(text)) return 'result';
+  if (TRUTH_EXPLANATION_REGEX.test(text)) return 'explanation';
+  return null;
+}
+
+export function isRoomSystemMessageText(text: string): boolean {
+  return getRoomSystemMessageKind(text) !== null;
 }
 
 export function isWordGameSyncMessage(text: string): boolean {
@@ -312,7 +328,7 @@ export function formatWordSolveAnnouncement(params: {
 }): string {
   const safeName = params.authorName.trim() || 'Player';
   const secs = Math.max(0.1, Number(params.elapsedSec.toFixed(1)));
-  return `🎯 ${safeName} solved the word! (#${params.rank} · +${params.points} pts · ${secs}s)`;
+  return `${safeName} solved the word! (#${params.rank} · +${params.points} pts · ${secs}s)`;
 }
 
 export function extractWordSolveAnnouncements(

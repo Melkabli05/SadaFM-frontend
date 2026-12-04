@@ -54,13 +54,16 @@ export class RoomCommentItem {
   readonly mediaLoad = output<void>();
 
   readonly effectiveCanModerate = computed(() => this.isHost() || this.canModerate());
+  readonly isSystemMessage = computed(() => Boolean(this.message().isSystem));
   readonly canPin = computed(() => canPinMessageToStage(this.message()));
   readonly canCorrect = computed(() => canCorrectMessage(this.message()));
   readonly canCopy = computed(() => canCopyMessage(this.message()));
+  readonly canReply = computed(() => this.canSend() && !this.isSystemMessage());
 
   readonly canInviteAuthorToMic = computed(() => {
     const msg = this.message();
     return (
+      !msg.isSystem &&
       this.effectiveCanModerate() &&
       Boolean(msg.authorId) &&
       !msg.isYou &&
@@ -71,7 +74,7 @@ export class RoomCommentItem {
 
   readonly canMuteAuthor = computed(() => {
     const msg = this.message();
-    if (msg.isYou || msg.isHost || !msg.authorId) return false;
+    if (msg.isSystem || msg.isYou || msg.isHost || !msg.authorId) return false;
     return canModerateTargetUser({
       isHost: this.isHost(),
       isModerator: this.canModerate() && !this.isHost(),
@@ -82,13 +85,16 @@ export class RoomCommentItem {
     });
   });
 
-  readonly canDelete = computed(
-    () => this.isHost() || (this.effectiveCanModerate() && !this.message().isHost),
-  );
+  readonly canDelete = computed(() => {
+    const msg = this.message();
+    return this.isHost() || (this.effectiveCanModerate() && !msg.isHost && !msg.isSystem);
+  });
+
+  readonly canSaveToNotes = computed(() => this.canCopy() && !this.isSystemMessage());
 
   readonly hasActions = computed(
     () =>
-      this.canSend() ||
+      this.canReply() ||
       this.canCopy() ||
       (this.effectiveCanModerate() && this.canPin()) ||
       this.canInviteAuthorToMic() ||
@@ -102,18 +108,46 @@ export class RoomCommentItem {
   });
 
   readonly isPinned = computed(() => this.pinnedMessageId() === this.message().id);
-  readonly canSaveToNotes = computed(() => this.canCopy());
+
+  readonly systemRoleLabel = computed(() => {
+    switch (this.message().systemKind) {
+      case 'hint':
+        return 'Word hint';
+      case 'result':
+        return 'Round result';
+      case 'explanation':
+        return 'Round note';
+      default:
+        return 'System notice';
+    }
+  });
+
+  readonly systemIcon = computed(() => {
+    switch (this.message().systemKind) {
+      case 'hint':
+        return 'lightbulb';
+      case 'result':
+        return 'verified';
+      default:
+        return 'info';
+    }
+  });
 
   readonly directedIndicatorLabel = computed(() =>
     this.message().directedToYouReason === 'mention' ? 'Mentioned you' : 'Replied to you',
   );
 
-  readonly actionsAriaLabel = computed(
-    () => `Comment actions for ${this.message().author}'s message`,
-  );
+  readonly actionsAriaLabel = computed(() => {
+    const msg = this.message();
+    return msg.isSystem
+      ? 'Actions for System message'
+      : `Comment actions for ${msg.author}'s message`;
+  });
 
   emitAction(action: CommentMenuAction): void {
     if (action === 'correct' && !this.canCorrect()) return;
+    if (action === 'reply' && !this.canReply()) return;
+    if (action === 'save-note' && !this.canSaveToNotes()) return;
     this.commentAction.emit({ action, message: this.message() });
   }
 }

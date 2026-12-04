@@ -2,7 +2,9 @@
 
 <ng-template #authorAvatar>
   <span class="avatar msg-avatar" [class]="msg.avatarClass" aria-hidden="true">
-    @if (msg.avatarUrl; as url) {
+    @if (msg.isSystem) {
+      <mat-icon class="msg-system-icon">{{ systemIcon() }}</mat-icon>
+    } @else if (msg.avatarUrl; as url) {
       <img [src]="url" [alt]="msg.author" referrerpolicy="no-referrer" />
     } @else {
       {{ msg.avatarText }}
@@ -12,6 +14,7 @@
 
 <article
   class="msg"
+  [class.msg-system]="msg.isSystem"
   [class.msg-thread-reply]="isReply() || msg.isThreadReply"
   [class.msg-is-you]="msg.isYou"
   [class.msg-directed-to-you]="msg.isDirectedToYou"
@@ -47,19 +50,23 @@
         } @else {
           <b class="msg-author">{{ msg.author }}</b>
         }
-        @if (msg.isHost) {
-          <span class="msg-role-label is-host">Host</span>
-        }
-        @if (msg.isYou) {
-          <span class="msg-role-label">You</span>
-        }
-        @if (msg.isDirectedToYou) {
-          <span class="msg-directed-badge">
-            <mat-icon aria-hidden="true">{{
-              msg.directedToYouReason === 'mention' ? 'alternate_email' : 'reply'
-            }}</mat-icon>
-            <span>{{ directedIndicatorLabel() }}</span>
-          </span>
+        @if (msg.isSystem) {
+          <span class="msg-role-label is-system">{{ systemRoleLabel() }}</span>
+        } @else {
+          @if (msg.isHost) {
+            <span class="msg-role-label is-host">Host</span>
+          }
+          @if (msg.isYou) {
+            <span class="msg-role-label">You</span>
+          }
+          @if (msg.isDirectedToYou) {
+            <span class="msg-directed-badge">
+              <mat-icon aria-hidden="true">{{
+                msg.directedToYouReason === 'mention' ? 'alternate_email' : 'reply'
+              }}</mat-icon>
+              <span>{{ directedIndicatorLabel() }}</span>
+            </span>
+          }
         }
       </div>
       <div class="msg-head-meta">
@@ -95,36 +102,38 @@
       <p class="msg-text" dir="auto">@for (seg of segments(); track $index) {@switch (seg.kind) {@case ('mention') {<button type="button" class="msg-mention-token" [class.is-self]="seg.mention.userId === currentUserId()" dir="auto" [attr.aria-label]="'View profile for ' + seg.text" (click)="openMentionProfile.emit(seg.mention.userId)">{{ seg.text }}</button>} @case ('text') {{{ seg.text }}}}}</p>
     }
 
-    <div class="msg-actions">
-      <app-room-comment-reactions
-        [reactions]="msg.reactions"
-        [canSend]="canSend()"
-        (toggleReaction)="toggleReaction.emit({ messageId: msg.id, reaction: $event })"
-      />
+    @if (!msg.isSystem) {
+      <div class="msg-actions">
+        <app-room-comment-reactions
+          [reactions]="msg.reactions"
+          [canSend]="canSend()"
+          (toggleReaction)="toggleReaction.emit({ messageId: msg.id, reaction: $event })"
+        />
 
-      @if (canSend()) {
-        <button
-          type="button"
-          class="msg-inline-action msg-reply-action"
-          (click)="emitAction('reply')"
-        >
-          Reply
-        </button>
+        @if (canSend()) {
+          <button
+            type="button"
+            class="msg-inline-action msg-reply-action"
+            (click)="emitAction('reply')"
+          >
+            Reply
+          </button>
 
-        @if (isCorrecting()) {
-          <span class="msg-correcting-pill">
-            <mat-icon aria-hidden="true">edit</mat-icon>
-            <span>Correcting…</span>
-          </span>
+          @if (isCorrecting()) {
+            <span class="msg-correcting-pill">
+              <mat-icon aria-hidden="true">edit</mat-icon>
+              <span>Correcting…</span>
+            </span>
+          }
         }
-      }
-    </div>
+      </div>
+    }
   </div>
 </article>
 
 <mat-menu #commentActionsMenu="matMenu" class="SadaFM-menu" xPosition="before">
   <ng-template matMenuContent>
-    @if (canSend()) {
+    @if (canReply()) {
       @if (canCorrect()) {
         <button mat-menu-item type="button" (click)="emitAction('correct')">
           <mat-icon>edit</mat-icon><span>Correct</span>

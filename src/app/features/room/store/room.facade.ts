@@ -28,7 +28,9 @@ import type {
   UpdateVoiceRoomPayload,
   WordChainProgress,
 } from '../../../shared/models/voice-room.model';
+import { EngagementAchievementsService } from '../../../shared/services/engagement-achievements.service';
 import { ProfilePreviewService } from '../../../shared/services/profile-preview';
+import type { EngagementBadgeDefinition } from '../../../shared/utils/engagement-badges.utils';
 import { KlipyGifSearch, klipyLocaleForLanguage } from '../data-access/klipy-gifs';
 import { VoiceRoomApi } from '../data-access/voice-room-api';
 import type {
@@ -97,6 +99,7 @@ export class RoomFacade {
   private readonly theme = inject(ThemeService);
   private readonly documentPip = inject(DocumentPipService);
   private readonly recap = inject(RoomRecapService);
+  private readonly achievements = inject(EngagementAchievementsService);
 
   readonly liveRecap = this.recap.liveRecap;
   readonly liveRecapHighlightCount = this.recap.liveHighlightCount;
@@ -943,7 +946,10 @@ export class RoomFacade {
   appendStoryLine(roomId: string, line: string): void {
     const cleaned = line.trim();
     if (!cleaned) return;
-    this.sendMessage(roomId, `Story: ${cleaned}`, () => this.recap.recordStoryLine());
+    this.sendMessage(roomId, `Story: ${cleaned}`, () => {
+      this.recap.recordStoryLine();
+      this.notifyUnlockedBadges(this.achievements.recordStoryLine(this.stageStore.currentUserId()));
+    });
   }
 
   shareTruthsExplanation(roomId: string, oddIndex: number, note: string): void {
@@ -957,7 +963,12 @@ export class RoomFacade {
     if (!formatted) return;
     const activityId = this.engagement()?.activity?.id;
     this.sendSystemGameMessage(roomId, formatted, () => {
-      if (activityId) this.recap.recordActivityPlay(activityId);
+      if (activityId) {
+        this.recap.recordActivityPlay(activityId);
+        this.notifyUnlockedBadges(
+          this.achievements.recordActivityParticipation(activityId, this.stageStore.currentUserId()),
+        );
+      }
     });
   }
 
@@ -979,6 +990,20 @@ export class RoomFacade {
     this.sendSystemGameMessage(roomId, formatWordSolveAnnouncement(payload));
   }
 
+  recordCurrentUserWordSolve(payload: {
+    readonly activityId: string;
+    readonly rank: number;
+    readonly points: number;
+    readonly elapsedSec: number;
+  }): void {
+    const unlocked = this.achievements.recordWordSolve(payload, this.stageStore.currentUserId());
+    this.notifyUnlockedBadges(unlocked);
+  }
+
+  recordWordRoundClosedUnsolved(activityId: string): void {
+    this.achievements.markWordRoundClosedUnsolved(activityId, this.stageStore.currentUserId());
+  }
+
   practiceWordOutLoud(roomId: string, word: string): void {
     const cleaned = word.trim();
     if (!cleaned) return;
@@ -991,6 +1016,14 @@ export class RoomFacade {
         onSent?.();
       }
     });
+  }
+
+  private notifyUnlockedBadges(unlocked: readonly EngagementBadgeDefinition[]): void {
+    if (unlocked.length === 0 || this.destroyRef.destroyed) return;
+    const titles = unlocked.map((badge) => badge.title).join(', ');
+    this.toast.show(
+      unlocked.length === 1 ? `Badge unlocked: ${titles}` : `Badges unlocked: ${titles}`,
+    );
   }
 
   nominateNextSpeaker(roomId: string, speaker: RoomSpeaker): void {
@@ -1022,6 +1055,9 @@ export class RoomFacade {
       next: () => {
         this.stageStore.setMyActivityGuess(choice);
         this.recap.recordActivityPlay(activityId);
+        this.notifyUnlockedBadges(
+          this.achievements.recordActivityParticipation(activityId, this.stageStore.currentUserId()),
+        );
       },
       error: (error: unknown) => this.toast.show(errorMessage(error, 'Could not save your guess.')),
     });
@@ -1042,6 +1078,9 @@ export class RoomFacade {
         this.stageStore.applyEngagementUpdate(update);
         this.stageStore.setMyPollVote(choice);
         this.recap.recordPollVote(pollId);
+        this.notifyUnlockedBadges(
+          this.achievements.recordPollVote(pollId, this.stageStore.currentUserId()),
+        );
       },
       error: (error: unknown) => this.toast.show(errorMessage(error, 'Could not save your vote.')),
     });
@@ -1187,7 +1226,7 @@ export class RoomFacade {
     const { action, message } = event;
     switch (action) {
       case 'correct': {
-        if (message.gifUrl) return;
+        if (message.gifUrl || message.isSystem) return;
         const original = this.chatStore.rawComments().find((c) => c.id === message.id);
         if (original && original.type !== 'GIF') {
           this.chatStore.setReplyTarget(message.author, original.id, message.text || original.content);
@@ -1195,6 +1234,7 @@ export class RoomFacade {
         return;
       }
       case 'reply': {
+        if (message.isSystem) return;
         const selection = resolveReplySelection(message, this.chatStore.messages());
         this.chatStore.setReplyTarget(selection.displayAuthor, selection.parentCommentId);
         return;
@@ -1202,7 +1242,7 @@ export class RoomFacade {
       case 'pin':
         if (this.chatStore.pinnedCommentId() === message.id) {
           this.unpinMessage(roomId);
-        } else if (!message.gifUrl) {
+        } else if (!message.gifUrl && !message.isSystem) {
           this.chatStore.pinMessage(message.id, (res) => this.handleFeedback(roomId, res));
         }
         return;
@@ -1220,7 +1260,7 @@ export class RoomFacade {
         return;
       }
       case 'save-note': {
-        if (message.gifUrl || !message.text) return;
+        if (message.gifUrl || message.isSystem || !message.text) return;
         this.ensureActiveRecapSession();
         const saved = this.recap.toggleSavedMessage(message);
         this.toast.show(saved ? 'Saved to session notes.' : 'Removed from session notes.');

@@ -181,6 +181,13 @@ export class RoomEngagementPanel {
     readonly points: number;
     readonly elapsedSec: number;
   }>();
+  readonly currentUserSolvedWord = output<{
+    readonly activityId: string;
+    readonly rank: number;
+    readonly points: number;
+    readonly elapsedSec: number;
+  }>();
+  readonly wordRoundClosedUnsolved = output<string>();
   readonly practiceWord = output<string>();
   readonly nominateSpeaker = output<RoomSpeaker>();
   readonly activeTurnChange = output<{
@@ -783,6 +790,33 @@ export class RoomEngagementPanel {
           this.committedLeaderboard.update((prev) =>
             applyRoundSolversToLeaderboard(prev, roundSolvers),
           );
+        }
+      }
+
+      // Emit current user's Word Clue solve or unsolved round closure once per activity ID.
+      const mySolver = this.wordSolvers().find((solver) => solver.isYou);
+      if (mySolver) {
+        const solvedKey = `wordBadgeSolved:${active.id}`;
+        if (!this.autoActedKeys.has(solvedKey)) {
+          this.autoActedKeys.add(solvedKey);
+          untracked(() =>
+            this.currentUserSolvedWord.emit({
+              activityId: active.id,
+              rank: mySolver.rank,
+              points: mySolver.points,
+              elapsedSec: mySolver.elapsedSec,
+            }),
+          );
+        }
+      } else if (
+        this.isWordChallengeRevealed() &&
+        !untracked(() => this.hasCurrentUserSolvedWord()) &&
+        !untracked(() => this.isWordAuthor())
+      ) {
+        const missedKey = `wordBadgeMissed:${active.id}`;
+        if (!this.autoActedKeys.has(missedKey)) {
+          this.autoActedKeys.add(missedKey);
+          untracked(() => this.wordRoundClosedUnsolved.emit(active.id));
         }
       }
     });

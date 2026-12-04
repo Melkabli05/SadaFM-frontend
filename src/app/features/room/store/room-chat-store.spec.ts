@@ -670,5 +670,102 @@ describe('RoomChatStore comment reactions', () => {
       vi.useRealTimers();
     }
   });
+
+  it('attributes hints, word solve results, and truth explanations to System while keeping user guesses and story lines on the user', async () => {
+    await setupRoom();
+
+    listener.onChatEvent({
+      type: 'COMMENT_POSTED',
+      comment: {
+        id: 'sys-hint',
+        type: 'TEXT',
+        authorId: 'host',
+        content: 'Word hint: _ r o _ (4 letters)',
+        createdAt: '2026-01-01T00:01:00Z',
+      },
+    });
+    listener.onChatEvent({
+      type: 'COMMENT_POSTED',
+      comment: {
+        id: 'sys-result',
+        type: 'TEXT',
+        authorId: 'host',
+        content: 'User B solved the word! (#1 · +100 pts · 4.0s)',
+        createdAt: '2026-01-01T00:01:05Z',
+      },
+    });
+    listener.onChatEvent({
+      type: 'COMMENT_POSTED',
+      comment: {
+        id: 'sys-exp',
+        type: 'TEXT',
+        authorId: 'host',
+        content: 'Why #2 was odd: Never visited Lisbon.',
+        createdAt: '2026-01-01T00:01:10Z',
+      },
+    });
+    listener.onChatEvent({
+      type: 'COMMENT_POSTED',
+      comment: {
+        id: 'user-guess',
+        type: 'TEXT',
+        authorId: 'user-b',
+        content: 'Guess: frog',
+        createdAt: '2026-01-01T00:01:04Z',
+      },
+    });
+    listener.onChatEvent({
+      type: 'COMMENT_POSTED',
+      comment: {
+        id: 'user-story',
+        type: 'TEXT',
+        authorId: 'user-c',
+        content: 'Story: Then the train arrived.',
+        createdAt: '2026-01-01T00:01:15Z',
+      },
+    });
+
+    const msgs = store.chat.messages();
+    const hintMsg = msgs.find((m) => m.id === 'sys-hint');
+    const resultMsg = msgs.find((m) => m.id === 'sys-result');
+    const expMsg = msgs.find((m) => m.id === 'sys-exp');
+    const guessMsg = msgs.find((m) => m.id === 'user-guess');
+    const storyMsg = msgs.find((m) => m.id === 'user-story');
+
+    expect(hintMsg).toMatchObject({
+      author: 'System',
+      isSystem: true,
+      systemKind: 'hint',
+      isHost: false,
+      isYou: false,
+    });
+    expect(hintMsg?.authorId).toBeUndefined();
+
+    expect(resultMsg).toMatchObject({
+      author: 'System',
+      isSystem: true,
+      systemKind: 'result',
+      isHost: false,
+      isYou: false,
+    });
+    expect(expMsg).toMatchObject({
+      author: 'System',
+      isSystem: true,
+      systemKind: 'explanation',
+      isHost: false,
+      isYou: false,
+    });
+
+    expect(guessMsg?.isSystem).toBeUndefined();
+    expect(guessMsg?.author).toBe('User B');
+    expect(guessMsg?.authorId).toBe('user-b');
+
+    expect(storyMsg?.isSystem).toBeUndefined();
+    expect(storyMsg?.author).toBe('User C');
+    expect(storyMsg?.authorId).toBe('user-c');
+
+    expect(store.chat.latestNotification()).toBeNull();
+    http.verify();
+  });
 });
 

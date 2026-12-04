@@ -629,4 +629,46 @@ describe('RoomFacade', () => {
     expect(facade.savedCorrectionIds().has('msg-bookmark')).toBe(true);
     http.verify();
   });
+
+  it('unlocks word solve badges with emoji-free toast and blocks reply/correct/pin/save-note on system messages', async () => {
+    window.localStorage.clear();
+    const facade = TestBed.inject(RoomFacade);
+    const http = TestBed.inject(HttpTestingController);
+
+    facade.enterRoom('room-1');
+    http.expectOne('/api/v1/voice-rooms/room-1/participants/join').flush(session);
+    await vi.waitFor(() => expect(facade.roomId()).toBe('room-1'));
+    TestBed.tick();
+
+    facade.recordCurrentUserWordSolve({
+      activityId: 'wc-badge-1',
+      rank: 1,
+      points: 100,
+      elapsedSec: 2.5,
+    });
+    expect(toastSpy.show).toHaveBeenCalledWith('Badges unlocked: Word Finder, Quick Draw');
+    const toastMsg = toastSpy.show.mock.calls[0]?.[0] as string;
+    expect(/\p{Extended_Pictographic}/u.test(toastMsg)).toBe(false);
+
+    toastSpy.show.mockClear();
+    facade.commentAction('room-1', {
+      action: 'save-note',
+      message: {
+        id: 'sys-1',
+        author: 'System',
+        avatarText: 'SYS',
+        avatarClass: 'msg-system-avatar',
+        timeLabel: 'Just now',
+        text: 'Word hint: c _ f e (4 letters)',
+        isHost: false,
+        isYou: false,
+        isSystem: true,
+        systemKind: 'hint',
+        reactions: [],
+      },
+    });
+    expect(facade.savedCorrectionIds().has('sys-1')).toBe(false);
+    expect(toastSpy.show).not.toHaveBeenCalled();
+    http.verify();
+  });
 });

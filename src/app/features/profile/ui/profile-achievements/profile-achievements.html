@@ -1,0 +1,92 @@
+@let stats = summary();
+
+<section class="pach-card" id="engagementBadgesSection" aria-labelledby="engagementBadgesHeading">
+  <header class="pach-head">
+    <div class="pach-title-block">
+      <h2 class="pach-title" id="engagementBadgesHeading">Engagement &amp; Badges</h2>
+      <p class="pach-subtitle">
+        Earned from live room word clues and consistent participation.
+      </p>
+    </div>
+    <span class="pach-earned-count" id="profileEarnedBadgesCount">
+      {{ stats.unlockedCount }} of {{ stats.totalCount }} earned
+    </span>
+  </header>
+
+  <div class="pach-stats-strip" role="group" aria-label="Engagement summary">
+    <div class="pach-stat-cell">
+      <span class="pach-stat-value" id="statWordsSolved">{{ stats.wordSolvesCount }}</span>
+      <span class="pach-stat-label">Words solved</span>
+    </div>
+    <div class="pach-stat-cell">
+      <span class="pach-stat-value" id="statBestWordStreak">{{ stats.wordBestStreak }}</span>
+      <span class="pach-stat-label">Best word streak</span>
+    </div>
+    <div class="pach-stat-cell">
+      <span class="pach-stat-value" id="statActiveDays">{{ stats.activeDaysCount }}</span>
+      <span class="pach-stat-label">Active days</span>
+    </div>
+    <div class="pach-stat-cell">
+      <span class="pach-stat-value" id="statRoomActions">{{ stats.totalActionsCount }}</span>
+      <span class="pach-stat-label">Room actions</span>
+    </div>
+  </div>
+
+  <div class="pach-filter-row" role="tablist" aria-label="Filter badges by category">
+    @for (opt of filterOptions; track opt.id) {
+      <button
+        type="button"
+        role="tab"
+        class="pach-filter-btn"
+        [attr.id]="'badgeFilter-' + opt.id"
+        [class.is-active]="activeFilter() === opt.id"
+        [attr.aria-selected]="activeFilter() === opt.id"
+        (click)="setFilter(opt.id)"
+      >
+        {{ opt.label }}
+      </button>
+    }
+  </div>
+
+  <div class="pach-badge-grid" role="list" aria-label="Achievement badges">
+    @for (item of filteredBadges(); track item.definition.id) {
+      <article
+        role="listitem"
+        class="pach-badge-card"
+        [class.is-unlocked]="item.unlocked"
+        [attr.data-badge-id]="item.definition.id"
+      >
+        <div class="pach-badge-top">
+          <span class="pach-badge-icon" aria-hidden="true">
+            <mat-icon>{{ item.definition.icon }}</mat-icon>
+          </span>
+          <div class="pach-badge-copy">
+            <div class="pach-badge-title-row">
+              <h3 class="pach-badge-title">{{ item.definition.title }}</h3>
+              <span class="pach-badge-status" [class.is-earned]="item.unlocked">
+                @if (item.unlocked) {
+                  <mat-icon class="pach-status-icon" aria-hidden="true">check_circle</mat-icon>
+                  <span>Earned</span>
+                } @else {
+                  <span>{{ item.progressLabel }}</span>
+                }
+              </span>
+            </div>
+            <p class="pach-badge-desc">{{ item.definition.description }}</p>
+          </div>
+        </div>
+
+        <div
+          class="pach-progress-track"
+          role="progressbar"
+          [attr.aria-label]="item.definition.title + ' progress'"
+          [attr.aria-valuemin]="0"
+          [attr.aria-valuemax]="item.target"
+          [attr.aria-valuenow]="item.current"
+        >
+          <span class="pach-progress-fill" [style.width.%]="item.progressPercent"></span>
+        </div>
+      </article>
+    }
+  </div>
+</section>

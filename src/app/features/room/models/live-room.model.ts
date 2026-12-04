@@ -217,6 +217,8 @@ export interface RoomMentionCandidate {
   readonly roleLabel: string;
 }
 
+export type RoomSystemMessageKind = 'hint' | 'result' | 'explanation';
+
 export interface DiscussionMessage {
   id: string;
   authorId?: string;
@@ -226,6 +228,8 @@ export interface DiscussionMessage {
   avatarClass: string;
   isHost?: boolean;
   isYou?: boolean;
+  isSystem?: boolean;
+  systemKind?: RoomSystemMessageKind;
   isThreadReply?: boolean;
   replyToId?: string | null;
   threadRootId?: string | null;
