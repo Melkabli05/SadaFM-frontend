@@ -3,7 +3,8 @@ import { MatRippleModule } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
 import { type MatMenu, MatMenuModule } from '@angular/material/menu';
 import { AnimatedEmoji } from '../../../../shared/ui/animated-emoji/animated-emoji';
-import type { RoomSpeaker } from '../../models/live-room.model';
+import type { MicroMicIntent, RoomSpeaker } from '../../models/live-room.model';
+import { microMicIntentLabel } from '../../utils/room-engagement-suggestions';
 
 @Component({
   selector: 'app-room-stage-speaker-tile',
@@ -27,6 +28,8 @@ import type { RoomSpeaker } from '../../models/live-room.model';
       [class.is-reconnecting]="sp.reconnecting"
       [class.is-host]="sp.role === 'host'"
       [class.is-possible-echo]="possibleEcho()"
+      [class.is-turn-active]="isTurnActive() && !sp.reconnecting"
+      [class.is-turn-next]="isTurnNext() && !isTurnActive() && !sp.reconnecting"
       [attr.data-speaker-id]="sp.id"
       [attr.data-possible-echo]="possibleEcho() ? 'true' : null"
       [attr.aria-label]="ariaLabel()"
@@ -103,6 +106,11 @@ import type { RoomSpeaker } from '../../models/live-room.model';
             {{ label }}
           </span>
         }
+        @if (isTurnActive() && !sp.reconnecting) {
+          <span class="speaker-turn-cue is-active">Spotlight</span>
+        } @else if (isTurnNext() && !sp.reconnecting) {
+          <span class="speaker-turn-cue is-next">Next up</span>
+        }
       </span>
     </button>
   `,
@@ -111,6 +119,9 @@ export class RoomStageSpeakerTile {
   readonly speaker = input.required<RoomSpeaker>();
   readonly reactionEmoji = input<string | undefined>(undefined);
   readonly possibleEcho = input(false);
+  readonly isTurnActive = input(false);
+  readonly isTurnNext = input(false);
+  readonly microMicIntent = input<MicroMicIntent | null>(null);
   readonly menu = input.required<MatMenu>();
 
   readonly isHostMuted = computed(() => {
@@ -122,7 +133,13 @@ export class RoomStageSpeakerTile {
     const sp = this.speaker();
     if (sp.reconnecting) return 'Reconnecting…';
     if (sp.role === 'host') return 'Host';
-    if (sp.seatMode === 'MICRO_MIC') return sp.isYou ? 'You · 30s' : '30s mic';
+    if (sp.seatMode === 'MICRO_MIC') {
+      const intentText = this.microMicIntent() ? microMicIntentLabel(this.microMicIntent()) : '';
+      if (intentText) {
+        return sp.isYou ? `You · 30s · ${intentText}` : `30s · ${intentText}`;
+      }
+      return sp.isYou ? 'You · 30s' : '30s mic';
+    }
     return sp.isYou ? 'You' : '';
   });
 
@@ -134,6 +151,11 @@ export class RoomStageSpeakerTile {
         : sp.seatMode === 'MICRO_MIC'
           ? '30-second Micro-Mic speaker'
           : 'Speaker';
+    const turnNote = this.isTurnActive()
+      ? ', in the spotlight'
+      : this.isTurnNext()
+        ? ', up next'
+        : '';
     const state = sp.reconnecting
       ? 'reconnecting'
       : this.isHostMuted()
@@ -143,6 +165,6 @@ export class RoomStageSpeakerTile {
           : sp.speaking
             ? 'speaking'
             : 'mic on';
-    return `${sp.name}, ${role}, ${state}. Speaker options`;
+    return `${sp.name}, ${role}, ${state}${turnNote}. Speaker options`;
   });
 }

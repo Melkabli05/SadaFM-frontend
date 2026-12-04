@@ -56,7 +56,7 @@
       }
 
       @if (showQuietSpark()) {
-        @let spark = smartSuggestions().smartSpark;
+        @let spark = activeSmartSpark();
         <div class="smart-spark-bar" role="region" aria-label="Suggested warm-up">
           <div class="smart-spark-copy">
             <mat-icon aria-hidden="true">auto_awesome</mat-icon>
@@ -65,6 +65,18 @@
             </span>
           </div>
           <div class="smart-spark-actions">
+            @if (smartSuggestions().sparkDeck.length > 1) {
+              <button
+                type="button"
+                class="engage-collapse-btn"
+                id="rerollSmartSparkBtn"
+                aria-label="Try another suggestion"
+                matTooltip="Try another"
+                (click)="rerollSmartSpark()"
+              >
+                <mat-icon aria-hidden="true">casino</mat-icon>
+              </button>
+            }
             <button
               matButton="tonal"
               type="button"
@@ -89,11 +101,26 @@
 
       @if (canJoinMicroMic() && !isCurrentUserOnStage()) {
         <div class="micro-mic-bridge" role="region" aria-label="30-second Micro-Mic pass">
-          <div class="micro-mic-bridge-copy">
-            <mat-icon aria-hidden="true">timer</mat-icon>
-            <div>
-              <strong>30s Micro-Mic open</strong>
-              <span>Hop up for one quick question or phrase</span>
+          <div class="micro-mic-bridge-main">
+            <div class="micro-mic-bridge-copy">
+              <mat-icon aria-hidden="true">timer</mat-icon>
+              <div>
+                <strong>30s Micro-Mic open</strong>
+                <span>Pick a quick goal or hop right up</span>
+              </div>
+            </div>
+            <div class="micro-mic-intent-row" role="group" aria-label="Quick 30s turn intent">
+              @for (item of microMicIntents; track item.id) {
+                <button
+                  type="button"
+                  class="micro-mic-intent-btn"
+                  [class.is-selected]="selfMicroMicIntent() === item.id"
+                  [attr.aria-pressed]="selfMicroMicIntent() === item.id"
+                  (click)="selectMicroMicIntent(item.id)"
+                >
+                  {{ item.label }}
+                </button>
+              }
             </div>
           </div>
           <button
@@ -130,9 +157,39 @@
         }
       </button>
     } @else {
-      <div class="engagement-cards-grid" [class.has-two]="activity() && poll()">
+      @if (hasTwoActiveCards()) {
+        <div class="engagement-mobile-switcher" role="tablist" aria-label="Active room cards">
+          <button
+            type="button"
+            role="tab"
+            id="mobileSwitchActivityTab"
+            class="engagement-mobile-tab"
+            [class.is-active]="effectiveMobileCardFocus() === 'activity'"
+            [attr.aria-selected]="effectiveMobileCardFocus() === 'activity'"
+            (click)="selectMobileCard('activity')"
+          >
+            {{ activityLabel(activity()!.type) }}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="mobileSwitchPollTab"
+            class="engagement-mobile-tab"
+            [class.is-active]="effectiveMobileCardFocus() === 'poll'"
+            [attr.aria-selected]="effectiveMobileCardFocus() === 'poll'"
+            (click)="selectMobileCard('poll')"
+          >
+            Poll · {{ pollTotalVotes() }}
+          </button>
+        </div>
+      }
+
+      <div class="engagement-cards-grid" [class.has-two]="hasTwoActiveCards()">
         @if (activity(); as active) {
-          <article class="engage-card">
+          <article
+            class="engage-card"
+            [class.is-mobile-hidden]="hasTwoActiveCards() && effectiveMobileCardFocus() !== 'activity'"
+          >
             <header class="engage-card-head">
               <div class="engage-card-title-group">
                 <mat-icon class="engage-card-icon" aria-hidden="true">
@@ -190,10 +247,40 @@
 
             @if (active.type === 'HOT_SEAT' && active.prompt) {
               <h2 class="engage-prompt" dir="auto">{{ active.prompt }}</h2>
+              @if (activeTurnSpeaker(); as spotSpeaker) {
+                @let nextSpot = nextChainSpeaker();
+                <div class="engage-turn-strip">
+                  <span class="engage-turn-person">
+                    <span class="engage-mini-avatar" [class]="spotSpeaker.chipClass" aria-hidden="true">
+                      {{ spotSpeaker.initial }}
+                    </span>
+                    <span>
+                      <strong>Now:</strong>
+                      {{ spotSpeaker.isYou ? 'You' : spotSpeaker.name }}
+                    </span>
+                  </span>
+                  @if (nextSpot && nextSpot.id !== spotSpeaker.id) {
+                    <span class="engage-turn-next">
+                      · Next: {{ nextSpot.isYou ? 'You' : nextSpot.name }}
+                    </span>
+                  }
+                </div>
+              }
             }
 
             @if (active.type === 'FINISH_SENTENCE') {
               <p class="engage-story-stem" dir="auto">“{{ active.prompt }}”</p>
+
+              @if (storyEntries().length > 0) {
+                <ol class="engage-story-chain" aria-label="Story continuations">
+                  @for (entry of storyEntries(); track entry.id) {
+                    <li class="engage-story-line" dir="auto">
+                      <strong>{{ entry.author }}: </strong><span>{{ entry.text }}</span>
+                    </li>
+                  }
+                </ol>
+              }
+
               <div class="engage-chain-turn">
                 @if (chainSpeaker(); as turnSpeaker) {
                   <span class="engage-mini-avatar" [class]="turnSpeaker.chipClass" aria-hidden="true">
@@ -202,15 +289,44 @@
                   <span>
                     {{
                       active.speakerUserId === currentUserId()
-                        ? 'Your turn — add one sentence'
+                        ? 'Your turn — add the next sentence'
                         : turnSpeaker.name + "'s turn to continue"
                     }}
+                    @if (nextChainSpeaker(); as nextChain) {
+                      @if (nextChain.id !== turnSpeaker.id) {
+                        · Next: {{ nextChain.name }}
+                      }
+                    }
                   </span>
                 } @else {
                   <mat-icon aria-hidden="true">record_voice_over</mat-icon>
-                  <span>Speakers add one sentence each · Nudge twists in chat</span>
+                  <span>Speakers add one sentence each · Everyone can add a twist below</span>
                 }
               </div>
+
+              @if (canSendChat()) {
+                <form class="engage-story-form" (submit)="submitStoryLine($event)">
+                  <input
+                    type="text"
+                    id="storyChainInput"
+                    class="engage-story-input"
+                    maxlength="140"
+                    [value]="storyDraft()"
+                    (input)="storyDraft.set($any($event.target).value)"
+                    placeholder="Add the next sentence…"
+                    aria-label="Add the next sentence to the story"
+                    autocomplete="off"
+                  />
+                  <button
+                    type="submit"
+                    id="submitStoryLineBtn"
+                    class="engage-story-send"
+                    [disabled]="!storyDraft().trim()"
+                  >
+                    + Add
+                  </button>
+                </form>
+              }
             }
 
             @if (active.type === 'TWO_TRUTHS') {
@@ -260,14 +376,22 @@
                   }
                 </div>
 
-                @if (isTruthsRevealed() && snapshot()?.myGuess !== null && snapshot()?.myGuess !== undefined) {
-                  <p class="truth-feedback">
-                    {{
-                      snapshot()?.myGuess === active.oddIndex
-                        ? 'You spotted the odd one!'
-                        : 'Statement ' + ((active.oddIndex ?? 0) + 1) + ' was the odd one.'
-                    }}
-                  </p>
+                @if (isTruthsRevealed()) {
+                  @if (snapshot()?.myGuess !== null && snapshot()?.myGuess !== undefined) {
+                    <p class="truth-feedback">
+                      {{
+                        snapshot()?.myGuess === active.oddIndex
+                          ? 'You spotted the odd one!'
+                          : 'Statement ' + ((active.oddIndex ?? 0) + 1) + ' was the odd one.'
+                      }}
+                    </p>
+                  }
+                  @if (resolvedTruthExplanation(); as why) {
+                    <p class="truth-explanation" dir="auto">
+                      <mat-icon aria-hidden="true">lightbulb</mat-icon>
+                      <span>{{ why }}</span>
+                    </p>
+                  }
                 }
               } @else {
                 <div class="truth-waiting">
@@ -289,20 +413,34 @@
               }
             }
 
-            @if (canModerate()) {
+            <div class="engage-quick-reacts" role="group" aria-label="Quick room reactions">
+              @for (react of quickReactions; track react.code) {
+                <button
+                  type="button"
+                  class="engage-quick-react-btn"
+                  (click)="sendQuickReaction.emit(react.code)"
+                >
+                  <span aria-hidden="true">{{ react.emoji }}</span>
+                  <span>{{ react.label }}</span>
+                </button>
+              }
+            </div>
+
+            @if (canModerate() || (isCurrentUserOnStage() && nextChainSpeaker())) {
+              @let nextSpeaker = nextChainSpeaker();
+              @let currentSpotId = activeTurnSpeaker()?.id;
               <footer class="engage-card-actions">
-                @if (active.type === 'TWO_TRUTHS' && active.statements && !isTruthsRevealed()) {
+                @if (canModerate() && active.type === 'TWO_TRUTHS' && active.statements && !isTruthsRevealed()) {
                   <button
                     matButton="tonal"
                     type="button"
                     class="btn-banner-pill"
-                    (click)="revealActivity.emit(active.id)"
+                    (click)="onRevealTruths(active.id)"
                   >
                     Reveal answer
                   </button>
                 }
-                @if (active.type === 'FINISH_SENTENCE') {
-                  @let nextSpeaker = nextChainSpeaker();
+                @if (canModerate() && active.type === 'FINISH_SENTENCE') {
                   <button
                     matButton="tonal"
                     type="button"
@@ -316,19 +454,52 @@
                     }}
                   </button>
                 }
-                <button matButton="text" type="button" (click)="openStudio('warmup')">
-                  Switch
-                </button>
-                <button matButton="text" type="button" (click)="clearActivity.emit()">
-                  End
-                </button>
+                @if (canModerate() && active.type === 'HOT_SEAT' && nextSpeaker && nextSpeaker.id !== currentSpotId) {
+                  <button
+                    matButton="tonal"
+                    type="button"
+                    class="btn-banner-pill"
+                    id="passHotSeatTurnBtn"
+                    (click)="passHotSeatTo(nextSpeaker)"
+                  >
+                    Pass to {{ nextSpeaker.name }}
+                  </button>
+                } @else if (
+                  !canModerate() &&
+                  isCurrentUserOnStage() &&
+                  (active.type === 'HOT_SEAT' || active.type === 'FINISH_SENTENCE') &&
+                  nextSpeaker &&
+                  nextSpeaker.id !== currentUserId()
+                ) {
+                  <button
+                    matButton="outlined"
+                    type="button"
+                    class="btn-banner-pill"
+                    id="nominateNextBtn"
+                    (click)="nominateSpeaker.emit(nextSpeaker)"
+                  >
+                    Nominate {{ nextSpeaker.name }}
+                  </button>
+                }
+
+                @if (canModerate()) {
+                  <button matButton="text" type="button" (click)="openStudio('warmup')">
+                    Switch
+                  </button>
+                  <button matButton="text" type="button" (click)="clearActivity.emit()">
+                    End
+                  </button>
+                }
               </footer>
             }
           </article>
         }
 
         @if (poll(); as activePoll) {
-          <article class="engage-card">
+          <article
+            class="engage-card"
+            [class.is-mobile-hidden]="hasTwoActiveCards() && effectiveMobileCardFocus() !== 'poll'"
+          >
             <header class="engage-card-head">
               <div class="engage-card-title-group">
                 <mat-icon class="engage-card-icon" aria-hidden="true">thumbs_up_down</mat-icon>
@@ -392,6 +563,19 @@
               </button>
             </div>
 
+            <div class="engage-quick-reacts" role="group" aria-label="Quick poll reactions">
+              @for (react of quickReactions; track react.code) {
+                <button
+                  type="button"
+                  class="engage-quick-react-btn"
+                  (click)="sendQuickReaction.emit(react.code)"
+                >
+                  <span aria-hidden="true">{{ react.emoji }}</span>
+                  <span>{{ react.label }}</span>
+                </button>
+              }
+            </div>
+
             @if (canModerate()) {
               <footer class="engage-card-actions">
                 @if (activePoll.status === 'OPEN') {
@@ -435,7 +619,20 @@
             <span>Step down to the audience or keep speaking if you're mid-thought.</span>
           } @else {
             <strong>Micro-Mic turn · {{ microMicSeconds() }}s</strong>
-            <span>Quick guest turn on stage</span>
+            <span>Tag your quick goal:</span>
+            <div class="micro-mic-intent-row" role="group" aria-label="Micro-Mic goal">
+              @for (item of microMicIntents; track item.id) {
+                <button
+                  type="button"
+                  class="micro-mic-intent-btn"
+                  [class.is-selected]="selfMicroMicIntent() === item.id"
+                  [attr.aria-pressed]="selfMicroMicIntent() === item.id"
+                  (click)="selectMicroMicIntent(item.id)"
+                >
+                  {{ item.label }}
+                </button>
+              }
+            </div>
           }
         </div>
       </div>

@@ -138,6 +138,12 @@
         <span class="ca-chip-inline">{{ isHost() ? 'Host' : 'Mod' }}</span>
       </button>
     }
+    @if (canInviteAuthorToMic()) {
+      <button mat-menu-item type="button" (click)="emitAction('invite-mic')">
+        <mat-icon>record_voice_over</mat-icon>
+        <span>Invite to mic</span>
+      </button>
+    }
     @if (canCopy()) {
       <button mat-menu-item type="button" (click)="emitAction('copy')">
         <mat-icon>content_copy</mat-icon>

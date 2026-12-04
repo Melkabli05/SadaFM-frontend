@@ -24,8 +24,10 @@ export interface StartActivityRequest {
   readonly prompt?: string;
   readonly stem?: string;
   readonly durationSeconds?: number;
+  readonly speakerUserId?: string;
   readonly statements?: readonly string[];
   readonly oddIndex?: number;
+  readonly oddExplanation?: string;
 }
 
 export interface RoomEngagementDialogData {
@@ -40,12 +42,14 @@ export interface RoomEngagementDialogData {
   readonly listeners: readonly RoomListener[];
   readonly speakers: readonly RoomSpeaker[];
   readonly preselectedListenerId?: string;
+  readonly preselectedNote?: string;
   readonly pendingSubmitActivityId?: string;
   readonly onStartActivity: (payload: StartActivityRequest) => void;
   readonly onSubmitStatements: (payload: {
     readonly activityId: string;
     readonly statements: readonly string[];
     readonly oddIndex: number;
+    readonly oddExplanation?: string;
   }) => void;
   readonly onOpenPoll: (payload: {
     readonly question: string;
@@ -112,18 +116,26 @@ export class RoomEngagementDialog {
   readonly prompt = signal(this.smart.hotSeatPrompts[0] ?? '');
   readonly stem = signal(this.smart.finishSentenceStems[0] ?? '');
   readonly durationMinutes = signal<number>(this.smart.recommendedDurationMinutes);
+  readonly truthsCategory = signal<'all' | 'language' | 'facts'>('all');
   readonly statementOne = signal('');
   readonly statementTwo = signal('');
   readonly statementThree = signal('');
   readonly oddIndex = signal(2);
+  readonly oddExplanation = signal('');
 
   readonly pollQuestion = signal(this.smart.pollPresets[0]?.question ?? '');
   readonly pollOptionA = signal(this.smart.pollPresets[0]?.optionA ?? '');
   readonly pollOptionB = signal(this.smart.pollPresets[0]?.optionB ?? '');
 
   readonly microMicEnabled = signal(this.data.snapshot?.microMicEnabled ?? false);
-  readonly inviteNote = signal(this.smart.inviteNotes[0] ?? '');
+  readonly inviteNote = signal(this.data.preselectedNote || this.smart.inviteNotes[0] || '');
   readonly listenerQuery = signal('');
+
+  readonly filteredTruthsTemplates = computed(() => {
+    const category = this.truthsCategory();
+    if (category === 'all') return this.smart.twoTruthsTemplates;
+    return this.smart.twoTruthsTemplates.filter((tpl) => tpl.category === category);
+  });
 
   private hotSeatIndex = 0;
   private finishLineIndex = 0;
@@ -227,12 +239,14 @@ export class RoomEngagementDialog {
     this.statementTwo.set(template.statements[1]);
     this.statementThree.set(template.statements[2]);
     this.oddIndex.set(template.oddIndex);
+    this.oddExplanation.set(template.explanation ?? '');
   }
 
   clearTruths(): void {
     this.statementOne.set('');
     this.statementTwo.set('');
     this.statementThree.set('');
+    this.oddExplanation.set('');
   }
 
   applyPollPreset(preset: SmartPollPreset): void {
@@ -280,6 +294,7 @@ export class RoomEngagementDialog {
   launchWarmup(): void {
     if (!this.canLaunchWarmup()) return;
 
+    const explanation = this.oddExplanation().trim();
     const pendingId = this.data.pendingSubmitActivityId;
     if (this.isSubmittingPendingTruths() && pendingId) {
       this.data.onSubmitStatements({
@@ -288,6 +303,7 @@ export class RoomEngagementDialog {
           s.trim(),
         ),
         oddIndex: this.oddIndex(),
+        ...(explanation ? { oddExplanation: explanation } : {}),
       });
       this.dialogRef.close();
       return;
@@ -300,6 +316,7 @@ export class RoomEngagementDialog {
           s.trim(),
         ),
         oddIndex: this.oddIndex(),
+        ...(explanation ? { oddExplanation: explanation } : {}),
       });
       this.dialogRef.close();
       return;

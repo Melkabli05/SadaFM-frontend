@@ -86,6 +86,7 @@ export class RoomDiscussion {
   readonly isHost = input(false);
   readonly canModerate = input(false);
   readonly moderatorIds = input<ReadonlySet<string>>(new Set());
+  readonly stageSpeakerIds = input<ReadonlySet<string>>(new Set());
   readonly canSend = input(true);
   readonly currentUserId = input<string>('');
   readonly mentionCandidates = input<readonly RoomMentionCandidate[] | undefined>(undefined);

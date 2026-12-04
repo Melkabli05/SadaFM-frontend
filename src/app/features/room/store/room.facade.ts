@@ -50,6 +50,7 @@ import type {
   NoiseIsolationMode,
 } from '../models/livekit.model';
 import { DocumentPipService } from '../services/document-pip';
+import { RoomRecapService } from '../services/room-recap.service';
 import type { Observable } from 'rxjs';
 import { LiveRoomStore } from './live-room-store';
 import { RoomChatStore } from './room-chat-store';
@@ -70,6 +71,10 @@ export class RoomFacade {
   private readonly pwa = inject(PwaService);
   private readonly theme = inject(ThemeService);
   private readonly documentPip = inject(DocumentPipService);
+  private readonly recap = inject(RoomRecapService);
+
+  readonly liveRecap = this.recap.liveRecap;
+  readonly liveRecapHighlightCount = this.recap.liveHighlightCount;
 
   private readonly sendingCommentState = signal(false);
   readonly sendingComment: Signal<boolean> = this.sendingCommentState.asReadonly();
@@ -239,10 +244,37 @@ export class RoomFacade {
       const state = this.roomStore.connectionState();
       if (state.status === 'ended' || state.status === 'kicked') {
         untracked(() => {
+          this.recap.finalizeSessionIfMeaningful();
           this.leavingRoomState.set(true);
           this.toast.show(state.message || 'Room closed.');
           void this.router.navigate(['/rooms']);
         });
+      }
+    });
+
+    effect(() => {
+      const activeRoomId = this.roomId();
+      const title = this.effectiveRoomTitle();
+      const lang = this.practiseLangLabel();
+      if (activeRoomId) {
+        untracked(() => this.recap.startSession(activeRoomId, title, lang));
+      } else {
+        untracked(() => this.recap.finalizeSessionIfMeaningful());
+      }
+    });
+
+    effect(() => {
+      const msgs = this.messages();
+      const uid = this.currentUserId();
+      if (this.roomId()) {
+        untracked(() => this.recap.syncMessages(msgs, uid));
+      }
+    });
+
+    effect(() => {
+      const actId = this.engagement()?.activity?.id;
+      if (actId && this.roomId()) {
+        untracked(() => this.recap.recordActivityPlay(actId));
       }
     });
 
@@ -492,6 +524,7 @@ export class RoomFacade {
 
   endRoom(roomId: string): void {
     this.leavingRoomState.set(true);
+    this.recap.finalizeSessionIfMeaningful();
     this.roomStore.endRoom((res) => {
       if (this.handleFeedback(roomId, res)) {
         void this.router.navigate(['/rooms']);
@@ -641,10 +674,45 @@ export class RoomFacade {
     readonly prompt?: string;
     readonly stem?: string;
     readonly durationSeconds?: number;
+    readonly speakerUserId?: string;
     readonly statements?: readonly string[];
     readonly oddIndex?: number;
   }): void {
     this.runEngagement(this.voiceRoomApi.startActivity(roomId, payload));
+  }
+
+  practicePinnedPhrase(roomId: string, phrase: string): void {
+    const cleaned = phrase.trim().replace(/\s+/g, ' ').slice(0, 140);
+    if (!cleaned) return;
+    this.startActivity(roomId, {
+      type: 'HOT_SEAT',
+      prompt: `Say naturally: “${cleaned}”`,
+      ...(this.isHost() ? { durationSeconds: 60 } : {}),
+    });
+  }
+
+  appendStoryLine(roomId: string, line: string): void {
+    const cleaned = line.trim();
+    if (!cleaned) return;
+    this.sendMessage(roomId, `Story: ${cleaned}`, () => this.recap.recordStoryLine());
+  }
+
+  shareTruthsExplanation(roomId: string, oddIndex: number, note: string): void {
+    const cleaned = note.trim();
+    if (!cleaned) return;
+    this.sendMessage(roomId, `Why #${oddIndex + 1} was odd: ${cleaned}`);
+  }
+
+  nominateNextSpeaker(roomId: string, speaker: RoomSpeaker): void {
+    const handle = `@${speaker.name}`;
+    this.sendMessage(roomId, `${handle} you're up next!`, undefined, undefined, [
+      {
+        userId: speaker.id,
+        offset: 0,
+        length: handle.length,
+        displayName: speaker.name,
+      },
+    ]);
   }
 
   revealActivity(roomId: string, activityId: string): void {
@@ -661,7 +729,10 @@ export class RoomFacade {
 
   guessActivity(roomId: string, activityId: string, choice: number): void {
     this.voiceRoomApi.guessActivity(roomId, activityId, choice).subscribe({
-      next: () => this.stageStore.setMyActivityGuess(choice),
+      next: () => {
+        this.stageStore.setMyActivityGuess(choice);
+        this.recap.recordActivityPlay(activityId);
+      },
       error: (error: unknown) => this.toast.show(errorMessage(error, 'Could not save your guess.')),
     });
   }
@@ -679,6 +750,7 @@ export class RoomFacade {
       next: (update) => {
         this.stageStore.applyEngagementUpdate(update);
         this.stageStore.setMyPollVote(choice);
+        this.recap.recordPollVote(pollId);
       },
       error: (error: unknown) => this.toast.show(errorMessage(error, 'Could not save your vote.')),
     });
@@ -759,6 +831,7 @@ export class RoomFacade {
   }
 
   sendStageReaction(roomId: string, reaction: BackendReaction): void {
+    this.recap.recordReaction();
     this.stageStore.runRoomCommand(
       (id) => this.voiceRoomApi.sendReaction(id, reaction),
       "Couldn't send reaction.",
@@ -893,6 +966,7 @@ export class RoomFacade {
 
   leaveQuietly(roomId: string, successorUserId?: string | null): void {
     this.leavingRoomState.set(true);
+    this.recap.finalizeSessionIfMeaningful();
     this.chooseSuccessorOpenState.set(false);
     this.roomStore.leaveRoom((res) => {
       if (!res.ok && res.code === 'HOST_SUCCESSOR_REQUIRED') {

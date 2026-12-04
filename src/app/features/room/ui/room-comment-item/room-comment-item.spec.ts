@@ -179,4 +179,34 @@ describe('RoomCommentItem', () => {
     img.dispatchEvent(new Event('load'));
     expect(mediaLoadSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('allows moderators to invite non-stage listener message authors to the mic', () => {
+    const fixture = TestBed.createComponent(RoomCommentItem);
+    const actionSpy = vi.fn();
+    fixture.componentInstance.commentAction.subscribe(actionSpy);
+
+    const listenerMsg: DiscussionMessage = {
+      ...baseMessage,
+      id: 'm-listener',
+      authorId: 'listener-9',
+      author: 'Maya',
+      isHost: false,
+      isYou: false,
+    };
+
+    fixture.componentRef.setInput('message', listenerMsg);
+    fixture.componentRef.setInput('segments', plainSegments(listenerMsg.text));
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('stageSpeakerIds', new Set(['u1']));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.canInviteAuthorToMic()).toBe(true);
+    fixture.componentInstance.emitAction('invite-mic');
+    expect(actionSpy).toHaveBeenCalledWith({ action: 'invite-mic', message: listenerMsg });
+
+    // Once author joins the stage, invite-mic hides automatically.
+    fixture.componentRef.setInput('stageSpeakerIds', new Set(['u1', 'listener-9']));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.canInviteAuthorToMic()).toBe(false);
+  });
 });

@@ -61,6 +61,7 @@ export class RoomToolbar {
   readonly selectedAudioOutputId = input<string | null>(null);
   readonly canUseMiniPlayer = input(false);
   readonly miniPlayerOpen = input(false);
+  readonly recapCount = input(0);
 
   readonly backToRooms = output<void>();
   readonly copyRoomLink = output<void>();
@@ -68,6 +69,7 @@ export class RoomToolbar {
   readonly findPeople = output<void>();
   readonly openEditRoom = output<void>();
   readonly openEndRoom = output<void>();
+  readonly openRecap = output<void>();
   readonly approveRequest = output<string>();
   readonly dismissRequest = output<string>();
   readonly viewRequestProfile = output<string>();

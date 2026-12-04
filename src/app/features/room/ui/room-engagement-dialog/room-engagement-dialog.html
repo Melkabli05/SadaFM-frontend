@@ -218,13 +218,41 @@
       <div class="studio-field-stack">
         <div class="studio-quick-bar">
           <span class="studio-field-label">1-tap starter packs (edit any line)</span>
-          @if (statementOne() || statementTwo() || statementThree()) {
-            <button type="button" class="studio-inline-btn" (click)="clearTruths()">Clear</button>
-          }
+          <div class="studio-quick-tools">
+            <div class="studio-filter-row" role="group" aria-label="Filter starter packs">
+              <button
+                type="button"
+                class="studio-inline-btn"
+                [class.is-active]="truthsCategory() === 'all'"
+                (click)="truthsCategory.set('all')"
+              >
+                All
+              </button>
+              <button
+                type="button"
+                class="studio-inline-btn"
+                [class.is-active]="truthsCategory() === 'language'"
+                (click)="truthsCategory.set('language')"
+              >
+                Spot mistake
+              </button>
+              <button
+                type="button"
+                class="studio-inline-btn"
+                [class.is-active]="truthsCategory() === 'facts'"
+                (click)="truthsCategory.set('facts')"
+              >
+                Fun facts
+              </button>
+            </div>
+            @if (statementOne() || statementTwo() || statementThree()) {
+              <button type="button" class="studio-inline-btn" (click)="clearTruths()">Clear</button>
+            }
+          </div>
         </div>
 
         <div class="studio-chip-row" aria-label="Two truths starter packs">
-          @for (tpl of smart.twoTruthsTemplates; track tpl.label) {
+          @for (tpl of filteredTruthsTemplates(); track tpl.label) {
             <button
               type="button"
               class="studio-preset-chip"
@@ -263,7 +291,7 @@
             <input
               matInput
               maxlength="140"
-              enterkeyhint="done"
+              enterkeyhint="next"
               [value]="statementThree()"
               (input)="statementThree.set($any($event.target).value)"
             />
@@ -287,6 +315,19 @@
             <mat-button-toggle [value]="2">3rd</mat-button-toggle>
           </mat-button-toggle-group>
         </div>
+
+        <mat-form-field class="full-width">
+          <mat-label>Why it's odd (shared only after reveal)</mat-label>
+          <input
+            matInput
+            id="oddExplanationInput"
+            maxlength="160"
+            enterkeyhint="done"
+            [value]="oddExplanation()"
+            (input)="oddExplanation.set($any($event.target).value)"
+            placeholder="Optional grammar tip or quick backstory"
+          />
+        </mat-form-field>
       </div>
     }
   }

@@ -14,6 +14,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type {
   DiscussionMessage,
+  MicroMicIntent,
   RoomSpeaker,
   SpeakerMenuAction,
   StageReaction,
@@ -53,16 +54,29 @@ export class RoomStage {
   readonly hasOpenSeat = input(false);
   readonly canUseMic = input(true);
   readonly pinnedMessage = input<DiscussionMessage | null>(null);
+  readonly activeTurnSpeakerId = input<string | null>(null);
+  readonly nextTurnSpeakerId = input<string | null>(null);
+  readonly selfMicroMicIntent = input<MicroMicIntent | null>(null);
+  readonly canJoinMicroMic = input(false);
+  readonly isCurrentUserOnStage = input(false);
 
   readonly speakerAction = output<{ action: SpeakerMenuAction; speaker: RoomSpeaker }>();
   readonly endRoom = output<void>();
   readonly claimSeat = output<void>();
   readonly unpinMessage = output<void>();
+  readonly practicePinned = output<string>();
+  readonly tryPinnedMicroMic = output<void>();
 
   readonly effectiveCanModerate = computed(() => this.isHost() || this.canModerate());
   readonly pinnedPresentation = computed(() => {
     const msg = this.pinnedMessage();
     return msg ? buildStagePinnedPresentation(msg) : null;
+  });
+  readonly pinnedPracticePrompt = computed(() => {
+    const meta = this.pinnedPresentation();
+    if (!meta) return '';
+    if (meta.hasCorrection && meta.correctedText) return meta.correctedText;
+    return meta.bodyText || this.pinnedMessage()?.text?.trim() || '';
   });
   readonly pinnedExpanded = linkedSignal({
     source: () => this.pinnedMessage()?.id ?? null,

@@ -58,7 +58,29 @@ export type SpeakerMenuAction =
   | 'remove'
   | 'transfer-host';
 
-export type CommentMenuAction = 'reply' | 'pin' | 'copy' | 'correct' | 'mute' | 'delete';
+export type CommentMenuAction = 'reply' | 'pin' | 'copy' | 'correct' | 'invite-mic' | 'mute' | 'delete';
+
+export type MicroMicIntent = 'question' | 'pronunciation' | 'one-liner';
+
+export interface SessionCorrectionNote {
+  readonly id: string;
+  readonly author: string;
+  readonly original: string;
+  readonly corrected: string;
+  readonly tip?: string;
+}
+
+export interface RoomSessionRecap {
+  readonly roomId: string;
+  readonly roomTitle: string;
+  readonly practiseLang: string;
+  readonly durationSeconds: number;
+  readonly correctionsReceived: readonly SessionCorrectionNote[];
+  readonly pollsVoted: number;
+  readonly activitiesPlayed: number;
+  readonly reactionsSent: number;
+  readonly storyLinesAdded: number;
+}
 
 export interface CommentActionEvent {
   readonly action: CommentMenuAction;

@@ -1,3 +1,4 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import {
   afterNextRender,
   Component,
@@ -12,10 +13,14 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
 import { PreferencesStore } from '../../../../core/preferences/preferences.store';
+import { ToastNotifier } from '../../../../core/services/toast-notifier';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
+import { buildRecapCopyText, RoomRecapService } from '../../../room/services/room-recap.service';
+import { openRoomRecapDialog } from '../../../room/ui/room-recap-dialog/room-recap-dialog';
 import { DEFAULT_HERO_SCENE } from '../../constants/hero-scenes.constants';
 import {
   HERO_CYCLE_INTERVAL_MS,
@@ -52,11 +57,17 @@ export class RoomsPage {
   readonly facade = inject(RoomsFacade);
   readonly isInRoom = this.facade.isInRoom;
   private readonly preferences = inject(PreferencesStore);
+  private readonly recapService = inject(RoomRecapService);
+  private readonly dialog = inject(MatDialog);
+  private readonly breakpoints = inject(BreakpointObserver);
+  private readonly toast = inject(ToastNotifier);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly heroClock = signal<Date | null>(null);
   private readonly heroOffset = signal(0);
+
+  readonly completedRecap = this.recapService.completedRecap;
 
   private readonly queryParams = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
@@ -134,5 +145,27 @@ export class RoomsPage {
 
   onStartRoom(): void {
     this.facade.startRoom(this.destroyRef);
+  }
+
+  openRecapDialog(): void {
+    const recap = this.completedRecap();
+    if (!recap) return;
+    openRoomRecapDialog(this.dialog, this.breakpoints, recap, this.toast);
+  }
+
+  copyRecapNotes(): void {
+    const recap = this.completedRecap();
+    if (!recap || typeof navigator === 'undefined' || !navigator.clipboard) {
+      this.toast.show("Couldn't copy session notes.");
+      return;
+    }
+    void navigator.clipboard.writeText(buildRecapCopyText(recap)).then(
+      () => this.toast.show('Session notes copied.'),
+      () => this.toast.show("Couldn't copy session notes."),
+    );
+  }
+
+  dismissRecap(): void {
+    this.recapService.dismissCompletedRecap();
   }
 }

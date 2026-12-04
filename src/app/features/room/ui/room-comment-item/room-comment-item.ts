@@ -41,6 +41,7 @@ export class RoomCommentItem {
   readonly isHost = input(false);
   readonly canModerate = input(false);
   readonly moderatorIds = input<ReadonlySet<string>>(new Set());
+  readonly stageSpeakerIds = input<ReadonlySet<string>>(new Set());
   readonly mutedUsers = input<ReadonlySet<string>>(new Set());
   readonly pinnedMessageId = input<string | null>(null);
   readonly isCorrecting = input(false);
@@ -55,6 +56,17 @@ export class RoomCommentItem {
   readonly canPin = computed(() => canPinMessageToStage(this.message()));
   readonly canCorrect = computed(() => canCorrectMessage(this.message()));
   readonly canCopy = computed(() => canCopyMessage(this.message()));
+
+  readonly canInviteAuthorToMic = computed(() => {
+    const msg = this.message();
+    return (
+      this.effectiveCanModerate() &&
+      Boolean(msg.authorId) &&
+      !msg.isYou &&
+      !msg.isHost &&
+      !this.stageSpeakerIds().has(msg.authorId ?? '')
+    );
+  });
 
   readonly canMuteAuthor = computed(() => {
     const msg = this.message();
@@ -78,6 +90,7 @@ export class RoomCommentItem {
       this.canSend() ||
       this.canCopy() ||
       (this.effectiveCanModerate() && this.canPin()) ||
+      this.canInviteAuthorToMic() ||
       this.canMuteAuthor() ||
       this.canDelete(),
   );

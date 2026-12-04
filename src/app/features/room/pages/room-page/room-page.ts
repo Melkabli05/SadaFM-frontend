@@ -1,3 +1,4 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import {
   afterNextRender,
   afterRenderEffect,
@@ -12,13 +13,17 @@ import {
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { ToastNotifier } from '../../../../core/services/toast-notifier';
 import { BackendReaction } from '../../../../shared/models/voice-room.model';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { KEYBOARD_OFFSET_THRESHOLD_PX } from '../../constants/room.constants';
 import {
+  CommentActionEvent,
   DiscussionMessage,
   ListenerMenuAction,
+  MicroMicIntent,
   ProfilePreviewTarget,
   RoomListener,
   RoomSpeaker,
@@ -32,6 +37,7 @@ import { RoomAudience } from '../../ui/room-audience/room-audience';
 import { RoomControls } from '../../ui/room-controls/room-controls';
 import { RoomDiscussion } from '../../ui/room-discussion/room-discussion';
 import { RoomEngagementPanel } from '../../ui/room-engagement-panel/room-engagement-panel';
+import { openRoomRecapDialog } from '../../ui/room-recap-dialog/room-recap-dialog';
 import { RoomStage } from '../../ui/room-stage/room-stage';
 import { RoomToolbar } from '../../ui/room-toolbar/room-toolbar';
 
@@ -58,6 +64,9 @@ export class RoomPage {
   readonly facade = inject(RoomFacade);
   private readonly dialogs = inject(RoomDialogController);
   private readonly stageInviteDialogs = inject(StageInviteDialogController);
+  private readonly dialog = inject(MatDialog);
+  private readonly breakpoints = inject(BreakpointObserver);
+  private readonly toast = inject(ToastNotifier);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly roomStageRef = viewChild<RoomStage>('roomStage');
@@ -65,8 +74,18 @@ export class RoomPage {
   private readonly engagementPanel = viewChild(RoomEngagementPanel);
 
   readonly keyboardOffset = signal(0);
+  readonly activeTurnSpeakerId = signal<string | null>(null);
+  readonly nextTurnSpeakerId = signal<string | null>(null);
+  readonly selfMicroMicIntent = signal<MicroMicIntent | null>(null);
   private lastFocusTick = this.facade.focusStageTick();
   readonly isCurrentRoom = computed(() => this.facade.roomId() === this.id());
+  readonly stageSpeakerIds = computed<ReadonlySet<string>>(
+    () => new Set(this.facade.speakers().map((s) => s.id)),
+  );
+  readonly isCurrentUserOnStage = computed(() => {
+    const uid = this.facade.currentUserId();
+    return Boolean(uid && this.facade.speakers().some((s) => s.id === uid));
+  });
 
   constructor() {
     this.dialogs.bindReactivePrompts(this.id);
@@ -75,6 +94,17 @@ export class RoomPage {
       const currentRoom = this.isCurrentRoom();
       const invite = currentRoom ? this.facade.activeSelfInvite() : null;
       untracked(() => this.stageInviteDialogs.sync(invite, () => this.id()));
+    });
+
+    let wasOnMicroMic = false;
+    effect(() => {
+      const nowOnMicroMic = this.facade
+        .speakers()
+        .some((speaker) => speaker.isYou && speaker.seatMode === 'MICRO_MIC');
+      if (wasOnMicroMic && !nowOnMicroMic) {
+        untracked(() => this.selfMicroMicIntent.set(null));
+      }
+      wasOnMicroMic = nowOnMicroMic;
     });
 
     effect(() => {
@@ -113,6 +143,12 @@ export class RoomPage {
     this.dialogs.openEndRoom(roomId, () => this.isStillInRoom(roomId));
   }
 
+  openSessionRecap(): void {
+    const recap = this.facade.liveRecap();
+    if (!recap) return;
+    openRoomRecapDialog(this.dialog, this.breakpoints, recap, this.toast);
+  }
+
   toggleMiniPlayer(): void {
     this.facade.toggleMiniPlayer(this.id(), () => this.openEndRoomDialog());
   }
@@ -148,6 +184,39 @@ export class RoomPage {
       tip,
       mentions,
     );
+  }
+
+  onCommentAction(event: CommentActionEvent): void {
+    if (event.action === 'invite-mic') {
+      const authorId = event.message.authorId;
+      if (!authorId) return;
+      const snippet = (event.message.text || '').trim().replace(/\s+/g, ' ').slice(0, 56);
+      const note = snippet
+        ? `Loved your note “${snippet}” — want to share it aloud?`
+        : 'Great point in chat — want to share it aloud?';
+      this.engagementPanel()?.openInviteStudio(authorId, note);
+      return;
+    }
+    this.facade.commentAction(this.id(), {
+      action: event.action,
+      message: event.message,
+    });
+  }
+
+  onPracticePinned(phrase: string): void {
+    this.facade.practicePinnedPhrase(this.id(), phrase);
+  }
+
+  onTryPinnedMicroMic(): void {
+    if (!this.selfMicroMicIntent()) {
+      this.selfMicroMicIntent.set('pronunciation');
+    }
+    this.facade.joinMicroMic(this.id());
+  }
+
+  onTurnSpotlightChange(turn: { readonly activeId: string | null; readonly nextId: string | null }): void {
+    this.activeTurnSpeakerId.set(turn.activeId);
+    this.nextTurnSpeakerId.set(turn.nextId);
   }
 
   onStageReaction(reaction: BackendReaction): void {

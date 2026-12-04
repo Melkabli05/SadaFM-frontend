@@ -5,23 +5,51 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type {
+  BackendReaction,
   EngagementMode,
   EngagementSnapshot,
   PollChoice,
   RoomMicInvite,
 } from '../../../../shared/models/voice-room.model';
-import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
+import type {
+  DiscussionMessage,
+  MicroMicIntent,
+  RoomListener,
+  RoomSpeaker,
+} from '../../models/live-room.model';
+import {
+  extractStoryChainEntries,
+  extractTruthsRevealExplanation,
+  getSmartEngagementSuggestions,
+  pickNextChainSpeaker,
+} from '../../utils/room-engagement-suggestions';
 import {
   type EngagementStudioTab,
   openEngagementStudio,
   type StartActivityRequest,
 } from '../room-engagement-dialog/room-engagement-dialog';
-import {
-  getSmartEngagementSuggestions,
-  pickNextChainSpeaker,
-} from '../../utils/room-engagement-suggestions';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
+
+const QUICK_REACTIONS: readonly {
+  readonly code: BackendReaction;
+  readonly emoji: string;
+  readonly label: string;
+}[] = [
+  { code: 'FIRE', emoji: '🔥', label: 'Spicy take' },
+  { code: 'CLAP', emoji: '👏', label: 'Natural' },
+  { code: 'WOW', emoji: '😮', label: 'Tell more' },
+  { code: 'LAUGH', emoji: '😂', label: 'Twist' },
+];
+
+const MICRO_MIC_INTENTS: readonly {
+  readonly id: MicroMicIntent;
+  readonly label: string;
+}[] = [
+  { id: 'question', label: 'Question' },
+  { id: 'pronunciation', label: 'Pronunciation' },
+  { id: 'one-liner', label: '1-line take' },
+];
 
 @Component({
   selector: 'app-room-engagement-panel',
@@ -37,11 +65,14 @@ export class RoomEngagementPanel {
   readonly micInvite = input<RoomMicInvite | null>(null);
   readonly listeners = input<readonly RoomListener[]>([]);
   readonly speakers = input<readonly RoomSpeaker[]>([]);
+  readonly messages = input<readonly DiscussionMessage[]>([]);
+  readonly canSendChat = input(true);
   readonly canModerate = input(false);
   readonly isHost = input(false);
   readonly currentUserId = input('');
   readonly isStageFull = input(false);
   readonly canJoinMicroMic = input(false);
+  readonly selfMicroMicIntent = input<MicroMicIntent | null>(null);
   readonly roomTitle = input('');
   readonly roomTopic = input('');
   readonly practiseLang = input('');
@@ -67,25 +98,53 @@ export class RoomEngagementPanel {
   readonly closePoll = output<string>();
   readonly toggleMicroMic = output<boolean>();
   readonly joinMicroMic = output<void>();
+  readonly microMicIntentChange = output<MicroMicIntent | null>();
   readonly inviteToMic = output<{ readonly userId: string; readonly note: string }>();
   readonly respondToMicInvite = output<{ readonly inviteId: string; readonly accept: boolean }>();
   readonly promoteMicroMic = output<string>();
   readonly extendMicroMic = output<string>();
   readonly leaveStage = output<void>();
+  readonly appendStoryLine = output<string>();
+  readonly shareOddExplanation = output<{
+    readonly activityId: string;
+    readonly oddIndex: number;
+    readonly note: string;
+  }>();
+  readonly nominateSpeaker = output<RoomSpeaker>();
+  readonly sendQuickReaction = output<BackendReaction>();
+  readonly activeTurnChange = output<{ readonly activeId: string | null; readonly nextId: string | null }>();
 
   readonly now = signal(Date.now());
   readonly cardsCollapsed = signal(false);
   readonly sparkDismissed = signal(false);
+  readonly sparkIndex = signal(0);
+  readonly mobileCardFocus = signal<'activity' | 'poll'>('activity');
+  readonly storyDraft = signal('');
   readonly liveAnnouncement = signal('');
+
   private readonly serverOffset = signal(0);
   private readonly quietSince = signal<number | null>(null);
+  private readonly hotSeatSpeakerOverride = signal<{ readonly activityId: string; readonly speakerId: string } | null>(
+    null,
+  );
+  private readonly storedExplanations = signal<ReadonlyMap<string, string>>(new Map());
+  private readonly pendingStartExplanation = signal<string | null>(null);
+  private readonly pendingRevealActivityId = signal<string | null>(null);
 
+  readonly quickReactions = QUICK_REACTIONS;
+  readonly microMicIntents = MICRO_MIC_INTENTS;
   readonly ringCircumference = RING_CIRCUMFERENCE;
   readonly activity = computed(() => this.snapshot()?.activity ?? null);
   readonly poll = computed(() => this.snapshot()?.poll ?? null);
   readonly microMicEnabled = computed(() => this.snapshot()?.microMicEnabled ?? false);
   readonly hasActiveCards = computed(() => Boolean(this.activity() || this.poll()));
+  readonly hasTwoActiveCards = computed(() => Boolean(this.activity() && this.poll()));
   readonly effectiveCardsCollapsed = computed(() => this.cardsCollapsed() || this.keyboardOpen());
+  readonly effectiveMobileCardFocus = computed<'activity' | 'poll'>(() => {
+    if (!this.activity()) return 'poll';
+    if (!this.poll()) return 'activity';
+    return this.mobileCardFocus();
+  });
 
   readonly smartSuggestions = computed(() =>
     getSmartEngagementSuggestions({
@@ -96,6 +155,13 @@ export class RoomEngagementPanel {
       listenerCount: this.listeners().length,
     }),
   );
+
+  readonly activeSmartSpark = computed(() => {
+    const smart = this.smartSuggestions();
+    const deck = smart.sparkDeck;
+    if (deck.length === 0) return smart.smartSpark;
+    return deck[this.sparkIndex() % deck.length] ?? smart.smartSpark;
+  });
 
   readonly isCurrentUserOnStage = computed(() => {
     const myId = this.currentUserId();
@@ -111,7 +177,8 @@ export class RoomEngagementPanel {
     if (this.totalPeopleInRoom() < 2) return false;
     const since = this.quietSince();
     if (since === null) return false;
-    return this.now() - since >= this.quietSparkDelayMs();
+    const delay = this.quietSparkDelayMs();
+    return delay <= 0 || this.now() - since >= delay;
   });
 
   readonly activitySeconds = computed(() => this.remaining(this.activity()?.endsAt));
@@ -154,6 +221,36 @@ export class RoomEngagementPanel {
   readonly microMicSeconds = computed(() => this.remaining(this.myMicroMic()?.softExpiresAt));
 
   readonly activityAuthorName = computed(() => this.resolvePersonName(this.activity()?.authorId));
+
+  readonly activeTurnSpeaker = computed<RoomSpeaker | null>(() => {
+    const active = this.activity();
+    if (!active || (active.type !== 'HOT_SEAT' && active.type !== 'FINISH_SENTENCE')) return null;
+
+    const list = this.speakers();
+    const explicitId = active.speakerUserId;
+    if (explicitId) {
+      const explicit = list.find((s) => s.id === explicitId);
+      if (explicit) return explicit;
+    }
+
+    if (active.type === 'HOT_SEAT') {
+      const override = this.hotSeatSpeakerOverride();
+      if (override && override.activityId === active.id) {
+        const overridden = list.find((s) => s.id === override.speakerId);
+        if (overridden) return overridden;
+      }
+      const speakingNow = list.find((s) => s.speaking && !s.muted && !s.reconnecting);
+      if (speakingNow) return speakingNow;
+      if (active.authorId) {
+        const author = list.find((s) => s.id === active.authorId);
+        if (author) return author;
+      }
+      return list[0] ?? null;
+    }
+
+    return null;
+  });
+
   readonly chainSpeaker = computed(() => {
     const speakerId = this.activity()?.speakerUserId;
     if (!speakerId) return null;
@@ -165,8 +262,10 @@ export class RoomEngagementPanel {
   });
 
   readonly nextChainSpeaker = computed(() =>
-    pickNextChainSpeaker(this.speakers(), this.activity()?.speakerUserId),
+    pickNextChainSpeaker(this.speakers(), this.activeTurnSpeaker()?.id ?? this.activity()?.speakerUserId),
   );
+
+  readonly storyEntries = computed(() => extractStoryChainEntries(this.messages()));
 
   readonly truthsTotalVotes = computed(() => {
     const counts = this.activity()?.counts;
@@ -177,6 +276,16 @@ export class RoomEngagementPanel {
   readonly isTruthsRevealed = computed(() => {
     const odd = this.activity()?.oddIndex;
     return odd !== null && odd !== undefined;
+  });
+
+  readonly resolvedTruthExplanation = computed(() => {
+    const active = this.activity();
+    if (!active || active.type !== 'TWO_TRUTHS' || !this.isTruthsRevealed()) return null;
+    return (
+      extractTruthsRevealExplanation(this.messages(), active.oddIndex) ??
+      this.storedExplanations().get(active.id) ??
+      this.pendingStartExplanation()
+    );
   });
 
   readonly pollTotalVotes = computed(() => {
@@ -231,6 +340,46 @@ export class RoomEngagementPanel {
       if (state) this.serverOffset.set(state.serverNow - Date.now());
     });
 
+    // Emit turn spotlight IDs cleanly for stage tiles without redundant noise.
+    let lastTurnPayloadKey = ':';
+    effect(() => {
+      const activeId = this.activeTurnSpeaker()?.id ?? null;
+      const next = this.nextChainSpeaker();
+      const nextId = next && next.id !== activeId ? next.id : null;
+      const key = `${activeId ?? ''}:${nextId ?? ''}`;
+      if (key !== lastTurnPayloadKey) {
+        lastTurnPayloadKey = key;
+        this.activeTurnChange.emit({ activeId, nextId });
+      }
+    });
+
+    // Bind newly launched Two Truths activity to any pending private explanation note, and share post-reveal.
+    effect(() => {
+      const active = this.activity();
+      const pendingNote = this.pendingStartExplanation();
+      if (active?.type === 'TWO_TRUTHS' && pendingNote && !this.storedExplanations().has(active.id)) {
+        this.storedExplanations.update((map) => new Map(map).set(active.id, pendingNote));
+        this.pendingStartExplanation.set(null);
+      }
+
+      if (
+        active?.type === 'TWO_TRUTHS' &&
+        active.id === this.pendingRevealActivityId() &&
+        active.oddIndex !== null &&
+        active.oddIndex !== undefined
+      ) {
+        const note = this.storedExplanations().get(active.id);
+        this.pendingRevealActivityId.set(null);
+        if (note && !extractTruthsRevealExplanation(this.messages(), active.oddIndex)) {
+          this.shareOddExplanation.emit({
+            activityId: active.id,
+            oddIndex: active.oddIndex,
+            note,
+          });
+        }
+      }
+    });
+
     // Track quiet stage periods cleanly for optional 1-tap Spark suggestion.
     effect(() => {
       const isQuietCandidate =
@@ -248,6 +397,7 @@ export class RoomEngagementPanel {
       }
       if (this.quietSince() === null) {
         this.quietSince.set(Date.now());
+        this.now.set(Date.now());
       }
     });
 
@@ -262,13 +412,14 @@ export class RoomEngagementPanel {
     let prevWrapUpForId = '';
 
     effect(() => {
+      const announcements: string[] = [];
       const active = this.activity();
       const activeKey = active ? `${active.id}:${active.type}:${active.prompt ?? ''}` : '';
       if (activeKey && activeKey !== prevActivityKey) {
         prevActivityKey = activeKey;
         prevTenSecWarnedForId = '';
         prevWrapUpForId = '';
-        this.liveAnnouncement.set(
+        announcements.push(
           active?.prompt
             ? `${this.activityLabel(active.type)}: ${active.prompt}`
             : `${this.activityLabel(active!.type)} started`,
@@ -279,14 +430,14 @@ export class RoomEngagementPanel {
 
       const truthsReady = Boolean(active?.type === 'TWO_TRUTHS' && active.statements?.length);
       if (truthsReady && !prevTruthsReady) {
-        this.liveAnnouncement.set('Three statements are ready to guess.');
+        announcements.push('Three statements are ready to guess.');
       }
       prevTruthsReady = truthsReady;
 
       const revealed = this.isTruthsRevealed();
       if (revealed && !prevTruthsRevealed && active) {
         const odd = (active.oddIndex ?? 0) + 1;
-        this.liveAnnouncement.set(`Answer revealed: statement ${odd} was the odd one.`);
+        announcements.push(`Answer revealed: statement ${odd} was the odd one.`);
       }
       prevTruthsRevealed = revealed;
 
@@ -294,10 +445,10 @@ export class RoomEngagementPanel {
       if (active && secs !== null) {
         if (secs === 10 && prevTenSecWarnedForId !== active.id) {
           prevTenSecWarnedForId = active.id;
-          this.liveAnnouncement.set('10 seconds left on the current turn.');
+          announcements.push('10 seconds left on the current turn.');
         } else if (secs === 0 && prevWrapUpForId !== active.id) {
           prevWrapUpForId = active.id;
-          this.liveAnnouncement.set('Time is up — wrap up your thought.');
+          announcements.push('Time is up — wrap up your thought.');
         }
       }
 
@@ -305,7 +456,7 @@ export class RoomEngagementPanel {
       const pollKey = activePoll ? `${activePoll.id}:${activePoll.status}` : '';
       if (pollKey && pollKey !== prevPollKey) {
         prevPollKey = pollKey;
-        this.liveAnnouncement.set(
+        announcements.push(
           activePoll?.status === 'CLOSED'
             ? `Poll closed: ${activePoll.question}`
             : `New poll: ${activePoll!.question}`,
@@ -317,23 +468,31 @@ export class RoomEngagementPanel {
       const invite = this.visibleMicInvite();
       if (invite && invite.id !== prevInviteId) {
         prevInviteId = invite.id;
-        this.liveAnnouncement.set(`${this.micInviteSender()} invited you to speak.`);
+        announcements.push(`${this.micInviteSender()} invited you to speak.`);
       } else if (!invite) {
         prevInviteId = '';
       }
 
       const microExpired = Boolean(this.myMicroMic() && this.microMicSeconds() === 0);
       if (microExpired && !prevMicroExpired) {
-        this.liveAnnouncement.set('Your 30-second Micro-Mic turn is up.');
+        announcements.push('Your 30-second Micro-Mic turn is up.');
       }
       prevMicroExpired = microExpired;
+
+      if (announcements.length > 0) {
+        this.liveAnnouncement.set(announcements.join(' '));
+      }
     });
 
     const timer = setInterval(() => this.now.set(Date.now()), 1000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 
-  openStudio(initialTab: EngagementStudioTab = 'warmup', preselectedListenerId?: string): void {
+  openStudio(
+    initialTab: EngagementStudioTab = 'warmup',
+    preselectedListenerId?: string,
+    preselectedNote?: string,
+  ): void {
     const active = this.activity();
     const pendingSubmitActivityId =
       initialTab === 'submit-truths' && active?.type === 'TWO_TRUTHS' && !active.statements
@@ -352,9 +511,26 @@ export class RoomEngagementPanel {
       listeners: this.listeners(),
       speakers: this.speakers(),
       ...(preselectedListenerId ? { preselectedListenerId } : {}),
+      ...(preselectedNote ? { preselectedNote } : {}),
       ...(pendingSubmitActivityId ? { pendingSubmitActivityId } : {}),
-      onStartActivity: (payload) => this.startActivity.emit(payload),
-      onSubmitStatements: (payload) => this.submitStatements.emit(payload),
+      onStartActivity: (payload) => {
+        if (payload.type === 'TWO_TRUTHS' && payload.oddExplanation) {
+          this.pendingStartExplanation.set(payload.oddExplanation);
+        }
+        this.startActivity.emit(payload);
+      },
+      onSubmitStatements: (payload) => {
+        if (payload.oddExplanation) {
+          this.storedExplanations.update((map) =>
+            new Map(map).set(payload.activityId, payload.oddExplanation!),
+          );
+        }
+        this.submitStatements.emit({
+          activityId: payload.activityId,
+          statements: payload.statements,
+          oddIndex: payload.oddIndex,
+        });
+      },
       onOpenPoll: (payload) => this.openPoll.emit(payload),
       onToggleMicroMic: (enabled) => this.toggleMicroMic.emit(enabled),
       onInviteToMic: (payload) => this.inviteToMic.emit(payload),
@@ -363,9 +539,24 @@ export class RoomEngagementPanel {
     });
   }
 
+  rerollSmartSpark(): void {
+    const deck = this.smartSuggestions().sparkDeck;
+    if (deck.length > 1) {
+      this.sparkIndex.update((idx) => (idx + 1) % deck.length);
+    }
+  }
+
   launchSmartSpark(): void {
-    const spark = this.smartSuggestions().smartSpark;
+    const spark = this.activeSmartSpark();
     this.sparkDismissed.set(true);
+    if (spark.mode === 'POLL' && spark.poll) {
+      this.openPoll.emit({
+        question: spark.poll.question,
+        optionA: spark.poll.optionA,
+        optionB: spark.poll.optionB,
+      });
+      return;
+    }
     if (spark.mode === 'FINISH_SENTENCE') {
       this.startActivity.emit({
         type: 'FINISH_SENTENCE',
@@ -384,12 +575,47 @@ export class RoomEngagementPanel {
     this.sparkDismissed.set(true);
   }
 
-  openInviteStudio(listenerId: string): void {
-    this.openStudio('mic', listenerId);
+  openInviteStudio(listenerId: string, preselectedNote?: string): void {
+    this.openStudio('mic', listenerId, preselectedNote);
   }
 
   toggleCardsCollapsed(): void {
     this.cardsCollapsed.update((collapsed) => !collapsed);
+  }
+
+  selectMobileCard(focus: 'activity' | 'poll'): void {
+    this.mobileCardFocus.set(focus);
+  }
+
+  passHotSeatTo(speaker: RoomSpeaker): void {
+    const active = this.activity();
+    if (!active || active.type !== 'HOT_SEAT' || !this.canModerate()) return;
+    this.hotSeatSpeakerOverride.set({ activityId: active.id, speakerId: speaker.id });
+    const durationMs = active.endsAt ? active.endsAt - active.startedAt : 120_000;
+    const durationSeconds = Math.max(30, Math.round(durationMs / 1000));
+    this.startActivity.emit({
+      type: 'HOT_SEAT',
+      prompt: active.prompt ?? '',
+      speakerUserId: speaker.id,
+      ...(this.isHost() ? { durationSeconds } : {}),
+    });
+  }
+
+  onRevealTruths(activityId: string): void {
+    this.pendingRevealActivityId.set(activityId);
+    this.revealActivity.emit(activityId);
+  }
+
+  submitStoryLine(event?: Event): void {
+    event?.preventDefault();
+    const cleaned = this.storyDraft().trim();
+    if (!cleaned || !this.canSendChat()) return;
+    this.appendStoryLine.emit(cleaned);
+    this.storyDraft.set('');
+  }
+
+  selectMicroMicIntent(intent: MicroMicIntent): void {
+    this.microMicIntentChange.emit(this.selfMicroMicIntent() === intent ? null : intent);
   }
 
   vote(choice: PollChoice): void {

@@ -1,5 +1,5 @@
 import type { EngagementMode } from '../../../shared/models/voice-room.model';
-import type { RoomListener, RoomSpeaker } from '../models/live-room.model';
+import type { DiscussionMessage, MicroMicIntent, RoomListener, RoomSpeaker } from '../models/live-room.model';
 
 export type RoomTheme =
   | 'coffee_food'
@@ -27,17 +27,20 @@ export interface SmartPollPreset {
 
 export interface SmartTruthsTemplate {
   readonly label: string;
+  readonly category: 'facts' | 'language';
   readonly statements: readonly [string, string, string];
   readonly oddIndex: 0 | 1 | 2;
+  readonly explanation?: string;
 }
 
 export interface SmartSparkSuggestion {
-  readonly mode: 'HOT_SEAT' | 'FINISH_SENTENCE';
+  readonly mode: 'HOT_SEAT' | 'FINISH_SENTENCE' | 'POLL';
   readonly badge: string;
   readonly preview: string;
   readonly prompt?: string;
   readonly stem?: string;
   readonly durationSeconds?: number;
+  readonly poll?: SmartPollPreset;
 }
 
 export interface SmartEngagementSuggestions {
@@ -53,9 +56,10 @@ export interface SmartEngagementSuggestions {
   readonly twoTruthsTemplates: readonly SmartTruthsTemplate[];
   readonly inviteNotes: readonly string[];
   readonly smartSpark: SmartSparkSuggestion;
+  readonly sparkDeck: readonly SmartSparkSuggestion[];
 }
 
-const THEME_PATTERNS: ReadonlyArray<{ readonly theme: RoomTheme; readonly pattern: RegExp }> = [
+const THEME_PATTERNS: readonly { readonly theme: RoomTheme; readonly pattern: RegExp }[] = [
   {
     theme: 'coffee_food',
     pattern: /\b(coffee|tea|cafe|food|cook|cooking|dinner|breakfast|cuisine|restaurant|dish)\b/i,
@@ -251,7 +255,41 @@ export function getSmartEngagementSuggestions(
 
   const twoTruthsTemplates: readonly SmartTruthsTemplate[] = [
     {
+      label: 'Spot awkward phrasing',
+      category: 'language',
+      statements: [
+        'Could you repeat that a bit more slowly?',
+        'Let me think for a second before I answer.',
+        'I am very agree with your coffee opinion.',
+      ],
+      oddIndex: 2,
+      explanation: 'In English, "agree" is a verb—say "I totally agree" instead of "I am agree".',
+    },
+    {
+      label: 'Preposition trap',
+      category: 'language',
+      statements: [
+        'We discussed the travel plan for ten minutes.',
+        'She explained me the idiom after class.',
+        'I look forward to practicing with you again.',
+      ],
+      oddIndex: 1,
+      explanation: '"Explain" needs "to"—say "She explained the idiom to me".',
+    },
+    {
+      label: 'Natural idiom check',
+      category: 'language',
+      statements: [
+        'It completely slipped my mind until noon.',
+        'Let’s call it a day after one more round.',
+        'My alarm made a mistake and did not ring.',
+      ],
+      oddIndex: 2,
+      explanation: 'Alarms don’t "make mistakes"—natives usually say "My alarm failed to go off" or "didn’t ring".',
+    },
+    {
       label: 'Language habit',
+      category: 'facts',
       statements: [
         lang ? `I practice ${lang} almost every morning` : 'I practice speaking almost every morning',
         'I once ordered the wrong food by mistake',
@@ -261,21 +299,13 @@ export function getSmartEngagementSuggestions(
     },
     {
       label: 'Travel & daily',
+      category: 'facts',
       statements: [
         'I have missed a train or flight at least once',
         'I always pack two days early',
         'I prefer tea or coffee over water in the morning',
       ],
       oddIndex: 1,
-    },
-    {
-      label: 'Spot awkward phrasing',
-      statements: [
-        'Could you repeat that a bit more slowly?',
-        'Let me think for a second before I answer.',
-        'I am very agree with your coffee opinion.',
-      ],
-      oddIndex: 2,
     },
   ];
 
@@ -287,21 +317,42 @@ export function getSmartEngagementSuggestions(
     'No pressure—want to say your line out loud?',
   ];
 
-  const smartSpark: SmartSparkSuggestion =
+  const hotSeatSparks: SmartSparkSuggestion[] = hotSeatPrompts.map((promptText) => ({
+    mode: 'HOT_SEAT' as const,
+    badge: `${recommendedDurationMinutes}m Hot seat`,
+    preview: promptText,
+    prompt: promptText,
+    durationSeconds: recommendedDurationMinutes * 60,
+  }));
+
+  const finishSparks: SmartSparkSuggestion[] = finishSentenceStems.map((stemText) => ({
+    mode: 'FINISH_SENTENCE' as const,
+    badge: 'Story chain',
+    preview: stemText,
+    stem: stemText,
+  }));
+
+  const pollSparks: SmartSparkSuggestion[] = pollPresets.slice(0, 2).map((preset) => ({
+    mode: 'POLL' as const,
+    badge: 'Quick poll',
+    preview: preset.question,
+    poll: preset,
+  }));
+
+  const primarySpark: SmartSparkSuggestion =
     recommendedMode === 'FINISH_SENTENCE'
-      ? {
-          mode: 'FINISH_SENTENCE',
-          badge: 'Story chain',
-          preview: finishSentenceStems[0] ?? 'I was five minutes late to the station when…',
-          stem: finishSentenceStems[0] ?? 'I was five minutes late to the station when…',
-        }
-      : {
-          mode: 'HOT_SEAT',
-          badge: `${recommendedDurationMinutes}m Hot seat`,
-          preview: hotSeatPrompts[0] ?? 'Unpopular opinion about coffee or tea',
-          prompt: hotSeatPrompts[0] ?? 'Unpopular opinion about coffee or tea',
-          durationSeconds: recommendedDurationMinutes * 60,
-        };
+      ? (finishSparks[0] ?? hotSeatSparks[0]!)
+      : (hotSeatSparks[0] ?? finishSparks[0]!);
+
+  const sparkDeck: SmartSparkSuggestion[] = [primarySpark];
+  const maxLen = Math.max(hotSeatSparks.length, finishSparks.length, pollSparks.length);
+  for (let i = 0; i < maxLen; i++) {
+    for (const candidate of [hotSeatSparks[i], finishSparks[i], pollSparks[i]]) {
+      if (candidate && !sparkDeck.some((item) => item.preview === candidate.preview)) {
+        sparkDeck.push(candidate);
+      }
+    }
+  }
 
   return {
     theme,
@@ -315,7 +366,8 @@ export function getSmartEngagementSuggestions(
     pollPresets,
     twoTruthsTemplates,
     inviteNotes,
-    smartSpark,
+    smartSpark: primarySpark,
+    sparkDeck,
   };
 }
 
@@ -365,4 +417,59 @@ export function pickNextChainSpeaker(
   if (idx === -1) return speakers[0] ?? null;
   if (speakers.length === 1) return speakers[0] ?? null;
   return speakers[(idx + 1) % speakers.length] ?? null;
+}
+
+export interface StoryChainEntry {
+  readonly id: string;
+  readonly author: string;
+  readonly text: string;
+}
+
+export function extractStoryChainEntries(
+  messages: readonly DiscussionMessage[],
+): readonly StoryChainEntry[] {
+  const entries: StoryChainEntry[] = [];
+  for (const msg of messages) {
+    if (msg.gifUrl || msg.correction || !msg.text) continue;
+    const match = msg.text.match(/^\s*story:\s*(.+)$/i);
+    if (match?.[1]) {
+      entries.push({
+        id: msg.id,
+        author: msg.author,
+        text: match[1].trim(),
+      });
+    }
+  }
+  return entries.slice(-4);
+}
+
+export function extractTruthsRevealExplanation(
+  messages: readonly DiscussionMessage[],
+  oddIndex: number | null | undefined,
+): string | null {
+  if (oddIndex === null || oddIndex === undefined) return null;
+  const targetNum = oddIndex + 1;
+  const pattern = new RegExp(`^\\s*Why #${targetNum} was odd:\\s*(.+)$`, 'i');
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const msg = messages[i];
+    if (!msg || msg.gifUrl || !msg.text) continue;
+    const match = msg.text.match(pattern);
+    if (match?.[1]) {
+      return match[1].trim();
+    }
+  }
+  return null;
+}
+
+export function microMicIntentLabel(intent: MicroMicIntent | null | undefined): string | null {
+  switch (intent) {
+    case 'question':
+      return 'Question';
+    case 'pronunciation':
+      return 'Pronunciation';
+    case 'one-liner':
+      return '1-line take';
+    default:
+      return null;
+  }
 }

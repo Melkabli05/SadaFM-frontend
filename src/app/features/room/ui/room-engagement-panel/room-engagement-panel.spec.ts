@@ -282,4 +282,106 @@ describe('RoomEngagementPanel', () => {
     (microBanner?.querySelectorAll('button')[1] as HTMLButtonElement | undefined)?.click();
     expect(extensions).toEqual(['micro-you']);
   });
+
+  it('supports Smart Spark reroll, mobile card switcher, story strip submission, quick reactions, and Micro-Mic intents', () => {
+    const now = Date.now();
+    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const storyLines: string[] = [];
+    const quickReactions: string[] = [];
+    const intents: (string | null)[] = [];
+    fixture.componentInstance.appendStoryLine.subscribe((line) => storyLines.push(line));
+    fixture.componentInstance.sendQuickReaction.subscribe((r) => quickReactions.push(r));
+    fixture.componentInstance.microMicIntentChange.subscribe((i) => intents.push(i));
+
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('currentUserId', 'host-1');
+    fixture.componentRef.setInput('quietSparkDelayMs', 0);
+    fixture.componentRef.setInput('speakers', speakers);
+    fixture.componentRef.setInput('listeners', listeners);
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: now,
+      microMicEnabled: false,
+    });
+    fixture.detectChanges();
+
+    const initialSparkText = fixture.nativeElement.querySelector('.smart-spark-copy')?.textContent;
+    const rerollBtn = fixture.nativeElement.querySelector('#rerollSmartSparkBtn') as HTMLButtonElement | null;
+    expect(rerollBtn).not.toBeNull();
+    rerollBtn?.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.smart-spark-copy')?.textContent).not.toBe(initialSparkText);
+
+    // Finish the sentence renders story chain from messages and submits new story lines.
+    fixture.componentRef.setInput('messages', [
+      {
+        id: 'm1',
+        authorId: 'sp-2',
+        author: 'Tariq',
+        avatarText: 'T',
+        avatarClass: 'grad',
+        timeLabel: 'Now',
+        text: 'Story: the train doors opened just as I sprinted.',
+        isHost: false,
+        isYou: false,
+        reactions: [],
+      },
+    ]);
+    fixture.componentRef.setInput('snapshot', {
+      revision: 2,
+      serverNow: now,
+      microMicEnabled: true,
+      activity: {
+        id: 'act-story',
+        type: 'FINISH_SENTENCE',
+        authorId: 'host-1',
+        speakerUserId: 'host-1',
+        turn: 1,
+        prompt: 'I arrived five minutes late when…',
+        startedAt: now,
+      },
+      poll: {
+        id: 'poll-1',
+        question: 'Tea or coffee?',
+        optionA: 'Tea',
+        optionB: 'Coffee',
+        status: 'OPEN',
+        countA: 1,
+        countB: 2,
+      },
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.engage-story-chain')?.textContent).toContain(
+      'Tariq: the train doors opened just as I sprinted.',
+    );
+
+    const storyInput = fixture.nativeElement.querySelector('#storyChainInput') as HTMLInputElement;
+    storyInput.value = 'everyone applauded.';
+    storyInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('#submitStoryLineBtn') as HTMLButtonElement).click();
+    expect(storyLines).toEqual(['everyone applauded.']);
+
+    // Quick reaction buttons emit real BackendReaction codes.
+    const reactBtn = fixture.nativeElement.querySelector('.engage-quick-react-btn') as HTMLButtonElement;
+    reactBtn.click();
+    expect(quickReactions).toEqual(['FIRE']);
+
+    // Mobile switcher toggles between Activity and Poll.
+    const pollTab = fixture.nativeElement.querySelector('#mobileSwitchPollTab') as HTMLButtonElement;
+    pollTab.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.effectiveMobileCardFocus()).toBe('poll');
+
+    // Listener can tag Micro-Mic intent.
+    fixture.componentRef.setInput('canModerate', false);
+    fixture.componentRef.setInput('currentUserId', 'l-1');
+    fixture.componentRef.setInput('canJoinMicroMic', true);
+    fixture.detectChanges();
+    const intentBtn = fixture.nativeElement.querySelector('.micro-mic-intent-btn') as HTMLButtonElement;
+    intentBtn.click();
+    expect(intents).toEqual(['question']);
+  });
 });

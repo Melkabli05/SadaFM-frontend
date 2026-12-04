@@ -25,6 +25,9 @@
           @if (pinned.isHost) {
             <span class="stage-pinned-role">Host</span>
           }
+          @if (pinMeta?.hasCorrection) {
+            <span class="stage-pinned-tag">Phrase spotlight</span>
+          }
         </div>
 
         @if (pinMeta?.hasCorrection) {
@@ -51,6 +54,35 @@
             >
               {{ pinnedExpanded() ? 'Show less' : 'Show more' }}
             </button>
+          }
+        }
+
+        @if (pinnedPracticePrompt(); as practiceText) {
+          @if (effectiveCanModerate() || (!isCurrentUserOnStage() && canJoinMicroMic())) {
+            <div class="stage-pinned-actions">
+              @if (effectiveCanModerate()) {
+                <button
+                  type="button"
+                  id="practicePinnedBtn"
+                  class="stage-pinned-action-btn"
+                  (click)="practicePinned.emit(practiceText)"
+                >
+                  <mat-icon aria-hidden="true">record_voice_over</mat-icon>
+                  <span>Practice aloud</span>
+                </button>
+              }
+              @if (!isCurrentUserOnStage() && canJoinMicroMic()) {
+                <button
+                  type="button"
+                  id="tryPinnedMicroMicBtn"
+                  class="stage-pinned-action-btn"
+                  (click)="tryPinnedMicroMic.emit()"
+                >
+                  <mat-icon aria-hidden="true">bolt</mat-icon>
+                  <span>Try in 30s</span>
+                </button>
+              }
+            </div>
           }
         }
       </div>
@@ -82,6 +114,9 @@
         [speaker]="speaker"
         [reactionEmoji]="speakerReactions().get(speaker.id)"
         [possibleEcho]="isPossibleEcho(speaker)"
+        [isTurnActive]="activeTurnSpeakerId() === speaker.id"
+        [isTurnNext]="nextTurnSpeakerId() === speaker.id"
+        [microMicIntent]="speaker.isYou && speaker.seatMode === 'MICRO_MIC' ? selfMicroMicIntent() : null"
         [menu]="speakerMenu"
       />
     }

@@ -117,6 +117,21 @@
         <button
           matIconButton
           class="room-header-icon-btn"
+          id="roomRecapBtn"
+          type="button"
+          aria-label="Session notes"
+          matTooltip="Session notes"
+          (click)="openRecap.emit()"
+        >
+          <mat-icon>menu_book</mat-icon>
+          @if (recapCount() > 0) {
+            <span class="toolbar-recap-badge" aria-hidden="true">{{ recapCount() }}</span>
+          }
+        </button>
+
+        <button
+          matIconButton
+          class="room-header-icon-btn"
           id="shareRoomBtn"
           type="button"
           aria-label="Share room"
@@ -186,6 +201,10 @@
         <button mat-menu-item type="button" (click)="copyRoomLink.emit()">
           <mat-icon>link</mat-icon>
           <span>Copy room link</span>
+        </button>
+        <button mat-menu-item type="button" id="mobileRecapMenuItem" (click)="openRecap.emit()">
+          <mat-icon>menu_book</mat-icon>
+          <span>Session notes{{ recapCount() > 0 ? ' (' + recapCount() + ')' : '' }}</span>
         </button>
         <button mat-menu-item type="button" (click)="findPeople.emit()">
           <mat-icon>group</mat-icon>
