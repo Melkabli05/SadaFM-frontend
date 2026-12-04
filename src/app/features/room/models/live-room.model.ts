@@ -235,6 +235,7 @@ export interface DiscussionMessage {
   directedToYouReason?: 'reply' | 'mention' | null;
   mentions?: readonly CommentMention[];
   timeLabel: string;
+  createdAtMs?: number;
   text: string;
   gifUrl?: string;
   gifWidth?: number;

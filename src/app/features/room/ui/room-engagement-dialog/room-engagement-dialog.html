@@ -118,6 +118,24 @@
               </mat-select>
             </mat-form-field>
           }
+
+          @if (mode() === 'WORD_CHALLENGE' && !wordCustomMode()) {
+            <mat-form-field class="studio-chain-field" subscriptSizing="dynamic">
+              <mat-label>Round length</mat-label>
+              <mat-select
+                id="wordChainCountSelect"
+                [value]="wordChainCount()"
+                (selectionChange)="onWordChainCountChange($event.value)"
+                aria-label="Number of words in chain"
+              >
+                @for (count of wordChainCounts; track count) {
+                  <mat-option [value]="count">
+                    {{ count === 1 ? '1 word (single)' : count + ' words in a row' }}
+                  </mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          }
         </div>
 
         <form class="studio-topic-search-form" (submit)="submitTopicSearch($event)">
@@ -392,6 +410,16 @@
             />
           </mat-form-field>
         } @else {
+          @if (wordChainCount() > 1) {
+            <div class="studio-chain-summary" role="status">
+              <app-engagement-icon kind="WORD_CHALLENGE" size="xs" />
+              <span>
+                {{ queuedWordItems().length }} {{ selectedCategoryLabel().toLowerCase() }}
+                {{ queuedWordItems().length === 1 ? 'word' : 'words' }} queued back-to-back.
+              </span>
+            </div>
+          }
+
           @if (filteredWordPresets().length > 0) {
             <div class="studio-choice-list" role="group" aria-label="Word clue packs">
               @for (preset of filteredWordPresets(); track preset.id) {

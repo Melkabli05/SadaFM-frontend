@@ -25,6 +25,7 @@ import type {
   EngagementSnapshot,
   PollChoice,
   RoomMicInvite,
+  WordChainProgress,
 } from '../../../../shared/models/voice-room.model';
 import { AnimatedEmoji } from '../../../../shared/ui/animated-emoji/animated-emoji';
 import type {
@@ -44,12 +45,29 @@ import {
   pickNextChainSpeaker,
   STORY_TWIST_STARTERS,
 } from '../../utils/room-engagement-suggestions';
+import {
+  applyRoundSolversToLeaderboard,
+  buildWordHintPattern,
+  buildWordTileGroups,
+  countRevealableLetters,
+  evaluateRoomWordGuesses,
+  evaluateWordGuess,
+  extractLatestWordHint,
+  extractWordSolveAnnouncements,
+  pickNextWordHintIndex,
+  sortWordLeaderboard,
+  type WordClueSolverEntry,
+  type WordGuessOutcome,
+  type WordLeaderboardEntry,
+} from '../../utils/word-clue-game.utils';
+import type { WordPeekMeta } from '../../utils/room-engagement-peek.utils';
 import type { EngagementSuggestionFetchOptions } from '../../data-access/engagement-suggestions-api';
 import {
   type EngagementStudioTab,
   openEngagementStudio,
   type StartActivityRequest,
   type StartQuizChainRequest,
+  type StartWordChainRequest,
 } from '../room-engagement-dialog/room-engagement-dialog';
 import { EngagementIcon } from '../engagement-icon/engagement-icon';
 import { RoomEngagementPeek } from '../room-engagement-peek/room-engagement-peek';
@@ -119,6 +137,9 @@ export class RoomEngagementPanel {
   readonly truthsAutoRevealMs = input(22_000);
   readonly pollAutoCloseMs = input(45_000);
   readonly quizChainAdvanceDelayMs = input(4_500);
+  readonly wordHintDelayMs = input(14_000);
+  readonly wordAutoRevealAfterSolveMs = input(3_500);
+  readonly wordChainAdvanceDelayMs = input(4_500);
   readonly storyTurnAutoAdvanceMs = input(20_000);
   readonly autopilotDefault = input(true);
   readonly quizChainProgress = input<{
@@ -127,11 +148,15 @@ export class RoomEngagementPanel {
     readonly remainingCount: number;
     readonly categoryLabel: string;
   } | null>(null);
+  readonly wordChainProgress = input<WordChainProgress | null>(null);
 
   readonly startActivity = output<StartActivityRequest>();
   readonly startQuizChain = output<StartQuizChainRequest>();
   readonly advanceQuizChain = output<void>();
   readonly endQuizChain = output<void>();
+  readonly startWordChain = output<StartWordChainRequest>();
+  readonly advanceWordChain = output<void>();
+  readonly endWordChain = output<void>();
   readonly requestSuggestions = output<EngagementSuggestionFetchOptions | undefined>();
   readonly revealActivity = output<string>();
   readonly nextTurn = output<string>();
@@ -163,6 +188,15 @@ export class RoomEngagementPanel {
     readonly oddIndex: number;
     readonly note: string;
   }>();
+  readonly submitWordGuess = output<string>();
+  readonly shareWordHint = output<{ readonly pattern: string; readonly letterCount: number }>();
+  readonly announceWordSolve = output<{
+    readonly authorName: string;
+    readonly rank: number;
+    readonly points: number;
+    readonly elapsedSec: number;
+  }>();
+  readonly practiceWord = output<string>();
   readonly nominateSpeaker = output<RoomSpeaker>();
   readonly sendQuickReaction = output<BackendReaction>();
   readonly activeTurnChange = output<{
@@ -179,6 +213,8 @@ export class RoomEngagementPanel {
   readonly sparkIndex = signal(0);
   readonly mobileCardFocus = signal<'activity' | 'poll'>('activity');
   readonly storyDraft = signal('');
+  readonly wordGuessDraft = signal('');
+  readonly showWordLeaderboard = signal(false);
   readonly liveAnnouncement = signal('');
   readonly autopilotPaused = signal(false);
   readonly autopilotActive = computed(() => this.autopilotDefault() && !this.autopilotPaused());
@@ -189,6 +225,8 @@ export class RoomEngagementPanel {
   private readonly lastSpeechAt = signal<number | null>(null);
   private readonly autoActedKeys = new Set<string>();
   private readonly stateObservedAt = new Map<string, number>();
+  private readonly preRoundMessageIdsByActivity = new Map<string, ReadonlySet<string>>();
+  private readonly scoredWordRoundIds = new Set<string>();
   private readonly hotSeatSpeakerOverride = signal<{
     readonly activityId: string;
     readonly speakerId: string;
@@ -196,6 +234,22 @@ export class RoomEngagementPanel {
   private readonly storedExplanations = signal<ReadonlyMap<string, string>>(new Map());
   private readonly pendingStartExplanation = signal<string | null>(null);
   private readonly pendingRevealActivityId = signal<string | null>(null);
+  private readonly storedWordAnswers = signal<ReadonlyMap<string, string>>(new Map());
+  private readonly pendingStartWordAnswer = signal<{
+    readonly prompt: string;
+    readonly answerText: string;
+  } | null>(null);
+  private readonly wordRevealedIndicesByActivity = signal<
+    ReadonlyMap<string, ReadonlySet<number>>
+  >(new Map());
+  private readonly localWordGuessFeedback = signal<{
+    readonly activityId: string;
+    readonly outcome: WordGuessOutcome;
+    readonly guessText: string;
+  } | null>(null);
+  private readonly committedLeaderboard = signal<ReadonlyMap<string, WordLeaderboardEntry>>(
+    new Map(),
+  );
 
   readonly quickReactions = QUICK_REACTIONS;
   readonly microMicIntents = MICRO_MIC_INTENTS;
@@ -419,6 +473,189 @@ export class RoomEngagementPanel {
     );
   });
 
+  readonly knownWordAnswer = computed(() => {
+    const active = this.activity();
+    if (!active || active.type !== 'WORD_CHALLENGE') return null;
+    const direct = active.answerText?.trim();
+    if (direct) return direct;
+    return this.storedWordAnswers().get(active.id) ?? null;
+  });
+
+  readonly wordRevealedIndices = computed<ReadonlySet<number>>(() => {
+    const active = this.activity();
+    if (!active || active.type !== 'WORD_CHALLENGE') return new Set<number>();
+    return this.wordRevealedIndicesByActivity().get(active.id) ?? new Set<number>();
+  });
+
+  readonly latestWordChatHint = computed(() => {
+    const active = this.activity();
+    if (!active || active.type !== 'WORD_CHALLENGE') return null;
+    const preIds = this.preRoundMessageIdsByActivity.get(active.id);
+    return extractLatestWordHint(this.messages(), active.startedAt, preIds);
+  });
+
+  readonly wordHintPattern = computed<string | null>(() => {
+    const active = this.activity();
+    if (!active || active.type !== 'WORD_CHALLENGE') return null;
+    const revealed = this.isWordChallengeRevealed();
+    const answer = this.knownWordAnswer();
+    if (revealed && active.answerText) {
+      return buildWordHintPattern(active.answerText, new Set(), true);
+    }
+    const indices = this.wordRevealedIndices();
+    if (answer && indices.size > 0) {
+      return buildWordHintPattern(answer, indices, false);
+    }
+    return this.latestWordChatHint()?.pattern ?? active.wordMask ?? null;
+  });
+
+  readonly wordTileGroups = computed(() => {
+    const active = this.activity();
+    if (!active || active.type !== 'WORD_CHALLENGE') return [];
+    const revealed = this.isWordChallengeRevealed();
+    if (revealed && active.answerText) {
+      return buildWordTileGroups({ answerText: active.answerText, revealAll: true });
+    }
+    const indices = this.wordRevealedIndices();
+    const answer = this.knownWordAnswer();
+    if (answer) {
+      return buildWordTileGroups({
+        answerText: answer,
+        revealedIndices: indices,
+        revealAll: false,
+      });
+    }
+    const pattern = this.wordHintPattern();
+    if (pattern) {
+      return buildWordTileGroups({ hintPattern: pattern });
+    }
+    return [];
+  });
+
+  readonly wordLetterCount = computed<number | null>(() => {
+    const active = this.activity();
+    if (!active || active.type !== 'WORD_CHALLENGE') return null;
+    const answer = this.knownWordAnswer();
+    if (answer) return countRevealableLetters(answer);
+    const chatHintCount = this.latestWordChatHint()?.letterCount;
+    if (chatHintCount) return chatHintCount;
+    const groups = this.wordTileGroups();
+    if (groups.length === 0) return null;
+    return groups.reduce(
+      (sum, g) => sum + g.tiles.filter((t) => !t.isPunctuation).length,
+      0,
+    );
+  });
+
+  readonly canRevealAnotherWordLetter = computed(() => {
+    const active = this.activity();
+    if (!active || active.type !== 'WORD_CHALLENGE' || this.isWordChallengeRevealed()) return false;
+    const answer = this.knownWordAnswer();
+    if (!answer) return false;
+    return pickNextWordHintIndex(answer, this.wordRevealedIndices()) !== null;
+  });
+
+  readonly wordGuessEval = computed(() => {
+    const active = this.activity();
+    const answer = this.knownWordAnswer();
+    if (!active || active.type !== 'WORD_CHALLENGE' || !answer) return null;
+    const preIds = this.preRoundMessageIdsByActivity.get(active.id);
+    const hintsUsed = Math.max(
+      this.wordRevealedIndices().size,
+      this.latestWordChatHint()?.revealedCount ?? 0,
+    );
+    return evaluateRoomWordGuesses({
+      messages: this.messages(),
+      answerText: answer,
+      startedAtMs: active.startedAt,
+      observedPreRoundIds: preIds,
+      currentUserId: this.currentUserId(),
+      hintsUsed,
+      authorIdToExclude: active.authorId,
+    });
+  });
+
+  readonly wordAnnouncedSolvers = computed(() => {
+    const active = this.activity();
+    if (!active || active.type !== 'WORD_CHALLENGE') return [];
+    const preIds = this.preRoundMessageIdsByActivity.get(active.id);
+    return extractWordSolveAnnouncements(this.messages(), {
+      minTimestampMs: active.startedAt,
+      observedPreRoundIds: preIds,
+      resolveParticipant: (name) => this.resolveParticipantByName(name),
+    });
+  });
+
+  readonly wordSolvers = computed<readonly WordClueSolverEntry[]>(() => {
+    const evaluated = this.wordGuessEval()?.solvers ?? [];
+    const announced = this.wordAnnouncedSolvers();
+    if (evaluated.length === 0) return announced;
+    if (announced.length === 0) return evaluated;
+    const merged = [...evaluated];
+    const seen = new Set(evaluated.map((s) => s.name.trim().toLowerCase()));
+    for (const item of announced) {
+      const key = item.name.trim().toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        merged.push(item);
+      }
+    }
+    return merged.sort((a, b) => a.rank - b.rank);
+  });
+
+  readonly isWordAuthor = computed(() => {
+    const active = this.activity();
+    const uid = this.currentUserId();
+    return Boolean(active?.type === 'WORD_CHALLENGE' && uid && active.authorId === uid);
+  });
+
+  readonly hasCurrentUserSolvedWord = computed(() => {
+    const active = this.activity();
+    if (!active || active.type !== 'WORD_CHALLENGE') return false;
+    if (this.wordSolvers().some((s) => s.isYou)) return true;
+    const local = this.localWordGuessFeedback();
+    return Boolean(local && local.activityId === active.id && local.outcome === 'exact');
+  });
+
+  readonly myWordGuessFeedback = computed(() => {
+    const active = this.activity();
+    if (!active || active.type !== 'WORD_CHALLENGE') return null;
+    const local = this.localWordGuessFeedback();
+    if (local && local.activityId === active.id) return local;
+    const evaluated = this.wordGuessEval()?.myFeedback;
+    if (evaluated) return evaluated;
+    if (this.wordSolvers().some((s) => s.isYou)) {
+      return { messageId: 'solved', outcome: 'exact' as const, guessText: '' };
+    }
+    return null;
+  });
+
+  readonly wordLeaderboard = computed<readonly WordLeaderboardEntry[]>(() => {
+    const base = this.committedLeaderboard();
+    const active = this.activity();
+    if (
+      active?.type === 'WORD_CHALLENGE' &&
+      !this.scoredWordRoundIds.has(active.id) &&
+      this.wordSolvers().length > 0
+    ) {
+      return sortWordLeaderboard(applyRoundSolversToLeaderboard(base, this.wordSolvers()).values());
+    }
+    return sortWordLeaderboard(base.values());
+  });
+
+  readonly wordPeekMeta = computed<WordPeekMeta | null>(() => {
+    const active = this.activity();
+    if (!active || active.type !== 'WORD_CHALLENGE') return null;
+    const chain = this.wordChainProgress();
+    return {
+      pattern: this.wordHintPattern(),
+      letterCount: this.wordLetterCount(),
+      solverCount: this.wordSolvers().length,
+      chainNumber: chain?.currentNumber ?? null,
+      chainTotal: chain?.totalCount ?? null,
+    };
+  });
+
   readonly pollTotalVotes = computed(() => {
     const activePoll = this.poll();
     return activePoll ? activePoll.countA + activePoll.countB : 0;
@@ -516,6 +753,77 @@ export class RoomEngagementPanel {
             oddIndex: active.oddIndex,
             note,
           });
+        }
+      }
+    });
+
+    // Bind Word Clue secret answers, capture pre-round message IDs, announce top solvers, and update session leaderboard.
+    effect(() => {
+      const active = this.activity();
+      if (!active || active.type !== 'WORD_CHALLENGE') return;
+
+      if (!this.preRoundMessageIdsByActivity.has(active.id)) {
+        const msgs = untracked(() => this.messages());
+        const preIds = new Set<string>();
+        for (const m of msgs) {
+          if (m.createdAtMs === undefined || m.createdAtMs < active.startedAt - 1_500) {
+            preIds.add(m.id);
+          }
+        }
+        this.preRoundMessageIdsByActivity.set(active.id, preIds);
+        untracked(() => {
+          this.wordGuessDraft.set('');
+          this.localWordGuessFeedback.set(null);
+        });
+      }
+
+      const pendingWord = untracked(() => this.pendingStartWordAnswer());
+      if (pendingWord && !untracked(() => this.storedWordAnswers()).has(active.id)) {
+        const normalizedActive = (active.prompt ?? '').trim().toLowerCase();
+        const normalizedPending = pendingWord.prompt.trim().toLowerCase();
+        if (!normalizedPending || !normalizedActive || normalizedActive === normalizedPending) {
+          this.storedWordAnswers.update((map) =>
+            new Map(map).set(active.id, pendingWord.answerText),
+          );
+          this.pendingStartWordAnswer.set(null);
+        }
+      }
+
+      if (active.answerText && !untracked(() => this.storedWordAnswers()).has(active.id)) {
+        this.storedWordAnswers.update((map) => new Map(map).set(active.id, active.answerText!));
+      }
+
+      // Announce top 3 solvers from chat so all participants see live podium & speed scores.
+      if (!this.isWordChallengeRevealed() && this.canModerate() && this.knownWordAnswer()) {
+        const evaluated = this.wordGuessEval();
+        if (evaluated && evaluated.solvers.length > 0) {
+          const alreadyAnnounced = new Set(
+            untracked(() => this.wordAnnouncedSolvers()).map((s) => s.name.trim().toLowerCase()),
+          );
+          for (const solver of evaluated.solvers) {
+            if (solver.rank > 3) break;
+            if (alreadyAnnounced.has(solver.name.trim().toLowerCase())) continue;
+            const key = `wordSolveAnnounced:${active.id}:${solver.userId}`;
+            if (this.autoActedKeys.has(key)) continue;
+            this.autoActedKeys.add(key);
+            this.announceWordSolve.emit({
+              authorName: solver.name,
+              rank: solver.rank,
+              points: solver.points,
+              elapsedSec: solver.elapsedSec,
+            });
+          }
+        }
+      }
+
+      // Commit round solvers into cumulative session leaderboard once revealed.
+      if (this.isWordChallengeRevealed() && !this.scoredWordRoundIds.has(active.id)) {
+        const roundSolvers = this.wordSolvers();
+        this.scoredWordRoundIds.add(active.id);
+        if (roundSolvers.length > 0) {
+          this.committedLeaderboard.update((prev) =>
+            applyRoundSolversToLeaderboard(prev, roundSolvers),
+          );
         }
       }
     });
@@ -705,6 +1013,65 @@ export class RoomEngagementPanel {
         onCleanup(() => clearTimeout(advanceTimer));
         return;
       }
+
+      if (active.type === 'WORD_CHALLENGE' && this.canModerate()) {
+        if (!this.isWordChallengeRevealed()) {
+          const solvers = this.wordSolvers();
+          const answer = this.knownWordAnswer();
+          if (solvers.length > 0) {
+            const actionKey = `revealWordSolved:${active.id}`;
+            if (this.autoActedKeys.has(actionKey)) return;
+            const observedAt = this.observeStateTimestamp(`wordSolved:${active.id}`);
+            const delay =
+              Math.max(500, this.wordAutoRevealAfterSolveMs() - (Date.now() - observedAt)) +
+              stagger;
+            const revealTimer = setTimeout(() => {
+              if (this.autoActedKeys.has(actionKey)) return;
+              this.autoActedKeys.add(actionKey);
+              this.revealActivity.emit(active.id);
+            }, delay);
+            onCleanup(() => clearTimeout(revealTimer));
+            return;
+          }
+
+          if (answer) {
+            const totalLetters = countRevealableLetters(answer);
+            const currentHintCount = this.wordRevealedIndices().size;
+            const maxAutoHints = Math.min(2, Math.max(0, Math.floor(totalLetters * 0.4)));
+            if (currentHintCount < maxAutoHints && this.wordHintDelayMs() > 0) {
+              const actionKey = `wordHint:${active.id}:${currentHintCount}`;
+              if (this.autoActedKeys.has(actionKey)) return;
+              const observedAt = this.observeStateTimestamp(
+                `wordHintWait:${active.id}:${currentHintCount}`,
+              );
+              const delay =
+                Math.max(500, this.wordHintDelayMs() - (Date.now() - observedAt)) + stagger;
+              const hintTimer = setTimeout(() => {
+                if (this.autoActedKeys.has(actionKey)) return;
+                this.autoActedKeys.add(actionKey);
+                this.revealNextWordLetter();
+              }, delay);
+              onCleanup(() => clearTimeout(hintTimer));
+              return;
+            }
+          }
+        } else {
+          const wordRemaining = this.wordChainProgress()?.remainingCount ?? 0;
+          if (wordRemaining > 0) {
+            const actionKey = `advanceWord:${active.id}`;
+            if (this.autoActedKeys.has(actionKey)) return;
+            const observedAt = this.observeStateTimestamp(`wordRevealed:${active.id}`);
+            const delay =
+              Math.max(500, this.wordChainAdvanceDelayMs() - (Date.now() - observedAt)) + stagger;
+            const advanceTimer = setTimeout(() => {
+              if (this.autoActedKeys.has(actionKey)) return;
+              this.autoActedKeys.add(actionKey);
+              this.advanceWordChain.emit();
+            }, delay);
+            onCleanup(() => clearTimeout(advanceTimer));
+          }
+        }
+      }
     });
 
     // Announce only meaningful room activity/poll/mic transitions to screen readers (never 1s ticks).
@@ -853,9 +1220,25 @@ export class RoomEngagementPanel {
         if (payload.type === 'TWO_TRUTHS' && payload.oddExplanation) {
           this.pendingStartExplanation.set(payload.oddExplanation);
         }
+        if (payload.type === 'WORD_CHALLENGE' && payload.answerText && payload.prompt) {
+          this.pendingStartWordAnswer.set({
+            prompt: payload.prompt,
+            answerText: payload.answerText,
+          });
+        }
         this.startActivity.emit(payload);
       },
       onStartQuizChain: (payload) => this.startQuizChain.emit(payload),
+      onStartWordChain: (payload) => {
+        const first = payload.items[0];
+        if (first) {
+          this.pendingStartWordAnswer.set({
+            prompt: first.prompt,
+            answerText: first.answerText,
+          });
+        }
+        this.startWordChain.emit(payload);
+      },
       onSubmitStatements: (payload) => {
         if (payload.oddExplanation) {
           this.storedExplanations.update((map) =>
@@ -1045,6 +1428,58 @@ export class RoomEngagementPanel {
     this.storyDraft.set('');
   }
 
+  submitWordGuessDraft(event?: Event): void {
+    event?.preventDefault();
+    const active = this.activity();
+    if (!active || active.type !== 'WORD_CHALLENGE' || this.isWordChallengeRevealed()) return;
+    const cleaned = this.wordGuessDraft().trim();
+    if (!cleaned || !this.canSendChat()) return;
+
+    const knownAnswer = this.knownWordAnswer();
+    if (knownAnswer) {
+      const outcome = evaluateWordGuess(cleaned, knownAnswer);
+      this.localWordGuessFeedback.set({
+        activityId: active.id,
+        outcome,
+        guessText: cleaned,
+      });
+    } else {
+      this.localWordGuessFeedback.set(null);
+    }
+
+    this.submitWordGuess.emit(cleaned);
+    this.wordGuessDraft.set('');
+  }
+
+  revealNextWordLetter(): void {
+    const active = this.activity();
+    if (!active || active.type !== 'WORD_CHALLENGE' || this.isWordChallengeRevealed()) return;
+    const answer = this.knownWordAnswer();
+    if (!answer) return;
+
+    const current = this.wordRevealedIndices();
+    const nextIdx = pickNextWordHintIndex(answer, current);
+    if (nextIdx === null) return;
+
+    const updated = new Set(current);
+    updated.add(nextIdx);
+    this.wordRevealedIndicesByActivity.update((map) => new Map(map).set(active.id, updated));
+
+    const pattern = buildWordHintPattern(answer, updated, false);
+    const letterCount = countRevealableLetters(answer);
+    this.shareWordHint.emit({ pattern, letterCount });
+  }
+
+  triggerPracticeWord(): void {
+    const answer = this.activity()?.answerText?.trim();
+    if (!answer) return;
+    this.practiceWord.emit(answer);
+  }
+
+  toggleWordLeaderboard(): void {
+    this.showWordLeaderboard.update((shown) => !shown);
+  }
+
   triggerQuickReaction(code: BackendReaction): void {
     this.localReactionCounts.update((counts) => ({
       ...counts,
@@ -1138,6 +1573,23 @@ export class RoomEngagementPanel {
       this.listeners().find((l) => l.id === userId)?.name ??
       null
     );
+  }
+
+  private resolveParticipantByName(
+    name: string,
+  ): { readonly userId: string; readonly isYou: boolean } | null {
+    const key = name.trim().toLowerCase();
+    if (!key) return null;
+    const uid = this.currentUserId();
+    const speaker = this.speakers().find((s) => s.name.trim().toLowerCase() === key);
+    if (speaker) {
+      return { userId: speaker.id, isYou: Boolean(speaker.isYou || (uid && speaker.id === uid)) };
+    }
+    const listener = this.listeners().find((l) => l.name.trim().toLowerCase() === key);
+    if (listener) {
+      return { userId: listener.id, isYou: Boolean(uid && listener.id === uid) };
+    }
+    return null;
   }
 
   private remaining(expiresAt: number | null | undefined): number | null {

@@ -190,6 +190,8 @@ export class RoomChatStore {
           ? 'reply'
           : null;
 
+      const parsedCreatedAtMs = Date.parse(comment.createdAt);
+
       return {
         id: comment.id,
         authorId: comment.authorId,
@@ -208,6 +210,7 @@ export class RoomChatStore {
         directedToYouReason,
         ...(mentions.length > 0 ? { mentions } : {}),
         timeLabel: formatTimeLabel(comment.createdAt),
+        ...(Number.isFinite(parsedCreatedAtMs) ? { createdAtMs: parsedCreatedAtMs } : {}),
         text,
         ...(comment.type === 'GIF'
           ? {

@@ -167,6 +167,7 @@
             [focus]="effectiveMobileCardFocus()"
             [canExpand]="!keyboardOpen() && !chatScrolled()"
             [chainMeta]="quizChainProgress()"
+            [wordMeta]="wordPeekMeta()"
             (guess)="guess.emit($event)"
             (votePoll)="votePoll.emit($event)"
             (focusChange)="selectMobileCard($event)"
@@ -255,6 +256,11 @@
                     Quiz {{ chain.currentNumber }} of {{ chain.totalCount }}
                   </span>
                 }
+                @if (active.type === 'WORD_CHALLENGE' && wordChainProgress(); as wordChain) {
+                  <span class="engage-chain-pill" [attr.title]="wordChain.categoryLabel">
+                    Word {{ wordChain.currentNumber }} of {{ wordChain.totalCount }}
+                  </span>
+                }
                 @if (active.endsAt) {
                   <span
                     class="engage-timer"
@@ -280,6 +286,21 @@
                           aria-label="Cancel remaining chain"
                           matTooltip="Cancel remaining chain"
                           (click)="endQuizChain.emit()"
+                        >
+                          <mat-icon aria-hidden="true">playlist_remove</mat-icon>
+                          <span>Cancel chain</span>
+                        </button>
+                      }
+                    }
+                    @if (active.type === 'WORD_CHALLENGE' && wordChainProgress(); as wordChain) {
+                      @if (wordChain.remainingCount > 0) {
+                        <button
+                          type="button"
+                          class="engage-head-inline-btn is-danger"
+                          id="wordInlineCancelChainBtn"
+                          aria-label="Cancel remaining word chain"
+                          matTooltip="Cancel remaining word chain"
+                          (click)="endWordChain.emit()"
                         >
                           <mat-icon aria-hidden="true">playlist_remove</mat-icon>
                           <span>Cancel chain</span>
@@ -328,6 +349,18 @@
                           <span>Next quiz ({{ chain.remainingCount }} left)</span>
                         </button>
                         <button mat-menu-item type="button" (click)="endQuizChain.emit()">
+                          <mat-icon aria-hidden="true">playlist_remove</mat-icon>
+                          <span>Cancel remaining chain</span>
+                        </button>
+                      }
+                    }
+                    @if (active.type === 'WORD_CHALLENGE' && wordChainProgress(); as wordChain) {
+                      @if (wordChain.remainingCount > 0) {
+                        <button mat-menu-item type="button" (click)="advanceWordChain.emit()">
+                          <mat-icon aria-hidden="true">skip_next</mat-icon>
+                          <span>Next word ({{ wordChain.remainingCount }} left)</span>
+                        </button>
+                        <button mat-menu-item type="button" (click)="endWordChain.emit()">
                           <mat-icon aria-hidden="true">playlist_remove</mat-icon>
                           <span>Cancel remaining chain</span>
                         </button>
@@ -591,15 +624,185 @@
             }
 
             @if (active.type === 'WORD_CHALLENGE' && active.prompt) {
-              <div class="engage-clue-box" [class.is-revealed]="isWordChallengeRevealed()">
+              <div
+                class="engage-clue-box"
+                [class.is-revealed]="isWordChallengeRevealed()"
+                [class.is-solved]="hasCurrentUserSolvedWord()"
+              >
                 <h2 class="engage-prompt" dir="auto">{{ active.prompt }}</h2>
+
+                @if (wordTileGroups().length > 0) {
+                  <div
+                    class="engage-word-board"
+                    role="group"
+                    [attr.aria-label]="
+                      isWordChallengeRevealed()
+                        ? 'Answer letters: ' + (active.answerText ?? '')
+                        : (wordLetterCount() ?? 0) + ' letter word puzzle'
+                    "
+                  >
+                    @for (group of wordTileGroups(); track group.wordIndex) {
+                      <span class="engage-word-group">
+                        @for (tile of group.tiles; track $index) {
+                          <span
+                            class="engage-word-tile"
+                            [class.is-revealed]="tile.revealed"
+                            [class.is-punct]="tile.isPunctuation"
+                            [class.is-solved]="isWordChallengeRevealed() || hasCurrentUserSolvedWord()"
+                            [attr.aria-label]="tile.revealed ? tile.display : 'Blank letter'"
+                          >
+                            {{ tile.revealed ? tile.display : '' }}
+                          </span>
+                        }
+                      </span>
+                    }
+                  </div>
+                }
+
                 @if (!isWordChallengeRevealed()) {
-                  <p class="studio-hint-note">Guess in chat, then reveal the answer.</p>
-                } @else if (active.answerText) {
+                  <div class="engage-word-meta-row">
+                    @if (wordLetterCount(); as letters) {
+                      <span class="engage-word-stat">{{ letters }} letters</span>
+                    }
+                    @if (wordGuessEval()?.hasCloseGuess) {
+                      <span class="engage-word-pulse" role="status">
+                        🔥 {{ wordGuessEval()?.lastCloseAuthor || 'Someone' }} is close!
+                      </span>
+                    } @else if (wordTileGroups().length === 0) {
+                      <span class="engage-word-stat">Guess below or in chat!</span>
+                    }
+                  </div>
+                }
+
+                @if (wordSolvers().length > 0) {
+                  <div class="engage-word-podium" role="list" aria-label="Round solvers">
+                    @for (solver of wordSolvers(); track solver.userId + ':' + solver.rank) {
+                      <span
+                        role="listitem"
+                        class="engage-solver-chip"
+                        [class.is-first]="solver.rank === 1"
+                        [class.is-you]="solver.isYou"
+                      >
+                        <span class="engage-solver-rank">
+                          {{
+                            solver.rank === 1
+                              ? '🥇'
+                              : solver.rank === 2
+                                ? '🥈'
+                                : solver.rank === 3
+                                  ? '🥉'
+                                  : '#' + solver.rank
+                          }}
+                        </span>
+                        <span class="engage-solver-name">{{
+                          solver.isYou ? 'You' : solver.name
+                        }}</span>
+                        <span class="engage-solver-score"
+                          >{{ solver.elapsedSec }}s · +{{ solver.points }}</span
+                        >
+                      </span>
+                    }
+                  </div>
+                }
+
+                @if (
+                  !isWordChallengeRevealed() &&
+                  canSendChat() &&
+                  !isWordAuthor() &&
+                  !hasCurrentUserSolvedWord()
+                ) {
+                  <form class="engage-word-guess-form" (submit)="submitWordGuessDraft($event)">
+                    <input
+                      type="text"
+                      id="wordGuessInput"
+                      class="engage-word-guess-input"
+                      maxlength="64"
+                      enterkeyhint="send"
+                      [value]="wordGuessDraft()"
+                      (input)="wordGuessDraft.set($any($event.target).value)"
+                      placeholder="Type your guess…"
+                      aria-label="Guess the word"
+                      autocomplete="off"
+                    />
+                    <button
+                      type="submit"
+                      id="submitWordGuessBtn"
+                      class="engage-word-guess-send"
+                      [disabled]="!wordGuessDraft().trim()"
+                    >
+                      Guess
+                    </button>
+                  </form>
+                }
+
+                @if (myWordGuessFeedback(); as fb) {
+                  <p
+                    class="engage-word-feedback"
+                    role="status"
+                    [class.is-exact]="fb.outcome === 'exact'"
+                    [class.is-close]="fb.outcome === 'close'"
+                    [class.is-miss]="fb.outcome === 'miss'"
+                  >
+                    @if (fb.outcome === 'exact') {
+                      <span>🏆 You cracked it!</span>
+                    } @else if (fb.outcome === 'close') {
+                      <span>🔥 Almost! Check the spelling.</span>
+                    } @else if (!isWordChallengeRevealed()) {
+                      <span>Not “{{ fb.guessText }}” — try again!</span>
+                    }
+                  </p>
+                }
+
+                @if (isWordChallengeRevealed() && active.answerText) {
                   <p class="truth-feedback engage-word-answer" dir="auto">
                     <mat-icon aria-hidden="true">celebration</mat-icon>
                     <span>Answer: {{ active.answerText }}</span>
                   </p>
+                  @if (autopilotActive() && (wordChainProgress()?.remainingCount ?? 0) > 0) {
+                    <p class="engage-auto-caption" role="status">Next word coming up…</p>
+                  }
+                }
+
+                @if (wordLeaderboard().length > 0) {
+                  @let leader = wordLeaderboard()[0]!;
+                  <div class="engage-word-leaderboard">
+                    <button
+                      type="button"
+                      id="toggleWordLeaderboardBtn"
+                      class="engage-word-lb-toggle"
+                      [attr.aria-expanded]="showWordLeaderboard()"
+                      (click)="toggleWordLeaderboard()"
+                    >
+                      <span>
+                        🏆 Standings ·
+                        {{ leader.isYou ? 'You' : leader.name }} ({{ leader.points }} pts
+                        @if (leader.streak > 1) {
+                          · 🔥{{ leader.streak }}
+                        })
+                      </span>
+                      <mat-icon aria-hidden="true">{{
+                        showWordLeaderboard() ? 'expand_less' : 'expand_more'
+                      }}</mat-icon>
+                    </button>
+                    @if (showWordLeaderboard()) {
+                      <ol class="engage-word-lb-list" aria-label="Word clue leaderboard">
+                        @for (entry of wordLeaderboard(); track entry.userId) {
+                          <li class="engage-word-lb-row" [class.is-you]="entry.isYou">
+                            <span class="engage-word-lb-rank">#{{ $index + 1 }}</span>
+                            <span class="engage-word-lb-name">{{
+                              entry.isYou ? 'You' : entry.name
+                            }}</span>
+                            <span class="engage-word-lb-meta">
+                              @if (entry.streak > 1) {
+                                <span>🔥{{ entry.streak }}</span>
+                              }
+                              <strong>{{ entry.points }} pts</strong>
+                            </span>
+                          </li>
+                        }
+                      </ol>
+                    }
+                  </div>
                 }
               </div>
             }
@@ -735,10 +938,22 @@
               canModerate() &&
               active.type === 'QUIZ_ROUND' &&
               (quizChainProgress()?.remainingCount ?? 0) > 0;
+            @let hasNextChainWord =
+              canModerate() &&
+              active.type === 'WORD_CHALLENGE' &&
+              (wordChainProgress()?.remainingCount ?? 0) > 0;
+            @let canPracticeWordAloud =
+              canModerate() &&
+              active.type === 'WORD_CHALLENGE' &&
+              isWordChallengeRevealed() &&
+              !!active.answerText?.trim();
             @if (
               (canModerate() &&
                 (isUnrevealedGuessGame() ||
                   hasNextChainQuiz ||
+                  hasNextChainWord ||
+                  canRevealAnotherWordLetter() ||
+                  canPracticeWordAloud ||
                   active.type === 'FINISH_SENTENCE' ||
                   (active.type === 'HOT_SEAT' &&
                     nextChainSpeaker() &&
@@ -752,14 +967,37 @@
               @let nextSpeaker = nextChainSpeaker();
               @let currentSpotId = activeTurnSpeaker()?.id;
               <footer class="engage-card-actions">
+                @if (canModerate() && active.type === 'WORD_CHALLENGE' && canRevealAnotherWordLetter()) {
+                  <button
+                    matButton="tonal"
+                    type="button"
+                    id="revealWordLetterBtn"
+                    class="btn-banner-pill"
+                    (click)="revealNextWordLetter()"
+                  >
+                    Hint letter
+                  </button>
+                }
                 @if (canModerate() && isUnrevealedGuessGame()) {
                   <button
                     matButton="filled"
                     type="button"
+                    id="revealActivityBtn"
                     class="btn-banner-pill engage-primary-cta"
                     (click)="onRevealTruths(active.id)"
                   >
                     Reveal answer
+                  </button>
+                }
+                @if (canPracticeWordAloud) {
+                  <button
+                    matButton="tonal"
+                    type="button"
+                    id="practiceRevealedWordBtn"
+                    class="btn-banner-pill"
+                    (click)="triggerPracticeWord()"
+                  >
+                    Practice aloud
                   </button>
                 }
                 @if (hasNextChainQuiz && quizChainProgress(); as chain) {
@@ -771,6 +1009,17 @@
                     (click)="advanceQuizChain.emit()"
                   >
                     Next quiz ({{ chain.remainingCount }} left)
+                  </button>
+                }
+                @if (hasNextChainWord && wordChainProgress(); as wordChain) {
+                  <button
+                    [matButton]="isWordChallengeRevealed() ? 'filled' : 'tonal'"
+                    type="button"
+                    id="nextChainWordBtn"
+                    class="btn-banner-pill engage-primary-cta"
+                    (click)="advanceWordChain.emit()"
+                  >
+                    Next word ({{ wordChain.remainingCount }} left)
                   </button>
                 }
                 @if (canModerate() && active.type === 'FINISH_SENTENCE') {

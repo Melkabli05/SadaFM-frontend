@@ -26,6 +26,7 @@ import type {
   CommentMentionDto,
   GifItem,
   UpdateVoiceRoomPayload,
+  WordChainProgress,
 } from '../../../shared/models/voice-room.model';
 import { ProfilePreviewService } from '../../../shared/services/profile-preview';
 import { KlipyGifSearch, klipyLocaleForLanguage } from '../data-access/klipy-gifs';
@@ -61,10 +62,19 @@ import {
 } from '../data-access/engagement-suggestions-api';
 import type { EngagementSuggestion } from '../models/engagement-suggestion.model';
 import {
+  createWordChainState,
   normalizeSuggestionQueryContext,
+  popNextWordFromChain,
   suggestionCacheKey,
   type QuizChainItem,
+  type WordChainItem,
+  type WordChainState,
 } from '../utils/engagement-categories';
+import {
+  formatWordGuessMessage,
+  formatWordHintMessage,
+  formatWordSolveAnnouncement,
+} from '../utils/word-clue-game.utils';
 import { extractTruthsRevealExplanation } from '../utils/room-engagement-suggestions';
 import { LiveRoomStore } from './live-room-store';
 import { RoomChatStore } from './room-chat-store';
@@ -111,6 +121,21 @@ export class RoomFacade {
   readonly quizChainProgress = computed(() => {
     const activity = this.stageStore.engagement()?.activity;
     return activity?.type === 'QUIZ_ROUND' ? (activity.quizChain ?? null) : null;
+  });
+  private readonly wordChainState = signal<WordChainState | null>(null);
+  readonly wordChainProgress = computed<WordChainProgress | null>(() => {
+    const state = this.wordChainState();
+    const activity = this.stageStore.engagement()?.activity;
+    if (!state || activity?.type !== 'WORD_CHALLENGE') return null;
+    if (activity.prompt && state.activePrompt && activity.prompt !== state.activePrompt) {
+      return null;
+    }
+    return {
+      currentNumber: state.currentIndex,
+      totalCount: state.totalCount,
+      remainingCount: state.queue.length,
+      categoryLabel: state.categoryLabel,
+    };
   });
   readonly roomLoading: Signal<boolean> = this.roomStore.roomLoading;
   readonly roomError: Signal<string | null> = this.roomStore.roomError;
@@ -744,6 +769,9 @@ export class RoomFacade {
       readonly source?: EngagementContentSourceReference;
     },
   ): void {
+    if (payload.type !== 'WORD_CHALLENGE') {
+      this.wordChainState.set(null);
+    }
     this.runEngagement(this.voiceRoomApi.startActivity(roomId, payload));
   }
 
@@ -757,6 +785,7 @@ export class RoomFacade {
   ): void {
     const [firstItem, ...remainingItems] = payload.items;
     if (!firstItem) return;
+    this.wordChainState.set(null);
     this.voiceRoomApi
       .startActivity(roomId, {
         type: 'QUIZ_ROUND',
@@ -794,6 +823,60 @@ export class RoomFacade {
     const activity = this.engagement()?.activity;
     if (activity?.type !== 'QUIZ_ROUND' || !activity.quizChain) return;
     this.runEngagement(this.voiceRoomApi.stopQuizChain(roomId, activity.id));
+  }
+
+  startWordChain(
+    roomId: string,
+    payload: {
+      readonly items: readonly WordChainItem[];
+      readonly categoryLabel: string;
+      readonly durationSeconds?: number;
+    },
+  ): void {
+    const started = createWordChainState(payload.items, payload.categoryLabel);
+    if (!started) return;
+    this.wordChainState.set(started.chainState);
+    this.voiceRoomApi
+      .startActivity(roomId, {
+        type: 'WORD_CHALLENGE',
+        prompt: started.firstItem.prompt,
+        answerText: started.firstItem.answerText,
+        ...(started.firstItem.source ? { source: started.firstItem.source } : {}),
+      })
+      .subscribe({
+        next: (update) => this.stageStore.applyEngagementUpdate(update),
+        error: (error: unknown) => {
+          this.wordChainState.set(null);
+          this.toast.show(errorMessage(error, 'Could not start word clue chain.'));
+        },
+      });
+  }
+
+  advanceWordChain(roomId: string): void {
+    const stepped = popNextWordFromChain(this.wordChainState());
+    if (!stepped) {
+      this.wordChainState.set(null);
+      return;
+    }
+    this.wordChainState.set(stepped.nextState);
+    this.voiceRoomApi
+      .startActivity(roomId, {
+        type: 'WORD_CHALLENGE',
+        prompt: stepped.nextItem.prompt,
+        answerText: stepped.nextItem.answerText,
+        ...(stepped.nextItem.source ? { source: stepped.nextItem.source } : {}),
+      })
+      .subscribe({
+        next: (update) => this.stageStore.applyEngagementUpdate(update),
+        error: (error: unknown) => {
+          this.wordChainState.set(null);
+          this.toast.show(errorMessage(error, 'Could not advance to the next word.'));
+        },
+      });
+  }
+
+  stopWordChain(): void {
+    this.wordChainState.set(null);
   }
 
   loadEngagementSuggestions(options?: EngagementSuggestionFetchOptions): void {
@@ -866,7 +949,48 @@ export class RoomFacade {
   shareTruthsExplanation(roomId: string, oddIndex: number, note: string): void {
     const cleaned = note.trim();
     if (!cleaned) return;
-    this.sendMessage(roomId, `Why #${oddIndex + 1} was odd: ${cleaned}`);
+    this.sendSystemGameMessage(roomId, `Why #${oddIndex + 1} was odd: ${cleaned}`);
+  }
+
+  submitWordGuess(roomId: string, guess: string): void {
+    const formatted = formatWordGuessMessage(guess);
+    if (!formatted) return;
+    const activityId = this.engagement()?.activity?.id;
+    this.sendSystemGameMessage(roomId, formatted, () => {
+      if (activityId) this.recap.recordActivityPlay(activityId);
+    });
+  }
+
+  shareWordHint(roomId: string, pattern: string, letterCount: number): void {
+    const cleanPattern = pattern.trim();
+    if (!cleanPattern) return;
+    this.sendSystemGameMessage(roomId, formatWordHintMessage(cleanPattern, letterCount));
+  }
+
+  announceWordSolve(
+    roomId: string,
+    payload: {
+      readonly authorName: string;
+      readonly rank: number;
+      readonly points: number;
+      readonly elapsedSec: number;
+    },
+  ): void {
+    this.sendSystemGameMessage(roomId, formatWordSolveAnnouncement(payload));
+  }
+
+  practiceWordOutLoud(roomId: string, word: string): void {
+    const cleaned = word.trim();
+    if (!cleaned) return;
+    this.practicePinnedPhrase(roomId, cleaned);
+  }
+
+  private sendSystemGameMessage(roomId: string, text: string, onSent?: () => void): void {
+    this.chatStore.sendMessage(text, (res) => {
+      if (this.handleFeedback(roomId, res)) {
+        onSent?.();
+      }
+    });
   }
 
   nominateNextSpeaker(roomId: string, speaker: RoomSpeaker): void {
@@ -904,6 +1028,7 @@ export class RoomFacade {
   }
 
   clearActivity(roomId: string): void {
+    this.wordChainState.set(null);
     this.runRoomAction(this.voiceRoomApi.clearActivity(roomId), 'Could not clear the activity.');
   }
 

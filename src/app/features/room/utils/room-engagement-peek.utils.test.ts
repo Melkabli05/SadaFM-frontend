@@ -137,3 +137,35 @@ test('buildEngagementPeekModel creates 1/2/3 buttons for Two Truths & Quick Quiz
   });
   assert.equal(chainPeek?.metaLabel, 'Quiz 2/5 · 3 answered');
 });
+
+test('buildEngagementPeekModel surfaces Word Clue hint pattern, solver count, and chain progress', () => {
+  const now = 20_000;
+  const wordPeek = buildEngagementPeekModel({
+    snapshot: {
+      revision: 3,
+      serverNow: now,
+      microMicEnabled: false,
+      activity: {
+        id: 'word-1',
+        type: 'WORD_CHALLENGE',
+        authorId: 'host-1',
+        startedAt: now - 4_000,
+        prompt: 'Bold tiny coffee shot brewed under pressure.',
+      },
+    },
+    visiblePoll: null,
+    focus: 'activity',
+    nowMs: now,
+    wordMeta: {
+      pattern: 'e _ _ _ _ _ _ o',
+      letterCount: 8,
+      solverCount: 2,
+      chainNumber: 2,
+      chainTotal: 3,
+    },
+  });
+
+  assert.ok(wordPeek);
+  assert.equal(wordPeek.hint, 'e _ _ _ _ _ _ o');
+  assert.equal(wordPeek.metaLabel, 'Word 2/3 · 8 letters · 2 solved');
+});

@@ -3,7 +3,7 @@ import {
   sourceReferenceForSuggestion,
   type EngagementSuggestion,
 } from '../models/engagement-suggestion.model';
-import type { SmartQuizPreset } from './room-engagement-suggestions';
+import type { SmartQuizPreset, SmartWordCluePreset } from './room-engagement-suggestions';
 
 export type EngagementCategoryId =
   | 'all'
@@ -29,6 +29,7 @@ export interface EngagementCategoryOption {
 }
 
 export const QUIZ_CHAIN_COUNT_OPTIONS: readonly number[] = [1, 3, 5, 8, 10];
+export const WORD_CHAIN_COUNT_OPTIONS: readonly number[] = [1, 3, 5];
 
 export const ENGAGEMENT_CATEGORIES: readonly EngagementCategoryOption[] = [
   {
@@ -577,6 +578,168 @@ export function popNextQuizFromChain(
       ...state,
       queue: rest,
       currentIndex: state.currentIndex + 1,
+    },
+  };
+}
+
+export interface WordChainItem {
+  readonly id: string;
+  readonly prompt: string;
+  readonly answerText: string;
+  readonly categoryId?: EngagementCategoryId;
+  readonly categoryLabel?: string;
+  readonly source?: EngagementContentSourceReference;
+}
+
+export interface WordChainState {
+  readonly queue: readonly WordChainItem[];
+  readonly totalCount: number;
+  readonly currentIndex: number; // 1-based while active
+  readonly categoryLabel: string;
+  readonly activePrompt: string;
+}
+
+export function wordChainItemFromSuggestion(
+  suggestion: EngagementSuggestion,
+): WordChainItem | null {
+  const answerText = suggestion.answerText?.trim();
+  const prompt = suggestion.text?.trim();
+  if (suggestion.mode !== 'WORD_CHALLENGE' || !prompt || !answerText) {
+    return null;
+  }
+  return {
+    id: suggestion.id,
+    prompt,
+    answerText,
+    categoryId: suggestion.categoryId,
+    categoryLabel: suggestion.categoryLabel,
+    source: sourceReferenceForSuggestion(suggestion),
+  };
+}
+
+export function wordChainItemFromPreset(preset: SmartWordCluePreset): WordChainItem {
+  const categoryId = classifyCategoryFromLabel(preset.category);
+  return {
+    id: preset.id,
+    prompt: preset.clue,
+    answerText: preset.answerText,
+    categoryId,
+    categoryLabel: preset.category,
+  };
+}
+
+export function buildWordChainQueue(options: {
+  readonly categoryId: EngagementCategoryId;
+  readonly query: string;
+  readonly remoteSuggestions: readonly EngagementSuggestion[];
+  readonly localPresets: readonly SmartWordCluePreset[];
+  readonly preferredFirst?: WordChainItem | null;
+  readonly count: number;
+}): readonly WordChainItem[] {
+  const targetCount = Math.max(1, Math.min(5, Math.round(options.count)));
+  const pool: WordChainItem[] = [];
+  const seenAnswers = new Set<string>();
+
+  const pushUnique = (item: WordChainItem | null | undefined): void => {
+    if (!item || pool.length >= targetCount) return;
+    const key = item.answerText.trim().toLowerCase();
+    if (!key || seenAnswers.has(key)) return;
+    seenAnswers.add(key);
+    pool.push(item);
+  };
+
+  if (options.preferredFirst) {
+    pushUnique(options.preferredFirst);
+  }
+
+  for (const preset of options.localPresets) {
+    const item = wordChainItemFromPreset(preset);
+    if (
+      !matchesCategoryAndSearch(
+        {
+          text: item.prompt,
+          answerText: item.answerText,
+          categoryId: item.categoryId,
+          categoryLabel: item.categoryLabel,
+        },
+        options.categoryId,
+        options.query,
+      )
+    ) {
+      continue;
+    }
+    pushUnique(item);
+  }
+
+  for (const suggestion of options.remoteSuggestions) {
+    if (suggestion.mode !== 'WORD_CHALLENGE') continue;
+    if (!matchesCategoryAndSearch(suggestion, options.categoryId, options.query)) continue;
+    pushUnique(wordChainItemFromSuggestion(suggestion));
+  }
+
+  if (pool.length < targetCount && options.query.trim()) {
+    for (const preset of options.localPresets) {
+      const item = wordChainItemFromPreset(preset);
+      if (
+        !matchesCategoryAndSearch(
+          {
+            text: item.prompt,
+            answerText: item.answerText,
+            categoryId: item.categoryId,
+            categoryLabel: item.categoryLabel,
+          },
+          options.categoryId,
+          '',
+        )
+      ) {
+        continue;
+      }
+      pushUnique(item);
+    }
+    for (const suggestion of options.remoteSuggestions) {
+      if (suggestion.mode !== 'WORD_CHALLENGE') continue;
+      if (!matchesCategoryAndSearch(suggestion, options.categoryId, '')) continue;
+      pushUnique(wordChainItemFromSuggestion(suggestion));
+    }
+  }
+
+  return pool.slice(0, targetCount);
+}
+
+export function createWordChainState(
+  items: readonly WordChainItem[],
+  categoryLabel: string,
+): { readonly firstItem: WordChainItem; readonly chainState: WordChainState | null } | null {
+  const [firstItem, ...rest] = items;
+  if (!firstItem) return null;
+  if (rest.length === 0) {
+    return { firstItem, chainState: null };
+  }
+  return {
+    firstItem,
+    chainState: {
+      queue: rest,
+      totalCount: items.length,
+      currentIndex: 1,
+      categoryLabel: categoryLabel.trim() || 'Mixed topics',
+      activePrompt: firstItem.prompt,
+    },
+  };
+}
+
+export function popNextWordFromChain(
+  state: WordChainState | null,
+): { readonly nextItem: WordChainItem; readonly nextState: WordChainState } | null {
+  if (!state || state.queue.length === 0) return null;
+  const [nextItem, ...rest] = state.queue;
+  if (!nextItem) return null;
+  return {
+    nextItem,
+    nextState: {
+      ...state,
+      queue: rest,
+      currentIndex: state.currentIndex + 1,
+      activePrompt: nextItem.prompt,
     },
   };
 }

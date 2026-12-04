@@ -36,6 +36,14 @@ export interface QuizChainPeekMeta {
   readonly categoryLabel: string;
 }
 
+export interface WordPeekMeta {
+  readonly pattern?: string | null;
+  readonly letterCount?: number | null;
+  readonly solverCount?: number;
+  readonly chainNumber?: number | null;
+  readonly chainTotal?: number | null;
+}
+
 export interface BuildEngagementPeekParams {
   readonly snapshot: EngagementSnapshot | null;
   readonly visiblePoll: RoomPoll | null;
@@ -43,6 +51,7 @@ export interface BuildEngagementPeekParams {
   readonly nowMs: number;
   readonly serverOffsetMs?: number;
   readonly chainMeta?: QuizChainPeekMeta | null;
+  readonly wordMeta?: WordPeekMeta | null;
 }
 
 export function formatPeekTimer(seconds: number | null): string | null {
@@ -87,7 +96,15 @@ export function activityPeekIcon(type: EngagementMode): string {
 export function buildEngagementPeekModel(
   params: BuildEngagementPeekParams,
 ): LiveEngagementPeek | null {
-  const { snapshot, visiblePoll, focus, nowMs, serverOffsetMs = 0, chainMeta = null } = params;
+  const {
+    snapshot,
+    visiblePoll,
+    focus,
+    nowMs,
+    serverOffsetMs = 0,
+    chainMeta = null,
+    wordMeta = null,
+  } = params;
   const activity = snapshot?.activity ?? null;
 
   if (!activity && !visiblePoll) return null;
@@ -213,7 +230,28 @@ export function buildEngagementPeekModel(
         .join(' · ');
     }
   } else if (activity.type === 'WORD_CHALLENGE') {
-    prompt = activity.answerText ? `Answer: ${activity.answerText}` : prompt;
+    const wordChainTag =
+      wordMeta?.chainNumber && wordMeta?.chainTotal && wordMeta.chainTotal > 1
+        ? `Word ${wordMeta.chainNumber}/${wordMeta.chainTotal}`
+        : null;
+    if (activity.answerText) {
+      prompt = `Answer: ${activity.answerText}`;
+      metaLabel = wordChainTag ?? '';
+    } else {
+      const pattern = wordMeta?.pattern ?? activity.wordMask ?? null;
+      if (pattern) {
+        hint = pattern;
+      }
+      const letterLabel =
+        wordMeta?.letterCount && wordMeta.letterCount > 0
+          ? `${wordMeta.letterCount} letters`
+          : null;
+      const solverLabel =
+        wordMeta?.solverCount && wordMeta.solverCount > 0
+          ? `${wordMeta.solverCount} solved`
+          : null;
+      metaLabel = [wordChainTag, letterLabel, solverLabel].filter(Boolean).join(' · ');
+    }
   }
 
   const pollNeedsVote =

@@ -38,6 +38,7 @@ import {
 } from '../../models/engagement-suggestion.model';
 import {
   buildQuizChainQueue,
+  buildWordChainQueue,
   ENGAGEMENT_CATEGORIES,
   filterSuggestionsByCategoryAndQuery,
   getEngagementCategoryOption,
@@ -45,8 +46,12 @@ import {
   QUIZ_CHAIN_COUNT_OPTIONS,
   quizChainItemFromPreset,
   quizChainItemFromSuggestion,
+  WORD_CHAIN_COUNT_OPTIONS,
+  wordChainItemFromPreset,
+  wordChainItemFromSuggestion,
   type EngagementCategoryId,
   type QuizChainItem,
+  type WordChainItem,
 } from '../../utils/engagement-categories';
 import {
   formatWordMask,
@@ -124,6 +129,12 @@ export interface StartQuizChainRequest {
   readonly durationSeconds?: number;
 }
 
+export interface StartWordChainRequest {
+  readonly items: readonly WordChainItem[];
+  readonly categoryLabel: string;
+  readonly durationSeconds?: number;
+}
+
 export type SignalInput<T> = T | Signal<T>;
 
 function readSignalInput<T>(value: SignalInput<T>): T {
@@ -149,6 +160,7 @@ export interface RoomEngagementDialogData {
   readonly pendingSubmitActivityId?: string;
   readonly onStartActivity: (payload: StartActivityRequest) => void;
   readonly onStartQuizChain?: (payload: StartQuizChainRequest) => void;
+  readonly onStartWordChain?: (payload: StartWordChainRequest) => void;
   readonly onSubmitStatements: (payload: {
     readonly activityId: string;
     readonly statements: readonly string[];
@@ -224,6 +236,7 @@ export class RoomEngagementDialog implements OnInit {
 
   readonly categories = ENGAGEMENT_CATEGORIES;
   readonly quizChainCounts = QUIZ_CHAIN_COUNT_OPTIONS;
+  readonly wordChainCounts = WORD_CHAIN_COUNT_OPTIONS;
   readonly durationChoices = [1, 2, 3, 5] as const;
 
   readonly orderedGameOptions = computed(() => {
@@ -252,6 +265,7 @@ export class RoomEngagementDialog implements OnInit {
   readonly selectedCategoryId = signal<EngagementCategoryId>('all');
   readonly topicSearchDraft = signal('');
   readonly quizChainCount = signal<number>(1);
+  readonly wordChainCount = signal<number>(1);
   readonly selectedCategoryLabel = computed(
     () => getEngagementCategoryOption(this.selectedCategoryId()).label,
   );
@@ -411,6 +425,27 @@ export class RoomEngagementDialog implements OnInit {
     }),
   );
 
+  readonly preferredFirstWordItem = computed<WordChainItem | null>(() => {
+    const selectedSug = this.selectedWordSuggestion();
+    if (selectedSug) {
+      const converted = wordChainItemFromSuggestion(selectedSug);
+      if (converted) return converted;
+    }
+    const preset = this.activeWordPreset();
+    return preset ? wordChainItemFromPreset(preset) : null;
+  });
+
+  readonly queuedWordItems = computed(() =>
+    buildWordChainQueue({
+      categoryId: this.selectedCategoryId(),
+      query: this.topicSearchDraft(),
+      remoteSuggestions: this.remoteSuggestions(),
+      localPresets: this.smart().wordCluePresets,
+      preferredFirst: this.preferredFirstWordItem(),
+      count: this.wordChainCount(),
+    }),
+  );
+
   readonly filteredTruthsTemplates = computed(() => {
     const category = this.truthsCategory();
     const templates = this.smart().twoTruthsTemplates;
@@ -516,8 +551,13 @@ export class RoomEngagementDialog implements OnInit {
         }
         return 'Start quiz';
       }
-      case 'WORD_CHALLENGE':
+      case 'WORD_CHALLENGE': {
+        if (!this.wordCustomMode() && this.wordChainCount() > 1) {
+          const total = this.queuedWordItems().length;
+          if (total > 1) return `Start ${total}-word chain`;
+        }
         return 'Start word clue';
+      }
       case 'FINISH_SENTENCE':
         return 'Start story chain';
     }
@@ -593,6 +633,14 @@ export class RoomEngagementDialog implements OnInit {
     this.quizChainCount.set(count);
     if (count > 1) {
       this.quizCustomMode.set(false);
+    }
+    this.fetchSuggestionsForControls(false);
+  }
+
+  onWordChainCountChange(count: number): void {
+    this.wordChainCount.set(count);
+    if (count > 1) {
+      this.wordCustomMode.set(false);
     }
     this.fetchSuggestionsForControls(false);
   }
@@ -947,6 +995,19 @@ export class RoomEngagementDialog implements OnInit {
         });
         this.dialogRef.close();
         return;
+      }
+
+      if (this.wordChainCount() > 1 && this.data.onStartWordChain) {
+        const wordItems = this.queuedWordItems();
+        if (wordItems.length > 1) {
+          this.data.onStartWordChain({
+            items: wordItems,
+            categoryLabel: this.selectedCategoryLabel(),
+            ...(this.isHost() ? { durationSeconds: this.durationMinutes() * 60 } : {}),
+          });
+          this.dialogRef.close();
+          return;
+        }
       }
 
       const selectedSuggestion = this.selectedWordSuggestion();

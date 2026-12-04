@@ -90,6 +90,7 @@ export class RoomPage {
     { initialValue: false },
   );
   readonly peekEngagementSnapshot = this.facade.engagement;
+  readonly peekWordMeta = computed(() => this.engagementPanel()?.wordPeekMeta() ?? null);
   readonly peekVisiblePoll = computed(() => {
     const activePoll = this.facade.engagement()?.poll ?? null;
     return activePoll?.status === 'CLOSED' && this.dismissedPeekPollId() === activePoll.id

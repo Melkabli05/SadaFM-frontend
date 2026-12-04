@@ -276,8 +276,10 @@ describe('RoomEngagementPanel', () => {
       },
     } satisfies EngagementSnapshot);
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Guess in chat, then reveal the answer.');
+    expect(fixture.nativeElement.querySelectorAll('.engage-word-tile').length).toBe(5);
+    expect(fixture.nativeElement.textContent).toContain('5 letters');
     expect(fixture.nativeElement.textContent).not.toContain('Answer: train');
+    expect(fixture.nativeElement.textContent).not.toContain('train');
 
     fixture.componentRef.setInput('snapshot', {
       revision: 3,
@@ -1555,5 +1557,260 @@ describe('RoomEngagementPanel', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('gamifies Word Clue with letter hints, close-guess feedback, speed podium, leaderboard streaks, chains, and Practice Aloud', () => {
+    const now = Date.now();
+    const hostFixture = TestBed.createComponent(RoomEngagementPanel);
+    const sharedHints: { readonly pattern: string; readonly letterCount: number }[] = [];
+    const announcedSolves: {
+      readonly authorName: string;
+      readonly rank: number;
+      readonly points: number;
+      readonly elapsedSec: number;
+    }[] = [];
+    const practicedWords: string[] = [];
+    const startedWordChains: unknown[] = [];
+    const advancedWordChains: boolean[] = [];
+
+    hostFixture.componentInstance.shareWordHint.subscribe((h) => sharedHints.push(h));
+    hostFixture.componentInstance.announceWordSolve.subscribe((s) => announcedSolves.push(s));
+    hostFixture.componentInstance.practiceWord.subscribe((w) => practicedWords.push(w));
+    hostFixture.componentInstance.startWordChain.subscribe((c) => startedWordChains.push(c));
+    hostFixture.componentInstance.advanceWordChain.subscribe(() => advancedWordChains.push(true));
+
+    hostFixture.componentRef.setInput('canModerate', true);
+    hostFixture.componentRef.setInput('isHost', true);
+    hostFixture.componentRef.setInput('currentUserId', 'host-1');
+    hostFixture.componentRef.setInput('speakers', speakers);
+    hostFixture.componentRef.setInput('listeners', listeners);
+    hostFixture.componentRef.setInput('autopilotDefault', false);
+
+    // 1. Studio launches a 3-word chain
+    hostFixture.detectChanges();
+    (hostFixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
+    hostFixture.detectChanges();
+    const wordMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
+      button.textContent?.includes('Word clue'),
+    ) as HTMLButtonElement;
+    wordMode.click();
+    hostFixture.detectChanges();
+
+    (document.querySelector('#wordChainCountSelect') as HTMLElement).click();
+    hostFixture.detectChanges();
+    const threeWordsOpt = Array.from(document.querySelectorAll('mat-option')).find((opt) =>
+      opt.textContent?.includes('3 words in a row'),
+    ) as HTMLElement;
+    threeWordsOpt.click();
+    hostFixture.detectChanges();
+
+    expect(document.querySelector('#launchEngagementBtn')?.textContent).toContain(
+      'Start 3-word chain',
+    );
+    (document.querySelector('#launchEngagementBtn') as HTMLButtonElement).click();
+    expect(startedWordChains.length).toBe(1);
+    TestBed.inject(MatDialog).closeAll();
+
+    // 2. Active Word Clue with known secret answer via StartWordChain / StartActivity
+    hostFixture.componentRef.setInput('wordChainProgress', {
+      currentNumber: 1,
+      totalCount: 3,
+      remainingCount: 2,
+      categoryLabel: 'All topics',
+    });
+    const firstWordChain = startedWordChains[0] as {
+      readonly items: readonly { readonly prompt: string; readonly answerText: string }[];
+    };
+    const round1Prompt = firstWordChain.items[0]!.prompt;
+    const round1Answer = firstWordChain.items[0]!.answerText;
+
+    // Pre-round chat message matching answer must NOT count as a solve
+    hostFixture.componentRef.setInput('messages', [
+      {
+        id: 'pre-msg',
+        authorId: 'sp-2',
+        author: 'Maya',
+        avatarText: 'M',
+        avatarClass: 'c2',
+        timeLabel: '1m ago',
+        createdAtMs: now - 20_000,
+        text: round1Answer,
+        reactions: [],
+      },
+    ]);
+
+    hostFixture.componentRef.setInput('snapshot', {
+      revision: 2,
+      serverNow: now,
+      microMicEnabled: false,
+      activity: {
+        id: 'wc-1',
+        type: 'WORD_CHALLENGE',
+        authorId: 'host-1',
+        startedAt: now,
+        prompt: round1Prompt,
+      },
+    });
+    hostFixture.detectChanges();
+
+    expect(hostFixture.nativeElement.textContent).toContain('Word 1 of 3');
+    expect(
+      hostFixture.nativeElement.querySelectorAll('.engage-word-tile').length,
+    ).toBeGreaterThanOrEqual(4);
+
+    // 3. Host clicks Hint letter -> emits pattern & updates board
+    (hostFixture.nativeElement.querySelector('#revealWordLetterBtn') as HTMLButtonElement).click();
+    hostFixture.detectChanges();
+    expect(sharedHints.length).toBe(1);
+    expect(sharedHints[0]!.pattern).toContain(round1Answer[0]!);
+    expect(
+      hostFixture.nativeElement.querySelectorAll('.engage-word-tile.is-revealed').length,
+    ).toBe(1);
+
+    // 4. Close guess + exact guess in room chat triggers pulse, host announcement, podium & standings
+    const nearAnswer = `${round1Answer.slice(0, -1)}`;
+    hostFixture.componentRef.setInput('messages', [
+      {
+        id: 'pre-msg',
+        authorId: 'sp-2',
+        author: 'Maya',
+        avatarText: 'M',
+        avatarClass: 'c2',
+        timeLabel: '1m ago',
+        createdAtMs: now - 20_000,
+        text: round1Answer,
+        reactions: [],
+      },
+      {
+        id: 'msg-close',
+        authorId: 'l-1',
+        author: 'Noor',
+        avatarText: 'N',
+        avatarClass: 'c3',
+        timeLabel: 'now',
+        createdAtMs: now + 2_000,
+        text: nearAnswer,
+        reactions: [],
+      },
+    ]);
+    hostFixture.detectChanges();
+    expect(hostFixture.nativeElement.querySelector('.engage-word-pulse')?.textContent).toContain(
+      'Noor is close!',
+    );
+
+    hostFixture.componentRef.setInput('messages', [
+      {
+        id: 'msg-close',
+        authorId: 'l-1',
+        author: 'Noor',
+        avatarText: 'N',
+        avatarClass: 'c3',
+        timeLabel: 'now',
+        createdAtMs: now + 2_000,
+        text: nearAnswer,
+        reactions: [],
+      },
+      {
+        id: 'msg-solve',
+        authorId: 'sp-2',
+        author: 'Maya',
+        avatarText: 'M',
+        avatarClass: 'c2',
+        timeLabel: 'now',
+        createdAtMs: now + 4_000,
+        text: `Guess: ${round1Answer}`,
+        reactions: [],
+      },
+    ]);
+    hostFixture.detectChanges();
+
+    expect(announcedSolves.length).toBe(1);
+    expect(announcedSolves[0]).toMatchObject({
+      authorName: 'Maya',
+      rank: 1,
+      points: 90,
+      elapsedSec: 4,
+    });
+    expect(hostFixture.nativeElement.querySelector('.engage-word-podium')?.textContent).toContain(
+      'Maya',
+    );
+    expect(
+      hostFixture.nativeElement.querySelector('#toggleWordLeaderboardBtn')?.textContent,
+    ).toContain('Maya (90 pts');
+
+    // 5. Reveal answer shows green tiles, Practice aloud CTA, and Next word button
+    hostFixture.componentRef.setInput('snapshot', {
+      revision: 3,
+      serverNow: now + 5_000,
+      microMicEnabled: false,
+      activity: {
+        id: 'wc-1',
+        type: 'WORD_CHALLENGE',
+        authorId: 'host-1',
+        startedAt: now,
+        prompt: round1Prompt,
+        answerText: round1Answer,
+      },
+    });
+    hostFixture.detectChanges();
+
+    expect(
+      hostFixture.nativeElement.querySelectorAll('.engage-word-tile.is-solved').length,
+    ).toBeGreaterThanOrEqual(4);
+
+    (
+      hostFixture.nativeElement.querySelector('#practiceRevealedWordBtn') as HTMLButtonElement
+    ).click();
+    expect(practicedWords).toEqual([round1Answer]);
+
+    (hostFixture.nativeElement.querySelector('#nextChainWordBtn') as HTMLButtonElement).click();
+    expect(advancedWordChains).toEqual([true]);
+
+    // 6. Listener perspective: submits guess inside card input and renders chat hint tiles without answer
+    const listenerFixture = TestBed.createComponent(RoomEngagementPanel);
+    const submittedGuesses: string[] = [];
+    listenerFixture.componentInstance.submitWordGuess.subscribe((g) => submittedGuesses.push(g));
+    listenerFixture.componentRef.setInput('canModerate', false);
+    listenerFixture.componentRef.setInput('currentUserId', 'l-1');
+    listenerFixture.componentRef.setInput('speakers', speakers);
+    listenerFixture.componentRef.setInput('listeners', listeners);
+    listenerFixture.componentRef.setInput('messages', [
+      {
+        id: 'h-1',
+        authorId: 'host-1',
+        author: 'Tariq',
+        avatarText: 'T',
+        avatarClass: 'c1',
+        timeLabel: 'now',
+        createdAtMs: now + 1_000,
+        text: 'Word hint: e _ p _ _ _ _ o (8 letters)',
+        reactions: [],
+      },
+    ]);
+    listenerFixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: now,
+      microMicEnabled: false,
+      activity: {
+        id: 'wc-listener-1',
+        type: 'WORD_CHALLENGE',
+        authorId: 'host-1',
+        startedAt: now,
+        prompt: 'Bold tiny shot of coffee brewed under pressure.',
+      },
+    });
+    listenerFixture.detectChanges();
+
+    expect(listenerFixture.nativeElement.querySelectorAll('.engage-word-tile').length).toBe(8);
+    const guessInput = listenerFixture.nativeElement.querySelector(
+      '#wordGuessInput',
+    ) as HTMLInputElement;
+    guessInput.value = 'espresso';
+    guessInput.dispatchEvent(new Event('input'));
+    listenerFixture.detectChanges();
+    (
+      listenerFixture.nativeElement.querySelector('#submitWordGuessBtn') as HTMLButtonElement
+    ).click();
+    expect(submittedGuesses).toEqual(['espresso']);
   });
 });
