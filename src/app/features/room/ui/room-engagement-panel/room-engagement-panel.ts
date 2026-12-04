@@ -317,7 +317,7 @@ export class RoomEngagementPanel {
     if (active) {
       const label =
         active.type === 'HOT_SEAT'
-          ? 'Quick prompt'
+          ? 'Hot seat'
           : active.type === 'TWO_TRUTHS'
             ? 'Two truths'
             : 'Story chain';
@@ -657,7 +657,7 @@ export class RoomEngagementPanel {
   activityLabel(type: EngagementMode): string {
     switch (type) {
       case 'HOT_SEAT':
-        return 'Quick prompt';
+        return 'Hot seat';
       case 'TWO_TRUTHS':
         return 'Two truths';
       case 'FINISH_SENTENCE':
