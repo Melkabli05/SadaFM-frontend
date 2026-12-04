@@ -150,6 +150,22 @@ export class RoomStageStore {
     const myId = this.currentUserId();
     return Boolean(myId && this.partitionState().stageIds.includes(myId));
   });
+  readonly hotSeatTurnSpeakerId = computed(() => {
+    const activity = this.engagement()?.activity;
+    if (activity?.type !== 'HOT_SEAT') return null;
+    return activity.speakerUserId ?? activity.authorId ?? this.hostId();
+  });
+  readonly micLockedByTurn = computed(() => {
+    const myId = this.currentUserId();
+    const turnSpeakerId = this.hotSeatTurnSpeakerId();
+    return Boolean(
+      myId &&
+        turnSpeakerId &&
+        this.isCurrentUserOnStage() &&
+        !this.isHost() &&
+        myId !== turnSpeakerId,
+    );
+  });
 
   readonly stageRequestByUser = computed<ReadonlyMap<string, StageRequestState>>(() => {
     const partition = this.partitionState();
@@ -299,10 +315,12 @@ export class RoomStageStore {
     const activeIds = this.audio.speakingIdSet();
     const mutedIds = this.audio.mutedIdSet();
     const hostMutedIds = this.hostMutedIdsState();
+    const turnSpeakerId = this.hotSeatTurnSpeakerId();
+    const turnMutedIds = turnSpeakerId
+      ? new Set(partition.stageIds.filter((userId) => userId !== hostId && userId !== turnSpeakerId))
+      : new Set<string>();
     const localMicOn = this.audio.micOn();
-    const localMutedByHost =
-      this.audio.isMutedByHost() ||
-      (this.audio.status() === 'connected' && !this.audio.canPublish());
+    const localMutedByHost = this.audio.isMutedByHost();
     const reconnectingIds = partition.reconnectingIds;
     return partition.stageIds.map((userId) => {
       const isYou = userId === myId;
@@ -311,7 +329,9 @@ export class RoomStageStore {
         isYou,
         localMicOn,
         localMutedByHost,
+        localMutedByTurn: this.micLockedByTurn(),
         hostMutedIds,
+        turnMutedIds,
         remoteMutedIds: mutedIds,
       });
       const reconnecting = reconnectingIds.has(userId);

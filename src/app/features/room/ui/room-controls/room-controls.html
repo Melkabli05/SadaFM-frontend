@@ -151,6 +151,19 @@
         <mat-icon aria-hidden="true">mic_off</mat-icon>
         <span class="ctrl-mic-label">Muted by host</span>
       </button>
+    } @else if (micLockedByTurn()) {
+      <button
+        matButton="filled"
+        type="button"
+        class="ctrl-mic-btn is-muted is-locked"
+        id="hotSeatMicLockedBtn"
+        disabled
+        aria-label="Mic locked until your turn"
+        matTooltip="Your mic opens when it's your Hot Seat turn"
+      >
+        <mat-icon aria-hidden="true">mic_off</mat-icon>
+        <span class="ctrl-mic-label">Wait your turn</span>
+      </button>
     }
   </div>
 </div>

@@ -109,6 +109,45 @@ describe('RoomEngagementPanel', () => {
     expect(fixture.nativeElement.querySelector('#pollEngagementCard')).not.toBeNull();
   });
 
+  it('lets only the current Hot Seat speaker end their turn early', () => {
+    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const nextTurns: { activityId: string; speakerUserId?: string }[] = [];
+    const stageSpeakers = speakers.map((speaker) => ({
+      ...speaker,
+      isYou: speaker.id === 'sp-2',
+    }));
+
+    fixture.componentInstance.nextTurn.subscribe((turn) => nextTurns.push(turn));
+    fixture.componentRef.setInput('canModerate', false);
+    fixture.componentRef.setInput('currentUserId', 'sp-2');
+    fixture.componentRef.setInput('speakers', stageSpeakers);
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: Date.now(),
+      microMicEnabled: false,
+      activity: {
+        id: 'hot-seat-turn',
+        type: 'HOT_SEAT',
+        authorId: 'host-1',
+        speakerUserId: 'sp-2',
+        prompt: 'Quick take',
+        startedAt: Date.now(),
+      },
+    });
+    fixture.detectChanges();
+
+    const finishButton = fixture.nativeElement.querySelector(
+      '#finishHotSeatTurnBtn',
+    ) as HTMLButtonElement | null;
+    expect(finishButton).not.toBeNull();
+    finishButton?.click();
+    expect(nextTurns).toEqual([{ activityId: 'hot-seat-turn' }]);
+
+    fixture.componentRef.setInput('currentUserId', 'l-1');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#finishHotSeatTurnBtn')).toBeNull();
+  });
+
   it('opens the Engagement Studio modal pre-filled with room-tailored ideas and emits startActivity in 1 tap', () => {
     const fixture = TestBed.createComponent(RoomEngagementPanel);
     const started: unknown[] = [];
@@ -1327,16 +1366,14 @@ describe('RoomEngagementPanel', () => {
     try {
       const startMs = Date.now();
       const fixture = TestBed.createComponent(RoomEngagementPanel);
-      const started: unknown[] = [];
-      const nextTurns: string[] = [];
+      const nextTurns: { activityId: string; speakerUserId?: string }[] = [];
       const revealed: string[] = [];
       const advanced: boolean[] = [];
       const cleared: boolean[] = [];
       const closedPolls: string[] = [];
       const dismissedPolls: string[] = [];
 
-      fixture.componentInstance.startActivity.subscribe((p) => started.push(p));
-      fixture.componentInstance.nextTurn.subscribe((id) => nextTurns.push(id));
+      fixture.componentInstance.nextTurn.subscribe((turn) => nextTurns.push(turn));
       fixture.componentInstance.revealActivity.subscribe((id) => revealed.push(id));
       fixture.componentInstance.advanceQuizChain.subscribe(() => advanced.push(true));
       fixture.componentInstance.clearActivity.subscribe(() => cleared.push(true));
@@ -1370,7 +1407,7 @@ describe('RoomEngagementPanel', () => {
       );
 
       vi.advanceTimersByTime(6_600);
-      expect(started[0]).toMatchObject({ type: 'HOT_SEAT', speakerUserId: 'sp-2' });
+      expect(nextTurns[0]).toEqual({ activityId: 'hot-auto-1', speakerUserId: 'sp-2' });
 
       // 2. Story Chain idle rotation
       fixture.componentRef.setInput('storyTurnAutoAdvanceMs', 6_000);
@@ -1390,7 +1427,7 @@ describe('RoomEngagementPanel', () => {
       });
       fixture.detectChanges();
       vi.advanceTimersByTime(6_100);
-      expect(nextTurns).toEqual(['story-auto-1']);
+      expect(nextTurns).toContainEqual({ activityId: 'story-auto-1' });
 
       // 3. Quiz all-voted auto-reveal -> chain advance -> Poll auto-close
       fixture.componentRef.setInput('quizChainAdvanceDelayMs', 4_000);

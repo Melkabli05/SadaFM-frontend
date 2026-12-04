@@ -191,14 +191,14 @@ export class RoomFacade {
   readonly micError: Signal<string | null> = this.roomStore.audio.micError;
   readonly muted: Signal<boolean> = this.roomStore.muted;
   readonly canUseMic: Signal<boolean> = this.roomStore.audio.canPublish;
+  readonly micLockedByTurn: Signal<boolean> = this.stageStore.micLockedByTurn;
   readonly canUseMiniPlayer: boolean = this.documentPip.supported;
   readonly miniPlayerOpen: Signal<boolean> = this.documentPip.isOpen;
   readonly mutedByHost: Signal<boolean> = computed(
     (): boolean =>
       this.stageStore.isCurrentUserOnStage() &&
       (this.roomStore.audio.isMutedByHost() ||
-        this.stageStore.hostMutedIds().has(this.stageStore.currentUserId()) ||
-        (this.audioStatus() === 'connected' && !this.canUseMic())),
+        this.stageStore.hostMutedIds().has(this.stageStore.currentUserId())),
   );
 
   readonly speakers: Signal<readonly RoomSpeaker[]> = this.stageStore.speakers;
@@ -1009,8 +1009,8 @@ export class RoomFacade {
     this.runEngagement(this.voiceRoomApi.revealActivity(roomId, activityId));
   }
 
-  nextActivityTurn(roomId: string, activityId: string): void {
-    this.runEngagement(this.voiceRoomApi.nextActivityTurn(roomId, activityId));
+  nextActivityTurn(roomId: string, activityId: string, speakerUserId?: string): void {
+    this.runEngagement(this.voiceRoomApi.nextActivityTurn(roomId, activityId, speakerUserId));
   }
 
   submitStatements(roomId: string, activityId: string, statements: readonly string[], oddIndex: number): void {

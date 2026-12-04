@@ -151,7 +151,7 @@ export interface ToolbarPendingRequest {
 
 export type RoomSpeakerRole = 'host' | 'speaker';
 
-export type MuteReason = 'host' | 'self';
+export type MuteReason = 'host' | 'self' | 'turn';
 
 export interface RoomSpeaker {
   avatarUrl?: string | null;

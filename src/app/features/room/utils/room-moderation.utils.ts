@@ -1,5 +1,7 @@
 import type { MuteReason } from '../models/live-room.model';
 
+const EMPTY_USER_IDS: ReadonlySet<string> = new Set();
+
 export interface ModerateTargetCheck {
   readonly isHost: boolean;
   readonly isModerator: boolean;
@@ -14,7 +16,9 @@ export interface SpeakerMuteDerivationInput {
   readonly isYou: boolean;
   readonly localMicOn: boolean;
   readonly localMutedByHost: boolean;
+  readonly localMutedByTurn?: boolean;
   readonly hostMutedIds: ReadonlySet<string>;
+  readonly turnMutedIds?: ReadonlySet<string>;
   readonly remoteMutedIds: ReadonlySet<string>;
 }
 
@@ -63,15 +67,24 @@ export function canModerateTargetUser(input: ModerateTargetCheck): boolean {
   return true;
 }
 
-/**
- * Derives whether a seated speaker is muted and whether the mute was enforced by the host/moderator
- * or self-toggled by the speaker.
- */
+/** Derives whether a seated speaker is muted by moderation, a Hot Seat turn, or themselves. */
 export function deriveSpeakerMuteState(input: SpeakerMuteDerivationInput): SpeakerMuteDerivation {
-  const { userId, isYou, localMicOn, localMutedByHost, hostMutedIds, remoteMutedIds } = input;
+  const {
+    userId,
+    isYou,
+    localMicOn,
+    localMutedByHost,
+    localMutedByTurn = false,
+    hostMutedIds,
+    turnMutedIds = EMPTY_USER_IDS,
+    remoteMutedIds,
+  } = input;
   if (isYou) {
     if (localMutedByHost || hostMutedIds.has(userId)) {
       return { muted: true, muteReason: 'host' };
+    }
+    if (localMutedByTurn || turnMutedIds.has(userId)) {
+      return { muted: true, muteReason: 'turn' };
     }
     if (!localMicOn) {
       return { muted: true, muteReason: 'self' };
@@ -81,6 +94,9 @@ export function deriveSpeakerMuteState(input: SpeakerMuteDerivationInput): Speak
 
   if (hostMutedIds.has(userId)) {
     return { muted: true, muteReason: 'host' };
+  }
+  if (turnMutedIds.has(userId)) {
+    return { muted: true, muteReason: 'turn' };
   }
   if (remoteMutedIds.has(userId)) {
     return { muted: true, muteReason: 'self' };

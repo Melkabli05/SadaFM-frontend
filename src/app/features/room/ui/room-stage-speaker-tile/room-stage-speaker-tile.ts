@@ -62,8 +62,15 @@ import { microMicIntentLabel } from '../../utils/room-engagement-suggestions';
           <span
             class="speaker-badge speaker-badge-mic is-muted"
             [class.is-host-muted]="isHostMuted()"
+            [class.is-turn-muted]="isTurnMuted()"
             [attr.id]="sp.isYou ? 'hostMicBadge' : null"
-            [title]="isHostMuted() ? 'Muted by host' : 'Muted'"
+            [title]="
+              isHostMuted()
+                ? 'Muted by host'
+                : isTurnMuted()
+                  ? 'Mic locked until your turn'
+                  : 'Muted'
+            "
             aria-hidden="true"
           >
             <mat-icon>mic_off</mat-icon>
@@ -155,6 +162,10 @@ export class RoomStageSpeakerTile {
     const sp = this.speaker();
     return sp.muted && sp.muteReason === 'host';
   });
+  readonly isTurnMuted = computed(() => {
+    const sp = this.speaker();
+    return sp.muted && sp.muteReason === 'turn';
+  });
 
   readonly roleLabel = computed(() => {
     const sp = this.speaker();
@@ -187,11 +198,13 @@ export class RoomStageSpeakerTile {
       ? 'reconnecting'
       : this.isHostMuted()
         ? 'muted by host'
-        : sp.muted
-          ? 'muted'
-          : sp.speaking
-            ? 'speaking'
-            : 'mic on';
+        : this.isTurnMuted()
+          ? 'mic locked until turn'
+          : sp.muted
+            ? 'muted'
+            : sp.speaking
+              ? 'speaking'
+              : 'mic on';
     const actionLabel = this.menu() ? 'Speaker options' : 'View profile';
     return `${sp.name}, ${role}, ${state}${turnNote}. ${actionLabel}`;
   });

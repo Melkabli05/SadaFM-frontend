@@ -282,7 +282,12 @@ export class LiveRoomStore {
         this.audio.status() === 'connected' &&
         !this.audio.canPublish())
     ) {
-      onDone?.({ ok: false, message: 'The host muted your mic.' });
+      onDone?.({
+        ok: false,
+        message: this.stage.micLockedByTurn()
+          ? 'Wait for your Hot Seat turn to use the mic.'
+          : 'The host muted your mic.',
+      });
       return;
     }
     if (!this.audio.canPublish()) {

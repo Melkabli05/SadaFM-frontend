@@ -285,9 +285,7 @@ export class LiveKitAudioEngine {
     if (muted) {
       this.canPublishState.set(false);
       void this.setMicrophone(false, false);
-      return;
     }
-    this.canPublishState.set(true);
   }
 
   shouldMicrophoneBeEnabled(): boolean {

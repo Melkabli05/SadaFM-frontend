@@ -159,7 +159,7 @@ export class RoomEngagementPanel {
   readonly endWordChain = output<void>();
   readonly requestSuggestions = output<EngagementSuggestionFetchOptions | undefined>();
   readonly revealActivity = output<string>();
-  readonly nextTurn = output<string>();
+  readonly nextTurn = output<{ readonly activityId: string; readonly speakerUserId?: string }>();
   readonly submitStatements = output<{
     readonly activityId: string;
     readonly statements: readonly string[];
@@ -227,10 +227,6 @@ export class RoomEngagementPanel {
   private readonly stateObservedAt = new Map<string, number>();
   private readonly preRoundMessageIdsByActivity = new Map<string, ReadonlySet<string>>();
   private readonly scoredWordRoundIds = new Set<string>();
-  private readonly hotSeatSpeakerOverride = signal<{
-    readonly activityId: string;
-    readonly speakerId: string;
-  } | null>(null);
   private readonly storedExplanations = signal<ReadonlyMap<string, string>>(new Map());
   private readonly pendingStartExplanation = signal<string | null>(null);
   private readonly pendingRevealActivityId = signal<string | null>(null);
@@ -383,29 +379,18 @@ export class RoomEngagementPanel {
     if (!active || (active.type !== 'HOT_SEAT' && active.type !== 'FINISH_SENTENCE')) return null;
 
     const list = this.speakers();
-    const explicitId = active.speakerUserId;
+    const explicitId = active.speakerUserId ?? active.authorId;
     if (explicitId) {
       const explicit = list.find((s) => s.id === explicitId);
       if (explicit) return explicit;
     }
 
-    if (active.type === 'HOT_SEAT') {
-      const override = this.hotSeatSpeakerOverride();
-      if (override && override.activityId === active.id) {
-        const overridden = list.find((s) => s.id === override.speakerId);
-        if (overridden) return overridden;
-      }
-      const speakingNow = list.find((s) => s.speaking && !s.muted && !s.reconnecting);
-      if (speakingNow) return speakingNow;
-      if (active.authorId) {
-        const author = list.find((s) => s.id === active.authorId);
-        if (author) return author;
-      }
-      return list[0] ?? null;
-    }
-
     return null;
   });
+  readonly isMyHotSeatTurn = computed(
+    () =>
+      this.activity()?.type === 'HOT_SEAT' && this.activeTurnSpeaker()?.id === this.currentUserId(),
+  );
 
   readonly chainSpeaker = computed(() => {
     const speakerId = this.activity()?.speakerUserId;
@@ -950,7 +935,7 @@ export class RoomEngagementPanel {
         const storyTimer = setTimeout(() => {
           if (this.autoActedKeys.has(actionKey)) return;
           this.autoActedKeys.add(actionKey);
-          this.nextTurn.emit(active.id);
+          this.nextTurn.emit({ activityId: active.id });
         }, delay + stagger);
         onCleanup(() => clearTimeout(storyTimer));
       }
@@ -1396,15 +1381,7 @@ export class RoomEngagementPanel {
   passHotSeatTo(speaker: RoomSpeaker): void {
     const active = this.activity();
     if (!active || active.type !== 'HOT_SEAT' || !this.canModerate()) return;
-    this.hotSeatSpeakerOverride.set({ activityId: active.id, speakerId: speaker.id });
-    const durationMs = active.endsAt ? active.endsAt - active.startedAt : 120_000;
-    const durationSeconds = Math.max(30, Math.round(durationMs / 1000));
-    this.startActivity.emit({
-      type: 'HOT_SEAT',
-      prompt: active.prompt ?? '',
-      speakerUserId: speaker.id,
-      ...(this.isHost() ? { durationSeconds } : {}),
-    });
+    this.nextTurn.emit({ activityId: active.id, speakerUserId: speaker.id });
   }
 
   onRevealTruths(activityId: string): void {

@@ -161,8 +161,15 @@ export class VoiceRoomApi {
     return this.mutate('POST', roomId, 'activity/reveal', { id });
   }
 
-  nextActivityTurn(roomId: string, id: string): Observable<EngagementUpdate> {
-    return this.mutate('POST', roomId, 'activity/next-turn', { id });
+  nextActivityTurn(
+    roomId: string,
+    id: string,
+    speakerUserId?: string,
+  ): Observable<EngagementUpdate> {
+    return this.mutate('POST', roomId, 'activity/next-turn', {
+      id,
+      ...(speakerUserId ? { speakerUserId } : {}),
+    });
   }
 
   submitStatements(roomId: string, payload: { readonly id: string; readonly statements: readonly string[]; readonly oddIndex: number }): Observable<EngagementUpdate> {

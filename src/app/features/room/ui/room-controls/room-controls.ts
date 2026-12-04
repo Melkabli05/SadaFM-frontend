@@ -28,6 +28,7 @@ export class RoomControls {
   readonly canLeaveStage = input(false);
   readonly canUseMic = input(false);
   readonly mutedByHost = input(false);
+  readonly micLockedByTurn = input(false);
   readonly canRaiseHand = input(false);
   readonly canClaimStageSeat = input(false);
   readonly claimingSeat = input(false);

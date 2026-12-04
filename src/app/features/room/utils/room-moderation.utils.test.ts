@@ -167,6 +167,34 @@ describe('deriveSpeakerMuteState', () => {
       { muted: false },
     );
   });
+
+  it('distinguishes system turn locks for local and remote speakers', () => {
+    assert.deepEqual(
+      deriveSpeakerMuteState({
+        userId: 'u-self',
+        isYou: true,
+        localMicOn: false,
+        localMutedByHost: false,
+        localMutedByTurn: true,
+        hostMutedIds: new Set(),
+        remoteMutedIds: new Set(),
+      }),
+      { muted: true, muteReason: 'turn' },
+    );
+
+    assert.deepEqual(
+      deriveSpeakerMuteState({
+        userId: 'u-remote',
+        isYou: false,
+        localMicOn: false,
+        localMutedByHost: false,
+        hostMutedIds: new Set(),
+        turnMutedIds: new Set(['u-remote']),
+        remoteMutedIds: new Set(),
+      }),
+      { muted: true, muteReason: 'turn' },
+    );
+  });
 });
 
 describe('orderListenersByRaisedHand', () => {

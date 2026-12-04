@@ -476,7 +476,7 @@
                   </span>
                   <span>
                     {{
-                      active.speakerUserId === currentUserId()
+                      turnSpeaker.id === currentUserId()
                         ? 'Your turn — keep it rolling!'
                         : turnSpeaker.name + "'s turn"
                     }}
@@ -958,9 +958,10 @@
                   (active.type === 'HOT_SEAT' &&
                     nextChainSpeaker() &&
                     nextChainSpeaker()!.id !== activeTurnSpeaker()?.id))) ||
+              isMyHotSeatTurn() ||
               (!canModerate() &&
                 isCurrentUserOnStage() &&
-                (active.type === 'HOT_SEAT' || active.type === 'FINISH_SENTENCE') &&
+                active.type === 'FINISH_SENTENCE' &&
                 nextChainSpeaker() &&
                 nextChainSpeaker()!.id !== currentUserId())
             ) {
@@ -1027,13 +1028,24 @@
                     matButton="tonal"
                     type="button"
                     class="btn-banner-pill engage-primary-cta"
-                    (click)="nextTurn.emit(active.id)"
+                    (click)="nextTurn.emit({ activityId: active.id })"
                   >
                     {{
                       nextSpeaker && nextSpeaker.id !== active.speakerUserId
                         ? 'Pass to ' + nextSpeaker.name
                         : 'Next speaker'
                     }}
+                  </button>
+                }
+                @if (isMyHotSeatTurn() && !canModerate()) {
+                  <button
+                    matButton="filled"
+                    type="button"
+                    class="btn-banner-pill engage-primary-cta"
+                    id="finishHotSeatTurnBtn"
+                    (click)="nextTurn.emit({ activityId: active.id })"
+                  >
+                    I’m done
                   </button>
                 }
                 @if (
@@ -1054,7 +1066,7 @@
                 } @else if (
                   !canModerate() &&
                   isCurrentUserOnStage() &&
-                  (active.type === 'HOT_SEAT' || active.type === 'FINISH_SENTENCE') &&
+                  active.type === 'FINISH_SENTENCE' &&
                   nextSpeaker &&
                   nextSpeaker.id !== currentUserId()
                 ) {

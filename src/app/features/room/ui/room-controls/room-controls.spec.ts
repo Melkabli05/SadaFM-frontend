@@ -78,6 +78,21 @@ describe('RoomControls', () => {
     expect(retrySpy).toHaveBeenCalledOnce();
   });
 
+  it('shows a disabled turn-lock control instead of an unmute action', () => {
+    const fixture = TestBed.createComponent(RoomControls);
+    fixture.componentRef.setInput('muted', true);
+    fixture.componentRef.setInput('canUseMic', false);
+    fixture.componentRef.setInput('micLockedByTurn', true);
+    fixture.detectChanges();
+
+    const lockedButton = fixture.nativeElement.querySelector(
+      '#hotSeatMicLockedBtn',
+    ) as HTMLButtonElement | null;
+    expect(lockedButton?.disabled).toBe(true);
+    expect(lockedButton?.getAttribute('aria-label')).toBe('Mic locked until your turn');
+    expect(fixture.nativeElement.querySelector('#muteBtn')).toBeNull();
+  });
+
   it('activates animated Noto emoji on picker hover and shows a launch burst on pick', () => {
     const fixture = TestBed.createComponent(RoomControls);
     fixture.componentRef.setInput('muted', false);

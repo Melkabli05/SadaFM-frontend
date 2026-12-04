@@ -161,7 +161,7 @@
           (advanceWordChain)="facade.advanceWordChain(id())"
           (endWordChain)="facade.stopWordChain()"
           (revealActivity)="facade.revealActivity(id(), $event)"
-          (nextTurn)="facade.nextActivityTurn(id(), $event)"
+          (nextTurn)="facade.nextActivityTurn(id(), $event.activityId, $event.speakerUserId)"
           (submitStatements)="
             facade.submitStatements(id(), $event.activityId, $event.statements, $event.oddIndex)
           "
@@ -270,6 +270,7 @@
           [canLeaveStage]="facade.canLeaveStage()"
           [canUseMic]="facade.canUseMic()"
           [mutedByHost]="facade.mutedByHost()"
+          [micLockedByTurn]="facade.micLockedByTurn()"
           [canRaiseHand]="facade.canRaiseHand()"
           [canClaimStageSeat]="facade.canClaimStageSeat()"
           [claimingSeat]="facade.claimingSeat()"
