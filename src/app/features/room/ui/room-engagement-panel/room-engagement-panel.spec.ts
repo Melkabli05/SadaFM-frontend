@@ -207,6 +207,8 @@ describe('RoomEngagementPanel', () => {
       answerIndex: 2,
       source: { provider: 'OPEN_TRIVIA_DB' },
     });
+    expect(document.querySelector('.studio-remote-suggestion a')).toBeNull();
+    expect(document.body.textContent).not.toContain('Open Trivia DB');
     TestBed.inject(MatDialog).closeAll();
   });
 
@@ -258,6 +260,8 @@ describe('RoomEngagementPanel', () => {
       answerText: 'train',
       source: { provider: 'WIKIPEDIA' },
     });
+    expect(document.querySelector('.studio-remote-suggestion a')).toBeNull();
+    expect(document.body.textContent).not.toContain('Wikipedia');
 
     fixture.componentRef.setInput('snapshot', {
       revision: 2,
@@ -412,6 +416,8 @@ describe('RoomEngagementPanel', () => {
     expect(fixture.nativeElement.querySelectorAll('.truth-option.is-interactive')).toHaveLength(4);
     expect(fixture.nativeElement.textContent).not.toContain('Correct answer');
     expect(fixture.nativeElement.textContent).not.toContain('Answer ·');
+    expect(fixture.nativeElement.querySelector('.engage-content-source')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Open Trivia DB');
 
     fixture.componentRef.setInput('snapshot', {
       revision: 2,
