@@ -1,220 +1,432 @@
-<section class="engagement-panel" aria-label="Room activities">
-  @if (visibleMicInvite(); as invite) {
-    <div class="mic-invite" role="status" aria-live="polite">
-      <div>
-        <strong>{{ micInviteSender() }} invited you to speak</strong>
-        @if (invite.note) {
-          <p>{{ invite.note }}</p>
-        }
-        <span>{{ inviteSeconds() }}s to respond</span>
-      </div>
-      <button matButton="filled" type="button" (click)="respond(true)">Join stage</button>
-      <button matButton="outlined" type="button" (click)="respond(false)">Pass</button>
+<section class="engagement-shell" aria-label="Room activities">
+  @if (showLauncherBar()) {
+    <div class="engagement-bar">
+      @if (canModerate()) {
+        <div class="engagement-bar-actions" role="group" aria-label="Host engagement tools">
+          <button
+            type="button"
+            class="engage-pill-btn"
+            [class.is-primary]="!activity()"
+            id="openActivitiesStudioBtn"
+            (click)="openStudio('warmup')"
+          >
+            <mat-icon aria-hidden="true">bolt</mat-icon>
+            <span>{{ activity() ? 'Switch game' : 'Activities' }}</span>
+          </button>
+
+          <button
+            type="button"
+            class="engage-pill-btn"
+            id="openPollStudioBtn"
+            (click)="openStudio('poll')"
+          >
+            <mat-icon aria-hidden="true">thumbs_up_down</mat-icon>
+            <span>{{ poll()?.status === 'OPEN' ? 'New poll' : 'Poll' }}</span>
+          </button>
+
+          <button
+            type="button"
+            class="engage-pill-btn"
+            [class.is-active]="microMicEnabled()"
+            id="openMicroMicStudioBtn"
+            (click)="openStudio('mic')"
+          >
+            <mat-icon aria-hidden="true">record_voice_over</mat-icon>
+            <span>{{ microMicEnabled() ? 'Micro-Mic · On' : 'Micro-Mic' }}</span>
+          </button>
+        </div>
+      } @else if (isCurrentUserOnStage() && !activity()) {
+        <div class="engagement-speaker-nudge">
+          <span class="engagement-nudge-copy">
+            <mat-icon aria-hidden="true">psychology</mat-icon>
+            <span>Keep the room engaged</span>
+          </span>
+          <button
+            matButton="tonal"
+            type="button"
+            class="btn-banner-pill"
+            id="speakerStartTruthsBtn"
+            (click)="openStudio('warmup')"
+          >
+            Play Two Truths
+          </button>
+        </div>
+      }
+
+      @if (canJoinMicroMic() && !isCurrentUserOnStage()) {
+        <div class="micro-mic-bridge" role="region" aria-label="30-second Micro-Mic pass">
+          <div class="micro-mic-bridge-copy">
+            <mat-icon aria-hidden="true">timer</mat-icon>
+            <div>
+              <strong>30s Micro-Mic open</strong>
+              <span>Hop up for one quick question or phrase</span>
+            </div>
+          </div>
+          <button
+            matButton="tonal"
+            type="button"
+            class="btn-banner-pill"
+            id="joinMicroMicBtn"
+            [disabled]="isStageFull()"
+            (click)="joinMicroMic.emit()"
+          >
+            {{ isStageFull() ? 'Stage full' : 'Join for 30s' }}
+          </button>
+        </div>
+      }
     </div>
   }
 
-  @if (activity(); as active) {
-    <article class="activity-card" aria-live="polite">
-      <div class="activity-heading">
-        <span>{{ active.type === 'HOT_SEAT' ? 'Hot seat' : active.type === 'TWO_TRUTHS' ? 'Two truths' : 'Finish the sentence' }}</span>
-        @if (active.endsAt) {
-          <span class="countdown"><span class="countdown-ring" [style.--progress]="activityProgress() + '%'" aria-hidden="true"></span>{{ activitySeconds() }}s</span>
-        }
-      </div>
-      @if (active.type === 'HOT_SEAT' && active.prompt) {
-        <h2>{{ active.prompt }}</h2>
-      }
-      @if (active.type === 'FINISH_SENTENCE') {
-        <h2>{{ active.prompt }}</h2>
-        @if (active.speakerUserId) {
-          <p>Turn {{ active.turn }} · {{ active.speakerUserId === currentUserId() ? 'your turn' : 'listen for the next sentence' }}</p>
-        }
-      }
-      @if (active.type === 'TWO_TRUTHS' && active.statements; as statements) {
-        <ol class="truth-list">
-          @for (statement of statements; track $index) {
-            <li>
-              <span>{{ statement }}</span>
-              @if (active.oddIndex === null || active.oddIndex === undefined) {
-                <button matButton="outlined" type="button" [attr.aria-label]="'Vote for statement ' + ($index + 1)" (click)="guess.emit({ activityId: active.id, choice: $index })">{{ $index + 1 }}</button>
-              } @else {
-                <span class="truth-result">{{ active.oddIndex === $index ? 'Odd one' : 'Natural' }} · {{ active.counts?.[$index] ?? 0 }} votes</span>
-              }
-            </li>
-          }
-        </ol>
-      }
-      @if (active.type === 'TWO_TRUTHS' && !active.statements && isCurrentUserOnStage()) {
-        <div class="truth-form">
-          <label>Statement one<input maxlength="140" [value]="statementOne()" (input)="setText('statementOne', $event)" /></label>
-          <label>Statement two<input maxlength="140" [value]="statementTwo()" (input)="setText('statementTwo', $event)" /></label>
-          <label>Statement three<input maxlength="140" [value]="statementThree()" (input)="setText('statementThree', $event)" /></label>
-          <label>Odd statement
-            <select [value]="oddIndex()" (change)="setOddIndex($event)">
-              <option value="0">Statement one</option>
-              <option value="1">Statement two</option>
-              <option value="2">Statement three</option>
-            </select>
-          </label>
-          <button matButton="filled" type="button" (click)="submitTruths()">Share the statements</button>
-        </div>
-      }
-      @if (canModerate()) {
-        <div class="activity-actions">
-          @if (active.type === 'TWO_TRUTHS' && active.statements && (active.oddIndex === null || active.oddIndex === undefined)) {
-            <button matButton="tonal" type="button" (click)="revealActivity.emit(active.id)">Reveal answer</button>
-          }
-          @if (active.type === 'FINISH_SENTENCE') {
-            <button matButton="tonal" type="button" (click)="nextTurn.emit(active.id)">Next speaker</button>
-          }
-          <button matButton="outlined" type="button" (click)="clearActivity.emit()">End activity</button>
-        </div>
-      }
-    </article>
-  }
-
-  @if (poll(); as activePoll) {
-    <article class="poll-card" aria-live="polite">
-      <div class="activity-heading">
-        <span>This or that</span>
-        @if (activePoll.status === 'CLOSED') {
-          <span>Results</span>
-        }
-      </div>
-      <h2>{{ activePoll.question }}</h2>
-      <div class="poll-options">
-        <button matButton="outlined" type="button" [disabled]="activePoll.status !== 'OPEN'" [attr.aria-pressed]="snapshot()?.myPollVote === 'A'" (click)="vote('A')">{{ activePoll.optionA }} <span>{{ activePoll.countA }}</span></button>
-        <button matButton="outlined" type="button" [disabled]="activePoll.status !== 'OPEN'" [attr.aria-pressed]="snapshot()?.myPollVote === 'B'" (click)="vote('B')">{{ activePoll.optionB }} <span>{{ activePoll.countB }}</span></button>
-      </div>
-      <div class="poll-bar" role="img" [attr.aria-label]="activePoll.countA + ' votes for ' + activePoll.optionA + ', ' + activePoll.countB + ' for ' + activePoll.optionB">
-        <span [style.width.%]="pollAPercent()"></span>
-      </div>
-      @if (canModerate() && activePoll.status === 'OPEN') {
-        <button matButton="outlined" type="button" (click)="closePoll.emit(activePoll.id)">Close poll</button>
-      }
-    </article>
-  }
-
-  @if (myMicroMic(); as microSpeaker) {
-    @if (microMicSeconds() === 0) {
-      <div class="micro-expiry" role="status" aria-live="polite">
-        <span>Your quick turn is up. Step down or keep speaking.</span>
-        <button matButton="outlined" type="button" (click)="leaveStage.emit()">Step down</button>
-        <button matButton="filled" type="button" (click)="extendMicroMic.emit(microSpeaker.id)">Keep speaking</button>
-      </div>
+  @if (hasActiveCards()) {
+    @if (cardsCollapsed()) {
+      <button
+        type="button"
+        class="engagement-collapsed-bar"
+        aria-expanded="false"
+        (click)="toggleCardsCollapsed()"
+      >
+        <mat-icon aria-hidden="true">bolt</mat-icon>
+        <span class="engagement-collapsed-summary">{{ collapsedSummary() }}</span>
+        <span class="engagement-collapsed-cta">
+          Show
+          <mat-icon aria-hidden="true">expand_more</mat-icon>
+        </span>
+      </button>
     } @else {
-      <p class="micro-badge"><mat-icon aria-hidden="true">timer</mat-icon> Micro-Mic · {{ microMicSeconds() }}s</p>
+      <div class="engagement-cards-grid" [class.has-two]="activity() && poll()">
+        @if (activity(); as active) {
+          <article class="engage-card" aria-live="polite">
+            <header class="engage-card-head">
+              <div class="engage-card-title-group">
+                <mat-icon class="engage-card-icon" aria-hidden="true">
+                  {{
+                    active.type === 'HOT_SEAT'
+                      ? 'local_fire_department'
+                      : active.type === 'TWO_TRUTHS'
+                        ? 'psychology'
+                        : 'edit_note'
+                  }}
+                </mat-icon>
+                <span class="engage-card-title">{{ activityLabel(active.type) }}</span>
+                @if (activityAuthorName(); as author) {
+                  <span class="engage-card-meta">· {{ author }}</span>
+                }
+              </div>
+
+              <div class="engage-card-head-right">
+                @if (active.endsAt) {
+                  <span
+                    class="engage-timer"
+                    [class.is-ending]="isActivityEndingSoon()"
+                    [class.is-wrap]="isActivityWrapUp()"
+                    [attr.aria-label]="formatTimer(activitySeconds())"
+                  >
+                    <svg class="engage-ring-svg" viewBox="0 0 28 28" aria-hidden="true">
+                      <circle class="engage-ring-track" cx="14" cy="14" r="11" />
+                      <circle
+                        class="engage-ring-fill"
+                        cx="14"
+                        cy="14"
+                        r="11"
+                        [style.stroke-dasharray]="ringCircumference"
+                        [style.stroke-dashoffset]="activityRingOffset()"
+                      />
+                    </svg>
+                    <span>{{ formatTimer(activitySeconds()) }}</span>
+                  </span>
+                } @else if (active.type === 'FINISH_SENTENCE' && active.turn) {
+                  <span class="engage-turn-chip">Turn {{ active.turn }}</span>
+                }
+
+                <button
+                  type="button"
+                  class="engage-collapse-btn"
+                  aria-label="Minimize activity card"
+                  matTooltip="Minimize"
+                  (click)="toggleCardsCollapsed()"
+                >
+                  <mat-icon aria-hidden="true">expand_less</mat-icon>
+                </button>
+              </div>
+            </header>
+
+            @if (active.type === 'HOT_SEAT' && active.prompt) {
+              <h2 class="engage-prompt" dir="auto">{{ active.prompt }}</h2>
+            }
+
+            @if (active.type === 'FINISH_SENTENCE') {
+              <p class="engage-story-stem" dir="auto">“{{ active.prompt }}”</p>
+              <div class="engage-chain-turn">
+                @if (chainSpeaker(); as turnSpeaker) {
+                  <span class="engage-mini-avatar" [class]="turnSpeaker.chipClass" aria-hidden="true">
+                    {{ turnSpeaker.initial }}
+                  </span>
+                  <span>
+                    {{
+                      active.speakerUserId === currentUserId()
+                        ? 'Your turn — add one sentence'
+                        : turnSpeaker.name + "'s turn to continue"
+                    }}
+                  </span>
+                } @else {
+                  <mat-icon aria-hidden="true">record_voice_over</mat-icon>
+                  <span>Speakers add one sentence each · Nudge twists in chat</span>
+                }
+              </div>
+            }
+
+            @if (active.type === 'TWO_TRUTHS') {
+              @if (active.statements; as statements) {
+                <div class="truth-options" role="list">
+                  @for (statement of statements; track $index) {
+                    @let isPicked = snapshot()?.myGuess === $index;
+                    @let isOdd = isTruthsRevealed() && active.oddIndex === $index;
+                    @let pct = truthOptionPercent($index);
+                    @let count = active.counts?.[$index] ?? 0;
+
+                    @if (!isTruthsRevealed()) {
+                      <button
+                        type="button"
+                        role="listitem"
+                        class="truth-option is-interactive"
+                        [class.is-selected]="isPicked"
+                        [attr.aria-pressed]="isPicked"
+                        [attr.aria-label]="'Guess statement ' + ($index + 1) + ': ' + statement"
+                        (click)="guess.emit({ activityId: active.id, choice: $index })"
+                      >
+                        <span class="truth-index">{{ $index + 1 }}</span>
+                        <span class="truth-text" dir="auto">{{ statement }}</span>
+                        @if (isPicked) {
+                          <span class="truth-picked-tag">
+                            <mat-icon aria-hidden="true">check_circle</mat-icon>
+                            <span>Pick</span>
+                          </span>
+                        }
+                      </button>
+                    } @else {
+                      <div
+                        role="listitem"
+                        class="truth-option is-revealed"
+                        [class.is-odd]="isOdd"
+                        [class.is-selected]="isPicked"
+                      >
+                        <span class="truth-fill-bar" [style.width.%]="pct" aria-hidden="true"></span>
+                        <span class="truth-index">{{ $index + 1 }}</span>
+                        <span class="truth-text" dir="auto">{{ statement }}</span>
+                        <span class="truth-outcome">
+                          <mat-icon aria-hidden="true">{{ isOdd ? 'flag' : 'check' }}</mat-icon>
+                          <span>{{ isOdd ? 'Odd' : 'True' }} · {{ pct }}% ({{ count }})</span>
+                        </span>
+                      </div>
+                    }
+                  }
+                </div>
+
+                @if (isTruthsRevealed() && snapshot()?.myGuess !== null && snapshot()?.myGuess !== undefined) {
+                  <p class="truth-feedback">
+                    {{
+                      snapshot()?.myGuess === active.oddIndex
+                        ? 'You spotted the odd one!'
+                        : 'Statement ' + ((active.oddIndex ?? 0) + 1) + ' was the odd one.'
+                    }}
+                  </p>
+                }
+              } @else {
+                <div class="truth-waiting">
+                  @if (isCurrentUserOnStage()) {
+                    <span>Share 3 statements so the room can spot the odd one.</span>
+                    <button
+                      matButton="tonal"
+                      type="button"
+                      class="btn-banner-pill"
+                      id="submitTruthsTriggerBtn"
+                      (click)="openStudio('submit-truths')"
+                    >
+                      Write 3 statements
+                    </button>
+                  } @else {
+                    <span>Speaker is preparing 3 statements…</span>
+                  }
+                </div>
+              }
+            }
+
+            @if (canModerate()) {
+              <footer class="engage-card-actions">
+                @if (active.type === 'TWO_TRUTHS' && active.statements && !isTruthsRevealed()) {
+                  <button
+                    matButton="tonal"
+                    type="button"
+                    class="btn-banner-pill"
+                    (click)="revealActivity.emit(active.id)"
+                  >
+                    Reveal answer
+                  </button>
+                }
+                @if (active.type === 'FINISH_SENTENCE') {
+                  <button
+                    matButton="tonal"
+                    type="button"
+                    class="btn-banner-pill"
+                    (click)="nextTurn.emit(active.id)"
+                  >
+                    Next speaker
+                  </button>
+                }
+                <button matButton="text" type="button" (click)="openStudio('warmup')">
+                  Switch
+                </button>
+                <button matButton="text" type="button" (click)="clearActivity.emit()">
+                  End
+                </button>
+              </footer>
+            }
+          </article>
+        }
+
+        @if (poll(); as activePoll) {
+          <article class="engage-card" aria-live="polite">
+            <header class="engage-card-head">
+              <div class="engage-card-title-group">
+                <mat-icon class="engage-card-icon" aria-hidden="true">thumbs_up_down</mat-icon>
+                <span class="engage-card-title">This or that</span>
+                <span class="engage-card-meta">
+                  · {{ activePoll.status === 'CLOSED' ? 'Closed' : 'Open' }} · {{ pollTotalVotes() }}
+                  {{ pollTotalVotes() === 1 ? 'vote' : 'votes' }}
+                </span>
+              </div>
+
+              @if (!activity()) {
+                <button
+                  type="button"
+                  class="engage-collapse-btn"
+                  aria-label="Minimize poll card"
+                  matTooltip="Minimize"
+                  (click)="toggleCardsCollapsed()"
+                >
+                  <mat-icon aria-hidden="true">expand_less</mat-icon>
+                </button>
+              }
+            </header>
+
+            <h2 class="engage-prompt" dir="auto">{{ activePoll.question }}</h2>
+
+            <div class="poll-choice-list">
+              <button
+                type="button"
+                class="poll-choice-btn"
+                [class.is-picked]="snapshot()?.myPollVote === 'A'"
+                [disabled]="activePoll.status !== 'OPEN'"
+                [attr.aria-pressed]="snapshot()?.myPollVote === 'A'"
+                (click)="vote('A')"
+              >
+                <span class="poll-choice-fill" [style.width.%]="pollAPercent()" aria-hidden="true"></span>
+                <span class="poll-choice-label" dir="auto">
+                  @if (snapshot()?.myPollVote === 'A') {
+                    <mat-icon aria-hidden="true">check_circle</mat-icon>
+                  }
+                  <span>{{ activePoll.optionA }}</span>
+                </span>
+                <span class="poll-choice-stat">{{ pollAPercent() }}% ({{ activePoll.countA }})</span>
+              </button>
+
+              <button
+                type="button"
+                class="poll-choice-btn"
+                [class.is-picked]="snapshot()?.myPollVote === 'B'"
+                [disabled]="activePoll.status !== 'OPEN'"
+                [attr.aria-pressed]="snapshot()?.myPollVote === 'B'"
+                (click)="vote('B')"
+              >
+                <span class="poll-choice-fill" [style.width.%]="pollBPercent()" aria-hidden="true"></span>
+                <span class="poll-choice-label" dir="auto">
+                  @if (snapshot()?.myPollVote === 'B') {
+                    <mat-icon aria-hidden="true">check_circle</mat-icon>
+                  }
+                  <span>{{ activePoll.optionB }}</span>
+                </span>
+                <span class="poll-choice-stat">{{ pollBPercent() }}% ({{ activePoll.countB }})</span>
+              </button>
+            </div>
+
+            @if (canModerate()) {
+              <footer class="engage-card-actions">
+                @if (activePoll.status === 'OPEN') {
+                  <button
+                    matButton="text"
+                    type="button"
+                    (click)="closePoll.emit(activePoll.id)"
+                  >
+                    Close poll
+                  </button>
+                } @else {
+                  <button
+                    matButton="tonal"
+                    type="button"
+                    class="btn-banner-pill"
+                    (click)="openStudio('poll')"
+                  >
+                    New poll
+                  </button>
+                }
+              </footer>
+            }
+          </article>
+        }
+      </div>
     }
   }
 
-  @if (!canModerate() && isCurrentUserOnStage() && !activity()) {
-    <article class="activity-card">
-      <h2>Start a Two Truths round</h2>
-      <div class="truth-form">
-        <label>Statement one<input maxlength="140" [value]="statementOne()" (input)="setText('statementOne', $event)" /></label>
-        <label>Statement two<input maxlength="140" [value]="statementTwo()" (input)="setText('statementTwo', $event)" /></label>
-        <label>Statement three<input maxlength="140" [value]="statementThree()" (input)="setText('statementThree', $event)" /></label>
-        <label>Odd statement
-          <select [value]="oddIndex()" (change)="setOddIndex($event)">
-            <option value="0">Statement one</option>
-            <option value="1">Statement two</option>
-            <option value="2">Statement three</option>
-          </select>
-        </label>
-        <button matButton="filled" type="button" [disabled]="!hasThreeStatements()" (click)="startTwoTruths()">Start round</button>
-      </div>
-    </article>
-  }
-
-  @if (canJoinMicroMic() && !isCurrentUserOnStage()) {
-    <button matButton="tonal" type="button" [disabled]="isStageFull()" (click)="joinMicroMic.emit()">Join for one quick turn</button>
-  }
-
-  @if (canModerate()) {
-    <details class="engagement-tools">
-      <summary>Start an activity, poll, or mic invite</summary>
-      <div class="tool-grid">
-        <label>Activity type
-          <select [value]="mode()" (change)="setMode($event)">
-            <option value="HOT_SEAT">Hot seat</option>
-            <option value="TWO_TRUTHS">Two truths</option>
-            <option value="FINISH_SENTENCE">Finish the sentence</option>
-          </select>
-        </label>
-        @if (mode() === 'HOT_SEAT') {
-          <label>Prompt<input maxlength="200" [value]="prompt()" (input)="setText('prompt', $event)" placeholder="Unpopular opinion about coffee" /></label>
-          @if (isHost()) {
-            <label>Turn length (minutes, up to 5)
-              <input type="number" min="1" max="5" step="1" required [value]="durationMinutes()" (input)="setDurationMinutes($event)" />
-            </label>
-            @if (!durationInputValid()) {
-              <p role="alert">Enter a whole number between 1 and 5 minutes.</p>
-            }
+  @if (myMicroMic(); as microSpeaker) {
+    <div
+      class="engagement-floating-banner micro-mic-banner"
+      [class.is-expired]="microMicSeconds() === 0"
+      role="status"
+      aria-live="polite"
+    >
+      <div class="floating-banner-body">
+        <mat-icon aria-hidden="true">{{ microMicSeconds() === 0 ? 'schedule' : 'timer' }}</mat-icon>
+        <div class="floating-banner-text">
+          @if (microMicSeconds() === 0) {
+            <strong>Your 30s quick turn is up</strong>
+            <span>Step down to the audience or keep speaking if you're mid-thought.</span>
           } @else {
-            <p>Only the host can set a turn length.</p>
+            <strong>Micro-Mic turn · {{ microMicSeconds() }}s</strong>
+            <span>Quick guest turn on stage</span>
           }
-        }
-        @if (mode() === 'TWO_TRUTHS') {
-          <label>Statement one<input maxlength="140" [value]="statementOne()" (input)="setText('statementOne', $event)" /></label>
-          <label>Statement two<input maxlength="140" [value]="statementTwo()" (input)="setText('statementTwo', $event)" /></label>
-          <label>Statement three<input maxlength="140" [value]="statementThree()" (input)="setText('statementThree', $event)" /></label>
-          <label>Odd statement
-            <select [value]="oddIndex()" (change)="setOddIndex($event)">
-              <option value="0">Statement one</option>
-              <option value="1">Statement two</option>
-              <option value="2">Statement three</option>
-            </select>
-          </label>
-        }
-        @if (mode() === 'FINISH_SENTENCE') {
-          <label>Opening sentence<input maxlength="160" [value]="stem()" (input)="setText('stem', $event)" placeholder="I was five minutes late when…" /></label>
-        }
-        <button matButton="filled" type="button" [disabled]="mode() === 'HOT_SEAT' && isHost() && !durationInputValid()" (click)="launchActivity()">Start activity</button>
+        </div>
       </div>
 
-      @if (!poll() || poll()?.status === 'CLOSED') {
-        <div class="tool-grid">
-          <label>Poll question<input maxlength="140" [value]="pollQuestion()" (input)="setText('pollQuestion', $event)" /></label>
-          <label>Option A<input maxlength="60" [value]="pollOptionA()" (input)="setText('pollOptionA', $event)" /></label>
-          <label>Option B<input maxlength="60" [value]="pollOptionB()" (input)="setText('pollOptionB', $event)" /></label>
-          <button matButton="tonal" type="button" (click)="openPoll.emit({ question: pollQuestion().trim(), optionA: pollOptionA().trim(), optionB: pollOptionB().trim() })">Open poll</button>
-        </div>
-      }
+      <div class="floating-banner-actions">
+        <button matButton="outlined" type="button" (click)="leaveStage.emit()">Step down</button>
+        @if (microMicSeconds() === 0) {
+          <button matButton="tonal" type="button" (click)="extendMicroMic.emit(microSpeaker.id)">
+            Keep speaking
+          </button>
+        }
+      </div>
+    </div>
+  }
 
-      <label class="toggle-row">
-        <input type="checkbox" [checked]="microMicEnabled()" (change)="setMicroMicEnabled($event)" />
-        Allow listeners to join a 30-second Micro-Mic turn
-      </label>
-
-      @if (listeners().length > 0) {
-        <div class="tool-grid">
-          <label>Choose a listener
-            <select [value]="selectedListener()" (change)="setListener($event)">
-              <option value="">Select a listener</option>
-              @for (listener of listeners(); track listener.id) {
-                <option [value]="listener.id">{{ listener.name }}</option>
-              }
-            </select>
-          </label>
-          <label>Optional mic invite note<input maxlength="100" [value]="inviteNote()" (input)="setText('inviteNote', $event)" /></label>
-          <button matButton="outlined" type="button" [disabled]="!selectedListener()" (click)="sendMicInvite()">Send gentle mic invite</button>
-          <button matButton="outlined" type="button" [disabled]="!selectedListener() || isStageFull()" (click)="launchMicroMic()">Promote for one quick turn</button>
+  @if (visibleMicInvite(); as invite) {
+    <div class="engagement-floating-banner mic-invite-banner" role="status" aria-live="polite">
+      <div class="floating-banner-progress" aria-hidden="true">
+        <span [style.width.%]="inviteProgressPercent()"></span>
+      </div>
+      <div class="floating-banner-body">
+        <mat-icon aria-hidden="true">record_voice_over</mat-icon>
+        <div class="floating-banner-text">
+          <strong>{{ micInviteSender() }} invited you to speak</strong>
+          @if (invite.note) {
+            <span dir="auto">{{ invite.note }}</span>
+          }
+          <span class="invite-timer-copy">Expires in {{ inviteSeconds() }}s</span>
         </div>
-      }
-
-      @if (microSpeakers().length > 0) {
-        <div class="tool-grid">
-          <label>Micro-Mic speaker
-            <select [value]="selectedSpeaker()" (change)="setSpeaker($event)">
-              <option value="">Select a speaker</option>
-              @for (speaker of microSpeakers(); track speaker.id) {
-                <option [value]="speaker.id">{{ speaker.name }}</option>
-              }
-            </select>
-          </label>
-          <button matButton="outlined" type="button" [disabled]="!selectedSpeaker()" (click)="extendSelectedMicroMic()">Extend 30 seconds</button>
-        </div>
-      }
-    </details>
+      </div>
+      <div class="floating-banner-actions">
+        <button matButton="outlined" type="button" (click)="respond(false)">Pass</button>
+        <button matButton="tonal" type="button" (click)="respond(true)">Join stage</button>
+      </div>
+    </div>
   }
 </section>

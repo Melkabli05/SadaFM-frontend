@@ -62,6 +62,7 @@ export class RoomPage {
 
   private readonly roomStageRef = viewChild<RoomStage>('roomStage');
   private readonly discussion = viewChild(RoomDiscussion);
+  private readonly engagementPanel = viewChild(RoomEngagementPanel);
 
   readonly keyboardOffset = signal(0);
   private lastFocusTick = this.facade.focusStageTick();
@@ -154,6 +155,11 @@ export class RoomPage {
   }
 
   onListenerAction(event: { action: ListenerMenuAction; listener: RoomListener }): void {
+    if (event.action === 'invite-mic') {
+      this.engagementPanel()?.openInviteStudio(event.listener.id);
+      return;
+    }
+
     const roomId = this.id();
     const dispatch = () =>
       this.facade.listenerAction(roomId, event, (id, target) => this.openProfilePreview(id, target));

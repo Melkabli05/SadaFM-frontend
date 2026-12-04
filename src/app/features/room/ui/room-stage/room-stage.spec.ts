@@ -323,6 +323,39 @@ describe('RoomStage', () => {
       'Drop "am" before agree.',
     );
   });
+
+  it('shows 30s mic badge and Extend Micro-Mic action for MICRO_MIC stage speakers', () => {
+    const fixture = TestBed.createComponent(RoomStage);
+    const microSpeaker: RoomSpeaker = {
+      id: 'micro-1',
+      name: 'Nadia',
+      initial: 'N',
+      chipClass: 'avatar-chip-warm',
+      role: 'speaker',
+      seatMode: 'MICRO_MIC',
+      muted: false,
+      speaking: true,
+    };
+    const actionSpy = vi.fn();
+    fixture.componentInstance.speakerAction.subscribe(actionSpy);
+    fixture.componentRef.setInput('speakers', [sampleSpeakers[0]!, microSpeaker]);
+    fixture.componentRef.setInput('maxSeats', 8);
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('hostId', 'host-you');
+    fixture.detectChanges();
+
+    const tile = fixture.nativeElement.querySelector('[data-speaker-id="micro-1"]') as HTMLButtonElement;
+    expect(tile.querySelector('.speaker-role-tag.is-micro-mic')?.textContent?.trim()).toBe('30s mic');
+    expect(tile.getAttribute('aria-label')).toContain('30-second Micro-Mic speaker');
+
+    tile.click();
+    fixture.detectChanges();
+    const menuButtons = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel button[mat-menu-item]'),
+    );
+    const extendBtn = menuButtons.find((b) => b.textContent?.includes('Extend Micro-Mic (+30s)'));
+    expect(extendBtn).toBeTruthy();
+    extendBtn?.click();
+    expect(actionSpy).toHaveBeenCalledWith({ action: 'extend-micro-mic', speaker: microSpeaker });
+  });
 });
-
-

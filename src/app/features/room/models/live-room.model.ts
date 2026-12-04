@@ -37,6 +37,8 @@ export type RoomConnectionState =
 
 export type ListenerMenuAction =
   | 'invite'
+  | 'invite-mic'
+  | 'promote-micro-mic'
   | 'cancel-invite'
   | 'approve'
   | 'dismiss-hand'
@@ -52,6 +54,7 @@ export type SpeakerMenuAction =
   | 'mute-chat'
   | 'audience'
   | 'leave-stage'
+  | 'extend-micro-mic'
   | 'remove'
   | 'transfer-host';
 

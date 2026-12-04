@@ -553,6 +553,9 @@ export class RoomFacade {
       case 'leave-stage':
         this.leaveStage(roomId);
         return;
+      case 'extend-micro-mic':
+        this.extendMicroMic(roomId, speaker.id);
+        return;
       case 'audience':
         this.stageStore.runRoomCommand(
           (id) => this.voiceRoomApi.demoteSpeaker(id, speaker.id),
@@ -599,6 +602,9 @@ export class RoomFacade {
         return;
       case 'invite':
         this.stageStore.inviteToStage(listener.id, (res) => this.handleFeedback(roomId, res));
+        return;
+      case 'promote-micro-mic':
+        this.promoteMicroMic(roomId, listener.id);
         return;
       case 'cancel-invite':
         this.stageStore.cancelStageInvite(listener.id, (res) => this.handleFeedback(roomId, res));

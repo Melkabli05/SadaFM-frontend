@@ -248,4 +248,31 @@ describe('RoomAudience', () => {
     expect(tile?.querySelector('.listener-badge-reconnecting')).not.toBeNull();
     expect(tile?.getAttribute('aria-label')).toContain('reconnecting');
   });
+
+  it('offers Pass the mic and 30s Micro-Mic turn for idle listeners when moderating', () => {
+    const fixture = TestBed.createComponent(RoomAudience);
+    const emitted: { action: string; listenerId: string }[] = [];
+    fixture.componentInstance.listenerAction.subscribe((ev) =>
+      emitted.push({ action: ev.action, listenerId: ev.listener.id }),
+    );
+    fixture.componentRef.setInput('listeners', [listeners[0]!]);
+    fixture.componentRef.setInput('listenerLabel', '1 listener');
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('isStageFull', false);
+    fixture.detectChanges();
+
+    const tile = fixture.nativeElement.querySelector('.listener-tile') as HTMLButtonElement;
+    tile.click();
+    fixture.detectChanges();
+
+    const items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')) as HTMLButtonElement[];
+    const passBtn = items.find((el) => el.textContent?.includes('Pass the mic'));
+    const microBtn = items.find((el) => el.textContent?.includes('30s Micro-Mic turn'));
+    expect(passBtn).toBeDefined();
+    expect(microBtn).toBeDefined();
+    expect(microBtn?.disabled).toBe(false);
+
+    passBtn?.click();
+    expect(emitted).toEqual([{ action: 'invite-mic', listenerId: 'l1' }]);
+  });
 });

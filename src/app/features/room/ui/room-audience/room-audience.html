@@ -165,6 +165,23 @@
                 {{ isStageFull() ? 'Stage is full — move someone down first' : 'Invite to stage' }}
               </span>
             </button>
+            <button
+              mat-menu-item
+              type="button"
+              (click)="listenerAction.emit({ action: 'invite-mic', listener })"
+            >
+              <mat-icon>record_voice_over</mat-icon>
+              <span>Pass the mic (soft tap)</span>
+            </button>
+            <button
+              mat-menu-item
+              type="button"
+              [disabled]="isStageFull()"
+              (click)="listenerAction.emit({ action: 'promote-micro-mic', listener })"
+            >
+              <mat-icon>timer</mat-icon>
+              <span>30s Micro-Mic turn</span>
+            </button>
           }
         }
 

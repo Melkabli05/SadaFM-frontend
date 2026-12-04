@@ -169,6 +169,17 @@
           <span>{{ chatMutedUsers().has(speaker.id) ? 'Unmute in chat' : 'Mute in chat' }}</span>
         </button>
 
+        @if (speaker.seatMode === 'MICRO_MIC') {
+          <button
+            mat-menu-item
+            type="button"
+            (click)="speakerAction.emit({ action: 'extend-micro-mic', speaker })"
+          >
+            <mat-icon>more_time</mat-icon>
+            <span>Extend Micro-Mic (+30s)</span>
+          </button>
+        }
+
         <button
           mat-menu-item
           type="button"

@@ -4,7 +4,7 @@
   "scripts": {
     "ng": "ng",
     "start": "cross-env NODE_USE_SYSTEM_CA=1 ng serve",
-    "dev": "cross-env NODE_USE_SYSTEM_CA=1 ng serve --port=3000 --host=0.0.0.0 --allowed-hosts=true ${DISABLE_HMR:+--live-reload=false}",
+    "dev": "cross-env NODE_USE_SYSTEM_CA=1 PORT=3000 ng serve --port=3000 --host=0.0.0.0 --allowed-hosts=true ${DISABLE_HMR:+--live-reload=false}",
     "sitemap": "node scripts/generate-sitemap.mjs",
     "prebuild": "npm run sitemap && node scripts/generate-environment.mjs",
     "prestart": "node scripts/generate-environment.mjs",

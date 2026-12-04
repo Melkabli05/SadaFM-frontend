@@ -1,0 +1,395 @@
+<div class="studio-sheet-head">
+  <span class="studio-sheet-handle" aria-hidden="true"></span>
+  <div class="studio-title-row">
+    <h2 mat-dialog-title id="engagementStudioTitle">{{ dialogTitle() }}</h2>
+    @if (data.canModerate && activeTab() !== 'submit-truths') {
+      <mat-button-toggle-group
+        class="studio-tabs"
+        [value]="activeTab()"
+        (change)="selectTab($event.value)"
+        aria-label="Engagement tool sections"
+        hideSingleSelectionIndicator
+      >
+        <mat-button-toggle value="warmup">Warm-up</mat-button-toggle>
+        <mat-button-toggle value="poll">Poll</mat-button-toggle>
+        <mat-button-toggle value="mic">Micro-Mic</mat-button-toggle>
+      </mat-button-toggle-group>
+    }
+  </div>
+</div>
+
+<mat-dialog-content class="studio-content">
+  @if (activeTab() === 'warmup' || activeTab() === 'submit-truths') {
+    @if (data.canModerate && activeTab() !== 'submit-truths') {
+      <div class="studio-mode-grid" role="radiogroup" aria-label="Choose warm-up game">
+        <button
+          type="button"
+          class="studio-mode-card"
+          [class.is-selected]="mode() === 'HOT_SEAT'"
+          [attr.aria-checked]="mode() === 'HOT_SEAT'"
+          role="radio"
+          (click)="selectMode('HOT_SEAT')"
+        >
+          <mat-icon aria-hidden="true">local_fire_department</mat-icon>
+          <span>
+            <strong>Hot seat</strong>
+            <small>Timed topic prompt</small>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          class="studio-mode-card"
+          [class.is-selected]="mode() === 'TWO_TRUTHS'"
+          [attr.aria-checked]="mode() === 'TWO_TRUTHS'"
+          role="radio"
+          (click)="selectMode('TWO_TRUTHS')"
+        >
+          <mat-icon aria-hidden="true">psychology</mat-icon>
+          <span>
+            <strong>Two truths</strong>
+            <small>Spot the odd phrase</small>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          class="studio-mode-card"
+          [class.is-selected]="mode() === 'FINISH_SENTENCE'"
+          [attr.aria-checked]="mode() === 'FINISH_SENTENCE'"
+          role="radio"
+          (click)="selectMode('FINISH_SENTENCE')"
+        >
+          <mat-icon aria-hidden="true">edit_note</mat-icon>
+          <span>
+            <strong>Finish line</strong>
+            <small>1-sentence story chain</small>
+          </span>
+        </button>
+      </div>
+    }
+
+    @if (data.canModerate && activeTab() !== 'submit-truths' && mode() === 'HOT_SEAT') {
+      <div class="studio-field-stack">
+        <mat-form-field class="full-width">
+          <mat-label>Prompt for speakers</mat-label>
+          <input
+            matInput
+            id="hotSeatPromptInput"
+            maxlength="200"
+            [value]="prompt()"
+            (input)="prompt.set($any($event.target).value)"
+            placeholder="Unpopular opinion about coffee or tea"
+          />
+          <mat-hint align="end">{{ prompt().length }}/200</mat-hint>
+        </mat-form-field>
+
+        <div class="studio-chip-row" aria-label="Starter prompts">
+          @for (preset of hotSeatPresets; track preset) {
+            <button
+              type="button"
+              class="studio-preset-chip"
+              (click)="applyHotSeatPreset(preset)"
+            >
+              {{ preset }}
+            </button>
+          }
+        </div>
+
+        @if (data.isHost) {
+          <div class="studio-duration-row">
+            <span class="studio-field-label">Turn length</span>
+            <mat-button-toggle-group
+              [value]="durationMinutes()"
+              (change)="durationMinutes.set($event.value)"
+              aria-label="Turn duration in minutes"
+              hideSingleSelectionIndicator
+            >
+              @for (mins of durationChoices; track mins) {
+                <mat-button-toggle [value]="mins">{{ mins }} min</mat-button-toggle>
+              }
+            </mat-button-toggle-group>
+          </div>
+        } @else {
+          <p class="studio-hint-note">Advisory turn pacing is set by the room host.</p>
+        }
+      </div>
+    }
+
+    @if (data.canModerate && activeTab() !== 'submit-truths' && mode() === 'FINISH_SENTENCE') {
+      <div class="studio-field-stack">
+        <mat-form-field class="full-width">
+          <mat-label>Opening sentence</mat-label>
+          <input
+            matInput
+            id="finishSentenceInput"
+            maxlength="160"
+            [value]="stem()"
+            (input)="stem.set($any($event.target).value)"
+            placeholder="I was five minutes late to the station when…"
+          />
+          <mat-hint align="end">{{ stem().length }}/160</mat-hint>
+        </mat-form-field>
+
+        <div class="studio-chip-row" aria-label="Story starters">
+          @for (preset of finishLinePresets; track preset) {
+            <button
+              type="button"
+              class="studio-preset-chip"
+              (click)="applyFinishLinePreset(preset)"
+            >
+              {{ preset }}
+            </button>
+          }
+        </div>
+      </div>
+    }
+
+    @if (mode() === 'TWO_TRUTHS' || !data.canModerate || activeTab() === 'submit-truths') {
+      <div class="studio-field-stack">
+        <p class="studio-hint-note">
+          Write 3 short statements in your target language—two natural or true, one odd or false.
+        </p>
+
+        <div class="studio-truths-stack">
+          <mat-form-field class="full-width">
+            <mat-label>Statement 1</mat-label>
+            <input
+              matInput
+              maxlength="140"
+              [value]="statementOne()"
+              (input)="statementOne.set($any($event.target).value)"
+            />
+          </mat-form-field>
+
+          <mat-form-field class="full-width">
+            <mat-label>Statement 2</mat-label>
+            <input
+              matInput
+              maxlength="140"
+              [value]="statementTwo()"
+              (input)="statementTwo.set($any($event.target).value)"
+            />
+          </mat-form-field>
+
+          <mat-form-field class="full-width">
+            <mat-label>Statement 3</mat-label>
+            <input
+              matInput
+              maxlength="140"
+              [value]="statementThree()"
+              (input)="statementThree.set($any($event.target).value)"
+            />
+          </mat-form-field>
+        </div>
+
+        <div class="studio-duration-row">
+          <span class="studio-field-label">Which one is the oddity?</span>
+          <mat-button-toggle-group
+            [value]="oddIndex()"
+            (change)="oddIndex.set($event.value)"
+            aria-label="Odd statement selector"
+            hideSingleSelectionIndicator
+          >
+            <mat-button-toggle [value]="0">1st</mat-button-toggle>
+            <mat-button-toggle [value]="1">2nd</mat-button-toggle>
+            <mat-button-toggle [value]="2">3rd</mat-button-toggle>
+          </mat-button-toggle-group>
+        </div>
+      </div>
+    }
+  }
+
+  @if (activeTab() === 'poll' && data.canModerate) {
+    <div class="studio-field-stack">
+      <div class="studio-chip-row" aria-label="Quick poll ideas">
+        @for (preset of pollPresets; track preset.label) {
+          <button
+            type="button"
+            class="studio-preset-chip"
+            (click)="applyPollPreset(preset)"
+          >
+            {{ preset.label }}
+          </button>
+        }
+      </div>
+
+      <mat-form-field class="full-width">
+        <mat-label>Question</mat-label>
+        <input
+          matInput
+          id="pollQuestionInput"
+          maxlength="140"
+          [value]="pollQuestion()"
+          (input)="pollQuestion.set($any($event.target).value)"
+          placeholder="What should we practice next?"
+        />
+      </mat-form-field>
+
+      <div class="studio-poll-pair">
+        <mat-form-field>
+          <mat-label>Option A</mat-label>
+          <input
+            matInput
+            id="pollOptionAInput"
+            maxlength="60"
+            [value]="pollOptionA()"
+            (input)="pollOptionA.set($any($event.target).value)"
+          />
+        </mat-form-field>
+
+        <mat-form-field>
+          <mat-label>Option B</mat-label>
+          <input
+            matInput
+            id="pollOptionBInput"
+            maxlength="60"
+            [value]="pollOptionB()"
+            (input)="pollOptionB.set($any($event.target).value)"
+          />
+        </mat-form-field>
+      </div>
+    </div>
+  }
+
+  @if (activeTab() === 'mic' && data.canModerate) {
+    <div class="studio-field-stack">
+      <div class="studio-toggle-card">
+        <div class="studio-toggle-copy">
+          <strong>Open 30s Micro-Mic</strong>
+          <span>Let shy listeners hop up for one quick question or phrase, then step down.</span>
+        </div>
+        <mat-slide-toggle
+          [checked]="microMicEnabled()"
+          (change)="onMicroMicToggle($event.checked)"
+          aria-label="Allow listeners to join a 30-second Micro-Mic turn"
+        />
+      </div>
+
+      @if (microSpeakers().length > 0) {
+        <div class="studio-sublist">
+          <span class="studio-field-label">On stage with Micro-Mic</span>
+          @for (speaker of microSpeakers(); track speaker.id) {
+            <div class="studio-person-row">
+              <span class="studio-person-identity">
+                <span class="studio-person-avatar" [class]="speaker.chipClass" aria-hidden="true">
+                  {{ speaker.initial }}
+                </span>
+                <strong>{{ speaker.name }}</strong>
+              </span>
+              <button
+                matButton="tonal"
+                type="button"
+                (click)="extendSpeaker(speaker.id)"
+              >
+                +30s
+              </button>
+            </div>
+          }
+        </div>
+      }
+
+      @if (data.listeners.length > 0) {
+        <div class="studio-sublist">
+          <span class="studio-field-label">Invite a listener (soft tap)</span>
+
+          <mat-form-field class="full-width">
+            <mat-label>Optional friendly note</mat-label>
+            <input
+              matInput
+              maxlength="100"
+              [value]="inviteNote()"
+              (input)="inviteNote.set($any($event.target).value)"
+              placeholder="Want to say that idea out loud?"
+            />
+          </mat-form-field>
+
+          <div class="studio-chip-row" aria-label="Quick invite notes">
+            @for (note of inviteNotePresets; track note) {
+              <button
+                type="button"
+                class="studio-preset-chip"
+                (click)="applyInviteNotePreset(note)"
+              >
+                {{ note }}
+              </button>
+            }
+          </div>
+
+          @if (data.listeners.length > 4) {
+            <mat-form-field class="full-width">
+              <mat-label>Find listener</mat-label>
+              <input
+                matInput
+                [value]="listenerQuery()"
+                (input)="listenerQuery.set($any($event.target).value)"
+                placeholder="Search listeners…"
+              />
+            </mat-form-field>
+          }
+
+          <div class="studio-people-list" role="list">
+            @for (listener of orderedListeners(); track listener.id) {
+              <div
+                class="studio-person-row"
+                [class.is-highlighted]="listener.id === data.preselectedListenerId"
+                role="listitem"
+              >
+                <span class="studio-person-identity">
+                  <span class="studio-person-avatar" [class]="listener.chipClass" aria-hidden="true">
+                    {{ listener.initial }}
+                  </span>
+                  <strong>{{ listener.name }}</strong>
+                </span>
+                <div class="studio-person-actions">
+                  <button
+                    matButton="outlined"
+                    type="button"
+                    (click)="sendInvite(listener.id)"
+                  >
+                    Pass mic
+                  </button>
+                  <button
+                    matButton="tonal"
+                    type="button"
+                    [disabled]="data.isStageFull"
+                    (click)="promoteListener(listener.id)"
+                  >
+                    30s turn
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+      } @else {
+        <p class="studio-hint-note">Listeners will appear here as soon as someone joins the audience.</p>
+      }
+    </div>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button matButton="text" type="button" mat-dialog-close>Close</button>
+  @if (activeTab() === 'warmup' || activeTab() === 'submit-truths') {
+    <button
+      matButton="tonal"
+      type="button"
+      id="launchEngagementBtn"
+      [disabled]="!canLaunchWarmup()"
+      (click)="launchWarmup()"
+    >
+      {{ isSubmittingPendingTruths() ? 'Share statements' : 'Start activity' }}
+    </button>
+  } @else if (activeTab() === 'poll' && data.canModerate) {
+    <button
+      matButton="tonal"
+      type="button"
+      id="launchPollBtn"
+      [disabled]="!canOpenPoll()"
+      (click)="launchPoll()"
+    >
+      Open poll
+    </button>
+  }
+</mat-dialog-actions>

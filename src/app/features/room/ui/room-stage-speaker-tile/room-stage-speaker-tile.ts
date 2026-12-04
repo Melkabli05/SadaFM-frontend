@@ -98,6 +98,7 @@ import type { RoomSpeaker } from '../../models/live-room.model';
           <span
             class="speaker-role-tag"
             [class.is-host]="sp.role === 'host' && !sp.reconnecting"
+            [class.is-micro-mic]="sp.seatMode === 'MICRO_MIC' && !sp.reconnecting"
           >
             {{ label }}
           </span>
@@ -121,12 +122,18 @@ export class RoomStageSpeakerTile {
     const sp = this.speaker();
     if (sp.reconnecting) return 'Reconnecting…';
     if (sp.role === 'host') return 'Host';
+    if (sp.seatMode === 'MICRO_MIC') return sp.isYou ? 'You · 30s' : '30s mic';
     return sp.isYou ? 'You' : '';
   });
 
   readonly ariaLabel = computed(() => {
     const sp = this.speaker();
-    const role = sp.role === 'host' ? 'Host' : 'Speaker';
+    const role =
+      sp.role === 'host'
+        ? 'Host'
+        : sp.seatMode === 'MICRO_MIC'
+          ? '30-second Micro-Mic speaker'
+          : 'Speaker';
     const state = sp.reconnecting
       ? 'reconnecting'
       : this.isHostMuted()
