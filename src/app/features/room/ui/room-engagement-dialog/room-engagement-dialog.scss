@@ -130,6 +130,27 @@
     padding-inline: 16px;
   }
 
+  .studio-title-row {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .studio-title-group,
+  .studio-tabs {
+    width: 100%;
+  }
+
+  .studio-tabs {
+    display: flex;
+  }
+
+  .studio-tabs mat-button-toggle {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 48px;
+  }
+
   .studio-mode-card {
     min-height: 68px;
     flex-direction: row;
@@ -166,5 +187,17 @@
 
   .studio-preset-chip {
     min-height: 44px;
+  }
+
+  .studio-actions {
+    padding: 8px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .studio-actions button {
+    min-height: 48px;
+  }
+
+  .studio-actions button:not([mat-dialog-close]) {
+    flex: 1 1 auto;
   }
 }

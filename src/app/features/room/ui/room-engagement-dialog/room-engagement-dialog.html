@@ -564,17 +564,17 @@
   <button matButton="text" type="button" mat-dialog-close>Close</button>
   @if (activeTab() === 'warmup' || activeTab() === 'submit-truths') {
     <button
-      matButton="tonal"
+      matButton="filled"
       type="button"
       id="launchEngagementBtn"
       [disabled]="!canLaunchWarmup()"
       (click)="launchWarmup()"
     >
-      {{ isSubmittingPendingTruths() ? 'Share statements' : 'Start' }}
+      {{ isSubmittingPendingTruths() ? 'Share statements' : 'Start activity' }}
     </button>
   } @else if (activeTab() === 'poll' && data.canModerate) {
     <button
-      matButton="tonal"
+      matButton="filled"
       type="button"
       id="launchPollBtn"
       [disabled]="!canOpenPoll()"
