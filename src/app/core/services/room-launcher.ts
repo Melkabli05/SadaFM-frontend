@@ -74,12 +74,12 @@ export class RoomLauncher {
 
     ensureFlagIconsStylesheet(this.document);
     const dialogId = 'start-room';
-    const defaults = this.resolveDefaults(preferredTargetLanguage);
     void import('../../layout/ui/start-room-dialog/start-room-dialog').then(
       (dialogModule) => {
         if (destroyRef?.destroyed || this.creatingRoom || this.dialog.getDialogById(dialogId)) {
           return;
         }
+        const defaults = this.resolveDefaults(preferredTargetLanguage);
         let handledInDialog = false;
         const ref = this.dialog.open<
           InstanceType<typeof dialogModule.StartRoomDialog>,

@@ -172,11 +172,11 @@ describe('RoomLauncher', () => {
   });
 
   it('prefills the last room title only for the signed-in user', async () => {
-    window.localStorage.setItem(`${LAST_ROOM_TITLE_STORAGE_PREFIX}u-host`, 'Coffee & travel');
-    window.localStorage.setItem(`${LAST_ROOM_TITLE_STORAGE_PREFIX}u-other`, 'Other title');
     const launcher = TestBed.inject(RoomLauncher);
 
     launcher.openStartRoom();
+    window.localStorage.setItem(`${LAST_ROOM_TITLE_STORAGE_PREFIX}u-host`, 'Coffee & travel');
+    window.localStorage.setItem(`${LAST_ROOM_TITLE_STORAGE_PREFIX}u-other`, 'Other title');
 
     await vi.waitFor(() => expect(dialogSpy.open).toHaveBeenCalledTimes(1));
     const dialogConfig = dialogSpy.open.mock.calls[0]?.[1];
