@@ -1,5 +1,17 @@
 import type { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, computed, inject, OnInit, signal, type Signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  isSignal,
+  linkedSignal,
+  OnInit,
+  signal,
+  untracked,
+  type Signal,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import {
@@ -112,20 +124,26 @@ export interface StartQuizChainRequest {
   readonly durationSeconds?: number;
 }
 
+export type SignalInput<T> = T | Signal<T>;
+
+function readSignalInput<T>(value: SignalInput<T>): T {
+  return isSignal(value) ? value() : value;
+}
+
 export interface RoomEngagementDialogData {
   readonly initialTab: EngagementStudioTab;
-  readonly canModerate: boolean;
-  readonly isHost: boolean;
-  readonly isStageFull: boolean;
+  readonly canModerate: SignalInput<boolean>;
+  readonly isHost: SignalInput<boolean>;
+  readonly isStageFull: SignalInput<boolean>;
   readonly remoteSuggestions: Signal<readonly EngagementSuggestion[]>;
   readonly remoteSuggestionsLoading: Signal<boolean>;
   readonly onLoadSuggestions: (options?: EngagementSuggestionFetchOptions) => void;
-  readonly roomTitle?: string;
-  readonly roomTopic?: string;
-  readonly practiseLang?: string;
-  readonly snapshot: EngagementSnapshot | null;
-  readonly listeners: readonly RoomListener[];
-  readonly speakers: readonly RoomSpeaker[];
+  readonly roomTitle?: SignalInput<string>;
+  readonly roomTopic?: SignalInput<string>;
+  readonly practiseLang?: SignalInput<string>;
+  readonly snapshot: SignalInput<EngagementSnapshot | null>;
+  readonly listeners: SignalInput<readonly RoomListener[]>;
+  readonly speakers: SignalInput<readonly RoomSpeaker[]>;
   readonly preselectedListenerId?: string;
   readonly preselectedNote?: string;
   readonly pendingSubmitActivityId?: string;
@@ -181,22 +199,35 @@ export function openEngagementStudio(
 })
 export class RoomEngagementDialog implements OnInit {
   private readonly dialogRef = inject(MatDialogRef<RoomEngagementDialog, void>);
+  private readonly destroyRef = inject(DestroyRef);
   readonly data = inject<RoomEngagementDialogData>(MAT_DIALOG_DATA);
 
-  readonly smart = getSmartEngagementSuggestions({
-    roomTitle: this.data.roomTitle,
-    roomTopic: this.data.roomTopic,
-    practiseLang: this.data.practiseLang,
-    speakerCount: this.data.speakers.length,
-    listenerCount: this.data.listeners.length,
-  });
+  readonly canModerate = computed(() => readSignalInput(this.data.canModerate));
+  readonly isHost = computed(() => readSignalInput(this.data.isHost));
+  readonly isStageFull = computed(() => readSignalInput(this.data.isStageFull));
+  readonly roomTitle = computed(() => readSignalInput(this.data.roomTitle ?? ''));
+  readonly roomTopic = computed(() => readSignalInput(this.data.roomTopic ?? ''));
+  readonly practiseLang = computed(() => readSignalInput(this.data.practiseLang ?? ''));
+  readonly snapshot = computed(() => readSignalInput(this.data.snapshot));
+  readonly listeners = computed(() => readSignalInput(this.data.listeners));
+  readonly speakers = computed(() => readSignalInput(this.data.speakers));
+
+  readonly smart = computed(() =>
+    getSmartEngagementSuggestions({
+      roomTitle: this.roomTitle(),
+      roomTopic: this.roomTopic(),
+      practiseLang: this.practiseLang(),
+      speakerCount: this.speakers().length,
+      listenerCount: this.listeners().length,
+    }),
+  );
 
   readonly categories = ENGAGEMENT_CATEGORIES;
   readonly quizChainCounts = QUIZ_CHAIN_COUNT_OPTIONS;
   readonly durationChoices = [1, 2, 3, 5] as const;
 
   readonly orderedGameOptions = computed(() => {
-    const recommended = this.smart.recommendedMode;
+    const recommended = this.smart().recommendedMode;
     return [...STUDIO_GAME_OPTIONS].sort((a, b) => {
       if (a.mode === recommended) return -1;
       if (b.mode === recommended) return 1;
@@ -207,13 +238,15 @@ export class RoomEngagementDialog implements OnInit {
   readonly activeTab = signal<EngagementStudioTab>(
     this.data.initialTab === 'submit-truths'
       ? 'submit-truths'
-      : this.data.canModerate
+      : untracked(() => this.canModerate())
         ? this.data.initialTab
         : 'warmup',
   );
-  readonly mode = signal<EngagementMode>(this.data.canModerate ? 'HOT_SEAT' : 'TWO_TRUTHS');
-  readonly prompt = signal(this.smart.hotSeatPrompts[0] ?? '');
-  readonly stem = signal(this.smart.finishSentenceStems[0] ?? '');
+  readonly mode = signal<EngagementMode>(
+    untracked(() => this.canModerate()) ? 'HOT_SEAT' : 'TWO_TRUTHS',
+  );
+  readonly prompt = signal(untracked(() => this.smart().hotSeatPrompts[0] ?? ''));
+  readonly stem = signal(untracked(() => this.smart().finishSentenceStems[0] ?? ''));
 
   // Shared category + search across Trivia & Topic Explorer modes
   readonly selectedCategoryId = signal<EngagementCategoryId>('all');
@@ -227,14 +260,16 @@ export class RoomEngagementDialog implements OnInit {
   );
   readonly showTopicSearchBar = computed(
     () =>
-      this.data.canModerate &&
+      this.canModerate() &&
       this.activeTab() === 'warmup' &&
       this.mode() !== 'TWO_TRUTHS',
   );
 
   // Quiz state: supports local presets, remote trivia, quiz chains, and custom authoring
   readonly quizCustomMode = signal(false);
-  readonly selectedQuizPreset = signal<SmartQuizPreset | null>(this.smart.quizPresets[0] ?? null);
+  readonly selectedQuizPreset = signal<SmartQuizPreset | null>(
+    untracked(() => this.smart().quizPresets[0] ?? null),
+  );
   readonly selectedQuizSuggestion = signal<EngagementSuggestion | null>(null);
   readonly customQuizQuestion = signal('');
   readonly customQuizOption1 = signal('');
@@ -246,13 +281,15 @@ export class RoomEngagementDialog implements OnInit {
   // Word clue state: supports local themed packs, remote topic clues, and custom authoring
   readonly wordCustomMode = signal(false);
   readonly selectedWordPreset = signal<SmartWordCluePreset | null>(
-    this.smart.wordCluePresets[0] ?? null,
+    untracked(() => this.smart().wordCluePresets[0] ?? null),
   );
   readonly selectedWordSuggestion = signal<EngagementSuggestion | null>(null);
   readonly customWordClue = signal('');
   readonly customWordAnswer = signal('');
 
-  readonly durationMinutes = signal<number>(this.smart.recommendedDurationMinutes);
+  readonly durationMinutes = signal<number>(
+    untracked(() => this.smart().recommendedDurationMinutes),
+  );
   readonly truthsCategory = signal<'all' | 'language' | 'facts'>('all');
   readonly statementOne = signal('');
   readonly statementTwo = signal('');
@@ -260,12 +297,18 @@ export class RoomEngagementDialog implements OnInit {
   readonly oddIndex = signal(2);
   readonly oddExplanation = signal('');
 
-  readonly pollQuestion = signal(this.smart.pollPresets[0]?.question ?? '');
-  readonly pollOptionA = signal(this.smart.pollPresets[0]?.optionA ?? '');
-  readonly pollOptionB = signal(this.smart.pollPresets[0]?.optionB ?? '');
+  readonly pollQuestion = signal(untracked(() => this.smart().pollPresets[0]?.question ?? ''));
+  readonly pollOptionA = signal(untracked(() => this.smart().pollPresets[0]?.optionA ?? ''));
+  readonly pollOptionB = signal(untracked(() => this.smart().pollPresets[0]?.optionB ?? ''));
 
-  readonly microMicEnabled = signal(this.data.snapshot?.microMicEnabled ?? false);
-  readonly inviteNote = signal(this.data.preselectedNote || this.smart.inviteNotes[0] || '');
+  readonly now = signal(Date.now());
+  private readonly serverOffset = signal(0);
+  private readonly failedAvatarKeys = signal<ReadonlySet<string>>(new Set());
+  private readonly optimisticInvitedIds = signal<ReadonlySet<string>>(new Set());
+  readonly microMicEnabled = linkedSignal(() => this.snapshot()?.microMicEnabled ?? false);
+  readonly inviteNote = signal(
+    this.data.preselectedNote || untracked(() => this.smart().inviteNotes[0] || ''),
+  );
   readonly listenerQuery = signal('');
   readonly remoteSuggestions = this.data.remoteSuggestions;
   readonly remoteSuggestionsLoading = this.data.remoteSuggestionsLoading;
@@ -304,7 +347,7 @@ export class RoomEngagementDialog implements OnInit {
   readonly filteredQuizPresets = computed(() => {
     const categoryId = this.selectedCategoryId();
     const query = this.topicSearchDraft();
-    return this.smart.quizPresets.filter((preset) =>
+    return this.smart().quizPresets.filter((preset) =>
       matchesCategoryAndSearch(
         {
           text: preset.question,
@@ -327,7 +370,7 @@ export class RoomEngagementDialog implements OnInit {
   readonly filteredWordPresets = computed(() => {
     const categoryId = this.selectedCategoryId();
     const query = this.topicSearchDraft();
-    return this.smart.wordCluePresets.filter((preset) =>
+    return this.smart().wordCluePresets.filter((preset) =>
       matchesCategoryAndSearch(
         {
           text: preset.clue,
@@ -362,7 +405,7 @@ export class RoomEngagementDialog implements OnInit {
       categoryId: this.selectedCategoryId(),
       query: this.topicSearchDraft(),
       remoteSuggestions: this.remoteSuggestions(),
-      localPresets: this.smart.quizPresets,
+      localPresets: this.smart().quizPresets,
       preferredFirst: this.preferredFirstChainItem(),
       count: this.quizChainCount(),
     }),
@@ -370,8 +413,9 @@ export class RoomEngagementDialog implements OnInit {
 
   readonly filteredTruthsTemplates = computed(() => {
     const category = this.truthsCategory();
-    if (category === 'all') return this.smart.twoTruthsTemplates;
-    return this.smart.twoTruthsTemplates.filter((tpl) => tpl.category === category);
+    const templates = this.smart().twoTruthsTemplates;
+    if (category === 'all') return templates;
+    return templates.filter((tpl) => tpl.category === category);
   });
 
   private hotSeatIndex = 0;
@@ -385,7 +429,7 @@ export class RoomEngagementDialog implements OnInit {
 
   readonly dialogTitle = computed(() => {
     if (this.isSubmittingPendingTruths()) return 'Write 3 lines';
-    if (!this.data.canModerate) return 'Two truths';
+    if (!this.canModerate()) return 'Two truths';
     switch (this.activeTab()) {
       case 'poll':
         return 'Room poll';
@@ -435,7 +479,7 @@ export class RoomEngagementDialog implements OnInit {
 
   readonly canLaunchWarmup = computed(() => {
     if (this.isSubmittingPendingTruths()) return this.hasThreeDistinctStatements();
-    if (!this.data.canModerate || this.mode() === 'TWO_TRUTHS') {
+    if (!this.canModerate() || this.mode() === 'TWO_TRUTHS') {
       return this.hasThreeDistinctStatements();
     }
     if (this.mode() === 'HOT_SEAT') {
@@ -490,29 +534,50 @@ export class RoomEngagementDialog implements OnInit {
   );
 
   readonly microSpeakers = computed(() =>
-    this.data.speakers.filter((speaker) => speaker.seatMode === 'MICRO_MIC'),
+    this.speakers().filter((speaker) => speaker.seatMode === 'MICRO_MIC'),
   );
 
   readonly orderedListeners = computed(() =>
     sortListenersForMicInvite(
-      this.data.listeners,
+      this.listeners(),
       this.data.preselectedListenerId,
       this.listenerQuery(),
     ),
   );
+
+  constructor() {
+    effect(() => {
+      const state = this.snapshot();
+      if (state) this.serverOffset.set(state.serverNow - Date.now());
+    });
+
+    // Clear optimistic mic-invite tracking if a listener joins the stage or leaves the room.
+    effect(() => {
+      const listenerIds = new Set(this.listeners().map((l) => l.id));
+      const optimistic = this.optimisticInvitedIds();
+      if (optimistic.size === 0) return;
+      const pruned = new Set([...optimistic].filter((id) => listenerIds.has(id)));
+      if (pruned.size !== optimistic.size) {
+        this.optimisticInvitedIds.set(pruned);
+      }
+    });
+
+    const timer = setInterval(() => this.now.set(Date.now()), 1000);
+    this.destroyRef.onDestroy(() => clearInterval(timer));
+  }
 
   ngOnInit(): void {
     if (this.activeTab() === 'warmup') this.requestSuggestions();
   }
 
   private requestSuggestions(): void {
-    if (!this.data.canModerate || this.suggestionsRequested) return;
+    if (!this.canModerate() || this.suggestionsRequested) return;
     this.suggestionsRequested = true;
     this.fetchSuggestionsForControls(false);
   }
 
   private fetchSuggestionsForControls(refresh: boolean): void {
-    if (!this.data.canModerate) return;
+    if (!this.canModerate()) return;
     const categoryId = this.selectedCategoryId();
     const query = this.topicSearchDraft().trim();
     const quizCount = Math.max(8, this.quizChainCount());
@@ -588,7 +653,7 @@ export class RoomEngagementDialog implements OnInit {
       if (suggestion) this.applyHotSeatSuggestion(suggestion);
       return;
     }
-    const list = this.smart.hotSeatPrompts;
+    const list = this.smart().hotSeatPrompts;
     if (list.length === 0) return;
     this.hotSeatIndex = (this.hotSeatIndex + 1) % list.length;
     this.prompt.set(list[this.hotSeatIndex] ?? '');
@@ -676,7 +741,7 @@ export class RoomEngagementDialog implements OnInit {
       if (suggestion) this.applyStorySuggestion(suggestion);
       return;
     }
-    const list = this.smart.finishSentenceStems;
+    const list = this.smart().finishSentenceStems;
     if (list.length === 0) return;
     this.finishLineIndex = (this.finishLineIndex + 1) % list.length;
     this.stem.set(list[this.finishLineIndex] ?? '');
@@ -704,7 +769,7 @@ export class RoomEngagementDialog implements OnInit {
   }
 
   shufflePollPreset(): void {
-    const list = this.smart.pollPresets;
+    const list = this.smart().pollPresets;
     if (list.length === 0) return;
     this.pollPresetIndex = (this.pollPresetIndex + 1) % list.length;
     const preset = list[this.pollPresetIndex];
@@ -720,22 +785,45 @@ export class RoomEngagementDialog implements OnInit {
     this.data.onToggleMicroMic(enabled);
   }
 
+  avatarSrc(person: { readonly id: string; readonly avatarUrl?: string | null }): string | null {
+    const url = person.avatarUrl?.trim();
+    if (!url) return null;
+    return this.failedAvatarKeys().has(`${person.id}:${url}`) ? null : url;
+  }
+
+  markAvatarFailed(personId: string, url: string): void {
+    const key = `${personId}:${url}`;
+    if (this.failedAvatarKeys().has(key)) return;
+    this.failedAvatarKeys.update((prev) => new Set(prev).add(key));
+  }
+
+  speakerRemainingLabel(speaker: RoomSpeaker): string | null {
+    if (speaker.softExpiresAt == null) return null;
+    const secs = Math.max(0, Math.ceil((speaker.softExpiresAt - (this.now() + this.serverOffset())) / 1000));
+    if (secs <= 0) return 'Wrap up';
+    if (secs < 60) return `${secs}s left`;
+    const mins = Math.floor(secs / 60);
+    const rem = secs % 60;
+    return `${mins}:${rem.toString().padStart(2, '0')} left`;
+  }
+
   isListenerInvited(listener: RoomListener): boolean {
     return (
+      this.optimisticInvitedIds().has(listener.id) ||
       listener.stageRequest.kind === 'invited' ||
       listener.stageRequest.kind === 'handRaisedAndInvited'
     );
   }
 
   listenerStatusLabel(listener: RoomListener): string | null {
-    if (listener.id === this.data.preselectedListenerId) return 'Selected';
     if (
       listener.stageRequest.kind === 'handRaised' ||
       listener.stageRequest.kind === 'handRaisedAndInvited'
     ) {
       return 'Hand raised';
     }
-    if (listener.stageRequest.kind === 'invited') return 'Invited';
+    if (this.isListenerInvited(listener)) return 'Invited';
+    if (listener.id === this.data.preselectedListenerId) return 'Selected';
     return null;
   }
 
@@ -757,7 +845,7 @@ export class RoomEngagementDialog implements OnInit {
       return;
     }
 
-    if (!this.data.canModerate || this.mode() === 'TWO_TRUTHS') {
+    if (!this.canModerate() || this.mode() === 'TWO_TRUTHS') {
       this.data.onStartActivity({
         type: 'TWO_TRUTHS',
         statements: [this.statementOne(), this.statementTwo(), this.statementThree()].map((s) =>
@@ -775,7 +863,7 @@ export class RoomEngagementDialog implements OnInit {
       this.data.onStartActivity({
         type: 'HOT_SEAT',
         prompt: this.prompt().trim(),
-        ...(this.data.isHost ? { durationSeconds: this.durationMinutes() * 60 } : {}),
+        ...(this.isHost() ? { durationSeconds: this.durationMinutes() * 60 } : {}),
         ...(selectedSuggestion ? { source: sourceReferenceForSuggestion(selectedSuggestion) } : {}),
       });
       this.dialogRef.close();
@@ -789,7 +877,7 @@ export class RoomEngagementDialog implements OnInit {
           prompt: this.customQuizQuestion().trim(),
           options: this.customQuizOptions().map((opt) => opt.trim()),
           answerIndex: this.customQuizAnswerIndex(),
-          ...(this.data.isHost ? { durationSeconds: this.durationMinutes() * 60 } : {}),
+          ...(this.isHost() ? { durationSeconds: this.durationMinutes() * 60 } : {}),
         });
         this.dialogRef.close();
         return;
@@ -801,7 +889,7 @@ export class RoomEngagementDialog implements OnInit {
           this.data.onStartQuizChain({
             items: chainItems,
             categoryLabel: this.selectedCategoryLabel(),
-            ...(this.data.isHost ? { durationSeconds: this.durationMinutes() * 60 } : {}),
+            ...(this.isHost() ? { durationSeconds: this.durationMinutes() * 60 } : {}),
           });
           this.dialogRef.close();
           return;
@@ -815,7 +903,7 @@ export class RoomEngagementDialog implements OnInit {
           prompt: selectedSuggestion.text,
           options: selectedSuggestion.options,
           answerIndex: selectedSuggestion.answerIndex,
-          ...(this.data.isHost ? { durationSeconds: this.durationMinutes() * 60 } : {}),
+          ...(this.isHost() ? { durationSeconds: this.durationMinutes() * 60 } : {}),
           source: sourceReferenceForSuggestion(selectedSuggestion),
         });
         this.dialogRef.close();
@@ -829,7 +917,7 @@ export class RoomEngagementDialog implements OnInit {
           prompt: preset.question,
           options: preset.options,
           answerIndex: preset.answerIndex,
-          ...(this.data.isHost ? { durationSeconds: this.durationMinutes() * 60 } : {}),
+          ...(this.isHost() ? { durationSeconds: this.durationMinutes() * 60 } : {}),
         });
         this.dialogRef.close();
         return;
@@ -842,7 +930,7 @@ export class RoomEngagementDialog implements OnInit {
         prompt: fallbackQuiz.text,
         options: fallbackQuiz.options,
         answerIndex: fallbackQuiz.answerIndex,
-        ...(this.data.isHost ? { durationSeconds: this.durationMinutes() * 60 } : {}),
+        ...(this.isHost() ? { durationSeconds: this.durationMinutes() * 60 } : {}),
         source: sourceReferenceForSuggestion(fallbackQuiz),
       });
       this.dialogRef.close();
@@ -915,14 +1003,13 @@ export class RoomEngagementDialog implements OnInit {
   }
 
   sendInvite(userId: string): void {
+    this.optimisticInvitedIds.update((prev) => new Set(prev).add(userId));
     this.data.onInviteToMic({ userId, note: this.inviteNote().trim() });
-    this.dialogRef.close();
   }
 
   promoteListener(userId: string): void {
-    if (this.data.isStageFull) return;
+    if (this.isStageFull()) return;
     this.data.onPromoteMicroMic(userId);
-    this.dialogRef.close();
   }
 
   extendSpeaker(userId: string): void {

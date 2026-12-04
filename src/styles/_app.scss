@@ -3984,12 +3984,21 @@ button.room-host-avatar,
   width: 22px;
   height: 22px;
   border-radius: var(--r-full);
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 0.71875rem;
   font-weight: 600;
   flex: 0 0 auto;
+}
+
+.engage-mini-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  display: block;
 }
 
 .truth-options {
@@ -4567,15 +4576,24 @@ button.room-host-avatar,
 }
 
 .studio-person-avatar {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: var(--r-full);
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 0.8125rem;
   font-weight: 600;
   flex: 0 0 auto;
+}
+
+.studio-person-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  display: block;
 }
 
 .studio-person-actions {

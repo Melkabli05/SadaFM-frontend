@@ -3,13 +3,13 @@
   <div class="studio-title-row">
     <div class="studio-title-group">
       <h2 mat-dialog-title id="engagementStudioTitle">{{ dialogTitle() }}</h2>
-      @if (smart.contextLabel && !isSubmittingPendingTruths()) {
-        <span class="studio-context-badge" dir="auto" [attr.title]="smart.contextLabel">{{
-          smart.contextLabel
+      @if (smart().contextLabel && !isSubmittingPendingTruths()) {
+        <span class="studio-context-badge" dir="auto" [attr.title]="smart().contextLabel">{{
+          smart().contextLabel
         }}</span>
       }
     </div>
-    @if (data.canModerate && activeTab() !== 'submit-truths') {
+    @if (canModerate() && activeTab() !== 'submit-truths') {
       <mat-button-toggle-group
         class="studio-tabs"
         [value]="activeTab()"
@@ -42,13 +42,13 @@
 
 <mat-dialog-content class="studio-content">
   @if (activeTab() === 'warmup' || activeTab() === 'submit-truths') {
-    @if (data.canModerate && activeTab() !== 'submit-truths') {
+    @if (canModerate() && activeTab() !== 'submit-truths') {
       <div class="studio-section-head">
         <span class="studio-step-label">Pick a game</span>
       </div>
       <div class="studio-mode-grid" role="group" aria-label="Choose a room game">
         @for (game of orderedGameOptions(); track game.mode) {
-          @let isRec = smart.recommendedMode === game.mode;
+          @let isRec = smart().recommendedMode === game.mode;
           <button
             type="button"
             class="studio-mode-card"
@@ -157,7 +157,7 @@
       </div>
     }
 
-    @if (data.canModerate && activeTab() !== 'submit-truths' && mode() === 'QUIZ_ROUND') {
+    @if (canModerate() && activeTab() !== 'submit-truths' && mode() === 'QUIZ_ROUND') {
       <div class="studio-field-stack" data-mode="QUIZ_ROUND">
         <div class="studio-quick-bar">
           <span class="studio-step-label">Pick a question</span>
@@ -342,7 +342,7 @@
       </div>
     }
 
-    @if (data.canModerate && activeTab() !== 'submit-truths' && mode() === 'WORD_CHALLENGE') {
+    @if (canModerate() && activeTab() !== 'submit-truths' && mode() === 'WORD_CHALLENGE') {
       <div class="studio-field-stack" data-mode="WORD_CHALLENGE">
         <div class="studio-quick-bar">
           <span class="studio-step-label">Pick a clue</span>
@@ -468,7 +468,7 @@
       </div>
     }
 
-    @if (data.canModerate && activeTab() !== 'submit-truths' && mode() === 'HOT_SEAT') {
+    @if (canModerate() && activeTab() !== 'submit-truths' && mode() === 'HOT_SEAT') {
       <div class="studio-field-stack" data-mode="HOT_SEAT">
         <div class="studio-quick-bar">
           <span class="studio-step-label">Prompt</span>
@@ -511,7 +511,7 @@
 
         <span class="studio-field-label">Room picks</span>
         <div class="studio-chip-row" role="group" aria-label="Room prompt picks">
-          @for (preset of smart.hotSeatPrompts; track preset) {
+          @for (preset of smart().hotSeatPrompts; track preset) {
             <button
               type="button"
               class="studio-preset-chip"
@@ -549,12 +549,12 @@
           </div>
         }
 
-        @if (data.isHost) {
+        @if (isHost()) {
           <div class="studio-duration-row">
             <span class="studio-duration-copy">
               <span class="studio-field-label">Turn timer</span>
               <small class="studio-hint-note">
-                Suggested: {{ smart.recommendedDurationMinutes }} min
+                Suggested: {{ smart().recommendedDurationMinutes }} min
               </small>
             </span>
             <mat-button-toggle-group
@@ -574,7 +574,7 @@
       </div>
     }
 
-    @if (data.canModerate && activeTab() !== 'submit-truths' && mode() === 'FINISH_SENTENCE') {
+    @if (canModerate() && activeTab() !== 'submit-truths' && mode() === 'FINISH_SENTENCE') {
       <div class="studio-field-stack" data-mode="FINISH_SENTENCE">
         <div class="studio-quick-bar">
           <span class="studio-step-label">First line</span>
@@ -612,7 +612,7 @@
 
         <span class="studio-field-label">Starters</span>
         <div class="studio-chip-row" role="group" aria-label="Story opening lines">
-          @for (preset of smart.finishSentenceStems; track preset) {
+          @for (preset of smart().finishSentenceStems; track preset) {
             <button
               type="button"
               class="studio-preset-chip"
@@ -649,7 +649,7 @@
       </div>
     }
 
-    @if (mode() === 'TWO_TRUTHS' || !data.canModerate || activeTab() === 'submit-truths') {
+    @if (mode() === 'TWO_TRUTHS' || !canModerate() || activeTab() === 'submit-truths') {
       <div class="studio-field-stack" data-mode="TWO_TRUTHS">
         <div class="studio-quick-bar">
           <span class="studio-step-label">Your 3 lines</span>
@@ -783,7 +783,7 @@
     }
   }
 
-  @if (activeTab() === 'poll' && data.canModerate) {
+  @if (activeTab() === 'poll' && canModerate()) {
     <div class="studio-field-stack" data-mode="POLL">
       <div class="studio-quick-bar">
         <span class="studio-step-label">Poll ideas</span>
@@ -794,7 +794,7 @@
       </div>
 
       <div class="studio-chip-row" role="group" aria-label="Poll presets">
-        @for (preset of smart.pollPresets; track preset.label) {
+        @for (preset of smart().pollPresets; track preset.label) {
           <button
             type="button"
             class="studio-preset-chip"
@@ -852,7 +852,7 @@
     </div>
   }
 
-  @if (activeTab() === 'mic' && data.canModerate) {
+  @if (activeTab() === 'mic' && canModerate()) {
     <div class="studio-field-stack" data-mode="MIC">
       <div class="studio-toggle-card">
         <div class="studio-toggle-identity">
@@ -873,12 +873,27 @@
         <div class="studio-sublist">
           <span class="studio-step-label">On the 30s mic now</span>
           @for (speaker of microSpeakers(); track speaker.id) {
+            @let timeLeft = speakerRemainingLabel(speaker);
             <div class="studio-person-row">
               <span class="studio-person-identity">
                 <span class="studio-person-avatar" [class]="speaker.chipClass" aria-hidden="true">
-                  {{ speaker.initial }}
+                  @if (avatarSrc(speaker); as url) {
+                    <img
+                      [src]="url"
+                      alt=""
+                      referrerpolicy="no-referrer"
+                      (error)="markAvatarFailed(speaker.id, url)"
+                    />
+                  } @else {
+                    {{ speaker.initial }}
+                  }
                 </span>
-                <strong>{{ speaker.name }}</strong>
+                <span class="studio-person-meta">
+                  <strong>{{ speaker.name }}</strong>
+                  @if (timeLeft) {
+                    <small class="studio-person-status">{{ timeLeft }}</small>
+                  }
+                </span>
               </span>
               <button
                 matButton="tonal"
@@ -893,7 +908,7 @@
         </div>
       }
 
-      @if (data.listeners.length > 0) {
+      @if (listeners().length > 0) {
         <div class="studio-sublist">
           <span class="studio-step-label">Invite from listeners</span>
 
@@ -910,7 +925,7 @@
           </mat-form-field>
 
           <div class="studio-chip-row" role="group" aria-label="Quick invite notes">
-            @for (note of smart.inviteNotes; track note) {
+            @for (note of smart().inviteNotes; track note) {
               <button
                 type="button"
                 class="studio-preset-chip"
@@ -923,7 +938,7 @@
             }
           </div>
 
-          @if (data.listeners.length > 4) {
+          @if (listeners().length > 4) {
             <mat-form-field class="full-width">
               <mat-label>Search listeners</mat-label>
               <input
@@ -950,7 +965,16 @@
                     [class]="listener.chipClass"
                     aria-hidden="true"
                   >
-                    {{ listener.initial }}
+                    @if (avatarSrc(listener); as url) {
+                      <img
+                        [src]="url"
+                        alt=""
+                        referrerpolicy="no-referrer"
+                        (error)="markAvatarFailed(listener.id, url)"
+                      />
+                    } @else {
+                      {{ listener.initial }}
+                    }
                   </span>
                   <span class="studio-person-meta">
                     <strong>{{ listener.name }}</strong>
@@ -974,7 +998,7 @@
                   <button
                     matButton="tonal"
                     type="button"
-                    [disabled]="data.isStageFull"
+                    [disabled]="isStageFull()"
                     [attr.aria-label]="'Give ' + listener.name + ' a 30-second turn'"
                     (click)="promoteListener(listener.id)"
                   >
@@ -1004,7 +1028,7 @@
     >
       {{ primaryLaunchLabel() }}
     </button>
-  } @else if (activeTab() === 'poll' && data.canModerate) {
+  } @else if (activeTab() === 'poll' && canModerate()) {
     <button
       matButton="filled"
       type="button"

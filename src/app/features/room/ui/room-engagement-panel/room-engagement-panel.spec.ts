@@ -1001,4 +1001,148 @@ describe('RoomEngagementPanel', () => {
     expect(document.querySelector('#engagementStudioTitle')).not.toBeNull();
     TestBed.inject(MatDialog).closeAll();
   });
+
+  it('renders user avatars and updates 30s mic studio dialog in realtime when room signals change', () => {
+    const now = Date.now();
+    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const invited: { readonly userId: string; readonly note: string }[] = [];
+    const promoted: string[] = [];
+    fixture.componentInstance.inviteToMic.subscribe((p) => invited.push(p));
+    fixture.componentInstance.promoteMicroMic.subscribe((id) => promoted.push(id));
+
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('currentUserId', 'host-1');
+    fixture.componentRef.setInput('speakers', [
+      ...speakers,
+      {
+        id: 'sp-micro-1',
+        name: 'Salma',
+        initial: 'S',
+        avatarUrl: 'https://cdn.example.com/salma.jpg',
+        chipClass: 'avatar-chip-blue',
+        role: 'speaker',
+        muted: false,
+        speaking: false,
+        seatMode: 'MICRO_MIC',
+        softExpiresAt: now + 22_000,
+      },
+    ]);
+    fixture.componentRef.setInput('listeners', [
+      {
+        id: 'l-jilali',
+        name: 'Jilali 2',
+        initial: 'J',
+        avatarUrl: 'https://cdn.example.com/jilali.jpg',
+        chipClass: 'avatar-chip-warm',
+        stageRequest: { kind: 'none' },
+      },
+    ]);
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: now,
+      microMicEnabled: false,
+      activity: {
+        id: 'hot-avatar-1',
+        type: 'HOT_SEAT',
+        authorId: 'host-1',
+        speakerUserId: 'sp-micro-1',
+        prompt: 'What is your favorite tea?',
+        startedAt: now,
+      },
+    });
+    fixture.detectChanges();
+
+    // Hot Seat card mini-avatar renders user photo
+    const miniAvatarImg = fixture.nativeElement.querySelector(
+      '.engage-mini-avatar img',
+    ) as HTMLImageElement | null;
+    expect(miniAvatarImg?.getAttribute('src')).toBe('https://cdn.example.com/salma.jpg');
+
+    // Open 30s Mic modal
+    (fixture.nativeElement.querySelector('#openMicroMicStudioBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const personAvatars = Array.from(
+      document.querySelectorAll('.studio-person-avatar img'),
+    ) as HTMLImageElement[];
+    expect(personAvatars.map((img) => img.getAttribute('src'))).toEqual([
+      'https://cdn.example.com/salma.jpg',
+      'https://cdn.example.com/jilali.jpg',
+    ]);
+
+    // Click Invite keeps modal open and shows Invited optimistically
+    const inviteBtn = Array.from(document.querySelectorAll('.studio-person-actions button')).find(
+      (btn) => btn.textContent?.trim() === 'Invite',
+    ) as HTMLButtonElement | undefined;
+    expect(inviteBtn).toBeDefined();
+    inviteBtn?.click();
+    fixture.detectChanges();
+    expect(invited.length).toBe(1);
+    expect(invited[0]?.userId).toBe('l-jilali');
+    expect(document.querySelector('.studio-person-actions button')?.textContent?.trim()).toBe(
+      'Invited',
+    );
+
+    // Realtime signal updates (microMicEnabled, new listener with no avatar, avatar update, stage full) reflect immediately
+    fixture.componentRef.setInput('snapshot', {
+      revision: 2,
+      serverNow: now,
+      microMicEnabled: true,
+    });
+    fixture.componentRef.setInput('isStageFull', true);
+    fixture.componentRef.setInput('listeners', [
+      {
+        id: 'l-jilali',
+        name: 'Jilali 2',
+        initial: 'J',
+        avatarUrl: 'https://cdn.example.com/jilali-v2.jpg',
+        chipClass: 'avatar-chip-warm',
+        stageRequest: { kind: 'handRaised', queuePosition: 1 },
+      },
+      {
+        id: 'l-new',
+        name: 'Amine',
+        initial: 'A',
+        avatarUrl: null,
+        chipClass: 'avatar-chip-green',
+        stageRequest: { kind: 'none' },
+      },
+    ]);
+    fixture.detectChanges();
+
+    const rows = Array.from(document.querySelectorAll('.studio-people-list .studio-person-row'));
+    expect(rows.length).toBe(2);
+    expect(rows[0]?.querySelector('.studio-person-avatar img')?.getAttribute('src')).toBe(
+      'https://cdn.example.com/jilali-v2.jpg',
+    );
+    expect(rows[0]?.querySelector('.studio-person-status')?.textContent?.trim()).toBe('Hand raised');
+    expect(rows[1]?.querySelector('.studio-person-avatar')?.textContent?.trim()).toBe('A');
+
+    const turnButtons = Array.from(
+      document.querySelectorAll('.studio-person-actions button'),
+    ).filter((btn) => btn.textContent?.trim() === '30s turn') as HTMLButtonElement[];
+    expect(turnButtons.every((btn) => btn.disabled)).toBe(true);
+
+    // Broken image falls back gracefully to user initial
+    const jilaliImg = rows[0]?.querySelector('.studio-person-avatar img') as HTMLImageElement;
+    jilaliImg.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(rows[0]?.querySelector('.studio-person-avatar img')).toBeNull();
+    expect(rows[0]?.querySelector('.studio-person-avatar')?.textContent?.trim()).toBe('J');
+
+    // When stage frees up, 30s turn promotes without closing the live panel
+    fixture.componentRef.setInput('isStageFull', false);
+    fixture.detectChanges();
+    const activeTurnBtn = Array.from(
+      document.querySelectorAll('.studio-person-actions button'),
+    ).find((btn) => btn.textContent?.trim() === '30s turn') as HTMLButtonElement;
+    expect(activeTurnBtn.disabled).toBe(false);
+    activeTurnBtn.click();
+    fixture.detectChanges();
+    expect(promoted).toEqual(['l-jilali']);
+    expect(document.querySelector('#engagementStudioTitle')).not.toBeNull();
+
+    TestBed.inject(MatDialog).closeAll();
+  });
 });

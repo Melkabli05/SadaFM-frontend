@@ -374,7 +374,16 @@
                       [class]="spotSpeaker.chipClass"
                       aria-hidden="true"
                     >
-                      {{ spotSpeaker.initial }}
+                      @if (avatarSrc(spotSpeaker); as url) {
+                        <img
+                          [src]="url"
+                          alt=""
+                          referrerpolicy="no-referrer"
+                          (error)="markAvatarFailed(spotSpeaker.id, url)"
+                        />
+                      } @else {
+                        {{ spotSpeaker.initial }}
+                      }
                     </span>
                     <span>
                       <strong>On mic:</strong>
@@ -413,7 +422,16 @@
                     [class]="turnSpeaker.chipClass"
                     aria-hidden="true"
                   >
-                    {{ turnSpeaker.initial }}
+                    @if (avatarSrc(turnSpeaker); as url) {
+                      <img
+                        [src]="url"
+                        alt=""
+                        referrerpolicy="no-referrer"
+                        (error)="markAvatarFailed(turnSpeaker.id, url)"
+                      />
+                    } @else {
+                      {{ turnSpeaker.initial }}
+                    }
                   </span>
                   <span>
                     {{

@@ -207,6 +207,7 @@ export class RoomEngagementPanel {
     computation: () => null,
   });
   private reactionPulseTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly failedAvatarKeys = signal<ReadonlySet<string>>(new Set());
 
   readonly microMicEnabled = computed(() => this.snapshot()?.microMicEnabled ?? false);
   readonly hasActiveCards = computed(() => Boolean(this.activity() || this.visiblePoll()));
@@ -626,18 +627,18 @@ export class RoomEngagementPanel {
 
     openEngagementStudio(this.dialog, this.breakpoints, {
       initialTab,
-      canModerate: this.canModerate(),
-      isHost: this.isHost(),
-      isStageFull: this.isStageFull(),
+      canModerate: this.canModerate,
+      isHost: this.isHost,
+      isStageFull: this.isStageFull,
       remoteSuggestions: this.remoteSuggestions,
       remoteSuggestionsLoading: this.remoteSuggestionsLoading,
       onLoadSuggestions: (options) => this.requestSuggestions.emit(options),
-      roomTitle: this.roomTitle(),
-      roomTopic: this.roomTopic(),
-      practiseLang: this.practiseLang(),
-      snapshot: this.snapshot(),
-      listeners: this.listeners(),
-      speakers: this.speakers(),
+      roomTitle: this.roomTitle,
+      roomTopic: this.roomTopic,
+      practiseLang: this.practiseLang,
+      snapshot: this.snapshot,
+      listeners: this.listeners,
+      speakers: this.speakers,
       ...(preselectedListenerId ? { preselectedListenerId } : {}),
       ...(preselectedNote ? { preselectedNote } : {}),
       ...(pendingSubmitActivityId ? { pendingSubmitActivityId } : {}),
@@ -838,6 +839,18 @@ export class RoomEngagementPanel {
       case 'WORD_CHALLENGE':
         return 'Word clue';
     }
+  }
+
+  avatarSrc(person: { readonly id: string; readonly avatarUrl?: string | null }): string | null {
+    const url = person.avatarUrl?.trim();
+    if (!url) return null;
+    return this.failedAvatarKeys().has(`${person.id}:${url}`) ? null : url;
+  }
+
+  markAvatarFailed(personId: string, url: string): void {
+    const key = `${personId}:${url}`;
+    if (this.failedAvatarKeys().has(key)) return;
+    this.failedAvatarKeys.update((prev) => new Set(prev).add(key));
   }
 
   private resolvePersonName(userId: string | null | undefined): string | null {
