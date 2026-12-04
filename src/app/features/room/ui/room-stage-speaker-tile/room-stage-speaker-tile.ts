@@ -1,4 +1,5 @@
-import { Component, computed, input } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, input, output } from '@angular/core';
 import { MatRippleModule } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
 import { type MatMenu, MatMenuModule } from '@angular/material/menu';
@@ -8,7 +9,7 @@ import { microMicIntentLabel } from '../../utils/room-engagement-suggestions';
 
 @Component({
   selector: 'app-room-stage-speaker-tile',
-  imports: [AnimatedEmoji, MatIconModule, MatMenuModule, MatRippleModule],
+  imports: [AnimatedEmoji, MatIconModule, MatMenuModule, MatRippleModule, NgTemplateOutlet],
   styles: `
     :host {
       display: contents;
@@ -20,22 +21,7 @@ import { microMicIntentLabel } from '../../utils/room-engagement-suggestions';
   `,
   template: `
     @let sp = speaker();
-    <button
-      type="button"
-      class="speaker-tile"
-      [class.is-speaking]="sp.speaking && !sp.muted && !sp.reconnecting"
-      [class.is-muted]="sp.muted"
-      [class.is-reconnecting]="sp.reconnecting"
-      [class.is-host]="sp.role === 'host'"
-      [class.is-possible-echo]="possibleEcho()"
-      [class.is-turn-active]="isTurnActive() && !sp.reconnecting"
-      [class.is-turn-next]="isTurnNext() && !isTurnActive() && !sp.reconnecting"
-      [attr.data-speaker-id]="sp.id"
-      [attr.data-possible-echo]="possibleEcho() ? 'true' : null"
-      [attr.aria-label]="ariaLabel()"
-      [matMenuTriggerFor]="menu()"
-      [matMenuTriggerData]="{ speaker: sp }"
-    >
+    <ng-template #tileContent>
       <span class="speaker-avatar-shell">
         <span class="speaker-avatar" [class]="sp.chipClass" matRipple>
           @if (sp.avatarUrl; as url) {
@@ -112,7 +98,46 @@ import { microMicIntentLabel } from '../../utils/room-engagement-suggestions';
           <span class="speaker-turn-cue is-next">Next up</span>
         }
       </span>
-    </button>
+    </ng-template>
+
+    @if (menu(); as activeMenu) {
+      <button
+        type="button"
+        class="speaker-tile"
+        [class.is-speaking]="sp.speaking && !sp.muted && !sp.reconnecting"
+        [class.is-muted]="sp.muted"
+        [class.is-reconnecting]="sp.reconnecting"
+        [class.is-host]="sp.role === 'host'"
+        [class.is-possible-echo]="possibleEcho()"
+        [class.is-turn-active]="isTurnActive() && !sp.reconnecting"
+        [class.is-turn-next]="isTurnNext() && !isTurnActive() && !sp.reconnecting"
+        [attr.data-speaker-id]="sp.id"
+        [attr.data-possible-echo]="possibleEcho() ? 'true' : null"
+        [attr.aria-label]="ariaLabel()"
+        [matMenuTriggerFor]="activeMenu"
+        [matMenuTriggerData]="{ speaker: sp }"
+      >
+        <ng-container [ngTemplateOutlet]="tileContent" />
+      </button>
+    } @else {
+      <button
+        type="button"
+        class="speaker-tile"
+        [class.is-speaking]="sp.speaking && !sp.muted && !sp.reconnecting"
+        [class.is-muted]="sp.muted"
+        [class.is-reconnecting]="sp.reconnecting"
+        [class.is-host]="sp.role === 'host'"
+        [class.is-possible-echo]="possibleEcho()"
+        [class.is-turn-active]="isTurnActive() && !sp.reconnecting"
+        [class.is-turn-next]="isTurnNext() && !isTurnActive() && !sp.reconnecting"
+        [attr.data-speaker-id]="sp.id"
+        [attr.data-possible-echo]="possibleEcho() ? 'true' : null"
+        [attr.aria-label]="ariaLabel()"
+        (click)="selectProfile.emit(sp)"
+      >
+        <ng-container [ngTemplateOutlet]="tileContent" />
+      </button>
+    }
   `,
 })
 export class RoomStageSpeakerTile {
@@ -122,7 +147,9 @@ export class RoomStageSpeakerTile {
   readonly isTurnActive = input(false);
   readonly isTurnNext = input(false);
   readonly microMicIntent = input<MicroMicIntent | null>(null);
-  readonly menu = input.required<MatMenu>();
+  readonly menu = input<MatMenu | null>(null);
+
+  readonly selectProfile = output<RoomSpeaker>();
 
   readonly isHostMuted = computed(() => {
     const sp = this.speaker();
@@ -165,6 +192,7 @@ export class RoomStageSpeakerTile {
           : sp.speaking
             ? 'speaking'
             : 'mic on';
-    return `${sp.name}, ${role}, ${state}${turnNote}. Speaker options`;
+    const actionLabel = this.menu() ? 'Speaker options' : 'View profile';
+    return `${sp.name}, ${role}, ${state}${turnNote}. ${actionLabel}`;
   });
 }

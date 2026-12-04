@@ -268,4 +268,28 @@ describe('RoomToolbar', () => {
     expect(shareSpy).toHaveBeenCalledTimes(1);
     expect(findSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('should show Edit room button and mobile menu action when isHost is true and emit openEditRoom', () => {
+    const fixture = TestBed.createComponent(RoomToolbar);
+    fixture.componentRef.setInput('isHost', true);
+    const editSpy = vi.fn();
+    fixture.componentInstance.openEditRoom.subscribe(editSpy);
+    fixture.detectChanges();
+
+    const editBtn = fixture.nativeElement.querySelector('#editRoomBtn') as HTMLButtonElement | null;
+    expect(editBtn).not.toBeNull();
+    editBtn?.click();
+    expect(editSpy).toHaveBeenCalledTimes(1);
+
+    const moreBtn = fixture.nativeElement.querySelector('#roomMoreBtn') as HTMLButtonElement;
+    moreBtn.click();
+    fixture.detectChanges();
+
+    const editMenuItem = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.cdk-overlay-pane button[mat-menu-item]'),
+    ).find((b) => b.textContent?.includes('Edit room'));
+    expect(editMenuItem).toBeDefined();
+    editMenuItem?.click();
+    expect(editSpy).toHaveBeenCalledTimes(2);
+  });
 });

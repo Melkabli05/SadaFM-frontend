@@ -117,7 +117,8 @@
         [isTurnActive]="activeTurnSpeakerId() === speaker.id"
         [isTurnNext]="nextTurnSpeakerId() === speaker.id"
         [microMicIntent]="speaker.isYou && speaker.seatMode === 'MICRO_MIC' ? selfMicroMicIntent() : null"
-        [menu]="speakerMenu"
+        [menu]="hasSpeakerMenuActions(speaker) ? speakerMenu : null"
+        (selectProfile)="speakerAction.emit({ action: 'profile', speaker: $event })"
       />
     }
 

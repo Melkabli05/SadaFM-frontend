@@ -175,8 +175,12 @@ describe('RoomAudience', () => {
     ]);
   });
 
-  it('shows Host badge and hides stage-invite and transfer-host actions when the host is in the audience', () => {
+  it('shows Host badge and opens profile directly without stage-invite or transfer-host menu when host is in audience', () => {
     const fixture = TestBed.createComponent(RoomAudience);
+    const emitted: { action: string; listenerId: string }[] = [];
+    fixture.componentInstance.listenerAction.subscribe((ev) =>
+      emitted.push({ action: ev.action, listenerId: ev.listener.id }),
+    );
     fixture.componentRef.setInput('listeners', [
       {
         id: 'host-in-audience',
@@ -197,13 +201,28 @@ describe('RoomAudience', () => {
     tile.click();
     fixture.detectChanges();
 
-    const labels = Array.from(document.querySelectorAll('.mat-mdc-menu-item')).map(
-      (el) => el.textContent?.trim() ?? '',
+    expect(document.querySelectorAll('.mat-mdc-menu-panel').length).toBe(0);
+    expect(emitted).toEqual([{ action: 'profile', listenerId: 'host-in-audience' }]);
+  });
+
+  it('opens profile directly without a menu when a non-host listener clicks an audience avatar', () => {
+    const fixture = TestBed.createComponent(RoomAudience);
+    const emitted: { action: string; listenerId: string }[] = [];
+    fixture.componentInstance.listenerAction.subscribe((ev) =>
+      emitted.push({ action: ev.action, listenerId: ev.listener.id }),
     );
-    expect(labels.some((t) => t.includes('View profile'))).toBe(true);
-    expect(labels.some((t) => t.includes('Invite to stage'))).toBe(false);
-    expect(labels.some((t) => t.includes('Transfer host'))).toBe(false);
-    expect(labels.some((t) => t.includes('Remove from room'))).toBe(false);
+    fixture.componentRef.setInput('listeners', [listeners[0]!]);
+    fixture.componentRef.setInput('listenerLabel', '1 listener');
+    fixture.componentRef.setInput('isHost', false);
+    fixture.componentRef.setInput('canModerate', false);
+    fixture.detectChanges();
+
+    const tile = fixture.nativeElement.querySelector('.listener-tile') as HTMLButtonElement;
+    tile.click();
+    fixture.detectChanges();
+
+    expect(document.querySelectorAll('.mat-mdc-menu-panel').length).toBe(0);
+    expect(emitted).toEqual([{ action: 'profile', listenerId: 'l1' }]);
   });
 
   it('renders Guest listeners without avatarUrl using fallback initial with zero silent drops', () => {

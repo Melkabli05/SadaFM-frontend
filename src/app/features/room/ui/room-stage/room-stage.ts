@@ -140,6 +140,15 @@ export class RoomStage {
     return Boolean(speaker.isYou) && speaker.role !== 'host';
   }
 
+  hasSpeakerMenuActions(speaker: RoomSpeaker): boolean {
+    return (
+      this.canMuteSpeaker(speaker) ||
+      this.canLeaveOwnStage(speaker) ||
+      this.canModerateTarget(speaker) ||
+      (speaker.role === 'host' && Boolean(speaker.isYou) && this.isHost())
+    );
+  }
+
   focusStage(): void {
     this.stageSectionRef()?.nativeElement.focus({ preventScroll: true });
   }

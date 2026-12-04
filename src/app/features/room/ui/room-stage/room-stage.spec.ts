@@ -358,4 +358,76 @@ describe('RoomStage', () => {
     extendBtn?.click();
     expect(actionSpy).toHaveBeenCalledWith({ action: 'extend-micro-mic', speaker: microSpeaker });
   });
+
+  it('opens profile directly without a menu when clicking a stage avatar with only View profile available', () => {
+    const fixture = TestBed.createComponent(RoomStage);
+    const hostSpeaker: RoomSpeaker = {
+      id: 'host-1',
+      name: 'TaziRiy',
+      initial: 'T',
+      chipClass: 'speaker-avatar-host',
+      role: 'host',
+      isYou: false,
+      muted: true,
+      speaking: false,
+    };
+    const selfSpeaker: RoomSpeaker = {
+      id: 'self-speaker',
+      name: 'Nadia',
+      initial: 'N',
+      chipClass: 'avatar-chip-lav',
+      role: 'speaker',
+      isYou: true,
+      muted: true,
+      speaking: false,
+    };
+    const otherSpeaker: RoomSpeaker = {
+      id: 'other-speaker',
+      name: 'Elena',
+      initial: 'E',
+      chipClass: 'avatar-chip-blue',
+      role: 'speaker',
+      isYou: false,
+      muted: false,
+      speaking: true,
+    };
+
+    const actionSpy = vi.fn();
+    fixture.componentInstance.speakerAction.subscribe(actionSpy);
+    fixture.componentRef.setInput('speakers', [hostSpeaker, selfSpeaker, otherSpeaker]);
+    fixture.componentRef.setInput('maxSeats', 8);
+    fixture.componentRef.setInput('isHost', false);
+    fixture.componentRef.setInput('canModerate', false);
+    fixture.componentRef.setInput('hostId', 'host-1');
+    fixture.detectChanges();
+
+    const hostTile = fixture.nativeElement.querySelector('[data-speaker-id="host-1"]') as HTMLButtonElement;
+    const otherTile = fixture.nativeElement.querySelector(
+      '[data-speaker-id="other-speaker"]',
+    ) as HTMLButtonElement;
+    const selfTile = fixture.nativeElement.querySelector(
+      '[data-speaker-id="self-speaker"]',
+    ) as HTMLButtonElement;
+
+    expect(hostTile.getAttribute('aria-label')).toContain('View profile');
+    expect(hostTile.getAttribute('aria-haspopup')).toBeNull();
+
+    hostTile.click();
+    fixture.detectChanges();
+    expect(document.querySelectorAll('.mat-mdc-menu-panel').length).toBe(0);
+    expect(actionSpy).toHaveBeenCalledWith({ action: 'profile', speaker: hostSpeaker });
+
+    otherTile.click();
+    fixture.detectChanges();
+    expect(document.querySelectorAll('.mat-mdc-menu-panel').length).toBe(0);
+    expect(actionSpy).toHaveBeenCalledWith({ action: 'profile', speaker: otherSpeaker });
+
+    selfTile.click();
+    fixture.detectChanges();
+    const menuButtons = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel button[mat-menu-item]'),
+    );
+    expect(menuButtons.some((b) => b.textContent?.includes('View profile'))).toBe(true);
+    expect(menuButtons.some((b) => b.textContent?.includes('Leave stage'))).toBe(true);
+  });
 });

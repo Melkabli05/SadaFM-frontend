@@ -23,90 +23,117 @@
     </div>
 
     @if (audienceVisible()) {
+      <ng-template #listenerTileBody let-listener>
+        <span class="listener-avatar-shell">
+          <span
+            class="listener-avatar"
+            [class]="listener.chipClass"
+            matRipple
+            aria-hidden="true"
+          >
+            @if (listener.avatarUrl; as url) {
+              <img
+                [src]="url"
+                alt=""
+                referrerpolicy="no-referrer"
+                width="100%"
+                height="100%"
+                style="object-fit: cover; border-radius: inherit"
+              />
+            } @else {
+              {{ listener.initial }}
+            }
+          </span>
+          @if (listener.reconnecting) {
+            <span
+              class="listener-badge listener-badge-reconnecting"
+              aria-hidden="true"
+              title="Reconnecting"
+            >
+              <mat-icon>sync</mat-icon>
+            </span>
+          } @else if (isHostListener(listener)) {
+            <span class="listener-badge listener-badge-invited" aria-hidden="true" title="Host">
+              <mat-icon>star</mat-icon>
+            </span>
+          } @else {
+            @switch (listener.stageRequest.kind) {
+              @case ('handRaised') {
+                <span
+                  class="listener-badge listener-badge-hand"
+                  aria-hidden="true"
+                  title="Hand raised"
+                >
+                  <mat-icon>front_hand</mat-icon>
+                </span>
+              }
+              @case ('handRaisedAndInvited') {
+                <span
+                  class="listener-badge listener-badge-hand"
+                  aria-hidden="true"
+                  title="Hand raised · Stage invite pending"
+                >
+                  <mat-icon>front_hand</mat-icon>
+                </span>
+              }
+              @case ('invited') {
+                <span
+                  class="listener-badge listener-badge-invited"
+                  aria-hidden="true"
+                  title="Stage invite pending"
+                >
+                  <mat-icon>mail</mat-icon>
+                </span>
+              }
+              @default {
+                <span class="listener-presence-dot" aria-hidden="true"></span>
+              }
+            }
+          }
+        </span>
+        <span class="listener-name">{{ listener.name }}</span>
+      </ng-template>
+
       <div class="audience-rail" id="audienceList" role="list" aria-label="Listeners in the room">
         @for (listener of listeners(); track listener.id) {
-          <button
-            type="button"
-            role="listitem"
-            class="listener-tile"
-            [class.is-hand-raised]="hasRaisedHand(listener)"
-            [class.is-invited]="hasPendingInvite(listener)"
-            [class.is-reconnecting]="listener.reconnecting"
-            [attr.data-listener-id]="listener.id"
-            [attr.data-name]="listener.name"
-            [attr.aria-label]="listenerAriaLabel(listener)"
-            [matMenuTriggerFor]="listenerMenu"
-            [matMenuTriggerData]="{ listener }"
-          >
-            <span class="listener-avatar-shell">
-              <span
-                class="listener-avatar"
-                [class]="listener.chipClass"
-                matRipple
-                aria-hidden="true"
-              >
-                @if (listener.avatarUrl; as url) {
-                  <img
-                    [src]="url"
-                    alt=""
-                    referrerpolicy="no-referrer"
-                    width="100%"
-                    height="100%"
-                    style="object-fit: cover; border-radius: inherit"
-                  />
-                } @else {
-                  {{ listener.initial }}
-                }
-              </span>
-              @if (listener.reconnecting) {
-                <span
-                  class="listener-badge listener-badge-reconnecting"
-                  aria-hidden="true"
-                  title="Reconnecting"
-                >
-                  <mat-icon>sync</mat-icon>
-                </span>
-              } @else if (isHostListener(listener)) {
-                <span class="listener-badge listener-badge-invited" aria-hidden="true" title="Host">
-                  <mat-icon>star</mat-icon>
-                </span>
-              } @else {
-                @switch (listener.stageRequest.kind) {
-                  @case ('handRaised') {
-                    <span
-                      class="listener-badge listener-badge-hand"
-                      aria-hidden="true"
-                      title="Hand raised"
-                    >
-                      <mat-icon>front_hand</mat-icon>
-                    </span>
-                  }
-                  @case ('handRaisedAndInvited') {
-                    <span
-                      class="listener-badge listener-badge-hand"
-                      aria-hidden="true"
-                      title="Hand raised · Stage invite pending"
-                    >
-                      <mat-icon>front_hand</mat-icon>
-                    </span>
-                  }
-                  @case ('invited') {
-                    <span
-                      class="listener-badge listener-badge-invited"
-                      aria-hidden="true"
-                      title="Stage invite pending"
-                    >
-                      <mat-icon>mail</mat-icon>
-                    </span>
-                  }
-                  @default {
-                    <span class="listener-presence-dot" aria-hidden="true"></span>
-                  }
-                }
-              }
-            </span>
-            <span class="listener-name">{{ listener.name }}</span>
-          </button>
+          @if (hasListenerMenuActions(listener)) {
+            <button
+              type="button"
+              role="listitem"
+              class="listener-tile"
+              [class.is-hand-raised]="hasRaisedHand(listener)"
+              [class.is-invited]="hasPendingInvite(listener)"
+              [class.is-reconnecting]="listener.reconnecting"
+              [attr.data-listener-id]="listener.id"
+              [attr.data-name]="listener.name"
+              [attr.aria-label]="listenerAriaLabel(listener)"
+              [matMenuTriggerFor]="listenerMenu"
+              [matMenuTriggerData]="{ listener }"
+            >
+              <ng-container
+                [ngTemplateOutlet]="listenerTileBody"
+                [ngTemplateOutletContext]="{ $implicit: listener }"
+              />
+            </button>
+          } @else {
+            <button
+              type="button"
+              role="listitem"
+              class="listener-tile"
+              [class.is-hand-raised]="hasRaisedHand(listener)"
+              [class.is-invited]="hasPendingInvite(listener)"
+              [class.is-reconnecting]="listener.reconnecting"
+              [attr.data-listener-id]="listener.id"
+              [attr.data-name]="listener.name"
+              [attr.aria-label]="listenerAriaLabel(listener)"
+              (click)="listenerAction.emit({ action: 'profile', listener })"
+            >
+              <ng-container
+                [ngTemplateOutlet]="listenerTileBody"
+                [ngTemplateOutletContext]="{ $implicit: listener }"
+              />
+            </button>
+          }
         }
       </div>
     }

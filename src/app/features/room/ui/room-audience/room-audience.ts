@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatRippleModule } from '@angular/material/core';
@@ -18,7 +19,14 @@ import {
 
 @Component({
   selector: 'app-room-audience',
-  imports: [MatButtonModule, MatIconModule, MatMenuModule, MatRippleModule, MatTooltipModule],
+  imports: [
+    MatButtonModule,
+    MatIconModule,
+    MatMenuModule,
+    MatRippleModule,
+    MatTooltipModule,
+    NgTemplateOutlet,
+  ],
   templateUrl: './room-audience.html',
   styleUrl: './room-audience.scss',
 })
@@ -80,6 +88,19 @@ export class RoomAudience {
       moderatorIds: this.moderatorIds(),
       targetUserId: listener.id,
     });
+  }
+
+  hasListenerMenuActions(listener: RoomListener): boolean {
+    if (this.canModerateTarget(listener)) return true;
+    if (this.isHost() && !this.isHostListener(listener)) return true;
+    if (this.effectiveCanModerate() && !this.isHostListener(listener)) {
+      return (
+        this.hasRaisedHand(listener) ||
+        this.hasPendingInvite(listener) ||
+        listener.stageRequest.kind === 'none'
+      );
+    }
+    return false;
   }
 
   listenerAriaLabel(listener: RoomListener): string {

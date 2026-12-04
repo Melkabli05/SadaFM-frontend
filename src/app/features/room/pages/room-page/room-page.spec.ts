@@ -192,6 +192,7 @@ describe('RoomPage', () => {
 
   it('closes the host room only after confirmation and keeps it open on backend failure', async () => {
     const { fixture, store, http, base, header } = await joinForHeaderAction('HOST');
+    expect(header.querySelector('#editRoomBtn')).not.toBeNull();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const chooseEndRoom = () => {
       header.querySelector<HTMLButtonElement>('#endRoomBtn')!.click();
@@ -220,6 +221,7 @@ describe('RoomPage', () => {
 
   it.each([204, 503])('logs out after the leave endpoint returns %i', async (status) => {
     const { store, http, base, header } = await joinForHeaderAction('LISTENER');
+    expect(header.querySelector('#editRoomBtn')).toBeNull();
     expect(header.querySelector('#endRoomBtn')).toBeNull();
     expect(header.querySelector('[aria-label="Log out"]')).toBeNull();
     const logout = vi
