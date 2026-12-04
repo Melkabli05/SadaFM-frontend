@@ -273,11 +273,6 @@ describe('RoomEngagementPanel', () => {
         authorId: 'host-1',
         startedAt: Date.now(),
         prompt: 'A vehicle that runs on rails.',
-        source: {
-          provider: 'WIKIPEDIA',
-          url: 'https://en.wikipedia.org/wiki/Train',
-          attribution: 'Wikipedia · CC BY-SA 4.0',
-        },
       },
     } satisfies EngagementSnapshot);
     fixture.detectChanges();

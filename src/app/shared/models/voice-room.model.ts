@@ -137,12 +137,6 @@ export interface EngagementContentSourceReference {
   readonly language?: string | null;
 }
 
-export interface EngagementContentAttribution {
-  readonly provider: EngagementContentProvider;
-  readonly url: string;
-  readonly attribution: string;
-}
-
 export interface RoomActivity {
   readonly id: string;
   readonly type: EngagementMode;
@@ -155,7 +149,6 @@ export interface RoomActivity {
   readonly turn?: number | null;
   readonly oddIndex?: number | null;
   readonly counts?: readonly number[] | null;
-  readonly source?: EngagementContentAttribution | null;
   readonly options?: readonly string[] | null;
   readonly answerIndex?: number | null;
   readonly answerText?: string | null;
