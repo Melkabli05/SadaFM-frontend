@@ -925,4 +925,80 @@ describe('RoomEngagementPanel', () => {
 
     TestBed.inject(MatDialog).closeAll();
   });
+
+  it('exposes inline desktop header actions for switching/ending games, canceling chains, and closing polls', () => {
+    const now = Date.now();
+    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    let clearedCount = 0;
+    let canceledChainCount = 0;
+    const closedPolls: string[] = [];
+
+    fixture.componentInstance.clearActivity.subscribe(() => (clearedCount += 1));
+    fixture.componentInstance.endQuizChain.subscribe(() => (canceledChainCount += 1));
+    fixture.componentInstance.closePoll.subscribe((id) => closedPolls.push(id));
+
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('currentUserId', 'host-1');
+    fixture.componentRef.setInput('quizChainProgress', {
+      currentNumber: 1,
+      totalCount: 4,
+      remainingCount: 3,
+      categoryLabel: 'Science & Nature',
+    });
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: now,
+      microMicEnabled: false,
+      activity: {
+        id: 'quiz-inline-1',
+        type: 'QUIZ_ROUND',
+        authorId: 'host-1',
+        startedAt: now,
+        prompt: 'Which gas is lightest?',
+        options: ['Hydrogen', 'Helium', 'Nitrogen', 'Oxygen'],
+        answerIndex: null,
+      },
+      poll: {
+        id: 'poll-inline-1',
+        question: 'Another round?',
+        optionA: 'Yes',
+        optionB: 'Switch game',
+        status: 'OPEN',
+        countA: 2,
+        countB: 1,
+      },
+    });
+    fixture.detectChanges();
+
+    const switchBtn = fixture.nativeElement.querySelector(
+      '#activityInlineSwitchBtn',
+    ) as HTMLButtonElement | null;
+    const endBtn = fixture.nativeElement.querySelector(
+      '#activityInlineEndBtn',
+    ) as HTMLButtonElement | null;
+    const cancelChainBtn = fixture.nativeElement.querySelector(
+      '#activityInlineCancelChainBtn',
+    ) as HTMLButtonElement | null;
+    const closePollBtn = fixture.nativeElement.querySelector(
+      '#pollInlineCloseBtn',
+    ) as HTMLButtonElement | null;
+
+    expect(switchBtn?.textContent).toContain('Switch game');
+    expect(endBtn?.textContent).toContain('End game');
+    expect(endBtn?.getAttribute('aria-label')).toBe('End without revealing');
+    expect(cancelChainBtn?.textContent).toContain('Cancel chain');
+    expect(closePollBtn?.textContent).toContain('Close poll');
+
+    cancelChainBtn?.click();
+    endBtn?.click();
+    closePollBtn?.click();
+    expect(canceledChainCount).toBe(1);
+    expect(clearedCount).toBe(1);
+    expect(closedPolls).toEqual(['poll-inline-1']);
+
+    switchBtn?.click();
+    fixture.detectChanges();
+    expect(document.querySelector('#engagementStudioTitle')).not.toBeNull();
+    TestBed.inject(MatDialog).closeAll();
+  });
 });

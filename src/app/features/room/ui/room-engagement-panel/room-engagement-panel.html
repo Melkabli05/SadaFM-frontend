@@ -266,9 +266,51 @@
                 }
 
                 @if (canModerate()) {
+                  <div class="engage-head-inline-actions" role="group" aria-label="Game actions">
+                    @if (
+                      active.type === 'QUIZ_ROUND' &&
+                      quizChainProgress();
+                      as chain
+                    ) {
+                      @if (chain.remainingCount > 0) {
+                        <button
+                          type="button"
+                          class="engage-head-inline-btn is-danger"
+                          id="activityInlineCancelChainBtn"
+                          aria-label="Cancel remaining chain"
+                          matTooltip="Cancel remaining chain"
+                          (click)="endQuizChain.emit()"
+                        >
+                          <mat-icon aria-hidden="true">playlist_remove</mat-icon>
+                          <span>Cancel chain</span>
+                        </button>
+                      }
+                    }
+                    <button
+                      type="button"
+                      class="engage-head-inline-btn"
+                      id="activityInlineSwitchBtn"
+                      (click)="openStudio('warmup')"
+                    >
+                      <mat-icon aria-hidden="true">swap_horiz</mat-icon>
+                      <span>Switch game</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="engage-head-inline-btn is-danger"
+                      id="activityInlineEndBtn"
+                      [attr.aria-label]="isUnrevealedGuessGame() ? 'End without revealing' : 'End game'"
+                      [matTooltip]="isUnrevealedGuessGame() ? 'End without revealing' : 'End game'"
+                      (click)="clearActivity.emit()"
+                    >
+                      <mat-icon aria-hidden="true">stop_circle</mat-icon>
+                      <span>End game</span>
+                    </button>
+                  </div>
+
                   <button
                     type="button"
-                    class="engage-collapse-btn"
+                    class="engage-collapse-btn engage-head-overflow-btn"
                     id="activityMoreMenuBtn"
                     aria-label="Game options"
                     matTooltip="Game options"
@@ -749,9 +791,21 @@
 
               <div class="engage-card-head-right">
                 @if (canModerate() && activePoll.status === 'OPEN') {
+                  <div class="engage-head-inline-actions" role="group" aria-label="Poll actions">
+                    <button
+                      type="button"
+                      class="engage-head-inline-btn is-danger"
+                      id="pollInlineCloseBtn"
+                      (click)="closePoll.emit(activePoll.id)"
+                    >
+                      <mat-icon aria-hidden="true">stop_circle</mat-icon>
+                      <span>Close poll</span>
+                    </button>
+                  </div>
+
                   <button
                     type="button"
-                    class="engage-collapse-btn"
+                    class="engage-collapse-btn engage-head-overflow-btn"
                     id="pollMoreMenuBtn"
                     aria-label="Poll options"
                     matTooltip="Poll options"

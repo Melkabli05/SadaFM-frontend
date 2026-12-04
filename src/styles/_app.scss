@@ -3665,9 +3665,10 @@ button.room-host-avatar,
 
 .engage-card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px 8px;
   min-width: 0;
 }
 
@@ -3705,9 +3706,67 @@ button.room-host-avatar,
 
 .engage-card-head-right {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.engage-head-inline-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   flex: 0 0 auto;
+}
+
+.engage-head-inline-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--mat-sys-on-surface-variant);
+  font: inherit;
+  font-size: 0.78125rem;
+  font-weight: 540;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition:
+    background-color 0.15s cubic-bezier(0.16, 1, 0.3, 1),
+    color 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.engage-head-inline-btn mat-icon {
+  width: 17px !important;
+  height: 17px !important;
+  font-size: 17px !important;
+  line-height: 17px !important;
+  flex: 0 0 auto;
+}
+
+.engage-head-inline-btn:hover {
+  background: var(--state-hover);
+  color: var(--mat-sys-on-surface);
+}
+
+.engage-head-inline-btn.is-danger:hover {
+  background: color-mix(in srgb, var(--mat-sys-error) 12%, transparent);
+  color: var(--mat-sys-error);
+}
+
+.engage-head-inline-btn:focus-visible,
+.engage-collapse-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .engage-timer {
@@ -7491,12 +7550,17 @@ body:has(.app.room-active) .SadaFM-snackbar {
 
 @media (min-width: 48rem) {
   .engagement-mobile-switcher,
+  .engage-head-overflow-btn,
   app-room-engagement-peek[discussionPeek] {
     display: none;
   }
 }
 
 @media (max-width: 47.99rem) {
+  .engage-head-inline-actions {
+    display: none;
+  }
+
   .engage-card.is-mobile-hidden {
     display: none;
   }
