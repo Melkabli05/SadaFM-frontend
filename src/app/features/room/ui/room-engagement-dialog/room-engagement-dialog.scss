@@ -131,6 +131,15 @@
   text-align: start;
 }
 
+.studio-quiz-options {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
 .studio-content-source {
   display: inline-flex;
   align-items: center;
@@ -188,7 +197,7 @@
   }
 
   .studio-mode-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
   }
 

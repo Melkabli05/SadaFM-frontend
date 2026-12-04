@@ -287,7 +287,7 @@ export class RoomEngagementPanel {
 
   readonly storyEntries = computed(() => extractStoryChainEntries(this.messages()));
 
-  readonly truthsTotalVotes = computed(() => {
+  readonly activityTotalVotes = computed(() => {
     const counts = this.activity()?.counts;
     if (!counts) return 0;
     return counts.reduce((sum, n) => sum + (Number.isFinite(n) ? n : 0), 0);
@@ -296,6 +296,10 @@ export class RoomEngagementPanel {
   readonly isTruthsRevealed = computed(() => {
     const odd = this.activity()?.oddIndex;
     return odd !== null && odd !== undefined;
+  });
+  readonly isQuizRevealed = computed(() => {
+    const answerIndex = this.activity()?.answerIndex;
+    return answerIndex !== null && answerIndex !== undefined;
   });
 
   readonly resolvedTruthExplanation = computed(() => {
@@ -336,7 +340,9 @@ export class RoomEngagementPanel {
           ? 'Hot seat'
           : active.type === 'TWO_TRUTHS'
             ? 'Two truths'
-            : 'Story chain';
+            : active.type === 'QUIZ_ROUND'
+              ? 'Quick quiz'
+              : 'Story chain';
       const secs = this.activitySeconds();
       parts.push(secs !== null ? `${label} · ${this.formatTimer(secs)}` : label);
     }
@@ -429,6 +435,7 @@ export class RoomEngagementPanel {
     let prevActivityKey = '';
     let prevTruthsReady = false;
     let prevTruthsRevealed = false;
+    let prevQuizRevealed = false;
     let prevPollKey = '';
     let prevInviteId = '';
     let prevMicroExpired = false;
@@ -464,6 +471,15 @@ export class RoomEngagementPanel {
         announcements.push(`The lie was statement ${odd}.`);
       }
       prevTruthsRevealed = revealed;
+
+      const quizRevealed = this.isQuizRevealed();
+      if (quizRevealed && !prevQuizRevealed && active?.type === 'QUIZ_ROUND') {
+        const answer = active.options?.[active.answerIndex ?? -1];
+        announcements.push(
+          answer ? `The correct answer is ${answer}.` : 'The quiz answer is revealed.',
+        );
+      }
+      prevQuizRevealed = quizRevealed;
 
       const secs = this.activitySeconds();
       if (active && secs !== null) {
@@ -671,8 +687,8 @@ export class RoomEngagementPanel {
     if (invite) this.respondToMicInvite.emit({ inviteId: invite.id, accept });
   }
 
-  truthOptionPercent(index: number): number {
-    const total = this.truthsTotalVotes();
+  optionVotePercent(index: number): number {
+    const total = this.activityTotalVotes();
     if (total === 0) return 0;
     const count = this.activity()?.counts?.[index] ?? 0;
     return Math.round((count / total) * 100);
@@ -695,6 +711,8 @@ export class RoomEngagementPanel {
         return 'Two truths';
       case 'FINISH_SENTENCE':
         return 'Story chain';
+      case 'QUIZ_ROUND':
+        return 'Quick quiz';
     }
   }
 

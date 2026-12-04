@@ -204,7 +204,9 @@
                       ? 'local_fire_department'
                       : active.type === 'TWO_TRUTHS'
                         ? 'psychology'
-                        : 'edit_note'
+                        : active.type === 'QUIZ_ROUND'
+                          ? 'quiz'
+                          : 'edit_note'
                   }}
                 </mat-icon>
                 <span class="engage-card-title">{{ activityLabel(active.type) }}</span>
@@ -354,6 +356,88 @@
               }
             }
 
+            @if (active.type === 'QUIZ_ROUND' && active.prompt) {
+              <h2 class="engage-prompt" dir="auto">{{ active.prompt }}</h2>
+              @if (active.source; as source) {
+                <a
+                  class="engage-content-source"
+                  [href]="source.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {{ source.attribution }}
+                  <span class="sr-only">(opens in a new tab)</span>
+                </a>
+              }
+              @if (active.options; as options) {
+                <div
+                  class="truth-options"
+                  [attr.role]="isQuizRevealed() ? 'list' : 'group'"
+                  [attr.aria-label]="isQuizRevealed() ? 'Answers and results' : 'Choose an answer'"
+                >
+                  @for (option of options; track $index) {
+                    @let isPicked = snapshot()?.myGuess === $index;
+                    @let isAnswer = isQuizRevealed() && active.answerIndex === $index;
+                    @let pct = optionVotePercent($index);
+                    @let count = active.counts?.[$index] ?? 0;
+                    @if (!isQuizRevealed()) {
+                      <button
+                        type="button"
+                        class="truth-option is-interactive"
+                        [class.is-selected]="isPicked"
+                        [attr.aria-pressed]="isPicked"
+                        [attr.aria-label]="'Answer ' + ($index + 1) + ': ' + option"
+                        (click)="guess.emit({ activityId: active.id, choice: $index })"
+                      >
+                        <span class="truth-index">{{ $index + 1 }}</span>
+                        <span class="truth-text" dir="auto">{{ option }}</span>
+                        @if (isPicked) {
+                          <span class="truth-picked-tag">
+                            <mat-icon aria-hidden="true">check_circle</mat-icon>
+                            <span>Your answer</span>
+                          </span>
+                        }
+                      </button>
+                    } @else {
+                      <div
+                        role="listitem"
+                        class="truth-option is-revealed"
+                        [class.is-odd]="isAnswer"
+                        [class.is-selected]="isPicked"
+                      >
+                        <span
+                          class="truth-fill-bar"
+                          [style.width.%]="pct"
+                          aria-hidden="true"
+                        ></span>
+                        <span class="truth-index">{{ $index + 1 }}</span>
+                        <span class="truth-text" dir="auto">{{ option }}</span>
+                        <span class="truth-outcome">
+                          <mat-icon aria-hidden="true">{{
+                            isAnswer ? 'check_circle' : 'bar_chart'
+                          }}</mat-icon>
+                          <span>{{ isAnswer ? 'Answer' : 'Vote' }} · {{ pct }}% · {{ count }}</span>
+                        </span>
+                      </div>
+                    }
+                  }
+                </div>
+                @if (
+                  isQuizRevealed() &&
+                  snapshot()?.myGuess !== null &&
+                  snapshot()?.myGuess !== undefined
+                ) {
+                  <p class="truth-feedback">
+                    {{
+                      snapshot()?.myGuess === active.answerIndex
+                        ? 'Correct!'
+                        : 'Answer: ' + options[active.answerIndex ?? -1]
+                    }}
+                  </p>
+                }
+              }
+            }
+
             @if (active.type === 'TWO_TRUTHS') {
               @if (active.statements; as statements) {
                 <div
@@ -366,7 +450,7 @@
                   @for (statement of statements; track $index) {
                     @let isPicked = snapshot()?.myGuess === $index;
                     @let isOdd = isTruthsRevealed() && active.oddIndex === $index;
-                    @let pct = truthOptionPercent($index);
+                    @let pct = optionVotePercent($index);
                     @let count = active.counts?.[$index] ?? 0;
 
                     @if (!isTruthsRevealed()) {
@@ -467,9 +551,8 @@
               <footer class="engage-card-actions">
                 @if (
                   canModerate() &&
-                  active.type === 'TWO_TRUTHS' &&
-                  active.statements &&
-                  !isTruthsRevealed()
+                  ((active.type === 'TWO_TRUTHS' && active.statements && !isTruthsRevealed()) ||
+                    (active.type === 'QUIZ_ROUND' && active.options && !isQuizRevealed()))
                 ) {
                   <button
                     matButton="tonal"

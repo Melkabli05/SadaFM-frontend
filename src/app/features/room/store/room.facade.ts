@@ -688,6 +688,8 @@ export class RoomFacade {
     readonly speakerUserId?: string;
     readonly statements?: readonly string[];
     readonly oddIndex?: number;
+    readonly options?: readonly string[];
+    readonly answerIndex?: number;
     readonly source?: EngagementContentSourceReference;
   }): void {
     this.runEngagement(this.voiceRoomApi.startActivity(roomId, payload));
@@ -705,7 +707,7 @@ export class RoomFacade {
     this.engagementSuggestionsState.set([]);
     this.engagementSuggestionsLoadingState.set(true);
     this.engagementSuggestionsApi
-      .get(roomId, language)
+      .get(language)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.engagementSuggestionsLoadingState.set(false)),

@@ -158,6 +158,58 @@ describe('RoomEngagementPanel', () => {
     TestBed.inject(MatDialog).closeAll();
   });
 
+  it('lets a host preview and launch an external quiz round', () => {
+    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const started: unknown[] = [];
+    fixture.componentInstance.startActivity.subscribe((payload) => started.push(payload));
+
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('currentUserId', 'host-1');
+    fixture.componentRef.setInput('remoteSuggestions', [
+      {
+        id: 'quiz-suggestion-1',
+        mode: 'QUIZ_ROUND',
+        text: 'Which answer is right?',
+        options: ['A', 'B', 'C', 'D'],
+        answerIndex: 2,
+        provider: 'OPEN_TRIVIA_DB',
+        sourceUrl: 'https://opentdb.com/api_config.php',
+        attribution: 'Open Trivia DB · CC BY-SA 4.0',
+      },
+    ]);
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: Date.now(),
+      microMicEnabled: false,
+    });
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const quizMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
+      button.textContent?.includes('Quick quiz'),
+    ) as HTMLButtonElement | undefined;
+    quizMode?.click();
+    fixture.detectChanges();
+
+    const suggestion = document.querySelector(
+      '.studio-remote-suggestion .studio-preset-chip',
+    ) as HTMLButtonElement | null;
+    suggestion?.click();
+    fixture.detectChanges();
+    (document.querySelector('#launchEngagementBtn') as HTMLButtonElement).click();
+
+    expect(started[0]).toMatchObject({
+      type: 'QUIZ_ROUND',
+      prompt: 'Which answer is right?',
+      options: ['A', 'B', 'C', 'D'],
+      answerIndex: 2,
+      source: { provider: 'OPEN_TRIVIA_DB' },
+    });
+    TestBed.inject(MatDialog).closeAll();
+  });
+
   it('uses a non-spamming screen-reader live region, auto-collapses on mobile keyboardOpen, and previews next chain speaker', () => {
     const now = Date.now();
     const baseSnapshot: EngagementSnapshot = {
@@ -246,6 +298,59 @@ describe('RoomEngagementPanel', () => {
     });
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Pass to Tariq');
+  });
+
+  it('keeps the quiz answer hidden until reveal and shows the vote breakdown afterward', () => {
+    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('currentUserId', 'host-1');
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: Date.now(),
+      microMicEnabled: false,
+      myGuess: 2,
+      activity: {
+        id: 'quiz-1',
+        type: 'QUIZ_ROUND',
+        authorId: 'host-1',
+        startedAt: Date.now(),
+        prompt: 'Which answer is right?',
+        options: ['A', 'B', 'C', 'D'],
+        answerIndex: null,
+      },
+    } satisfies EngagementSnapshot);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('.truth-option.is-interactive')).toHaveLength(4);
+    expect(fixture.nativeElement.textContent).not.toContain('Correct answer');
+    expect(fixture.nativeElement.textContent).not.toContain('Answer ·');
+
+    fixture.componentRef.setInput('snapshot', {
+      revision: 2,
+      serverNow: Date.now(),
+      microMicEnabled: false,
+      myGuess: 2,
+      activity: {
+        id: 'quiz-1',
+        type: 'QUIZ_ROUND',
+        authorId: 'host-1',
+        startedAt: Date.now(),
+        prompt: 'Which answer is right?',
+        options: ['A', 'B', 'C', 'D'],
+        answerIndex: 2,
+        counts: [0, 1, 2, 0],
+      },
+    } satisfies EngagementSnapshot);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('.truth-option.is-interactive')).toHaveLength(0);
+    expect(fixture.nativeElement.querySelectorAll('.truth-option.is-revealed')).toHaveLength(4);
+    expect(fixture.nativeElement.querySelector('.truth-feedback')?.textContent).toContain(
+      'Correct!',
+    );
+    expect(
+      fixture.nativeElement.querySelector('.sr-only[aria-live="polite"]')?.textContent,
+    ).toContain('correct answer is C');
   });
 
   it('shows a dismissible 1-tap Smart Spark when the stage is quiet and launches immediately', () => {

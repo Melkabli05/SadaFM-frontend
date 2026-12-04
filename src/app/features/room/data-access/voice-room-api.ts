@@ -122,13 +122,15 @@ export class VoiceRoomApi {
   }
 
   startActivity(roomId: string, payload: {
-    readonly type: 'HOT_SEAT' | 'TWO_TRUTHS' | 'FINISH_SENTENCE';
+    readonly type: 'HOT_SEAT' | 'TWO_TRUTHS' | 'FINISH_SENTENCE' | 'QUIZ_ROUND';
     readonly prompt?: string;
     readonly stem?: string;
     readonly speakerUserId?: string;
     readonly durationSeconds?: number;
     readonly statements?: readonly string[];
     readonly oddIndex?: number;
+    readonly options?: readonly string[];
+    readonly answerIndex?: number;
     readonly source?: EngagementContentSourceReference;
   }): Observable<EngagementUpdate> {
     return this.mutate('POST', roomId, 'activity', payload);

@@ -40,6 +40,8 @@ export interface StartActivityRequest {
   readonly speakerUserId?: string;
   readonly statements?: readonly string[];
   readonly oddIndex?: number;
+  readonly options?: readonly string[];
+  readonly answerIndex?: number;
   readonly oddExplanation?: string;
   readonly source?: EngagementContentSourceReference;
 }
@@ -132,6 +134,7 @@ export class RoomEngagementDialog implements OnInit {
   readonly mode = signal<EngagementMode>(this.data.canModerate ? 'HOT_SEAT' : 'TWO_TRUTHS');
   readonly prompt = signal(this.smart.hotSeatPrompts[0] ?? '');
   readonly stem = signal(this.smart.finishSentenceStems[0] ?? '');
+  readonly selectedQuizSuggestion = signal<EngagementSuggestion | null>(null);
   readonly durationMinutes = signal<number>(this.smart.recommendedDurationMinutes);
   readonly truthsCategory = signal<'all' | 'language' | 'facts'>('all');
   readonly statementOne = signal('');
@@ -157,6 +160,9 @@ export class RoomEngagementDialog implements OnInit {
   );
   readonly storySuggestions = computed(() =>
     this.remoteSuggestions().filter((suggestion) => suggestion.mode === 'FINISH_SENTENCE'),
+  );
+  readonly quizSuggestions = computed(() =>
+    this.remoteSuggestions().filter((suggestion) => suggestion.mode === 'QUIZ_ROUND'),
   );
 
   readonly filteredTruthsTemplates = computed(() => {
@@ -209,6 +215,9 @@ export class RoomEngagementDialog implements OnInit {
     }
     if (this.mode() === 'HOT_SEAT') {
       return this.prompt().trim().length > 0;
+    }
+    if (this.mode() === 'QUIZ_ROUND') {
+      return this.selectedQuizSuggestion() !== null;
     }
     return this.stem().trim().length > 0;
   });
@@ -289,6 +298,10 @@ export class RoomEngagementDialog implements OnInit {
   applyStorySuggestion(suggestion: EngagementSuggestion): void {
     this.stem.set(suggestion.text);
     this.selectedStorySuggestion.set(suggestion);
+  }
+
+  applyQuizSuggestion(suggestion: EngagementSuggestion): void {
+    this.selectedQuizSuggestion.set(suggestion);
   }
 
   clearStoryStem(): void {
@@ -405,6 +418,21 @@ export class RoomEngagementDialog implements OnInit {
         prompt: this.prompt().trim(),
         ...(this.data.isHost ? { durationSeconds: this.durationMinutes() * 60 } : {}),
         ...(selectedSuggestion ? { source: sourceReferenceForSuggestion(selectedSuggestion) } : {}),
+      });
+      this.dialogRef.close();
+      return;
+    }
+
+    if (this.mode() === 'QUIZ_ROUND') {
+      const selectedSuggestion = this.selectedQuizSuggestion();
+      if (!selectedSuggestion?.options || selectedSuggestion.answerIndex === undefined) return;
+      this.data.onStartActivity({
+        type: 'QUIZ_ROUND',
+        prompt: selectedSuggestion.text,
+        options: selectedSuggestion.options,
+        answerIndex: selectedSuggestion.answerIndex,
+        ...(this.data.isHost ? { durationSeconds: this.durationMinutes() * 60 } : {}),
+        source: sourceReferenceForSuggestion(selectedSuggestion),
       });
       this.dialogRef.close();
       return;

@@ -3,7 +3,7 @@ import type {
   EngagementContentSourceReference,
 } from '../../../shared/models/voice-room.model';
 
-export type EngagementSuggestionMode = 'HOT_SEAT' | 'FINISH_SENTENCE';
+export type EngagementSuggestionMode = 'HOT_SEAT' | 'FINISH_SENTENCE' | 'QUIZ_ROUND';
 
 export interface EngagementSuggestion {
   readonly id: string;
@@ -14,6 +14,10 @@ export interface EngagementSuggestion {
   readonly attribution: string;
   readonly reference?: string | null;
   readonly contributor?: string | null;
+  readonly license?: string | null;
+  readonly language?: string | null;
+  readonly options?: readonly string[];
+  readonly answerIndex?: number;
 }
 
 export interface EngagementSuggestionsResponse {
@@ -26,5 +30,8 @@ export function sourceReferenceForSuggestion(
   return {
     provider: suggestion.provider,
     ...(suggestion.reference ? { reference: suggestion.reference } : {}),
+    ...(suggestion.contributor ? { contributor: suggestion.contributor } : {}),
+    ...(suggestion.license ? { license: suggestion.license } : {}),
+    ...(suggestion.language ? { language: suggestion.language } : {}),
   };
 }
