@@ -3,7 +3,21 @@ import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import type { EngagementSnapshot } from '../../../../shared/models/voice-room.model';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
+import { ENGAGEMENT_CATEGORY_DEFINITIONS } from '../../utils/engagement-content-packs/category-definitions';
+import { buildGameCategoryPack } from '../../utils/engagement-content-packs/build-game-category-pack';
 import { RoomEngagementPanel } from './room-engagement-panel';
+
+const TEST_ENGAGEMENT_CONTENT = ENGAGEMENT_CATEGORY_DEFINITIONS.flatMap((category) =>
+  (['HOT_SEAT', 'TWO_TRUTHS', 'QUIZ_ROUND', 'WORD_CHALLENGE', 'FINISH_SENTENCE'] as const).flatMap(
+    (mode) => buildGameCategoryPack(category.id, mode).suggestionsFor('en'),
+  ),
+);
+
+function createPanelFixture() {
+  const fixture = TestBed.createComponent(RoomEngagementPanel);
+  fixture.componentRef.setInput('contentSuggestions', TEST_ENGAGEMENT_CONTENT);
+  return fixture;
+}
 
 describe('RoomEngagementPanel', () => {
   const speakers: readonly RoomSpeaker[] = [
@@ -46,7 +60,7 @@ describe('RoomEngagementPanel', () => {
   });
 
   it('renders nothing intrusive for passive listeners when no activities, polls, or bridges are active', () => {
-    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const fixture = createPanelFixture();
     fixture.componentRef.setInput('canModerate', false);
     fixture.componentRef.setInput('currentUserId', 'l-1');
     fixture.componentRef.setInput('speakers', speakers);
@@ -64,7 +78,7 @@ describe('RoomEngagementPanel', () => {
   });
 
   it('lets participants dismiss a closed poll locally and shows the next poll', () => {
-    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const fixture = createPanelFixture();
     const closedPoll = {
       id: 'poll-ended',
       question: 'Tea or coffee?',
@@ -110,7 +124,7 @@ describe('RoomEngagementPanel', () => {
   });
 
   it('lets only the current Hot Seat speaker end their turn early', () => {
-    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const fixture = createPanelFixture();
     const nextTurns: { activityId: string; speakerUserId?: string }[] = [];
     const stageSpeakers = speakers.map((speaker) => ({
       ...speaker,
@@ -149,7 +163,7 @@ describe('RoomEngagementPanel', () => {
   });
 
   it('opens the Engagement Studio modal pre-filled with room-tailored ideas and emits startActivity in 1 tap', () => {
-    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const fixture = createPanelFixture();
     const started: unknown[] = [];
     fixture.componentInstance.startActivity.subscribe((payload) => started.push(payload));
 
@@ -197,24 +211,23 @@ describe('RoomEngagementPanel', () => {
     TestBed.inject(MatDialog).closeAll();
   });
 
-  it('lets a host preview and launch an external quiz round', () => {
-    const fixture = TestBed.createComponent(RoomEngagementPanel);
+  it('lets a host preview and launch a static quiz round', () => {
+    const fixture = createPanelFixture();
     const started: unknown[] = [];
     fixture.componentInstance.startActivity.subscribe((payload) => started.push(payload));
 
     fixture.componentRef.setInput('canModerate', true);
     fixture.componentRef.setInput('isHost', true);
     fixture.componentRef.setInput('currentUserId', 'host-1');
-    fixture.componentRef.setInput('remoteSuggestions', [
+    fixture.componentRef.setInput('contentSuggestions', [
       {
         id: 'quiz-suggestion-1',
         mode: 'QUIZ_ROUND',
         text: 'Which answer is right?',
         options: ['A', 'B', 'C', 'D'],
         answerIndex: 2,
-        provider: 'OPEN_TRIVIA_DB',
-        sourceUrl: 'https://opentdb.com/api_config.php',
-        attribution: 'Open Trivia DB · CC BY-SA 4.0',
+        categoryId: 'science',
+        categoryLabel: 'Science & Nature',
       },
     ]);
     fixture.componentRef.setInput('snapshot', {
@@ -233,7 +246,7 @@ describe('RoomEngagementPanel', () => {
     fixture.detectChanges();
 
     const suggestion = document.querySelector(
-      '.studio-remote-suggestion .studio-preset-chip',
+      '.studio-suggestion-item .studio-preset-chip',
     ) as HTMLButtonElement | null;
     suggestion?.click();
     fixture.detectChanges();
@@ -244,31 +257,27 @@ describe('RoomEngagementPanel', () => {
       prompt: 'Which answer is right?',
       options: ['A', 'B', 'C', 'D'],
       answerIndex: 2,
-      source: { provider: 'OPEN_TRIVIA_DB' },
     });
-    expect(document.querySelector('.studio-remote-suggestion a')).toBeNull();
-    expect(document.body.textContent).not.toContain('Open Trivia DB');
+    expect(document.querySelector('.studio-suggestion-item a')).toBeNull();
     TestBed.inject(MatDialog).closeAll();
   });
 
   it('lets a host launch a localized word clue and keeps its answer hidden until reveal', () => {
-    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const fixture = createPanelFixture();
     const started: unknown[] = [];
     fixture.componentInstance.startActivity.subscribe((payload) => started.push(payload));
 
     fixture.componentRef.setInput('canModerate', true);
     fixture.componentRef.setInput('isHost', true);
     fixture.componentRef.setInput('currentUserId', 'host-1');
-    fixture.componentRef.setInput('remoteSuggestions', [
+    fixture.componentRef.setInput('contentSuggestions', [
       {
         id: 'word-suggestion-1',
         mode: 'WORD_CHALLENGE',
         text: 'A vehicle that runs on rails.',
         answerText: 'train',
-        provider: 'WIKIPEDIA',
-        sourceUrl: 'https://en.wikipedia.org/wiki/Train',
-        attribution: 'Wikipedia · CC BY-SA 4.0',
-        language: 'en',
+        categoryId: 'geography',
+        categoryLabel: 'Geography & Travel',
       },
     ]);
     fixture.componentRef.setInput('snapshot', {
@@ -287,7 +296,7 @@ describe('RoomEngagementPanel', () => {
     fixture.detectChanges();
 
     const suggestion = document.querySelector(
-      '.studio-remote-suggestion .studio-preset-chip',
+      '.studio-suggestion-item .studio-preset-chip',
     ) as HTMLButtonElement | null;
     suggestion?.click();
     fixture.detectChanges();
@@ -297,10 +306,8 @@ describe('RoomEngagementPanel', () => {
       type: 'WORD_CHALLENGE',
       prompt: 'A vehicle that runs on rails.',
       answerText: 'train',
-      source: { provider: 'WIKIPEDIA' },
     });
-    expect(document.querySelector('.studio-remote-suggestion a')).toBeNull();
-    expect(document.body.textContent).not.toContain('Wikipedia');
+    expect(document.querySelector('.studio-suggestion-item a')).toBeNull();
 
     fixture.componentRef.setInput('snapshot', {
       revision: 2,
@@ -365,7 +372,7 @@ describe('RoomEngagementPanel', () => {
       },
     };
 
-    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const fixture = createPanelFixture();
     const guesses: { activityId: string; choice: number }[] = [];
     fixture.componentInstance.guess.subscribe((g) => guesses.push(g));
 
@@ -464,7 +471,7 @@ describe('RoomEngagementPanel', () => {
   });
 
   it('keeps the quiz answer hidden until reveal and shows the vote breakdown afterward', () => {
-    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const fixture = createPanelFixture();
     fixture.componentRef.setInput('canModerate', true);
     fixture.componentRef.setInput('currentUserId', 'host-1');
     fixture.componentRef.setInput('snapshot', {
@@ -488,7 +495,6 @@ describe('RoomEngagementPanel', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Correct answer');
     expect(fixture.nativeElement.textContent).not.toContain('Answer ·');
     expect(fixture.nativeElement.querySelector('.engage-content-source')).toBeNull();
-    expect(fixture.nativeElement.textContent).not.toContain('Open Trivia DB');
 
     fixture.componentRef.setInput('snapshot', {
       revision: 2,
@@ -519,7 +525,7 @@ describe('RoomEngagementPanel', () => {
   });
 
   it('shows a dismissible 1-tap Smart Spark when the stage is quiet and launches immediately', () => {
-    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const fixture = createPanelFixture();
     const started: unknown[] = [];
     fixture.componentInstance.startActivity.subscribe((payload) => started.push(payload));
 
@@ -551,7 +557,7 @@ describe('RoomEngagementPanel', () => {
 
   it('shows non-blocking floating banners for Mic Invite and expired 30s Micro-Mic turns', () => {
     const now = Date.now();
-    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const fixture = createPanelFixture();
     const responses: { inviteId: string; accept: boolean }[] = [];
     const extensions: string[] = [];
     fixture.componentInstance.respondToMicInvite.subscribe((r) => responses.push(r));
@@ -601,7 +607,7 @@ describe('RoomEngagementPanel', () => {
 
   it('supports Smart Spark reroll, mobile card switcher, story strip submission, and Micro-Mic intents', () => {
     const now = Date.now();
-    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const fixture = createPanelFixture();
     const storyLines: string[] = [];
     const intents: (string | null)[] = [];
     fixture.componentInstance.appendStoryLine.subscribe((line) => storyLines.push(line));
@@ -714,9 +720,9 @@ describe('RoomEngagementPanel', () => {
     expect(intents).toEqual(['question']);
   });
 
-  it('launches built-in Quick quiz and Word clue packs without remote data and shows countdown progressbar', () => {
+  it('launches built-in Quick quiz and Word clue packs without external data and shows countdown progressbar', () => {
     const now = Date.now();
-    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const fixture = createPanelFixture();
     const started: unknown[] = [];
     fixture.componentInstance.startActivity.subscribe((payload) => started.push(payload));
 
@@ -753,7 +759,11 @@ describe('RoomEngagementPanel', () => {
     quizMode.click();
     fixture.detectChanges();
 
-    expect(document.querySelectorAll('.studio-choice-card').length).toBeGreaterThanOrEqual(3);
+    expect(document.querySelectorAll('.studio-suggestion-item').length).toBeGreaterThan(0);
+    (
+      document.querySelector('.studio-suggestion-item .studio-preset-chip') as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
     (document.querySelector('#launchEngagementBtn') as HTMLButtonElement).click();
 
     expect(started[0]).toMatchObject({
@@ -770,14 +780,17 @@ describe('RoomEngagementPanel', () => {
     wordMode.click();
     fixture.detectChanges();
 
-    const wordChoice = document.querySelector('.studio-choice-card') as HTMLButtonElement;
-    expect(wordChoice.textContent).toContain('_ _ _ _ _ _ _');
-    const instantPlayWord = document.querySelector('.studio-pack-play-btn') as HTMLButtonElement;
-    instantPlayWord.click();
+    const wordChoice = document.querySelector(
+      '.studio-suggestion-item .studio-preset-chip',
+    ) as HTMLButtonElement;
+    expect(wordChoice).not.toBeNull();
+    wordChoice.click();
+    fixture.detectChanges();
+    (document.querySelector('#launchEngagementBtn') as HTMLButtonElement).click();
 
     expect(started[1]).toMatchObject({
       type: 'WORD_CHALLENGE',
-      answerText: 'layover',
+      answerText: expect.any(String),
     });
 
     TestBed.inject(MatDialog).closeAll();
@@ -785,13 +798,13 @@ describe('RoomEngagementPanel', () => {
 
   it('filters trivia & word clues by category and topic search, and launches multi-quiz chains via select', () => {
     const now = Date.now();
-    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const fixture = createPanelFixture();
     const suggestionRequests: unknown[] = [];
     const launchedChains: unknown[] = [];
     const advanced: boolean[] = [];
     const endedChains: boolean[] = [];
 
-    fixture.componentInstance.requestSuggestions.subscribe((opts) => suggestionRequests.push(opts));
+    fixture.componentInstance.requestContent.subscribe((opts) => suggestionRequests.push(opts));
     fixture.componentInstance.startQuizChain.subscribe((chain) => launchedChains.push(chain));
     fixture.componentInstance.advanceQuizChain.subscribe(() => advanced.push(true));
     fixture.componentInstance.endQuizChain.subscribe(() => endedChains.push(true));
@@ -801,7 +814,7 @@ describe('RoomEngagementPanel', () => {
     fixture.componentRef.setInput('currentUserId', 'host-1');
     fixture.componentRef.setInput('speakers', speakers);
     fixture.componentRef.setInput('listeners', listeners);
-    fixture.componentRef.setInput('remoteSuggestions', [
+    fixture.componentRef.setInput('contentSuggestions', [
       {
         id: 'sci-q1',
         mode: 'QUIZ_ROUND',
@@ -810,9 +823,6 @@ describe('RoomEngagementPanel', () => {
         answerIndex: 0,
         categoryId: 'science',
         categoryLabel: 'Science & Nature',
-        provider: 'OPEN_TRIVIA_DB',
-        sourceUrl: 'https://opentdb.com/api_config.php',
-        attribution: 'Open Trivia DB · CC BY-SA 4.0',
       },
       {
         id: 'geo-q1',
@@ -822,10 +832,10 @@ describe('RoomEngagementPanel', () => {
         answerIndex: 0,
         categoryId: 'geography',
         categoryLabel: 'Geography & Travel',
-        provider: 'OPEN_TRIVIA_DB',
-        sourceUrl: 'https://opentdb.com/api_config.php',
-        attribution: 'Open Trivia DB · CC BY-SA 4.0',
       },
+      ...TEST_ENGAGEMENT_CONTENT.filter(
+        (suggestion) => suggestion.mode === 'QUIZ_ROUND' && suggestion.categoryId === 'science',
+      ),
     ]);
     fixture.componentRef.setInput('snapshot', {
       revision: 1,
@@ -859,8 +869,8 @@ describe('RoomEngagementPanel', () => {
     expect(suggestionRequests).toContainEqual(
       expect.objectContaining({ categoryId: 'science', refresh: false }),
     );
-    expect(document.querySelectorAll('.studio-remote-suggestion').length).toBe(1);
-    expect(document.querySelector('.studio-remote-suggestion')?.textContent).toContain('Neutron');
+    expect(document.querySelectorAll('.studio-suggestion-item').length).toBeGreaterThan(0);
+    expect(document.querySelector('.studio-suggestion-item')?.textContent).toContain('Neutron');
 
     // Submit topic search query
     const searchInput = document.querySelector('#studioTopicSearchInput') as HTMLInputElement;
@@ -957,7 +967,7 @@ describe('RoomEngagementPanel', () => {
 
   it('exposes inline desktop header actions for switching/ending games, canceling chains, and closing polls', () => {
     const now = Date.now();
-    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const fixture = createPanelFixture();
     let clearedCount = 0;
     let canceledChainCount = 0;
     const closedPolls: string[] = [];
@@ -1033,7 +1043,7 @@ describe('RoomEngagementPanel', () => {
 
   it('renders user avatars and updates 30s mic studio dialog in realtime when room signals change', () => {
     const now = Date.now();
-    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const fixture = createPanelFixture();
     const invited: { readonly userId: string; readonly note: string }[] = [];
     const promoted: string[] = [];
     fixture.componentInstance.inviteToMic.subscribe((p) => invited.push(p));
@@ -1178,7 +1188,7 @@ describe('RoomEngagementPanel', () => {
   });
 
   it('launches 1-tap smart Auto-pick right from the bar while keeping Studio secondary under Customize', () => {
-    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const fixture = createPanelFixture();
     const quizChains: unknown[] = [];
     const micToggles: boolean[] = [];
     fixture.componentInstance.startQuizChain.subscribe((payload) => quizChains.push(payload));
@@ -1247,7 +1257,7 @@ describe('RoomEngagementPanel', () => {
 
   it('pre-fills Two Truths ready to launch without typing and offers 1-tap complete story lines', () => {
     const now = Date.now();
-    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const fixture = createPanelFixture();
     const submittedTruths: unknown[] = [];
     const storyLines: string[] = [];
     fixture.componentInstance.submitStatements.subscribe((payload) =>
@@ -1309,7 +1319,7 @@ describe('RoomEngagementPanel', () => {
     vi.useFakeTimers();
     try {
       vi.setSystemTime(new Date('2026-12-04T12:00:00Z'));
-      const fixture = TestBed.createComponent(RoomEngagementPanel);
+      const fixture = createPanelFixture();
       fixture.componentRef.setInput('canModerate', true);
       fixture.componentRef.setInput('isHost', true);
       fixture.componentRef.setInput('currentUserId', 'host-1');
@@ -1351,7 +1361,7 @@ describe('RoomEngagementPanel', () => {
     vi.useFakeTimers();
     try {
       const startMs = Date.now();
-      const fixture = TestBed.createComponent(RoomEngagementPanel);
+      const fixture = createPanelFixture();
       const nextTurns: { activityId: string; speakerUserId?: string }[] = [];
       const revealed: string[] = [];
       const advanced: boolean[] = [];
@@ -1584,7 +1594,7 @@ describe('RoomEngagementPanel', () => {
 
   it('gamifies Word Clue with letter hints, close-guess feedback, speed podium, leaderboard streaks, chains, and Practice Aloud', () => {
     const now = Date.now();
-    const hostFixture = TestBed.createComponent(RoomEngagementPanel);
+    const hostFixture = createPanelFixture();
     const sharedHints: { readonly pattern: string; readonly letterCount: number }[] = [];
     const announcedSolves: {
       readonly authorName: string;
@@ -1611,7 +1621,9 @@ describe('RoomEngagementPanel', () => {
 
     // 1. Studio launches a 3-word chain
     hostFixture.detectChanges();
-    (hostFixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
+    (
+      hostFixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement
+    ).click();
     hostFixture.detectChanges();
     const wordMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
       button.textContent?.includes('Word clue'),
@@ -1686,9 +1698,9 @@ describe('RoomEngagementPanel', () => {
     hostFixture.detectChanges();
     expect(sharedHints.length).toBe(1);
     expect(sharedHints[0]!.pattern).toContain(round1Answer[0]!);
-    expect(
-      hostFixture.nativeElement.querySelectorAll('.engage-word-tile.is-revealed').length,
-    ).toBe(1);
+    expect(hostFixture.nativeElement.querySelectorAll('.engage-word-tile.is-revealed').length).toBe(
+      1,
+    );
 
     // 4. Close guess + exact guess in room chat triggers pulse, host announcement, podium & standings
     const nearAnswer = `${round1Answer.slice(0, -1)}`;
@@ -1797,7 +1809,7 @@ describe('RoomEngagementPanel', () => {
     expect(advancedWordChains).toEqual([true]);
 
     // 6. Listener perspective: submits guess inside card input, renders chat hint tiles without answer, and emits solve badge event
-    const listenerFixture = TestBed.createComponent(RoomEngagementPanel);
+    const listenerFixture = createPanelFixture();
     const submittedGuesses: string[] = [];
     const currentUserSolves: { readonly activityId: string; readonly rank: number }[] = [];
     listenerFixture.componentInstance.submitWordGuess.subscribe((g) => submittedGuesses.push(g));

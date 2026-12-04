@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import type { EngagementSuggestion } from '../models/engagement-suggestion.model';
 import {
   buildQuizChainQueue,
-  buildWikipediaSearchQuery,
   classifyCategoryFromLabel,
   createQuizChainState,
   filterSuggestionsByCategoryAndQuery,
@@ -12,7 +11,7 @@ import {
 } from './engagement-categories';
 import type { SmartQuizPreset } from './room-engagement-suggestions';
 
-test('classifyCategoryFromLabel maps OpenTDB and local category labels cleanly', () => {
+test('classifyCategoryFromLabel maps category labels consistently', () => {
   assert.equal(classifyCategoryFromLabel('Science & Nature'), 'science');
   assert.equal(classifyCategoryFromLabel('Science: Computers'), 'tech');
   assert.equal(classifyCategoryFromLabel('Entertainment: Film'), 'film_tv');
@@ -23,26 +22,19 @@ test('classifyCategoryFromLabel maps OpenTDB and local category labels cleanly',
   assert.equal(classifyCategoryFromLabel('Unknown bucket', 'animals'), 'animals');
 });
 
-test('buildWikipediaSearchQuery supports search keyword override, localized categories, and random mode', () => {
-  assert.equal(buildWikipediaSearchQuery('all', '', 'en'), null);
-  assert.equal(buildWikipediaSearchQuery('science', '', 'en'), 'science physics biology astronomy');
-  assert.equal(buildWikipediaSearchQuery('geography', '', 'es'), 'geografía país capital turismo');
-  assert.equal(buildWikipediaSearchQuery('science', '  black hole  ', 'en'), 'black hole');
-});
-
-test('suggestionCacheKey distinguishes language, category, search query, and quiz count', () => {
-  const base = suggestionCacheKey('en', { categoryId: 'all', query: '', quizCount: 8 });
-  const sci = suggestionCacheKey('en', { categoryId: 'science', query: '', quizCount: 8 });
+test('suggestionCacheKey distinguishes language, category, and search query', () => {
+  const base = suggestionCacheKey('en', { categoryId: 'all', query: '' });
+  const sci = suggestionCacheKey('en', { categoryId: 'science', query: '' });
   const searched = suggestionCacheKey('en', {
     categoryId: 'science',
     query: 'Quantum',
-    quizCount: 5,
   });
   assert.notEqual(base, sci);
   assert.notEqual(sci, searched);
+  assert.notEqual(suggestionCacheKey('en'), suggestionCacheKey('fr'));
 });
 
-test('filterSuggestionsByCategoryAndQuery filters multi-provider topics cleanly', () => {
+test('filterSuggestionsByCategoryAndQuery filters static content by category and query', () => {
   const sample: readonly EngagementSuggestion[] = [
     {
       id: 'w1',
@@ -51,9 +43,6 @@ test('filterSuggestionsByCategoryAndQuery filters multi-provider topics cleanly'
       answerText: 'Mars',
       categoryId: 'science',
       categoryLabel: 'Science & Nature',
-      provider: 'WIKIPEDIA',
-      sourceUrl: 'https://en.wikipedia.org/wiki/Mars',
-      attribution: 'Wikipedia',
     },
     {
       id: 'w2',
@@ -62,9 +51,6 @@ test('filterSuggestionsByCategoryAndQuery filters multi-provider topics cleanly'
       answerText: 'Tokyo',
       categoryId: 'geography',
       categoryLabel: 'Geography & Travel',
-      provider: 'WIKIPEDIA',
-      sourceUrl: 'https://en.wikipedia.org/wiki/Tokyo',
-      attribution: 'Wikipedia',
     },
   ];
 
@@ -74,7 +60,7 @@ test('filterSuggestionsByCategoryAndQuery filters multi-provider topics cleanly'
 });
 
 test('buildQuizChainQueue builds unique quizzes up to requested count and advances through chain', () => {
-  const remoteQuizzes: readonly EngagementSuggestion[] = [1, 2, 3, 4].map((num) => ({
+  const staticQuizzes: readonly EngagementSuggestion[] = [1, 2, 3, 4].map((num) => ({
     id: `q-${num}`,
     mode: 'QUIZ_ROUND',
     text: `Geography question ${num}?`,
@@ -82,9 +68,6 @@ test('buildQuizChainQueue builds unique quizzes up to requested count and advanc
     answerIndex: 0,
     categoryId: 'geography',
     categoryLabel: 'Geography',
-    provider: 'OPEN_TRIVIA_DB',
-    sourceUrl: 'https://opentdb.com',
-    attribution: 'Open Trivia DB',
   }));
 
   const localPresets: readonly SmartQuizPreset[] = [
@@ -107,7 +90,7 @@ test('buildQuizChainQueue builds unique quizzes up to requested count and advanc
   const queue = buildQuizChainQueue({
     categoryId: 'geography',
     query: '',
-    remoteSuggestions: remoteQuizzes,
+    contentSuggestions: staticQuizzes,
     localPresets,
     count: 5,
   });

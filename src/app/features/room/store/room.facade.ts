@@ -17,7 +17,6 @@ import { ThemeService } from '../../../core/services/theme';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
 import type {
   BackendReaction,
-  EngagementContentSourceReference,
   EngagementMode,
   EngagementSnapshot,
   EngagementUpdate,
@@ -59,9 +58,9 @@ import { DocumentPipService } from '../services/document-pip';
 import { RoomRecapService } from '../services/room-recap.service';
 import { finalize, type Observable } from 'rxjs';
 import {
-  EngagementSuggestionsApi,
-  type EngagementSuggestionFetchOptions,
-} from '../data-access/engagement-suggestions-api';
+  EngagementContentCatalog,
+  type EngagementContentFetchOptions,
+} from '../data-access/engagement-content-catalog';
 import type { EngagementSuggestion } from '../models/engagement-suggestion.model';
 import {
   createWordChainState,
@@ -89,7 +88,7 @@ export class RoomFacade {
   private readonly chatStore = inject(RoomChatStore);
   private readonly klipy = inject(KlipyGifSearch);
   private readonly voiceRoomApi = inject(VoiceRoomApi);
-  private readonly engagementSuggestionsApi = inject(EngagementSuggestionsApi);
+  private readonly engagementContentCatalog = inject(EngagementContentCatalog);
   private readonly profilePreviews = inject(ProfilePreviewService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastNotifier);
@@ -113,11 +112,13 @@ export class RoomFacade {
   readonly reconnectingAudio: Signal<boolean> = this.reconnectingAudioState.asReadonly();
 
   readonly roomId: Signal<string | null> = this.roomStore.roomId;
-  readonly targetLanguageCode: Signal<string> = computed(() => this.stageStore.room()?.targetLanguage ?? '');
-  private readonly engagementSuggestionsState = signal<readonly EngagementSuggestion[]>([]);
-  private readonly engagementSuggestionsLoadingState = signal(false);
-  readonly engagementSuggestions = this.engagementSuggestionsState.asReadonly();
-  readonly engagementSuggestionsLoading = this.engagementSuggestionsLoadingState.asReadonly();
+  readonly targetLanguageCode: Signal<string> = computed(
+    () => this.stageStore.room()?.targetLanguage ?? '',
+  );
+  private readonly engagementContentState = signal<readonly EngagementSuggestion[]>([]);
+  private readonly engagementContentLoadingState = signal(false);
+  readonly engagementContentSuggestions = this.engagementContentState.asReadonly();
+  readonly engagementContentLoading = this.engagementContentLoadingState.asReadonly();
   private loadedSuggestionContext = '';
   private suggestionRequestSeq = 0;
 
@@ -165,11 +166,10 @@ export class RoomFacade {
       this.participantCount() > 1
     );
   });
-  readonly handCount: Signal<number> = computed(
-    (): number =>
-      this.stageStore.isLiveKitPresenceActive() || this.stageStore.stage().speakers.length > 0
-        ? this.stageStore.pendingRequests().length
-        : (this.stageStore.room()?.handRaiseCount ?? 0),
+  readonly handCount: Signal<number> = computed((): number =>
+    this.stageStore.isLiveKitPresenceActive() || this.stageStore.stage().speakers.length > 0
+      ? this.stageStore.pendingRequests().length
+      : (this.stageStore.room()?.handRaiseCount ?? 0),
   );
   readonly isHost: Signal<boolean> = this.stageStore.isHost;
   readonly hostId: Signal<string | null> = this.stageStore.hostId;
@@ -334,15 +334,12 @@ export class RoomFacade {
 
       const act = eng.activity;
       const poll = eng.poll;
-      const msgs =
-        act?.type === 'TWO_TRUTHS' && act.oddIndex != null ? this.messages() : undefined;
+      const msgs = act?.type === 'TWO_TRUTHS' && act.oddIndex != null ? this.messages() : undefined;
 
       untracked(() => {
         if (act) {
           this.recap.recordActivityPlay(act.id);
-          const explanation = msgs
-            ? extractTruthsRevealExplanation(msgs, act.oddIndex)
-            : undefined;
+          const explanation = msgs ? extractTruthsRevealExplanation(msgs, act.oddIndex) : undefined;
           this.recap.recordActivitySnapshot(act, explanation);
         }
         if (poll) {
@@ -395,11 +392,7 @@ export class RoomFacade {
     effect(() => {
       const activeRoomId = this.roomId();
       const notification = this.stageStore.latestInviteNotification();
-      if (
-        !activeRoomId ||
-        !notification ||
-        notification.id === lastStageInviteNotificationId
-      ) {
+      if (!activeRoomId || !notification || notification.id === lastStageInviteNotificationId) {
         return;
       }
       lastStageInviteNotificationId = notification.id;
@@ -769,7 +762,6 @@ export class RoomFacade {
       readonly options?: readonly string[];
       readonly answerIndex?: number;
       readonly answerText?: string;
-      readonly source?: EngagementContentSourceReference;
     },
   ): void {
     if (payload.type !== 'WORD_CHALLENGE') {
@@ -796,7 +788,6 @@ export class RoomFacade {
         options: firstItem.options,
         answerIndex: firstItem.answerIndex,
         ...(payload.durationSeconds ? { durationSeconds: payload.durationSeconds } : {}),
-        ...(firstItem.source ? { source: firstItem.source } : {}),
         ...(remainingItems.length > 0
           ? {
               quizChain: {
@@ -812,7 +803,8 @@ export class RoomFacade {
       })
       .subscribe({
         next: (update) => this.stageStore.applyEngagementUpdate(update),
-        error: (error: unknown) => this.toast.show(errorMessage(error, 'Could not start quiz chain.')),
+        error: (error: unknown) =>
+          this.toast.show(errorMessage(error, 'Could not start quiz chain.')),
       });
   }
 
@@ -844,7 +836,6 @@ export class RoomFacade {
         type: 'WORD_CHALLENGE',
         prompt: started.firstItem.prompt,
         answerText: started.firstItem.answerText,
-        ...(started.firstItem.source ? { source: started.firstItem.source } : {}),
       })
       .subscribe({
         next: (update) => this.stageStore.applyEngagementUpdate(update),
@@ -867,7 +858,6 @@ export class RoomFacade {
         type: 'WORD_CHALLENGE',
         prompt: stepped.nextItem.prompt,
         answerText: stepped.nextItem.answerText,
-        ...(stepped.nextItem.source ? { source: stepped.nextItem.source } : {}),
       })
       .subscribe({
         next: (update) => this.stageStore.applyEngagementUpdate(update),
@@ -882,30 +872,27 @@ export class RoomFacade {
     this.wordChainState.set(null);
   }
 
-  loadEngagementSuggestions(options?: EngagementSuggestionFetchOptions): void {
+  loadEngagementContent(options?: EngagementContentFetchOptions): void {
     const roomId = this.roomId();
     const language = this.targetLanguageCode();
-    if (!this.canModerate() || !roomId || !language) return;
+    if (!roomId || !language) return;
 
     const normalized = normalizeSuggestionQueryContext(options);
-    const context = `${roomId}:${suggestionCacheKey(language, normalized)}`;
+    const mode = options?.mode ?? 'all';
+    const context = `${roomId}:${mode}:${suggestionCacheKey(language, normalized)}`;
     if (!options?.refresh && this.loadedSuggestionContext === context) return;
 
     const requestSeq = ++this.suggestionRequestSeq;
     this.loadedSuggestionContext = '';
-    if (!options?.refresh) {
-      this.engagementSuggestionsLoadingState.set(true);
-    } else {
-      this.engagementSuggestionsLoadingState.set(true);
-    }
+    this.engagementContentLoadingState.set(true);
 
-    this.engagementSuggestionsApi
+    this.engagementContentCatalog
       .get(language, options)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
           if (requestSeq === this.suggestionRequestSeq) {
-            this.engagementSuggestionsLoadingState.set(false);
+            this.engagementContentLoadingState.set(false);
           }
         }),
       )
@@ -919,7 +906,7 @@ export class RoomFacade {
             return;
           }
           this.loadedSuggestionContext = context;
-          this.engagementSuggestionsState.set(response.suggestions);
+          this.engagementContentState.set(response.suggestions);
         },
         error: () => {
           if (
@@ -927,7 +914,7 @@ export class RoomFacade {
             this.roomId() === roomId &&
             this.targetLanguageCode() === language
           ) {
-            this.engagementSuggestionsState.set([]);
+            this.engagementContentState.set([]);
           }
         },
       });
@@ -1046,8 +1033,15 @@ export class RoomFacade {
     this.runEngagement(this.voiceRoomApi.nextActivityTurn(roomId, activityId, speakerUserId));
   }
 
-  submitStatements(roomId: string, activityId: string, statements: readonly string[], oddIndex: number): void {
-    this.runEngagement(this.voiceRoomApi.submitStatements(roomId, { id: activityId, statements, oddIndex }));
+  submitStatements(
+    roomId: string,
+    activityId: string,
+    statements: readonly string[],
+    oddIndex: number,
+  ): void {
+    this.runEngagement(
+      this.voiceRoomApi.submitStatements(roomId, { id: activityId, statements, oddIndex }),
+    );
   }
 
   guessActivity(roomId: string, activityId: string, choice: number): void {
@@ -1091,7 +1085,10 @@ export class RoomFacade {
   }
 
   toggleMicroMic(roomId: string, enabled: boolean): void {
-    this.runRoomAction(this.voiceRoomApi.toggleMicroMic(roomId, enabled), 'Could not update Micro-Mic.');
+    this.runRoomAction(
+      this.voiceRoomApi.toggleMicroMic(roomId, enabled),
+      'Could not update Micro-Mic.',
+    );
   }
 
   joinMicroMic(roomId: string): void {
@@ -1099,7 +1096,10 @@ export class RoomFacade {
   }
 
   inviteToMic(roomId: string, targetUserId: string, note: string): void {
-    this.runRoomAction(this.voiceRoomApi.inviteToMic(roomId, targetUserId, note), 'Could not send the mic invite.');
+    this.runRoomAction(
+      this.voiceRoomApi.inviteToMic(roomId, targetUserId, note),
+      'Could not send the mic invite.',
+    );
   }
 
   respondToMicInvite(roomId: string, inviteId: string, accept: boolean): void {
@@ -1110,22 +1110,31 @@ export class RoomFacade {
   }
 
   promoteMicroMic(roomId: string, targetUserId: string): void {
-    this.runRoomAction(this.voiceRoomApi.promoteMicroMic(roomId, targetUserId), 'Could not start the Micro-Mic pass.');
+    this.runRoomAction(
+      this.voiceRoomApi.promoteMicroMic(roomId, targetUserId),
+      'Could not start the Micro-Mic pass.',
+    );
   }
 
   extendMicroMic(roomId: string, targetUserId: string): void {
-    this.runRoomAction(this.voiceRoomApi.extendMicroMic(roomId, targetUserId), 'Could not extend the Micro-Mic pass.');
+    this.runRoomAction(
+      this.voiceRoomApi.extendMicroMic(roomId, targetUserId),
+      'Could not extend the Micro-Mic pass.',
+    );
   }
 
   private runEngagement(request: Observable<EngagementUpdate>): void {
     request.subscribe({
       next: (update) => this.stageStore.applyEngagementUpdate(update),
-      error: (error: unknown) => this.toast.show(errorMessage(error, 'Could not update room activity.')),
+      error: (error: unknown) =>
+        this.toast.show(errorMessage(error, 'Could not update room activity.')),
     });
   }
 
   private runRoomAction(request: Observable<void>, fallback: string): void {
-    request.subscribe({ error: (error: unknown) => this.toast.show(errorMessage(error, fallback)) });
+    request.subscribe({
+      error: (error: unknown) => this.toast.show(errorMessage(error, fallback)),
+    });
   }
 
   toggleMute(roomId: string): void {
@@ -1229,7 +1238,11 @@ export class RoomFacade {
         if (message.gifUrl || message.isSystem) return;
         const original = this.chatStore.rawComments().find((c) => c.id === message.id);
         if (original && original.type !== 'GIF') {
-          this.chatStore.setReplyTarget(message.author, original.id, message.text || original.content);
+          this.chatStore.setReplyTarget(
+            message.author,
+            original.id,
+            message.text || original.content,
+          );
         }
         return;
       }

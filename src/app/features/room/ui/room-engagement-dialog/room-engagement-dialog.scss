@@ -319,7 +319,9 @@
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: background-color 0.14s ease, color 0.14s ease;
+  transition:
+    background-color 0.14s ease,
+    color 0.14s ease;
 }
 
 .studio-pack-play-btn:hover {
@@ -352,17 +354,17 @@
   line-height: 1.35;
 }
 
-.studio-remote-suggestions {
+.studio-suggestion-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.studio-remote-suggestion {
+.studio-suggestion-item {
   display: flex;
 }
 
-.studio-remote-suggestion .studio-preset-chip {
+.studio-suggestion-item .studio-preset-chip {
   width: 100%;
   border-radius: var(--r-l);
   padding: 10px 14px;

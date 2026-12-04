@@ -284,44 +284,13 @@
             </div>
           }
 
-          @if (filteredQuizPresets().length > 0) {
-            <div class="studio-choice-list" role="group" aria-label="Room quiz packs">
-              @for (preset of filteredQuizPresets(); track preset.id) {
-                @let chosen = activeQuizPreset()?.id === preset.id && !selectedQuizSuggestion();
-                <div class="studio-choice-row" [class.is-chosen]="chosen">
-                  <button
-                    type="button"
-                    class="studio-choice-card"
-                    [class.is-chosen]="chosen"
-                    [attr.aria-pressed]="chosen"
-                    (click)="applyQuizPreset(preset)"
-                  >
-                    <span class="studio-choice-kicker">{{ preset.label }}</span>
-                    <strong class="studio-choice-title" dir="auto">{{ preset.question }}</strong>
-                    <span class="studio-choice-meta"
-                      >{{ preset.options.length }} choices · 1 right answer</span
-                    >
-                  </button>
-                  <button
-                    type="button"
-                    class="studio-pack-play-btn"
-                    [attr.aria-label]="'Start quiz now: ' + preset.label"
-                    (click)="launchQuizPreset(preset)"
-                  >
-                    <mat-icon aria-hidden="true">play_arrow</mat-icon>
-                  </button>
-                </div>
-              }
-            </div>
-          }
-
-          @if (remoteSuggestionsLoading() && quizSuggestions().length === 0) {
+          @if (contentLoading() && quizSuggestions().length === 0) {
             <p class="studio-hint-note" role="status">Loading trivia…</p>
           } @else if (quizSuggestions().length > 0) {
             <span class="studio-field-label">More trivia</span>
-            <div class="studio-remote-suggestions" role="group" aria-label="Extra trivia questions">
+            <div class="studio-suggestion-list" role="group" aria-label="Quiz ideas">
               @for (suggestion of quizSuggestions(); track suggestion.id) {
-                <div class="studio-remote-suggestion">
+                <div class="studio-suggestion-item">
                   <button
                     type="button"
                     class="studio-preset-chip"
@@ -344,7 +313,7 @@
                 </div>
               }
             </div>
-          } @else if (filteredQuizPresets().length === 0 && hasActiveTopicFilter()) {
+          } @else if (hasActiveTopicFilter()) {
             <div class="studio-empty-filter">
               <p class="studio-hint-note">Nothing matched that.</p>
               <button type="button" class="studio-inline-btn" (click)="resetTopicFilters()">
@@ -420,44 +389,13 @@
             </div>
           }
 
-          @if (filteredWordPresets().length > 0) {
-            <div class="studio-choice-list" role="group" aria-label="Word clue packs">
-              @for (preset of filteredWordPresets(); track preset.id) {
-                @let chosen = activeWordPreset()?.id === preset.id && !selectedWordSuggestion();
-                <div class="studio-choice-row" [class.is-chosen]="chosen">
-                  <button
-                    type="button"
-                    class="studio-choice-card"
-                    [class.is-chosen]="chosen"
-                    [attr.aria-pressed]="chosen"
-                    (click)="applyWordPreset(preset)"
-                  >
-                    <span class="studio-choice-kicker">{{ preset.category }}</span>
-                    <strong class="studio-choice-title" dir="auto">{{ preset.clue }}</strong>
-                    <span class="studio-choice-meta">
-                      Answer: {{ preset.answerText }} · {{ wordMaskHint(preset.answerText) }}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    class="studio-pack-play-btn"
-                    [attr.aria-label]="'Start word clue now: ' + preset.category"
-                    (click)="launchWordPreset(preset)"
-                  >
-                    <mat-icon aria-hidden="true">play_arrow</mat-icon>
-                  </button>
-                </div>
-              }
-            </div>
-          }
-
-          @if (remoteSuggestionsLoading() && wordSuggestions().length === 0) {
+          @if (contentLoading() && wordSuggestions().length === 0) {
             <p class="studio-hint-note" role="status">Loading clues…</p>
           } @else if (wordSuggestions().length > 0) {
             <span class="studio-field-label">Topic clues</span>
-            <div class="studio-remote-suggestions" role="group" aria-label="Extra word clues">
+            <div class="studio-suggestion-list" role="group" aria-label="More word clues">
               @for (suggestion of wordSuggestions(); track suggestion.id) {
-                <div class="studio-remote-suggestion">
+                <div class="studio-suggestion-item">
                   <button
                     type="button"
                     class="studio-preset-chip"
@@ -476,7 +414,7 @@
                 </div>
               }
             </div>
-          } @else if (filteredWordPresets().length === 0 && hasActiveTopicFilter()) {
+          } @else if (hasActiveTopicFilter()) {
             <div class="studio-empty-filter">
               <p class="studio-hint-note">Nothing matched that.</p>
               <button type="button" class="studio-inline-btn" (click)="resetTopicFilters()">
@@ -532,7 +470,7 @@
 
         <span class="studio-field-label">Room picks</span>
         <div class="studio-chip-row" role="group" aria-label="Room prompt picks">
-          @for (preset of smart().hotSeatPrompts; track preset) {
+          @for (preset of hotSeatPromptChoices(); track preset) {
             <button
               type="button"
               class="studio-preset-chip"
@@ -545,14 +483,14 @@
           }
         </div>
 
-        @if (remoteSuggestionsLoading() && hotSeatSuggestions().length === 0) {
+        @if (contentLoading() && hotSeatSuggestions().length === 0) {
           <p class="studio-hint-note" role="status">Loading ideas…</p>
         }
         @if (hotSeatSuggestions().length > 0) {
           <span class="studio-field-label">Topic ideas</span>
-          <div class="studio-remote-suggestions" role="group" aria-label="Fresh prompt ideas">
+          <div class="studio-suggestion-list" role="group" aria-label="Hot seat ideas">
             @for (suggestion of hotSeatSuggestions(); track suggestion.id) {
-              <div class="studio-remote-suggestion">
+              <div class="studio-suggestion-item">
                 <button
                   type="button"
                   class="studio-preset-chip"
@@ -633,7 +571,7 @@
 
         <span class="studio-field-label">Starters</span>
         <div class="studio-chip-row" role="group" aria-label="Story opening lines">
-          @for (preset of smart().finishSentenceStems; track preset) {
+          @for (preset of storyStarterChoices(); track preset) {
             <button
               type="button"
               class="studio-preset-chip"
@@ -646,14 +584,14 @@
           }
         </div>
 
-        @if (remoteSuggestionsLoading() && storySuggestions().length === 0) {
+        @if (contentLoading() && storySuggestions().length === 0) {
           <p class="studio-hint-note" role="status">Loading ideas…</p>
         }
         @if (storySuggestions().length > 0) {
           <span class="studio-field-label">More starters</span>
-          <div class="studio-remote-suggestions" role="group" aria-label="More story starters">
+          <div class="studio-suggestion-list" role="group" aria-label="Story starters">
             @for (suggestion of storySuggestions(); track suggestion.id) {
-              <div class="studio-remote-suggestion">
+              <div class="studio-suggestion-item">
                 <button
                   type="button"
                   class="studio-preset-chip"
@@ -675,35 +613,6 @@
         <div class="studio-quick-bar">
           <span class="studio-step-label">Your 3 lines</span>
           <div class="studio-quick-tools">
-            <div class="studio-filter-row" role="group" aria-label="Filter starter sets">
-              <button
-                type="button"
-                class="studio-inline-btn"
-                [class.is-active]="truthsCategory() === 'all'"
-                [attr.aria-pressed]="truthsCategory() === 'all'"
-                (click)="truthsCategory.set('all')"
-              >
-                All
-              </button>
-              <button
-                type="button"
-                class="studio-inline-btn"
-                [class.is-active]="truthsCategory() === 'language'"
-                [attr.aria-pressed]="truthsCategory() === 'language'"
-                (click)="truthsCategory.set('language')"
-              >
-                Language
-              </button>
-              <button
-                type="button"
-                class="studio-inline-btn"
-                [class.is-active]="truthsCategory() === 'facts'"
-                [attr.aria-pressed]="truthsCategory() === 'facts'"
-                (click)="truthsCategory.set('facts')"
-              >
-                Bluffs
-              </button>
-            </div>
             @if (statementOne() || statementTwo() || statementThree()) {
               <button
                 type="button"
@@ -717,13 +626,13 @@
           </div>
         </div>
 
-        <p class="studio-hint-note">Ready to launch as-is, or edit any line.</p>
-        <div class="studio-chip-row" role="group" aria-label="Quick starter sets">
-          @for (tpl of filteredTruthsTemplates(); track tpl.label) {
+        <p class="studio-hint-note">Pick a set, then edit it to match your story.</p>
+        <div class="studio-chip-row" role="group" aria-label="Two truths starter sets">
+          @for (tpl of truthSuggestions(); track tpl.id) {
             @let isSelected =
-              statementOne() === tpl.statements[0] &&
-              statementTwo() === tpl.statements[1] &&
-              statementThree() === tpl.statements[2];
+              statementOne() === tpl.statements?.[0] &&
+              statementTwo() === tpl.statements?.[1] &&
+              statementThree() === tpl.statements?.[2];
             <button
               type="button"
               class="studio-preset-chip"
@@ -731,7 +640,7 @@
               [attr.aria-pressed]="isSelected"
               (click)="applyTruthsTemplate(tpl)"
             >
-              {{ tpl.label }}
+              {{ tpl.text }}
             </button>
           }
         </div>

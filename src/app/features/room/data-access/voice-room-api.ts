@@ -4,7 +4,6 @@ import type { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import type {
   AudiencePage,
-  EngagementContentSourceReference,
   EngagementMode,
   EngagementUpdate,
   PollChoice,
@@ -135,7 +134,6 @@ export class VoiceRoomApi {
       readonly options?: readonly string[];
       readonly answerIndex?: number;
       readonly answerText?: string;
-      readonly source?: EngagementContentSourceReference;
       readonly quizChain?: {
         readonly categoryLabel: string;
         readonly items: readonly {
@@ -172,7 +170,14 @@ export class VoiceRoomApi {
     });
   }
 
-  submitStatements(roomId: string, payload: { readonly id: string; readonly statements: readonly string[]; readonly oddIndex: number }): Observable<EngagementUpdate> {
+  submitStatements(
+    roomId: string,
+    payload: {
+      readonly id: string;
+      readonly statements: readonly string[];
+      readonly oddIndex: number;
+    },
+  ): Observable<EngagementUpdate> {
     return this.mutate('POST', roomId, 'activity/statements', payload);
   }
 
@@ -184,7 +189,12 @@ export class VoiceRoomApi {
     return this.mutate('DELETE', roomId, 'activity');
   }
 
-  openPoll(roomId: string, question: string, optionA: string, optionB: string): Observable<EngagementUpdate> {
+  openPoll(
+    roomId: string,
+    question: string,
+    optionA: string,
+    optionB: string,
+  ): Observable<EngagementUpdate> {
     return this.mutate('POST', roomId, 'activity/poll', { question, optionA, optionB });
   }
 
@@ -205,15 +215,23 @@ export class VoiceRoomApi {
   }
 
   promoteMicroMic(roomId: string, targetUserId: string): Observable<void> {
-    return this.mutate('POST', roomId, `stage/promote/${encodeURIComponent(targetUserId)}`, { mode: 'MICRO_MIC' });
+    return this.mutate('POST', roomId, `stage/promote/${encodeURIComponent(targetUserId)}`, {
+      mode: 'MICRO_MIC',
+    });
   }
 
   extendMicroMic(roomId: string, targetUserId: string): Observable<void> {
-    return this.mutate('POST', roomId, `stage/micro-mic/extend/${encodeURIComponent(targetUserId)}`);
+    return this.mutate(
+      'POST',
+      roomId,
+      `stage/micro-mic/extend/${encodeURIComponent(targetUserId)}`,
+    );
   }
 
   inviteToMic(roomId: string, targetUserId: string, note?: string): Observable<void> {
-    return this.mutate('POST', roomId, `stage/invite/${encodeURIComponent(targetUserId)}`, { note });
+    return this.mutate('POST', roomId, `stage/invite/${encodeURIComponent(targetUserId)}`, {
+      note,
+    });
   }
 
   respondToMicInvite(roomId: string, id: string, accept: boolean): Observable<void> {

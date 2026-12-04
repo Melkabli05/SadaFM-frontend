@@ -31,8 +31,11 @@ import type {
   RoomListener,
   RoomSpeaker,
 } from '../../models/live-room.model';
-import type { EngagementSuggestion } from '../../models/engagement-suggestion.model';
-import { quizChainItemFromPreset } from '../../utils/engagement-categories';
+import type {
+  EngagementSuggestion,
+  EngagementSuggestionMode,
+} from '../../models/engagement-suggestion.model';
+import { quizChainItemFromSuggestion } from '../../utils/engagement-categories';
 import {
   applyStoryTwist,
   extractStoryChainEntries,
@@ -58,7 +61,7 @@ import {
   type WordLeaderboardEntry,
 } from '../../utils/word-clue-game.utils';
 import type { WordPeekMeta } from '../../utils/room-engagement-peek.utils';
-import type { EngagementSuggestionFetchOptions } from '../../data-access/engagement-suggestions-api';
+import type { EngagementContentFetchOptions } from '../../data-access/engagement-content-catalog';
 import {
   type EngagementStudioTab,
   openEngagementStudio,
@@ -77,6 +80,18 @@ const MICRO_MIC_INTENTS: readonly {
   { id: 'pronunciation', label: 'Pronunciation' },
   { id: 'one-liner', label: 'Quick take' },
 ];
+
+type PendingPackStart =
+  | {
+      readonly mode: 'QUIZ_ROUND';
+      readonly count: number;
+      readonly categoryLabel: string;
+      readonly durationSeconds?: number;
+    }
+  | {
+      readonly mode: 'HOT_SEAT' | 'FINISH_SENTENCE';
+      readonly durationSeconds?: number;
+    };
 
 @Component({
   selector: 'app-room-engagement-panel',
@@ -110,8 +125,8 @@ export class RoomEngagementPanel {
   readonly canJoinMicroMic = input(false);
   readonly selfMicroMicIntent = input<MicroMicIntent | null>(null);
   readonly roomTitle = input('');
-  readonly remoteSuggestions = input<readonly EngagementSuggestion[]>([]);
-  readonly remoteSuggestionsLoading = input(false);
+  readonly contentSuggestions = input<readonly EngagementSuggestion[]>([]);
+  readonly contentLoading = input(false);
   readonly roomTopic = input('');
   readonly practiseLang = input('');
   readonly keyboardOpen = input(false);
@@ -142,7 +157,7 @@ export class RoomEngagementPanel {
   readonly startWordChain = output<StartWordChainRequest>();
   readonly advanceWordChain = output<void>();
   readonly endWordChain = output<void>();
-  readonly requestSuggestions = output<EngagementSuggestionFetchOptions | undefined>();
+  readonly requestContent = output<EngagementContentFetchOptions | undefined>();
   readonly revealActivity = output<string>();
   readonly nextTurn = output<{ readonly activityId: string; readonly speakerUserId?: string }>();
   readonly submitStatements = output<{
@@ -221,14 +236,15 @@ export class RoomEngagementPanel {
   private readonly storedExplanations = signal<ReadonlyMap<string, string>>(new Map());
   private readonly pendingStartExplanation = signal<string | null>(null);
   private readonly pendingRevealActivityId = signal<string | null>(null);
+  private readonly pendingPackStart = signal<PendingPackStart | null>(null);
   private readonly storedWordAnswers = signal<ReadonlyMap<string, string>>(new Map());
   private readonly pendingStartWordAnswer = signal<{
     readonly prompt: string;
     readonly answerText: string;
   } | null>(null);
-  private readonly wordRevealedIndicesByActivity = signal<
-    ReadonlyMap<string, ReadonlySet<number>>
-  >(new Map());
+  private readonly wordRevealedIndicesByActivity = signal<ReadonlyMap<string, ReadonlySet<number>>>(
+    new Map(),
+  );
   private readonly localWordGuessFeedback = signal<{
     readonly activityId: string;
     readonly outcome: WordGuessOutcome;
@@ -507,10 +523,7 @@ export class RoomEngagementPanel {
     if (chatHintCount) return chatHintCount;
     const groups = this.wordTileGroups();
     if (groups.length === 0) return null;
-    return groups.reduce(
-      (sum, g) => sum + g.tiles.filter((t) => !t.isPunctuation).length,
-      0,
-    );
+    return groups.reduce((sum, g) => sum + g.tiles.filter((t) => !t.isPunctuation).length, 0);
   });
 
   readonly canRevealAnotherWordLetter = computed(() => {
@@ -667,6 +680,25 @@ export class RoomEngagementPanel {
   });
 
   constructor() {
+    let requestedRecommendedMode: EngagementSuggestionMode | null = null;
+
+    effect(() => {
+      if (!this.canModerate() || this.contentLoading()) return;
+      const mode = this.smartSuggestions().recommendedMode;
+      if (this.contentForMode(mode).length > 0 || requestedRecommendedMode === mode) return;
+      requestedRecommendedMode = mode;
+      this.requestContent.emit({ mode, categoryId: 'all' });
+    });
+
+    effect(() => {
+      const pending = this.pendingPackStart();
+      if (!pending || this.contentLoading()) return;
+      const suggestions = this.contentForMode(pending.mode);
+      if (suggestions.length === 0) return;
+      this.pendingPackStart.set(null);
+      this.startPackActivity(pending, suggestions);
+    });
+
     effect(() => {
       const state = this.snapshot();
       if (state) this.serverOffset.set(state.serverNow - Date.now());
@@ -1196,9 +1228,9 @@ export class RoomEngagementPanel {
       canModerate: this.canModerate,
       isHost: this.isHost,
       isStageFull: this.isStageFull,
-      remoteSuggestions: this.remoteSuggestions,
-      remoteSuggestionsLoading: this.remoteSuggestionsLoading,
-      onLoadSuggestions: (options) => this.requestSuggestions.emit(options),
+      contentSuggestions: this.contentSuggestions,
+      contentLoading: this.contentLoading,
+      onLoadContent: (options) => this.requestContent.emit(options),
       roomTitle: this.roomTitle,
       roomTopic: this.roomTopic,
       practiseLang: this.practiseLang,
@@ -1257,16 +1289,17 @@ export class RoomEngagementPanel {
 
   launchAutoPick(): void {
     const pick = this.smartSuggestions().autoPick;
-    this.sparkDismissed.set(true);
-    if (pick.kind === 'QUIZ_CHAIN' && pick.quizItems && pick.quizItems.length > 0) {
-      this.startQuizChain.emit({
-        items: pick.quizItems.map(quizChainItemFromPreset),
-        categoryLabel: pick.categoryLabel || 'Room picks',
+    if (pick.kind === 'QUIZ_CHAIN') {
+      this.queuePackStart({
+        mode: 'QUIZ_ROUND',
+        count: pick.quizCount ?? 3,
+        categoryLabel: pick.categoryLabel || 'Mixed topics',
         ...(pick.durationSeconds ? { durationSeconds: pick.durationSeconds } : {}),
       });
       return;
     }
     if (pick.kind === 'POLL' && pick.poll) {
+      this.sparkDismissed.set(true);
       this.openPoll.emit({
         question: pick.poll.question,
         optionA: pick.poll.optionA,
@@ -1275,19 +1308,16 @@ export class RoomEngagementPanel {
       return;
     }
     if (pick.kind === 'MICRO_MIC') {
+      this.sparkDismissed.set(true);
       this.toggleMicroMic.emit(true);
       return;
     }
     if (pick.kind === 'FINISH_SENTENCE') {
-      this.startActivity.emit({
-        type: 'FINISH_SENTENCE',
-        stem: pick.stem ?? this.smartSuggestions().finishSentenceStems[0] ?? '',
-      });
+      this.queuePackStart({ mode: 'FINISH_SENTENCE' });
       return;
     }
-    this.startActivity.emit({
-      type: 'HOT_SEAT',
-      prompt: pick.prompt ?? this.smartSuggestions().hotSeatPrompts[0] ?? '',
+    this.queuePackStart({
+      mode: 'HOT_SEAT',
       ...(this.isHost() && pick.durationSeconds ? { durationSeconds: pick.durationSeconds } : {}),
     });
   }
@@ -1301,8 +1331,8 @@ export class RoomEngagementPanel {
 
   launchSmartSpark(): void {
     const spark = this.activeSmartSpark();
-    this.sparkDismissed.set(true);
     if (spark.mode === 'POLL' && spark.poll) {
+      this.sparkDismissed.set(true);
       this.openPoll.emit({
         question: spark.poll.question,
         optionA: spark.poll.optionA,
@@ -1310,29 +1340,76 @@ export class RoomEngagementPanel {
       });
       return;
     }
-    if (spark.mode === 'QUIZ_ROUND' && spark.quizItems && spark.quizItems.length > 0) {
-      this.startQuizChain.emit({
-        items: spark.quizItems.map(quizChainItemFromPreset),
-        categoryLabel: spark.categoryLabel || 'Room picks',
+    if (spark.mode === 'QUIZ_ROUND') {
+      this.queuePackStart({
+        mode: 'QUIZ_ROUND',
+        count: 3,
+        categoryLabel: spark.categoryLabel || 'Mixed topics',
         ...(spark.durationSeconds ? { durationSeconds: spark.durationSeconds } : {}),
       });
       return;
     }
     if (spark.mode === 'MICRO_MIC') {
+      this.sparkDismissed.set(true);
       this.toggleMicroMic.emit(true);
       return;
     }
     if (spark.mode === 'FINISH_SENTENCE') {
-      this.startActivity.emit({
-        type: 'FINISH_SENTENCE',
-        stem: spark.stem ?? spark.preview,
+      this.queuePackStart({ mode: 'FINISH_SENTENCE' });
+      return;
+    }
+    this.queuePackStart({
+      mode: 'HOT_SEAT',
+      ...(this.isHost() && spark.durationSeconds ? { durationSeconds: spark.durationSeconds } : {}),
+    });
+  }
+
+  private contentForMode(mode: EngagementSuggestionMode): readonly EngagementSuggestion[] {
+    return this.contentSuggestions().filter((suggestion) => suggestion.mode === mode);
+  }
+
+  private queuePackStart(action: PendingPackStart): void {
+    if (this.pendingPackStart()) return;
+    this.sparkDismissed.set(true);
+    const suggestions = this.contentForMode(action.mode);
+    if (suggestions.length > 0) {
+      this.startPackActivity(action, suggestions);
+      return;
+    }
+    this.pendingPackStart.set(action);
+    this.requestContent.emit({ mode: action.mode, categoryId: 'all' });
+  }
+
+  private startPackActivity(
+    action: PendingPackStart,
+    suggestions: readonly EngagementSuggestion[],
+  ): void {
+    if (action.mode === 'QUIZ_ROUND') {
+      const items = suggestions
+        .slice(0, action.count)
+        .map(quizChainItemFromSuggestion)
+        .filter((item) => item !== null);
+      if (items.length === 0) return;
+      this.startQuizChain.emit({
+        items,
+        categoryLabel: action.categoryLabel,
+        ...(action.durationSeconds ? { durationSeconds: action.durationSeconds } : {}),
       });
+      return;
+    }
+
+    const suggestion = suggestions[Math.floor(Math.random() * suggestions.length)];
+    if (!suggestion) return;
+    if (action.mode === 'FINISH_SENTENCE') {
+      this.startActivity.emit({ type: 'FINISH_SENTENCE', stem: suggestion.text });
       return;
     }
     this.startActivity.emit({
       type: 'HOT_SEAT',
-      prompt: spark.prompt ?? spark.preview,
-      ...(this.isHost() && spark.durationSeconds ? { durationSeconds: spark.durationSeconds } : {}),
+      prompt: suggestion.text,
+      ...(this.isHost() && action.durationSeconds
+        ? { durationSeconds: action.durationSeconds }
+        : {}),
     });
   }
 
@@ -1463,7 +1540,6 @@ export class RoomEngagementPanel {
   toggleWordLeaderboard(): void {
     this.showWordLeaderboard.update((shown) => !shown);
   }
-
 
   selectMicroMicIntent(intent: MicroMicIntent): void {
     this.microMicIntentChange.emit(this.selfMicroMicIntent() === intent ? null : intent);

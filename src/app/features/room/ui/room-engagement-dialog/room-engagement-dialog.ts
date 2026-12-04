@@ -28,13 +28,12 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import type {
   EngagementMode,
   EngagementSnapshot,
-  EngagementContentSourceReference,
 } from '../../../../shared/models/voice-room.model';
-import type { EngagementSuggestionFetchOptions } from '../../data-access/engagement-suggestions-api';
+import type { EngagementContentFetchOptions } from '../../data-access/engagement-content-catalog';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
-import {
-  sourceReferenceForSuggestion,
-  type EngagementSuggestion,
+import type {
+  EngagementSuggestion,
+  EngagementSuggestionMode,
 } from '../../models/engagement-suggestion.model';
 import {
   buildQuizChainQueue,
@@ -42,28 +41,20 @@ import {
   ENGAGEMENT_CATEGORIES,
   filterSuggestionsByCategoryAndQuery,
   getEngagementCategoryOption,
-  matchesCategoryAndSearch,
   QUIZ_CHAIN_COUNT_OPTIONS,
-  quizChainItemFromPreset,
   quizChainItemFromSuggestion,
   WORD_CHAIN_COUNT_OPTIONS,
-  wordChainItemFromPreset,
   wordChainItemFromSuggestion,
   type EngagementCategoryId,
   type QuizChainItem,
   type WordChainItem,
 } from '../../utils/engagement-categories';
 import {
-  formatWordMask,
   getSmartEngagementSuggestions,
   hasDuplicateEntries,
   type SmartPollPreset,
-  type SmartQuizPreset,
-  type SmartTruthsTemplate,
-  type SmartWordCluePreset,
   sortListenersForMicInvite,
 } from '../../utils/room-engagement-suggestions';
-import { buildHotSeatPrompt } from '../../utils/hot-seat-prompt-builder';
 
 import { EngagementIcon } from '../engagement-icon/engagement-icon';
 
@@ -93,7 +84,7 @@ const STUDIO_GAME_OPTIONS: readonly StudioGameOption[] = [
     mode: 'QUIZ_ROUND',
     icon: 'quiz',
     title: 'Quick quiz',
-    tagline: 'Trivia & quiz chains',
+    tagline: 'Quick questions, play in a chain',
   },
   {
     mode: 'WORD_CHALLENGE',
@@ -121,7 +112,6 @@ export interface StartActivityRequest {
   readonly answerIndex?: number;
   readonly answerText?: string;
   readonly oddExplanation?: string;
-  readonly source?: EngagementContentSourceReference;
 }
 
 export interface StartQuizChainRequest {
@@ -142,14 +132,31 @@ function readSignalInput<T>(value: SignalInput<T>): T {
   return isSignal(value) ? value() : value;
 }
 
+function suggestionPreview(
+  suggestions: readonly EngagementSuggestion[],
+  categoryId: EngagementCategoryId,
+  query: string,
+): readonly EngagementSuggestion[] {
+  const filtered = filterSuggestionsByCategoryAndQuery(suggestions, categoryId, query);
+  if (categoryId !== 'all' || query.trim()) return filtered.slice(0, 20);
+
+  const firstByCategory = new Map<string, EngagementSuggestion>();
+  for (const suggestion of filtered) {
+    if (suggestion.categoryId && !firstByCategory.has(suggestion.categoryId)) {
+      firstByCategory.set(suggestion.categoryId, suggestion);
+    }
+  }
+  return [...firstByCategory.values()];
+}
+
 export interface RoomEngagementDialogData {
   readonly initialTab: EngagementStudioTab;
   readonly canModerate: SignalInput<boolean>;
   readonly isHost: SignalInput<boolean>;
   readonly isStageFull: SignalInput<boolean>;
-  readonly remoteSuggestions: Signal<readonly EngagementSuggestion[]>;
-  readonly remoteSuggestionsLoading: Signal<boolean>;
-  readonly onLoadSuggestions: (options?: EngagementSuggestionFetchOptions) => void;
+  readonly contentSuggestions: Signal<readonly EngagementSuggestion[]>;
+  readonly contentLoading: Signal<boolean>;
+  readonly onLoadContent: (options?: EngagementContentFetchOptions) => void;
   readonly roomTitle?: SignalInput<string>;
   readonly roomTopic?: SignalInput<string>;
   readonly practiseLang?: SignalInput<string>;
@@ -260,8 +267,8 @@ export class RoomEngagementDialog implements OnInit {
     untracked(() => this.canModerate()) ? 'HOT_SEAT' : 'TWO_TRUTHS',
   );
   private readonly recentHotSeatPrompts: string[] = [];
-  readonly prompt = signal(untracked(() => this.createHotSeatPrompt()));
-  readonly stem = signal(untracked(() => this.smart().finishSentenceStems[0] ?? ''));
+  readonly prompt = signal('');
+  readonly stem = signal('');
 
   // Shared category + search across Trivia & Topic Explorer modes
   readonly selectedCategoryId = signal<EngagementCategoryId>('all');
@@ -274,15 +281,10 @@ export class RoomEngagementDialog implements OnInit {
   readonly hasActiveTopicFilter = computed(
     () => this.selectedCategoryId() !== 'all' || this.topicSearchDraft().trim().length > 0,
   );
-  readonly showTopicSearchBar = computed(
-    () => this.canModerate() && this.activeTab() === 'warmup' && this.mode() !== 'TWO_TRUTHS',
-  );
+  readonly showTopicSearchBar = computed(() => this.canModerate() && this.activeTab() === 'warmup');
 
-  // Quiz state: supports local presets, remote trivia, quiz chains, and custom authoring
+  // Quiz state: supports the built-in content pack, quiz chains, and custom authoring
   readonly quizCustomMode = signal(false);
-  readonly selectedQuizPreset = signal<SmartQuizPreset | null>(
-    untracked(() => this.smart().quizPresets[0] ?? null),
-  );
   readonly selectedQuizSuggestion = signal<EngagementSuggestion | null>(null);
   readonly customQuizQuestion = signal('');
   readonly customQuizOption1 = signal('');
@@ -291,11 +293,8 @@ export class RoomEngagementDialog implements OnInit {
   readonly customQuizOption4 = signal('');
   readonly customQuizAnswerIndex = signal<0 | 1 | 2 | 3>(0);
 
-  // Word clue state: supports local themed packs, remote topic clues, and custom authoring
+  // Word clue state: supports the built-in content pack and custom authoring
   readonly wordCustomMode = signal(false);
-  readonly selectedWordPreset = signal<SmartWordCluePreset | null>(
-    untracked(() => this.smart().wordCluePresets[0] ?? null),
-  );
   readonly selectedWordSuggestion = signal<EngagementSuggestion | null>(null);
   readonly customWordClue = signal('');
   readonly customWordAnswer = signal('');
@@ -303,15 +302,11 @@ export class RoomEngagementDialog implements OnInit {
   readonly durationMinutes = signal<number>(
     untracked(() => this.smart().recommendedDurationMinutes),
   );
-  readonly truthsCategory = signal<'all' | 'language' | 'facts'>('all');
-  private readonly initialTruthsTemplate = untracked(
-    () => this.smart().twoTruthsTemplates[0] ?? null,
-  );
-  readonly statementOne = signal(this.initialTruthsTemplate?.statements[0] ?? '');
-  readonly statementTwo = signal(this.initialTruthsTemplate?.statements[1] ?? '');
-  readonly statementThree = signal(this.initialTruthsTemplate?.statements[2] ?? '');
-  readonly oddIndex = signal<number>(this.initialTruthsTemplate?.oddIndex ?? 2);
-  readonly oddExplanation = signal(this.initialTruthsTemplate?.explanation ?? '');
+  readonly statementOne = signal('');
+  readonly statementTwo = signal('');
+  readonly statementThree = signal('');
+  readonly oddIndex = signal<number>(2);
+  readonly oddExplanation = signal('');
 
   readonly pollQuestion = signal(untracked(() => this.smart().pollPresets[0]?.question ?? ''));
   readonly pollOptionA = signal(untracked(() => this.smart().pollPresets[0]?.optionA ?? ''));
@@ -326,85 +321,58 @@ export class RoomEngagementDialog implements OnInit {
     this.data.preselectedNote || untracked(() => this.smart().inviteNotes[0] || ''),
   );
   readonly listenerQuery = signal('');
-  readonly remoteSuggestions = this.data.remoteSuggestions;
-  readonly remoteSuggestionsLoading = this.data.remoteSuggestionsLoading;
+  readonly contentSuggestions = this.data.contentSuggestions;
+  readonly contentLoading = this.data.contentLoading;
   readonly selectedHotSeatSuggestion = signal<EngagementSuggestion | null>(null);
   readonly selectedStorySuggestion = signal<EngagementSuggestion | null>(null);
 
   readonly hotSeatSuggestions = computed(() =>
-    filterSuggestionsByCategoryAndQuery(
-      this.remoteSuggestions().filter((suggestion) => suggestion.mode === 'HOT_SEAT'),
+    suggestionPreview(
+      this.contentSuggestions().filter((suggestion) => suggestion.mode === 'HOT_SEAT'),
       this.selectedCategoryId(),
       this.topicSearchDraft(),
     ),
   );
+  readonly hotSeatPromptChoices = computed(() => {
+    const packPrompts = this.visiblePackSuggestions('HOT_SEAT').map(
+      (suggestion) => suggestion.text,
+    );
+    return packPrompts;
+  });
   readonly storySuggestions = computed(() =>
-    filterSuggestionsByCategoryAndQuery(
-      this.remoteSuggestions().filter((suggestion) => suggestion.mode === 'FINISH_SENTENCE'),
+    suggestionPreview(
+      this.contentSuggestions().filter((suggestion) => suggestion.mode === 'FINISH_SENTENCE'),
       this.selectedCategoryId(),
       this.topicSearchDraft(),
     ),
   );
+  readonly storyStarterChoices = computed(() => {
+    const packStarters = this.visiblePackSuggestions('FINISH_SENTENCE').map(
+      (suggestion) => suggestion.text,
+    );
+    return packStarters;
+  });
   readonly quizSuggestions = computed(() =>
-    filterSuggestionsByCategoryAndQuery(
-      this.remoteSuggestions().filter((suggestion) => suggestion.mode === 'QUIZ_ROUND'),
+    suggestionPreview(
+      this.contentSuggestions().filter((suggestion) => suggestion.mode === 'QUIZ_ROUND'),
       this.selectedCategoryId(),
       this.topicSearchDraft(),
     ),
   );
   readonly wordSuggestions = computed(() =>
-    filterSuggestionsByCategoryAndQuery(
-      this.remoteSuggestions().filter((suggestion) => suggestion.mode === 'WORD_CHALLENGE'),
+    suggestionPreview(
+      this.contentSuggestions().filter((suggestion) => suggestion.mode === 'WORD_CHALLENGE'),
       this.selectedCategoryId(),
       this.topicSearchDraft(),
     ),
   );
-
-  readonly filteredQuizPresets = computed(() => {
-    const categoryId = this.selectedCategoryId();
-    const query = this.topicSearchDraft();
-    return this.smart().quizPresets.filter((preset) =>
-      matchesCategoryAndSearch(
-        {
-          text: preset.question,
-          options: preset.options,
-          categoryLabel: preset.label,
-        },
-        categoryId,
-        query,
-      ),
-    );
-  });
-
-  readonly activeQuizPreset = computed(() => {
-    const list = this.filteredQuizPresets();
-    const explicit = this.selectedQuizPreset();
-    if (explicit && list.some((item) => item.id === explicit.id)) return explicit;
-    return list[0] ?? null;
-  });
-
-  readonly filteredWordPresets = computed(() => {
-    const categoryId = this.selectedCategoryId();
-    const query = this.topicSearchDraft();
-    return this.smart().wordCluePresets.filter((preset) =>
-      matchesCategoryAndSearch(
-        {
-          text: preset.clue,
-          answerText: preset.answerText,
-          categoryLabel: preset.category,
-        },
-        categoryId,
-        query,
-      ),
-    );
-  });
-
-  readonly activeWordPreset = computed(() => {
-    const list = this.filteredWordPresets();
-    const explicit = this.selectedWordPreset();
-    if (explicit && list.some((item) => item.id === explicit.id)) return explicit;
-    return list[0] ?? null;
-  });
+  readonly truthSuggestions = computed(() =>
+    suggestionPreview(
+      this.contentSuggestions().filter((suggestion) => suggestion.mode === 'TWO_TRUTHS'),
+      this.selectedCategoryId(),
+      this.topicSearchDraft(),
+    ),
+  );
 
   readonly preferredFirstChainItem = computed<QuizChainItem | null>(() => {
     const selectedSug = this.selectedQuizSuggestion();
@@ -412,16 +380,15 @@ export class RoomEngagementDialog implements OnInit {
       const converted = quizChainItemFromSuggestion(selectedSug);
       if (converted) return converted;
     }
-    const preset = this.activeQuizPreset();
-    return preset ? quizChainItemFromPreset(preset) : null;
+    return null;
   });
 
   readonly queuedQuizItems = computed(() =>
     buildQuizChainQueue({
       categoryId: this.selectedCategoryId(),
       query: this.topicSearchDraft(),
-      remoteSuggestions: this.remoteSuggestions(),
-      localPresets: this.smart().quizPresets,
+      contentSuggestions: this.contentSuggestions(),
+      localPresets: [],
       preferredFirst: this.preferredFirstChainItem(),
       count: this.quizChainCount(),
     }),
@@ -433,27 +400,19 @@ export class RoomEngagementDialog implements OnInit {
       const converted = wordChainItemFromSuggestion(selectedSug);
       if (converted) return converted;
     }
-    const preset = this.activeWordPreset();
-    return preset ? wordChainItemFromPreset(preset) : null;
+    return null;
   });
 
   readonly queuedWordItems = computed(() =>
     buildWordChainQueue({
       categoryId: this.selectedCategoryId(),
       query: this.topicSearchDraft(),
-      remoteSuggestions: this.remoteSuggestions(),
-      localPresets: this.smart().wordCluePresets,
+      contentSuggestions: this.contentSuggestions(),
+      localPresets: [],
       preferredFirst: this.preferredFirstWordItem(),
       count: this.wordChainCount(),
     }),
   );
-
-  readonly filteredTruthsTemplates = computed(() => {
-    const category = this.truthsCategory();
-    const templates = this.smart().twoTruthsTemplates;
-    if (category === 'all') return templates;
-    return templates.filter((tpl) => tpl.category === category);
-  });
 
   private finishLineIndex = 0;
   private pollPresetIndex = 0;
@@ -521,19 +480,11 @@ export class RoomEngagementDialog implements OnInit {
     }
     if (this.mode() === 'QUIZ_ROUND') {
       if (this.quizCustomMode()) return this.hasValidCustomQuiz();
-      return (
-        this.selectedQuizSuggestion() !== null ||
-        this.activeQuizPreset() !== null ||
-        this.queuedQuizItems().length > 0
-      );
+      return this.selectedQuizSuggestion() !== null || this.queuedQuizItems().length > 0;
     }
     if (this.mode() === 'WORD_CHALLENGE') {
       if (this.wordCustomMode()) return this.hasValidCustomWord();
-      return (
-        this.selectedWordSuggestion() !== null ||
-        this.activeWordPreset() !== null ||
-        this.wordSuggestions().length > 0
-      );
+      return this.selectedWordSuggestion() !== null || this.wordSuggestions().length > 0;
     }
     return this.stem().trim().length > 0;
   });
@@ -585,6 +536,36 @@ export class RoomEngagementDialog implements OnInit {
   );
 
   constructor() {
+    let seededHotSeat = false;
+    let seededStory = false;
+    let seededTruths = false;
+
+    effect(() => {
+      const hotSeat = this.hotSeatSuggestions();
+      if (!seededHotSeat && hotSeat.length > 0) {
+        seededHotSeat = true;
+        if (!this.prompt().trim()) {
+          this.prompt.set(hotSeat[Math.floor(Math.random() * hotSeat.length)]?.text ?? '');
+        }
+      }
+
+      const stories = this.storySuggestions();
+      if (!seededStory && stories.length > 0) {
+        seededStory = true;
+        if (!this.stem().trim()) this.stem.set(stories[0]?.text ?? '');
+      }
+
+      const truths = this.truthSuggestions()[0];
+      if (!seededTruths && truths?.statements) {
+        seededTruths = true;
+        if (!this.statementOne().trim()) this.statementOne.set(truths.statements[0]);
+        if (!this.statementTwo().trim()) this.statementTwo.set(truths.statements[1]);
+        if (!this.statementThree().trim()) this.statementThree.set(truths.statements[2]);
+        this.oddIndex.set(truths.oddIndex ?? 2);
+        this.oddExplanation.set(truths.oddExplanation ?? '');
+      }
+    });
+
     effect(() => {
       const state = this.snapshot();
       if (state) this.serverOffset.set(state.serverNow - Date.now());
@@ -606,22 +587,19 @@ export class RoomEngagementDialog implements OnInit {
   }
 
   ngOnInit(): void {
-    if (this.activeTab() === 'warmup') this.requestSuggestions();
+    if (this.activeTab() === 'warmup') this.requestContent();
   }
 
-  private requestSuggestions(): void {
-    if (!this.canModerate() || this.suggestionsRequested) return;
+  private requestContent(): void {
+    if (this.suggestionsRequested) return;
     this.suggestionsRequested = true;
     this.fetchSuggestionsForControls(false);
   }
 
   private fetchSuggestionsForControls(refresh: boolean): void {
-    if (!this.canModerate()) return;
     const categoryId = this.selectedCategoryId();
     const typedQuery = this.topicSearchDraft().trim();
-    const query = typedQuery || (categoryId === 'all' ? this.roomTopic().trim() : '');
-    const quizCount = Math.max(8, this.quizChainCount());
-    this.data.onLoadSuggestions({ categoryId, query, quizCount, refresh });
+    this.data.onLoadContent({ categoryId, query: typedQuery, mode: this.mode(), refresh });
   }
 
   onCategoryChange(categoryId: EngagementCategoryId): void {
@@ -671,11 +649,12 @@ export class RoomEngagementDialog implements OnInit {
 
   selectTab(tab: EngagementStudioTab): void {
     this.activeTab.set(tab);
-    if (tab === 'warmup') this.requestSuggestions();
+    if (tab === 'warmup') this.requestContent();
   }
 
   selectMode(mode: EngagementMode): void {
     this.mode.set(mode);
+    this.fetchSuggestionsForControls(false);
   }
 
   applyHotSeatPreset(text: string): void {
@@ -700,7 +679,12 @@ export class RoomEngagementDialog implements OnInit {
 
   shuffleHotSeatPrompt(): void {
     this.rememberHotSeatPrompt(this.prompt());
-    this.prompt.set(this.createHotSeatPrompt());
+    const prompts = this.hotSeatSuggestions();
+    const freshPrompts = prompts.filter(
+      (suggestion) => !this.recentHotSeatPrompts.includes(suggestion.text),
+    );
+    const choices = freshPrompts.length > 0 ? freshPrompts : prompts;
+    this.prompt.set(choices[Math.floor(Math.random() * choices.length)]?.text ?? '');
     this.selectedHotSeatSuggestion.set(null);
   }
 
@@ -714,20 +698,8 @@ export class RoomEngagementDialog implements OnInit {
     this.selectedStorySuggestion.set(suggestion);
   }
 
-  applyQuizPreset(preset: SmartQuizPreset): void {
-    this.quizCustomMode.set(false);
-    this.selectedQuizSuggestion.set(null);
-    this.selectedQuizPreset.set(preset);
-  }
-
-  launchQuizPreset(preset: SmartQuizPreset): void {
-    this.applyQuizPreset(preset);
-    this.launchWarmup();
-  }
-
   applyQuizSuggestion(suggestion: EngagementSuggestion): void {
     this.quizCustomMode.set(false);
-    this.selectedQuizPreset.set(null);
     this.selectedQuizSuggestion.set(suggestion);
   }
 
@@ -740,20 +712,8 @@ export class RoomEngagementDialog implements OnInit {
     this.quizCustomMode.set(true);
   }
 
-  applyWordPreset(preset: SmartWordCluePreset): void {
-    this.wordCustomMode.set(false);
-    this.selectedWordSuggestion.set(null);
-    this.selectedWordPreset.set(preset);
-  }
-
-  launchWordPreset(preset: SmartWordCluePreset): void {
-    this.applyWordPreset(preset);
-    this.launchWarmup();
-  }
-
   applyWordSuggestion(suggestion: EngagementSuggestion): void {
     this.wordCustomMode.set(false);
-    this.selectedWordPreset.set(null);
     this.selectedWordSuggestion.set(suggestion);
   }
 
@@ -766,26 +726,20 @@ export class RoomEngagementDialog implements OnInit {
     this.wordCustomMode.set(true);
   }
 
-  wordMaskHint(answerText: string): string {
-    const clean = answerText.trim();
-    if (!clean) return '';
-    const letterCount = clean.replace(/\s+/g, '').length;
-    return `${formatWordMask(clean)} · ${letterCount} letters`;
-  }
-
   clearStoryStem(): void {
     this.stem.set('');
     this.selectedStorySuggestion.set(null);
   }
 
-  private createHotSeatPrompt(): string {
-    return buildHotSeatPrompt(
-      {
-        roomTitle: this.roomTitle(),
-        roomTopic: this.roomTopic(),
-        practiseLang: this.practiseLang(),
-      },
-      this.recentHotSeatPrompts,
+  private packSuggestions(mode: EngagementSuggestionMode) {
+    return this.contentSuggestions().filter((suggestion) => suggestion.mode === mode);
+  }
+
+  private visiblePackSuggestions(mode: EngagementSuggestionMode): readonly EngagementSuggestion[] {
+    return suggestionPreview(
+      this.packSuggestions(mode),
+      this.selectedCategoryId(),
+      this.topicSearchDraft(),
     );
   }
 
@@ -799,25 +753,22 @@ export class RoomEngagementDialog implements OnInit {
   }
 
   shuffleFinishLineStem(): void {
-    const remote = this.storySuggestions();
-    if (remote.length > 0) {
-      this.finishLineIndex = (this.finishLineIndex + 1) % remote.length;
-      const suggestion = remote[this.finishLineIndex];
+    const suggestions = this.storySuggestions();
+    if (suggestions.length > 0) {
+      this.finishLineIndex = (this.finishLineIndex + 1) % suggestions.length;
+      const suggestion = suggestions[this.finishLineIndex];
       if (suggestion) this.applyStorySuggestion(suggestion);
-      return;
     }
-    const list = this.smart().finishSentenceStems;
-    if (list.length === 0) return;
-    this.finishLineIndex = (this.finishLineIndex + 1) % list.length;
-    this.stem.set(list[this.finishLineIndex] ?? '');
   }
 
-  applyTruthsTemplate(template: SmartTruthsTemplate): void {
-    this.statementOne.set(template.statements[0]);
-    this.statementTwo.set(template.statements[1]);
-    this.statementThree.set(template.statements[2]);
+  applyTruthsTemplate(template: EngagementSuggestion): void {
+    const [first, second, third] = template.statements ?? [];
+    if (!first || !second || !third || template.oddIndex === undefined) return;
+    this.statementOne.set(first);
+    this.statementTwo.set(second);
+    this.statementThree.set(third);
     this.oddIndex.set(template.oddIndex);
-    this.oddExplanation.set(template.explanation ?? '');
+    this.oddExplanation.set(template.oddExplanation ?? '');
   }
 
   clearTruths(): void {
@@ -927,12 +878,10 @@ export class RoomEngagementDialog implements OnInit {
     }
 
     if (this.mode() === 'HOT_SEAT') {
-      const selectedSuggestion = this.selectedHotSeatSuggestion();
       this.data.onStartActivity({
         type: 'HOT_SEAT',
         prompt: this.prompt().trim(),
         ...(this.isHost() ? { durationSeconds: this.durationMinutes() * 60 } : {}),
-        ...(selectedSuggestion ? { source: sourceReferenceForSuggestion(selectedSuggestion) } : {}),
       });
       this.dialogRef.close();
       return;
@@ -972,20 +921,6 @@ export class RoomEngagementDialog implements OnInit {
           options: selectedSuggestion.options,
           answerIndex: selectedSuggestion.answerIndex,
           ...(this.isHost() ? { durationSeconds: this.durationMinutes() * 60 } : {}),
-          source: sourceReferenceForSuggestion(selectedSuggestion),
-        });
-        this.dialogRef.close();
-        return;
-      }
-
-      const preset = this.activeQuizPreset();
-      if (preset) {
-        this.data.onStartActivity({
-          type: 'QUIZ_ROUND',
-          prompt: preset.question,
-          options: preset.options,
-          answerIndex: preset.answerIndex,
-          ...(this.isHost() ? { durationSeconds: this.durationMinutes() * 60 } : {}),
         });
         this.dialogRef.close();
         return;
@@ -999,7 +934,6 @@ export class RoomEngagementDialog implements OnInit {
         options: fallbackQuiz.options,
         answerIndex: fallbackQuiz.answerIndex,
         ...(this.isHost() ? { durationSeconds: this.durationMinutes() * 60 } : {}),
-        source: sourceReferenceForSuggestion(fallbackQuiz),
       });
       this.dialogRef.close();
       return;
@@ -1035,18 +969,6 @@ export class RoomEngagementDialog implements OnInit {
           type: 'WORD_CHALLENGE',
           prompt: selectedSuggestion.text,
           answerText: selectedSuggestion.answerText,
-          source: sourceReferenceForSuggestion(selectedSuggestion),
-        });
-        this.dialogRef.close();
-        return;
-      }
-
-      const preset = this.activeWordPreset();
-      if (preset) {
-        this.data.onStartActivity({
-          type: 'WORD_CHALLENGE',
-          prompt: preset.clue,
-          answerText: preset.answerText,
         });
         this.dialogRef.close();
         return;
@@ -1058,17 +980,14 @@ export class RoomEngagementDialog implements OnInit {
         type: 'WORD_CHALLENGE',
         prompt: fallbackWord.text,
         answerText: fallbackWord.answerText,
-        source: sourceReferenceForSuggestion(fallbackWord),
       });
       this.dialogRef.close();
       return;
     }
 
-    const selectedSuggestion = this.selectedStorySuggestion();
     this.data.onStartActivity({
       type: 'FINISH_SENTENCE',
       stem: this.stem().trim(),
-      ...(selectedSuggestion ? { source: sourceReferenceForSuggestion(selectedSuggestion) } : {}),
     });
     this.dialogRef.close();
   }

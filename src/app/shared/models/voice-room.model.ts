@@ -127,15 +127,6 @@ export interface StageInviteInfoDto {
 export type EngagementMode =
   'HOT_SEAT' | 'TWO_TRUTHS' | 'FINISH_SENTENCE' | 'QUIZ_ROUND' | 'WORD_CHALLENGE';
 export type PollChoice = 'A' | 'B';
-export type EngagementContentProvider = 'TATOEBA' | 'WIKIPEDIA' | 'OPEN_TRIVIA_DB';
-
-export interface EngagementContentSourceReference {
-  readonly provider: EngagementContentProvider;
-  readonly reference?: string | null;
-  readonly contributor?: string | null;
-  readonly license?: string | null;
-  readonly language?: string | null;
-}
 
 export interface RoomActivity {
   readonly id: string;
