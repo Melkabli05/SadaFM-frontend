@@ -15,12 +15,15 @@ export type RoomTheme =
   | 'entertainment'
   | 'general';
 
+export type RoomEnergyState = 'quiet_stage' | 'crowded_audience' | 'balanced';
+
 export interface RoomEngagementContext {
   readonly roomTitle?: string;
   readonly roomTopic?: string;
   readonly practiseLang?: string;
   readonly speakerCount?: number;
   readonly listenerCount?: number;
+  readonly microMicEnabled?: boolean;
 }
 
 export interface SmartPollPreset {
@@ -53,25 +56,45 @@ export interface SmartWordCluePreset {
   readonly category: string;
 }
 
-export interface SmartSparkSuggestion {
-  readonly mode: 'HOT_SEAT' | 'FINISH_SENTENCE' | 'POLL';
-  readonly badge: string;
-  readonly preview: string;
+export interface SmartAutoPickAction {
+  readonly kind: 'QUIZ_CHAIN' | 'HOT_SEAT' | 'POLL' | 'MICRO_MIC' | 'FINISH_SENTENCE';
+  readonly iconKind: EngagementMode | 'POLL' | 'MIC';
+  readonly label: string;
+  readonly reason: string;
+  readonly quizCount?: number;
+  readonly categoryLabel?: string;
+  readonly quizItems?: readonly SmartQuizPreset[];
   readonly prompt?: string;
   readonly stem?: string;
   readonly durationSeconds?: number;
   readonly poll?: SmartPollPreset;
 }
 
+export interface SmartSparkSuggestion {
+  readonly mode: 'HOT_SEAT' | 'FINISH_SENTENCE' | 'POLL' | 'QUIZ_ROUND' | 'MICRO_MIC';
+  readonly badge: string;
+  readonly preview: string;
+  readonly prompt?: string;
+  readonly stem?: string;
+  readonly durationSeconds?: number;
+  readonly quizItems?: readonly SmartQuizPreset[];
+  readonly categoryLabel?: string;
+  readonly poll?: SmartPollPreset;
+}
+
 export interface SmartEngagementSuggestions {
   readonly theme: RoomTheme;
+  readonly energyState: RoomEnergyState;
   readonly contextLabel: string;
   readonly recommendedTab: 'warmup' | 'poll';
   readonly recommendedMode: EngagementMode;
   readonly recommendedDurationMinutes: 1 | 2 | 3;
+  readonly autoPick: SmartAutoPickAction;
+  readonly autoPickDeck: readonly SmartAutoPickAction[];
   readonly hotSeatPrompts: readonly string[];
   readonly finishSentenceStems: readonly string[];
   readonly storyTwistStarters: readonly string[];
+  readonly storyContinuations: readonly string[];
   readonly quizPresets: readonly SmartQuizPreset[];
   readonly wordCluePresets: readonly SmartWordCluePreset[];
   readonly pollPresets: readonly SmartPollPreset[];
@@ -89,7 +112,7 @@ const THEME_PATTERNS: readonly { readonly theme: RoomTheme; readonly pattern: Re
   },
   {
     theme: 'travel',
-    pattern: /\b(travel|trip|flight|airport|city|country|vacation|commute|train|hotel)\b/i,
+    pattern: /\b(travel|trip|flight|airport|city|country|vacation|commute|train|hotel|tokyo|kyoto|paris|london)\b/i,
   },
   {
     theme: 'culture_slang',
@@ -116,6 +139,48 @@ export const STORY_TWIST_STARTERS: readonly string[] = [
   'Turns out,',
 ];
 
+const TOPIC_FILLER_WORDS = new Set([
+  'chat',
+  'room',
+  'practice',
+  'practise',
+  'practising',
+  'club',
+  'stories',
+  'story',
+  'tips',
+  'talk',
+  'talking',
+  'session',
+  'group',
+  'morning',
+  'evening',
+  'night',
+  'open',
+  'q&a',
+  'qa',
+  'daily',
+  'and',
+  'with',
+  'for',
+  'the',
+  'quick',
+  'casual',
+  'chill',
+  'just',
+  'chatting',
+  'habits',
+]);
+
+function extractShortQuizTopic(focusPhrase: string, lang: string): string {
+  const words = focusPhrase
+    .split(/[\s,/|·:—-]+/)
+    .map((w) => w.replace(/[^\p{L}\p{N}&]+/gu, '').trim())
+    .filter((w) => w.length >= 3 && !TOPIC_FILLER_WORDS.has(w.toLowerCase()));
+  if (words[0]) return words[0];
+  return lang || '';
+}
+
 export function detectRoomTheme(roomTitle = '', roomTopic = ''): RoomTheme {
   const combined = `${roomTitle} ${roomTopic}`.trim();
   if (!combined) return 'general';
@@ -135,9 +200,17 @@ export function getSmartEngagementSuggestions(
   const lang = ctx.practiseLang?.trim() ?? '';
   const speakerCount = Math.max(0, ctx.speakerCount ?? 0);
   const listenerCount = Math.max(0, ctx.listenerCount ?? 0);
+  const microMicEnabled = Boolean(ctx.microMicEnabled);
   const theme = detectRoomTheme(title, topic);
   const focusPhrase = topic || title;
   const langSuffix = lang ? ` in ${lang}` : '';
+
+  const energyState: RoomEnergyState =
+    listenerCount >= 4 && listenerCount > speakerCount * 1.5
+      ? 'crowded_audience'
+      : speakerCount <= 1 || (speakerCount <= 2 && listenerCount <= 2)
+        ? 'quiet_stage'
+        : 'balanced';
 
   const recommendedDurationMinutes: 1 | 2 | 3 = speakerCount >= 4 ? 1 : speakerCount >= 2 ? 2 : 3;
 
@@ -237,7 +310,7 @@ export function getSmartEngagementSuggestions(
 
   const finishSentenceStems = finishByTheme[theme];
 
-  const quizPresets: readonly SmartQuizPreset[] = [
+  const rawQuizPresets: readonly SmartQuizPreset[] = [
     {
       id: 'local-quiz-idiom-bite',
       label: 'Natural phrasing',
@@ -298,6 +371,13 @@ export function getSmartEngagementSuggestions(
       label: 'Geography',
       question: 'What is the highest mountain in Japan?',
       options: ['Mount Fuji', 'Mount Kita', 'Mount Aso', 'Mount Takao'],
+      answerIndex: 0,
+    },
+    {
+      id: 'local-quiz-geo-tokyo-station',
+      label: 'Travel & Transit',
+      question: 'Which world rail network is famous for Shinkansen bullet trains linking Tokyo and Kyoto?',
+      options: ['Japan Railways', 'Eurostar', 'Amtrak Acela', 'TGV Sud-Est'],
       answerIndex: 0,
     },
     {
@@ -364,6 +444,27 @@ export function getSmartEngagementSuggestions(
       answerIndex: 0,
     },
   ];
+
+  const contextTokens = `${focusPhrase} ${lang}`
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((token) => token.length >= 3);
+  const quizScore = (preset: SmartQuizPreset): number => {
+    const text = `${preset.label} ${preset.question} ${preset.options.join(' ')}`.toLowerCase();
+    let score = 0;
+    for (const token of contextTokens) {
+      if (text.includes(token)) score += 4;
+    }
+    if (theme === 'travel' && /geography|travel|transit|japan|istanbul/.test(text)) score += 3;
+    if (theme === 'coffee_food' && /coffee|food|espresso|tea/.test(text)) score += 3;
+    if (theme === 'culture_slang' && /phrasing|idiom|conversation|tone/.test(text)) score += 3;
+    if (theme === 'entertainment' && /film|music/.test(text)) score += 3;
+    if (theme === 'career_study' && /technology|science/.test(text)) score += 2;
+    return score;
+  };
+  const quizPresets: readonly SmartQuizPreset[] = [...rawQuizPresets].sort(
+    (a, b) => quizScore(b) - quizScore(a),
+  );
 
   const wordClueByTheme: Record<RoomTheme, readonly SmartWordCluePreset[]> = {
     coffee_food: [
@@ -548,7 +649,7 @@ export function getSmartEngagementSuggestions(
     },
   ];
 
-  const twoTruthsTemplates: readonly SmartTruthsTemplate[] = [
+  const rawTruthsTemplates: readonly SmartTruthsTemplate[] = [
     {
       label: 'Spot the grammar slip',
       category: 'language',
@@ -609,6 +710,19 @@ export function getSmartEngagementSuggestions(
     },
   ];
 
+  const twoTruthsTemplates: readonly SmartTruthsTemplate[] =
+    theme === 'travel'
+      ? [
+          rawTruthsTemplates[4]!,
+          ...rawTruthsTemplates.filter((tpl) => tpl.label !== 'Travel bluff'),
+        ]
+      : theme === 'coffee_food'
+        ? [
+            rawTruthsTemplates[3]!,
+            ...rawTruthsTemplates.filter((tpl) => tpl.label !== 'Speaker confessions'),
+          ]
+        : rawTruthsTemplates;
+
   const inviteNotes: readonly string[] = [
     lang
       ? `Great point in chat — want to say it in ${lang}?`
@@ -616,6 +730,83 @@ export function getSmartEngagementSuggestions(
     'Grab the 30-second mic and chime in!',
     'Up for a quick 30-second take?',
   ];
+
+  const shortQuizTopic = extractShortQuizTopic(focusPhrase, lang);
+  const quizAutoLabel = shortQuizTopic
+    ? `Play 3-question ${shortQuizTopic} quiz`
+    : 'Play 3-question quiz';
+
+  const quizAutoPick: SmartAutoPickAction = {
+    kind: 'QUIZ_CHAIN',
+    iconKind: 'QUIZ_ROUND',
+    label: quizAutoLabel,
+    reason:
+      listenerCount >= 4
+        ? `${listenerCount} listening · tap to play`
+        : '3 rapid-fire questions · auto-advances',
+    quizCount: 3,
+    categoryLabel: shortQuizTopic || (theme === 'travel' ? 'Geography & Travel' : 'Room picks'),
+    quizItems: quizPresets.slice(0, 3),
+    durationSeconds: 20,
+  };
+
+  const pollAutoPick: SmartAutoPickAction = {
+    kind: 'POLL',
+    iconKind: 'POLL',
+    label: 'Ask a quick poll',
+    reason:
+      listenerCount >= 4
+        ? `${listenerCount} listening · 1-tap vote`
+        : 'Fast room temperature check',
+    poll: pollPresets[0]!,
+  };
+
+  const hotSeatAutoPick: SmartAutoPickAction = {
+    kind: 'HOT_SEAT',
+    iconKind: 'HOT_SEAT',
+    label: 'Start hot seat',
+    reason: `${recommendedDurationMinutes}m spotlight · auto-rotates speakers`,
+    prompt: hotSeatPrompts[0]!,
+    durationSeconds: recommendedDurationMinutes * 60,
+  };
+
+  const microMicAutoPick: SmartAutoPickAction = {
+    kind: 'MICRO_MIC',
+    iconKind: 'MIC',
+    label: 'Open 30s mic',
+    reason: 'Quiet stage · invite listeners for 30s',
+  };
+
+  const storyAutoPick: SmartAutoPickAction = {
+    kind: 'FINISH_SENTENCE',
+    iconKind: 'FINISH_SENTENCE',
+    label: 'Start story chain',
+    reason: 'Take turns or tap a line',
+    stem: finishSentenceStems[0]!,
+  };
+
+  const prefersPollFirst =
+    energyState === 'crowded_audience' &&
+    (/\bq&a|debate|chat|vibe/i.test(focusPhrase) || (theme === 'general' && !lang));
+
+  let autoPickDeck: SmartAutoPickAction[];
+  if (energyState === 'crowded_audience') {
+    autoPickDeck = prefersPollFirst
+      ? [pollAutoPick, quizAutoPick, hotSeatAutoPick, microMicAutoPick]
+      : [quizAutoPick, pollAutoPick, hotSeatAutoPick, microMicAutoPick];
+  } else if (energyState === 'quiet_stage') {
+    autoPickDeck =
+      speakerCount <= 1 && listenerCount >= 1 && !microMicEnabled
+        ? [microMicAutoPick, hotSeatAutoPick, pollAutoPick, quizAutoPick]
+        : [hotSeatAutoPick, microMicAutoPick, quizAutoPick, pollAutoPick];
+  } else {
+    autoPickDeck =
+      speakerCount >= 3
+        ? [storyAutoPick, quizAutoPick, hotSeatAutoPick, pollAutoPick]
+        : [quizAutoPick, hotSeatAutoPick, pollAutoPick, storyAutoPick];
+  }
+
+  const autoPick = autoPickDeck[0]!;
 
   const hotSeatSparks: SmartSparkSuggestion[] = hotSeatPrompts.map((promptText) => ({
     mode: 'HOT_SEAT' as const,
@@ -640,9 +831,11 @@ export function getSmartEngagementSuggestions(
   }));
 
   const primarySpark: SmartSparkSuggestion =
-    recommendedMode === 'FINISH_SENTENCE'
-      ? (finishSparks[0] ?? hotSeatSparks[0]!)
-      : (hotSeatSparks[0] ?? finishSparks[0]!);
+    energyState === 'crowded_audience' && recommendedTab === 'poll'
+      ? (pollSparks[0] ?? hotSeatSparks[0]!)
+      : recommendedMode === 'FINISH_SENTENCE'
+        ? (finishSparks[0] ?? hotSeatSparks[0]!)
+        : (hotSeatSparks[0] ?? finishSparks[0]!);
 
   const sparkDeck: SmartSparkSuggestion[] = [primarySpark];
   const maxLen = Math.max(hotSeatSparks.length, finishSparks.length, pollSparks.length);
@@ -654,15 +847,25 @@ export function getSmartEngagementSuggestions(
     }
   }
 
+  const storyContinuations = getSmartStoryContinuations({
+    theme,
+    roomTitle: title,
+    roomTopic: topic,
+  });
+
   return {
     theme,
+    energyState,
     contextLabel: focusPhrase || (lang ? `${lang} room` : 'Room games'),
     recommendedTab,
     recommendedMode,
     recommendedDurationMinutes,
+    autoPick,
+    autoPickDeck,
     hotSeatPrompts,
     finishSentenceStems,
     storyTwistStarters: STORY_TWIST_STARTERS,
+    storyContinuations,
     quizPresets,
     wordCluePresets,
     pollPresets,
@@ -671,6 +874,84 @@ export function getSmartEngagementSuggestions(
     smartSpark: primarySpark,
     sparkDeck,
   };
+}
+
+export function getSmartStoryContinuations(options: {
+  readonly theme?: RoomTheme;
+  readonly roomTitle?: string;
+  readonly roomTopic?: string;
+  readonly prompt?: string | null;
+  readonly existingLines?: readonly string[];
+}): readonly string[] {
+  const theme =
+    options.theme ?? detectRoomTheme(options.roomTitle ?? '', options.roomTopic ?? '');
+  const promptText = `${options.prompt ?? ''} ${options.roomTitle ?? ''}`.toLowerCase();
+  const used = new Set((options.existingLines ?? []).map((line) => line.trim().toLowerCase()));
+
+  const byTheme: Record<RoomTheme, readonly string[]> = {
+    coffee_food: [
+      'Everyone at the next table stopped talking and stared at the plate.',
+      'The chef peeked out from the kitchen just to see if we liked it.',
+      'Plot twist — the stranger beside us quietly paid the whole bill.',
+      'Turns out that “mystery sauce” had three kinds of chili inside.',
+    ],
+    travel: [
+      'Before I could react, a helpful local pointed us straight to the secret shortcut.',
+      'Out of nowhere, the station announcer switched to cheering the late runners.',
+      'Turns out we were standing right outside the oldest café in town.',
+      'We burst out laughing when the dog hopped on the train right behind us.',
+    ],
+    culture_slang: [
+      'Everyone froze for one second, then burst out laughing together.',
+      'The cashier smiled and taught me how locals actually say it.',
+      'Turns out that phrase only gets used in old classic movies!',
+      'Before I could fix it, my friend backed me up like it was totally normal.',
+    ],
+    career_study: [
+      'Before anyone panicked, someone muted the wrong mic and saved the mood.',
+      'Out of nowhere, the toughest question turned into our best story.',
+      'Turns out everybody in the call had the exact same tab open.',
+      'Five seconds later, the whole room was taking notes.',
+    ],
+    entertainment: [
+      'Out of nowhere, the entire row started humming the chorus in unison.',
+      'The person next to me gasped so loudly we forgot the plot completely.',
+      'Turns out the cameo actor was sitting two rows behind us.',
+      'Before the credits rolled, nobody wanted to leave their seat.',
+    ],
+    daily_life: [
+      'Out of nowhere, my neighbor leaned out the window holding a spare set.',
+      'What felt like chaos turned into the best walk of the week.',
+      'Turns out the shop owner already knew my usual order by heart.',
+      'Before I could turn back, it started pouring rain at the exact worst second.',
+    ],
+    general: [
+      'Everyone froze for a second, then burst out laughing together.',
+      'Out of nowhere, a total stranger stepped in with the best advice.',
+      'Before I could react, the whole room was clapping along.',
+      'Turns out that tiny detour became everyone’s favorite memory.',
+    ],
+  };
+
+  let pool = [...byTheme[theme]];
+  if (/train|airport|boarding|bag|flight|station/.test(promptText) && theme !== 'travel') {
+    pool = [...byTheme.travel, ...pool];
+  } else if (/menu|sauce|cafe|coffee|dish|waiter/.test(promptText) && theme !== 'coffee_food') {
+    pool = [...byTheme.coffee_food, ...pool];
+  } else if (/key|door|errand|shop/.test(promptText) && theme !== 'daily_life') {
+    pool = [...byTheme.daily_life, ...pool];
+  }
+
+  const deduped: string[] = [];
+  for (const line of [...pool, ...byTheme.general]) {
+    const clean = line.trim();
+    if (!clean || used.has(clean.toLowerCase())) continue;
+    if (!deduped.some((existing) => existing.toLowerCase() === clean.toLowerCase())) {
+      deduped.push(clean);
+    }
+    if (deduped.length >= 3) break;
+  }
+  return deduped;
 }
 
 export function hasDuplicateEntries(values: readonly string[]): boolean {

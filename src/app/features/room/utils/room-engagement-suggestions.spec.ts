@@ -4,6 +4,7 @@ import {
   detectRoomTheme,
   formatWordMask,
   getSmartEngagementSuggestions,
+  getSmartStoryContinuations,
   hasDuplicateEntries,
   pickNextChainSpeaker,
   sortListenersForMicInvite,
@@ -35,6 +36,57 @@ describe('room-engagement-suggestions', () => {
     });
     expect(audienceHeavy.recommendedDurationMinutes).toBe(2);
     expect(audienceHeavy.recommendedTab).toBe('poll');
+    expect(audienceHeavy.energyState).toBe('crowded_audience');
+    expect(audienceHeavy.autoPick.kind).toBe('POLL');
+    expect(audienceHeavy.autoPick.label).toBe('Ask a quick poll');
+  });
+
+  it('chooses 1-tap auto-pick actions based on live room energy and title context', () => {
+    const quietStage = getSmartEngagementSuggestions({
+      roomTitle: 'Evening Chat',
+      speakerCount: 1,
+      listenerCount: 3,
+      microMicEnabled: false,
+    });
+    expect(quietStage.energyState).toBe('quiet_stage');
+    expect(quietStage.autoPick.kind).toBe('MICRO_MIC');
+    expect(quietStage.autoPick.label).toBe('Open 30s mic');
+
+    const tokyoCrowd = getSmartEngagementSuggestions({
+      roomTitle: 'Tokyo Travel Stories',
+      practiseLang: 'Japanese',
+      speakerCount: 2,
+      listenerCount: 6,
+    });
+    expect(tokyoCrowd.energyState).toBe('crowded_audience');
+    expect(tokyoCrowd.autoPick.kind).toBe('QUIZ_CHAIN');
+    expect(tokyoCrowd.autoPick.label).toBe('Play 3-question Tokyo quiz');
+    expect(tokyoCrowd.autoPick.quizItems?.length).toBe(3);
+
+    const livelyMultiSpeaker = getSmartEngagementSuggestions({
+      roomTitle: 'Coffee Chat',
+      speakerCount: 4,
+      listenerCount: 2,
+    });
+    expect(livelyMultiSpeaker.energyState).toBe('balanced');
+    expect(livelyMultiSpeaker.autoPick.kind).toBe('FINISH_SENTENCE');
+    expect(livelyMultiSpeaker.twoTruthsTemplates[0]?.label).toBe('Speaker confessions');
+  });
+
+  it('builds 3 complete 1-tap story continuation lines avoiding duplicates', () => {
+    const first = getSmartStoryContinuations({
+      roomTitle: 'Tokyo Travel Stories',
+      prompt: 'The boarding call came three minutes early…',
+    });
+    expect(first.length).toBe(3);
+
+    const next = getSmartStoryContinuations({
+      roomTitle: 'Tokyo Travel Stories',
+      prompt: 'The boarding call came three minutes early…',
+      existingLines: [first[0]!],
+    });
+    expect(next.length).toBe(3);
+    expect(next).not.toContain(first[0]!);
   });
 
   it('formats word masks and applies 1-tap story twists cleanly', () => {

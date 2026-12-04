@@ -12,6 +12,7 @@ import {
   linkedSignal,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -33,11 +34,13 @@ import type {
   RoomSpeaker,
 } from '../../models/live-room.model';
 import type { EngagementSuggestion } from '../../models/engagement-suggestion.model';
+import { quizChainItemFromPreset } from '../../utils/engagement-categories';
 import {
   applyStoryTwist,
   extractStoryChainEntries,
   extractTruthsRevealExplanation,
   getSmartEngagementSuggestions,
+  getSmartStoryContinuations,
   pickNextChainSpeaker,
   STORY_TWIST_STARTERS,
 } from '../../utils/room-engagement-suggestions';
@@ -111,7 +114,14 @@ export class RoomEngagementPanel {
   readonly keyboardOpen = input(false);
   readonly chatScrolled = input(false);
   readonly externalPeekHost = input(false);
-  readonly quietSparkDelayMs = input(4_000);
+  readonly quietSparkDelayMs = input(16_000);
+  readonly quizAutoRevealMs = input(18_000);
+  readonly truthsAutoRevealMs = input(22_000);
+  readonly pollAutoCloseMs = input(45_000);
+  readonly quizChainAdvanceDelayMs = input(4_500);
+  readonly storyTurnAutoAdvanceMs = input(20_000);
+  readonly autoArchiveDelayMs = input(9_000);
+  readonly autopilotDefault = input(true);
   readonly quizChainProgress = input<{
     readonly currentNumber: number;
     readonly totalCount: number;
@@ -163,6 +173,7 @@ export class RoomEngagementPanel {
   readonly cardsCollapsedChange = output<boolean>();
   readonly mobileFocusChange = output<'activity' | 'poll'>();
   readonly pollDismissed = output<string>();
+  readonly activityArchived = output<string>();
 
   readonly now = signal(Date.now());
   readonly cardsCollapsed = signal(false);
@@ -171,10 +182,18 @@ export class RoomEngagementPanel {
   readonly mobileCardFocus = signal<'activity' | 'poll'>('activity');
   readonly storyDraft = signal('');
   readonly liveAnnouncement = signal('');
+  readonly autopilotPaused = signal(false);
+  readonly autopilotActive = computed(() => this.autopilotDefault() && !this.autopilotPaused());
 
   private readonly dismissedPollId = signal<string | null>(null);
+  private readonly autoArchivedActivityId = signal<string | null>(null);
+  readonly archivingActivityId = signal<string | null>(null);
+  readonly archivingPollId = signal<string | null>(null);
   private readonly serverOffset = signal(0);
   private readonly quietSince = signal<number | null>(null);
+  private readonly lastSpeechAt = signal<number | null>(null);
+  private readonly autoActedKeys = new Set<string>();
+  private readonly stateObservedAt = new Map<string, number>();
   private readonly hotSeatSpeakerOverride = signal<{
     readonly activityId: string;
     readonly speakerId: string;
@@ -186,13 +205,26 @@ export class RoomEngagementPanel {
   readonly quickReactions = QUICK_REACTIONS;
   readonly microMicIntents = MICRO_MIC_INTENTS;
   readonly storyTwistStarters = STORY_TWIST_STARTERS;
-  readonly activity = computed(() => this.snapshot()?.activity ?? null);
+  readonly rawActivity = computed(() => this.snapshot()?.activity ?? null);
+  readonly activity = computed(() => {
+    const active = this.rawActivity();
+    if (!active) return null;
+    return this.autoArchivedActivityId() === active.id ? null : active;
+  });
   readonly poll = computed(() => this.snapshot()?.poll ?? null);
   readonly visiblePoll = computed(() => {
     const activePoll = this.poll();
     return activePoll?.status === 'CLOSED' && this.dismissedPollId() === activePoll.id
       ? null
       : activePoll;
+  });
+  readonly peekSnapshot = computed(() => {
+    const snap = this.snapshot();
+    if (!snap) return null;
+    if (snap.activity?.id && this.autoArchivedActivityId() === snap.activity.id) {
+      return { ...snap, activity: null };
+    }
+    return snap;
   });
 
   readonly localReactionCounts = linkedSignal<
@@ -228,6 +260,7 @@ export class RoomEngagementPanel {
       practiseLang: this.practiseLang(),
       speakerCount: this.speakers().length,
       listenerCount: this.listeners().length,
+      microMicEnabled: this.microMicEnabled(),
     }),
   );
 
@@ -246,9 +279,19 @@ export class RoomEngagementPanel {
   readonly someoneSpeaking = computed(() => this.speakers().some((speaker) => speaker.speaking));
   readonly totalPeopleInRoom = computed(() => this.speakers().length + this.listeners().length);
 
+  readonly isLivelyConversation = computed(() => {
+    if (this.activity() || this.visiblePoll() || this.microMicEnabled()) return false;
+    if (this.someoneSpeaking()) return true;
+    const lastSpeech = this.lastSpeechAt();
+    const delay = Math.max(0, this.quietSparkDelayMs());
+    return lastSpeech !== null && delay > 0 && this.now() - lastSpeech < delay;
+  });
+
   readonly showQuietSpark = computed(() => {
     if (!this.canModerate() || this.sparkDismissed()) return false;
-    if (this.activity() || this.poll() || this.keyboardOpen()) return false;
+    if (this.activity() || this.visiblePoll() || this.keyboardOpen() || this.isLivelyConversation()) {
+      return false;
+    }
     if (this.totalPeopleInRoom() < 2) return false;
     const since = this.quietSince();
     if (since === null) return false;
@@ -342,6 +385,16 @@ export class RoomEngagementPanel {
   );
 
   readonly storyEntries = computed(() => extractStoryChainEntries(this.messages()));
+  readonly storyContinuations = computed(() => {
+    const active = this.activity();
+    if (!active || active.type !== 'FINISH_SENTENCE') return [];
+    return getSmartStoryContinuations({
+      roomTitle: this.roomTitle(),
+      roomTopic: this.roomTopic(),
+      prompt: active.prompt,
+      existingLines: this.storyEntries().map((entry) => entry.text),
+    });
+  });
 
   readonly activityTotalVotes = computed(() => {
     const counts = this.activity()?.counts;
@@ -369,6 +422,20 @@ export class RoomEngagementPanel {
       (active.type === 'QUIZ_ROUND' && Boolean(active.options) && !this.isQuizRevealed()) ||
       (active.type === 'WORD_CHALLENGE' && !this.isWordChallengeRevealed())
     );
+  });
+  readonly isFinishedRound = computed(() => {
+    const active = this.activity();
+    if (!active) return false;
+    if (active.type === 'TWO_TRUTHS' && this.isTruthsRevealed()) return true;
+    if (active.type === 'WORD_CHALLENGE' && this.isWordChallengeRevealed()) return true;
+    if (
+      active.type === 'QUIZ_ROUND' &&
+      this.isQuizRevealed() &&
+      (this.quizChainProgress()?.remainingCount ?? 0) === 0
+    ) {
+      return true;
+    }
+    return false;
   });
 
   readonly resolvedTruthExplanation = computed(() => {
@@ -415,12 +482,15 @@ export class RoomEngagementPanel {
     return parts.join('  •  ');
   });
 
-  readonly showLauncherBar = computed(
-    () =>
-      this.canModerate() ||
-      (!this.canModerate() && this.isCurrentUserOnStage() && !this.activity()) ||
-      (this.canJoinMicroMic() && !this.isCurrentUserOnStage()),
-  );
+  readonly showLauncherBar = computed(() => {
+    if (this.canModerate()) {
+      return !this.isLivelyConversation();
+    }
+    return (
+      (this.isCurrentUserOnStage() && !this.activity()) ||
+      (this.canJoinMicroMic() && !this.isCurrentUserOnStage())
+    );
+  });
 
   constructor() {
     effect(() => {
@@ -479,24 +549,253 @@ export class RoomEngagementPanel {
       }
     });
 
-    // Track quiet stage periods cleanly for optional 1-tap Spark suggestion.
+    // Reset archive state when a brand new activity ID arrives or clears.
     effect(() => {
-      const isQuietCandidate =
-        this.canModerate() &&
-        !this.activity() &&
-        !this.poll() &&
-        !this.someoneSpeaking() &&
-        this.totalPeopleInRoom() >= 2;
-      if (!isQuietCandidate) {
-        this.quietSince.set(null);
-        if (this.activity() || this.poll()) {
-          this.sparkDismissed.set(false);
-        }
+      const raw = this.rawActivity();
+      const archivedId = untracked(() => this.autoArchivedActivityId());
+      if (archivedId && (!raw || raw.id !== archivedId)) {
+        untracked(() => this.autoArchivedActivityId.set(null));
+      }
+      const fadingId = untracked(() => this.archivingActivityId());
+      if (fadingId && (!raw || raw.id !== fadingId)) {
+        untracked(() => this.archivingActivityId.set(null));
+      }
+    });
+
+    // Enforce single-card focus on mobile when a new card opens alongside an existing card.
+    let prevVisibleActivityId: string | null | undefined = undefined;
+    let prevVisiblePollId: string | null | undefined = undefined;
+    effect(() => {
+      const actId = this.activity()?.id ?? null;
+      const pollId = this.visiblePoll()?.id ?? null;
+      if (prevVisibleActivityId === undefined && prevVisiblePollId === undefined) {
+        prevVisibleActivityId = actId;
+        prevVisiblePollId = pollId;
         return;
       }
-      if (this.quietSince() === null) {
-        this.quietSince.set(Date.now());
-        this.now.set(Date.now());
+      const actChanged = actId !== prevVisibleActivityId;
+      const pollChanged = pollId !== prevVisiblePollId;
+      prevVisibleActivityId = actId;
+      prevVisiblePollId = pollId;
+
+      if (pollId && pollChanged && actId && !actChanged) {
+        untracked(() => this.selectMobileCard('poll'));
+      } else if (actId && actChanged && pollId && !pollChanged) {
+        untracked(() => this.selectMobileCard('activity'));
+      }
+    });
+
+    // Track lively speech vs quiet stage periods for hiding/resurfacing launch tools.
+    effect(() => {
+      const activeCard = Boolean(this.activity() || this.visiblePoll());
+      const speaking = this.someoneSpeaking();
+      if (!activeCard && !this.microMicEnabled() && speaking) {
+        untracked(() => {
+          this.lastSpeechAt.set(Date.now());
+          this.quietSince.set(null);
+        });
+      }
+
+      const isQuietCandidate =
+        this.canModerate() &&
+        !activeCard &&
+        !speaking &&
+        this.totalPeopleInRoom() >= 2;
+      if (!isQuietCandidate) {
+        untracked(() => {
+          if (this.quietSince() !== null) this.quietSince.set(null);
+          if (activeCard) this.sparkDismissed.set(false);
+        });
+        return;
+      }
+      untracked(() => {
+        if (this.quietSince() === null) {
+          this.quietSince.set(Date.now());
+          this.now.set(Date.now());
+        }
+      });
+    });
+
+    // Autopilot 1: Poll auto-close (all voted or timeout) & closed poll ~9s auto-archive.
+    effect((onCleanup) => {
+      const activePoll = this.visiblePoll();
+      if (!activePoll) {
+        untracked(() => this.archivingPollId.set(null));
+        return;
+      }
+      if (!this.autopilotActive()) return;
+
+      const observedAt = this.observeStateTimestamp(`poll:${activePoll.id}:${activePoll.status}`);
+      if (activePoll.status === 'OPEN') {
+        if (!this.canModerate()) return;
+        const actionKey = `closePoll:${activePoll.id}`;
+        if (this.autoActedKeys.has(actionKey)) return;
+
+        const people = this.totalPeopleInRoom();
+        const totalVotes = activePoll.countA + activePoll.countB;
+        const allVoted = people >= 2 && totalVotes >= people;
+        const elapsed = Date.now() - observedAt;
+        const closeDelay = allVoted ? 1_500 : Math.max(1_000, this.pollAutoCloseMs() - elapsed);
+        const stagger = this.isHost() ? 0 : 1_500;
+
+        const closeTimer = setTimeout(() => {
+          if (this.autoActedKeys.has(actionKey)) return;
+          this.autoActedKeys.add(actionKey);
+          this.closePoll.emit(activePoll.id);
+        }, closeDelay + stagger);
+        onCleanup(() => clearTimeout(closeTimer));
+        return;
+      }
+
+      if (activePoll.status === 'CLOSED') {
+        const elapsed = Date.now() - observedAt;
+        const archiveDelay = Math.max(400, this.autoArchiveDelayMs() - elapsed);
+        const fadeTimer = setTimeout(
+          () => this.archivingPollId.set(activePoll.id),
+          Math.max(0, archiveDelay - 350),
+        );
+        const archiveTimer = setTimeout(() => {
+          this.archivingPollId.set(null);
+          this.dismissedPollId.set(activePoll.id);
+          this.pollDismissed.emit(activePoll.id);
+          this.liveAnnouncement.set('Poll results moved to recap.');
+        }, archiveDelay);
+        onCleanup(() => {
+          clearTimeout(fadeTimer);
+          clearTimeout(archiveTimer);
+        });
+      }
+    });
+
+    // Autopilot 2: Hot Seat & Story Chain automatic turn rotation.
+    effect((onCleanup) => {
+      const active = this.activity();
+      if (!active || !this.canModerate() || !this.autopilotActive()) return;
+
+      const stagger = this.isHost() ? 0 : 1_500;
+      if (active.type === 'HOT_SEAT' && active.endsAt != null) {
+        const currentSpotId = this.activeTurnSpeaker()?.id ?? null;
+        const next = this.nextChainSpeaker();
+        if (!next || next.id === currentSpotId) return;
+        const actionKey = `hotseat:${active.id}:${currentSpotId ?? ''}`;
+        if (this.autoActedKeys.has(actionKey)) return;
+
+        const targetClientMs = active.endsAt - untracked(() => this.serverOffset()) + 1_500;
+        const delay = Math.max(1_500, targetClientMs - Date.now()) + stagger;
+        const turnTimer = setTimeout(() => {
+          if (this.autoActedKeys.has(actionKey)) return;
+          this.autoActedKeys.add(actionKey);
+          this.passHotSeatTo(next);
+        }, delay);
+        onCleanup(() => clearTimeout(turnTimer));
+        return;
+      }
+
+      if (active.type === 'FINISH_SENTENCE') {
+        const currentId = active.speakerUserId ?? null;
+        const next = this.nextChainSpeaker();
+        if (this.speakers().length <= 1 || !next || next.id === currentId) return;
+        const activeChain = this.chainSpeaker();
+        if (activeChain && 'speaking' in activeChain && activeChain.speaking) return;
+
+        const storyCount = this.storyEntries().length;
+        const actionKey = `story:${active.id}:${active.turn ?? 0}:${currentId ?? ''}:${storyCount}`;
+        if (this.autoActedKeys.has(actionKey)) return;
+
+        const delay =
+          active.endsAt != null
+            ? Math.max(1_500, active.endsAt - untracked(() => this.serverOffset()) + 1_500 - Date.now())
+            : Math.max(1_000, this.storyTurnAutoAdvanceMs());
+        const storyTimer = setTimeout(() => {
+          if (this.autoActedKeys.has(actionKey)) return;
+          this.autoActedKeys.add(actionKey);
+          this.nextTurn.emit(active.id);
+        }, delay + stagger);
+        onCleanup(() => clearTimeout(storyTimer));
+      }
+    });
+
+    // Autopilot 3: Quiz/Two-Truths auto-reveal, Quiz chain auto-advance, and finished-round ~9s archive.
+    effect((onCleanup) => {
+      const active = this.activity();
+      if (!active || !this.autopilotActive()) return;
+
+      const stagger = this.isHost() ? 0 : 1_500;
+      const isUnrevealedQuiz =
+        active.type === 'QUIZ_ROUND' &&
+        Boolean(active.options?.length) &&
+        !this.isQuizRevealed();
+      const isUnrevealedTruths =
+        active.type === 'TWO_TRUTHS' &&
+        Boolean(active.statements?.length) &&
+        !this.isTruthsRevealed();
+
+      if ((isUnrevealedQuiz || isUnrevealedTruths) && this.canModerate()) {
+        const actionKey = `reveal:${active.id}`;
+        if (this.autoActedKeys.has(actionKey)) return;
+
+        const people = this.totalPeopleInRoom();
+        const expectedVoters = isUnrevealedQuiz
+          ? people
+          : Math.max(0, people - (active.authorId ? 1 : 0));
+        const allVoted = people >= 2 && expectedVoters >= 1 && this.activityTotalVotes() >= expectedVoters;
+        const offset = untracked(() => this.serverOffset());
+        const fallbackMs = isUnrevealedQuiz ? this.quizAutoRevealMs() : this.truthsAutoRevealMs();
+        const deadlineMs =
+          active.endsAt != null
+            ? active.endsAt - offset + 1_000
+            : active.startedAt - offset + fallbackMs;
+        const delay = (allVoted ? 1_500 : Math.max(1_000, deadlineMs - Date.now())) + stagger;
+
+        const revealTimer = setTimeout(() => {
+          if (this.autoActedKeys.has(actionKey)) return;
+          this.autoActedKeys.add(actionKey);
+          this.onRevealTruths(active.id);
+        }, delay);
+        onCleanup(() => clearTimeout(revealTimer));
+        return;
+      }
+
+      const chainRemaining = this.quizChainProgress()?.remainingCount ?? 0;
+      if (active.type === 'QUIZ_ROUND' && this.isQuizRevealed() && chainRemaining > 0) {
+        if (!this.canModerate()) return;
+        const actionKey = `advance:${active.id}`;
+        if (this.autoActedKeys.has(actionKey)) return;
+
+        const observedAt = this.observeStateTimestamp(`quizRevealed:${active.id}`);
+        const delay =
+          Math.max(500, this.quizChainAdvanceDelayMs() - (Date.now() - observedAt)) + stagger;
+        const advanceTimer = setTimeout(() => {
+          if (this.autoActedKeys.has(actionKey)) return;
+          this.autoActedKeys.add(actionKey);
+          this.advanceQuizChain.emit();
+        }, delay);
+        onCleanup(() => clearTimeout(advanceTimer));
+        return;
+      }
+
+      if (this.isFinishedRound()) {
+        const observedAt = this.observeStateTimestamp(`finished:${active.id}`);
+        const archiveDelay = Math.max(400, this.autoArchiveDelayMs() - (Date.now() - observedAt));
+        const fadeTimer = setTimeout(
+          () => this.archivingActivityId.set(active.id),
+          Math.max(0, archiveDelay - 350),
+        );
+        const archiveTimer = setTimeout(() => {
+          this.archivingActivityId.set(null);
+          this.autoArchivedActivityId.set(active.id);
+          this.activityArchived.emit(active.id);
+          this.liveAnnouncement.set(`${this.activityLabel(active.type)} moved to recap.`);
+          const clearKey = `clear:${active.id}`;
+          if (this.canModerate() && !this.autoActedKeys.has(clearKey)) {
+            this.autoActedKeys.add(clearKey);
+            this.clearActivity.emit();
+          }
+        }, archiveDelay);
+        onCleanup(() => {
+          clearTimeout(fadeTimer);
+          clearTimeout(archiveTimer);
+        });
       }
     });
 
@@ -669,6 +968,47 @@ export class RoomEngagementPanel {
     });
   }
 
+  toggleAutopilot(): void {
+    this.autopilotPaused.update((paused) => !paused);
+  }
+
+  launchAutoPick(): void {
+    const pick = this.smartSuggestions().autoPick;
+    this.sparkDismissed.set(true);
+    if (pick.kind === 'QUIZ_CHAIN' && pick.quizItems && pick.quizItems.length > 0) {
+      this.startQuizChain.emit({
+        items: pick.quizItems.map(quizChainItemFromPreset),
+        categoryLabel: pick.categoryLabel || 'Room picks',
+        ...(pick.durationSeconds ? { durationSeconds: pick.durationSeconds } : {}),
+      });
+      return;
+    }
+    if (pick.kind === 'POLL' && pick.poll) {
+      this.openPoll.emit({
+        question: pick.poll.question,
+        optionA: pick.poll.optionA,
+        optionB: pick.poll.optionB,
+      });
+      return;
+    }
+    if (pick.kind === 'MICRO_MIC') {
+      this.toggleMicroMic.emit(true);
+      return;
+    }
+    if (pick.kind === 'FINISH_SENTENCE') {
+      this.startActivity.emit({
+        type: 'FINISH_SENTENCE',
+        stem: pick.stem ?? this.smartSuggestions().finishSentenceStems[0] ?? '',
+      });
+      return;
+    }
+    this.startActivity.emit({
+      type: 'HOT_SEAT',
+      prompt: pick.prompt ?? this.smartSuggestions().hotSeatPrompts[0] ?? '',
+      ...(this.isHost() && pick.durationSeconds ? { durationSeconds: pick.durationSeconds } : {}),
+    });
+  }
+
   rerollSmartSpark(): void {
     const deck = this.smartSuggestions().sparkDeck;
     if (deck.length > 1) {
@@ -687,6 +1027,18 @@ export class RoomEngagementPanel {
       });
       return;
     }
+    if (spark.mode === 'QUIZ_ROUND' && spark.quizItems && spark.quizItems.length > 0) {
+      this.startQuizChain.emit({
+        items: spark.quizItems.map(quizChainItemFromPreset),
+        categoryLabel: spark.categoryLabel || 'Room picks',
+        ...(spark.durationSeconds ? { durationSeconds: spark.durationSeconds } : {}),
+      });
+      return;
+    }
+    if (spark.mode === 'MICRO_MIC') {
+      this.toggleMicroMic.emit(true);
+      return;
+    }
     if (spark.mode === 'FINISH_SENTENCE') {
       this.startActivity.emit({
         type: 'FINISH_SENTENCE',
@@ -703,6 +1055,12 @@ export class RoomEngagementPanel {
 
   dismissQuietSpark(): void {
     this.sparkDismissed.set(true);
+  }
+
+  sendQuickStoryLine(line: string): void {
+    const clean = line.trim();
+    if (!clean || !this.canSendChat()) return;
+    this.appendStoryLine.emit(clean);
   }
 
   openInviteStudio(listenerId: string, preselectedNote?: string): void {
@@ -851,6 +1209,18 @@ export class RoomEngagementPanel {
     const key = `${personId}:${url}`;
     if (this.failedAvatarKeys().has(key)) return;
     this.failedAvatarKeys.update((prev) => new Set(prev).add(key));
+  }
+
+  private observeStateTimestamp(key: string): number {
+    const existing = this.stateObservedAt.get(key);
+    if (existing !== undefined) return existing;
+    const now = Date.now();
+    if (this.stateObservedAt.size > 40) {
+      const oldest = this.stateObservedAt.keys().next().value;
+      if (oldest) this.stateObservedAt.delete(oldest);
+    }
+    this.stateObservedAt.set(key, now);
+    return now;
   }
 
   private resolvePersonName(userId: string | null | undefined): string | null {

@@ -291,11 +291,14 @@ export class RoomEngagementDialog implements OnInit {
     untracked(() => this.smart().recommendedDurationMinutes),
   );
   readonly truthsCategory = signal<'all' | 'language' | 'facts'>('all');
-  readonly statementOne = signal('');
-  readonly statementTwo = signal('');
-  readonly statementThree = signal('');
-  readonly oddIndex = signal(2);
-  readonly oddExplanation = signal('');
+  private readonly initialTruthsTemplate = untracked(
+    () => this.smart().twoTruthsTemplates[0] ?? null,
+  );
+  readonly statementOne = signal(this.initialTruthsTemplate?.statements[0] ?? '');
+  readonly statementTwo = signal(this.initialTruthsTemplate?.statements[1] ?? '');
+  readonly statementThree = signal(this.initialTruthsTemplate?.statements[2] ?? '');
+  readonly oddIndex = signal<number>(this.initialTruthsTemplate?.oddIndex ?? 2);
+  readonly oddExplanation = signal(this.initialTruthsTemplate?.explanation ?? '');
 
   readonly pollQuestion = signal(untracked(() => this.smart().pollPresets[0]?.question ?? ''));
   readonly pollOptionA = signal(untracked(() => this.smart().pollPresets[0]?.optionA ?? ''));

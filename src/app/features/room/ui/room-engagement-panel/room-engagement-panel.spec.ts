@@ -1145,4 +1145,354 @@ describe('RoomEngagementPanel', () => {
 
     TestBed.inject(MatDialog).closeAll();
   });
+
+  it('launches 1-tap smart Auto-pick right from the bar while keeping Studio secondary under Customize', () => {
+    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const quizChains: unknown[] = [];
+    const micToggles: boolean[] = [];
+    fixture.componentInstance.startQuizChain.subscribe((payload) => quizChains.push(payload));
+    fixture.componentInstance.toggleMicroMic.subscribe((enabled) => micToggles.push(enabled));
+
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('currentUserId', 'host-1');
+    fixture.componentRef.setInput('roomTitle', 'Tokyo Travel Stories');
+    fixture.componentRef.setInput('speakers', speakers);
+    fixture.componentRef.setInput('listeners', [
+      ...listeners,
+      { id: 'l-2', name: 'Omar', initial: 'O', chipClass: 'avatar-chip-blue', stageRequest: { kind: 'none' } },
+      { id: 'l-3', name: 'Lina', initial: 'L', chipClass: 'avatar-chip-warm', stageRequest: { kind: 'none' } },
+      { id: 'l-4', name: 'Zayd', initial: 'Z', chipClass: 'avatar-chip-green', stageRequest: { kind: 'none' } },
+    ]);
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: Date.now(),
+      microMicEnabled: false,
+    });
+    fixture.detectChanges();
+
+    const autoPickBtn = fixture.nativeElement.querySelector(
+      '#autoPickEngagementBtn',
+    ) as HTMLButtonElement | null;
+    const customizeBtn = fixture.nativeElement.querySelector(
+      '#openActivitiesStudioBtn',
+    ) as HTMLButtonElement | null;
+    expect(autoPickBtn?.textContent?.trim()).toBe('Play 3-question Tokyo quiz');
+    expect(customizeBtn?.textContent?.trim()).toBe('Customize');
+
+    autoPickBtn?.click();
+    expect(quizChains.length).toBe(1);
+    expect((quizChains[0] as { items: unknown[] }).items.length).toBe(3);
+
+    // Quiet single-speaker stage suggests 1-tap Open 30s mic
+    fixture.componentRef.setInput('speakers', [speakers[0]!]);
+    fixture.componentRef.setInput('listeners', listeners);
+    fixture.detectChanges();
+    const quietAutoPick = fixture.nativeElement.querySelector(
+      '#autoPickEngagementBtn',
+    ) as HTMLButtonElement | null;
+    expect(quietAutoPick?.textContent?.trim()).toBe('Open 30s mic');
+    quietAutoPick?.click();
+    expect(micToggles).toEqual([true]);
+  });
+
+  it('pre-fills Two Truths ready to launch without typing and offers 1-tap complete story lines', () => {
+    const now = Date.now();
+    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const submittedTruths: unknown[] = [];
+    const storyLines: string[] = [];
+    fixture.componentInstance.submitStatements.subscribe((payload) => submittedTruths.push(payload));
+    fixture.componentInstance.appendStoryLine.subscribe((line) => storyLines.push(line));
+
+    fixture.componentRef.setInput('canModerate', false);
+    fixture.componentRef.setInput('currentUserId', 'sp-2');
+    fixture.componentRef.setInput('roomTitle', 'Tokyo Travel Stories');
+    fixture.componentRef.setInput('speakers', speakers);
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: now,
+      microMicEnabled: false,
+      activity: {
+        id: 'truths-draft-1',
+        type: 'TWO_TRUTHS',
+        authorId: 'sp-2',
+        startedAt: now,
+      },
+    });
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('#submitTruthsTriggerBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const launchBtn = document.querySelector('#launchEngagementBtn') as HTMLButtonElement | null;
+    expect(launchBtn?.disabled).toBe(false);
+    launchBtn?.click();
+    expect(submittedTruths.length).toBe(1);
+
+    // Story Chain renders complete 1-tap lines alongside twist starters
+    fixture.componentRef.setInput('snapshot', {
+      revision: 2,
+      serverNow: now,
+      microMicEnabled: false,
+      activity: {
+        id: 'story-quick-1',
+        type: 'FINISH_SENTENCE',
+        authorId: 'host-1',
+        prompt: 'The boarding call came three minutes early…',
+        startedAt: now,
+      },
+    });
+    fixture.detectChanges();
+
+    const quickBtns = fixture.nativeElement.querySelectorAll(
+      '.engage-story-quick-btn',
+    ) as NodeListOf<HTMLButtonElement>;
+    expect(quickBtns.length).toBe(3);
+    const chosenLine = quickBtns[0]!.textContent!.trim();
+    quickBtns[0]?.click();
+    expect(storyLines).toEqual([chosenLine]);
+
+    TestBed.inject(MatDialog).closeAll();
+  });
+
+  it('hides engagement bars during lively conversation and resurfaces after quiet delay', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-12-04T12:00:00Z'));
+      const fixture = TestBed.createComponent(RoomEngagementPanel);
+      fixture.componentRef.setInput('canModerate', true);
+      fixture.componentRef.setInput('isHost', true);
+      fixture.componentRef.setInput('currentUserId', 'host-1');
+      fixture.componentRef.setInput('quietSparkDelayMs', 15_000);
+      fixture.componentRef.setInput('speakers', [
+        { ...speakers[0]!, speaking: true },
+        speakers[1]!,
+      ]);
+      fixture.componentRef.setInput('listeners', listeners);
+      fixture.componentRef.setInput('snapshot', {
+        revision: 1,
+        serverNow: Date.now(),
+        microMicEnabled: false,
+      });
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('.engagement-bar')).toBeNull();
+
+      // Speaker stops talking; bar stays hidden until quietSparkDelayMs elapses
+      fixture.componentRef.setInput('speakers', speakers);
+      fixture.detectChanges();
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.engagement-bar')).toBeNull();
+
+      vi.advanceTimersByTime(6_000);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.engagement-bar')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('.smart-spark-bar')).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('runs autopilot for Hot Seat rotation, Story idle pass, Quiz reveal/advance, Poll close, and 9s archive', () => {
+    vi.useFakeTimers();
+    try {
+      const startMs = Date.now();
+      const fixture = TestBed.createComponent(RoomEngagementPanel);
+      const started: unknown[] = [];
+      const nextTurns: string[] = [];
+      const revealed: string[] = [];
+      const advanced: boolean[] = [];
+      const cleared: boolean[] = [];
+      const closedPolls: string[] = [];
+      const dismissedPolls: string[] = [];
+
+      fixture.componentInstance.startActivity.subscribe((p) => started.push(p));
+      fixture.componentInstance.nextTurn.subscribe((id) => nextTurns.push(id));
+      fixture.componentInstance.revealActivity.subscribe((id) => revealed.push(id));
+      fixture.componentInstance.advanceQuizChain.subscribe(() => advanced.push(true));
+      fixture.componentInstance.clearActivity.subscribe(() => cleared.push(true));
+      fixture.componentInstance.closePoll.subscribe((id) => closedPolls.push(id));
+      fixture.componentInstance.pollDismissed.subscribe((id) => dismissedPolls.push(id));
+
+      fixture.componentRef.setInput('canModerate', true);
+      fixture.componentRef.setInput('isHost', true);
+      fixture.componentRef.setInput('currentUserId', 'host-1');
+      fixture.componentRef.setInput('speakers', speakers);
+      fixture.componentRef.setInput('listeners', listeners);
+
+      // 1. Hot Seat auto-rotation on timer end + Skip label
+      fixture.componentRef.setInput('snapshot', {
+        revision: 1,
+        serverNow: startMs,
+        microMicEnabled: false,
+        activity: {
+          id: 'hot-auto-1',
+          type: 'HOT_SEAT',
+          authorId: 'host-1',
+          speakerUserId: 'host-1',
+          prompt: 'Quick take',
+          startedAt: startMs,
+          endsAt: startMs + 5_000,
+        },
+      });
+      fixture.detectChanges();
+      expect(
+        fixture.nativeElement.querySelector('#passHotSeatTurnBtn')?.textContent,
+      ).toContain('Skip to Tariq');
+
+      vi.advanceTimersByTime(6_600);
+      expect(started[0]).toMatchObject({ type: 'HOT_SEAT', speakerUserId: 'sp-2' });
+
+      // 2. Story Chain idle rotation
+      fixture.componentRef.setInput('storyTurnAutoAdvanceMs', 6_000);
+      fixture.componentRef.setInput('snapshot', {
+        revision: 2,
+        serverNow: Date.now(),
+        microMicEnabled: false,
+        activity: {
+          id: 'story-auto-1',
+          type: 'FINISH_SENTENCE',
+          authorId: 'host-1',
+          speakerUserId: 'host-1',
+          turn: 1,
+          prompt: 'Once upon a time…',
+          startedAt: Date.now(),
+        },
+      });
+      fixture.detectChanges();
+      vi.advanceTimersByTime(6_100);
+      expect(nextTurns).toEqual(['story-auto-1']);
+
+      // 3. Quiz all-voted auto-reveal -> chain advance -> final 9s archive + Poll auto-close & archive
+      fixture.componentRef.setInput('quizChainAdvanceDelayMs', 4_000);
+      fixture.componentRef.setInput('autoArchiveDelayMs', 8_000);
+      fixture.componentRef.setInput('quizChainProgress', {
+        currentNumber: 1,
+        totalCount: 2,
+        remainingCount: 1,
+        categoryLabel: 'Travel',
+      });
+      fixture.componentRef.setInput('snapshot', {
+        revision: 3,
+        serverNow: Date.now(),
+        microMicEnabled: false,
+        activity: {
+          id: 'quiz-auto-1',
+          type: 'QUIZ_ROUND',
+          authorId: 'host-1',
+          startedAt: Date.now(),
+          prompt: 'Question 1',
+          options: ['A', 'B', 'C', 'D'],
+          counts: [2, 1, 0, 0], // 3 votes == 3 people in room
+          answerIndex: null,
+        },
+      });
+      fixture.detectChanges();
+      expect(fixture.componentInstance.effectiveMobileCardFocus()).toBe('activity');
+
+      fixture.componentRef.setInput('snapshot', {
+        revision: 3.5,
+        serverNow: Date.now(),
+        microMicEnabled: false,
+        activity: {
+          id: 'quiz-auto-1',
+          type: 'QUIZ_ROUND',
+          authorId: 'host-1',
+          startedAt: Date.now(),
+          prompt: 'Question 1',
+          options: ['A', 'B', 'C', 'D'],
+          counts: [2, 1, 0, 0], // 3 votes == 3 people in room
+          answerIndex: null,
+        },
+        poll: {
+          id: 'poll-auto-1',
+          question: 'Enjoying trivia?',
+          optionA: 'Yes',
+          optionB: 'Switch',
+          status: 'OPEN',
+          countA: 2,
+          countB: 1, // 3 votes == 3 people in room
+        },
+      });
+      fixture.detectChanges();
+      // Opening a poll while an activity already existed auto-focuses the poll card on mobile
+      expect(fixture.componentInstance.effectiveMobileCardFocus()).toBe('poll');
+
+      vi.advanceTimersByTime(1_600);
+      expect(revealed).toEqual(['quiz-auto-1']);
+      expect(closedPolls).toEqual(['poll-auto-1']);
+
+      // Server reflects revealed Q1 & closed Poll
+      fixture.componentRef.setInput('snapshot', {
+        revision: 4,
+        serverNow: Date.now(),
+        microMicEnabled: false,
+        activity: {
+          id: 'quiz-auto-1',
+          type: 'QUIZ_ROUND',
+          authorId: 'host-1',
+          startedAt: Date.now(),
+          prompt: 'Question 1',
+          options: ['A', 'B', 'C', 'D'],
+          counts: [2, 1, 0, 0],
+          answerIndex: 0,
+        },
+        poll: {
+          id: 'poll-auto-1',
+          question: 'Enjoying trivia?',
+          optionA: 'Yes',
+          optionB: 'Switch',
+          status: 'CLOSED',
+          countA: 2,
+          countB: 1,
+        },
+      });
+      fixture.detectChanges();
+
+      vi.advanceTimersByTime(4_100);
+      expect(advanced.length).toBe(1);
+
+      // Final quiz in chain revealed -> fades and archives at 8s alongside closed poll
+      fixture.componentRef.setInput('quizChainProgress', {
+        currentNumber: 2,
+        totalCount: 2,
+        remainingCount: 0,
+        categoryLabel: 'Travel',
+      });
+      fixture.componentRef.setInput('snapshot', {
+        revision: 5,
+        serverNow: Date.now(),
+        microMicEnabled: false,
+        activity: {
+          id: 'quiz-auto-2',
+          type: 'QUIZ_ROUND',
+          authorId: 'host-1',
+          startedAt: Date.now(),
+          prompt: 'Question 2',
+          options: ['A', 'B', 'C', 'D'],
+          counts: [1, 0, 0, 0],
+          answerIndex: 0,
+        },
+        poll: {
+          id: 'poll-auto-1',
+          question: 'Enjoying trivia?',
+          optionA: 'Yes',
+          optionB: 'Switch',
+          status: 'CLOSED',
+          countA: 2,
+          countB: 1,
+        },
+      });
+      fixture.detectChanges();
+
+      vi.advanceTimersByTime(8_100);
+      fixture.detectChanges();
+      expect(dismissedPolls).toEqual(['poll-auto-1']);
+      expect(cleared.length).toBe(1);
+      expect(fixture.nativeElement.querySelector('#activityEngagementCard')).toBeNull();
+      expect(fixture.nativeElement.querySelector('#pollEngagementCard')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

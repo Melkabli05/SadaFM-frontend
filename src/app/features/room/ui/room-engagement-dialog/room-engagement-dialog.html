@@ -696,6 +696,7 @@
           </div>
         </div>
 
+        <p class="studio-hint-note">Ready to launch as-is, or edit any line.</p>
         <div class="studio-chip-row" role="group" aria-label="Quick starter sets">
           @for (tpl of filteredTruthsTemplates(); track tpl.label) {
             @let isSelected =
@@ -793,6 +794,7 @@
         </button>
       </div>
 
+      <p class="studio-hint-note">Ready to launch as-is, or swap a question.</p>
       <div class="studio-chip-row" role="group" aria-label="Poll presets">
         @for (preset of smart().pollPresets; track preset.label) {
           <button

@@ -4,16 +4,31 @@
   @if (showLauncherBar()) {
     <div class="engagement-bar">
       @if (canModerate()) {
+        @let pick = smartSuggestions().autoPick;
         <div
           class="engagement-bar-actions"
-          [class.has-active-game]="!!activity()"
+          [class.has-active-game]="!!activity() || !!visiblePoll()"
           role="group"
           aria-label="Room tools"
         >
+          @if (!activity() && !visiblePoll()) {
+            <button
+              type="button"
+              class="engage-pill-btn engage-tool-autopick is-primary"
+              id="autoPickEngagementBtn"
+              [attr.data-kind]="pick.kind"
+              [attr.aria-label]="pick.label + ' — ' + pick.reason"
+              [matTooltip]="pick.reason"
+              (click)="launchAutoPick()"
+            >
+              <app-engagement-icon [kind]="pick.iconKind" size="xs" />
+              <span>{{ pick.label }}</span>
+            </button>
+          }
+
           <button
             type="button"
             class="engage-pill-btn engage-tool-games"
-            [class.is-primary]="!activity()"
             id="openActivitiesStudioBtn"
             (click)="openStudio('warmup')"
           >
@@ -21,18 +36,7 @@
               [kind]="activity() ? activity()!.type : 'GAMES'"
               size="xs"
             />
-            <span>{{ activity() ? 'Switch game' : 'Games' }}</span>
-          </button>
-
-          <button
-            type="button"
-            class="engage-pill-btn engage-tool-poll"
-            [class.is-active-poll]="poll()?.status === 'OPEN'"
-            id="openPollStudioBtn"
-            (click)="openStudio('poll')"
-          >
-            <app-engagement-icon kind="POLL" size="xs" />
-            <span>{{ poll()?.status === 'OPEN' ? 'New poll' : 'Poll' }}</span>
+            <span>{{ activity() ? 'Switch game' : 'Customize' }}</span>
           </button>
 
           <button
@@ -161,7 +165,7 @@
           [attr.aria-expanded]="false"
         >
           <app-room-engagement-peek
-            [snapshot]="snapshot()"
+            [snapshot]="peekSnapshot()"
             [visiblePoll]="visiblePoll()"
             [focus]="effectiveMobileCardFocus()"
             [canExpand]="!keyboardOpen() && !chatScrolled()"
@@ -220,6 +224,7 @@
             class="engage-card"
             id="activityEngagementCard"
             [attr.data-mode]="active.type"
+            [class.is-archiving]="archivingActivityId() === active.id"
             [class.is-mobile-hidden]="
               hasTwoActiveCards() && effectiveMobileCardFocus() !== 'activity'
             "
@@ -342,6 +347,19 @@
                       <mat-icon aria-hidden="true">swap_horiz</mat-icon>
                       <span>Switch game</span>
                     </button>
+                    <button
+                      mat-menu-item
+                      type="button"
+                      id="toggleActivityAutopilotBtn"
+                      (click)="toggleAutopilot()"
+                    >
+                      <mat-icon aria-hidden="true">{{
+                        autopilotActive() ? 'pause_circle' : 'play_circle'
+                      }}</mat-icon>
+                      <span>{{
+                        autopilotActive() ? 'Pause auto-pacing' : 'Resume auto-pacing'
+                      }}</span>
+                    </button>
                     <button mat-menu-item type="button" (click)="clearActivity.emit()">
                       <mat-icon aria-hidden="true">stop_circle</mat-icon>
                       <span>{{
@@ -452,6 +470,23 @@
               </div>
 
               @if (canSendChat()) {
+                @if (storyContinuations().length > 0) {
+                  <div class="engage-story-quick-lines" role="group" aria-label="1-tap story lines">
+                    <span class="engage-story-quick-label">Tap to continue</span>
+                    <div class="engage-story-quick-list">
+                      @for (line of storyContinuations(); track line) {
+                        <button
+                          type="button"
+                          class="engage-story-quick-btn"
+                          dir="auto"
+                          (click)="sendQuickStoryLine(line)"
+                        >
+                          {{ line }}
+                        </button>
+                      }
+                    </div>
+                  </div>
+                }
                 <div class="engage-twist-row" role="group" aria-label="Quick story starters">
                   @for (twist of storyTwistStarters; track twist) {
                     <button
@@ -566,6 +601,15 @@
                     }}
                   </p>
                 }
+                @if (isQuizRevealed() && autopilotActive()) {
+                  <p class="engage-auto-caption" role="status">
+                    {{
+                      (quizChainProgress()?.remainingCount ?? 0) > 0
+                        ? 'Next question coming up…'
+                        : 'Saving to recap shortly'
+                    }}
+                  </p>
+                }
               }
             }
 
@@ -579,6 +623,9 @@
                     <mat-icon aria-hidden="true">celebration</mat-icon>
                     <span>Answer: {{ active.answerText }}</span>
                   </p>
+                  @if (autopilotActive()) {
+                    <p class="engage-auto-caption" role="status">Saving to recap shortly</p>
+                  }
                 }
               </div>
             }
@@ -664,6 +711,9 @@
                       <mat-icon aria-hidden="true">lightbulb</mat-icon>
                       <span>{{ why }}</span>
                     </p>
+                  }
+                  @if (autopilotActive()) {
+                    <p class="engage-auto-caption" role="status">Saving to recap shortly</p>
                   }
                 }
               } @else {
@@ -769,7 +819,7 @@
                     id="passHotSeatTurnBtn"
                     (click)="passHotSeatTo(nextSpeaker)"
                   >
-                    Pass to {{ nextSpeaker.name }}
+                    Skip to {{ nextSpeaker.name }}
                   </button>
                 } @else if (
                   !canModerate() &&
@@ -798,6 +848,7 @@
             class="engage-card"
             id="pollEngagementCard"
             data-mode="POLL"
+            [class.is-archiving]="archivingPollId() === activePoll.id"
             [class.is-mobile-hidden]="hasTwoActiveCards() && effectiveMobileCardFocus() !== 'poll'"
           >
             <header class="engage-card-head">
@@ -836,6 +887,19 @@
                     <mat-icon aria-hidden="true">more_vert</mat-icon>
                   </button>
                   <mat-menu #pollMoreMenu="matMenu">
+                    <button
+                      mat-menu-item
+                      type="button"
+                      id="togglePollAutopilotBtn"
+                      (click)="toggleAutopilot()"
+                    >
+                      <mat-icon aria-hidden="true">{{
+                        autopilotActive() ? 'pause_circle' : 'play_circle'
+                      }}</mat-icon>
+                      <span>{{
+                        autopilotActive() ? 'Pause auto-pacing' : 'Resume auto-pacing'
+                      }}</span>
+                    </button>
                     <button mat-menu-item type="button" (click)="closePoll.emit(activePoll.id)">
                       <mat-icon aria-hidden="true">stop_circle</mat-icon>
                       <span>Close poll</span>
@@ -921,6 +985,10 @@
                 >
               </button>
             </div>
+
+            @if (activePoll.status === 'CLOSED' && autopilotActive()) {
+              <p class="engage-auto-caption" role="status">Saving to recap shortly</p>
+            }
 
             @if (canModerate() && activePoll.status !== 'OPEN') {
               <footer class="engage-card-actions">

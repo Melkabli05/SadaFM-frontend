@@ -64,11 +64,94 @@
 .micro-mic-intent-btn,
 .engage-quick-react-btn,
 .engage-twist-chip,
+.engage-story-quick-btn,
 .engage-story-input,
 .engage-story-send {
   min-height: 44px;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+}
+
+.engage-tool-autopick {
+  --tool-accent: light-dark(#6d28d9, #a78bfa);
+}
+.engage-tool-autopick[data-kind='HOT_SEAT'] {
+  --tool-accent: light-dark(#ea580c, #fb923c);
+}
+.engage-tool-autopick[data-kind='QUIZ_CHAIN'] {
+  --tool-accent: light-dark(#2563eb, #60a5fa);
+}
+.engage-tool-autopick[data-kind='POLL'] {
+  --tool-accent: light-dark(#4f46e5, #818cf8);
+}
+.engage-tool-autopick[data-kind='MICRO_MIC'] {
+  --tool-accent: light-dark(#059669, #34d399);
+}
+.engage-tool-autopick[data-kind='FINISH_SENTENCE'] {
+  --tool-accent: light-dark(#0d9488, #2dd4bf);
+}
+
+.engage-pill-btn.engage-tool-autopick.is-primary {
+  background: color-mix(in srgb, var(--tool-accent) 13%, var(--mat-sys-surface));
+  border-color: color-mix(in srgb, var(--tool-accent) 44%, var(--mat-sys-outline-variant));
+  color: var(--mat-sys-on-surface);
+  font-weight: 660;
+}
+
+.engage-story-quick-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.engage-story-quick-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.engage-story-quick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.engage-story-quick-btn {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  text-align: start;
+  padding: 10px 12px;
+  border-radius: var(--r-m);
+  border: 1px solid color-mix(in srgb, var(--engage-accent, var(--mat-sys-primary)) 26%, var(--mat-sys-outline-variant));
+  background: color-mix(in srgb, var(--engage-accent, var(--mat-sys-primary)) 5%, var(--mat-sys-surface));
+  color: var(--mat-sys-on-surface);
+  font: inherit;
+  font-size: 0.84375rem;
+  line-height: 1.35;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.engage-story-quick-btn:hover {
+  background: color-mix(in srgb, var(--engage-accent, var(--mat-sys-primary)) 11%, var(--mat-sys-surface));
+  border-color: var(--engage-accent, var(--mat-sys-primary));
+}
+
+.engage-auto-caption {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--mat-sys-on-surface-variant);
+  line-height: 1.35;
+}
+
+.engage-card {
+  transition: opacity 0.32s ease, transform 0.32s ease;
+}
+
+.engage-card.is-archiving {
+  opacity: 0;
+  transform: translateY(-4px);
 }
 
 .engage-collapse-btn,
@@ -81,9 +164,16 @@
 .micro-mic-intent-btn:focus-visible,
 .engage-quick-react-btn:focus-visible,
 .engage-twist-chip:focus-visible,
+.engage-story-quick-btn:focus-visible,
 .engage-story-send:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .engage-card {
+    transition: none;
+  }
 }
 
 @media (max-width: 47.99rem) {
@@ -93,19 +183,27 @@
 
   .engagement-bar-actions {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
     overflow: visible;
     gap: 6px;
   }
 
+  .engagement-bar-actions .engage-tool-autopick {
+    grid-column: 1 / -1;
+  }
+
   .engage-pill-btn {
     justify-content: center;
-    padding-inline: 8px;
-    font-size: 0.78125rem;
+    padding-inline: 10px;
+    font-size: 0.8125rem;
     font-weight: 600;
-    gap: 5px;
+    gap: 6px;
     min-height: 46px;
+  }
+
+  .engage-story-quick-lines {
+    order: 4;
   }
 
   .engage-card-head {
