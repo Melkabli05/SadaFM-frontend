@@ -1278,7 +1278,7 @@ describe('RoomEngagementPanel', () => {
     TestBed.inject(MatDialog).closeAll();
   });
 
-  it('hides engagement bars during lively conversation and resurfaces after quiet delay', () => {
+  it('keeps host engagement controls visible during lively conversation while gating Smart Spark on quiet delay', () => {
     vi.useFakeTimers();
     try {
       vi.setSystemTime(new Date('2026-12-04T12:00:00Z'));
@@ -1299,14 +1299,17 @@ describe('RoomEngagementPanel', () => {
       });
       fixture.detectChanges();
 
-      expect(fixture.nativeElement.querySelector('.engagement-bar')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.engagement-bar')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('#openActivitiesStudioBtn')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('.smart-spark-bar')).toBeNull();
 
-      // Speaker stops talking; bar stays hidden until quietSparkDelayMs elapses
+      // Speaker stops talking; Smart Spark stays hidden until quietSparkDelayMs elapses while host bar stays available
       fixture.componentRef.setInput('speakers', speakers);
       fixture.detectChanges();
       vi.advanceTimersByTime(10_000);
       fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('.engagement-bar')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.engagement-bar')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('.smart-spark-bar')).toBeNull();
 
       vi.advanceTimersByTime(6_000);
       fixture.detectChanges();

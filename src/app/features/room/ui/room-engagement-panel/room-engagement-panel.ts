@@ -455,7 +455,7 @@ export class RoomEngagementPanel {
 
   readonly showLauncherBar = computed(() => {
     if (this.canModerate()) {
-      return !this.isLivelyConversation();
+      return true;
     }
     return (
       (this.isCurrentUserOnStage() && !this.activity()) ||
@@ -543,7 +543,7 @@ export class RoomEngagementPanel {
       }
     });
 
-    // Track lively speech vs quiet stage periods for hiding/resurfacing launch tools.
+    // Track lively speech vs quiet stage periods for hiding/resurfacing quiet-stage Smart Spark nudges.
     effect(() => {
       const activeCard = Boolean(this.activity() || this.visiblePoll());
       const speaking = this.someoneSpeaking();
