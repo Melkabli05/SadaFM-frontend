@@ -7960,37 +7960,59 @@ body:has(.app.room-active) .SadaFM-snackbar {
 }
 
 .recap-head {
-  padding: 18px 24px 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 14px 12px 24px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.recap-title-stack {
+  min-width: 0;
+  padding-top: 4px;
 }
 
 .recap-title-stack h2[mat-dialog-title] {
   margin: 0;
   padding: 0;
   font-size: 1.1875rem;
-  font-weight: 580;
+  font-weight: 600;
+  line-height: 1.25;
 }
 
 .recap-subtitle {
   margin: 4px 0 0;
   font-size: 0.8125rem;
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.recap-close-btn {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
 }
 
 .recap-content {
   display: flex !important;
   flex-direction: column;
   gap: 16px;
-  padding-top: 14px !important;
+  padding: 16px 24px !important;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
-.recap-stats-grid {
+.recap-summary-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  border-radius: var(--r-l);
+  background: var(--mat-sys-surface-container-low);
+  overflow: hidden;
 }
 
 @media (max-width: 30rem) {
-  .recap-stats-grid {
+  .recap-summary-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -8000,15 +8022,28 @@ body:has(.app.room-active) .SadaFM-snackbar {
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  padding: 10px 12px;
-  border-radius: var(--r-m);
-  border: 1px solid var(--mat-sys-outline-variant);
-  background: var(--mat-sys-surface-container-low);
+  padding: 10px 14px;
+  border-right: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 55%, transparent);
+}
+
+.recap-stat-cell:last-child {
+  border-right: 0;
+}
+
+@media (max-width: 30rem) {
+  .recap-stat-cell:nth-child(2n) {
+    border-right: 0;
+  }
+
+  .recap-stat-cell:nth-child(-n + 2) {
+    border-bottom: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 55%, transparent);
+  }
 }
 
 .recap-stat-value {
   font-size: 1.125rem;
   font-weight: 620;
+  line-height: 1.2;
   color: var(--mat-sys-on-surface);
   font-variant-numeric: tabular-nums;
 }
@@ -8018,36 +8053,108 @@ body:has(.app.room-active) .SadaFM-snackbar {
   color: var(--muted);
 }
 
-.recap-section-heading {
-  margin: 0 0 8px;
-  font-size: 0.8125rem;
-  font-weight: 580;
-  color: var(--mat-sys-on-surface-variant);
+.recap-quick-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.recap-notes-list {
+.recap-quick-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--r-l);
+  border: 1px solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font: inherit;
+  font-size: 0.90625rem;
+}
+
+.recap-quick-input:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: 1px;
+}
+
+.recap-quick-add-btn {
+  min-height: 44px !important;
+  flex: 0 0 auto;
+}
+
+.recap-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.recap-section-heading {
+  margin: 0;
+  font-size: 0.78125rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.recap-clean-list {
   margin: 0;
   padding: 0;
   list-style: none;
   display: flex;
   flex-direction: column;
+}
+
+.recap-clean-row {
+  padding: 10px 2px;
+  border-bottom: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 65%, transparent);
+}
+
+.recap-clean-row:last-child {
+  border-bottom: 0;
+}
+
+.recap-personal-row,
+.recap-phrase-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 8px;
 }
 
-.recap-note-item {
-  padding: 10px 12px;
-  border-radius: var(--r-m);
-  border: 1px solid var(--mat-sys-outline-variant);
-  background: var(--mat-sys-surface-container-low);
+.recap-personal-text {
+  margin: 0;
+  padding-top: 8px;
+  font-size: 0.90625rem;
+  line-height: 1.45;
+  color: var(--mat-sys-on-surface);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.recap-phrase-main {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.recap-row-actions {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  margin-right: -8px;
+}
+
+.recap-row-icon-btn {
+  min-width: 44px !important;
+  min-height: 44px !important;
+  color: var(--muted);
 }
 
 .recap-note-diff {
   margin: 0;
-  font-size: 0.875rem;
-  line-height: 1.4;
+  font-size: 0.90625rem;
+  line-height: 1.45;
   display: flex;
   flex-wrap: wrap;
   gap: 4px 6px;
@@ -8071,22 +8178,120 @@ body:has(.app.room-active) .SadaFM-snackbar {
 .recap-note-tip {
   margin: 0;
   font-size: 0.8125rem;
+  line-height: 1.4;
   color: var(--mat-sys-on-surface-variant);
 }
 
 .recap-note-author {
-  font-size: 0.71875rem;
+  font-size: 0.75rem;
   color: var(--muted);
+}
+
+.recap-highlight-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.recap-highlight-kicker {
+  font-size: 0.71875rem;
+  font-weight: 600;
+  color: var(--mat-sys-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.recap-highlight-title {
+  margin: 0;
+  font-size: 0.90625rem;
+  font-weight: 560;
+  line-height: 1.38;
+  color: var(--mat-sys-on-surface);
+}
+
+.recap-highlight-answer {
+  margin: 0;
+  font-size: 0.84375rem;
+  font-weight: 550;
+  color: var(--positive-ink);
+}
+
+.recap-poll-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.recap-poll-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: var(--r-m);
+  background: var(--mat-sys-surface-container-low);
+  font-size: 0.8125rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.recap-poll-option.is-winner {
+  background: color-mix(in srgb, var(--mat-sys-primary) 10%, var(--mat-sys-surface-container-low));
+  color: var(--mat-sys-on-surface);
+  font-weight: 580;
+}
+
+.recap-poll-stat {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.recap-poll-option.is-winner .recap-poll-stat {
+  color: var(--mat-sys-primary);
+}
+
+.recap-story-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.84375rem;
+  line-height: 1.45;
+  color: var(--mat-sys-on-surface);
 }
 
 .recap-empty-copy {
   margin: 0;
-  padding: 14px;
-  border-radius: var(--r-m);
-  border: 1px dashed var(--mat-sys-outline-variant);
+  padding: 14px 16px;
+  border-radius: var(--r-l);
+  background: var(--mat-sys-surface-container-low);
   font-size: 0.84375rem;
   color: var(--muted);
-  line-height: 1.45;
+  line-height: 1.5;
+}
+
+.recap-actions {
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  padding: 10px 20px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  gap: 8px;
+}
+
+.recap-action-btn {
+  min-height: 44px !important;
+}
+
+@media (max-width: 47.99rem) {
+  .recap-head {
+    padding: 14px 10px 10px 18px;
+  }
+
+  .recap-content {
+    padding: 14px 18px !important;
+  }
+
+  .recap-actions {
+    padding: 10px 16px calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+  }
 }
 
 .rooms-recap-banner {
@@ -8107,6 +8312,7 @@ body:has(.app.room-active) .SadaFM-snackbar {
   align-items: center;
   gap: 12px;
   min-width: 0;
+  flex: 1 1 220px;
 }
 
 .rooms-recap-copy mat-icon {
@@ -8125,6 +8331,7 @@ body:has(.app.room-active) .SadaFM-snackbar {
   font-size: 0.90625rem;
   font-weight: 580;
   color: var(--mat-sys-on-surface);
+  overflow-wrap: anywhere;
 }
 
 .rooms-recap-text span {
@@ -8136,8 +8343,18 @@ body:has(.app.room-active) .SadaFM-snackbar {
 .rooms-recap-actions {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   flex: 0 0 auto;
+}
+
+.rooms-recap-actions button {
+  min-height: 44px;
+}
+
+.rooms-recap-dismiss-btn {
+  min-width: 44px;
+  min-height: 44px;
 }
 
 // ---- Landscape Phone Support (<= 500px height in landscape) ----

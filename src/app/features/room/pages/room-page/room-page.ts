@@ -184,9 +184,9 @@ export class RoomPage {
   }
 
   openSessionRecap(): void {
-    const recap = this.facade.liveRecap();
+    const recap = this.facade.getLiveRecapSnapshot();
     if (!recap) return;
-    openRoomRecapDialog(this.dialog, this.breakpoints, recap, this.toast);
+    openRoomRecapDialog(this.dialog, this.breakpoints, recap, this.toast, { isLive: true });
   }
 
   toggleMiniPlayer(): void {

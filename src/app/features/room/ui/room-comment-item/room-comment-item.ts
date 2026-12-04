@@ -45,6 +45,7 @@ export class RoomCommentItem {
   readonly mutedUsers = input<ReadonlySet<string>>(new Set());
   readonly pinnedMessageId = input<string | null>(null);
   readonly isCorrecting = input(false);
+  readonly savedInNotes = input(false);
 
   readonly openProfile = output<DiscussionMessage>();
   readonly openMentionProfile = output<string>();
@@ -101,6 +102,7 @@ export class RoomCommentItem {
   });
 
   readonly isPinned = computed(() => this.pinnedMessageId() === this.message().id);
+  readonly canSaveToNotes = computed(() => this.canCopy());
 
   readonly directedIndicatorLabel = computed(() =>
     this.message().directedToYouReason === 'mention' ? 'Mentioned you' : 'Replied to you',

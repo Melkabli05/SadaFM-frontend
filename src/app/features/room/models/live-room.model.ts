@@ -58,7 +58,15 @@ export type SpeakerMenuAction =
   | 'remove'
   | 'transfer-host';
 
-export type CommentMenuAction = 'reply' | 'pin' | 'copy' | 'correct' | 'invite-mic' | 'mute' | 'delete';
+export type CommentMenuAction =
+  | 'reply'
+  | 'pin'
+  | 'copy'
+  | 'save-note'
+  | 'correct'
+  | 'invite-mic'
+  | 'mute'
+  | 'delete';
 
 export type MicroMicIntent = 'question' | 'pronunciation' | 'one-liner';
 
@@ -68,14 +76,51 @@ export interface SessionCorrectionNote {
   readonly original: string;
   readonly corrected: string;
   readonly tip?: string;
+  readonly savedManually?: boolean;
+}
+
+export interface SessionPersonalNote {
+  readonly id: string;
+  readonly text: string;
+  readonly createdAtMs: number;
+}
+
+export interface SessionPollHighlight {
+  readonly id: string;
+  readonly question: string;
+  readonly optionA: string;
+  readonly optionB: string;
+  readonly countA: number;
+  readonly countB: number;
+  readonly closed: boolean;
+  readonly myVote?: 'A' | 'B' | null;
+}
+
+export interface SessionGameHighlight {
+  readonly id: string;
+  readonly type: 'HOT_SEAT' | 'TWO_TRUTHS' | 'FINISH_SENTENCE' | 'QUIZ_ROUND' | 'WORD_CHALLENGE';
+  readonly prompt: string;
+  readonly answer?: string;
+  readonly explanation?: string;
+}
+
+export interface SessionStoryLine {
+  readonly id: string;
+  readonly author: string;
+  readonly text: string;
 }
 
 export interface RoomSessionRecap {
   readonly roomId: string;
   readonly roomTitle: string;
   readonly practiseLang: string;
+  readonly startedAtMs: number;
   readonly durationSeconds: number;
   readonly correctionsReceived: readonly SessionCorrectionNote[];
+  readonly personalNotes: readonly SessionPersonalNote[];
+  readonly pollHighlights: readonly SessionPollHighlight[];
+  readonly gameHighlights: readonly SessionGameHighlight[];
+  readonly storyLines: readonly SessionStoryLine[];
   readonly pollsVoted: number;
   readonly activitiesPlayed: number;
   readonly reactionsSent: number;

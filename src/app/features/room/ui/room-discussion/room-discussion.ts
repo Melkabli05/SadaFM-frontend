@@ -92,6 +92,7 @@ export class RoomDiscussion {
   readonly mentionCandidates = input<readonly RoomMentionCandidate[] | undefined>(undefined);
   readonly roomParticipants = input<readonly RoomMentionCandidate[]>([]);
   readonly mutedUsers = input<ReadonlySet<string>>(new Set());
+  readonly savedNoteIds = input<ReadonlySet<string>>(new Set());
   readonly gifResults = input<readonly GifItem[]>([]);
   readonly gifLoading = input(false);
   readonly gifError = input(false);

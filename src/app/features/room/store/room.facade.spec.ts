@@ -581,4 +581,52 @@ describe('RoomFacade', () => {
     expect(toastSpy.show).not.toHaveBeenCalled();
     http.verify();
   });
+
+  it('preserves live session notes when HOST_SUCCESSOR_REQUIRED interrupts leaving and bookmarks chat messages', async () => {
+    window.sessionStorage.clear();
+    window.localStorage.clear();
+    const facade = TestBed.inject(RoomFacade);
+    const http = TestBed.inject(HttpTestingController);
+
+    facade.enterRoom('room-1');
+    http.expectOne('/api/v1/voice-rooms/room-1/participants/join').flush(session);
+    await vi.waitFor(() => expect(facade.roomId()).toBe('room-1'));
+    TestBed.tick();
+
+    facade.commentAction('room-1', {
+      action: 'save-note',
+      message: {
+        id: 'msg-bookmark',
+        authorId: 'host',
+        author: 'Host',
+        avatarText: 'H',
+        avatarClass: 'grad',
+        timeLabel: 'Just now',
+        text: 'Qué tal todo?',
+        isHost: true,
+        isYou: true,
+        reactions: [],
+      },
+    });
+    expect(facade.savedCorrectionIds().has('msg-bookmark')).toBe(true);
+    expect(toastSpy.show).toHaveBeenCalledWith('Saved to session notes.');
+
+    facade.leaveQuietly('room-1');
+    const leaveReq = await vi.waitFor(() =>
+      http.expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/participants/leave' }),
+    );
+    leaveReq.flush(
+      {
+        type: 'urn:SadaFM:live-communication:problem:host-successor-required',
+        detail: 'Pick a new host first.',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    await vi.waitFor(() => expect(facade.chooseSuccessorOpen()).toBe(true));
+    TestBed.tick();
+    expect(facade.getLiveRecapSnapshot()?.correctionsReceived.length).toBe(1);
+    expect(facade.savedCorrectionIds().has('msg-bookmark')).toBe(true);
+    http.verify();
+  });
 });

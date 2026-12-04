@@ -18,27 +18,21 @@
       <div class="rooms-recap-copy">
         <mat-icon aria-hidden="true">menu_book</mat-icon>
         <div class="rooms-recap-text">
-          <strong dir="auto">Session notes ready · {{ recap.roomTitle }}</strong>
-          <span>
-            {{ recap.correctionsReceived.length }}
-            {{ recap.correctionsReceived.length === 1 ? 'phrase' : 'phrases' }} ·
-            {{ recap.activitiesPlayed }}
-            {{ recap.activitiesPlayed === 1 ? 'warm-up' : 'warm-ups' }} ·
-            {{ recap.pollsVoted }}
-            {{ recap.pollsVoted === 1 ? 'poll' : 'polls' }}
-          </span>
+          <strong dir="auto">Session notes · {{ recap.roomTitle }}</strong>
+          <span>{{ recapSummaryLine(recap) }}</span>
         </div>
       </div>
       <div class="rooms-recap-actions">
         <button matButton="tonal" type="button" id="viewCompletedRecapBtn" (click)="openRecapDialog()">
           View notes
         </button>
-        <button matButton="outlined" type="button" (click)="copyRecapNotes()">
-          Copy
+        <button matButton="outlined" type="button" id="copyCompletedRecapBtn" (click)="copyRecapNotes()">
+          {{ recapCopied() ? 'Copied' : 'Copy' }}
         </button>
         <button
           matIconButton
           type="button"
+          class="rooms-recap-dismiss-btn"
           aria-label="Dismiss session notes"
           (click)="dismissRecap()"
         >
