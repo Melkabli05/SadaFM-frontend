@@ -117,6 +117,121 @@ describe('RoomFacade', () => {
     http.verify();
   });
 
+  it('sends quiz chains to the server and follows shared progress when advancing or stopping', () => {
+    const facade = TestBed.inject(RoomFacade);
+    const http = TestBed.inject(HttpTestingController);
+    const items = [
+      {
+        id: 'quiz-1',
+        prompt: 'What keeps planets in orbit?',
+        options: ['Gravity', 'Friction'],
+        answerIndex: 0,
+      },
+      {
+        id: 'quiz-2',
+        prompt: 'Which planet is closest to the Sun?',
+        options: ['Venus', 'Mercury'],
+        answerIndex: 1,
+      },
+    ];
+
+    facade.startQuizChain('room-1', {
+      items,
+      categoryLabel: 'Science & Nature',
+      durationSeconds: 120,
+    });
+
+    const start = http.expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/activity' });
+    expect(start.request.body).toMatchObject({
+      type: 'QUIZ_ROUND',
+      prompt: items[0]!.prompt,
+      options: items[0]!.options,
+      answerIndex: items[0]!.answerIndex,
+      durationSeconds: 120,
+      quizChain: {
+        categoryLabel: 'Science & Nature',
+        items: [
+          {
+            prompt: items[1]!.prompt,
+            options: items[1]!.options,
+            answerIndex: items[1]!.answerIndex,
+          },
+        ],
+      },
+    });
+    start.flush({
+      revision: 1,
+      serverNow: Date.now(),
+      activity: {
+        id: 'quiz-1',
+        type: 'QUIZ_ROUND',
+        authorId: 'host',
+        startedAt: Date.now(),
+        prompt: items[0]!.prompt,
+        options: items[0]!.options,
+        quizChain: {
+          currentNumber: 1,
+          totalCount: 2,
+          remainingCount: 1,
+          categoryLabel: 'Science & Nature',
+        },
+      },
+    });
+    expect(facade.quizChainProgress()).toEqual({
+      currentNumber: 1,
+      totalCount: 2,
+      remainingCount: 1,
+      categoryLabel: 'Science & Nature',
+    });
+
+    facade.advanceQuizChain('room-1');
+    const advance = http.expectOne({
+      method: 'POST',
+      url: '/api/v1/voice-rooms/room-1/activity/quiz-chain/next',
+    });
+    expect(advance.request.body).toEqual({ id: 'quiz-1' });
+    advance.flush({
+      revision: 2,
+      serverNow: Date.now(),
+      activity: {
+        id: 'quiz-2',
+        type: 'QUIZ_ROUND',
+        authorId: 'host',
+        startedAt: Date.now(),
+        prompt: items[1]!.prompt,
+        options: items[1]!.options,
+        quizChain: {
+          currentNumber: 2,
+          totalCount: 2,
+          remainingCount: 0,
+          categoryLabel: 'Science & Nature',
+        },
+      },
+    });
+    expect(facade.quizChainProgress()?.currentNumber).toBe(2);
+
+    facade.stopQuizChain('room-1');
+    const stop = http.expectOne({
+      method: 'POST',
+      url: '/api/v1/voice-rooms/room-1/activity/quiz-chain/stop',
+    });
+    expect(stop.request.body).toEqual({ id: 'quiz-2' });
+    stop.flush({
+      revision: 3,
+      serverNow: Date.now(),
+      activity: {
+        id: 'quiz-2',
+        type: 'QUIZ_ROUND',
+        authorId: 'host',
+        startedAt: Date.now(),
+        prompt: items[1]!.prompt,
+        options: items[1]!.options,
+      },
+    });
+    expect(facade.quizChainProgress()).toBeNull();
+    http.verify();
+  });
+
   it('prunes raised hands when users leave, dismisses raised hands, toggles speaker mute/unmute, and updates chat mute state immediately', async () => {
     const facade = TestBed.inject(RoomFacade);
     const http = TestBed.inject(HttpTestingController);
@@ -169,7 +284,9 @@ describe('RoomFacade', () => {
     const elenaSpeaker = facade.speakers().find((s) => s.id === 'sp-1')!;
     const openProfile = vi.fn();
     facade.speakerAction('room-1', { speaker: elenaSpeaker, action: 'mute' }, openProfile);
-    http.expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/stage/mute/sp-1' }).flush(null);
+    http
+      .expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/stage/mute/sp-1' })
+      .flush(null);
     expect(facade.speakers().find((s) => s.id === 'sp-1')?.muteReason).toBe('host');
 
     facade.speakerAction(
@@ -297,7 +414,9 @@ describe('RoomFacade', () => {
 
     // Host accepts u-1 from raised-hands queue -> calls /stage/promote/u-1 directly (never /stage/invite)
     facade.approveRequest('room-1', 'u-1');
-    http.expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/stage/promote/u-1' }).flush(null);
+    http
+      .expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/stage/promote/u-1' })
+      .flush(null);
     expect(facade.pendingRequests().length).toBe(0);
     expect(facade.handCount()).toBe(0);
     expect(facade.speakers().map((s) => s.id)).toEqual(['host', 'u-1']);
@@ -312,7 +431,9 @@ describe('RoomFacade', () => {
     // Host invites u-2 from audience menu -> calls /stage/invite/u-2
     const u2Listener = facade.listeners().find((l) => l.id === 'u-2')!;
     facade.listenerAction('room-1', { action: 'invite', listener: u2Listener }, vi.fn());
-    http.expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/stage/invite/u-2' }).flush(null);
+    http
+      .expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/stage/invite/u-2' })
+      .flush(null);
     expect(facade.listeners().find((l) => l.id === 'u-2')?.stageRequest.kind).toBe('invited');
 
     // Listener u-2 declines via realtime event
@@ -411,15 +532,13 @@ describe('RoomFacade', () => {
     expect(facade.hasPendingStageInvite()).toBe(true);
 
     facade.acceptStageInvite('room-1');
-    http
-      .expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/stage/invite/accept' })
-      .flush(
-        {
-          type: 'urn:SadaFM:live-communication:problem:stage-full',
-          detail: 'All 6 stage seats are taken',
-        },
-        { status: 409, statusText: 'Conflict' },
-      );
+    http.expectOne({ method: 'POST', url: '/api/v1/voice-rooms/room-1/stage/invite/accept' }).flush(
+      {
+        type: 'urn:SadaFM:live-communication:problem:stage-full',
+        detail: 'All 6 stage seats are taken',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
     await vi.waitFor(() => expect(facade.hasPendingStageInvite()).toBe(false));
     expect(toastSpy.show).toHaveBeenCalledWith("Couldn't accept stage invite.");
     toastSpy.show.mockClear();
@@ -463,5 +582,3 @@ describe('RoomFacade', () => {
     http.verify();
   });
 });
-
-

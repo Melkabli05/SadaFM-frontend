@@ -152,6 +152,14 @@ export interface RoomActivity {
   readonly options?: readonly string[] | null;
   readonly answerIndex?: number | null;
   readonly answerText?: string | null;
+  readonly quizChain?: QuizChainProgress | null;
+}
+
+export interface QuizChainProgress {
+  readonly currentNumber: number;
+  readonly totalCount: number;
+  readonly remainingCount: number;
+  readonly categoryLabel: string;
 }
 
 export interface RoomPoll {

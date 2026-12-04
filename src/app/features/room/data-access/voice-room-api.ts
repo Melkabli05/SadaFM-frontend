@@ -136,9 +136,25 @@ export class VoiceRoomApi {
       readonly answerIndex?: number;
       readonly answerText?: string;
       readonly source?: EngagementContentSourceReference;
+      readonly quizChain?: {
+        readonly categoryLabel: string;
+        readonly items: readonly {
+          readonly prompt: string;
+          readonly options: readonly string[];
+          readonly answerIndex: number;
+        }[];
+      };
     },
   ): Observable<EngagementUpdate> {
     return this.mutate('POST', roomId, 'activity', payload);
+  }
+
+  advanceQuizChain(roomId: string, activityId: string): Observable<EngagementUpdate> {
+    return this.mutate('POST', roomId, 'activity/quiz-chain/next', { id: activityId });
+  }
+
+  stopQuizChain(roomId: string, activityId: string): Observable<EngagementUpdate> {
+    return this.mutate('POST', roomId, 'activity/quiz-chain/stop', { id: activityId });
   }
 
   revealActivity(roomId: string, id: string): Observable<EngagementUpdate> {

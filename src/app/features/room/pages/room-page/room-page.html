@@ -2,7 +2,9 @@
   @if (!isCurrentRoom() && (!facade.roomError() || facade.roomLoading())) {
     <div class="room-joining-state" role="status" aria-busy="true">
       <div class="room-joining-card">
-        <p class="room-joining-label">{{ facade.leavingRoom() ? 'Leaving room…' : 'Joining room…' }}</p>
+        <p class="room-joining-label">
+          {{ facade.leavingRoom() ? 'Leaving room…' : 'Joining room…' }}
+        </p>
         <div class="room-joining-avatars" aria-hidden="true">
           @for (slot of [0, 1, 2, 3]; track slot) {
             <app-skeleton-loader variant="circle" width="52px" height="52px" />
@@ -17,7 +19,12 @@
       <p>{{ facade.roomError() }}</p>
       <div class="room-error-actions">
         @if (!facade.roomRemoved()) {
-          <button matButton="tonal" type="button" id="retryJoinRoomBtn" (click)="facade.retryJoin(id())">
+          <button
+            matButton="tonal"
+            type="button"
+            id="retryJoinRoomBtn"
+            (click)="facade.retryJoin(id())"
+          >
             <mat-icon aria-hidden="true">refresh</mat-icon>
             Try again
           </button>
@@ -147,10 +154,12 @@
           (startActivity)="facade.startActivity(id(), $event)"
           (startQuizChain)="facade.startQuizChain(id(), $event)"
           (advanceQuizChain)="facade.advanceQuizChain(id())"
-          (endQuizChain)="facade.stopQuizChain()"
+          (endQuizChain)="facade.stopQuizChain(id())"
           (revealActivity)="facade.revealActivity(id(), $event)"
           (nextTurn)="facade.nextActivityTurn(id(), $event)"
-          (submitStatements)="facade.submitStatements(id(), $event.activityId, $event.statements, $event.oddIndex)"
+          (submitStatements)="
+            facade.submitStatements(id(), $event.activityId, $event.statements, $event.oddIndex)
+          "
           (guess)="facade.guessActivity(id(), $event.activityId, $event.choice)"
           (clearActivity)="facade.clearActivity(id())"
           (openPoll)="facade.openPoll(id(), $event.question, $event.optionA, $event.optionB)"

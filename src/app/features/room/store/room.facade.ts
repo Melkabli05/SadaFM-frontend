@@ -60,12 +60,9 @@ import {
 } from '../data-access/engagement-suggestions-api';
 import type { EngagementSuggestion } from '../models/engagement-suggestion.model';
 import {
-  createQuizChainState,
   normalizeSuggestionQueryContext,
-  popNextQuizFromChain,
   suggestionCacheKey,
   type QuizChainItem,
-  type QuizChainState,
 } from '../utils/engagement-categories';
 import { LiveRoomStore } from './live-room-store';
 import { RoomChatStore } from './room-chat-store';
@@ -108,18 +105,9 @@ export class RoomFacade {
   private loadedSuggestionContext = '';
   private suggestionRequestSeq = 0;
 
-  private readonly quizChainStateSignal = signal<QuizChainState | null>(null);
-  private readonly quizChainDurationSecondsSignal = signal<number | null>(null);
   readonly quizChainProgress = computed(() => {
-    const chain = this.quizChainStateSignal();
-    const active = this.stageStore.engagement()?.activity;
-    if (!chain || active?.type !== 'QUIZ_ROUND') return null;
-    return {
-      currentNumber: chain.currentIndex,
-      totalCount: chain.totalCount,
-      remainingCount: chain.queue.length,
-      categoryLabel: chain.categoryLabel,
-    };
+    const activity = this.stageStore.engagement()?.activity;
+    return activity?.type === 'QUIZ_ROUND' ? (activity.quizChain ?? null) : null;
   });
   readonly roomLoading: Signal<boolean> = this.roomStore.roomLoading;
   readonly roomError: Signal<string | null> = this.roomStore.roomError;
@@ -379,22 +367,6 @@ export class RoomFacade {
       if (!this.roomId()) {
         untracked(() => {
           this.documentPip.close();
-          this.quizChainStateSignal.set(null);
-          this.quizChainDurationSecondsSignal.set(null);
-        });
-      }
-    });
-
-    let hadQuizActivity = false;
-    effect(() => {
-      const activityType = this.engagement()?.activity?.type ?? null;
-      if (activityType === 'QUIZ_ROUND') {
-        hadQuizActivity = true;
-      } else if (hadQuizActivity) {
-        hadQuizActivity = false;
-        untracked(() => {
-          this.quizChainStateSignal.set(null);
-          this.quizChainDurationSecondsSignal.set(null);
         });
       }
     });
@@ -740,8 +712,6 @@ export class RoomFacade {
       readonly source?: EngagementContentSourceReference;
     },
   ): void {
-    this.quizChainStateSignal.set(null);
-    this.quizChainDurationSecondsSignal.set(null);
     this.runEngagement(this.voiceRoomApi.startActivity(roomId, payload));
   }
 
@@ -753,55 +723,45 @@ export class RoomFacade {
       readonly durationSeconds?: number;
     },
   ): void {
-    const started = createQuizChainState(payload.items, payload.categoryLabel);
-    if (!started) return;
-    const { firstItem, chainState } = started;
-    const durationSeconds = payload.durationSeconds;
+    const [firstItem, ...remainingItems] = payload.items;
+    if (!firstItem) return;
     this.voiceRoomApi
       .startActivity(roomId, {
         type: 'QUIZ_ROUND',
         prompt: firstItem.prompt,
         options: firstItem.options,
         answerIndex: firstItem.answerIndex,
-        ...(durationSeconds ? { durationSeconds } : {}),
+        ...(payload.durationSeconds ? { durationSeconds: payload.durationSeconds } : {}),
         ...(firstItem.source ? { source: firstItem.source } : {}),
+        ...(remainingItems.length > 0
+          ? {
+              quizChain: {
+                categoryLabel: payload.categoryLabel,
+                items: remainingItems.map(({ prompt, options, answerIndex }) => ({
+                  prompt,
+                  options,
+                  answerIndex,
+                })),
+              },
+            }
+          : {}),
       })
       .subscribe({
-        next: (update) => {
-          this.quizChainStateSignal.set(chainState);
-          this.quizChainDurationSecondsSignal.set(durationSeconds ?? null);
-          this.stageStore.applyEngagementUpdate(update);
-        },
+        next: (update) => this.stageStore.applyEngagementUpdate(update),
         error: (error: unknown) => this.toast.show(errorMessage(error, 'Could not start quiz chain.')),
       });
   }
 
   advanceQuizChain(roomId: string): void {
-    const popped = popNextQuizFromChain(this.quizChainStateSignal());
-    if (!popped) return;
-    const { nextItem, nextState } = popped;
-    const durationSeconds = this.quizChainDurationSecondsSignal();
-    this.voiceRoomApi
-      .startActivity(roomId, {
-        type: 'QUIZ_ROUND',
-        prompt: nextItem.prompt,
-        options: nextItem.options,
-        answerIndex: nextItem.answerIndex,
-        ...(durationSeconds ? { durationSeconds } : {}),
-        ...(nextItem.source ? { source: nextItem.source } : {}),
-      })
-      .subscribe({
-        next: (update) => {
-          this.quizChainStateSignal.set(nextState);
-          this.stageStore.applyEngagementUpdate(update);
-        },
-        error: (error: unknown) => this.toast.show(errorMessage(error, 'Could not load next quiz.')),
-      });
+    const activity = this.engagement()?.activity;
+    if (activity?.type !== 'QUIZ_ROUND' || !activity.quizChain?.remainingCount) return;
+    this.runEngagement(this.voiceRoomApi.advanceQuizChain(roomId, activity.id));
   }
 
-  stopQuizChain(): void {
-    this.quizChainStateSignal.set(null);
-    this.quizChainDurationSecondsSignal.set(null);
+  stopQuizChain(roomId: string): void {
+    const activity = this.engagement()?.activity;
+    if (activity?.type !== 'QUIZ_ROUND' || !activity.quizChain) return;
+    this.runEngagement(this.voiceRoomApi.stopQuizChain(roomId, activity.id));
   }
 
   loadEngagementSuggestions(options?: EngagementSuggestionFetchOptions): void {
@@ -912,8 +872,6 @@ export class RoomFacade {
   }
 
   clearActivity(roomId: string): void {
-    this.quizChainStateSignal.set(null);
-    this.quizChainDurationSecondsSignal.set(null);
     this.runRoomAction(this.voiceRoomApi.clearActivity(roomId), 'Could not clear the activity.');
   }
 
