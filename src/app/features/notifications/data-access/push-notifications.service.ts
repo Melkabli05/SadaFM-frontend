@@ -29,6 +29,22 @@ function arrayBufferToBase64Url(buffer: ArrayBuffer | null): string {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+export function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
+  const normalized = base64String.trim();
+  const padding = '='.repeat((4 - (normalized.length % 4)) % 4);
+  const base64 = (normalized + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = atob(base64);
+  const output = new Uint8Array(new ArrayBuffer(rawData.length));
+  for (let i = 0; i < rawData.length; i++) {
+    output[i] = rawData.charCodeAt(i);
+  }
+  return output;
+}
+
+function resolvedVapidPublicKey(): string {
+  return environment.vapidPublicKey?.trim() ?? '';
+}
+
 function isIosDevice(): boolean {
   if (typeof navigator === 'undefined') return false;
   const ua = navigator.userAgent || '';
@@ -78,6 +94,7 @@ export class PushNotificationsService {
   );
   private readonly subscribedState = signal(false);
   private readonly subscribingState = signal(false);
+  private readonly swRegisteredState = signal(false);
   private readonly clickedNotificationState = signal<ClickedPushNotification | null>(null);
   private readonly incomingPushState = signal<IncomingPushMessage | null>(null);
 
@@ -101,11 +118,9 @@ export class PushNotificationsService {
     if (isIosDevice() && !this.pwa.isStandalone()) {
       return 'ios-browser-tab';
     }
-    if (
-      !environment.vapidPublicKey ||
-      !this.swPush?.isEnabled ||
-      typeof Notification === 'undefined'
-    ) {
+    const vapidKey = resolvedVapidPublicKey();
+    const hasPushSupport = Boolean(this.swPush?.isEnabled) || this.hasDirectPushRegistration();
+    if (!vapidKey || !hasPushSupport || typeof Notification === 'undefined') {
       return 'unsupported';
     }
     switch (Notification.permission) {
@@ -176,31 +191,137 @@ export class PushNotificationsService {
       }
     }
 
-    if (typeof navigator !== 'undefined' && navigator.serviceWorker?.addEventListener) {
-      const onSwMessage = (event: MessageEvent<unknown>): void => {
-        const msg = event.data;
-        if (!msg || typeof msg !== 'object') return;
-        const msgType = readPushDataString(msg, 'type');
-        if (msgType === 'SADA_PUSH_CLICK') {
-          const nestedData: unknown = Reflect.get(msg, 'data');
-          const url = readPushDataString(msg, 'url');
-          const notificationId = readPushDataString(msg, 'notificationId');
-          const mergedData =
-            nestedData && typeof nestedData === 'object'
-              ? { ...nestedData, ...(url ? { url } : {}), ...(notificationId ? { notificationId } : {}) }
-              : { ...(url ? { url } : {}), ...(notificationId ? { notificationId } : {}) };
-          this.handlePushClick(mergedData);
-        } else if (msgType === 'SADA_PUSH_MESSAGE') {
-          this.handlePushMessage(Reflect.get(msg, 'payload'));
-        }
-      };
-      navigator.serviceWorker.addEventListener('message', onSwMessage);
-      this.destroyRef.onDestroy(() =>
-        navigator.serviceWorker.removeEventListener('message', onSwMessage),
-      );
+    if (typeof navigator !== 'undefined' && navigator.serviceWorker) {
+      if (
+        !this.swPush?.isEnabled &&
+        typeof navigator.serviceWorker.getRegistration === 'function'
+      ) {
+        void navigator.serviceWorker
+          .getRegistration()
+          .then((reg) => {
+            if (reg) {
+              this.swRegisteredState.set(true);
+              this.permissionTick.update((n) => n + 1);
+              if (
+                !this.optedOutState() &&
+                typeof Notification !== 'undefined' &&
+                Notification.permission === 'granted'
+              ) {
+                return reg.pushManager?.getSubscription?.().then((sub) => {
+                  this.subscribedState.set(Boolean(sub));
+                });
+              }
+            }
+            return undefined;
+          })
+          .catch(() => undefined);
+      }
+
+      if (typeof navigator.serviceWorker.addEventListener === 'function') {
+        const sw = navigator.serviceWorker;
+        const onSwMessage = (event: MessageEvent<unknown>): void => {
+          const msg = event.data;
+          if (!msg || typeof msg !== 'object') return;
+          const msgType = readPushDataString(msg, 'type');
+          if (msgType === 'SADA_PUSH_CLICK') {
+            const nestedData: unknown = Reflect.get(msg, 'data');
+            const url = readPushDataString(msg, 'url');
+            const notificationId = readPushDataString(msg, 'notificationId');
+            const mergedData =
+              nestedData && typeof nestedData === 'object'
+                ? { ...nestedData, ...(url ? { url } : {}), ...(notificationId ? { notificationId } : {}) }
+                : { ...(url ? { url } : {}), ...(notificationId ? { notificationId } : {}) };
+            this.handlePushClick(mergedData);
+          } else if (msgType === 'SADA_PUSH_MESSAGE') {
+            this.handlePushMessage(Reflect.get(msg, 'payload'));
+          } else if (!this.swPush?.isEnabled) {
+            if (msgType === 'PUSH') {
+              this.handlePushMessage(Reflect.get(msg, 'data') ?? Reflect.get(msg, 'payload') ?? msg);
+            } else if (msgType === 'NOTIFICATION_CLICK') {
+              const notif = Reflect.get(msg, 'notification');
+              const notifData =
+                notif && typeof notif === 'object' ? Reflect.get(notif, 'data') : undefined;
+              const action = readPushDataString(msg, 'action') ?? undefined;
+              this.handlePushClick(notifData ?? Reflect.get(msg, 'data') ?? msg, action);
+            } else if (msgType === 'PUSH_SUBSCRIPTION_CHANGE') {
+              this.syncedEndpoint = null;
+              void this.syncIfGranted();
+            }
+          }
+        };
+        sw.addEventListener('message', onSwMessage);
+        this.destroyRef.onDestroy(() => sw.removeEventListener('message', onSwMessage));
+      }
     }
 
     this.watchBrowserPermission();
+  }
+
+  private hasDirectPushRegistration(): boolean {
+    return (
+      this.swRegisteredState() &&
+      typeof navigator !== 'undefined' &&
+      'serviceWorker' in navigator &&
+      typeof window !== 'undefined' &&
+      'PushManager' in window
+    );
+  }
+
+  private shouldUseSwPush(): boolean {
+    if (!this.swPush?.isEnabled) {
+      return false;
+    }
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+      return true;
+    }
+    return navigator.serviceWorker.controller !== null;
+  }
+
+  private async getCurrentSubscription(): Promise<PushSubscription | null> {
+    if (this.shouldUseSwPush() && this.swPush) {
+      return firstValueFrom(
+        this.swPush.subscription.pipe(
+          take(1),
+          catchError(() => of(null)),
+        ),
+      );
+    }
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+      return null;
+    }
+    const reg =
+      (await navigator.serviceWorker.getRegistration?.().catch(() => undefined)) ??
+      (await navigator.serviceWorker.ready?.catch(() => undefined));
+    return (await reg?.pushManager?.getSubscription?.().catch(() => null)) ?? null;
+  }
+
+  private async subscribeBrowserWithVapid(
+    vapidKey: string,
+    permission: NotificationPermission = typeof Notification !== 'undefined'
+      ? Notification.permission
+      : 'denied',
+  ): Promise<PushSubscription> {
+    if (this.shouldUseSwPush() && this.swPush) {
+      return this.swPush.requestSubscription({ serverPublicKey: vapidKey });
+    }
+    if (permission !== 'granted') {
+      throw new Error('Notification permission not granted.');
+    }
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+      throw new Error('Service workers are not available.');
+    }
+    const reg = await navigator.serviceWorker.ready;
+    if (!reg?.pushManager) {
+      throw new Error('PushManager is unavailable.');
+    }
+    const existing = await reg.pushManager.getSubscription();
+    if (existing) {
+      return existing;
+    }
+    return reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(vapidKey),
+    });
   }
 
   private handlePushClick(data: unknown, action?: string): void {
@@ -260,12 +381,14 @@ export class PushNotificationsService {
    */
   async syncIfGranted(hasProfile = this.profileReady): Promise<void> {
     this.profileReady = hasProfile;
+    const vapidKey = resolvedVapidPublicKey();
+    const hasPushSupport = Boolean(this.swPush?.isEnabled) || this.hasDirectPushRegistration();
     if (
       !hasProfile ||
       this.optedOutState() ||
       !isPlatformBrowser(this.platformId) ||
-      !this.swPush?.isEnabled ||
-      !environment.vapidPublicKey ||
+      !hasPushSupport ||
+      !vapidKey ||
       typeof Notification === 'undefined' ||
       Notification.permission !== 'granted' ||
       this.syncInFlight ||
@@ -275,16 +398,9 @@ export class PushNotificationsService {
     }
     this.syncInFlight = true;
     try {
-      let sub = await firstValueFrom(
-        this.swPush.subscription.pipe(
-          take(1),
-          catchError(() => of(null)),
-        ),
-      );
+      let sub = await this.getCurrentSubscription();
       if (!sub) {
-        sub = await this.swPush
-          .requestSubscription({ serverPublicKey: environment.vapidPublicKey })
-          .catch(() => null);
+        sub = await this.subscribeBrowserWithVapid(vapidKey).catch(() => null);
       }
       if (!sub) {
         this.subscribedState.set(false);
@@ -321,10 +437,12 @@ export class PushNotificationsService {
    * so browsers preserve the user gesture requirement for `requestSubscription`.
    */
   requestAndSubscribe(onDone?: (ok: boolean) => void): void {
+    const vapidKey = resolvedVapidPublicKey();
+    const hasPushSupport = Boolean(this.swPush?.isEnabled) || this.hasDirectPushRegistration();
     if (
       !isPlatformBrowser(this.platformId) ||
-      !this.swPush?.isEnabled ||
-      !environment.vapidPublicKey ||
+      !hasPushSupport ||
+      !vapidKey ||
       this.subscribingState()
     ) {
       onDone?.(false);
@@ -333,9 +451,23 @@ export class PushNotificationsService {
     this.optedOutState.set(false);
     this.storage.remove('local', PUSH_OPT_OUT_STORAGE_KEY);
     this.subscribingState.set(true);
+
+    // Trigger permission synchronously when falling back outside SwPush so user gesture is preserved.
+    const permissionPromise: Promise<NotificationPermission> =
+      !this.shouldUseSwPush() &&
+      typeof Notification !== 'undefined' &&
+      Notification.permission === 'default'
+        ? Promise.resolve(Notification.requestPermission())
+        : Promise.resolve(typeof Notification !== 'undefined' ? Notification.permission : 'denied');
+
     let registeredEndpoint: string | null = null;
-    void this.swPush
-      .requestSubscription({ serverPublicKey: environment.vapidPublicKey })
+    const subscriptionPromise = this.shouldUseSwPush() && this.swPush
+      ? this.swPush.requestSubscription({ serverPublicKey: vapidKey })
+      : permissionPromise.then((permission) =>
+          this.subscribeBrowserWithVapid(vapidKey, permission),
+        );
+
+    void subscriptionPromise
       .then((sub) => {
         registeredEndpoint = sub.endpoint;
         const p256dh = arrayBufferToBase64Url(sub.getKey('p256dh'));
@@ -374,23 +506,22 @@ export class PushNotificationsService {
     this.storage.setString('local', PUSH_OPT_OUT_STORAGE_KEY, '1');
     this.syncedEndpoint = null;
     this.subscribedState.set(false);
-    if (!this.swPush?.isEnabled) {
+    if (!this.swPush?.isEnabled && !this.hasDirectPushRegistration()) {
       this.permissionTick.update((n) => n + 1);
       return true;
     }
     try {
-      const sub = await firstValueFrom(
-        this.swPush.subscription.pipe(
-          take(1),
-          catchError(() => of(null)),
-        ),
-      );
+      const sub = await this.getCurrentSubscription();
       if (sub?.endpoint) {
         await firstValueFrom(
           this.api.removePushSubscription(sub.endpoint).pipe(catchError(() => of(undefined))),
         );
       }
-      await this.swPush.unsubscribe().catch(() => undefined);
+      if (this.shouldUseSwPush() && this.swPush) {
+        await this.swPush.unsubscribe().catch(() => undefined);
+      } else if (sub) {
+        await sub.unsubscribe().catch(() => undefined);
+      }
       this.permissionTick.update((n) => n + 1);
       return true;
     } catch {
@@ -403,17 +534,21 @@ export class PushNotificationsService {
     this.profileReady = false;
     this.syncedEndpoint = null;
     this.subscribedState.set(false);
-    if (!isPlatformBrowser(this.platformId) || !this.swPush?.isEnabled) {
+    if (!isPlatformBrowser(this.platformId) || (!this.swPush?.isEnabled && !this.hasDirectPushRegistration())) {
       return;
     }
     try {
-      const sub = await firstValueFrom(this.swPush.subscription.pipe(take(1)));
+      const sub = await this.getCurrentSubscription();
       if (sub?.endpoint) {
         await firstValueFrom(
           this.api.removePushSubscription(sub.endpoint).pipe(catchError(() => of(undefined))),
         );
       }
-      await this.swPush.unsubscribe().catch(() => undefined);
+      if (this.shouldUseSwPush() && this.swPush) {
+        await this.swPush.unsubscribe().catch(() => undefined);
+      } else if (sub) {
+        await sub.unsubscribe().catch(() => undefined);
+      }
       this.permissionTick.update((n) => n + 1);
     } catch {
       // Best effort cleanup on logout.

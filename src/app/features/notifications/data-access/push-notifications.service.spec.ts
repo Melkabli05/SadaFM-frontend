@@ -8,7 +8,7 @@ import { BehaviorSubject, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { PwaService } from '../../../core/services/pwa';
 import { environment } from '../../../../environments/environment';
-import { PushNotificationsService } from './push-notifications.service';
+import { PushNotificationsService, urlBase64ToUint8Array } from './push-notifications.service';
 
 describe('PushNotificationsService', () => {
   const clicks$ = new Subject<{ action: string; notification: NotificationOptions & { title: string } }>();
@@ -247,5 +247,117 @@ describe('PushNotificationsService', () => {
     await vi.waitFor(() => expect(reenabled).toBe(true));
     expect(push.optedOut()).toBe(false);
     expect(push.isSubscribed()).toBe(true);
+  });
+
+  it('falls back to PushManager with decoded VAPID key when controller is pending and handles service worker messages', async () => {
+    const rawBytes = new Uint8Array([4, 10, 20, 30, 40]);
+    const base64UrlVapid = btoa(String.fromCharCode(...rawBytes))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+    expect(Array.from(urlBase64ToUint8Array(base64UrlVapid))).toEqual([4, 10, 20, 30, 40]);
+
+    const fakeKey = new Uint8Array([5, 6, 7, 8]).buffer;
+    const pmSubscribe = vi.fn().mockResolvedValue({
+      endpoint: 'https://push.test/ep-fallback',
+      getKey: () => fakeKey,
+    });
+    const pmGetSubscription = vi.fn().mockResolvedValue(null);
+    const swListeners = new Map<string, Set<(event: MessageEvent<unknown>) => void>>();
+    const mockServiceWorker = {
+      controller: null,
+      ready: Promise.resolve({
+        pushManager: {
+          getSubscription: pmGetSubscription,
+          subscribe: pmSubscribe,
+        },
+      }),
+      getRegistration: vi.fn().mockResolvedValue(undefined),
+      addEventListener: (type: string, cb: (event: MessageEvent<unknown>) => void) => {
+        const set = swListeners.get(type) ?? new Set();
+        set.add(cb);
+        swListeners.set(type, set);
+      },
+      removeEventListener: (type: string, cb: (event: MessageEvent<unknown>) => void) => {
+        swListeners.get(type)?.delete(cb);
+      },
+    };
+
+    const originalSwDescriptor = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: mockServiceWorker,
+    });
+    const requestPermission = vi.fn().mockResolvedValue('granted');
+    Reflect.set(globalThis, 'Notification', {
+      permission: 'default',
+      requestPermission,
+    });
+    Object.assign(environment, { vapidPublicKey: base64UrlVapid });
+
+    try {
+      const push = TestBed.inject(PushNotificationsService);
+      const http = TestBed.inject(HttpTestingController);
+
+      let okResult: boolean | undefined;
+      push.requestAndSubscribe((ok) => {
+        okResult = ok;
+      });
+      expect(requestPermission).toHaveBeenCalledTimes(1);
+      expect(requestSubscription).not.toHaveBeenCalled();
+
+      await vi.waitFor(() => {
+        expect(pmSubscribe).toHaveBeenCalledTimes(1);
+        const arg = pmSubscribe.mock.calls[0]?.[0] as {
+          userVisibleOnly: boolean;
+          applicationServerKey: Uint8Array;
+        };
+        expect(arg.userVisibleOnly).toBe(true);
+        expect(Array.from(arg.applicationServerKey)).toEqual([4, 10, 20, 30, 40]);
+        const req = http.expectOne('/api/v1/notifications/push-subscriptions');
+        expect(req.request.method).toBe('POST');
+        req.flush(null);
+      });
+      await vi.waitFor(() => expect(okResult).toBe(true));
+
+      const listeners = swListeners.get('message');
+      expect(listeners?.size).toBe(1);
+      const emitSwMessage = (data: unknown) => {
+        listeners?.forEach((cb) => cb({ data } as MessageEvent<unknown>));
+      };
+
+      emitSwMessage({
+        type: 'SADA_PUSH_MESSAGE',
+        payload: {
+          notification: {
+            title: 'Lina went live',
+            body: 'Spanish Cafe',
+            data: {
+              notificationId: 'n-sw-1',
+              type: 'HOST_WENT_LIVE',
+              referenceId: 'r-sw-1',
+              actorName: 'Lina',
+            },
+          },
+        },
+      });
+      expect(push.incomingPush()?.item?.id).toBe('n-sw-1');
+      expect(push.incomingPush()?.item?.actorName).toBe('Lina');
+
+      emitSwMessage({
+        type: 'SADA_PUSH_CLICK',
+        notificationId: 'n-sw-1',
+        url: '/room/r-sw-1',
+        data: { type: 'HOST_WENT_LIVE', referenceId: 'r-sw-1' },
+      });
+      expect(navigateByUrl).toHaveBeenCalledWith('/room/r-sw-1');
+      expect(push.clickedNotification()?.id).toBe('n-sw-1');
+    } finally {
+      if (originalSwDescriptor) {
+        Object.defineProperty(navigator, 'serviceWorker', originalSwDescriptor);
+      } else {
+        Reflect.deleteProperty(navigator, 'serviceWorker');
+      }
+    }
   });
 });
