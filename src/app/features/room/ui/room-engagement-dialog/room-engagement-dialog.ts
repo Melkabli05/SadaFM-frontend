@@ -2,12 +2,20 @@ import type { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  MatDialog,
+  MatDialogModule,
+  MatDialogRef,
+} from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import type { EngagementMode, EngagementSnapshot } from '../../../../shared/models/voice-room.model';
+import type {
+  EngagementMode,
+  EngagementSnapshot,
+} from '../../../../shared/models/voice-room.model';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
 import {
   getSmartEngagementSuggestions,
@@ -146,15 +154,15 @@ export class RoomEngagementDialog {
   );
 
   readonly dialogTitle = computed(() => {
-    if (this.isSubmittingPendingTruths()) return 'Write your 3 statements';
-    if (!this.data.canModerate) return 'Two truths & a lie';
+    if (this.isSubmittingPendingTruths()) return 'Write 3 statements';
+    if (!this.data.canModerate) return 'Two truths';
     switch (this.activeTab()) {
       case 'poll':
-        return 'This or that poll';
+        return 'Poll';
       case 'mic':
-        return 'Micro-Mic & mic invites';
+        return 'Mic';
       default:
-        return 'Room activities';
+        return 'Activities';
     }
   });
 

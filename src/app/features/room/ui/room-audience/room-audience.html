@@ -129,7 +129,9 @@
             >
               <mat-icon>check_circle</mat-icon>
               <span>
-                {{ isStageFull() ? 'Stage is full — move someone down first' : 'Accept onto stage' }}
+                {{
+                  isStageFull() ? 'Stage is full — move someone down first' : 'Accept onto stage'
+                }}
               </span>
             </button>
             <button
@@ -171,7 +173,7 @@
               (click)="listenerAction.emit({ action: 'invite-mic', listener })"
             >
               <mat-icon>record_voice_over</mat-icon>
-              <span>Pass the mic (soft tap)</span>
+              <span>Invite to speak</span>
             </button>
             <button
               mat-menu-item
@@ -180,7 +182,7 @@
               (click)="listenerAction.emit({ action: 'promote-micro-mic', listener })"
             >
               <mat-icon>timer</mat-icon>
-              <span>30s Micro-Mic turn</span>
+              <span>Micro-Mic · 30 sec</span>
             </button>
           }
         }
@@ -200,7 +202,9 @@
             type="button"
             (click)="listenerAction.emit({ action: 'mute-chat', listener })"
           >
-            <mat-icon>{{ chatMutedUsers().has(listener.id) ? 'chat' : 'speaker_notes_off' }}</mat-icon>
+            <mat-icon>{{
+              chatMutedUsers().has(listener.id) ? 'chat' : 'speaker_notes_off'
+            }}</mat-icon>
             <span>{{ chatMutedUsers().has(listener.id) ? 'Unmute in chat' : 'Mute in chat' }}</span>
           </button>
         }

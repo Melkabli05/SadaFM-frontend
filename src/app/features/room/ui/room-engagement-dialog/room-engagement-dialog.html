@@ -4,7 +4,9 @@
     <div class="studio-title-group">
       <h2 mat-dialog-title id="engagementStudioTitle">{{ dialogTitle() }}</h2>
       @if (smart.contextLabel && !isSubmittingPendingTruths()) {
-        <span class="studio-context-badge">Tailored for {{ smart.contextLabel }}</span>
+        <span class="studio-context-badge" [attr.title]="smart.contextLabel">{{
+          smart.contextLabel
+        }}</span>
       }
     </div>
     @if (data.canModerate && activeTab() !== 'submit-truths') {
@@ -37,12 +39,12 @@
           <span class="studio-mode-top">
             <mat-icon aria-hidden="true">local_fire_department</mat-icon>
             @if (smart.recommendedMode === 'HOT_SEAT') {
-              <span class="studio-rec-tag">Best fit</span>
+              <span class="studio-rec-tag">Suggested</span>
             }
           </span>
           <span>
             <strong>Hot seat</strong>
-            <small>Timed topic prompt</small>
+            <small>Take turns speaking</small>
           </span>
         </button>
 
@@ -56,12 +58,12 @@
           <span class="studio-mode-top">
             <mat-icon aria-hidden="true">psychology</mat-icon>
             @if (smart.recommendedMode === 'TWO_TRUTHS') {
-              <span class="studio-rec-tag">Best fit</span>
+              <span class="studio-rec-tag">Suggested</span>
             }
           </span>
           <span>
             <strong>Two truths</strong>
-            <small>Spot the odd phrase</small>
+            <small>Find the lie</small>
           </span>
         </button>
 
@@ -75,12 +77,12 @@
           <span class="studio-mode-top">
             <mat-icon aria-hidden="true">edit_note</mat-icon>
             @if (smart.recommendedMode === 'FINISH_SENTENCE') {
-              <span class="studio-rec-tag">Best fit</span>
+              <span class="studio-rec-tag">Suggested</span>
             }
           </span>
           <span>
-            <strong>Finish line</strong>
-            <small>1-sentence story chain</small>
+            <strong>Story chain</strong>
+            <small>Add one sentence each</small>
           </span>
         </button>
       </div>
@@ -89,7 +91,7 @@
     @if (data.canModerate && activeTab() !== 'submit-truths' && mode() === 'HOT_SEAT') {
       <div class="studio-field-stack">
         <div class="studio-quick-bar">
-          <span class="studio-field-label">Ready to launch or tweak</span>
+          <span class="studio-field-label">Prompt</span>
           <div class="studio-quick-tools">
             <button
               type="button"
@@ -98,7 +100,7 @@
               (click)="shuffleHotSeatPrompt()"
             >
               <mat-icon aria-hidden="true">casino</mat-icon>
-              <span>Shuffle idea</span>
+              <span>Another prompt</span>
             </button>
             @if (prompt()) {
               <button
@@ -114,7 +116,7 @@
         </div>
 
         <mat-form-field class="full-width">
-          <mat-label>Prompt for speakers</mat-label>
+          <mat-label>Prompt</mat-label>
           <input
             matInput
             id="hotSeatPromptInput"
@@ -127,12 +129,13 @@
           <mat-hint align="end">{{ prompt().length }}/200</mat-hint>
         </mat-form-field>
 
-        <div class="studio-chip-row" aria-label="Room-tailored prompts">
+        <div class="studio-chip-row" role="group" aria-label="Prompt ideas">
           @for (preset of smart.hotSeatPrompts; track preset) {
             <button
               type="button"
               class="studio-preset-chip"
               [class.is-chosen]="prompt() === preset"
+              [attr.aria-pressed]="prompt() === preset"
               (click)="applyHotSeatPreset(preset)"
             >
               {{ preset }}
@@ -144,7 +147,9 @@
           <div class="studio-duration-row">
             <span class="studio-duration-copy">
               <span class="studio-field-label">Turn length</span>
-              <small class="studio-hint-note">{{ smart.recommendedDurationReason }}</small>
+              <small class="studio-hint-note"
+                >Suggested: {{ smart.recommendedDurationMinutes }} min</small
+              >
             </span>
             <mat-button-toggle-group
               [value]="durationMinutes()"
@@ -158,7 +163,7 @@
             </mat-button-toggle-group>
           </div>
         } @else {
-          <p class="studio-hint-note">Advisory turn pacing is set by the room host.</p>
+          <p class="studio-hint-note">The host sets turn length.</p>
         }
       </div>
     }
@@ -170,7 +175,7 @@
           <div class="studio-quick-tools">
             <button type="button" class="studio-inline-btn" (click)="shuffleFinishLineStem()">
               <mat-icon aria-hidden="true">casino</mat-icon>
-              <span>Shuffle idea</span>
+              <span>Another line</span>
             </button>
             @if (stem()) {
               <button
@@ -199,12 +204,13 @@
           <mat-hint align="end">{{ stem().length }}/160</mat-hint>
         </mat-form-field>
 
-        <div class="studio-chip-row" aria-label="Story starters">
+        <div class="studio-chip-row" role="group" aria-label="Story starters">
           @for (preset of smart.finishSentenceStems; track preset) {
             <button
               type="button"
               class="studio-preset-chip"
               [class.is-chosen]="stem() === preset"
+              [attr.aria-pressed]="stem() === preset"
               (click)="applyFinishLinePreset(preset)"
             >
               {{ preset }}
@@ -217,13 +223,14 @@
     @if (mode() === 'TWO_TRUTHS' || !data.canModerate || activeTab() === 'submit-truths') {
       <div class="studio-field-stack">
         <div class="studio-quick-bar">
-          <span class="studio-field-label">1-tap starter packs (edit any line)</span>
+          <span class="studio-field-label">Starter prompts</span>
           <div class="studio-quick-tools">
-            <div class="studio-filter-row" role="group" aria-label="Filter starter packs">
+            <div class="studio-filter-row" role="group" aria-label="Filter prompts">
               <button
                 type="button"
                 class="studio-inline-btn"
                 [class.is-active]="truthsCategory() === 'all'"
+                [attr.aria-pressed]="truthsCategory() === 'all'"
                 (click)="truthsCategory.set('all')"
               >
                 All
@@ -232,30 +239,45 @@
                 type="button"
                 class="studio-inline-btn"
                 [class.is-active]="truthsCategory() === 'language'"
+                [attr.aria-pressed]="truthsCategory() === 'language'"
                 (click)="truthsCategory.set('language')"
               >
-                Spot mistake
+                Language
               </button>
               <button
                 type="button"
                 class="studio-inline-btn"
                 [class.is-active]="truthsCategory() === 'facts'"
+                [attr.aria-pressed]="truthsCategory() === 'facts'"
                 (click)="truthsCategory.set('facts')"
               >
                 Fun facts
               </button>
             </div>
             @if (statementOne() || statementTwo() || statementThree()) {
-              <button type="button" class="studio-inline-btn" (click)="clearTruths()">Clear</button>
+              <button
+                type="button"
+                class="studio-inline-btn"
+                aria-label="Clear statements"
+                (click)="clearTruths()"
+              >
+                Clear
+              </button>
             }
           </div>
         </div>
 
-        <div class="studio-chip-row" aria-label="Two truths starter packs">
+        <div class="studio-chip-row" role="group" aria-label="Statement sets">
           @for (tpl of filteredTruthsTemplates(); track tpl.label) {
+            @let isSelected =
+              statementOne() === tpl.statements[0] &&
+              statementTwo() === tpl.statements[1] &&
+              statementThree() === tpl.statements[2];
             <button
               type="button"
               class="studio-preset-chip"
+              [class.is-chosen]="isSelected"
+              [attr.aria-pressed]="isSelected"
               (click)="applyTruthsTemplate(tpl)"
             >
               {{ tpl.label }}
@@ -299,15 +321,15 @@
         </div>
 
         @if (truthsHasDuplicate()) {
-          <p class="studio-error-note" role="alert">Make all 3 statements distinct so listeners can spot the odd one.</p>
+          <p class="studio-error-note" role="alert">Use three different statements.</p>
         }
 
         <div class="studio-duration-row">
-          <span class="studio-field-label">Which one is the oddity?</span>
+          <span class="studio-field-label">Pick the lie</span>
           <mat-button-toggle-group
             [value]="oddIndex()"
             (change)="oddIndex.set($event.value)"
-            aria-label="Odd statement selector"
+            aria-label="Choose the lie"
             hideSingleSelectionIndicator
           >
             <mat-button-toggle [value]="0">1st</mat-button-toggle>
@@ -317,7 +339,7 @@
         </div>
 
         <mat-form-field class="full-width">
-          <mat-label>Why it's odd (shared only after reveal)</mat-label>
+          <mat-label>Optional note (shown after reveal)</mat-label>
           <input
             matInput
             id="oddExplanationInput"
@@ -325,7 +347,7 @@
             enterkeyhint="done"
             [value]="oddExplanation()"
             (input)="oddExplanation.set($any($event.target).value)"
-            placeholder="Optional grammar tip or quick backstory"
+            placeholder="Add a short explanation"
           />
         </mat-form-field>
       </div>
@@ -335,19 +357,20 @@
   @if (activeTab() === 'poll' && data.canModerate) {
     <div class="studio-field-stack">
       <div class="studio-quick-bar">
-        <span class="studio-field-label">Quick poll ideas</span>
+        <span class="studio-field-label">Poll ideas</span>
         <button type="button" class="studio-inline-btn" (click)="shufflePollPreset()">
           <mat-icon aria-hidden="true">casino</mat-icon>
-          <span>Shuffle idea</span>
+          <span>Another poll</span>
         </button>
       </div>
 
-      <div class="studio-chip-row" aria-label="Quick poll ideas">
+      <div class="studio-chip-row" role="group" aria-label="Poll ideas">
         @for (preset of smart.pollPresets; track preset.label) {
           <button
             type="button"
             class="studio-preset-chip"
             [class.is-chosen]="pollQuestion() === preset.question"
+            [attr.aria-pressed]="pollQuestion() === preset.question"
             (click)="applyPollPreset(preset)"
           >
             {{ preset.label }}
@@ -370,7 +393,7 @@
 
       <div class="studio-poll-pair">
         <mat-form-field>
-          <mat-label>Option A</mat-label>
+          <mat-label>Choice 1</mat-label>
           <input
             matInput
             id="pollOptionAInput"
@@ -382,7 +405,7 @@
         </mat-form-field>
 
         <mat-form-field>
-          <mat-label>Option B</mat-label>
+          <mat-label>Choice 2</mat-label>
           <input
             matInput
             id="pollOptionBInput"
@@ -395,7 +418,7 @@
       </div>
 
       @if (pollHasDuplicate()) {
-        <p class="studio-error-note" role="alert">Option A and Option B should be different choices.</p>
+        <p class="studio-error-note" role="alert">Make the choices different.</p>
       }
     </div>
   }
@@ -404,19 +427,19 @@
     <div class="studio-field-stack">
       <div class="studio-toggle-card">
         <div class="studio-toggle-copy">
-          <strong>Open 30s Micro-Mic</strong>
-          <span>Let shy listeners hop up for one quick question or phrase, then step down.</span>
+          <strong>Micro-Mic</strong>
+          <span>Let listeners take a short turn on stage.</span>
         </div>
         <mat-slide-toggle
           [checked]="microMicEnabled()"
           (change)="onMicroMicToggle($event.checked)"
-          aria-label="Allow listeners to join a 30-second Micro-Mic turn"
+          aria-label="Allow 30-second Micro-Mic turns"
         />
       </div>
 
       @if (microSpeakers().length > 0) {
         <div class="studio-sublist">
-          <span class="studio-field-label">On stage with Micro-Mic</span>
+          <span class="studio-field-label">On the mic</span>
           @for (speaker of microSpeakers(); track speaker.id) {
             <div class="studio-person-row">
               <span class="studio-person-identity">
@@ -428,9 +451,10 @@
               <button
                 matButton="tonal"
                 type="button"
+                [attr.aria-label]="'Add 30 seconds for ' + speaker.name"
                 (click)="extendSpeaker(speaker.id)"
               >
-                +30s
+                +30 sec
               </button>
             </div>
           }
@@ -439,10 +463,10 @@
 
       @if (data.listeners.length > 0) {
         <div class="studio-sublist">
-          <span class="studio-field-label">Invite a listener (soft tap)</span>
+          <span class="studio-field-label">Invite a listener</span>
 
           <mat-form-field class="full-width">
-            <mat-label>Friendly note</mat-label>
+            <mat-label>Optional note</mat-label>
             <input
               matInput
               maxlength="100"
@@ -453,12 +477,13 @@
             />
           </mat-form-field>
 
-          <div class="studio-chip-row" aria-label="Quick invite notes">
+          <div class="studio-chip-row" role="group" aria-label="Invite note ideas">
             @for (note of smart.inviteNotes; track note) {
               <button
                 type="button"
                 class="studio-preset-chip"
                 [class.is-chosen]="inviteNote() === note"
+                [attr.aria-pressed]="inviteNote() === note"
                 (click)="applyInviteNotePreset(note)"
               >
                 {{ note }}
@@ -468,13 +493,13 @@
 
           @if (data.listeners.length > 4) {
             <mat-form-field class="full-width">
-              <mat-label>Find listener</mat-label>
+              <mat-label>Search listeners</mat-label>
               <input
                 matInput
                 enterkeyhint="search"
                 [value]="listenerQuery()"
                 (input)="listenerQuery.set($any($event.target).value)"
-                placeholder="Search listeners…"
+                placeholder="Name"
               />
             </mat-form-field>
           }
@@ -488,7 +513,11 @@
                 role="listitem"
               >
                 <span class="studio-person-identity">
-                  <span class="studio-person-avatar" [class]="listener.chipClass" aria-hidden="true">
+                  <span
+                    class="studio-person-avatar"
+                    [class]="listener.chipClass"
+                    aria-hidden="true"
+                  >
                     {{ listener.initial }}
                   </span>
                   <span class="studio-person-meta">
@@ -503,14 +532,18 @@
                     matButton="outlined"
                     type="button"
                     [disabled]="isListenerInvited(listener)"
+                    [attr.aria-label]="
+                      (isListenerInvited(listener) ? 'Already invited ' : 'Invite ') + listener.name
+                    "
                     (click)="sendInvite(listener.id)"
                   >
-                    {{ isListenerInvited(listener) ? 'Invited' : 'Pass mic' }}
+                    {{ isListenerInvited(listener) ? 'Invited' : 'Invite' }}
                   </button>
                   <button
                     matButton="tonal"
                     type="button"
                     [disabled]="data.isStageFull"
+                    [attr.aria-label]="'Give ' + listener.name + ' a 30-second turn'"
                     (click)="promoteListener(listener.id)"
                   >
                     30s turn
@@ -521,7 +554,7 @@
           </div>
         </div>
       } @else {
-        <p class="studio-hint-note">Listeners will appear here as soon as someone joins the audience.</p>
+        <p class="studio-hint-note">No listeners yet.</p>
       }
     </div>
   }
@@ -537,7 +570,7 @@
       [disabled]="!canLaunchWarmup()"
       (click)="launchWarmup()"
     >
-      {{ isSubmittingPendingTruths() ? 'Share statements' : 'Start activity' }}
+      {{ isSubmittingPendingTruths() ? 'Share statements' : 'Start' }}
     </button>
   } @else if (activeTab() === 'poll' && data.canModerate) {
     <button

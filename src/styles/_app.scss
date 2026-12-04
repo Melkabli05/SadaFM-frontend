@@ -231,7 +231,9 @@ summary,
 }
 
 // Prevent iOS Safari / WKWebView focus auto-zoom globally (>= 16px on form inputs)
-input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='button']):not([type='submit']):not([type='reset']),
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not(
+    [type='button']
+  ):not([type='submit']):not([type='reset']),
 textarea,
 select,
 [contenteditable]:not([contenteditable='false']) {
@@ -239,7 +241,9 @@ select,
 }
 
 @media (any-pointer: coarse), (hover: none) {
-  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='button']):not([type='submit']):not([type='reset']),
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not(
+      [type='button']
+    ):not([type='submit']):not([type='reset']),
   textarea,
   select,
   [contenteditable]:not([contenteditable='false']) {
@@ -2036,7 +2040,9 @@ button.room-host-avatar,
 .room-audio-pill.is-interactive {
   cursor: pointer;
   border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
-  transition: filter 0.14s ease, transform 0.14s ease;
+  transition:
+    filter 0.14s ease,
+    transform 0.14s ease;
 }
 
 .room-audio-pill.is-interactive:hover {
@@ -3667,8 +3673,7 @@ button.room-host-avatar,
 .engage-timer {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 2px 9px 2px 5px;
+  padding: 2px 9px;
   border-radius: var(--r-full);
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
@@ -3685,35 +3690,6 @@ button.room-host-avatar,
 .engage-timer.is-wrap {
   background: color-mix(in srgb, var(--positive) 16%, transparent);
   color: var(--positive-ink);
-}
-
-.engage-ring-svg {
-  width: 20px;
-  height: 20px;
-  transform: rotate(-90deg);
-  flex: 0 0 auto;
-}
-
-.engage-ring-track {
-  fill: none;
-  stroke: var(--mat-sys-outline-variant);
-  stroke-width: 2.5;
-}
-
-.engage-ring-fill {
-  fill: none;
-  stroke: var(--mat-sys-primary);
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  transition: stroke-dashoffset 0.35s linear;
-}
-
-.engage-timer.is-ending .engage-ring-fill {
-  stroke: var(--mat-sys-tertiary);
-}
-
-.engage-timer.is-wrap .engage-ring-fill {
-  stroke: var(--positive);
 }
 
 .engage-turn-chip {
@@ -4122,7 +4098,6 @@ button.room-host-avatar,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .engage-ring-fill,
   .truth-fill-bar,
   .poll-choice-fill,
   .floating-banner-progress > span {

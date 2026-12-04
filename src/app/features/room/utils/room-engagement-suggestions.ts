@@ -1,5 +1,10 @@
 import type { EngagementMode } from '../../../shared/models/voice-room.model';
-import type { DiscussionMessage, MicroMicIntent, RoomListener, RoomSpeaker } from '../models/live-room.model';
+import type {
+  DiscussionMessage,
+  MicroMicIntent,
+  RoomListener,
+  RoomSpeaker,
+} from '../models/live-room.model';
 
 export type RoomTheme =
   | 'coffee_food'
@@ -49,7 +54,6 @@ export interface SmartEngagementSuggestions {
   readonly recommendedTab: 'warmup' | 'poll';
   readonly recommendedMode: EngagementMode;
   readonly recommendedDurationMinutes: 1 | 2 | 3;
-  readonly recommendedDurationReason: string;
   readonly hotSeatPrompts: readonly string[];
   readonly finishSentenceStems: readonly string[];
   readonly pollPresets: readonly SmartPollPreset[];
@@ -109,14 +113,7 @@ export function getSmartEngagementSuggestions(
   const focusPhrase = topic || title;
   const langSuffix = lang ? ` in ${lang}` : '';
 
-  const recommendedDurationMinutes: 1 | 2 | 3 =
-    speakerCount >= 4 ? 1 : speakerCount >= 2 ? 2 : 3;
-  const recommendedDurationReason =
-    speakerCount >= 4
-      ? `1 min · fast turns for ${speakerCount} speakers`
-      : speakerCount >= 2
-        ? `2 min · balanced for ${speakerCount} speakers`
-        : '3 min · relaxed solo / pair pace';
+  const recommendedDurationMinutes: 1 | 2 | 3 = speakerCount >= 4 ? 1 : speakerCount >= 2 ? 2 : 3;
 
   const recommendedMode: EngagementMode =
     speakerCount >= 3 ? 'FINISH_SENTENCE' : speakerCount <= 1 ? 'TWO_TRUTHS' : 'HOT_SEAT';
@@ -245,9 +242,7 @@ export function getSmartEngagementSuggestions(
     },
     {
       label: 'Subtitles',
-      question: lang
-        ? `Watching shows in ${lang}:`
-        : 'Watching movies in your target language:',
+      question: lang ? `Watching shows in ${lang}:` : 'Watching movies in your target language:',
       optionA: 'Target subtitles on',
       optionB: 'No subtitles at all',
     },
@@ -285,13 +280,16 @@ export function getSmartEngagementSuggestions(
         'My alarm made a mistake and did not ring.',
       ],
       oddIndex: 2,
-      explanation: 'Alarms don’t "make mistakes"—natives usually say "My alarm failed to go off" or "didn’t ring".',
+      explanation:
+        'Alarms don’t "make mistakes"—natives usually say "My alarm failed to go off" or "didn’t ring".',
     },
     {
       label: 'Language habit',
       category: 'facts',
       statements: [
-        lang ? `I practice ${lang} almost every morning` : 'I practice speaking almost every morning',
+        lang
+          ? `I practice ${lang} almost every morning`
+          : 'I practice speaking almost every morning',
         'I once ordered the wrong food by mistake',
         'I never look up new idioms after calls',
       ],
@@ -360,7 +358,6 @@ export function getSmartEngagementSuggestions(
     recommendedTab,
     recommendedMode,
     recommendedDurationMinutes,
-    recommendedDurationReason,
     hotSeatPrompts,
     finishSentenceStems,
     pollPresets,

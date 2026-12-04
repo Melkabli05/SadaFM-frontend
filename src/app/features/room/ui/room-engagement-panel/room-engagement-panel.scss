@@ -1,3 +1,58 @@
 :host {
   display: contents;
 }
+
+.smart-spark-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--r-l);
+  background: var(--mat-sys-surface-container-low);
+}
+
+.smart-spark-copy {
+  flex: 1 1 12rem;
+  min-width: 0;
+  color: var(--mat-sys-on-surface);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.smart-spark-copy strong {
+  color: var(--mat-sys-on-surface-variant);
+  font-weight: 600;
+}
+
+.smart-spark-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.engage-pill-btn,
+.engagement-mobile-tab,
+.engage-collapse-btn,
+.micro-mic-intent-btn,
+.engage-quick-react-btn,
+.engage-story-input,
+.engage-story-send {
+  min-height: 44px;
+}
+
+.engage-collapse-btn,
+.engage-quick-react-btn {
+  min-width: 44px;
+}
+
+.engage-collapse-btn:focus-visible,
+.engagement-mobile-tab:focus-visible,
+.micro-mic-intent-btn:focus-visible,
+.engage-quick-react-btn:focus-visible,
+.engage-story-send:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}

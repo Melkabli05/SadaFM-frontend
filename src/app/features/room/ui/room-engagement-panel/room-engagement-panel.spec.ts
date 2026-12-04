@@ -181,7 +181,7 @@ describe('RoomEngagementPanel', () => {
       activity: { ...baseSnapshot.activity!, oddIndex: 1 },
     });
     fixture.detectChanges();
-    expect(srRegion?.textContent).toContain('statement 2 was the odd one');
+    expect(srRegion?.textContent).toContain('The lie was statement 2.');
 
     // Finish the sentence previews the next speaker name on the pass button.
     fixture.componentRef.setInput('snapshot', {
@@ -278,7 +278,7 @@ describe('RoomEngagementPanel', () => {
 
     const microBanner = fixture.nativeElement.querySelector('.micro-mic-banner');
     expect(microBanner?.classList.contains('is-expired')).toBe(true);
-    expect(microBanner?.textContent).toContain('Your 30s quick turn is up');
+    expect(microBanner?.textContent).toContain('Your turn is up');
     (microBanner?.querySelectorAll('button')[1] as HTMLButtonElement | undefined)?.click();
     expect(extensions).toEqual(['micro-you']);
   });
@@ -307,11 +307,15 @@ describe('RoomEngagementPanel', () => {
     fixture.detectChanges();
 
     const initialSparkText = fixture.nativeElement.querySelector('.smart-spark-copy')?.textContent;
-    const rerollBtn = fixture.nativeElement.querySelector('#rerollSmartSparkBtn') as HTMLButtonElement | null;
+    const rerollBtn = fixture.nativeElement.querySelector(
+      '#rerollSmartSparkBtn',
+    ) as HTMLButtonElement | null;
     expect(rerollBtn).not.toBeNull();
     rerollBtn?.click();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.smart-spark-copy')?.textContent).not.toBe(initialSparkText);
+    expect(fixture.nativeElement.querySelector('.smart-spark-copy')?.textContent).not.toBe(
+      initialSparkText,
+    );
 
     // Finish the sentence renders story chain from messages and submits new story lines.
     fixture.componentRef.setInput('messages', [
@@ -365,12 +369,16 @@ describe('RoomEngagementPanel', () => {
     expect(storyLines).toEqual(['everyone applauded.']);
 
     // Quick reaction buttons emit real BackendReaction codes.
-    const reactBtn = fixture.nativeElement.querySelector('.engage-quick-react-btn') as HTMLButtonElement;
+    const reactBtn = fixture.nativeElement.querySelector(
+      '.engage-quick-react-btn',
+    ) as HTMLButtonElement;
     reactBtn.click();
     expect(quickReactions).toEqual(['FIRE']);
 
     // Mobile switcher toggles between Activity and Poll.
-    const pollTab = fixture.nativeElement.querySelector('#mobileSwitchPollTab') as HTMLButtonElement;
+    const pollTab = fixture.nativeElement.querySelector(
+      '#mobileSwitchPollTab',
+    ) as HTMLButtonElement;
     pollTab.click();
     fixture.detectChanges();
     expect(fixture.componentInstance.effectiveMobileCardFocus()).toBe('poll');
@@ -380,7 +388,9 @@ describe('RoomEngagementPanel', () => {
     fixture.componentRef.setInput('currentUserId', 'l-1');
     fixture.componentRef.setInput('canJoinMicroMic', true);
     fixture.detectChanges();
-    const intentBtn = fixture.nativeElement.querySelector('.micro-mic-intent-btn') as HTMLButtonElement;
+    const intentBtn = fixture.nativeElement.querySelector(
+      '.micro-mic-intent-btn',
+    ) as HTMLButtonElement;
     intentBtn.click();
     expect(intents).toEqual(['question']);
   });

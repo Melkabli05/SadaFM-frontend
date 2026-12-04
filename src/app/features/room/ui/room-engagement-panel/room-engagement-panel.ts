@@ -1,5 +1,14 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, computed, DestroyRef, effect, inject, input, output, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -29,17 +38,15 @@ import {
   type StartActivityRequest,
 } from '../room-engagement-dialog/room-engagement-dialog';
 
-const RING_CIRCUMFERENCE = 2 * Math.PI * 11;
-
 const QUICK_REACTIONS: readonly {
   readonly code: BackendReaction;
   readonly emoji: string;
   readonly label: string;
 }[] = [
-  { code: 'FIRE', emoji: '🔥', label: 'Spicy take' },
-  { code: 'CLAP', emoji: '👏', label: 'Natural' },
-  { code: 'WOW', emoji: '😮', label: 'Tell more' },
-  { code: 'LAUGH', emoji: '😂', label: 'Twist' },
+  { code: 'FIRE', emoji: '🔥', label: 'Strong take' },
+  { code: 'CLAP', emoji: '👏', label: 'Nice' },
+  { code: 'WOW', emoji: '😮', label: 'Tell me more' },
+  { code: 'LAUGH', emoji: '😂', label: 'Funny' },
 ];
 
 const MICRO_MIC_INTENTS: readonly {
@@ -48,7 +55,7 @@ const MICRO_MIC_INTENTS: readonly {
 }[] = [
   { id: 'question', label: 'Question' },
   { id: 'pronunciation', label: 'Pronunciation' },
-  { id: 'one-liner', label: '1-line take' },
+  { id: 'one-liner', label: 'One line' },
 ];
 
 @Component({
@@ -112,7 +119,10 @@ export class RoomEngagementPanel {
   }>();
   readonly nominateSpeaker = output<RoomSpeaker>();
   readonly sendQuickReaction = output<BackendReaction>();
-  readonly activeTurnChange = output<{ readonly activeId: string | null; readonly nextId: string | null }>();
+  readonly activeTurnChange = output<{
+    readonly activeId: string | null;
+    readonly nextId: string | null;
+  }>();
 
   readonly now = signal(Date.now());
   readonly cardsCollapsed = signal(false);
@@ -124,16 +134,16 @@ export class RoomEngagementPanel {
 
   private readonly serverOffset = signal(0);
   private readonly quietSince = signal<number | null>(null);
-  private readonly hotSeatSpeakerOverride = signal<{ readonly activityId: string; readonly speakerId: string } | null>(
-    null,
-  );
+  private readonly hotSeatSpeakerOverride = signal<{
+    readonly activityId: string;
+    readonly speakerId: string;
+  } | null>(null);
   private readonly storedExplanations = signal<ReadonlyMap<string, string>>(new Map());
   private readonly pendingStartExplanation = signal<string | null>(null);
   private readonly pendingRevealActivityId = signal<string | null>(null);
 
   readonly quickReactions = QUICK_REACTIONS;
   readonly microMicIntents = MICRO_MIC_INTENTS;
-  readonly ringCircumference = RING_CIRCUMFERENCE;
   readonly activity = computed(() => this.snapshot()?.activity ?? null);
   readonly poll = computed(() => this.snapshot()?.poll ?? null);
   readonly microMicEnabled = computed(() => this.snapshot()?.microMicEnabled ?? false);
@@ -182,16 +192,6 @@ export class RoomEngagementPanel {
   });
 
   readonly activitySeconds = computed(() => this.remaining(this.activity()?.endsAt));
-  readonly activityProgressRatio = computed(() => {
-    const active = this.activity();
-    if (!active?.endsAt) return 0;
-    const duration = active.endsAt - active.startedAt;
-    if (duration <= 0) return 0;
-    return Math.max(0, Math.min(1, ((this.activitySeconds() ?? 0) * 1000) / duration));
-  });
-  readonly activityRingOffset = computed(
-    () => RING_CIRCUMFERENCE * (1 - this.activityProgressRatio()),
-  );
   readonly isActivityWrapUp = computed(() => {
     const active = this.activity();
     return Boolean(active?.endsAt && this.activitySeconds() === 0);
@@ -216,7 +216,8 @@ export class RoomEngagementPanel {
   });
 
   readonly myMicroMic = computed(
-    () => this.speakers().find((speaker) => speaker.isYou && speaker.seatMode === 'MICRO_MIC') ?? null,
+    () =>
+      this.speakers().find((speaker) => speaker.isYou && speaker.seatMode === 'MICRO_MIC') ?? null,
   );
   readonly microMicSeconds = computed(() => this.remaining(this.myMicroMic()?.softExpiresAt));
 
@@ -262,7 +263,10 @@ export class RoomEngagementPanel {
   });
 
   readonly nextChainSpeaker = computed(() =>
-    pickNextChainSpeaker(this.speakers(), this.activeTurnSpeaker()?.id ?? this.activity()?.speakerUserId),
+    pickNextChainSpeaker(
+      this.speakers(),
+      this.activeTurnSpeaker()?.id ?? this.activity()?.speakerUserId,
+    ),
   );
 
   readonly storyEntries = computed(() => extractStoryChainEntries(this.messages()));
@@ -313,10 +317,10 @@ export class RoomEngagementPanel {
     if (active) {
       const label =
         active.type === 'HOT_SEAT'
-          ? 'Hot seat'
+          ? 'Quick prompt'
           : active.type === 'TWO_TRUTHS'
             ? 'Two truths'
-            : 'Finish the sentence';
+            : 'Story chain';
       const secs = this.activitySeconds();
       parts.push(secs !== null ? `${label} · ${this.formatTimer(secs)}` : label);
     }
@@ -357,7 +361,11 @@ export class RoomEngagementPanel {
     effect(() => {
       const active = this.activity();
       const pendingNote = this.pendingStartExplanation();
-      if (active?.type === 'TWO_TRUTHS' && pendingNote && !this.storedExplanations().has(active.id)) {
+      if (
+        active?.type === 'TWO_TRUTHS' &&
+        pendingNote &&
+        !this.storedExplanations().has(active.id)
+      ) {
         this.storedExplanations.update((map) => new Map(map).set(active.id, pendingNote));
         this.pendingStartExplanation.set(null);
       }
@@ -437,7 +445,7 @@ export class RoomEngagementPanel {
       const revealed = this.isTruthsRevealed();
       if (revealed && !prevTruthsRevealed && active) {
         const odd = (active.oddIndex ?? 0) + 1;
-        announcements.push(`Answer revealed: statement ${odd} was the odd one.`);
+        announcements.push(`The lie was statement ${odd}.`);
       }
       prevTruthsRevealed = revealed;
 
@@ -475,7 +483,7 @@ export class RoomEngagementPanel {
 
       const microExpired = Boolean(this.myMicroMic() && this.microMicSeconds() === 0);
       if (microExpired && !prevMicroExpired) {
-        announcements.push('Your 30-second Micro-Mic turn is up.');
+        announcements.push('Your Micro-Mic turn is up.');
       }
       prevMicroExpired = microExpired;
 
@@ -649,11 +657,11 @@ export class RoomEngagementPanel {
   activityLabel(type: EngagementMode): string {
     switch (type) {
       case 'HOT_SEAT':
-        return 'Hot seat';
+        return 'Quick prompt';
       case 'TWO_TRUTHS':
-        return 'Two truths & a lie';
+        return 'Two truths';
       case 'FINISH_SENTENCE':
-        return 'Finish the sentence';
+        return 'Story chain';
     }
   }
 
