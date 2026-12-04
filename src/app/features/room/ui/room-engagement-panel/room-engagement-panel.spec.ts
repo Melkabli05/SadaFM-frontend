@@ -93,6 +93,7 @@ describe('RoomEngagementPanel', () => {
 
     expect(fixture.nativeElement.querySelector('#pollEngagementCard')).toBeNull();
     expect(fixture.componentInstance.poll()?.id).toBe('poll-ended');
+    expect(fixture.nativeElement.querySelector('.engagement-shell')).toBe(document.activeElement);
     expect(fixture.nativeElement.querySelector('[aria-live="polite"]')?.textContent).toContain(
       'Poll dismissed.',
     );

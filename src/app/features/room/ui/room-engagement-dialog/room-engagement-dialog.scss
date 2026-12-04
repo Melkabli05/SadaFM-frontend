@@ -152,6 +152,16 @@
 
   .studio-quick-bar {
     align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .studio-inline-btn,
+  .studio-person-actions button {
+    min-height: 44px;
+  }
+
+  .studio-person-actions {
+    flex-wrap: wrap;
   }
 
   .studio-preset-chip {
