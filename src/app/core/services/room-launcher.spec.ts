@@ -8,6 +8,10 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { AuthService } from '@auth0/auth0-angular';
 import { from } from 'rxjs';
 import { vi } from 'vitest';
+import {
+  LAST_ROOM_PREFS_STORAGE_KEY,
+  LAST_ROOM_TITLE_STORAGE_PREFIX,
+} from '../../shared/constants/storage-keys.constants';
 import { CreateVoiceRoomPayload } from '../../shared/models/voice-room.model';
 import { IdentityStore } from '../auth/identity';
 import { LiveRoomStore } from '../../features/room/store/live-room-store';
@@ -35,6 +39,9 @@ describe('RoomLauncher', () => {
     returnedConfig = undefined;
     toastSpy.show.mockReset();
     dialogSpy.open.mockClear();
+    window.localStorage.removeItem(LAST_ROOM_PREFS_STORAGE_KEY);
+    window.localStorage.removeItem(`${LAST_ROOM_TITLE_STORAGE_PREFIX}u-host`);
+    window.localStorage.removeItem(`${LAST_ROOM_TITLE_STORAGE_PREFIX}u-other`);
 
     TestBed.configureTestingModule({
       providers: [
@@ -159,6 +166,21 @@ describe('RoomLauncher', () => {
     expect(roomStore.resumeRoomId()).toBe(joinedRoom.id);
     expect(router.url).toBe('/room/room-abc-123');
     expect(toastSpy.show).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem(`${LAST_ROOM_TITLE_STORAGE_PREFIX}u-host`)).toBe(
+      'Morning Coffee',
+    );
+  });
+
+  it('prefills the last room title only for the signed-in user', async () => {
+    window.localStorage.setItem(`${LAST_ROOM_TITLE_STORAGE_PREFIX}u-host`, 'Coffee & travel');
+    window.localStorage.setItem(`${LAST_ROOM_TITLE_STORAGE_PREFIX}u-other`, 'Other title');
+    const launcher = TestBed.inject(RoomLauncher);
+
+    launcher.openStartRoom();
+
+    await vi.waitFor(() => expect(dialogSpy.open).toHaveBeenCalledTimes(1));
+    const dialogConfig = dialogSpy.open.mock.calls[0]?.[1];
+    expect(dialogConfig?.data?.defaults?.title).toBe('Coffee & travel');
   });
 
   it('prefills defaults from user profile and notifies when backend returns an already-open room', async () => {
@@ -221,6 +243,13 @@ describe('RoomLauncher', () => {
     expect(toastSpy.show).toHaveBeenCalledWith(
       'You already have a room open — taking you there.',
     );
+    expect(window.localStorage.getItem(`${LAST_ROOM_TITLE_STORAGE_PREFIX}u-host`)).toBe(
+      'Earlier Open Room',
+    );
+
+    launcher.openStartRoom();
+    await vi.waitFor(() => expect(dialogSpy.open).toHaveBeenCalledTimes(2));
+    expect(dialogSpy.open.mock.calls[1]?.[1]?.data?.defaults?.title).toBe('Earlier Open Room');
   });
 
   it('uses preferredTargetLanguage filter and avoids native/target collision', async () => {

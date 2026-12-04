@@ -7,7 +7,10 @@ import { IdentityStore } from '../auth/identity';
 import { errorMessage } from '../http/http-error.interceptor';
 import { ensureFlagIconsStylesheet } from '../utils/flag-icons-loader';
 import { LANGUAGE_CATALOG } from '../utils/language-codes';
-import { LAST_ROOM_PREFS_STORAGE_KEY } from '../../shared/constants/storage-keys.constants';
+import {
+  LAST_ROOM_PREFS_STORAGE_KEY,
+  LAST_ROOM_TITLE_STORAGE_PREFIX,
+} from '../../shared/constants/storage-keys.constants';
 import { CreateVoiceRoomPayload } from '../../shared/models/voice-room.model';
 import { BrowserStorage } from './browser-storage';
 import { ToastNotifier } from './toast-notifier';
@@ -122,6 +125,8 @@ export class RoomLauncher {
       (v): v is SavedRoomPrefs | null => v === null || isSavedRoomPrefs(v),
       null,
     );
+    const userId = this.identity.userId();
+    const savedTitle = userId ? this.readSavedRoomTitle(userId) : null;
     const me = this.identity.me();
     const profileLearn = normalizeCatalogCode(me?.learningLanguages[0]?.languageCode);
     const profileNative = normalizeCatalogCode(me?.nativeLanguage);
@@ -135,6 +140,7 @@ export class RoomLauncher {
     const nativeLanguage =
       nativeCandidate === targetLanguage ? (targetLanguage === 'en' ? 'es' : 'en') : nativeCandidate;
     return {
+      ...(savedTitle ? { title: savedTitle } : {}),
       targetLanguage,
       nativeLanguage,
       maxStageSeats: saved?.maxStageSeats ?? 8,
@@ -147,9 +153,11 @@ export class RoomLauncher {
   ): Promise<string | null> {
     if (this.creatingRoom || destroyRef?.destroyed) return null;
     this.creatingRoom = true;
+    const userId = this.identity.userId();
     try {
       const session = await firstValueFrom(this.roomsApi.createRoom(config));
       this.creatingRoom = false;
+      if (userId) this.saveLastRoomTitle(userId, session.room.title);
       this.storage.setJson('local', LAST_ROOM_PREFS_STORAGE_KEY, {
         targetLanguage: config.targetLanguage,
         nativeLanguage: config.nativeLanguage,
@@ -164,6 +172,23 @@ export class RoomLauncher {
     } catch (err: unknown) {
       this.creatingRoom = false;
       return errorMessage(err, "Couldn't start the room.");
+    }
+  }
+
+  private readSavedRoomTitle(userId: string): string | null {
+    const key = `${LAST_ROOM_TITLE_STORAGE_PREFIX}${userId}`;
+    const saved = this.storage.getString('local', key);
+    if (saved === null) return null;
+    const title = saved.trim();
+    return title.length > 0 && title.length <= 80 ? title : null;
+  }
+
+  private saveLastRoomTitle(userId: string, value: string): void {
+    const title = value.trim();
+    if (title.length === 0 || title.length > 80) return;
+    const key = `${LAST_ROOM_TITLE_STORAGE_PREFIX}${userId}`;
+    if (this.storage.getString('local', key) !== title) {
+      this.storage.setString('local', key, title);
     }
   }
 }

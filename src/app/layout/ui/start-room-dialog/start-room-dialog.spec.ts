@@ -73,6 +73,31 @@ describe('StartRoomDialog', () => {
     });
   });
 
+  it('keeps a saved title when the practice language changes', async () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [StartRoomDialog],
+      providers: [
+        { provide: MatDialogRef, useValue: { close: closeSpy } },
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: {
+            defaults: { title: 'Coffee & travel', targetLanguage: 'fr', nativeLanguage: 'en' },
+          } satisfies StartRoomDialogData,
+        },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(StartRoomDialog);
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+    const title = await loader.getHarness(MatInputHarness.with({ selector: '#srTitleInput' }));
+
+    expect(await title.getValue()).toBe('Coffee & travel');
+    fixture.componentInstance.onTargetLanguageChange('ja');
+    fixture.detectChanges();
+    expect(await title.getValue()).toBe('Coffee & travel');
+  });
+
   it('opens a popular-first searchable picker for room languages and searches aliases', async () => {
     const fixture = TestBed.createComponent(StartRoomDialog);
     const loader = TestbedHarnessEnvironment.loader(fixture);

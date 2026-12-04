@@ -25,7 +25,7 @@ import {
 
 export interface StartRoomDialogData {
   readonly defaults?: Partial<
-    Pick<CreateVoiceRoomPayload, 'targetLanguage' | 'nativeLanguage' | 'maxStageSeats'>
+    Pick<CreateVoiceRoomPayload, 'title' | 'targetLanguage' | 'nativeLanguage' | 'maxStageSeats'>
   >;
   readonly submit?: (payload: CreateVoiceRoomPayload) => Promise<string | null>;
 }
@@ -67,13 +67,14 @@ export class StartRoomDialog {
   readonly seatOptions = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
   readonly submitError = signal<string | null>(null);
   readonly showMoreOptions = signal(false);
-  private readonly titleCustomized = signal(false);
 
   private readonly initialTarget = this.data?.defaults?.targetLanguage ?? 'es';
   private readonly initialNative = this.data?.defaults?.nativeLanguage ?? 'en';
+  private readonly initialTitle = this.data?.defaults?.title?.trim() ?? '';
+  private readonly titleCustomized = signal(this.initialTitle.length > 0);
 
   readonly model = signal({
-    title: defaultRoomTitleForLanguage(this.initialTarget),
+    title: this.initialTitle || defaultRoomTitleForLanguage(this.initialTarget),
     topic: 'Just chatting',
     targetLanguage: this.initialTarget,
     nativeLanguage: this.initialNative,

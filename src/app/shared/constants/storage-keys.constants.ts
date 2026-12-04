@@ -5,6 +5,7 @@ export const AUDIO_INPUT_STORAGE_KEY = 'SadaFM:audio-input';
 export const AUDIO_OUTPUT_STORAGE_KEY = 'SadaFM:audio-output';
 export const MIC_MUTED_STORAGE_KEY = 'SadaFM:mic-muted';
 export const LAST_ROOM_PREFS_STORAGE_KEY = 'SadaFM:last-room-prefs';
+export const LAST_ROOM_TITLE_STORAGE_PREFIX = 'SadaFM:last-room-title:';
 export const KEEP_SCREEN_ON_STORAGE_KEY = 'SadaFM:keep-screen-on';
 export const BG_AUDIO_NOTICE_DISMISSED_STORAGE_KEY =
   'SadaFM:bg-audio-notice-dismissed';
