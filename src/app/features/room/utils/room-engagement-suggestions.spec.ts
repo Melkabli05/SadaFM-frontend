@@ -1,4 +1,5 @@
 import type { RoomListener, RoomSpeaker } from '../models/live-room.model';
+import { buildHotSeatPrompt } from './hot-seat-prompt-builder';
 import {
   applyStoryTwist,
   detectRoomTheme,
@@ -11,6 +12,35 @@ import {
 } from './room-engagement-suggestions';
 
 describe('room-engagement-suggestions', () => {
+  it('builds fresh Hot Seat sparks from the room topic and recent prompts', () => {
+    const context = { roomTopic: 'Street food', roomTitle: 'Casual chat' };
+    const first = buildHotSeatPrompt(context, [], () => 0);
+    const next = buildHotSeatPrompt(context, [first], () => 0);
+
+    expect(first).toContain('Street food');
+    expect(next).not.toBe(first);
+    expect(first.length).toBeLessThanOrEqual(200);
+  });
+
+  it('uses the room title or a general scene when no pinned topic is set', () => {
+    const roomTitlePrompt = buildHotSeatPrompt({ roomTitle: 'Morning espresso' }, [], () => 0);
+    const generalPrompt = buildHotSeatPrompt({}, [], () => 0);
+    const languagePrompt = buildHotSeatPrompt(
+      { roomTitle: 'French conversation practice', practiseLang: 'French' },
+      [],
+      () => 0.999,
+    );
+
+    expect(roomTitlePrompt).toContain('espresso');
+    expect(roomTitlePrompt).not.toContain('Morning');
+    expect(generalPrompt).toContain('Pineapple on pizza');
+    expect(languagePrompt).not.toContain('French conversation practice');
+    expect(languagePrompt).toContain('French');
+    expect(roomTitlePrompt.length).toBeLessThanOrEqual(200);
+    expect(generalPrompt.length).toBeLessThanOrEqual(200);
+    expect(languagePrompt.length).toBeLessThanOrEqual(200);
+  });
+
   it('detects themes from room title and topic and tailors prompts + pacing to speaker count', () => {
     expect(detectRoomTheme('Morning Espresso Chat', 'Coffee rituals')).toBe('coffee_food');
     expect(detectRoomTheme('Tokyo Trip Stories', '')).toBe('travel');

@@ -497,10 +497,11 @@
               type="button"
               class="studio-inline-btn"
               id="shuffleHotSeatBtn"
+              aria-label="Generate another Hot Seat prompt"
               (click)="shuffleHotSeatPrompt()"
             >
               <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
-              <span>Shuffle</span>
+              <span>New spark</span>
             </button>
             @if (prompt()) {
               <button
@@ -523,7 +524,7 @@
             maxlength="200"
             enterkeyhint="done"
             [value]="prompt()"
-            (input)="prompt.set($any($event.target).value)"
+            (input)="editHotSeatPrompt($any($event.target).value)"
             placeholder="Order your favorite street snack like you are starving"
           />
           <mat-hint align="end">{{ prompt().length }}/200</mat-hint>

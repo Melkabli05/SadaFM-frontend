@@ -63,6 +63,7 @@ import {
   type SmartWordCluePreset,
   sortListenersForMicInvite,
 } from '../../utils/room-engagement-suggestions';
+import { buildHotSeatPrompt } from '../../utils/hot-seat-prompt-builder';
 
 import { EngagementIcon } from '../engagement-icon/engagement-icon';
 
@@ -258,7 +259,8 @@ export class RoomEngagementDialog implements OnInit {
   readonly mode = signal<EngagementMode>(
     untracked(() => this.canModerate()) ? 'HOT_SEAT' : 'TWO_TRUTHS',
   );
-  readonly prompt = signal(untracked(() => this.smart().hotSeatPrompts[0] ?? ''));
+  private readonly recentHotSeatPrompts: string[] = [];
+  readonly prompt = signal(untracked(() => this.createHotSeatPrompt()));
   readonly stem = signal(untracked(() => this.smart().finishSentenceStems[0] ?? ''));
 
   // Shared category + search across Trivia & Topic Explorer modes
@@ -453,7 +455,6 @@ export class RoomEngagementDialog implements OnInit {
     return templates.filter((tpl) => tpl.category === category);
   });
 
-  private hotSeatIndex = 0;
   private finishLineIndex = 0;
   private pollPresetIndex = 0;
   private suggestionsRequested = false;
@@ -618,8 +619,7 @@ export class RoomEngagementDialog implements OnInit {
     if (!this.canModerate()) return;
     const categoryId = this.selectedCategoryId();
     const typedQuery = this.topicSearchDraft().trim();
-    const query =
-      typedQuery || (categoryId === 'all' ? this.roomTopic().trim() : '');
+    const query = typedQuery || (categoryId === 'all' ? this.roomTopic().trim() : '');
     const quizCount = Math.max(8, this.quizChainCount());
     this.data.onLoadSuggestions({ categoryId, query, quizCount, refresh });
   }
@@ -683,6 +683,11 @@ export class RoomEngagementDialog implements OnInit {
     this.selectedHotSeatSuggestion.set(null);
   }
 
+  editHotSeatPrompt(text: string): void {
+    this.prompt.set(text);
+    this.selectedHotSeatSuggestion.set(null);
+  }
+
   applyHotSeatSuggestion(suggestion: EngagementSuggestion): void {
     this.prompt.set(suggestion.text);
     this.selectedHotSeatSuggestion.set(suggestion);
@@ -694,17 +699,9 @@ export class RoomEngagementDialog implements OnInit {
   }
 
   shuffleHotSeatPrompt(): void {
-    const remote = this.hotSeatSuggestions();
-    if (remote.length > 0) {
-      this.hotSeatIndex = (this.hotSeatIndex + 1) % remote.length;
-      const suggestion = remote[this.hotSeatIndex];
-      if (suggestion) this.applyHotSeatSuggestion(suggestion);
-      return;
-    }
-    const list = this.smart().hotSeatPrompts;
-    if (list.length === 0) return;
-    this.hotSeatIndex = (this.hotSeatIndex + 1) % list.length;
-    this.prompt.set(list[this.hotSeatIndex] ?? '');
+    this.rememberHotSeatPrompt(this.prompt());
+    this.prompt.set(this.createHotSeatPrompt());
+    this.selectedHotSeatSuggestion.set(null);
   }
 
   applyFinishLinePreset(text: string): void {
@@ -779,6 +776,26 @@ export class RoomEngagementDialog implements OnInit {
   clearStoryStem(): void {
     this.stem.set('');
     this.selectedStorySuggestion.set(null);
+  }
+
+  private createHotSeatPrompt(): string {
+    return buildHotSeatPrompt(
+      {
+        roomTitle: this.roomTitle(),
+        roomTopic: this.roomTopic(),
+        practiseLang: this.practiseLang(),
+      },
+      this.recentHotSeatPrompts,
+    );
+  }
+
+  private rememberHotSeatPrompt(prompt: string): void {
+    const trimmed = prompt.trim();
+    if (!trimmed) return;
+    this.recentHotSeatPrompts.push(trimmed);
+    if (this.recentHotSeatPrompts.length > 12) {
+      this.recentHotSeatPrompts.splice(0, this.recentHotSeatPrompts.length - 12);
+    }
   }
 
   shuffleFinishLineStem(): void {
