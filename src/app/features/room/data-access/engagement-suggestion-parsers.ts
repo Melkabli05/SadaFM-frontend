@@ -26,13 +26,13 @@ export function parseTatoebaSuggestions(response: unknown): readonly EngagementS
     suggestions.push({
       id: `tatoeba-${reference}-hot-seat`,
       mode: 'HOT_SEAT',
-      text: `Say this in your own words: “${text}”`.slice(0, 200),
+      text: `Work this line into a quick story: “${text}”`.slice(0, 200),
       ...shared,
     });
     suggestions.push({
       id: `tatoeba-${reference}-story`,
       mode: 'FINISH_SENTENCE',
-      text: `Continue after this: “${text}”`.slice(0, 160),
+      text: `Pick up the scene from here: “${text}”`.slice(0, 160),
       ...shared,
     });
     if (suggestions.length >= 4) break;
@@ -63,7 +63,7 @@ export function parseWikipediaSuggestion(
     {
       id: `wikipedia-${languageCode}-${slug}`,
       mode: 'HOT_SEAT',
-      text: `What do you know about “${title}”?`,
+      text: `20-second spotlight: how would you explain “${title}” to a friend?`,
       ...shared,
     },
   ];

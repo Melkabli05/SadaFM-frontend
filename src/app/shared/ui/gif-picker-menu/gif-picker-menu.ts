@@ -38,6 +38,12 @@ import type { GifItem } from '../../models/voice-room.model';
       outline: none;
     }
 
+    @media (min-width: 48rem) and (hover: hover) and (pointer: fine) {
+      .gif-search-input {
+        font-size: 0.85rem;
+      }
+    }
+
     .gif-search-input:focus-visible {
       border-color: var(--mat-sys-primary);
       outline: 2px solid var(--mat-sys-primary);

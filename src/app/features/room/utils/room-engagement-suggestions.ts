@@ -38,6 +38,21 @@ export interface SmartTruthsTemplate {
   readonly explanation?: string;
 }
 
+export interface SmartQuizPreset {
+  readonly id: string;
+  readonly label: string;
+  readonly question: string;
+  readonly options: readonly [string, string, string, string];
+  readonly answerIndex: 0 | 1 | 2 | 3;
+}
+
+export interface SmartWordCluePreset {
+  readonly id: string;
+  readonly clue: string;
+  readonly answerText: string;
+  readonly category: string;
+}
+
 export interface SmartSparkSuggestion {
   readonly mode: 'HOT_SEAT' | 'FINISH_SENTENCE' | 'POLL';
   readonly badge: string;
@@ -56,6 +71,9 @@ export interface SmartEngagementSuggestions {
   readonly recommendedDurationMinutes: 1 | 2 | 3;
   readonly hotSeatPrompts: readonly string[];
   readonly finishSentenceStems: readonly string[];
+  readonly storyTwistStarters: readonly string[];
+  readonly quizPresets: readonly SmartQuizPreset[];
+  readonly wordCluePresets: readonly SmartWordCluePreset[];
   readonly pollPresets: readonly SmartPollPreset[];
   readonly twoTruthsTemplates: readonly SmartTruthsTemplate[];
   readonly inviteNotes: readonly string[];
@@ -66,7 +84,8 @@ export interface SmartEngagementSuggestions {
 const THEME_PATTERNS: readonly { readonly theme: RoomTheme; readonly pattern: RegExp }[] = [
   {
     theme: 'coffee_food',
-    pattern: /\b(coffee|tea|cafe|food|cook|cooking|dinner|breakfast|cuisine|restaurant|dish)\b/i,
+    pattern:
+      /\b(coffee|espresso|latte|tea|cafe|bakery|brunch|snack|food|cook|cooking|dinner|breakfast|cuisine|restaurant|dish)\b/i,
   },
   {
     theme: 'travel',
@@ -88,6 +107,13 @@ const THEME_PATTERNS: readonly { readonly theme: RoomTheme; readonly pattern: Re
     theme: 'daily_life',
     pattern: /\b(daily|routine|morning|weekend|habit|life|home|hobby|hobbies)\b/i,
   },
+];
+
+export const STORY_TWIST_STARTERS: readonly string[] = [
+  'Plot twist:',
+  'Out of nowhere,',
+  'Before I could react,',
+  'Turns out,',
 ];
 
 export function detectRoomTheme(roomTitle = '', roomTopic = ''): RoomTheme {
@@ -122,44 +148,43 @@ export function getSmartEngagementSuggestions(
 
   const hotSeatByTheme: Record<RoomTheme, readonly string[]> = {
     coffee_food: [
-      `Describe your comfort meal${langSuffix} without naming its ingredients`,
-      'Unpopular opinion about coffee, tea, or breakfast',
-      'A local dish everyone visiting your city must try',
+      `Pitch your hometown's best breakfast${langSuffix} like we're booking a flight tonight`,
+      'What food combination sounds questionable until someone actually tries it?',
+      `Order your go-to street snack${langSuffix} the way locals really say it`,
     ],
     travel: [
-      `Your funniest travel or commute mistake${langSuffix}`,
-      'Window seat or aisle seat—defend your choice in 60 seconds',
-      'One city you would return to tomorrow and why',
+      `Tell us the most chaotic 20 minutes of a trip you survived${langSuffix}`,
+      'You land in a brand-new city with 2 hours before sunset — what is your first move?',
+      'What unspoken local rule catches visitors off guard where you live?',
     ],
     culture_slang: [
       lang
-        ? `Teach the room one ${lang} phrase or idiom textbooks skip`
-        : 'Share one everyday idiom textbooks never teach',
-      'A polite phrase that sounds surprisingly natural in real life',
-      'One pronunciation trick that suddenly clicked for you',
+        ? `Teach the room one ${lang} phrase friends actually text each other`
+        : 'Teach the room one phrase friends actually say that textbooks skip',
+      'What expression from your home language has zero clean translation?',
+      'Share a funny false-friend mix-up you heard — or said with full confidence',
     ],
     career_study: [
-      `Explain what you do or study${langSuffix} to a 10-year-old`,
-      'Best study habit that saved you time this month',
-      'Morning deep focus vs. late-night study sprint',
+      `Explain what you do or study${langSuffix} without using a single buzzword`,
+      'What trick outside class helped your speaking click faster than flashcards?',
+      'Share a tiny win from this week like it is breaking evening news',
     ],
     entertainment: [
-      `Pitch a movie or song you love${langSuffix} in 3 short sentences`,
-      'Do subtitles help you learn or distract you?',
-      'A book, film, or show you wish you could watch for the first time',
+      `Sell us on a favorite song, show, or film${langSuffix} in 30 seconds — no spoilers`,
+      'Which movie character would completely derail a live voice room?',
+      'A scene or chorus you wish you could experience for the very first time again',
     ],
     daily_life: [
-      `Describe your morning${langSuffix} without saying 'good' or 'busy'`,
-      'One small daily habit you changed this year',
-      'Ideal zero-plan Sunday afternoon in 3 sentences',
+      `Narrate your last errand${langSuffix} like live sports commentary`,
+      'What tiny everyday annoyance gets on your nerves way more than it should?',
+      'An unexpected free afternoon with zero chores — how are you spending it?',
     ],
     general: [
       focusPhrase
-        ? `Quick take on “${focusPhrase}”${langSuffix}`
-        : `Describe your day in 3 sentences${langSuffix} without saying 'good' or 'nice'`,
-      'Unpopular opinion about coffee or tea',
-      'Your funniest travel or commute mistake',
-      'One small habit you changed this year',
+        ? `20-second take on “${focusPhrase}”${langSuffix} — overrated or worth the hype?`
+        : `Narrate your morning${langSuffix} like a dramatic sports play-by-play`,
+      'What harmless food or everyday opinion will you defend to the end?',
+      'Tell a quick story about a small misunderstanding that ended in laughs',
     ],
   };
 
@@ -167,152 +192,352 @@ export function getSmartEngagementSuggestions(
   const hotSeatPrompts = Array.from(
     new Set([
       ...baseHotSeat,
-      `One small win from your week${langSuffix}`,
-      "Describe your day in 3 sentences without 'good' or 'nice'",
+      `One phrase you actually used in real life this week${langSuffix}`,
+      `Give a 30-second rave review of something totally ordinary${langSuffix}`,
     ]),
   ).slice(0, 4);
 
   const finishByTheme: Record<RoomTheme, readonly string[]> = {
     coffee_food: [
-      'I took one sip of the mystery cup and immediately realized…',
-      'The chef promised it was mild, until…',
-      'Everyone at the café went silent when I ordered…',
+      'The barista slid a mystery cup across the counter and whispered…',
+      'I swore I could handle extra-spicy street noodles, right until…',
+      'The whole café went quiet the second I tried to order…',
     ],
     travel: [
-      'I was five minutes late to the station when…',
-      'Halfway through the flight, I realized my bag belonged to…',
-      'The map said turn left, so we ended up…',
+      'The boarding gate closed in three minutes when my suitcase decided to…',
+      'We followed a handwritten sign down a narrow alley and walked straight into…',
+      'Halfway through the train ride, I realized the person across from me was…',
     ],
     culture_slang: [
-      'I tried using a new idiom with a local, and they replied…',
-      'What I thought was a compliment actually meant…',
-      'My accent fooled everyone at the market until I said…',
+      'I used my brand-new local expression with full confidence, and the shopkeeper…',
+      'What I thought meant “nice to meet you” apparently sounded like…',
+      'Everyone nodded along to my accent until I accidentally said…',
     ],
     career_study: [
-      'Right before my presentation started, the screen showed…',
-      'I forgot one key word in my interview, so I improvised…',
-      'Five minutes before the deadline, we discovered…',
+      'Two seconds after I shared my screen on the call, a tab popped up showing…',
+      'My interviewer paused, smiled, and asked a question nobody could prepare for:',
+      'Five minutes before the deadline, the team discovered the file was actually…',
     ],
     entertainment: [
-      'The movie theater lights came on, and the person next to me whispered…',
-      'We paused the song because we heard…',
-      'Nobody expected the ending when the hero opened…',
+      'The theater lights flickered back on and the stranger beside me whispered…',
+      'The stadium speakers cut out mid-chorus, so the crowd immediately started…',
+      'Nobody predicted the twist when the detective opened the envelope and found…',
     ],
     daily_life: [
-      'My alarm never rang this morning, so instead I…',
-      'Just as I locked my door without keys, my neighbor…',
-      'What started as a 5-minute errand turned into…',
+      'I stepped outside for ten seconds without my keys, and the wind blew…',
+      'My quiet Sunday walk turned into a side quest the moment a neighbor…',
+      'What started as a two-minute grocery run somehow ended with…',
     ],
     general: [
-      'I was five minutes late to the station when…',
-      'The strangest dish I ever ordered was…',
-      'Halfway through the flight, I realized my bag belonged to…',
+      'The boarding gate closed in three minutes when my suitcase decided to…',
+      'The barista slid a mystery cup across the counter and whispered…',
+      'I stepped outside for ten seconds without my keys, and the wind blew…',
     ],
   };
 
   const finishSentenceStems = finishByTheme[theme];
 
+  const quizPresets: readonly SmartQuizPreset[] = [
+    {
+      id: 'local-quiz-idiom-bite',
+      label: 'Natural phrasing',
+      question: 'If someone says “That hit the spot!”, what do they mean?',
+      options: [
+        'It was exactly what they wanted',
+        'They dropped something on the floor',
+        'They missed the train by seconds',
+        'The music was way too loud',
+      ],
+      answerIndex: 0,
+    },
+    {
+      id: 'local-quiz-cold-feet',
+      label: 'Everyday idiom',
+      question: 'Right before going on stage, Maya said she was getting “cold feet.” She felt…',
+      options: [
+        'Suddenly nervous and hesitant',
+        'Ready to sprint a marathon',
+        'Annoyed about the room AC',
+        'Proud of her new sneakers',
+      ],
+      answerIndex: 0,
+    },
+    {
+      id: 'local-quiz-spill-beans',
+      label: 'Conversation cue',
+      question: 'When friends tell you to “spill the tea” or “spill the beans,” they want you to…',
+      options: [
+        'Share the real story or secret',
+        'Clean up the kitchen counter',
+        'Speak more slowly and formally',
+        'End the call early',
+      ],
+      answerIndex: 0,
+    },
+    {
+      id: 'local-quiz-tone-check',
+      label: 'Polite tone',
+      question: 'Which sounds warmest when you did not catch what a speaker just said?',
+      options: [
+        '“Repeat that.”',
+        '“Sorry, I missed that last bit — could you say it once more?”',
+        '“Your sentence was unclear.”',
+        '“Speak louder next time.”',
+      ],
+      answerIndex: 1,
+    },
+  ];
+
+  const wordClueByTheme: Record<RoomTheme, readonly SmartWordCluePreset[]> = {
+    coffee_food: [
+      {
+        id: 'word-coffee-espresso',
+        category: 'Café',
+        clue: 'A tiny, bold shot of dark roast brewed fast under high pressure.',
+        answerText: 'espresso',
+      },
+      {
+        id: 'word-coffee-croissant',
+        category: 'Bakery',
+        clue: 'A flaky, crescent-shaped pastry with crisp golden layers.',
+        answerText: 'croissant',
+      },
+      {
+        id: 'word-coffee-takeaway',
+        category: 'Ordering',
+        clue: 'Food or drink packed up so you can eat it somewhere else.',
+        answerText: 'takeaway',
+      },
+    ],
+    travel: [
+      {
+        id: 'word-travel-layover',
+        category: 'Transit',
+        clue: 'A wait at an airport between two flights on your way somewhere else.',
+        answerText: 'layover',
+      },
+      {
+        id: 'word-travel-souvenir',
+        category: 'Trip',
+        clue: 'A small keepsake you bring home to remember a place you visited.',
+        answerText: 'souvenir',
+      },
+      {
+        id: 'word-travel-itinerary',
+        category: 'Planning',
+        clue: 'Your day-by-day route and schedule for a trip.',
+        answerText: 'itinerary',
+      },
+    ],
+    culture_slang: [
+      {
+        id: 'word-slang-idiom',
+        category: 'Language',
+        clue: 'An everyday expression whose real meaning cannot be guessed word by word.',
+        answerText: 'idiom',
+      },
+      {
+        id: 'word-slang-banter',
+        category: 'Conversation',
+        clue: 'Quick, playful back-and-forth teasing among friends.',
+        answerText: 'banter',
+      },
+      {
+        id: 'word-slang-fluency',
+        category: 'Speaking',
+        clue: 'Speaking smoothly and naturally without stopping to hunt for every word.',
+        answerText: 'fluency',
+      },
+    ],
+    career_study: [
+      {
+        id: 'word-career-deadline',
+        category: 'Work',
+        clue: 'The exact date or hour by which a task has to be finished.',
+        answerText: 'deadline',
+      },
+      {
+        id: 'word-career-mentor',
+        category: 'Growth',
+        clue: 'Someone with experience who guides you and gives honest feedback.',
+        answerText: 'mentor',
+      },
+      {
+        id: 'word-career-pitch',
+        category: 'Speaking',
+        clue: 'A short, punchy explanation meant to win people over to an idea.',
+        answerText: 'pitch',
+      },
+    ],
+    entertainment: [
+      {
+        id: 'word-ent-cliffhanger',
+        category: 'Story',
+        clue: 'An ending that cuts off right at the moment of maximum suspense.',
+        answerText: 'cliffhanger',
+      },
+      {
+        id: 'word-ent-encore',
+        category: 'Live show',
+        clue: 'An extra song the crowd cheers for after the main concert ends.',
+        answerText: 'encore',
+      },
+      {
+        id: 'word-ent-cameo',
+        category: 'Film',
+        clue: 'A brief surprise appearance by a famous guest in a movie or show.',
+        answerText: 'cameo',
+      },
+    ],
+    daily_life: [
+      {
+        id: 'word-daily-errand',
+        category: 'Routine',
+        clue: 'A quick trip out of the house to drop off, pick up, or buy something.',
+        answerText: 'errand',
+      },
+      {
+        id: 'word-daily-snooze',
+        category: 'Morning',
+        clue: 'The tempting alarm button that buys you nine more minutes of sleep.',
+        answerText: 'snooze',
+      },
+      {
+        id: 'word-daily-routine',
+        category: 'Habits',
+        clue: 'The familiar sequence of things you do around the same time every day.',
+        answerText: 'routine',
+      },
+    ],
+    general: [
+      {
+        id: 'word-gen-icebreaker',
+        category: 'Room',
+        clue: 'A playful question or game that gets quiet strangers talking fast.',
+        answerText: 'icebreaker',
+      },
+      {
+        id: 'word-gen-deja-vu',
+        category: 'Feeling',
+        clue: 'The eerie sensation that you have lived this exact moment before.',
+        answerText: 'deja vu',
+      },
+      {
+        id: 'word-gen-serendipity',
+        category: 'Word play',
+        clue: 'Stumbling onto something wonderful when you were not even looking for it.',
+        answerText: 'serendipity',
+      },
+    ],
+  };
+
+  const wordCluePresets = wordClueByTheme[theme];
+
   const langPoll: SmartPollPreset = lang
     ? {
         label: `${lang} pace`,
-        question: `How should we practice ${lang} right now?`,
-        optionA: 'Natural slang & fast pace',
-        optionB: 'Clear & slower phrasing',
+        question: `How should we run ${lang} practice right now?`,
+        optionA: 'Real-world slang & speed',
+        optionB: 'Clear & steady pacing',
       }
     : {
-        label: 'Speaking style',
-        question: 'What do you want more of in this room?',
-        optionA: 'Natural slang',
-        optionB: 'Formal phrasing',
+        label: 'Speaking vibe',
+        question: 'Which vibe should we lean into next?',
+        optionA: 'Casual street talk',
+        optionB: 'Clear & polished',
       };
 
   const pollPresets: readonly SmartPollPreset[] = [
     langPoll,
     {
-      label: 'Morning vs. Night',
-      question: 'When is your brain sharpest for language practice?',
-      optionA: 'Morning practice',
-      optionB: 'Late-night practice',
-    },
-    {
-      label: 'Corrections',
-      question: 'How do you prefer gentle corrections?',
-      optionA: 'Right away in chat',
-      optionB: 'After I finish speaking',
+      label: 'Feedback timing',
+      question: 'When someone helps with phrasing, what feels best?',
+      optionA: 'Drop a quick note in chat',
+      optionB: 'Wait until I wrap up',
     },
     {
       label: 'Subtitles',
-      question: lang ? `Watching shows in ${lang}:` : 'Watching movies in your target language:',
+      question: lang
+        ? `Watching a film in ${lang} tonight:`
+        : 'Watching shows in your target language:',
       optionA: 'Target subtitles on',
-      optionB: 'No subtitles at all',
+      optionB: 'No subtitles — trust my ears',
+    },
+    {
+      label: 'Room energy',
+      question: 'What should our next round focus on?',
+      optionA: 'Quick stories & banter',
+      optionB: 'Pronunciation & natural idioms',
     },
   ];
 
   const twoTruthsTemplates: readonly SmartTruthsTemplate[] = [
     {
-      label: 'Spot awkward phrasing',
+      label: 'Spot the grammar slip',
       category: 'language',
       statements: [
-        'Could you repeat that a bit more slowly?',
-        'Let me think for a second before I answer.',
-        'I am very agree with your coffee opinion.',
+        'Could you run that last line by me one more time?',
+        'Give me a second to put my thoughts together.',
+        'I am very agree with your take on street food.',
       ],
       oddIndex: 2,
-      explanation: 'In English, "agree" is a verb—say "I totally agree" instead of "I am agree".',
+      explanation: '“Agree” acts as a verb here — say “I totally agree” instead of “I am agree”.',
     },
     {
       label: 'Preposition trap',
       category: 'language',
       statements: [
-        'We discussed the travel plan for ten minutes.',
-        'She explained me the idiom after class.',
-        'I look forward to practicing with you again.',
+        'We debated the weekend plan for twenty minutes.',
+        'He explained me the joke right after the call.',
+        'I am looking forward to hearing your story next.',
       ],
       oddIndex: 1,
-      explanation: '"Explain" needs "to"—say "She explained the idiom to me".',
+      explanation: '“Explain” pairs with “to”: say “He explained the joke to me”.',
     },
     {
-      label: 'Natural idiom check',
+      label: 'Natural vs stiff',
       category: 'language',
       statements: [
-        'It completely slipped my mind until noon.',
-        'Let’s call it a day after one more round.',
-        'My alarm made a mistake and did not ring.',
+        'It totally slipped my mind until you brought it up.',
+        'Let’s wrap up after one quick lightning round.',
+        'My phone alarm made a mistake and did not ring.',
       ],
       oddIndex: 2,
       explanation:
-        'Alarms don’t "make mistakes"—natives usually say "My alarm failed to go off" or "didn’t ring".',
+        'Devices don’t “make mistakes” — in everyday speech say “My alarm didn’t go off”.',
     },
     {
-      label: 'Language habit',
+      label: 'Speaker confessions',
       category: 'facts',
       statements: [
         lang
-          ? `I practice ${lang} almost every morning`
-          : 'I practice speaking almost every morning',
-        'I once ordered the wrong food by mistake',
-        'I never look up new idioms after calls',
+          ? `I eavesdrop on ${lang} podcasts while doing dishes`
+          : 'I practice speaking aloud while cooking dinner',
+        'I once ordered a mystery dish by pointing blindly at the menu',
+        'I have never accidentally replied “you too” to a waiter',
       ],
       oddIndex: 2,
+      explanation: 'Everyone slips up with “you too” at least once!',
     },
     {
-      label: 'Travel & daily',
+      label: 'Travel bluff',
       category: 'facts',
       statements: [
-        'I have missed a train or flight at least once',
-        'I always pack two days early',
-        'I prefer tea or coffee over water in the morning',
+        'I have sprinted across a terminal to catch a boarding gate',
+        'I always finish packing two full days before a flight',
+        'I save local café spots on a map before picking a hotel',
       ],
       oddIndex: 1,
+      explanation: 'Packing two whole days early? Most of us are still zipping bags at midnight.',
     },
   ];
 
   const inviteNotes: readonly string[] = [
     lang
-      ? `Great point in chat—want to try it aloud in ${lang}?`
-      : 'Great chat note—want to share it aloud?',
-    'Care to hop on mic for 30 seconds?',
-    'No pressure—want to say your line out loud?',
+      ? `Loved that line in chat — want to try it aloud in ${lang}?`
+      : 'Loved that point in chat — want to say it on mic?',
+    'Grab the 30-second mic and weigh in!',
+    'No pressure — hop up for a quick 30-second take?',
   ];
 
   const hotSeatSparks: SmartSparkSuggestion[] = hotSeatPrompts.map((promptText) => ({
@@ -354,12 +579,15 @@ export function getSmartEngagementSuggestions(
 
   return {
     theme,
-    contextLabel: focusPhrase || (lang ? `${lang} practice` : 'Room warm-up'),
+    contextLabel: focusPhrase || (lang ? `${lang} room` : 'Room games'),
     recommendedTab,
     recommendedMode,
     recommendedDurationMinutes,
     hotSeatPrompts,
     finishSentenceStems,
+    storyTwistStarters: STORY_TWIST_STARTERS,
+    quizPresets,
+    wordCluePresets,
     pollPresets,
     twoTruthsTemplates,
     inviteNotes,
@@ -458,6 +686,24 @@ export function extractTruthsRevealExplanation(
   return null;
 }
 
+export function formatWordMask(answerText: string): string {
+  const trimmed = answerText.trim();
+  if (!trimmed) return '';
+  return trimmed
+    .split(/\s+/)
+    .map((word) => word.replace(/./g, '_').split('').join(' '))
+    .join('  /  ');
+}
+
+export function applyStoryTwist(currentDraft: string, twist: string): string {
+  const cleanTwist = twist.trim();
+  if (!cleanTwist) return currentDraft;
+  const trimmed = currentDraft.trim();
+  if (!trimmed) return `${cleanTwist} `;
+  if (trimmed.toLowerCase().startsWith(cleanTwist.toLowerCase())) return currentDraft;
+  return `${cleanTwist} ${trimmed}`;
+}
+
 export function microMicIntentLabel(intent: MicroMicIntent | null | undefined): string | null {
   switch (intent) {
     case 'question':
@@ -465,7 +711,7 @@ export function microMicIntentLabel(intent: MicroMicIntent | null | undefined): 
     case 'pronunciation':
       return 'Pronunciation';
     case 'one-liner':
-      return '1-line take';
+      return 'Quick take';
     default:
       return null;
   }

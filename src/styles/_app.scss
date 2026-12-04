@@ -1106,7 +1106,7 @@ button.inroom-host-avatar-btn {
   padding: var(--page-pad-y) var(--page-pad-x) var(--mobile-tabbar-clearance);
   display: flex;
   flex-direction: column;
-  gap: var(--section-gap);
+  //gap: var(--section-gap);
 }
 
 .app.banner-visible .main {
@@ -3427,18 +3427,20 @@ button.room-host-avatar,
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
-  padding: 0 12px;
+  min-height: 44px;
+  padding: 0 13px;
   border-radius: var(--r-full);
   border: 1px solid var(--mat-sys-outline-variant);
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
   font: inherit;
   font-size: 0.8125rem;
-  font-weight: 500;
+  font-weight: 540;
   white-space: nowrap;
   flex: 0 0 auto;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition:
     background-color 0.16s ease,
     border-color 0.16s ease,
@@ -3552,7 +3554,7 @@ button.room-host-avatar,
 
 .engagement-collapsed-bar {
   width: 100%;
-  min-height: 40px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -3563,9 +3565,10 @@ button.room-host-avatar,
   color: var(--mat-sys-on-surface);
   font: inherit;
   font-size: 0.8125rem;
-  font-weight: 500;
+  font-weight: 520;
   cursor: pointer;
-  text-align: left;
+  text-align: start;
+  touch-action: manipulation;
   transition: background-color 0.15s ease;
 }
 
@@ -3613,14 +3616,39 @@ button.room-host-avatar,
 }
 
 .engage-card {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px 14px;
+  padding: 13px 14px;
   border-radius: var(--r-l);
   background: var(--mat-sys-surface);
   border: 1px solid var(--mat-sys-outline-variant);
   min-width: 0;
+}
+
+.engage-card-progress {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: color-mix(in srgb, var(--mat-sys-outline-variant) 55%, transparent);
+  pointer-events: none;
+}
+
+.engage-card-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--mat-sys-primary);
+  transition: width 1s linear;
+}
+
+.engage-card-progress.is-ending > span {
+  background: var(--mat-sys-tertiary);
+}
+
+.engage-card-progress.is-wrap > span {
+  background: var(--positive);
 }
 
 .engage-card-head {
@@ -3656,7 +3684,7 @@ button.room-host-avatar,
 
 .engage-card-meta {
   font-size: 0.75rem;
-  color: var(--muted);
+  color: var(--mat-sys-on-surface-variant);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3666,14 +3694,14 @@ button.room-host-avatar,
 .engage-card-head-right {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   flex: 0 0 auto;
 }
 
 .engage-timer {
   display: inline-flex;
   align-items: center;
-  padding: 2px 9px;
+  padding: 3px 10px;
   border-radius: var(--r-full);
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
@@ -3683,7 +3711,7 @@ button.room-host-avatar,
 }
 
 .engage-timer.is-ending {
-  background: color-mix(in srgb, var(--mat-sys-tertiary-container) 75%, transparent);
+  background: var(--mat-sys-tertiary-container);
   color: var(--mat-sys-on-tertiary-container);
 }
 
@@ -3693,7 +3721,7 @@ button.room-host-avatar,
 }
 
 .engage-turn-chip {
-  padding: 2px 9px;
+  padding: 3px 10px;
   border-radius: var(--r-full);
   background: var(--primary-btn);
   color: var(--on-primary-btn);
@@ -3706,13 +3734,14 @@ button.room-host-avatar,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  min-width: 44px;
+  min-height: 44px;
   border: 0;
   border-radius: var(--r-full);
   background: transparent;
-  color: var(--muted);
+  color: var(--mat-sys-on-surface-variant);
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .engage-collapse-btn:hover {
@@ -3721,29 +3750,79 @@ button.room-host-avatar,
 }
 
 .engage-collapse-btn mat-icon {
-  width: 18px !important;
-  height: 18px !important;
-  font-size: 18px !important;
+  width: 20px !important;
+  height: 20px !important;
+  font-size: 20px !important;
 }
 
 .engage-prompt {
   margin: 0;
-  font-size: 0.9375rem;
-  line-height: 1.4;
-  font-weight: 540;
+  font-size: 0.96875rem;
+  line-height: 1.42;
+  font-weight: 560;
   color: var(--mat-sys-on-surface);
   overflow-wrap: anywhere;
   text-wrap: pretty;
 }
 
+.engage-participation-copy {
+  margin: -2px 0 0;
+  font-size: 0.78125rem;
+  color: var(--mat-sys-on-surface-variant);
+  font-weight: 500;
+}
+
+.engage-clue-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px 12px;
+  border-radius: var(--r-m);
+  background: var(--mat-sys-surface-container-low);
+  border: 1px solid var(--mat-sys-outline-variant);
+}
+
+.engage-clue-box.is-revealed {
+  border-color: color-mix(in srgb, var(--positive) 45%, var(--mat-sys-outline-variant));
+  background: color-mix(in srgb, var(--positive) 9%, var(--mat-sys-surface));
+}
+
+.engage-word-answer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.engage-word-answer mat-icon {
+  width: 17px !important;
+  height: 17px !important;
+  font-size: 17px !important;
+}
+
+.engage-story-stem-box {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: var(--r-m);
+  border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 24%, var(--mat-sys-outline-variant));
+  background: color-mix(in srgb, var(--primary-btn) 16%, var(--mat-sys-surface));
+}
+
+.engage-story-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--mat-sys-primary);
+}
+
 .engage-story-stem {
   margin: 0;
-  padding: 8px 11px;
-  border-left: 3px solid var(--mat-sys-primary);
-  border-radius: 0 var(--r-m) var(--r-m) 0;
-  background: var(--mat-sys-surface-container-low);
   font-size: 0.9375rem;
   line-height: 1.45;
+  font-weight: 520;
   color: var(--mat-sys-on-surface);
   overflow-wrap: anywhere;
 }
@@ -3785,22 +3864,25 @@ button.room-host-avatar,
   position: relative;
   overflow: hidden;
   width: 100%;
-  min-height: 44px;
+  min-height: 48px;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 12px;
+  padding: 9px 12px;
   border-radius: var(--r-m);
   border: 1px solid var(--mat-sys-outline-variant);
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
   font: inherit;
-  font-size: 0.84375rem;
-  line-height: 1.35;
-  text-align: left;
+  font-size: 0.875rem;
+  line-height: 1.38;
+  text-align: start;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition:
     border-color 0.16s ease,
-    background-color 0.16s ease;
+    background-color 0.16s ease,
+    transform 0.12s ease;
 }
 
 .truth-option.is-interactive {
@@ -3810,6 +3892,10 @@ button.room-host-avatar,
 .truth-option.is-interactive:hover {
   background: var(--state-hover);
   border-color: var(--mat-sys-outline);
+}
+
+.truth-option.is-interactive:active {
+  transform: scale(0.99);
 }
 
 .truth-option.is-interactive:focus-visible {
@@ -3835,14 +3921,14 @@ button.room-host-avatar,
 }
 
 .truth-option.is-revealed.is-odd .truth-fill-bar {
-  background: color-mix(in srgb, var(--mat-sys-tertiary-container) 65%, transparent);
+  background: color-mix(in srgb, var(--mat-sys-tertiary-container) 68%, transparent);
 }
 
 .truth-index {
   position: relative;
   z-index: 1;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: var(--r-full);
   background: var(--mat-sys-surface);
   border: 1px solid var(--mat-sys-outline-variant);
@@ -3882,7 +3968,7 @@ button.room-host-avatar,
 }
 
 .truth-outcome {
-  color: var(--muted);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .truth-option.is-revealed.is-odd .truth-outcome {
@@ -3898,8 +3984,8 @@ button.room-host-avatar,
 
 .truth-feedback {
   margin: 0;
-  font-size: 0.8125rem;
-  font-weight: 540;
+  font-size: 0.84375rem;
+  font-weight: 560;
   color: var(--positive-ink);
 }
 
@@ -3910,8 +3996,8 @@ button.room-host-avatar,
   justify-content: space-between;
   gap: 10px;
   padding: 6px 0;
-  font-size: 0.8125rem;
-  color: var(--muted);
+  font-size: 0.84375rem;
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .poll-choice-list {
@@ -4100,6 +4186,7 @@ button.room-host-avatar,
 @media (prefers-reduced-motion: reduce) {
   .truth-fill-bar,
   .poll-choice-fill,
+  .engage-card-progress > span,
   .floating-banner-progress > span {
     transition: none;
   }
@@ -7254,16 +7341,17 @@ body:has(.app.room-active) .SadaFM-snackbar {
 .micro-mic-intent-btn {
   display: inline-flex;
   align-items: center;
-  min-height: 28px;
-  padding: 0 10px;
+  min-height: 44px;
+  padding: 0 12px;
   border-radius: var(--r-full);
   border: 1px solid var(--mat-sys-outline-variant);
   background: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface-variant);
   font: inherit;
-  font-size: 0.71875rem;
-  font-weight: 540;
+  font-size: 0.78125rem;
+  font-weight: 550;
   cursor: pointer;
+  touch-action: manipulation;
   transition:
     background-color 0.14s ease,
     border-color 0.14s ease,
@@ -7285,7 +7373,7 @@ body:has(.app.room-active) .SadaFM-snackbar {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
-  padding: 3px;
+  padding: 4px;
   border-radius: var(--r-full);
   background: var(--mat-sys-surface-container-low);
   border: 1px solid var(--mat-sys-outline-variant);
@@ -7305,36 +7393,41 @@ body:has(.app.room-active) .SadaFM-snackbar {
   .micro-mic-bridge {
     flex-wrap: wrap;
   }
-
-  .micro-mic-intent-btn,
-  .engage-quick-react-btn,
-  .stage-pinned-action-btn,
-  .engagement-mobile-tab {
-    min-height: 36px;
-  }
 }
 
 .engagement-mobile-tab {
-  min-height: 34px;
-  padding: 0 10px;
-  border: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid transparent;
   border-radius: var(--r-full);
   background: transparent;
   color: var(--mat-sys-on-surface-variant);
   font: inherit;
-  font-size: 0.78125rem;
-  font-weight: 550;
+  font-size: 0.8125rem;
+  font-weight: 560;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
 }
 
 .engagement-mobile-tab.is-active {
   background: var(--mat-sys-surface);
+  border-color: color-mix(in srgb, var(--mat-sys-primary) 30%, var(--mat-sys-outline-variant));
   color: var(--mat-sys-primary);
+  font-weight: 620;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.mobile-tab-cue {
+  color: var(--mat-sys-primary);
+  font-weight: 650;
 }
 
 .engage-turn-strip {
@@ -7342,7 +7435,7 @@ body:has(.app.room-active) .SadaFM-snackbar {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding: 6px 10px;
+  padding: 7px 10px;
   border-radius: var(--r-m);
   background: var(--mat-sys-surface-container-low);
   font-size: 0.8125rem;
@@ -7357,7 +7450,7 @@ body:has(.app.room-active) .SadaFM-snackbar {
 }
 
 .engage-turn-next {
-  color: var(--muted);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .engage-story-chain {
@@ -7366,23 +7459,60 @@ body:has(.app.room-active) .SadaFM-snackbar {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 
 .engage-story-line {
-  padding: 5px 9px;
-  border-radius: var(--r-s);
+  padding: 7px 10px;
+  border-radius: var(--r-m);
   background: var(--mat-sys-surface-container-low);
-  font-size: 0.8125rem;
-  line-height: 1.35;
+  font-size: 0.84375rem;
+  line-height: 1.38;
   color: var(--mat-sys-on-surface);
   overflow-wrap: anywhere;
 }
 
 .engage-story-line strong {
   color: var(--mat-sys-primary);
-  font-weight: 580;
+  font-weight: 600;
   margin-inline-end: 5px;
+}
+
+.engage-twist-row {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 0;
+}
+
+.engage-twist-row::-webkit-scrollbar {
+  display: none;
+}
+
+.engage-twist-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface-variant);
+  font: inherit;
+  font-size: 0.78125rem;
+  font-weight: 540;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.engage-twist-chip:hover {
+  background: var(--state-hover);
+  color: var(--mat-sys-on-surface);
+  border-color: var(--mat-sys-outline);
 }
 
 .engage-story-form {
@@ -7394,14 +7524,18 @@ body:has(.app.room-active) .SadaFM-snackbar {
 .engage-story-input {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 36px;
-  padding: 0 10px;
+  min-height: 44px;
+  padding: 0 14px;
   border-radius: var(--r-full);
   border: 1px solid var(--mat-sys-outline-variant);
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: max(1rem, 16px);
+}
+
+.engage-story-input::placeholder {
+  color: var(--placeholder);
 }
 
 .engage-story-input:focus-visible {
@@ -7411,15 +7545,16 @@ body:has(.app.room-active) .SadaFM-snackbar {
 
 .engage-story-send {
   flex: 0 0 auto;
-  min-height: 36px;
-  padding: 0 12px;
+  min-height: 44px;
+  min-width: 56px;
+  padding: 0 16px;
   border: 0;
   border-radius: var(--r-full);
   background: var(--primary-btn);
   color: var(--on-primary-btn);
   font: inherit;
-  font-size: 0.78125rem;
-  font-weight: 560;
+  font-size: 0.84375rem;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -7430,7 +7565,7 @@ body:has(.app.room-active) .SadaFM-snackbar {
 
 .truth-explanation {
   margin: 0;
-  padding: 7px 10px;
+  padding: 8px 10px;
   border-radius: var(--r-m);
   border: 1px solid var(--mat-sys-outline-variant);
   background: var(--mat-sys-surface-container-low);
@@ -7438,7 +7573,7 @@ body:has(.app.room-active) .SadaFM-snackbar {
   align-items: flex-start;
   gap: 7px;
   font-size: 0.8125rem;
-  line-height: 1.38;
+  line-height: 1.4;
   color: var(--mat-sys-on-surface);
 }
 
@@ -7454,30 +7589,47 @@ body:has(.app.room-active) .SadaFM-snackbar {
 .engage-quick-reacts {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   padding-top: 2px;
 }
 
 .engage-quick-react-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  min-height: 28px;
-  padding: 0 9px;
+  justify-content: center;
+  gap: 5px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 11px;
   border-radius: var(--r-full);
   border: 1px solid var(--mat-sys-outline-variant);
   background: var(--mat-sys-surface-container-low);
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--mat-sys-on-surface);
   font: inherit;
-  font-size: 0.75rem;
-  font-weight: 520;
+  font-size: 0.78125rem;
+  font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.14s ease;
+  touch-action: manipulation;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    transform 0.14s ease;
 }
 
 .engage-quick-react-btn:hover {
   background: var(--state-hover);
-  color: var(--mat-sys-on-surface);
+}
+
+.engage-quick-react-btn.is-pulsing {
+  border-color: var(--mat-sys-primary);
+  background: color-mix(in srgb, var(--primary-btn) 32%, var(--mat-sys-surface));
+  transform: scale(1.06);
+}
+
+.engage-react-count {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--mat-sys-primary);
 }
 
 .recap-head {

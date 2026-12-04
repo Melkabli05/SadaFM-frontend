@@ -601,26 +601,37 @@ describe('RoomEngagementPanel', () => {
       'Tariq: the train doors opened just as I sprinted.',
     );
 
+    const storyTwist = fixture.nativeElement.querySelector(
+      '.engage-twist-chip',
+    ) as HTMLButtonElement | null;
+    expect(storyTwist?.textContent?.trim()).toBe('Plot twist:');
+    storyTwist?.click();
+    fixture.detectChanges();
+
     const storyInput = fixture.nativeElement.querySelector('#storyChainInput') as HTMLInputElement;
-    storyInput.value = 'everyone applauded.';
+    expect(storyInput.value).toBe('Plot twist: ');
+    storyInput.value = 'Plot twist: everyone applauded.';
     storyInput.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     (fixture.nativeElement.querySelector('#submitStoryLineBtn') as HTMLButtonElement).click();
-    expect(storyLines).toEqual(['everyone applauded.']);
+    expect(storyLines).toEqual(['Plot twist: everyone applauded.']);
 
-    // Quick reaction buttons emit real BackendReaction codes.
+    // Quick reaction buttons emit real BackendReaction codes and increment visible local tap counter.
     const reactBtn = fixture.nativeElement.querySelector(
       '.engage-quick-react-btn',
     ) as HTMLButtonElement;
     reactBtn.click();
+    fixture.detectChanges();
     expect(quickReactions).toEqual(['FIRE']);
+    expect(reactBtn.querySelector('.engage-react-count')?.textContent?.trim()).toBe('1');
 
-    // Mobile switcher toggles between Activity and Poll.
+    // Mobile switcher toggles between Activity and Poll and highlights unvoted Poll cue.
     const pollTab = fixture.nativeElement.querySelector(
       '#mobileSwitchPollTab',
     ) as HTMLButtonElement;
     expect(pollTab.getAttribute('aria-controls')).toBe('pollEngagementCard');
     expect(pollTab.getAttribute('aria-pressed')).toBe('false');
+    expect(pollTab.textContent).toContain('Vote');
     pollTab.click();
     fixture.detectChanges();
     expect(fixture.componentInstance.effectiveMobileCardFocus()).toBe('poll');
@@ -636,5 +647,71 @@ describe('RoomEngagementPanel', () => {
     ) as HTMLButtonElement;
     intentBtn.click();
     expect(intents).toEqual(['question']);
+  });
+
+  it('launches built-in Quick quiz and Word clue packs without remote data and shows countdown progressbar', () => {
+    const now = Date.now();
+    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const started: unknown[] = [];
+    fixture.componentInstance.startActivity.subscribe((payload) => started.push(payload));
+
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('currentUserId', 'host-1');
+    fixture.componentRef.setInput('roomTitle', 'Tokyo Travel Stories');
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: now,
+      microMicEnabled: false,
+      activity: {
+        id: 'hot-1',
+        type: 'HOT_SEAT',
+        authorId: 'host-1',
+        prompt: 'Tell us a story',
+        startedAt: now - 30_000,
+        endsAt: now + 90_000,
+      },
+    });
+    fixture.detectChanges();
+
+    const progress = fixture.nativeElement.querySelector('.engage-card-progress[role="progressbar"]');
+    expect(progress).not.toBeNull();
+
+    (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const quizMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
+      button.textContent?.includes('Quick quiz'),
+    ) as HTMLButtonElement;
+    quizMode.click();
+    fixture.detectChanges();
+
+    expect(document.querySelectorAll('.studio-choice-card').length).toBeGreaterThanOrEqual(3);
+    (document.querySelector('#launchEngagementBtn') as HTMLButtonElement).click();
+
+    expect(started[0]).toMatchObject({
+      type: 'QUIZ_ROUND',
+      options: expect.any(Array),
+      answerIndex: 0,
+    });
+
+    (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const wordMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
+      button.textContent?.includes('Word clue'),
+    ) as HTMLButtonElement;
+    wordMode.click();
+    fixture.detectChanges();
+
+    const wordChoice = document.querySelector('.studio-choice-card') as HTMLButtonElement;
+    expect(wordChoice.textContent).toContain('_ _ _ _ _ _ _');
+    (document.querySelector('#launchEngagementBtn') as HTMLButtonElement).click();
+
+    expect(started[1]).toMatchObject({
+      type: 'WORD_CHALLENGE',
+      answerText: 'layover',
+    });
+
+    TestBed.inject(MatDialog).closeAll();
   });
 });

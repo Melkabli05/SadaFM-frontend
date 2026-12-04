@@ -1,6 +1,8 @@
 import type { RoomListener, RoomSpeaker } from '../models/live-room.model';
 import {
+  applyStoryTwist,
   detectRoomTheme,
+  formatWordMask,
   getSmartEngagementSuggestions,
   hasDuplicateEntries,
   pickNextChainSpeaker,
@@ -23,6 +25,8 @@ describe('room-engagement-suggestions', () => {
     expect(fastGroup.recommendedTab).toBe('warmup');
     expect(fastGroup.hotSeatPrompts[0]).toContain('Japanese');
     expect(fastGroup.pollPresets[0]?.question).toContain('Japanese');
+    expect(fastGroup.quizPresets.length).toBeGreaterThanOrEqual(3);
+    expect(fastGroup.wordCluePresets[0]?.answerText).toBe('espresso');
 
     const audienceHeavy = getSmartEngagementSuggestions({
       roomTitle: 'Open Q&A',
@@ -31,6 +35,16 @@ describe('room-engagement-suggestions', () => {
     });
     expect(audienceHeavy.recommendedDurationMinutes).toBe(2);
     expect(audienceHeavy.recommendedTab).toBe('poll');
+  });
+
+  it('formats word masks and applies 1-tap story twists cleanly', () => {
+    expect(formatWordMask('train')).toBe('_ _ _ _ _');
+    expect(formatWordMask('deja vu')).toBe('_ _ _ _  /  _ _');
+    expect(applyStoryTwist('', 'Plot twist:')).toBe('Plot twist: ');
+    expect(applyStoryTwist('the cat jumped.', 'Plot twist:')).toBe('Plot twist: the cat jumped.');
+    expect(applyStoryTwist('Plot twist: the cat jumped.', 'Plot twist:')).toBe(
+      'Plot twist: the cat jumped.',
+    );
   });
 
   it('detects duplicate statements/options case-insensitively and finds next chain speaker', () => {

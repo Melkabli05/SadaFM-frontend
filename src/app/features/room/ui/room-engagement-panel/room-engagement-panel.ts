@@ -9,6 +9,7 @@ import {
   inject,
   Injector,
   input,
+  linkedSignal,
   output,
   signal,
 } from '@angular/core';
@@ -23,6 +24,7 @@ import type {
   PollChoice,
   RoomMicInvite,
 } from '../../../../shared/models/voice-room.model';
+import { AnimatedEmoji } from '../../../../shared/ui/animated-emoji/animated-emoji';
 import type {
   DiscussionMessage,
   MicroMicIntent,
@@ -31,10 +33,12 @@ import type {
 } from '../../models/live-room.model';
 import type { EngagementSuggestion } from '../../models/engagement-suggestion.model';
 import {
+  applyStoryTwist,
   extractStoryChainEntries,
   extractTruthsRevealExplanation,
   getSmartEngagementSuggestions,
   pickNextChainSpeaker,
+  STORY_TWIST_STARTERS,
 } from '../../utils/room-engagement-suggestions';
 import {
   type EngagementStudioTab,
@@ -47,10 +51,10 @@ const QUICK_REACTIONS: readonly {
   readonly emoji: string;
   readonly label: string;
 }[] = [
-  { code: 'FIRE', emoji: '🔥', label: 'Strong take' },
-  { code: 'CLAP', emoji: '👏', label: 'Nice' },
-  { code: 'WOW', emoji: '😮', label: 'Tell me more' },
-  { code: 'LAUGH', emoji: '😂', label: 'Funny' },
+  { code: 'FIRE', emoji: '🔥', label: 'Fire!' },
+  { code: 'CLAP', emoji: '👏', label: 'Love it' },
+  { code: 'WOW', emoji: '😮', label: 'Whoa' },
+  { code: 'LAUGH', emoji: '😂', label: 'Too good' },
 ];
 
 const MICRO_MIC_INTENTS: readonly {
@@ -59,12 +63,12 @@ const MICRO_MIC_INTENTS: readonly {
 }[] = [
   { id: 'question', label: 'Question' },
   { id: 'pronunciation', label: 'Pronunciation' },
-  { id: 'one-liner', label: 'One line' },
+  { id: 'one-liner', label: 'Quick take' },
 ];
 
 @Component({
   selector: 'app-room-engagement-panel',
-  imports: [MatButtonModule, MatIconModule, MatTooltipModule],
+  imports: [AnimatedEmoji, MatButtonModule, MatIconModule, MatTooltipModule],
   templateUrl: './room-engagement-panel.html',
   styleUrl: './room-engagement-panel.scss',
 })
@@ -154,6 +158,7 @@ export class RoomEngagementPanel {
 
   readonly quickReactions = QUICK_REACTIONS;
   readonly microMicIntents = MICRO_MIC_INTENTS;
+  readonly storyTwistStarters = STORY_TWIST_STARTERS;
   readonly activity = computed(() => this.snapshot()?.activity ?? null);
   readonly poll = computed(() => this.snapshot()?.poll ?? null);
   readonly visiblePoll = computed(() => {
@@ -162,6 +167,20 @@ export class RoomEngagementPanel {
       ? null
       : activePoll;
   });
+
+  readonly localReactionCounts = linkedSignal<
+    string,
+    Partial<Record<BackendReaction, number>>
+  >({
+    source: () => `${this.activity()?.id ?? ''}:${this.visiblePoll()?.id ?? ''}`,
+    computation: () => ({}),
+  });
+  readonly activePulseReaction = linkedSignal<string, BackendReaction | null>({
+    source: () => `${this.activity()?.id ?? ''}:${this.visiblePoll()?.id ?? ''}`,
+    computation: () => null,
+  });
+  private reactionPulseTimer: ReturnType<typeof setTimeout> | null = null;
+
   readonly microMicEnabled = computed(() => this.snapshot()?.microMicEnabled ?? false);
   readonly hasActiveCards = computed(() => Boolean(this.activity() || this.visiblePoll()));
   readonly hasTwoActiveCards = computed(() => Boolean(this.activity() && this.visiblePoll()));
@@ -208,6 +227,13 @@ export class RoomEngagementPanel {
   });
 
   readonly activitySeconds = computed(() => this.remaining(this.activity()?.endsAt));
+  readonly activityProgressPercent = computed(() => {
+    const active = this.activity();
+    if (!active?.endsAt) return null;
+    const totalMs = Math.max(1000, active.endsAt - active.startedAt);
+    const remainingMs = Math.max(0, active.endsAt - (this.now() + this.serverOffset()));
+    return Math.max(0, Math.min(100, Math.round((remainingMs / totalMs) * 100)));
+  });
   readonly isActivityWrapUp = computed(() => {
     const active = this.activity();
     return Boolean(active?.endsAt && this.activitySeconds() === 0);
@@ -339,16 +365,7 @@ export class RoomEngagementPanel {
     const parts: string[] = [];
     const active = this.activity();
     if (active) {
-      const label =
-        active.type === 'HOT_SEAT'
-          ? 'Hot seat'
-          : active.type === 'TWO_TRUTHS'
-            ? 'Two truths'
-            : active.type === 'QUIZ_ROUND'
-              ? 'Quick quiz'
-              : active.type === 'WORD_CHALLENGE'
-                ? 'Word clue'
-                : 'Story chain';
+      const label = this.activityLabel(active.type);
       const secs = this.activitySeconds();
       parts.push(secs !== null ? `${label} · ${this.formatTimer(secs)}` : label);
     }
@@ -544,7 +561,11 @@ export class RoomEngagementPanel {
     });
 
     const timer = setInterval(() => this.now.set(Date.now()), 1000);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    const destroyRef = inject(DestroyRef);
+    destroyRef.onDestroy(() => {
+      clearInterval(timer);
+      if (this.reactionPulseTimer) clearTimeout(this.reactionPulseTimer);
+    });
   }
 
   openStudio(
@@ -682,12 +703,35 @@ export class RoomEngagementPanel {
     this.revealActivity.emit(activityId);
   }
 
+  useStoryTwist(twist: string): void {
+    this.storyDraft.set(applyStoryTwist(this.storyDraft(), twist));
+    const inputEl = this.hostElement.nativeElement.querySelector(
+      '#storyChainInput',
+    ) as HTMLInputElement | null;
+    inputEl?.focus();
+  }
+
   submitStoryLine(event?: Event): void {
     event?.preventDefault();
     const cleaned = this.storyDraft().trim();
     if (!cleaned || !this.canSendChat()) return;
     this.appendStoryLine.emit(cleaned);
     this.storyDraft.set('');
+  }
+
+  triggerQuickReaction(code: BackendReaction): void {
+    this.localReactionCounts.update((counts) => ({
+      ...counts,
+      [code]: (counts[code] ?? 0) + 1,
+    }));
+    this.activePulseReaction.set(code);
+    if (this.reactionPulseTimer) clearTimeout(this.reactionPulseTimer);
+    this.reactionPulseTimer = setTimeout(() => {
+      if (this.activePulseReaction() === code) {
+        this.activePulseReaction.set(null);
+      }
+    }, 1200);
+    this.sendQuickReaction.emit(code);
   }
 
   selectMicroMicIntent(intent: MicroMicIntent): void {

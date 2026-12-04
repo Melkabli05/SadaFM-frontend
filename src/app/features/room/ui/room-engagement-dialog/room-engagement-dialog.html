@@ -4,7 +4,7 @@
     <div class="studio-title-group">
       <h2 mat-dialog-title id="engagementStudioTitle">{{ dialogTitle() }}</h2>
       @if (smart.contextLabel && !isSubmittingPendingTruths()) {
-        <span class="studio-context-badge" [attr.title]="smart.contextLabel">{{
+        <span class="studio-context-badge" dir="auto" [attr.title]="smart.contextLabel">{{
           smart.contextLabel
         }}</span>
       }
@@ -14,12 +14,12 @@
         class="studio-tabs"
         [value]="activeTab()"
         (change)="selectTab($event.value)"
-        aria-label="Engagement tool sections"
+        aria-label="Engagement sections"
         hideSingleSelectionIndicator
       >
-        <mat-button-toggle value="warmup">Warm-up</mat-button-toggle>
+        <mat-button-toggle value="warmup">Games</mat-button-toggle>
         <mat-button-toggle value="poll">Poll</mat-button-toggle>
-        <mat-button-toggle value="mic">Micro-Mic</mat-button-toggle>
+        <mat-button-toggle value="mic">30s Mic</mat-button-toggle>
       </mat-button-toggle-group>
     }
   </div>
@@ -28,158 +28,280 @@
 <mat-dialog-content class="studio-content">
   @if (activeTab() === 'warmup' || activeTab() === 'submit-truths') {
     @if (data.canModerate && activeTab() !== 'submit-truths') {
-      <div class="studio-mode-grid" role="group" aria-label="Choose warm-up game">
-        <button
-          type="button"
-          class="studio-mode-card"
-          [class.is-selected]="mode() === 'HOT_SEAT'"
-          [attr.aria-pressed]="mode() === 'HOT_SEAT'"
-          (click)="selectMode('HOT_SEAT')"
-        >
-          <span class="studio-mode-top">
-            <mat-icon aria-hidden="true">local_fire_department</mat-icon>
-            @if (smart.recommendedMode === 'HOT_SEAT') {
-              <span class="studio-rec-tag">Suggested</span>
-            }
-          </span>
-          <span>
-            <strong>Hot seat</strong>
-            <small>Take turns speaking</small>
-          </span>
-        </button>
-
-        <button
-          type="button"
-          class="studio-mode-card"
-          [class.is-selected]="mode() === 'WORD_CHALLENGE'"
-          [attr.aria-pressed]="mode() === 'WORD_CHALLENGE'"
-          (click)="selectMode('WORD_CHALLENGE')"
-        >
-          <span class="studio-mode-top">
-            <mat-icon aria-hidden="true">lightbulb</mat-icon>
-          </span>
-          <span>
-            <strong>Word clue</strong>
-            <small>Guess from a short clue</small>
-          </span>
-        </button>
-
-        <button
-          type="button"
-          class="studio-mode-card"
-          [class.is-selected]="mode() === 'QUIZ_ROUND'"
-          [attr.aria-pressed]="mode() === 'QUIZ_ROUND'"
-          (click)="selectMode('QUIZ_ROUND')"
-        >
-          <span class="studio-mode-top">
-            <mat-icon aria-hidden="true">quiz</mat-icon>
-          </span>
-          <span>
-            <strong>Quick quiz</strong>
-            <small>Pick an answer together</small>
-          </span>
-        </button>
-
-        <button
-          type="button"
-          class="studio-mode-card"
-          [class.is-selected]="mode() === 'TWO_TRUTHS'"
-          [attr.aria-pressed]="mode() === 'TWO_TRUTHS'"
-          (click)="selectMode('TWO_TRUTHS')"
-        >
-          <span class="studio-mode-top">
-            <mat-icon aria-hidden="true">psychology</mat-icon>
-            @if (smart.recommendedMode === 'TWO_TRUTHS') {
-              <span class="studio-rec-tag">Suggested</span>
-            }
-          </span>
-          <span>
-            <strong>Two truths</strong>
-            <small>Find the lie</small>
-          </span>
-        </button>
-
-        <button
-          type="button"
-          class="studio-mode-card"
-          [class.is-selected]="mode() === 'FINISH_SENTENCE'"
-          [attr.aria-pressed]="mode() === 'FINISH_SENTENCE'"
-          (click)="selectMode('FINISH_SENTENCE')"
-        >
-          <span class="studio-mode-top">
-            <mat-icon aria-hidden="true">edit_note</mat-icon>
-            @if (smart.recommendedMode === 'FINISH_SENTENCE') {
-              <span class="studio-rec-tag">Suggested</span>
-            }
-          </span>
-          <span>
-            <strong>Story chain</strong>
-            <small>Add one sentence each</small>
-          </span>
-        </button>
+      <div class="studio-section-head">
+        <span class="studio-step-label">1. Pick a game</span>
+      </div>
+      <div class="studio-mode-grid" role="group" aria-label="Choose a room game">
+        @for (game of orderedGameOptions(); track game.mode) {
+          @let isRec = smart.recommendedMode === game.mode;
+          <button
+            type="button"
+            class="studio-mode-card"
+            [class.is-selected]="mode() === game.mode"
+            [class.is-featured]="isRec"
+            [attr.aria-pressed]="mode() === game.mode"
+            (click)="selectMode(game.mode)"
+          >
+            <span class="studio-mode-icon" aria-hidden="true">
+              <mat-icon>{{ game.icon }}</mat-icon>
+            </span>
+            <span class="studio-mode-copy">
+              <span class="studio-mode-title-row">
+                <strong>{{ game.title }}</strong>
+                @if (isRec) {
+                  <span class="studio-rec-tag">Suggested</span>
+                }
+              </span>
+              <small>{{ game.tagline }}</small>
+            </span>
+          </button>
+        }
       </div>
     }
 
     @if (data.canModerate && activeTab() !== 'submit-truths' && mode() === 'QUIZ_ROUND') {
       <div class="studio-field-stack">
-        <span class="studio-field-label">Choose a question</span>
-        @if (remoteSuggestionsLoading() && quizSuggestions().length === 0) {
-          <p class="studio-hint-note" role="status">Loading quiz questions…</p>
-        } @else if (quizSuggestions().length === 0) {
-          <p class="studio-hint-note" role="status">No quiz questions right now. Try Hot seat.</p>
+        <div class="studio-quick-bar">
+          <span class="studio-step-label">2. Pick or write a question</span>
+          <div class="studio-quick-tools">
+            <button
+              type="button"
+              class="studio-inline-btn"
+              [class.is-active]="!quizCustomMode()"
+              [attr.aria-pressed]="!quizCustomMode()"
+              (click)="quizCustomMode.set(false)"
+            >
+              Ready packs
+            </button>
+            <button
+              type="button"
+              class="studio-inline-btn"
+              id="customQuizToggleBtn"
+              [class.is-active]="quizCustomMode()"
+              [attr.aria-pressed]="quizCustomMode()"
+              (click)="enableCustomQuiz()"
+            >
+              Write your own
+            </button>
+          </div>
+        </div>
+
+        @if (quizCustomMode()) {
+          <mat-form-field class="full-width">
+            <mat-label>Quiz question</mat-label>
+            <input
+              matInput
+              id="customQuizQuestionInput"
+              maxlength="180"
+              enterkeyhint="next"
+              [value]="customQuizQuestion()"
+              (input)="customQuizQuestion.set($any($event.target).value)"
+              placeholder="What does “break a leg” actually mean?"
+            />
+          </mat-form-field>
+
+          <div class="studio-poll-pair">
+            <mat-form-field>
+              <mat-label>Option 1</mat-label>
+              <input
+                matInput
+                maxlength="80"
+                [value]="customQuizOption1()"
+                (input)="customQuizOption1.set($any($event.target).value)"
+              />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Option 2</mat-label>
+              <input
+                matInput
+                maxlength="80"
+                [value]="customQuizOption2()"
+                (input)="customQuizOption2.set($any($event.target).value)"
+              />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Option 3</mat-label>
+              <input
+                matInput
+                maxlength="80"
+                [value]="customQuizOption3()"
+                (input)="customQuizOption3.set($any($event.target).value)"
+              />
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Option 4</mat-label>
+              <input
+                matInput
+                maxlength="80"
+                [value]="customQuizOption4()"
+                (input)="customQuizOption4.set($any($event.target).value)"
+              />
+            </mat-form-field>
+          </div>
+
+          @if (customQuizHasDuplicate()) {
+            <p class="studio-error-note" role="alert">Make all 4 options different.</p>
+          }
+
+          <div class="studio-duration-row">
+            <span class="studio-field-label">Correct option</span>
+            <mat-button-toggle-group
+              [value]="customQuizAnswerIndex()"
+              (change)="customQuizAnswerIndex.set($event.value)"
+              aria-label="Select the correct quiz option"
+              hideSingleSelectionIndicator
+            >
+              <mat-button-toggle [value]="0">1</mat-button-toggle>
+              <mat-button-toggle [value]="1">2</mat-button-toggle>
+              <mat-button-toggle [value]="2">3</mat-button-toggle>
+              <mat-button-toggle [value]="3">4</mat-button-toggle>
+            </mat-button-toggle-group>
+          </div>
         } @else {
-          <div class="studio-remote-suggestions" role="group" aria-label="Quiz questions">
-            @for (suggestion of quizSuggestions(); track suggestion.id) {
-              <div class="studio-remote-suggestion">
-                <button
-                  type="button"
-                  class="studio-preset-chip"
-                  [class.is-chosen]="selectedQuizSuggestion()?.id === suggestion.id"
-                  [attr.aria-pressed]="selectedQuizSuggestion()?.id === suggestion.id"
-                  (click)="applyQuizSuggestion(suggestion)"
-                >
-                  <span>{{ suggestion.text }}</span>
-                  @if (suggestion.options; as options) {
-                    <span class="studio-quiz-options">
-                      @for (option of options; track option) {
-                        <span>{{ option }}</span>
-                      }
-                    </span>
-                  }
-                </button>
-              </div>
+          <div class="studio-choice-list" role="group" aria-label="Room quiz packs">
+            @for (preset of smart.quizPresets; track preset.id) {
+              @let chosen = selectedQuizPreset()?.id === preset.id && !selectedQuizSuggestion();
+              <button
+                type="button"
+                class="studio-choice-card"
+                [class.is-chosen]="chosen"
+                [attr.aria-pressed]="chosen"
+                (click)="applyQuizPreset(preset)"
+              >
+                <span class="studio-choice-kicker">{{ preset.label }}</span>
+                <strong class="studio-choice-title" dir="auto">{{ preset.question }}</strong>
+                <span class="studio-choice-meta">{{ preset.options.length }} choices · 1 correct answer</span>
+              </button>
             }
           </div>
+
+          @if (remoteSuggestionsLoading() && quizSuggestions().length === 0) {
+            <p class="studio-hint-note" role="status">Fetching extra trivia…</p>
+          } @else if (quizSuggestions().length > 0) {
+            <span class="studio-field-label">Fresh trivia</span>
+            <div class="studio-remote-suggestions" role="group" aria-label="Extra trivia questions">
+              @for (suggestion of quizSuggestions(); track suggestion.id) {
+                <div class="studio-remote-suggestion">
+                  <button
+                    type="button"
+                    class="studio-preset-chip"
+                    [class.is-chosen]="selectedQuizSuggestion()?.id === suggestion.id"
+                    [attr.aria-pressed]="selectedQuizSuggestion()?.id === suggestion.id"
+                    (click)="applyQuizSuggestion(suggestion)"
+                  >
+                    <span dir="auto">{{ suggestion.text }}</span>
+                    @if (suggestion.options; as options) {
+                      <span class="studio-quiz-options">
+                        @for (option of options; track option) {
+                          <span dir="auto">{{ option }}</span>
+                        }
+                      </span>
+                    }
+                  </button>
+                </div>
+              }
+            </div>
+          }
         }
       </div>
     }
 
     @if (data.canModerate && activeTab() !== 'submit-truths' && mode() === 'WORD_CHALLENGE') {
       <div class="studio-field-stack">
-        <span class="studio-field-label">Choose a clue</span>
-        @if (remoteSuggestionsLoading() && wordSuggestions().length === 0) {
-          <p class="studio-hint-note" role="status">Loading clues…</p>
-        } @else if (wordSuggestions().length === 0) {
-          <p class="studio-hint-note" role="status">No clues right now. Try Hot seat.</p>
+        <div class="studio-quick-bar">
+          <span class="studio-step-label">2. Pick or write a clue</span>
+          <div class="studio-quick-tools">
+            <button
+              type="button"
+              class="studio-inline-btn"
+              [class.is-active]="!wordCustomMode()"
+              [attr.aria-pressed]="!wordCustomMode()"
+              (click)="wordCustomMode.set(false)"
+            >
+              Word packs
+            </button>
+            <button
+              type="button"
+              class="studio-inline-btn"
+              id="customWordToggleBtn"
+              [class.is-active]="wordCustomMode()"
+              [attr.aria-pressed]="wordCustomMode()"
+              (click)="enableCustomWord()"
+            >
+              Write your own
+            </button>
+          </div>
+        </div>
+
+        @if (wordCustomMode()) {
+          <mat-form-field class="full-width">
+            <mat-label>Clue for the room</mat-label>
+            <input
+              matInput
+              id="customWordClueInput"
+              maxlength="180"
+              enterkeyhint="next"
+              [value]="customWordClue()"
+              (input)="customWordClue.set($any($event.target).value)"
+              placeholder="A hot drink you order when you need to wake up fast"
+            />
+          </mat-form-field>
+
+          <mat-form-field class="full-width">
+            <mat-label>Secret word (hidden until reveal)</mat-label>
+            <input
+              matInput
+              id="customWordAnswerInput"
+              maxlength="60"
+              enterkeyhint="done"
+              [value]="customWordAnswer()"
+              (input)="customWordAnswer.set($any($event.target).value)"
+              placeholder="espresso"
+            />
+          </mat-form-field>
         } @else {
-          <div class="studio-remote-suggestions" role="group" aria-label="Word clues">
-            @for (suggestion of wordSuggestions(); track suggestion.id) {
-              <div class="studio-remote-suggestion">
-                <button
-                  type="button"
-                  class="studio-preset-chip"
-                  [class.is-chosen]="selectedWordSuggestion()?.id === suggestion.id"
-                  [attr.aria-pressed]="selectedWordSuggestion()?.id === suggestion.id"
-                  (click)="applyWordSuggestion(suggestion)"
-                >
-                  <span>{{ suggestion.text }}</span>
-                  @if (suggestion.answerText) {
-                    <span class="studio-quiz-options">Answer: {{ suggestion.answerText }}</span>
-                  }
-                </button>
-              </div>
+          <div class="studio-choice-list" role="group" aria-label="Word clue packs">
+            @for (preset of smart.wordCluePresets; track preset.id) {
+              @let chosen = selectedWordPreset()?.id === preset.id && !selectedWordSuggestion();
+              <button
+                type="button"
+                class="studio-choice-card"
+                [class.is-chosen]="chosen"
+                [attr.aria-pressed]="chosen"
+                (click)="applyWordPreset(preset)"
+              >
+                <span class="studio-choice-kicker">{{ preset.category }}</span>
+                <strong class="studio-choice-title" dir="auto">{{ preset.clue }}</strong>
+                <span class="studio-choice-meta">
+                  Answer: {{ preset.answerText }} · {{ wordMaskHint(preset.answerText) }}
+                </span>
+              </button>
             }
           </div>
+
+          @if (remoteSuggestionsLoading() && wordSuggestions().length === 0) {
+            <p class="studio-hint-note" role="status">Fetching extra word clues…</p>
+          } @else if (wordSuggestions().length > 0) {
+            <span class="studio-field-label">More clues</span>
+            <div class="studio-remote-suggestions" role="group" aria-label="Extra word clues">
+              @for (suggestion of wordSuggestions(); track suggestion.id) {
+                <div class="studio-remote-suggestion">
+                  <button
+                    type="button"
+                    class="studio-preset-chip"
+                    [class.is-chosen]="selectedWordSuggestion()?.id === suggestion.id"
+                    [attr.aria-pressed]="selectedWordSuggestion()?.id === suggestion.id"
+                    (click)="applyWordSuggestion(suggestion)"
+                  >
+                    <span dir="auto">{{ suggestion.text }}</span>
+                    @if (suggestion.answerText) {
+                      <span class="studio-quiz-options">Answer: {{ suggestion.answerText }}</span>
+                    }
+                  </button>
+                </div>
+              }
+            </div>
+          }
         }
       </div>
     }
@@ -187,7 +309,7 @@
     @if (data.canModerate && activeTab() !== 'submit-truths' && mode() === 'HOT_SEAT') {
       <div class="studio-field-stack">
         <div class="studio-quick-bar">
-          <span class="studio-field-label">Prompt</span>
+          <span class="studio-step-label">2. Set the prompt</span>
           <div class="studio-quick-tools">
             <button
               type="button"
@@ -196,7 +318,7 @@
               (click)="shuffleHotSeatPrompt()"
             >
               <mat-icon aria-hidden="true">casino</mat-icon>
-              <span>Another prompt</span>
+              <span>Shuffle</span>
             </button>
             @if (prompt()) {
               <button
@@ -212,7 +334,7 @@
         </div>
 
         <mat-form-field class="full-width">
-          <mat-label>Prompt</mat-label>
+          <mat-label>Prompt for the mic</mat-label>
           <input
             matInput
             id="hotSeatPromptInput"
@@ -220,16 +342,32 @@
             enterkeyhint="done"
             [value]="prompt()"
             (input)="prompt.set($any($event.target).value)"
-            placeholder="Unpopular opinion about coffee or tea"
+            placeholder="Pitch your favorite street snack like a tour guide"
           />
           <mat-hint align="end">{{ prompt().length }}/200</mat-hint>
         </mat-form-field>
 
+        <span class="studio-field-label">Room picks</span>
+        <div class="studio-chip-row" role="group" aria-label="Room prompt picks">
+          @for (preset of smart.hotSeatPrompts; track preset) {
+            <button
+              type="button"
+              class="studio-preset-chip"
+              [class.is-chosen]="prompt() === preset"
+              [attr.aria-pressed]="prompt() === preset"
+              (click)="applyHotSeatPreset(preset)"
+            >
+              {{ preset }}
+            </button>
+          }
+        </div>
+
         @if (remoteSuggestionsLoading() && hotSeatSuggestions().length === 0) {
-          <p class="studio-hint-note" role="status">Loading fresh ideas…</p>
+          <p class="studio-hint-note" role="status">Fetching fresh sparks…</p>
         }
         @if (hotSeatSuggestions().length > 0) {
-          <div class="studio-remote-suggestions" role="group" aria-label="Fresh prompt ideas">
+          <span class="studio-field-label">Fresh sparks</span>
+          <div class="studio-remote-suggestions" role="group" aria-label="Fresh prompt sparks">
             @for (suggestion of hotSeatSuggestions(); track suggestion.id) {
               <div class="studio-remote-suggestion">
                 <button
@@ -244,29 +382,15 @@
               </div>
             }
           </div>
-        } @else {
-          <div class="studio-chip-row" role="group" aria-label="Prompt ideas">
-            @for (preset of smart.hotSeatPrompts; track preset) {
-              <button
-                type="button"
-                class="studio-preset-chip"
-                [class.is-chosen]="prompt() === preset"
-                [attr.aria-pressed]="prompt() === preset"
-                (click)="applyHotSeatPreset(preset)"
-              >
-                {{ preset }}
-              </button>
-            }
-          </div>
         }
 
         @if (data.isHost) {
           <div class="studio-duration-row">
             <span class="studio-duration-copy">
-              <span class="studio-field-label">Turn length</span>
-              <small class="studio-hint-note"
-                >Suggested: {{ smart.recommendedDurationMinutes }} min</small
-              >
+              <span class="studio-field-label">Turn timer</span>
+              <small class="studio-hint-note">
+                Best for this group: {{ smart.recommendedDurationMinutes }} min
+              </small>
             </span>
             <mat-button-toggle-group
               [value]="durationMinutes()"
@@ -275,12 +399,12 @@
               hideSingleSelectionIndicator
             >
               @for (mins of durationChoices; track mins) {
-                <mat-button-toggle [value]="mins">{{ mins }} min</mat-button-toggle>
+                <mat-button-toggle [value]="mins">{{ mins }}m</mat-button-toggle>
               }
             </mat-button-toggle-group>
           </div>
         } @else {
-          <p class="studio-hint-note">The host sets turn length.</p>
+          <p class="studio-hint-note">The host controls the round timer.</p>
         }
       </div>
     }
@@ -288,11 +412,11 @@
     @if (data.canModerate && activeTab() !== 'submit-truths' && mode() === 'FINISH_SENTENCE') {
       <div class="studio-field-stack">
         <div class="studio-quick-bar">
-          <span class="studio-field-label">Opening line</span>
+          <span class="studio-step-label">2. Set the opening hook</span>
           <div class="studio-quick-tools">
             <button type="button" class="studio-inline-btn" (click)="shuffleFinishLineStem()">
               <mat-icon aria-hidden="true">casino</mat-icon>
-              <span>Another line</span>
+              <span>Shuffle</span>
             </button>
             @if (stem()) {
               <button
@@ -308,7 +432,7 @@
         </div>
 
         <mat-form-field class="full-width">
-          <mat-label>Opening sentence</mat-label>
+          <mat-label>Opening hook</mat-label>
           <input
             matInput
             id="finishSentenceInput"
@@ -316,16 +440,32 @@
             enterkeyhint="done"
             [value]="stem()"
             (input)="stem.set($any($event.target).value)"
-            placeholder="I was five minutes late to the station when…"
+            placeholder="The boarding gate closed in three minutes when my suitcase…"
           />
           <mat-hint align="end">{{ stem().length }}/160</mat-hint>
         </mat-form-field>
 
+        <span class="studio-field-label">Opening hooks</span>
+        <div class="studio-chip-row" role="group" aria-label="Story opening hooks">
+          @for (preset of smart.finishSentenceStems; track preset) {
+            <button
+              type="button"
+              class="studio-preset-chip"
+              [class.is-chosen]="stem() === preset"
+              [attr.aria-pressed]="stem() === preset"
+              (click)="applyFinishLinePreset(preset)"
+            >
+              {{ preset }}
+            </button>
+          }
+        </div>
+
         @if (remoteSuggestionsLoading() && storySuggestions().length === 0) {
-          <p class="studio-hint-note" role="status">Loading fresh ideas…</p>
+          <p class="studio-hint-note" role="status">Fetching more hooks…</p>
         }
         @if (storySuggestions().length > 0) {
-          <div class="studio-remote-suggestions" role="group" aria-label="Story starters">
+          <span class="studio-field-label">Fresh hooks</span>
+          <div class="studio-remote-suggestions" role="group" aria-label="Fresh story hooks">
             @for (suggestion of storySuggestions(); track suggestion.id) {
               <div class="studio-remote-suggestion">
                 <button
@@ -340,20 +480,6 @@
               </div>
             }
           </div>
-        } @else {
-          <div class="studio-chip-row" role="group" aria-label="Story starters">
-            @for (preset of smart.finishSentenceStems; track preset) {
-              <button
-                type="button"
-                class="studio-preset-chip"
-                [class.is-chosen]="stem() === preset"
-                [attr.aria-pressed]="stem() === preset"
-                (click)="applyFinishLinePreset(preset)"
-              >
-                {{ preset }}
-              </button>
-            }
-          </div>
         }
       </div>
     }
@@ -361,9 +487,11 @@
     @if (mode() === 'TWO_TRUTHS' || !data.canModerate || activeTab() === 'submit-truths') {
       <div class="studio-field-stack">
         <div class="studio-quick-bar">
-          <span class="studio-field-label">Starter prompts</span>
+          <span class="studio-step-label">
+            {{ isSubmittingPendingTruths() || !data.canModerate ? 'Write 2 truths & 1 sneaky lie' : '2. Write 2 truths & 1 sneaky lie' }}
+          </span>
           <div class="studio-quick-tools">
-            <div class="studio-filter-row" role="group" aria-label="Filter prompts">
+            <div class="studio-filter-row" role="group" aria-label="Filter starter sets">
               <button
                 type="button"
                 class="studio-inline-btn"
@@ -389,7 +517,7 @@
                 [attr.aria-pressed]="truthsCategory() === 'facts'"
                 (click)="truthsCategory.set('facts')"
               >
-                Fun facts
+                Bluffs
               </button>
             </div>
             @if (statementOne() || statementTwo() || statementThree()) {
@@ -405,7 +533,7 @@
           </div>
         </div>
 
-        <div class="studio-chip-row" role="group" aria-label="Statement sets">
+        <div class="studio-chip-row" role="group" aria-label="Quick starter sets">
           @for (tpl of filteredTruthsTemplates(); track tpl.label) {
             @let isSelected =
               statementOne() === tpl.statements[0] &&
@@ -459,25 +587,25 @@
         </div>
 
         @if (truthsHasDuplicate()) {
-          <p class="studio-error-note" role="alert">Use three different statements.</p>
+          <p class="studio-error-note" role="alert">Make sure all three statements are unique.</p>
         }
 
         <div class="studio-duration-row">
-          <span class="studio-field-label">Pick the lie</span>
+          <span class="studio-field-label">Which one is the lie?</span>
           <mat-button-toggle-group
             [value]="oddIndex()"
             (change)="oddIndex.set($event.value)"
-            aria-label="Choose the lie"
+            aria-label="Choose which statement is the lie"
             hideSingleSelectionIndicator
           >
-            <mat-button-toggle [value]="0">1st</mat-button-toggle>
-            <mat-button-toggle [value]="1">2nd</mat-button-toggle>
-            <mat-button-toggle [value]="2">3rd</mat-button-toggle>
+            <mat-button-toggle [value]="0">#1</mat-button-toggle>
+            <mat-button-toggle [value]="1">#2</mat-button-toggle>
+            <mat-button-toggle [value]="2">#3</mat-button-toggle>
           </mat-button-toggle-group>
         </div>
 
         <mat-form-field class="full-width">
-          <mat-label>Optional note (shown after reveal)</mat-label>
+          <mat-label>The giveaway (shown after reveal)</mat-label>
           <input
             matInput
             id="oddExplanationInput"
@@ -485,7 +613,7 @@
             enterkeyhint="done"
             [value]="oddExplanation()"
             (input)="oddExplanation.set($any($event.target).value)"
-            placeholder="Add a short explanation"
+            placeholder="Optional — explain the trick or share the real story"
           />
         </mat-form-field>
       </div>
@@ -495,14 +623,14 @@
   @if (activeTab() === 'poll' && data.canModerate) {
     <div class="studio-field-stack">
       <div class="studio-quick-bar">
-        <span class="studio-field-label">Poll ideas</span>
+        <span class="studio-step-label">Quick poll ideas</span>
         <button type="button" class="studio-inline-btn" (click)="shufflePollPreset()">
           <mat-icon aria-hidden="true">casino</mat-icon>
-          <span>Another poll</span>
+          <span>Shuffle</span>
         </button>
       </div>
 
-      <div class="studio-chip-row" role="group" aria-label="Poll ideas">
+      <div class="studio-chip-row" role="group" aria-label="Poll presets">
         @for (preset of smart.pollPresets; track preset.label) {
           <button
             type="button"
@@ -517,7 +645,7 @@
       </div>
 
       <mat-form-field class="full-width">
-        <mat-label>Question</mat-label>
+        <mat-label>Ask the room</mat-label>
         <input
           matInput
           id="pollQuestionInput"
@@ -525,13 +653,13 @@
           enterkeyhint="next"
           [value]="pollQuestion()"
           (input)="pollQuestion.set($any($event.target).value)"
-          placeholder="What should we practice next?"
+          placeholder="What vibe should we try next?"
         />
       </mat-form-field>
 
       <div class="studio-poll-pair">
         <mat-form-field>
-          <mat-label>Choice 1</mat-label>
+          <mat-label>Choice A</mat-label>
           <input
             matInput
             id="pollOptionAInput"
@@ -543,7 +671,7 @@
         </mat-form-field>
 
         <mat-form-field>
-          <mat-label>Choice 2</mat-label>
+          <mat-label>Choice B</mat-label>
           <input
             matInput
             id="pollOptionBInput"
@@ -556,7 +684,7 @@
       </div>
 
       @if (pollHasDuplicate()) {
-        <p class="studio-error-note" role="alert">Make the choices different.</p>
+        <p class="studio-error-note" role="alert">Make the two choices different.</p>
       }
     </div>
   }
@@ -565,8 +693,8 @@
     <div class="studio-field-stack">
       <div class="studio-toggle-card">
         <div class="studio-toggle-copy">
-          <strong>Micro-Mic</strong>
-          <span>Let listeners take a short turn on stage.</span>
+          <strong>30-second Micro-Mic</strong>
+          <span>Open a quick guest spot so listeners can jump in for 30s.</span>
         </div>
         <mat-slide-toggle
           [checked]="microMicEnabled()"
@@ -577,7 +705,7 @@
 
       @if (microSpeakers().length > 0) {
         <div class="studio-sublist">
-          <span class="studio-field-label">On the mic</span>
+          <span class="studio-step-label">On the 30s mic now</span>
           @for (speaker of microSpeakers(); track speaker.id) {
             <div class="studio-person-row">
               <span class="studio-person-identity">
@@ -601,21 +729,21 @@
 
       @if (data.listeners.length > 0) {
         <div class="studio-sublist">
-          <span class="studio-field-label">Invite a listener</span>
+          <span class="studio-step-label">Invite from the audience</span>
 
           <mat-form-field class="full-width">
-            <mat-label>Optional note</mat-label>
+            <mat-label>Personal invite note</mat-label>
             <input
               matInput
               maxlength="100"
               enterkeyhint="done"
               [value]="inviteNote()"
               (input)="inviteNote.set($any($event.target).value)"
-              placeholder="Want to say that idea out loud?"
+              placeholder="Loved your point in chat — hop on mic?"
             />
           </mat-form-field>
 
-          <div class="studio-chip-row" role="group" aria-label="Invite note ideas">
+          <div class="studio-chip-row" role="group" aria-label="Quick invite notes">
             @for (note of smart.inviteNotes; track note) {
               <button
                 type="button"
@@ -631,13 +759,13 @@
 
           @if (data.listeners.length > 4) {
             <mat-form-field class="full-width">
-              <mat-label>Search listeners</mat-label>
+              <mat-label>Search audience</mat-label>
               <input
                 matInput
                 enterkeyhint="search"
                 [value]="listenerQuery()"
                 (input)="listenerQuery.set($any($event.target).value)"
-                placeholder="Name"
+                placeholder="Type a name"
               />
             </mat-form-field>
           }
@@ -692,7 +820,7 @@
           </div>
         </div>
       } @else {
-        <p class="studio-hint-note">No listeners yet.</p>
+        <p class="studio-hint-note">Audience members will show up here once they join.</p>
       }
     </div>
   }
@@ -708,7 +836,7 @@
       [disabled]="!canLaunchWarmup()"
       (click)="launchWarmup()"
     >
-      {{ isSubmittingPendingTruths() ? 'Share statements' : 'Start activity' }}
+      {{ primaryLaunchLabel() }}
     </button>
   } @else if (activeTab() === 'poll' && data.canModerate) {
     <button
@@ -718,7 +846,7 @@
       [disabled]="!canOpenPoll()"
       (click)="launchPoll()"
     >
-      Open poll
+      Launch poll
     </button>
   }
 </mat-dialog-actions>

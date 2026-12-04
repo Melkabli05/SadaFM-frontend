@@ -8,7 +8,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 8px 6px 12px;
+  padding: 8px 10px 8px 12px;
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: var(--r-l);
   background: var(--mat-sys-surface-container-low);
@@ -17,14 +17,23 @@
 .smart-spark-copy {
   flex: 1 1 12rem;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   color: var(--mat-sys-on-surface);
-  font-size: 0.8125rem;
+  font-size: 0.84375rem;
   line-height: 1.35;
 }
 
-.smart-spark-copy strong {
-  color: var(--mat-sys-on-surface-variant);
+.smart-spark-kicker {
+  font-size: 0.71875rem;
   font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--mat-sys-primary);
+}
+
+.smart-spark-text {
+  overflow-wrap: anywhere;
 }
 
 .smart-spark-actions {
@@ -38,9 +47,12 @@
 .engage-collapse-btn,
 .micro-mic-intent-btn,
 .engage-quick-react-btn,
+.engage-twist-chip,
 .engage-story-input,
 .engage-story-send {
   min-height: 44px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .engage-collapse-btn,
@@ -52,6 +64,7 @@
 .engagement-mobile-tab:focus-visible,
 .micro-mic-intent-btn:focus-visible,
 .engage-quick-react-btn:focus-visible,
+.engage-twist-chip:focus-visible,
 .engage-story-send:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
@@ -63,7 +76,16 @@
   }
 
   .engagement-bar-actions {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
     overflow: visible;
+    gap: 6px;
+  }
+
+  .engage-pill-btn {
+    justify-content: center;
+    padding-inline: 8px;
+    font-size: 0.78125rem;
   }
 }

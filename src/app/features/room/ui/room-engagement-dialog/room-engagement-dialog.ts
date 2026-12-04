@@ -23,14 +23,57 @@ import {
   type EngagementSuggestion,
 } from '../../models/engagement-suggestion.model';
 import {
+  formatWordMask,
   getSmartEngagementSuggestions,
   hasDuplicateEntries,
   type SmartPollPreset,
+  type SmartQuizPreset,
   type SmartTruthsTemplate,
+  type SmartWordCluePreset,
   sortListenersForMicInvite,
 } from '../../utils/room-engagement-suggestions';
 
 export type EngagementStudioTab = 'warmup' | 'poll' | 'mic' | 'submit-truths';
+
+export interface StudioGameOption {
+  readonly mode: EngagementMode;
+  readonly icon: string;
+  readonly title: string;
+  readonly tagline: string;
+}
+
+const STUDIO_GAME_OPTIONS: readonly StudioGameOption[] = [
+  {
+    mode: 'HOT_SEAT',
+    icon: 'local_fire_department',
+    title: 'Hot seat',
+    tagline: 'Quick takes on the mic',
+  },
+  {
+    mode: 'TWO_TRUTHS',
+    icon: 'psychology',
+    title: 'Two truths',
+    tagline: 'Spot the sneaky lie',
+  },
+  {
+    mode: 'QUIZ_ROUND',
+    icon: 'quiz',
+    title: 'Quick quiz',
+    tagline: 'Room trivia & idioms',
+  },
+  {
+    mode: 'WORD_CHALLENGE',
+    icon: 'lightbulb',
+    title: 'Word clue',
+    tagline: 'Guess the mystery word',
+  },
+  {
+    mode: 'FINISH_SENTENCE',
+    icon: 'edit_note',
+    title: 'Story chain',
+    tagline: 'Build a wild story live',
+  },
+];
 
 export interface StartActivityRequest {
   readonly type: EngagementMode;
@@ -91,8 +134,8 @@ export function openEngagementStudio(
   dialog.open<RoomEngagementDialog, RoomEngagementDialogData, void>(RoomEngagementDialog, {
     data,
     autoFocus: 'first-tabbable',
-    maxWidth: isMobile ? '100vw' : '540px',
-    width: isMobile ? '100vw' : '540px',
+    maxWidth: isMobile ? '100vw' : '560px',
+    width: isMobile ? '100vw' : '560px',
     ...(isMobile ? { panelClass: 'spd-sheet-panel' } : {}),
   });
 }
@@ -125,6 +168,15 @@ export class RoomEngagementDialog implements OnInit {
 
   readonly durationChoices = [1, 2, 3, 5] as const;
 
+  readonly orderedGameOptions = computed(() => {
+    const recommended = this.smart.recommendedMode;
+    return [...STUDIO_GAME_OPTIONS].sort((a, b) => {
+      if (a.mode === recommended) return -1;
+      if (b.mode === recommended) return 1;
+      return 0;
+    });
+  });
+
   readonly activeTab = signal<EngagementStudioTab>(
     this.data.initialTab === 'submit-truths'
       ? 'submit-truths'
@@ -135,8 +187,27 @@ export class RoomEngagementDialog implements OnInit {
   readonly mode = signal<EngagementMode>(this.data.canModerate ? 'HOT_SEAT' : 'TWO_TRUTHS');
   readonly prompt = signal(this.smart.hotSeatPrompts[0] ?? '');
   readonly stem = signal(this.smart.finishSentenceStems[0] ?? '');
+
+  // Quiz state: supports local presets, remote trivia, and custom authoring
+  readonly quizCustomMode = signal(false);
+  readonly selectedQuizPreset = signal<SmartQuizPreset | null>(this.smart.quizPresets[0] ?? null);
   readonly selectedQuizSuggestion = signal<EngagementSuggestion | null>(null);
+  readonly customQuizQuestion = signal('');
+  readonly customQuizOption1 = signal('');
+  readonly customQuizOption2 = signal('');
+  readonly customQuizOption3 = signal('');
+  readonly customQuizOption4 = signal('');
+  readonly customQuizAnswerIndex = signal<0 | 1 | 2 | 3>(0);
+
+  // Word clue state: supports local themed packs, remote clues, and custom authoring
+  readonly wordCustomMode = signal(false);
+  readonly selectedWordPreset = signal<SmartWordCluePreset | null>(
+    this.smart.wordCluePresets[0] ?? null,
+  );
   readonly selectedWordSuggestion = signal<EngagementSuggestion | null>(null);
+  readonly customWordClue = signal('');
+  readonly customWordAnswer = signal('');
+
   readonly durationMinutes = signal<number>(this.smart.recommendedDurationMinutes);
   readonly truthsCategory = signal<'all' | 'language' | 'facts'>('all');
   readonly statementOne = signal('');
@@ -190,11 +261,11 @@ export class RoomEngagementDialog implements OnInit {
     if (!this.data.canModerate) return 'Two truths';
     switch (this.activeTab()) {
       case 'poll':
-        return 'Poll';
+        return 'Quick poll';
       case 'mic':
-        return 'Mic';
+        return '30s Micro-Mic';
       default:
-        return 'Activities';
+        return 'Room games';
     }
   });
 
@@ -207,6 +278,28 @@ export class RoomEngagementDialog implements OnInit {
       [this.statementOne(), this.statementTwo(), this.statementThree()].every(
         (item) => item.trim().length > 0,
       ) && !this.truthsHasDuplicate(),
+  );
+
+  readonly customQuizOptions = computed(() => [
+    this.customQuizOption1(),
+    this.customQuizOption2(),
+    this.customQuizOption3(),
+    this.customQuizOption4(),
+  ]);
+
+  readonly customQuizHasDuplicate = computed(() =>
+    hasDuplicateEntries(this.customQuizOptions()),
+  );
+
+  readonly hasValidCustomQuiz = computed(
+    () =>
+      this.customQuizQuestion().trim().length > 0 &&
+      this.customQuizOptions().every((opt) => opt.trim().length > 0) &&
+      !this.customQuizHasDuplicate(),
+  );
+
+  readonly hasValidCustomWord = computed(
+    () => this.customWordClue().trim().length > 0 && this.customWordAnswer().trim().length > 0,
   );
 
   readonly pollHasDuplicate = computed(() =>
@@ -222,12 +315,30 @@ export class RoomEngagementDialog implements OnInit {
       return this.prompt().trim().length > 0;
     }
     if (this.mode() === 'QUIZ_ROUND') {
-      return this.selectedQuizSuggestion() !== null;
+      if (this.quizCustomMode()) return this.hasValidCustomQuiz();
+      return this.selectedQuizSuggestion() !== null || this.selectedQuizPreset() !== null;
     }
     if (this.mode() === 'WORD_CHALLENGE') {
-      return this.selectedWordSuggestion() !== null;
+      if (this.wordCustomMode()) return this.hasValidCustomWord();
+      return this.selectedWordSuggestion() !== null || this.selectedWordPreset() !== null;
     }
     return this.stem().trim().length > 0;
+  });
+
+  readonly primaryLaunchLabel = computed(() => {
+    if (this.isSubmittingPendingTruths()) return 'Share statements';
+    switch (this.mode()) {
+      case 'HOT_SEAT':
+        return 'Start hot seat';
+      case 'TWO_TRUTHS':
+        return 'Start two truths';
+      case 'QUIZ_ROUND':
+        return 'Start quiz';
+      case 'WORD_CHALLENGE':
+        return 'Start word clue';
+      case 'FINISH_SENTENCE':
+        return 'Start story chain';
+    }
   });
 
   readonly canOpenPoll = computed(
@@ -308,12 +419,43 @@ export class RoomEngagementDialog implements OnInit {
     this.selectedStorySuggestion.set(suggestion);
   }
 
+  applyQuizPreset(preset: SmartQuizPreset): void {
+    this.quizCustomMode.set(false);
+    this.selectedQuizSuggestion.set(null);
+    this.selectedQuizPreset.set(preset);
+  }
+
   applyQuizSuggestion(suggestion: EngagementSuggestion): void {
+    this.quizCustomMode.set(false);
+    this.selectedQuizPreset.set(null);
     this.selectedQuizSuggestion.set(suggestion);
   }
 
+  enableCustomQuiz(): void {
+    this.quizCustomMode.set(true);
+  }
+
+  applyWordPreset(preset: SmartWordCluePreset): void {
+    this.wordCustomMode.set(false);
+    this.selectedWordSuggestion.set(null);
+    this.selectedWordPreset.set(preset);
+  }
+
   applyWordSuggestion(suggestion: EngagementSuggestion): void {
+    this.wordCustomMode.set(false);
+    this.selectedWordPreset.set(null);
     this.selectedWordSuggestion.set(suggestion);
+  }
+
+  enableCustomWord(): void {
+    this.wordCustomMode.set(true);
+  }
+
+  wordMaskHint(answerText: string): string {
+    const clean = answerText.trim();
+    if (!clean) return '';
+    const letterCount = clean.replace(/\s+/g, '').length;
+    return `${formatWordMask(clean)} · ${letterCount} letters`;
   }
 
   clearStoryStem(): void {
@@ -436,28 +578,74 @@ export class RoomEngagementDialog implements OnInit {
     }
 
     if (this.mode() === 'QUIZ_ROUND') {
+      if (this.quizCustomMode()) {
+        this.data.onStartActivity({
+          type: 'QUIZ_ROUND',
+          prompt: this.customQuizQuestion().trim(),
+          options: this.customQuizOptions().map((opt) => opt.trim()),
+          answerIndex: this.customQuizAnswerIndex(),
+          ...(this.data.isHost ? { durationSeconds: this.durationMinutes() * 60 } : {}),
+        });
+        this.dialogRef.close();
+        return;
+      }
+
       const selectedSuggestion = this.selectedQuizSuggestion();
-      if (!selectedSuggestion?.options || selectedSuggestion.answerIndex === undefined) return;
+      if (selectedSuggestion?.options && selectedSuggestion.answerIndex !== undefined) {
+        this.data.onStartActivity({
+          type: 'QUIZ_ROUND',
+          prompt: selectedSuggestion.text,
+          options: selectedSuggestion.options,
+          answerIndex: selectedSuggestion.answerIndex,
+          ...(this.data.isHost ? { durationSeconds: this.durationMinutes() * 60 } : {}),
+          source: sourceReferenceForSuggestion(selectedSuggestion),
+        });
+        this.dialogRef.close();
+        return;
+      }
+
+      const preset = this.selectedQuizPreset();
+      if (!preset) return;
       this.data.onStartActivity({
         type: 'QUIZ_ROUND',
-        prompt: selectedSuggestion.text,
-        options: selectedSuggestion.options,
-        answerIndex: selectedSuggestion.answerIndex,
+        prompt: preset.question,
+        options: preset.options,
+        answerIndex: preset.answerIndex,
         ...(this.data.isHost ? { durationSeconds: this.durationMinutes() * 60 } : {}),
-        source: sourceReferenceForSuggestion(selectedSuggestion),
       });
       this.dialogRef.close();
       return;
     }
 
     if (this.mode() === 'WORD_CHALLENGE') {
+      if (this.wordCustomMode()) {
+        this.data.onStartActivity({
+          type: 'WORD_CHALLENGE',
+          prompt: this.customWordClue().trim(),
+          answerText: this.customWordAnswer().trim(),
+        });
+        this.dialogRef.close();
+        return;
+      }
+
       const selectedSuggestion = this.selectedWordSuggestion();
-      if (!selectedSuggestion?.answerText) return;
+      if (selectedSuggestion?.answerText) {
+        this.data.onStartActivity({
+          type: 'WORD_CHALLENGE',
+          prompt: selectedSuggestion.text,
+          answerText: selectedSuggestion.answerText,
+          source: sourceReferenceForSuggestion(selectedSuggestion),
+        });
+        this.dialogRef.close();
+        return;
+      }
+
+      const preset = this.selectedWordPreset();
+      if (!preset) return;
       this.data.onStartActivity({
         type: 'WORD_CHALLENGE',
-        prompt: selectedSuggestion.text,
-        answerText: selectedSuggestion.answerText,
-        source: sourceReferenceForSuggestion(selectedSuggestion),
+        prompt: preset.clue,
+        answerText: preset.answerText,
       });
       this.dialogRef.close();
       return;
