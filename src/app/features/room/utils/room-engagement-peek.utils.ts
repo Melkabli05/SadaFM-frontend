@@ -15,6 +15,7 @@ export interface EngagementPeekButton {
 
 export interface LiveEngagementPeek {
   readonly kind: 'poll' | 'activity';
+  readonly iconKind: EngagementMode | 'POLL';
   readonly id: string;
   readonly icon: string;
   readonly title: string;
@@ -118,6 +119,7 @@ export function buildEngagementPeekModel(
 
     return {
       kind: 'poll',
+      iconKind: 'POLL',
       id: visiblePoll.id,
       icon: 'thumbs_up_down',
       title: 'Poll',
@@ -222,6 +224,7 @@ export function buildEngagementPeekModel(
 
   return {
     kind: 'activity',
+    iconKind: activity.type,
     id: activity.id,
     icon: activityPeekIcon(activity.type),
     title: activityPeekTitle(activity.type),

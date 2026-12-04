@@ -3424,9 +3424,11 @@ button.room-host-avatar,
 }
 
 .engage-pill-btn {
+  --tool-accent: var(--mat-sys-primary);
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 7px;
   min-height: 44px;
   padding: 0 13px;
   border-radius: var(--r-full);
@@ -3435,7 +3437,7 @@ button.room-host-avatar,
   color: var(--mat-sys-on-surface);
   font: inherit;
   font-size: 0.8125rem;
-  font-weight: 540;
+  font-weight: 560;
   white-space: nowrap;
   flex: 0 0 auto;
   cursor: pointer;
@@ -3444,7 +3446,18 @@ button.room-host-avatar,
   transition:
     background-color 0.16s ease,
     border-color 0.16s ease,
-    color 0.16s ease;
+    color 0.16s ease,
+    transform 0.1s ease;
+}
+
+.engage-tool-games {
+  --tool-accent: light-dark(#6d28d9, #a78bfa);
+}
+.engage-tool-poll {
+  --tool-accent: light-dark(#4f46e5, #818cf8);
+}
+.engage-tool-mic {
+  --tool-accent: light-dark(#059669, #34d399);
 }
 
 .engage-pill-btn mat-icon {
@@ -3455,7 +3468,12 @@ button.room-host-avatar,
 }
 
 .engage-pill-btn:hover {
-  background: var(--state-hover);
+  background: color-mix(in srgb, var(--tool-accent) 9%, var(--mat-sys-surface));
+  border-color: color-mix(in srgb, var(--tool-accent) 36%, var(--mat-sys-outline-variant));
+}
+
+.engage-pill-btn:active {
+  transform: scale(0.98);
 }
 
 .engage-pill-btn:focus-visible {
@@ -3464,14 +3482,29 @@ button.room-host-avatar,
 }
 
 .engage-pill-btn.is-primary {
-  background: var(--primary-btn);
-  border-color: transparent;
-  color: var(--on-primary-btn);
+  background: light-dark(
+    color-mix(in srgb, var(--tool-accent) 10%, #ffffff),
+    color-mix(in srgb, var(--tool-accent) 18%, #18191c)
+  );
+  border-color: color-mix(in srgb, var(--tool-accent) 38%, var(--mat-sys-outline-variant));
+  color: var(--mat-sys-on-surface);
+  font-weight: 620;
+}
+
+.engage-pill-btn.is-active-poll {
+  background: light-dark(
+    color-mix(in srgb, var(--tool-accent) 10%, #ffffff),
+    color-mix(in srgb, var(--tool-accent) 18%, #18191c)
+  );
+  border-color: color-mix(in srgb, var(--tool-accent) 38%, transparent);
 }
 
 .engage-pill-btn.is-active {
-  background: color-mix(in srgb, var(--positive) 14%, transparent);
-  border-color: color-mix(in srgb, var(--positive) 42%, transparent);
+  background: light-dark(
+    color-mix(in srgb, var(--positive) 14%, #ffffff),
+    color-mix(in srgb, var(--positive) 22%, #18191c)
+  );
+  border-color: color-mix(in srgb, var(--positive) 45%, transparent);
   color: var(--positive-ink);
 }
 
@@ -3481,19 +3514,19 @@ button.room-host-avatar,
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 7px 10px 7px 12px;
+  padding: 8px 10px 8px 12px;
   border-radius: var(--r-l);
-  border: 1px solid var(--mat-sys-outline-variant);
-  background: var(--mat-sys-surface-container-low);
+  border: 1px solid light-dark(rgba(124, 58, 237, 0.24), rgba(167, 139, 250, 0.28));
+  background: light-dark(rgba(124, 58, 237, 0.05), rgba(167, 139, 250, 0.1));
 }
 
 .engagement-nudge-copy {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.84375rem;
+  font-weight: 560;
+  color: var(--mat-sys-on-surface);
   min-width: 0;
 }
 
@@ -3511,16 +3544,16 @@ button.room-host-avatar,
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 10px 8px 12px;
+  padding: 10px 12px;
   border-radius: var(--r-l);
-  border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 26%, var(--mat-sys-outline-variant));
-  background: color-mix(in srgb, var(--primary-btn) 22%, var(--mat-sys-surface));
+  border: 1px solid light-dark(rgba(5, 150, 105, 0.28), rgba(52, 211, 153, 0.34));
+  background: light-dark(rgba(5, 150, 105, 0.06), rgba(52, 211, 153, 0.11));
 }
 
 .micro-mic-bridge-copy {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -3535,20 +3568,20 @@ button.room-host-avatar,
 .micro-mic-bridge-copy > div {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
 }
 
 .micro-mic-bridge-copy strong {
-  font-size: 0.8125rem;
-  font-weight: 560;
+  font-size: 0.875rem;
+  font-weight: 620;
   color: var(--mat-sys-on-surface);
   line-height: 1.25;
 }
 
 .micro-mic-bridge-copy span {
-  font-size: 0.75rem;
-  color: var(--muted);
+  font-size: 0.78125rem;
+  color: var(--mat-sys-on-surface-variant);
   line-height: 1.3;
 }
 
@@ -3628,35 +3661,55 @@ button.room-host-avatar,
 }
 
 .engage-card {
+  --engage-accent: var(--mat-sys-primary);
   position: relative;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 11px;
   padding: 13px 14px;
   border-radius: var(--r-l);
   background: var(--mat-sys-surface);
-  border: 1px solid var(--mat-sys-outline-variant);
+  border: 1px solid color-mix(in srgb, var(--engage-accent) 22%, var(--mat-sys-outline-variant));
   min-width: 0;
+}
+
+.engage-card[data-mode='HOT_SEAT'] {
+  --engage-accent: light-dark(#ea580c, #fb923c);
+}
+.engage-card[data-mode='TWO_TRUTHS'] {
+  --engage-accent: light-dark(#7c3aed, #a78bfa);
+}
+.engage-card[data-mode='QUIZ_ROUND'] {
+  --engage-accent: light-dark(#2563eb, #60a5fa);
+}
+.engage-card[data-mode='WORD_CHALLENGE'] {
+  --engage-accent: light-dark(#d97706, #fbbf24);
+}
+.engage-card[data-mode='FINISH_SENTENCE'] {
+  --engage-accent: light-dark(#0d9488, #2dd4bf);
+}
+.engage-card[data-mode='POLL'] {
+  --engage-accent: light-dark(#4f46e5, #818cf8);
 }
 
 .engage-card-progress {
   position: absolute;
   inset: 0 0 auto 0;
   height: 3px;
-  background: color-mix(in srgb, var(--mat-sys-outline-variant) 55%, transparent);
+  background: color-mix(in srgb, var(--engage-accent) 16%, transparent);
   pointer-events: none;
 }
 
 .engage-card-progress > span {
   display: block;
   height: 100%;
-  background: var(--mat-sys-primary);
+  background: var(--engage-accent);
   transition: width 1s linear;
 }
 
 .engage-card-progress.is-ending > span {
-  background: var(--mat-sys-tertiary);
+  background: light-dark(#d97706, #fbbf24);
 }
 
 .engage-card-progress.is-wrap > span {
@@ -3675,7 +3728,7 @@ button.room-host-avatar,
 .engage-card-title-group {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   flex: 1 1 auto;
 }
@@ -3684,13 +3737,13 @@ button.room-host-avatar,
   width: 18px !important;
   height: 18px !important;
   font-size: 18px !important;
-  color: var(--mat-sys-primary);
+  color: var(--engage-accent);
   flex: 0 0 auto;
 }
 
 .engage-card-title {
-  font-size: 0.8125rem;
-  font-weight: 580;
+  font-size: 0.84375rem;
+  font-weight: 640;
   color: var(--mat-sys-on-surface);
   white-space: nowrap;
 }
@@ -3794,10 +3847,10 @@ button.room-host-avatar,
 .engage-turn-chip {
   padding: 3px 10px;
   border-radius: var(--r-full);
-  background: var(--primary-btn);
-  color: var(--on-primary-btn);
+  background: color-mix(in srgb, var(--engage-accent, var(--primary-btn)) 16%, var(--mat-sys-surface));
+  color: var(--engage-accent, var(--mat-sys-primary));
   font-size: 0.75rem;
-  font-weight: 580;
+  font-weight: 620;
   font-variant-numeric: tabular-nums;
 }
 
@@ -3806,11 +3859,11 @@ button.room-host-avatar,
   align-items: center;
   padding: 3px 10px;
   border-radius: var(--r-full);
-  background: color-mix(in srgb, var(--primary-btn) 42%, var(--mat-sys-surface));
-  border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 28%, transparent);
-  color: var(--mat-sys-primary);
+  background: color-mix(in srgb, var(--engage-accent, var(--primary-btn)) 14%, var(--mat-sys-surface));
+  border: 1px solid color-mix(in srgb, var(--engage-accent, var(--mat-sys-primary)) 32%, transparent);
+  color: var(--engage-accent, var(--mat-sys-primary));
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 640;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -3891,16 +3944,16 @@ button.room-host-avatar,
   gap: 3px;
   padding: 10px 12px;
   border-radius: var(--r-m);
-  border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 24%, var(--mat-sys-outline-variant));
-  background: color-mix(in srgb, var(--primary-btn) 16%, var(--mat-sys-surface));
+  border: 1px solid color-mix(in srgb, var(--engage-accent, var(--mat-sys-primary)) 26%, var(--mat-sys-outline-variant));
+  background: color-mix(in srgb, var(--engage-accent, var(--primary-btn)) 8%, var(--mat-sys-surface));
 }
 
 .engage-story-label {
   font-size: 0.6875rem;
-  font-weight: 600;
+  font-weight: 650;
   letter-spacing: 0.02em;
   text-transform: uppercase;
-  color: var(--mat-sys-primary);
+  color: var(--engage-accent, var(--mat-sys-primary));
 }
 
 .engage-story-stem {
@@ -3949,11 +4002,11 @@ button.room-host-avatar,
   position: relative;
   overflow: hidden;
   width: 100%;
-  min-height: 48px;
+  min-height: 50px;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 12px;
+  padding: 10px 12px;
   border-radius: var(--r-m);
   border: 1px solid var(--mat-sys-outline-variant);
   background: var(--mat-sys-surface-container-low);
@@ -3989,31 +4042,31 @@ button.room-host-avatar,
 }
 
 .truth-option.is-selected {
-  border-color: var(--mat-sys-primary);
-  background: color-mix(in srgb, var(--primary-btn) 28%, var(--mat-sys-surface));
+  border-color: var(--engage-accent, var(--mat-sys-primary));
+  background: color-mix(in srgb, var(--engage-accent, var(--primary-btn)) 11%, var(--mat-sys-surface));
 }
 
 .truth-option.is-revealed.is-odd {
-  border-color: var(--mat-sys-tertiary);
+  border-color: var(--positive);
 }
 
 .truth-fill-bar {
   position: absolute;
   inset: 0 auto 0 0;
-  background: color-mix(in srgb, var(--primary-btn) 26%, transparent);
+  background: color-mix(in srgb, var(--engage-accent, var(--primary-btn)) 15%, transparent);
   transition: width 0.3s ease;
   pointer-events: none;
 }
 
 .truth-option.is-revealed.is-odd .truth-fill-bar {
-  background: color-mix(in srgb, var(--mat-sys-tertiary-container) 68%, transparent);
+  background: color-mix(in srgb, var(--positive) 20%, transparent);
 }
 
 .truth-index {
   position: relative;
   z-index: 1;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   border-radius: var(--r-full);
   background: var(--mat-sys-surface);
   border: 1px solid var(--mat-sys-outline-variant);
@@ -4021,9 +4074,15 @@ button.room-host-avatar,
   align-items: center;
   justify-content: center;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 650;
   flex: 0 0 auto;
   font-variant-numeric: tabular-nums;
+}
+
+.truth-option.is-selected .truth-index {
+  background: var(--engage-accent, var(--mat-sys-primary));
+  border-color: transparent;
+  color: light-dark(#ffffff, #0b1120);
 }
 
 .truth-text {
@@ -4042,14 +4101,14 @@ button.room-host-avatar,
   align-items: center;
   gap: 4px;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 640;
   white-space: nowrap;
   flex: 0 0 auto;
   font-variant-numeric: tabular-nums;
 }
 
 .truth-picked-tag {
-  color: var(--mat-sys-primary);
+  color: var(--engage-accent, var(--mat-sys-primary));
 }
 
 .truth-outcome {
@@ -4057,20 +4116,20 @@ button.room-host-avatar,
 }
 
 .truth-option.is-revealed.is-odd .truth-outcome {
-  color: var(--mat-sys-on-tertiary-container);
+  color: var(--positive-ink);
 }
 
 .truth-picked-tag mat-icon,
 .truth-outcome mat-icon {
-  width: 15px !important;
-  height: 15px !important;
-  font-size: 15px !important;
+  width: 16px !important;
+  height: 16px !important;
+  font-size: 16px !important;
 }
 
 .truth-feedback {
   margin: 0;
-  font-size: 0.84375rem;
-  font-weight: 560;
+  font-size: 0.875rem;
+  font-weight: 600;
   color: var(--positive-ink);
 }
 
@@ -4088,36 +4147,43 @@ button.room-host-avatar,
 .poll-choice-list {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
 }
 
 .poll-choice-btn {
   position: relative;
   overflow: hidden;
   width: 100%;
-  min-height: 44px;
+  min-height: 48px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 12px;
+  padding: 10px 12px;
   border-radius: var(--r-m);
   border: 1px solid var(--mat-sys-outline-variant);
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
   font: inherit;
-  font-size: 0.84375rem;
-  font-weight: 500;
+  font-size: 0.875rem;
+  font-weight: 540;
   text-align: left;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition:
     border-color 0.16s ease,
-    background-color 0.16s ease;
+    background-color 0.16s ease,
+    transform 0.1s ease;
 }
 
 .poll-choice-btn:not(:disabled):hover {
   border-color: var(--mat-sys-outline);
   background: var(--state-hover);
+}
+
+.poll-choice-btn:not(:disabled):active {
+  transform: scale(0.99);
 }
 
 .poll-choice-btn:focus-visible {
@@ -4126,7 +4192,7 @@ button.room-host-avatar,
 }
 
 .poll-choice-btn.is-picked {
-  border-color: var(--mat-sys-primary);
+  border-color: var(--engage-accent, var(--mat-sys-primary));
 }
 
 .poll-choice-btn:disabled {
@@ -4137,13 +4203,13 @@ button.room-host-avatar,
 .poll-choice-fill {
   position: absolute;
   inset: 0 auto 0 0;
-  background: color-mix(in srgb, var(--primary-btn) 30%, transparent);
+  background: color-mix(in srgb, var(--engage-accent, var(--primary-btn)) 16%, transparent);
   transition: width 0.3s ease;
   pointer-events: none;
 }
 
 .poll-choice-btn.is-picked .poll-choice-fill {
-  background: color-mix(in srgb, var(--primary-btn) 55%, transparent);
+  background: color-mix(in srgb, var(--engage-accent, var(--primary-btn)) 26%, transparent);
 }
 
 .poll-choice-label {
@@ -4157,10 +4223,10 @@ button.room-host-avatar,
 }
 
 .poll-choice-label mat-icon {
-  width: 16px !important;
-  height: 16px !important;
-  font-size: 16px !important;
-  color: var(--mat-sys-primary);
+  width: 17px !important;
+  height: 17px !important;
+  font-size: 17px !important;
+  color: var(--engage-accent, var(--mat-sys-primary));
   flex: 0 0 auto;
 }
 
@@ -4168,7 +4234,7 @@ button.room-host-avatar,
   position: relative;
   z-index: 1;
   font-size: 0.78125rem;
-  font-weight: 600;
+  font-weight: 640;
   color: var(--mat-sys-on-surface-variant);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -7619,8 +7685,9 @@ body:has(.app.room-active) .SadaFM-snackbar {
 }
 
 .engagement-mobile-tab {
+  --tab-accent: var(--mat-sys-primary);
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0 10px;
   border: 1px solid transparent;
   border-radius: var(--r-full);
   background: transparent;
@@ -7632,7 +7699,7 @@ body:has(.app.room-active) .SadaFM-snackbar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 6px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -7640,17 +7707,36 @@ body:has(.app.room-active) .SadaFM-snackbar {
   touch-action: manipulation;
 }
 
+.engagement-mobile-tab[data-mode='HOT_SEAT'] {
+  --tab-accent: light-dark(#ea580c, #fb923c);
+}
+.engagement-mobile-tab[data-mode='TWO_TRUTHS'] {
+  --tab-accent: light-dark(#7c3aed, #a78bfa);
+}
+.engagement-mobile-tab[data-mode='QUIZ_ROUND'] {
+  --tab-accent: light-dark(#2563eb, #60a5fa);
+}
+.engagement-mobile-tab[data-mode='WORD_CHALLENGE'] {
+  --tab-accent: light-dark(#d97706, #fbbf24);
+}
+.engagement-mobile-tab[data-mode='FINISH_SENTENCE'] {
+  --tab-accent: light-dark(#0d9488, #2dd4bf);
+}
+.engagement-mobile-tab[data-mode='POLL'] {
+  --tab-accent: light-dark(#4f46e5, #818cf8);
+}
+
 .engagement-mobile-tab.is-active {
   background: var(--mat-sys-surface);
-  border-color: color-mix(in srgb, var(--mat-sys-primary) 30%, var(--mat-sys-outline-variant));
-  color: var(--mat-sys-primary);
-  font-weight: 620;
+  border-color: color-mix(in srgb, var(--tab-accent) 34%, var(--mat-sys-outline-variant));
+  color: var(--mat-sys-on-surface);
+  font-weight: 640;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
 .mobile-tab-cue {
-  color: var(--mat-sys-primary);
-  font-weight: 650;
+  color: var(--tab-accent);
+  font-weight: 660;
 }
 
 .engage-turn-strip {
@@ -7696,8 +7782,8 @@ body:has(.app.room-active) .SadaFM-snackbar {
 }
 
 .engage-story-line strong {
-  color: var(--mat-sys-primary);
-  font-weight: 600;
+  color: var(--engage-accent, var(--mat-sys-primary));
+  font-weight: 640;
   margin-inline-end: 5px;
 }
 
@@ -7769,15 +7855,15 @@ body:has(.app.room-active) .SadaFM-snackbar {
 .engage-story-send {
   flex: 0 0 auto;
   min-height: 44px;
-  min-width: 56px;
+  min-width: 60px;
   padding: 0 16px;
   border: 0;
   border-radius: var(--r-full);
-  background: var(--primary-btn);
-  color: var(--on-primary-btn);
+  background: var(--engage-accent, var(--primary-btn));
+  color: light-dark(#ffffff, #0b1120);
   font: inherit;
   font-size: 0.84375rem;
-  font-weight: 600;
+  font-weight: 640;
   cursor: pointer;
 }
 

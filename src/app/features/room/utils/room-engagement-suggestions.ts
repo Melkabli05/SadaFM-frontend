@@ -148,43 +148,43 @@ export function getSmartEngagementSuggestions(
 
   const hotSeatByTheme: Record<RoomTheme, readonly string[]> = {
     coffee_food: [
-      `Pitch your hometown's best breakfast${langSuffix} like we're booking a flight tonight`,
-      'What food combination sounds questionable until someone actually tries it?',
-      `Order your go-to street snack${langSuffix} the way locals really say it`,
+      `What is your non-negotiable breakfast back home${langSuffix}?`,
+      'What weird food combo do you swear actually works?',
+      `Order your favorite street snack${langSuffix} like you are starving`,
     ],
     travel: [
-      `Tell us the most chaotic 20 minutes of a trip you survived${langSuffix}`,
-      'You land in a brand-new city with 2 hours before sunset — what is your first move?',
-      'What unspoken local rule catches visitors off guard where you live?',
+      `Tell us about a travel moment that went completely sideways${langSuffix}`,
+      'Two hours free in a new city before dark — where are you heading first?',
+      'What local habit surprised you most the first time you visited somewhere new?',
     ],
     culture_slang: [
       lang
-        ? `Teach the room one ${lang} phrase friends actually text each other`
-        : 'Teach the room one phrase friends actually say that textbooks skip',
-      'What expression from your home language has zero clean translation?',
-      'Share a funny false-friend mix-up you heard — or said with full confidence',
+        ? `Share one ${lang} phrase people actually text friends — not from textbooks`
+        : 'Share one phrase people actually say in real life that textbooks skip',
+      'What word from your home language is impossible to translate cleanly?',
+      'Tell us about a funny word mix-up you heard or said yourself',
     ],
     career_study: [
-      `Explain what you do or study${langSuffix} without using a single buzzword`,
-      'What trick outside class helped your speaking click faster than flashcards?',
-      'Share a tiny win from this week like it is breaking evening news',
+      `Describe what you do or study${langSuffix} in plain words — no jargon`,
+      'What outside-the-classroom habit helped your speaking click?',
+      'What small win made your week better?',
     ],
     entertainment: [
-      `Sell us on a favorite song, show, or film${langSuffix} in 30 seconds — no spoilers`,
-      'Which movie character would completely derail a live voice room?',
-      'A scene or chorus you wish you could experience for the very first time again',
+      `Recommend a song, show, or movie${langSuffix} in 20 seconds — no spoilers`,
+      'Which fictional character would be terrible in a voice chat?',
+      'What album or film do you wish you could hear or see for the first time again?',
     ],
     daily_life: [
-      `Narrate your last errand${langSuffix} like live sports commentary`,
-      'What tiny everyday annoyance gets on your nerves way more than it should?',
-      'An unexpected free afternoon with zero chores — how are you spending it?',
+      `Walk us through your morning${langSuffix} — honest version`,
+      'What tiny everyday inconvenience annoys you way more than it should?',
+      'Surprise free afternoon with zero plans — what are you doing?',
     ],
     general: [
       focusPhrase
-        ? `20-second take on “${focusPhrase}”${langSuffix} — overrated or worth the hype?`
-        : `Narrate your morning${langSuffix} like a dramatic sports play-by-play`,
-      'What harmless food or everyday opinion will you defend to the end?',
-      'Tell a quick story about a small misunderstanding that ended in laughs',
+        ? `Quick 20-second take on “${focusPhrase}”${langSuffix}`
+        : `How is your week going so far${langSuffix}? Give us the 20-second version`,
+      'What harmless food opinion will you defend every single time?',
+      'Tell us about a small misunderstanding that turned into a good laugh',
     ],
   };
 
@@ -192,46 +192,46 @@ export function getSmartEngagementSuggestions(
   const hotSeatPrompts = Array.from(
     new Set([
       ...baseHotSeat,
-      `One phrase you actually used in real life this week${langSuffix}`,
-      `Give a 30-second rave review of something totally ordinary${langSuffix}`,
+      `One new phrase you heard or used this week${langSuffix}`,
+      `Sell us on something totally ordinary from your day${langSuffix}`,
     ]),
   ).slice(0, 4);
 
   const finishByTheme: Record<RoomTheme, readonly string[]> = {
     coffee_food: [
-      'The barista slid a mystery cup across the counter and whispered…',
-      'I swore I could handle extra-spicy street noodles, right until…',
-      'The whole café went quiet the second I tried to order…',
+      'I pointed at something random on the menu, and five minutes later they brought out…',
+      'I swore I could handle the hottest sauce on the table, right until…',
+      'Everyone in the café looked over the second I tried to pronounce…',
     ],
     travel: [
-      'The boarding gate closed in three minutes when my suitcase decided to…',
-      'We followed a handwritten sign down a narrow alley and walked straight into…',
-      'Halfway through the train ride, I realized the person across from me was…',
+      'The boarding call came three minutes early, right as my bag zipper…',
+      'We turned down a quiet alley behind the station and walked straight into…',
+      'Halfway through the train ride, I realized my seatmate was actually…',
     ],
     culture_slang: [
-      'I used my brand-new local expression with full confidence, and the shopkeeper…',
-      'What I thought meant “nice to meet you” apparently sounded like…',
-      'Everyone nodded along to my accent until I accidentally said…',
+      'I dropped my brand-new local expression at the counter, and the cashier…',
+      'What I thought meant “thank you” apparently meant…',
+      'Everyone smiled at my accent until I accidentally asked for…',
     ],
     career_study: [
-      'Two seconds after I shared my screen on the call, a tab popped up showing…',
-      'My interviewer paused, smiled, and asked a question nobody could prepare for:',
-      'Five minutes before the deadline, the team discovered the file was actually…',
+      'Two seconds after I shared my screen on the call, a tab popped open showing…',
+      'My interviewer paused, smiled, and asked a question nobody expects:',
+      'Five minutes before the deadline, we opened the file and saw…',
     ],
     entertainment: [
-      'The theater lights flickered back on and the stranger beside me whispered…',
-      'The stadium speakers cut out mid-chorus, so the crowd immediately started…',
-      'Nobody predicted the twist when the detective opened the envelope and found…',
+      'The cinema lights came back up halfway through the movie and someone shouted…',
+      'The stadium sound cut out mid-chorus, so the whole crowd started…',
+      'Just before the credits rolled, the main character opened the envelope and found…',
     ],
     daily_life: [
-      'I stepped outside for ten seconds without my keys, and the wind blew…',
-      'My quiet Sunday walk turned into a side quest the moment a neighbor…',
-      'What started as a two-minute grocery run somehow ended with…',
+      'I stepped outside without my keys for ten seconds, and the door…',
+      'My quick run to the corner shop took an unexpected turn when…',
+      'What was supposed to be a 10-minute errand ended with…',
     ],
     general: [
-      'The boarding gate closed in three minutes when my suitcase decided to…',
-      'The barista slid a mystery cup across the counter and whispered…',
-      'I stepped outside for ten seconds without my keys, and the wind blew…',
+      'The boarding call came three minutes early, right as my bag zipper…',
+      'I pointed at something random on the menu, and five minutes later they brought out…',
+      'I stepped outside without my keys for ten seconds, and the door…',
     ],
   };
 
@@ -513,38 +513,38 @@ export function getSmartEngagementSuggestions(
   const langPoll: SmartPollPreset = lang
     ? {
         label: `${lang} pace`,
-        question: `How should we run ${lang} practice right now?`,
-        optionA: 'Real-world slang & speed',
-        optionB: 'Clear & steady pacing',
+        question: `How fast should we speak ${lang} right now?`,
+        optionA: 'Natural & fast',
+        optionB: 'Slow & clear',
       }
     : {
         label: 'Speaking vibe',
-        question: 'Which vibe should we lean into next?',
-        optionA: 'Casual street talk',
-        optionB: 'Clear & polished',
+        question: 'Which vibe should we lean into?',
+        optionA: 'Casual everyday talk',
+        optionB: 'Clear & steady',
       };
 
   const pollPresets: readonly SmartPollPreset[] = [
     langPoll,
     {
       label: 'Feedback timing',
-      question: 'When someone helps with phrasing, what feels best?',
-      optionA: 'Drop a quick note in chat',
-      optionB: 'Wait until I wrap up',
+      question: 'When someone helps with phrasing, how do you prefer it?',
+      optionA: 'Right in chat',
+      optionB: 'Wait till I finish',
     },
     {
       label: 'Subtitles',
       question: lang
-        ? `Watching a film in ${lang} tonight:`
+        ? `Watching a movie in ${lang}:`
         : 'Watching shows in your target language:',
       optionA: 'Target subtitles on',
-      optionB: 'No subtitles — trust my ears',
+      optionB: 'No subtitles',
     },
     {
-      label: 'Room energy',
-      question: 'What should our next round focus on?',
-      optionA: 'Quick stories & banter',
-      optionB: 'Pronunciation & natural idioms',
+      label: 'Next round',
+      question: 'What should we do next?',
+      optionA: 'Quick stories',
+      optionB: 'Natural phrases',
     },
   ];
 
@@ -588,7 +588,7 @@ export function getSmartEngagementSuggestions(
       category: 'facts',
       statements: [
         lang
-          ? `I eavesdrop on ${lang} podcasts while doing dishes`
+          ? `I listen to ${lang} podcasts while doing dishes`
           : 'I practice speaking aloud while cooking dinner',
         'I once ordered a mystery dish by pointing blindly at the menu',
         'I have never accidentally replied “you too” to a waiter',
@@ -611,10 +611,10 @@ export function getSmartEngagementSuggestions(
 
   const inviteNotes: readonly string[] = [
     lang
-      ? `Loved that line in chat — want to try it aloud in ${lang}?`
-      : 'Loved that point in chat — want to say it on mic?',
-    'Grab the 30-second mic and weigh in!',
-    'No pressure — hop up for a quick 30-second take?',
+      ? `Great point in chat — want to say it in ${lang}?`
+      : 'Great point in chat — want to hop on mic?',
+    'Grab the 30-second mic and chime in!',
+    'Up for a quick 30-second take?',
   ];
 
   const hotSeatSparks: SmartSparkSuggestion[] = hotSeatPrompts.map((promptText) => ({
@@ -634,7 +634,7 @@ export function getSmartEngagementSuggestions(
 
   const pollSparks: SmartSparkSuggestion[] = pollPresets.slice(0, 2).map((preset) => ({
     mode: 'POLL' as const,
-    badge: 'Quick poll',
+    badge: 'Poll',
     preview: preset.question,
     poll: preset,
   }));

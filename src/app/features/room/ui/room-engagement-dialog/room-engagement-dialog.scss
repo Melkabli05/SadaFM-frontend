@@ -30,6 +30,20 @@
   white-space: nowrap;
 }
 
+.studio-tab-inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.studio-select-trigger-row,
+.studio-select-option-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .studio-section-head {
   display: flex;
   align-items: center;
@@ -40,7 +54,7 @@
 .studio-step-label {
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.8125rem;
-  font-weight: 600;
+  font-weight: 640;
   letter-spacing: 0.01em;
 }
 
@@ -52,6 +66,7 @@
 }
 
 .studio-mode-card {
+  --mode-accent: light-dark(#2563eb, #60a5fa);
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -73,6 +88,22 @@
     transform 0.12s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.studio-mode-card[data-mode='HOT_SEAT'] {
+  --mode-accent: light-dark(#ea580c, #fb923c);
+}
+.studio-mode-card[data-mode='TWO_TRUTHS'] {
+  --mode-accent: light-dark(#7c3aed, #a78bfa);
+}
+.studio-mode-card[data-mode='QUIZ_ROUND'] {
+  --mode-accent: light-dark(#2563eb, #60a5fa);
+}
+.studio-mode-card[data-mode='WORD_CHALLENGE'] {
+  --mode-accent: light-dark(#d97706, #fbbf24);
+}
+.studio-mode-card[data-mode='FINISH_SENTENCE'] {
+  --mode-accent: light-dark(#0d9488, #2dd4bf);
+}
+
 .studio-mode-card.is-featured {
   grid-column: 1 / -1;
 }
@@ -86,27 +117,11 @@
 }
 
 .studio-mode-card.is-selected {
-  background: color-mix(in srgb, var(--primary-btn) 42%, var(--mat-sys-surface));
-  border-color: var(--mat-sys-primary);
-}
-
-.studio-mode-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--r-m);
-  background: var(--mat-sys-surface);
-  border: 1px solid var(--mat-sys-outline-variant);
-  color: var(--mat-sys-primary);
-  flex: 0 0 auto;
-}
-
-.studio-mode-card.is-selected .studio-mode-icon {
-  background: var(--primary-btn);
-  border-color: transparent;
-  color: var(--on-primary-btn);
+  background: light-dark(
+    color-mix(in srgb, var(--mode-accent) 10%, #ffffff),
+    color-mix(in srgb, var(--mode-accent) 18%, #18191c)
+  );
+  border-color: var(--mode-accent);
 }
 
 .studio-mode-copy {
@@ -127,7 +142,7 @@
 .studio-mode-card strong {
   display: block;
   font-size: 0.90625rem;
-  font-weight: 600;
+  font-weight: 620;
   line-height: 1.2;
 }
 
@@ -139,9 +154,9 @@
 }
 
 .studio-rec-tag {
-  color: var(--mat-sys-primary);
+  color: var(--mode-accent);
   font-size: 0.71875rem;
-  font-weight: 600;
+  font-weight: 650;
   white-space: nowrap;
 }
 
@@ -162,7 +177,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   min-width: 44px;
   min-height: 44px;
   padding: 0 12px;
@@ -172,7 +187,7 @@
   color: var(--mat-sys-on-surface-variant);
   font: inherit;
   font-size: 0.8125rem;
-  font-weight: 500;
+  font-weight: 540;
   white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
@@ -213,6 +228,13 @@
   font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1.4;
+}
+
+.studio-toggle-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
 .studio-person-meta {
@@ -312,13 +334,13 @@
 
 .studio-choice-kicker {
   font-size: 0.71875rem;
-  font-weight: 600;
+  font-weight: 640;
   color: var(--mat-sys-primary);
 }
 
 .studio-choice-title {
   font-size: 0.90625rem;
-  font-weight: 560;
+  font-weight: 580;
   line-height: 1.38;
   color: var(--mat-sys-on-surface);
   overflow-wrap: anywhere;
@@ -402,9 +424,37 @@
     white-space: nowrap;
   }
 
+  .studio-mode-grid {
+    gap: 7px;
+  }
+
+  .studio-mode-card {
+    padding: 9px 10px;
+    min-height: 60px;
+  }
+
   .studio-quick-bar {
     align-items: flex-start;
     flex-wrap: wrap;
+  }
+
+  .studio-chip-row {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  .studio-chip-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .studio-chip-row .studio-preset-chip {
+    flex: 0 0 auto;
+    max-width: 82vw;
+    scroll-snap-align: start;
   }
 
   .studio-person-actions {

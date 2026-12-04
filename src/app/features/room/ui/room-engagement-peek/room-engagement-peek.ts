@@ -15,6 +15,7 @@ import type {
   PollChoice,
   RoomPoll,
 } from '../../../../shared/models/voice-room.model';
+import { EngagementIcon } from '../engagement-icon/engagement-icon';
 import {
   buildEngagementPeekModel,
   type EngagementPeekButton,
@@ -23,7 +24,7 @@ import {
 
 @Component({
   selector: 'app-room-engagement-peek',
-  imports: [MatIconModule, MatTooltipModule],
+  imports: [EngagementIcon, MatIconModule, MatTooltipModule],
   templateUrl: './room-engagement-peek.html',
   styleUrl: './room-engagement-peek.scss',
 })

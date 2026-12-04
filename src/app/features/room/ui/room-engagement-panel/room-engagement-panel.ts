@@ -48,6 +48,7 @@ import {
   type StartActivityRequest,
   type StartQuizChainRequest,
 } from '../room-engagement-dialog/room-engagement-dialog';
+import { EngagementIcon } from '../engagement-icon/engagement-icon';
 import { RoomEngagementPeek } from '../room-engagement-peek/room-engagement-peek';
 
 const QUICK_REACTIONS: readonly {
@@ -58,7 +59,7 @@ const QUICK_REACTIONS: readonly {
   { code: 'FIRE', emoji: '🔥', label: 'Fire!' },
   { code: 'CLAP', emoji: '👏', label: 'Love it' },
   { code: 'WOW', emoji: '😮', label: 'Whoa' },
-  { code: 'LAUGH', emoji: '😂', label: 'Too good' },
+  { code: 'LAUGH', emoji: '😂', label: 'Haha' },
 ];
 
 const MICRO_MIC_INTENTS: readonly {
@@ -74,6 +75,7 @@ const MICRO_MIC_INTENTS: readonly {
   selector: 'app-room-engagement-panel',
   imports: [
     AnimatedEmoji,
+    EngagementIcon,
     MatButtonModule,
     MatIconModule,
     MatMenuModule,

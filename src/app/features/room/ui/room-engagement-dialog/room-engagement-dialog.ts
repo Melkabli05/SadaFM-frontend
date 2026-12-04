@@ -47,6 +47,8 @@ import {
   sortListenersForMicInvite,
 } from '../../utils/room-engagement-suggestions';
 
+import { EngagementIcon } from '../engagement-icon/engagement-icon';
+
 export type EngagementStudioTab = 'warmup' | 'poll' | 'mic' | 'submit-truths';
 
 export interface StudioGameOption {
@@ -61,31 +63,31 @@ const STUDIO_GAME_OPTIONS: readonly StudioGameOption[] = [
     mode: 'HOT_SEAT',
     icon: 'local_fire_department',
     title: 'Hot seat',
-    tagline: 'Quick takes on the mic',
+    tagline: 'One prompt, pass the mic',
   },
   {
     mode: 'TWO_TRUTHS',
     icon: 'psychology',
     title: 'Two truths',
-    tagline: 'Spot the sneaky lie',
+    tagline: '2 true, 1 bluff',
   },
   {
     mode: 'QUIZ_ROUND',
     icon: 'quiz',
     title: 'Quick quiz',
-    tagline: 'Topic trivia & quiz chains',
+    tagline: 'Trivia & quiz chains',
   },
   {
     mode: 'WORD_CHALLENGE',
     icon: 'lightbulb',
     title: 'Word clue',
-    tagline: 'Guess the mystery word',
+    tagline: 'Guess from the clue',
   },
   {
     mode: 'FINISH_SENTENCE',
     icon: 'edit_note',
     title: 'Story chain',
-    tagline: 'Build a wild story live',
+    tagline: 'One line at a time',
   },
 ];
 
@@ -164,6 +166,7 @@ export function openEngagementStudio(
 @Component({
   selector: 'app-room-engagement-dialog',
   imports: [
+    EngagementIcon,
     MatButtonModule,
     MatButtonToggleModule,
     MatDialogModule,
@@ -381,15 +384,15 @@ export class RoomEngagementDialog implements OnInit {
   );
 
   readonly dialogTitle = computed(() => {
-    if (this.isSubmittingPendingTruths()) return 'Write 3 statements';
+    if (this.isSubmittingPendingTruths()) return 'Write 3 lines';
     if (!this.data.canModerate) return 'Two truths';
     switch (this.activeTab()) {
       case 'poll':
-        return 'Quick poll';
+        return 'Room poll';
       case 'mic':
-        return '30s Micro-Mic';
+        return '30s mic';
       default:
-        return 'Room games';
+        return 'Games';
     }
   });
 

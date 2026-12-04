@@ -3,19 +3,34 @@
 }
 
 .smart-spark-bar {
+  --spark-accent: light-dark(#e11d48, #fb7185);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px 8px 12px;
-  border: 1px solid var(--mat-sys-outline-variant);
+  gap: 8px 10px;
+  width: 100%;
+  padding: 9px 10px 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--spark-accent) 26%, var(--mat-sys-outline-variant));
   border-radius: var(--r-l);
-  background: var(--mat-sys-surface-container-low);
+  background: light-dark(
+    color-mix(in srgb, var(--spark-accent) 5%, #ffffff),
+    color-mix(in srgb, var(--spark-accent) 11%, #17181b)
+  );
+}
+
+.smart-spark-bar[data-mode='HOT_SEAT'] {
+  --spark-accent: light-dark(#ea580c, #fb923c);
+}
+.smart-spark-bar[data-mode='FINISH_SENTENCE'] {
+  --spark-accent: light-dark(#0d9488, #2dd4bf);
+}
+.smart-spark-bar[data-mode='POLL'] {
+  --spark-accent: light-dark(#4f46e5, #818cf8);
 }
 
 .smart-spark-copy {
-  flex: 1 1 12rem;
+  flex: 1 1 11rem;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -27,9 +42,9 @@
 
 .smart-spark-kicker {
   font-size: 0.71875rem;
-  font-weight: 600;
+  font-weight: 650;
   letter-spacing: 0.01em;
-  color: var(--mat-sys-primary);
+  color: var(--spark-accent);
 }
 
 .smart-spark-text {
@@ -40,6 +55,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
+  margin-inline-start: auto;
 }
 
 .engage-pill-btn,
@@ -77,20 +93,57 @@
 
   .engagement-bar-actions {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     width: 100%;
     overflow: visible;
     gap: 6px;
-  }
-
-  .engagement-bar-actions.has-active-game #openActivitiesStudioBtn,
-  .engage-quick-reacts {
-    display: none;
   }
 
   .engage-pill-btn {
     justify-content: center;
     padding-inline: 8px;
     font-size: 0.78125rem;
+    font-weight: 600;
+    gap: 5px;
+    min-height: 46px;
+  }
+
+  .engage-card-head {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .engage-card-meta {
+    display: none;
+  }
+
+  .engage-quick-reacts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+
+  .engage-quick-react-btn {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 8px;
+  }
+
+  .engage-card-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .engage-primary-cta {
+    width: 100%;
+    min-height: 46px;
+  }
+
+  .micro-mic-join-cta {
+    width: 100%;
+    min-height: 46px;
   }
 }

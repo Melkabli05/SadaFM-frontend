@@ -1,12 +1,13 @@
 @if (peek(); as card) {
   <section
     class="live-peek-strip"
+    [attr.data-kind]="card.iconKind"
     role="region"
     [attr.aria-label]="'Live ' + card.title + ' quick controls'"
   >
     <div class="live-peek-main">
       <div class="live-peek-meta-row">
-        <mat-icon class="live-peek-icon" aria-hidden="true">{{ card.icon }}</mat-icon>
+        <app-engagement-icon [kind]="card.iconKind" size="xs" />
         <span class="live-peek-title">{{ card.title }}</span>
         @if (card.timerLabel) {
           <span class="live-peek-timer" [class.is-ending]="card.endingSoon">

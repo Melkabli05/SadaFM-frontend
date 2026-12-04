@@ -12,41 +12,45 @@
         >
           <button
             type="button"
-            class="engage-pill-btn"
+            class="engage-pill-btn engage-tool-games"
             [class.is-primary]="!activity()"
             id="openActivitiesStudioBtn"
             (click)="openStudio('warmup')"
           >
-            <mat-icon aria-hidden="true">bolt</mat-icon>
-            <span>{{ activity() ? 'Switch game' : 'Play a game' }}</span>
+            <app-engagement-icon
+              [kind]="activity() ? activity()!.type : 'GAMES'"
+              size="xs"
+            />
+            <span>{{ activity() ? 'Switch game' : 'Games' }}</span>
           </button>
 
           <button
             type="button"
-            class="engage-pill-btn"
+            class="engage-pill-btn engage-tool-poll"
+            [class.is-active-poll]="poll()?.status === 'OPEN'"
             id="openPollStudioBtn"
             (click)="openStudio('poll')"
           >
-            <mat-icon aria-hidden="true">thumbs_up_down</mat-icon>
+            <app-engagement-icon kind="POLL" size="xs" />
             <span>{{ poll()?.status === 'OPEN' ? 'New poll' : 'Poll' }}</span>
           </button>
 
           <button
             type="button"
-            class="engage-pill-btn"
+            class="engage-pill-btn engage-tool-mic"
             [class.is-active]="microMicEnabled()"
             id="openMicroMicStudioBtn"
             (click)="openStudio('mic')"
           >
-            <mat-icon aria-hidden="true">record_voice_over</mat-icon>
+            <app-engagement-icon kind="MIC" size="xs" />
             <span>{{ microMicEnabled() ? '30s Mic on' : '30s Mic' }}</span>
           </button>
         </div>
       } @else if (isCurrentUserOnStage() && !activity()) {
         <div class="engagement-speaker-nudge">
           <span class="engagement-nudge-copy">
-            <mat-icon aria-hidden="true">psychology</mat-icon>
-            <span>Break the ice with Two truths</span>
+            <app-engagement-icon kind="TWO_TRUTHS" size="sm" />
+            <span>Got 2 truths and a lie?</span>
           </span>
           <button
             matButton="tonal"
@@ -62,9 +66,15 @@
 
       @if (showQuietSpark()) {
         @let spark = activeSmartSpark();
-        <div class="smart-spark-bar" role="region" aria-label="Round idea">
+        <div
+          class="smart-spark-bar"
+          [attr.data-mode]="spark.mode"
+          role="region"
+          aria-label="Round idea"
+        >
+          <app-engagement-icon [kind]="spark.mode" size="md" />
           <div class="smart-spark-copy">
-            <span class="smart-spark-kicker">Quiet stage · {{ spark.badge }}</span>
+            <span class="smart-spark-kicker">Idea · {{ spark.badge }}</span>
             <span class="smart-spark-text" dir="auto">{{ spark.preview }}</span>
           </div>
           <div class="smart-spark-actions">
@@ -77,11 +87,11 @@
                 matTooltip="Try another"
                 (click)="rerollSmartSpark()"
               >
-                <mat-icon aria-hidden="true">casino</mat-icon>
+                <app-engagement-icon kind="SHUFFLE" size="sm" [bare]="true" />
               </button>
             }
             <button
-              matButton="tonal"
+              matButton="filled"
               type="button"
               class="btn-banner-pill"
               id="launchSmartSparkBtn"
@@ -106,10 +116,10 @@
         <div class="micro-mic-bridge" role="region" aria-label="30-second mic is open">
           <div class="micro-mic-bridge-main">
             <div class="micro-mic-bridge-copy">
-              <mat-icon aria-hidden="true">timer</mat-icon>
+              <app-engagement-icon kind="MIC" size="md" />
               <div>
-                <strong>30-second mic is open</strong>
-                <span>Pick what you want to share and hop on.</span>
+                <strong>30s mic is open</strong>
+                <span>Pick a topic and hop on.</span>
               </div>
             </div>
             <div class="micro-mic-intent-row" role="group" aria-label="Choose a turn goal">
@@ -127,9 +137,9 @@
             </div>
           </div>
           <button
-            matButton="tonal"
+            matButton="filled"
             type="button"
-            class="btn-banner-pill"
+            class="btn-banner-pill micro-mic-join-cta"
             id="joinMicroMicBtn"
             [disabled]="isStageFull()"
             (click)="joinMicroMic.emit()"
@@ -170,23 +180,27 @@
             type="button"
             id="mobileSwitchActivityTab"
             class="engagement-mobile-tab"
+            [attr.data-mode]="activity()!.type"
             [class.is-active]="effectiveMobileCardFocus() === 'activity'"
             [attr.aria-pressed]="effectiveMobileCardFocus() === 'activity'"
             aria-controls="activityEngagementCard"
             (click)="selectMobileCard('activity')"
           >
-            {{ activityLabel(activity()!.type) }}
+            <app-engagement-icon [kind]="activity()!.type" size="xs" [bare]="true" />
+            <span>{{ activityLabel(activity()!.type) }}</span>
           </button>
           @if (visiblePoll(); as visiblePollCard) {
             <button
               type="button"
               id="mobileSwitchPollTab"
               class="engagement-mobile-tab"
+              data-mode="POLL"
               [class.is-active]="effectiveMobileCardFocus() === 'poll'"
               [attr.aria-pressed]="effectiveMobileCardFocus() === 'poll'"
               aria-controls="pollEngagementCard"
               (click)="selectMobileCard('poll')"
             >
+              <app-engagement-icon kind="POLL" size="xs" [bare]="true" />
               <span>Poll · {{ visiblePollCard.countA + visiblePollCard.countB }}</span>
               @if (visiblePollCard.status === 'OPEN' && !snapshot()?.myPollVote) {
                 <span class="mobile-tab-cue">· Vote</span>
@@ -205,6 +219,7 @@
           <article
             class="engage-card"
             id="activityEngagementCard"
+            [attr.data-mode]="active.type"
             [class.is-mobile-hidden]="
               hasTwoActiveCards() && effectiveMobileCardFocus() !== 'activity'
             "
@@ -226,19 +241,7 @@
 
             <header class="engage-card-head">
               <div class="engage-card-title-group">
-                <mat-icon class="engage-card-icon" aria-hidden="true">
-                  {{
-                    active.type === 'HOT_SEAT'
-                      ? 'local_fire_department'
-                      : active.type === 'TWO_TRUTHS'
-                        ? 'psychology'
-                        : active.type === 'QUIZ_ROUND'
-                          ? 'quiz'
-                          : active.type === 'WORD_CHALLENGE'
-                            ? 'lightbulb'
-                            : 'edit_note'
-                  }}
-                </mat-icon>
+                <app-engagement-icon [kind]="active.type" size="sm" />
                 <span class="engage-card-title">{{ activityLabel(active.type) }}</span>
                 @if (activityAuthorName(); as author) {
                   <span class="engage-card-meta">· by {{ author }}</span>
@@ -262,7 +265,7 @@
                     {{ formatTimer(activitySeconds()) }}
                   </span>
                 } @else if (active.type === 'FINISH_SENTENCE' && active.turn) {
-                  <span class="engage-turn-chip">Beat {{ active.turn }}</span>
+                  <span class="engage-turn-chip">Line {{ active.turn }}</span>
                 }
 
                 @if (canModerate()) {
@@ -380,7 +383,7 @@
                   </span>
                   @if (nextSpot && nextSpot.id !== spotSpeaker.id) {
                     <span class="engage-turn-next">
-                      · Up next: {{ nextSpot.isYou ? 'You' : nextSpot.name }}
+                      · Next: {{ nextSpot.isYou ? 'You' : nextSpot.name }}
                     </span>
                   }
                 </div>
@@ -389,7 +392,7 @@
 
             @if (active.type === 'FINISH_SENTENCE') {
               <div class="engage-story-stem-box">
-                <span class="engage-story-label">Opening line</span>
+                <span class="engage-story-label">Story starter</span>
                 <p class="engage-story-stem" dir="auto">“{{ active.prompt }}”</p>
               </div>
 
@@ -420,13 +423,13 @@
                     }}
                     @if (nextChainSpeaker(); as nextChain) {
                       @if (nextChain.id !== turnSpeaker.id) {
-                        · Up next: {{ nextChain.name }}
+                        · Next: {{ nextChain.name }}
                       }
                     }
                   </span>
                 } @else {
-                  <mat-icon aria-hidden="true">record_voice_over</mat-icon>
-                  <span>Say the next line aloud or toss in a twist below.</span>
+                  <app-engagement-icon kind="MIC" size="xs" [bare]="true" />
+                  <span>Continue out loud or drop a line below.</span>
                 }
               </div>
 
@@ -451,7 +454,7 @@
                     enterkeyhint="send"
                     [value]="storyDraft()"
                     (input)="storyDraft.set($any($event.target).value)"
-                    placeholder="Add the next twist…"
+                    placeholder="What happens next…"
                     aria-label="Add a sentence to the story"
                     autocomplete="off"
                   />
@@ -473,7 +476,7 @@
                 <p class="engage-participation-copy">
                   {{
                     activityTotalVotes() +
-                      (activityTotalVotes() === 1 ? ' pick locked in' : ' picks locked in')
+                      (activityTotalVotes() === 1 ? ' pick' : ' picks')
                   }}
                 </p>
               }
@@ -504,7 +507,7 @@
                         @if (isPicked) {
                           <span class="truth-picked-tag">
                             <mat-icon aria-hidden="true">check_circle</mat-icon>
-                            <span>Locked in</span>
+                            <span>Picked</span>
                           </span>
                         }
                       </button>
@@ -569,8 +572,8 @@
                     {{
                       activityTotalVotes() > 0
                         ? activityTotalVotes() +
-                          (activityTotalVotes() === 1 ? ' guess in' : ' guesses in')
-                        : 'Spot the lie'
+                          (activityTotalVotes() === 1 ? ' guess' : ' guesses')
+                        : 'Pick the lie'
                     }}
                   </p>
                 }
@@ -601,7 +604,7 @@
                         @if (isPicked) {
                           <span class="truth-picked-tag">
                             <mat-icon aria-hidden="true">check_circle</mat-icon>
-                            <span>Your guess</span>
+                            <span>Yours</span>
                           </span>
                         }
                       </button>
@@ -648,7 +651,7 @@
               } @else {
                 <div class="truth-waiting">
                   @if (isCurrentUserOnStage()) {
-                    <span>Add 3 statements for the room.</span>
+                    <span>Drop 3 lines — 2 true, 1 lie.</span>
                     <button
                       matButton="tonal"
                       type="button"
@@ -656,10 +659,10 @@
                       id="submitTruthsTriggerBtn"
                       (click)="openStudio('submit-truths')"
                     >
-                      Add statements
+                      Write 3 lines
                     </button>
                   } @else {
-                    <span>Waiting on 3 statements from stage…</span>
+                    <span>Waiting on 3 lines from stage…</span>
                   }
                 </div>
               }
@@ -704,7 +707,7 @@
                   <button
                     matButton="filled"
                     type="button"
-                    class="btn-banner-pill"
+                    class="btn-banner-pill engage-primary-cta"
                     (click)="onRevealTruths(active.id)"
                   >
                     Reveal answer
@@ -715,7 +718,7 @@
                     [matButton]="isQuizRevealed() ? 'filled' : 'tonal'"
                     type="button"
                     id="nextChainQuizBtn"
-                    class="btn-banner-pill"
+                    class="btn-banner-pill engage-primary-cta"
                     (click)="advanceQuizChain.emit()"
                   >
                     Next quiz ({{ chain.remainingCount }} left)
@@ -725,7 +728,7 @@
                   <button
                     matButton="tonal"
                     type="button"
-                    class="btn-banner-pill"
+                    class="btn-banner-pill engage-primary-cta"
                     (click)="nextTurn.emit(active.id)"
                   >
                     {{
@@ -744,7 +747,7 @@
                   <button
                     matButton="tonal"
                     type="button"
-                    class="btn-banner-pill"
+                    class="btn-banner-pill engage-primary-cta"
                     id="passHotSeatTurnBtn"
                     (click)="passHotSeatTo(nextSpeaker)"
                   >
@@ -760,7 +763,7 @@
                   <button
                     matButton="outlined"
                     type="button"
-                    class="btn-banner-pill"
+                    class="btn-banner-pill engage-primary-cta"
                     id="nominateNextBtn"
                     (click)="nominateSpeaker.emit(nextSpeaker)"
                   >
@@ -776,11 +779,12 @@
           <article
             class="engage-card"
             id="pollEngagementCard"
+            data-mode="POLL"
             [class.is-mobile-hidden]="hasTwoActiveCards() && effectiveMobileCardFocus() !== 'poll'"
           >
             <header class="engage-card-head">
               <div class="engage-card-title-group">
-                <mat-icon class="engage-card-icon" aria-hidden="true">thumbs_up_down</mat-icon>
+                <app-engagement-icon kind="POLL" size="sm" />
                 <span class="engage-card-title">Room poll</span>
                 <span class="engage-card-meta">
                   · {{ activePoll.status === 'CLOSED' ? 'Final' : 'Open' }} ·
@@ -905,7 +909,7 @@
                 <button
                   matButton="tonal"
                   type="button"
-                  class="btn-banner-pill"
+                  class="btn-banner-pill engage-primary-cta"
                   (click)="openStudio('poll')"
                 >
                   New poll
@@ -926,14 +930,14 @@
       aria-label="30-second mic status"
     >
       <div class="floating-banner-body">
-        <mat-icon aria-hidden="true">{{ microMicSeconds() === 0 ? 'schedule' : 'timer' }}</mat-icon>
+        <app-engagement-icon kind="MIC" size="md" />
         <div class="floating-banner-text">
           @if (microMicSeconds() === 0) {
             <strong>Your turn is up</strong>
-            <span>Wrap up and step down, or grab 30 more seconds.</span>
+            <span>Wrap up now, or grab 30 more seconds.</span>
           } @else {
-            <strong>30s Mic · {{ microMicSeconds() }}s left</strong>
-            <span>Tag your goal</span>
+            <strong>30s mic · {{ microMicSeconds() }}s left</strong>
+            <span>Tag what you want to share</span>
             <div class="micro-mic-intent-row" role="group" aria-label="Mic goal">
               @for (item of microMicIntents; track item.id) {
                 <button
@@ -954,8 +958,8 @@
       <div class="floating-banner-actions">
         <button matButton="outlined" type="button" (click)="leaveStage.emit()">Leave stage</button>
         @if (microMicSeconds() === 0) {
-          <button matButton="tonal" type="button" (click)="extendMicroMic.emit(microSpeaker.id)">
-            Add 30 sec
+          <button matButton="filled" type="button" (click)="extendMicroMic.emit(microSpeaker.id)">
+            Add 30s
           </button>
         }
       </div>
@@ -972,7 +976,7 @@
         <span [style.width.%]="inviteProgressPercent()"></span>
       </div>
       <div class="floating-banner-body">
-        <mat-icon aria-hidden="true">record_voice_over</mat-icon>
+        <app-engagement-icon kind="INVITE" size="md" />
         <div class="floating-banner-text">
           <strong>{{ micInviteSender() }} invited you to speak</strong>
           @if (invite.note) {
@@ -983,7 +987,7 @@
       </div>
       <div class="floating-banner-actions">
         <button matButton="outlined" type="button" (click)="respond(false)">Not now</button>
-        <button matButton="tonal" type="button" (click)="respond(true)">Hop on mic</button>
+        <button matButton="filled" type="button" (click)="respond(true)">Hop on mic</button>
       </div>
     </div>
   }
