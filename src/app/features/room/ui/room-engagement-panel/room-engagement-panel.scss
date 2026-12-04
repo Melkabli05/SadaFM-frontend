@@ -56,3 +56,14 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
+
+@media (max-width: 47.99rem) {
+  .engagement-shell button {
+    min-height: 44px;
+  }
+
+  .engagement-bar-actions {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+}

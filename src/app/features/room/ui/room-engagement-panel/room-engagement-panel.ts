@@ -1,10 +1,13 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import {
+  afterNextRender,
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   effect,
   inject,
+  Injector,
   input,
   output,
   signal,
@@ -67,6 +70,8 @@ const MICRO_MIC_INTENTS: readonly {
 export class RoomEngagementPanel {
   private readonly dialog = inject(MatDialog);
   private readonly breakpoints = inject(BreakpointObserver);
+  private readonly injector = inject(Injector);
+  private readonly hostElement = inject(ElementRef<HTMLElement>);
 
   readonly snapshot = input<EngagementSnapshot | null>(null);
   readonly micInvite = input<RoomMicInvite | null>(null);
@@ -132,6 +137,7 @@ export class RoomEngagementPanel {
   readonly storyDraft = signal('');
   readonly liveAnnouncement = signal('');
 
+  private readonly dismissedPollId = signal<string | null>(null);
   private readonly serverOffset = signal(0);
   private readonly quietSince = signal<number | null>(null);
   private readonly hotSeatSpeakerOverride = signal<{
@@ -146,13 +152,19 @@ export class RoomEngagementPanel {
   readonly microMicIntents = MICRO_MIC_INTENTS;
   readonly activity = computed(() => this.snapshot()?.activity ?? null);
   readonly poll = computed(() => this.snapshot()?.poll ?? null);
+  readonly visiblePoll = computed(() => {
+    const activePoll = this.poll();
+    return activePoll?.status === 'CLOSED' && this.dismissedPollId() === activePoll.id
+      ? null
+      : activePoll;
+  });
   readonly microMicEnabled = computed(() => this.snapshot()?.microMicEnabled ?? false);
-  readonly hasActiveCards = computed(() => Boolean(this.activity() || this.poll()));
-  readonly hasTwoActiveCards = computed(() => Boolean(this.activity() && this.poll()));
+  readonly hasActiveCards = computed(() => Boolean(this.activity() || this.visiblePoll()));
+  readonly hasTwoActiveCards = computed(() => Boolean(this.activity() && this.visiblePoll()));
   readonly effectiveCardsCollapsed = computed(() => this.cardsCollapsed() || this.keyboardOpen());
   readonly effectiveMobileCardFocus = computed<'activity' | 'poll'>(() => {
     if (!this.activity()) return 'poll';
-    if (!this.poll()) return 'activity';
+    if (!this.visiblePoll()) return 'activity';
     return this.mobileCardFocus();
   });
 
@@ -324,7 +336,7 @@ export class RoomEngagementPanel {
       const secs = this.activitySeconds();
       parts.push(secs !== null ? `${label} · ${this.formatTimer(secs)}` : label);
     }
-    const activePoll = this.poll();
+    const activePoll = this.visiblePoll();
     if (activePoll) {
       parts.push(`Poll · ${this.pollTotalVotes()} votes`);
     }
@@ -593,6 +605,20 @@ export class RoomEngagementPanel {
 
   selectMobileCard(focus: 'activity' | 'poll'): void {
     this.mobileCardFocus.set(focus);
+  }
+
+  dismissPoll(pollId: string): void {
+    const activePoll = this.poll();
+    if (activePoll?.id !== pollId || activePoll.status !== 'CLOSED') return;
+    this.dismissedPollId.set(pollId);
+    this.liveAnnouncement.set('Poll dismissed.');
+    afterNextRender(
+      () =>
+        (
+          this.hostElement.nativeElement.querySelector('.engagement-shell') as HTMLElement | null
+        )?.focus(),
+      { injector: this.injector },
+    );
   }
 
   passHotSeatTo(speaker: RoomSpeaker): void {

@@ -1,4 +1,4 @@
-<section class="engagement-shell" aria-label="Room activities">
+<section class="engagement-shell" aria-label="Room activities" tabindex="-1">
   <span class="sr-only" aria-live="polite" aria-atomic="true">{{ liveAnnouncement() }}</span>
 
   @if (showLauncherBar()) {
@@ -167,17 +167,19 @@
           >
             {{ activityLabel(activity()!.type) }}
           </button>
-          <button
-            type="button"
-            id="mobileSwitchPollTab"
-            class="engagement-mobile-tab"
-            [class.is-active]="effectiveMobileCardFocus() === 'poll'"
-            [attr.aria-pressed]="effectiveMobileCardFocus() === 'poll'"
-            aria-controls="pollEngagementCard"
-            (click)="selectMobileCard('poll')"
-          >
-            Poll · {{ pollTotalVotes() }}
-          </button>
+          @if (visiblePoll(); as visiblePollCard) {
+            <button
+              type="button"
+              id="mobileSwitchPollTab"
+              class="engagement-mobile-tab"
+              [class.is-active]="effectiveMobileCardFocus() === 'poll'"
+              [attr.aria-pressed]="effectiveMobileCardFocus() === 'poll'"
+              aria-controls="pollEngagementCard"
+              (click)="selectMobileCard('poll')"
+            >
+              Poll · {{ visiblePollCard.countA + visiblePollCard.countB }}
+            </button>
+          }
         </div>
       }
 
@@ -516,7 +518,7 @@
           </article>
         }
 
-        @if (poll(); as activePoll) {
+        @if (visiblePoll(); as activePoll) {
           <article
             class="engage-card"
             id="pollEngagementCard"
@@ -533,7 +535,18 @@
                 </span>
               </div>
 
-              @if (!activity()) {
+              @if (activePoll.status === 'CLOSED') {
+                <button
+                  type="button"
+                  id="dismissClosedPollBtn"
+                  class="engage-collapse-btn"
+                  aria-label="Dismiss poll"
+                  matTooltip="Dismiss poll"
+                  (click)="dismissPoll(activePoll.id)"
+                >
+                  <mat-icon aria-hidden="true">close</mat-icon>
+                </button>
+              } @else if (!activity()) {
                 <button
                   type="button"
                   class="engage-collapse-btn"

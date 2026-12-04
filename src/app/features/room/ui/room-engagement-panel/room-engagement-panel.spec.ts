@@ -63,6 +63,51 @@ describe('RoomEngagementPanel', () => {
     expect(fixture.nativeElement.querySelector('.engagement-floating-banner')).toBeNull();
   });
 
+  it('lets participants dismiss a closed poll locally and shows the next poll', () => {
+    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const closedPoll = {
+      id: 'poll-ended',
+      question: 'Tea or coffee?',
+      optionA: 'Tea',
+      optionB: 'Coffee',
+      status: 'CLOSED' as const,
+      countA: 3,
+      countB: 2,
+    };
+
+    fixture.componentRef.setInput('canModerate', false);
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: Date.now(),
+      microMicEnabled: false,
+      poll: closedPoll,
+    });
+    fixture.detectChanges();
+
+    const dismissButton = fixture.nativeElement.querySelector(
+      '#dismissClosedPollBtn',
+    ) as HTMLButtonElement | null;
+    expect(dismissButton?.getAttribute('aria-label')).toBe('Dismiss poll');
+    dismissButton?.click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#pollEngagementCard')).toBeNull();
+    expect(fixture.componentInstance.poll()?.id).toBe('poll-ended');
+    expect(fixture.nativeElement.querySelector('[aria-live="polite"]')?.textContent).toContain(
+      'Poll dismissed.',
+    );
+
+    fixture.componentRef.setInput('snapshot', {
+      revision: 2,
+      serverNow: Date.now(),
+      microMicEnabled: false,
+      poll: { ...closedPoll, id: 'poll-next', status: 'OPEN' },
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#pollEngagementCard')).not.toBeNull();
+  });
+
   it('opens the Engagement Studio modal pre-filled with room-tailored ideas and emits startActivity in 1 tap', () => {
     const fixture = TestBed.createComponent(RoomEngagementPanel);
     const started: unknown[] = [];
@@ -379,9 +424,12 @@ describe('RoomEngagementPanel', () => {
     const pollTab = fixture.nativeElement.querySelector(
       '#mobileSwitchPollTab',
     ) as HTMLButtonElement;
+    expect(pollTab.getAttribute('aria-controls')).toBe('pollEngagementCard');
+    expect(pollTab.getAttribute('aria-pressed')).toBe('false');
     pollTab.click();
     fixture.detectChanges();
     expect(fixture.componentInstance.effectiveMobileCardFocus()).toBe('poll');
+    expect(pollTab.getAttribute('aria-pressed')).toBe('true');
 
     // Listener can tag Micro-Mic intent.
     fixture.componentRef.setInput('canModerate', false);
