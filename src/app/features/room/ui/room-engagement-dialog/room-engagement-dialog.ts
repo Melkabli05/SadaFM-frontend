@@ -617,7 +617,9 @@ export class RoomEngagementDialog implements OnInit {
   private fetchSuggestionsForControls(refresh: boolean): void {
     if (!this.canModerate()) return;
     const categoryId = this.selectedCategoryId();
-    const query = this.topicSearchDraft().trim();
+    const typedQuery = this.topicSearchDraft().trim();
+    const query =
+      typedQuery || (categoryId === 'all' ? this.roomTopic().trim() : '');
     const quizCount = Math.max(8, this.quizChainCount());
     this.data.onLoadSuggestions({ categoryId, query, quizCount, refresh });
   }
