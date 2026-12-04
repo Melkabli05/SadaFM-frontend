@@ -8,6 +8,7 @@ import { BrowserStorage } from '../../../core/services/browser-storage';
 import { PwaService } from '../../../core/services/pwa';
 import {
   PUSH_HIGH_INTENT_STORAGE_KEY,
+  PUSH_OPT_OUT_STORAGE_KEY,
   PUSH_PROMPT_DISMISSED_STORAGE_KEY,
 } from '../../../shared/constants/storage-keys.constants';
 import type { NotificationDto, NotificationType, PushCapability } from '../models/notification.model';
@@ -72,6 +73,10 @@ export class PushNotificationsService {
   private readonly highIntentState = signal(
     this.storage.getString('local', PUSH_HIGH_INTENT_STORAGE_KEY) === '1',
   );
+  private readonly optedOutState = signal(
+    this.storage.getString('local', PUSH_OPT_OUT_STORAGE_KEY) === '1',
+  );
+  private readonly subscribedState = signal(false);
   private readonly subscribingState = signal(false);
   private readonly clickedNotificationState = signal<ClickedPushNotification | null>(null);
   private readonly incomingPushState = signal<IncomingPushMessage | null>(null);
@@ -84,6 +89,7 @@ export class PushNotificationsService {
 
   readonly subscribing = this.subscribingState.asReadonly();
   readonly dismissed = this.dismissedState.asReadonly();
+  readonly optedOut = this.optedOutState.asReadonly();
   readonly clickedNotification = this.clickedNotificationState.asReadonly();
   readonly incomingPush = this.incomingPushState.asReadonly();
 
@@ -120,6 +126,10 @@ export class PushNotificationsService {
     return cap === 'promptable' || cap === 'ios-browser-tab';
   });
 
+  readonly isSubscribed = computed(
+    () => this.capability() === 'granted' && !this.optedOutState() && this.subscribedState(),
+  );
+
   constructor() {
     if (!isPlatformBrowser(this.platformId)) {
       return;
@@ -135,6 +145,34 @@ export class PushNotificationsService {
           this.handlePushMessage(payload);
         });
         this.destroyRef.onDestroy(() => msgSub.unsubscribe());
+      }
+
+      if (this.swPush.pushSubscriptionChanges) {
+        const rotationSub = this.swPush.pushSubscriptionChanges.subscribe((change) => {
+          this.syncedEndpoint = null;
+          if (!change.newSubscription) {
+            this.subscribedState.set(false);
+          }
+          void this.syncIfGranted();
+        });
+        this.destroyRef.onDestroy(() => rotationSub.unsubscribe());
+      }
+
+      if (
+        !this.optedOutState() &&
+        typeof Notification !== 'undefined' &&
+        Notification.permission === 'granted' &&
+        this.swPush.subscription
+      ) {
+        const initSub = this.swPush.subscription
+          .pipe(
+            take(1),
+            catchError(() => of(null)),
+          )
+          .subscribe((sub) => {
+            this.subscribedState.set(Boolean(sub));
+          });
+        this.destroyRef.onDestroy(() => initSub.unsubscribe());
       }
     }
 
@@ -184,6 +222,14 @@ export class PushNotificationsService {
       seq: this.clickSeq,
     });
 
+    if (
+      isPlatformBrowser(this.platformId) &&
+      typeof window !== 'undefined' &&
+      typeof window.focus === 'function'
+    ) {
+      window.focus();
+    }
+
     if (url.startsWith('/')) {
       void this.router.navigateByUrl(url);
     }
@@ -216,6 +262,7 @@ export class PushNotificationsService {
     this.profileReady = hasProfile;
     if (
       !hasProfile ||
+      this.optedOutState() ||
       !isPlatformBrowser(this.platformId) ||
       !this.swPush?.isEnabled ||
       !environment.vapidPublicKey ||
@@ -228,13 +275,23 @@ export class PushNotificationsService {
     }
     this.syncInFlight = true;
     try {
-      const sub = await firstValueFrom(
+      let sub = await firstValueFrom(
         this.swPush.subscription.pipe(
           take(1),
           catchError(() => of(null)),
         ),
       );
-      if (!sub || sub.endpoint === this.syncedEndpoint) {
+      if (!sub) {
+        sub = await this.swPush
+          .requestSubscription({ serverPublicKey: environment.vapidPublicKey })
+          .catch(() => null);
+      }
+      if (!sub) {
+        this.subscribedState.set(false);
+        return;
+      }
+      if (sub.endpoint === this.syncedEndpoint) {
+        this.subscribedState.set(true);
         return;
       }
       const p256dh = arrayBufferToBase64Url(sub.getKey('p256dh'));
@@ -251,6 +308,7 @@ export class PushNotificationsService {
         }),
       );
       this.syncedEndpoint = sub.endpoint;
+      this.subscribedState.set(true);
     } catch {
       // Non-fatal: next trigger or manual opt-in retries registration.
     } finally {
@@ -260,7 +318,7 @@ export class PushNotificationsService {
 
   /**
    * Must be invoked directly from a user click/tap handler without preceding async awaits
-   * so iOS Safari preserves the user gesture requirement for `requestSubscription`.
+   * so browsers preserve the user gesture requirement for `requestSubscription`.
    */
   requestAndSubscribe(onDone?: (ok: boolean) => void): void {
     if (
@@ -272,6 +330,8 @@ export class PushNotificationsService {
       onDone?.(false);
       return;
     }
+    this.optedOutState.set(false);
+    this.storage.remove('local', PUSH_OPT_OUT_STORAGE_KEY);
     this.subscribingState.set(true);
     let registeredEndpoint: string | null = null;
     void this.swPush
@@ -293,6 +353,7 @@ export class PushNotificationsService {
       .then(
         () => {
           this.syncedEndpoint = registeredEndpoint;
+          this.subscribedState.set(true);
           this.permissionTick.update((n) => n + 1);
           this.subscribingState.set(false);
           onDone?.(true);
@@ -305,9 +366,43 @@ export class PushNotificationsService {
       );
   }
 
+  async disablePush(): Promise<boolean> {
+    if (!isPlatformBrowser(this.platformId)) {
+      return false;
+    }
+    this.optedOutState.set(true);
+    this.storage.setString('local', PUSH_OPT_OUT_STORAGE_KEY, '1');
+    this.syncedEndpoint = null;
+    this.subscribedState.set(false);
+    if (!this.swPush?.isEnabled) {
+      this.permissionTick.update((n) => n + 1);
+      return true;
+    }
+    try {
+      const sub = await firstValueFrom(
+        this.swPush.subscription.pipe(
+          take(1),
+          catchError(() => of(null)),
+        ),
+      );
+      if (sub?.endpoint) {
+        await firstValueFrom(
+          this.api.removePushSubscription(sub.endpoint).pipe(catchError(() => of(undefined))),
+        );
+      }
+      await this.swPush.unsubscribe().catch(() => undefined);
+      this.permissionTick.update((n) => n + 1);
+      return true;
+    } catch {
+      this.permissionTick.update((n) => n + 1);
+      return false;
+    }
+  }
+
   async unsubscribeOnLogout(): Promise<void> {
     this.profileReady = false;
     this.syncedEndpoint = null;
+    this.subscribedState.set(false);
     if (!isPlatformBrowser(this.platformId) || !this.swPush?.isEnabled) {
       return;
     }

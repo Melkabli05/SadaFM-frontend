@@ -4,6 +4,8 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { PreferencesStore } from '../../../../core/preferences/preferences.store';
+import { ToastNotifier } from '../../../../core/services/toast-notifier';
+import { PushNotificationsService } from '../../../notifications/data-access/push-notifications.service';
 import { ProfileStore } from '../../store/profile.store';
 import { DeleteAccountDialog } from '../../ui/delete-account-dialog/delete-account-dialog';
 import { ProfileAccount } from '../../ui/profile-account/profile-account';
@@ -69,8 +71,12 @@ import { ProfilePreferences } from '../../ui/profile-preferences/profile-prefere
             [preferences]="preferences.preferences()"
             [preferencesOnline]="preferences.online()"
             [preferencesError]="!!preferences.error()"
+            [pushCapability]="push.capability()"
+            [pushEnabled]="push.isSubscribed()"
+            [pushBusy]="push.subscribing()"
             (preferencesChange)="preferences.update($event)"
             (preferencesRetry)="preferences.reload()"
+            (pushToggle)="onPushToggle($event)"
           />
         </app-profile-account>
       </div>
@@ -80,7 +86,37 @@ import { ProfilePreferences } from '../../ui/profile-preferences/profile-prefere
 export class ProfileAccountPage {
   readonly preferences = inject(PreferencesStore);
   readonly store = inject(ProfileStore);
+  readonly push = inject(PushNotificationsService);
+  private readonly toast = inject(ToastNotifier, { optional: true });
   private readonly dialog = inject(MatDialog);
+
+  onPushToggle(enabled: boolean): void {
+    if (enabled) {
+      this.push.requestAndSubscribe((ok) => {
+        if (ok) {
+          this.toast?.show('Push alerts enabled on this browser.');
+          return;
+        }
+        const cap = this.push.capability();
+        if (cap === 'denied') {
+          this.toast?.show('Notifications are blocked in your browser settings.');
+        } else if (cap === 'unsupported') {
+          this.toast?.show('Push notifications are not available on this browser.');
+        } else {
+          this.toast?.show("Couldn't turn on push alerts right now. Try again.");
+        }
+      });
+      return;
+    }
+
+    void this.push.disablePush().then((ok) => {
+      if (ok) {
+        this.toast?.show('Push alerts paused on this browser.');
+      } else {
+        this.toast?.show("Couldn't pause push alerts right now.");
+      }
+    });
+  }
 
   openDeleteDialog(): void {
     const ref = this.dialog.open<DeleteAccountDialog, void, boolean>(DeleteAccountDialog, {

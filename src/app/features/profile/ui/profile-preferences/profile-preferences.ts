@@ -2,9 +2,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   input,
   linkedSignal,
   output,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -13,13 +15,18 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import {
+  type MatSlideToggle,
+  type MatSlideToggleChange,
+  MatSlideToggleModule,
+} from '@angular/material/slide-toggle';
 import { MatTimepickerModule } from '@angular/material/timepicker';
 import type {
   PreferencesPatch,
   UserPreferences,
 } from '../../../../core/preferences/preferences.store';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
+import type { PushCapability } from '../../../notifications/models/notification.model';
 import {
   type AllowRoomInvitesPolicy,
   computeQuietWindowInfo,
@@ -98,8 +105,14 @@ export class ProfilePreferences {
   readonly preferences = input<UserPreferences>();
   readonly preferencesOnline = input(true);
   readonly preferencesError = input(false);
+  readonly pushCapability = input<PushCapability>('unsupported');
+  readonly pushEnabled = input(false);
+  readonly pushBusy = input(false);
   readonly preferencesChange = output<PreferencesPatch>();
   readonly preferencesRetry = output<void>();
+  readonly pushToggle = output<boolean>();
+
+  private readonly browserPushToggleRef = viewChild<MatSlideToggle>('browserPushSwitch');
 
   readonly notificationOptions = NOTIFICATION_OPTIONS;
   readonly invitePolicyOptions = INVITE_POLICY_OPTIONS;
@@ -180,6 +193,58 @@ export class ProfilePreferences {
     const policy = this.preferences()?.privacy.allowRoomInvites ?? 'EVERYONE';
     return describeInvitePolicy(policy);
   });
+
+  readonly pushToggleDisabled = computed(() => {
+    if (!this.preferencesOnline() || this.pushBusy()) {
+      return true;
+    }
+    const cap = this.pushCapability();
+    return cap === 'denied' || cap === 'unsupported' || cap === 'ios-browser-tab';
+  });
+
+  readonly pushStatusText = computed(() => {
+    if (this.pushBusy()) {
+      return this.pushEnabled()
+        ? 'Turning off alerts on this browser…'
+        : 'Turning on alerts on this browser…';
+    }
+    const cap = this.pushCapability();
+    if (cap === 'denied') {
+      return 'Blocked in browser settings — allow notifications for this site to turn alerts on.';
+    }
+    if (cap === 'ios-browser-tab') {
+      return 'Add SadaFM to your Home Screen to receive push alerts on iOS.';
+    }
+    if (cap === 'unsupported') {
+      return 'Browser push alerts are unavailable in this browser session.';
+    }
+    if (this.pushEnabled()) {
+      return 'Active — receive alerts even when SadaFM is in the background.';
+    }
+    if (cap === 'granted') {
+      return 'Paused on this browser — turn on to resume desktop and background alerts.';
+    }
+    return 'Receive instant alerts even when this tab is closed or in the background.';
+  });
+
+  constructor() {
+    effect(() => {
+      const enabled = this.pushEnabled();
+      const busy = this.pushBusy();
+      const toggle = this.browserPushToggleRef();
+      if (toggle && !busy && toggle.checked !== enabled) {
+        toggle.checked = enabled;
+      }
+    });
+  }
+
+  onBrowserPushToggle(event: MatSlideToggleChange): void {
+    if (this.pushToggleDisabled()) {
+      event.source.checked = this.pushEnabled();
+      return;
+    }
+    this.pushToggle.emit(event.checked);
+  }
 
   notificationDescription(option: NotificationPreferenceOption): string {
     if (

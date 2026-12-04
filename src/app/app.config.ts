@@ -11,7 +11,7 @@ export const appConfig: ApplicationConfig = {
     provideBrowserAuth0(),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),
-      registrationStrategy: 'registerWhenStable:30000',
+      registrationStrategy: 'registerImmediately',
     }),
     provideAppInitializer(() => {
       inject(PwaService).init();

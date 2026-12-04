@@ -269,6 +269,7 @@ export class NotificationsStore {
 
   readonly pushCapability = this.push.capability;
   readonly pushSubscribing = this.push.subscribing;
+  readonly pushSubscribed = this.push.isSubscribed ?? signal(false).asReadonly();
   readonly pushDismissed = this.push.dismissed ?? signal(false).asReadonly();
   readonly showPushSoftAsk = computed(() => this.enabled() && this.push.shouldShowSoftAsk());
   readonly showInboxPushBanner = computed(() => {
@@ -757,8 +758,29 @@ export class NotificationsStore {
 
   enablePushWithFeedback(): void {
     this.enablePushFromClick((ok) => {
-      if (!ok && this.pushCapability() === 'denied') {
+      if (ok) {
+        this.toast?.show('Push alerts enabled on this browser.');
+        return;
+      }
+      const cap = this.pushCapability();
+      if (cap === 'denied') {
         this.toast?.show('Notifications are blocked in your browser settings.');
+      } else if (cap === 'unsupported') {
+        this.toast?.show('Push notifications are not available on this browser.');
+      } else if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        this.toast?.show("Couldn't turn on push alerts right now. Try again.");
+      }
+    });
+  }
+
+  disablePushWithFeedback(): void {
+    const disable = this.push.disablePush;
+    if (!disable) return;
+    void disable.call(this.push).then((ok) => {
+      if (ok) {
+        this.toast?.show('Push alerts paused on this browser.');
+      } else {
+        this.toast?.show("Couldn't pause push alerts right now.");
       }
     });
   }

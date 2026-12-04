@@ -124,17 +124,16 @@ describe('NotificationInbox', () => {
     expect(activatedSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('uses smart push gating, top sync bar, and keyboard tablist navigation in drawer mode', () => {
-    showInboxPushBanner.set(true);
+  it('shows desktop push opt-in banner via showInboxPushBanner, top sync bar, and keyboard tablist navigation in drawer mode', () => {
+    showInboxPushBanner.set(false);
     showPushSoftAsk.set(false);
     const fixture = TestBed.createComponent(NotificationInbox);
     fixture.componentRef.setInput('variant', 'drawer');
     fixture.detectChanges();
 
-    // Soft-ask gating prevents low-intent banner clutter inside the desktop drawer
     expect(fixture.nativeElement.querySelector('.notifications-push-banner')).toBeNull();
 
-    showPushSoftAsk.set(true);
+    showInboxPushBanner.set(true);
     refreshing.set(true);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.notifications-sync-bar')).toBeTruthy();

@@ -67,12 +67,7 @@ export class NotificationInbox {
   readonly freshArrivalIds = signal<ReadonlySet<string>>(new Set());
   readonly liveAnnouncement = signal('');
 
-  readonly showPushPrompt = computed(() => {
-    if (this.variant() === 'drawer' && typeof this.store.showPushSoftAsk === 'function') {
-      return this.store.showPushSoftAsk();
-    }
-    return this.store.showInboxPushBanner();
-  });
+  readonly showPushPrompt = computed(() => this.store.showInboxPushBanner());
 
   readonly filterTabs = computed(() => {
     const counts = this.store.filterCounts();

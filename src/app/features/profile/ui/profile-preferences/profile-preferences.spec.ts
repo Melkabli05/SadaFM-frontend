@@ -166,4 +166,40 @@ describe('ProfilePreferences', () => {
     expect(toggle.disabled).toBe(true);
     expect(host.textContent).toContain('Offline — changes pause until you reconnect.');
   });
+
+  it('renders browser push status and emits pushToggle across promptable, active, paused, and blocked states', () => {
+    const fixture = TestBed.createComponent(ProfilePreferences);
+    fixture.componentRef.setInput('preferences', makePrefs());
+    fixture.componentRef.setInput('pushCapability', 'promptable');
+    fixture.componentRef.setInput('pushEnabled', false);
+    const pushToggles = vi.fn();
+    fixture.componentInstance.pushToggle.subscribe(pushToggles);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const browserSwitch = (): HTMLButtonElement =>
+      host.querySelector<HTMLButtonElement>('#browserPushToggle button[role="switch"]')!;
+
+    expect(browserSwitch().disabled).toBe(false);
+    expect(browserSwitch().getAttribute('aria-checked')).toBe('false');
+    browserSwitch().click();
+    expect(pushToggles).toHaveBeenCalledWith(true);
+
+    fixture.componentRef.setInput('pushCapability', 'granted');
+    fixture.componentRef.setInput('pushEnabled', true);
+    fixture.detectChanges();
+    expect(host.textContent).toContain('Enabled');
+    expect(browserSwitch().getAttribute('aria-checked')).toBe('true');
+    browserSwitch().click();
+    expect(pushToggles).toHaveBeenCalledWith(false);
+
+    fixture.componentRef.setInput('pushEnabled', false);
+    fixture.detectChanges();
+    expect(host.textContent).toContain('Paused on this browser');
+
+    fixture.componentRef.setInput('pushCapability', 'denied');
+    fixture.detectChanges();
+    expect(browserSwitch().disabled).toBe(true);
+    expect(host.textContent).toContain('Blocked in browser settings');
+  });
 });
