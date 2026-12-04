@@ -910,30 +910,6 @@
               }
             }
 
-            <div class="engage-quick-reacts" role="group" aria-label="React to the activity">
-              @for (react of quickReactions; track react.code) {
-                @let tapCount = localReactionCounts()[react.code] ?? 0;
-                <button
-                  type="button"
-                  class="engage-quick-react-btn"
-                  [class.is-pulsing]="activePulseReaction() === react.code"
-                  [attr.aria-label]="react.label"
-                  [matTooltip]="react.label"
-                  (click)="triggerQuickReaction(react.code)"
-                >
-                  <app-animated-emoji
-                    [emoji]="react.emoji"
-                    [code]="react.code"
-                    [active]="activePulseReaction() === react.code"
-                    [size]="20"
-                  />
-                  @if (tapCount > 0) {
-                    <span class="engage-react-count">{{ tapCount }}</span>
-                  }
-                </button>
-              }
-            </div>
-
             @let hasNextChainQuiz =
               canModerate() &&
               active.type === 'QUIZ_ROUND' &&

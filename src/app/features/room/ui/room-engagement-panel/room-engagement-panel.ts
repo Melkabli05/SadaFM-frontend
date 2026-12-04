@@ -9,7 +9,6 @@ import {
   inject,
   Injector,
   input,
-  linkedSignal,
   output,
   signal,
   untracked,
@@ -20,14 +19,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type {
-  BackendReaction,
   EngagementMode,
   EngagementSnapshot,
   PollChoice,
   RoomMicInvite,
   WordChainProgress,
 } from '../../../../shared/models/voice-room.model';
-import { AnimatedEmoji } from '../../../../shared/ui/animated-emoji/animated-emoji';
 import type {
   DiscussionMessage,
   MicroMicIntent,
@@ -72,17 +69,6 @@ import {
 import { EngagementIcon } from '../engagement-icon/engagement-icon';
 import { RoomEngagementPeek } from '../room-engagement-peek/room-engagement-peek';
 
-const QUICK_REACTIONS: readonly {
-  readonly code: BackendReaction;
-  readonly emoji: string;
-  readonly label: string;
-}[] = [
-  { code: 'FIRE', emoji: '🔥', label: 'Fire!' },
-  { code: 'CLAP', emoji: '👏', label: 'Love it' },
-  { code: 'WOW', emoji: '😮', label: 'Whoa' },
-  { code: 'LAUGH', emoji: '😂', label: 'Haha' },
-];
-
 const MICRO_MIC_INTENTS: readonly {
   readonly id: MicroMicIntent;
   readonly label: string;
@@ -95,7 +81,6 @@ const MICRO_MIC_INTENTS: readonly {
 @Component({
   selector: 'app-room-engagement-panel',
   imports: [
-    AnimatedEmoji,
     EngagementIcon,
     MatButtonModule,
     MatIconModule,
@@ -198,7 +183,6 @@ export class RoomEngagementPanel {
   }>();
   readonly practiceWord = output<string>();
   readonly nominateSpeaker = output<RoomSpeaker>();
-  readonly sendQuickReaction = output<BackendReaction>();
   readonly activeTurnChange = output<{
     readonly activeId: string | null;
     readonly nextId: string | null;
@@ -247,7 +231,6 @@ export class RoomEngagementPanel {
     new Map(),
   );
 
-  readonly quickReactions = QUICK_REACTIONS;
   readonly microMicIntents = MICRO_MIC_INTENTS;
   readonly storyTwistStarters = STORY_TWIST_STARTERS;
   readonly rawActivity = computed(() => this.snapshot()?.activity ?? null);
@@ -261,15 +244,6 @@ export class RoomEngagementPanel {
   });
   readonly peekSnapshot = this.snapshot;
 
-  readonly localReactionCounts = linkedSignal<string, Partial<Record<BackendReaction, number>>>({
-    source: () => `${this.activity()?.id ?? ''}:${this.visiblePoll()?.id ?? ''}`,
-    computation: () => ({}),
-  });
-  readonly activePulseReaction = linkedSignal<string, BackendReaction | null>({
-    source: () => `${this.activity()?.id ?? ''}:${this.visiblePoll()?.id ?? ''}`,
-    computation: () => null,
-  });
-  private reactionPulseTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly failedAvatarKeys = signal<ReadonlySet<string>>(new Set());
 
   readonly microMicEnabled = computed(() => this.snapshot()?.microMicEnabled ?? false);
@@ -1169,7 +1143,6 @@ export class RoomEngagementPanel {
     const destroyRef = inject(DestroyRef);
     destroyRef.onDestroy(() => {
       clearInterval(timer);
-      if (this.reactionPulseTimer) clearTimeout(this.reactionPulseTimer);
     });
   }
 
@@ -1457,20 +1430,6 @@ export class RoomEngagementPanel {
     this.showWordLeaderboard.update((shown) => !shown);
   }
 
-  triggerQuickReaction(code: BackendReaction): void {
-    this.localReactionCounts.update((counts) => ({
-      ...counts,
-      [code]: (counts[code] ?? 0) + 1,
-    }));
-    this.activePulseReaction.set(code);
-    if (this.reactionPulseTimer) clearTimeout(this.reactionPulseTimer);
-    this.reactionPulseTimer = setTimeout(() => {
-      if (this.activePulseReaction() === code) {
-        this.activePulseReaction.set(null);
-      }
-    }, 1200);
-    this.sendQuickReaction.emit(code);
-  }
 
   selectMicroMicIntent(intent: MicroMicIntent): void {
     this.microMicIntentChange.emit(this.selfMicroMicIntent() === intent ? null : intent);

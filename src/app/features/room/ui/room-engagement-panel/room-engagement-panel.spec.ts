@@ -391,10 +391,7 @@ describe('RoomEngagementPanel', () => {
     options[2]?.click();
     expect(guesses).toEqual([{ activityId: 'act-1', choice: 2 }]);
 
-    // Poll card avoids repeating the emoji reaction row already shown on stage dock/activity card.
-    expect(
-      fixture.nativeElement.querySelector('#pollEngagementCard .engage-quick-reacts'),
-    ).toBeNull();
+    expect(fixture.nativeElement.querySelector('.engage-quick-reacts')).toBeNull();
     // Moderators get header menu with reveal-aware end wording while Reveal remains primary CTA.
     const moreBtn = fixture.nativeElement.querySelector(
       '#activityMoreMenuBtn',
@@ -602,14 +599,12 @@ describe('RoomEngagementPanel', () => {
     expect(extensions).toEqual(['micro-you']);
   });
 
-  it('supports Smart Spark reroll, mobile card switcher, story strip submission, quick reactions, and Micro-Mic intents', () => {
+  it('supports Smart Spark reroll, mobile card switcher, story strip submission, and Micro-Mic intents', () => {
     const now = Date.now();
     const fixture = TestBed.createComponent(RoomEngagementPanel);
     const storyLines: string[] = [];
-    const quickReactions: string[] = [];
     const intents: (string | null)[] = [];
     fixture.componentInstance.appendStoryLine.subscribe((line) => storyLines.push(line));
-    fixture.componentInstance.sendQuickReaction.subscribe((r) => quickReactions.push(r));
     fixture.componentInstance.microMicIntentChange.subscribe((i) => intents.push(i));
 
     fixture.componentRef.setInput('canModerate', true);
@@ -694,15 +689,6 @@ describe('RoomEngagementPanel', () => {
     fixture.detectChanges();
     (fixture.nativeElement.querySelector('#submitStoryLineBtn') as HTMLButtonElement).click();
     expect(storyLines).toEqual(['Plot twist: everyone applauded.']);
-
-    // Quick reaction buttons emit real BackendReaction codes and increment visible local tap counter.
-    const reactBtn = fixture.nativeElement.querySelector(
-      '.engage-quick-react-btn',
-    ) as HTMLButtonElement;
-    reactBtn.click();
-    fixture.detectChanges();
-    expect(quickReactions).toEqual(['FIRE']);
-    expect(reactBtn.querySelector('.engage-react-count')?.textContent?.trim()).toBe('1');
 
     // Mobile switcher toggles between Activity and Poll and highlights unvoted Poll cue.
     const pollTab = fixture.nativeElement.querySelector(
