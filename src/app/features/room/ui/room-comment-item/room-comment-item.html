@@ -34,44 +34,48 @@
 
   <div class="msg-body">
     <div class="msg-head">
-      @if (msg.authorId) {
-        <button
-          type="button"
-          class="msg-author-btn"
-          [attr.aria-label]="'View ' + msg.author + '\'s profile'"
-          (click)="openProfile.emit(msg)"
-        >
+      <div class="msg-head-identity">
+        @if (msg.authorId) {
+          <button
+            type="button"
+            class="msg-author-btn"
+            [attr.aria-label]="'View ' + msg.author + '\'s profile'"
+            (click)="openProfile.emit(msg)"
+          >
+            <b class="msg-author">{{ msg.author }}</b>
+          </button>
+        } @else {
           <b class="msg-author">{{ msg.author }}</b>
-        </button>
-      } @else {
-        <b class="msg-author">{{ msg.author }}</b>
-      }
-      @if (msg.isHost) {
-        <span class="msg-role-label is-host">Host</span>
-      }
-      @if (msg.isYou) {
-        <span class="msg-role-label">You</span>
-      }
-      @if (msg.isDirectedToYou) {
-        <span class="msg-directed-badge">
-          <mat-icon aria-hidden="true">{{
-            msg.directedToYouReason === 'mention' ? 'alternate_email' : 'reply'
-          }}</mat-icon>
-          <span>{{ directedIndicatorLabel() }}</span>
-        </span>
-      }
-      <time class="msg-time">{{ msg.timeLabel }}</time>
-      @if (hasActions()) {
-        <button
-          matIconButton
-          class="msg-more-btn"
-          type="button"
-          [attr.aria-label]="actionsAriaLabel()"
-          [matMenuTriggerFor]="commentActionsMenu"
-        >
-          <mat-icon>more_horiz</mat-icon>
-        </button>
-      }
+        }
+        @if (msg.isHost) {
+          <span class="msg-role-label is-host">Host</span>
+        }
+        @if (msg.isYou) {
+          <span class="msg-role-label">You</span>
+        }
+        @if (msg.isDirectedToYou) {
+          <span class="msg-directed-badge">
+            <mat-icon aria-hidden="true">{{
+              msg.directedToYouReason === 'mention' ? 'alternate_email' : 'reply'
+            }}</mat-icon>
+            <span>{{ directedIndicatorLabel() }}</span>
+          </span>
+        }
+      </div>
+      <div class="msg-head-meta">
+        <time class="msg-time">{{ msg.timeLabel }}</time>
+        @if (hasActions()) {
+          <button
+            matIconButton
+            class="msg-more-btn"
+            type="button"
+            [attr.aria-label]="actionsAriaLabel()"
+            [matMenuTriggerFor]="commentActionsMenu"
+          >
+            <mat-icon>more_horiz</mat-icon>
+          </button>
+        }
+      </div>
     </div>
 
     @if (msg.gifUrl; as gif) {

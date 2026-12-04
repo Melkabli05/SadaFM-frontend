@@ -5112,6 +5112,7 @@ button.room-host-avatar,
 // ---- E. Scrollable Discussion Feed & Fixed Composer (Mobile-First) ----
 .discussion-panel {
   flex: 1 1 0%;
+  min-width: 0;
   min-height: 0;
   height: auto;
   max-height: 100%;
@@ -5507,8 +5508,10 @@ button.room-host-avatar,
 
 .disc-messages-scroll {
   flex: 1 1 0%;
+  min-width: 0;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior-y: contain;
   padding: 2px 10px 8px;
   scrollbar-width: thin;
@@ -5518,6 +5521,8 @@ button.room-host-avatar,
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
+  width: 100%;
 }
 
 .msg {
@@ -5525,6 +5530,9 @@ button.room-host-avatar,
   display: flex;
   align-items: flex-start;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 6px 8px;
   border-radius: var(--r-m);
   transition: background-color 0.14s ease;
@@ -5554,12 +5562,34 @@ button.room-host-avatar,
 
 .msg-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.msg-head-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 6px;
+  flex: 1 1 0%;
   min-width: 0;
 }
 
+.msg-head-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+  min-height: 1.125rem;
+  margin-inline-start: auto;
+}
+
 .msg-author {
+  display: block;
+  max-width: 100%;
   font-size: 0.8125rem;
   line-height: 1.125rem;
   font-weight: 540;
@@ -5604,7 +5634,6 @@ button.room-host-avatar,
 }
 
 .msg-time {
-  margin-left: auto;
   color: var(--muted);
   font-size: 0.75rem;
   line-height: 1rem;
@@ -5614,9 +5643,10 @@ button.room-host-avatar,
 }
 
 .msg-more-btn {
+  flex: 0 0 auto;
   width: var(--touch-min) !important;
   height: var(--touch-min) !important;
-  margin: -10px -10px -10px 0;
+  margin: -13px -6px -13px 0;
   color: var(--muted) !important;
   opacity: 0.85;
 }
@@ -5641,9 +5671,9 @@ button.room-host-avatar,
 }
 
 .msg-thread-reply {
-  margin-left: 20px;
-  padding-left: 10px;
-  border-left: 2px solid var(--mat-sys-outline-variant);
+  margin-inline-start: 20px;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--mat-sys-outline-variant);
   border-radius: 0 var(--r-m) var(--r-m) 0;
 }
 
@@ -7189,9 +7219,13 @@ body:has(.app.room-active) .SadaFM-snackbar {
     font-size: 0.90625rem;
   }
 
+  .msg-more-btn {
+    margin: -13px -8px -13px 0;
+  }
+
   .msg-thread-reply {
-    margin-left: 26px;
-    padding-left: 12px;
+    margin-inline-start: 26px;
+    padding-inline-start: 12px;
     border-radius: 0 var(--r-l) var(--r-l) 0;
   }
 

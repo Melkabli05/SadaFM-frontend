@@ -60,6 +60,13 @@ describe('RoomCommentItem', () => {
     expect(article.classList.contains('msg-directed-to-you')).toBe(true);
     expect(article.textContent).toContain('Mentioned you');
 
+    const identity = article.querySelector('.msg-head-identity') as HTMLElement;
+    const meta = article.querySelector('.msg-head-meta') as HTMLElement;
+    expect(identity.querySelector('.msg-author')?.textContent).toBe('Jilali');
+    expect(identity.querySelector('.msg-directed-badge')?.textContent).toContain('Mentioned you');
+    expect(meta.querySelector('.msg-time')?.textContent).toBe('Just now');
+    expect(meta.querySelector('.msg-more-btn')).toBeTruthy();
+
     const authorBtn = article.querySelector('.msg-author-btn') as HTMLButtonElement;
     authorBtn.click();
     expect(openProfileSpy).toHaveBeenCalledWith(msg);
