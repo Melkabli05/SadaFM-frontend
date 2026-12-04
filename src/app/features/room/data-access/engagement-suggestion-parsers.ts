@@ -52,18 +52,35 @@ export function parseWikipediaSuggestion(
 
   const slug = encodeURIComponent(title.replaceAll(' ', '_'));
   const sourceUrl = `https://${languageCode}.wikipedia.org/wiki/${slug}`;
-  return [
+  const shared = {
+    provider: 'WIKIPEDIA' as const,
+    reference: title,
+    sourceUrl,
+    attribution: 'Wikipedia · CC BY-SA 4.0',
+    language: languageCode,
+  };
+  const suggestions: EngagementSuggestion[] = [
     {
       id: `wikipedia-${languageCode}-${slug}`,
       mode: 'HOT_SEAT',
       text: `What do you know about “${title}”?`,
-      provider: 'WIKIPEDIA',
-      reference: title,
-      sourceUrl,
-      attribution: 'Wikipedia · CC BY-SA 4.0',
-      language: languageCode,
+      ...shared,
     },
   ];
+  const extract = cleanText(page?.['extract'], 2_000);
+  if (extract) {
+    const clue = cleanText(extract.replace(new RegExp(escapeRegExp(title), 'ig'), '…'), 200);
+    if (clue) {
+      suggestions.push({
+        id: `wikipedia-${languageCode}-${slug}-word`,
+        mode: 'WORD_CHALLENGE',
+        text: clue,
+        answerText: title,
+        ...shared,
+      });
+    }
+  }
+  return suggestions;
 }
 
 export function parseTriviaSuggestions(response: unknown): readonly EngagementSuggestion[] {
@@ -121,6 +138,10 @@ function cleanText(value: unknown, maxLength: number): string | null {
   if (typeof value !== 'string') return null;
   const cleaned = value.replace(/\s+/g, ' ').trim().slice(0, maxLength);
   return cleaned.length > 0 ? cleaned : null;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function readRecord(value: unknown): Record<string, unknown> | null {

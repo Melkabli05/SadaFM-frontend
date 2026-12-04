@@ -210,6 +210,94 @@ describe('RoomEngagementPanel', () => {
     TestBed.inject(MatDialog).closeAll();
   });
 
+  it('lets a host launch a localized word clue and keeps its answer hidden until reveal', () => {
+    const fixture = TestBed.createComponent(RoomEngagementPanel);
+    const started: unknown[] = [];
+    fixture.componentInstance.startActivity.subscribe((payload) => started.push(payload));
+
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('currentUserId', 'host-1');
+    fixture.componentRef.setInput('remoteSuggestions', [
+      {
+        id: 'word-suggestion-1',
+        mode: 'WORD_CHALLENGE',
+        text: 'A vehicle that runs on rails.',
+        answerText: 'train',
+        provider: 'WIKIPEDIA',
+        sourceUrl: 'https://en.wikipedia.org/wiki/Train',
+        attribution: 'Wikipedia · CC BY-SA 4.0',
+        language: 'en',
+      },
+    ]);
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: Date.now(),
+      microMicEnabled: false,
+    });
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const wordMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
+      button.textContent?.includes('Word clue'),
+    ) as HTMLButtonElement | undefined;
+    wordMode?.click();
+    fixture.detectChanges();
+
+    const suggestion = document.querySelector(
+      '.studio-remote-suggestion .studio-preset-chip',
+    ) as HTMLButtonElement | null;
+    suggestion?.click();
+    fixture.detectChanges();
+    (document.querySelector('#launchEngagementBtn') as HTMLButtonElement).click();
+
+    expect(started[0]).toMatchObject({
+      type: 'WORD_CHALLENGE',
+      prompt: 'A vehicle that runs on rails.',
+      answerText: 'train',
+      source: { provider: 'WIKIPEDIA' },
+    });
+
+    fixture.componentRef.setInput('snapshot', {
+      revision: 2,
+      serverNow: Date.now(),
+      microMicEnabled: false,
+      activity: {
+        id: 'word-1',
+        type: 'WORD_CHALLENGE',
+        authorId: 'host-1',
+        startedAt: Date.now(),
+        prompt: 'A vehicle that runs on rails.',
+        source: {
+          provider: 'WIKIPEDIA',
+          url: 'https://en.wikipedia.org/wiki/Train',
+          attribution: 'Wikipedia · CC BY-SA 4.0',
+        },
+      },
+    } satisfies EngagementSnapshot);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Guess in chat, then reveal the answer.');
+    expect(fixture.nativeElement.textContent).not.toContain('Answer: train');
+
+    fixture.componentRef.setInput('snapshot', {
+      revision: 3,
+      serverNow: Date.now(),
+      microMicEnabled: false,
+      activity: {
+        id: 'word-1',
+        type: 'WORD_CHALLENGE',
+        authorId: 'host-1',
+        startedAt: Date.now(),
+        prompt: 'A vehicle that runs on rails.',
+        answerText: 'train',
+      },
+    } satisfies EngagementSnapshot);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Answer: train');
+    TestBed.inject(MatDialog).closeAll();
+  });
+
   it('uses a non-spamming screen-reader live region, auto-collapses on mobile keyboardOpen, and previews next chain speaker', () => {
     const now = Date.now();
     const baseSnapshot: EngagementSnapshot = {

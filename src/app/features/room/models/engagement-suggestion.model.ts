@@ -3,7 +3,8 @@ import type {
   EngagementContentSourceReference,
 } from '../../../shared/models/voice-room.model';
 
-export type EngagementSuggestionMode = 'HOT_SEAT' | 'FINISH_SENTENCE' | 'QUIZ_ROUND';
+export type EngagementSuggestionMode =
+  'HOT_SEAT' | 'FINISH_SENTENCE' | 'QUIZ_ROUND' | 'WORD_CHALLENGE';
 
 export interface EngagementSuggestion {
   readonly id: string;
@@ -18,6 +19,7 @@ export interface EngagementSuggestion {
   readonly language?: string | null;
   readonly options?: readonly string[];
   readonly answerIndex?: number;
+  readonly answerText?: string;
 }
 
 export interface EngagementSuggestionsResponse {

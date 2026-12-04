@@ -301,6 +301,10 @@ export class RoomEngagementPanel {
     const answerIndex = this.activity()?.answerIndex;
     return answerIndex !== null && answerIndex !== undefined;
   });
+  readonly isWordChallengeRevealed = computed(() => {
+    const answerText = this.activity()?.answerText;
+    return answerText !== null && answerText !== undefined;
+  });
 
   readonly resolvedTruthExplanation = computed(() => {
     const active = this.activity();
@@ -342,7 +346,9 @@ export class RoomEngagementPanel {
             ? 'Two truths'
             : active.type === 'QUIZ_ROUND'
               ? 'Quick quiz'
-              : 'Story chain';
+              : active.type === 'WORD_CHALLENGE'
+                ? 'Word clue'
+                : 'Story chain';
       const secs = this.activitySeconds();
       parts.push(secs !== null ? `${label} · ${this.formatTimer(secs)}` : label);
     }
@@ -436,6 +442,7 @@ export class RoomEngagementPanel {
     let prevTruthsReady = false;
     let prevTruthsRevealed = false;
     let prevQuizRevealed = false;
+    let prevWordChallengeRevealed = false;
     let prevPollKey = '';
     let prevInviteId = '';
     let prevMicroExpired = false;
@@ -480,6 +487,18 @@ export class RoomEngagementPanel {
         );
       }
       prevQuizRevealed = quizRevealed;
+
+      const wordChallengeRevealed = this.isWordChallengeRevealed();
+      if (
+        wordChallengeRevealed &&
+        !prevWordChallengeRevealed &&
+        active?.type === 'WORD_CHALLENGE'
+      ) {
+        announcements.push(
+          active.answerText ? `The answer is ${active.answerText}.` : 'The answer is revealed.',
+        );
+      }
+      prevWordChallengeRevealed = wordChallengeRevealed;
 
       const secs = this.activitySeconds();
       if (active && secs !== null) {
@@ -713,6 +732,8 @@ export class RoomEngagementPanel {
         return 'Story chain';
       case 'QUIZ_ROUND':
         return 'Quick quiz';
+      case 'WORD_CHALLENGE':
+        return 'Word clue';
     }
   }
 

@@ -51,6 +51,22 @@
         <button
           type="button"
           class="studio-mode-card"
+          [class.is-selected]="mode() === 'WORD_CHALLENGE'"
+          [attr.aria-pressed]="mode() === 'WORD_CHALLENGE'"
+          (click)="selectMode('WORD_CHALLENGE')"
+        >
+          <span class="studio-mode-top">
+            <mat-icon aria-hidden="true">lightbulb</mat-icon>
+          </span>
+          <span>
+            <strong>Word clue</strong>
+            <small>Guess from a short clue</small>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          class="studio-mode-card"
           [class.is-selected]="mode() === 'QUIZ_ROUND'"
           [attr.aria-pressed]="mode() === 'QUIZ_ROUND'"
           (click)="selectMode('QUIZ_ROUND')"
@@ -129,6 +145,45 @@
                         <span>{{ option }}</span>
                       }
                     </span>
+                  }
+                </button>
+                <a
+                  class="studio-content-source"
+                  [href]="suggestion.sourceUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {{ suggestion.attribution }}
+                  <span class="sr-only">(opens in a new tab)</span>
+                </a>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    @if (data.canModerate && activeTab() !== 'submit-truths' && mode() === 'WORD_CHALLENGE') {
+      <div class="studio-field-stack">
+        <span class="studio-field-label">Choose a clue</span>
+        @if (remoteSuggestionsLoading() && wordSuggestions().length === 0) {
+          <p class="studio-hint-note" role="status">Loading clues…</p>
+        } @else if (wordSuggestions().length === 0) {
+          <p class="studio-hint-note" role="status">No clues right now. Try Hot seat.</p>
+        } @else {
+          <div class="studio-remote-suggestions" role="group" aria-label="Word clues">
+            @for (suggestion of wordSuggestions(); track suggestion.id) {
+              <div class="studio-remote-suggestion">
+                <button
+                  type="button"
+                  class="studio-preset-chip"
+                  [class.is-chosen]="selectedWordSuggestion()?.id === suggestion.id"
+                  [attr.aria-pressed]="selectedWordSuggestion()?.id === suggestion.id"
+                  (click)="applyWordSuggestion(suggestion)"
+                >
+                  <span>{{ suggestion.text }}</span>
+                  @if (suggestion.answerText) {
+                    <span class="studio-quiz-options">Answer: {{ suggestion.answerText }}</span>
                   }
                 </button>
                 <a

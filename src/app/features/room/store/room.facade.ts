@@ -680,18 +680,22 @@ export class RoomFacade {
     }
   }
 
-  startActivity(roomId: string, payload: {
-    readonly type: EngagementMode;
-    readonly prompt?: string;
-    readonly stem?: string;
-    readonly durationSeconds?: number;
-    readonly speakerUserId?: string;
-    readonly statements?: readonly string[];
-    readonly oddIndex?: number;
-    readonly options?: readonly string[];
-    readonly answerIndex?: number;
-    readonly source?: EngagementContentSourceReference;
-  }): void {
+  startActivity(
+    roomId: string,
+    payload: {
+      readonly type: EngagementMode;
+      readonly prompt?: string;
+      readonly stem?: string;
+      readonly durationSeconds?: number;
+      readonly speakerUserId?: string;
+      readonly statements?: readonly string[];
+      readonly oddIndex?: number;
+      readonly options?: readonly string[];
+      readonly answerIndex?: number;
+      readonly answerText?: string;
+      readonly source?: EngagementContentSourceReference;
+    },
+  ): void {
     this.runEngagement(this.voiceRoomApi.startActivity(roomId, payload));
   }
 

@@ -206,7 +206,9 @@
                         ? 'psychology'
                         : active.type === 'QUIZ_ROUND'
                           ? 'quiz'
-                          : 'edit_note'
+                          : active.type === 'WORD_CHALLENGE'
+                            ? 'lightbulb'
+                            : 'edit_note'
                   }}
                 </mat-icon>
                 <span class="engage-card-title">{{ activityLabel(active.type) }}</span>
@@ -438,6 +440,26 @@
               }
             }
 
+            @if (active.type === 'WORD_CHALLENGE' && active.prompt) {
+              <h2 class="engage-prompt" dir="auto">{{ active.prompt }}</h2>
+              @if (!isWordChallengeRevealed()) {
+                <p class="studio-hint-note">Guess in chat, then reveal the answer.</p>
+              } @else if (active.answerText) {
+                <p class="truth-feedback" dir="auto">Answer: {{ active.answerText }}</p>
+              }
+              @if (active.source; as source) {
+                <a
+                  class="engage-content-source"
+                  [href]="source.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {{ source.attribution }}
+                  <span class="sr-only">(opens in a new tab)</span>
+                </a>
+              }
+            }
+
             @if (active.type === 'TWO_TRUTHS') {
               @if (active.statements; as statements) {
                 <div
@@ -552,7 +574,8 @@
                 @if (
                   canModerate() &&
                   ((active.type === 'TWO_TRUTHS' && active.statements && !isTruthsRevealed()) ||
-                    (active.type === 'QUIZ_ROUND' && active.options && !isQuizRevealed()))
+                    (active.type === 'QUIZ_ROUND' && active.options && !isQuizRevealed()) ||
+                    (active.type === 'WORD_CHALLENGE' && !isWordChallengeRevealed()))
                 ) {
                   <button
                     matButton="tonal"

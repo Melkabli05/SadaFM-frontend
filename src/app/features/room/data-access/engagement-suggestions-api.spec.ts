@@ -37,7 +37,16 @@ describe('EngagementSuggestionsApi', () => {
         },
       ],
     });
-    requests[1]!.flush({ query: { pages: { '456': { title: 'Random Article' } } } });
+    requests[1]!.flush({
+      query: {
+        pages: {
+          '456': {
+            title: 'Random Article',
+            extract: 'Random Article is a useful topic described in this article.',
+          },
+        },
+      },
+    });
     requests[2]!.flush({
       response_code: 0,
       results: [
@@ -53,12 +62,16 @@ describe('EngagementSuggestionsApi', () => {
     const quiz = suggestions.find((suggestion) => suggestion.mode === 'QUIZ_ROUND');
     const sentencePrompt = suggestions.find((suggestion) => suggestion.provider === 'TATOEBA');
     const wikipediaPrompt = suggestions.find((suggestion) => suggestion.provider === 'WIKIPEDIA');
+    const wordChallenge = suggestions.find((suggestion) => suggestion.mode === 'WORD_CHALLENGE');
 
     expect(quiz?.text).toBe('Which is correct?');
     expect(quiz?.options).toHaveLength(4);
     expect(quiz?.options?.[quiz?.answerIndex ?? -1]).toBe('Right answer');
     expect(sentencePrompt?.attribution).toContain('Contributor');
     expect(wikipediaPrompt?.language).toBe('en');
+    expect(wordChallenge?.text).toContain('…');
+    expect(wordChallenge?.text).not.toContain('Random Article');
+    expect(wordChallenge?.answerText).toBe('Random Article');
   });
 
   it('uses only localized prompt sources outside English rooms', async () => {

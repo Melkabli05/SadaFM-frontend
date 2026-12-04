@@ -42,6 +42,7 @@ export interface StartActivityRequest {
   readonly oddIndex?: number;
   readonly options?: readonly string[];
   readonly answerIndex?: number;
+  readonly answerText?: string;
   readonly oddExplanation?: string;
   readonly source?: EngagementContentSourceReference;
 }
@@ -135,6 +136,7 @@ export class RoomEngagementDialog implements OnInit {
   readonly prompt = signal(this.smart.hotSeatPrompts[0] ?? '');
   readonly stem = signal(this.smart.finishSentenceStems[0] ?? '');
   readonly selectedQuizSuggestion = signal<EngagementSuggestion | null>(null);
+  readonly selectedWordSuggestion = signal<EngagementSuggestion | null>(null);
   readonly durationMinutes = signal<number>(this.smart.recommendedDurationMinutes);
   readonly truthsCategory = signal<'all' | 'language' | 'facts'>('all');
   readonly statementOne = signal('');
@@ -163,6 +165,9 @@ export class RoomEngagementDialog implements OnInit {
   );
   readonly quizSuggestions = computed(() =>
     this.remoteSuggestions().filter((suggestion) => suggestion.mode === 'QUIZ_ROUND'),
+  );
+  readonly wordSuggestions = computed(() =>
+    this.remoteSuggestions().filter((suggestion) => suggestion.mode === 'WORD_CHALLENGE'),
   );
 
   readonly filteredTruthsTemplates = computed(() => {
@@ -218,6 +223,9 @@ export class RoomEngagementDialog implements OnInit {
     }
     if (this.mode() === 'QUIZ_ROUND') {
       return this.selectedQuizSuggestion() !== null;
+    }
+    if (this.mode() === 'WORD_CHALLENGE') {
+      return this.selectedWordSuggestion() !== null;
     }
     return this.stem().trim().length > 0;
   });
@@ -302,6 +310,10 @@ export class RoomEngagementDialog implements OnInit {
 
   applyQuizSuggestion(suggestion: EngagementSuggestion): void {
     this.selectedQuizSuggestion.set(suggestion);
+  }
+
+  applyWordSuggestion(suggestion: EngagementSuggestion): void {
+    this.selectedWordSuggestion.set(suggestion);
   }
 
   clearStoryStem(): void {
@@ -432,6 +444,19 @@ export class RoomEngagementDialog implements OnInit {
         options: selectedSuggestion.options,
         answerIndex: selectedSuggestion.answerIndex,
         ...(this.data.isHost ? { durationSeconds: this.durationMinutes() * 60 } : {}),
+        source: sourceReferenceForSuggestion(selectedSuggestion),
+      });
+      this.dialogRef.close();
+      return;
+    }
+
+    if (this.mode() === 'WORD_CHALLENGE') {
+      const selectedSuggestion = this.selectedWordSuggestion();
+      if (!selectedSuggestion?.answerText) return;
+      this.data.onStartActivity({
+        type: 'WORD_CHALLENGE',
+        prompt: selectedSuggestion.text,
+        answerText: selectedSuggestion.answerText,
         source: sourceReferenceForSuggestion(selectedSuggestion),
       });
       this.dialogRef.close();

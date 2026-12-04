@@ -124,7 +124,8 @@ export interface StageInviteInfoDto {
   readonly expiresAt?: string | null;
 }
 
-export type EngagementMode = 'HOT_SEAT' | 'TWO_TRUTHS' | 'FINISH_SENTENCE' | 'QUIZ_ROUND';
+export type EngagementMode =
+  'HOT_SEAT' | 'TWO_TRUTHS' | 'FINISH_SENTENCE' | 'QUIZ_ROUND' | 'WORD_CHALLENGE';
 export type PollChoice = 'A' | 'B';
 export type EngagementContentProvider = 'TATOEBA' | 'WIKIPEDIA' | 'OPEN_TRIVIA_DB';
 
@@ -157,6 +158,7 @@ export interface RoomActivity {
   readonly source?: EngagementContentAttribution | null;
   readonly options?: readonly string[] | null;
   readonly answerIndex?: number | null;
+  readonly answerText?: string | null;
 }
 
 export interface RoomPoll {
