@@ -32,10 +32,7 @@
             id="openActivitiesStudioBtn"
             (click)="openStudio('warmup')"
           >
-            <app-engagement-icon
-              [kind]="activity() ? activity()!.type : 'GAMES'"
-              size="xs"
-            />
+            <app-engagement-icon [kind]="activity() ? activity()!.type : 'GAMES'" size="xs" />
             <span>{{ activity() ? 'Switch game' : 'Customize' }}</span>
           </button>
 
@@ -275,11 +272,7 @@
 
                 @if (canModerate()) {
                   <div class="engage-head-inline-actions" role="group" aria-label="Game actions">
-                    @if (
-                      active.type === 'QUIZ_ROUND' &&
-                      quizChainProgress();
-                      as chain
-                    ) {
+                    @if (active.type === 'QUIZ_ROUND' && quizChainProgress(); as chain) {
                       @if (chain.remainingCount > 0) {
                         <button
                           type="button"
@@ -307,7 +300,9 @@
                       type="button"
                       class="engage-head-inline-btn is-danger"
                       id="activityInlineEndBtn"
-                      [attr.aria-label]="isUnrevealedGuessGame() ? 'End without revealing' : 'End game'"
+                      [attr.aria-label]="
+                        isUnrevealedGuessGame() ? 'End without revealing' : 'End game'
+                      "
                       [matTooltip]="isUnrevealedGuessGame() ? 'End without revealing' : 'End game'"
                       (click)="clearActivity.emit()"
                     >
@@ -327,11 +322,7 @@
                     <mat-icon aria-hidden="true">more_vert</mat-icon>
                   </button>
                   <mat-menu #activityMoreMenu="matMenu">
-                    @if (
-                      active.type === 'QUIZ_ROUND' &&
-                      quizChainProgress();
-                      as chain
-                    ) {
+                    @if (active.type === 'QUIZ_ROUND' && quizChainProgress(); as chain) {
                       @if (chain.remainingCount > 0) {
                         <button mat-menu-item type="button" (click)="advanceQuizChain.emit()">
                           <mat-icon aria-hidden="true">skip_next</mat-icon>
@@ -489,11 +480,7 @@
                 }
                 <div class="engage-twist-row" role="group" aria-label="Quick story starters">
                   @for (twist of storyTwistStarters; track twist) {
-                    <button
-                      type="button"
-                      class="engage-twist-chip"
-                      (click)="useStoryTwist(twist)"
-                    >
+                    <button type="button" class="engage-twist-chip" (click)="useStoryTwist(twist)">
                       {{ twist }}
                     </button>
                   }
@@ -527,19 +514,14 @@
               <h2 class="engage-prompt" dir="auto">{{ active.prompt }}</h2>
               @if (!isQuizRevealed() && activityTotalVotes() > 0) {
                 <p class="engage-participation-copy">
-                  {{
-                    activityTotalVotes() +
-                      (activityTotalVotes() === 1 ? ' pick' : ' picks')
-                  }}
+                  {{ activityTotalVotes() + (activityTotalVotes() === 1 ? ' pick' : ' picks') }}
                 </p>
               }
               @if (active.options; as options) {
                 <div
                   class="truth-options"
                   [attr.role]="isQuizRevealed() ? 'list' : 'group'"
-                  [attr.aria-label]="
-                    isQuizRevealed() ? 'Answers and results' : 'Choose an answer'
-                  "
+                  [attr.aria-label]="isQuizRevealed() ? 'Answers and results' : 'Choose an answer'"
                 >
                   @for (option of options; track $index) {
                     @let isPicked = snapshot()?.myGuess === $index;
@@ -765,8 +747,18 @@
               active.type === 'QUIZ_ROUND' &&
               (quizChainProgress()?.remainingCount ?? 0) > 0;
             @if (
-              (canModerate() && (isUnrevealedGuessGame() || hasNextChainQuiz || active.type === 'FINISH_SENTENCE' || (active.type === 'HOT_SEAT' && nextChainSpeaker() && nextChainSpeaker()!.id !== activeTurnSpeaker()?.id))) ||
-              (!canModerate() && isCurrentUserOnStage() && (active.type === 'HOT_SEAT' || active.type === 'FINISH_SENTENCE') && nextChainSpeaker() && nextChainSpeaker()!.id !== currentUserId())
+              (canModerate() &&
+                (isUnrevealedGuessGame() ||
+                  hasNextChainQuiz ||
+                  active.type === 'FINISH_SENTENCE' ||
+                  (active.type === 'HOT_SEAT' &&
+                    nextChainSpeaker() &&
+                    nextChainSpeaker()!.id !== activeTurnSpeaker()?.id))) ||
+              (!canModerate() &&
+                isCurrentUserOnStage() &&
+                (active.type === 'HOT_SEAT' || active.type === 'FINISH_SENTENCE') &&
+                nextChainSpeaker() &&
+                nextChainSpeaker()!.id !== currentUserId())
             ) {
               @let nextSpeaker = nextChainSpeaker();
               @let currentSpotId = activeTurnSpeaker()?.id;

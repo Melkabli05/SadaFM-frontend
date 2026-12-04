@@ -112,7 +112,8 @@ const THEME_PATTERNS: readonly { readonly theme: RoomTheme; readonly pattern: Re
   },
   {
     theme: 'travel',
-    pattern: /\b(travel|trip|flight|airport|city|country|vacation|commute|train|hotel|tokyo|kyoto|paris|london)\b/i,
+    pattern:
+      /\b(travel|trip|flight|airport|city|country|vacation|commute|train|hotel|tokyo|kyoto|paris|london)\b/i,
   },
   {
     theme: 'culture_slang',
@@ -376,7 +377,8 @@ export function getSmartEngagementSuggestions(
     {
       id: 'local-quiz-geo-tokyo-station',
       label: 'Travel & Transit',
-      question: 'Which world rail network is famous for Shinkansen bullet trains linking Tokyo and Kyoto?',
+      question:
+        'Which world rail network is famous for Shinkansen bullet trains linking Tokyo and Kyoto?',
       options: ['Japan Railways', 'Eurostar', 'Amtrak Acela', 'TGV Sud-Est'],
       answerIndex: 0,
     },
@@ -391,13 +393,19 @@ export function getSmartEngagementSuggestions(
       id: 'local-quiz-sci-sound',
       label: 'Science & Nature',
       question: 'Where does sound travel fastest?',
-      options: ['Through solid steel', 'Through cold air', 'Through deep space', 'Through dry sand'],
+      options: [
+        'Through solid steel',
+        'Through cold air',
+        'Through deep space',
+        'Through dry sand',
+      ],
       answerIndex: 0,
     },
     {
       id: 'local-quiz-food-coffee',
       label: 'Food & Coffee',
-      question: 'Which Italian word literally translates to “marked” or “stained” for espresso with a dash of milk?',
+      question:
+        'Which Italian word literally translates to “marked” or “stained” for espresso with a dash of milk?',
       options: ['Macchiato', 'Ristretto', 'Lungo', 'Affogato'],
       answerIndex: 0,
     },
@@ -412,7 +420,12 @@ export function getSmartEngagementSuggestions(
       id: 'local-quiz-music-tempo',
       label: 'Music',
       question: 'In sheet music, what does “allegro” tell musicians to play?',
-      options: ['Briskly and lively', 'As slow as possible', 'Barely a whisper', 'Completely silent'],
+      options: [
+        'Briskly and lively',
+        'As slow as possible',
+        'Barely a whisper',
+        'Completely silent',
+      ],
       answerIndex: 0,
     },
     {
@@ -439,8 +452,14 @@ export function getSmartEngagementSuggestions(
     {
       id: 'local-quiz-history-printing',
       label: 'History',
-      question: 'Which 15th-century invention sparked a rapid spread of printed books across Europe?',
-      options: ['Movable-type printing press', 'Steam locomotive', 'Magnetic compass', 'Optical telegraph'],
+      question:
+        'Which 15th-century invention sparked a rapid spread of printed books across Europe?',
+      options: [
+        'Movable-type printing press',
+        'Steam locomotive',
+        'Magnetic compass',
+        'Optical telegraph',
+      ],
       answerIndex: 0,
     },
   ];
@@ -635,9 +654,7 @@ export function getSmartEngagementSuggestions(
     },
     {
       label: 'Subtitles',
-      question: lang
-        ? `Watching a movie in ${lang}:`
-        : 'Watching shows in your target language:',
+      question: lang ? `Watching a movie in ${lang}:` : 'Watching shows in your target language:',
       optionA: 'Target subtitles on',
       optionB: 'No subtitles',
     },
@@ -883,8 +900,7 @@ export function getSmartStoryContinuations(options: {
   readonly prompt?: string | null;
   readonly existingLines?: readonly string[];
 }): readonly string[] {
-  const theme =
-    options.theme ?? detectRoomTheme(options.roomTitle ?? '', options.roomTopic ?? '');
+  const theme = options.theme ?? detectRoomTheme(options.roomTitle ?? '', options.roomTopic ?? '');
   const promptText = `${options.prompt ?? ''} ${options.roomTitle ?? ''}`.toLowerCase();
   const used = new Set((options.existingLines ?? []).map((line) => line.trim().toLowerCase()));
 

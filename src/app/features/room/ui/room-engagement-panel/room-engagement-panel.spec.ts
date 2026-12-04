@@ -712,7 +712,9 @@ describe('RoomEngagementPanel', () => {
     });
     fixture.detectChanges();
 
-    const progress = fixture.nativeElement.querySelector('.engage-card-progress[role="progressbar"]');
+    const progress = fixture.nativeElement.querySelector(
+      '.engage-card-progress[role="progressbar"]',
+    );
     expect(progress).not.toBeNull();
 
     (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
@@ -1116,7 +1118,9 @@ describe('RoomEngagementPanel', () => {
     expect(rows[0]?.querySelector('.studio-person-avatar img')?.getAttribute('src')).toBe(
       'https://cdn.example.com/jilali-v2.jpg',
     );
-    expect(rows[0]?.querySelector('.studio-person-status')?.textContent?.trim()).toBe('Hand raised');
+    expect(rows[0]?.querySelector('.studio-person-status')?.textContent?.trim()).toBe(
+      'Hand raised',
+    );
     expect(rows[1]?.querySelector('.studio-person-avatar')?.textContent?.trim()).toBe('A');
 
     const turnButtons = Array.from(
@@ -1160,9 +1164,27 @@ describe('RoomEngagementPanel', () => {
     fixture.componentRef.setInput('speakers', speakers);
     fixture.componentRef.setInput('listeners', [
       ...listeners,
-      { id: 'l-2', name: 'Omar', initial: 'O', chipClass: 'avatar-chip-blue', stageRequest: { kind: 'none' } },
-      { id: 'l-3', name: 'Lina', initial: 'L', chipClass: 'avatar-chip-warm', stageRequest: { kind: 'none' } },
-      { id: 'l-4', name: 'Zayd', initial: 'Z', chipClass: 'avatar-chip-green', stageRequest: { kind: 'none' } },
+      {
+        id: 'l-2',
+        name: 'Omar',
+        initial: 'O',
+        chipClass: 'avatar-chip-blue',
+        stageRequest: { kind: 'none' },
+      },
+      {
+        id: 'l-3',
+        name: 'Lina',
+        initial: 'L',
+        chipClass: 'avatar-chip-warm',
+        stageRequest: { kind: 'none' },
+      },
+      {
+        id: 'l-4',
+        name: 'Zayd',
+        initial: 'Z',
+        chipClass: 'avatar-chip-green',
+        stageRequest: { kind: 'none' },
+      },
     ]);
     fixture.componentRef.setInput('snapshot', {
       revision: 1,
@@ -1201,7 +1223,9 @@ describe('RoomEngagementPanel', () => {
     const fixture = TestBed.createComponent(RoomEngagementPanel);
     const submittedTruths: unknown[] = [];
     const storyLines: string[] = [];
-    fixture.componentInstance.submitStatements.subscribe((payload) => submittedTruths.push(payload));
+    fixture.componentInstance.submitStatements.subscribe((payload) =>
+      submittedTruths.push(payload),
+    );
     fixture.componentInstance.appendStoryLine.subscribe((line) => storyLines.push(line));
 
     fixture.componentRef.setInput('canModerate', false);
@@ -1336,9 +1360,9 @@ describe('RoomEngagementPanel', () => {
         },
       });
       fixture.detectChanges();
-      expect(
-        fixture.nativeElement.querySelector('#passHotSeatTurnBtn')?.textContent,
-      ).toContain('Skip to Tariq');
+      expect(fixture.nativeElement.querySelector('#passHotSeatTurnBtn')?.textContent).toContain(
+        'Skip to Tariq',
+      );
 
       vi.advanceTimersByTime(6_600);
       expect(started[0]).toMatchObject({ type: 'HOT_SEAT', speakerUserId: 'sp-2' });
@@ -1491,6 +1515,35 @@ describe('RoomEngagementPanel', () => {
       expect(cleared.length).toBe(1);
       expect(fixture.nativeElement.querySelector('#activityEngagementCard')).toBeNull();
       expect(fixture.nativeElement.querySelector('#pollEngagementCard')).toBeNull();
+
+      // 4. Pausing auto-pacing stops automatic reveal/rotation until resumed
+      fixture.componentRef.setInput('snapshot', {
+        revision: 6,
+        serverNow: Date.now(),
+        microMicEnabled: false,
+        activity: {
+          id: 'quiz-paused-1',
+          type: 'QUIZ_ROUND',
+          authorId: 'host-1',
+          startedAt: Date.now(),
+          prompt: 'Paused question',
+          options: ['A', 'B', 'C', 'D'],
+          counts: [2, 1, 0, 0],
+          answerIndex: null,
+        },
+      });
+      fixture.detectChanges();
+      (fixture.nativeElement.querySelector('#activityMoreMenuBtn') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const pauseBtn = document.querySelector(
+        '#toggleActivityAutopilotBtn',
+      ) as HTMLButtonElement | null;
+      expect(pauseBtn?.textContent).toContain('Pause auto-pacing');
+      pauseBtn?.click();
+      fixture.detectChanges();
+
+      vi.advanceTimersByTime(5_000);
+      expect(revealed).toEqual(['quiz-auto-1']); // still not auto-revealed while paused
     } finally {
       vi.useRealTimers();
     }

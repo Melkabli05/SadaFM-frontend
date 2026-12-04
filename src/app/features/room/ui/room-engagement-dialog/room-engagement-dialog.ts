@@ -259,10 +259,7 @@ export class RoomEngagementDialog implements OnInit {
     () => this.selectedCategoryId() !== 'all' || this.topicSearchDraft().trim().length > 0,
   );
   readonly showTopicSearchBar = computed(
-    () =>
-      this.canModerate() &&
-      this.activeTab() === 'warmup' &&
-      this.mode() !== 'TWO_TRUTHS',
+    () => this.canModerate() && this.activeTab() === 'warmup' && this.mode() !== 'TWO_TRUTHS',
   );
 
   // Quiz state: supports local presets, remote trivia, quiz chains, and custom authoring
@@ -461,9 +458,7 @@ export class RoomEngagementDialog implements OnInit {
     this.customQuizOption4(),
   ]);
 
-  readonly customQuizHasDuplicate = computed(() =>
-    hasDuplicateEntries(this.customQuizOptions()),
-  );
+  readonly customQuizHasDuplicate = computed(() => hasDuplicateEntries(this.customQuizOptions()));
 
   readonly hasValidCustomQuiz = computed(
     () =>
@@ -802,7 +797,10 @@ export class RoomEngagementDialog implements OnInit {
 
   speakerRemainingLabel(speaker: RoomSpeaker): string | null {
     if (speaker.softExpiresAt == null) return null;
-    const secs = Math.max(0, Math.ceil((speaker.softExpiresAt - (this.now() + this.serverOffset())) / 1000));
+    const secs = Math.max(
+      0,
+      Math.ceil((speaker.softExpiresAt - (this.now() + this.serverOffset())) / 1000),
+    );
     if (secs <= 0) return 'Wrap up';
     if (secs < 60) return `${secs}s left`;
     const mins = Math.floor(secs / 60);

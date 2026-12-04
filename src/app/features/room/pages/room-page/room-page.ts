@@ -217,13 +217,7 @@ export class RoomPage {
     const discussion = this.discussion();
     const tip = discussion?.consumeTip();
     const mentions = discussion?.consumeMentions(text);
-    this.facade.sendMessage(
-      this.id(),
-      text,
-      () => discussion?.clearSentDraft(text),
-      tip,
-      mentions,
-    );
+    this.facade.sendMessage(this.id(), text, () => discussion?.clearSentDraft(text), tip, mentions);
   }
 
   onCommentAction(event: CommentActionEvent): void {
@@ -254,7 +248,10 @@ export class RoomPage {
     this.facade.joinMicroMic(this.id());
   }
 
-  onTurnSpotlightChange(turn: { readonly activeId: string | null; readonly nextId: string | null }): void {
+  onTurnSpotlightChange(turn: {
+    readonly activeId: string | null;
+    readonly nextId: string | null;
+  }): void {
     this.activeTurnSpeakerId.set(turn.activeId);
     this.nextTurnSpeakerId.set(turn.nextId);
   }
@@ -286,7 +283,9 @@ export class RoomPage {
 
     const roomId = this.id();
     const dispatch = () =>
-      this.facade.listenerAction(roomId, event, (id, target) => this.openProfilePreview(id, target));
+      this.facade.listenerAction(roomId, event, (id, target) =>
+        this.openProfilePreview(id, target),
+      );
 
     if (event.action === 'remove') {
       this.dialogs.confirmRemoveParticipant(

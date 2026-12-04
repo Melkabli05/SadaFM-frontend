@@ -227,10 +227,7 @@ export class RoomEngagementPanel {
     return snap;
   });
 
-  readonly localReactionCounts = linkedSignal<
-    string,
-    Partial<Record<BackendReaction, number>>
-  >({
+  readonly localReactionCounts = linkedSignal<string, Partial<Record<BackendReaction, number>>>({
     source: () => `${this.activity()?.id ?? ''}:${this.visiblePoll()?.id ?? ''}`,
     computation: () => ({}),
   });
@@ -289,7 +286,12 @@ export class RoomEngagementPanel {
 
   readonly showQuietSpark = computed(() => {
     if (!this.canModerate() || this.sparkDismissed()) return false;
-    if (this.activity() || this.visiblePoll() || this.keyboardOpen() || this.isLivelyConversation()) {
+    if (
+      this.activity() ||
+      this.visiblePoll() ||
+      this.keyboardOpen() ||
+      this.isLivelyConversation()
+    ) {
       return false;
     }
     if (this.totalPeopleInRoom() < 2) return false;
@@ -597,10 +599,7 @@ export class RoomEngagementPanel {
       }
 
       const isQuietCandidate =
-        this.canModerate() &&
-        !activeCard &&
-        !speaking &&
-        this.totalPeopleInRoom() >= 2;
+        this.canModerate() && !activeCard && !speaking && this.totalPeopleInRoom() >= 2;
       if (!isQuietCandidate) {
         untracked(() => {
           if (this.quietSince() !== null) this.quietSince.set(null);
@@ -704,7 +703,10 @@ export class RoomEngagementPanel {
 
         const delay =
           active.endsAt != null
-            ? Math.max(1_500, active.endsAt - untracked(() => this.serverOffset()) + 1_500 - Date.now())
+            ? Math.max(
+                1_500,
+                active.endsAt - untracked(() => this.serverOffset()) + 1_500 - Date.now(),
+              )
             : Math.max(1_000, this.storyTurnAutoAdvanceMs());
         const storyTimer = setTimeout(() => {
           if (this.autoActedKeys.has(actionKey)) return;
@@ -722,9 +724,7 @@ export class RoomEngagementPanel {
 
       const stagger = this.isHost() ? 0 : 1_500;
       const isUnrevealedQuiz =
-        active.type === 'QUIZ_ROUND' &&
-        Boolean(active.options?.length) &&
-        !this.isQuizRevealed();
+        active.type === 'QUIZ_ROUND' && Boolean(active.options?.length) && !this.isQuizRevealed();
       const isUnrevealedTruths =
         active.type === 'TWO_TRUTHS' &&
         Boolean(active.statements?.length) &&
@@ -738,7 +738,8 @@ export class RoomEngagementPanel {
         const expectedVoters = isUnrevealedQuiz
           ? people
           : Math.max(0, people - (active.authorId ? 1 : 0));
-        const allVoted = people >= 2 && expectedVoters >= 1 && this.activityTotalVotes() >= expectedVoters;
+        const allVoted =
+          people >= 2 && expectedVoters >= 1 && this.activityTotalVotes() >= expectedVoters;
         const offset = untracked(() => this.serverOffset());
         const fallbackMs = isUnrevealedQuiz ? this.quizAutoRevealMs() : this.truthsAutoRevealMs();
         const deadlineMs =
