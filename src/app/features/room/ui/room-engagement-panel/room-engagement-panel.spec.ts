@@ -350,6 +350,21 @@ describe('RoomEngagementPanel', () => {
     options[2]?.click();
     expect(guesses).toEqual([{ activityId: 'act-1', choice: 2 }]);
 
+    // Poll card avoids repeating the emoji reaction row already shown on stage dock/activity card.
+    expect(
+      fixture.nativeElement.querySelector('#pollEngagementCard .engage-quick-reacts'),
+    ).toBeNull();
+    // Moderators get header menu with reveal-aware end wording while Reveal remains primary CTA.
+    const moreBtn = fixture.nativeElement.querySelector(
+      '#activityMoreMenuBtn',
+    ) as HTMLButtonElement | null;
+    expect(moreBtn).not.toBeNull();
+    moreBtn?.click();
+    fixture.detectChanges();
+    expect(document.body.textContent).toContain('End without revealing');
+    (document.querySelector('.cdk-overlay-backdrop') as HTMLElement | null)?.click();
+    fixture.detectChanges();
+
     // Opening mobile soft keyboard automatically swaps cards for the interactive live peek strip.
     fixture.componentRef.setInput('keyboardOpen', true);
     fixture.detectChanges();
@@ -728,7 +743,8 @@ describe('RoomEngagementPanel', () => {
 
     const wordChoice = document.querySelector('.studio-choice-card') as HTMLButtonElement;
     expect(wordChoice.textContent).toContain('_ _ _ _ _ _ _');
-    (document.querySelector('#launchEngagementBtn') as HTMLButtonElement).click();
+    const instantPlayWord = document.querySelector('.studio-pack-play-btn') as HTMLButtonElement;
+    instantPlayWord.click();
 
     expect(started[1]).toMatchObject({
       type: 'WORD_CHALLENGE',

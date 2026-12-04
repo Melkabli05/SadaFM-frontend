@@ -43,6 +43,7 @@ test('buildEngagementPeekModel creates 1-tap A/B buttons for open polls and hide
   assert.ok(peek);
   assert.equal(peek.kind, 'poll');
   assert.equal(peek.prompt, 'Coffee or tea?');
+  assert.equal(peek.hint, 'A: Coffee · B: Tea');
   assert.equal(peek.metaLabel, '3 votes');
   assert.deepEqual(
     peek.buttons.map((b) => ({ label: b.label, picked: b.picked })),
@@ -103,6 +104,7 @@ test('buildEngagementPeekModel creates 1/2/3 buttons for Two Truths & Quick Quiz
   assert.equal(quizPeek.kind, 'activity');
   assert.equal(quizPeek.timerLabel, '8s');
   assert.equal(quizPeek.endingSoon, true);
+  assert.equal(quizPeek.hint, 'Picked #2: Beta');
   assert.equal(quizPeek.buttons.length, 4);
   assert.equal(quizPeek.buttons[1]?.picked, true);
   assert.equal(quizPeek.switchTarget, 'poll');

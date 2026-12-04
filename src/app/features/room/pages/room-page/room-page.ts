@@ -78,7 +78,6 @@ export class RoomPage {
   private readonly engagementPanel = viewChild(RoomEngagementPanel);
 
   readonly keyboardOffset = signal(0);
-  readonly chatScrolledAway = signal(false);
   readonly engagementCardsCollapsed = signal(false);
   readonly mobilePeekFocus = signal<'activity' | 'poll'>('activity');
   readonly dismissedPeekPollId = signal<string | null>(null);
@@ -100,7 +99,7 @@ export class RoomPage {
     () =>
       this.isCompactMobile() &&
       Boolean(this.facade.engagement()?.activity || this.peekVisiblePoll()) &&
-      (this.keyboardOffset() > 0 || this.chatScrolledAway() || this.engagementCardsCollapsed()),
+      (this.keyboardOffset() > 0 || this.engagementCardsCollapsed()),
   );
   readonly isCurrentRoom = computed(() => this.facade.roomId() === this.id());
   readonly stageSpeakerIds = computed<ReadonlySet<string>>(
@@ -254,9 +253,6 @@ export class RoomPage {
 
   onExpandEngagementPeek(): void {
     this.engagementPanel()?.expandCards();
-    if (this.chatScrolledAway()) {
-      this.discussion()?.onJumpToNewest();
-    }
     if (this.keyboardOffset() > 0 && typeof document !== 'undefined') {
       const activeEl = document.activeElement;
       if (activeEl instanceof HTMLElement) {

@@ -19,6 +19,7 @@ export interface LiveEngagementPeek {
   readonly icon: string;
   readonly title: string;
   readonly prompt: string;
+  readonly hint: string | null;
   readonly metaLabel: string;
   readonly timerLabel: string | null;
   readonly endingSoon: boolean;
@@ -114,6 +115,7 @@ export function buildEngagementPeekModel(
       icon: 'thumbs_up_down',
       title: 'Poll',
       prompt: visiblePoll.question,
+      hint: `A: ${visiblePoll.optionA} · B: ${visiblePoll.optionB}`,
       metaLabel:
         visiblePoll.status === 'CLOSED'
           ? `Final · ${total} ${total === 1 ? 'vote' : 'votes'}`
@@ -147,6 +149,7 @@ export function buildEngagementPeekModel(
     0,
   );
   let metaLabel = '';
+  let hint: string | null = null;
 
   if (activity.type === 'TWO_TRUTHS') {
     const statements = activity.statements ?? [];
@@ -157,7 +160,7 @@ export function buildEngagementPeekModel(
       const lieIdx = activity.oddIndex ?? 0;
       prompt = `Lie was #${lieIdx + 1}: ${statements[lieIdx] ?? ''}`;
     } else {
-      prompt = 'Tap 1, 2, or 3 for the lie';
+      prompt = 'Spot the lie — pick 1, 2, or 3';
       buttons = statements.map((statement, index) => ({
         kind: 'activity',
         label: String(index + 1),
@@ -165,6 +168,10 @@ export function buildEngagementPeekModel(
         picked: snapshot?.myGuess === index,
         ariaLabel: `Guess statement ${index + 1}: ${statement}`,
       }));
+      const pickedIdx = snapshot?.myGuess;
+      if (pickedIdx != null && statements[pickedIdx]) {
+        hint = `Your guess #${pickedIdx + 1}: ${statements[pickedIdx]}`;
+      }
       metaLabel =
         totalVotes > 0 ? `${totalVotes} ${totalVotes === 1 ? 'guess' : 'guesses'}` : '';
     }
@@ -183,6 +190,10 @@ export function buildEngagementPeekModel(
         picked: snapshot?.myGuess === index,
         ariaLabel: `Answer ${index + 1}: ${option}`,
       }));
+      const pickedIdx = snapshot?.myGuess;
+      if (pickedIdx != null && options[pickedIdx]) {
+        hint = `Picked #${pickedIdx + 1}: ${options[pickedIdx]}`;
+      }
       metaLabel = totalVotes > 0 ? `${totalVotes} answered` : '';
     }
   } else if (activity.type === 'WORD_CHALLENGE') {
@@ -201,6 +212,7 @@ export function buildEngagementPeekModel(
     icon: activityPeekIcon(activity.type),
     title: activityPeekTitle(activity.type),
     prompt,
+    hint,
     metaLabel,
     timerLabel,
     endingSoon,

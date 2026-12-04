@@ -54,6 +54,9 @@ describe('RoomEngagementPeek', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Morning or night practice?');
+    expect(fixture.nativeElement.querySelector('.live-peek-hint')?.textContent?.trim()).toBe(
+      'A: Morning · B: Night',
+    );
     const choiceBtns = Array.from(
       fixture.nativeElement.querySelectorAll('.live-peek-choice-btn'),
     ) as HTMLButtonElement[];
@@ -109,6 +112,9 @@ describe('RoomEngagementPeek', () => {
     ) as HTMLButtonElement[];
     expect(choiceBtns.map((b) => b.textContent?.trim())).toEqual(['1', '2', '3']);
     expect(choiceBtns[2]?.getAttribute('aria-pressed')).toBe('true');
+    expect(fixture.nativeElement.querySelector('.live-peek-hint')?.textContent?.trim()).toBe(
+      'Your guess #3: S3',
+    );
 
     choiceBtns[0]?.click();
     expect(guesses).toEqual([{ activityId: 'truth-1', choice: 0 }]);

@@ -161,17 +161,29 @@
           <div class="studio-choice-list" role="group" aria-label="Room quiz packs">
             @for (preset of smart.quizPresets; track preset.id) {
               @let chosen = selectedQuizPreset()?.id === preset.id && !selectedQuizSuggestion();
-              <button
-                type="button"
-                class="studio-choice-card"
-                [class.is-chosen]="chosen"
-                [attr.aria-pressed]="chosen"
-                (click)="applyQuizPreset(preset)"
-              >
-                <span class="studio-choice-kicker">{{ preset.label }}</span>
-                <strong class="studio-choice-title" dir="auto">{{ preset.question }}</strong>
-                <span class="studio-choice-meta">{{ preset.options.length }} choices · 1 correct answer</span>
-              </button>
+              <div class="studio-choice-row" [class.is-chosen]="chosen">
+                <button
+                  type="button"
+                  class="studio-choice-card"
+                  [class.is-chosen]="chosen"
+                  [attr.aria-pressed]="chosen"
+                  (click)="applyQuizPreset(preset)"
+                >
+                  <span class="studio-choice-kicker">{{ preset.label }}</span>
+                  <strong class="studio-choice-title" dir="auto">{{ preset.question }}</strong>
+                  <span class="studio-choice-meta"
+                    >{{ preset.options.length }} choices · 1 correct answer</span
+                  >
+                </button>
+                <button
+                  type="button"
+                  class="studio-pack-play-btn"
+                  [attr.aria-label]="'Start quiz now: ' + preset.label"
+                  (click)="launchQuizPreset(preset)"
+                >
+                  <mat-icon aria-hidden="true">play_arrow</mat-icon>
+                </button>
+              </div>
             }
           </div>
 
@@ -263,19 +275,29 @@
           <div class="studio-choice-list" role="group" aria-label="Word clue packs">
             @for (preset of smart.wordCluePresets; track preset.id) {
               @let chosen = selectedWordPreset()?.id === preset.id && !selectedWordSuggestion();
-              <button
-                type="button"
-                class="studio-choice-card"
-                [class.is-chosen]="chosen"
-                [attr.aria-pressed]="chosen"
-                (click)="applyWordPreset(preset)"
-              >
-                <span class="studio-choice-kicker">{{ preset.category }}</span>
-                <strong class="studio-choice-title" dir="auto">{{ preset.clue }}</strong>
-                <span class="studio-choice-meta">
-                  Answer: {{ preset.answerText }} · {{ wordMaskHint(preset.answerText) }}
-                </span>
-              </button>
+              <div class="studio-choice-row" [class.is-chosen]="chosen">
+                <button
+                  type="button"
+                  class="studio-choice-card"
+                  [class.is-chosen]="chosen"
+                  [attr.aria-pressed]="chosen"
+                  (click)="applyWordPreset(preset)"
+                >
+                  <span class="studio-choice-kicker">{{ preset.category }}</span>
+                  <strong class="studio-choice-title" dir="auto">{{ preset.clue }}</strong>
+                  <span class="studio-choice-meta">
+                    Answer: {{ preset.answerText }} · {{ wordMaskHint(preset.answerText) }}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  class="studio-pack-play-btn"
+                  [attr.aria-label]="'Start word clue now: ' + preset.category"
+                  (click)="launchWordPreset(preset)"
+                >
+                  <mat-icon aria-hidden="true">play_arrow</mat-icon>
+                </button>
+              </div>
             }
           </div>
 

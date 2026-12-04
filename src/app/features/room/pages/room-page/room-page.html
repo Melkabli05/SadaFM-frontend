@@ -138,7 +138,6 @@
           [roomTopic]="facade.effectiveRoomTopic()"
           [practiseLang]="facade.practiseLangLabel()"
           [keyboardOpen]="isCompactMobile() && keyboardOffset() > 0"
-          [chatScrolled]="isCompactMobile() && chatScrolledAway()"
           [externalPeekHost]="isCompactMobile()"
           (cardsCollapsedChange)="engagementCardsCollapsed.set($event)"
           (mobileFocusChange)="mobilePeekFocus.set($event)"
@@ -220,7 +219,6 @@
           (commentAction)="onCommentAction($event)"
           (openProfile)="onOpenCommentProfile($event)"
           (openMentionProfile)="onOpenParticipantProfile($event)"
-          (chatScrolledAwayChange)="chatScrolledAway.set($event)"
         >
           @if (showMobileDiscussionPeek()) {
             <app-room-engagement-peek

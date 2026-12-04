@@ -97,6 +97,17 @@
   text-overflow: ellipsis;
 }
 
+.live-peek-hint {
+  margin: 0;
+  font-size: 0.71875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--mat-sys-on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .live-peek-controls {
   display: inline-flex;
   align-items: center;

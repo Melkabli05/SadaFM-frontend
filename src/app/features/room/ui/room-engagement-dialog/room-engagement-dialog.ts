@@ -425,6 +425,11 @@ export class RoomEngagementDialog implements OnInit {
     this.selectedQuizPreset.set(preset);
   }
 
+  launchQuizPreset(preset: SmartQuizPreset): void {
+    this.applyQuizPreset(preset);
+    this.launchWarmup();
+  }
+
   applyQuizSuggestion(suggestion: EngagementSuggestion): void {
     this.quizCustomMode.set(false);
     this.selectedQuizPreset.set(null);
@@ -439,6 +444,11 @@ export class RoomEngagementDialog implements OnInit {
     this.wordCustomMode.set(false);
     this.selectedWordSuggestion.set(null);
     this.selectedWordPreset.set(preset);
+  }
+
+  launchWordPreset(preset: SmartWordCluePreset): void {
+    this.applyWordPreset(preset);
+    this.launchWarmup();
   }
 
   applyWordSuggestion(suggestion: EngagementSuggestion): void {

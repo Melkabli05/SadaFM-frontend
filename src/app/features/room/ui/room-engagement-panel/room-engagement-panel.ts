@@ -16,6 +16,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type {
   BackendReaction,
@@ -69,7 +70,14 @@ const MICRO_MIC_INTENTS: readonly {
 
 @Component({
   selector: 'app-room-engagement-panel',
-  imports: [AnimatedEmoji, MatButtonModule, MatIconModule, MatTooltipModule, RoomEngagementPeek],
+  imports: [
+    AnimatedEmoji,
+    MatButtonModule,
+    MatIconModule,
+    MatMenuModule,
+    MatTooltipModule,
+    RoomEngagementPeek,
+  ],
   templateUrl: './room-engagement-panel.html',
   styleUrl: './room-engagement-panel.scss',
 })
@@ -99,7 +107,7 @@ export class RoomEngagementPanel {
   readonly keyboardOpen = input(false);
   readonly chatScrolled = input(false);
   readonly externalPeekHost = input(false);
-  readonly quietSparkDelayMs = input(20_000);
+  readonly quietSparkDelayMs = input(4_000);
 
   readonly startActivity = output<StartActivityRequest>();
   readonly requestSuggestions = output<void>();
@@ -338,6 +346,15 @@ export class RoomEngagementPanel {
   readonly isWordChallengeRevealed = computed(() => {
     const answerText = this.activity()?.answerText;
     return answerText !== null && answerText !== undefined;
+  });
+  readonly isUnrevealedGuessGame = computed(() => {
+    const active = this.activity();
+    if (!active) return false;
+    return (
+      (active.type === 'TWO_TRUTHS' && Boolean(active.statements) && !this.isTruthsRevealed()) ||
+      (active.type === 'QUIZ_ROUND' && Boolean(active.options) && !this.isQuizRevealed()) ||
+      (active.type === 'WORD_CHALLENGE' && !this.isWordChallengeRevealed())
+    );
   });
 
   readonly resolvedTruthExplanation = computed(() => {

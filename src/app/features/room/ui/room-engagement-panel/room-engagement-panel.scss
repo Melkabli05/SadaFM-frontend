@@ -77,10 +77,15 @@
 
   .engagement-bar-actions {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
     width: 100%;
     overflow: visible;
     gap: 6px;
+  }
+
+  .engagement-bar-actions.has-active-game #openActivitiesStudioBtn,
+  .engage-quick-reacts {
+    display: none;
   }
 
   .engage-pill-btn {

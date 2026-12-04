@@ -7425,26 +7425,25 @@ body:has(.app.room-active) .SadaFM-snackbar {
     order: 3;
   }
 
-  .truth-feedback,
-  .truth-explanation,
-  .engage-quick-reacts,
-  .engage-card-actions {
-    order: 4;
-  }
-
-  .engage-card-actions {
-    justify-content: flex-start;
-  }
-
   .truth-options,
   .poll-choice-list,
   .engage-twist-row,
   .truth-waiting {
-    order: 5;
+    order: 4;
   }
 
   .engage-story-form {
+    order: 5;
+  }
+
+  .truth-feedback,
+  .truth-explanation {
     order: 6;
+  }
+
+  .engage-card-actions {
+    order: 7;
+    justify-content: flex-end;
   }
 
   .truth-options,

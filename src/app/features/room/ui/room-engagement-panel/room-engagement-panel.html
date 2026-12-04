@@ -4,7 +4,12 @@
   @if (showLauncherBar()) {
     <div class="engagement-bar">
       @if (canModerate()) {
-        <div class="engagement-bar-actions" role="group" aria-label="Room tools">
+        <div
+          class="engagement-bar-actions"
+          [class.has-active-game]="!!activity()"
+          role="group"
+          aria-label="Room tools"
+        >
           <button
             type="button"
             class="engage-pill-btn"
@@ -254,6 +259,31 @@
                   <span class="engage-turn-chip">Beat {{ active.turn }}</span>
                 }
 
+                @if (canModerate()) {
+                  <button
+                    type="button"
+                    class="engage-collapse-btn"
+                    id="activityMoreMenuBtn"
+                    aria-label="Game options"
+                    matTooltip="Game options"
+                    [matMenuTriggerFor]="activityMoreMenu"
+                  >
+                    <mat-icon aria-hidden="true">more_vert</mat-icon>
+                  </button>
+                  <mat-menu #activityMoreMenu="matMenu">
+                    <button mat-menu-item type="button" (click)="openStudio('warmup')">
+                      <mat-icon aria-hidden="true">swap_horiz</mat-icon>
+                      <span>Switch game</span>
+                    </button>
+                    <button mat-menu-item type="button" (click)="clearActivity.emit()">
+                      <mat-icon aria-hidden="true">stop_circle</mat-icon>
+                      <span>{{
+                        isUnrevealedGuessGame() ? 'End without revealing' : 'End game'
+                      }}</span>
+                    </button>
+                  </mat-menu>
+                }
+
                 <button
                   type="button"
                   class="engage-collapse-btn"
@@ -375,13 +405,11 @@
 
             @if (active.type === 'QUIZ_ROUND' && active.prompt) {
               <h2 class="engage-prompt" dir="auto">{{ active.prompt }}</h2>
-              @if (!isQuizRevealed()) {
+              @if (!isQuizRevealed() && activityTotalVotes() > 0) {
                 <p class="engage-participation-copy">
                   {{
-                    activityTotalVotes() > 0
-                      ? activityTotalVotes() +
-                        (activityTotalVotes() === 1 ? ' pick locked in' : ' picks locked in')
-                      : 'Tap your pick — see who gets it right'
+                    activityTotalVotes() +
+                      (activityTotalVotes() === 1 ? ' pick locked in' : ' picks locked in')
                   }}
                 </p>
               }
@@ -477,9 +505,8 @@
                     {{
                       activityTotalVotes() > 0
                         ? activityTotalVotes() +
-                          (activityTotalVotes() === 1 ? ' guess in' : ' guesses in') +
-                          ' — spot the lie'
-                        : 'Two are true, one is a lie. Pick the fake!'
+                          (activityTotalVotes() === 1 ? ' guess in' : ' guesses in')
+                        : 'Spot the lie'
                     }}
                   </p>
                 }
@@ -557,7 +584,7 @@
               } @else {
                 <div class="truth-waiting">
                   @if (isCurrentUserOnStage()) {
-                    <span>Drop 3 statements so the room can guess the lie.</span>
+                    <span>Add 3 statements for the room.</span>
                     <button
                       matButton="tonal"
                       type="button"
@@ -568,7 +595,7 @@
                       Add statements
                     </button>
                   } @else {
-                    <span>Waiting for the speaker’s 3 statements…</span>
+                    <span>Waiting on 3 statements from stage…</span>
                   }
                 </div>
               }
@@ -598,18 +625,16 @@
               }
             </div>
 
-            @if (canModerate() || (isCurrentUserOnStage() && nextChainSpeaker())) {
+            @if (
+              (canModerate() && (isUnrevealedGuessGame() || active.type === 'FINISH_SENTENCE' || (active.type === 'HOT_SEAT' && nextChainSpeaker() && nextChainSpeaker()!.id !== activeTurnSpeaker()?.id))) ||
+              (!canModerate() && isCurrentUserOnStage() && (active.type === 'HOT_SEAT' || active.type === 'FINISH_SENTENCE') && nextChainSpeaker() && nextChainSpeaker()!.id !== currentUserId())
+            ) {
               @let nextSpeaker = nextChainSpeaker();
               @let currentSpotId = activeTurnSpeaker()?.id;
               <footer class="engage-card-actions">
-                @if (
-                  canModerate() &&
-                  ((active.type === 'TWO_TRUTHS' && active.statements && !isTruthsRevealed()) ||
-                    (active.type === 'QUIZ_ROUND' && active.options && !isQuizRevealed()) ||
-                    (active.type === 'WORD_CHALLENGE' && !isWordChallengeRevealed()))
-                ) {
+                @if (canModerate() && isUnrevealedGuessGame()) {
                   <button
-                    matButton="tonal"
+                    matButton="filled"
                     type="button"
                     class="btn-banner-pill"
                     (click)="onRevealTruths(active.id)"
@@ -663,15 +688,6 @@
                     Nominate {{ nextSpeaker.name }}
                   </button>
                 }
-
-                @if (canModerate()) {
-                  <button matButton="text" type="button" (click)="openStudio('warmup')">
-                    Switch
-                  </button>
-                  <button matButton="text" type="button" (click)="clearActivity.emit()">
-                    End game
-                  </button>
-                }
               </footer>
             }
           </article>
@@ -694,28 +710,49 @@
                 </span>
               </div>
 
-              @if (activePoll.status === 'CLOSED') {
-                <button
-                  type="button"
-                  id="dismissClosedPollBtn"
-                  class="engage-collapse-btn"
-                  aria-label="Dismiss poll"
-                  matTooltip="Dismiss poll"
-                  (click)="dismissPoll(activePoll.id)"
-                >
-                  <mat-icon aria-hidden="true">close</mat-icon>
-                </button>
-              } @else if (!activity()) {
-                <button
-                  type="button"
-                  class="engage-collapse-btn"
-                  aria-label="Minimize poll card"
-                  matTooltip="Minimize"
-                  (click)="toggleCardsCollapsed()"
-                >
-                  <mat-icon aria-hidden="true">expand_less</mat-icon>
-                </button>
-              }
+              <div class="engage-card-head-right">
+                @if (canModerate() && activePoll.status === 'OPEN') {
+                  <button
+                    type="button"
+                    class="engage-collapse-btn"
+                    id="pollMoreMenuBtn"
+                    aria-label="Poll options"
+                    matTooltip="Poll options"
+                    [matMenuTriggerFor]="pollMoreMenu"
+                  >
+                    <mat-icon aria-hidden="true">more_vert</mat-icon>
+                  </button>
+                  <mat-menu #pollMoreMenu="matMenu">
+                    <button mat-menu-item type="button" (click)="closePoll.emit(activePoll.id)">
+                      <mat-icon aria-hidden="true">stop_circle</mat-icon>
+                      <span>Close poll</span>
+                    </button>
+                  </mat-menu>
+                }
+
+                @if (activePoll.status === 'CLOSED') {
+                  <button
+                    type="button"
+                    id="dismissClosedPollBtn"
+                    class="engage-collapse-btn"
+                    aria-label="Dismiss poll"
+                    matTooltip="Dismiss poll"
+                    (click)="dismissPoll(activePoll.id)"
+                  >
+                    <mat-icon aria-hidden="true">close</mat-icon>
+                  </button>
+                } @else if (!activity()) {
+                  <button
+                    type="button"
+                    class="engage-collapse-btn"
+                    aria-label="Minimize poll card"
+                    matTooltip="Minimize"
+                    (click)="toggleCardsCollapsed()"
+                  >
+                    <mat-icon aria-hidden="true">expand_less</mat-icon>
+                  </button>
+                }
+              </div>
             </header>
 
             <h2 class="engage-prompt" id="activePollQuestion" dir="auto">
@@ -772,46 +809,16 @@
               </button>
             </div>
 
-            <div class="engage-quick-reacts" role="group" aria-label="React to the poll">
-              @for (react of quickReactions; track react.code) {
-                @let tapCount = localReactionCounts()[react.code] ?? 0;
-                <button
-                  type="button"
-                  class="engage-quick-react-btn"
-                  [class.is-pulsing]="activePulseReaction() === react.code"
-                  [attr.aria-label]="react.label"
-                  [matTooltip]="react.label"
-                  (click)="triggerQuickReaction(react.code)"
-                >
-                  <app-animated-emoji
-                    [emoji]="react.emoji"
-                    [code]="react.code"
-                    [active]="activePulseReaction() === react.code"
-                    [size]="20"
-                  />
-                  @if (tapCount > 0) {
-                    <span class="engage-react-count">{{ tapCount }}</span>
-                  }
-                </button>
-              }
-            </div>
-
-            @if (canModerate()) {
+            @if (canModerate() && activePoll.status !== 'OPEN') {
               <footer class="engage-card-actions">
-                @if (activePoll.status === 'OPEN') {
-                  <button matButton="text" type="button" (click)="closePoll.emit(activePoll.id)">
-                    Close poll
-                  </button>
-                } @else {
-                  <button
-                    matButton="tonal"
-                    type="button"
-                    class="btn-banner-pill"
-                    (click)="openStudio('poll')"
-                  >
-                    New poll
-                  </button>
-                }
+                <button
+                  matButton="tonal"
+                  type="button"
+                  class="btn-banner-pill"
+                  (click)="openStudio('poll')"
+                >
+                  New poll
+                </button>
               </footer>
             }
           </article>
