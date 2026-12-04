@@ -111,9 +111,11 @@ export class RoomDiscussion {
   readonly commentAction = output<CommentActionEvent>();
   readonly openProfile = output<DiscussionMessage>();
   readonly openMentionProfile = output<string>();
+  readonly chatScrolledAwayChange = output<boolean>();
 
   readonly showNewMessagesPill = this.scroller.showNewMessagesPill;
   readonly unreadCount = this.scroller.unreadCount;
+  readonly isScrolledAway = this.scroller.isScrolledAway;
   readonly latestMessagesLabel = this.scroller.latestMessagesLabel;
   readonly draftMessage = signal('');
   readonly draftTip = signal('');
@@ -251,6 +253,15 @@ export class RoomDiscussion {
       messages: this.messages,
       loading: this.loading,
       chatError: this.chatError,
+    });
+
+    let lastScrolledAway = false;
+    effect(() => {
+      const scrolledAway = this.scroller.isScrolledAway();
+      if (scrolledAway !== lastScrolledAway) {
+        lastScrolledAway = scrolledAway;
+        this.chatScrolledAwayChange.emit(scrolledAway);
+      }
     });
 
     afterNextRender(() => {

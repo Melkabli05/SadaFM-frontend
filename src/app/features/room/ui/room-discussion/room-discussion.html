@@ -192,6 +192,8 @@
       </button>
     </div>
 
+    <ng-content select="[discussionPeek]" />
+
     <app-room-mention-menu
       [open]="mentionMenuOpen()"
       [candidates]="filteredMentionCandidates()"

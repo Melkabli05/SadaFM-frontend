@@ -1,0 +1,83 @@
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import type {
+  EngagementSnapshot,
+  PollChoice,
+  RoomPoll,
+} from '../../../../shared/models/voice-room.model';
+import {
+  buildEngagementPeekModel,
+  type EngagementPeekButton,
+} from '../../utils/room-engagement-peek.utils';
+
+@Component({
+  selector: 'app-room-engagement-peek',
+  imports: [MatIconModule, MatTooltipModule],
+  templateUrl: './room-engagement-peek.html',
+  styleUrl: './room-engagement-peek.scss',
+})
+export class RoomEngagementPeek {
+  readonly snapshot = input<EngagementSnapshot | null>(null);
+  readonly visiblePoll = input<RoomPoll | null>(null);
+  readonly focus = input<'activity' | 'poll'>('activity');
+  readonly canExpand = input(true);
+
+  readonly guess = output<{ readonly activityId: string; readonly choice: number }>();
+  readonly votePoll = output<{ readonly pollId: string; readonly choice: PollChoice }>();
+  readonly focusChange = output<'activity' | 'poll'>();
+  readonly expand = output<void>();
+
+  private readonly now = signal(Date.now());
+  private readonly serverOffset = signal(0);
+
+  readonly peek = computed(() =>
+    buildEngagementPeekModel({
+      snapshot: this.snapshot(),
+      visiblePoll: this.visiblePoll(),
+      focus: this.focus(),
+      nowMs: this.now(),
+      serverOffsetMs: this.serverOffset(),
+    }),
+  );
+
+  constructor() {
+    effect(() => {
+      const state = this.snapshot();
+      if (state) this.serverOffset.set(state.serverNow - Date.now());
+    });
+
+    const timer = setInterval(() => this.now.set(Date.now()), 1000);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  keepFocus(event: MouseEvent): void {
+    event.preventDefault();
+  }
+
+  onTapButton(btn: EngagementPeekButton): void {
+    const model = this.peek();
+    if (!model) return;
+    if (btn.kind === 'poll') {
+      this.votePoll.emit({ pollId: model.id, choice: btn.choice as PollChoice });
+      return;
+    }
+    this.guess.emit({ activityId: model.id, choice: btn.choice as number });
+  }
+
+  onSwitchCard(): void {
+    const target = this.peek()?.switchTarget;
+    if (target) {
+      this.focusChange.emit(target);
+    }
+  }
+}

@@ -138,22 +138,25 @@
 
   @if (hasActiveCards()) {
     @if (effectiveCardsCollapsed()) {
-      <button
-        type="button"
-        class="engagement-collapsed-bar"
-        [attr.aria-expanded]="false"
-        [disabled]="keyboardOpen()"
-        (click)="toggleCardsCollapsed()"
-      >
-        <mat-icon aria-hidden="true">bolt</mat-icon>
-        <span class="engagement-collapsed-summary">{{ collapsedSummary() }}</span>
-        @if (!keyboardOpen()) {
-          <span class="engagement-collapsed-cta">
-            Show
-            <mat-icon aria-hidden="true">expand_more</mat-icon>
-          </span>
-        }
-      </button>
+      @if (!externalPeekHost()) {
+        <div
+          class="engagement-collapsed-bar is-live-peek"
+          role="region"
+          aria-label="Live activity bar"
+          [attr.aria-expanded]="false"
+        >
+          <app-room-engagement-peek
+            [snapshot]="snapshot()"
+            [visiblePoll]="visiblePoll()"
+            [focus]="effectiveMobileCardFocus()"
+            [canExpand]="!keyboardOpen() && !chatScrolled()"
+            (guess)="guess.emit($event)"
+            (votePoll)="votePoll.emit($event)"
+            (focusChange)="selectMobileCard($event)"
+            (expand)="expandCards()"
+          />
+        </div>
+      }
     } @else {
       @if (hasTwoActiveCards()) {
         <div class="engagement-mobile-switcher" role="group" aria-label="Switch room cards">

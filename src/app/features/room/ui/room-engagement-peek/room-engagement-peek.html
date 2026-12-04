@@ -1,0 +1,71 @@
+@if (peek(); as card) {
+  <section
+    class="live-peek-strip"
+    role="region"
+    [attr.aria-label]="'Live ' + card.title + ' quick controls'"
+  >
+    <div class="live-peek-main">
+      <div class="live-peek-meta-row">
+        <mat-icon class="live-peek-icon" aria-hidden="true">{{ card.icon }}</mat-icon>
+        <span class="live-peek-title">{{ card.title }}</span>
+        @if (card.timerLabel) {
+          <span class="live-peek-timer" [class.is-ending]="card.endingSoon">
+            {{ card.timerLabel }}
+          </span>
+        } @else if (card.metaLabel) {
+          <span class="live-peek-meta">{{ card.metaLabel }}</span>
+        }
+        @if (card.hasSwitchableOther && card.switchLabel) {
+          <button
+            type="button"
+            class="live-peek-switch"
+            (mousedown)="keepFocus($event)"
+            (click)="onSwitchCard()"
+          >
+            {{ card.switchLabel }}
+          </button>
+        }
+      </div>
+
+      @if (card.prompt) {
+        <p class="live-peek-prompt" dir="auto">{{ card.prompt }}</p>
+      }
+    </div>
+
+    <div class="live-peek-controls">
+      @if (card.buttons.length > 0) {
+        <div
+          class="live-peek-btn-group"
+          role="group"
+          [attr.aria-label]="card.kind === 'poll' ? 'Quick poll vote' : 'Quick answer'"
+        >
+          @for (btn of card.buttons; track btn.label) {
+            <button
+              type="button"
+              class="live-peek-choice-btn"
+              [class.is-picked]="btn.picked"
+              [attr.aria-pressed]="btn.picked"
+              [attr.aria-label]="btn.ariaLabel"
+              (mousedown)="keepFocus($event)"
+              (click)="onTapButton(btn)"
+            >
+              {{ btn.label }}
+            </button>
+          }
+        </div>
+      }
+
+      @if (canExpand()) {
+        <button
+          type="button"
+          class="live-peek-expand-btn"
+          aria-label="Open full game card"
+          matTooltip="Open full card"
+          (click)="expand.emit()"
+        >
+          <mat-icon aria-hidden="true">open_in_full</mat-icon>
+        </button>
+      }
+    </div>
+  </section>
+}

@@ -29,6 +29,7 @@ export class RoomChatScrollController {
 
   readonly showNewMessagesPill = signal(false);
   readonly unreadCount = signal(0);
+  readonly isScrolledAway = signal(false);
   readonly latestMessagesLabel = computed(() => formatLatestMessagesLabel(this.unreadCount()));
 
   private scrollElSignal: Signal<ElementRef<HTMLDivElement> | undefined> | null = null;
@@ -99,6 +100,7 @@ export class RoomChatScrollController {
           this.lastScrollTop = scrollEl.scrollTop;
           this.showNewMessagesPill.set(false);
           this.unreadCount.set(0);
+          this.isScrolledAway.set(false);
         } else if (
           this.forceScrollBottom ||
           (appended && (nearBottom || this.isAutoScrolling))
@@ -110,10 +112,14 @@ export class RoomChatScrollController {
         } else if (appended) {
           this.showNewMessagesPill.set(true);
           this.unreadCount.update((count) => count + Math.max(1, delta));
+          this.isScrolledAway.set(scrollable && !nearBottom);
         } else if (!scrollable) {
           this.showNewMessagesPill.set(false);
           this.unreadCount.set(0);
+          this.isScrolledAway.set(false);
           this.clearAutoScroll();
+        } else {
+          this.isScrolledAway.set(!nearBottom);
         }
         this.forceScrollBottom = false;
       },
@@ -154,12 +160,13 @@ export class RoomChatScrollController {
   onScroll(): void {
     const scrollEl = this.scrollElSignal?.()?.nativeElement;
     if (!scrollEl) return;
+    const metrics = {
+      scrollTop: scrollEl.scrollTop,
+      scrollHeight: scrollEl.scrollHeight,
+      clientHeight: scrollEl.clientHeight,
+    };
     const next = resolveScrollPillState({
-      metrics: {
-        scrollTop: scrollEl.scrollTop,
-        scrollHeight: scrollEl.scrollHeight,
-        clientHeight: scrollEl.clientHeight,
-      },
+      metrics,
       previousScrollTop: this.lastScrollTop,
       isAutoScrolling: this.isAutoScrolling,
       currentUnreadCount: this.unreadCount(),
@@ -167,6 +174,9 @@ export class RoomChatScrollController {
     this.lastScrollTop = scrollEl.scrollTop;
     this.showNewMessagesPill.set(next.showPill);
     this.unreadCount.set(next.unreadCount);
+    this.isScrolledAway.set(
+      !next.isAutoScrolling && canScrollChat(metrics) && !isNearChatBottom(metrics, 80),
+    );
     if (!next.isAutoScrolling) {
       this.clearAutoScroll();
     }
@@ -175,6 +185,7 @@ export class RoomChatScrollController {
   private startProgrammaticScrollToBottom(el: HTMLDivElement, bottom = el.scrollHeight): void {
     this.showNewMessagesPill.set(false);
     this.unreadCount.set(0);
+    this.isScrolledAway.set(false);
     this.isAutoScrolling = true;
     if (this.autoScrollTimer !== null) {
       clearTimeout(this.autoScrollTimer);

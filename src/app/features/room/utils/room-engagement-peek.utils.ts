@@ -1,0 +1,212 @@
+import type {
+  EngagementMode,
+  EngagementSnapshot,
+  PollChoice,
+  RoomPoll,
+} from '../../../shared/models/voice-room.model';
+
+export interface EngagementPeekButton {
+  readonly kind: 'poll' | 'activity';
+  readonly label: string;
+  readonly choice: PollChoice | number;
+  readonly picked: boolean;
+  readonly ariaLabel: string;
+}
+
+export interface LiveEngagementPeek {
+  readonly kind: 'poll' | 'activity';
+  readonly id: string;
+  readonly icon: string;
+  readonly title: string;
+  readonly prompt: string;
+  readonly metaLabel: string;
+  readonly timerLabel: string | null;
+  readonly endingSoon: boolean;
+  readonly buttons: readonly EngagementPeekButton[];
+  readonly hasSwitchableOther: boolean;
+  readonly switchTarget: 'poll' | 'activity' | null;
+  readonly switchLabel: string | null;
+}
+
+export interface BuildEngagementPeekParams {
+  readonly snapshot: EngagementSnapshot | null;
+  readonly visiblePoll: RoomPoll | null;
+  readonly focus: 'activity' | 'poll';
+  readonly nowMs: number;
+  readonly serverOffsetMs?: number;
+}
+
+export function formatPeekTimer(seconds: number | null): string | null {
+  if (seconds === null) return null;
+  if (seconds <= 0) return 'Wrap up';
+  if (seconds < 60) return `${seconds}s`;
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+export function activityPeekTitle(type: EngagementMode): string {
+  switch (type) {
+    case 'HOT_SEAT':
+      return 'Hot seat';
+    case 'TWO_TRUTHS':
+      return 'Two truths';
+    case 'FINISH_SENTENCE':
+      return 'Story chain';
+    case 'QUIZ_ROUND':
+      return 'Quick quiz';
+    case 'WORD_CHALLENGE':
+      return 'Word clue';
+  }
+}
+
+export function activityPeekIcon(type: EngagementMode): string {
+  switch (type) {
+    case 'HOT_SEAT':
+      return 'local_fire_department';
+    case 'TWO_TRUTHS':
+      return 'psychology';
+    case 'FINISH_SENTENCE':
+      return 'edit_note';
+    case 'QUIZ_ROUND':
+      return 'quiz';
+    case 'WORD_CHALLENGE':
+      return 'lightbulb';
+  }
+}
+
+export function buildEngagementPeekModel(
+  params: BuildEngagementPeekParams,
+): LiveEngagementPeek | null {
+  const { snapshot, visiblePoll, focus, nowMs, serverOffsetMs = 0 } = params;
+  const activity = snapshot?.activity ?? null;
+
+  if (!activity && !visiblePoll) return null;
+
+  const hasBoth = Boolean(activity && visiblePoll);
+  const showPoll = Boolean(visiblePoll && (!activity || focus === 'poll'));
+
+  if (showPoll && visiblePoll) {
+    const total = visiblePoll.countA + visiblePoll.countB;
+    const buttons: EngagementPeekButton[] =
+      visiblePoll.status === 'OPEN'
+        ? [
+            {
+              kind: 'poll',
+              label: 'A',
+              choice: 'A',
+              picked: snapshot?.myPollVote === 'A',
+              ariaLabel: `Vote A: ${visiblePoll.optionA}`,
+            },
+            {
+              kind: 'poll',
+              label: 'B',
+              choice: 'B',
+              picked: snapshot?.myPollVote === 'B',
+              ariaLabel: `Vote B: ${visiblePoll.optionB}`,
+            },
+          ]
+        : [];
+
+    return {
+      kind: 'poll',
+      id: visiblePoll.id,
+      icon: 'thumbs_up_down',
+      title: 'Poll',
+      prompt: visiblePoll.question,
+      metaLabel:
+        visiblePoll.status === 'CLOSED'
+          ? `Final · ${total} ${total === 1 ? 'vote' : 'votes'}`
+          : total === 0
+            ? 'Vote now'
+            : `${total} ${total === 1 ? 'vote' : 'votes'}`,
+      timerLabel: null,
+      endingSoon: false,
+      buttons,
+      hasSwitchableOther: hasBoth,
+      switchTarget: hasBoth ? 'activity' : null,
+      switchLabel: hasBoth && activity ? activityPeekTitle(activity.type) : null,
+    };
+  }
+
+  if (!activity) return null;
+
+  const remainingSeconds =
+    activity.endsAt != null
+      ? Math.max(0, Math.ceil((activity.endsAt - (nowMs + serverOffsetMs)) / 1000))
+      : null;
+  const timerLabel =
+    formatPeekTimer(remainingSeconds) ??
+    (activity.type === 'FINISH_SENTENCE' && activity.turn ? `Beat ${activity.turn}` : null);
+  const endingSoon = remainingSeconds !== null && remainingSeconds > 0 && remainingSeconds <= 10;
+
+  let prompt = activity.prompt?.trim() ?? '';
+  let buttons: EngagementPeekButton[] = [];
+  const totalVotes = (activity.counts ?? []).reduce(
+    (sum, n) => sum + (Number.isFinite(n) ? n : 0),
+    0,
+  );
+  let metaLabel = '';
+
+  if (activity.type === 'TWO_TRUTHS') {
+    const statements = activity.statements ?? [];
+    const revealed = activity.oddIndex !== null && activity.oddIndex !== undefined;
+    if (statements.length === 0) {
+      prompt = 'Waiting for 3 statements…';
+    } else if (revealed) {
+      const lieIdx = activity.oddIndex ?? 0;
+      prompt = `Lie was #${lieIdx + 1}: ${statements[lieIdx] ?? ''}`;
+    } else {
+      prompt = 'Tap 1, 2, or 3 for the lie';
+      buttons = statements.map((statement, index) => ({
+        kind: 'activity',
+        label: String(index + 1),
+        choice: index,
+        picked: snapshot?.myGuess === index,
+        ariaLabel: `Guess statement ${index + 1}: ${statement}`,
+      }));
+      metaLabel =
+        totalVotes > 0 ? `${totalVotes} ${totalVotes === 1 ? 'guess' : 'guesses'}` : '';
+    }
+  } else if (activity.type === 'QUIZ_ROUND') {
+    const options = activity.options ?? [];
+    const revealed = activity.answerIndex !== null && activity.answerIndex !== undefined;
+    if (revealed) {
+      const answer = options[activity.answerIndex ?? -1] ?? '';
+      prompt = answer ? `Answer: ${answer}` : prompt || 'Quiz revealed';
+    } else if (options.length > 0) {
+      prompt = prompt || 'Pick the right answer';
+      buttons = options.map((option, index) => ({
+        kind: 'activity',
+        label: String(index + 1),
+        choice: index,
+        picked: snapshot?.myGuess === index,
+        ariaLabel: `Answer ${index + 1}: ${option}`,
+      }));
+      metaLabel = totalVotes > 0 ? `${totalVotes} answered` : '';
+    }
+  } else if (activity.type === 'WORD_CHALLENGE') {
+    prompt = activity.answerText ? `Answer: ${activity.answerText}` : prompt;
+  }
+
+  const pollNeedsVote =
+    hasBoth &&
+    visiblePoll?.status === 'OPEN' &&
+    snapshot?.myPollVote !== 'A' &&
+    snapshot?.myPollVote !== 'B';
+
+  return {
+    kind: 'activity',
+    id: activity.id,
+    icon: activityPeekIcon(activity.type),
+    title: activityPeekTitle(activity.type),
+    prompt,
+    metaLabel,
+    timerLabel,
+    endingSoon,
+    buttons,
+    hasSwitchableOther: hasBoth,
+    switchTarget: hasBoth ? 'poll' : null,
+    switchLabel: hasBoth ? (pollNeedsVote ? 'Poll · Vote' : 'Poll') : null,
+  };
+}

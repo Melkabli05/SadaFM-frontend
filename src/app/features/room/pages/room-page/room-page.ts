@@ -12,9 +12,11 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { map } from 'rxjs';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
 import { BackendReaction } from '../../../../shared/models/voice-room.model';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
@@ -37,6 +39,7 @@ import { RoomAudience } from '../../ui/room-audience/room-audience';
 import { RoomControls } from '../../ui/room-controls/room-controls';
 import { RoomDiscussion } from '../../ui/room-discussion/room-discussion';
 import { RoomEngagementPanel } from '../../ui/room-engagement-panel/room-engagement-panel';
+import { RoomEngagementPeek } from '../../ui/room-engagement-peek/room-engagement-peek';
 import { openRoomRecapDialog } from '../../ui/room-recap-dialog/room-recap-dialog';
 import { RoomStage } from '../../ui/room-stage/room-stage';
 import { RoomToolbar } from '../../ui/room-toolbar/room-toolbar';
@@ -54,6 +57,7 @@ import { RoomToolbar } from '../../ui/room-toolbar/room-toolbar';
     RoomControls,
     RoomDiscussion,
     RoomEngagementPanel,
+    RoomEngagementPeek,
     SkeletonLoader,
   ],
   templateUrl: './room-page.html',
@@ -74,10 +78,30 @@ export class RoomPage {
   private readonly engagementPanel = viewChild(RoomEngagementPanel);
 
   readonly keyboardOffset = signal(0);
+  readonly chatScrolledAway = signal(false);
+  readonly engagementCardsCollapsed = signal(false);
+  readonly mobilePeekFocus = signal<'activity' | 'poll'>('activity');
+  readonly dismissedPeekPollId = signal<string | null>(null);
   readonly activeTurnSpeakerId = signal<string | null>(null);
   readonly nextTurnSpeakerId = signal<string | null>(null);
   readonly selfMicroMicIntent = signal<MicroMicIntent | null>(null);
   private lastFocusTick = this.facade.focusStageTick();
+  readonly isCompactMobile = toSignal(
+    this.breakpoints.observe('(max-width: 47.99rem)').pipe(map((state) => state.matches)),
+    { initialValue: false },
+  );
+  readonly peekVisiblePoll = computed(() => {
+    const activePoll = this.facade.engagement()?.poll ?? null;
+    return activePoll?.status === 'CLOSED' && this.dismissedPeekPollId() === activePoll.id
+      ? null
+      : activePoll;
+  });
+  readonly showMobileDiscussionPeek = computed(
+    () =>
+      this.isCompactMobile() &&
+      Boolean(this.facade.engagement()?.activity || this.peekVisiblePoll()) &&
+      (this.keyboardOffset() > 0 || this.chatScrolledAway() || this.engagementCardsCollapsed()),
+  );
   readonly isCurrentRoom = computed(() => this.facade.roomId() === this.id());
   readonly stageSpeakerIds = computed<ReadonlySet<string>>(
     () => new Set(this.facade.speakers().map((s) => s.id)),
@@ -221,6 +245,24 @@ export class RoomPage {
 
   onStageReaction(reaction: BackendReaction): void {
     this.facade.sendStageReaction(this.id(), reaction);
+  }
+
+  onPeekFocusChange(focus: 'activity' | 'poll'): void {
+    this.mobilePeekFocus.set(focus);
+    this.engagementPanel()?.selectMobileCard(focus);
+  }
+
+  onExpandEngagementPeek(): void {
+    this.engagementPanel()?.expandCards();
+    if (this.chatScrolledAway()) {
+      this.discussion()?.onJumpToNewest();
+    }
+    if (this.keyboardOffset() > 0 && typeof document !== 'undefined') {
+      const activeEl = document.activeElement;
+      if (activeEl instanceof HTMLElement) {
+        activeEl.blur();
+      }
+    }
   }
 
   onListenerAction(event: { action: ListenerMenuAction; listener: RoomListener }): void {

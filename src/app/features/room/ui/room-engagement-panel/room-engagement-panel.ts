@@ -45,6 +45,7 @@ import {
   openEngagementStudio,
   type StartActivityRequest,
 } from '../room-engagement-dialog/room-engagement-dialog';
+import { RoomEngagementPeek } from '../room-engagement-peek/room-engagement-peek';
 
 const QUICK_REACTIONS: readonly {
   readonly code: BackendReaction;
@@ -68,7 +69,7 @@ const MICRO_MIC_INTENTS: readonly {
 
 @Component({
   selector: 'app-room-engagement-panel',
-  imports: [AnimatedEmoji, MatButtonModule, MatIconModule, MatTooltipModule],
+  imports: [AnimatedEmoji, MatButtonModule, MatIconModule, MatTooltipModule, RoomEngagementPeek],
   templateUrl: './room-engagement-panel.html',
   styleUrl: './room-engagement-panel.scss',
 })
@@ -96,6 +97,8 @@ export class RoomEngagementPanel {
   readonly roomTopic = input('');
   readonly practiseLang = input('');
   readonly keyboardOpen = input(false);
+  readonly chatScrolled = input(false);
+  readonly externalPeekHost = input(false);
   readonly quietSparkDelayMs = input(20_000);
 
   readonly startActivity = output<StartActivityRequest>();
@@ -136,6 +139,9 @@ export class RoomEngagementPanel {
     readonly activeId: string | null;
     readonly nextId: string | null;
   }>();
+  readonly cardsCollapsedChange = output<boolean>();
+  readonly mobileFocusChange = output<'activity' | 'poll'>();
+  readonly pollDismissed = output<string>();
 
   readonly now = signal(Date.now());
   readonly cardsCollapsed = signal(false);
@@ -184,7 +190,9 @@ export class RoomEngagementPanel {
   readonly microMicEnabled = computed(() => this.snapshot()?.microMicEnabled ?? false);
   readonly hasActiveCards = computed(() => Boolean(this.activity() || this.visiblePoll()));
   readonly hasTwoActiveCards = computed(() => Boolean(this.activity() && this.visiblePoll()));
-  readonly effectiveCardsCollapsed = computed(() => this.cardsCollapsed() || this.keyboardOpen());
+  readonly effectiveCardsCollapsed = computed(
+    () => this.cardsCollapsed() || this.keyboardOpen() || this.chatScrolled(),
+  );
   readonly effectiveMobileCardFocus = computed<'activity' | 'poll'>(() => {
     if (!this.activity()) return 'poll';
     if (!this.visiblePoll()) return 'activity';
@@ -387,6 +395,13 @@ export class RoomEngagementPanel {
     effect(() => {
       const state = this.snapshot();
       if (state) this.serverOffset.set(state.serverNow - Date.now());
+    });
+
+    effect(() => {
+      if (!this.hasActiveCards() && this.cardsCollapsed()) {
+        this.cardsCollapsed.set(false);
+        this.cardsCollapsedChange.emit(false);
+      }
     });
 
     // Emit turn spotlight IDs cleanly for stage tiles without redundant noise.
@@ -663,17 +678,30 @@ export class RoomEngagementPanel {
   }
 
   toggleCardsCollapsed(): void {
-    this.cardsCollapsed.update((collapsed) => !collapsed);
+    this.cardsCollapsed.update((collapsed) => {
+      const next = !collapsed;
+      this.cardsCollapsedChange.emit(next);
+      return next;
+    });
+  }
+
+  expandCards(): void {
+    if (this.cardsCollapsed()) {
+      this.cardsCollapsed.set(false);
+      this.cardsCollapsedChange.emit(false);
+    }
   }
 
   selectMobileCard(focus: 'activity' | 'poll'): void {
     this.mobileCardFocus.set(focus);
+    this.mobileFocusChange.emit(focus);
   }
 
   dismissPoll(pollId: string): void {
     const activePoll = this.poll();
     if (activePoll?.id !== pollId || activePoll.status !== 'CLOSED') return;
     this.dismissedPollId.set(pollId);
+    this.pollDismissed.emit(pollId);
     this.liveAnnouncement.set('Poll dismissed.');
     afterNextRender(
       () =>

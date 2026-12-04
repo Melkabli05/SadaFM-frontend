@@ -71,7 +71,7 @@
 }
 
 @media (max-width: 47.99rem) {
-  .engagement-shell button {
+  .engagement-shell button:not(.live-peek-switch) {
     min-height: 44px;
   }
 

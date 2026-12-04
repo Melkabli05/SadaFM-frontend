@@ -137,7 +137,12 @@
           [roomTitle]="facade.effectiveRoomTitle()"
           [roomTopic]="facade.effectiveRoomTopic()"
           [practiseLang]="facade.practiseLangLabel()"
-          [keyboardOpen]="keyboardOffset() > 0"
+          [keyboardOpen]="isCompactMobile() && keyboardOffset() > 0"
+          [chatScrolled]="isCompactMobile() && chatScrolledAway()"
+          [externalPeekHost]="isCompactMobile()"
+          (cardsCollapsedChange)="engagementCardsCollapsed.set($event)"
+          (mobileFocusChange)="mobilePeekFocus.set($event)"
+          (pollDismissed)="dismissedPeekPollId.set($event)"
           (requestSuggestions)="facade.loadEngagementSuggestions()"
           (startActivity)="facade.startActivity(id(), $event)"
           (revealActivity)="facade.revealActivity(id(), $event)"
@@ -215,7 +220,21 @@
           (commentAction)="onCommentAction($event)"
           (openProfile)="onOpenCommentProfile($event)"
           (openMentionProfile)="onOpenParticipantProfile($event)"
-        />
+          (chatScrolledAwayChange)="chatScrolledAway.set($event)"
+        >
+          @if (showMobileDiscussionPeek()) {
+            <app-room-engagement-peek
+              discussionPeek
+              [snapshot]="facade.engagement()"
+              [visiblePoll]="peekVisiblePoll()"
+              [focus]="mobilePeekFocus()"
+              (guess)="facade.guessActivity(id(), $event.activityId, $event.choice)"
+              (votePoll)="facade.votePoll(id(), $event.pollId, $event.choice)"
+              (focusChange)="onPeekFocusChange($event)"
+              (expand)="onExpandEngagementPeek()"
+            />
+          }
+        </app-room-discussion>
       </div>
 
       <div class="room-dock-col">

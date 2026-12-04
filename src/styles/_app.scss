@@ -3576,6 +3576,18 @@ button.room-host-avatar,
   background: var(--state-hover);
 }
 
+.engagement-collapsed-bar.is-live-peek {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+
+.engagement-collapsed-bar.is-live-peek:hover {
+  background: transparent;
+}
+
 .engagement-collapsed-bar > mat-icon {
   width: 18px !important;
   height: 18px !important;
@@ -7380,7 +7392,8 @@ body:has(.app.room-active) .SadaFM-snackbar {
 }
 
 @media (min-width: 48rem) {
-  .engagement-mobile-switcher {
+  .engagement-mobile-switcher,
+  app-room-engagement-peek[discussionPeek] {
     display: none;
   }
 }
@@ -7388,6 +7401,55 @@ body:has(.app.room-active) .SadaFM-snackbar {
 @media (max-width: 47.99rem) {
   .engage-card.is-mobile-hidden {
     display: none;
+  }
+
+  .engage-card {
+    padding: 12px;
+    gap: 9px;
+  }
+
+  .engage-card-head {
+    order: 1;
+  }
+
+  .engage-prompt,
+  .engage-clue-box,
+  .engage-story-stem-box {
+    order: 2;
+  }
+
+  .engage-turn-strip,
+  .engage-story-chain,
+  .engage-chain-turn,
+  .engage-participation-copy {
+    order: 3;
+  }
+
+  .truth-feedback,
+  .truth-explanation,
+  .engage-quick-reacts,
+  .engage-card-actions {
+    order: 4;
+  }
+
+  .engage-card-actions {
+    justify-content: flex-start;
+  }
+
+  .truth-options,
+  .poll-choice-list,
+  .engage-twist-row,
+  .truth-waiting {
+    order: 5;
+  }
+
+  .engage-story-form {
+    order: 6;
+  }
+
+  .truth-options,
+  .poll-choice-list {
+    padding-top: 2px;
   }
 
   .micro-mic-bridge {

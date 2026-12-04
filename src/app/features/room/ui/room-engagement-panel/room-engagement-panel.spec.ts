@@ -350,15 +350,38 @@ describe('RoomEngagementPanel', () => {
     options[2]?.click();
     expect(guesses).toEqual([{ activityId: 'act-1', choice: 2 }]);
 
-    // Opening mobile soft keyboard automatically collapses active cards to keep chat visible.
+    // Opening mobile soft keyboard automatically swaps cards for the interactive live peek strip.
     fixture.componentRef.setInput('keyboardOpen', true);
     fixture.detectChanges();
     const collapsedBar = fixture.nativeElement.querySelector('.engagement-collapsed-bar');
     expect(collapsedBar?.textContent).toContain('Two truths');
     expect(collapsedBar?.textContent).toContain('Poll');
+    const peekChoiceBtns = collapsedBar?.querySelectorAll(
+      '.live-peek-choice-btn',
+    ) as NodeListOf<HTMLButtonElement>;
+    expect(peekChoiceBtns.length).toBe(3);
+    peekChoiceBtns[0]?.click();
+    expect(guesses).toEqual([
+      { activityId: 'act-1', choice: 2 },
+      { activityId: 'act-1', choice: 0 },
+    ]);
 
-    // Closing keyboard restores cards cleanly.
+    // When externalPeekHost is enabled (hosted in mobile chat footer), the top collapsed bar hides cleanly.
+    fixture.componentRef.setInput('externalPeekHost', true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.engagement-collapsed-bar')).toBeNull();
+    fixture.componentRef.setInput('externalPeekHost', false);
+
+    // Closing keyboard restores cards unless chat is scrolled away.
     fixture.componentRef.setInput('keyboardOpen', false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#activityEngagementCard')).not.toBeNull();
+
+    fixture.componentRef.setInput('chatScrolled', true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.engagement-collapsed-bar')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#activityEngagementCard')).toBeNull();
+    fixture.componentRef.setInput('chatScrolled', false);
     fixture.detectChanges();
 
     fixture.componentRef.setInput('snapshot', {

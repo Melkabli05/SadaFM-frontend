@@ -719,7 +719,34 @@ describe('RoomDiscussion', () => {
     expect(textarea.getAttribute('aria-expanded')).toBe('false');
     expect(textarea.getAttribute('aria-activedescendant')).toBeNull();
   });
+
+  it('emits chatScrolledAwayChange when scrolling away and jumping back to latest messages', () => {
+    const fixture = TestBed.createComponent(RoomDiscussion);
+    const states: boolean[] = [];
+    fixture.componentInstance.chatScrolledAwayChange.subscribe((away) => states.push(away));
+    fixture.componentRef.setInput('messages', sampleMessages);
+    fixture.componentRef.setInput('commentCountLabel', '1 comment');
+    fixture.componentRef.setInput('chatError', false);
+    fixture.detectChanges();
+
+    const scroll = fixture.nativeElement.querySelector('#discScroll') as HTMLDivElement;
+    Object.defineProperties(scroll, {
+      scrollHeight: { value: 1200, configurable: true },
+      clientHeight: { value: 300, configurable: true },
+    });
+    scroll.scrollTop = 100;
+    scroll.scrollTo = vi.fn();
+
+    scroll.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    expect(states[states.length - 1]).toBe(true);
+
+    fixture.componentInstance.onJumpToNewest();
+    fixture.detectChanges();
+    expect(states[states.length - 1]).toBe(false);
+  });
 });
+
 
 
 
