@@ -57,6 +57,16 @@
   outline-offset: 2px;
 }
 
+.engage-content-source {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.75rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 @media (max-width: 47.99rem) {
   .engagement-shell button {
     min-height: 44px;
@@ -65,5 +75,9 @@
   .engagement-bar-actions {
     flex-wrap: wrap;
     overflow: visible;
+  }
+
+  .engage-content-source {
+    min-height: 44px;
   }
 }

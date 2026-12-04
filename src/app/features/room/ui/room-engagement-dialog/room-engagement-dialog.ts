@@ -1,5 +1,5 @@
 import type { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal, type Signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import {
@@ -15,8 +15,13 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import type {
   EngagementMode,
   EngagementSnapshot,
+  EngagementContentSourceReference,
 } from '../../../../shared/models/voice-room.model';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
+import {
+  sourceReferenceForSuggestion,
+  type EngagementSuggestion,
+} from '../../models/engagement-suggestion.model';
 import {
   getSmartEngagementSuggestions,
   hasDuplicateEntries,
@@ -36,6 +41,7 @@ export interface StartActivityRequest {
   readonly statements?: readonly string[];
   readonly oddIndex?: number;
   readonly oddExplanation?: string;
+  readonly source?: EngagementContentSourceReference;
 }
 
 export interface RoomEngagementDialogData {
@@ -43,6 +49,9 @@ export interface RoomEngagementDialogData {
   readonly canModerate: boolean;
   readonly isHost: boolean;
   readonly isStageFull: boolean;
+  readonly remoteSuggestions: Signal<readonly EngagementSuggestion[]>;
+  readonly remoteSuggestionsLoading: Signal<boolean>;
+  readonly onLoadSuggestions: () => void;
   readonly roomTitle?: string;
   readonly roomTopic?: string;
   readonly practiseLang?: string;
@@ -99,7 +108,7 @@ export function openEngagementStudio(
   templateUrl: './room-engagement-dialog.html',
   styleUrl: './room-engagement-dialog.scss',
 })
-export class RoomEngagementDialog {
+export class RoomEngagementDialog implements OnInit {
   private readonly dialogRef = inject(MatDialogRef<RoomEngagementDialog, void>);
   readonly data = inject<RoomEngagementDialogData>(MAT_DIALOG_DATA);
 
@@ -138,6 +147,17 @@ export class RoomEngagementDialog {
   readonly microMicEnabled = signal(this.data.snapshot?.microMicEnabled ?? false);
   readonly inviteNote = signal(this.data.preselectedNote || this.smart.inviteNotes[0] || '');
   readonly listenerQuery = signal('');
+  readonly remoteSuggestions = this.data.remoteSuggestions;
+  readonly remoteSuggestionsLoading = this.data.remoteSuggestionsLoading;
+  readonly selectedHotSeatSuggestion = signal<EngagementSuggestion | null>(null);
+  readonly selectedStorySuggestion = signal<EngagementSuggestion | null>(null);
+
+  readonly hotSeatSuggestions = computed(() =>
+    this.remoteSuggestions().filter((suggestion) => suggestion.mode === 'HOT_SEAT'),
+  );
+  readonly storySuggestions = computed(() =>
+    this.remoteSuggestions().filter((suggestion) => suggestion.mode === 'FINISH_SENTENCE'),
+  );
 
   readonly filteredTruthsTemplates = computed(() => {
     const category = this.truthsCategory();
@@ -148,6 +168,7 @@ export class RoomEngagementDialog {
   private hotSeatIndex = 0;
   private finishLineIndex = 0;
   private pollPresetIndex = 0;
+  private suggestionsRequested = false;
 
   readonly isSubmittingPendingTruths = computed(
     () => this.activeTab() === 'submit-truths' && Boolean(this.data.pendingSubmitActivityId),
@@ -212,8 +233,19 @@ export class RoomEngagementDialog {
     ),
   );
 
+  ngOnInit(): void {
+    if (this.activeTab() === 'warmup') this.requestSuggestions();
+  }
+
+  private requestSuggestions(): void {
+    if (!this.data.canModerate || this.suggestionsRequested) return;
+    this.suggestionsRequested = true;
+    this.data.onLoadSuggestions();
+  }
+
   selectTab(tab: EngagementStudioTab): void {
     this.activeTab.set(tab);
+    if (tab === 'warmup') this.requestSuggestions();
   }
 
   selectMode(mode: EngagementMode): void {
@@ -222,9 +254,27 @@ export class RoomEngagementDialog {
 
   applyHotSeatPreset(text: string): void {
     this.prompt.set(text);
+    this.selectedHotSeatSuggestion.set(null);
+  }
+
+  applyHotSeatSuggestion(suggestion: EngagementSuggestion): void {
+    this.prompt.set(suggestion.text);
+    this.selectedHotSeatSuggestion.set(suggestion);
+  }
+
+  clearHotSeatPrompt(): void {
+    this.prompt.set('');
+    this.selectedHotSeatSuggestion.set(null);
   }
 
   shuffleHotSeatPrompt(): void {
+    const remote = this.hotSeatSuggestions();
+    if (remote.length > 0) {
+      this.hotSeatIndex = (this.hotSeatIndex + 1) % remote.length;
+      const suggestion = remote[this.hotSeatIndex];
+      if (suggestion) this.applyHotSeatSuggestion(suggestion);
+      return;
+    }
     const list = this.smart.hotSeatPrompts;
     if (list.length === 0) return;
     this.hotSeatIndex = (this.hotSeatIndex + 1) % list.length;
@@ -233,9 +283,27 @@ export class RoomEngagementDialog {
 
   applyFinishLinePreset(text: string): void {
     this.stem.set(text);
+    this.selectedStorySuggestion.set(null);
+  }
+
+  applyStorySuggestion(suggestion: EngagementSuggestion): void {
+    this.stem.set(suggestion.text);
+    this.selectedStorySuggestion.set(suggestion);
+  }
+
+  clearStoryStem(): void {
+    this.stem.set('');
+    this.selectedStorySuggestion.set(null);
   }
 
   shuffleFinishLineStem(): void {
+    const remote = this.storySuggestions();
+    if (remote.length > 0) {
+      this.finishLineIndex = (this.finishLineIndex + 1) % remote.length;
+      const suggestion = remote[this.finishLineIndex];
+      if (suggestion) this.applyStorySuggestion(suggestion);
+      return;
+    }
     const list = this.smart.finishSentenceStems;
     if (list.length === 0) return;
     this.finishLineIndex = (this.finishLineIndex + 1) % list.length;
@@ -331,18 +399,22 @@ export class RoomEngagementDialog {
     }
 
     if (this.mode() === 'HOT_SEAT') {
+      const selectedSuggestion = this.selectedHotSeatSuggestion();
       this.data.onStartActivity({
         type: 'HOT_SEAT',
         prompt: this.prompt().trim(),
         ...(this.data.isHost ? { durationSeconds: this.durationMinutes() * 60 } : {}),
+        ...(selectedSuggestion ? { source: sourceReferenceForSuggestion(selectedSuggestion) } : {}),
       });
       this.dialogRef.close();
       return;
     }
 
+    const selectedSuggestion = this.selectedStorySuggestion();
     this.data.onStartActivity({
       type: 'FINISH_SENTENCE',
       stem: this.stem().trim(),
+      ...(selectedSuggestion ? { source: sourceReferenceForSuggestion(selectedSuggestion) } : {}),
     });
     this.dialogRef.close();
   }

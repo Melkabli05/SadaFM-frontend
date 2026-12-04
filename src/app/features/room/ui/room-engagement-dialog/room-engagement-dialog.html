@@ -107,7 +107,7 @@
                 type="button"
                 class="studio-inline-btn"
                 aria-label="Clear prompt"
-                (click)="prompt.set('')"
+                (click)="clearHotSeatPrompt()"
               >
                 Clear
               </button>
@@ -129,19 +129,49 @@
           <mat-hint align="end">{{ prompt().length }}/200</mat-hint>
         </mat-form-field>
 
-        <div class="studio-chip-row" role="group" aria-label="Prompt ideas">
-          @for (preset of smart.hotSeatPrompts; track preset) {
-            <button
-              type="button"
-              class="studio-preset-chip"
-              [class.is-chosen]="prompt() === preset"
-              [attr.aria-pressed]="prompt() === preset"
-              (click)="applyHotSeatPreset(preset)"
-            >
-              {{ preset }}
-            </button>
-          }
-        </div>
+        @if (remoteSuggestionsLoading() && hotSeatSuggestions().length === 0) {
+          <p class="studio-hint-note" role="status">Loading fresh ideas…</p>
+        }
+        @if (hotSeatSuggestions().length > 0) {
+          <div class="studio-remote-suggestions" role="group" aria-label="Fresh prompt ideas">
+            @for (suggestion of hotSeatSuggestions(); track suggestion.id) {
+              <div class="studio-remote-suggestion">
+                <button
+                  type="button"
+                  class="studio-preset-chip"
+                  [class.is-chosen]="prompt() === suggestion.text"
+                  [attr.aria-pressed]="prompt() === suggestion.text"
+                  (click)="applyHotSeatSuggestion(suggestion)"
+                >
+                  {{ suggestion.text }}
+                </button>
+                <a
+                  class="studio-content-source"
+                  [href]="suggestion.sourceUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {{ suggestion.attribution }}
+                  <span class="sr-only">(opens in a new tab)</span>
+                </a>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="studio-chip-row" role="group" aria-label="Prompt ideas">
+            @for (preset of smart.hotSeatPrompts; track preset) {
+              <button
+                type="button"
+                class="studio-preset-chip"
+                [class.is-chosen]="prompt() === preset"
+                [attr.aria-pressed]="prompt() === preset"
+                (click)="applyHotSeatPreset(preset)"
+              >
+                {{ preset }}
+              </button>
+            }
+          </div>
+        }
 
         @if (data.isHost) {
           <div class="studio-duration-row">
@@ -182,7 +212,7 @@
                 type="button"
                 class="studio-inline-btn"
                 aria-label="Clear opening sentence"
-                (click)="stem.set('')"
+                (click)="clearStoryStem()"
               >
                 Clear
               </button>
@@ -204,19 +234,49 @@
           <mat-hint align="end">{{ stem().length }}/160</mat-hint>
         </mat-form-field>
 
-        <div class="studio-chip-row" role="group" aria-label="Story starters">
-          @for (preset of smart.finishSentenceStems; track preset) {
-            <button
-              type="button"
-              class="studio-preset-chip"
-              [class.is-chosen]="stem() === preset"
-              [attr.aria-pressed]="stem() === preset"
-              (click)="applyFinishLinePreset(preset)"
-            >
-              {{ preset }}
-            </button>
-          }
-        </div>
+        @if (remoteSuggestionsLoading() && storySuggestions().length === 0) {
+          <p class="studio-hint-note" role="status">Loading fresh ideas…</p>
+        }
+        @if (storySuggestions().length > 0) {
+          <div class="studio-remote-suggestions" role="group" aria-label="Story starters">
+            @for (suggestion of storySuggestions(); track suggestion.id) {
+              <div class="studio-remote-suggestion">
+                <button
+                  type="button"
+                  class="studio-preset-chip"
+                  [class.is-chosen]="stem() === suggestion.text"
+                  [attr.aria-pressed]="stem() === suggestion.text"
+                  (click)="applyStorySuggestion(suggestion)"
+                >
+                  {{ suggestion.text }}
+                </button>
+                <a
+                  class="studio-content-source"
+                  [href]="suggestion.sourceUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {{ suggestion.attribution }}
+                  <span class="sr-only">(opens in a new tab)</span>
+                </a>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="studio-chip-row" role="group" aria-label="Story starters">
+            @for (preset of smart.finishSentenceStems; track preset) {
+              <button
+                type="button"
+                class="studio-preset-chip"
+                [class.is-chosen]="stem() === preset"
+                [attr.aria-pressed]="stem() === preset"
+                (click)="applyFinishLinePreset(preset)"
+              >
+                {{ preset }}
+              </button>
+            }
+          </div>
+        }
       </div>
     }
 

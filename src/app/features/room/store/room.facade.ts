@@ -8,6 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { errorMessage } from '../../../core/http/http-error.interceptor';
 import { AppTitleStrategy } from '../../../core/routing/app-title-strategy';
@@ -16,6 +17,7 @@ import { ThemeService } from '../../../core/services/theme';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
 import type {
   BackendReaction,
+  EngagementContentSourceReference,
   EngagementMode,
   EngagementSnapshot,
   EngagementUpdate,
@@ -51,7 +53,9 @@ import type {
 } from '../models/livekit.model';
 import { DocumentPipService } from '../services/document-pip';
 import { RoomRecapService } from '../services/room-recap.service';
-import type { Observable } from 'rxjs';
+import { finalize, type Observable } from 'rxjs';
+import { EngagementSuggestionsApi } from '../data-access/engagement-suggestions-api';
+import type { EngagementSuggestion } from '../models/engagement-suggestion.model';
 import { LiveRoomStore } from './live-room-store';
 import { RoomChatStore } from './room-chat-store';
 import { RoomStageStore } from './room-stage-store';
@@ -63,6 +67,7 @@ export class RoomFacade {
   private readonly chatStore = inject(RoomChatStore);
   private readonly klipy = inject(KlipyGifSearch);
   private readonly voiceRoomApi = inject(VoiceRoomApi);
+  private readonly engagementSuggestionsApi = inject(EngagementSuggestionsApi);
   private readonly profilePreviews = inject(ProfilePreviewService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastNotifier);
@@ -84,6 +89,12 @@ export class RoomFacade {
   readonly reconnectingAudio: Signal<boolean> = this.reconnectingAudioState.asReadonly();
 
   readonly roomId: Signal<string | null> = this.roomStore.roomId;
+  readonly targetLanguageCode: Signal<string> = computed(() => this.stageStore.room()?.targetLanguage ?? '');
+  private readonly engagementSuggestionsState = signal<readonly EngagementSuggestion[]>([]);
+  private readonly engagementSuggestionsLoadingState = signal(false);
+  readonly engagementSuggestions = this.engagementSuggestionsState.asReadonly();
+  readonly engagementSuggestionsLoading = this.engagementSuggestionsLoadingState.asReadonly();
+  private loadedSuggestionContext = '';
   readonly roomLoading: Signal<boolean> = this.roomStore.roomLoading;
   readonly roomError: Signal<string | null> = this.roomStore.roomError;
   /** True when the join failed because the host removed this user: retrying cannot work. */
@@ -677,8 +688,40 @@ export class RoomFacade {
     readonly speakerUserId?: string;
     readonly statements?: readonly string[];
     readonly oddIndex?: number;
+    readonly source?: EngagementContentSourceReference;
   }): void {
     this.runEngagement(this.voiceRoomApi.startActivity(roomId, payload));
+  }
+
+  loadEngagementSuggestions(): void {
+    const roomId = this.roomId();
+    const language = this.targetLanguageCode();
+    if (!this.canModerate() || !roomId || !language || this.engagementSuggestionsLoading()) return;
+
+    const context = `${roomId}:${language}`;
+    if (this.loadedSuggestionContext === context) return;
+
+    this.loadedSuggestionContext = '';
+    this.engagementSuggestionsState.set([]);
+    this.engagementSuggestionsLoadingState.set(true);
+    this.engagementSuggestionsApi
+      .get(roomId, language)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.engagementSuggestionsLoadingState.set(false)),
+      )
+      .subscribe({
+        next: (response) => {
+          if (this.roomId() !== roomId || this.targetLanguageCode() !== language) return;
+          this.loadedSuggestionContext = context;
+          this.engagementSuggestionsState.set(response.suggestions);
+        },
+        error: () => {
+          if (this.roomId() === roomId && this.targetLanguageCode() === language) {
+            this.engagementSuggestionsState.set([]);
+          }
+        },
+      });
   }
 
   practicePinnedPhrase(roomId: string, phrase: string): void {

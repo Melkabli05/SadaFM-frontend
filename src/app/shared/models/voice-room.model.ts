@@ -126,6 +126,18 @@ export interface StageInviteInfoDto {
 
 export type EngagementMode = 'HOT_SEAT' | 'TWO_TRUTHS' | 'FINISH_SENTENCE';
 export type PollChoice = 'A' | 'B';
+export type EngagementContentProvider = 'TATOEBA' | 'WIKIPEDIA' | 'OPEN_TRIVIA_DB';
+
+export interface EngagementContentSourceReference {
+  readonly provider: EngagementContentProvider;
+  readonly reference?: string | null;
+}
+
+export interface EngagementContentAttribution {
+  readonly provider: EngagementContentProvider;
+  readonly url: string;
+  readonly attribution: string;
+}
 
 export interface RoomActivity {
   readonly id: string;
@@ -139,6 +151,7 @@ export interface RoomActivity {
   readonly turn?: number | null;
   readonly oddIndex?: number | null;
   readonly counts?: readonly number[] | null;
+  readonly source?: EngagementContentAttribution | null;
 }
 
 export interface RoomPoll {

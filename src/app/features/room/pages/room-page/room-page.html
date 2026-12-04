@@ -120,6 +120,8 @@
         />
 
         <app-room-engagement-panel
+          [remoteSuggestions]="facade.engagementSuggestions()"
+          [remoteSuggestionsLoading]="facade.engagementSuggestionsLoading()"
           [snapshot]="facade.engagement()"
           [micInvite]="facade.activeMicInvite()"
           [listeners]="facade.listeners()"
@@ -136,6 +138,7 @@
           [roomTopic]="facade.effectiveRoomTopic()"
           [practiseLang]="facade.practiseLangLabel()"
           [keyboardOpen]="keyboardOffset() > 0"
+          (requestSuggestions)="facade.loadEngagementSuggestions()"
           (startActivity)="facade.startActivity(id(), $event)"
           (revealActivity)="facade.revealActivity(id(), $event)"
           (nextTurn)="facade.nextActivityTurn(id(), $event)"

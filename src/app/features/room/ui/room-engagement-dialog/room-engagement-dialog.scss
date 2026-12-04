@@ -112,6 +112,36 @@
   min-height: 40px;
 }
 
+.studio-remote-suggestions {
+  display: grid;
+  gap: 8px;
+}
+
+.studio-remote-suggestion {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+}
+
+.studio-remote-suggestion .studio-preset-chip {
+  width: 100%;
+  border: 0;
+  text-align: start;
+}
+
+.studio-content-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.75rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .studio-mode-card {
   min-height: 82px;
 }
@@ -186,6 +216,10 @@
   }
 
   .studio-preset-chip {
+    min-height: 44px;
+  }
+
+  .studio-content-source {
     min-height: 44px;
   }
 

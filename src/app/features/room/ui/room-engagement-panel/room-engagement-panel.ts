@@ -29,6 +29,7 @@ import type {
   RoomListener,
   RoomSpeaker,
 } from '../../models/live-room.model';
+import type { EngagementSuggestion } from '../../models/engagement-suggestion.model';
 import {
   extractStoryChainEntries,
   extractTruthsRevealExplanation,
@@ -86,12 +87,15 @@ export class RoomEngagementPanel {
   readonly canJoinMicroMic = input(false);
   readonly selfMicroMicIntent = input<MicroMicIntent | null>(null);
   readonly roomTitle = input('');
+  readonly remoteSuggestions = input<readonly EngagementSuggestion[]>([]);
+  readonly remoteSuggestionsLoading = input(false);
   readonly roomTopic = input('');
   readonly practiseLang = input('');
   readonly keyboardOpen = input(false);
   readonly quietSparkDelayMs = input(20_000);
 
   readonly startActivity = output<StartActivityRequest>();
+  readonly requestSuggestions = output<void>();
   readonly revealActivity = output<string>();
   readonly nextTurn = output<string>();
   readonly submitStatements = output<{
@@ -524,6 +528,9 @@ export class RoomEngagementPanel {
       canModerate: this.canModerate(),
       isHost: this.isHost(),
       isStageFull: this.isStageFull(),
+      remoteSuggestions: this.remoteSuggestions,
+      remoteSuggestionsLoading: this.remoteSuggestionsLoading,
+      onLoadSuggestions: () => this.requestSuggestions.emit(),
       roomTitle: this.roomTitle(),
       roomTopic: this.roomTopic(),
       practiseLang: this.practiseLang(),

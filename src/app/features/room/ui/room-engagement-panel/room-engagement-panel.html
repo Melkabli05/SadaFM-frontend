@@ -242,6 +242,17 @@
 
             @if (active.type === 'HOT_SEAT' && active.prompt) {
               <h2 class="engage-prompt" dir="auto">{{ active.prompt }}</h2>
+              @if (active.source; as source) {
+                <a
+                  class="engage-content-source"
+                  [href]="source.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {{ source.attribution }}
+                  <span class="sr-only">(opens in a new tab)</span>
+                </a>
+              }
               @if (activeTurnSpeaker(); as spotSpeaker) {
                 @let nextSpot = nextChainSpeaker();
                 <div class="engage-turn-strip">
@@ -269,6 +280,17 @@
 
             @if (active.type === 'FINISH_SENTENCE') {
               <p class="engage-story-stem" dir="auto">“{{ active.prompt }}”</p>
+              @if (active.source; as source) {
+                <a
+                  class="engage-content-source"
+                  [href]="source.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {{ source.attribution }}
+                  <span class="sr-only">(opens in a new tab)</span>
+                </a>
+              }
 
               @if (storyEntries().length > 0) {
                 <ol class="engage-story-chain" aria-label="Story continuations">

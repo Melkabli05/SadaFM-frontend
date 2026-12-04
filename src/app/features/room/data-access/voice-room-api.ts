@@ -4,6 +4,7 @@ import type { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import type {
   AudiencePage,
+  EngagementContentSourceReference,
   EngagementUpdate,
   PollChoice,
   BackendReaction,
@@ -128,6 +129,7 @@ export class VoiceRoomApi {
     readonly durationSeconds?: number;
     readonly statements?: readonly string[];
     readonly oddIndex?: number;
+    readonly source?: EngagementContentSourceReference;
   }): Observable<EngagementUpdate> {
     return this.mutate('POST', roomId, 'activity', payload);
   }
