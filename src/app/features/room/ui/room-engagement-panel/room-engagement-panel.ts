@@ -81,7 +81,7 @@ const MICRO_MIC_INTENTS: readonly {
   { id: 'one-liner', label: 'Quick take' },
 ];
 
-type PendingPackStart =
+type PendingSuggestionStart =
   | {
       readonly mode: 'QUIZ_ROUND';
       readonly count: number;
@@ -238,7 +238,7 @@ export class RoomEngagementPanel {
   private readonly storedExplanations = signal<ReadonlyMap<string, string>>(new Map());
   private readonly pendingStartExplanation = signal<string | null>(null);
   private readonly pendingRevealActivityId = signal<string | null>(null);
-  private readonly pendingPackStart = signal<PendingPackStart | null>(null);
+  private readonly pendingSuggestionStart = signal<PendingSuggestionStart | null>(null);
   private readonly storedWordAnswers = signal<ReadonlyMap<string, string>>(new Map());
   private readonly pendingStartWordAnswer = signal<{
     readonly prompt: string;
@@ -687,18 +687,19 @@ export class RoomEngagementPanel {
     effect(() => {
       if (!this.canModerate() || this.contentLoading()) return;
       const mode = this.smartSuggestions().recommendedMode;
+      if (mode === 'TWO_TRUTHS') return;
       if (this.contentForMode(mode).length > 0 || requestedRecommendedMode === mode) return;
       requestedRecommendedMode = mode;
       this.requestContent.emit({ mode, categoryId: 'all' });
     });
 
     effect(() => {
-      const pending = this.pendingPackStart();
+      const pending = this.pendingSuggestionStart();
       if (!pending || this.contentLoading()) return;
       const suggestions = this.contentForMode(pending.mode);
       if (suggestions.length === 0) return;
-      this.pendingPackStart.set(null);
-      this.startPackActivity(pending, suggestions);
+      this.pendingSuggestionStart.set(null);
+      this.startSuggestedActivity(pending, suggestions);
     });
 
     effect(() => {
@@ -1294,7 +1295,7 @@ export class RoomEngagementPanel {
   launchAutoPick(): void {
     const pick = this.smartSuggestions().autoPick;
     if (pick.kind === 'QUIZ_CHAIN') {
-      this.queuePackStart({
+      this.queueSuggestionStart({
         mode: 'QUIZ_ROUND',
         count: pick.quizCount ?? 3,
         categoryLabel: pick.categoryLabel || 'Mixed topics',
@@ -1317,10 +1318,10 @@ export class RoomEngagementPanel {
       return;
     }
     if (pick.kind === 'FINISH_SENTENCE') {
-      this.queuePackStart({ mode: 'FINISH_SENTENCE' });
+      this.queueSuggestionStart({ mode: 'FINISH_SENTENCE' });
       return;
     }
-    this.queuePackStart({
+    this.queueSuggestionStart({
       mode: 'HOT_SEAT',
       ...(this.isHost() && pick.durationSeconds ? { durationSeconds: pick.durationSeconds } : {}),
     });
@@ -1345,7 +1346,7 @@ export class RoomEngagementPanel {
       return;
     }
     if (spark.mode === 'QUIZ_ROUND') {
-      this.queuePackStart({
+      this.queueSuggestionStart({
         mode: 'QUIZ_ROUND',
         count: 3,
         categoryLabel: spark.categoryLabel || 'Mixed topics',
@@ -1359,10 +1360,10 @@ export class RoomEngagementPanel {
       return;
     }
     if (spark.mode === 'FINISH_SENTENCE') {
-      this.queuePackStart({ mode: 'FINISH_SENTENCE' });
+      this.queueSuggestionStart({ mode: 'FINISH_SENTENCE' });
       return;
     }
-    this.queuePackStart({
+    this.queueSuggestionStart({
       mode: 'HOT_SEAT',
       ...(this.isHost() && spark.durationSeconds ? { durationSeconds: spark.durationSeconds } : {}),
     });
@@ -1372,20 +1373,20 @@ export class RoomEngagementPanel {
     return this.contentSuggestions().filter((suggestion) => suggestion.mode === mode);
   }
 
-  private queuePackStart(action: PendingPackStart): void {
-    if (this.pendingPackStart()) return;
+  private queueSuggestionStart(action: PendingSuggestionStart): void {
+    if (this.pendingSuggestionStart()) return;
     this.sparkDismissed.set(true);
     const suggestions = this.contentForMode(action.mode);
     if (suggestions.length > 0) {
-      this.startPackActivity(action, suggestions);
+      this.startSuggestedActivity(action, suggestions);
       return;
     }
-    this.pendingPackStart.set(action);
+    this.pendingSuggestionStart.set(action);
     this.requestContent.emit({ mode: action.mode, categoryId: 'all' });
   }
 
-  private startPackActivity(
-    action: PendingPackStart,
+  private startSuggestedActivity(
+    action: PendingSuggestionStart,
     suggestions: readonly EngagementSuggestion[],
   ): void {
     if (action.mode === 'QUIZ_ROUND') {

@@ -1,5 +1,5 @@
 import { inject, Service } from '@angular/core';
-import { forkJoin, from, map, of, type Observable } from 'rxjs';
+import { map, type Observable } from 'rxjs';
 import type {
   EngagementSuggestionMode,
   EngagementSuggestionsResponse,
@@ -9,7 +9,6 @@ import {
   normalizeSuggestionQueryContext,
   type SuggestionQueryContext,
 } from '../utils/engagement-categories';
-import { engagementSuggestionsForLanguage } from '../utils/engagement-content-packs';
 import { EngagementSuggestionsApi } from './engagement-suggestions-api';
 
 export interface EngagementContentFetchOptions extends Partial<SuggestionQueryContext> {
@@ -28,28 +27,16 @@ export class EngagementContentCatalog {
     options?: EngagementContentFetchOptions,
   ): Observable<EngagementSuggestionsResponse> {
     const context = normalizeSuggestionQueryContext(options);
-    const remoteSuggestions =
-      options?.mode === 'TWO_TRUTHS'
-        ? of({ suggestions: [] as const })
-        : this.suggestionsApi.get(language, options);
-    const localTruthSuggestions =
-      options?.mode && options.mode !== 'TWO_TRUTHS'
-        ? of([])
-        : from(engagementSuggestionsForLanguage(language, 'TWO_TRUTHS', context.categoryId));
-
-    return forkJoin({ remoteSuggestions, localTruthSuggestions }).pipe(
-      map(({ remoteSuggestions: remote, localTruthSuggestions: local }) => {
-        const suggestions = [...remote.suggestions, ...local].filter(
-          (suggestion) => !options?.mode || suggestion.mode === options.mode,
-        );
-        return {
-          suggestions: filterSuggestionsByCategoryAndQuery(
-            suggestions,
-            context.categoryId,
-            context.query,
+    return this.suggestionsApi.get(language, options).pipe(
+      map((response) => ({
+        suggestions: filterSuggestionsByCategoryAndQuery(
+          response.suggestions.filter(
+            (suggestion) => !options?.mode || suggestion.mode === options.mode,
           ),
-        };
-      }),
+          context.categoryId,
+          context.query,
+        ),
+      })),
     );
   }
 }

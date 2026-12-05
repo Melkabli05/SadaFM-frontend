@@ -241,9 +241,6 @@ export class RoomEngagementDialog implements OnInit {
   readonly contentLanguageOptions = computed(() =>
     engagementLanguageOptions(this.nativeLanguage(), this.speakingLanguage()),
   );
-  readonly showTruthsFallbackNotice = computed(
-    () => this.mode() === 'TWO_TRUTHS' && this.selectedContentLanguageOption().usesTruthsFallback,
-  );
   readonly selectedContentLanguage = signal<EngagementLanguageSource>('speaking');
   readonly selectedContentLanguageOption = computed(() => {
     const options = this.contentLanguageOptions();
@@ -303,9 +300,12 @@ export class RoomEngagementDialog implements OnInit {
   readonly hasActiveTopicFilter = computed(
     () => this.selectedCategoryId() !== 'all' || this.topicSearchDraft().trim().length > 0,
   );
-  readonly showTopicSearchBar = computed(() => this.canModerate() && this.activeTab() === 'warmup');
+  readonly showTopicSearchBar = computed(
+    () =>
+      this.canModerate() && this.activeTab() === 'warmup' && this.mode() !== 'TWO_TRUTHS',
+  );
 
-  // Quiz state: supports the built-in content pack, quiz chains, and custom authoring
+  // Quiz state supports API suggestions, quiz chains, and custom authoring.
   readonly quizCustomMode = signal(false);
   readonly selectedQuizSuggestion = signal<EngagementSuggestion | null>(null);
   readonly customQuizQuestion = signal('');
@@ -315,7 +315,7 @@ export class RoomEngagementDialog implements OnInit {
   readonly customQuizOption4 = signal('');
   readonly customQuizAnswerIndex = signal<0 | 1 | 2 | 3>(0);
 
-  // Word clue state: supports the built-in content pack and custom authoring
+  // Word clue state supports API suggestions and custom authoring.
   readonly wordCustomMode = signal(false);
   readonly selectedWordSuggestion = signal<EngagementSuggestion | null>(null);
   readonly customWordClue = signal('');
@@ -355,12 +355,9 @@ export class RoomEngagementDialog implements OnInit {
       this.topicSearchDraft(),
     ),
   );
-  readonly hotSeatPromptChoices = computed(() => {
-    const packPrompts = this.visiblePackSuggestions('HOT_SEAT').map(
-      (suggestion) => suggestion.text,
-    );
-    return packPrompts;
-  });
+  readonly hotSeatPromptChoices = computed(() =>
+    this.visibleSuggestionsForMode('HOT_SEAT').map((suggestion) => suggestion.text),
+  );
   readonly storySuggestions = computed(() =>
     suggestionPreview(
       this.contentSuggestions().filter((suggestion) => suggestion.mode === 'FINISH_SENTENCE'),
@@ -368,12 +365,9 @@ export class RoomEngagementDialog implements OnInit {
       this.topicSearchDraft(),
     ),
   );
-  readonly storyStarterChoices = computed(() => {
-    const packStarters = this.visiblePackSuggestions('FINISH_SENTENCE').map(
-      (suggestion) => suggestion.text,
-    );
-    return packStarters;
-  });
+  readonly storyStarterChoices = computed(() =>
+    this.visibleSuggestionsForMode('FINISH_SENTENCE').map((suggestion) => suggestion.text),
+  );
   readonly quizSuggestions = computed(() =>
     suggestionPreview(
       this.contentSuggestions().filter((suggestion) => suggestion.mode === 'QUIZ_ROUND'),
@@ -388,14 +382,6 @@ export class RoomEngagementDialog implements OnInit {
       this.topicSearchDraft(),
     ),
   );
-  readonly truthSuggestions = computed(() =>
-    suggestionPreview(
-      this.contentSuggestions().filter((suggestion) => suggestion.mode === 'TWO_TRUTHS'),
-      this.selectedCategoryId(),
-      this.topicSearchDraft(),
-    ),
-  );
-
   readonly preferredFirstChainItem = computed<QuizChainItem | null>(() => {
     const selectedSug = this.selectedQuizSuggestion();
     if (selectedSug) {
@@ -560,7 +546,6 @@ export class RoomEngagementDialog implements OnInit {
   constructor() {
     let seededHotSeat = false;
     let seededStory = false;
-    let seededTruths = false;
 
     effect(() => {
       const hotSeat = this.hotSeatSuggestions();
@@ -577,15 +562,6 @@ export class RoomEngagementDialog implements OnInit {
         if (!this.stem().trim()) this.stem.set(stories[0]?.text ?? '');
       }
 
-      const truths = this.truthSuggestions()[0];
-      if (!seededTruths && truths?.statements) {
-        seededTruths = true;
-        if (!this.statementOne().trim()) this.statementOne.set(truths.statements[0]);
-        if (!this.statementTwo().trim()) this.statementTwo.set(truths.statements[1]);
-        if (!this.statementThree().trim()) this.statementThree.set(truths.statements[2]);
-        this.oddIndex.set(truths.oddIndex ?? 2);
-        this.oddExplanation.set(truths.oddExplanation ?? '');
-      }
     });
 
     effect(() => {
@@ -619,15 +595,18 @@ export class RoomEngagementDialog implements OnInit {
   }
 
   private fetchSuggestionsForControls(refresh: boolean): void {
+    const mode = this.mode();
+    if (mode === 'TWO_TRUTHS') return;
+
     const categoryId = this.selectedCategoryId();
     const typedQuery = this.topicSearchDraft().trim();
     this.data.onLoadContent({
       categoryId,
       query: typedQuery,
-      mode: this.mode(),
+      mode,
       refresh,
       language: this.selectedContentLanguageOption().code,
-      ...(this.mode() === 'QUIZ_ROUND' && !this.quizCustomMode()
+      ...(mode === 'QUIZ_ROUND' && !this.quizCustomMode()
         ? { quizCount: this.quizChainCount() }
         : {}),
     });
@@ -771,13 +750,15 @@ export class RoomEngagementDialog implements OnInit {
     this.selectedStorySuggestion.set(null);
   }
 
-  private packSuggestions(mode: EngagementSuggestionMode) {
+  private suggestionsForMode(mode: EngagementSuggestionMode) {
     return this.contentSuggestions().filter((suggestion) => suggestion.mode === mode);
   }
 
-  private visiblePackSuggestions(mode: EngagementSuggestionMode): readonly EngagementSuggestion[] {
+  private visibleSuggestionsForMode(
+    mode: EngagementSuggestionMode,
+  ): readonly EngagementSuggestion[] {
     return suggestionPreview(
-      this.packSuggestions(mode),
+      this.suggestionsForMode(mode),
       this.selectedCategoryId(),
       this.topicSearchDraft(),
     );
@@ -799,16 +780,6 @@ export class RoomEngagementDialog implements OnInit {
       const suggestion = suggestions[this.finishLineIndex];
       if (suggestion) this.applyStorySuggestion(suggestion);
     }
-  }
-
-  applyTruthsTemplate(template: EngagementSuggestion): void {
-    const [first, second, third] = template.statements ?? [];
-    if (!first || !second || !third || template.oddIndex === undefined) return;
-    this.statementOne.set(first);
-    this.statementTwo.set(second);
-    this.statementThree.set(third);
-    this.oddIndex.set(template.oddIndex);
-    this.oddExplanation.set(template.oddExplanation ?? '');
   }
 
   clearTruths(): void {

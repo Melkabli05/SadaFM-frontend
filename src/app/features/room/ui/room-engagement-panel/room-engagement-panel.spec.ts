@@ -3,15 +3,69 @@ import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import type { EngagementSnapshot } from '../../../../shared/models/voice-room.model';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
-import { ENGAGEMENT_CATEGORY_DEFINITIONS } from '../../utils/engagement-content-packs/category-definitions';
-import { buildGameCategoryPack } from '../../utils/engagement-content-packs/build-game-category-pack';
+import type { EngagementSuggestion } from '../../models/engagement-suggestion.model';
 import { RoomEngagementPanel } from './room-engagement-panel';
 
-const TEST_ENGAGEMENT_CONTENT = ENGAGEMENT_CATEGORY_DEFINITIONS.flatMap((category) =>
-  (['HOT_SEAT', 'TWO_TRUTHS', 'QUIZ_ROUND', 'WORD_CHALLENGE', 'FINISH_SENTENCE'] as const).flatMap(
-    (mode) => buildGameCategoryPack(category.id, mode).suggestionsFor('en'),
-  ),
-);
+const TEST_ENGAGEMENT_CONTENT: readonly EngagementSuggestion[] = [
+  {
+    id: 'test-hot-seat-science',
+    mode: 'HOT_SEAT',
+    text: 'Should cities make public transport free?',
+    categoryId: 'science',
+    categoryLabel: 'Science & Nature',
+  },
+  {
+    id: 'test-quiz-science-neutron',
+    mode: 'QUIZ_ROUND',
+    text: 'What particle has zero electric charge?',
+    options: ['Neutron', 'Proton', 'Electron', 'Positron'],
+    answerIndex: 0,
+    categoryId: 'science',
+    categoryLabel: 'Science & Nature',
+  },
+  {
+    id: 'test-quiz-science-atom',
+    mode: 'QUIZ_ROUND',
+    text: 'Which particle is found in an atomic nucleus?',
+    options: ['Proton', 'Electron', 'Photon', 'Neutrino'],
+    answerIndex: 0,
+    categoryId: 'science',
+    categoryLabel: 'Science & Nature',
+  },
+  {
+    id: 'test-quiz-science-gravity',
+    mode: 'QUIZ_ROUND',
+    text: 'Which force keeps planets in orbit?',
+    options: ['Gravity', 'Friction', 'Magnetism', 'Pressure'],
+    answerIndex: 0,
+    categoryId: 'science',
+    categoryLabel: 'Science & Nature',
+  },
+  {
+    id: 'test-quiz-geography-river',
+    mode: 'QUIZ_ROUND',
+    text: 'Which river flows through Cairo?',
+    options: ['Nile', 'Amazon', 'Danube', 'Thames'],
+    answerIndex: 0,
+    categoryId: 'geography',
+    categoryLabel: 'Geography & Travel',
+  },
+  {
+    id: 'test-word-science',
+    mode: 'WORD_CHALLENGE',
+    text: 'A vehicle that runs on rails.',
+    answerText: 'train',
+    categoryId: 'geography',
+    categoryLabel: 'Geography & Travel',
+  },
+  {
+    id: 'test-story-science',
+    mode: 'FINISH_SENTENCE',
+    text: 'The lab was quiet until one small light began to blink…',
+    categoryId: 'science',
+    categoryLabel: 'Science & Nature',
+  },
+];
 
 function createPanelFixture() {
   const fixture = TestBed.createComponent(RoomEngagementPanel);
@@ -211,7 +265,7 @@ describe('RoomEngagementPanel', () => {
     TestBed.inject(MatDialog).closeAll();
   });
 
-  it('lets a host preview and launch a static quiz round', () => {
+  it('lets a host preview and launch a quiz suggestion', () => {
     const fixture = createPanelFixture();
     const started: unknown[] = [];
     fixture.componentInstance.startActivity.subscribe((payload) => started.push(payload));
