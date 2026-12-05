@@ -112,7 +112,13 @@
               >
                 @for (count of quizChainCounts; track count) {
                   <mat-option [value]="count">
-                    {{ count === 1 ? '1 quiz (single)' : count + ' quizzes in a row' }}
+                    {{
+                      count === 1
+                        ? '1 quiz (single)'
+                        : count === 5
+                          ? '5-question sprint'
+                          : count + ' quizzes in a row'
+                    }}
                   </mat-option>
                 }
               </mat-select>
@@ -312,12 +318,111 @@
             </div>
           </div>
         } @else {
+          @if (isHost()) {
+            <details class="studio-saved-decks">
+              <summary>
+                <span>Saved decks</span>
+                <span class="studio-saved-deck-count">
+                  {{ savedQuizDecks().length }}/{{ maxSavedQuizDecks }}
+                </span>
+              </summary>
+              <div class="studio-saved-decks-content">
+                <div class="studio-saved-deck-tools">
+                  <p class="studio-hint-note">Kept on this device.</p>
+                  <button
+                    matButton="tonal"
+                    type="button"
+                    id="saveQuizDeckBtn"
+                    [disabled]="
+                      queuedQuizItems().length < 2 || savedQuizDecks().length >= maxSavedQuizDecks
+                    "
+                    (click)="openQuizDeckSave()"
+                  >
+                    Save current questions
+                  </button>
+                </div>
+
+                @if (quizDeckSaveOpen()) {
+                  <form class="studio-save-deck-form" (submit)="saveCurrentQuizDeck($event)">
+                    <mat-form-field class="full-width">
+                      <mat-label>Deck name</mat-label>
+                      <input
+                        matInput
+                        id="quizDeckNameInput"
+                        maxlength="40"
+                        autocomplete="off"
+                        [value]="quizDeckName()"
+                        (input)="quizDeckName.set($any($event.target).value)"
+                      />
+                      @if (quizDeckNameConflict()) {
+                        <mat-error>That name is already in use.</mat-error>
+                      }
+                    </mat-form-field>
+                    <div class="studio-quick-tools">
+                      <button matButton="text" type="button" (click)="cancelQuizDeckSave()">
+                        Cancel
+                      </button>
+                      <button
+                        matButton="filled"
+                        type="submit"
+                        id="confirmSaveQuizDeckBtn"
+                        [disabled]="!canSaveQuizDeck()"
+                      >
+                        Save deck
+                      </button>
+                    </div>
+                  </form>
+                }
+
+                @if (savedQuizDecks().length > 0) {
+                  <div class="studio-saved-deck-list" role="list" aria-label="Saved quiz decks">
+                    @for (deck of savedQuizDecks(); track deck.id) {
+                      <div class="studio-saved-deck-row" role="listitem">
+                        <div class="studio-saved-deck-copy">
+                          <strong>{{ deck.name }}</strong>
+                          <span>{{ deck.items.length }} questions · {{ deck.categoryLabel }}</span>
+                        </div>
+                        <div class="studio-saved-deck-actions">
+                          <button
+                            matButton="tonal"
+                            type="button"
+                            [attr.aria-label]="'Start ' + deck.name"
+                            (click)="playSavedQuizDeck(deck)"
+                          >
+                            Play
+                          </button>
+                          <button
+                            matButton="text"
+                            type="button"
+                            [attr.aria-label]="'Delete ' + deck.name"
+                            (click)="deleteQuizDeck(deck.id)"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  <p class="studio-hint-note">Save a question chain to use it again.</p>
+                }
+                @if (quizDeckNotice()) {
+                  <p class="studio-deck-notice" role="status">{{ quizDeckNotice() }}</p>
+                }
+              </div>
+            </details>
+          }
+
           @if (quizChainCount() > 1) {
             <div class="studio-chain-summary" role="status">
               <app-engagement-icon kind="QUIZ_ROUND" size="xs" />
               <span>
                 {{ queuedQuizItems().length }} {{ selectedCategoryLabel().toLowerCase() }}
-                {{ queuedQuizItems().length === 1 ? 'quiz' : 'quizzes' }} queued back-to-back.
+                @if (quizChainCount() === 5 && queuedQuizItems().length === 5) {
+                  questions ready for a 5-question sprint.
+                } @else {
+                  {{ queuedQuizItems().length === 1 ? 'quiz' : 'quizzes' }} queued back-to-back.
+                }
               </span>
             </div>
           }

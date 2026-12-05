@@ -19,11 +19,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type {
-  EngagementGamification,
   EngagementMode,
-  EngagementPlayerOutcome,
   EngagementSnapshot,
-  EngagementWordGuess,
   PollChoice,
   RoomMicInvite,
   WordChainProgress,
@@ -584,6 +581,27 @@ export class RoomEngagementPanel {
       truthsBluffWinsCount: player?.truthsBluffWinsCount ?? 0,
       scoredActivityIds: new Set<string>(),
     };
+  });
+
+  readonly quizPodium = computed(() => {
+    const players = this.snapshot()?.gamification?.players ?? [];
+    return [...players]
+      .filter((player) => player.quizPoints > 0)
+      .sort(
+        (left, right) =>
+          right.quizPoints - left.quizPoints ||
+          right.quizCorrectCount - left.quizCorrectCount ||
+          right.quizBestStreak - left.quizBestStreak ||
+          left.userId.localeCompare(right.userId),
+      )
+      .slice(0, 3)
+      .map((player, index) => ({
+        userId: player.userId,
+        name: this.participantName(player.userId),
+        points: player.quizPoints,
+        isYou: player.userId === this.currentUserId(),
+        rank: index + 1,
+      }));
   });
 
   readonly wordHintPattern = computed<string | null>(() => {
@@ -1294,6 +1312,7 @@ export class RoomEngagementPanel {
       roomTopic: this.roomTopic,
       practiseLang: this.practiseLang,
       snapshot: this.snapshot,
+      currentUserId: this.currentUserId,
       listeners: this.listeners,
       speakers: this.speakers,
       ...(preselectedListenerId ? { preselectedListenerId } : {}),

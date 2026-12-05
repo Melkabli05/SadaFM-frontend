@@ -737,6 +737,31 @@
                 @if (quizChainCompletionMessage(); as completionMessage) {
                   <p class="engage-round-summary" role="status">{{ completionMessage }}</p>
                 }
+                @if (quizChainProgress(); as chain) {
+                  @if (chain.totalCount === 5 && chain.remainingCount === 0 && quizPodium().length > 0) {
+                    <section
+                      class="engage-quiz-podium"
+                      aria-labelledby="quizPodiumHeading"
+                      aria-live="polite"
+                    >
+                      <div class="engage-quiz-podium-head">
+                        <h3 id="quizPodiumHeading">Room quiz podium</h3>
+                        <span>Top three</span>
+                      </div>
+                      <ol>
+                        @for (player of quizPodium(); track player.userId) {
+                          <li [class.is-you]="player.isYou">
+                            <span class="engage-quiz-podium-rank">{{ player.rank }}</span>
+                            <span class="engage-quiz-podium-name">
+                              {{ player.name }}@if (player.isYou) { <span> · You</span> }
+                            </span>
+                            <span class="engage-quiz-podium-score">{{ player.points }} pts</span>
+                          </li>
+                        }
+                      </ol>
+                    </section>
+                  }
+                }
                 @if (isQuizRevealed() && autopilotActive()) {
                   @if ((quizChainProgress()?.remainingCount ?? 0) > 0) {
                     <p class="engage-auto-caption" role="status">Next question coming up…</p>

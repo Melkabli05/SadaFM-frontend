@@ -26,7 +26,8 @@ export interface EngagementCategoryOption {
   readonly matchKeywords: readonly string[];
 }
 
-export const QUIZ_CHAIN_COUNT_OPTIONS: readonly number[] = [1, 3, 5, 8, 10];
+export const MAX_QUIZ_CHAIN_ITEMS = 9;
+export const QUIZ_CHAIN_COUNT_OPTIONS: readonly number[] = [1, 3, 5, 7, 9];
 export const WORD_CHAIN_COUNT_OPTIONS: readonly number[] = [1, 3, 5];
 
 export const ENGAGEMENT_CATEGORIES: readonly EngagementCategoryOption[] = [
@@ -368,7 +369,7 @@ export function buildQuizChainQueue(options: {
   readonly preferredFirst?: QuizChainItem | null;
   readonly count: number;
 }): readonly QuizChainItem[] {
-  const targetCount = Math.max(1, Math.min(10, Math.round(options.count)));
+  const targetCount = Math.max(1, Math.min(MAX_QUIZ_CHAIN_ITEMS, Math.round(options.count)));
   const pool: QuizChainItem[] = [];
   const seenPrompts = new Set<string>();
 

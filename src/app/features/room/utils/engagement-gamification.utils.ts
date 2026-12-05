@@ -399,6 +399,12 @@ export function formatQuizChainSummaryMessage(params: {
 }): string {
   const rounds = Math.max(2, Math.round(params.totalRounds));
   const category = params.categoryLabel?.trim();
+  if (rounds === 5) {
+    if (category && category.toLowerCase() !== 'all topics' && category.toLowerCase() !== 'mixed topics') {
+      return `Sprint complete: 5 questions (${category})`;
+    }
+    return 'Sprint complete: 5 questions';
+  }
   if (category && category.toLowerCase() !== 'all topics' && category.toLowerCase() !== 'mixed topics') {
     return `Quiz chain complete: ${rounds} rounds (${category})`;
   }

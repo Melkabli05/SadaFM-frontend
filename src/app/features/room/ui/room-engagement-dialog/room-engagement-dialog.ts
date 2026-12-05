@@ -30,11 +30,16 @@ import type {
   EngagementSnapshot,
 } from '../../../../shared/models/voice-room.model';
 import type { EngagementContentFetchOptions } from '../../data-access/engagement-content-catalog';
+import {
+  MAX_SAVED_QUIZ_DECKS,
+  QuizDeckStorage,
+} from '../../data-access/quiz-deck-storage';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
 import type {
   EngagementSuggestion,
   EngagementSuggestionMode,
 } from '../../models/engagement-suggestion.model';
+import type { SavedQuizDeck } from '../../models/saved-quiz-deck.model';
 import {
   buildQuizChainQueue,
   buildWordChainQueue,
@@ -165,6 +170,7 @@ export interface RoomEngagementDialogData {
   readonly roomTopic?: SignalInput<string>;
   readonly practiseLang?: SignalInput<string>;
   readonly snapshot: SignalInput<EngagementSnapshot | null>;
+  readonly currentUserId?: SignalInput<string>;
   readonly listeners: SignalInput<readonly RoomListener[]>;
   readonly speakers: SignalInput<readonly RoomSpeaker[]>;
   readonly preselectedListenerId?: string;
@@ -224,6 +230,7 @@ export function openEngagementStudio(
 export class RoomEngagementDialog implements OnInit {
   private readonly dialogRef = inject(MatDialogRef<RoomEngagementDialog, void>);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly quizDeckStorage = inject(QuizDeckStorage);
   readonly data = inject<RoomEngagementDialogData>(MAT_DIALOG_DATA);
 
   readonly canModerate = computed(() => readSignalInput(this.data.canModerate));
@@ -233,6 +240,7 @@ export class RoomEngagementDialog implements OnInit {
   readonly roomTopic = computed(() => readSignalInput(this.data.roomTopic ?? ''));
   readonly practiseLang = computed(() => readSignalInput(this.data.practiseLang ?? ''));
   readonly snapshot = computed(() => readSignalInput(this.data.snapshot));
+  readonly currentUserId = computed(() => readSignalInput(this.data.currentUserId ?? '').trim());
   readonly listeners = computed(() => readSignalInput(this.data.listeners));
   readonly speakers = computed(() => readSignalInput(this.data.speakers));
 
@@ -250,6 +258,7 @@ export class RoomEngagementDialog implements OnInit {
   readonly categories = ENGAGEMENT_CATEGORIES;
   readonly quizChainCounts = QUIZ_CHAIN_COUNT_OPTIONS;
   readonly wordChainCounts = WORD_CHAIN_COUNT_OPTIONS;
+  readonly maxSavedQuizDecks = MAX_SAVED_QUIZ_DECKS;
   readonly durationChoices = [1, 2, 3, 5] as const;
 
   readonly orderedGameOptions = computed(() => {
@@ -281,6 +290,10 @@ export class RoomEngagementDialog implements OnInit {
   readonly selectedCategoryId = signal<EngagementCategoryId>('all');
   readonly topicSearchDraft = signal('');
   readonly quizChainCount = signal<number>(1);
+  readonly savedQuizDecks = signal<readonly SavedQuizDeck[]>([]);
+  readonly quizDeckName = signal('');
+  readonly quizDeckSaveOpen = signal(false);
+  readonly quizDeckNotice = signal('');
   readonly wordChainCount = signal<number>(1);
   readonly selectedCategoryLabel = computed(
     () => getEngagementCategoryOption(this.selectedCategoryId()).label,
@@ -392,6 +405,27 @@ export class RoomEngagementDialog implements OnInit {
     }),
   );
 
+  readonly canSaveQuizDeck = computed(() => {
+    const name = this.quizDeckName().trim();
+    return (
+      this.isHost() &&
+      Boolean(this.currentUserId()) &&
+      this.savedQuizDecks().length < MAX_SAVED_QUIZ_DECKS &&
+      this.queuedQuizItems().length >= 2 &&
+      name.length >= 2 &&
+      name.length <= 40 &&
+      !this.quizDeckNameConflict()
+    );
+  });
+
+  readonly quizDeckNameConflict = computed(() => {
+    const name = this.quizDeckName().trim();
+    return (
+      name.length >= 2 &&
+      this.savedQuizDecks().some((deck) => deck.name.toLowerCase() === name.toLowerCase())
+    );
+  });
+
   readonly preferredFirstWordItem = computed<WordChainItem | null>(() => {
     const selectedSug = this.selectedWordSuggestion();
     if (selectedSug) {
@@ -497,7 +531,9 @@ export class RoomEngagementDialog implements OnInit {
       case 'QUIZ_ROUND': {
         if (!this.quizCustomMode() && this.quizChainCount() > 1) {
           const total = this.queuedQuizItems().length;
-          if (total > 1) return `Start ${total}-quiz chain`;
+          if (total > 1) {
+            return total === 5 ? 'Start 5-question sprint' : `Start ${total}-quiz chain`;
+          }
         }
         return 'Start quiz';
       }
@@ -534,6 +570,10 @@ export class RoomEngagementDialog implements OnInit {
   );
 
   constructor() {
+    effect(() => {
+      this.savedQuizDecks.set(this.quizDeckStorage.read(this.currentUserId()));
+    });
+
     let seededHotSeatPrompt = '';
     let seededStory = false;
 
@@ -616,7 +656,59 @@ export class RoomEngagementDialog implements OnInit {
     if (count > 1) {
       this.quizCustomMode.set(false);
     }
+    if (count === 5 && this.isHost()) this.durationMinutes.set(1);
     this.fetchSuggestionsForControls(false);
+  }
+
+  openQuizDeckSave(): void {
+    this.quizDeckNotice.set('');
+    this.quizDeckName.set('');
+    this.quizDeckSaveOpen.set(true);
+  }
+
+  cancelQuizDeckSave(): void {
+    this.quizDeckSaveOpen.set(false);
+    this.quizDeckName.set('');
+  }
+
+  saveCurrentQuizDeck(event?: Event): void {
+    event?.preventDefault();
+    if (!this.canSaveQuizDeck()) {
+      this.quizDeckNotice.set('Choose a name and at least two questions.');
+      return;
+    }
+
+    const next = this.quizDeckStorage.save(
+      this.currentUserId(),
+      this.quizDeckName(),
+      this.selectedCategoryLabel(),
+      this.queuedQuizItems(),
+    );
+    if (!next) {
+      this.quizDeckNotice.set('That name is already in use, or your deck list is full.');
+      return;
+    }
+
+    const savedName = this.quizDeckName().trim();
+    this.savedQuizDecks.set(next);
+    this.quizDeckSaveOpen.set(false);
+    this.quizDeckName.set('');
+    this.quizDeckNotice.set(`${savedName} saved on this device.`);
+  }
+
+  deleteQuizDeck(deckId: string): void {
+    this.savedQuizDecks.set(this.quizDeckStorage.delete(this.currentUserId(), deckId));
+    this.quizDeckNotice.set('Deck deleted.');
+  }
+
+  playSavedQuizDeck(deck: SavedQuizDeck): void {
+    if (!this.isHost() || !this.data.onStartQuizChain || deck.items.length < 2) return;
+    this.data.onStartQuizChain({
+      items: deck.items,
+      categoryLabel: deck.categoryLabel,
+      durationSeconds: this.durationMinutes() * 60,
+    });
+    this.dialogRef.close();
   }
 
   onWordChainCountChange(count: number): void {
