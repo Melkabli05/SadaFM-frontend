@@ -81,6 +81,8 @@ import { LiveRoomStore } from './live-room-store';
 import { RoomChatStore } from './room-chat-store';
 import { RoomStageStore } from './room-stage-store';
 
+const ENGAGEMENT_SUGGESTION_LANGUAGE = 'en';
+
 @Service()
 export class RoomFacade {
   private readonly roomStore = inject(LiveRoomStore);
@@ -874,13 +876,15 @@ export class RoomFacade {
 
   loadEngagementContent(options?: EngagementContentFetchOptions): void {
     const roomId = this.roomId();
-    const speakingLanguage = this.targetLanguageCode();
-    if (!this.canModerate() || !roomId || !speakingLanguage) return;
+    if (!this.canModerate() || !roomId) return;
 
     const normalized = normalizeSuggestionQueryContext(options);
     const mode = options?.mode ?? 'all';
     const quizCount = options?.quizCount ?? 8;
-    const context = `${roomId}:${mode}:${quizCount}:${suggestionCacheKey(speakingLanguage, normalized)}`;
+    const context = `${roomId}:${mode}:${quizCount}:${suggestionCacheKey(
+      ENGAGEMENT_SUGGESTION_LANGUAGE,
+      normalized,
+    )}`;
     if (!options?.refresh && this.loadedSuggestionContext === context) return;
 
     const requestSeq = ++this.suggestionRequestSeq;
@@ -889,7 +893,7 @@ export class RoomFacade {
     this.engagementContentState.set([]);
 
     this.engagementContentCatalog
-      .get(speakingLanguage, options)
+      .get(ENGAGEMENT_SUGGESTION_LANGUAGE, options)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
@@ -900,22 +904,14 @@ export class RoomFacade {
       )
       .subscribe({
         next: (response) => {
-          if (
-            requestSeq !== this.suggestionRequestSeq ||
-            this.roomId() !== roomId ||
-            this.targetLanguageCode() !== speakingLanguage
-          ) {
+          if (requestSeq !== this.suggestionRequestSeq || this.roomId() !== roomId) {
             return;
           }
           this.loadedSuggestionContext = context;
           this.engagementContentState.set(response.suggestions);
         },
         error: () => {
-          if (
-            requestSeq === this.suggestionRequestSeq &&
-            this.roomId() === roomId &&
-            this.targetLanguageCode() === speakingLanguage
-          ) {
+          if (requestSeq === this.suggestionRequestSeq && this.roomId() === roomId) {
             this.engagementContentState.set([]);
           }
         },
