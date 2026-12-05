@@ -70,15 +70,6 @@ export class RoomStageStore {
   private readonly activeMicInviteState = signal<RoomMicInvite | null>(null);
   readonly engagement = this.engagementState.asReadonly();
   readonly activeMicInvite = this.activeMicInviteState.asReadonly();
-  readonly nativeLanguageCode = computed(() => {
-    const profile = this.identity.me();
-    return (
-      profile?.nativeLanguage ??
-      profile?.nativeLanguages[0] ??
-      this.room()?.nativeLanguage ??
-      'en'
-    );
-  });
   private readonly roleState = signal<BackendRoomRole>('LISTENER');
   private readonly audienceCursor = signal<string | null>(null);
   private readonly audienceLimit = signal(AUDIENCE_INITIAL_LIMIT);

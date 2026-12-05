@@ -4,7 +4,7 @@
     <div class="studio-title-group">
       <h2 mat-dialog-title id="engagementStudioTitle">{{ dialogTitle() }}</h2>
       @if (smart().contextLabel && !isSubmittingPendingTruths()) {
-        <span class="studio-context-badge" dir="auto" [attr.title]="smart().contextLabel">{{
+        <span class="studio-context-badge" [attr.title]="smart().contextLabel">{{
           smart().contextLabel
         }}</span>
       }
@@ -40,7 +40,7 @@
   </div>
 </div>
 
-<mat-dialog-content class="studio-content" [attr.dir]="contentDirection()">
+<mat-dialog-content class="studio-content">
   @if (activeTab() === 'warmup' || activeTab() === 'submit-truths') {
     @if (canModerate() && activeTab() !== 'submit-truths') {
       <div class="studio-section-head">
@@ -77,25 +77,9 @@
       <div
         class="studio-topic-toolbar"
         role="region"
-        aria-label="Choose prompt language, category, and topics"
+        aria-label="Filter and search topics"
       >
         <div class="studio-select-pair">
-          <mat-form-field subscriptSizing="dynamic">
-            <mat-label>Prompt language</mat-label>
-            <mat-select
-              id="studioLanguageSelect"
-              [value]="selectedContentLanguageOption().id"
-              (selectionChange)="onContentLanguageChange($event.value)"
-              aria-label="Prompt language"
-            >
-              @for (option of contentLanguageOptions(); track option.id) {
-                <mat-option [value]="option.id">
-                  <span dir="auto">{{ option.label }}</span>
-                </mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-
           <mat-form-field class="studio-category-field" subscriptSizing="dynamic">
             <mat-label>Topic</mat-label>
             <mat-select
@@ -321,11 +305,11 @@
                     @if (suggestion.categoryLabel) {
                       <span class="studio-choice-kicker">{{ suggestion.categoryLabel }}</span>
                     }
-                    <span dir="auto">{{ suggestion.text }}</span>
+                    <span>{{ suggestion.text }}</span>
                     @if (suggestion.options; as options) {
                       <span class="studio-quiz-options">
                         @for (option of options; track option) {
-                          <span dir="auto">{{ option }}</span>
+                          <span>{{ option }}</span>
                         }
                       </span>
                     }
@@ -426,7 +410,7 @@
                     @if (suggestion.categoryLabel) {
                       <span class="studio-choice-kicker">{{ suggestion.categoryLabel }}</span>
                     }
-                    <span dir="auto">{{ suggestion.text }}</span>
+                    <span>{{ suggestion.text }}</span>
                     @if (suggestion.answerText) {
                       <span class="studio-quiz-options">Answer: {{ suggestion.answerText }}</span>
                     }

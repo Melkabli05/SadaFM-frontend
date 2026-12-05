@@ -76,7 +76,7 @@
           <app-engagement-icon [kind]="spark.mode" size="md" />
           <div class="smart-spark-copy">
             <span class="smart-spark-kicker">Idea · {{ spark.badge }}</span>
-            <span class="smart-spark-text" dir="auto">{{ spark.preview }}</span>
+            <span class="smart-spark-text">{{ spark.preview }}</span>
           </div>
           <div class="smart-spark-actions">
             @if (smartSuggestions().sparkDeck.length > 1) {
@@ -405,7 +405,7 @@
             </header>
 
             @if (active.type === 'HOT_SEAT' && active.prompt) {
-              <h2 class="engage-prompt" dir="auto">{{ active.prompt }}</h2>
+              <h2 class="engage-prompt">{{ active.prompt }}</h2>
               @if (activeTurnSpeaker(); as spotSpeaker) {
                 @let nextSpot = nextChainSpeaker();
                 <div class="engage-turn-strip">
@@ -443,13 +443,13 @@
             @if (active.type === 'FINISH_SENTENCE') {
               <div class="engage-story-stem-box">
                 <span class="engage-story-label">Story starter</span>
-                <p class="engage-story-stem" dir="auto">“{{ active.prompt }}”</p>
+                <p class="engage-story-stem">“{{ active.prompt }}”</p>
               </div>
 
               @if (storyEntries().length > 0) {
                 <ol class="engage-story-chain" aria-label="Story continuations">
                   @for (entry of storyEntries(); track entry.id) {
-                    <li class="engage-story-line" dir="auto">
+                    <li class="engage-story-line">
                       <strong>{{ entry.author }}: </strong><span>{{ entry.text }}</span>
                     </li>
                   }
@@ -501,7 +501,6 @@
                         <button
                           type="button"
                           class="engage-story-quick-btn"
-                          dir="auto"
                           (click)="sendQuickStoryLine(line)"
                         >
                           {{ line }}
@@ -543,7 +542,7 @@
             }
 
             @if (active.type === 'QUIZ_ROUND' && active.prompt) {
-              <h2 class="engage-prompt" dir="auto">{{ active.prompt }}</h2>
+              <h2 class="engage-prompt">{{ active.prompt }}</h2>
               @if (!isQuizRevealed() && activityTotalVotes() > 0) {
                 <p class="engage-participation-copy">
                   {{ activityTotalVotes() + (activityTotalVotes() === 1 ? ' pick' : ' picks') }}
@@ -570,7 +569,7 @@
                         (click)="guess.emit({ activityId: active.id, choice: $index })"
                       >
                         <span class="truth-index">{{ $index + 1 }}</span>
-                        <span class="truth-text" dir="auto">{{ option }}</span>
+                        <span class="truth-text">{{ option }}</span>
                         @if (isPicked) {
                           <span class="truth-picked-tag">
                             <mat-icon aria-hidden="true">check_circle</mat-icon>
@@ -591,7 +590,7 @@
                           aria-hidden="true"
                         ></span>
                         <span class="truth-index">{{ $index + 1 }}</span>
-                        <span class="truth-text" dir="auto">{{ option }}</span>
+                        <span class="truth-text">{{ option }}</span>
                         <span class="truth-outcome">
                           <mat-icon aria-hidden="true">{{
                             isAnswer ? 'check_circle' : 'bar_chart'
@@ -629,7 +628,7 @@
                 [class.is-revealed]="isWordChallengeRevealed()"
                 [class.is-solved]="hasCurrentUserSolvedWord()"
               >
-                <h2 class="engage-prompt" dir="auto">{{ active.prompt }}</h2>
+                <h2 class="engage-prompt">{{ active.prompt }}</h2>
 
                 @if (wordTileGroups().length > 0) {
                   <div
@@ -747,7 +746,7 @@
                 }
 
                 @if (isWordChallengeRevealed() && active.answerText) {
-                  <p class="truth-feedback engage-word-answer" dir="auto">
+                  <p class="truth-feedback engage-word-answer">
                     <mat-icon aria-hidden="true">check_circle</mat-icon>
                     <span>Answer: {{ active.answerText }}</span>
                   </p>
@@ -834,7 +833,7 @@
                         (click)="guess.emit({ activityId: active.id, choice: $index })"
                       >
                         <span class="truth-index">{{ $index + 1 }}</span>
-                        <span class="truth-text" dir="auto">{{ statement }}</span>
+                        <span class="truth-text">{{ statement }}</span>
                         @if (isPicked) {
                           <span class="truth-picked-tag">
                             <mat-icon aria-hidden="true">check_circle</mat-icon>
@@ -855,7 +854,7 @@
                           aria-hidden="true"
                         ></span>
                         <span class="truth-index">{{ $index + 1 }}</span>
-                        <span class="truth-text" dir="auto">{{ statement }}</span>
+                        <span class="truth-text">{{ statement }}</span>
                         <span class="truth-outcome">
                           <mat-icon aria-hidden="true">{{ isOdd ? 'flag' : 'check' }}</mat-icon>
                           <span>{{ isOdd ? 'Lie' : 'True' }} · {{ pct }}% · {{ count }}</span>
@@ -876,7 +875,7 @@
                     </p>
                   }
                   @if (resolvedTruthExplanation(); as why) {
-                    <p class="truth-explanation" dir="auto">
+                    <p class="truth-explanation">
                       <mat-icon aria-hidden="true">lightbulb</mat-icon>
                       <span>{{ why }}</span>
                     </p>
@@ -1141,7 +1140,7 @@
               </div>
             </header>
 
-            <h2 class="engage-prompt" id="activePollQuestion" dir="auto">
+            <h2 class="engage-prompt" id="activePollQuestion">
               {{ activePoll.question }}
             </h2>
 
@@ -1159,7 +1158,7 @@
                   [style.width.%]="pollAPercent()"
                   aria-hidden="true"
                 ></span>
-                <span class="poll-choice-label" dir="auto">
+                <span class="poll-choice-label">
                   @if (snapshot()?.myPollVote === 'A') {
                     <mat-icon aria-hidden="true">check_circle</mat-icon>
                   }
@@ -1183,7 +1182,7 @@
                   [style.width.%]="pollBPercent()"
                   aria-hidden="true"
                 ></span>
-                <span class="poll-choice-label" dir="auto">
+                <span class="poll-choice-label">
                   @if (snapshot()?.myPollVote === 'B') {
                     <mat-icon aria-hidden="true">check_circle</mat-icon>
                   }
@@ -1271,7 +1270,7 @@
         <div class="floating-banner-text">
           <strong>{{ micInviteSender() }} invited you to speak</strong>
           @if (invite.note) {
-            <span dir="auto">{{ invite.note }}</span>
+            <span>{{ invite.note }}</span>
           }
           <span class="invite-timer-copy">Expires in {{ inviteSeconds() }}s</span>
         </div>

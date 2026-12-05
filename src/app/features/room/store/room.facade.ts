@@ -115,7 +115,6 @@ export class RoomFacade {
   readonly targetLanguageCode: Signal<string> = computed(
     () => this.stageStore.room()?.targetLanguage ?? '',
   );
-  readonly nativeLanguageCode: Signal<string> = this.stageStore.nativeLanguageCode;
   private readonly engagementContentState = signal<readonly EngagementSuggestion[]>([]);
   private readonly engagementContentLoadingState = signal(false);
   readonly engagementContentSuggestions = this.engagementContentState.asReadonly();
@@ -876,13 +875,12 @@ export class RoomFacade {
   loadEngagementContent(options?: EngagementContentFetchOptions): void {
     const roomId = this.roomId();
     const speakingLanguage = this.targetLanguageCode();
-    const language = options?.language ?? speakingLanguage;
-    if (!this.canModerate() || !roomId || !language) return;
+    if (!this.canModerate() || !roomId || !speakingLanguage) return;
 
     const normalized = normalizeSuggestionQueryContext(options);
     const mode = options?.mode ?? 'all';
     const quizCount = options?.quizCount ?? 8;
-    const context = `${roomId}:${mode}:${quizCount}:${suggestionCacheKey(language, normalized)}`;
+    const context = `${roomId}:${mode}:${quizCount}:${suggestionCacheKey(speakingLanguage, normalized)}`;
     if (!options?.refresh && this.loadedSuggestionContext === context) return;
 
     const requestSeq = ++this.suggestionRequestSeq;
@@ -890,7 +888,7 @@ export class RoomFacade {
     this.engagementContentLoadingState.set(true);
 
     this.engagementContentCatalog
-      .get(language, options)
+      .get(speakingLanguage, options)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {

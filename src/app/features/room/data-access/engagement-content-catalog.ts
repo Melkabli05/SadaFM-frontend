@@ -14,7 +14,6 @@ import { EngagementSuggestionsApi } from './engagement-suggestions-api';
 export interface EngagementContentFetchOptions extends Partial<SuggestionQueryContext> {
   readonly refresh?: boolean;
   readonly mode?: EngagementSuggestionMode;
-  readonly language?: string;
   readonly quizCount?: number;
 }
 

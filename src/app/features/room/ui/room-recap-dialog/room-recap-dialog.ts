@@ -213,14 +213,14 @@ export function openRoomRecapDialog(
               @let pctB = total > 0 ? 100 - pctA : 0;
               <li class="recap-clean-row recap-highlight-row">
                 <span class="recap-highlight-kicker">Poll · {{ total }} {{ total === 1 ? 'vote' : 'votes' }}</span>
-                <p class="recap-highlight-title" dir="auto">{{ poll.question }}</p>
+                <p class="recap-highlight-title">{{ poll.question }}</p>
                 <div class="recap-poll-bars">
                   <div class="recap-poll-option" [class.is-winner]="total > 0 && poll.countA >= poll.countB">
-                    <span dir="auto">{{ poll.optionA }}</span>
+                    <span>{{ poll.optionA }}</span>
                     <span class="recap-poll-stat">{{ poll.countA }} ({{ pctA }}%)</span>
                   </div>
                   <div class="recap-poll-option" [class.is-winner]="total > 0 && poll.countB >= poll.countA">
-                    <span dir="auto">{{ poll.optionB }}</span>
+                    <span>{{ poll.optionB }}</span>
                     <span class="recap-poll-stat">{{ poll.countB }} ({{ pctB }}%)</span>
                   </div>
                 </div>
@@ -230,12 +230,12 @@ export function openRoomRecapDialog(
             @for (game of r.gameHighlights; track game.id) {
               <li class="recap-clean-row recap-highlight-row">
                 <span class="recap-highlight-kicker">{{ gameTypeLabel(game.type) }}</span>
-                <p class="recap-highlight-title" dir="auto">{{ game.prompt }}</p>
+                <p class="recap-highlight-title">{{ game.prompt }}</p>
                 @if (game.answer) {
-                  <p class="recap-highlight-answer" dir="auto">Answer: {{ game.answer }}</p>
+                  <p class="recap-highlight-answer">Answer: {{ game.answer }}</p>
                 }
                 @if (game.explanation) {
-                  <p class="recap-note-tip" dir="auto">{{ game.explanation }}</p>
+                  <p class="recap-note-tip">{{ game.explanation }}</p>
                 }
               </li>
             }
@@ -245,7 +245,7 @@ export function openRoomRecapDialog(
                 <span class="recap-highlight-kicker">Story chain</span>
                 <ol class="recap-story-list">
                   @for (line of r.storyLines; track line.id) {
-                    <li dir="auto">
+                    <li>
                       <strong>{{ line.author }}:</strong> {{ line.text }}
                     </li>
                   }

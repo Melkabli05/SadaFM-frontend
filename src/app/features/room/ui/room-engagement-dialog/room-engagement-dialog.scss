@@ -84,7 +84,7 @@
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
   font: inherit;
-  text-align: start;
+  text-align: left;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
@@ -275,7 +275,7 @@
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: var(--r-l);
   background: var(--mat-sys-surface-container-low);
-  padding-inline-end: 8px;
+  padding-right: 8px;
   transition:
     background-color 0.16s ease,
     border-color 0.16s ease;
@@ -300,7 +300,7 @@
   background: transparent;
   color: var(--mat-sys-on-surface);
   font: inherit;
-  text-align: start;
+  text-align: left;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
@@ -374,7 +374,7 @@
   width: 100%;
   border-radius: var(--r-l);
   padding: 10px 14px;
-  text-align: start;
+  text-align: left;
 }
 
 .studio-quiz-options {
@@ -407,7 +407,8 @@
 
 @media (max-width: 47.99rem) {
   .studio-sheet-head {
-    padding-inline: 16px;
+    padding-left: 16px;
+    padding-right: 16px;
   }
 
   .studio-title-row {

@@ -55,7 +55,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-inline-start: auto;
+  margin-left: auto;
 }
 
 .engage-pill-btn,
@@ -119,7 +119,7 @@
   display: flex;
   align-items: center;
   width: 100%;
-  text-align: start;
+  text-align: left;
   padding: 10px 12px;
   border-radius: var(--r-m);
   border: 1px solid
@@ -204,7 +204,8 @@
 
   .engage-pill-btn {
     justify-content: center;
-    padding-inline: 10px;
+    padding-left: 10px;
+    padding-right: 10px;
     font-size: 0.8125rem;
     font-weight: 600;
     gap: 6px;
