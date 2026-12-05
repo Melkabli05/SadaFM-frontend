@@ -184,9 +184,9 @@
   "outputDirectory": "dist/app/browser",
   "installCommand": "command -v bun && [ -f bun.lock ] && bun install || npm install --legacy-peer-deps --include=dev --include=optional",
   "images": {
-    "deviceSizes": [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
-    "imageSizes": [16, 32, 48, 64, 96, 128, 256, 384],
+    "sizes": [16, 32, 48, 64, 96, 128, 256, 384, 640, 750, 828, 1080, 1200, 1920, 2048, 3840],
     "formats": ["image/avif", "image/webp"],
+    "qualities": [75],
     "minimumCacheTTL": 60
   },
   "functions": {
