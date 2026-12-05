@@ -1,6 +1,23 @@
 <section class="engagement-shell" aria-label="Room activities" tabindex="-1">
   <span class="sr-only" aria-live="polite" aria-atomic="true">{{ liveAnnouncement() }}</span>
 
+  <div class="engagement-leaderboard-access">
+    <button
+      matButton="tonal"
+      type="button"
+      id="openRoomLeaderboardBtn"
+      [attr.aria-label]="leaderboardButtonLabel()"
+      (click)="openLeaderboard()"
+    >
+      <mat-icon aria-hidden="true">leaderboard</mat-icon>
+      @if (personalLeaderboardEntry(); as entry) {
+        <span>#{{ entry.rank }} · {{ entry.points }} pts</span>
+      } @else {
+        <span>Leaderboard</span>
+      }
+    </button>
+  </div>
+
   @if (showLauncherBar()) {
     <div class="engagement-bar">
       @if (canModerate()) {

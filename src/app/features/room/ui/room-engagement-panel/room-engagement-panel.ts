@@ -20,6 +20,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type {
   EngagementMode,
+  EngagementLeaderboardEntry,
   EngagementSnapshot,
   PollChoice,
   RoomMicInvite,
@@ -73,6 +74,10 @@ import {
   type StartWordChainRequest,
 } from '../room-engagement-dialog/room-engagement-dialog';
 import { EngagementIcon } from '../engagement-icon/engagement-icon';
+import {
+  RoomLeaderboardDialog,
+  type RoomLeaderboardDialogData,
+} from '../room-leaderboard-dialog/room-leaderboard-dialog';
 import { RoomEngagementPeek } from '../room-engagement-peek/room-engagement-peek';
 
 const MICRO_MIC_INTENTS: readonly {
@@ -151,6 +156,20 @@ export class RoomEngagementPanel {
     readonly categoryLabel: string;
   } | null>(null);
   readonly wordChainProgress = input<WordChainProgress | null>(null);
+
+  readonly leaderboardEntries = computed(
+    () => this.snapshot()?.gamification?.leaderboard ?? [],
+  );
+  readonly personalLeaderboardEntry = computed<EngagementLeaderboardEntry | null>(() => {
+    const userId = this.currentUserId();
+    return this.leaderboardEntries().find((entry) => entry.userId === userId) ?? null;
+  });
+  readonly leaderboardButtonLabel = computed(() => {
+    const entry = this.personalLeaderboardEntry();
+    return entry
+      ? `Open room leaderboard. You rank ${entry.rank} with ${entry.points} points.`
+      : 'Open room leaderboard';
+  });
 
   readonly startActivity = output<StartActivityRequest>();
   readonly startQuizChain = output<StartQuizChainRequest>();
@@ -1275,6 +1294,26 @@ export class RoomEngagementPanel {
     destroyRef.onDestroy(() => {
       clearInterval(timer);
     });
+  }
+
+  openLeaderboard(): void {
+    const isMobile = this.breakpoints.isMatched('(max-width: 47.99rem)');
+    this.dialog.open<RoomLeaderboardDialog, RoomLeaderboardDialogData, void>(
+      RoomLeaderboardDialog,
+      {
+        data: {
+          snapshot: this.snapshot,
+          currentUserId: this.currentUserId,
+          speakers: this.speakers,
+          listeners: this.listeners,
+        },
+        autoFocus: 'first-tabbable',
+        maxHeight: isMobile ? '88dvh' : 'min(720px, calc(100dvh - 48px))',
+        maxWidth: isMobile ? '100vw' : 'calc(100vw - 32px)',
+        width: isMobile ? '100vw' : '420px',
+        ...(isMobile ? { panelClass: 'spd-sheet-panel' } : {}),
+      },
+    );
   }
 
   openStudio(

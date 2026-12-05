@@ -152,6 +152,13 @@ export interface EngagementPlayerStats {
 
 export interface EngagementGamification {
   readonly players: readonly EngagementPlayerStats[];
+  readonly leaderboard?: readonly EngagementLeaderboardEntry[];
+}
+
+export interface EngagementLeaderboardEntry {
+  readonly userId: string;
+  readonly rank: number;
+  readonly points: number;
 }
 
 export interface EngagementPlayerOutcome {
