@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { EngagementAchievementsService } from '../../../../shared/services/engagement-achievements.service';
 import type {
@@ -10,13 +11,13 @@ export type AchievementFilter = 'all' | EngagementBadgeCategory;
 
 const FILTER_OPTIONS: readonly { readonly id: AchievementFilter; readonly label: string }[] = [
   { id: 'all', label: 'All' },
-  { id: 'word_clues', label: 'Word clues' },
-  { id: 'consistency', label: 'Engagement' },
+  { id: 'word_clues', label: 'Words' },
+  { id: 'consistency', label: 'Room' },
 ];
 
 @Component({
   selector: 'app-profile-achievements',
-  imports: [MatIconModule],
+  imports: [MatButtonToggleModule, MatIconModule],
   templateUrl: './profile-achievements.html',
   styleUrl: './profile-achievements.scss',
 })

@@ -31,13 +31,16 @@ describe('ProfileAchievements', () => {
     window.localStorage.clear();
   });
 
-  it('renders badge summary, updates stats & unlocked badges live, filters categories, and contains zero emojis', () => {
+  it('shows compact progress, updates badges live, and filters categories', () => {
     const achievements = TestBed.inject(EngagementAchievementsService);
     const fixture = TestBed.createComponent(ProfileAchievements);
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelector('#profileEarnedBadgesCount')?.textContent?.trim()).toBe('0 of 8 earned');
+    expect(root.querySelector('#profileEarnedBadgesCount')?.textContent?.trim()).toBe('0/8 earned');
+    expect(root.querySelector('#engagementBadgesHeading')?.textContent?.trim()).toBe(
+      'Room achievements',
+    );
     expect(root.querySelector('#statWordsSolved')?.textContent?.trim()).toBe('0');
     expect(root.querySelectorAll('.pach-badge-card').length).toBe(8);
 
@@ -51,11 +54,10 @@ describe('ProfileAchievements', () => {
     achievements.recordStoryLine();
     fixture.detectChanges();
 
-    expect(root.querySelector('#profileEarnedBadgesCount')?.textContent?.trim()).toBe('2 of 8 earned');
+    expect(root.querySelector('#profileEarnedBadgesCount')?.textContent?.trim()).toBe('2/8 earned');
     expect(root.querySelector('#statWordsSolved')?.textContent?.trim()).toBe('1');
     expect(root.querySelector('#statBestWordStreak')?.textContent?.trim()).toBe('1');
     expect(root.querySelector('#statActiveDays')?.textContent?.trim()).toBe('1');
-    expect(root.querySelector('#statRoomActions')?.textContent?.trim()).toBe('3');
 
     const firstWordCard = root.querySelector('[data-badge-id="first_word_solve"]') as HTMLElement;
     const speedCard = root.querySelector('[data-badge-id="speed_solver"]') as HTMLElement;

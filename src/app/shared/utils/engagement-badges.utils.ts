@@ -8,7 +8,6 @@ export interface EngagementBadgeDefinition {
   readonly categoryLabel: string;
   readonly icon: string;
   readonly target: number;
-  readonly unitLabel: string;
 }
 
 export interface EvaluatedEngagementBadge {
@@ -66,82 +65,74 @@ export const ENGAGEMENT_BADGE_CATALOG: readonly EngagementBadgeDefinition[] = [
   {
     id: 'first_word_solve',
     title: 'Word Finder',
-    description: 'Solve your first word clue in a live room.',
+    description: 'Solve your first clue.',
     category: 'word_clues',
     categoryLabel: 'Word clues',
     icon: 'spellcheck',
     target: 1,
-    unitLabel: 'solved',
   },
   {
     id: 'speed_solver',
     title: 'Quick Draw',
-    description: 'Finish #1 on a word clue round.',
+    description: 'Finish a clue first.',
     category: 'word_clues',
     categoryLabel: 'Word clues',
     icon: 'bolt',
     target: 1,
-    unitLabel: 'first-place finishes',
   },
   {
     id: 'word_streak_3',
     title: 'Triple Streak',
-    description: 'Solve 3 word clues in a row.',
+    description: 'Solve 3 clues in a row.',
     category: 'word_clues',
     categoryLabel: 'Word clues',
     icon: 'trending_up',
     target: 3,
-    unitLabel: 'streak',
   },
   {
     id: 'lexicon_regular',
     title: 'Word Regular',
-    description: 'Solve 10 word clues across live rooms.',
+    description: 'Solve 10 clues.',
     category: 'word_clues',
     categoryLabel: 'Word clues',
     icon: 'menu_book',
     target: 10,
-    unitLabel: 'solved',
   },
   {
     id: 'active_participant',
     title: 'Active Voice',
-    description: 'Join 3 live room activities or quizzes.',
+    description: 'Join 3 room activities.',
     category: 'consistency',
-    categoryLabel: 'Engagement',
+    categoryLabel: 'Room',
     icon: 'forum',
     target: 3,
-    unitLabel: 'activities',
   },
   {
     id: 'poll_contributor',
     title: 'Poll Contributor',
-    description: 'Vote in 5 live room polls.',
+    description: 'Vote in 5 polls.',
     category: 'consistency',
-    categoryLabel: 'Engagement',
+    categoryLabel: 'Room',
     icon: 'how_to_vote',
     target: 5,
-    unitLabel: 'polls',
   },
   {
     id: 'story_builder',
     title: 'Story Builder',
-    description: 'Add 5 lines to collaborative room stories.',
+    description: 'Add 5 story lines.',
     category: 'consistency',
-    categoryLabel: 'Engagement',
+    categoryLabel: 'Room',
     icon: 'edit_note',
     target: 5,
-    unitLabel: 'story lines',
   },
   {
     id: 'consistent_days_3',
     title: 'Steady Presence',
-    description: 'Engage in live rooms on 3 separate days.',
+    description: 'Join rooms on 3 days.',
     category: 'consistency',
-    categoryLabel: 'Engagement',
+    categoryLabel: 'Room',
     icon: 'calendar_month',
     target: 3,
-    unitLabel: 'days',
   },
 ];
 
@@ -391,11 +382,11 @@ export function evaluateEngagementBadges(
     const rawValue = metricValueForBadge(state, definition.id);
     const unlockedAt = state.unlockedAtByBadgeId[definition.id] ?? null;
     const unlocked = Boolean(unlockedAt) || rawValue >= definition.target;
-    const current = unlocked ? definition.target : Math.min(definition.target, Math.max(0, rawValue));
+    const current = unlocked
+      ? definition.target
+      : Math.min(definition.target, Math.max(0, rawValue));
     const progressPercent = Math.min(100, Math.round((current / definition.target) * 100));
-    const progressLabel = unlocked
-      ? 'Earned'
-      : `${current} / ${definition.target} ${definition.unitLabel}`;
+    const progressLabel = unlocked ? 'Earned' : `${current}/${definition.target}`;
 
     return {
       definition,
