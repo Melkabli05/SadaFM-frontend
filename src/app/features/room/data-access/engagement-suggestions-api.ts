@@ -7,12 +7,15 @@ import {
   map,
   of,
   shareReplay,
+  switchMap,
   tap,
+  timer,
   timeout,
   type Observable,
 } from 'rxjs';
 import type {
   EngagementSuggestion,
+  EngagementSuggestionMode,
   EngagementSuggestionsResponse,
 } from '../models/engagement-suggestion.model';
 import {
@@ -151,6 +154,7 @@ interface SuggestionCacheEntry {
 
 export interface EngagementSuggestionFetchOptions extends Partial<SuggestionQueryContext> {
   readonly refresh?: boolean;
+  readonly mode?: EngagementSuggestionMode;
   readonly quizCount?: number;
 }
 
@@ -168,8 +172,11 @@ export class EngagementSuggestionsApi {
     if (!languageCode) return of({ suggestions: [] });
 
     const ctx = normalizeSuggestionQueryContext(options);
+    const quizOnly = options?.mode === 'QUIZ_ROUND';
     const quizCount = normalizeQuizCount(options?.quizCount);
-    const cacheKey = `${suggestionCacheKey(languageCode, ctx)}|${quizCount}`;
+    const cacheKey = quizOnly
+      ? `${languageCode}|QUIZ_ROUND|${ctx.categoryId}|${quizCount}`
+      : `${suggestionCacheKey(languageCode, ctx)}|${options?.mode ?? 'all'}`;
 
     if (!options?.refresh) {
       const cached = this.cache.get(cacheKey);
@@ -180,19 +187,26 @@ export class EngagementSuggestionsApi {
     if (existing) return existing;
 
     const request = forkJoin({
-      tatoeba: this.fetchTatoeba(languageCode, ctx.query),
-      wikipedia: this.fetchWikipedia(languageCode, ctx.categoryId, ctx.query),
-      trivia: languageCode === 'en' ? this.fetchTrivia(ctx.categoryId, quizCount) : of([]),
+      tatoeba: quizOnly ? of([]) : this.fetchTatoeba(languageCode, ctx.query),
+      wikipedia: quizOnly ? of([]) : this.fetchWikipedia(languageCode, ctx.categoryId, ctx.query),
+      trivia:
+        languageCode === 'en' && (!options?.mode || quizOnly)
+          ? this.fetchTrivia(ctx.categoryId, quizCount)
+          : of([]),
     }).pipe(
       map(({ tatoeba, wikipedia, trivia }) => ({
         suggestions: [...tatoeba, ...wikipedia, ...trivia],
       })),
-      tap((response) =>
+      tap((response) => {
+        const hasQuizResults = response.suggestions.some(
+          (suggestion) => suggestion.mode === 'QUIZ_ROUND',
+        );
+        if (response.suggestions.length === 0 || (quizOnly && !hasQuizResults)) return;
         this.cache.set(cacheKey, {
           response,
           expiresAt: Date.now() + CACHE_DURATION_MS,
-        }),
-      ),
+        });
+      }),
       finalize(() => this.inFlight.delete(cacheKey)),
       shareReplay({ bufferSize: 1, refCount: false }),
     );
@@ -216,13 +230,11 @@ export class EngagementSuggestionsApi {
       .set('limit', '8');
     if (query) params = params.set('q', query);
 
-    return this.http
-      .get<unknown>('https://api.tatoeba.org/v1/sentences', { params })
-      .pipe(
-        map(parseTatoebaSuggestions),
-        timeout({ first: 5_000 }),
-        catchError(() => of([])),
-      );
+    return this.http.get<unknown>('https://api.tatoeba.org/v1/sentences', { params }).pipe(
+      map(parseTatoebaSuggestions),
+      timeout({ first: 5_000 }),
+      catchError(() => of([])),
+    );
   }
 
   private fetchWikipedia(
@@ -266,20 +278,26 @@ export class EngagementSuggestionsApi {
     categoryId: EngagementCategoryId,
     quizCount: number,
   ): Observable<readonly EngagementSuggestion[]> {
-    const amount = Math.min(15, Math.max(8, quizCount));
-    let params = new HttpParams()
-      .set('amount', String(amount))
-      .set('type', 'multiple')
-      .set('encode', 'url3986');
+    let params = new HttpParams().set('type', 'multiple').set('encode', 'url3986');
 
     const triviaCategoryId = TRIVIA_CATEGORY_IDS[categoryId];
     if (triviaCategoryId !== undefined) {
       params = params.set('category', String(triviaCategoryId));
     }
 
-    return this.http.get<unknown>('https://opentdb.com/api.php', { params }).pipe(
+    const request = (amount: number) =>
+      this.http.get<unknown>('https://opentdb.com/api.php', {
+        params: params.set('amount', String(amount)),
+      });
+
+    return request(quizCount).pipe(
+      switchMap((response) =>
+        isTriviaRateLimited(response)
+          ? timer(5_100).pipe(switchMap(() => request(quizCount)))
+          : of(response),
+      ),
       map((response) => parseTriviaSuggestions(response, categoryId)),
-      timeout({ first: 5_000 }),
+      timeout({ first: 11_000 }),
       catchError(() => of([])),
     );
   }
@@ -298,6 +316,15 @@ function buildWikipediaSearchQuery(
 }
 
 function normalizeQuizCount(value: number | undefined): number {
-  if (!Number.isFinite(value)) return 8;
-  return Math.max(1, Math.min(15, Math.round(value ?? 8)));
+  if (!Number.isFinite(value)) return 1;
+  return Math.max(1, Math.min(10, Math.round(value ?? 1)));
+}
+
+function isTriviaRateLimited(response: unknown): boolean {
+  return (
+    typeof response === 'object' &&
+    response !== null &&
+    'response_code' in response &&
+    response.response_code === 5
+  );
 }

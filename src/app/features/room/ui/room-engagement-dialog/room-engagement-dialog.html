@@ -74,11 +74,7 @@
     }
 
     @if (showTopicSearchBar()) {
-      <div
-        class="studio-topic-toolbar"
-        role="region"
-        aria-label="Filter and search topics"
-      >
+      <div class="studio-topic-toolbar" role="region" aria-label="Filter and search topics">
         <div class="studio-select-pair">
           <mat-form-field class="studio-category-field" subscriptSizing="dynamic">
             <mat-label>Topic</mat-label>
@@ -324,6 +320,13 @@
                 Show all topics
               </button>
             </div>
+          } @else {
+            <div class="studio-empty-filter" role="status">
+              <p class="studio-hint-note">No quiz questions right now.</p>
+              <button type="button" class="studio-inline-btn" (click)="refreshTopicSuggestions()">
+                Try again
+              </button>
+            </div>
           }
         }
       </div>
@@ -503,11 +506,7 @@
               </button>
             } @else {
               <p class="studio-hint-note">No ideas right now.</p>
-              <button
-                type="button"
-                class="studio-inline-btn"
-                (click)="refreshTopicSuggestions()"
-              >
+              <button type="button" class="studio-inline-btn" (click)="refreshTopicSuggestions()">
                 Try again
               </button>
             }
