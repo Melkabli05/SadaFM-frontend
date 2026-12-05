@@ -1,4 +1,5 @@
 import type { EngagementMode } from '../../../shared/models/voice-room.model';
+import type { EngagementCategoryId } from './engagement-categories';
 import type {
   DiscussionMessage,
   MicroMicIntent,
@@ -12,7 +13,17 @@ export type RoomTheme =
   | 'culture_slang'
   | 'daily_life'
   | 'career_study'
-  | 'entertainment'
+  | 'books_language'
+  | 'film_tv'
+  | 'music'
+  | 'technology'
+  | 'science'
+  | 'history'
+  | 'sports'
+  | 'animals'
+  | 'relationships'
+  | 'hobbies'
+  | 'wellness'
   | 'general';
 
 export type RoomEnergyState = 'quiet_stage' | 'crowded_audience' | 'balanced';
@@ -21,6 +32,7 @@ export interface RoomEngagementContext {
   readonly roomTitle?: string;
   readonly roomTopic?: string;
   readonly practiseLang?: string;
+  readonly categoryId?: EngagementCategoryId;
   readonly speakerCount?: number;
   readonly listenerCount?: number;
   readonly microMicEnabled?: boolean;
@@ -116,6 +128,50 @@ const THEME_PATTERNS: readonly { readonly theme: RoomTheme; readonly pattern: Re
       /\b(travel|trip|flight|airport|city|country|vacation|commute|train|hotel|tokyo|kyoto|paris|london)\b/i,
   },
   {
+    theme: 'science',
+    pattern: /\b(science|physics|biology|chemistry|astronomy|space|climate|nature)\b/i,
+  },
+  {
+    theme: 'history',
+    pattern: /\b(history|historical|ancient|heritage|mythology|museum|tradition)\b/i,
+  },
+  {
+    theme: 'animals',
+    pattern: /\b(animal|animals|wildlife|bird|birds|pet|pets|species)\b/i,
+  },
+  {
+    theme: 'sports',
+    pattern: /\b(sport|sports|football|soccer|basketball|tennis|match|team)\b/i,
+  },
+  {
+    theme: 'relationships',
+    pattern: /\b(friend|friends|family|relationship|dating|neighbor|people)\b/i,
+  },
+  {
+    theme: 'hobbies',
+    pattern: /\b(hobby|hobbies|gardening|photography|craft|collecting|free time)\b/i,
+  },
+  {
+    theme: 'wellness',
+    pattern: /\b(wellness|health|sleep|exercise|stress|rest|mindfulness)\b/i,
+  },
+  {
+    theme: 'technology',
+    pattern: /\b(technology|computer|software|internet|coding|tech|phone|app)\b/i,
+  },
+  {
+    theme: 'books_language',
+    pattern: /\b(book|books|literature|language|idiom|accent|pronunciation|phrase)\b/i,
+  },
+  {
+    theme: 'music',
+    pattern: /\b(music|song|album|concert|singer|instrument|band)\b/i,
+  },
+  {
+    theme: 'film_tv',
+    pattern: /\b(movie|film|cinema|television|series|show|anime)\b/i,
+  },
+  {
     theme: 'culture_slang',
     pattern: /\b(slang|idiom|culture|accent|pronunciation|fluency|native|phrase|speaking)\b/i,
   },
@@ -124,14 +180,28 @@ const THEME_PATTERNS: readonly { readonly theme: RoomTheme; readonly pattern: Re
     pattern: /\b(work|job|career|interview|study|school|exam|tech|coding|business)\b/i,
   },
   {
-    theme: 'entertainment',
-    pattern: /\b(movie|film|music|book|series|podcast|anime|game|gaming)\b/i,
-  },
-  {
     theme: 'daily_life',
     pattern: /\b(daily|routine|morning|weekend|habit|life|home|hobby|hobbies)\b/i,
   },
 ];
+
+const CATEGORY_THEMES: Readonly<Record<Exclude<EngagementCategoryId, 'all'>, RoomTheme>> = {
+  science: 'science',
+  geography: 'travel',
+  history: 'history',
+  tech: 'technology',
+  film_tv: 'film_tv',
+  music: 'music',
+  books_language: 'books_language',
+  sports: 'sports',
+  animals: 'animals',
+  food: 'coffee_food',
+  daily_life: 'daily_life',
+  work_study: 'career_study',
+  relationships: 'relationships',
+  hobbies: 'hobbies',
+  wellness: 'wellness',
+};
 
 export const STORY_TWIST_STARTERS: readonly string[] = [
   'Plot twist:',
@@ -182,7 +252,12 @@ function extractShortQuizTopic(focusPhrase: string, lang: string): string {
   return lang || '';
 }
 
-export function detectRoomTheme(roomTitle = '', roomTopic = ''): RoomTheme {
+export function detectRoomTheme(
+  roomTitle = '',
+  roomTopic = '',
+  categoryId: EngagementCategoryId = 'all',
+): RoomTheme {
+  if (categoryId !== 'all') return CATEGORY_THEMES[categoryId];
   const combined = `${roomTitle} ${roomTopic}`.trim();
   if (!combined) return 'general';
   for (const entry of THEME_PATTERNS) {
@@ -202,7 +277,7 @@ export function getSmartEngagementSuggestions(
   const speakerCount = Math.max(0, ctx.speakerCount ?? 0);
   const listenerCount = Math.max(0, ctx.listenerCount ?? 0);
   const microMicEnabled = Boolean(ctx.microMicEnabled);
-  const theme = detectRoomTheme(title, topic);
+  const theme = detectRoomTheme(title, topic, ctx.categoryId);
   const focusPhrase = topic || title;
   const langSuffix = lang ? ` in ${lang}` : '';
 
@@ -220,16 +295,22 @@ export function getSmartEngagementSuggestions(
   const recommendedTab: 'warmup' | 'poll' =
     listenerCount >= 4 && listenerCount > speakerCount * 1.5 ? 'poll' : 'warmup';
 
-  const hotSeatByTheme: Record<RoomTheme, readonly string[]> = {
+  const hotSeatByTheme: Partial<Record<RoomTheme, readonly string[]>> = {
     coffee_food: [
       `What is your non-negotiable breakfast back home${langSuffix}?`,
       'What weird food combo do you swear actually works?',
       `Order your favorite street snack${langSuffix} like you are starving`,
+      'Does a meal taste better because of the food or the people at the table?',
+      'Which food opinion would you defend even if the whole room disagreed?',
+      'What dish would you save if one recipe from home had to survive forever?',
     ],
     travel: [
       `Tell us about a travel moment that went completely sideways${langSuffix}`,
       'Two hours free in a new city before dark — where are you heading first?',
       'What local habit surprised you most the first time you visited somewhere new?',
+      'Would you rather know one place deeply or see ten places briefly?',
+      'When has getting lost turned into the best part of a trip?',
+      'What makes a place feel welcoming when you arrive alone?',
     ],
     culture_slang: [
       lang
@@ -237,21 +318,91 @@ export function getSmartEngagementSuggestions(
         : 'Share one phrase people actually say in real life that textbooks skip',
       'What word from your home language is impossible to translate cleanly?',
       'Tell us about a funny word mix-up you heard or said yourself',
+      'Can you feel at home in a place before you understand every word?',
+      'Which phrase do you use differently from how a textbook would teach it?',
+      'When should people follow language rules, and when should they bend them?',
     ],
     career_study: [
       `Describe what you do or study${langSuffix} in plain words — no jargon`,
       'What outside-the-classroom habit helped your speaking click?',
       'What small win made your week better?',
+      'Would you choose work you love or work that leaves you energy for life?',
+      'What did you learn the hard way that no class could have taught you?',
+      'Is being busy the same thing as making progress?',
     ],
-    entertainment: [
-      `Recommend a song, show, or movie${langSuffix} in 20 seconds — no spoilers`,
-      'Which fictional character would be terrible in a voice chat?',
-      'What album or film do you wish you could hear or see for the first time again?',
+    books_language: [
+      'Which word in English sounds better than it needs to?',
+      'Can you feel at home in a place before you understand every word?',
+      'What phrase from a book, film, or song has stayed with you?',
+      'When should people follow grammar rules, and when should they bend them?',
+    ],
+    film_tv: [
+      'Which story changed how you see an ordinary part of life?',
+      'Should a good ending comfort you or leave you thinking?',
+      'What show or film do you wish you could watch again with fresh eyes?',
+      'Which fictional character would be the worst person to share a flat with?',
+    ],
+    music: [
+      'Which song takes you straight back to a particular day?',
+      'Can a song belong to you even if you dislike the artist?',
+      'What makes a live version better than the recording—or worse?',
+      'What music do you put on when you need to change your mood?',
+    ],
+    technology: [
+      'Which app saves you time, then quietly takes it back?',
+      'What piece of technology would you happily give up for a month?',
+      'When does convenience start making a decision for you?',
+      'Which old tool did people replace before they understood its value?',
+    ],
+    science: [
+      'What everyday thing still feels a little like magic when you think about it?',
+      'Would you rather explore the deepest ocean or the farthest planet?',
+      'What scientific discovery would most change an ordinary Tuesday?',
+      'Should every useful discovery be put to practical use?',
+    ],
+    history: [
+      'Which old custom would make modern life better if we brought it back?',
+      'What should a city remember, even when its history is uncomfortable?',
+      'Would you rather witness one ordinary day a hundred years ago or one famous event?',
+      'Which part of history is usually told from the wrong person’s point of view?',
+    ],
+    sports: [
+      'What makes a match worth watching when your team is losing?',
+      'Is being a fan more about the game or the people you watch it with?',
+      'Which sport looks easy until you try it yourself?',
+      'Would you rather win once or keep playing with a team you love?',
+    ],
+    animals: [
+      'What can an animal do better than people, with no training at all?',
+      'Which animal would make the best neighbor, and which the worst?',
+      'What animal behavior do you wish people would copy?',
+      'Should every animal be treated like a pet, or do some belong at a distance?',
+    ],
+    relationships: [
+      'What small act of kindness do you still remember years later?',
+      'Is it easier to make a new friend or keep an old friendship alive?',
+      'When is honest advice helpful, and when does someone just need a listener?',
+      'What makes a place feel welcoming when you arrive alone?',
+    ],
+    hobbies: [
+      'What do you enjoy doing badly enough that you keep doing it?',
+      'Would you rather get good at a hobby or keep being surprised by it?',
+      'Which hobby is better with other people, and which needs quiet?',
+      'What did you love doing before you started worrying about being good at it?',
+    ],
+    wellness: [
+      'Which piece of popular health advice needs a little more context?',
+      'What small routine helps you feel like yourself again?',
+      'Is rest something you earn, or something you need whether you earned it or not?',
+      'What does a genuinely good day feel like in your body?',
     ],
     daily_life: [
       `Walk us through your morning${langSuffix} — honest version`,
       'What tiny everyday inconvenience annoys you way more than it should?',
       'Surprise free afternoon with zero plans — what are you doing?',
+      'What small ritual makes a regular day feel like your own?',
+      'Which convenience would be hardest for you to give up for a month?',
+      'What ordinary thing do you wish people appreciated more?',
     ],
     general: [
       focusPhrase
@@ -259,19 +410,22 @@ export function getSmartEngagementSuggestions(
         : `How is your week going so far${langSuffix}? Give us the 20-second version`,
       'What harmless food opinion will you defend every single time?',
       'Tell us about a small misunderstanding that turned into a good laugh',
+      'What belief have you changed your mind about, even a little?',
+      'Would you rather be remembered for being right or for being kind?',
+      'What question do you wish people asked you more often?',
     ],
   };
 
-  const baseHotSeat = hotSeatByTheme[theme];
+  const baseHotSeat = hotSeatByTheme[theme] ?? hotSeatByTheme.general!;
   const hotSeatPrompts = Array.from(
     new Set([
       ...baseHotSeat,
       `One new phrase you heard or used this week${langSuffix}`,
       `Sell us on something totally ordinary from your day${langSuffix}`,
     ]),
-  ).slice(0, 4);
+  ).slice(0, 8);
 
-  const finishByTheme: Record<RoomTheme, readonly string[]> = {
+  const finishByTheme: Partial<Record<RoomTheme, readonly string[]>> = {
     coffee_food: [
       'I pointed at something random on the menu, and five minutes later they brought out…',
       'I swore I could handle the hottest sauce on the table, right until…',
@@ -292,10 +446,60 @@ export function getSmartEngagementSuggestions(
       'My interviewer paused, smiled, and asked a question nobody expects:',
       'Five minutes before the deadline, we opened the file and saw…',
     ],
-    entertainment: [
+    film_tv: [
       'The cinema lights came back up halfway through the movie and someone shouted…',
-      'The stadium sound cut out mid-chorus, so the whole crowd started…',
       'Just before the credits rolled, the main character opened the envelope and found…',
+      'The actor forgot their next line, so the person across the table…',
+    ],
+    music: [
+      'The band stopped playing halfway through the chorus, but the crowd kept…',
+      'A song from the next room sounded familiar until I realized…',
+      'The quietest person at the table knew every word to…',
+    ],
+    books_language: [
+      'I used a phrase I had only ever read in a book, and the reply was…',
+      'The word had no direct translation, so I tried to explain it by…',
+      'I opened the book to find one line, but the page before it…',
+    ],
+    technology: [
+      'My phone suggested a reminder for something I had already forgotten when…',
+      'The app said the quickest route was through a place nobody recognized…',
+      'We fixed the problem by switching the device off, except it came back…',
+    ],
+    science: [
+      'The experiment worked perfectly until someone asked what would happen if…',
+      'We looked up at the night sky and noticed one light moving…',
+      'The small plant on the windowsill had changed overnight, and then…',
+    ],
+    history: [
+      'The old photograph looked ordinary until someone noticed the corner where…',
+      'We found a handwritten note inside the book, dated the day before…',
+      'The guide stopped mid-story and said, “That version leaves out…”',
+    ],
+    sports: [
+      'The match was nearly over when the substitute spotted a gap nobody else…',
+      'Our team was losing, but the crowd started singing when…',
+      'The referee blew the whistle, then had to explain why…',
+    ],
+    animals: [
+      'The dog kept returning to the same corner of the park, where…',
+      'A bird landed beside us and dropped something that looked like…',
+      'The cat ignored its expensive new bed and chose…',
+    ],
+    relationships: [
+      'I recognized someone in the queue, but could not remember where we had…',
+      'My friend said “I’m fine” in a way that made me ask…',
+      'The neighbor left a note at our door, and it began…',
+    ],
+    hobbies: [
+      'I brought my half-finished project to the table, and everyone immediately…',
+      'The beginner’s version looked simple until we tried to…',
+      'I went out to take one photo and came home with…',
+    ],
+    wellness: [
+      'I finally took the afternoon off, but the first thing I noticed was…',
+      'The walk was meant to clear my head until I heard…',
+      'I tried the routine everyone recommended, and the part that helped was…',
     ],
     daily_life: [
       'I stepped outside without my keys for ten seconds, and the door…',
@@ -309,12 +513,12 @@ export function getSmartEngagementSuggestions(
     ],
   };
 
-  const finishSentenceStems = finishByTheme[theme];
+  const finishSentenceStems = finishByTheme[theme] ?? finishByTheme.general!;
 
   const rawQuizPresets: readonly SmartQuizPreset[] = [
     {
       id: 'local-quiz-idiom-bite',
-      label: 'Natural phrasing',
+      label: 'Books & Language',
       question: 'If someone says “That hit the spot!”, what do they mean?',
       options: [
         'It was exactly what they wanted',
@@ -326,7 +530,7 @@ export function getSmartEngagementSuggestions(
     },
     {
       id: 'local-quiz-cold-feet',
-      label: 'Everyday idiom',
+      label: 'Books & Language',
       question: 'Right before going on stage, Maya said she was getting “cold feet.” She felt…',
       options: [
         'Suddenly nervous and hesitant',
@@ -338,7 +542,7 @@ export function getSmartEngagementSuggestions(
     },
     {
       id: 'local-quiz-spill-beans',
-      label: 'Conversation cue',
+      label: 'Books & Language',
       question: 'When friends tell you to “spill the tea” or “spill the beans,” they want you to…',
       options: [
         'Share the real story or secret',
@@ -350,7 +554,7 @@ export function getSmartEngagementSuggestions(
     },
     {
       id: 'local-quiz-tone-check',
-      label: 'Polite tone',
+      label: 'Books & Language',
       question: 'Which sounds warmest when you did not catch what a speaker just said?',
       options: [
         '“Repeat that.”',
@@ -462,6 +666,171 @@ export function getSmartEngagementSuggestions(
       ],
       answerIndex: 0,
     },
+    {
+      id: 'local-quiz-daily-knackered',
+      label: 'Daily Life',
+      question: 'If someone says “I’m knackered,” how are they feeling?',
+      options: ['Very tired', 'A little hungry', 'Excited to go out', 'Unsure what to do'],
+      answerIndex: 0,
+    },
+    {
+      id: 'local-quiz-daily-pop-out',
+      label: 'Daily Life',
+      question: 'If a friend says “I’m just popping out,” what are they doing?',
+      options: ['Leaving briefly', 'Starting a party', 'Taking a long trip', 'Calling for help'],
+      answerIndex: 0,
+    },
+    {
+      id: 'local-quiz-daily-sleep-on-it',
+      label: 'Daily Life',
+      question: 'What does “sleep on it” mean when someone is making a decision?',
+      options: [
+        'Wait until tomorrow before deciding',
+        'Avoid talking about it',
+        'Make the choice while tired',
+        'Ask someone else to decide',
+      ],
+      answerIndex: 0,
+    },
+    {
+      id: 'local-quiz-work-circle-back',
+      label: 'Work & Study',
+      question: 'A coworker says “Let’s circle back tomorrow.” What do they mean?',
+      options: [
+        'Discuss it again tomorrow',
+        'Walk around the office',
+        'Cancel the meeting',
+        'Send the work back today',
+      ],
+      answerIndex: 0,
+    },
+    {
+      id: 'local-quiz-work-pick-up',
+      label: 'Work & Study',
+      question: 'If a student “picks up” a new skill quickly, what happens?',
+      options: [
+        'They learn it quickly',
+        'They forget it quickly',
+        'They teach it to someone else',
+        'They choose not to use it',
+      ],
+      answerIndex: 0,
+    },
+    {
+      id: 'local-quiz-work-on-same-page',
+      label: 'Work & Study',
+      question: 'What does it mean when a team is “on the same page”?',
+      options: [
+        'They understand the plan in the same way',
+        'They are reading the same book',
+        'They have finished the project',
+        'They have nothing left to discuss',
+      ],
+      answerIndex: 0,
+    },
+    {
+      id: 'local-quiz-relationships-owe-one',
+      label: 'People & Relationships',
+      question: 'A friend says “I owe you one” after you help them. What do they mean?',
+      options: [
+        'They hope to return the favor',
+        'They need to borrow money',
+        'They forgot what you did',
+        'They want you to stop helping',
+      ],
+      answerIndex: 0,
+    },
+    {
+      id: 'local-quiz-relationships-keep-in-touch',
+      label: 'People & Relationships',
+      question: 'If someone asks you to “keep in touch,” what are they asking?',
+      options: [
+        'Stay in contact',
+        'Keep a secret',
+        'Hold something for them',
+        'Call them immediately',
+      ],
+      answerIndex: 0,
+    },
+    {
+      id: 'local-quiz-relationships-take-to',
+      label: 'People & Relationships',
+      question: 'If you “take to” someone, what does that usually mean?',
+      options: [
+        'You start liking them',
+        'You ask them for directions',
+        'You copy their work',
+        'You avoid speaking to them',
+      ],
+      answerIndex: 0,
+    },
+    {
+      id: 'local-quiz-hobbies-take-up',
+      label: 'Hobbies & Free Time',
+      question: 'If someone takes up pottery, what have they done?',
+      options: [
+        'Started learning pottery',
+        'Stopped making pottery',
+        'Bought pottery for someone else',
+        'Put pottery away',
+      ],
+      answerIndex: 0,
+    },
+    {
+      id: 'local-quiz-hobbies-get-the-hang',
+      label: 'Hobbies & Free Time',
+      question: 'When you “get the hang of” a new hobby, what happens?',
+      options: [
+        'You begin to understand how to do it',
+        'You decide to give it away',
+        'You make a plan to teach it',
+        'You forget where you left your tools',
+      ],
+      answerIndex: 0,
+    },
+    {
+      id: 'local-quiz-hobbies-lose-track',
+      label: 'Hobbies & Free Time',
+      question: 'If you lose track of time while painting, what happened?',
+      options: [
+        'You became so absorbed you stopped noticing the time',
+        'You forgot how to paint',
+        'You decided to stop painting',
+        'You could not find a clock',
+      ],
+      answerIndex: 0,
+    },
+    {
+      id: 'local-quiz-wellness-take-it-easy',
+      label: 'Health & Wellbeing',
+      question: 'If someone says “Take it easy today,” what are they suggesting?',
+      options: [
+        'Rest and avoid doing too much',
+        'Finish every task quickly',
+        'Try a more difficult workout',
+        'Change all your plans',
+      ],
+      answerIndex: 0,
+    },
+    {
+      id: 'local-quiz-wellness-recharge',
+      label: 'Health & Wellbeing',
+      question: 'When someone says they need to recharge, what do they need?',
+      options: [
+        'Time to recover their energy',
+        'A new phone charger',
+        'A harder challenge',
+        'A change of address',
+      ],
+      answerIndex: 0,
+    },
+    {
+      id: 'local-quiz-wellness-under-weather',
+      label: 'Health & Wellbeing',
+      question: 'If someone feels “under the weather,” how are they feeling?',
+      options: ['A little unwell', 'Very confident', 'Ready to travel', 'Annoyed by the forecast'],
+      answerIndex: 0,
+    },
   ];
 
   const contextTokens = `${focusPhrase} ${lang}`
@@ -477,7 +846,7 @@ export function getSmartEngagementSuggestions(
     if (theme === 'travel' && /geography|travel|transit|japan|istanbul/.test(text)) score += 3;
     if (theme === 'coffee_food' && /coffee|food|espresso|tea/.test(text)) score += 3;
     if (theme === 'culture_slang' && /phrasing|idiom|conversation|tone/.test(text)) score += 3;
-    if (theme === 'entertainment' && /film|music/.test(text)) score += 3;
+    if ((theme === 'film_tv' || theme === 'music') && /film|music/.test(text)) score += 3;
     if (theme === 'career_study' && /technology|science/.test(text)) score += 2;
     return score;
   };
@@ -485,7 +854,7 @@ export function getSmartEngagementSuggestions(
     (a, b) => quizScore(b) - quizScore(a),
   );
 
-  const wordClueByTheme: Record<RoomTheme, readonly SmartWordCluePreset[]> = {
+  const wordClueByTheme: Partial<Record<RoomTheme, readonly SmartWordCluePreset[]>> = {
     coffee_food: [
       {
         id: 'word-coffee-espresso',
@@ -566,24 +935,44 @@ export function getSmartEngagementSuggestions(
         answerText: 'pitch',
       },
     ],
-    entertainment: [
+    film_tv: [
       {
-        id: 'word-ent-cliffhanger',
+        id: 'word-film-cliffhanger',
         category: 'Story',
         clue: 'An ending that cuts off right at the moment of maximum suspense.',
         answerText: 'cliffhanger',
       },
       {
-        id: 'word-ent-encore',
+        id: 'word-film-cameo',
+        category: 'Film',
+        clue: 'A brief surprise appearance by a famous guest in a movie or show.',
+        answerText: 'cameo',
+      },
+      {
+        id: 'word-film-montage',
+        category: 'Editing',
+        clue: 'A series of short shots edited together to show time passing or work getting done.',
+        answerText: 'montage',
+      },
+    ],
+    music: [
+      {
+        id: 'word-music-encore',
         category: 'Live show',
         clue: 'An extra song the crowd cheers for after the main concert ends.',
         answerText: 'encore',
       },
       {
-        id: 'word-ent-cameo',
-        category: 'Film',
-        clue: 'A brief surprise appearance by a famous guest in a movie or show.',
-        answerText: 'cameo',
+        id: 'word-music-harmony',
+        category: 'Sound',
+        clue: 'Two or more notes played together so they support the melody.',
+        answerText: 'harmony',
+      },
+      {
+        id: 'word-music-rhythm',
+        category: 'Beat',
+        clue: 'The pattern of beats that makes you tap your foot.',
+        answerText: 'rhythm',
       },
     ],
     daily_life: [
@@ -604,6 +993,186 @@ export function getSmartEngagementSuggestions(
         category: 'Habits',
         clue: 'The familiar sequence of things you do around the same time every day.',
         answerText: 'routine',
+      },
+    ],
+    books_language: [
+      {
+        id: 'word-book-subtext',
+        category: 'Reading',
+        clue: 'The idea or feeling suggested beneath the words someone says.',
+        answerText: 'subtext',
+      },
+      {
+        id: 'word-book-nuance',
+        category: 'Meaning',
+        clue: 'A small difference in meaning, tone, or feeling that is easy to miss.',
+        answerText: 'nuance',
+      },
+      {
+        id: 'word-book-turn-of-phrase',
+        category: 'Expression',
+        clue: 'A distinctive or memorable way of saying something.',
+        answerText: 'turn of phrase',
+      },
+    ],
+    technology: [
+      {
+        id: 'word-tech-glitch',
+        category: 'Devices',
+        clue: 'A small, unexpected problem in a computer or other piece of technology.',
+        answerText: 'glitch',
+      },
+      {
+        id: 'word-tech-workaround',
+        category: 'Problem solving',
+        clue: 'A practical way to get around a problem when the intended method fails.',
+        answerText: 'workaround',
+      },
+      {
+        id: 'word-tech-update',
+        category: 'Software',
+        clue: 'A newer version that fixes or changes the software you already use.',
+        answerText: 'update',
+      },
+    ],
+    science: [
+      {
+        id: 'word-science-gravity',
+        category: 'Physics',
+        clue: 'The force that pulls objects toward one another.',
+        answerText: 'gravity',
+      },
+      {
+        id: 'word-science-habitat',
+        category: 'Nature',
+        clue: 'The natural place where a plant or animal lives.',
+        answerText: 'habitat',
+      },
+      {
+        id: 'word-science-orbit',
+        category: 'Space',
+        clue: 'The path one object follows as it moves around another in space.',
+        answerText: 'orbit',
+      },
+    ],
+    history: [
+      {
+        id: 'word-history-artifact',
+        category: 'The past',
+        clue: 'An object made or used by people in an earlier time.',
+        answerText: 'artifact',
+      },
+      {
+        id: 'word-history-heirloom',
+        category: 'Family history',
+        clue: 'A valued object passed down through a family.',
+        answerText: 'heirloom',
+      },
+      {
+        id: 'word-history-archive',
+        category: 'Records',
+        clue: 'A collection of old documents or records kept for people to consult.',
+        answerText: 'archive',
+      },
+    ],
+    sports: [
+      {
+        id: 'word-sports-comeback',
+        category: 'The game',
+        clue: 'A return to winning after falling behind.',
+        answerText: 'comeback',
+      },
+      {
+        id: 'word-sports-relay',
+        category: 'Teamwork',
+        clue: 'A race where each team member takes one part and passes something to the next.',
+        answerText: 'relay',
+      },
+      {
+        id: 'word-sports-underdog',
+        category: 'Competition',
+        clue: 'The person or team expected to lose, but still in with a chance.',
+        answerText: 'underdog',
+      },
+    ],
+    animals: [
+      {
+        id: 'word-animals-camouflage',
+        category: 'Wildlife',
+        clue: 'Colors or patterns that help an animal blend into its surroundings.',
+        answerText: 'camouflage',
+      },
+      {
+        id: 'word-animals-nocturnal',
+        category: 'Behavior',
+        clue: 'Active mostly during the night rather than during the day.',
+        answerText: 'nocturnal',
+      },
+      {
+        id: 'word-animals-migration',
+        category: 'Movement',
+        clue: 'A seasonal journey animals make from one place to another.',
+        answerText: 'migration',
+      },
+    ],
+    relationships: [
+      {
+        id: 'word-relationships-compromise',
+        category: 'Getting along',
+        clue: 'An agreement where each person gives up part of what they wanted.',
+        answerText: 'compromise',
+      },
+      {
+        id: 'word-relationships-boundary',
+        category: 'Communication',
+        clue: 'A limit you explain so other people know what feels okay to you.',
+        answerText: 'boundary',
+      },
+      {
+        id: 'word-relationships-reassure',
+        category: 'Support',
+        clue: 'To help someone feel less worried by showing them they are not alone.',
+        answerText: 'reassure',
+      },
+    ],
+    hobbies: [
+      {
+        id: 'word-hobbies-tinker',
+        category: 'Making things',
+        clue: 'To keep making small changes to something until it works the way you want.',
+        answerText: 'tinker',
+      },
+      {
+        id: 'word-hobbies-collection',
+        category: 'Free time',
+        clue: 'A group of things someone has gathered because they enjoy them.',
+        answerText: 'collection',
+      },
+      {
+        id: 'word-hobbies-improvise',
+        category: 'Creativity',
+        clue: 'To make something up as you go instead of following a plan.',
+        answerText: 'improvise',
+      },
+    ],
+    wellness: [
+      {
+        id: 'word-wellness-unwind',
+        category: 'Rest',
+        clue: 'To relax after a busy or stressful part of the day.',
+        answerText: 'unwind',
+      },
+      {
+        id: 'word-wellness-recharge',
+        category: 'Energy',
+        clue: 'To get your energy back after being tired or worn out.',
+        answerText: 'recharge',
+      },
+      {
+        id: 'word-wellness-mindful',
+        category: 'Attention',
+        clue: 'Paying attention to what is happening right now without rushing past it.',
+        answerText: 'mindful',
       },
     ],
     general: [
@@ -628,7 +1197,7 @@ export function getSmartEngagementSuggestions(
     ],
   };
 
-  const wordCluePresets = wordClueByTheme[theme];
+  const wordCluePresets = wordClueByTheme[theme] ?? wordClueByTheme.general!;
 
   const langPoll: SmartPollPreset = lang
     ? {
@@ -904,7 +1473,7 @@ export function getSmartStoryContinuations(options: {
   const promptText = `${options.prompt ?? ''} ${options.roomTitle ?? ''}`.toLowerCase();
   const used = new Set((options.existingLines ?? []).map((line) => line.trim().toLowerCase()));
 
-  const byTheme: Record<RoomTheme, readonly string[]> = {
+  const byTheme: Partial<Record<RoomTheme, readonly string[]>> = {
     coffee_food: [
       'Everyone at the next table stopped talking and stared at the plate.',
       'The chef peeked out from the kitchen just to see if we liked it.',
@@ -929,11 +1498,17 @@ export function getSmartStoryContinuations(options: {
       'Turns out everybody in the call had the exact same tab open.',
       'Five seconds later, the whole room was taking notes.',
     ],
-    entertainment: [
+    film_tv: [
       'Out of nowhere, the entire row started humming the chorus in unison.',
       'The person next to me gasped so loudly we forgot the plot completely.',
       'Turns out the cameo actor was sitting two rows behind us.',
       'Before the credits rolled, nobody wanted to leave their seat.',
+    ],
+    music: [
+      'Out of nowhere, the entire crowd started singing the chorus.',
+      'The singer stopped mid-song, and the room carried the melody.',
+      'Turns out the quiet person beside me knew every word.',
+      'Before the lights came back on, someone started the song again.',
     ],
     daily_life: [
       'Out of nowhere, my neighbor leaned out the window holding a spare set.',
@@ -949,17 +1524,17 @@ export function getSmartStoryContinuations(options: {
     ],
   };
 
-  let pool = [...byTheme[theme]];
+  let pool = [...(byTheme[theme] ?? byTheme.general!)];
   if (/train|airport|boarding|bag|flight|station/.test(promptText) && theme !== 'travel') {
-    pool = [...byTheme.travel, ...pool];
+    pool = [...(byTheme.travel ?? []), ...pool];
   } else if (/menu|sauce|cafe|coffee|dish|waiter/.test(promptText) && theme !== 'coffee_food') {
-    pool = [...byTheme.coffee_food, ...pool];
+    pool = [...(byTheme.coffee_food ?? []), ...pool];
   } else if (/key|door|errand|shop/.test(promptText) && theme !== 'daily_life') {
-    pool = [...byTheme.daily_life, ...pool];
+    pool = [...(byTheme.daily_life ?? []), ...pool];
   }
 
   const deduped: string[] = [];
-  for (const line of [...pool, ...byTheme.general]) {
+  for (const line of [...pool, ...(byTheme.general ?? [])]) {
     const clean = line.trim();
     if (!clean || used.has(clean.toLowerCase())) continue;
     if (!deduped.some((existing) => existing.toLowerCase() === clean.toLowerCase())) {

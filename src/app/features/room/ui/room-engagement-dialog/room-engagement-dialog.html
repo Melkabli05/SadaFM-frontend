@@ -632,6 +632,14 @@
         </div>
 
         <p class="studio-hint-note">Add two true statements and one bluff.</p>
+        <p class="studio-hint-note">Try a starter set, then edit it to fit you.</p>
+        <div class="studio-chip-row" role="group" aria-label="Two truths starter sets">
+          @for (template of smart().twoTruthsTemplates; track template.label) {
+            <button type="button" class="studio-preset-chip" (click)="applyTruthTemplate(template)">
+              {{ template.label }}
+            </button>
+          }
+        </div>
 
         <div class="studio-truths-stack">
           <mat-form-field class="full-width">

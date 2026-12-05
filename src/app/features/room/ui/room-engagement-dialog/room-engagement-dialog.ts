@@ -53,6 +53,7 @@ import {
   getSmartEngagementSuggestions,
   hasDuplicateEntries,
   type SmartPollPreset,
+  type SmartTruthsTemplate,
   sortListenersForMicInvite,
 } from '../../utils/room-engagement-suggestions';
 
@@ -238,6 +239,7 @@ export class RoomEngagementDialog implements OnInit {
       roomTitle: this.roomTitle(),
       roomTopic: this.roomTopic(),
       practiseLang: this.practiseLang(),
+      categoryId: this.selectedCategoryId(),
       speakerCount: this.speakers().length,
       listenerCount: this.listeners().length,
     }),
@@ -776,6 +778,14 @@ export class RoomEngagementDialog implements OnInit {
     this.statementTwo.set('');
     this.statementThree.set('');
     this.oddExplanation.set('');
+  }
+
+  applyTruthTemplate(template: SmartTruthsTemplate): void {
+    this.statementOne.set(template.statements[0]);
+    this.statementTwo.set(template.statements[1]);
+    this.statementThree.set(template.statements[2]);
+    this.oddIndex.set(template.oddIndex);
+    this.oddExplanation.set(template.explanation ?? '');
   }
 
   applyPollPreset(preset: SmartPollPreset): void {

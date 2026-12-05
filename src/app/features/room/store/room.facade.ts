@@ -878,13 +878,24 @@ export class RoomFacade {
     const roomId = this.roomId();
     if (!this.canModerate() || !roomId) return;
 
+    const contentOptions: EngagementContentFetchOptions = {
+      ...options,
+      roomTitle: this.effectiveRoomTitle(),
+      roomTopic: this.effectiveRoomTopic(),
+      practiseLang: this.practiseLangLabel(),
+    };
     const normalized = normalizeSuggestionQueryContext(options);
     const mode = options?.mode ?? 'all';
     const quizCount = options?.quizCount ?? 8;
-    const context = `${roomId}:${mode}:${quizCount}:${suggestionCacheKey(
-      ENGAGEMENT_SUGGESTION_LANGUAGE,
-      normalized,
-    )}`;
+    const context = [
+      roomId,
+      mode,
+      quizCount,
+      this.effectiveRoomTitle(),
+      this.effectiveRoomTopic(),
+      this.practiseLangLabel(),
+      suggestionCacheKey(ENGAGEMENT_SUGGESTION_LANGUAGE, normalized),
+    ].join(':');
     if (!options?.refresh && this.loadedSuggestionContext === context) return;
 
     const requestSeq = ++this.suggestionRequestSeq;
@@ -893,7 +904,7 @@ export class RoomFacade {
     this.engagementContentState.set([]);
 
     this.engagementContentCatalog
-      .get(ENGAGEMENT_SUGGESTION_LANGUAGE, options)
+      .get(ENGAGEMENT_SUGGESTION_LANGUAGE, contentOptions)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {

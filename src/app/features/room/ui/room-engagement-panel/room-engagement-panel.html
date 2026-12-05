@@ -614,6 +614,11 @@
                     }}
                   </p>
                 }
+                @if (isQuizRevealed()) {
+                  <p class="engage-participation-copy" role="status">
+                    Keep it going: {{ quizDiscussionPrompt() }}
+                  </p>
+                }
                 @if (isQuizRevealed() && autopilotActive()) {
                   @if ((quizChainProgress()?.remainingCount ?? 0) > 0) {
                     <p class="engage-auto-caption" role="status">Next question coming up…</p>

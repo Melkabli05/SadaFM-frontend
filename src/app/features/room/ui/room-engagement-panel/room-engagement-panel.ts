@@ -36,6 +36,7 @@ import type {
   EngagementSuggestionMode,
 } from '../../models/engagement-suggestion.model';
 import { quizChainItemFromSuggestion } from '../../utils/engagement-categories';
+import { getQuizDiscussionPrompt } from '../../utils/quiz-discussion-prompts';
 import {
   applyStoryTwist,
   extractStoryChainEntries,
@@ -431,6 +432,13 @@ export class RoomEngagementPanel {
   readonly isQuizRevealed = computed(() => {
     const answerIndex = this.activity()?.answerIndex;
     return answerIndex !== null && answerIndex !== undefined;
+  });
+  readonly quizDiscussionPrompt = computed(() => {
+    const active = this.activity();
+    if (active?.type !== 'QUIZ_ROUND') return '';
+    const categoryLabel =
+      active.quizChain?.categoryLabel ?? this.quizChainProgress()?.categoryLabel ?? '';
+    return getQuizDiscussionPrompt(active.id, categoryLabel);
   });
   readonly isWordChallengeRevealed = computed(() => {
     const answerText = this.activity()?.answerText;

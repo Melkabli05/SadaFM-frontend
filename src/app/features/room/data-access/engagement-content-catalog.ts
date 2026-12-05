@@ -1,6 +1,7 @@
 import { inject, Service } from '@angular/core';
-import { map, type Observable } from 'rxjs';
+import { catchError, map, of, startWith, type Observable } from 'rxjs';
 import type {
+  EngagementSuggestion,
   EngagementSuggestionMode,
   EngagementSuggestionsResponse,
 } from '../models/engagement-suggestion.model';
@@ -9,12 +10,16 @@ import {
   normalizeSuggestionQueryContext,
   type SuggestionQueryContext,
 } from '../utils/engagement-categories';
+import { getEditorialEngagementSuggestions } from './engagement-editorial-content';
 import { EngagementSuggestionsApi } from './engagement-suggestions-api';
 
 export interface EngagementContentFetchOptions extends Partial<SuggestionQueryContext> {
   readonly refresh?: boolean;
   readonly mode?: EngagementSuggestionMode;
   readonly quizCount?: number;
+  readonly roomTitle?: string;
+  readonly roomTopic?: string;
+  readonly practiseLang?: string;
 }
 
 @Service()
@@ -26,17 +31,46 @@ export class EngagementContentCatalog {
     options?: EngagementContentFetchOptions,
   ): Observable<EngagementSuggestionsResponse> {
     const context = normalizeSuggestionQueryContext(options);
-    const localQuery = options?.mode === 'QUIZ_ROUND' ? context.query : '';
+    const editorialSuggestions = getEditorialEngagementSuggestions({
+      roomTitle: options?.roomTitle,
+      roomTopic: options?.roomTopic,
+      practiseLang: options?.practiseLang,
+      categoryId: context.categoryId,
+      mode: options?.mode,
+    });
+    const curated = filterSuggestionsByCategoryAndQuery(
+      editorialSuggestions,
+      context.categoryId,
+      context.query,
+    );
+
+    if (options?.mode !== 'QUIZ_ROUND') return of({ suggestions: curated });
+
     return this.suggestionsApi.get(language, options).pipe(
+      startWith({ suggestions: curated }),
       map((response) => ({
-        suggestions: filterSuggestionsByCategoryAndQuery(
-          response.suggestions.filter(
-            (suggestion) => !options?.mode || suggestion.mode === options.mode,
+        suggestions: uniqueSuggestions([
+          ...curated,
+          ...filterSuggestionsByCategoryAndQuery(
+            response.suggestions.filter((suggestion) => suggestion.mode === 'QUIZ_ROUND'),
+            context.categoryId,
+            context.query,
           ),
-          context.categoryId,
-          localQuery,
-        ),
+        ]),
       })),
+      catchError(() => of({ suggestions: curated })),
     );
   }
+}
+
+function uniqueSuggestions(
+  suggestions: readonly EngagementSuggestion[],
+): readonly EngagementSuggestion[] {
+  const seen = new Set<string>();
+  return suggestions.filter((suggestion) => {
+    const key = `${suggestion.mode}:${suggestion.text.trim().toLowerCase()}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
