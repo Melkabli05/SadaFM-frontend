@@ -15,6 +15,7 @@
     "postbuild": "node scripts/postbuild-seo.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
+    "prelint": "node scripts/generate-environment.mjs",
     "lint": "ng lint",
     "format": "prettier --write \"src/**/*.{ts,html,scss,css,json}\"",
     "format:check": "prettier --check \"src/**/*.{ts,html,scss,css,json}\"",
