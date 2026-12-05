@@ -190,7 +190,7 @@
     "minimumCacheTTL": 60
   },
   "functions": {
-    "api/keep-alive.ts": {
+    "api/keep-alive.mjs": {
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]
     }
   },
