@@ -566,9 +566,8 @@ export class RoomEngagementPanel {
   });
 
   readonly personalHud = computed<PersonalGameHudState>(() => {
-    const player = this.snapshot()?.gamification?.players.find(
-      (item) => item.userId === this.currentUserId(),
-    );
+    const players = this.snapshot()?.gamification?.players ?? [];
+    const player = players.find((item) => item.userId === this.currentUserId());
     return {
       quizPoints: player?.quizPoints ?? 0,
       quizStreak: player?.quizStreak ?? 0,
