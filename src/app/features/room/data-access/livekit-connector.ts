@@ -1,3 +1,4 @@
+import { isDevMode } from '@angular/core';
 import type { AudioCaptureOptions, AudioPreset, Participant, RoomOptions, TrackPublication } from 'livekit-client';
 import type { ChatRealtimeEvent, RoomRealtimeEvent } from '../../../shared/models/voice-room.model';
 import { CHAT_EVENTS_TOPIC, ROOM_EVENTS_TOPIC } from '../constants/room.constants';
@@ -248,8 +249,12 @@ export async function defaultLiveKitConnector(
     ParticipantKind,
     Room,
     RoomEvent,
+    LogLevel,
     Track,
+    setLogLevel,
   } = await import('livekit-client');
+
+  setLogLevel(isDevMode() ? LogLevel.error : LogLevel.silent);
 
   const room = new Room(
     createDefaultLiveKitRoomOptions(AudioPresets.speech, options.preferredInputDeviceId),
