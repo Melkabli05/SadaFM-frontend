@@ -12,6 +12,7 @@ import {
 } from '../utils/engagement-categories';
 import { getEditorialEngagementSuggestions } from './engagement-editorial-content';
 import { EngagementSuggestionsApi } from './engagement-suggestions-api';
+import { EngagementTopicSearchApi } from './engagement-topic-search-api';
 
 export interface EngagementContentFetchOptions extends Partial<SuggestionQueryContext> {
   readonly refresh?: boolean;
@@ -25,6 +26,7 @@ export interface EngagementContentFetchOptions extends Partial<SuggestionQueryCo
 @Service()
 export class EngagementContentCatalog {
   private readonly suggestionsApi = inject(EngagementSuggestionsApi);
+  private readonly topicSearchApi = inject(EngagementTopicSearchApi);
 
   get(
     language: string,
@@ -44,7 +46,21 @@ export class EngagementContentCatalog {
       context.query,
     );
 
-    if (options?.mode !== 'QUIZ_ROUND') return of({ suggestions: curated });
+    if (options?.mode !== 'QUIZ_ROUND') {
+      if (!context.query) return of({ suggestions: curated });
+
+      return this.topicSearchApi.search(language, options).pipe(
+        startWith(curated),
+        map((suggestions) =>
+          uniqueSuggestions([
+            ...curated,
+            ...filterSuggestionsByCategoryAndQuery(suggestions, context.categoryId, context.query),
+          ]),
+        ),
+        map((suggestions) => ({ suggestions })),
+        catchError(() => of({ suggestions: curated })),
+      );
+    }
 
     return this.suggestionsApi.get(language, options).pipe(
       startWith({ suggestions: curated }),
