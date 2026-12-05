@@ -368,6 +368,7 @@ export function buildQuizChainQueue(options: {
   readonly localPresets: readonly SmartQuizPreset[];
   readonly preferredFirst?: QuizChainItem | null;
   readonly count: number;
+  readonly allowSearchBackfill?: boolean;
 }): readonly QuizChainItem[] {
   const targetCount = Math.max(1, Math.min(MAX_QUIZ_CHAIN_ITEMS, Math.round(options.count)));
   const pool: QuizChainItem[] = [];
@@ -420,7 +421,12 @@ export function buildQuizChainQueue(options: {
 
   // If the user explicitly asked for a multi-quiz chain with a specific category, also backfill
   // with remaining quizzes from that same category even if a narrow search keyword matched < N.
-  if (pool.length < targetCount && options.query.trim()) {
+  if (
+    options.allowSearchBackfill !== false &&
+    targetCount > 1 &&
+    pool.length < targetCount &&
+    options.query.trim()
+  ) {
     const categorySuggestions = options.contentSuggestions
       .filter(
         (suggestion) =>

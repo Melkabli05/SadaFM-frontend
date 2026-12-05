@@ -5030,6 +5030,26 @@ button.room-host-avatar,
   line-height: 1.35;
 }
 
+.studio-quiz-search-hint {
+  margin-top: -6px;
+}
+
+.studio-quiz-timer-row {
+  padding-top: 12px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.studio-quiz-timer-row mat-button-toggle-group {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.studio-quiz-timer-row mat-button-toggle {
+  min-width: 48px;
+  min-height: 44px;
+}
+
 .studio-chain-summary mat-icon {
   color: var(--mat-sys-primary);
   flex: 0 0 auto;

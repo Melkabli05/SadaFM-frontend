@@ -280,7 +280,7 @@
                     Word {{ wordChain.currentNumber }} of {{ wordChain.totalCount }}
                   </span>
                 }
-                @if (active.endsAt) {
+                @if (activityDeadline() !== null) {
                   <span
                     class="engage-timer"
                     role="timer"
@@ -363,10 +363,6 @@
                   <mat-menu #activityMoreMenu="matMenu">
                     @if (active.type === 'QUIZ_ROUND' && quizChainProgress(); as chain) {
                       @if (chain.remainingCount > 0) {
-                        <button mat-menu-item type="button" (click)="advanceQuizChain.emit()">
-                          <mat-icon aria-hidden="true">skip_next</mat-icon>
-                          <span>Next quiz ({{ chain.remainingCount }} left)</span>
-                        </button>
                         <button mat-menu-item type="button" (click)="endQuizChain.emit()">
                           <mat-icon aria-hidden="true">playlist_remove</mat-icon>
                           <span>Cancel remaining chain</span>
@@ -389,19 +385,25 @@
                       <mat-icon aria-hidden="true">swap_horiz</mat-icon>
                       <span>Switch game</span>
                     </button>
-                    <button
-                      mat-menu-item
-                      type="button"
-                      id="toggleActivityAutopilotBtn"
-                      (click)="toggleAutopilot()"
-                    >
-                      <mat-icon aria-hidden="true">{{
-                        autopilotActive() ? 'pause_circle' : 'play_circle'
-                      }}</mat-icon>
-                      <span>{{
-                        autopilotActive() ? 'Pause auto-pacing' : 'Resume auto-pacing'
-                      }}</span>
-                    </button>
+                    @if (active.type !== 'QUIZ_ROUND' || isHost()) {
+                      <button
+                        mat-menu-item
+                        type="button"
+                        id="toggleActivityAutopilotBtn"
+                        (click)="toggleAutopilot()"
+                      >
+                        <mat-icon aria-hidden="true">{{
+                          autopilotActive() ? 'pause_circle' : 'play_circle'
+                        }}</mat-icon>
+                        <span>
+                          @if (active.type === 'QUIZ_ROUND') {
+                            {{ autopilotActive() ? 'Pause auto-reveal' : 'Resume auto-reveal' }}
+                          } @else {
+                            {{ autopilotActive() ? 'Pause auto-pacing' : 'Resume auto-pacing' }}
+                          }
+                        </span>
+                      </button>
+                    }
                     <button mat-menu-item type="button" (click)="clearActivity.emit()">
                       <mat-icon aria-hidden="true">stop_circle</mat-icon>
                       <span>{{
@@ -707,6 +709,13 @@
                     }
                   }
                 </div>
+                @if (
+                  !isQuizRevealed() &&
+                  snapshot()?.myGuess !== null &&
+                  snapshot()?.myGuess !== undefined
+                ) {
+                  <p class="engage-participation-copy">Tap another choice to change your pick.</p>
+                }
                 @if (isQuizRevealed() && quizOutcome(); as outcome) {
                   @if (outcome.isCorrect !== null) {
                     <p
@@ -718,7 +727,7 @@
                         {{ outcome.streakBonus }} streak bonus}@if (outcome.elapsedSec !== null) {
                         · {{ outcome.elapsedSec }}s})
                       } @else {
-                        Wrong — answer: {{ outcome.answerText }}
+                        Not quite. The answer was {{ outcome.answerText }}.
                       }
                     </p>
                   }
@@ -760,11 +769,6 @@
                         }
                       </ol>
                     </section>
-                  }
-                }
-                @if (isQuizRevealed() && autopilotActive()) {
-                  @if ((quizChainProgress()?.remainingCount ?? 0) > 0) {
-                    <p class="engage-auto-caption" role="status">Next question coming up…</p>
                   }
                 }
               }

@@ -1479,8 +1479,7 @@ describe('RoomEngagementPanel', () => {
       vi.advanceTimersByTime(6_100);
       expect(nextTurns).toContainEqual({ activityId: 'story-auto-1' });
 
-      // 3. Quiz all-voted auto-reveal -> chain advance -> Poll auto-close
-      fixture.componentRef.setInput('quizChainAdvanceDelayMs', 4_000);
+      // 3. Quiz all-voted auto-reveal and Poll auto-close; quiz chains wait for the host.
       fixture.componentRef.setInput('quizChainProgress', {
         currentNumber: 1,
         totalCount: 2,
@@ -1565,7 +1564,8 @@ describe('RoomEngagementPanel', () => {
       fixture.detectChanges();
 
       vi.advanceTimersByTime(4_100);
-      expect(advanced.length).toBe(1);
+      expect(advanced).toEqual([]);
+      expect(fixture.nativeElement.querySelector('#nextChainQuizBtn')).not.toBeNull();
 
       // Final quiz in chain revealed -> fades and archives at 8s alongside closed poll
       fixture.componentRef.setInput('quizChainProgress', {
@@ -1613,7 +1613,7 @@ describe('RoomEngagementPanel', () => {
       expect(fixture.nativeElement.querySelector('#activityEngagementCard')).not.toBeNull();
       expect(fixture.nativeElement.querySelector('#pollEngagementCard')).toBeNull();
 
-      // 4. Pausing auto-pacing stops automatic reveal/rotation until resumed
+      // 4. The host can pause quiz auto-reveal.
       fixture.componentRef.setInput('snapshot', {
         revision: 6,
         serverNow: Date.now(),
@@ -1635,7 +1635,7 @@ describe('RoomEngagementPanel', () => {
       const pauseBtn = document.querySelector(
         '#toggleActivityAutopilotBtn',
       ) as HTMLButtonElement | null;
-      expect(pauseBtn?.textContent).toContain('Pause auto-pacing');
+      expect(pauseBtn?.textContent).toContain('Pause auto-reveal');
       pauseBtn?.click();
       fixture.detectChanges();
 

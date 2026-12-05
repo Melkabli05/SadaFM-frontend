@@ -136,10 +136,9 @@ export class RoomEngagementPanel {
   readonly chatScrolled = input(false);
   readonly externalPeekHost = input(false);
   readonly quietSparkDelayMs = input(16_000);
-  readonly quizAutoRevealMs = input(18_000);
+  readonly quizAutoRevealMs = input(30_000);
   readonly truthsAutoRevealMs = input(22_000);
   readonly pollAutoCloseMs = input(45_000);
-  readonly quizChainAdvanceDelayMs = input(4_500);
   readonly wordHintDelayMs = input(14_000);
   readonly wordAutoRevealAfterSolveMs = input(3_500);
   readonly wordChainAdvanceDelayMs = input(4_500);
@@ -213,8 +212,8 @@ export class RoomEngagementPanel {
   readonly showWordLeaderboard = signal(false);
   readonly showStoryContributors = signal(false);
   readonly liveAnnouncement = signal('');
-  readonly autopilotPaused = signal(false);
-  readonly autopilotActive = computed(() => this.autopilotDefault() && !this.autopilotPaused());
+  readonly autopilotEnabled = signal<boolean | null>(null);
+  readonly autopilotActive = computed(() => this.autopilotEnabled() ?? this.autopilotDefault());
 
   private readonly dismissedPollId = signal<string | null>(null);
   private readonly serverOffset = signal(0);
@@ -320,24 +319,30 @@ export class RoomEngagementPanel {
     return delay <= 0 || this.now() - since >= delay;
   });
 
-  readonly activitySeconds = computed(() => {
+  readonly activityDeadline = computed(() => {
     const active = this.activity();
-    if (active?.endsAt == null) return null;
+    if (!active) return null;
+    if (active.endsAt != null) return active.endsAt;
+    return active.type === 'QUIZ_ROUND' ? active.startedAt + this.quizAutoRevealMs() : null;
+  });
+  readonly activitySeconds = computed(() => {
+    const deadline = this.activityDeadline();
+    if (deadline === null) return null;
     return Math.max(
       0,
-      Math.ceil((active.endsAt - (this.now() + this.activityServerOffset())) / 1000),
+      Math.ceil((deadline - (this.now() + this.activityServerOffset())) / 1000),
     );
   });
   readonly activityProgressPercent = computed(() => {
     const active = this.activity();
-    if (!active?.endsAt) return null;
-    const totalMs = Math.max(1000, active.endsAt - active.startedAt);
-    const remainingMs = Math.max(0, active.endsAt - (this.now() + this.activityServerOffset()));
+    const deadline = this.activityDeadline();
+    if (!active || deadline === null) return null;
+    const totalMs = Math.max(1000, deadline - active.startedAt);
+    const remainingMs = Math.max(0, deadline - (this.now() + this.activityServerOffset()));
     return Math.max(0, Math.min(100, Math.round((remainingMs / totalMs) * 100)));
   });
   readonly isActivityWrapUp = computed(() => {
-    const active = this.activity();
-    return Boolean(active?.endsAt && this.activitySeconds() === 0);
+    return this.activityDeadline() !== null && this.activitySeconds() === 0;
   });
   readonly isActivityEndingSoon = computed(() => {
     const secs = this.activitySeconds();
@@ -1060,7 +1065,7 @@ export class RoomEngagementPanel {
       }
     });
 
-    // Autopilot 3: Quiz/Two-Truths auto-reveal and quiz-chain auto-advance.
+    // Let only the host's session drive quiz reveals so moderators cannot race.
     effect((onCleanup) => {
       const active = this.activity();
       if (!active || !this.autopilotActive()) return;
@@ -1073,7 +1078,7 @@ export class RoomEngagementPanel {
         Boolean(active.statements?.length) &&
         !this.isTruthsRevealed();
 
-      if ((isUnrevealedQuiz || isUnrevealedTruths) && this.canModerate()) {
+      if ((isUnrevealedQuiz && this.isHost()) || (isUnrevealedTruths && this.canModerate())) {
         const actionKey = `reveal:${active.id}`;
         if (this.autoActedKeys.has(actionKey)) return;
 
@@ -1089,7 +1094,9 @@ export class RoomEngagementPanel {
           active.endsAt != null
             ? active.endsAt - offset + 1_000
             : active.startedAt - offset + fallbackMs;
-        const delay = (allVoted ? 1_500 : Math.max(1_000, deadlineMs - Date.now())) + stagger;
+        const delay =
+          (allVoted ? 1_500 : Math.max(1_000, deadlineMs - Date.now())) +
+          (isUnrevealedQuiz ? 0 : stagger);
 
         const revealTimer = setTimeout(() => {
           if (this.autoActedKeys.has(actionKey)) return;
@@ -1097,24 +1104,6 @@ export class RoomEngagementPanel {
           this.onRevealTruths(active.id);
         }, delay);
         onCleanup(() => clearTimeout(revealTimer));
-        return;
-      }
-
-      const chainRemaining = this.quizChainProgress()?.remainingCount ?? 0;
-      if (active.type === 'QUIZ_ROUND' && this.isQuizRevealed() && chainRemaining > 0) {
-        if (!this.canModerate()) return;
-        const actionKey = `advance:${active.id}`;
-        if (this.autoActedKeys.has(actionKey)) return;
-
-        const observedAt = this.observeStateTimestamp(`quizRevealed:${active.id}`);
-        const delay =
-          Math.max(500, this.quizChainAdvanceDelayMs() - (Date.now() - observedAt)) + stagger;
-        const advanceTimer = setTimeout(() => {
-          if (this.autoActedKeys.has(actionKey)) return;
-          this.autoActedKeys.add(actionKey);
-          this.advanceQuizChain.emit();
-        }, delay);
-        onCleanup(() => clearTimeout(advanceTimer));
         return;
       }
 
@@ -1348,7 +1337,7 @@ export class RoomEngagementPanel {
   }
 
   toggleAutopilot(): void {
-    this.autopilotPaused.update((paused) => !paused);
+    this.autopilotEnabled.set(!this.autopilotActive());
   }
 
   launchAutoPick(): void {

@@ -146,14 +146,16 @@
 
         <form class="studio-topic-search-form" (submit)="submitTopicSearch($event)">
           <mat-form-field class="studio-search-field" subscriptSizing="dynamic">
-            <mat-label>Search topics</mat-label>
+            <mat-label>
+              {{ mode() === 'QUIZ_ROUND' ? 'Search questions' : 'Search topics' }}
+            </mat-label>
             <input
               matInput
               id="studioTopicSearchInput"
               enterkeyhint="search"
               maxlength="60"
               [value]="topicSearchDraft()"
-              (input)="topicSearchDraft.set($any($event.target).value)"
+              (input)="onTopicSearchInput($any($event.target).value)"
               placeholder="Space, jazz, Kyoto, coffee…"
             />
             @if (topicSearchDraft()) {
@@ -168,16 +170,21 @@
               </button>
             }
           </mat-form-field>
-          <button
-            matButton="tonal"
-            type="submit"
-            id="studioSearchSubmitBtn"
-            class="studio-search-submit-btn"
-          >
-            <mat-icon aria-hidden="true">search</mat-icon>
-            <span>Find</span>
-          </button>
+          @if (mode() !== 'QUIZ_ROUND') {
+            <button
+              matButton="tonal"
+              type="submit"
+              id="studioSearchSubmitBtn"
+              class="studio-search-submit-btn"
+            >
+              <mat-icon aria-hidden="true">search</mat-icon>
+              <span>Find</span>
+            </button>
+          }
         </form>
+        @if (mode() === 'QUIZ_ROUND') {
+          <p class="studio-hint-note studio-quiz-search-hint">Quiz picks update as you type.</p>
+        }
       </div>
     }
 
@@ -248,47 +255,48 @@
             />
           </mat-form-field>
 
+          <p class="studio-hint-note">Add two choices, then add more if you need them.</p>
           <div class="studio-poll-pair">
-            <mat-form-field>
-              <mat-label>Option 1</mat-label>
-              <input
-                matInput
-                maxlength="80"
-                [value]="customQuizOption1()"
-                (input)="customQuizOption1.set($any($event.target).value)"
-              />
-            </mat-form-field>
-            <mat-form-field>
-              <mat-label>Option 2</mat-label>
-              <input
-                matInput
-                maxlength="80"
-                [value]="customQuizOption2()"
-                (input)="customQuizOption2.set($any($event.target).value)"
-              />
-            </mat-form-field>
-            <mat-form-field>
-              <mat-label>Option 3</mat-label>
-              <input
-                matInput
-                maxlength="80"
-                [value]="customQuizOption3()"
-                (input)="customQuizOption3.set($any($event.target).value)"
-              />
-            </mat-form-field>
-            <mat-form-field>
-              <mat-label>Option 4</mat-label>
-              <input
-                matInput
-                maxlength="80"
-                [value]="customQuizOption4()"
-                (input)="customQuizOption4.set($any($event.target).value)"
-              />
-            </mat-form-field>
+            @for (option of customQuizOptions(); track $index) {
+              <mat-form-field>
+                <mat-label>Option {{ $index + 1 }}</mat-label>
+                <input
+                  matInput
+                  maxlength="80"
+                  [value]="option"
+                  [attr.aria-label]="'Quiz option ' + ($index + 1)"
+                  (input)="updateCustomQuizOption($index, $any($event.target).value)"
+                />
+              </mat-form-field>
+            }
+          </div>
+          <div class="studio-custom-quiz-controls">
+            @if (customQuizOptions().length < 4) {
+              <button
+                matButton="text"
+                type="button"
+                id="addCustomQuizOptionBtn"
+                (click)="addCustomQuizOption()"
+              >
+                <mat-icon aria-hidden="true">add</mat-icon>
+                Add option
+              </button>
+            }
+            @if (customQuizOptions().length > 2) {
+              <button
+                matButton="text"
+                type="button"
+                id="removeCustomQuizOptionBtn"
+                (click)="removeCustomQuizOption()"
+              >
+                <mat-icon aria-hidden="true">remove</mat-icon>
+                Remove last
+              </button>
+            }
           </div>
 
           @if (customQuizHasDuplicate()) {
-            <p class="studio-error-note" role="alert">Make all 4 options different.</p>
+            <p class="studio-error-note" role="alert">Each choice needs a different answer.</p>
           }
 
           <div class="studio-duration-row">
@@ -300,10 +308,9 @@
                 aria-label="Select the correct quiz option"
                 hideSingleSelectionIndicator
               >
-                <mat-button-toggle [value]="0">1</mat-button-toggle>
-                <mat-button-toggle [value]="1">2</mat-button-toggle>
-                <mat-button-toggle [value]="2">3</mat-button-toggle>
-                <mat-button-toggle [value]="3">4</mat-button-toggle>
+                @for (option of customQuizOptions(); track $index) {
+                  <mat-button-toggle [value]="$index">{{ $index + 1 }}</mat-button-toggle>
+                }
               </mat-button-toggle-group>
               <button
                 type="button"
@@ -417,11 +424,10 @@
             <div class="studio-chain-summary" role="status">
               <app-engagement-icon kind="QUIZ_ROUND" size="xs" />
               <span>
-                {{ queuedQuizItems().length }} {{ selectedCategoryLabel().toLowerCase() }}
-                @if (quizChainCount() === 5 && queuedQuizItems().length === 5) {
-                  questions ready for a 5-question sprint.
+                @if (quizSearchBackfillNotice(); as notice) {
+                  {{ notice }}
                 } @else {
-                  {{ queuedQuizItems().length === 1 ? 'quiz' : 'quizzes' }} queued back-to-back.
+                  {{ queuedQuizItems().length }} questions ready in a row.
                 }
               </span>
             </div>
@@ -450,7 +456,7 @@
                       [attr.aria-label]="group.label + ' quiz questions'"
                     >
                       @for (suggestion of group.suggestions; track suggestion.id) {
-                        @let isChosen = selectedQuizSuggestion()?.id === suggestion.id;
+                        @let isChosen = activeQuizSuggestion()?.id === suggestion.id;
                         @let diffLabel = quizDifficultyLabel(suggestion.difficulty);
                         <div
                           class="studio-suggestion-item studio-quiz-item"
@@ -522,6 +528,23 @@
               </button>
             </div>
           }
+        }
+        @if (isHost()) {
+          <div class="studio-duration-row studio-quiz-timer-row">
+            <span class="studio-field-label" id="quizQuestionTimerLabel">Question timer</span>
+            <mat-button-toggle-group
+              [value]="quizDurationSeconds()"
+              (change)="quizDurationSeconds.set($event.value)"
+              aria-labelledby="quizQuestionTimerLabel"
+              hideSingleSelectionIndicator
+            >
+              @for (seconds of quizDurationChoices; track seconds) {
+                <mat-button-toggle [value]="seconds">{{ seconds }}s</mat-button-toggle>
+              }
+            </mat-button-toggle-group>
+          </div>
+        } @else {
+          <p class="studio-hint-note">Each question runs for 30 seconds. The host can change it.</p>
         }
       </div>
     }
