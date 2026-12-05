@@ -168,7 +168,11 @@
             [canExpand]="!keyboardOpen() && !chatScrolled()"
             [chainMeta]="quizChainProgress()"
             [wordMeta]="wordPeekMeta()"
-            (guess)="guess.emit($event)"
+            [quizMeta]="quizPeekMeta()"
+            [truthsMeta]="truthsPeekMeta()"
+            [storyMeta]="storyPeekMeta()"
+            [hotSeatMeta]="hotSeatPeekMeta()"
+            (guess)="onSelectActivityOption($event.activityId, $event.choice)"
             (votePoll)="votePoll.emit($event)"
             (focusChange)="selectMobileCard($event)"
             (expand)="expandCards()"
@@ -251,6 +255,21 @@
               </div>
 
               <div class="engage-card-head-right">
+                @if (
+                  active.type === 'QUIZ_ROUND' &&
+                  (personalHud().quizAnsweredCount > 0 || personalHud().quizPoints > 0)
+                ) {
+                  <span class="engage-hud-stat" id="quizHudStat">
+                    Score {{ personalHud().quizPoints }}@if (personalHud().quizStreak > 0) { ·
+                    {{ personalHud().quizStreak }} streak}
+                  </span>
+                }
+                @if (active.type === 'TWO_TRUTHS' && personalHud().truthsPoints > 0) {
+                  <span class="engage-hud-stat" id="truthsHudStat">
+                    Score {{ personalHud().truthsPoints }}@if (personalHud().truthsStreak > 0) { ·
+                    {{ personalHud().truthsStreak }} streak}
+                  </span>
+                }
                 @if (active.type === 'QUIZ_ROUND' && quizChainProgress(); as chain) {
                   <span class="engage-chain-pill" [attr.title]="chain.categoryLabel">
                     Quiz {{ chain.currentNumber }} of {{ chain.totalCount }}
@@ -431,10 +450,38 @@
                       {{ spotSpeaker.isYou ? 'You' : spotSpeaker.name }}
                     </span>
                   </span>
+                  @if (hotSeatQueuePosition(); as queuePos) {
+                    <span class="engage-turn-next" id="hotSeatQueueStat">
+                      · Speaker {{ queuePos.index }} of {{ queuePos.total }}
+                    </span>
+                  }
                   @if (nextSpot && nextSpot.id !== spotSpeaker.id) {
                     <span class="engage-turn-next">
                       · Next: {{ nextSpot.isYou ? 'You' : nextSpot.name }}
                     </span>
+                  }
+                  @if (hotSeatPropsCount() > 0) {
+                    <span class="engage-hud-stat" id="hotSeatPropsCount">
+                      {{ hotSeatPropsCount() }} {{ hotSeatPropsCount() === 1 ? 'prop' : 'props' }}
+                    </span>
+                  }
+                </div>
+              }
+              @if (!isMyHotSeatTurn()) {
+                <div class="engage-hotseat-props" role="group" aria-label="Send quick props">
+                  @for (prop of hotSeatQuickProps; track prop.reaction) {
+                    <button
+                      type="button"
+                      class="engage-prop-btn"
+                      [id]="'hotSeatProp-' + prop.reaction"
+                      (click)="sendHotSeatProp(prop.reaction, prop.label)"
+                    >
+                      <mat-icon aria-hidden="true">{{ prop.icon }}</mat-icon>
+                      <span>{{ prop.label }}</span>
+                    </button>
+                  }
+                  @if (lastHotSeatPropFeedback(); as propStatus) {
+                    <span class="engage-prop-status" role="status">{{ propStatus }}</span>
                   }
                 </div>
               }
@@ -446,14 +493,95 @@
                 <p class="engage-story-stem">“{{ active.prompt }}”</p>
               </div>
 
+              @let summary = storySummary();
+              <div class="engage-story-progress-box">
+                <div class="engage-story-progress-meta">
+                  <span class="engage-story-beat-label" id="storyProgressLabel">
+                    @if (summary.goalReached) {
+                      Goal reached · {{ summary.lineCount }} lines ·
+                      {{ summary.contributorCount }}
+                      {{ summary.contributorCount === 1 ? 'speaker' : 'speakers' }}
+                    } @else {
+                      Beat {{ summary.lineCount }} of {{ summary.targetBeats }}
+                      @if (summary.contributorCount > 0) {
+                        · {{ summary.contributorCount }}
+                        {{ summary.contributorCount === 1 ? 'speaker' : 'speakers' }}
+                      }
+                    }
+                  </span>
+                  @if (summary.totalPoints > 0) {
+                    <span class="engage-hud-stat" id="storyTotalPointsStat">
+                      {{ summary.totalPoints }} pts
+                    </span>
+                  }
+                </div>
+                <div
+                  class="engage-story-meter"
+                  role="progressbar"
+                  aria-label="Story chain progress"
+                  [attr.aria-valuemin]="0"
+                  [attr.aria-valuemax]="summary.targetBeats"
+                  [attr.aria-valuenow]="summary.lineCount"
+                >
+                  <span [style.width.%]="summary.progressPercent"></span>
+                </div>
+              </div>
+
               @if (storyEntries().length > 0) {
                 <ol class="engage-story-chain" aria-label="Story continuations">
                   @for (entry of storyEntries(); track entry.id) {
+                    @let lineScore = scoreForStoryLine(entry.text);
                     <li class="engage-story-line">
-                      <strong>{{ entry.author }}: </strong><span>{{ entry.text }}</span>
+                      <span class="engage-story-line-copy">
+                        <strong>{{ entry.author }}: </strong><span>{{ entry.text }}</span>
+                      </span>
+                      <span
+                        class="engage-story-line-pts"
+                        [class.is-twist]="lineScore.usedTwist"
+                      >
+                        {{ lineScore.usedTwist ? 'Twist +' : '+' }}{{ lineScore.points }}
+                      </span>
                     </li>
                   }
                 </ol>
+              }
+
+              @if (summary.contributors.length > 0) {
+                <div class="engage-word-leaderboard">
+                  <button
+                    type="button"
+                    id="toggleStoryContributorsBtn"
+                    class="engage-word-lb-toggle"
+                    [attr.aria-expanded]="showStoryContributors()"
+                    (click)="toggleStoryContributors()"
+                  >
+                    <span class="engage-word-lb-summary">
+                      <mat-icon class="engage-inline-icon" aria-hidden="true">leaderboard</mat-icon>
+                      <span>
+                        Contributors · {{ summary.contributors[0]!.isYou ? 'You' : summary.contributors[0]!.author }} ({{ summary.contributors[0]!.points }} pts)
+                      </span>
+                    </span>
+                    <mat-icon aria-hidden="true">{{
+                      showStoryContributors() ? 'expand_less' : 'expand_more'
+                    }}</mat-icon>
+                  </button>
+                  @if (showStoryContributors()) {
+                    <ol class="engage-word-lb-list" aria-label="Story contributors">
+                      @for (person of summary.contributors; track person.key) {
+                        <li class="engage-word-lb-row" [class.is-you]="person.isYou">
+                          <span class="engage-word-lb-rank">#{{ $index + 1 }}</span>
+                          <span class="engage-word-lb-name">{{
+                            person.isYou ? 'You' : person.author
+                          }}</span>
+                          <span class="engage-word-lb-meta">
+                            <span>{{ person.lineCount }} {{ person.lineCount === 1 ? 'line' : 'lines' }}</span>
+                            <strong>{{ person.points }} pts</strong>
+                          </span>
+                        </li>
+                      }
+                    </ol>
+                  }
+                </div>
               }
 
               <div class="engage-chain-turn">
@@ -566,7 +694,7 @@
                         [class.is-selected]="isPicked"
                         [attr.aria-pressed]="isPicked"
                         [attr.aria-label]="'Answer ' + ($index + 1) + ': ' + option"
-                        (click)="guess.emit({ activityId: active.id, choice: $index })"
+                        (click)="onSelectActivityOption(active.id, $index)"
                       >
                         <span class="truth-index">{{ $index + 1 }}</span>
                         <span class="truth-text">{{ option }}</span>
@@ -601,18 +729,26 @@
                     }
                   }
                 </div>
-                @if (
-                  isQuizRevealed() &&
-                  snapshot()?.myGuess !== null &&
-                  snapshot()?.myGuess !== undefined
-                ) {
-                  <p class="truth-feedback">
-                    {{
-                      snapshot()?.myGuess === active.answerIndex
-                        ? 'Correct!'
-                        : 'Answer: ' + options[active.answerIndex ?? -1]
-                    }}
-                  </p>
+                @if (isQuizRevealed() && quizOutcome(); as outcome) {
+                  @if (outcome.isCorrect !== null) {
+                    <p
+                      class="truth-feedback"
+                      [class.is-miss]="outcome.isCorrect === false"
+                    >
+                      @if (outcome.isCorrect) {
+                        Correct! (+{{ outcome.points }} pts@if (outcome.elapsedSec !== null) { ·
+                        {{ outcome.elapsedSec }}s})
+                      } @else {
+                        Wrong — answer: {{ outcome.answerText }}
+                      }
+                    </p>
+                  }
+                  @if (outcome.stats.totalVotes > 0) {
+                    <p class="engage-round-summary" id="quizRoundSummary">
+                      {{ outcome.stats.correctCount }} of {{ outcome.stats.totalVotes }} answered
+                      right ({{ outcome.stats.accuracyPercent }}%)
+                    </p>
+                  }
                 }
                 @if (isQuizRevealed()) {
                   <p class="engage-participation-copy" role="status">
@@ -835,7 +971,7 @@
                         [class.is-selected]="isPicked"
                         [attr.aria-pressed]="isPicked"
                         [attr.aria-label]="'Guess statement ' + ($index + 1) + ': ' + statement"
-                        (click)="guess.emit({ activityId: active.id, choice: $index })"
+                        (click)="onSelectActivityOption(active.id, $index)"
                       >
                         <span class="truth-index">{{ $index + 1 }}</span>
                         <span class="truth-text">{{ statement }}</span>
@@ -869,14 +1005,40 @@
                   }
                 </div>
 
-                @if (isTruthsRevealed()) {
-                  @if (snapshot()?.myGuess !== null && snapshot()?.myGuess !== undefined) {
-                    <p class="truth-feedback">
-                      {{
-                        snapshot()?.myGuess === active.oddIndex
-                          ? 'Nailed it — you spotted the lie!'
-                          : 'The lie was statement ' + ((active.oddIndex ?? 0) + 1) + '.'
-                      }}
+                @if (isTruthsRevealed() && truthsOutcome(); as outcome) {
+                  @if (outcome.role === 'author') {
+                    <p
+                      class="truth-feedback"
+                      [class.is-miss]="!outcome.bluffWin"
+                    >
+                      @if (outcome.bluffWin) {
+                        Fooled {{ outcome.fooledCount }} of {{ outcome.totalVotes }} (+{{
+                          outcome.points
+                        }}
+                        bluff pts)
+                      } @else if (outcome.totalVotes > 0) {
+                        Room spotted the lie (0 fooled)
+                      } @else {
+                        No votes cast this round.
+                      }
+                    </p>
+                  } @else if (outcome.isCorrect !== null) {
+                    <p
+                      class="truth-feedback"
+                      [class.is-miss]="outcome.isCorrect === false"
+                    >
+                      @if (outcome.isCorrect) {
+                        Nailed it — you spotted the lie! (+{{ outcome.points }} pts@if (
+                          outcome.elapsedSec !== null
+                        ) { · {{ outcome.elapsedSec }}s})
+                      } @else {
+                        The lie was statement {{ outcome.oddIndex + 1 }}.
+                      }
+                    </p>
+                  }
+                  @if (outcome.totalVotes > 0 && outcome.role !== 'author') {
+                    <p class="engage-round-summary" id="truthsRoundSummary">
+                      {{ outcome.spottedCount }} of {{ outcome.totalVotes }} spotted the lie
                     </p>
                   }
                   @if (resolvedTruthExplanation(); as why) {

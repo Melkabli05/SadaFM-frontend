@@ -44,6 +44,37 @@ export interface WordPeekMeta {
   readonly chainTotal?: number | null;
 }
 
+export interface QuizPeekMeta {
+  readonly sessionPoints: number;
+  readonly streak: number;
+  readonly isCorrect?: boolean | null;
+  readonly roundPoints?: number;
+  readonly correctCount?: number;
+  readonly totalVotes?: number;
+}
+
+export interface TruthsPeekMeta {
+  readonly isAuthor: boolean;
+  readonly sessionPoints: number;
+  readonly streak: number;
+  readonly isCorrect?: boolean | null;
+  readonly roundPoints?: number;
+  readonly fooledCount?: number;
+  readonly totalVotes?: number;
+}
+
+export interface StoryPeekMeta {
+  readonly lineCount: number;
+  readonly targetBeats: number;
+  readonly contributorCount: number;
+  readonly latestLine?: string | null;
+}
+
+export interface HotSeatPeekMeta {
+  readonly speakerName?: string | null;
+  readonly propsCount: number;
+}
+
 export interface BuildEngagementPeekParams {
   readonly snapshot: EngagementSnapshot | null;
   readonly visiblePoll: RoomPoll | null;
@@ -52,6 +83,10 @@ export interface BuildEngagementPeekParams {
   readonly serverOffsetMs?: number;
   readonly chainMeta?: QuizChainPeekMeta | null;
   readonly wordMeta?: WordPeekMeta | null;
+  readonly quizMeta?: QuizPeekMeta | null;
+  readonly truthsMeta?: TruthsPeekMeta | null;
+  readonly storyMeta?: StoryPeekMeta | null;
+  readonly hotSeatMeta?: HotSeatPeekMeta | null;
 }
 
 export function formatPeekTimer(seconds: number | null): string | null {
@@ -104,6 +139,10 @@ export function buildEngagementPeekModel(
     serverOffsetMs = 0,
     chainMeta = null,
     wordMeta = null,
+    quizMeta = null,
+    truthsMeta = null,
+    storyMeta = null,
+    hotSeatMeta = null,
   } = params;
   const activity = snapshot?.activity ?? null;
 
@@ -165,7 +204,11 @@ export function buildEngagementPeekModel(
       : null;
   const timerLabel =
     formatPeekTimer(remainingSeconds) ??
-    (activity.type === 'FINISH_SENTENCE' && activity.turn ? `Beat ${activity.turn}` : null);
+    (activity.type === 'FINISH_SENTENCE' && storyMeta
+      ? `${storyMeta.lineCount}/${storyMeta.targetBeats} lines`
+      : activity.type === 'FINISH_SENTENCE' && activity.turn
+        ? `Beat ${activity.turn}`
+        : null);
   const endingSoon = remainingSeconds !== null && remainingSeconds > 0 && remainingSeconds <= 10;
 
   let prompt = activity.prompt?.trim() ?? '';
@@ -177,7 +220,28 @@ export function buildEngagementPeekModel(
   let metaLabel = '';
   let hint: string | null = null;
 
-  if (activity.type === 'TWO_TRUTHS') {
+  if (activity.type === 'HOT_SEAT') {
+    if (hotSeatMeta?.speakerName) {
+      hint =
+        hotSeatMeta.propsCount > 0
+          ? `On mic: ${hotSeatMeta.speakerName} · ${hotSeatMeta.propsCount} ${
+              hotSeatMeta.propsCount === 1 ? 'prop' : 'props'
+            }`
+          : `On mic: ${hotSeatMeta.speakerName}`;
+    }
+  } else if (activity.type === 'FINISH_SENTENCE') {
+    if (storyMeta?.latestLine) {
+      hint = storyMeta.latestLine;
+    }
+    if (storyMeta) {
+      metaLabel =
+        storyMeta.contributorCount > 0
+          ? `${storyMeta.lineCount}/${storyMeta.targetBeats} lines · ${storyMeta.contributorCount} ${
+              storyMeta.contributorCount === 1 ? 'speaker' : 'speakers'
+            }`
+          : `${storyMeta.lineCount}/${storyMeta.targetBeats} lines`;
+    }
+  } else if (activity.type === 'TWO_TRUTHS') {
     const statements = activity.statements ?? [];
     const revealed = activity.oddIndex !== null && activity.oddIndex !== undefined;
     if (statements.length === 0) {
@@ -185,6 +249,22 @@ export function buildEngagementPeekModel(
     } else if (revealed) {
       const lieIdx = activity.oddIndex ?? 0;
       prompt = `Lie was #${lieIdx + 1}: ${statements[lieIdx] ?? ''}`;
+      if (truthsMeta) {
+        if (truthsMeta.isAuthor && truthsMeta.totalVotes != null) {
+          hint =
+            (truthsMeta.fooledCount ?? 0) > 0
+              ? `Fooled ${truthsMeta.fooledCount} of ${truthsMeta.totalVotes} (+${truthsMeta.roundPoints ?? 0} pts)`
+              : `Spotted by the room (0 fooled)`;
+        } else if (truthsMeta.isCorrect === true) {
+          const streakNote = truthsMeta.streak > 1 ? ` · ${truthsMeta.streak} streak` : '';
+          hint = `Spotted (+${truthsMeta.roundPoints ?? 0} pts${streakNote})`;
+        } else if (truthsMeta.isCorrect === false) {
+          hint = 'Missed this bluff';
+        }
+        if (truthsMeta.sessionPoints > 0) {
+          metaLabel = `${truthsMeta.sessionPoints} pts`;
+        }
+      }
     } else {
       prompt = 'Spot the lie — pick 1, 2, or 3';
       buttons = statements.map((statement, index) => ({
@@ -198,8 +278,12 @@ export function buildEngagementPeekModel(
       if (pickedIdx != null && statements[pickedIdx]) {
         hint = `Your guess #${pickedIdx + 1}: ${statements[pickedIdx]}`;
       }
-      metaLabel =
-        totalVotes > 0 ? `${totalVotes} ${totalVotes === 1 ? 'guess' : 'guesses'}` : '';
+      metaLabel = [
+        truthsMeta && truthsMeta.sessionPoints > 0 ? `${truthsMeta.sessionPoints} pts` : '',
+        totalVotes > 0 ? `${totalVotes} ${totalVotes === 1 ? 'guess' : 'guesses'}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
     }
   } else if (activity.type === 'QUIZ_ROUND') {
     const options = activity.options ?? [];
@@ -211,7 +295,25 @@ export function buildEngagementPeekModel(
     if (revealed) {
       const answer = options[activity.answerIndex ?? -1] ?? '';
       prompt = answer ? `Answer: ${answer}` : prompt || 'Quiz revealed';
-      if (chainTag) metaLabel = chainTag;
+      const outcomeParts: string[] = [];
+      if (quizMeta?.isCorrect === true) {
+        const streakSuffix = quizMeta.streak > 1 ? ` · ${quizMeta.streak} streak` : '';
+        outcomeParts.push(`Right (+${quizMeta.roundPoints ?? 0} pts${streakSuffix})`);
+      } else if (quizMeta?.isCorrect === false) {
+        outcomeParts.push('Wrong');
+      }
+      if (quizMeta && (quizMeta.totalVotes ?? 0) > 0) {
+        outcomeParts.push(`${quizMeta.correctCount ?? 0}/${quizMeta.totalVotes} right`);
+      }
+      if (outcomeParts.length > 0) {
+        hint = outcomeParts.join(' · ');
+      }
+      metaLabel = [
+        chainTag,
+        quizMeta && quizMeta.sessionPoints > 0 ? `${quizMeta.sessionPoints} pts` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
     } else if (options.length > 0) {
       prompt = prompt || 'Pick the right answer';
       buttons = options.map((option, index) => ({
@@ -225,7 +327,11 @@ export function buildEngagementPeekModel(
       if (pickedIdx != null && options[pickedIdx]) {
         hint = `Picked #${pickedIdx + 1}: ${options[pickedIdx]}`;
       }
-      metaLabel = [chainTag, totalVotes > 0 ? `${totalVotes} answered` : '']
+      metaLabel = [
+        chainTag,
+        quizMeta && quizMeta.sessionPoints > 0 ? `${quizMeta.sessionPoints} pts` : '',
+        totalVotes > 0 ? `${totalVotes} answered` : '',
+      ]
         .filter(Boolean)
         .join(' · ');
     }

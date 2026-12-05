@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   applyActivityParticipationProgress,
+  applyHotSeatTurnProgress,
   applyPollVoteProgress,
+  applyQuizOutcomeProgress,
   applyStoryLineProgress,
+  applyTwoTruthsOutcomeProgress,
   applyWordRoundMissed,
   applyWordSolveProgress,
   createEmptyEngagementProgress,
@@ -15,7 +18,7 @@ import {
 
 test('badge catalog has no emojis and balances word clue and engagement goals', () => {
   const emojiRegex = /\p{Extended_Pictographic}/u;
-  assert.equal(ENGAGEMENT_BADGE_CATALOG.length, 8);
+  assert.equal(ENGAGEMENT_BADGE_CATALOG.length, 10);
   for (const badge of ENGAGEMENT_BADGE_CATALOG) {
     assert.equal(emojiRegex.test(badge.title), false, `Emoji found in title: ${badge.title}`);
     assert.equal(
@@ -128,6 +131,73 @@ test('consistent engagement badges unlock for activities, polls, stories, and mu
   const summary = summarizeEngagementProgress(state, badges);
   assert.equal(summary.unlockedCount, 4);
   assert.equal(summary.totalActionsCount, 13);
+});
+
+test('applyQuizOutcomeProgress, applyTwoTruthsOutcomeProgress, and applyHotSeatTurnProgress track game badges cleanly', () => {
+  let state = createEmptyEngagementProgress();
+
+  state = applyQuizOutcomeProgress(state, {
+    activityId: 'q-1',
+    isCorrect: true,
+    dayKey: '2026-12-04',
+  }).state;
+  state = applyQuizOutcomeProgress(state, {
+    activityId: 'q-2',
+    isCorrect: false,
+    dayKey: '2026-12-04',
+  }).state;
+  assert.equal(state.quizCorrectCount, 1);
+  assert.equal(state.quizCurrentStreak, 0);
+
+  for (const qId of ['q-3', 'q-4', 'q-5']) {
+    state = applyQuizOutcomeProgress(state, {
+      activityId: qId,
+      isCorrect: true,
+      dayKey: '2026-12-04',
+    }).state;
+  }
+  assert.equal(state.quizBestStreak, 3);
+
+  // Duplicate correct ID is idempotent
+  state = applyQuizOutcomeProgress(state, {
+    activityId: 'q-5',
+    isCorrect: true,
+    dayKey: '2026-12-04',
+  }).state;
+  assert.equal(state.quizCorrectCount, 4);
+
+  for (const tId of ['t-1', 't-2', 't-3']) {
+    state = applyTwoTruthsOutcomeProgress(state, {
+      activityId: tId,
+      isCorrect: true,
+      dayKey: '2026-12-04',
+    }).state;
+  }
+  state = applyTwoTruthsOutcomeProgress(state, {
+    activityId: 't-4',
+    isCorrect: false,
+    bluffWin: true,
+    dayKey: '2026-12-04',
+  }).state;
+  assert.equal(state.truthsSpottedCount, 3);
+  assert.equal(state.truthsBluffWinsCount, 1);
+
+  state = applyHotSeatTurnProgress(state, {
+    activityId: 'hs-1',
+    dayKey: '2026-12-04',
+  }).state;
+  assert.equal(state.hotSeatTurnsCount, 1);
+
+  const byId = new Map(evaluateEngagementBadges(state).map((b) => [b.definition.id, b]));
+  assert.equal(byId.get('quiz_streak_3')?.unlocked, true);
+  assert.equal(byId.get('truth_spotter_3')?.unlocked, true);
+  assert.equal(byId.get('active_participant')?.unlocked, true);
+
+  const summary = summarizeEngagementProgress(state);
+  assert.equal(summary.quizCorrectCount, 4);
+  assert.equal(summary.quizBestStreak, 3);
+  assert.equal(summary.truthsSpottedCount, 3);
+  assert.equal(summary.hotSeatTurnsCount, 1);
 });
 
 test('normalizeEngagementProgress recovers safely from corrupt or partial JSON', () => {

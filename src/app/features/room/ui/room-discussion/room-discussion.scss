@@ -79,3 +79,39 @@
   min-width: 0;
   max-width: 100%;
 }
+
+.composer-story-row {
+  display: flex;
+  align-items: center;
+  padding: 2px 4px 0;
+}
+
+.composer-story-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: var(--r-m);
+  border: 1px solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface-container-low);
+  color: var(--mat-sys-on-surface-variant);
+  font: inherit;
+  font-size: 0.78125rem;
+  font-weight: 560;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.composer-story-toggle.is-active {
+  border-color: var(--mat-sys-primary);
+  background: color-mix(in srgb, var(--mat-sys-primary) 12%, var(--mat-sys-surface));
+  color: var(--mat-sys-primary);
+  font-weight: 620;
+}
+
+.composer-story-toggle mat-icon {
+  width: 16px !important;
+  height: 16px !important;
+  font-size: 16px !important;
+}

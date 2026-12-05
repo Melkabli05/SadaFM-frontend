@@ -1595,26 +1595,44 @@ export function pickNextChainSpeaker(
 
 export interface StoryChainEntry {
   readonly id: string;
+  readonly authorId?: string;
   readonly author: string;
   readonly text: string;
+  readonly isYou?: boolean;
 }
 
 export function extractStoryChainEntries(
   messages: readonly DiscussionMessage[],
+  options: {
+    readonly minTimestampMs?: number;
+    readonly observedPreRoundIds?: ReadonlySet<string>;
+    readonly currentUserId?: string;
+    readonly limit?: number;
+  } = {},
 ): readonly StoryChainEntry[] {
+  const minTimestampMs = options.minTimestampMs ?? 0;
+  const limit = options.limit ?? 8;
+  const uid = options.currentUserId?.trim() ?? '';
   const entries: StoryChainEntry[] = [];
   for (const msg of messages) {
     if (msg.gifUrl || msg.correction || !msg.text) continue;
+    if (options.observedPreRoundIds?.has(msg.id)) continue;
+    if (msg.createdAtMs !== undefined && minTimestampMs > 0 && msg.createdAtMs < minTimestampMs - 1_500) {
+      continue;
+    }
     const match = msg.text.match(/^\s*story:\s*(.+)$/i);
     if (match?.[1]) {
+      const isYou = Boolean(msg.isYou || (uid && msg.authorId === uid));
       entries.push({
         id: msg.id,
+        ...(msg.authorId ? { authorId: msg.authorId } : {}),
         author: msg.author,
         text: match[1].trim(),
+        ...(isYou ? { isYou: true } : {}),
       });
     }
   }
-  return entries.slice(-4);
+  return limit > 0 ? entries.slice(-limit) : entries;
 }
 
 export function extractTruthsRevealExplanation(

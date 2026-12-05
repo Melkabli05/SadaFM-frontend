@@ -169,3 +169,127 @@ test('buildEngagementPeekModel surfaces Word Clue hint pattern, solver count, an
   assert.equal(wordPeek.hint, 'e _ _ _ _ _ _ o');
   assert.equal(wordPeek.metaLabel, 'Word 2/3 · 8 letters · 2 solved');
 });
+
+test('buildEngagementPeekModel surfaces Quiz, Two Truths, Story Chain, and Hot Seat live gamification metadata', () => {
+  const now = 30_000;
+
+  const quizPeek = buildEngagementPeekModel({
+    snapshot: {
+      revision: 4,
+      serverNow: now,
+      microMicEnabled: false,
+      myGuess: 1,
+      activity: {
+        id: 'quiz-2',
+        type: 'QUIZ_ROUND',
+        authorId: 'host-1',
+        startedAt: now - 4_000,
+        endsAt: now + 6_000,
+        prompt: 'What scales evenly across cities?',
+        options: ['A', 'B', 'C', 'D'],
+        answerIndex: 1,
+        counts: [1, 3, 0, 1],
+      },
+    },
+    visiblePoll: null,
+    focus: 'activity',
+    nowMs: now,
+    quizMeta: {
+      sessionPoints: 185,
+      streak: 2,
+      isCorrect: true,
+      roundPoints: 92,
+      correctCount: 3,
+      totalVotes: 5,
+    },
+  });
+  if (!quizPeek) throw new Error('Expected quizPeek');
+  assert.equal(quizPeek.metaLabel, '185 pts');
+  assert.equal(quizPeek.hint, 'Right (+92 pts · 2 streak) · 3/5 right');
+
+  const truthsPeek = buildEngagementPeekModel({
+    snapshot: {
+      revision: 5,
+      serverNow: now,
+      microMicEnabled: false,
+      activity: {
+        id: 'truth-1',
+        type: 'TWO_TRUTHS',
+        authorId: 'host-1',
+        startedAt: now - 4_000,
+        endsAt: now + 5_000,
+        prompt: 'Spot the lie',
+        statements: ['True 1', 'Lie 2', 'True 3'],
+        oddIndex: 1,
+        counts: [2, 1, 1],
+      },
+    },
+    visiblePoll: null,
+    focus: 'activity',
+    nowMs: now,
+    truthsMeta: {
+      sessionPoints: 115,
+      streak: 1,
+      isAuthor: true,
+      fooledCount: 3,
+      totalVotes: 4,
+      roundPoints: 115,
+    },
+  });
+  if (!truthsPeek) throw new Error('Expected truthsPeek');
+  assert.equal(truthsPeek.hint, 'Fooled 3 of 4 (+115 pts)');
+  assert.equal(truthsPeek.metaLabel, '115 pts');
+
+  const storyPeek = buildEngagementPeekModel({
+    snapshot: {
+      revision: 6,
+      serverNow: now,
+      microMicEnabled: false,
+      activity: {
+        id: 'story-1',
+        type: 'FINISH_SENTENCE',
+        authorId: 'host-1',
+        startedAt: now - 10_000,
+        prompt: 'The train stopped between two stations and...',
+      },
+    },
+    visiblePoll: null,
+    focus: 'activity',
+    nowMs: now,
+    storyMeta: {
+      lineCount: 3,
+      targetBeats: 5,
+      contributorCount: 2,
+      latestLine: 'someone knocked twice on the window.',
+    },
+  });
+  if (!storyPeek) throw new Error('Expected storyPeek');
+  assert.equal(storyPeek.metaLabel, '3/5 lines · 2 speakers');
+  assert.equal(storyPeek.hint, 'someone knocked twice on the window.');
+
+  const hotSeatPeek = buildEngagementPeekModel({
+    snapshot: {
+      revision: 7,
+      serverNow: now,
+      microMicEnabled: false,
+      activity: {
+        id: 'hs-1',
+        type: 'HOT_SEAT',
+        authorId: 'host-1',
+        startedAt: now - 8_000,
+        endsAt: now + 22_000,
+        prompt: 'Rapid-fire Q&A',
+        speakerUserId: 'u-maya',
+      },
+    },
+    visiblePoll: null,
+    focus: 'activity',
+    nowMs: now,
+    hotSeatMeta: {
+      speakerName: 'Maya',
+      propsCount: 4,
+    },
+  });
+  if (!hotSeatPeek) throw new Error('Expected hotSeatPeek');
+  assert.equal(hotSeatPeek.hint, 'On mic: Maya · 4 props');
+});

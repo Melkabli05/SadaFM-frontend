@@ -57,6 +57,10 @@ const HINT_MESSAGE_REGEX = /^\s*Word hint:\s*(.+?)(?:\s*\((\d+)\s*letters?\))?\s
 const SOLVE_ANNOUNCE_REGEX =
   /^\s*(?:🎯\s+)?(.+?)\s+solved the word!\s*\(#(\d+)\s*·\s*\+(\d+)\s*pts\s*·\s*([\d.]+)s\)\s*$/iu;
 const TRUTH_EXPLANATION_REGEX = /^\s*Why #\d+ was odd:/i;
+const QUIZ_RESULT_REGEX = /^\s*Quiz result:/i;
+const TRUTHS_RESULT_REGEX = /^\s*Two truths result:/i;
+const STORY_ROUND_RESULT_REGEX = /^\s*Story round:/i;
+const HOT_SEAT_RESULT_REGEX = /^\s*Hot seat:/i;
 const GUESS_PREFIX_REGEX = /^\s*Guess:\s*(.+)$/i;
 
 const SYNC_MESSAGE_PATTERNS: readonly RegExp[] = [
@@ -65,6 +69,10 @@ const SYNC_MESSAGE_PATTERNS: readonly RegExp[] = [
   /^\s*🎯\s+/u,
   /^\s*Story:/i,
   TRUTH_EXPLANATION_REGEX,
+  QUIZ_RESULT_REGEX,
+  TRUTHS_RESULT_REGEX,
+  STORY_ROUND_RESULT_REGEX,
+  HOT_SEAT_RESULT_REGEX,
 ];
 
 export function isRevealableChar(ch: string): boolean {
@@ -74,7 +82,15 @@ export function isRevealableChar(ch: string): boolean {
 export function getRoomSystemMessageKind(text: string): RoomSystemMessageKind | null {
   if (!text) return null;
   if (/^\s*Word hint:/i.test(text)) return 'hint';
-  if (SOLVE_ANNOUNCE_REGEX.test(text)) return 'result';
+  if (
+    SOLVE_ANNOUNCE_REGEX.test(text) ||
+    QUIZ_RESULT_REGEX.test(text) ||
+    TRUTHS_RESULT_REGEX.test(text) ||
+    STORY_ROUND_RESULT_REGEX.test(text) ||
+    HOT_SEAT_RESULT_REGEX.test(text)
+  ) {
+    return 'result';
+  }
   if (TRUTH_EXPLANATION_REGEX.test(text)) return 'explanation';
   return null;
 }

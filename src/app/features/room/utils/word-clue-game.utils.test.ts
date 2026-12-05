@@ -146,6 +146,22 @@ test('system message detection flags hints, solve announcements, and truth notes
     getRoomSystemMessageKind('Why #2 was odd: I actually dislike sushi.'),
     'explanation',
   );
+  assert.equal(
+    getRoomSystemMessageKind('Quiz result: Tokyo — 4 of 5 answered right (80%)'),
+    'result',
+  );
+  assert.equal(
+    getRoomSystemMessageKind('Two truths result: Lie was #2 (I climbed Everest) — fooled 3 of 4'),
+    'result',
+  );
+  assert.equal(
+    getRoomSystemMessageKind('Story round: 5 lines added by 3 speakers · Lead: Maya'),
+    'result',
+  );
+  assert.equal(
+    getRoomSystemMessageKind('Hot seat: Maya finished their turn (4 props)'),
+    'result',
+  );
   assert.equal(isRoomSystemMessageText('Guess: imagination'), false);
   assert.equal(isRoomSystemMessageText('Story: Then the train stopped.'), false);
   assert.equal(isRoomSystemMessageText('Hello everyone!'), false);

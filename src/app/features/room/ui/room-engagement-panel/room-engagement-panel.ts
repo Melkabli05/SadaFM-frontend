@@ -19,6 +19,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type {
+  BackendReaction,
   EngagementMode,
   EngagementSnapshot,
   PollChoice,
@@ -30,6 +31,7 @@ import type {
   MicroMicIntent,
   RoomListener,
   RoomSpeaker,
+  StageReaction,
 } from '../../models/live-room.model';
 import type {
   EngagementSuggestion,
@@ -37,6 +39,24 @@ import type {
 } from '../../models/engagement-suggestion.model';
 import { quizChainItemFromSuggestion } from '../../utils/engagement-categories';
 import { getQuizDiscussionPrompt } from '../../utils/quiz-discussion-prompts';
+import {
+  applyQuizOutcomeToHud,
+  applyTwoTruthsOutcomeToHud,
+  createEmptyPersonalGameHudState,
+  evaluateQuizRoundOutcome,
+  evaluateStoryChainSummary,
+  evaluateTwoTruthsOutcome,
+  formatHotSeatTurnResultMessage,
+  formatQuizResultMessage,
+  formatStoryRoundSummaryMessage,
+  formatTwoTruthsResultMessage,
+  HOT_SEAT_QUICK_PROPS,
+  scoreStoryContribution,
+  STORY_CHAIN_TARGET_LINES,
+  type PersonalGameHudState,
+  type QuizRoundOutcome,
+  type TwoTruthsOutcome,
+} from '../../utils/engagement-gamification.utils';
 import {
   applyStoryTwist,
   extractStoryChainEntries,
@@ -61,7 +81,13 @@ import {
   type WordGuessOutcome,
   type WordLeaderboardEntry,
 } from '../../utils/word-clue-game.utils';
-import type { WordPeekMeta } from '../../utils/room-engagement-peek.utils';
+import type {
+  HotSeatPeekMeta,
+  QuizPeekMeta,
+  StoryPeekMeta,
+  TruthsPeekMeta,
+  WordPeekMeta,
+} from '../../utils/room-engagement-peek.utils';
 import type { EngagementContentFetchOptions } from '../../data-access/engagement-content-catalog';
 import {
   type EngagementStudioTab,
@@ -150,6 +176,7 @@ export class RoomEngagementPanel {
     readonly categoryLabel: string;
   } | null>(null);
   readonly wordChainProgress = input<WordChainProgress | null>(null);
+  readonly stageReactions = input<readonly StageReaction[]>([]);
 
   readonly startActivity = output<StartActivityRequest>();
   readonly startQuizChain = output<StartQuizChainRequest>();
@@ -205,6 +232,18 @@ export class RoomEngagementPanel {
   }>();
   readonly wordRoundClosedUnsolved = output<string>();
   readonly practiceWord = output<string>();
+  readonly sendStageReaction = output<BackendReaction>();
+  readonly announceRoundResult = output<string>();
+  readonly currentUserQuizOutcome = output<{
+    readonly activityId: string;
+    readonly isCorrect: boolean;
+  }>();
+  readonly currentUserTruthsOutcome = output<{
+    readonly activityId: string;
+    readonly isCorrect: boolean;
+    readonly bluffWin: boolean;
+  }>();
+  readonly hotSeatTurnCompleted = output<string>();
   readonly nominateSpeaker = output<RoomSpeaker>();
   readonly activeTurnChange = output<{
     readonly activeId: string | null;
@@ -222,9 +261,12 @@ export class RoomEngagementPanel {
   readonly storyDraft = signal('');
   readonly wordGuessDraft = signal('');
   readonly showWordLeaderboard = signal(false);
+  readonly showStoryContributors = signal(false);
   readonly liveAnnouncement = signal('');
   readonly autopilotPaused = signal(false);
   readonly autopilotActive = computed(() => this.autopilotDefault() && !this.autopilotPaused());
+  readonly hotSeatPropsCount = signal(0);
+  readonly lastHotSeatPropFeedback = signal<string | null>(null);
 
   private readonly dismissedPollId = signal<string | null>(null);
   private readonly serverOffset = signal(0);
@@ -234,6 +276,21 @@ export class RoomEngagementPanel {
   private readonly stateObservedAt = new Map<string, number>();
   private readonly preRoundMessageIdsByActivity = new Map<string, ReadonlySet<string>>();
   private readonly scoredWordRoundIds = new Set<string>();
+  private readonly pickRecordedByActivity = signal<
+    ReadonlyMap<string, { readonly choice: number; readonly pickedAtMs: number }>
+  >(new Map());
+  private readonly personalHudState = signal<PersonalGameHudState>(
+    createEmptyPersonalGameHudState(),
+  );
+  private readonly hotSeatSeenReactions = new Map<number, number>();
+  private activeHotSeatTurnKey = '';
+  private hotSeatPendingSelfEchoes = 0;
+  private lastTrackedHotSeatTurn: {
+    readonly activityId: string;
+    readonly turnKey: string;
+    readonly speakerId: string;
+    readonly speakerName: string;
+  } | null = null;
   private readonly storedExplanations = signal<ReadonlyMap<string, string>>(new Map());
   private readonly pendingStartExplanation = signal<string | null>(null);
   private readonly pendingRevealActivityId = signal<string | null>(null);
@@ -257,6 +314,8 @@ export class RoomEngagementPanel {
 
   readonly microMicIntents = MICRO_MIC_INTENTS;
   readonly storyTwistStarters = STORY_TWIST_STARTERS;
+  readonly hotSeatQuickProps = HOT_SEAT_QUICK_PROPS;
+  readonly storyTargetLines = STORY_CHAIN_TARGET_LINES;
   readonly rawActivity = computed(() => this.snapshot()?.activity ?? null);
   readonly activity = this.rawActivity;
   readonly poll = computed(() => this.snapshot()?.poll ?? null);
@@ -407,7 +466,24 @@ export class RoomEngagementPanel {
     ),
   );
 
-  readonly storyEntries = computed(() => extractStoryChainEntries(this.messages()));
+  readonly storyEntries = computed(() => {
+    const active = this.activity();
+    if (!active || active.type !== 'FINISH_SENTENCE') {
+      return extractStoryChainEntries(this.messages(), {
+        currentUserId: this.currentUserId(),
+      });
+    }
+    return extractStoryChainEntries(this.messages(), {
+      minTimestampMs: active.startedAt,
+      currentUserId: this.currentUserId(),
+      limit: 12,
+    });
+  });
+
+  readonly storySummary = computed(() =>
+    evaluateStoryChainSummary(this.storyEntries(), STORY_CHAIN_TARGET_LINES),
+  );
+
   readonly storyContinuations = computed(() => {
     const active = this.activity();
     if (!active || active.type !== 'FINISH_SENTENCE') return [];
@@ -417,6 +493,19 @@ export class RoomEngagementPanel {
       prompt: active.prompt,
       existingLines: this.storyEntries().map((entry) => entry.text),
     });
+  });
+
+  readonly hotSeatQueuePosition = computed<{
+    readonly index: number;
+    readonly total: number;
+  } | null>(() => {
+    const active = this.activity();
+    const speaker = this.activeTurnSpeaker();
+    if (!active || active.type !== 'HOT_SEAT' || !speaker) return null;
+    const list = this.speakers();
+    const idx = list.findIndex((s) => s.id === speaker.id);
+    if (idx < 0 || list.length <= 1) return null;
+    return { index: idx + 1, total: list.length };
   });
 
   readonly activityTotalVotes = computed(() => {
@@ -462,6 +551,37 @@ export class RoomEngagementPanel {
       this.pendingStartExplanation()
     );
   });
+
+  readonly quizOutcome = computed<QuizRoundOutcome | null>(() => {
+    const active = this.activity();
+    if (!active || active.type !== 'QUIZ_ROUND' || !this.isQuizRevealed()) return null;
+    const picked = this.pickRecordedByActivity().get(active.id);
+    const myGuess = this.snapshot()?.myGuess ?? null;
+    const pickedAtMs =
+      picked && (myGuess === null || picked.choice === myGuess) ? picked.pickedAtMs : null;
+    return evaluateQuizRoundOutcome({
+      activity: active,
+      myGuess,
+      pickedAtMs,
+    });
+  });
+
+  readonly truthsOutcome = computed<TwoTruthsOutcome | null>(() => {
+    const active = this.activity();
+    if (!active || active.type !== 'TWO_TRUTHS' || !this.isTruthsRevealed()) return null;
+    const picked = this.pickRecordedByActivity().get(active.id);
+    const myGuess = this.snapshot()?.myGuess ?? null;
+    const pickedAtMs =
+      picked && (myGuess === null || picked.choice === myGuess) ? picked.pickedAtMs : null;
+    return evaluateTwoTruthsOutcome({
+      activity: active,
+      myGuess,
+      currentUserId: this.currentUserId(),
+      pickedAtMs,
+    });
+  });
+
+  readonly personalHud = this.personalHudState.asReadonly();
 
   readonly knownWordAnswer = computed(() => {
     const active = this.activity();
@@ -640,6 +760,64 @@ export class RoomEngagementPanel {
       solverCount: this.wordSolvers().length,
       chainNumber: chain?.currentNumber ?? null,
       chainTotal: chain?.totalCount ?? null,
+    };
+  });
+
+  readonly quizPeekMeta = computed<QuizPeekMeta | null>(() => {
+    const active = this.activity();
+    if (!active || active.type !== 'QUIZ_ROUND') return null;
+    const hud = this.personalHud();
+    const outcome = this.quizOutcome();
+    return {
+      sessionPoints: hud.quizPoints,
+      streak: hud.quizStreak,
+      isCorrect: outcome?.isCorrect ?? null,
+      roundPoints: outcome?.points,
+      correctCount: outcome?.stats.correctCount,
+      totalVotes: outcome?.stats.totalVotes,
+    };
+  });
+
+  readonly truthsPeekMeta = computed<TruthsPeekMeta | null>(() => {
+    const active = this.activity();
+    if (!active || active.type !== 'TWO_TRUTHS') return null;
+    const hud = this.personalHud();
+    const outcome = this.truthsOutcome();
+    return {
+      isAuthor: Boolean(
+        outcome?.role === 'author' ||
+          (this.currentUserId() && active.authorId === this.currentUserId()),
+      ),
+      sessionPoints: hud.truthsPoints,
+      streak: hud.truthsStreak,
+      isCorrect: outcome?.isCorrect ?? null,
+      roundPoints: outcome?.points,
+      fooledCount: outcome?.fooledCount,
+      totalVotes: outcome?.totalVotes,
+    };
+  });
+
+  readonly storyPeekMeta = computed<StoryPeekMeta | null>(() => {
+    const active = this.activity();
+    if (!active || active.type !== 'FINISH_SENTENCE') return null;
+    const summary = this.storySummary();
+    const entries = this.storyEntries();
+    const latest = entries[entries.length - 1];
+    return {
+      lineCount: summary.lineCount,
+      targetBeats: summary.targetBeats,
+      contributorCount: summary.contributorCount,
+      latestLine: latest ? `${latest.author}: ${latest.text}` : null,
+    };
+  });
+
+  readonly hotSeatPeekMeta = computed<HotSeatPeekMeta | null>(() => {
+    const active = this.activity();
+    if (!active || active.type !== 'HOT_SEAT') return null;
+    const speaker = this.activeTurnSpeaker();
+    return {
+      speakerName: speaker ? (speaker.isYou ? 'You' : speaker.name) : null,
+      propsCount: this.hotSeatPropsCount(),
     };
   });
 
@@ -859,6 +1037,198 @@ export class RoomEngagementPanel {
           this.autoActedKeys.add(missedKey);
           untracked(() => this.wordRoundClosedUnsolved.emit(active.id));
         }
+      }
+    });
+
+    // Gamify Quiz & Two Truths reveals: update session score/streak HUD, record badges, and emit deduplicated System round summary.
+    effect(() => {
+      const active = this.activity();
+      if (!active) return;
+
+      if (active.type === 'QUIZ_ROUND') {
+        const outcome = this.quizOutcome();
+        if (!outcome) return;
+
+        untracked(() => {
+          this.personalHudState.update((prev) =>
+            applyQuizOutcomeToHud(prev, active.id, outcome),
+          );
+        });
+
+        if (outcome.isCorrect !== null) {
+          const badgeKey = `quizBadge:${active.id}`;
+          if (!this.autoActedKeys.has(badgeKey)) {
+            this.autoActedKeys.add(badgeKey);
+            untracked(() =>
+              this.currentUserQuizOutcome.emit({
+                activityId: active.id,
+                isCorrect: outcome.isCorrect!,
+              }),
+            );
+          }
+        }
+
+        if (this.canModerate() && !this.autoActedKeys.has(`quizSystemResult:${active.id}`)) {
+          this.autoActedKeys.add(`quizSystemResult:${active.id}`);
+          const text = formatQuizResultMessage({
+            answerText: outcome.answerText,
+            correctCount: outcome.stats.correctCount,
+            totalVotes: outcome.stats.totalVotes,
+            accuracyPercent: outcome.stats.accuracyPercent,
+          });
+          if (!this.hasRecentSystemMessagePrefix('Quiz result:', active.startedAt)) {
+            untracked(() => this.announceRoundResult.emit(text));
+          }
+        }
+        return;
+      }
+
+      if (active.type === 'TWO_TRUTHS') {
+        const outcome = this.truthsOutcome();
+        if (!outcome) return;
+
+        untracked(() => {
+          this.personalHudState.update((prev) =>
+            applyTwoTruthsOutcomeToHud(prev, active.id, outcome),
+          );
+        });
+
+        if (outcome.role === 'author' || outcome.isCorrect !== null) {
+          const badgeKey = `truthsBadge:${active.id}`;
+          if (!this.autoActedKeys.has(badgeKey)) {
+            this.autoActedKeys.add(badgeKey);
+            untracked(() =>
+              this.currentUserTruthsOutcome.emit({
+                activityId: active.id,
+                isCorrect: outcome.isCorrect === true,
+                bluffWin: outcome.bluffWin,
+              }),
+            );
+          }
+        }
+
+        if (this.canModerate() && !this.autoActedKeys.has(`truthsSystemResult:${active.id}`)) {
+          this.autoActedKeys.add(`truthsSystemResult:${active.id}`);
+          const text = formatTwoTruthsResultMessage({
+            oddIndex: outcome.oddIndex,
+            oddStatement: outcome.oddStatement,
+            fooledCount: outcome.fooledCount,
+            totalVotes: outcome.totalVotes,
+          });
+          if (!this.hasRecentSystemMessagePrefix('Two truths result:', active.startedAt)) {
+            untracked(() => this.announceRoundResult.emit(text));
+          }
+        }
+      }
+    });
+
+    // Gamify Story Chain: announce System milestone once the target beat count is reached.
+    effect(() => {
+      const active = this.activity();
+      if (!active || active.type !== 'FINISH_SENTENCE') return;
+      const summary = this.storySummary();
+      if (!this.canModerate() || !summary.goalReached) return;
+      const key = `storySystemResult:${active.id}`;
+      if (this.autoActedKeys.has(key)) return;
+      this.autoActedKeys.add(key);
+      if (!this.hasRecentSystemMessagePrefix('Story round:', active.startedAt)) {
+        const topAuthor = summary.contributors[0]?.author ?? null;
+        const msg = formatStoryRoundSummaryMessage({
+          lineCount: summary.lineCount,
+          contributorCount: summary.contributorCount,
+          topAuthor,
+        });
+        untracked(() => this.announceRoundResult.emit(msg));
+      }
+    });
+
+    // Gamify Hot Seat: track live stage-reaction props per speaker turn and announce completed turns cleanly.
+    effect(() => {
+      const active = this.activity();
+      const speaker = this.activeTurnSpeaker();
+      const reactions = this.stageReactions();
+      const turnKey =
+        active?.type === 'HOT_SEAT' && speaker ? `${active.id}:${speaker.id}` : '';
+
+      if (turnKey !== this.activeHotSeatTurnKey) {
+        const prevTurn = this.lastTrackedHotSeatTurn;
+        const prevProps = untracked(() => this.hotSeatPropsCount());
+
+        if (prevTurn && prevTurn.speakerId) {
+          untracked(() => {
+            if (prevTurn.speakerId === this.currentUserId()) {
+              const badgeKey = `hotSeatBadge:${prevTurn.turnKey}`;
+              if (!this.autoActedKeys.has(badgeKey)) {
+                this.autoActedKeys.add(badgeKey);
+                this.hotSeatTurnCompleted.emit(prevTurn.activityId);
+              }
+            }
+            if (this.canModerate() && prevProps > 0) {
+              const annKey = `hotSeatResult:${prevTurn.turnKey}`;
+              if (!this.autoActedKeys.has(annKey)) {
+                this.autoActedKeys.add(annKey);
+                this.announceRoundResult.emit(
+                  formatHotSeatTurnResultMessage({
+                    speakerName: prevTurn.speakerName,
+                    propsCount: prevProps,
+                  }),
+                );
+              }
+            }
+          });
+        }
+
+        this.activeHotSeatTurnKey = turnKey;
+        this.hotSeatSeenReactions.clear();
+        for (const r of reactions) {
+          this.hotSeatSeenReactions.set(r.id, r.count);
+        }
+        this.hotSeatPendingSelfEchoes = 0;
+        untracked(() => {
+          this.hotSeatPropsCount.set(0);
+          this.lastHotSeatPropFeedback.set(null);
+        });
+
+        this.lastTrackedHotSeatTurn =
+          turnKey && active && speaker
+            ? {
+                activityId: active.id,
+                turnKey,
+                speakerId: speaker.id,
+                speakerName: speaker.name,
+              }
+            : null;
+        return;
+      }
+
+      if (!turnKey) return;
+
+      const myId = this.currentUserId();
+      let added = 0;
+      for (const r of reactions) {
+        const prevCount = this.hotSeatSeenReactions.get(r.id);
+        if (prevCount === undefined) {
+          this.hotSeatSeenReactions.set(r.id, r.count);
+          if (myId && r.userId === myId && this.hotSeatPendingSelfEchoes > 0) {
+            this.hotSeatPendingSelfEchoes -= 1;
+          } else {
+            added += Math.max(1, r.count);
+          }
+        } else if (r.count > prevCount) {
+          const delta = r.count - prevCount;
+          this.hotSeatSeenReactions.set(r.id, r.count);
+          if (myId && r.userId === myId && this.hotSeatPendingSelfEchoes > 0) {
+            const absorbed = Math.min(delta, this.hotSeatPendingSelfEchoes);
+            this.hotSeatPendingSelfEchoes -= absorbed;
+            added += delta - absorbed;
+          } else {
+            added += delta;
+          }
+        }
+      }
+
+      if (added > 0) {
+        untracked(() => this.hotSeatPropsCount.update((c) => c + added));
       }
     });
 
@@ -1477,6 +1847,32 @@ export class RoomEngagementPanel {
     this.nextTurn.emit({ activityId: active.id, speakerUserId: speaker.id });
   }
 
+  onSelectActivityOption(activityId: string, choice: number): void {
+    const nowMs = Date.now();
+    this.pickRecordedByActivity.update((prev) =>
+      new Map(prev).set(activityId, { choice, pickedAtMs: nowMs }),
+    );
+    this.guess.emit({ activityId, choice });
+  }
+
+  sendHotSeatProp(reaction: BackendReaction, label: string): void {
+    const active = this.activity();
+    if (!active || active.type !== 'HOT_SEAT') return;
+    this.hotSeatPendingSelfEchoes += 1;
+    this.hotSeatPropsCount.update((c) => c + 1);
+    this.lastHotSeatPropFeedback.set(`Sent ${label.toLowerCase()}`);
+    this.sendStageReaction.emit(reaction);
+  }
+
+  toggleStoryContributors(): void {
+    this.showStoryContributors.update((v) => !v);
+  }
+
+  scoreForStoryLine(text: string): { readonly points: number; readonly usedTwist: boolean } {
+    const scored = scoreStoryContribution(text);
+    return { points: scored.points, usedTwist: scored.usedTwist };
+  }
+
   onRevealTruths(activityId: string): void {
     this.pendingRevealActivityId.set(activityId);
     this.revealActivity.emit(activityId);
@@ -1645,6 +2041,14 @@ export class RoomEngagementPanel {
       return { userId: listener.id, isYou: Boolean(uid && listener.id === uid) };
     }
     return null;
+  }
+
+  private hasRecentSystemMessagePrefix(prefix: string, startedAtMs: number): boolean {
+    const lowerPrefix = prefix.trim().toLowerCase();
+    return this.messages().some((m) => {
+      if (m.createdAtMs !== undefined && m.createdAtMs < startedAtMs - 1_500) return false;
+      return m.text.trim().toLowerCase().startsWith(lowerPrefix);
+    });
   }
 
   private remaining(expiresAt: number | null | undefined): number | null {

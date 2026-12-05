@@ -1950,4 +1950,341 @@ describe('RoomEngagementPanel', () => {
     expect(feedbackText).toContain('Solved');
     expect(/\p{Extended_Pictographic}/u.test(feedbackText)).toBe(false);
   });
+
+  it('tracks Quick Quiz speed points, streak HUD, accuracy summary, badge emission, and deduplicated System announcements', () => {
+    const fixture = createPanelFixture();
+    const guesses: { readonly activityId: string; readonly choice: number }[] = [];
+    const results: string[] = [];
+    const quizOutcomes: { readonly activityId: string; readonly isCorrect: boolean }[] = [];
+
+    fixture.componentInstance.guess.subscribe((g) => guesses.push(g));
+    fixture.componentInstance.announceRoundResult.subscribe((text) => results.push(text));
+    fixture.componentInstance.currentUserQuizOutcome.subscribe((o) => quizOutcomes.push(o));
+
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('currentUserId', 'u-1');
+    fixture.componentRef.setInput('speakers', [
+      { id: 'u-1', name: 'Me', initial: 'M', chipClass: 'c1', role: 'host', muted: false, speaking: false, isYou: true },
+    ]);
+
+    const t0 = Date.now();
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: t0,
+      microMicEnabled: false,
+      activity: {
+        id: 'quiz-g-1',
+        type: 'QUIZ_ROUND',
+        authorId: 'u-1',
+        startedAt: t0,
+        prompt: 'What keeps planets in orbit?',
+        options: ['Gravity', 'Magnetism', 'Wind'],
+        counts: [1, 0, 0],
+      },
+    });
+    fixture.detectChanges();
+
+    const firstOption = fixture.nativeElement.querySelector('.truth-option.is-interactive') as HTMLButtonElement;
+    firstOption.click();
+    fixture.detectChanges();
+    expect(guesses).toEqual([{ activityId: 'quiz-g-1', choice: 0 }]);
+
+    fixture.componentRef.setInput('snapshot', {
+      revision: 2,
+      serverNow: t0 + 2_000,
+      microMicEnabled: false,
+      myGuess: 0,
+      activity: {
+        id: 'quiz-g-1',
+        type: 'QUIZ_ROUND',
+        authorId: 'u-1',
+        startedAt: t0,
+        prompt: 'What keeps planets in orbit?',
+        options: ['Gravity', 'Magnetism', 'Wind'],
+        answerIndex: 0,
+        counts: [3, 1, 0],
+      },
+    });
+    fixture.detectChanges();
+
+    const hud = fixture.nativeElement.querySelector('#quizHudStat')?.textContent ?? '';
+    const summary = fixture.nativeElement.querySelector('#quizRoundSummary')?.textContent ?? '';
+    const feedback = fixture.nativeElement.querySelector('.truth-feedback')?.textContent ?? '';
+    expect(hud).toMatch(/Score (9\d|100)/);
+    expect(hud).toContain('1 streak');
+    expect(summary).toContain('3 of 4 answered right (75%)');
+    expect(feedback).toMatch(/Correct! \(\+(9\d|100) pts/);
+    expect(quizOutcomes).toEqual([{ activityId: 'quiz-g-1', isCorrect: true }]);
+    expect(results).toEqual(['Quiz result: Gravity — 3 of 4 answered right (75%)']);
+    expect(/\p{Extended_Pictographic}/u.test(fixture.nativeElement.textContent ?? '')).toBe(false);
+    expect(/\p{Extended_Pictographic}/u.test(results[0] ?? '')).toBe(false);
+  });
+
+  it('tracks Two Truths author bluff wins, guesser speed scoring, System summaries, and badge outputs', () => {
+    const authorFixture = createPanelFixture();
+    const authorResults: string[] = [];
+    const authorOutcomes: { readonly activityId: string; readonly isCorrect: boolean; readonly bluffWin: boolean }[] = [];
+    authorFixture.componentInstance.announceRoundResult.subscribe((t) => authorResults.push(t));
+    authorFixture.componentInstance.currentUserTruthsOutcome.subscribe((o) => authorOutcomes.push(o));
+    authorFixture.componentRef.setInput('canModerate', true);
+    authorFixture.componentRef.setInput('currentUserId', 'host-1');
+
+    const now = Date.now();
+    authorFixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: now,
+      microMicEnabled: false,
+      activity: {
+        id: 'tt-author-1',
+        type: 'TWO_TRUTHS',
+        authorId: 'host-1',
+        startedAt: now,
+        statements: ['I speak 3 languages', 'I climbed Fuji', 'I dislike coffee'],
+        oddIndex: 2,
+        counts: [2, 1, 1],
+      },
+    });
+    authorFixture.detectChanges();
+
+    const authorFeedback = authorFixture.nativeElement.querySelector('.truth-feedback')?.textContent ?? '';
+    expect(authorFeedback).toContain('Fooled 3 of 4');
+    expect(authorFeedback).toContain('bluff pts');
+    expect(authorFixture.nativeElement.querySelector('#truthsHudStat')?.textContent).toContain('Score');
+    expect(authorOutcomes).toEqual([{ activityId: 'tt-author-1', isCorrect: false, bluffWin: true }]);
+    expect(authorResults[0]).toContain('Two truths result: Lie was #3');
+    expect(authorResults[0]).toContain('fooled 3 of 4');
+
+    // Guesser perspective
+    const guesserFixture = createPanelFixture();
+    const guesserOutcomes: { readonly activityId: string; readonly isCorrect: boolean; readonly bluffWin: boolean }[] = [];
+    guesserFixture.componentInstance.currentUserTruthsOutcome.subscribe((o) => guesserOutcomes.push(o));
+    guesserFixture.componentRef.setInput('canModerate', false);
+    guesserFixture.componentRef.setInput('currentUserId', 'l-2');
+
+    guesserFixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: now,
+      microMicEnabled: false,
+      activity: {
+        id: 'tt-guess-1',
+        type: 'TWO_TRUTHS',
+        authorId: 'host-1',
+        startedAt: now,
+        statements: ['One', 'Two', 'Three'],
+      },
+    });
+    guesserFixture.detectChanges();
+    (guesserFixture.nativeElement.querySelectorAll('.truth-option.is-interactive')[1] as HTMLButtonElement).click();
+
+    guesserFixture.componentRef.setInput('snapshot', {
+      revision: 2,
+      serverNow: now + 1_500,
+      microMicEnabled: false,
+      myGuess: 1,
+      activity: {
+        id: 'tt-guess-1',
+        type: 'TWO_TRUTHS',
+        authorId: 'host-1',
+        startedAt: now,
+        statements: ['One', 'Two', 'Three'],
+        oddIndex: 1,
+        counts: [1, 2, 1],
+      },
+    });
+    guesserFixture.detectChanges();
+
+    expect(guesserFixture.nativeElement.querySelector('.truth-feedback')?.textContent).toContain(
+      'Nailed it — you spotted the lie!',
+    );
+    expect(guesserFixture.nativeElement.querySelector('#truthsRoundSummary')?.textContent).toContain(
+      '2 of 4 spotted the lie',
+    );
+    expect(guesserOutcomes).toEqual([{ activityId: 'tt-guess-1', isCorrect: true, bluffWin: false }]);
+    expect(/\p{Extended_Pictographic}/u.test(guesserFixture.nativeElement.textContent ?? '')).toBe(false);
+  });
+
+  it('tracks Story Chain beat progress, Twist bonuses, contributor leaderboard, and System milestone announcement', () => {
+    const fixture = createPanelFixture();
+    const announcements: string[] = [];
+    fixture.componentInstance.announceRoundResult.subscribe((msg) => announcements.push(msg));
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('currentUserId', 'u-1');
+
+    const startedAt = Date.now();
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: startedAt,
+      microMicEnabled: false,
+      activity: {
+        id: 'story-g-1',
+        type: 'FINISH_SENTENCE',
+        authorId: 'u-1',
+        startedAt,
+        prompt: 'The train stopped right before...',
+        turn: 5,
+      },
+    });
+    fixture.componentRef.setInput('messages', [
+      {
+        id: 's1',
+        authorId: 'u-1',
+        author: 'Maya',
+        avatarText: 'M',
+        avatarClass: 'c1',
+        timeLabel: 'now',
+        createdAtMs: startedAt + 100,
+        text: 'Story: Suddenly, the lights went out.',
+        reactions: [],
+      },
+      {
+        id: 's2',
+        authorId: 'u-2',
+        author: 'Kenji',
+        avatarText: 'K',
+        avatarClass: 'c2',
+        timeLabel: 'now',
+        createdAtMs: startedAt + 200,
+        text: 'Story: Nobody checked the last car.',
+        reactions: [],
+      },
+      {
+        id: 's3',
+        authorId: 'u-1',
+        author: 'Maya',
+        avatarText: 'M',
+        avatarClass: 'c1',
+        timeLabel: 'now',
+        createdAtMs: startedAt + 300,
+        text: 'Story: Plot twist: a suitcase began ringing.',
+        reactions: [],
+      },
+      {
+        id: 's4',
+        authorId: 'u-3',
+        author: 'Lina',
+        avatarText: 'L',
+        avatarClass: 'c3',
+        timeLabel: 'now',
+        createdAtMs: startedAt + 400,
+        text: 'Story: The conductor smiled calmly.',
+        reactions: [],
+      },
+      {
+        id: 's5',
+        authorId: 'u-1',
+        author: 'Maya',
+        avatarText: 'M',
+        avatarClass: 'c1',
+        timeLabel: 'now',
+        createdAtMs: startedAt + 500,
+        text: 'Story: And the station appeared ahead.',
+        reactions: [],
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#storyProgressLabel')?.textContent).toContain(
+      'Goal reached · 5 lines · 3 speakers',
+    );
+    expect(fixture.nativeElement.querySelector('#storyTotalPointsStat')?.textContent).toContain('pts');
+
+    const twistTags = fixture.nativeElement.querySelectorAll('.engage-story-line-pts.is-twist');
+    expect(twistTags.length).toBeGreaterThanOrEqual(2);
+
+    const toggleBtn = fixture.nativeElement.querySelector('#toggleStoryContributorsBtn') as HTMLButtonElement;
+    expect(toggleBtn.textContent).toContain('Contributors');
+    toggleBtn.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.engage-word-lb-row').length).toBe(3);
+
+    expect(announcements).toEqual([
+      'Story round: 5 lines added by 3 speakers · Lead: Maya',
+    ]);
+  });
+
+  it('tracks Hot Seat speaker queue position, quick props reactions, and turn completion badge/System notice', () => {
+    const fixture = createPanelFixture();
+    const sentProps: string[] = [];
+    const results: string[] = [];
+    const completedTurns: string[] = [];
+
+    fixture.componentInstance.sendStageReaction.subscribe((r) => sentProps.push(r));
+    fixture.componentInstance.announceRoundResult.subscribe((t) => results.push(t));
+    fixture.componentInstance.hotSeatTurnCompleted.subscribe((id) => completedTurns.push(id));
+
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('currentUserId', 'sp-1');
+    fixture.componentRef.setInput('speakers', [
+      { id: 'host-1', name: 'Host', initial: 'H', chipClass: 'c1', role: 'host', muted: false, speaking: false },
+      { id: 'sp-1', name: 'Noor', initial: 'N', chipClass: 'c2', role: 'speaker', muted: false, speaking: true, isYou: true },
+      { id: 'sp-2', name: 'Omar', initial: 'O', chipClass: 'c3', role: 'speaker', muted: false, speaking: false },
+    ]);
+
+    const t0 = Date.now();
+    // Listener sends prop first while host-1 is in hot seat
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: t0,
+      microMicEnabled: false,
+      activity: {
+        id: 'hs-1',
+        type: 'HOT_SEAT',
+        authorId: 'host-1',
+        speakerUserId: 'host-1',
+        startedAt: t0,
+        prompt: 'What habit changed your week?',
+      },
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#hotSeatQueueStat')?.textContent).toContain(
+      'Speaker 1 of 3',
+    );
+    (fixture.nativeElement.querySelector('#hotSeatProp-CLAP') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(sentProps).toEqual(['CLAP']);
+    expect(fixture.nativeElement.querySelector('#hotSeatPropsCount')?.textContent).toContain('1 prop');
+
+    // Pass turn to sp-1 (Noor / current user) -> emits System announcement for host-1's turn
+    fixture.componentRef.setInput('snapshot', {
+      revision: 2,
+      serverNow: t0 + 10_000,
+      microMicEnabled: false,
+      activity: {
+        id: 'hs-1',
+        type: 'HOT_SEAT',
+        authorId: 'host-1',
+        speakerUserId: 'sp-1',
+        startedAt: t0,
+        prompt: 'What habit changed your week?',
+      },
+    });
+    fixture.detectChanges();
+
+    expect(results).toEqual(['Hot seat: Host finished their turn (1 prop)']);
+    expect(fixture.nativeElement.querySelector('#hotSeatQueueStat')?.textContent).toContain(
+      'Speaker 2 of 3',
+    );
+    // Quick props buttons hide while it's your own hot seat turn
+    expect(fixture.nativeElement.querySelector('#hotSeatProp-CLAP')).toBeNull();
+
+    // Advance away from sp-1's turn -> emits hotSeatTurnCompleted for badge credit
+    fixture.componentRef.setInput('snapshot', {
+      revision: 3,
+      serverNow: t0 + 20_000,
+      microMicEnabled: false,
+      activity: {
+        id: 'hs-1',
+        type: 'HOT_SEAT',
+        authorId: 'host-1',
+        speakerUserId: 'sp-2',
+        startedAt: t0,
+        prompt: 'What habit changed your week?',
+      },
+    });
+    fixture.detectChanges();
+
+    expect(completedTurns).toEqual(['hs-1']);
+  });
 });
+

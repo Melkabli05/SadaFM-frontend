@@ -4,8 +4,11 @@ import { IdentityStore } from '../../core/auth/identity';
 import { BrowserStorage } from '../../core/services/browser-storage';
 import {
   applyActivityParticipationProgress,
+  applyHotSeatTurnProgress,
   applyPollVoteProgress,
+  applyQuizOutcomeProgress,
   applyStoryLineProgress,
+  applyTwoTruthsOutcomeProgress,
   applyWordRoundMissed,
   applyWordSolveProgress,
   createEmptyEngagementProgress,
@@ -130,6 +133,64 @@ export class EngagementAchievementsService {
     const scope = this.resolveScope(userIdOverride);
     const current = this.readScopeState(scope);
     const result = applyStoryLineProgress(current, {
+      timestampIso: new Date().toISOString(),
+      dayKey: formatLocalDayKey(),
+    });
+    if (result.state !== current) {
+      this.commitScopeState(scope, result.state);
+    }
+    return result.newlyUnlocked;
+  }
+
+  recordQuizOutcome(
+    params: {
+      readonly activityId: string;
+      readonly isCorrect: boolean;
+    },
+    userIdOverride?: string | null,
+  ): readonly EngagementBadgeDefinition[] {
+    const scope = this.resolveScope(userIdOverride);
+    const current = this.readScopeState(scope);
+    const result = applyQuizOutcomeProgress(current, {
+      ...params,
+      timestampIso: new Date().toISOString(),
+      dayKey: formatLocalDayKey(),
+    });
+    if (result.state !== current) {
+      this.commitScopeState(scope, result.state);
+    }
+    return result.newlyUnlocked;
+  }
+
+  recordTwoTruthsOutcome(
+    params: {
+      readonly activityId: string;
+      readonly isCorrect: boolean;
+      readonly bluffWin?: boolean;
+    },
+    userIdOverride?: string | null,
+  ): readonly EngagementBadgeDefinition[] {
+    const scope = this.resolveScope(userIdOverride);
+    const current = this.readScopeState(scope);
+    const result = applyTwoTruthsOutcomeProgress(current, {
+      ...params,
+      timestampIso: new Date().toISOString(),
+      dayKey: formatLocalDayKey(),
+    });
+    if (result.state !== current) {
+      this.commitScopeState(scope, result.state);
+    }
+    return result.newlyUnlocked;
+  }
+
+  recordHotSeatTurn(
+    activityId?: string,
+    userIdOverride?: string | null,
+  ): readonly EngagementBadgeDefinition[] {
+    const scope = this.resolveScope(userIdOverride);
+    const current = this.readScopeState(scope);
+    const result = applyHotSeatTurnProgress(current, {
+      activityId,
       timestampIso: new Date().toISOString(),
       dayKey: formatLocalDayKey(),
     });

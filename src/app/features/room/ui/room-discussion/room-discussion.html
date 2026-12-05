@@ -249,6 +249,26 @@
             autocomplete="off"
           />
         </div>
+      } @else if (canToggleStoryComposer()) {
+        <div class="composer-story-row" composerExtra>
+          <button
+            type="button"
+            id="toggleStoryComposerBtn"
+            class="composer-story-toggle"
+            [class.is-active]="effectiveStoryComposerMode()"
+            [attr.aria-pressed]="effectiveStoryComposerMode()"
+            (click)="toggleStoryComposerMode()"
+          >
+            <mat-icon aria-hidden="true">edit_note</mat-icon>
+            <span>{{
+              effectiveStoryComposerMode()
+                ? 'Adding as story line (tap for chat)'
+                : isStoryTurn()
+                  ? 'Your turn — tap to add story line'
+                  : 'Add message as story line'
+            }}</span>
+          </button>
+        </div>
       }
     </app-message-composer>
   </div>

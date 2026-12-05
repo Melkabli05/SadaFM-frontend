@@ -19,7 +19,11 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
 import {
   buildEngagementPeekModel,
   type EngagementPeekButton,
+  type HotSeatPeekMeta,
   type QuizChainPeekMeta,
+  type QuizPeekMeta,
+  type StoryPeekMeta,
+  type TruthsPeekMeta,
   type WordPeekMeta,
 } from '../../utils/room-engagement-peek.utils';
 
@@ -36,6 +40,10 @@ export class RoomEngagementPeek {
   readonly canExpand = input(true);
   readonly chainMeta = input<QuizChainPeekMeta | null>(null);
   readonly wordMeta = input<WordPeekMeta | null>(null);
+  readonly quizMeta = input<QuizPeekMeta | null>(null);
+  readonly truthsMeta = input<TruthsPeekMeta | null>(null);
+  readonly storyMeta = input<StoryPeekMeta | null>(null);
+  readonly hotSeatMeta = input<HotSeatPeekMeta | null>(null);
 
   readonly guess = output<{ readonly activityId: string; readonly choice: number }>();
   readonly votePoll = output<{ readonly pollId: string; readonly choice: PollChoice }>();
@@ -54,6 +62,10 @@ export class RoomEngagementPeek {
       serverOffsetMs: this.serverOffset(),
       chainMeta: this.chainMeta(),
       wordMeta: this.wordMeta(),
+      quizMeta: this.quizMeta(),
+      truthsMeta: this.truthsMeta(),
+      storyMeta: this.storyMeta(),
+      hotSeatMeta: this.hotSeatMeta(),
     }),
   );
 

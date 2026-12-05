@@ -1006,6 +1006,42 @@ export class RoomFacade {
     this.practicePinnedPhrase(roomId, cleaned);
   }
 
+  announceRoundResult(roomId: string, text: string): void {
+    const cleaned = text.trim();
+    if (!cleaned) return;
+    this.sendSystemGameMessage(roomId, cleaned);
+  }
+
+  recordQuizOutcome(payload: { readonly activityId: string; readonly isCorrect: boolean }): void {
+    const unlocked = this.achievements.recordQuizOutcome(payload, this.stageStore.currentUserId());
+    this.notifyUnlockedBadges(unlocked);
+  }
+
+  recordTwoTruthsOutcome(payload: {
+    readonly activityId: string;
+    readonly isCorrect: boolean;
+    readonly bluffWin: boolean;
+  }): void {
+    const unlocked = this.achievements.recordTwoTruthsOutcome(
+      payload,
+      this.stageStore.currentUserId(),
+    );
+    this.notifyUnlockedBadges(unlocked);
+  }
+
+  recordHotSeatTurn(activityId: string): void {
+    const unlocked = this.achievements.recordHotSeatTurn(
+      activityId,
+      this.stageStore.currentUserId(),
+    );
+    this.notifyUnlockedBadges(unlocked);
+  }
+
+  recordStoryLineContribution(): void {
+    this.recap.recordStoryLine();
+    this.notifyUnlockedBadges(this.achievements.recordStoryLine(this.stageStore.currentUserId()));
+  }
+
   private sendSystemGameMessage(roomId: string, text: string, onSent?: () => void): void {
     this.chatStore.sendMessage(
       text,

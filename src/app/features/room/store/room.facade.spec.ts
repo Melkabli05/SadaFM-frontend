@@ -671,4 +671,51 @@ describe('RoomFacade', () => {
     expect(toastSpy.show).not.toHaveBeenCalled();
     http.verify();
   });
+
+  it('posts standalone System round results and records quiz, two-truths, and hot-seat achievements without emojis', async () => {
+    window.localStorage.clear();
+    const facade = TestBed.inject(RoomFacade);
+    const http = TestBed.inject(HttpTestingController);
+
+    facade.enterRoom('room-1');
+    http.expectOne('/api/v1/voice-rooms/room-1/participants/join').flush(session);
+    await vi.waitFor(() => expect(facade.roomId()).toBe('room-1'));
+    TestBed.tick();
+
+    facade.announceRoundResult('room-1', 'Quiz result: Gravity — 3/4 answered right (75%).');
+    const postReq = http.expectOne({
+      method: 'POST',
+      url: '/api/v1/voice-rooms/room-1/comments',
+    });
+    expect(postReq.request.body).toEqual({
+      type: 'TEXT',
+      content: 'Quiz result: Gravity — 3/4 answered right (75%).',
+      replyTo: null,
+    });
+    postReq.flush({
+      id: 'sys-quiz-1',
+      type: 'TEXT',
+      authorId: 'host',
+      content: 'Quiz result: Gravity — 3/4 answered right (75%).',
+      createdAt: '2026-01-01T00:00:05Z',
+    });
+
+    toastSpy.show.mockClear();
+    facade.recordQuizOutcome({ activityId: 'q-1', isCorrect: true });
+    facade.recordQuizOutcome({ activityId: 'q-2', isCorrect: true });
+    facade.recordQuizOutcome({ activityId: 'q-3', isCorrect: true });
+    expect(toastSpy.show).toHaveBeenCalledWith('Badges earned: Quiz streak, Room regular');
+
+    toastSpy.show.mockClear();
+    facade.recordTwoTruthsOutcome({ activityId: 't-1', isCorrect: true, bluffWin: false });
+    facade.recordTwoTruthsOutcome({ activityId: 't-2', isCorrect: true, bluffWin: false });
+    facade.recordTwoTruthsOutcome({ activityId: 't-3', isCorrect: true, bluffWin: false });
+    expect(toastSpy.show).toHaveBeenCalledWith('Badge earned: Lie detector');
+
+    facade.recordHotSeatTurn('hs-1');
+    for (const call of toastSpy.show.mock.calls) {
+      expect(/\p{Extended_Pictographic}/u.test(String(call[0] ?? ''))).toBe(false);
+    }
+    http.verify();
+  });
 });

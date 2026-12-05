@@ -38,7 +38,7 @@ describe('ProfileAchievements', () => {
 
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('#engagementBadgesHeading')?.textContent?.trim()).toBe('Badges');
-    expect(root.querySelector('#profileEarnedBadgesCount')?.textContent?.trim()).toBe('0 of 8');
+    expect(root.querySelector('#profileEarnedBadgesCount')?.textContent?.trim()).toBe('0 of 10');
     expect(root.querySelector('#statWordsSolved')?.textContent?.trim()).toBe('0');
     expect(root.querySelector('#profileBadgesEmpty')).toBeTruthy();
     expect(root.querySelectorAll('.pach-row').length).toBe(0);
@@ -53,7 +53,7 @@ describe('ProfileAchievements', () => {
     achievements.recordStoryLine();
     fixture.detectChanges();
 
-    expect(root.querySelector('#profileEarnedBadgesCount')?.textContent?.trim()).toBe('2 of 8');
+    expect(root.querySelector('#profileEarnedBadgesCount')?.textContent?.trim()).toBe('2 of 10');
     expect(root.querySelector('#statWordsSolved')?.textContent?.trim()).toBe('1');
     expect(root.querySelector('#statBestWordStreak')?.textContent?.trim()).toBe('1');
     expect(root.querySelector('#statActiveDays')?.textContent?.trim()).toBe('1');
@@ -70,7 +70,7 @@ describe('ProfileAchievements', () => {
     toggleBtn.click();
     fixture.detectChanges();
     expect(toggleBtn.textContent?.trim()).toBe('Show less');
-    expect(root.querySelectorAll('.pach-row').length).toBe(8);
+    expect(root.querySelectorAll('.pach-row').length).toBe(10);
 
     (root.querySelector('#badgeFilter-word_clues') as HTMLButtonElement).click();
     fixture.detectChanges();
@@ -78,11 +78,11 @@ describe('ProfileAchievements', () => {
 
     (root.querySelector('#badgeFilter-consistency') as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(root.querySelectorAll('.pach-row').length).toBe(4);
+    expect(root.querySelectorAll('.pach-row').length).toBe(6);
 
     (root.querySelector('#badgeFilter-all') as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(root.querySelectorAll('.pach-row').length).toBe(8);
+    expect(root.querySelectorAll('.pach-row').length).toBe(10);
 
     const renderedCopy = root.textContent ?? '';
     expect(/\p{Extended_Pictographic}/u.test(renderedCopy)).toBe(false);

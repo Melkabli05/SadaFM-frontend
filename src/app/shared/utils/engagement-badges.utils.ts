@@ -28,6 +28,12 @@ export interface EngagementProgressState {
   readonly wordBestStreak: number;
   readonly wordPointsTotal: number;
   readonly wordFastestSolveSec: number | null;
+  readonly quizCorrectCount: number;
+  readonly quizCurrentStreak: number;
+  readonly quizBestStreak: number;
+  readonly truthsSpottedCount: number;
+  readonly truthsBluffWinsCount: number;
+  readonly hotSeatTurnsCount: number;
   readonly activitiesParticipatedCount: number;
   readonly pollsVotedCount: number;
   readonly storyLinesCount: number;
@@ -36,6 +42,8 @@ export interface EngagementProgressState {
   readonly longestDayStreak: number;
   readonly activeDayKeys: readonly string[];
   readonly solvedWordActivityIds: readonly string[];
+  readonly solvedQuizActivityIds: readonly string[];
+  readonly wonTruthsActivityIds: readonly string[];
   readonly participatedActivityIds: readonly string[];
   readonly votedPollIds: readonly string[];
   readonly unlockedAtByBadgeId: Readonly<Record<string, string>>;
@@ -53,6 +61,10 @@ export interface EngagementSummaryMetrics {
   readonly wordBestStreak: number;
   readonly wordCurrentStreak: number;
   readonly wordPointsTotal: number;
+  readonly quizCorrectCount: number;
+  readonly quizBestStreak: number;
+  readonly truthsSpottedCount: number;
+  readonly hotSeatTurnsCount: number;
   readonly activeDaysCount: number;
   readonly currentDayStreak: number;
   readonly totalActionsCount: number;
@@ -97,6 +109,24 @@ export const ENGAGEMENT_BADGE_CATALOG: readonly EngagementBadgeDefinition[] = [
     categoryLabel: 'Words',
     icon: 'menu_book',
     target: 10,
+  },
+  {
+    id: 'quiz_streak_3',
+    title: 'Quiz streak',
+    description: 'Answer 3 quiz rounds right in a row.',
+    category: 'consistency',
+    categoryLabel: 'Room',
+    icon: 'quiz',
+    target: 3,
+  },
+  {
+    id: 'truth_spotter_3',
+    title: 'Lie detector',
+    description: 'Spot 3 lies in Two Truths.',
+    category: 'consistency',
+    categoryLabel: 'Room',
+    icon: 'psychology',
+    target: 3,
   },
   {
     id: 'active_participant',
@@ -145,6 +175,12 @@ export function createEmptyEngagementProgress(): EngagementProgressState {
     wordBestStreak: 0,
     wordPointsTotal: 0,
     wordFastestSolveSec: null,
+    quizCorrectCount: 0,
+    quizCurrentStreak: 0,
+    quizBestStreak: 0,
+    truthsSpottedCount: 0,
+    truthsBluffWinsCount: 0,
+    hotSeatTurnsCount: 0,
     activitiesParticipatedCount: 0,
     pollsVotedCount: 0,
     storyLinesCount: 0,
@@ -153,6 +189,8 @@ export function createEmptyEngagementProgress(): EngagementProgressState {
     longestDayStreak: 0,
     activeDayKeys: [],
     solvedWordActivityIds: [],
+    solvedQuizActivityIds: [],
+    wonTruthsActivityIds: [],
     participatedActivityIds: [],
     votedPollIds: [],
     unlockedAtByBadgeId: {},
@@ -206,6 +244,8 @@ export function normalizeEngagementProgress(raw: unknown): EngagementProgressSta
 
   const wordCurrentStreak = nonNegInt(obj['wordCurrentStreak']);
   const wordBestStreak = Math.max(wordCurrentStreak, nonNegInt(obj['wordBestStreak']));
+  const quizCurrentStreak = nonNegInt(obj['quizCurrentStreak']);
+  const quizBestStreak = Math.max(quizCurrentStreak, nonNegInt(obj['quizBestStreak']));
   const fastestRaw = obj['wordFastestSolveSec'];
   const wordFastestSolveSec =
     typeof fastestRaw === 'number' && Number.isFinite(fastestRaw) && fastestRaw > 0
@@ -220,6 +260,12 @@ export function normalizeEngagementProgress(raw: unknown): EngagementProgressSta
     wordBestStreak,
     wordPointsTotal: nonNegInt(obj['wordPointsTotal']),
     wordFastestSolveSec,
+    quizCorrectCount: nonNegInt(obj['quizCorrectCount']),
+    quizCurrentStreak,
+    quizBestStreak,
+    truthsSpottedCount: nonNegInt(obj['truthsSpottedCount']),
+    truthsBluffWinsCount: nonNegInt(obj['truthsBluffWinsCount']),
+    hotSeatTurnsCount: nonNegInt(obj['hotSeatTurnsCount']),
     activitiesParticipatedCount: nonNegInt(obj['activitiesParticipatedCount']),
     pollsVotedCount: nonNegInt(obj['pollsVotedCount']),
     storyLinesCount: nonNegInt(obj['storyLinesCount']),
@@ -228,6 +274,8 @@ export function normalizeEngagementProgress(raw: unknown): EngagementProgressSta
     longestDayStreak: Math.max(nonNegInt(obj['longestDayStreak']), streaks.longest),
     activeDayKeys,
     solvedWordActivityIds: stringList(obj['solvedWordActivityIds'], MAX_TRACKED_IDS),
+    solvedQuizActivityIds: stringList(obj['solvedQuizActivityIds'], MAX_TRACKED_IDS),
+    wonTruthsActivityIds: stringList(obj['wonTruthsActivityIds'], MAX_TRACKED_IDS),
     participatedActivityIds: stringList(obj['participatedActivityIds'], MAX_TRACKED_IDS),
     votedPollIds: stringList(obj['votedPollIds'], MAX_TRACKED_IDS),
     unlockedAtByBadgeId,
@@ -375,6 +423,129 @@ export function applyStoryLineProgress(
   return finalizeBadgeUnlocks(previous, candidate, nowIso);
 }
 
+export function applyQuizOutcomeProgress(
+  previous: EngagementProgressState,
+  params: {
+    readonly activityId: string;
+    readonly isCorrect: boolean;
+    readonly timestampIso?: string;
+    readonly dayKey?: string;
+  },
+): EngagementBadgeUpdateResult {
+  const activityId = params.activityId.trim();
+  if (!activityId) {
+    return { state: previous, newlyUnlocked: [] };
+  }
+
+  if (params.isCorrect && previous.solvedQuizActivityIds.includes(activityId)) {
+    return { state: previous, newlyUnlocked: [] };
+  }
+
+  const nowIso = params.timestampIso ?? new Date().toISOString();
+  const dayState = appendActiveDayKey(previous, params.dayKey ?? formatLocalDayKey());
+  const nextParticipated = appendUniqueId(
+    previous.participatedActivityIds,
+    activityId,
+    MAX_TRACKED_IDS,
+  );
+  const participatedIncrement =
+    nextParticipated.length > previous.participatedActivityIds.length ? 1 : 0;
+
+  if (!params.isCorrect) {
+    const candidate: EngagementProgressState = {
+      ...dayState,
+      quizCurrentStreak: 0,
+      activitiesParticipatedCount: previous.activitiesParticipatedCount + participatedIncrement,
+      participatedActivityIds: nextParticipated,
+    };
+    return finalizeBadgeUnlocks(previous, candidate, nowIso);
+  }
+
+  const nextStreak = previous.quizCurrentStreak + 1;
+  const candidate: EngagementProgressState = {
+    ...dayState,
+    quizCorrectCount: previous.quizCorrectCount + 1,
+    quizCurrentStreak: nextStreak,
+    quizBestStreak: Math.max(previous.quizBestStreak, nextStreak),
+    activitiesParticipatedCount: previous.activitiesParticipatedCount + participatedIncrement,
+    solvedQuizActivityIds: appendUniqueId(
+      previous.solvedQuizActivityIds,
+      activityId,
+      MAX_TRACKED_IDS,
+    ),
+    participatedActivityIds: nextParticipated,
+  };
+
+  return finalizeBadgeUnlocks(previous, candidate, nowIso);
+}
+
+export function applyTwoTruthsOutcomeProgress(
+  previous: EngagementProgressState,
+  params: {
+    readonly activityId: string;
+    readonly isCorrect: boolean;
+    readonly bluffWin?: boolean;
+    readonly timestampIso?: string;
+    readonly dayKey?: string;
+  },
+): EngagementBadgeUpdateResult {
+  const activityId = params.activityId.trim();
+  if (!activityId || previous.wonTruthsActivityIds.includes(activityId)) {
+    return { state: previous, newlyUnlocked: [] };
+  }
+
+  const nowIso = params.timestampIso ?? new Date().toISOString();
+  const dayState = appendActiveDayKey(previous, params.dayKey ?? formatLocalDayKey());
+  const nextParticipated = appendUniqueId(
+    previous.participatedActivityIds,
+    activityId,
+    MAX_TRACKED_IDS,
+  );
+  const participatedIncrement =
+    nextParticipated.length > previous.participatedActivityIds.length ? 1 : 0;
+  const didWin = params.isCorrect || Boolean(params.bluffWin);
+
+  const candidate: EngagementProgressState = {
+    ...dayState,
+    truthsSpottedCount: previous.truthsSpottedCount + (params.isCorrect ? 1 : 0),
+    truthsBluffWinsCount: previous.truthsBluffWinsCount + (params.bluffWin ? 1 : 0),
+    activitiesParticipatedCount: previous.activitiesParticipatedCount + participatedIncrement,
+    wonTruthsActivityIds: didWin
+      ? appendUniqueId(previous.wonTruthsActivityIds, activityId, MAX_TRACKED_IDS)
+      : previous.wonTruthsActivityIds,
+    participatedActivityIds: nextParticipated,
+  };
+
+  return finalizeBadgeUnlocks(previous, candidate, nowIso);
+}
+
+export function applyHotSeatTurnProgress(
+  previous: EngagementProgressState,
+  params: {
+    readonly activityId?: string;
+    readonly timestampIso?: string;
+    readonly dayKey?: string;
+  } = {},
+): EngagementBadgeUpdateResult {
+  const nowIso = params.timestampIso ?? new Date().toISOString();
+  const dayState = appendActiveDayKey(previous, params.dayKey ?? formatLocalDayKey());
+  const cleanId = params.activityId?.trim() ?? '';
+  const nextParticipated = cleanId
+    ? appendUniqueId(previous.participatedActivityIds, cleanId, MAX_TRACKED_IDS)
+    : previous.participatedActivityIds;
+  const participatedIncrement =
+    nextParticipated.length > previous.participatedActivityIds.length ? 1 : 0;
+
+  const candidate: EngagementProgressState = {
+    ...dayState,
+    hotSeatTurnsCount: previous.hotSeatTurnsCount + 1,
+    activitiesParticipatedCount: previous.activitiesParticipatedCount + participatedIncrement,
+    participatedActivityIds: nextParticipated,
+  };
+
+  return finalizeBadgeUnlocks(previous, candidate, nowIso);
+}
+
 export function evaluateEngagementBadges(
   state: EngagementProgressState,
 ): readonly EvaluatedEngagementBadge[] {
@@ -411,10 +582,17 @@ export function summarizeEngagementProgress(
     wordBestStreak: state.wordBestStreak,
     wordCurrentStreak: state.wordCurrentStreak,
     wordPointsTotal: state.wordPointsTotal,
+    quizCorrectCount: state.quizCorrectCount,
+    quizBestStreak: state.quizBestStreak,
+    truthsSpottedCount: state.truthsSpottedCount,
+    hotSeatTurnsCount: state.hotSeatTurnsCount,
     activeDaysCount: state.activeDaysCount,
     currentDayStreak: state.currentDayStreak,
     totalActionsCount:
-      state.activitiesParticipatedCount + state.pollsVotedCount + state.storyLinesCount,
+      state.activitiesParticipatedCount +
+      state.pollsVotedCount +
+      state.storyLinesCount +
+      state.hotSeatTurnsCount,
   };
 }
 
@@ -427,6 +605,10 @@ function metricValueForBadge(state: EngagementProgressState, badgeId: string): n
       return state.wordFirstSolvesCount;
     case 'word_streak_3':
       return state.wordBestStreak;
+    case 'quiz_streak_3':
+      return state.quizBestStreak;
+    case 'truth_spotter_3':
+      return state.truthsSpottedCount;
     case 'active_participant':
       return state.activitiesParticipatedCount;
     case 'poll_contributor':

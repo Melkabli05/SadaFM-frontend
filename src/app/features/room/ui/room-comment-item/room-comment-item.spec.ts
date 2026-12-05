@@ -272,5 +272,24 @@ describe('RoomCommentItem', () => {
     fixture.detectChanges();
     expect(article.querySelector('.msg-role-label.is-system')?.textContent).toBe('Round result');
     expect(article.querySelector('.msg-actions')).toBeNull();
+
+    for (const notice of [
+      'Quiz result: Gravity — 3/4 answered right (75%).',
+      'Two truths result: Lie was #2 ("I flew a glider") — 2/4 fooled.',
+      'Story round: 5 lines added by 3 speakers — Top contributor: Maya.',
+      'Hot seat: Noor wrapped their turn with 4 props.',
+    ]) {
+      fixture.componentRef.setInput('message', {
+        ...systemHint,
+        id: `sys-${notice.slice(0, 6)}`,
+        systemKind: 'result',
+        text: notice,
+      });
+      fixture.detectChanges();
+      expect(article.querySelector('.msg-author')?.textContent).toBe('System');
+      expect(article.querySelector('.msg-role-label.is-system')?.textContent).toBe('Round result');
+      expect(article.textContent).not.toContain('Host');
+      expect(article.textContent).not.toContain('You');
+    }
   });
 });

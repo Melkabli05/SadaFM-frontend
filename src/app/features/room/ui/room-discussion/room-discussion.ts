@@ -17,6 +17,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import {
   type BackendReaction,
   type CommentMentionDto,
+  type EngagementMode,
   type GifItem,
 } from '../../../../shared/models/voice-room.model';
 import {
@@ -45,6 +46,7 @@ import { canCorrectMessage } from '../../utils/chat-scroll.utils';
 import { formatMentionHandle, mentionOptionId } from '../../utils/comment-mention.utils';
 import { groupMessagesIntoThreads, resolveReplySelection } from '../../utils/comment-thread.utils';
 import { buildDiscussionTopicPresentation } from '../../utils/discussion-topic.utils';
+import { formatStoryChatLine } from '../../utils/engagement-gamification.utils';
 import { RoomCommentItem } from '../room-comment-item/room-comment-item';
 import { RoomDiscussionTopic } from '../room-discussion-topic/room-discussion-topic';
 import { RoomMentionMenu } from '../room-mention-menu/room-mention-menu';
@@ -97,6 +99,8 @@ export class RoomDiscussion {
   readonly gifLoading = input(false);
   readonly gifError = input(false);
   readonly sending = input(false);
+  readonly activeActivityMode = input<EngagementMode | null>(null);
+  readonly isStoryTurn = input(false);
 
   readonly topicChange = output<string>();
   readonly searchGifs = output<string>();
@@ -122,6 +126,7 @@ export class RoomDiscussion {
   readonly draftTip = signal('');
   readonly editingTopic = signal(false);
   readonly replyingToTopic = signal(false);
+  readonly storyComposerMode = signal(false);
   readonly effectiveCanModerate = computed(() => this.isHost() || this.canModerate());
 
   readonly expandedThreadIds = signal<ReadonlySet<string>>(new Set());
@@ -203,12 +208,26 @@ export class RoomDiscussion {
     this.topicReplyPreview() ? 'Cancel topic reply' : 'Cancel reply',
   );
 
+  readonly canToggleStoryComposer = computed(
+    () =>
+      this.activeActivityMode() === 'FINISH_SENTENCE' &&
+      this.canSend() &&
+      !this.correcting() &&
+      !this.replyTarget() &&
+      !this.replyingToTopic(),
+  );
+
+  readonly effectiveStoryComposerMode = computed(
+    () => this.canToggleStoryComposer() && this.storyComposerMode(),
+  );
+
   readonly composerPlaceholder = computed(() => {
     if (!this.canSend()) return "You're muted in chat";
     if (this.correcting()) return 'Write the correction…';
     const target = this.replyTarget();
     if (target) return `Reply to ${target}…`;
     if (this.topicReplyPreview()) return 'Reply to pinned topic…';
+    if (this.effectiveStoryComposerMode()) return 'Add the next story line…';
     return 'Say something…';
   });
 
@@ -217,6 +236,7 @@ export class RoomDiscussion {
     const target = this.replyTarget();
     if (target) return `Reply to ${target}`;
     if (this.topicReplyPreview()) return 'Reply to pinned topic';
+    if (this.effectiveStoryComposerMode()) return 'Add a line to the story';
     return 'Message the room';
   });
 
@@ -230,6 +250,16 @@ export class RoomDiscussion {
     });
     effect(() => {
       this.mentionHelper.setEnabled(this.canSend() && !this.correcting());
+    });
+
+    effect(() => {
+      const activeMode = this.activeActivityMode();
+      const myStoryTurn = this.isStoryTurn();
+      if (activeMode !== 'FINISH_SENTENCE') {
+        this.storyComposerMode.set(false);
+      } else if (myStoryTurn && this.canSend() && !this.correcting() && !this.replyTarget()) {
+        this.storyComposerMode.set(true);
+      }
     });
 
     let lastTopicText: string | null = null;
@@ -385,8 +415,15 @@ export class RoomDiscussion {
     );
   }
 
+  toggleStoryComposerMode(): void {
+    if (!this.canToggleStoryComposer()) return;
+    this.storyComposerMode.update((v) => !v);
+    this.composerRef()?.focus();
+  }
+
   clearSentDraft(sent: string): void {
-    if (sanitizeUserText(this.draftMessage(), { allowNewlines: true }) === sent) {
+    const current = sanitizeUserText(this.draftMessage(), { allowNewlines: true });
+    if (current === sent || formatStoryChatLine(current) === sent) {
       this.draftMessage.set('');
       this.draftTip.set('');
       this.replyingToTopic.set(false);
@@ -456,7 +493,8 @@ export class RoomDiscussion {
   onSubmitMessage(text: string): void {
     this.expandActiveReplyThread();
     this.scroller.markForceScrollBottom();
-    this.sendMessage.emit(text);
+    const outgoing = this.effectiveStoryComposerMode() ? formatStoryChatLine(text) : text;
+    this.sendMessage.emit(outgoing || text);
     this.scroller.scrollToLatest();
   }
 

@@ -91,6 +91,16 @@ export class RoomPage {
   );
   readonly peekEngagementSnapshot = this.facade.engagement;
   readonly peekWordMeta = computed(() => this.engagementPanel()?.wordPeekMeta() ?? null);
+  readonly peekQuizMeta = computed(() => this.engagementPanel()?.quizPeekMeta() ?? null);
+  readonly peekTruthsMeta = computed(() => this.engagementPanel()?.truthsPeekMeta() ?? null);
+  readonly peekStoryMeta = computed(() => this.engagementPanel()?.storyPeekMeta() ?? null);
+  readonly peekHotSeatMeta = computed(() => this.engagementPanel()?.hotSeatPeekMeta() ?? null);
+  readonly activeActivityMode = computed(() => this.facade.engagement()?.activity?.type ?? null);
+  readonly isMyStoryTurn = computed(() => {
+    const act = this.facade.engagement()?.activity;
+    const uid = this.facade.currentUserId();
+    return Boolean(act?.type === 'FINISH_SENTENCE' && uid && act.speakerUserId === uid);
+  });
   readonly peekVisiblePoll = computed(() => {
     const activePoll = this.facade.engagement()?.poll ?? null;
     return activePoll?.status === 'CLOSED' && this.dismissedPeekPollId() === activePoll.id
@@ -202,7 +212,19 @@ export class RoomPage {
     const discussion = this.discussion();
     const tip = discussion?.consumeTip();
     const mentions = discussion?.consumeMentions(text);
-    this.facade.sendMessage(this.id(), text, () => discussion?.clearSentDraft(text), tip, mentions);
+    const isStoryContribution = /^\s*story:\s*\S/i.test(text);
+    this.facade.sendMessage(
+      this.id(),
+      text,
+      () => {
+        discussion?.clearSentDraft(text);
+        if (isStoryContribution) {
+          this.facade.recordStoryLineContribution();
+        }
+      },
+      tip,
+      mentions,
+    );
   }
 
   onCommentAction(event: CommentActionEvent): void {
@@ -248,6 +270,15 @@ export class RoomPage {
   onPeekFocusChange(focus: 'activity' | 'poll'): void {
     this.mobilePeekFocus.set(focus);
     this.engagementPanel()?.selectMobileCard(focus);
+  }
+
+  onPeekGuess(event: { readonly activityId: string; readonly choice: number }): void {
+    const panel = this.engagementPanel();
+    if (panel) {
+      panel.onSelectActivityOption(event.activityId, event.choice);
+      return;
+    }
+    this.facade.guessActivity(this.id(), event.activityId, event.choice);
   }
 
   onExpandEngagementPeek(): void {

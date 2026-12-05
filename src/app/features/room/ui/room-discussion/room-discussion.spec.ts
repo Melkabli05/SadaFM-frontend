@@ -745,7 +745,43 @@ describe('RoomDiscussion', () => {
     fixture.detectChanges();
     expect(states[states.length - 1]).toBe(false);
   });
+
+  it('toggles Story composer mode during FINISH_SENTENCE, auto-enables on user turn, and formats outgoing Story lines', () => {
+    const fixture = TestBed.createComponent(RoomDiscussion);
+    const sendSpy = vi.fn();
+    fixture.componentInstance.sendMessage.subscribe(sendSpy);
+    fixture.componentRef.setInput('messages', sampleMessages);
+    fixture.componentRef.setInput('commentCountLabel', '1 message');
+    fixture.componentRef.setInput('chatError', false);
+    fixture.componentRef.setInput('canSend', true);
+    fixture.componentRef.setInput('activeActivityMode', 'FINISH_SENTENCE');
+    fixture.componentRef.setInput('isStoryTurn', true);
+    fixture.detectChanges();
+
+    const toggleBtn = fixture.nativeElement.querySelector(
+      '#toggleStoryComposerBtn',
+    ) as HTMLButtonElement | null;
+    expect(toggleBtn).toBeTruthy();
+    expect(fixture.componentInstance.effectiveStoryComposerMode()).toBe(true);
+    expect(fixture.componentInstance.composerPlaceholder()).toBe('Add the next story line…');
+
+    fixture.componentInstance.draftMessage.set('The compass started spinning backwards.');
+    fixture.detectChanges();
+    const form = fixture.nativeElement.querySelector('#composer') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+
+    expect(sendSpy).toHaveBeenCalledWith('Story: The compass started spinning backwards.');
+    fixture.componentInstance.clearSentDraft('Story: The compass started spinning backwards.');
+    expect(fixture.componentInstance.draftMessage()).toBe('');
+
+    // Toggling off reverts outgoing submissions to plain chat
+    toggleBtn?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.effectiveStoryComposerMode()).toBe(false);
+    expect(fixture.componentInstance.composerPlaceholder()).toBe('Say something…');
+  });
 });
+
 
 
 
