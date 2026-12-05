@@ -1,4 +1,6 @@
 import { Component, computed, input, linkedSignal, output } from '@angular/core';
+import { IMAGE_LOADER, NgOptimizedImage } from '@angular/common';
+import { vercelImageLoader } from '../../../../shared/utils/vercel-image-loader';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -8,7 +10,8 @@ import { formatHeroStatusPill, formatHeroSubtitle } from '../../utils/hero-scene
 
 @Component({
   selector: 'app-rooms-hero',
-  imports: [MatButtonModule, MatIconModule, MatTooltipModule],
+  imports: [MatButtonModule, MatIconModule, MatTooltipModule, NgOptimizedImage],
+  providers: [{ provide: IMAGE_LOADER, useValue: vercelImageLoader }],
   host: {
     class: 'hero',
     role: 'region',

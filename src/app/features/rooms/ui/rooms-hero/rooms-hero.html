@@ -4,12 +4,13 @@
   <img
     class="hero-bg"
     [class.is-active]="isActive"
-    [src]="item.src"
+    [ngSrc]="item.src"
+    fill
+    sizes="100vw"
+    [priority]="isActive"
     [alt]="isActive ? item.alt : ''"
     [attr.aria-hidden]="isActive ? null : 'true'"
-    [attr.loading]="isActive ? 'eager' : 'lazy'"
     decoding="async"
-    [attr.fetchpriority]="isActive ? 'high' : 'low'"
     referrerpolicy="no-referrer"
   />
 }
