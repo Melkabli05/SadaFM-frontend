@@ -34,7 +34,11 @@ import {
 import { applyReactionDelta, normalizeReactionTally } from '../utils/comment-reaction.utils';
 import { resolveRootParentId } from '../utils/comment-thread.utils';
 import { computeCorrectionDiff } from '../utils/correction-diff.utils';
-import { getRoomSystemMessageKind, isRoomSystemMessageText } from '../utils/word-clue-game.utils';
+import {
+  getRoomSystemMessageKind,
+  isRoomSystemMessageText,
+  normalizeRoomSystemMessageText,
+} from '../utils/word-clue-game.utils';
 import { RoomStageStore } from './room-stage-store';
 
 const REACTION_NOTIFICATION_BATCH_MS = 2500;
@@ -215,7 +219,7 @@ export class RoomChatStore {
           directedToYouReason: null,
           timeLabel: formatTimeLabel(comment.createdAt),
           ...(Number.isFinite(parsedCreatedAtMs) ? { createdAtMs: parsedCreatedAtMs } : {}),
-          text,
+          text: normalizeRoomSystemMessageText(text),
           reactions: EMPTY_REACTIONS,
         };
       }
@@ -413,6 +417,7 @@ export class RoomChatStore {
     onDone?: (res: ActionFeedback) => void,
     tip?: string,
     mentions?: readonly CommentMentionDto[],
+    options?: { readonly standalone?: boolean },
   ): void {
     const id = this.stageStore.roomId();
     if (!id) {
@@ -425,7 +430,8 @@ export class RoomChatStore {
       return;
     }
 
-    const reply = this.reply();
+    const standalone = Boolean(options?.standalone);
+    const reply = standalone ? null : this.reply();
     const generation = this.stageStore.generation();
     const original = reply?.original ?? null;
     const cleanedTip = tip ? sanitizeUserText(tip) : '';
@@ -451,7 +457,7 @@ export class RoomChatStore {
               this.localCommentMentions.set(comment.id, cleanedMentions);
             }
             this.appendCommentIfNew(comment);
-            if (this.reply() === reply) this.setReplyTarget(null);
+            if (!standalone && this.reply() === reply) this.setReplyTarget(null);
           }
           onDone?.({ ok: true });
         },

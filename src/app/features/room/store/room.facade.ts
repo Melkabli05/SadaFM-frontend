@@ -996,18 +996,24 @@ export class RoomFacade {
   }
 
   private sendSystemGameMessage(roomId: string, text: string, onSent?: () => void): void {
-    this.chatStore.sendMessage(text, (res) => {
-      if (this.handleFeedback(roomId, res)) {
-        onSent?.();
-      }
-    });
+    this.chatStore.sendMessage(
+      text,
+      (res) => {
+        if (this.handleFeedback(roomId, res)) {
+          onSent?.();
+        }
+      },
+      undefined,
+      undefined,
+      { standalone: true },
+    );
   }
 
   private notifyUnlockedBadges(unlocked: readonly EngagementBadgeDefinition[]): void {
     if (unlocked.length === 0 || this.destroyRef.destroyed) return;
     const titles = unlocked.map((badge) => badge.title).join(', ');
     this.toast.show(
-      unlocked.length === 1 ? `Badge unlocked: ${titles}` : `Badges unlocked: ${titles}`,
+      unlocked.length === 1 ? `Badge earned: ${titles}` : `Badges earned: ${titles}`,
     );
   }
 

@@ -1,83 +1,89 @@
 @let stats = summary();
+@let visible = visibleBadges();
 
 <section class="pach-card" id="engagementBadgesSection" aria-labelledby="engagementBadgesHeading">
   <header class="pach-head">
-    <h2 class="pach-title" id="engagementBadgesHeading">Room achievements</h2>
-    <span
-      class="pach-earned-count"
-      id="profileEarnedBadgesCount"
-      [attr.aria-label]="stats.unlockedCount + ' of ' + stats.totalCount + ' badges earned'"
+    <div class="pach-title-wrap">
+      <h2 class="pach-title" id="engagementBadgesHeading">Badges</h2>
+      <span
+        class="pach-earned-count"
+        id="profileEarnedBadgesCount"
+        [attr.aria-label]="stats.unlockedCount + ' of ' + stats.totalCount + ' badges earned'"
+      >
+        {{ stats.unlockedCount }} of {{ stats.totalCount }}
+      </span>
+    </div>
+
+    <button
+      matButton="text"
+      type="button"
+      class="pach-toggle-btn"
+      id="toggleAllBadgesBtn"
+      [attr.aria-expanded]="expanded()"
+      (click)="toggleExpanded()"
     >
-      {{ stats.unlockedCount }}/{{ stats.totalCount }} earned
-    </span>
+      {{ expanded() ? 'Show less' : 'Show all' }}
+    </button>
   </header>
 
-  <div class="pach-stats-strip" role="group" aria-label="Room stats">
-    <div class="pach-stat-cell">
-      <span class="pach-stat-value" id="statWordsSolved">{{ stats.wordSolvesCount }}</span>
-      <span class="pach-stat-label">Clues solved</span>
-    </div>
-    <div class="pach-stat-cell">
-      <span class="pach-stat-value" id="statBestWordStreak">{{ stats.wordBestStreak }}</span>
-      <span class="pach-stat-label">Best streak</span>
-    </div>
-    <div class="pach-stat-cell">
-      <span class="pach-stat-value" id="statActiveDays">{{ stats.activeDaysCount }}</span>
-      <span class="pach-stat-label">Active days</span>
-    </div>
-  </div>
+  <p class="pach-stats-line" role="group" aria-label="Room activity stats">
+    <span class="pach-stat">
+      <strong id="statWordsSolved">{{ stats.wordSolvesCount }}</strong>
+      {{ stats.wordSolvesCount === 1 ? 'word solved' : 'words solved' }}
+    </span>
+    <span class="pach-stat">
+      <strong id="statBestWordStreak">{{ stats.wordBestStreak }}</strong>
+      best streak
+    </span>
+    <span class="pach-stat">
+      <strong id="statActiveDays">{{ stats.activeDaysCount }}</strong>
+      {{ stats.activeDaysCount === 1 ? 'active day' : 'active days' }}
+    </span>
+  </p>
 
-  <mat-button-toggle-group
-    class="pach-filter-row"
-    [value]="activeFilter()"
-    aria-label="Filter achievements"
-    (change)="setFilter($event.value)"
-  >
-    @for (opt of filterOptions; track opt.id) {
-      <mat-button-toggle [id]="'badgeFilter-' + opt.id" [value]="opt.id">
-        {{ opt.label }}
-      </mat-button-toggle>
-    }
-  </mat-button-toggle-group>
+  @if (expanded()) {
+    <div class="pach-filter-row" role="group" aria-label="Filter badges">
+      @for (opt of filterOptions; track opt.id) {
+        <button
+          type="button"
+          class="pach-filter-btn"
+          [id]="'badgeFilter-' + opt.id"
+          [class.is-active]="activeFilter() === opt.id"
+          [attr.aria-pressed]="activeFilter() === opt.id"
+          (click)="setFilter(opt.id)"
+        >
+          {{ opt.label }}
+        </button>
+      }
+    </div>
+  }
 
-  <div class="pach-badge-grid" role="list" aria-label="Achievements">
-    @for (item of filteredBadges(); track item.definition.id) {
-      <article
-        role="listitem"
-        class="pach-badge-card"
-        [class.is-unlocked]="item.unlocked"
-        [attr.data-badge-id]="item.definition.id"
-      >
-        <span class="pach-badge-icon" aria-hidden="true">
-          <mat-icon>{{ item.definition.icon }}</mat-icon>
-        </span>
-        <div class="pach-badge-copy">
-          <div class="pach-badge-title-row">
-            <h3 class="pach-badge-title">{{ item.definition.title }}</h3>
-            <span class="pach-badge-status" [class.is-earned]="item.unlocked">
-              @if (item.unlocked) {
-                <mat-icon class="pach-status-icon" aria-hidden="true">check_circle</mat-icon>
-                <span>Earned</span>
-              } @else {
-                <span>{{ item.progressLabel }}</span>
-              }
-            </span>
+  @if (visible.length > 0) {
+    <ul class="pach-list" aria-label="Badges">
+      @for (item of visible; track item.definition.id) {
+        <li
+          class="pach-row"
+          [class.is-unlocked]="item.unlocked"
+          [attr.data-badge-id]="item.definition.id"
+        >
+          <mat-icon class="pach-row-icon" aria-hidden="true">{{ item.definition.icon }}</mat-icon>
+          <div class="pach-row-copy">
+            <span class="pach-row-title">{{ item.definition.title }}</span>
+            <span class="pach-row-desc">{{ item.definition.description }}</span>
           </div>
-          <p class="pach-badge-desc">{{ item.definition.description }}</p>
-          @if (!item.unlocked) {
-            <div
-              class="pach-progress-track"
-              role="progressbar"
-              [attr.aria-label]="item.definition.title + ' progress'"
-              [attr.aria-valuemin]="0"
-              [attr.aria-valuemax]="item.target"
-              [attr.aria-valuenow]="item.current"
-            >
-              <span class="pach-progress-fill" [style.width.%]="item.progressPercent"></span>
-            </div>
-          }
-        </div>
-      </article>
-    }
-  </div>
+          <span class="pach-row-status" [class.is-earned]="item.unlocked">
+            @if (item.unlocked) {
+              Earned
+            } @else {
+              {{ item.progressLabel }}
+            }
+          </span>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="pach-empty" id="profileBadgesEmpty">
+      Solve word clues or vote in room polls to earn badges.
+    </p>
+  }
 </section>

@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { EngagementAchievementsService } from '../../../../shared/services/engagement-achievements.service';
 import type {
@@ -17,7 +17,7 @@ const FILTER_OPTIONS: readonly { readonly id: AchievementFilter; readonly label:
 
 @Component({
   selector: 'app-profile-achievements',
-  imports: [MatButtonToggleModule, MatIconModule],
+  imports: [MatButtonModule, MatIconModule],
   templateUrl: './profile-achievements.html',
   styleUrl: './profile-achievements.scss',
 })
@@ -26,15 +26,27 @@ export class ProfileAchievements {
 
   readonly filterOptions = FILTER_OPTIONS;
   readonly activeFilter = signal<AchievementFilter>('all');
+  readonly expanded = signal(false);
 
   readonly summary = this.achievements.summary;
   readonly badges = this.achievements.badges;
 
-  readonly filteredBadges = computed<readonly EvaluatedEngagementBadge[]>(() => {
+  readonly earnedBadges = computed<readonly EvaluatedEngagementBadge[]>(() =>
+    this.badges().filter((item) => item.unlocked),
+  );
+
+  readonly visibleBadges = computed<readonly EvaluatedEngagementBadge[]>(() => {
+    if (!this.expanded()) {
+      return this.earnedBadges();
+    }
     const filter = this.activeFilter();
     const list = this.badges();
     return filter === 'all' ? list : list.filter((item) => item.definition.category === filter);
   });
+
+  toggleExpanded(): void {
+    this.expanded.update((open) => !open);
+  }
 
   setFilter(filter: AchievementFilter): void {
     this.activeFilter.set(filter);

@@ -646,7 +646,7 @@ describe('RoomFacade', () => {
       points: 100,
       elapsedSec: 2.5,
     });
-    expect(toastSpy.show).toHaveBeenCalledWith('Badges unlocked: Word Finder, Quick Draw');
+    expect(toastSpy.show).toHaveBeenCalledWith('Badges earned: First word, First to solve');
     const toastMsg = toastSpy.show.mock.calls[0]?.[0] as string;
     expect(/\p{Extended_Pictographic}/u.test(toastMsg)).toBe(false);
 

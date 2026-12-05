@@ -690,7 +690,7 @@ describe('RoomChatStore comment reactions', () => {
         id: 'sys-result',
         type: 'TEXT',
         authorId: 'host',
-        content: 'User B solved the word! (#1 · +100 pts · 4.0s)',
+        content: '🎯 User B solved the word! (#1 · +100 pts · 4.0s)',
         createdAt: '2026-01-01T00:01:05Z',
       },
     });
@@ -747,6 +747,7 @@ describe('RoomChatStore comment reactions', () => {
       systemKind: 'result',
       isHost: false,
       isYou: false,
+      text: 'User B solved the word! (#1 · +100 pts · 4.0s)',
     });
     expect(expMsg).toMatchObject({
       author: 'System',
@@ -765,6 +766,25 @@ describe('RoomChatStore comment reactions', () => {
     expect(storyMsg?.authorId).toBe('user-c');
 
     expect(store.chat.latestNotification()).toBeNull();
+
+    store.chat.setReplyTarget('User B', 'user-guess', 'Guess: frog');
+    store.chat.sendMessage('Word hint: f r _ g (4 letters)', undefined, undefined, undefined, {
+      standalone: true,
+    });
+    const standaloneReq = http.expectOne('/api/v1/voice-rooms/room-1/comments');
+    expect(standaloneReq.request.body).toEqual({
+      type: 'TEXT',
+      content: 'Word hint: f r _ g (4 letters)',
+      replyTo: null,
+    });
+    standaloneReq.flush({
+      id: 'sys-hint-2',
+      type: 'TEXT',
+      authorId: 'host',
+      content: 'Word hint: f r _ g (4 letters)',
+      createdAt: '2026-01-01T00:01:20Z',
+    });
+    expect(store.chat.replyTarget()).toBe('User B');
     http.verify();
   });
 });

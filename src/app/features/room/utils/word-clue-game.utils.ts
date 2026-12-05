@@ -79,6 +79,12 @@ export function getRoomSystemMessageKind(text: string): RoomSystemMessageKind | 
   return null;
 }
 
+export function normalizeRoomSystemMessageText(text: string): string {
+  const kind = getRoomSystemMessageKind(text);
+  if (!kind) return text;
+  return text.replace(/^\s*(?:\p{Extended_Pictographic}[\uFE0F\u200D]*\s+)+/u, '').trim();
+}
+
 export function isRoomSystemMessageText(text: string): boolean {
   return getRoomSystemMessageKind(text) !== null;
 }
