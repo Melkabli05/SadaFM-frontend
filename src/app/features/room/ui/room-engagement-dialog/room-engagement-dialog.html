@@ -647,6 +647,26 @@
             </div>
           }
         }
+
+        @if (isHost()) {
+          <div class="studio-duration-row studio-quiz-timer-row">
+            <span class="studio-field-label" id="wordClueTimerLabel">Clue timer</span>
+            <mat-button-toggle-group
+              [value]="wordDurationSeconds()"
+              (change)="wordDurationSeconds.set($event.value)"
+              aria-labelledby="wordClueTimerLabel"
+              hideSingleSelectionIndicator
+            >
+              @for (seconds of wordDurationChoices; track seconds) {
+                <mat-button-toggle [value]="seconds">{{ seconds }}s</mat-button-toggle>
+              }
+            </mat-button-toggle-group>
+          </div>
+        } @else {
+          <p class="studio-hint-note studio-quiz-search-hint">
+            Each clue gets 30s. The host can change it.
+          </p>
+        }
       </div>
     }
 

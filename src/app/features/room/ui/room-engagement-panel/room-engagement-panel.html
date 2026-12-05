@@ -830,7 +830,9 @@
                 @if (!isWordChallengeRevealed()) {
                   <div class="engage-word-meta-row">
                     @if (wordLetterCount(); as letters) {
-                      <span class="engage-word-stat">{{ letters }} letters</span>
+                      <span class="engage-word-stat">
+                        {{ letters }} {{ letters === 1 ? 'letter' : 'letters' }}
+                      </span>
                     }
                     @if (wordTileGroups().length === 0) {
                       <span class="engage-word-stat">Guess below or in chat.</span>
@@ -910,6 +912,9 @@
                     <mat-icon aria-hidden="true">check_circle</mat-icon>
                     <span>Answer: {{ active.answerText }}</span>
                   </p>
+                  @if (wordChainCompletionMessage(); as message) {
+                    <p class="engage-round-summary" role="status">{{ message }}</p>
+                  }
                   @if (autopilotActive() && (wordChainProgress()?.remainingCount ?? 0) > 0) {
                     <p class="engage-auto-caption" role="status">Next word coming up…</p>
                   }

@@ -304,6 +304,7 @@ export class RoomEngagementDialog implements OnInit {
   readonly maxSavedQuizDecks = MAX_SAVED_QUIZ_DECKS;
   readonly durationChoices = [1, 2, 3, 5] as const;
   readonly quizDurationChoices = [15, 30, 45, 60] as const;
+  readonly wordDurationChoices = [15, 30, 45, 60] as const;
 
   readonly orderedGameOptions = computed(() => {
     const recommended = this.smart().recommendedMode;
@@ -365,6 +366,7 @@ export class RoomEngagementDialog implements OnInit {
   readonly selectedWordSuggestion = signal<EngagementSuggestion | null>(null);
   readonly customWordClue = signal('');
   readonly customWordAnswer = signal('');
+  readonly wordDurationSeconds = signal(30);
 
   readonly durationMinutes = signal<number>(
     untracked(() => this.smart().recommendedDurationMinutes),
@@ -1225,6 +1227,7 @@ export class RoomEngagementDialog implements OnInit {
           type: 'WORD_CHALLENGE',
           prompt: this.customWordClue().trim(),
           answerText: this.customWordAnswer().trim(),
+          ...(this.isHost() ? { durationSeconds: this.wordDurationSeconds() } : {}),
         });
         this.dialogRef.close();
         return;
@@ -1236,7 +1239,7 @@ export class RoomEngagementDialog implements OnInit {
           this.data.onStartWordChain({
             items: wordItems,
             categoryLabel: this.selectedCategoryLabel(),
-            ...(this.isHost() ? { durationSeconds: this.durationMinutes() * 60 } : {}),
+            ...(this.isHost() ? { durationSeconds: this.wordDurationSeconds() } : {}),
           });
           this.dialogRef.close();
           return;
@@ -1249,6 +1252,7 @@ export class RoomEngagementDialog implements OnInit {
           type: 'WORD_CHALLENGE',
           prompt: selectedSuggestion.text,
           answerText: selectedSuggestion.answerText,
+          ...(this.isHost() ? { durationSeconds: this.wordDurationSeconds() } : {}),
         });
         this.dialogRef.close();
         return;
@@ -1260,6 +1264,7 @@ export class RoomEngagementDialog implements OnInit {
         type: 'WORD_CHALLENGE',
         prompt: fallbackWord.text,
         answerText: fallbackWord.answerText,
+        ...(this.isHost() ? { durationSeconds: this.wordDurationSeconds() } : {}),
       });
       this.dialogRef.close();
       return;

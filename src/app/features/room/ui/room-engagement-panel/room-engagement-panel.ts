@@ -652,6 +652,20 @@ export class RoomEngagementPanel {
     return groups.reduce((sum, g) => sum + g.tiles.filter((t) => !t.isPunctuation).length, 0);
   });
 
+  readonly wordChainCompletionMessage = computed(() => {
+    const active = this.activity();
+    const chain = this.wordChainProgress();
+    if (
+      active?.type !== 'WORD_CHALLENGE' ||
+      !this.isWordChallengeRevealed() ||
+      !chain ||
+      chain.remainingCount > 0
+    ) {
+      return null;
+    }
+    return `Chain complete · ${chain.totalCount} clues`;
+  });
+
   readonly canRevealAnotherWordLetter = computed(() => {
     const active = this.activity();
     return Boolean(
@@ -1130,7 +1144,7 @@ export class RoomEngagementPanel {
         if (!this.isWordChallengeRevealed()) {
           const solvers = this.wordSolvers();
           if (solvers.length > 0) {
-            const actionKey = `revealWordSolved:${active.id}`;
+            const actionKey = `revealWord:${active.id}`;
             if (this.autoActedKeys.has(actionKey)) return;
             const observedAt = this.observeStateTimestamp(`wordSolved:${active.id}`);
             const delay =
@@ -1179,6 +1193,37 @@ export class RoomEngagementPanel {
           }
         }
       }
+    });
+
+    effect((onCleanup) => {
+      const active = this.activity();
+      if (
+        active?.type !== 'WORD_CHALLENGE' ||
+        !this.isHost() ||
+        !this.autopilotActive() ||
+        this.isWordChallengeRevealed() ||
+        active.endsAt == null
+      ) {
+        return;
+      }
+
+      const actionKey = `revealWord:${active.id}`;
+      if (this.autoActedKeys.has(actionKey)) return;
+
+      const offset = this.activityServerOffset();
+      const delay = Math.max(0, active.endsAt - offset - Date.now());
+      const timer = setTimeout(() => {
+        if (
+          this.autoActedKeys.has(actionKey) ||
+          this.activity()?.id !== active.id ||
+          this.isWordChallengeRevealed()
+        ) {
+          return;
+        }
+        this.autoActedKeys.add(actionKey);
+        this.revealActivity.emit(active.id);
+      }, delay);
+      onCleanup(() => clearTimeout(timer));
     });
 
     // Announce only meaningful room activity/poll/mic transitions to screen readers (never 1s ticks).
@@ -1250,10 +1295,22 @@ export class RoomEngagementPanel {
       if (active && secs !== null) {
         if (secs === 10 && prevTenSecWarnedForId !== active.id) {
           prevTenSecWarnedForId = active.id;
-          announcements.push('10 seconds left on the current turn.');
+          announcements.push(
+            active.type === 'WORD_CHALLENGE'
+              ? '10 seconds left on this clue.'
+              : active.type === 'QUIZ_ROUND'
+                ? '10 seconds left on this quiz.'
+                : '10 seconds left in this turn.',
+          );
         } else if (secs === 0 && prevWrapUpForId !== active.id) {
           prevWrapUpForId = active.id;
-          announcements.push('Time is up — wrap up your thought.');
+          announcements.push(
+            active.type === 'WORD_CHALLENGE'
+              ? 'Clue time is up.'
+              : active.type === 'QUIZ_ROUND'
+                ? 'Quiz time is up.'
+                : 'Time is up — wrap up your thought.',
+          );
         }
       }
 

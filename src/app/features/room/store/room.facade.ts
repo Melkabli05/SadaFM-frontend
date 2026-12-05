@@ -833,6 +833,7 @@ export class RoomFacade {
         type: 'WORD_CHALLENGE',
         prompt: firstItem.prompt,
         answerText: firstItem.answerText,
+        ...(payload.durationSeconds ? { durationSeconds: payload.durationSeconds } : {}),
         ...(remainingItems.length > 0
           ? {
               wordChain: {
