@@ -75,6 +75,16 @@ const NOTIFICATION_OPTIONS: readonly NotificationPreferenceOption[] = [
     title: 'New followers',
     description: 'When someone starts following you',
   },
+  {
+    key: 'stageHandRaiseSound',
+    title: 'Hand-raise sound',
+    description: 'A short chime when someone wants the mic',
+  },
+  {
+    key: 'stageHandRaiseVibration',
+    title: 'Hand-raise vibration',
+    description: 'A light buzz on supported devices',
+  },
 ] as const;
 
 const INVITE_POLICY_OPTIONS: readonly InvitePolicyOption[] = [
@@ -269,6 +279,8 @@ export class ProfilePreferences {
         roomDirectInvite: enableAll,
         commentMentions: enableAll,
         newFollower: enableAll,
+        stageHandRaiseSound: enableAll,
+        stageHandRaiseVibration: enableAll,
       },
     });
   }

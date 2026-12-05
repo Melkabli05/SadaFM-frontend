@@ -19,6 +19,8 @@ const defaults: UserPreferences = {
     roomDirectInvite: true,
     commentMentions: true,
     newFollower: true,
+    stageHandRaiseSound: true,
+    stageHandRaiseVibration: false,
   },
   privacy: { allowRoomInvites: 'EVERYONE', showOnlineStatus: true },
 };

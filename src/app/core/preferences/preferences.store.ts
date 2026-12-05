@@ -44,6 +44,8 @@ export interface UserPreferences {
     readonly roomDirectInvite: boolean;
     readonly commentMentions: boolean;
     readonly newFollower: boolean;
+    readonly stageHandRaiseSound: boolean;
+    readonly stageHandRaiseVibration: boolean;
     readonly quietHours?: QuietHours | null;
   };
   readonly privacy: {
@@ -57,12 +59,27 @@ export type PreferencesPatch = Partial<Omit<UserPreferences, 'notifications' | '
   readonly privacy?: Partial<UserPreferences['privacy']>;
 };
 
-type PreferencesResponse = Omit<UserPreferences, 'roomLanguages'> & {
+type PreferencesResponse = Omit<UserPreferences, 'roomLanguages' | 'notifications'> & {
   readonly roomLanguages?: readonly string[] | null;
+  readonly notifications: Omit<
+    UserPreferences['notifications'],
+    'stageHandRaiseSound' | 'stageHandRaiseVibration'
+  > & {
+    readonly stageHandRaiseSound?: boolean | null;
+    readonly stageHandRaiseVibration?: boolean | null;
+  };
 };
 
 function normalizePreferences(response: PreferencesResponse): UserPreferences {
-  return { ...response, roomLanguages: response.roomLanguages ?? [] };
+  return {
+    ...response,
+    roomLanguages: response.roomLanguages ?? [],
+    notifications: {
+      ...response.notifications,
+      stageHandRaiseSound: response.notifications.stageHandRaiseSound ?? true,
+      stageHandRaiseVibration: response.notifications.stageHandRaiseVibration ?? false,
+    },
+  };
 }
 
 function mergePatch(first: PreferencesPatch, second: PreferencesPatch): PreferencesPatch {

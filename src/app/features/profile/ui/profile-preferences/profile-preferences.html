@@ -45,10 +45,13 @@
         <div class="pa-setting-row" [class.pp-row-muted]="dimmedInvite">
           <div class="pa-setting-copy">
             <span class="pa-setting-title" [id]="option.key + '-label'">{{ option.title }}</span>
-            <span class="pa-setting-sub">{{ notificationDescription(option) }}</span>
+            <span class="pa-setting-sub" [id]="option.key + '-description'">
+              {{ notificationDescription(option) }}
+            </span>
           </div>
           <mat-slide-toggle
             [aria-labelledby]="option.key + '-label'"
+            [aria-describedby]="option.key + '-description'"
             [checked]="prefs.notifications[option.key]"
             [disabled]="!preferencesOnline()"
             (change)="setNotificationPreference(option.key, $event.checked)"

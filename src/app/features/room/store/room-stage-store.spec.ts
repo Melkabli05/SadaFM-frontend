@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { provideNoopAuthForTests } from '../../../core/auth/auth.providers';
 import { IdentityStore } from '../../../core/auth/identity';
+import { StageHandRaiseAlert } from '../services/stage-hand-raise-alert.service';
 import type { ActionFeedback } from '../models/live-room.model';
 import type { LiveKitListener } from '../models/livekit.model';
 import { LIVEKIT_CONNECTOR } from '../tokens/livekit-connector.token';
@@ -70,7 +71,12 @@ describe('RoomStageStore stage request state transitions', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideNoopAuthForTests()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAuthForTests(),
+        { provide: StageHandRaiseAlert, useValue: { notify: vi.fn() } },
+      ],
     });
   });
 
@@ -479,6 +485,7 @@ describe('RoomStageStore LiveKit SFU single-source-of-truth presence', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideNoopAuthForTests(),
+        { provide: StageHandRaiseAlert, useValue: { notify: vi.fn() } },
         {
           provide: LIVEKIT_CONNECTOR,
           useValue: async (

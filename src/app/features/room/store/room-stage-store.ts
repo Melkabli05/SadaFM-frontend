@@ -3,6 +3,7 @@ import { finalize, type Observable } from 'rxjs';
 import { IdentityStore } from '../../../core/auth/identity';
 import { ApiError, errorMessage } from '../../../core/http/http-error.interceptor';
 import { languageNameFor } from '../../../core/utils/language-codes';
+import { StageHandRaiseAlert } from '../services/stage-hand-raise-alert.service';
 import {
   emojiForReaction,
   isBackendReaction,
@@ -61,6 +62,7 @@ export class RoomStageStore {
   private readonly voiceRoomApi = inject(VoiceRoomApi);
   private readonly identity = inject(IdentityStore);
   private readonly audio = inject(LiveKitAudioEngine);
+  private readonly handRaiseAlert = inject(StageHandRaiseAlert);
 
   private sessionGeneration = 0;
   private lastStageEventAt = 0;
@@ -1299,9 +1301,12 @@ export class RoomStageStore {
         return;
       }
       case 'STAGE_UPDATED':
-      case 'HAND_RAISED':
       case 'HAND_LOWERED': {
         this.applyStageEventPayload(event.stage, event.timestamp);
+        return;
+      }
+      case 'HAND_RAISED': {
+        this.applyStageEventPayload(event.stage, event.timestamp, true);
         return;
       }
       case 'HAND_RAISE_APPROVED': {
@@ -1631,12 +1636,15 @@ export class RoomStageStore {
   private applyStageEventPayload(
     nextStage: StageDto | null | undefined,
     timestamp?: string,
+    alertOnNewHands = false,
   ): void {
     if (!nextStage) return;
     const at = timestamp ? Date.parse(timestamp) : NaN;
     if (Number.isFinite(at) && at < this.lastStageEventAt) return;
     if (Number.isFinite(at)) this.lastStageEventAt = at;
 
+    const wasHost = this.isHost();
+    const previousQueue = new Set(this.stageState().handRaiseQueue);
     const prevSpeakers = this.stage().speakers;
     const prevSpeakerSet = new Set(prevSpeakers);
     const nextSpeakerSet = new Set(nextStage.speakers);
@@ -1661,10 +1669,21 @@ export class RoomStageStore {
       ...(pendingInvites.length > 0 ? { pendingInvites } : {}),
       ...(pendingInviteDetails && pendingInviteDetails.length > 0 ? { pendingInviteDetails } : {}),
     };
+    const newlyRaisedHands = normalizedStage.handRaiseQueue.filter((id) => !previousQueue.has(id));
     const demoted = prevSpeakers.filter((id) => !nextSpeakerSet.has(id));
     const promotedCount = nextStage.speakers.filter((id) => !prevSpeakerSet.has(id)).length;
 
     this.stageState.set(normalizedStage);
+    const activeRoomId = this.roomId();
+    if (
+      alertOnNewHands &&
+      wasHost &&
+      this.audio.status() === 'connected' &&
+      activeRoomId &&
+      newlyRaisedHands.length > 0
+    ) {
+      this.handRaiseAlert.notify(newlyRaisedHands.length);
+    }
     this.replacePendingInviteIds(pendingInvites, pendingInviteDetails);
     for (const leasedId of [...this.graceLeaseExpiresAtState().keys()]) {
       if (!nextSpeakerSet.has(leasedId)) {

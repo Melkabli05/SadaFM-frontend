@@ -5,7 +5,9 @@ export type NotificationToggleKey =
   | 'hostWentLive'
   | 'roomDirectInvite'
   | 'commentMentions'
-  | 'newFollower';
+  | 'newFollower'
+  | 'stageHandRaiseSound'
+  | 'stageHandRaiseVibration';
 
 export interface QuietHoursPreset {
   readonly id: 'night' | 'late' | 'focus';
@@ -141,7 +143,12 @@ export function matchQuietPreset(
 export function countEnabledNotificationTypes(
   notifications: Pick<
     UserPreferences['notifications'],
-    'hostWentLive' | 'roomDirectInvite' | 'commentMentions' | 'newFollower'
+    | 'hostWentLive'
+    | 'roomDirectInvite'
+    | 'commentMentions'
+    | 'newFollower'
+    | 'stageHandRaiseSound'
+    | 'stageHandRaiseVibration'
   >,
 ): number {
   let count = 0;
@@ -149,6 +156,8 @@ export function countEnabledNotificationTypes(
   if (notifications.roomDirectInvite) count += 1;
   if (notifications.commentMentions) count += 1;
   if (notifications.newFollower) count += 1;
+  if (notifications.stageHandRaiseSound) count += 1;
+  if (notifications.stageHandRaiseVibration) count += 1;
   return count;
 }
 

@@ -14,6 +14,8 @@ function makePrefs(overrides?: Partial<UserPreferences>): UserPreferences {
       roomDirectInvite: true,
       commentMentions: true,
       newFollower: true,
+      stageHandRaiseSound: true,
+      stageHandRaiseVibration: false,
       quietHours: null,
       ...overrides?.notifications,
     },
@@ -48,8 +50,8 @@ describe('ProfilePreferences', () => {
       'Nobody',
     ]);
     expect(radios[0]?.getAttribute('aria-checked')).toBe('true');
-    expect(host.textContent).toContain('4 of 4 active');
-    expect(host.querySelectorAll('[role="switch"][aria-checked="true"]')).toHaveLength(5);
+    expect(host.textContent).toContain('5 of 6 active');
+    expect(host.querySelectorAll('[role="switch"][aria-checked="true"]')).toHaveLength(6);
     expect(host.querySelector('#quietHoursToggle button[role="switch"]')?.getAttribute('aria-checked')).toBe('false');
   });
 
@@ -74,6 +76,8 @@ describe('ProfilePreferences', () => {
         roomDirectInvite: false,
         commentMentions: false,
         newFollower: false,
+        stageHandRaiseSound: false,
+        stageHandRaiseVibration: false,
       },
     });
 
@@ -112,6 +116,8 @@ describe('ProfilePreferences', () => {
           roomDirectInvite: true,
           commentMentions: true,
           newFollower: true,
+          stageHandRaiseSound: true,
+          stageHandRaiseVibration: false,
           quietHours: { start: '22:00', end: '07:00', timezone: 'UTC' },
         },
       }),
