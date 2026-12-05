@@ -241,8 +241,8 @@ export class RoomEngagementDialog implements OnInit {
   readonly contentLanguageOptions = computed(() =>
     engagementLanguageOptions(this.nativeLanguage(), this.speakingLanguage()),
   );
-  readonly hasFallbackContentLanguage = computed(() =>
-    this.contentLanguageOptions().some((option) => option.usesFallback),
+  readonly showTruthsFallbackNotice = computed(
+    () => this.mode() === 'TWO_TRUTHS' && this.selectedContentLanguageOption().usesTruthsFallback,
   );
   readonly selectedContentLanguage = signal<EngagementLanguageSource>('speaking');
   readonly selectedContentLanguageOption = computed(() => {
@@ -627,6 +627,9 @@ export class RoomEngagementDialog implements OnInit {
       mode: this.mode(),
       refresh,
       language: this.selectedContentLanguageOption().code,
+      ...(this.mode() === 'QUIZ_ROUND' && !this.quizCustomMode()
+        ? { quizCount: this.quizChainCount() }
+        : {}),
     });
   }
 

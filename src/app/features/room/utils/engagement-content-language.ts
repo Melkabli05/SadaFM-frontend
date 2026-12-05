@@ -9,7 +9,7 @@ export interface EngagementLanguageOption {
   readonly code: string;
   readonly label: string;
   readonly direction: EngagementTextDirection;
-  readonly usesFallback: boolean;
+  readonly usesTruthsFallback: boolean;
 }
 
 export function engagementLanguageOptions(
@@ -38,16 +38,15 @@ function createLanguageOption(
 ): EngagementLanguageOption {
   const locale = localeForLanguage(code);
   const languageName = languageNameFor(code);
-  const contentLanguageName = languageNameFor(locale);
-  const usesFallback = languageName.toLowerCase() !== contentLanguageName.toLowerCase();
+  const usesTruthsFallback = !['en', 'fr', 'ar'].includes(code.split('-')[0]?.toLowerCase() ?? '');
   const sourceLabel = id === 'both' ? 'Native & speaking' : id === 'native' ? 'Native' : 'Speaking';
 
   return {
     id,
     code,
-    label: `${sourceLabel} · ${languageName}${usesFallback ? ` · ${contentLanguageName} prompts` : ''}`,
+    label: `${sourceLabel} · ${languageName}`,
     direction: locale === 'ar' ? 'rtl' : 'ltr',
-    usesFallback,
+    usesTruthsFallback,
   };
 }
 

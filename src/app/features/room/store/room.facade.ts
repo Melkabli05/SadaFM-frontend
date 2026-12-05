@@ -877,11 +877,12 @@ export class RoomFacade {
     const roomId = this.roomId();
     const speakingLanguage = this.targetLanguageCode();
     const language = options?.language ?? speakingLanguage;
-    if (!roomId || !language) return;
+    if (!this.canModerate() || !roomId || !language) return;
 
     const normalized = normalizeSuggestionQueryContext(options);
     const mode = options?.mode ?? 'all';
-    const context = `${roomId}:${mode}:${suggestionCacheKey(language, normalized)}`;
+    const quizCount = options?.quizCount ?? 8;
+    const context = `${roomId}:${mode}:${quizCount}:${suggestionCacheKey(language, normalized)}`;
     if (!options?.refresh && this.loadedSuggestionContext === context) return;
 
     const requestSeq = ++this.suggestionRequestSeq;

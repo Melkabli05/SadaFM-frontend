@@ -94,8 +94,8 @@
                 </mat-option>
               }
             </mat-select>
-            @if (hasFallbackContentLanguage()) {
-              <mat-hint>Some languages use English prompts.</mat-hint>
+            @if (showTruthsFallbackNotice()) {
+              <mat-hint>Two truths starters use English for this language.</mat-hint>
             }
           </mat-form-field>
 
