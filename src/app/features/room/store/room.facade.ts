@@ -886,6 +886,7 @@ export class RoomFacade {
     const requestSeq = ++this.suggestionRequestSeq;
     this.loadedSuggestionContext = '';
     this.engagementContentLoadingState.set(true);
+    this.engagementContentState.set([]);
 
     this.engagementContentCatalog
       .get(speakingLanguage, options)

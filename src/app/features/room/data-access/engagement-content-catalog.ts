@@ -26,6 +26,7 @@ export class EngagementContentCatalog {
     options?: EngagementContentFetchOptions,
   ): Observable<EngagementSuggestionsResponse> {
     const context = normalizeSuggestionQueryContext(options);
+    const localQuery = options?.mode === 'QUIZ_ROUND' ? context.query : '';
     return this.suggestionsApi.get(language, options).pipe(
       map((response) => ({
         suggestions: filterSuggestionsByCategoryAndQuery(
@@ -33,7 +34,7 @@ export class EngagementContentCatalog {
             (suggestion) => !options?.mode || suggestion.mode === options.mode,
           ),
           context.categoryId,
-          context.query,
+          localQuery,
         ),
       })),
     );

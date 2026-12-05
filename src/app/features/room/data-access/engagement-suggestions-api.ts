@@ -180,7 +180,7 @@ export class EngagementSuggestionsApi {
     if (existing) return existing;
 
     const request = forkJoin({
-      tatoeba: this.fetchTatoeba(languageCode),
+      tatoeba: this.fetchTatoeba(languageCode, ctx.query),
       wikipedia: this.fetchWikipedia(languageCode, ctx.categoryId, ctx.query),
       trivia: languageCode === 'en' ? this.fetchTrivia(ctx.categoryId, quizCount) : of([]),
     }).pipe(
@@ -201,19 +201,23 @@ export class EngagementSuggestionsApi {
     return request;
   }
 
-  private fetchTatoeba(languageCode: string): Observable<readonly EngagementSuggestion[]> {
+  private fetchTatoeba(
+    languageCode: string,
+    query: string,
+  ): Observable<readonly EngagementSuggestion[]> {
     const tatoebaCode = TATOEBA_LANGUAGE_CODES[languageCode];
     if (!tatoebaCode) return of([]);
 
+    let params = new HttpParams()
+      .set('lang', tatoebaCode)
+      .set('is_unapproved', 'no')
+      .set('is_orphan', 'no')
+      .set('sort', 'random')
+      .set('limit', '8');
+    if (query) params = params.set('q', query);
+
     return this.http
-      .get<unknown>('https://api.tatoeba.org/v1/sentences', {
-        params: new HttpParams()
-          .set('lang', tatoebaCode)
-          .set('is_unapproved', 'no')
-          .set('is_orphan', 'no')
-          .set('sort', 'random')
-          .set('limit', '8'),
-      })
+      .get<unknown>('https://api.tatoeba.org/v1/sentences', { params })
       .pipe(
         map(parseTatoebaSuggestions),
         timeout({ first: 5_000 }),

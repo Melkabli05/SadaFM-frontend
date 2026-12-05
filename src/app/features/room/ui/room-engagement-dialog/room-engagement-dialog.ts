@@ -268,6 +268,8 @@ export class RoomEngagementDialog implements OnInit {
     untracked(() => this.canModerate()) ? 'HOT_SEAT' : 'TWO_TRUTHS',
   );
   private readonly recentHotSeatPrompts: string[] = [];
+  private readonly autoSuggestedHotSeatPrompt = signal('');
+  private readonly hasEditedHotSeatPrompt = signal(false);
   readonly prompt = signal('');
   readonly stem = signal('');
 
@@ -334,14 +336,14 @@ export class RoomEngagementDialog implements OnInit {
     suggestionPreview(
       this.contentSuggestions().filter((suggestion) => suggestion.mode === 'HOT_SEAT'),
       this.selectedCategoryId(),
-      this.topicSearchDraft(),
+      '',
     ),
   );
   readonly storySuggestions = computed(() =>
     suggestionPreview(
       this.contentSuggestions().filter((suggestion) => suggestion.mode === 'FINISH_SENTENCE'),
       this.selectedCategoryId(),
-      this.topicSearchDraft(),
+      '',
     ),
   );
   readonly storyStarterChoices = computed(() =>
@@ -358,7 +360,7 @@ export class RoomEngagementDialog implements OnInit {
     suggestionPreview(
       this.contentSuggestions().filter((suggestion) => suggestion.mode === 'WORD_CHALLENGE'),
       this.selectedCategoryId(),
-      this.topicSearchDraft(),
+      '',
     ),
   );
   readonly preferredFirstChainItem = computed<QuizChainItem | null>(() => {
@@ -523,16 +525,20 @@ export class RoomEngagementDialog implements OnInit {
   );
 
   constructor() {
-    let seededHotSeat = false;
+    let seededHotSeatPrompt = '';
     let seededStory = false;
 
     effect(() => {
       const hotSeat = this.hotSeatSuggestions();
-      if (!seededHotSeat && hotSeat.length > 0) {
-        seededHotSeat = true;
-        if (!this.prompt().trim()) {
-          this.prompt.set(hotSeat[Math.floor(Math.random() * hotSeat.length)]?.text ?? '');
-        }
+      const currentPrompt = this.prompt().trim();
+      if (
+        hotSeat.length > 0 &&
+        !this.hasEditedHotSeatPrompt() &&
+        (!currentPrompt || currentPrompt === seededHotSeatPrompt)
+      ) {
+        seededHotSeatPrompt = hotSeat[0]?.text ?? '';
+        this.autoSuggestedHotSeatPrompt.set(seededHotSeatPrompt);
+        this.prompt.set(seededHotSeatPrompt);
       }
 
       const stories = this.storySuggestions();
@@ -540,7 +546,6 @@ export class RoomEngagementDialog implements OnInit {
         seededStory = true;
         if (!this.stem().trim()) this.stem.set(stories[0]?.text ?? '');
       }
-
     });
 
     effect(() => {
@@ -615,6 +620,14 @@ export class RoomEngagementDialog implements OnInit {
 
   submitTopicSearch(event?: Event): void {
     event?.preventDefault();
+    if (
+      this.mode() === 'HOT_SEAT' &&
+      !this.hasEditedHotSeatPrompt() &&
+      this.prompt().trim() === this.autoSuggestedHotSeatPrompt()
+    ) {
+      this.prompt.set('');
+      this.autoSuggestedHotSeatPrompt.set('');
+    }
     this.selectedQuizSuggestion.set(null);
     this.selectedWordSuggestion.set(null);
     this.fetchSuggestionsForControls(true);
@@ -650,21 +663,29 @@ export class RoomEngagementDialog implements OnInit {
   }
 
   editHotSeatPrompt(text: string): void {
+    this.hasEditedHotSeatPrompt.set(true);
+    this.autoSuggestedHotSeatPrompt.set('');
     this.prompt.set(text);
     this.selectedHotSeatSuggestion.set(null);
   }
 
   applyHotSeatSuggestion(suggestion: EngagementSuggestion): void {
+    this.hasEditedHotSeatPrompt.set(true);
+    this.autoSuggestedHotSeatPrompt.set('');
     this.prompt.set(suggestion.text);
     this.selectedHotSeatSuggestion.set(suggestion);
   }
 
   clearHotSeatPrompt(): void {
+    this.hasEditedHotSeatPrompt.set(true);
+    this.autoSuggestedHotSeatPrompt.set('');
     this.prompt.set('');
     this.selectedHotSeatSuggestion.set(null);
   }
 
   shuffleHotSeatPrompt(): void {
+    this.hasEditedHotSeatPrompt.set(true);
+    this.autoSuggestedHotSeatPrompt.set('');
     this.rememberHotSeatPrompt(this.prompt());
     const prompts = this.hotSeatSuggestions();
     const freshPrompts = prompts.filter(
@@ -728,7 +749,7 @@ export class RoomEngagementDialog implements OnInit {
     return suggestionPreview(
       this.suggestionsForMode(mode),
       this.selectedCategoryId(),
-      this.topicSearchDraft(),
+      '',
     );
   }
 
