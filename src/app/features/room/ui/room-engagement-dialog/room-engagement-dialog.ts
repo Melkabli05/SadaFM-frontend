@@ -47,7 +47,6 @@ import {
   ENGAGEMENT_CATEGORIES,
   filterSuggestionsByCategoryAndQuery,
   getEngagementCategoryOption,
-  MAX_VISIBLE_QUIZ_SUGGESTIONS,
   QUIZ_CHAIN_COUNT_OPTIONS,
   quizChainItemFromSuggestion,
   WORD_CHAIN_COUNT_OPTIONS,
@@ -56,6 +55,7 @@ import {
   type QuizChainItem,
   type WordChainItem,
 } from '../../utils/engagement-categories';
+import { ENGAGEMENT_SUGGESTION_RESULT_LIMIT } from '../../utils/engagement-limits';
 import {
   getSmartEngagementSuggestions,
   hasDuplicateEntries,
@@ -148,7 +148,7 @@ function suggestionPreview(
 ): readonly EngagementSuggestion[] {
   const filtered = filterSuggestionsByCategoryAndQuery(suggestions, categoryId, query);
   if (categoryId !== 'all' || query.trim()) {
-    return filtered.slice(0, MAX_VISIBLE_QUIZ_SUGGESTIONS);
+    return filtered.slice(0, ENGAGEMENT_SUGGESTION_RESULT_LIMIT);
   }
 
   const firstByCategory = new Map<string, EngagementSuggestion>();
@@ -158,7 +158,10 @@ function suggestionPreview(
     }
   }
   const uncategorized = filtered.filter((suggestion) => !suggestion.categoryId);
-  return [...firstByCategory.values(), ...uncategorized].slice(0, MAX_VISIBLE_QUIZ_SUGGESTIONS);
+  return [...firstByCategory.values(), ...uncategorized].slice(
+    0,
+    ENGAGEMENT_SUGGESTION_RESULT_LIMIT,
+  );
 }
 
 interface QuizSuggestionCategoryGroup {

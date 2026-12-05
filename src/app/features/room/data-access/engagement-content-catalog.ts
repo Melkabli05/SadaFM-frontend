@@ -7,10 +7,10 @@ import type {
 } from '../models/engagement-suggestion.model';
 import {
   filterSuggestionsByCategoryAndQuery,
-  MAX_VISIBLE_QUIZ_SUGGESTIONS,
   normalizeSuggestionQueryContext,
   type SuggestionQueryContext,
 } from '../utils/engagement-categories';
+import { ENGAGEMENT_SUGGESTION_RESULT_LIMIT } from '../utils/engagement-limits';
 import { getEditorialEngagementSuggestions } from './engagement-editorial-content';
 import { EngagementSuggestionsApi } from './engagement-suggestions-api';
 import { EngagementTopicSearchApi } from './engagement-topic-search-api';
@@ -63,7 +63,7 @@ export class EngagementContentCatalog {
     }
 
     return this.suggestionsApi.get(language, options).pipe(
-      startWith({ suggestions: curated.slice(0, MAX_VISIBLE_QUIZ_SUGGESTIONS) }),
+      startWith({ suggestions: curated.slice(0, ENGAGEMENT_SUGGESTION_RESULT_LIMIT) }),
       map((response) => ({
         suggestions: uniqueSuggestions([
           ...curated,
@@ -72,9 +72,9 @@ export class EngagementContentCatalog {
             context.categoryId,
             context.query,
           ),
-        ]).slice(0, MAX_VISIBLE_QUIZ_SUGGESTIONS),
+        ]).slice(0, ENGAGEMENT_SUGGESTION_RESULT_LIMIT),
       })),
-      catchError(() => of({ suggestions: curated.slice(0, MAX_VISIBLE_QUIZ_SUGGESTIONS) })),
+      catchError(() => of({ suggestions: curated.slice(0, ENGAGEMENT_SUGGESTION_RESULT_LIMIT) })),
     );
   }
 }
