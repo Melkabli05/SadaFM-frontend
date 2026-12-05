@@ -472,26 +472,10 @@
           <mat-hint align="end">{{ prompt().length }}/200</mat-hint>
         </mat-form-field>
 
-        <span class="studio-field-label">Room picks</span>
-        <div class="studio-chip-row" role="group" aria-label="Room prompt picks">
-          @for (preset of hotSeatPromptChoices(); track preset) {
-            <button
-              type="button"
-              class="studio-preset-chip"
-              [class.is-chosen]="prompt() === preset"
-              [attr.aria-pressed]="prompt() === preset"
-              (click)="applyHotSeatPreset(preset)"
-            >
-              {{ preset }}
-            </button>
-          }
-        </div>
-
         @if (contentLoading() && hotSeatSuggestions().length === 0) {
-          <p class="studio-hint-note" role="status">Loading ideas…</p>
-        }
-        @if (hotSeatSuggestions().length > 0) {
-          <span class="studio-field-label">Topic ideas</span>
+          <p class="studio-hint-note" role="status">Finding ideas…</p>
+        } @else if (hotSeatSuggestions().length > 0) {
+          <span class="studio-field-label">Room picks</span>
           <div class="studio-suggestion-list" role="group" aria-label="Hot seat ideas">
             @for (suggestion of hotSeatSuggestions(); track suggestion.id) {
               <div class="studio-suggestion-item">
@@ -508,6 +492,24 @@
                   <span>{{ suggestion.text }}</span>
                 </button>
               </div>
+            }
+          </div>
+        } @else {
+          <div class="studio-empty-filter" role="status">
+            @if (hasActiveTopicFilter()) {
+              <p class="studio-hint-note">No ideas match those filters.</p>
+              <button type="button" class="studio-inline-btn" (click)="resetTopicFilters()">
+                Show all topics
+              </button>
+            } @else {
+              <p class="studio-hint-note">No ideas right now.</p>
+              <button
+                type="button"
+                class="studio-inline-btn"
+                (click)="refreshTopicSuggestions()"
+              >
+                Try again
+              </button>
             }
           </div>
         }

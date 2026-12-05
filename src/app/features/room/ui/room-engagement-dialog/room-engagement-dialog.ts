@@ -146,7 +146,8 @@ function suggestionPreview(
       firstByCategory.set(suggestion.categoryId, suggestion);
     }
   }
-  return [...firstByCategory.values()];
+  const uncategorized = filtered.filter((suggestion) => !suggestion.categoryId);
+  return [...firstByCategory.values(), ...uncategorized].slice(0, 20);
 }
 
 export interface RoomEngagementDialogData {
@@ -335,9 +336,6 @@ export class RoomEngagementDialog implements OnInit {
       this.selectedCategoryId(),
       this.topicSearchDraft(),
     ),
-  );
-  readonly hotSeatPromptChoices = computed(() =>
-    this.visibleSuggestionsForMode('HOT_SEAT').map((suggestion) => suggestion.text),
   );
   readonly storySuggestions = computed(() =>
     suggestionPreview(
@@ -629,6 +627,10 @@ export class RoomEngagementDialog implements OnInit {
     this.fetchSuggestionsForControls(false);
   }
 
+  refreshTopicSuggestions(): void {
+    this.fetchSuggestionsForControls(true);
+  }
+
   resetTopicFilters(): void {
     this.selectedCategoryId.set('all');
     this.topicSearchDraft.set('');
@@ -645,11 +647,6 @@ export class RoomEngagementDialog implements OnInit {
   selectMode(mode: EngagementMode): void {
     this.mode.set(mode);
     this.fetchSuggestionsForControls(false);
-  }
-
-  applyHotSeatPreset(text: string): void {
-    this.prompt.set(text);
-    this.selectedHotSeatSuggestion.set(null);
   }
 
   editHotSeatPrompt(text: string): void {
