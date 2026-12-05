@@ -1,13 +1,36 @@
 import { isDevMode } from '@angular/core';
+import { showConsoleBait } from './console-bait';
 
 const developerToolKeys = new Set(['i', 'j', 'c', 'k', 'e']);
 const macDeveloperToolKeys = new Set(['i', 'j', 'c']);
 
-export function installProductionInspectionDeterrent(): void {
-  if (isDevMode()) return;
+interface InspectionDeterrentOptions {
+  readonly preserveBootLogs?: boolean;
+}
+
+export function installProductionInspectionDeterrent(
+  options: InspectionDeterrentOptions = {},
+): void {
+  if (typeof window === 'undefined' || isDevMode()) return;
 
   document.addEventListener('contextmenu', preventDefault);
   document.addEventListener('keydown', preventDeveloperToolShortcuts, { capture: true });
+
+  const threshold = 160;
+  let armed = false;
+
+  const isDeveloperToolsOpen = (): boolean =>
+    window.outerWidth - window.innerWidth > threshold ||
+    window.outerHeight - window.innerHeight > threshold;
+
+  const sync = (): void => {
+    const open = isDeveloperToolsOpen();
+    if (open && !armed) showConsoleBait(options.preserveBootLogs ?? false);
+    armed = open;
+  };
+
+  sync();
+  window.setInterval(sync, 700);
 }
 
 function preventDefault(event: Event): void {
