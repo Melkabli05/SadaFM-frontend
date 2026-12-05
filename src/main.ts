@@ -3,5 +3,5 @@ import { App } from './app/app';
 import { appConfig } from './app/app.config';
 
 bootstrapApplication(App, appConfig).catch(() =>
-  console.error('[JTalk] Application startup failed.'),
+  console.error('[SadaFM] Application startup failed.'),
 );

@@ -254,7 +254,7 @@ export async function defaultLiveKitConnector(
     setLogLevel,
   } = await import('livekit-client');
 
-  setLogLevel(isDevMode() ? LogLevel.error : LogLevel.silent);
+  setLogLevel(isDevMode() ? LogLevel.info : LogLevel.silent);
 
   const room = new Room(
     createDefaultLiveKitRoomOptions(AudioPresets.speech, options.preferredInputDeviceId),

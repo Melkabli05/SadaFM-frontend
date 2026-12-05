@@ -21,10 +21,8 @@ export const appConfig: ApplicationConfig = {
     // Vercel Web Analytics + Speed Insights (free tier). This config is
     // browser-only (main.ts); the SSR server uses app.config.server.ts.
     provideAppInitializer(() => {
-      if (!isDevMode()) {
-        injectVercelAnalytics({ mode: 'production' });
-        injectSpeedInsights();
-      }
+      injectVercelAnalytics({ mode: isDevMode() ? 'development' : 'production' });
+      injectSpeedInsights();
     }),
   ],
 };
