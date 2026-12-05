@@ -431,49 +431,80 @@
             <p class="studio-hint-note" role="status">Finding quiz questions…</p>
           } @else if (quizSuggestions().length > 0) {
             <span class="studio-field-label">Quiz picks</span>
-            <div class="studio-suggestion-list" role="group" aria-label="Quiz ideas">
-              @for (suggestion of quizSuggestions(); track suggestion.id) {
-                @let isChosen = selectedQuizSuggestion()?.id === suggestion.id;
-                @let diffLabel = quizDifficultyLabel(suggestion.difficulty);
-                <div class="studio-suggestion-item studio-quiz-item" [class.is-chosen]="isChosen">
-                  <button
-                    type="button"
-                    class="studio-preset-chip"
-                    [class.is-chosen]="isChosen"
-                    [attr.aria-pressed]="isChosen"
-                    (click)="applyQuizSuggestion(suggestion)"
-                  >
-                    @if (suggestion.categoryLabel || diffLabel) {
-                      <span class="studio-choice-kicker">
-                        {{ suggestion.categoryLabel || 'General' }}@if (diffLabel) { · {{ diffLabel }}}
-                      </span>
-                    }
-                    <span>{{ suggestion.text }}</span>
-                    @if (suggestion.options; as options) {
-                      <span class="studio-quiz-options">
-                        @for (option of options; track $index) {
-                          @let isCorrectPreview = quizShowAnswers() && suggestion.answerIndex === $index;
-                          <span class="studio-quiz-option-row" [class.is-answer]="isCorrectPreview">
-                            <span class="studio-quiz-option-num">{{ $index + 1 }}.</span>
-                            <span>{{ option }}</span>
-                            @if (isCorrectPreview) {
-                              <mat-icon class="studio-quiz-answer-icon" aria-hidden="true">check</mat-icon>
+            <div class="studio-quiz-categories" role="group" aria-label="Quiz questions by category">
+              @for (group of quizSuggestionGroups(); track group.id; let first = $first) {
+                <mat-expansion-panel class="studio-quiz-category" [expanded]="first">
+                  <mat-expansion-panel-header>
+                    <mat-panel-title class="studio-quiz-category-title">
+                      {{ group.label }}
+                    </mat-panel-title>
+                    <mat-panel-description class="studio-quiz-category-count">
+                      {{ group.suggestions.length }}
+                      {{ group.suggestions.length === 1 ? 'question' : 'questions' }}
+                    </mat-panel-description>
+                  </mat-expansion-panel-header>
+                  <ng-template matExpansionPanelContent>
+                    <div
+                      class="studio-suggestion-list"
+                      role="group"
+                      [attr.aria-label]="group.label + ' quiz questions'"
+                    >
+                      @for (suggestion of group.suggestions; track suggestion.id) {
+                        @let isChosen = selectedQuizSuggestion()?.id === suggestion.id;
+                        @let diffLabel = quizDifficultyLabel(suggestion.difficulty);
+                        <div
+                          class="studio-suggestion-item studio-quiz-item"
+                          [class.is-chosen]="isChosen"
+                        >
+                          <button
+                            type="button"
+                            class="studio-preset-chip"
+                            [class.is-chosen]="isChosen"
+                            [attr.aria-pressed]="isChosen"
+                            (click)="applyQuizSuggestion(suggestion)"
+                          >
+                            @if (diffLabel) {
+                              <span class="studio-choice-kicker">{{ diffLabel }}</span>
                             }
-                          </span>
-                        }
-                      </span>
-                    }
-                  </button>
-                  <button
-                    type="button"
-                    class="studio-quiz-edit-btn"
-                    [attr.aria-label]="'Edit question: ' + suggestion.text"
-                    title="Edit before starting"
-                    (click)="editQuizSuggestion(suggestion)"
-                  >
-                    <mat-icon aria-hidden="true">edit</mat-icon>
-                  </button>
-                </div>
+                            <span>{{ suggestion.text }}</span>
+                            @if (suggestion.options; as options) {
+                              <span class="studio-quiz-options">
+                                @for (option of options; track $index) {
+                                  @let isCorrectPreview =
+                                    quizShowAnswers() && suggestion.answerIndex === $index;
+                                  <span
+                                    class="studio-quiz-option-row"
+                                    [class.is-answer]="isCorrectPreview"
+                                  >
+                                    <span class="studio-quiz-option-num">{{ $index + 1 }}.</span>
+                                    <span>{{ option }}</span>
+                                    @if (isCorrectPreview) {
+                                      <mat-icon
+                                        class="studio-quiz-answer-icon"
+                                        aria-hidden="true"
+                                      >
+                                        check
+                                      </mat-icon>
+                                    }
+                                  </span>
+                                }
+                              </span>
+                            }
+                          </button>
+                          <button
+                            type="button"
+                            class="studio-quiz-edit-btn"
+                            [attr.aria-label]="'Edit question: ' + suggestion.text"
+                            title="Edit before starting"
+                            (click)="editQuizSuggestion(suggestion)"
+                          >
+                            <mat-icon aria-hidden="true">edit</mat-icon>
+                          </button>
+                        </div>
+                      }
+                    </div>
+                  </ng-template>
+                </mat-expansion-panel>
               }
             </div>
           } @else if (hasActiveTopicFilter()) {

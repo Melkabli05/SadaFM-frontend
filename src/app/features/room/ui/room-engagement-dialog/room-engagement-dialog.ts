@@ -20,6 +20,7 @@ import {
   MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
+import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -160,6 +161,38 @@ function suggestionPreview(
   return [...firstByCategory.values(), ...uncategorized].slice(0, MAX_VISIBLE_QUIZ_SUGGESTIONS);
 }
 
+interface QuizSuggestionCategoryGroup {
+  readonly id: string;
+  readonly label: string;
+  readonly suggestions: readonly EngagementSuggestion[];
+}
+
+function groupQuizSuggestions(
+  suggestions: readonly EngagementSuggestion[],
+): readonly QuizSuggestionCategoryGroup[] {
+  const groups = new Map<
+    string,
+    { id: string; label: string; suggestions: EngagementSuggestion[] }
+  >();
+
+  for (const suggestion of suggestions) {
+    const categoryFallback =
+      suggestion.categoryId && suggestion.categoryId !== 'all'
+        ? getEngagementCategoryOption(suggestion.categoryId).label
+        : 'General';
+    const label = suggestion.categoryLabel?.trim() || categoryFallback;
+    const id = label.toLowerCase();
+    const group = groups.get(id);
+    if (group) {
+      group.suggestions.push(suggestion);
+    } else {
+      groups.set(id, { id, label, suggestions: [suggestion] });
+    }
+  }
+
+  return [...groups.values()];
+}
+
 export interface RoomEngagementDialogData {
   readonly initialTab: EngagementStudioTab;
   readonly initialMode?: EngagementMode;
@@ -221,6 +254,7 @@ export function openEngagementStudio(
     MatButtonModule,
     MatButtonToggleModule,
     MatDialogModule,
+    MatExpansionModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -381,6 +415,7 @@ export class RoomEngagementDialog implements OnInit {
     if (offset === 0) return base;
     return [...base.slice(offset), ...base.slice(0, offset)];
   });
+  readonly quizSuggestionGroups = computed(() => groupQuizSuggestions(this.quizSuggestions()));
   readonly wordSuggestions = computed(() =>
     suggestionPreview(
       this.contentSuggestions().filter((suggestion) => suggestion.mode === 'WORD_CHALLENGE'),
