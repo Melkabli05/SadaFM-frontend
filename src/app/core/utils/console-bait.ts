@@ -1,16 +1,7 @@
-import { isDevMode } from '@angular/core';
-
 const BRAND = '#0756d8';
 const ALARM = '#e11d48';
 
-declare global {
-  interface Window {
-    sada?: { help: () => void; credits: () => void };
-  }
-}
-
-export function showConsoleBait(preserveBootLogs = false): void {
-  if (typeof window === 'undefined' || isDevMode()) return;
+export function takeover(preserveBootLogs: boolean): void {
   if (!preserveBootLogs) console.clear();
 
   console.log(
@@ -25,34 +16,15 @@ export function showConsoleBait(preserveBootLogs = false): void {
   );
 
   console.log('%cSTOP', `font-size:64px; font-weight:900; color:${ALARM}; line-height:1;`);
+  console.log('%cYou were not supposed to get here.', 'font-size:15px; font-weight:700; color:#111;');
   console.log(
-    '%cYou found the source. This is the client—all of it was sent to your browser anyway.',
-    'font-size:14px; font-weight:600; color:#111;',
+    'Inspect is blocked on SadaFM — the shortcuts, the right click, all of it. You bypassed it anyway.',
   );
   console.log(
-    `%c
- ✅ read the DOM            ✅ inspect your own requests
- ✅ break your own session  ✅ judge our bundle size
- ──────────────────────────────────────────────────
- ❌ another user's data     ❌ treating a pasted JWT as authorization
-`,
-    'font-family:monospace; font-size:12px; color:#111;',
+    'So now you are looking at the client. Everything in front of you was already sent to your browser; nothing here is a secret, it is just usually out of sight.',
   );
   console.log(
-    '%cBreak something? It was probably already like that. Type %csada.help()%c for the rest.',
-    'color:#111;',
-    `color:${BRAND}; font-family:monospace; font-weight:700;`,
-    'color:#111;',
+    '%cClose the panel and the door shuts again. You will have to earn your way back in.',
+    'color:#777; font-style:italic;',
   );
-
-  window.sada = {
-    help: () =>
-      console.log(
-        '%csada.credits() %c— who to blame',
-        `color:${BRAND}; font-family:monospace;`,
-        'color:#555;',
-      ),
-    credits: () =>
-      console.log('Built by people who open DevTools on every site they visit too.'),
-  };
 }
