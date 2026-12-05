@@ -36,6 +36,7 @@
     "@auth0/auth0-angular": "^2.16.0",
     "@livekit/krisp-noise-filter": "^0.4.6",
     "@vercel/analytics": "^2.0.1",
+    "@vercel/schedules": "^0.0.3",
     "@vercel/speed-insights": "^2.1.1",
     "countries-list": "^3.4.1",
     "express": "^5.1.0",

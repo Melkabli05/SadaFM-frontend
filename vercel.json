@@ -182,5 +182,16 @@
   "framework": null,
   "buildCommand": "npm run build",
   "outputDirectory": "dist/app/browser",
-  "installCommand": "command -v bun && [ -f bun.lock ] && bun install || npm install --legacy-peer-deps --include=dev --include=optional"
+  "installCommand": "command -v bun && [ -f bun.lock ] && bun install || npm install --legacy-peer-deps --include=dev --include=optional",
+  "functions": {
+    "api/keep-alive.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "keep-alive": {
+      "schedule": "*/15 * * * *",
+      "function": "api/keep-alive"
+    }
+  }
 }
