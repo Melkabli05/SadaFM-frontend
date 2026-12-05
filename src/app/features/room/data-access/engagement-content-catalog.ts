@@ -7,6 +7,7 @@ import type {
 } from '../models/engagement-suggestion.model';
 import {
   filterSuggestionsByCategoryAndQuery,
+  MAX_VISIBLE_QUIZ_SUGGESTIONS,
   normalizeSuggestionQueryContext,
   type SuggestionQueryContext,
 } from '../utils/engagement-categories';
@@ -17,7 +18,6 @@ import { EngagementTopicSearchApi } from './engagement-topic-search-api';
 export interface EngagementContentFetchOptions extends Partial<SuggestionQueryContext> {
   readonly refresh?: boolean;
   readonly mode?: EngagementSuggestionMode;
-  readonly quizCount?: number;
   readonly roomTitle?: string;
   readonly roomTopic?: string;
   readonly practiseLang?: string;
@@ -63,7 +63,7 @@ export class EngagementContentCatalog {
     }
 
     return this.suggestionsApi.get(language, options).pipe(
-      startWith({ suggestions: curated }),
+      startWith({ suggestions: curated.slice(0, MAX_VISIBLE_QUIZ_SUGGESTIONS) }),
       map((response) => ({
         suggestions: uniqueSuggestions([
           ...curated,
@@ -72,9 +72,9 @@ export class EngagementContentCatalog {
             context.categoryId,
             context.query,
           ),
-        ]),
+        ]).slice(0, MAX_VISIBLE_QUIZ_SUGGESTIONS),
       })),
-      catchError(() => of({ suggestions: curated })),
+      catchError(() => of({ suggestions: curated.slice(0, MAX_VISIBLE_QUIZ_SUGGESTIONS) })),
     );
   }
 }

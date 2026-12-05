@@ -27,6 +27,7 @@ export interface EngagementCategoryOption {
 }
 
 export const MAX_QUIZ_CHAIN_ITEMS = 9;
+export const MAX_VISIBLE_QUIZ_SUGGESTIONS = 20;
 export const QUIZ_CHAIN_COUNT_OPTIONS: readonly number[] = [1, 3, 5, 7, 9];
 export const WORD_CHAIN_COUNT_OPTIONS: readonly number[] = [1, 3, 5];
 

@@ -46,6 +46,7 @@ import {
   ENGAGEMENT_CATEGORIES,
   filterSuggestionsByCategoryAndQuery,
   getEngagementCategoryOption,
+  MAX_VISIBLE_QUIZ_SUGGESTIONS,
   QUIZ_CHAIN_COUNT_OPTIONS,
   quizChainItemFromSuggestion,
   WORD_CHAIN_COUNT_OPTIONS,
@@ -145,7 +146,9 @@ function suggestionPreview(
   query: string,
 ): readonly EngagementSuggestion[] {
   const filtered = filterSuggestionsByCategoryAndQuery(suggestions, categoryId, query);
-  if (categoryId !== 'all' || query.trim()) return filtered.slice(0, 20);
+  if (categoryId !== 'all' || query.trim()) {
+    return filtered.slice(0, MAX_VISIBLE_QUIZ_SUGGESTIONS);
+  }
 
   const firstByCategory = new Map<string, EngagementSuggestion>();
   for (const suggestion of filtered) {
@@ -154,7 +157,7 @@ function suggestionPreview(
     }
   }
   const uncategorized = filtered.filter((suggestion) => !suggestion.categoryId);
-  return [...firstByCategory.values(), ...uncategorized].slice(0, 20);
+  return [...firstByCategory.values(), ...uncategorized].slice(0, MAX_VISIBLE_QUIZ_SUGGESTIONS);
 }
 
 export interface RoomEngagementDialogData {
@@ -638,9 +641,6 @@ export class RoomEngagementDialog implements OnInit {
       query: typedQuery,
       mode,
       refresh,
-      ...(mode === 'QUIZ_ROUND' && !this.quizCustomMode()
-        ? { quizCount: this.quizChainCount() }
-        : {}),
     });
   }
 
@@ -657,7 +657,6 @@ export class RoomEngagementDialog implements OnInit {
       this.quizCustomMode.set(false);
     }
     if (count === 5 && this.isHost()) this.durationMinutes.set(1);
-    this.fetchSuggestionsForControls(false);
   }
 
   openQuizDeckSave(): void {
@@ -731,7 +730,7 @@ export class RoomEngagementDialog implements OnInit {
     }
     this.selectedQuizSuggestion.set(null);
     this.selectedWordSuggestion.set(null);
-    this.fetchSuggestionsForControls(true);
+    this.fetchSuggestionsForControls(this.mode() !== 'QUIZ_ROUND');
   }
 
   clearTopicSearch(): void {

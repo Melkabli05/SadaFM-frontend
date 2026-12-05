@@ -872,11 +872,9 @@ export class RoomFacade {
     };
     const normalized = normalizeSuggestionQueryContext(options);
     const mode = options?.mode ?? 'all';
-    const quizCount = options?.quizCount ?? 8;
     const context = [
       roomId,
       mode,
-      quizCount,
       this.effectiveRoomTitle(),
       this.effectiveRoomTopic(),
       this.practiseLangLabel(),

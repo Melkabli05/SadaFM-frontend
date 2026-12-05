@@ -428,9 +428,9 @@
           }
 
           @if (contentLoading() && quizSuggestions().length === 0) {
-            <p class="studio-hint-note" role="status">Loading trivia…</p>
+            <p class="studio-hint-note" role="status">Finding quiz questions…</p>
           } @else if (quizSuggestions().length > 0) {
-            <span class="studio-field-label">Trivia deck</span>
+            <span class="studio-field-label">Quiz picks</span>
             <div class="studio-suggestion-list" role="group" aria-label="Quiz ideas">
               @for (suggestion of quizSuggestions(); track suggestion.id) {
                 @let isChosen = selectedQuizSuggestion()?.id === suggestion.id;

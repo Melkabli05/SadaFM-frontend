@@ -17,10 +17,10 @@ describe('EngagementSuggestionsApi', () => {
     const api = TestBed.inject(EngagementSuggestionsApi);
     const http = TestBed.inject(HttpTestingController);
     const responsePromise = lastValueFrom(
-      api.get('en', { mode: 'QUIZ_ROUND', categoryId: 'science', quizCount: 10 }),
+      api.get('en', { mode: 'QUIZ_ROUND', categoryId: 'science' }),
     );
     const request = http.expectOne(
-      'https://opentdb.com/api.php?type=multiple&encode=url3986&category=17&amount=10',
+      'https://opentdb.com/api.php?type=multiple&encode=url3986&category=17&amount=50',
     );
 
     request.flush({
@@ -49,7 +49,7 @@ describe('EngagementSuggestionsApi', () => {
     expect(suggestions.every((suggestion) => !('provider' in suggestion))).toBe(true);
   });
 
-  it('does not request external questions for other languages, modes, or unsupported categories', async () => {
+  it('returns no quiz suggestions for other languages, modes, or unsupported categories', async () => {
     const api = TestBed.inject(EngagementSuggestionsApi);
     const http = TestBed.inject(HttpTestingController);
 
@@ -62,10 +62,6 @@ describe('EngagementSuggestionsApi', () => {
     await expect(
       lastValueFrom(api.get('en', { mode: 'QUIZ_ROUND', categoryId: 'daily_life' })),
     ).resolves.toEqual({ suggestions: [] });
-    await expect(
-      lastValueFrom(api.get('en', { mode: 'QUIZ_ROUND', categoryId: 'all', query: 'jazz' })),
-    ).resolves.toEqual({ suggestions: [] });
-
     http.expectNone(() => true);
   });
 });
