@@ -221,6 +221,7 @@ export class RoomEngagementPanel {
 
   private readonly dismissedPollId = signal<string | null>(null);
   private readonly serverOffset = signal(0);
+  private readonly activityServerOffset = signal(0);
   private readonly quietSince = signal<number | null>(null);
   private readonly lastSpeechAt = signal<number | null>(null);
   private readonly autoActedKeys = new Set<string>();
@@ -322,12 +323,19 @@ export class RoomEngagementPanel {
     return delay <= 0 || this.now() - since >= delay;
   });
 
-  readonly activitySeconds = computed(() => this.remaining(this.activity()?.endsAt));
+  readonly activitySeconds = computed(() => {
+    const active = this.activity();
+    if (active?.endsAt == null) return null;
+    return Math.max(
+      0,
+      Math.ceil((active.endsAt - (this.now() + this.activityServerOffset())) / 1000),
+    );
+  });
   readonly activityProgressPercent = computed(() => {
     const active = this.activity();
     if (!active?.endsAt) return null;
     const totalMs = Math.max(1000, active.endsAt - active.startedAt);
-    const remainingMs = Math.max(0, active.endsAt - (this.now() + this.serverOffset()));
+    const remainingMs = Math.max(0, active.endsAt - (this.now() + this.activityServerOffset()));
     return Math.max(0, Math.min(100, Math.round((remainingMs / totalMs) * 100)));
   });
   readonly isActivityWrapUp = computed(() => {
@@ -795,6 +803,8 @@ export class RoomEngagementPanel {
   });
 
   constructor() {
+    let synchronizedTimerKey: string | null | undefined;
+
     effect(() => {
       if (!this.isCurrentUserStoryTurn()) this.storyDraft.set('');
     });
@@ -821,7 +831,16 @@ export class RoomEngagementPanel {
 
     effect(() => {
       const state = this.snapshot();
-      if (state) this.serverOffset.set(state.serverNow - Date.now());
+      if (!state) return;
+      const receivedAt = Date.now();
+      this.serverOffset.set(state.serverNow - receivedAt);
+      const active = state.activity;
+      const timerKey = active
+        ? `${active.id}:${active.startedAt}:${active.endsAt ?? ''}`
+        : null;
+      if (timerKey === synchronizedTimerKey) return;
+      synchronizedTimerKey = timerKey;
+      this.activityServerOffset.set(state.serverNow - receivedAt);
     });
 
     effect(() => {
@@ -986,7 +1005,7 @@ export class RoomEngagementPanel {
         const actionKey = `hotseat:${active.id}:${currentSpotId ?? ''}`;
         if (this.autoActedKeys.has(actionKey)) return;
 
-        const targetClientMs = active.endsAt - untracked(() => this.serverOffset()) + 1_500;
+        const targetClientMs = active.endsAt - untracked(() => this.activityServerOffset()) + 1_500;
         const delay = Math.max(1_500, targetClientMs - Date.now()) + stagger;
         const turnTimer = setTimeout(() => {
           if (this.autoActedKeys.has(actionKey)) return;
@@ -1012,7 +1031,7 @@ export class RoomEngagementPanel {
           active.endsAt != null
             ? Math.max(
                 1_500,
-                active.endsAt - untracked(() => this.serverOffset()) + 1_500 - Date.now(),
+                active.endsAt - untracked(() => this.activityServerOffset()) + 1_500 - Date.now(),
               )
             : Math.max(1_000, this.storyTurnAutoAdvanceMs());
         const storyTimer = setTimeout(() => {
@@ -1047,7 +1066,7 @@ export class RoomEngagementPanel {
           : Math.max(0, people - (active.authorId ? 1 : 0));
         const allVoted =
           people >= 2 && expectedVoters >= 1 && this.activityTotalVotes() >= expectedVoters;
-        const offset = untracked(() => this.serverOffset());
+        const offset = untracked(() => this.activityServerOffset());
         const fallbackMs = isUnrevealedQuiz ? this.quizAutoRevealMs() : this.truthsAutoRevealMs();
         const deadlineMs =
           active.endsAt != null
