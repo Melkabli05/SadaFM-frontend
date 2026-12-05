@@ -4971,6 +4971,103 @@ button.room-host-avatar,
   gap: 4px;
 }
 
+.studio-suggestion-item {
+  align-items: stretch;
+  gap: 6px;
+}
+
+.studio-suggestion-item .studio-preset-chip {
+  width: auto;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.studio-inline-icon {
+  width: 15px !important;
+  height: 15px !important;
+  font-size: 15px !important;
+}
+
+.studio-custom-quiz-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.studio-quiz-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--r-l);
+  background: var(--mat-sys-surface-container-low);
+  color: var(--mat-sys-on-surface-variant);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.studio-quiz-edit-btn:hover {
+  background: var(--state-hover);
+  color: var(--mat-sys-on-surface);
+  border-color: var(--mat-sys-outline);
+}
+
+.studio-quiz-edit-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.studio-quiz-edit-btn mat-icon {
+  width: 18px !important;
+  height: 18px !important;
+  font-size: 18px !important;
+}
+
+.studio-quiz-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+}
+
+.studio-quiz-option-row {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.studio-quiz-option-row.is-answer {
+  color: var(--positive-ink);
+  font-weight: 620;
+}
+
+.studio-quiz-option-num {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.76;
+}
+
+.studio-quiz-answer-icon {
+  align-self: center;
+  flex: 0 0 auto;
+  width: 14px !important;
+  height: 14px !important;
+  color: var(--positive);
+  font-size: 14px !important;
+}
+
+@media (max-width: 34rem) {
+  .studio-quiz-options {
+    grid-template-columns: 1fr;
+  }
+}
+
 .studio-empty-filter {
   display: flex;
   flex-wrap: wrap;

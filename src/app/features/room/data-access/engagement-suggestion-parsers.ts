@@ -19,6 +19,11 @@ export function parseTriviaSuggestions(
     const prompt = decodeUrl3986(question['question'], 200);
     const correctAnswer = decodeUrl3986(question['correct_answer'], 160);
     const rawCategory = decodeUrl3986(question['category'], 80);
+    const rawDifficulty = decodeUrl3986(question['difficulty'], 16)?.toLowerCase();
+    const difficulty =
+      rawDifficulty === 'easy' || rawDifficulty === 'medium' || rawDifficulty === 'hard'
+        ? rawDifficulty
+        : undefined;
     const incorrectAnswers = readArray(question['incorrect_answers'])
       .map((answer) => decodeUrl3986(answer, 160))
       .filter((answer): answer is string => answer !== null);
@@ -39,6 +44,7 @@ export function parseTriviaSuggestions(
         text: prompt,
         options,
         answerIndex: options.indexOf(correctAnswer),
+        ...(difficulty ? { difficulty } : {}),
         ...(categoryId !== 'all' ? { categoryId } : {}),
         ...(categoryLabel ? { categoryLabel } : {}),
       },

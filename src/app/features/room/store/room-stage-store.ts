@@ -1233,6 +1233,10 @@ export class RoomStageStore {
         serverNow: update.serverNow,
         ...(hasActivity ? { activity: update.activity ?? null } : {}),
         ...(hasPoll ? { poll: update.poll ?? null } : {}),
+        ...(Object.hasOwn(update, 'gamification')
+          ? { gamification: update.gamification ?? null }
+          : {}),
+        progressEvents: update.progressEvents ?? [],
         ...(activityChanged ? { myGuess: null } : {}),
         ...(pollChanged ? { myPollVote: null } : {}),
         ...(update.microMicEnabled !== undefined && update.microMicEnabled !== null

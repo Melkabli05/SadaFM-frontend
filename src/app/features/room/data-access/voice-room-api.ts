@@ -142,6 +142,13 @@ export class VoiceRoomApi {
           readonly answerIndex: number;
         }[];
       };
+      readonly wordChain?: {
+        readonly categoryLabel: string;
+        readonly items: readonly {
+          readonly prompt: string;
+          readonly answerText: string;
+        }[];
+      };
     },
   ): Observable<EngagementUpdate> {
     return this.mutate('POST', roomId, 'activity', payload);
@@ -155,8 +162,20 @@ export class VoiceRoomApi {
     return this.mutate('POST', roomId, 'activity/quiz-chain/stop', { id: activityId });
   }
 
+  advanceWordChain(roomId: string, activityId: string): Observable<EngagementUpdate> {
+    return this.mutate('POST', roomId, 'activity/word-chain/next', { id: activityId });
+  }
+
+  stopWordChain(roomId: string, activityId: string): Observable<EngagementUpdate> {
+    return this.mutate('POST', roomId, 'activity/word-chain/stop', { id: activityId });
+  }
+
   revealActivity(roomId: string, id: string): Observable<EngagementUpdate> {
     return this.mutate('POST', roomId, 'activity/reveal', { id });
+  }
+
+  revealWordHint(roomId: string, id: string): Observable<EngagementUpdate> {
+    return this.mutate('POST', roomId, 'activity/word-hint', { id });
   }
 
   nextActivityTurn(
@@ -181,7 +200,7 @@ export class VoiceRoomApi {
     return this.mutate('POST', roomId, 'activity/statements', payload);
   }
 
-  guessActivity(roomId: string, id: string, choice: number): Observable<void> {
+  guessActivity(roomId: string, id: string, choice: number): Observable<EngagementUpdate> {
     return this.mutate('POST', roomId, 'activity/guess', { id, choice });
   }
 

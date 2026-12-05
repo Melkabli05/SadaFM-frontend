@@ -128,6 +128,109 @@ export type EngagementMode =
   'HOT_SEAT' | 'TWO_TRUTHS' | 'FINISH_SENTENCE' | 'QUIZ_ROUND' | 'WORD_CHALLENGE';
 export type PollChoice = 'A' | 'B';
 
+export interface EngagementPlayerStats {
+  readonly userId: string;
+  readonly points: number;
+  readonly quizPoints: number;
+  readonly quizCorrectCount: number;
+  readonly quizStreak: number;
+  readonly quizBestStreak: number;
+  readonly truthsPoints: number;
+  readonly truthsSpottedCount: number;
+  readonly truthsStreak: number;
+  readonly truthsBluffWinsCount: number;
+  readonly pollsVotedCount: number;
+  readonly storyPoints: number;
+  readonly storyLinesCount: number;
+  readonly hotSeatTurnsCount: number;
+  readonly wordPoints: number;
+  readonly wordSolvesCount: number;
+  readonly wordStreak: number;
+  readonly wordBestStreak: number;
+  readonly wordFastestSolveSec?: number | null;
+}
+
+export interface EngagementGamification {
+  readonly players: readonly EngagementPlayerStats[];
+}
+
+export interface EngagementPlayerOutcome {
+  readonly userId: string;
+  readonly activityId: string;
+  readonly type: EngagementMode;
+  readonly role: 'AUTHOR' | 'GUESSER';
+  readonly correct: boolean;
+  readonly bluffWin: boolean;
+  readonly points: number;
+  readonly totalPoints: number;
+  readonly streak: number;
+  readonly bestStreak: number;
+  readonly totalVotes: number;
+  readonly correctCount: number;
+  readonly wrongCount: number;
+  readonly accuracyPercent: number;
+  readonly rank?: number | null;
+  readonly elapsedSeconds?: number | null;
+}
+
+export interface EngagementRoundSummary {
+  readonly totalVotes: number;
+  readonly correctCount: number;
+  readonly wrongCount: number;
+  readonly accuracyPercent: number;
+}
+
+export interface EngagementStorySummary {
+  readonly lineCount: number;
+  readonly targetBeats: number;
+  readonly progressPercent: number;
+  readonly goalReached: boolean;
+  readonly contributorCount: number;
+  readonly totalPoints: number;
+  readonly contributors: readonly EngagementStoryContributor[];
+}
+
+export interface EngagementStoryContributor {
+  readonly userId: string;
+  readonly lineCount: number;
+  readonly twistCount: number;
+  readonly points: number;
+}
+
+export interface EngagementStoryLine {
+  readonly id: string;
+  readonly userId: string;
+  readonly author: string;
+  readonly text: string;
+  readonly points: number;
+  readonly usedTwist: boolean;
+  readonly createdAt: number;
+}
+
+export interface EngagementWordGuess {
+  readonly id: string;
+  readonly userId: string;
+  readonly author: string;
+  readonly text: string;
+  readonly result: 'miss' | 'solved';
+  readonly rank?: number | null;
+  readonly points?: number | null;
+  readonly elapsedSeconds?: number | null;
+  readonly createdAt: number;
+}
+
+export interface EngagementProgressEvent {
+  readonly eventId: string;
+  readonly userId: string;
+  readonly activityId: string;
+  readonly kind: string;
+  readonly correct: boolean;
+  readonly points: number;
+  readonly elapsedSeconds?: number | null;
+  readonly rank?: number | null;
+  readonly createdAt: number;
+}
+
 export interface RoomActivity {
   readonly id: string;
   readonly type: EngagementMode;
@@ -143,8 +246,16 @@ export interface RoomActivity {
   readonly options?: readonly string[] | null;
   readonly answerIndex?: number | null;
   readonly answerText?: string | null;
+  readonly outcomes?: readonly EngagementPlayerOutcome[] | null;
+  readonly storyLines?: readonly EngagementStoryLine[] | null;
+  readonly wordGuesses?: readonly EngagementWordGuess[] | null;
   readonly wordMask?: string | null;
+  readonly revealedLettersCount?: number | null;
+  readonly canRevealWordHint?: boolean | null;
+  readonly roundSummary?: EngagementRoundSummary | null;
+  readonly storySummary?: EngagementStorySummary | null;
   readonly quizChain?: QuizChainProgress | null;
+  readonly wordChain?: WordChainProgress | null;
 }
 
 export interface QuizChainProgress {
@@ -186,6 +297,8 @@ export interface EngagementSnapshot {
   readonly myPollVote?: PollChoice | null;
   readonly myGuess?: number | null;
   readonly microMicEnabled: boolean;
+  readonly gamification?: EngagementGamification | null;
+  readonly progressEvents?: readonly EngagementProgressEvent[] | null;
 }
 
 export interface EngagementUpdate {
@@ -195,6 +308,8 @@ export interface EngagementUpdate {
   readonly poll?: RoomPoll | null;
   readonly microMicEnabled?: boolean | null;
   readonly invite?: RoomMicInvite | null;
+  readonly gamification?: EngagementGamification | null;
+  readonly progressEvents?: readonly EngagementProgressEvent[] | null;
 }
 
 export interface RoomJoinSnapshot {

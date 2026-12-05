@@ -60,16 +60,16 @@
 
   @if (visible.length > 0) {
     <ul class="pach-list" aria-label="Badges">
-      @for (item of visible; track item.definition.id) {
+      @for (item of visible; track item.id) {
         <li
           class="pach-row"
           [class.is-unlocked]="item.unlocked"
-          [attr.data-badge-id]="item.definition.id"
+          [attr.data-badge-id]="item.id"
         >
-          <mat-icon class="pach-row-icon" aria-hidden="true">{{ item.definition.icon }}</mat-icon>
+          <mat-icon class="pach-row-icon" aria-hidden="true">{{ item.icon }}</mat-icon>
           <div class="pach-row-copy">
-            <span class="pach-row-title">{{ item.definition.title }}</span>
-            <span class="pach-row-desc">{{ item.definition.description }}</span>
+            <span class="pach-row-title">{{ item.title }}</span>
+            <span class="pach-row-desc">{{ item.description }}</span>
           </div>
           <span class="pach-row-status" [class.is-earned]="item.unlocked">
             @if (item.unlocked) {
@@ -81,6 +81,10 @@
         </li>
       }
     </ul>
+  } @else if (loading()) {
+    <p class="pach-empty" aria-live="polite">Loading badges…</p>
+  } @else if (hasError()) {
+    <p class="pach-empty" role="status">Badges are unavailable right now.</p>
   } @else {
     <p class="pach-empty" id="profileBadgesEmpty">
       Solve word clues or vote in room polls to earn badges.

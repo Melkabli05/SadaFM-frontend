@@ -52,6 +52,7 @@ import {
 import {
   getSmartEngagementSuggestions,
   hasDuplicateEntries,
+  shuffleQuizOptions,
   type SmartPollPreset,
   type SmartTruthsTemplate,
   sortListenersForMicInvite,
@@ -153,6 +154,7 @@ function suggestionPreview(
 
 export interface RoomEngagementDialogData {
   readonly initialTab: EngagementStudioTab;
+  readonly initialMode?: EngagementMode;
   readonly canModerate: SignalInput<boolean>;
   readonly isHost: SignalInput<boolean>;
   readonly isStageFull: SignalInput<boolean>;
@@ -267,7 +269,7 @@ export class RoomEngagementDialog implements OnInit {
         : 'warmup',
   );
   readonly mode = signal<EngagementMode>(
-    untracked(() => this.canModerate()) ? 'HOT_SEAT' : 'TWO_TRUTHS',
+    untracked(() => this.canModerate()) ? (this.data.initialMode ?? 'HOT_SEAT') : 'TWO_TRUTHS',
   );
   private readonly recentHotSeatPrompts: string[] = [];
   private readonly autoSuggestedHotSeatPrompt = signal('');
@@ -291,8 +293,10 @@ export class RoomEngagementDialog implements OnInit {
       this.canModerate() && this.activeTab() === 'warmup' && this.mode() !== 'TWO_TRUTHS',
   );
 
-  // Quiz state supports API suggestions, quiz chains, and custom authoring.
+  // Quiz state supports API suggestions, quiz chains, spoiler-safe preview, and custom authoring.
   readonly quizCustomMode = signal(false);
+  readonly quizShowAnswers = signal(false);
+  readonly quizDeckOffset = signal(0);
   readonly selectedQuizSuggestion = signal<EngagementSuggestion | null>(null);
   readonly customQuizQuestion = signal('');
   readonly customQuizOption1 = signal('');
@@ -351,13 +355,16 @@ export class RoomEngagementDialog implements OnInit {
   readonly storyStarterChoices = computed(() =>
     this.visibleSuggestionsForMode('FINISH_SENTENCE').map((suggestion) => suggestion.text),
   );
-  readonly quizSuggestions = computed(() =>
-    suggestionPreview(
+  readonly quizSuggestions = computed(() => {
+    const base = suggestionPreview(
       this.contentSuggestions().filter((suggestion) => suggestion.mode === 'QUIZ_ROUND'),
       this.selectedCategoryId(),
       this.topicSearchDraft(),
-    ),
-  );
+    );
+    const offset = base.length > 1 ? this.quizDeckOffset() % base.length : 0;
+    if (offset === 0) return base;
+    return [...base.slice(offset), ...base.slice(0, offset)];
+  });
   readonly wordSuggestions = computed(() =>
     suggestionPreview(
       this.contentSuggestions().filter((suggestion) => suggestion.mode === 'WORD_CHALLENGE'),
@@ -379,7 +386,7 @@ export class RoomEngagementDialog implements OnInit {
       categoryId: this.selectedCategoryId(),
       query: this.topicSearchDraft(),
       contentSuggestions: this.contentSuggestions(),
-      localPresets: [],
+      localPresets: this.smart().quizPresets,
       preferredFirst: this.preferredFirstChainItem(),
       count: this.quizChainCount(),
     }),
@@ -711,6 +718,54 @@ export class RoomEngagementDialog implements OnInit {
   applyQuizSuggestion(suggestion: EngagementSuggestion): void {
     this.quizCustomMode.set(false);
     this.selectedQuizSuggestion.set(suggestion);
+  }
+
+  toggleQuizAnswersPreview(): void {
+    this.quizShowAnswers.update((shown) => !shown);
+  }
+
+  shuffleQuizDeck(): void {
+    this.quizDeckOffset.update((offset) => offset + 1);
+    const list = this.quizSuggestions();
+    if (list.length > 0) {
+      this.selectedQuizSuggestion.set(list[0] ?? null);
+    }
+  }
+
+  editQuizSuggestion(suggestion: EngagementSuggestion): void {
+    const options = suggestion.options ?? [];
+    this.customQuizQuestion.set(suggestion.text);
+    this.customQuizOption1.set(options[0] ?? '');
+    this.customQuizOption2.set(options[1] ?? '');
+    this.customQuizOption3.set(options[2] ?? '');
+    this.customQuizOption4.set(options[3] ?? '');
+    const idx = suggestion.answerIndex ?? 0;
+    this.customQuizAnswerIndex.set((idx >= 0 && idx <= 3 ? idx : 0) as 0 | 1 | 2 | 3);
+    this.quizCustomMode.set(true);
+  }
+
+  shuffleCustomQuizOptions(): void {
+    const shuffled = shuffleQuizOptions(this.customQuizOptions(), this.customQuizAnswerIndex());
+    this.customQuizOption1.set(shuffled.options[0] ?? '');
+    this.customQuizOption2.set(shuffled.options[1] ?? '');
+    this.customQuizOption3.set(shuffled.options[2] ?? '');
+    this.customQuizOption4.set(shuffled.options[3] ?? '');
+    this.customQuizAnswerIndex.set((shuffled.answerIndex >= 0 && shuffled.answerIndex <= 3
+      ? shuffled.answerIndex
+      : 0) as 0 | 1 | 2 | 3);
+  }
+
+  quizDifficultyLabel(difficulty: EngagementSuggestion['difficulty']): string | null {
+    switch (difficulty) {
+      case 'easy':
+        return 'Easy';
+      case 'medium':
+        return 'Medium';
+      case 'hard':
+        return 'Hard';
+      default:
+        return null;
+    }
   }
 
   launchQuizSuggestion(suggestion: EngagementSuggestion): void {

@@ -4,8 +4,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { EngagementAchievementsService } from '../../../../shared/services/engagement-achievements.service';
 import type {
   EngagementBadgeCategory,
-  EvaluatedEngagementBadge,
-} from '../../../../shared/utils/engagement-badges.utils';
+  EngagementProgressBadge,
+} from '../../../../shared/models/engagement-gamification.model';
 
 export type AchievementFilter = 'all' | EngagementBadgeCategory;
 
@@ -28,20 +28,22 @@ export class ProfileAchievements {
   readonly activeFilter = signal<AchievementFilter>('all');
   readonly expanded = signal(false);
 
+  readonly loading = this.achievements.loading;
+  readonly hasError = this.achievements.hasError;
   readonly summary = this.achievements.summary;
   readonly badges = this.achievements.badges;
 
-  readonly earnedBadges = computed<readonly EvaluatedEngagementBadge[]>(() =>
+  readonly earnedBadges = computed<readonly EngagementProgressBadge[]>(() =>
     this.badges().filter((item) => item.unlocked),
   );
 
-  readonly visibleBadges = computed<readonly EvaluatedEngagementBadge[]>(() => {
+  readonly visibleBadges = computed<readonly EngagementProgressBadge[]>(() => {
     if (!this.expanded()) {
       return this.earnedBadges();
     }
     const filter = this.activeFilter();
     const list = this.badges();
-    return filter === 'all' ? list : list.filter((item) => item.definition.category === filter);
+    return filter === 'all' ? list : list.filter((item) => item.category === filter);
   });
 
   toggleExpanded(): void {

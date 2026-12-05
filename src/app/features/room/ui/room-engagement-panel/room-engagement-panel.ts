@@ -19,9 +19,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type {
-  BackendReaction,
+  EngagementGamification,
   EngagementMode,
+  EngagementPlayerOutcome,
   EngagementSnapshot,
+  EngagementWordGuess,
   PollChoice,
   RoomMicInvite,
   WordChainProgress,
@@ -31,7 +33,6 @@ import type {
   MicroMicIntent,
   RoomListener,
   RoomSpeaker,
-  StageReaction,
 } from '../../models/live-room.model';
 import type {
   EngagementSuggestion,
@@ -40,26 +41,12 @@ import type {
 import { quizChainItemFromSuggestion } from '../../utils/engagement-categories';
 import { getQuizDiscussionPrompt } from '../../utils/quiz-discussion-prompts';
 import {
-  applyQuizOutcomeToHud,
-  applyTwoTruthsOutcomeToHud,
-  createEmptyPersonalGameHudState,
-  evaluateQuizRoundOutcome,
-  evaluateStoryChainSummary,
-  evaluateTwoTruthsOutcome,
-  formatHotSeatTurnResultMessage,
-  formatQuizResultMessage,
-  formatStoryRoundSummaryMessage,
-  formatTwoTruthsResultMessage,
-  HOT_SEAT_QUICK_PROPS,
-  scoreStoryContribution,
-  STORY_CHAIN_TARGET_LINES,
   type PersonalGameHudState,
   type QuizRoundOutcome,
   type TwoTruthsOutcome,
 } from '../../utils/engagement-gamification.utils';
 import {
   applyStoryTwist,
-  extractStoryChainEntries,
   extractTruthsRevealExplanation,
   getSmartEngagementSuggestions,
   getSmartStoryContinuations,
@@ -67,18 +54,9 @@ import {
   STORY_TWIST_STARTERS,
 } from '../../utils/room-engagement-suggestions';
 import {
-  applyRoundSolversToLeaderboard,
-  buildWordHintPattern,
   buildWordTileGroups,
-  countRevealableLetters,
-  evaluateRoomWordGuesses,
-  evaluateWordGuess,
-  extractLatestWordHint,
-  extractWordSolveAnnouncements,
-  pickNextWordHintIndex,
   sortWordLeaderboard,
   type WordClueSolverEntry,
-  type WordGuessOutcome,
   type WordLeaderboardEntry,
 } from '../../utils/word-clue-game.utils';
 import type {
@@ -176,7 +154,6 @@ export class RoomEngagementPanel {
     readonly categoryLabel: string;
   } | null>(null);
   readonly wordChainProgress = input<WordChainProgress | null>(null);
-  readonly stageReactions = input<readonly StageReaction[]>([]);
 
   readonly startActivity = output<StartActivityRequest>();
   readonly startQuizChain = output<StartQuizChainRequest>();
@@ -217,33 +194,8 @@ export class RoomEngagementPanel {
     readonly note: string;
   }>();
   readonly submitWordGuess = output<string>();
-  readonly shareWordHint = output<{ readonly pattern: string; readonly letterCount: number }>();
-  readonly announceWordSolve = output<{
-    readonly authorName: string;
-    readonly rank: number;
-    readonly points: number;
-    readonly elapsedSec: number;
-  }>();
-  readonly currentUserSolvedWord = output<{
-    readonly activityId: string;
-    readonly rank: number;
-    readonly points: number;
-    readonly elapsedSec: number;
-  }>();
-  readonly wordRoundClosedUnsolved = output<string>();
+  readonly revealWordHint = output<string>();
   readonly practiceWord = output<string>();
-  readonly sendStageReaction = output<BackendReaction>();
-  readonly announceRoundResult = output<string>();
-  readonly currentUserQuizOutcome = output<{
-    readonly activityId: string;
-    readonly isCorrect: boolean;
-  }>();
-  readonly currentUserTruthsOutcome = output<{
-    readonly activityId: string;
-    readonly isCorrect: boolean;
-    readonly bluffWin: boolean;
-  }>();
-  readonly hotSeatTurnCompleted = output<string>();
   readonly nominateSpeaker = output<RoomSpeaker>();
   readonly activeTurnChange = output<{
     readonly activeId: string | null;
@@ -265,8 +217,6 @@ export class RoomEngagementPanel {
   readonly liveAnnouncement = signal('');
   readonly autopilotPaused = signal(false);
   readonly autopilotActive = computed(() => this.autopilotDefault() && !this.autopilotPaused());
-  readonly hotSeatPropsCount = signal(0);
-  readonly lastHotSeatPropFeedback = signal<string | null>(null);
 
   private readonly dismissedPollId = signal<string | null>(null);
   private readonly serverOffset = signal(0);
@@ -275,47 +225,13 @@ export class RoomEngagementPanel {
   private readonly autoActedKeys = new Set<string>();
   private readonly stateObservedAt = new Map<string, number>();
   private readonly preRoundMessageIdsByActivity = new Map<string, ReadonlySet<string>>();
-  private readonly scoredWordRoundIds = new Set<string>();
-  private readonly pickRecordedByActivity = signal<
-    ReadonlyMap<string, { readonly choice: number; readonly pickedAtMs: number }>
-  >(new Map());
-  private readonly personalHudState = signal<PersonalGameHudState>(
-    createEmptyPersonalGameHudState(),
-  );
-  private readonly hotSeatSeenReactions = new Map<number, number>();
-  private activeHotSeatTurnKey = '';
-  private hotSeatPendingSelfEchoes = 0;
-  private lastTrackedHotSeatTurn: {
-    readonly activityId: string;
-    readonly turnKey: string;
-    readonly speakerId: string;
-    readonly speakerName: string;
-  } | null = null;
   private readonly storedExplanations = signal<ReadonlyMap<string, string>>(new Map());
   private readonly pendingStartExplanation = signal<string | null>(null);
   private readonly pendingRevealActivityId = signal<string | null>(null);
   private readonly pendingSuggestionStart = signal<PendingSuggestionStart | null>(null);
-  private readonly storedWordAnswers = signal<ReadonlyMap<string, string>>(new Map());
-  private readonly pendingStartWordAnswer = signal<{
-    readonly prompt: string;
-    readonly answerText: string;
-  } | null>(null);
-  private readonly wordRevealedIndicesByActivity = signal<ReadonlyMap<string, ReadonlySet<number>>>(
-    new Map(),
-  );
-  private readonly localWordGuessFeedback = signal<{
-    readonly activityId: string;
-    readonly outcome: WordGuessOutcome;
-    readonly guessText: string;
-  } | null>(null);
-  private readonly committedLeaderboard = signal<ReadonlyMap<string, WordLeaderboardEntry>>(
-    new Map(),
-  );
 
   readonly microMicIntents = MICRO_MIC_INTENTS;
   readonly storyTwistStarters = STORY_TWIST_STARTERS;
-  readonly hotSeatQuickProps = HOT_SEAT_QUICK_PROPS;
-  readonly storyTargetLines = STORY_CHAIN_TARGET_LINES;
   readonly rawActivity = computed(() => this.snapshot()?.activity ?? null);
   readonly activity = this.rawActivity;
   readonly poll = computed(() => this.snapshot()?.poll ?? null);
@@ -468,21 +384,39 @@ export class RoomEngagementPanel {
 
   readonly storyEntries = computed(() => {
     const active = this.activity();
-    if (!active || active.type !== 'FINISH_SENTENCE') {
-      return extractStoryChainEntries(this.messages(), {
-        currentUserId: this.currentUserId(),
-      });
-    }
-    return extractStoryChainEntries(this.messages(), {
-      minTimestampMs: active.startedAt,
-      currentUserId: this.currentUserId(),
-      limit: 12,
-    });
+    if (!active || active.type !== 'FINISH_SENTENCE') return [];
+    return (active.storyLines ?? []).map((line) => ({
+      id: line.id,
+      authorId: line.userId,
+      author: this.participantName(line.userId),
+      text: line.text,
+      isYou: line.userId === this.currentUserId(),
+      points: line.points,
+      usedTwist: line.usedTwist,
+    }));
   });
 
-  readonly storySummary = computed(() =>
-    evaluateStoryChainSummary(this.storyEntries(), STORY_CHAIN_TARGET_LINES),
-  );
+  readonly storySummary = computed(() => {
+    const active = this.activity();
+    const source = active?.type === 'FINISH_SENTENCE' ? active.storySummary : null;
+    const contributors = (source?.contributors ?? []).map((contributor) => ({
+      key: contributor.userId,
+      author: this.participantName(contributor.userId),
+      lineCount: contributor.lineCount,
+      twistCount: contributor.twistCount,
+      points: contributor.points,
+      isYou: contributor.userId === this.currentUserId(),
+    }));
+    return {
+      lineCount: source?.lineCount ?? 0,
+      targetBeats: source?.targetBeats ?? 0,
+      progressPercent: source?.progressPercent ?? 0,
+      goalReached: source?.goalReached ?? false,
+      contributorCount: source?.contributorCount ?? 0,
+      totalPoints: source?.totalPoints ?? 0,
+      contributors,
+    };
+  });
 
   readonly storyContinuations = computed(() => {
     const active = this.activity();
@@ -555,86 +489,74 @@ export class RoomEngagementPanel {
   readonly quizOutcome = computed<QuizRoundOutcome | null>(() => {
     const active = this.activity();
     if (!active || active.type !== 'QUIZ_ROUND' || !this.isQuizRevealed()) return null;
-    const picked = this.pickRecordedByActivity().get(active.id);
-    const myGuess = this.snapshot()?.myGuess ?? null;
-    const pickedAtMs =
-      picked && (myGuess === null || picked.choice === myGuess) ? picked.pickedAtMs : null;
-    return evaluateQuizRoundOutcome({
-      activity: active,
-      myGuess,
-      pickedAtMs,
-    });
+    const outcome = active.outcomes?.find((item) => item.userId === this.currentUserId());
+    const summary = active.roundSummary;
+    if (!summary) return null;
+    const answerIndex = active.answerIndex ?? 0;
+    return {
+      answerIndex,
+      answerText: active.options?.[answerIndex] ?? '',
+      stats: summary,
+      myGuess: this.snapshot()?.myGuess ?? null,
+      isCorrect: outcome?.correct ?? null,
+      elapsedSec: outcome?.elapsedSeconds ?? null,
+      basePoints: outcome?.points ?? 0,
+      streakBonus: 0,
+      points: outcome?.points ?? 0,
+    };
   });
 
   readonly truthsOutcome = computed<TwoTruthsOutcome | null>(() => {
     const active = this.activity();
     if (!active || active.type !== 'TWO_TRUTHS' || !this.isTruthsRevealed()) return null;
-    const picked = this.pickRecordedByActivity().get(active.id);
-    const myGuess = this.snapshot()?.myGuess ?? null;
-    const pickedAtMs =
-      picked && (myGuess === null || picked.choice === myGuess) ? picked.pickedAtMs : null;
-    return evaluateTwoTruthsOutcome({
-      activity: active,
-      myGuess,
-      currentUserId: this.currentUserId(),
-      pickedAtMs,
-    });
+    const playerOutcome = active.outcomes?.find((item) => item.userId === this.currentUserId());
+    const summary = active.roundSummary;
+    if (!summary) return null;
+    const isAuthor = active.authorId === this.currentUserId();
+    const oddIndex = active.oddIndex ?? 0;
+    return {
+      role: isAuthor ? 'author' : 'guesser',
+      oddIndex,
+      oddStatement: active.statements?.[oddIndex] ?? '',
+      totalVotes: summary.totalVotes,
+      spottedCount: summary.correctCount,
+      fooledCount: summary.wrongCount,
+      accuracyPercent: summary.accuracyPercent,
+      bluffWin: playerOutcome?.bluffWin ?? false,
+      isCorrect: isAuthor ? null : playerOutcome?.correct ?? null,
+      elapsedSec: playerOutcome?.elapsedSeconds ?? null,
+      points: playerOutcome?.points ?? 0,
+    };
   });
 
-  readonly personalHud = this.personalHudState.asReadonly();
-
-  readonly knownWordAnswer = computed(() => {
-    const active = this.activity();
-    if (!active || active.type !== 'WORD_CHALLENGE') return null;
-    const direct = active.answerText?.trim();
-    if (direct) return direct;
-    return this.storedWordAnswers().get(active.id) ?? null;
-  });
-
-  readonly wordRevealedIndices = computed<ReadonlySet<number>>(() => {
-    const active = this.activity();
-    if (!active || active.type !== 'WORD_CHALLENGE') return new Set<number>();
-    return this.wordRevealedIndicesByActivity().get(active.id) ?? new Set<number>();
-  });
-
-  readonly latestWordChatHint = computed(() => {
-    const active = this.activity();
-    if (!active || active.type !== 'WORD_CHALLENGE') return null;
-    const preIds = this.preRoundMessageIdsByActivity.get(active.id);
-    return extractLatestWordHint(this.messages(), active.startedAt, preIds);
+  readonly personalHud = computed<PersonalGameHudState>(() => {
+    const player = this.snapshot()?.gamification?.players.find(
+      (item) => item.userId === this.currentUserId(),
+    );
+    return {
+      quizPoints: player?.quizPoints ?? 0,
+      quizStreak: player?.quizStreak ?? 0,
+      quizBestStreak: player?.quizBestStreak ?? 0,
+      quizAnsweredCount: player?.quizCorrectCount ?? 0,
+      quizCorrectCount: player?.quizCorrectCount ?? 0,
+      truthsPoints: player?.truthsPoints ?? 0,
+      truthsStreak: player?.truthsStreak ?? 0,
+      truthsSpottedCount: player?.truthsSpottedCount ?? 0,
+      truthsBluffWinsCount: player?.truthsBluffWinsCount ?? 0,
+      scoredActivityIds: new Set<string>(),
+    };
   });
 
   readonly wordHintPattern = computed<string | null>(() => {
     const active = this.activity();
     if (!active || active.type !== 'WORD_CHALLENGE') return null;
-    const revealed = this.isWordChallengeRevealed();
-    const answer = this.knownWordAnswer();
-    if (revealed && active.answerText) {
-      return buildWordHintPattern(active.answerText, new Set(), true);
-    }
-    const indices = this.wordRevealedIndices();
-    if (answer && indices.size > 0) {
-      return buildWordHintPattern(answer, indices, false);
-    }
-    return this.latestWordChatHint()?.pattern ?? active.wordMask ?? null;
+    if (this.isWordChallengeRevealed()) return active.answerText ?? null;
+    return active.wordMask ?? null;
   });
 
   readonly wordTileGroups = computed(() => {
     const active = this.activity();
     if (!active || active.type !== 'WORD_CHALLENGE') return [];
-    const revealed = this.isWordChallengeRevealed();
-    if (revealed && active.answerText) {
-      return buildWordTileGroups({ answerText: active.answerText, revealAll: true });
-    }
-    const indices = this.wordRevealedIndices();
-    const answer = this.knownWordAnswer();
-    if (answer) {
-      return buildWordTileGroups({
-        answerText: answer,
-        revealedIndices: indices,
-        revealAll: false,
-      });
-    }
     const pattern = this.wordHintPattern();
     if (pattern) {
       return buildWordTileGroups({ hintPattern: pattern });
@@ -645,10 +567,6 @@ export class RoomEngagementPanel {
   readonly wordLetterCount = computed<number | null>(() => {
     const active = this.activity();
     if (!active || active.type !== 'WORD_CHALLENGE') return null;
-    const answer = this.knownWordAnswer();
-    if (answer) return countRevealableLetters(answer);
-    const chatHintCount = this.latestWordChatHint()?.letterCount;
-    if (chatHintCount) return chatHintCount;
     const groups = this.wordTileGroups();
     if (groups.length === 0) return null;
     return groups.reduce((sum, g) => sum + g.tiles.filter((t) => !t.isPunctuation).length, 0);
@@ -656,58 +574,43 @@ export class RoomEngagementPanel {
 
   readonly canRevealAnotherWordLetter = computed(() => {
     const active = this.activity();
-    if (!active || active.type !== 'WORD_CHALLENGE' || this.isWordChallengeRevealed()) return false;
-    const answer = this.knownWordAnswer();
-    if (!answer) return false;
-    return pickNextWordHintIndex(answer, this.wordRevealedIndices()) !== null;
+    return Boolean(
+      active?.type === 'WORD_CHALLENGE' &&
+        !this.isWordChallengeRevealed() &&
+        active.canRevealWordHint,
+    );
   });
 
   readonly wordGuessEval = computed(() => {
     const active = this.activity();
-    const answer = this.knownWordAnswer();
-    if (!active || active.type !== 'WORD_CHALLENGE' || !answer) return null;
-    const preIds = this.preRoundMessageIdsByActivity.get(active.id);
-    const hintsUsed = Math.max(
-      this.wordRevealedIndices().size,
-      this.latestWordChatHint()?.revealedCount ?? 0,
-    );
-    return evaluateRoomWordGuesses({
-      messages: this.messages(),
-      answerText: answer,
-      startedAtMs: active.startedAt,
-      observedPreRoundIds: preIds,
-      currentUserId: this.currentUserId(),
-      hintsUsed,
-      authorIdToExclude: active.authorId,
-    });
-  });
-
-  readonly wordAnnouncedSolvers = computed(() => {
-    const active = this.activity();
-    if (!active || active.type !== 'WORD_CHALLENGE') return [];
-    const preIds = this.preRoundMessageIdsByActivity.get(active.id);
-    return extractWordSolveAnnouncements(this.messages(), {
-      minTimestampMs: active.startedAt,
-      observedPreRoundIds: preIds,
-      resolveParticipant: (name) => this.resolveParticipantByName(name),
-    });
+    if (!active || active.type !== 'WORD_CHALLENGE') return null;
+    const guesses = active.wordGuesses ?? [];
+    const solvers = guesses
+      .filter((guess) => guess.result === 'solved')
+      .map((guess) => ({
+        userId: guess.userId,
+        name: this.participantName(guess.userId),
+        rank: guess.rank ?? 0,
+        points: guess.points ?? 0,
+        elapsedSec: guess.elapsedSeconds ?? 0,
+        isYou: guess.userId === this.currentUserId(),
+      }));
+    const myGuess = [...guesses].reverse().find((guess) => guess.userId === this.currentUserId());
+    return {
+      solvers,
+      totalAttemptCount: guesses.length,
+      myFeedback: myGuess
+        ? {
+            messageId: myGuess.id,
+            outcome: myGuess.result === 'solved' ? ('exact' as const) : ('miss' as const),
+            guessText: myGuess.text,
+          }
+        : null,
+    };
   });
 
   readonly wordSolvers = computed<readonly WordClueSolverEntry[]>(() => {
-    const evaluated = this.wordGuessEval()?.solvers ?? [];
-    const announced = this.wordAnnouncedSolvers();
-    if (evaluated.length === 0) return announced;
-    if (announced.length === 0) return evaluated;
-    const merged = [...evaluated];
-    const seen = new Set(evaluated.map((s) => s.name.trim().toLowerCase()));
-    for (const item of announced) {
-      const key = item.name.trim().toLowerCase();
-      if (!seen.has(key)) {
-        seen.add(key);
-        merged.push(item);
-      }
-    }
-    return merged.sort((a, b) => a.rank - b.rank);
+    return this.wordGuessEval()?.solvers ?? [];
   });
 
   readonly isWordAuthor = computed(() => {
@@ -719,16 +622,12 @@ export class RoomEngagementPanel {
   readonly hasCurrentUserSolvedWord = computed(() => {
     const active = this.activity();
     if (!active || active.type !== 'WORD_CHALLENGE') return false;
-    if (this.wordSolvers().some((s) => s.isYou)) return true;
-    const local = this.localWordGuessFeedback();
-    return Boolean(local && local.activityId === active.id && local.outcome === 'exact');
+    return this.wordSolvers().some((solver) => solver.isYou);
   });
 
   readonly myWordGuessFeedback = computed(() => {
     const active = this.activity();
     if (!active || active.type !== 'WORD_CHALLENGE') return null;
-    const local = this.localWordGuessFeedback();
-    if (local && local.activityId === active.id) return local;
     const evaluated = this.wordGuessEval()?.myFeedback;
     if (evaluated) return evaluated;
     if (this.wordSolvers().some((s) => s.isYou)) {
@@ -738,16 +637,16 @@ export class RoomEngagementPanel {
   });
 
   readonly wordLeaderboard = computed<readonly WordLeaderboardEntry[]>(() => {
-    const base = this.committedLeaderboard();
-    const active = this.activity();
-    if (
-      active?.type === 'WORD_CHALLENGE' &&
-      !this.scoredWordRoundIds.has(active.id) &&
-      this.wordSolvers().length > 0
-    ) {
-      return sortWordLeaderboard(applyRoundSolversToLeaderboard(base, this.wordSolvers()).values());
-    }
-    return sortWordLeaderboard(base.values());
+    const players = this.snapshot()?.gamification?.players ?? [];
+    return sortWordLeaderboard(players.filter((player) => player.wordSolvesCount > 0).map((player) => ({
+      userId: player.userId,
+      name: this.participantName(player.userId),
+      points: player.wordPoints,
+      solvedCount: player.wordSolvesCount,
+      streak: player.wordStreak,
+      fastestSec: player.wordFastestSolveSec ?? null,
+      isYou: player.userId === this.currentUserId(),
+    })));
   });
 
   readonly wordPeekMeta = computed<WordPeekMeta | null>(() => {
@@ -817,7 +716,6 @@ export class RoomEngagementPanel {
     const speaker = this.activeTurnSpeaker();
     return {
       speakerName: speaker ? (speaker.isYou ? 'You' : speaker.name) : null,
-      propsCount: this.hotSeatPropsCount(),
     };
   });
 
@@ -958,278 +856,9 @@ export class RoomEngagementPanel {
         this.preRoundMessageIdsByActivity.set(active.id, preIds);
         untracked(() => {
           this.wordGuessDraft.set('');
-          this.localWordGuessFeedback.set(null);
         });
       }
 
-      const pendingWord = untracked(() => this.pendingStartWordAnswer());
-      if (pendingWord && !untracked(() => this.storedWordAnswers()).has(active.id)) {
-        const normalizedActive = (active.prompt ?? '').trim().toLowerCase();
-        const normalizedPending = pendingWord.prompt.trim().toLowerCase();
-        if (!normalizedPending || !normalizedActive || normalizedActive === normalizedPending) {
-          this.storedWordAnswers.update((map) =>
-            new Map(map).set(active.id, pendingWord.answerText),
-          );
-          this.pendingStartWordAnswer.set(null);
-        }
-      }
-
-      if (active.answerText && !untracked(() => this.storedWordAnswers()).has(active.id)) {
-        this.storedWordAnswers.update((map) => new Map(map).set(active.id, active.answerText!));
-      }
-
-      // Announce top 3 solvers from chat so all participants see live podium & speed scores.
-      if (!this.isWordChallengeRevealed() && this.canModerate() && this.knownWordAnswer()) {
-        const evaluated = this.wordGuessEval();
-        if (evaluated && evaluated.solvers.length > 0) {
-          const alreadyAnnounced = new Set(
-            untracked(() => this.wordAnnouncedSolvers()).map((s) => s.name.trim().toLowerCase()),
-          );
-          for (const solver of evaluated.solvers) {
-            if (solver.rank > 3) break;
-            if (alreadyAnnounced.has(solver.name.trim().toLowerCase())) continue;
-            const key = `wordSolveAnnounced:${active.id}:${solver.userId}`;
-            if (this.autoActedKeys.has(key)) continue;
-            this.autoActedKeys.add(key);
-            this.announceWordSolve.emit({
-              authorName: solver.name,
-              rank: solver.rank,
-              points: solver.points,
-              elapsedSec: solver.elapsedSec,
-            });
-          }
-        }
-      }
-
-      // Commit round solvers into cumulative session leaderboard once revealed.
-      if (this.isWordChallengeRevealed() && !this.scoredWordRoundIds.has(active.id)) {
-        const roundSolvers = this.wordSolvers();
-        this.scoredWordRoundIds.add(active.id);
-        if (roundSolvers.length > 0) {
-          this.committedLeaderboard.update((prev) =>
-            applyRoundSolversToLeaderboard(prev, roundSolvers),
-          );
-        }
-      }
-
-      // Emit current user's Word Clue solve or unsolved round closure once per activity ID.
-      const mySolver = this.wordSolvers().find((solver) => solver.isYou);
-      if (mySolver) {
-        const solvedKey = `wordBadgeSolved:${active.id}`;
-        if (!this.autoActedKeys.has(solvedKey)) {
-          this.autoActedKeys.add(solvedKey);
-          untracked(() =>
-            this.currentUserSolvedWord.emit({
-              activityId: active.id,
-              rank: mySolver.rank,
-              points: mySolver.points,
-              elapsedSec: mySolver.elapsedSec,
-            }),
-          );
-        }
-      } else if (
-        this.isWordChallengeRevealed() &&
-        !untracked(() => this.hasCurrentUserSolvedWord()) &&
-        !untracked(() => this.isWordAuthor())
-      ) {
-        const missedKey = `wordBadgeMissed:${active.id}`;
-        if (!this.autoActedKeys.has(missedKey)) {
-          this.autoActedKeys.add(missedKey);
-          untracked(() => this.wordRoundClosedUnsolved.emit(active.id));
-        }
-      }
-    });
-
-    // Gamify Quiz & Two Truths reveals: update session score/streak HUD, record badges, and emit deduplicated System round summary.
-    effect(() => {
-      const active = this.activity();
-      if (!active) return;
-
-      if (active.type === 'QUIZ_ROUND') {
-        const outcome = this.quizOutcome();
-        if (!outcome) return;
-
-        untracked(() => {
-          this.personalHudState.update((prev) =>
-            applyQuizOutcomeToHud(prev, active.id, outcome),
-          );
-        });
-
-        if (outcome.isCorrect !== null) {
-          const badgeKey = `quizBadge:${active.id}`;
-          if (!this.autoActedKeys.has(badgeKey)) {
-            this.autoActedKeys.add(badgeKey);
-            untracked(() =>
-              this.currentUserQuizOutcome.emit({
-                activityId: active.id,
-                isCorrect: outcome.isCorrect!,
-              }),
-            );
-          }
-        }
-
-        if (this.canModerate() && !this.autoActedKeys.has(`quizSystemResult:${active.id}`)) {
-          this.autoActedKeys.add(`quizSystemResult:${active.id}`);
-          const text = formatQuizResultMessage({
-            answerText: outcome.answerText,
-            correctCount: outcome.stats.correctCount,
-            totalVotes: outcome.stats.totalVotes,
-            accuracyPercent: outcome.stats.accuracyPercent,
-          });
-          if (!this.hasRecentSystemMessagePrefix('Quiz result:', active.startedAt)) {
-            untracked(() => this.announceRoundResult.emit(text));
-          }
-        }
-        return;
-      }
-
-      if (active.type === 'TWO_TRUTHS') {
-        const outcome = this.truthsOutcome();
-        if (!outcome) return;
-
-        untracked(() => {
-          this.personalHudState.update((prev) =>
-            applyTwoTruthsOutcomeToHud(prev, active.id, outcome),
-          );
-        });
-
-        if (outcome.role === 'author' || outcome.isCorrect !== null) {
-          const badgeKey = `truthsBadge:${active.id}`;
-          if (!this.autoActedKeys.has(badgeKey)) {
-            this.autoActedKeys.add(badgeKey);
-            untracked(() =>
-              this.currentUserTruthsOutcome.emit({
-                activityId: active.id,
-                isCorrect: outcome.isCorrect === true,
-                bluffWin: outcome.bluffWin,
-              }),
-            );
-          }
-        }
-
-        if (this.canModerate() && !this.autoActedKeys.has(`truthsSystemResult:${active.id}`)) {
-          this.autoActedKeys.add(`truthsSystemResult:${active.id}`);
-          const text = formatTwoTruthsResultMessage({
-            oddIndex: outcome.oddIndex,
-            oddStatement: outcome.oddStatement,
-            fooledCount: outcome.fooledCount,
-            totalVotes: outcome.totalVotes,
-          });
-          if (!this.hasRecentSystemMessagePrefix('Two truths result:', active.startedAt)) {
-            untracked(() => this.announceRoundResult.emit(text));
-          }
-        }
-      }
-    });
-
-    // Gamify Story Chain: announce System milestone once the target beat count is reached.
-    effect(() => {
-      const active = this.activity();
-      if (!active || active.type !== 'FINISH_SENTENCE') return;
-      const summary = this.storySummary();
-      if (!this.canModerate() || !summary.goalReached) return;
-      const key = `storySystemResult:${active.id}`;
-      if (this.autoActedKeys.has(key)) return;
-      this.autoActedKeys.add(key);
-      if (!this.hasRecentSystemMessagePrefix('Story round:', active.startedAt)) {
-        const topAuthor = summary.contributors[0]?.author ?? null;
-        const msg = formatStoryRoundSummaryMessage({
-          lineCount: summary.lineCount,
-          contributorCount: summary.contributorCount,
-          topAuthor,
-        });
-        untracked(() => this.announceRoundResult.emit(msg));
-      }
-    });
-
-    // Gamify Hot Seat: track live stage-reaction props per speaker turn and announce completed turns cleanly.
-    effect(() => {
-      const active = this.activity();
-      const speaker = this.activeTurnSpeaker();
-      const reactions = this.stageReactions();
-      const turnKey =
-        active?.type === 'HOT_SEAT' && speaker ? `${active.id}:${speaker.id}` : '';
-
-      if (turnKey !== this.activeHotSeatTurnKey) {
-        const prevTurn = this.lastTrackedHotSeatTurn;
-        const prevProps = untracked(() => this.hotSeatPropsCount());
-
-        if (prevTurn && prevTurn.speakerId) {
-          untracked(() => {
-            if (prevTurn.speakerId === this.currentUserId()) {
-              const badgeKey = `hotSeatBadge:${prevTurn.turnKey}`;
-              if (!this.autoActedKeys.has(badgeKey)) {
-                this.autoActedKeys.add(badgeKey);
-                this.hotSeatTurnCompleted.emit(prevTurn.activityId);
-              }
-            }
-            if (this.canModerate() && prevProps > 0) {
-              const annKey = `hotSeatResult:${prevTurn.turnKey}`;
-              if (!this.autoActedKeys.has(annKey)) {
-                this.autoActedKeys.add(annKey);
-                this.announceRoundResult.emit(
-                  formatHotSeatTurnResultMessage({
-                    speakerName: prevTurn.speakerName,
-                    propsCount: prevProps,
-                  }),
-                );
-              }
-            }
-          });
-        }
-
-        this.activeHotSeatTurnKey = turnKey;
-        this.hotSeatSeenReactions.clear();
-        for (const r of reactions) {
-          this.hotSeatSeenReactions.set(r.id, r.count);
-        }
-        this.hotSeatPendingSelfEchoes = 0;
-        untracked(() => {
-          this.hotSeatPropsCount.set(0);
-          this.lastHotSeatPropFeedback.set(null);
-        });
-
-        this.lastTrackedHotSeatTurn =
-          turnKey && active && speaker
-            ? {
-                activityId: active.id,
-                turnKey,
-                speakerId: speaker.id,
-                speakerName: speaker.name,
-              }
-            : null;
-        return;
-      }
-
-      if (!turnKey) return;
-
-      const myId = this.currentUserId();
-      let added = 0;
-      for (const r of reactions) {
-        const prevCount = this.hotSeatSeenReactions.get(r.id);
-        if (prevCount === undefined) {
-          this.hotSeatSeenReactions.set(r.id, r.count);
-          if (myId && r.userId === myId && this.hotSeatPendingSelfEchoes > 0) {
-            this.hotSeatPendingSelfEchoes -= 1;
-          } else {
-            added += Math.max(1, r.count);
-          }
-        } else if (r.count > prevCount) {
-          const delta = r.count - prevCount;
-          this.hotSeatSeenReactions.set(r.id, r.count);
-          if (myId && r.userId === myId && this.hotSeatPendingSelfEchoes > 0) {
-            const absorbed = Math.min(delta, this.hotSeatPendingSelfEchoes);
-            this.hotSeatPendingSelfEchoes -= absorbed;
-            added += delta - absorbed;
-          } else {
-            added += delta;
-          }
-        }
-      }
-
-      if (added > 0) {
-        untracked(() => this.hotSeatPropsCount.update((c) => c + added));
-      }
     });
 
     // Enforce single-card focus on mobile when a new card opens alongside an existing card.
@@ -1327,7 +956,7 @@ export class RoomEngagementPanel {
         const turnTimer = setTimeout(() => {
           if (this.autoActedKeys.has(actionKey)) return;
           this.autoActedKeys.add(actionKey);
-          this.passHotSeatTo(next);
+          this.nextTurn.emit({ activityId: active.id });
         }, delay);
         onCleanup(() => clearTimeout(turnTimer));
         return;
@@ -1421,7 +1050,6 @@ export class RoomEngagementPanel {
       if (active.type === 'WORD_CHALLENGE' && this.canModerate()) {
         if (!this.isWordChallengeRevealed()) {
           const solvers = this.wordSolvers();
-          const answer = this.knownWordAnswer();
           if (solvers.length > 0) {
             const actionKey = `revealWordSolved:${active.id}`;
             if (this.autoActedKeys.has(actionKey)) return;
@@ -1438,26 +1066,22 @@ export class RoomEngagementPanel {
             return;
           }
 
-          if (answer) {
-            const totalLetters = countRevealableLetters(answer);
-            const currentHintCount = this.wordRevealedIndices().size;
-            const maxAutoHints = Math.min(2, Math.max(0, Math.floor(totalLetters * 0.4)));
-            if (currentHintCount < maxAutoHints && this.wordHintDelayMs() > 0) {
-              const actionKey = `wordHint:${active.id}:${currentHintCount}`;
+          const currentHintCount = active.revealedLettersCount ?? 0;
+          if (active.canRevealWordHint && this.wordHintDelayMs() > 0) {
+            const actionKey = `wordHint:${active.id}:${currentHintCount}`;
+            if (this.autoActedKeys.has(actionKey)) return;
+            const observedAt = this.observeStateTimestamp(
+              `wordHintWait:${active.id}:${currentHintCount}`,
+            );
+            const delay =
+              Math.max(500, this.wordHintDelayMs() - (Date.now() - observedAt)) + stagger;
+            const hintTimer = setTimeout(() => {
               if (this.autoActedKeys.has(actionKey)) return;
-              const observedAt = this.observeStateTimestamp(
-                `wordHintWait:${active.id}:${currentHintCount}`,
-              );
-              const delay =
-                Math.max(500, this.wordHintDelayMs() - (Date.now() - observedAt)) + stagger;
-              const hintTimer = setTimeout(() => {
-                if (this.autoActedKeys.has(actionKey)) return;
-                this.autoActedKeys.add(actionKey);
-                this.revealNextWordLetter();
-              }, delay);
-              onCleanup(() => clearTimeout(hintTimer));
-              return;
-            }
+              this.autoActedKeys.add(actionKey);
+              this.revealNextWordLetter();
+            }, delay);
+            onCleanup(() => clearTimeout(hintTimer));
+            return;
           }
         } else {
           const wordRemaining = this.wordChainProgress()?.remainingCount ?? 0;
@@ -1623,23 +1247,10 @@ export class RoomEngagementPanel {
         if (payload.type === 'TWO_TRUTHS' && payload.oddExplanation) {
           this.pendingStartExplanation.set(payload.oddExplanation);
         }
-        if (payload.type === 'WORD_CHALLENGE' && payload.answerText && payload.prompt) {
-          this.pendingStartWordAnswer.set({
-            prompt: payload.prompt,
-            answerText: payload.answerText,
-          });
-        }
         this.startActivity.emit(payload);
       },
       onStartQuizChain: (payload) => this.startQuizChain.emit(payload),
       onStartWordChain: (payload) => {
-        const first = payload.items[0];
-        if (first) {
-          this.pendingStartWordAnswer.set({
-            prompt: first.prompt,
-            answerText: first.answerText,
-          });
-        }
         this.startWordChain.emit(payload);
       },
       onSubmitStatements: (payload) => {
@@ -1848,29 +1459,11 @@ export class RoomEngagementPanel {
   }
 
   onSelectActivityOption(activityId: string, choice: number): void {
-    const nowMs = Date.now();
-    this.pickRecordedByActivity.update((prev) =>
-      new Map(prev).set(activityId, { choice, pickedAtMs: nowMs }),
-    );
     this.guess.emit({ activityId, choice });
-  }
-
-  sendHotSeatProp(reaction: BackendReaction, label: string): void {
-    const active = this.activity();
-    if (!active || active.type !== 'HOT_SEAT') return;
-    this.hotSeatPendingSelfEchoes += 1;
-    this.hotSeatPropsCount.update((c) => c + 1);
-    this.lastHotSeatPropFeedback.set(`Sent ${label.toLowerCase()}`);
-    this.sendStageReaction.emit(reaction);
   }
 
   toggleStoryContributors(): void {
     this.showStoryContributors.update((v) => !v);
-  }
-
-  scoreForStoryLine(text: string): { readonly points: number; readonly usedTwist: boolean } {
-    const scored = scoreStoryContribution(text);
-    return { points: scored.points, usedTwist: scored.usedTwist };
   }
 
   onRevealTruths(activityId: string): void {
@@ -1901,39 +1494,14 @@ export class RoomEngagementPanel {
     const cleaned = this.wordGuessDraft().trim();
     if (!cleaned || !this.canSendChat()) return;
 
-    const knownAnswer = this.knownWordAnswer();
-    if (knownAnswer) {
-      const outcome = evaluateWordGuess(cleaned, knownAnswer);
-      this.localWordGuessFeedback.set({
-        activityId: active.id,
-        outcome,
-        guessText: cleaned,
-      });
-    } else {
-      this.localWordGuessFeedback.set(null);
-    }
-
     this.submitWordGuess.emit(cleaned);
     this.wordGuessDraft.set('');
   }
 
   revealNextWordLetter(): void {
     const active = this.activity();
-    if (!active || active.type !== 'WORD_CHALLENGE' || this.isWordChallengeRevealed()) return;
-    const answer = this.knownWordAnswer();
-    if (!answer) return;
-
-    const current = this.wordRevealedIndices();
-    const nextIdx = pickNextWordHintIndex(answer, current);
-    if (nextIdx === null) return;
-
-    const updated = new Set(current);
-    updated.add(nextIdx);
-    this.wordRevealedIndicesByActivity.update((map) => new Map(map).set(active.id, updated));
-
-    const pattern = buildWordHintPattern(answer, updated, false);
-    const letterCount = countRevealableLetters(answer);
-    this.shareWordHint.emit({ pattern, letterCount });
+    if (!active || active.type !== 'WORD_CHALLENGE' || !this.canRevealAnotherWordLetter()) return;
+    this.revealWordHint.emit(active.id);
   }
 
   triggerPracticeWord(): void {
@@ -2003,6 +1571,11 @@ export class RoomEngagementPanel {
     const key = `${personId}:${url}`;
     if (this.failedAvatarKeys().has(key)) return;
     this.failedAvatarKeys.update((prev) => new Set(prev).add(key));
+  }
+
+  private participantName(userId: string): string {
+    if (userId === this.currentUserId()) return 'You';
+    return this.resolvePersonName(userId) ?? 'Player';
   }
 
   private observeStateTimestamp(key: string): number {

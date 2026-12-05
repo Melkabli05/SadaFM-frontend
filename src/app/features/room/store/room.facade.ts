@@ -29,7 +29,6 @@ import type {
 } from '../../../shared/models/voice-room.model';
 import { EngagementAchievementsService } from '../../../shared/services/engagement-achievements.service';
 import { ProfilePreviewService } from '../../../shared/services/profile-preview';
-import type { EngagementBadgeDefinition } from '../../../shared/utils/engagement-badges.utils';
 import { KlipyGifSearch, klipyLocaleForLanguage } from '../data-access/klipy-gifs';
 import { VoiceRoomApi } from '../data-access/voice-room-api';
 import type {
@@ -63,18 +62,13 @@ import {
 } from '../data-access/engagement-content-catalog';
 import type { EngagementSuggestion } from '../models/engagement-suggestion.model';
 import {
-  createWordChainState,
   normalizeSuggestionQueryContext,
-  popNextWordFromChain,
   suggestionCacheKey,
   type QuizChainItem,
   type WordChainItem,
-  type WordChainState,
 } from '../utils/engagement-categories';
 import {
   formatWordGuessMessage,
-  formatWordHintMessage,
-  formatWordSolveAnnouncement,
 } from '../utils/word-clue-game.utils';
 import { extractTruthsRevealExplanation } from '../utils/room-engagement-suggestions';
 import { LiveRoomStore } from './live-room-store';
@@ -101,6 +95,7 @@ export class RoomFacade {
   private readonly documentPip = inject(DocumentPipService);
   private readonly recap = inject(RoomRecapService);
   private readonly achievements = inject(EngagementAchievementsService);
+  private readonly handledProgressEventIds = new Set<string>();
 
   readonly liveRecap = this.recap.liveRecap;
   readonly liveRecapHighlightCount = this.recap.liveHighlightCount;
@@ -128,20 +123,9 @@ export class RoomFacade {
     const activity = this.stageStore.engagement()?.activity;
     return activity?.type === 'QUIZ_ROUND' ? (activity.quizChain ?? null) : null;
   });
-  private readonly wordChainState = signal<WordChainState | null>(null);
   readonly wordChainProgress = computed<WordChainProgress | null>(() => {
-    const state = this.wordChainState();
     const activity = this.stageStore.engagement()?.activity;
-    if (!state || activity?.type !== 'WORD_CHALLENGE') return null;
-    if (activity.prompt && state.activePrompt && activity.prompt !== state.activePrompt) {
-      return null;
-    }
-    return {
-      currentNumber: state.currentIndex,
-      totalCount: state.totalCount,
-      remainingCount: state.queue.length,
-      categoryLabel: state.categoryLabel,
-    };
+    return activity?.type === 'WORD_CHALLENGE' ? (activity.wordChain ?? null) : null;
   });
   readonly roomLoading: Signal<boolean> = this.roomStore.roomLoading;
   readonly roomError: Signal<string | null> = this.roomStore.roomError;
@@ -348,6 +332,22 @@ export class RoomFacade {
           this.recap.recordPollSnapshot(poll, eng.myPollVote);
         }
       });
+    });
+
+    effect(() => {
+      const progressEvents = this.engagement()?.progressEvents ?? [];
+      const userId = this.currentUserId();
+      const hasNewUserProgress = progressEvents.some((event) => {
+        if (event.userId !== userId || this.handledProgressEventIds.has(event.eventId)) return false;
+        this.handledProgressEventIds.add(event.eventId);
+        while (this.handledProgressEventIds.size > 500) {
+          const oldest = this.handledProgressEventIds.values().next().value;
+          if (oldest === undefined) break;
+          this.handledProgressEventIds.delete(oldest);
+        }
+        return true;
+      });
+      if (hasNewUserProgress) untracked(() => this.achievements.refresh());
     });
 
     let lastObservedRoomId: string | null = null;
@@ -766,9 +766,6 @@ export class RoomFacade {
       readonly answerText?: string;
     },
   ): void {
-    if (payload.type !== 'WORD_CHALLENGE') {
-      this.wordChainState.set(null);
-    }
     this.runEngagement(this.voiceRoomApi.startActivity(roomId, payload));
   }
 
@@ -782,7 +779,6 @@ export class RoomFacade {
   ): void {
     const [firstItem, ...remainingItems] = payload.items;
     if (!firstItem) return;
-    this.wordChainState.set(null);
     this.voiceRoomApi
       .startActivity(roomId, {
         type: 'QUIZ_ROUND',
@@ -830,48 +826,38 @@ export class RoomFacade {
       readonly durationSeconds?: number;
     },
   ): void {
-    const started = createWordChainState(payload.items, payload.categoryLabel);
-    if (!started) return;
-    this.wordChainState.set(started.chainState);
+    const [firstItem, ...remainingItems] = payload.items;
+    if (!firstItem) return;
     this.voiceRoomApi
       .startActivity(roomId, {
         type: 'WORD_CHALLENGE',
-        prompt: started.firstItem.prompt,
-        answerText: started.firstItem.answerText,
+        prompt: firstItem.prompt,
+        answerText: firstItem.answerText,
+        ...(remainingItems.length > 0
+          ? {
+              wordChain: {
+                categoryLabel: payload.categoryLabel,
+                items: remainingItems.map(({ prompt, answerText }) => ({ prompt, answerText })),
+              },
+            }
+          : {}),
       })
       .subscribe({
         next: (update) => this.stageStore.applyEngagementUpdate(update),
-        error: (error: unknown) => {
-          this.wordChainState.set(null);
-          this.toast.show(errorMessage(error, 'Could not start word clue chain.'));
-        },
+        error: (error: unknown) => this.toast.show(errorMessage(error, 'Could not start word clue chain.')),
       });
   }
 
   advanceWordChain(roomId: string): void {
-    const stepped = popNextWordFromChain(this.wordChainState());
-    if (!stepped) {
-      this.wordChainState.set(null);
-      return;
-    }
-    this.wordChainState.set(stepped.nextState);
-    this.voiceRoomApi
-      .startActivity(roomId, {
-        type: 'WORD_CHALLENGE',
-        prompt: stepped.nextItem.prompt,
-        answerText: stepped.nextItem.answerText,
-      })
-      .subscribe({
-        next: (update) => this.stageStore.applyEngagementUpdate(update),
-        error: (error: unknown) => {
-          this.wordChainState.set(null);
-          this.toast.show(errorMessage(error, 'Could not advance to the next word.'));
-        },
-      });
+    const activity = this.engagement()?.activity;
+    if (activity?.type !== 'WORD_CHALLENGE' || !activity.wordChain?.remainingCount) return;
+    this.runEngagement(this.voiceRoomApi.advanceWordChain(roomId, activity.id));
   }
 
-  stopWordChain(): void {
-    this.wordChainState.set(null);
+  stopWordChain(roomId: string): void {
+    const activity = this.engagement()?.activity;
+    if (activity?.type !== 'WORD_CHALLENGE' || !activity.wordChain) return;
+    this.runEngagement(this.voiceRoomApi.stopWordChain(roomId, activity.id));
   }
 
   loadEngagementContent(options?: EngagementContentFetchOptions): void {
@@ -944,7 +930,6 @@ export class RoomFacade {
     if (!cleaned) return;
     this.sendMessage(roomId, `Story: ${cleaned}`, () => {
       this.recap.recordStoryLine();
-      this.notifyUnlockedBadges(this.achievements.recordStoryLine(this.stageStore.currentUserId()));
     });
   }
 
@@ -957,47 +942,7 @@ export class RoomFacade {
   submitWordGuess(roomId: string, guess: string): void {
     const formatted = formatWordGuessMessage(guess);
     if (!formatted) return;
-    const activityId = this.engagement()?.activity?.id;
-    this.sendSystemGameMessage(roomId, formatted, () => {
-      if (activityId) {
-        this.recap.recordActivityPlay(activityId);
-        this.notifyUnlockedBadges(
-          this.achievements.recordActivityParticipation(activityId, this.stageStore.currentUserId()),
-        );
-      }
-    });
-  }
-
-  shareWordHint(roomId: string, pattern: string, letterCount: number): void {
-    const cleanPattern = pattern.trim();
-    if (!cleanPattern) return;
-    this.sendSystemGameMessage(roomId, formatWordHintMessage(cleanPattern, letterCount));
-  }
-
-  announceWordSolve(
-    roomId: string,
-    payload: {
-      readonly authorName: string;
-      readonly rank: number;
-      readonly points: number;
-      readonly elapsedSec: number;
-    },
-  ): void {
-    this.sendSystemGameMessage(roomId, formatWordSolveAnnouncement(payload));
-  }
-
-  recordCurrentUserWordSolve(payload: {
-    readonly activityId: string;
-    readonly rank: number;
-    readonly points: number;
-    readonly elapsedSec: number;
-  }): void {
-    const unlocked = this.achievements.recordWordSolve(payload, this.stageStore.currentUserId());
-    this.notifyUnlockedBadges(unlocked);
-  }
-
-  recordWordRoundClosedUnsolved(activityId: string): void {
-    this.achievements.markWordRoundClosedUnsolved(activityId, this.stageStore.currentUserId());
+    this.sendSystemGameMessage(roomId, formatted);
   }
 
   practiceWordOutLoud(roomId: string, word: string): void {
@@ -1006,40 +951,8 @@ export class RoomFacade {
     this.practicePinnedPhrase(roomId, cleaned);
   }
 
-  announceRoundResult(roomId: string, text: string): void {
-    const cleaned = text.trim();
-    if (!cleaned) return;
-    this.sendSystemGameMessage(roomId, cleaned);
-  }
-
-  recordQuizOutcome(payload: { readonly activityId: string; readonly isCorrect: boolean }): void {
-    const unlocked = this.achievements.recordQuizOutcome(payload, this.stageStore.currentUserId());
-    this.notifyUnlockedBadges(unlocked);
-  }
-
-  recordTwoTruthsOutcome(payload: {
-    readonly activityId: string;
-    readonly isCorrect: boolean;
-    readonly bluffWin: boolean;
-  }): void {
-    const unlocked = this.achievements.recordTwoTruthsOutcome(
-      payload,
-      this.stageStore.currentUserId(),
-    );
-    this.notifyUnlockedBadges(unlocked);
-  }
-
-  recordHotSeatTurn(activityId: string): void {
-    const unlocked = this.achievements.recordHotSeatTurn(
-      activityId,
-      this.stageStore.currentUserId(),
-    );
-    this.notifyUnlockedBadges(unlocked);
-  }
-
   recordStoryLineContribution(): void {
     this.recap.recordStoryLine();
-    this.notifyUnlockedBadges(this.achievements.recordStoryLine(this.stageStore.currentUserId()));
   }
 
   private sendSystemGameMessage(roomId: string, text: string, onSent?: () => void): void {
@@ -1053,14 +966,6 @@ export class RoomFacade {
       undefined,
       undefined,
       { standalone: true },
-    );
-  }
-
-  private notifyUnlockedBadges(unlocked: readonly EngagementBadgeDefinition[]): void {
-    if (unlocked.length === 0 || this.destroyRef.destroyed) return;
-    const titles = unlocked.map((badge) => badge.title).join(', ');
-    this.toast.show(
-      unlocked.length === 1 ? `Badge earned: ${titles}` : `Badges earned: ${titles}`,
     );
   }
 
@@ -1080,6 +985,10 @@ export class RoomFacade {
     this.runEngagement(this.voiceRoomApi.revealActivity(roomId, activityId));
   }
 
+  revealWordHint(roomId: string, activityId: string): void {
+    this.runEngagement(this.voiceRoomApi.revealWordHint(roomId, activityId));
+  }
+
   nextActivityTurn(roomId: string, activityId: string, speakerUserId?: string): void {
     this.runEngagement(this.voiceRoomApi.nextActivityTurn(roomId, activityId, speakerUserId));
   }
@@ -1097,19 +1006,16 @@ export class RoomFacade {
 
   guessActivity(roomId: string, activityId: string, choice: number): void {
     this.voiceRoomApi.guessActivity(roomId, activityId, choice).subscribe({
-      next: () => {
+      next: (update) => {
+        this.stageStore.applyEngagementUpdate(update);
         this.stageStore.setMyActivityGuess(choice);
         this.recap.recordActivityPlay(activityId);
-        this.notifyUnlockedBadges(
-          this.achievements.recordActivityParticipation(activityId, this.stageStore.currentUserId()),
-        );
       },
       error: (error: unknown) => this.toast.show(errorMessage(error, 'Could not save your guess.')),
     });
   }
 
   clearActivity(roomId: string): void {
-    this.wordChainState.set(null);
     this.runRoomAction(this.voiceRoomApi.clearActivity(roomId), 'Could not clear the activity.');
   }
 
@@ -1123,9 +1029,6 @@ export class RoomFacade {
         this.stageStore.applyEngagementUpdate(update);
         this.stageStore.setMyPollVote(choice);
         this.recap.recordPollVote(pollId);
-        this.notifyUnlockedBadges(
-          this.achievements.recordPollVote(pollId, this.stageStore.currentUserId()),
-        );
       },
       error: (error: unknown) => this.toast.show(errorMessage(error, 'Could not save your vote.')),
     });

@@ -482,14 +482,6 @@ export interface WordChainItem {
   readonly categoryLabel?: string;
 }
 
-export interface WordChainState {
-  readonly queue: readonly WordChainItem[];
-  readonly totalCount: number;
-  readonly currentIndex: number; // 1-based while active
-  readonly categoryLabel: string;
-  readonly activePrompt: string;
-}
-
 export function wordChainItemFromSuggestion(
   suggestion: EngagementSuggestion,
 ): WordChainItem | null {
@@ -635,42 +627,4 @@ function interleaveByCategory<T extends { readonly categoryId?: EngagementCatego
     if (!added) break;
   }
   return interleaved;
-}
-
-export function createWordChainState(
-  items: readonly WordChainItem[],
-  categoryLabel: string,
-): { readonly firstItem: WordChainItem; readonly chainState: WordChainState | null } | null {
-  const [firstItem, ...rest] = items;
-  if (!firstItem) return null;
-  if (rest.length === 0) {
-    return { firstItem, chainState: null };
-  }
-  return {
-    firstItem,
-    chainState: {
-      queue: rest,
-      totalCount: items.length,
-      currentIndex: 1,
-      categoryLabel: categoryLabel.trim() || 'Mixed topics',
-      activePrompt: firstItem.prompt,
-    },
-  };
-}
-
-export function popNextWordFromChain(
-  state: WordChainState | null,
-): { readonly nextItem: WordChainItem; readonly nextState: WordChainState } | null {
-  if (!state || state.queue.length === 0) return null;
-  const [nextItem, ...rest] = state.queue;
-  if (!nextItem) return null;
-  return {
-    nextItem,
-    nextState: {
-      ...state,
-      queue: rest,
-      currentIndex: state.currentIndex + 1,
-      activePrompt: nextItem.prompt,
-    },
-  };
 }

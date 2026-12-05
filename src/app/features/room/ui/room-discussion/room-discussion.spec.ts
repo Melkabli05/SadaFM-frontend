@@ -781,8 +781,3 @@ describe('RoomDiscussion', () => {
     expect(fixture.componentInstance.composerPlaceholder()).toBe('Say something…');
   });
 });
-
-
-
-
-

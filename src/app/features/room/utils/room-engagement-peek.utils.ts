@@ -72,7 +72,6 @@ export interface StoryPeekMeta {
 
 export interface HotSeatPeekMeta {
   readonly speakerName?: string | null;
-  readonly propsCount: number;
 }
 
 export interface BuildEngagementPeekParams {
@@ -222,12 +221,7 @@ export function buildEngagementPeekModel(
 
   if (activity.type === 'HOT_SEAT') {
     if (hotSeatMeta?.speakerName) {
-      hint =
-        hotSeatMeta.propsCount > 0
-          ? `On mic: ${hotSeatMeta.speakerName} · ${hotSeatMeta.propsCount} ${
-              hotSeatMeta.propsCount === 1 ? 'prop' : 'props'
-            }`
-          : `On mic: ${hotSeatMeta.speakerName}`;
+      hint = `On mic: ${hotSeatMeta.speakerName}`;
     }
   } else if (activity.type === 'FINISH_SENTENCE') {
     if (storyMeta?.latestLine) {
@@ -301,6 +295,8 @@ export function buildEngagementPeekModel(
         outcomeParts.push(`Right (+${quizMeta.roundPoints ?? 0} pts${streakSuffix})`);
       } else if (quizMeta?.isCorrect === false) {
         outcomeParts.push('Wrong');
+      } else {
+        outcomeParts.push('No pick');
       }
       if (quizMeta && (quizMeta.totalVotes ?? 0) > 0) {
         outcomeParts.push(`${quizMeta.correctCount ?? 0}/${quizMeta.totalVotes} right`);

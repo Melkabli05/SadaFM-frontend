@@ -460,29 +460,6 @@
                       · Next: {{ nextSpot.isYou ? 'You' : nextSpot.name }}
                     </span>
                   }
-                  @if (hotSeatPropsCount() > 0) {
-                    <span class="engage-hud-stat" id="hotSeatPropsCount">
-                      {{ hotSeatPropsCount() }} {{ hotSeatPropsCount() === 1 ? 'prop' : 'props' }}
-                    </span>
-                  }
-                </div>
-              }
-              @if (!isMyHotSeatTurn()) {
-                <div class="engage-hotseat-props" role="group" aria-label="Send quick props">
-                  @for (prop of hotSeatQuickProps; track prop.reaction) {
-                    <button
-                      type="button"
-                      class="engage-prop-btn"
-                      [id]="'hotSeatProp-' + prop.reaction"
-                      (click)="sendHotSeatProp(prop.reaction, prop.label)"
-                    >
-                      <mat-icon aria-hidden="true">{{ prop.icon }}</mat-icon>
-                      <span>{{ prop.label }}</span>
-                    </button>
-                  }
-                  @if (lastHotSeatPropFeedback(); as propStatus) {
-                    <span class="engage-prop-status" role="status">{{ propStatus }}</span>
-                  }
                 </div>
               }
             }
@@ -530,16 +507,15 @@
               @if (storyEntries().length > 0) {
                 <ol class="engage-story-chain" aria-label="Story continuations">
                   @for (entry of storyEntries(); track entry.id) {
-                    @let lineScore = scoreForStoryLine(entry.text);
                     <li class="engage-story-line">
                       <span class="engage-story-line-copy">
                         <strong>{{ entry.author }}: </strong><span>{{ entry.text }}</span>
                       </span>
                       <span
                         class="engage-story-line-pts"
-                        [class.is-twist]="lineScore.usedTwist"
+                        [class.is-twist]="entry.usedTwist"
                       >
-                        {{ lineScore.usedTwist ? 'Twist +' : '+' }}{{ lineScore.points }}
+                        {{ entry.usedTwist ? 'Twist +' : '+' }}{{ entry.points }}
                       </span>
                     </li>
                   }
@@ -804,12 +780,7 @@
                     @if (wordLetterCount(); as letters) {
                       <span class="engage-word-stat">{{ letters }} letters</span>
                     }
-                    @if (wordGuessEval()?.hasCloseGuess) {
-                      <span class="engage-word-pulse" role="status">
-                        <mat-icon class="engage-inline-icon" aria-hidden="true">near_me</mat-icon>
-                        <span>{{ wordGuessEval()?.lastCloseAuthor || 'Someone' }} is close</span>
-                      </span>
-                    } @else if (wordTileGroups().length === 0) {
+                    @if (wordTileGroups().length === 0) {
                       <span class="engage-word-stat">Guess below or in chat.</span>
                     }
                   </div>
@@ -871,15 +842,11 @@
                     class="engage-word-feedback"
                     role="status"
                     [class.is-exact]="fb.outcome === 'exact'"
-                    [class.is-close]="fb.outcome === 'close'"
                     [class.is-miss]="fb.outcome === 'miss'"
                   >
                     @if (fb.outcome === 'exact') {
                       <mat-icon class="engage-inline-icon" aria-hidden="true">check_circle</mat-icon>
                       <span>Solved</span>
-                    } @else if (fb.outcome === 'close') {
-                      <mat-icon class="engage-inline-icon" aria-hidden="true">bolt</mat-icon>
-                      <span>Close — check spelling</span>
                     } @else if (!isWordChallengeRevealed()) {
                       <span>Not “{{ fb.guessText }}” — try again</span>
                     }

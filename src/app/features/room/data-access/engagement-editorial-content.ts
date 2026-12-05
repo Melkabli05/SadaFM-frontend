@@ -77,6 +77,7 @@ export function getEditorialEngagementSuggestions(
           text: preset.question,
           options: preset.options,
           answerIndex: preset.answerIndex,
+          ...(preset.difficulty ? { difficulty: preset.difficulty } : {}),
           ...(presetCategory !== 'all' ? { categoryId: presetCategory } : {}),
           categoryLabel: preset.label,
         };

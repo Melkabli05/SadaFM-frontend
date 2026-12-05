@@ -17,6 +17,8 @@ export interface QuizRoundOutcome {
   readonly myGuess: number | null;
   readonly isCorrect: boolean | null;
   readonly elapsedSec: number | null;
+  readonly basePoints: number;
+  readonly streakBonus: number;
   readonly points: number;
 }
 
@@ -115,6 +117,11 @@ export function scoreForQuizAnswer(elapsedSec: number | null): number {
   return 60 + speedBonus;
 }
 
+export function scoreForQuizStreakBonus(previousStreak: number): number {
+  if (!Number.isFinite(previousStreak) || previousStreak <= 0) return 0;
+  return Math.min(30, Math.floor(previousStreak) * 10);
+}
+
 export function scoreForTruthsSpot(elapsedSec: number | null): number {
   if (elapsedSec == null || !Number.isFinite(elapsedSec)) return 80;
   const speedBonus = Math.max(0, Math.min(35, Math.round(35 - Math.max(0, elapsedSec) * 2)));
@@ -151,8 +158,9 @@ export function evaluateQuizRoundOutcome(params: {
   readonly activity: RoomActivity;
   readonly myGuess: number | null | undefined;
   readonly pickedAtMs?: number | null;
+  readonly previousStreak?: number;
 }): QuizRoundOutcome | null {
-  const { activity, myGuess, pickedAtMs } = params;
+  const { activity, myGuess, pickedAtMs, previousStreak = 0 } = params;
   if (activity.type !== 'QUIZ_ROUND' || activity.answerIndex == null) return null;
 
   const answerIndex = activity.answerIndex;
@@ -161,7 +169,9 @@ export function evaluateQuizRoundOutcome(params: {
   const guessValue = myGuess ?? null;
   const isCorrect = guessValue !== null ? guessValue === answerIndex : null;
   const elapsedSec = guessValue !== null ? computeElapsedSec(activity.startedAt, pickedAtMs) : null;
-  const points = isCorrect ? scoreForQuizAnswer(elapsedSec) : 0;
+  const basePoints = isCorrect ? scoreForQuizAnswer(elapsedSec) : 0;
+  const streakBonus = isCorrect ? scoreForQuizStreakBonus(previousStreak) : 0;
+  const points = basePoints + streakBonus;
 
   return {
     answerIndex,
@@ -170,6 +180,8 @@ export function evaluateQuizRoundOutcome(params: {
     myGuess: guessValue,
     isCorrect,
     elapsedSec,
+    basePoints,
+    streakBonus,
     points,
   };
 }
@@ -379,6 +391,18 @@ export function formatQuizResultMessage(params: {
     return `Quiz result: ${cleanAnswer}`;
   }
   return `Quiz result: ${cleanAnswer} — ${params.correctCount} of ${params.totalVotes} answered right (${params.accuracyPercent}%)`;
+}
+
+export function formatQuizChainSummaryMessage(params: {
+  readonly totalRounds: number;
+  readonly categoryLabel?: string | null;
+}): string {
+  const rounds = Math.max(2, Math.round(params.totalRounds));
+  const category = params.categoryLabel?.trim();
+  if (category && category.toLowerCase() !== 'all topics' && category.toLowerCase() !== 'mixed topics') {
+    return `Quiz chain complete: ${rounds} rounds (${category})`;
+  }
+  return `Quiz chain complete: ${rounds} rounds wrapped`;
 }
 
 export function formatTwoTruthsResultMessage(params: {
