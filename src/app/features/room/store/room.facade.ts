@@ -925,11 +925,12 @@ export class RoomFacade {
     });
   }
 
-  appendStoryLine(roomId: string, line: string): void {
+  appendStoryLine(roomId: string, line: string, onSent?: () => void): void {
     const cleaned = line.trim();
     if (!cleaned) return;
-    this.sendMessage(roomId, `Story: ${cleaned}`, () => {
+    this.runEngagement(this.voiceRoomApi.submitStoryLine(roomId, cleaned), () => {
       this.recap.recordStoryLine();
+      onSent?.();
     });
   }
 
@@ -949,10 +950,6 @@ export class RoomFacade {
     const cleaned = word.trim();
     if (!cleaned) return;
     this.practicePinnedPhrase(roomId, cleaned);
-  }
-
-  recordStoryLineContribution(): void {
-    this.recap.recordStoryLine();
   }
 
   private sendSystemGameMessage(roomId: string, text: string, onSent?: () => void): void {
@@ -1077,9 +1074,12 @@ export class RoomFacade {
     );
   }
 
-  private runEngagement(request: Observable<EngagementUpdate>): void {
+  private runEngagement(request: Observable<EngagementUpdate>, onSuccess?: () => void): void {
     request.subscribe({
-      next: (update) => this.stageStore.applyEngagementUpdate(update),
+      next: (update) => {
+        this.stageStore.applyEngagementUpdate(update);
+        onSuccess?.();
+      },
       error: (error: unknown) =>
         this.toast.show(errorMessage(error, 'Could not update room activity.')),
     });

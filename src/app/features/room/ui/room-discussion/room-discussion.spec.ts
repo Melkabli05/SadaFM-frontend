@@ -746,10 +746,10 @@ describe('RoomDiscussion', () => {
     expect(states[states.length - 1]).toBe(false);
   });
 
-  it('toggles Story composer mode during FINISH_SENTENCE, auto-enables on user turn, and formats outgoing Story lines', () => {
+  it('toggles Story composer mode during FINISH_SENTENCE and submits story lines separately', () => {
     const fixture = TestBed.createComponent(RoomDiscussion);
-    const sendSpy = vi.fn();
-    fixture.componentInstance.sendMessage.subscribe(sendSpy);
+    const storyLineSpy = vi.fn();
+    fixture.componentInstance.submitStoryLine.subscribe(storyLineSpy);
     fixture.componentRef.setInput('messages', sampleMessages);
     fixture.componentRef.setInput('commentCountLabel', '1 message');
     fixture.componentRef.setInput('chatError', false);
@@ -770,8 +770,8 @@ describe('RoomDiscussion', () => {
     const form = fixture.nativeElement.querySelector('#composer') as HTMLFormElement;
     form.dispatchEvent(new Event('submit', { cancelable: true }));
 
-    expect(sendSpy).toHaveBeenCalledWith('Story: The compass started spinning backwards.');
-    fixture.componentInstance.clearSentDraft('Story: The compass started spinning backwards.');
+    expect(storyLineSpy).toHaveBeenCalledWith('The compass started spinning backwards.');
+    fixture.componentInstance.clearSentDraft('The compass started spinning backwards.');
     expect(fixture.componentInstance.draftMessage()).toBe('');
 
     // Toggling off reverts outgoing submissions to plain chat

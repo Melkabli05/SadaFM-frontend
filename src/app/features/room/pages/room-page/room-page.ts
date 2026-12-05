@@ -99,7 +99,13 @@ export class RoomPage {
   readonly isMyStoryTurn = computed(() => {
     const act = this.facade.engagement()?.activity;
     const uid = this.facade.currentUserId();
-    return Boolean(act?.type === 'FINISH_SENTENCE' && uid && act.speakerUserId === uid);
+    return Boolean(
+      act?.type === 'FINISH_SENTENCE' &&
+        uid &&
+        act.speakerUserId === uid &&
+        !act.storyLineSubmitted &&
+        this.isCurrentUserOnStage(),
+    );
   });
   readonly peekVisiblePoll = computed(() => {
     const activePoll = this.facade.engagement()?.poll ?? null;
@@ -212,19 +218,19 @@ export class RoomPage {
     const discussion = this.discussion();
     const tip = discussion?.consumeTip();
     const mentions = discussion?.consumeMentions(text);
-    const isStoryContribution = /^\s*story:\s*\S/i.test(text);
     this.facade.sendMessage(
       this.id(),
       text,
       () => {
         discussion?.clearSentDraft(text);
-        if (isStoryContribution) {
-          this.facade.recordStoryLineContribution();
-        }
       },
       tip,
       mentions,
     );
+  }
+
+  onSubmitStoryLine(text: string): void {
+    this.facade.appendStoryLine(this.id(), text, () => this.discussion()?.clearSentDraft(text));
   }
 
   onCommentAction(event: CommentActionEvent): void {

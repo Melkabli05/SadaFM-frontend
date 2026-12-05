@@ -166,6 +166,10 @@ export class VoiceRoomApi {
     return this.mutate('POST', roomId, 'activity/word-chain/next', { id: activityId });
   }
 
+  submitStoryLine(roomId: string, text: string): Observable<EngagementUpdate> {
+    return this.mutate('POST', roomId, 'activity/story-line', { text });
+  }
+
   stopWordChain(roomId: string, activityId: string): Observable<EngagementUpdate> {
     return this.mutate('POST', roomId, 'activity/word-chain/stop', { id: activityId });
   }

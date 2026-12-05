@@ -163,6 +163,8 @@ export interface EngagementPlayerOutcome {
   readonly bluffWin: boolean;
   readonly points: number;
   readonly totalPoints: number;
+  readonly basePoints: number;
+  readonly streakBonus: number;
   readonly streak: number;
   readonly bestStreak: number;
   readonly totalVotes: number;
@@ -254,6 +256,7 @@ export interface RoomActivity {
   readonly canRevealWordHint?: boolean | null;
   readonly roundSummary?: EngagementRoundSummary | null;
   readonly storySummary?: EngagementStorySummary | null;
+  readonly storyLineSubmitted?: boolean | null;
   readonly quizChain?: QuizChainProgress | null;
   readonly wordChain?: WordChainProgress | null;
 }

@@ -596,7 +596,7 @@
                 }
               </div>
 
-              @if (canSendChat()) {
+              @if (canContributeStory()) {
                 @if (storyContinuations().length > 0) {
                   <div class="engage-story-quick-lines" role="group" aria-label="1-tap story lines">
                     <span class="engage-story-quick-label">Tap to continue</span>
@@ -642,6 +642,8 @@
                     Add
                   </button>
                 </form>
+              } @else if (active.storyLineSubmitted) {
+                <p class="engage-participation-copy" role="status">Line added. Waiting for the next turn.</p>
               }
             }
 
@@ -712,8 +714,9 @@
                       [class.is-miss]="outcome.isCorrect === false"
                     >
                       @if (outcome.isCorrect) {
-                        Correct! (+{{ outcome.points }} pts@if (outcome.elapsedSec !== null) { ·
-                        {{ outcome.elapsedSec }}s})
+                        Correct! (+{{ outcome.points }} pts@if (outcome.streakBonus > 0) { ·
+                        {{ outcome.streakBonus }} streak bonus}@if (outcome.elapsedSec !== null) {
+                        · {{ outcome.elapsedSec }}s})
                       } @else {
                         Wrong — answer: {{ outcome.answerText }}
                       }
@@ -730,6 +733,9 @@
                   <p class="engage-participation-copy" role="status">
                     Keep it going: {{ quizDiscussionPrompt() }}
                   </p>
+                }
+                @if (quizChainCompletionMessage(); as completionMessage) {
+                  <p class="engage-round-summary" role="status">{{ completionMessage }}</p>
                 }
                 @if (isQuizRevealed() && autopilotActive()) {
                   @if ((quizChainProgress()?.remainingCount ?? 0) > 0) {

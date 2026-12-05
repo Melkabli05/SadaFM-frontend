@@ -46,7 +46,6 @@ import { canCorrectMessage } from '../../utils/chat-scroll.utils';
 import { formatMentionHandle, mentionOptionId } from '../../utils/comment-mention.utils';
 import { groupMessagesIntoThreads, resolveReplySelection } from '../../utils/comment-thread.utils';
 import { buildDiscussionTopicPresentation } from '../../utils/discussion-topic.utils';
-import { formatStoryChatLine } from '../../utils/engagement-gamification.utils';
 import { RoomCommentItem } from '../room-comment-item/room-comment-item';
 import { RoomDiscussionTopic } from '../room-discussion-topic/room-discussion-topic';
 import { RoomMentionMenu } from '../room-mention-menu/room-mention-menu';
@@ -117,6 +116,7 @@ export class RoomDiscussion {
   readonly openProfile = output<DiscussionMessage>();
   readonly openMentionProfile = output<string>();
   readonly chatScrolledAwayChange = output<boolean>();
+  readonly submitStoryLine = output<string>();
 
   readonly showNewMessagesPill = this.scroller.showNewMessagesPill;
   readonly unreadCount = this.scroller.unreadCount;
@@ -211,6 +211,7 @@ export class RoomDiscussion {
   readonly canToggleStoryComposer = computed(
     () =>
       this.activeActivityMode() === 'FINISH_SENTENCE' &&
+      this.isStoryTurn() &&
       this.canSend() &&
       !this.correcting() &&
       !this.replyTarget() &&
@@ -255,9 +256,15 @@ export class RoomDiscussion {
     effect(() => {
       const activeMode = this.activeActivityMode();
       const myStoryTurn = this.isStoryTurn();
-      if (activeMode !== 'FINISH_SENTENCE') {
+      if (
+        activeMode !== 'FINISH_SENTENCE' ||
+        !myStoryTurn ||
+        !this.canSend() ||
+        this.correcting() ||
+        Boolean(this.replyTarget())
+      ) {
         this.storyComposerMode.set(false);
-      } else if (myStoryTurn && this.canSend() && !this.correcting() && !this.replyTarget()) {
+      } else {
         this.storyComposerMode.set(true);
       }
     });
@@ -423,10 +430,11 @@ export class RoomDiscussion {
 
   clearSentDraft(sent: string): void {
     const current = sanitizeUserText(this.draftMessage(), { allowNewlines: true });
-    if (current === sent || formatStoryChatLine(current) === sent) {
+    if (current === sent) {
       this.draftMessage.set('');
       this.draftTip.set('');
       this.replyingToTopic.set(false);
+      this.storyComposerMode.set(false);
       this.mentionSelectionAnnouncement.set('');
       this.mentionHelper.resetComposer();
     }
@@ -493,8 +501,11 @@ export class RoomDiscussion {
   onSubmitMessage(text: string): void {
     this.expandActiveReplyThread();
     this.scroller.markForceScrollBottom();
-    const outgoing = this.effectiveStoryComposerMode() ? formatStoryChatLine(text) : text;
-    this.sendMessage.emit(outgoing || text);
+    if (this.effectiveStoryComposerMode()) {
+      this.submitStoryLine.emit(text);
+    } else {
+      this.sendMessage.emit(text);
+    }
     this.scroller.scrollToLatest();
   }
 

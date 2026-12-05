@@ -244,6 +244,7 @@
           (refreshChat)="facade.refreshChat()"
           (replyCleared)="facade.clearReplyTarget()"
           (sendMessage)="onSendMessage($event)"
+          (submitStoryLine)="onSubmitStoryLine($event)"
           (toggleReaction)="facade.toggleMessageReaction(id(), $event.messageId, $event.reaction)"
           (commentAction)="onCommentAction($event)"
           (openProfile)="onOpenCommentProfile($event)"

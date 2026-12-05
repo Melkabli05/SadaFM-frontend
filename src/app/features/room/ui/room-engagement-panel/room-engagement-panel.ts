@@ -41,6 +41,7 @@ import type {
 import { quizChainItemFromSuggestion } from '../../utils/engagement-categories';
 import { getQuizDiscussionPrompt } from '../../utils/quiz-discussion-prompts';
 import {
+  formatQuizChainSummaryMessage,
   type PersonalGameHudState,
   type QuizRoundOutcome,
   type TwoTruthsOutcome,
@@ -280,6 +281,19 @@ export class RoomEngagementPanel {
     return Boolean(myId && this.speakers().some((speaker) => speaker.id === myId));
   });
 
+  readonly isCurrentUserStoryTurn = computed(() => {
+    const active = this.activity();
+    return Boolean(
+      active?.type === 'FINISH_SENTENCE' &&
+        active.speakerUserId === this.currentUserId() &&
+        !active.storyLineSubmitted &&
+        this.isCurrentUserOnStage(),
+    );
+  });
+  readonly canContributeStory = computed(
+    () => this.canSendChat() && this.isCurrentUserStoryTurn(),
+  );
+
   readonly someoneSpeaking = computed(() => this.speakers().some((speaker) => speaker.speaking));
   readonly totalPeopleInRoom = computed(() => this.speakers().length + this.listeners().length);
 
@@ -500,10 +514,27 @@ export class RoomEngagementPanel {
       myGuess: this.snapshot()?.myGuess ?? null,
       isCorrect: outcome?.correct ?? null,
       elapsedSec: outcome?.elapsedSeconds ?? null,
-      basePoints: outcome?.points ?? 0,
-      streakBonus: 0,
+      basePoints: outcome?.basePoints ?? outcome?.points ?? 0,
+      streakBonus: outcome?.streakBonus ?? 0,
       points: outcome?.points ?? 0,
     };
+  });
+
+  readonly quizChainCompletionMessage = computed(() => {
+    const active = this.activity();
+    const chain = this.quizChainProgress();
+    if (
+      active?.type !== 'QUIZ_ROUND' ||
+      !this.isQuizRevealed() ||
+      !chain ||
+      chain.remainingCount > 0
+    ) {
+      return null;
+    }
+    return formatQuizChainSummaryMessage({
+      totalRounds: chain.totalCount,
+      categoryLabel: chain.categoryLabel,
+    });
   });
 
   readonly truthsOutcome = computed<TwoTruthsOutcome | null>(() => {
@@ -764,6 +795,10 @@ export class RoomEngagementPanel {
   });
 
   constructor() {
+    effect(() => {
+      if (!this.isCurrentUserStoryTurn()) this.storyDraft.set('');
+    });
+
     let requestedRecommendedMode: EngagementSuggestionMode | null = null;
 
     effect(() => {
@@ -1150,6 +1185,8 @@ export class RoomEngagementPanel {
         announcements.push(
           answer ? `The correct answer is ${answer}.` : 'The quiz answer is revealed.',
         );
+        const completionMessage = this.quizChainCompletionMessage();
+        if (completionMessage) announcements.push(completionMessage);
       }
       prevQuizRevealed = quizRevealed;
 
@@ -1409,7 +1446,7 @@ export class RoomEngagementPanel {
 
   sendQuickStoryLine(line: string): void {
     const clean = line.trim();
-    if (!clean || !this.canSendChat()) return;
+    if (!clean || !this.canContributeStory()) return;
     this.appendStoryLine.emit(clean);
   }
 
@@ -1472,6 +1509,7 @@ export class RoomEngagementPanel {
   }
 
   useStoryTwist(twist: string): void {
+    if (!this.canContributeStory()) return;
     this.storyDraft.set(applyStoryTwist(this.storyDraft(), twist));
     const inputEl = this.hostElement.nativeElement.querySelector(
       '#storyChainInput',
@@ -1482,9 +1520,8 @@ export class RoomEngagementPanel {
   submitStoryLine(event?: Event): void {
     event?.preventDefault();
     const cleaned = this.storyDraft().trim();
-    if (!cleaned || !this.canSendChat()) return;
+    if (!cleaned || !this.canContributeStory()) return;
     this.appendStoryLine.emit(cleaned);
-    this.storyDraft.set('');
   }
 
   submitWordGuessDraft(event?: Event): void {
