@@ -79,6 +79,7 @@
           <mat-form-field class="studio-category-field" subscriptSizing="dynamic">
             <mat-label>Topic</mat-label>
             <mat-select
+              hideSingleSelectionIndicator
               id="studioCategorySelect"
               [value]="selectedCategoryId()"
               (selectionChange)="onCategoryChange($event.value)"
@@ -105,6 +106,7 @@
             <mat-form-field class="studio-chain-field" subscriptSizing="dynamic">
               <mat-label>Round length</mat-label>
               <mat-select
+                hideSingleSelectionIndicator
                 id="quizChainCountSelect"
                 [value]="quizChainCount()"
                 (selectionChange)="onQuizChainCountChange($event.value)"
@@ -129,6 +131,7 @@
             <mat-form-field class="studio-chain-field" subscriptSizing="dynamic">
               <mat-label>Round length</mat-label>
               <mat-select
+                hideSingleSelectionIndicator
                 id="wordChainCountSelect"
                 [value]="wordChainCount()"
                 (selectionChange)="onWordChainCountChange($event.value)"

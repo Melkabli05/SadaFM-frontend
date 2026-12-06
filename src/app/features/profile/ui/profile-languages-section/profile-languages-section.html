@@ -52,6 +52,7 @@
                 <mat-form-field class="pls-select-field" subscriptSizing="dynamic">
                   <mat-label>Role</mat-label>
                   <mat-select
+                    hideSingleSelectionIndicator
                     [value]="row.role"
                     [disabled]="isBusy"
                     [attr.aria-label]="'Role for ' + row.displayName"
@@ -67,6 +68,7 @@
                 <mat-form-field class="pls-select-field" subscriptSizing="dynamic">
                   <mat-label>Level</mat-label>
                   <mat-select
+                    hideSingleSelectionIndicator
                     [value]="row.level ?? 'BEGINNER'"
                     [disabled]="isBusy"
                     [attr.aria-label]="'Level for ' + row.displayName"
@@ -170,6 +172,7 @@
           </button>
         </div>
         <mat-autocomplete
+          hideSingleSelectionIndicator
           #langAuto="matAutocomplete"
           (optionSelected)="onAddOptionSelected($event.option.value, true)"
         >
@@ -233,6 +236,7 @@
         <mat-form-field class="pls-select-field" subscriptSizing="dynamic">
           <mat-label>Role</mat-label>
           <mat-select
+            hideSingleSelectionIndicator
             id="addLanguageRoleSelect"
             [value]="addRole()"
             [disabled]="isBusy"
@@ -250,6 +254,7 @@
           <mat-form-field class="pls-select-field" subscriptSizing="dynamic">
             <mat-label>Level</mat-label>
             <mat-select
+              hideSingleSelectionIndicator
               id="addLanguageLevelSelect"
               [value]="addLevel()"
               [disabled]="isBusy"

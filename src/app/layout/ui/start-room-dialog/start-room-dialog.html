@@ -118,7 +118,11 @@
 
           <mat-form-field class="full-width">
             <mat-label>Stage seats (including you)</mat-label>
-            <mat-select [formField]="roomForm.maxStageSeats" aria-label="Stage seats (including you)">
+            <mat-select
+              hideSingleSelectionIndicator
+              [formField]="roomForm.maxStageSeats"
+              aria-label="Stage seats (including you)"
+            >
               @for (seat of seatOptions; track seat) {
                 <mat-option [value]="seat">{{ seat }}</mat-option>
               }

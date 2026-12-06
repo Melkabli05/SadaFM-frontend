@@ -1,39 +1,45 @@
 {
   "$schema": "./node_modules/@angular/service-worker/config/schema.json",
   "index": "/index.html",
-  "navigationUrls": [
-    "/**",
-    "!/api/**",
-    "!/*.*",
-    "!/**/*__*"
-  ],
+  "navigationUrls": ["/**", "!/api/**", "!/*.*", "!/**/*__*"],
   "navigationRequestStrategy": "freshness",
   "assetGroups": [
     {
-      "name": "app",
+      "name": "app-shell",
       "installMode": "prefetch",
+      "updateMode": "prefetch",
       "resources": {
         "files": [
           "/favicon.ico",
           "/index.html",
           "/index.csr.html",
           "/manifest.webmanifest",
-          "/*.css",
-          "/*.js",
-          "!/sw.js"
+          "/polyfills-*.js",
+          "/main-*.js",
+          "/styles-*.css"
         ]
+      }
+    },
+    {
+      "name": "feature-bundles",
+      "installMode": "lazy",
+      "updateMode": "lazy",
+      "resources": {
+        "files": ["/chunk-*.js"]
       }
     },
     {
       "name": "assets",
       "installMode": "lazy",
-      "updateMode": "prefetch",
+      "updateMode": "lazy",
       "resources": {
         "files": [
           "/assets/**",
           "/avatars/**",
           "/brand/**",
-          "/icons/**"
+          "/icons/**",
+          "/media/**",
+          "/flag-icons.css"
         ]
       }
     }
