@@ -132,6 +132,9 @@ function formatOverallSubtitle(player: EngagementPlayerStats): string | null {
   if (parts.length === 0 && player.hotSeatTurnsCount > 0) {
     parts.push(`${player.hotSeatTurnsCount} ${player.hotSeatTurnsCount === 1 ? 'turn' : 'turns'}`);
   }
+  if (parts.length === 0 && player.pollsVotedCount > 0) {
+    parts.push(`${player.pollsVotedCount} ${player.pollsVotedCount === 1 ? 'poll' : 'polls'}`);
+  }
   return parts.length > 0 ? parts.slice(0, 2).join(' · ') : null;
 }
 
@@ -147,7 +150,7 @@ function formatModeSubtitle(
       const parts: string[] = [];
       if (player.quizCorrectCount > 0) parts.push(`${player.quizCorrectCount} right`);
       if (player.quizBestStreak > 1) parts.push(`${player.quizBestStreak} streak`);
-      return parts.length > 0 ? parts.join(' · ') : null;
+      return parts.length > 0 ? parts.join(' · ') : 'Played · 0 right';
     }
     case 'word': {
       const parts: string[] = [];
@@ -157,7 +160,7 @@ function formatModeSubtitle(
       } else if (player.wordBestStreak > 1) {
         parts.push(`${player.wordBestStreak} streak`);
       }
-      return parts.length > 0 ? parts.join(' · ') : null;
+      return parts.length > 0 ? parts.join(' · ') : 'Played · 0 solved';
     }
     case 'truths': {
       const parts: string[] = [];
@@ -167,10 +170,10 @@ function formatModeSubtitle(
           `${player.truthsBluffWinsCount} ${player.truthsBluffWinsCount === 1 ? 'bluff' : 'bluffs'}`,
         );
       }
-      return parts.length > 0 ? parts.join(' · ') : null;
+      return parts.length > 0 ? parts.join(' · ') : 'Played';
     }
     case 'story': {
-      if (player.storyLinesCount <= 0) return null;
+      if (player.storyLinesCount <= 0) return 'Played';
       return `${player.storyLinesCount} ${player.storyLinesCount === 1 ? 'line' : 'lines'}`;
     }
   }
@@ -195,13 +198,23 @@ function candidatesForMode(
     const playerById = new Map(players.map((p) => [p.userId, p]));
     const leaderboardEntries = gamification.leaderboard ?? [];
 
-    if (players.some((p) => p.points > 0)) {
+    if (players.length > 0) {
       return players
-        .filter((p) => p.points > 0)
+        .filter(
+          (p) =>
+            p.points > 0 ||
+            (p.quizRoundsPlayed ?? 0) > 0 ||
+            (p.truthsRoundsPlayed ?? 0) > 0 ||
+            (p.wordChallengesPlayed ?? 0) > 0 ||
+            p.storyLinesCount > 0 ||
+            p.hotSeatTurnsCount > 0 ||
+            p.pollsVotedCount > 0,
+        )
         .map((p) => ({
           userId: p.userId,
           points: p.points,
-          secondarySort: p.quizCorrectCount + p.wordSolvesCount + p.truthsSpottedCount + p.storyLinesCount,
+          secondarySort:
+            p.quizCorrectCount + p.wordSolvesCount + p.truthsSpottedCount + p.storyLinesCount,
           tertiarySort: Math.max(p.quizBestStreak, p.wordBestStreak, p.truthsStreak),
           player: p,
         }));
@@ -225,7 +238,7 @@ function candidatesForMode(
     .map((p): RawModeCandidate | null => {
       switch (mode) {
         case 'quiz':
-          return p.quizPoints > 0
+          return p.quizPoints > 0 || (p.quizRoundsPlayed ?? 0) > 0
             ? {
                 userId: p.userId,
                 points: p.quizPoints,
@@ -235,7 +248,7 @@ function candidatesForMode(
               }
             : null;
         case 'word':
-          return p.wordPoints > 0
+          return p.wordPoints > 0 || (p.wordChallengesPlayed ?? 0) > 0
             ? {
                 userId: p.userId,
                 points: p.wordPoints,
@@ -245,7 +258,7 @@ function candidatesForMode(
               }
             : null;
         case 'truths':
-          return p.truthsPoints > 0
+          return p.truthsPoints > 0 || (p.truthsRoundsPlayed ?? 0) > 0
             ? {
                 userId: p.userId,
                 points: p.truthsPoints,
@@ -255,7 +268,7 @@ function candidatesForMode(
               }
             : null;
         case 'story':
-          return p.storyPoints > 0
+          return p.storyPoints > 0 || p.storyLinesCount > 0
             ? {
                 userId: p.userId,
                 points: p.storyPoints,
@@ -391,7 +404,9 @@ export function deriveRoomAwards(params: {
   // 2. Bluff master (Two truths)
   const bluffer = [...players]
     .filter((p) => p.truthsBluffWinsCount > 0)
-    .sort((a, b) => b.truthsBluffWinsCount - a.truthsBluffWinsCount || b.truthsPoints - a.truthsPoints)[0];
+    .sort(
+      (a, b) => b.truthsBluffWinsCount - a.truthsBluffWinsCount || b.truthsPoints - a.truthsPoints,
+    )[0];
   if (bluffer) {
     const info = resolveDisplay(bluffer.userId, map, params.currentUserId);
     awards.push({

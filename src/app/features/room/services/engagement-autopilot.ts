@@ -22,7 +22,9 @@ export interface EngagementAutopilotContext {
   readonly activityTotalVotes: Signal<number>;
   readonly speakers: Signal<readonly RoomSpeaker[]>;
   readonly activeTurnSpeaker: Signal<RoomSpeaker | null>;
-  readonly chainSpeaker: Signal<RoomSpeaker | { readonly id: string; readonly speaking?: boolean } | null>;
+  readonly chainSpeaker: Signal<
+    RoomSpeaker | { readonly id: string; readonly speaking?: boolean } | null
+  >;
   readonly nextChainSpeaker: Signal<RoomSpeaker | null>;
   readonly storyEntriesCount: Signal<number>;
   readonly wordSolversCount: Signal<number>;
@@ -33,14 +35,9 @@ export interface EngagementAutopilotContext {
   readonly wordChainRemaining: Signal<number>;
   readonly serverOffset: Signal<number>;
   readonly activityServerOffset: Signal<number>;
-  readonly quizChainReview: Signal<{
-    readonly activityId: string;
-    readonly startedAtServer: number;
-  } | null>;
   readonly pollAutoCloseMs: Signal<number>;
   readonly quizAutoRevealMs: Signal<number>;
   readonly truthsAutoRevealMs: Signal<number>;
-  readonly quizChainAdvanceDelayMs: Signal<number>;
   readonly wordHintDelayMs: Signal<number>;
   readonly wordAutoRevealAfterSolveMs: Signal<number>;
   readonly wordChainAdvanceDelayMs: Signal<number>;
@@ -123,9 +120,12 @@ export class EngagementAutopilot {
 
       const observedAt = this.observeStateTimestamp(`pollClosed:${activePoll.id}`);
       const remaining = Math.max(0, dismissAfter - (Date.now() - observedAt));
-      const timer = setTimeout(() => {
-        ctx.onDismissClosedPoll(activePoll.id);
-      }, Math.min(remaining, Math.max(dismissAfter, CLOSED_POLL_AUTO_DISMISS_MS)));
+      const timer = setTimeout(
+        () => {
+          ctx.onDismissClosedPoll(activePoll.id);
+        },
+        Math.min(remaining, Math.max(dismissAfter, CLOSED_POLL_AUTO_DISMISS_MS)),
+      );
       onCleanup(() => clearTimeout(timer));
     });
 
@@ -238,16 +238,16 @@ export class EngagementAutopilot {
         ctx.isHost() &&
         ctx.isQuizRevealed() &&
         ctx.quizChainRemaining() > 0 &&
+        active.quizReviewEndsAt != null &&
         ctx.snapshot()?.gamification
       ) {
-        const review = ctx.quizChainReview();
-        if (review?.activityId !== active.id) return;
-
         const actionKey = `advanceQuiz:${active.id}`;
         if (this.autoActedKeys.has(actionKey)) return;
 
-        const deadline = review.startedAtServer + ctx.quizChainAdvanceDelayMs();
-        const delay = Math.max(0, deadline - (Date.now() + untracked(() => ctx.serverOffset())));
+        const delay = Math.max(
+          0,
+          active.quizReviewEndsAt - (Date.now() + untracked(() => ctx.serverOffset())),
+        );
 
         const timer = setTimeout(() => {
           if (

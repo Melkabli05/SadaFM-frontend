@@ -131,6 +131,7 @@ export class VoiceRoomApi {
       readonly durationSeconds?: number;
       readonly statements?: readonly string[];
       readonly oddIndex?: number;
+      readonly oddExplanation?: string;
       readonly options?: readonly string[];
       readonly answerIndex?: number;
       readonly answerText?: string;
@@ -170,6 +171,10 @@ export class VoiceRoomApi {
     return this.mutate('POST', roomId, 'activity/story-line', { text });
   }
 
+  submitWordGuess(roomId: string, guess: string): Observable<EngagementUpdate> {
+    return this.mutate('POST', roomId, 'activity/word-guess', { guess });
+  }
+
   stopWordChain(roomId: string, activityId: string): Observable<EngagementUpdate> {
     return this.mutate('POST', roomId, 'activity/word-chain/stop', { id: activityId });
   }
@@ -199,6 +204,7 @@ export class VoiceRoomApi {
       readonly id: string;
       readonly statements: readonly string[];
       readonly oddIndex: number;
+      readonly oddExplanation?: string;
     },
   ): Observable<EngagementUpdate> {
     return this.mutate('POST', roomId, 'activity/statements', payload);

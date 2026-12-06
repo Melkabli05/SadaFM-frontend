@@ -67,9 +67,6 @@ import {
   type QuizChainItem,
   type WordChainItem,
 } from '../utils/engagement-categories';
-import {
-  formatWordGuessMessage,
-} from '../utils/word-clue-game.utils';
 import { extractTruthsRevealExplanation } from '../utils/room-engagement-suggestions';
 import { LiveRoomStore } from './live-room-store';
 import { RoomChatStore } from './room-chat-store';
@@ -325,7 +322,9 @@ export class RoomFacade {
       untracked(() => {
         if (act) {
           this.recap.recordActivityPlay(act.id);
-          const explanation = msgs ? extractTruthsRevealExplanation(msgs, act.oddIndex) : undefined;
+          const explanation =
+            act.oddExplanation ??
+            (msgs ? extractTruthsRevealExplanation(msgs, act.oddIndex) : undefined);
           this.recap.recordActivitySnapshot(act, explanation);
         }
         if (poll) {
@@ -338,7 +337,8 @@ export class RoomFacade {
       const progressEvents = this.engagement()?.progressEvents ?? [];
       const userId = this.currentUserId();
       const hasNewUserProgress = progressEvents.some((event) => {
-        if (event.userId !== userId || this.handledProgressEventIds.has(event.eventId)) return false;
+        if (event.userId !== userId || this.handledProgressEventIds.has(event.eventId))
+          return false;
         this.handledProgressEventIds.add(event.eventId);
         while (this.handledProgressEventIds.size > 500) {
           const oldest = this.handledProgressEventIds.values().next().value;
@@ -761,6 +761,7 @@ export class RoomFacade {
       readonly speakerUserId?: string;
       readonly statements?: readonly string[];
       readonly oddIndex?: number;
+      readonly oddExplanation?: string;
       readonly options?: readonly string[];
       readonly answerIndex?: number;
       readonly answerText?: string;
@@ -845,7 +846,8 @@ export class RoomFacade {
       })
       .subscribe({
         next: (update) => this.stageStore.applyEngagementUpdate(update),
-        error: (error: unknown) => this.toast.show(errorMessage(error, 'Could not start word clue chain.')),
+        error: (error: unknown) =>
+          this.toast.show(errorMessage(error, 'Could not start word clue chain.')),
       });
   }
 
@@ -933,36 +935,16 @@ export class RoomFacade {
     });
   }
 
-  shareTruthsExplanation(roomId: string, oddIndex: number, note: string): void {
-    const cleaned = note.trim();
-    if (!cleaned) return;
-    this.sendSystemGameMessage(roomId, `Why #${oddIndex + 1} was odd: ${cleaned}`);
-  }
-
   submitWordGuess(roomId: string, guess: string): void {
-    const formatted = formatWordGuessMessage(guess);
-    if (!formatted) return;
-    this.sendSystemGameMessage(roomId, formatted);
+    const cleaned = guess.trim().replace(/\s+/g, ' ').slice(0, 120);
+    if (!cleaned) return;
+    this.runEngagement(this.voiceRoomApi.submitWordGuess(roomId, cleaned));
   }
 
   practiceWordOutLoud(roomId: string, word: string): void {
     const cleaned = word.trim();
     if (!cleaned) return;
     this.practicePinnedPhrase(roomId, cleaned);
-  }
-
-  private sendSystemGameMessage(roomId: string, text: string, onSent?: () => void): void {
-    this.chatStore.sendMessage(
-      text,
-      (res) => {
-        if (this.handleFeedback(roomId, res)) {
-          onSent?.();
-        }
-      },
-      undefined,
-      undefined,
-      { standalone: true },
-    );
   }
 
   nominateNextSpeaker(roomId: string, speaker: RoomSpeaker): void {
@@ -994,9 +976,15 @@ export class RoomFacade {
     activityId: string,
     statements: readonly string[],
     oddIndex: number,
+    oddExplanation?: string,
   ): void {
     this.runEngagement(
-      this.voiceRoomApi.submitStatements(roomId, { id: activityId, statements, oddIndex }),
+      this.voiceRoomApi.submitStatements(roomId, {
+        id: activityId,
+        statements,
+        oddIndex,
+        ...(oddExplanation ? { oddExplanation } : {}),
+      }),
     );
   }
 

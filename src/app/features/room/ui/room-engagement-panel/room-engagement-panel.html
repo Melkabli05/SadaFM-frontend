@@ -3,7 +3,7 @@
 
   @if (showLauncherBar()) {
     <div class="engagement-bar">
-      @if (canModerate() || hasGamificationStandings()) {
+      @if (canModerate() || hasGamificationData() || hasActiveCards()) {
         <div
           class="engagement-bar-actions"
           [class.has-active-game]="!!activity() || !!visiblePoll()"
@@ -52,7 +52,7 @@
           <button
             type="button"
             class="engage-pill-btn engage-tool-leaderboard"
-            [class.has-standings]="hasGamificationStandings()"
+            [class.has-standings]="hasGamificationData()"
             id="openRoomLeaderboardBtn"
             aria-label="Open room standings"
             (click)="openStandings()"
@@ -274,14 +274,18 @@
                   (personalHud().quizAnsweredCount > 0 || personalHud().quizPoints > 0)
                 ) {
                   <span class="engage-hud-stat" id="quizHudStat">
-                    Score {{ personalHud().quizPoints }}@if (personalHud().quizStreak > 0) { ·
-                    {{ personalHud().quizStreak }} streak}
+                    Score {{ personalHud().quizPoints }}
+                    @if (personalHud().quizStreak > 0) {
+                      · {{ personalHud().quizStreak }} streak
+                    }
                   </span>
                 }
                 @if (active.type === 'TWO_TRUTHS' && personalHud().truthsPoints > 0) {
                   <span class="engage-hud-stat" id="truthsHudStat">
-                    Score {{ personalHud().truthsPoints }}@if (personalHud().truthsStreak > 0) { ·
-                    {{ personalHud().truthsStreak }} streak}
+                    Score {{ personalHud().truthsPoints }}
+                    @if (personalHud().truthsStreak > 0) {
+                      · {{ personalHud().truthsStreak }} streak
+                    }
                   </span>
                 }
                 @if (active.type === 'QUIZ_ROUND' && quizChainProgress(); as chain) {
@@ -446,9 +450,6 @@
                 [activeTurnSpeaker]="activeTurnSpeaker()"
                 [nextChainSpeaker]="nextChainSpeaker()"
                 [queuePosition]="hotSeatQueuePosition()"
-                [isMyTurn]="isMyHotSeatTurn()"
-                [propsCount]="hotSeatPropsCount()"
-                (sendProp)="onHotSeatProp($event)"
               />
             } @else if (active.type === 'FINISH_SENTENCE') {
               <app-engagement-story-card
@@ -462,6 +463,7 @@
                 [storyLineSubmitted]="!!active.storyLineSubmitted"
                 [continuations]="storyContinuations()"
                 (appendLine)="appendStoryLine.emit($event)"
+                (suggestTwist)="suggestStoryTwist.emit($event)"
               />
             } @else if (active.type === 'WORD_CHALLENGE' && active.prompt) {
               <app-engagement-word-card
@@ -471,7 +473,6 @@
                 [answerText]="active.answerText ?? null"
                 [tileGroups]="wordTileGroups()"
                 [letterCount]="wordLetterCount()"
-                [solvers]="wordSolvers()"
                 [canSendChat]="canSendChat()"
                 [isAuthor]="isWordAuthor()"
                 [hasSolved]="hasCurrentUserSolvedWord()"
@@ -479,7 +480,6 @@
                 [chainProgress]="wordChainProgress()"
                 [chainCompletionMessage]="wordChainCompletionMessage()"
                 [autopilotActive]="autopilotActive()"
-                [leaderboard]="wordLeaderboard()"
                 (submitGuess)="submitWordGuess.emit($event)"
               />
             } @else if (active.type === 'QUIZ_ROUND' || active.type === 'TWO_TRUTHS') {
@@ -492,9 +492,11 @@
                 [truthsOutcome]="truthsOutcome()"
                 [truthExplanation]="resolvedTruthExplanation()"
                 [quizDiscussionPrompt]="quizDiscussionPrompt()"
+                [showQuizDiscussionPrompt]="showQuizDiscussionPrompt()"
                 [quizChainReviewSeconds]="quizChainReviewSeconds()"
                 [quizChainCompletionMessage]="quizChainCompletionMessage()"
                 [isCurrentUserOnStage]="isCurrentUserOnStage()"
+                [canSubmitTruths]="canModerate() || isCurrentUserOnStage()"
                 (selectOption)="onSelectActivityOption(active.id, $event)"
                 (openSubmitTruths)="openStudio('submit-truths')"
               />
@@ -525,16 +527,14 @@
                     nextChainSpeaker() &&
                     nextChainSpeaker()!.id !== activeTurnSpeaker()?.id))) ||
               isMyHotSeatTurn() ||
-              (!canModerate() &&
-                isCurrentUserOnStage() &&
-                active.type === 'FINISH_SENTENCE' &&
-                nextChainSpeaker() &&
-                nextChainSpeaker()!.id !== currentUserId())
+              (!canModerate() && isCurrentUserStoryTurn())
             ) {
               @let nextSpeaker = nextChainSpeaker();
               @let currentSpotId = activeTurnSpeaker()?.id;
               <footer class="engage-card-actions">
-                @if (canModerate() && active.type === 'WORD_CHALLENGE' && canRevealAnotherWordLetter()) {
+                @if (
+                  canModerate() && active.type === 'WORD_CHALLENGE' && canRevealAnotherWordLetter()
+                ) {
                   <button
                     matButton="tonal"
                     type="button"
@@ -570,20 +570,25 @@
                 @if (hasNextChainQuiz && quizChainProgress(); as chain) {
                   @let reviewSeconds = quizChainReviewSeconds();
                   <button
-                    [matButton]="isQuizRevealed() ? 'filled' : 'tonal'"
+                    matButton="filled"
                     type="button"
                     id="nextChainQuizBtn"
                     class="btn-banner-pill engage-primary-cta engage-quiz-next-cta"
+                    [disabled]="!isQuizRevealed()"
                     [attr.aria-label]="
-                      !isQuizRevealed() || reviewSeconds === null
-                        ? 'Next quiz (' + chain.remainingCount + ' left)'
-                        : reviewSeconds > 0
-                          ? 'Skip countdown and start next quiz (' + reviewSeconds + 's left)'
-                          : 'Next quiz'
+                      !isQuizRevealed()
+                        ? 'Reveal the answer before continuing'
+                        : reviewSeconds === null
+                          ? 'Next quiz (' + chain.remainingCount + ' left)'
+                          : reviewSeconds > 0
+                            ? 'Skip countdown and start next quiz (' + reviewSeconds + 's left)'
+                            : 'Next quiz'
                     "
                     (click)="advanceQuizChainNow()"
                   >
-                    @if (!isQuizRevealed() || reviewSeconds === null) {
+                    @if (!isQuizRevealed()) {
+                      Reveal to continue
+                    } @else if (reviewSeconds === null) {
                       Next quiz ({{ chain.remainingCount }} left)
                     } @else if (reviewSeconds > 0) {
                       Next quiz · {{ reviewSeconds }}s
@@ -594,13 +599,18 @@
                 }
                 @if (hasNextChainWord && wordChainProgress(); as wordChain) {
                   <button
-                    [matButton]="isWordChallengeRevealed() ? 'filled' : 'tonal'"
+                    matButton="filled"
                     type="button"
                     id="nextChainWordBtn"
                     class="btn-banner-pill engage-primary-cta"
+                    [disabled]="!isWordChallengeRevealed()"
                     (click)="advanceWordChain.emit()"
                   >
-                    Next word ({{ wordChain.remainingCount }} left)
+                    {{
+                      isWordChallengeRevealed()
+                        ? 'Next word (' + wordChain.remainingCount + ' left)'
+                        : 'Reveal to continue'
+                    }}
                   </button>
                 }
                 @if (canModerate() && active.type === 'FINISH_SENTENCE') {
@@ -643,21 +653,15 @@
                   >
                     Skip to {{ nextSpeaker.name }}
                   </button>
-                } @else if (
-                  !canModerate() &&
-                  isCurrentUserOnStage() &&
-                  active.type === 'FINISH_SENTENCE' &&
-                  nextSpeaker &&
-                  nextSpeaker.id !== currentUserId()
-                ) {
+                } @else if (!canModerate() && isCurrentUserStoryTurn()) {
                   <button
                     matButton="outlined"
                     type="button"
                     class="btn-banner-pill engage-primary-cta"
-                    id="nominateNextBtn"
-                    (click)="nominateSpeaker.emit(nextSpeaker)"
+                    id="passStoryTurnBtn"
+                    (click)="nextTurn.emit({ activityId: active.id })"
                   >
-                    Nominate {{ nextSpeaker.name }}
+                    Pass turn
                   </button>
                 }
               </footer>

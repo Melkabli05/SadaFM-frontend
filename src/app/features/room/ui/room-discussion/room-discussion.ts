@@ -43,6 +43,7 @@ import type {
 import { RoomChatScrollController } from '../../services/room-chat-scroll-controller';
 import { RoomMentionHelper } from '../../services/room-mention-helper';
 import { canCorrectMessage } from '../../utils/chat-scroll.utils';
+import { applyStoryTwist } from '../../utils/room-engagement-suggestions';
 import { formatMentionHandle, mentionOptionId } from '../../utils/comment-mention.utils';
 import { groupMessagesIntoThreads, resolveReplySelection } from '../../utils/comment-thread.utils';
 import { buildDiscussionTopicPresentation } from '../../utils/discussion-topic.utils';
@@ -425,6 +426,13 @@ export class RoomDiscussion {
   toggleStoryComposerMode(): void {
     if (!this.canToggleStoryComposer()) return;
     this.storyComposerMode.update((v) => !v);
+    this.composerRef()?.focus();
+  }
+
+  suggestStoryTwist(twist: string): void {
+    if (!this.canToggleStoryComposer()) return;
+    this.storyComposerMode.set(true);
+    this.draftMessage.set(applyStoryTwist(this.draftMessage(), twist));
     this.composerRef()?.focus();
   }
 

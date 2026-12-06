@@ -23,16 +23,6 @@ export interface WordClueSolverEntry {
   readonly isYou: boolean;
 }
 
-export interface WordLeaderboardEntry {
-  readonly userId: string;
-  readonly name: string;
-  readonly points: number;
-  readonly solvedCount: number;
-  readonly streak: number;
-  readonly fastestSec: number | null;
-  readonly isYou: boolean;
-}
-
 const SOLVE_ANNOUNCE_REGEX =
   /^\s*(?:🎯\s+)?(.+?)\s+solved the word!\s*\(#(\d+)\s*·\s*\+(\d+)\s*pts\s*·\s*([\d.]+)s\)\s*$/iu;
 const TRUTH_EXPLANATION_REGEX = /^\s*Why #\d+ was odd:/i;
@@ -69,11 +59,6 @@ export function normalizeRoomSystemMessageText(text: string): string {
 
 export function isRoomSystemMessageText(text: string): boolean {
   return getRoomSystemMessageKind(text) !== null;
-}
-
-export function formatWordGuessMessage(guess: string): string {
-  const cleaned = guess.trim().replace(/\s+/g, ' ').slice(0, 64);
-  return cleaned ? `Guess: ${cleaned}` : '';
 }
 
 export function buildWordTileGroups(options: {
@@ -124,16 +109,5 @@ export function buildWordTileGroups(options: {
       };
     });
     return { wordIndex, tiles };
-  });
-}
-
-export function sortWordLeaderboard(
-  entries: Iterable<WordLeaderboardEntry>,
-): readonly WordLeaderboardEntry[] {
-  return [...entries].sort((a, b) => {
-    if (b.points !== a.points) return b.points - a.points;
-    if (b.streak !== a.streak) return b.streak - a.streak;
-    if (b.solvedCount !== a.solvedCount) return b.solvedCount - a.solvedCount;
-    return (a.fastestSec ?? 999) - (b.fastestSec ?? 999);
   });
 }

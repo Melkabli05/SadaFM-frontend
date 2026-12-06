@@ -133,18 +133,21 @@ export interface EngagementPlayerStats {
   readonly points: number;
   readonly quizPoints: number;
   readonly quizCorrectCount: number;
+  readonly quizRoundsPlayed?: number;
   readonly quizStreak: number;
   readonly quizBestStreak: number;
   readonly truthsPoints: number;
   readonly truthsSpottedCount: number;
   readonly truthsStreak: number;
   readonly truthsBluffWinsCount: number;
+  readonly truthsRoundsPlayed?: number;
   readonly pollsVotedCount: number;
   readonly storyPoints: number;
   readonly storyLinesCount: number;
   readonly hotSeatTurnsCount: number;
   readonly wordPoints: number;
   readonly wordSolvesCount: number;
+  readonly wordChallengesPlayed?: number;
   readonly wordStreak: number;
   readonly wordBestStreak: number;
   readonly wordFastestSolveSec?: number | null;
@@ -219,8 +222,8 @@ export interface EngagementStoryLine {
 export interface EngagementWordGuess {
   readonly id: string;
   readonly userId: string;
-  readonly author: string;
-  readonly text: string;
+  readonly author?: string | null;
+  readonly text?: string | null;
   readonly result: 'miss' | 'solved';
   readonly rank?: number | null;
   readonly points?: number | null;
@@ -246,11 +249,13 @@ export interface RoomActivity {
   readonly authorId: string;
   readonly startedAt: number;
   readonly endsAt?: number | null;
+  readonly quizReviewEndsAt?: number | null;
   readonly prompt?: string | null;
   readonly statements?: readonly string[] | null;
   readonly speakerUserId?: string | null;
   readonly turn?: number | null;
   readonly oddIndex?: number | null;
+  readonly oddExplanation?: string | null;
   readonly counts?: readonly number[] | null;
   readonly options?: readonly string[] | null;
   readonly answerIndex?: number | null;

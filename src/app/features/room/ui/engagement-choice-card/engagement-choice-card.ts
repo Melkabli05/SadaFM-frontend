@@ -57,7 +57,9 @@ import type { QuizRoundOutcome, TwoTruthsOutcome } from '../../utils/engagement-
                 <span class="truth-index">{{ $index + 1 }}</span>
                 <span class="truth-text">{{ option }}</span>
                 <span class="truth-outcome">
-                  <mat-icon aria-hidden="true">{{ isAnswer ? 'check_circle' : 'bar_chart' }}</mat-icon>
+                  <mat-icon aria-hidden="true">{{
+                    isAnswer ? 'check_circle' : 'bar_chart'
+                  }}</mat-icon>
                   <span>{{ isAnswer ? 'Right' : 'Votes' }} · {{ pct }}% · {{ count }}</span>
                 </span>
               </div>
@@ -71,9 +73,17 @@ import type { QuizRoundOutcome, TwoTruthsOutcome } from '../../utils/engagement-
           @if (outcome.isCorrect !== null) {
             <p class="truth-feedback" [class.is-miss]="outcome.isCorrect === false">
               @if (outcome.isCorrect) {
-                Correct!@if (outcome.points > 0) { (+{{ outcome.points }} pts@if (outcome.streakBonus > 0) { ·
-                {{ outcome.streakBonus }} streak bonus}@if (outcome.elapsedSec !== null) { ·
-                {{ outcome.elapsedSec }}s})}
+                Correct!
+                @if (outcome.points > 0) {
+                  (+{{ outcome.points }} pts
+                  @if (outcome.streakBonus > 0) {
+                    · {{ outcome.streakBonus }} streak bonus
+                  }
+                  @if (outcome.elapsedSec !== null) {
+                    · {{ outcome.elapsedSec }}s
+                  }
+                  )
+                }
               } @else {
                 Not quite. The answer was {{ outcome.answerText }}.
               }
@@ -87,7 +97,7 @@ import type { QuizRoundOutcome, TwoTruthsOutcome } from '../../utils/engagement-
             </p>
           }
         }
-        @if (revealed()) {
+        @if (revealed() && showQuizDiscussionPrompt()) {
           <p class="engage-participation-copy" role="status">
             Talk it over: {{ quizDiscussionPrompt() }}
           </p>
@@ -182,9 +192,7 @@ import type { QuizRoundOutcome, TwoTruthsOutcome } from '../../utils/engagement-
           @if (outcome.role === 'author') {
             <p class="truth-feedback" [class.is-miss]="!outcome.bluffWin">
               @if (outcome.bluffWin) {
-                Fooled {{ outcome.fooledCount }} of {{ outcome.totalVotes }} (+{{
-                  outcome.points
-                }}
+                Fooled {{ outcome.fooledCount }} of {{ outcome.totalVotes }} (+{{ outcome.points }}
                 bluff pts)
               } @else if (outcome.totalVotes > 0) {
                 Room spotted the lie (0 fooled)
@@ -195,9 +203,14 @@ import type { QuizRoundOutcome, TwoTruthsOutcome } from '../../utils/engagement-
           } @else if (outcome.isCorrect !== null) {
             <p class="truth-feedback" [class.is-miss]="outcome.isCorrect === false">
               @if (outcome.isCorrect) {
-                Nailed it — you spotted the lie!@if (outcome.points > 0) { (+{{ outcome.points }} pts@if (
-                  outcome.elapsedSec !== null
-                ) { · {{ outcome.elapsedSec }}s})}
+                Nailed it — you spotted the lie!
+                @if (outcome.points > 0) {
+                  (+{{ outcome.points }} pts
+                  @if (outcome.elapsedSec !== null) {
+                    · {{ outcome.elapsedSec }}s
+                  }
+                  )
+                }
               } @else {
                 The lie was statement {{ outcome.oddIndex + 1 }}.
               }
@@ -217,8 +230,10 @@ import type { QuizRoundOutcome, TwoTruthsOutcome } from '../../utils/engagement-
         }
       } @else {
         <div class="truth-waiting">
-          @if (isCurrentUserOnStage()) {
-            <span>Drop 3 lines — 2 true, 1 lie.</span>
+          @if (canSubmitTruths()) {
+            <span>{{
+              isCurrentUserOnStage() ? 'Drop 3 lines — 2 true, 1 lie.' : 'Take over this round.'
+            }}</span>
             <button
               matButton="tonal"
               type="button"
@@ -226,7 +241,7 @@ import type { QuizRoundOutcome, TwoTruthsOutcome } from '../../utils/engagement-
               id="submitTruthsTriggerBtn"
               (click)="openSubmitTruths.emit()"
             >
-              Write 3 lines
+              {{ isCurrentUserOnStage() ? 'Write 3 lines' : 'Take over' }}
             </button>
           } @else {
             <span>Waiting on 3 lines from stage…</span>
@@ -245,9 +260,11 @@ export class EngagementChoiceCard {
   readonly truthsOutcome = input<TwoTruthsOutcome | null>(null);
   readonly truthExplanation = input<string | null>(null);
   readonly quizDiscussionPrompt = input('');
+  readonly showQuizDiscussionPrompt = input(true);
   readonly quizChainReviewSeconds = input<number | null>(null);
   readonly quizChainCompletionMessage = input<string | null>(null);
   readonly isCurrentUserOnStage = input(false);
+  readonly canSubmitTruths = input(false);
 
   readonly selectOption = output<number>();
   readonly openSubmitTruths = output<void>();

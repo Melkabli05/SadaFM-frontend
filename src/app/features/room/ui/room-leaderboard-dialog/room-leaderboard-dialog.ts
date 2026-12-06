@@ -2,7 +2,7 @@ import { Component, computed, inject, signal, type Signal } from '@angular/core'
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import type { EngagementSnapshot } from '../../../../shared/models/voice-room.model';
+import type { EngagementSnapshot, RoomActivity } from '../../../../shared/models/voice-room.model';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
 import {
   buildLeaderboardModeView,
@@ -21,8 +21,9 @@ export interface RoomLeaderboardDialogData {
   readonly speakers: Signal<readonly RoomSpeaker[]>;
   readonly listeners: Signal<readonly RoomListener[]>;
   readonly presentation: RoomLeaderboardPresentation;
-  readonly canPlayAgain?: Signal<boolean>;
-  readonly onPlayAgain?: () => void;
+  readonly completedActivity?: RoomActivity;
+  readonly canChooseNextGame?: Signal<boolean>;
+  readonly onChooseNextGame?: () => void;
 }
 
 @Component({
@@ -31,7 +32,6 @@ export interface RoomLeaderboardDialogData {
   styleUrl: './room-leaderboard-dialog.scss',
   template: `
     @let currentView = view();
-    @let me = currentView.personalRow;
     @let activeModeMeta = currentModeMeta();
 
     <header class="leaderboard-head">
@@ -80,19 +80,7 @@ export interface RoomLeaderboardDialogData {
       role="tabpanel"
       [attr.aria-labelledby]="'leaderboardTab-' + selectedMode()"
     >
-      @if (me) {
-        <div class="leaderboard-personal-summary" role="group" aria-label="Your standing">
-          <div class="leaderboard-personal-left">
-            <span class="leaderboard-personal-label">Your standing</span>
-            @if (me.subtitle) {
-              <span class="leaderboard-personal-sub">{{ me.subtitle }}</span>
-            }
-          </div>
-          <strong class="leaderboard-personal-score">#{{ me.rank }} · {{ me.points }} pts</strong>
-        </div>
-      }
-
-      @if (currentView.podiumSlots.length > 0) {
+      @if (data.presentation !== 'LIVE' && currentView.podiumSlots.length > 0) {
         <section class="leaderboard-podium" aria-label="Top players">
           @for (slot of currentView.podiumSlots; track slot.userId) {
             <article
@@ -110,7 +98,10 @@ export interface RoomLeaderboardDialogData {
             >
               <span class="leaderboard-podium-avatar" aria-hidden="true">{{ slot.initial }}</span>
               <span class="leaderboard-podium-name">
-                {{ slot.name }}@if (slot.isYou) { <span class="leaderboard-you-tag">You</span> }
+                {{ slot.name }}
+                @if (slot.isYou) {
+                  <span class="leaderboard-you-tag">You</span>
+                }
               </span>
               <strong class="leaderboard-podium-points">{{ slot.points }} pts</strong>
               @if (slot.subtitle) {
@@ -128,13 +119,15 @@ export interface RoomLeaderboardDialogData {
         </section>
       }
 
-      @if (selectedMode() === 'overall' && awards().length > 0) {
+      @if (data.presentation !== 'LIVE' && selectedMode() === 'overall' && awards().length > 0) {
         <section class="leaderboard-awards" aria-label="Room highlights">
           <h3 class="leaderboard-section-heading">Room highlights</h3>
           <div class="leaderboard-awards-grid">
             @for (award of awards(); track award.id) {
               <div class="leaderboard-award-card" [class.is-you]="award.isYou">
-                <mat-icon class="leaderboard-award-icon" aria-hidden="true">{{ award.icon }}</mat-icon>
+                <mat-icon class="leaderboard-award-icon" aria-hidden="true">{{
+                  award.icon
+                }}</mat-icon>
                 <div class="leaderboard-award-copy">
                   <span class="leaderboard-award-title">{{ award.title }}</span>
                   <span class="leaderboard-award-winner">
@@ -147,10 +140,10 @@ export interface RoomLeaderboardDialogData {
         </section>
       }
 
-      @if (currentView.listRows.length > 0) {
+      @if (standingsRows().length > 0) {
         <h3 class="leaderboard-section-heading">Standings</h3>
         <ol class="leaderboard-list" role="list" aria-label="Player standings">
-          @for (row of currentView.listRows; track row.userId) {
+          @for (row of standingsRows(); track row.userId) {
             @if (row.separatorBefore) {
               <li class="leaderboard-separator" role="presentation">Your place</li>
             }
@@ -181,16 +174,16 @@ export interface RoomLeaderboardDialogData {
     </mat-dialog-content>
 
     <footer class="leaderboard-footer">
-      @if (canShowPlayAgain()) {
+      @if (canShowChooseNextGame()) {
         <button
           matButton="filled"
           type="button"
-          id="leaderboardPlayAgainBtn"
+          id="leaderboardChooseNextGameBtn"
           class="leaderboard-footer-btn"
-          (click)="playAgain()"
+          (click)="chooseNextGame()"
         >
-          <mat-icon aria-hidden="true">replay</mat-icon>
-          <span>Play again</span>
+          <mat-icon aria-hidden="true">sports_esports</mat-icon>
+          <span>Choose next game</span>
         </button>
       }
       <button
@@ -212,7 +205,7 @@ export class RoomLeaderboardDialog {
   readonly modes = LEADERBOARD_MODES;
   readonly selectedMode = signal<LeaderboardModeId>(
     defaultLeaderboardModeForActivity(
-      this.data.snapshot()?.activity?.type ?? null,
+      this.data.completedActivity?.type ?? this.data.snapshot()?.activity?.type ?? null,
       this.data.presentation,
     ),
   );
@@ -232,8 +225,8 @@ export class RoomLeaderboardDialog {
     this.data.presentation === 'LIVE' ? 'Live standings' : 'Final standings',
   );
 
-  readonly canShowPlayAgain = computed(() =>
-    Boolean(this.data.canPlayAgain?.() && this.data.onPlayAgain),
+  readonly canShowChooseNextGame = computed(() =>
+    Boolean(this.data.canChooseNextGame?.() && this.data.onChooseNextGame),
   );
 
   private readonly participants = computed<readonly LeaderboardParticipantRef[]>(() => [
@@ -253,6 +246,15 @@ export class RoomLeaderboardDialog {
       currentUserId: this.data.currentUserId(),
     }),
   );
+
+  readonly standingsRows = computed(() => {
+    const currentView = this.view();
+    if (this.data.presentation !== 'LIVE') return currentView.listRows;
+    const topRows = currentView.allRankedRows.slice(0, 10);
+    const personalRow = currentView.personalRow;
+    if (!personalRow || topRows.some((row) => row.userId === personalRow.userId)) return topRows;
+    return [...topRows, { ...personalRow, separatorBefore: true }];
+  });
 
   readonly awards = computed(() =>
     deriveRoomAwards({
@@ -286,8 +288,8 @@ export class RoomLeaderboardDialog {
     }
   }
 
-  playAgain(): void {
+  chooseNextGame(): void {
     this.dialogRef.close();
-    this.data.onPlayAgain?.();
+    this.data.onChooseNextGame?.();
   }
 }

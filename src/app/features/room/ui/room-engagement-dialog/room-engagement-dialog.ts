@@ -25,17 +25,13 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import type {
   EngagementMode,
   EngagementSnapshot,
 } from '../../../../shared/models/voice-room.model';
 import type { ConfirmActionDialogData } from '../../models/live-room.model';
 import type { EngagementContentFetchOptions } from '../../data-access/engagement-content-catalog';
-import {
-  MAX_SAVED_QUIZ_DECKS,
-  QuizDeckStorage,
-} from '../../data-access/quiz-deck-storage';
+import { MAX_SAVED_QUIZ_DECKS, QuizDeckStorage } from '../../data-access/quiz-deck-storage';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
 import type {
   EngagementSuggestion,
@@ -68,48 +64,17 @@ import {
 
 import { EngagementIcon } from '../engagement-icon/engagement-icon';
 import { ConfirmActionDialog } from '../confirm-action-dialog/confirm-action-dialog';
+import {
+  EngagementStudioGamePicker,
+  STUDIO_GAME_OPTIONS,
+} from './studio-sections/engagement-studio-game-picker';
+import {
+  EngagementStudioMicSection,
+  type StudioMicPerson,
+} from './studio-sections/engagement-studio-mic-section';
+import { EngagementStudioPollSection } from './studio-sections/engagement-studio-poll-section';
 
 export type EngagementStudioTab = 'warmup' | 'poll' | 'mic' | 'submit-truths';
-
-export interface StudioGameOption {
-  readonly mode: EngagementMode;
-  readonly icon: string;
-  readonly title: string;
-  readonly tagline: string;
-}
-
-const STUDIO_GAME_OPTIONS: readonly StudioGameOption[] = [
-  {
-    mode: 'HOT_SEAT',
-    icon: 'local_fire_department',
-    title: 'Hot seat',
-    tagline: 'One prompt, pass the mic',
-  },
-  {
-    mode: 'TWO_TRUTHS',
-    icon: 'psychology',
-    title: 'Two truths',
-    tagline: '2 true, 1 bluff',
-  },
-  {
-    mode: 'QUIZ_ROUND',
-    icon: 'quiz',
-    title: 'Quick quiz',
-    tagline: 'Quick questions, play in a chain',
-  },
-  {
-    mode: 'WORD_CHALLENGE',
-    icon: 'lightbulb',
-    title: 'Word clue',
-    tagline: 'Guess from the clue',
-  },
-  {
-    mode: 'FINISH_SENTENCE',
-    icon: 'edit_note',
-    title: 'Story chain',
-    tagline: 'One line at a time',
-  },
-];
 
 export interface StartActivityRequest {
   readonly type: EngagementMode;
@@ -264,7 +229,9 @@ export function openEngagementStudio(
     MatIconModule,
     MatInputModule,
     MatSelectModule,
-    MatSlideToggleModule,
+    EngagementStudioGamePicker,
+    EngagementStudioMicSection,
+    EngagementStudioPollSection,
   ],
   templateUrl: './room-engagement-dialog.html',
   styleUrl: './room-engagement-dialog.scss',
@@ -347,8 +314,7 @@ export class RoomEngagementDialog implements OnInit {
     () => this.selectedCategoryId() !== 'all' || this.topicSearchDraft().trim().length > 0,
   );
   readonly showTopicSearchBar = computed(
-    () =>
-      this.canModerate() && this.activeTab() === 'warmup' && this.mode() !== 'TWO_TRUTHS',
+    () => this.canModerate() && this.activeTab() === 'warmup' && this.mode() !== 'TWO_TRUTHS',
   );
 
   // Quiz state supports API suggestions, quiz chains, spoiler-safe preview, and custom authoring.
@@ -393,7 +359,6 @@ export class RoomEngagementDialog implements OnInit {
 
   readonly now = signal(Date.now());
   private readonly serverOffset = signal(0);
-  private readonly failedAvatarKeys = signal<ReadonlySet<string>>(new Set());
   private readonly optimisticInvitedIds = signal<ReadonlySet<string>>(new Set());
   readonly microMicEnabled = linkedSignal(() => this.snapshot()?.microMicEnabled ?? false);
   readonly inviteNote = signal(
@@ -639,6 +604,28 @@ export class RoomEngagementDialog implements OnInit {
       this.data.preselectedListenerId,
       this.listenerQuery(),
     ),
+  );
+  readonly microSpeakerRows = computed<readonly StudioMicPerson[]>(() =>
+    this.microSpeakers().map((speaker) => ({
+      id: speaker.id,
+      name: speaker.name,
+      initial: speaker.initial,
+      avatarUrl: speaker.avatarUrl,
+      chipClass: speaker.chipClass,
+      remainingLabel: this.speakerRemainingLabel(speaker),
+    })),
+  );
+  readonly micListenerRows = computed<readonly StudioMicPerson[]>(() =>
+    this.orderedListeners().map((listener) => ({
+      id: listener.id,
+      name: listener.name,
+      initial: listener.initial,
+      avatarUrl: listener.avatarUrl,
+      chipClass: listener.chipClass,
+      statusLabel: this.listenerStatusLabel(listener),
+      highlighted: listener.id === this.data.preselectedListenerId,
+      invited: this.isListenerInvited(listener),
+    })),
   );
 
   constructor() {
@@ -994,7 +981,9 @@ export class RoomEngagementDialog implements OnInit {
   }
 
   removeCustomQuizOption(): void {
-    this.customQuizOptions.update((options) => (options.length > 2 ? options.slice(0, -1) : options));
+    this.customQuizOptions.update((options) =>
+      options.length > 2 ? options.slice(0, -1) : options,
+    );
     if (this.customQuizAnswerIndex() >= this.customQuizOptions().length) {
       this.customQuizAnswerIndex.set(0);
     }
@@ -1003,9 +992,10 @@ export class RoomEngagementDialog implements OnInit {
   shuffleCustomQuizOptions(): void {
     const shuffled = shuffleQuizOptions(this.customQuizOptions(), this.customQuizAnswerIndex());
     this.customQuizOptions.set(shuffled.options);
-    this.customQuizAnswerIndex.set((shuffled.answerIndex >= 0 && shuffled.answerIndex <= 3
-      ? shuffled.answerIndex
-      : 0) as 0 | 1 | 2 | 3);
+    this.customQuizAnswerIndex.set(
+      (shuffled.answerIndex >= 0 && shuffled.answerIndex <= 3 ? shuffled.answerIndex : 0) as
+        0 | 1 | 2 | 3,
+    );
   }
 
   quizDifficultyLabel(difficulty: EngagementSuggestion['difficulty']): string | null {
@@ -1045,11 +1035,7 @@ export class RoomEngagementDialog implements OnInit {
   private visibleSuggestionsForMode(
     mode: EngagementSuggestionMode,
   ): readonly EngagementSuggestion[] {
-    return suggestionPreview(
-      this.suggestionsForMode(mode),
-      this.selectedCategoryId(),
-      '',
-    );
+    return suggestionPreview(this.suggestionsForMode(mode), this.selectedCategoryId(), '');
   }
 
   private rememberHotSeatPrompt(prompt: string): void {
@@ -1099,25 +1085,9 @@ export class RoomEngagementDialog implements OnInit {
     if (preset) this.applyPollPreset(preset);
   }
 
-  applyInviteNotePreset(note: string): void {
-    this.inviteNote.set(note);
-  }
-
   onMicroMicToggle(enabled: boolean): void {
     this.microMicEnabled.set(enabled);
     this.data.onToggleMicroMic(enabled);
-  }
-
-  avatarSrc(person: { readonly id: string; readonly avatarUrl?: string | null }): string | null {
-    const url = person.avatarUrl?.trim();
-    if (!url) return null;
-    return this.failedAvatarKeys().has(`${person.id}:${url}`) ? null : url;
-  }
-
-  markAvatarFailed(personId: string, url: string): void {
-    const key = `${personId}:${url}`;
-    if (this.failedAvatarKeys().has(key)) return;
-    this.failedAvatarKeys.update((prev) => new Set(prev).add(key));
   }
 
   speakerRemainingLabel(speaker: RoomSpeaker): string | null {

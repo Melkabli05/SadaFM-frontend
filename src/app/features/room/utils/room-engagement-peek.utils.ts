@@ -73,7 +73,6 @@ export interface StoryPeekMeta {
 
 export interface HotSeatPeekMeta {
   readonly speakerName?: string | null;
-  readonly propsCount?: number;
 }
 
 export interface BuildEngagementPeekParams {
@@ -223,11 +222,7 @@ export function buildEngagementPeekModel(
 
   if (activity.type === 'HOT_SEAT') {
     if (hotSeatMeta?.speakerName) {
-      const props = hotSeatMeta.propsCount ?? 0;
-      hint =
-        props > 0
-          ? `On mic: ${hotSeatMeta.speakerName} · ${props} ${props === 1 ? 'prop' : 'props'}`
-          : `On mic: ${hotSeatMeta.speakerName}`;
+      hint = `On mic: ${hotSeatMeta.speakerName}`;
     }
   } else if (activity.type === 'FINISH_SENTENCE') {
     if (storyMeta?.latestLine) {
@@ -355,9 +350,7 @@ export function buildEngagementPeekModel(
           ? `${wordMeta.letterCount} letters`
           : null;
       const solverLabel =
-        wordMeta?.solverCount && wordMeta.solverCount > 0
-          ? `${wordMeta.solverCount} solved`
-          : null;
+        wordMeta?.solverCount && wordMeta.solverCount > 0 ? `${wordMeta.solverCount} solved` : null;
       metaLabel = [wordChainTag, letterLabel, solverLabel].filter(Boolean).join(' · ');
     }
   }

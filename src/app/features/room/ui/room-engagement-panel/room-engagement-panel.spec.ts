@@ -1819,16 +1819,8 @@ describe('RoomEngagementPanel', () => {
     });
     hostFixture.detectChanges();
 
-    const podiumText = hostFixture.nativeElement.querySelector('.engage-word-podium')?.textContent ?? '';
-    expect(podiumText).toContain('Tariq');
-    expect(podiumText).toContain('#1');
-    expect(podiumText).not.toMatch(/🥇|🥈|🥉|🔥|🏆/);
-    expect(
-      hostFixture.nativeElement.querySelector('#toggleWordLeaderboardBtn')?.textContent,
-    ).toContain('Tariq (90 pts · 2 streak)');
-    expect(
-      hostFixture.nativeElement.querySelector('#toggleWordLeaderboardBtn')?.textContent,
-    ).not.toContain('🏆');
+    expect(hostFixture.nativeElement.querySelector('.engage-word-podium')).toBeNull();
+    expect(hostFixture.nativeElement.querySelector('#openRoomLeaderboardBtn')).not.toBeNull();
 
     // 5. Reveal answer shows solved tiles, Practice aloud CTA, and unlocked Next word button
     hostFixture.componentRef.setInput('snapshot', {
@@ -2352,11 +2344,8 @@ describe('RoomEngagementPanel', () => {
     const twistTags = fixture.nativeElement.querySelectorAll('.engage-story-line-pts.is-twist');
     expect(twistTags.length).toBe(2);
 
-    const toggleBtn = fixture.nativeElement.querySelector('#toggleStoryContributorsBtn') as HTMLButtonElement;
-    expect(toggleBtn.textContent).toContain('Contributors');
-    toggleBtn.click();
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('.engage-word-lb-row').length).toBe(3);
+    expect(fixture.nativeElement.querySelector('#toggleStoryContributorsBtn')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.engage-word-lb-row').length).toBe(0);
 
     const quickLineBtn = fixture.nativeElement.querySelector('.engage-story-quick-btn') as HTMLButtonElement;
     expect(quickLineBtn).not.toBeNull();
@@ -2364,14 +2353,12 @@ describe('RoomEngagementPanel', () => {
     expect(appendedLines.length).toBe(1);
   });
 
-  it('tracks Hot Seat queue position, quick props reactions, Standings access for listeners with scores, and voice-aware turn pacing', () => {
+  it('tracks Hot Seat queue position, Standings access for listeners with scores, and voice-aware turn pacing', () => {
     vi.useFakeTimers();
     try {
       const fixture = createPanelFixture();
-      const sentProps: string[] = [];
       const nextTurns: { activityId: string; speakerUserId?: string }[] = [];
 
-      fixture.componentInstance.sendStageReaction.subscribe((r) => sentProps.push(r));
       fixture.componentInstance.nextTurn.subscribe((t) => nextTurns.push(t));
 
       fixture.componentRef.setInput('canModerate', true);
@@ -2404,11 +2391,6 @@ describe('RoomEngagementPanel', () => {
       expect(fixture.nativeElement.querySelector('#hotSeatQueueStat')?.textContent).toContain(
         'Speaker 1 of 3',
       );
-      (fixture.nativeElement.querySelector('#hotSeatProp-CLAP') as HTMLButtonElement).click();
-      fixture.detectChanges();
-      expect(sentProps).toEqual(['CLAP']);
-      expect(fixture.nativeElement.querySelector('#hotSeatPropsCount')?.textContent).toContain('1 prop');
-
       // While host-1 is actively speaking, Hot Seat holds before passing the mic at endsAt + 1.5s
       vi.advanceTimersByTime(4_600);
       expect(nextTurns).toEqual([]);
@@ -2423,7 +2405,7 @@ describe('RoomEngagementPanel', () => {
       vi.advanceTimersByTime(500);
       expect(nextTurns).toEqual([{ activityId: 'hs-1', speakerUserId: 'sp-1' }]);
 
-      // Pass turn to sp-1 (current user): props buttons hide during your own turn
+      // Pass turn to sp-1 (current user).
       fixture.componentRef.setInput('snapshot', {
         revision: 2,
         serverNow: Date.now(),

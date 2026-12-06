@@ -163,7 +163,13 @@
           (revealActivity)="facade.revealActivity(id(), $event)"
           (nextTurn)="facade.nextActivityTurn(id(), $event.activityId, $event.speakerUserId)"
           (submitStatements)="
-            facade.submitStatements(id(), $event.activityId, $event.statements, $event.oddIndex)
+            facade.submitStatements(
+              id(),
+              $event.activityId,
+              $event.statements,
+              $event.oddIndex,
+              $event.oddExplanation
+            )
           "
           (guess)="facade.guessActivity(id(), $event.activityId, $event.choice)"
           (clearActivity)="facade.clearActivity(id())"
@@ -179,11 +185,10 @@
           (extendMicroMic)="facade.extendMicroMic(id(), $event)"
           (leaveStage)="facade.leaveStage(id())"
           (appendStoryLine)="facade.appendStoryLine(id(), $event)"
-          (shareOddExplanation)="facade.shareTruthsExplanation(id(), $event.oddIndex, $event.note)"
           (submitWordGuess)="facade.submitWordGuess(id(), $event)"
           (revealWordHint)="facade.revealWordHint(id(), $event)"
           (practiceWord)="facade.practiceWordOutLoud(id(), $event)"
-          (sendStageReaction)="onStageReaction($event)"
+          (suggestStoryTwist)="onSuggestStoryTwist($event)"
           (nominateSpeaker)="facade.nominateNextSpeaker(id(), $event)"
           (activeTurnChange)="onTurnSpotlightChange($event)"
         />

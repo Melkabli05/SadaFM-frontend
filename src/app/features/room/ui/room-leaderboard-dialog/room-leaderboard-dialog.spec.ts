@@ -130,7 +130,6 @@ describe('RoomLeaderboardDialog', () => {
       speakers: signal(speakers),
       listeners: signal(listeners),
       presentation: 'LIVE',
-      canPlayAgain: signal(true),
       ...overrides,
     };
 
@@ -140,12 +139,10 @@ describe('RoomLeaderboardDialog', () => {
     return { ref, snapshot };
   }
 
-  it('renders tied podium slots without overlap, shows room highlights, and reactively updates while open', () => {
-    const { snapshot } = openLeaderboard();
+  it('shows a final podium without duplicating the player row and updates while open', () => {
+    const { snapshot } = openLeaderboard({ presentation: 'GAME_RESULTS' });
 
-    expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain(
-      'Room standings',
-    );
+    expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain('Game results');
 
     const podiumCards = Array.from(document.querySelectorAll('.leaderboard-podium-player'));
     expect(podiumCards.length).toBe(3);
@@ -161,9 +158,9 @@ describe('RoomLeaderboardDialog', () => {
     ]);
 
     expect(document.querySelector('.leaderboard-awards')?.textContent).toContain('Fastest solve');
-    expect(document.querySelector('.leaderboard-personal-score')?.textContent).toContain(
-      '#1 · 220 pts',
-    );
+    expect(
+      document.querySelectorAll('.leaderboard-podium-player.is-you, .leaderboard-row.is-you').length,
+    ).toBe(1);
 
     // Live reactive update from WebSocket snapshot while dialog remains open
     snapshot.set({
@@ -180,9 +177,9 @@ describe('RoomLeaderboardDialog', () => {
     });
     TestBed.tick();
 
-    expect(document.querySelector('.leaderboard-personal-score')?.textContent).toContain(
-      '#1 · 320 pts',
-    );
+    expect(
+      document.querySelectorAll('.leaderboard-podium-player.is-you, .leaderboard-row.is-you').length,
+    ).toBe(1);
     const updatedPodiumLabels = Array.from(
       document.querySelectorAll('.leaderboard-podium-player'),
     ).map((el) => el.getAttribute('aria-label') ?? '');
@@ -252,7 +249,7 @@ describe('RoomLeaderboardDialog', () => {
     );
   });
 
-  it('shows empty state per mode and closes dialog when clicking Play again', async () => {
+  it('shows an empty state and opens the game studio from the results action', async () => {
     let replayed = false;
     openLeaderboard({
       presentation: 'QUIZ_RESULTS',
@@ -264,7 +261,8 @@ describe('RoomLeaderboardDialog', () => {
           players: [makePlayer('u-1', { points: 90, quizPoints: 90, quizCorrectCount: 1 })],
         },
       }),
-      onPlayAgain: () => {
+      canChooseNextGame: signal(true),
+      onChooseNextGame: () => {
         replayed = true;
       },
     });
@@ -282,7 +280,7 @@ describe('RoomLeaderboardDialog', () => {
       'No word clues solved yet',
     );
 
-    (document.querySelector('#leaderboardPlayAgainBtn') as HTMLButtonElement).click();
+    (document.querySelector('#leaderboardChooseNextGameBtn') as HTMLButtonElement).click();
     TestBed.tick();
     expect(replayed).toBe(true);
     await vi.waitFor(() => {

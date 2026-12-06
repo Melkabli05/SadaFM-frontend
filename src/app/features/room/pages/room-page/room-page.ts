@@ -101,10 +101,10 @@ export class RoomPage {
     const uid = this.facade.currentUserId();
     return Boolean(
       act?.type === 'FINISH_SENTENCE' &&
-        uid &&
-        act.speakerUserId === uid &&
-        !act.storyLineSubmitted &&
-        this.isCurrentUserOnStage(),
+      uid &&
+      act.speakerUserId === uid &&
+      !act.storyLineSubmitted &&
+      this.isCurrentUserOnStage(),
     );
   });
   readonly peekVisiblePoll = computed(() => {
@@ -231,6 +231,10 @@ export class RoomPage {
 
   onSubmitStoryLine(text: string): void {
     this.facade.appendStoryLine(this.id(), text, () => this.discussion()?.clearSentDraft(text));
+  }
+
+  onSuggestStoryTwist(twist: string): void {
+    this.discussion()?.suggestStoryTwist(twist);
   }
 
   onCommentAction(event: CommentActionEvent): void {

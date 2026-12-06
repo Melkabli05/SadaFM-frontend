@@ -43,34 +43,12 @@
 <mat-dialog-content class="studio-content">
   @if (activeTab() === 'warmup' || activeTab() === 'submit-truths') {
     @if (canModerate() && activeTab() !== 'submit-truths') {
-      <div class="studio-section-head">
-        <span class="studio-step-label">Pick a game</span>
-      </div>
-      <div class="studio-mode-grid" role="group" aria-label="Choose a room game">
-        @for (game of orderedGameOptions(); track game.mode) {
-          @let isRec = smart().recommendedMode === game.mode;
-          <button
-            type="button"
-            class="studio-mode-card"
-            [attr.data-mode]="game.mode"
-            [class.is-selected]="mode() === game.mode"
-            [class.is-featured]="isRec"
-            [attr.aria-pressed]="mode() === game.mode"
-            (click)="selectMode(game.mode)"
-          >
-            <app-engagement-icon [kind]="game.mode" size="md" />
-            <span class="studio-mode-copy">
-              <span class="studio-mode-title-row">
-                <strong>{{ game.title }}</strong>
-                @if (isRec) {
-                  <span class="studio-rec-tag">Suggested</span>
-                }
-              </span>
-              <small>{{ game.tagline }}</small>
-            </span>
-          </button>
-        }
-      </div>
+      <app-engagement-studio-game-picker
+        [games]="orderedGameOptions()"
+        [selectedMode]="mode()"
+        [recommendedMode]="smart().recommendedMode"
+        (select)="selectMode($event)"
+      />
     }
 
     @if (showTopicSearchBar()) {
@@ -184,7 +162,9 @@
           </button>
         </form>
         @if (mode() === 'QUIZ_ROUND') {
-          <p class="studio-hint-note studio-quiz-search-hint">Quiz picks filter as you type, or hit Find for more.</p>
+          <p class="studio-hint-note studio-quiz-search-hint">
+            Quiz picks filter as you type, or hit Find for more.
+          </p>
         }
       </div>
     }
@@ -438,7 +418,11 @@
             <p class="studio-hint-note" role="status">Finding quiz questions…</p>
           } @else if (quizSuggestions().length > 0) {
             <span class="studio-field-label">Quiz picks</span>
-            <div class="studio-quiz-categories" role="group" aria-label="Quiz questions by category">
+            <div
+              class="studio-quiz-categories"
+              role="group"
+              aria-label="Quiz questions by category"
+            >
               @for (group of quizSuggestionGroups(); track group.id; let first = $first) {
                 <mat-expansion-panel class="studio-quiz-category" [expanded]="first">
                   <mat-expansion-panel-header>
@@ -486,10 +470,7 @@
                                     <span class="studio-quiz-option-num">{{ $index + 1 }}.</span>
                                     <span>{{ option }}</span>
                                     @if (isCorrectPreview) {
-                                      <mat-icon
-                                        class="studio-quiz-answer-icon"
-                                        aria-hidden="true"
-                                      >
+                                      <mat-icon class="studio-quiz-answer-icon" aria-hidden="true">
                                         check
                                       </mat-icon>
                                     }
@@ -949,236 +930,37 @@
   }
 
   @if (activeTab() === 'poll' && canModerate()) {
-    <div class="studio-field-stack" data-mode="POLL">
-      <div class="studio-quick-bar">
-        <span class="studio-step-label">Poll ideas</span>
-        <button type="button" class="studio-inline-btn" (click)="shufflePollPreset()">
-          <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
-          <span>Shuffle</span>
-        </button>
-      </div>
-
-      <p class="studio-hint-note">Ready to launch as-is, or swap a question.</p>
-      <div class="studio-chip-row" role="group" aria-label="Poll presets">
-        @for (preset of smart().pollPresets; track preset.label) {
-          <button
-            type="button"
-            class="studio-preset-chip"
-            [class.is-chosen]="pollQuestion() === preset.question"
-            [attr.aria-pressed]="pollQuestion() === preset.question"
-            (click)="applyPollPreset(preset)"
-          >
-            {{ preset.label }}
-          </button>
-        }
-      </div>
-
-      <mat-form-field class="full-width">
-        <mat-label>Ask the room</mat-label>
-        <input
-          matInput
-          id="pollQuestionInput"
-          maxlength="140"
-          enterkeyhint="next"
-          [value]="pollQuestion()"
-          (input)="pollQuestion.set($any($event.target).value)"
-          placeholder="Which vibe should we lean into?"
-        />
-      </mat-form-field>
-
-      <div class="studio-poll-pair">
-        <mat-form-field>
-          <mat-label>Choice A</mat-label>
-          <input
-            matInput
-            id="pollOptionAInput"
-            maxlength="60"
-            enterkeyhint="next"
-            [value]="pollOptionA()"
-            (input)="pollOptionA.set($any($event.target).value)"
-          />
-        </mat-form-field>
-
-        <mat-form-field>
-          <mat-label>Choice B</mat-label>
-          <input
-            matInput
-            id="pollOptionBInput"
-            maxlength="60"
-            enterkeyhint="done"
-            [value]="pollOptionB()"
-            (input)="pollOptionB.set($any($event.target).value)"
-          />
-        </mat-form-field>
-      </div>
-
-      @if (pollHasDuplicate()) {
-        <p class="studio-error-note" role="alert">Make the two choices different.</p>
-      }
-    </div>
+    <app-engagement-studio-poll-section
+      [presets]="smart().pollPresets"
+      [question]="pollQuestion()"
+      [optionA]="pollOptionA()"
+      [optionB]="pollOptionB()"
+      [hasDuplicate]="pollHasDuplicate()"
+      (shuffle)="shufflePollPreset()"
+      (choosePreset)="applyPollPreset($event)"
+      (questionChange)="pollQuestion.set($event)"
+      (optionAChange)="pollOptionA.set($event)"
+      (optionBChange)="pollOptionB.set($event)"
+    />
   }
 
   @if (activeTab() === 'mic' && canModerate()) {
-    <div class="studio-field-stack" data-mode="MIC">
-      <div class="studio-toggle-card">
-        <div class="studio-toggle-identity">
-          <app-engagement-icon kind="MIC" size="md" />
-          <div class="studio-toggle-copy">
-            <strong>30-second mic</strong>
-            <span>Let listeners hop on stage for 30 seconds.</span>
-          </div>
-        </div>
-        <mat-slide-toggle
-          [checked]="microMicEnabled()"
-          (change)="onMicroMicToggle($event.checked)"
-          aria-label="Allow 30-second Micro-Mic turns"
-        />
-      </div>
-
-      @if (microSpeakers().length > 0) {
-        <div class="studio-sublist">
-          <span class="studio-step-label">On the 30s mic now</span>
-          @for (speaker of microSpeakers(); track speaker.id) {
-            @let timeLeft = speakerRemainingLabel(speaker);
-            <div class="studio-person-row">
-              <span class="studio-person-identity">
-                <span class="studio-person-avatar" [class]="speaker.chipClass" aria-hidden="true">
-                  @if (avatarSrc(speaker); as url) {
-                    <img
-                      [src]="url"
-                      alt=""
-                      referrerpolicy="no-referrer"
-                      (error)="markAvatarFailed(speaker.id, url)"
-                    />
-                  } @else {
-                    {{ speaker.initial }}
-                  }
-                </span>
-                <span class="studio-person-meta">
-                  <strong>{{ speaker.name }}</strong>
-                  @if (timeLeft) {
-                    <small class="studio-person-status">{{ timeLeft }}</small>
-                  }
-                </span>
-              </span>
-              <button
-                matButton="tonal"
-                type="button"
-                [attr.aria-label]="'Add 30 seconds for ' + speaker.name"
-                (click)="extendSpeaker(speaker.id)"
-              >
-                +30s
-              </button>
-            </div>
-          }
-        </div>
-      }
-
-      @if (listeners().length > 0) {
-        <div class="studio-sublist">
-          <span class="studio-step-label">Invite from listeners</span>
-
-          <mat-form-field class="full-width">
-            <mat-label>Invite note</mat-label>
-            <input
-              matInput
-              maxlength="100"
-              enterkeyhint="done"
-              [value]="inviteNote()"
-              (input)="inviteNote.set($any($event.target).value)"
-              placeholder="Great point in chat — want to hop on mic?"
-            />
-          </mat-form-field>
-
-          <div class="studio-chip-row" role="group" aria-label="Quick invite notes">
-            @for (note of smart().inviteNotes; track note) {
-              <button
-                type="button"
-                class="studio-preset-chip"
-                [class.is-chosen]="inviteNote() === note"
-                [attr.aria-pressed]="inviteNote() === note"
-                (click)="applyInviteNotePreset(note)"
-              >
-                {{ note }}
-              </button>
-            }
-          </div>
-
-          @if (listeners().length > 4) {
-            <mat-form-field class="full-width">
-              <mat-label>Search listeners</mat-label>
-              <input
-                matInput
-                enterkeyhint="search"
-                [value]="listenerQuery()"
-                (input)="listenerQuery.set($any($event.target).value)"
-                placeholder="Type a name"
-              />
-            </mat-form-field>
-          }
-
-          <div class="studio-people-list" role="list">
-            @for (listener of orderedListeners(); track listener.id) {
-              @let statusTag = listenerStatusLabel(listener);
-              <div
-                class="studio-person-row"
-                [class.is-highlighted]="listener.id === data.preselectedListenerId"
-                role="listitem"
-              >
-                <span class="studio-person-identity">
-                  <span
-                    class="studio-person-avatar"
-                    [class]="listener.chipClass"
-                    aria-hidden="true"
-                  >
-                    @if (avatarSrc(listener); as url) {
-                      <img
-                        [src]="url"
-                        alt=""
-                        referrerpolicy="no-referrer"
-                        (error)="markAvatarFailed(listener.id, url)"
-                      />
-                    } @else {
-                      {{ listener.initial }}
-                    }
-                  </span>
-                  <span class="studio-person-meta">
-                    <strong>{{ listener.name }}</strong>
-                    @if (statusTag) {
-                      <small class="studio-person-status">{{ statusTag }}</small>
-                    }
-                  </span>
-                </span>
-                <div class="studio-person-actions">
-                  <button
-                    matButton="outlined"
-                    type="button"
-                    [disabled]="isListenerInvited(listener)"
-                    [attr.aria-label]="
-                      (isListenerInvited(listener) ? 'Already invited ' : 'Invite ') + listener.name
-                    "
-                    (click)="sendInvite(listener.id)"
-                  >
-                    {{ isListenerInvited(listener) ? 'Invited' : 'Invite' }}
-                  </button>
-                  <button
-                    matButton="tonal"
-                    type="button"
-                    [disabled]="isStageFull()"
-                    [attr.aria-label]="'Give ' + listener.name + ' a 30-second turn'"
-                    (click)="promoteListener(listener.id)"
-                  >
-                    30s turn
-                  </button>
-                </div>
-              </div>
-            }
-          </div>
-        </div>
-      } @else {
-        <p class="studio-hint-note">Listeners will show up here once they join.</p>
-      }
-    </div>
+    <app-engagement-studio-mic-section
+      [enabled]="microMicEnabled()"
+      [isStageFull]="isStageFull()"
+      [speakers]="microSpeakerRows()"
+      [listeners]="micListenerRows()"
+      [participantCount]="listeners().length"
+      [inviteNote]="inviteNote()"
+      [inviteNotes]="smart().inviteNotes"
+      [query]="listenerQuery()"
+      (toggle)="onMicroMicToggle($event)"
+      (inviteNoteChange)="inviteNote.set($event)"
+      (queryChange)="listenerQuery.set($event)"
+      (invite)="sendInvite($event)"
+      (promote)="promoteListener($event)"
+      (extend)="extendSpeaker($event)"
+    />
   }
 </mat-dialog-content>
 
