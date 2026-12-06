@@ -30,11 +30,13 @@ describe('RoomPage', () => {
   const toastSpy = { show: vi.fn() };
   const dialogSpy = {
     open: vi.fn(),
+    closeAll: vi.fn(),
   };
 
   beforeEach(async () => {
     toastSpy.show.mockReset();
     dialogSpy.open.mockClear();
+    dialogSpy.closeAll.mockClear();
     await TestBed.configureTestingModule({
       imports: [RoomPage],
       providers: [

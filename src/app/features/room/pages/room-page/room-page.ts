@@ -132,6 +132,24 @@ export class RoomPage {
     this.dialogs.bindReactivePrompts(this.id);
 
     effect(() => {
+      const status = this.facade.connectionState().status;
+      if (status === 'ended' || status === 'kicked') {
+        untracked(() => this.dialog.closeAll());
+      }
+    });
+
+    let previousRoomId: string | null = null;
+    effect(() => {
+      const roomId = this.id();
+      if (previousRoomId && previousRoomId !== roomId) {
+        untracked(() => this.dialog.closeAll());
+      }
+      previousRoomId = roomId;
+    });
+
+    this.destroyRef.onDestroy(() => this.dialog.closeAll());
+
+    effect(() => {
       const currentRoom = this.isCurrentRoom();
       const invite = currentRoom ? this.facade.activeSelfInvite() : null;
       untracked(() => this.stageInviteDialogs.sync(invite, () => this.id()));

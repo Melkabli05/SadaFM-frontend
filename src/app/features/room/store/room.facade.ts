@@ -145,6 +145,7 @@ export class RoomFacade {
   });
   readonly roomLoading: Signal<boolean> = this.roomStore.roomLoading;
   readonly roomError: Signal<string | null> = this.roomStore.roomError;
+  readonly connectionState = this.roomStore.connectionState;
   /** True when the join failed because the host removed this user: retrying cannot work. */
   readonly roomRemoved: Signal<boolean> = computed(
     (): boolean => this.roomStore.connectionState().status === 'kicked',
