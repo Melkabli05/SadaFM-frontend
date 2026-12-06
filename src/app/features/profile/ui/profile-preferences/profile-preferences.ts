@@ -77,13 +77,13 @@ const NOTIFICATION_OPTIONS: readonly NotificationPreferenceOption[] = [
   },
   {
     key: 'stageHandRaiseSound',
-    title: 'Hand-raise sound',
-    description: 'A short chime when someone wants the mic',
+    title: 'Hand-raise chime',
+    description: 'A clear two-note chime when someone wants the mic',
   },
   {
     key: 'stageHandRaiseVibration',
     title: 'Hand-raise vibration',
-    description: 'A light buzz on supported devices',
+    description: 'A short pulse where your device supports vibration',
   },
 ] as const;
 
@@ -136,9 +136,7 @@ export class ProfilePreferences {
     this.preferences()?.notifications.quietHours?.end?.slice(0, 5),
   );
 
-  readonly startTime = linkedSignal(() =>
-    parseTimeOfDay(this.savedStart() ?? DEFAULT_QUIET_START),
-  );
+  readonly startTime = linkedSignal(() => parseTimeOfDay(this.savedStart() ?? DEFAULT_QUIET_START));
   readonly endTime = linkedSignal(() => parseTimeOfDay(this.savedEnd() ?? DEFAULT_QUIET_END));
   readonly startValue = computed(() => formatTimeOfDay(this.startTime()));
   readonly endValue = computed(() => formatTimeOfDay(this.endTime()));
@@ -168,17 +166,10 @@ export class ProfilePreferences {
   });
 
   readonly draftQuietInfo = computed(() =>
-    computeQuietWindowInfo(
-      this.startValue(),
-      this.endValue(),
-      new Date(),
-      this.resolvedTimezone(),
-    ),
+    computeQuietWindowInfo(this.startValue(), this.endValue(), new Date(), this.resolvedTimezone()),
   );
 
-  readonly activeQuietPreset = computed(() =>
-    matchQuietPreset(this.startValue(), this.endValue()),
-  );
+  readonly activeQuietPreset = computed(() => matchQuietPreset(this.startValue(), this.endValue()));
 
   readonly quietHasPendingChanges = computed(() => {
     const savedStart = this.savedStart();
