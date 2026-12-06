@@ -1070,11 +1070,11 @@ describe('RoomEngagementPanel', () => {
     TestBed.inject(MatDialog).closeAll();
   });
 
-  it('shows up to 20 quiz questions in each All topics category', () => {
+  it('shows up to 50 quiz questions in each All topics category', () => {
     const fixture = createPanelFixture();
     const suggestions: EngagementSuggestion[] = [
       ...(['science', 'geography'] as const).flatMap((categoryId) =>
-        Array.from({ length: 24 }, (_, index) => ({
+        Array.from({ length: 55 }, (_, index) => ({
           id: `${categoryId}-quiz-${index}`,
           mode: 'QUIZ_ROUND' as const,
           text: `${categoryId} question ${index + 1}`,
@@ -1110,7 +1110,7 @@ describe('RoomEngagementPanel', () => {
       (element) => element.textContent?.trim(),
     );
     expect(questionCounts).toHaveLength(2);
-    expect(questionCounts.every((count) => count?.startsWith('20'))).toBe(true);
+    expect(questionCounts.every((count) => count?.startsWith('50'))).toBe(true);
 
     TestBed.inject(MatDialog).closeAll();
   });

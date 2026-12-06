@@ -113,7 +113,7 @@ function suggestionPreview(
   suggestions: readonly EngagementSuggestion[],
   categoryId: EngagementCategoryId,
   query: string,
-  allowTwentyPerCategory = false,
+  showUpToResultLimitPerCategory = false,
 ): readonly EngagementSuggestion[] {
   const filtered = filterSuggestionsByCategoryAndQuery(suggestions, categoryId, query);
   if (categoryId !== 'all' || query.trim()) {
@@ -128,7 +128,7 @@ function suggestionPreview(
         : classifyCategoryFromLabel(suggestion.categoryLabel ?? suggestion.text);
     const key = category === 'all' ? 'general' : category;
     const count = countsByCategory.get(key) ?? 0;
-    const categoryLimit = allowTwentyPerCategory ? ENGAGEMENT_SUGGESTION_RESULT_LIMIT : 1;
+    const categoryLimit = showUpToResultLimitPerCategory ? ENGAGEMENT_SUGGESTION_RESULT_LIMIT : 1;
     if (count >= categoryLimit) return false;
     countsByCategory.set(key, count + 1);
     return true;

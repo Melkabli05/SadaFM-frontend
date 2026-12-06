@@ -11,7 +11,7 @@ describe('EngagementContentCatalog', () => {
 
   beforeEach(() => {
     suggestions = (['science', 'geography'] as const).flatMap((categoryId) =>
-      Array.from({ length: 24 }, (_, index) => ({
+      Array.from({ length: 60 }, (_, index) => ({
         id: `${categoryId}-quiz-${index}`,
         mode: 'QUIZ_ROUND' as const,
         text: `${categoryId} question ${index + 1}`,
@@ -47,10 +47,10 @@ describe('EngagementContentCatalog', () => {
 
     expect(
       response.suggestions.filter((item) => item.categoryId === 'science').length,
-    ).toBeGreaterThanOrEqual(24);
+    ).toBeGreaterThanOrEqual(60);
     expect(
       response.suggestions.filter((item) => item.categoryId === 'geography').length,
-    ).toBeGreaterThanOrEqual(24);
+    ).toBeGreaterThanOrEqual(60);
   });
 
   it('limits a selected category to the shared result limit', async () => {
@@ -61,7 +61,7 @@ describe('EngagementContentCatalog', () => {
       }),
     );
 
-    expect(response.suggestions).toHaveLength(20);
+    expect(response.suggestions).toHaveLength(50);
     expect(response.suggestions.every((item) => item.categoryId === 'science')).toBe(true);
   });
 });

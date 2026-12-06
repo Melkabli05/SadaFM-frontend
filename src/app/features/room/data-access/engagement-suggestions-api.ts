@@ -22,10 +22,11 @@ import {
   type EngagementCategoryId,
   type SuggestionQueryContext,
 } from '../utils/engagement-categories';
+import { ENGAGEMENT_SUGGESTION_RESULT_LIMIT } from '../utils/engagement-limits';
 import { parseTriviaSuggestions } from './engagement-suggestion-parsers';
 
 const CACHE_DURATION_MS = 5 * 60_000;
-const TRIVIA_FETCH_LIMIT = 50;
+const TRIVIA_FETCH_LIMIT = ENGAGEMENT_SUGGESTION_RESULT_LIMIT;
 const TRIVIA_CATEGORY_IDS: Readonly<Partial<Record<EngagementCategoryId, number>>> = {
   science: 17,
   geography: 22,
