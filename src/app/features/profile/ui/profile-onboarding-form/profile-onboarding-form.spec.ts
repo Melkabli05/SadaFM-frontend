@@ -89,8 +89,11 @@ describe('ProfileOnboardingForm', () => {
 
     expect(root.textContent).not.toContain('Enter a display name.');
     expect(root.querySelector('.mat-form-field-invalid')).toBeNull();
-    // The display name is required: the asterisk comes from the schema
-    // validator via [formField], not a native required attribute (NG8022).
+    expect(document.activeElement).not.toBe(root.querySelector('#onboardingDisplayName'));
+    expect(root.querySelector('#onboardingDisplayName')?.getAttribute('aria-required')).toBe(
+      'true',
+    );
+    // The required marker is provided by the signal-form validator.
     expect(
       root.querySelector('#onboardingIdentitySection .mat-mdc-form-field-required-marker'),
     ).not.toBeNull();
@@ -121,6 +124,14 @@ describe('ProfileOnboardingForm', () => {
     fixture.detectChanges();
 
     expect(root.textContent).toContain('Add a display name and a native language to continue.');
+    expect(root.querySelector('#addLanguageInput')?.getAttribute('aria-invalid')).toBe('true');
+    expect(root.querySelector('#addLanguageInput')?.getAttribute('aria-describedby')).toBe(
+      'onboardingLanguagesHint',
+    );
+    expect(root.querySelector('#onboardingLanguagesSection')?.getAttribute('role')).toBe('group');
+    expect(root.querySelector('#onboardingLanguagesSection')?.getAttribute('aria-labelledby')).toBe(
+      'onboardingLanguagesTitle',
+    );
     expect(document.activeElement).toBe(root.querySelector('#onboardingDisplayName'));
   });
 
@@ -182,6 +193,16 @@ describe('ProfileOnboardingForm', () => {
     fixture.componentRef.setInput('saving', true);
     fixture.componentRef.setInput('saveError', "Couldn't create profile.");
     fixture.detectChanges();
+    expect(root.querySelector('#createProfileBtn')?.textContent).toContain('Creating…');
+    expect((root.querySelector('#onboardingDisplayName') as HTMLInputElement).readOnly).toBe(true);
+    expect((root.querySelector('#onboardingBio') as HTMLTextAreaElement).readOnly).toBe(true);
+    const countryControl =
+      root.querySelector<HTMLInputElement>('#profileCountryInput') ??
+      root.querySelector<HTMLButtonElement>('#profileCountryPickerBtn');
+    expect(countryControl?.disabled).toBe(true);
+    expect(root.querySelector('[role="status"]')?.getAttribute('aria-live')).toBe('polite');
+    expect(root.querySelector('[role="status"]')?.getAttribute('aria-atomic')).toBe('true');
+    expect(root.querySelector('[role="status"]')?.textContent).toContain('Creating your profile');
     fixture.componentRef.setInput('saving', false);
     fixture.detectChanges();
 
@@ -198,5 +219,6 @@ describe('ProfileOnboardingForm', () => {
     expect(alert?.textContent).toContain('Your entries are still here');
     expect(comp.canSubmit()).toBe(true);
     expect(root.querySelector<HTMLButtonElement>('#createProfileBtn')?.disabled).toBe(false);
+    expect(root.querySelector('#createProfileBtn')?.textContent).toContain('Try again');
   });
 });

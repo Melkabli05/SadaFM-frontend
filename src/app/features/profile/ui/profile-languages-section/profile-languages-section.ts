@@ -96,6 +96,9 @@ export class ProfileLanguagesSection {
   readonly maxLanguages = input(PROFILE_MAX_LANGUAGES);
   readonly allowSetPrimary = input(true);
   readonly suggestBrowserLanguage = input(true);
+  readonly primaryNativeRequired = input(false);
+  readonly selectionInvalid = input(false);
+  readonly selectionDescriptionIds = input<string | null>(null);
 
   readonly draftChange = output<readonly ProfileLanguageDraft[]>();
   readonly dirtyChange = output<boolean>();
@@ -148,6 +151,9 @@ export class ProfileLanguagesSection {
   );
 
   readonly hasNative = computed(() => this.draftRows().some((r) => r.role === 'NATIVE'));
+  readonly hasPrimaryNative = computed(() =>
+    this.draftRows().some((row) => row.role === 'NATIVE' && row.isPrimaryNative),
+  );
   readonly atLimit = computed(() => this.draftRows().length >= this.maxLanguages());
   readonly countText = computed(() => `${this.draftRows().length} / ${this.maxLanguages()}`);
 

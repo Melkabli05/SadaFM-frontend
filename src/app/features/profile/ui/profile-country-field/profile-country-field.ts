@@ -4,6 +4,7 @@ import {
   computed,
   ElementRef,
   inject,
+  input,
   linkedSignal,
   model,
   signal,
@@ -206,6 +207,7 @@ import { countryFlagCodeFor, displayCountryName } from '../../utils/profile-form
           type="button"
           id="profileCountryPickerBtn"
           class="pcf-mobile-btn"
+          [disabled]="disabled()"
           aria-haspopup="dialog"
           [attr.aria-label]="mobilePickerAriaLabel()"
           (click)="openBrowseDialog($event)"
@@ -241,6 +243,7 @@ import { countryFlagCodeFor, displayCountryName } from '../../utils/profile-form
             class="pcf-mobile-clear"
             aria-label="Clear country"
             matTooltip="Clear country"
+            [disabled]="disabled()"
             (click)="clearCountry(false, $event)"
           >
             <mat-icon aria-hidden="true">close</mat-icon>
@@ -264,6 +267,7 @@ import { countryFlagCodeFor, displayCountryName } from '../../utils/profile-form
           matInput
           id="profileCountryInput"
           type="text"
+          [disabled]="disabled()"
           inputmode="search"
           enterkeyhint="done"
           autocomplete="off"
@@ -288,6 +292,7 @@ import { countryFlagCodeFor, displayCountryName } from '../../utils/profile-form
               id="clearCountryBtn"
               aria-label="Clear country"
               matTooltip="Clear country"
+              [disabled]="disabled()"
               (mousedown)="$event.preventDefault(); $event.stopPropagation()"
               (click)="clearCountry(true, $event)"
             >
@@ -300,6 +305,7 @@ import { countryFlagCodeFor, displayCountryName } from '../../utils/profile-form
             id="browseCountriesBtn"
             aria-label="Browse all countries"
             matTooltip="Browse countries"
+            [disabled]="disabled()"
             (mousedown)="$event.preventDefault(); $event.stopPropagation()"
             (click)="openBrowseDialog($event)"
           >
@@ -405,6 +411,7 @@ export class ProfileCountryField {
   );
 
   readonly countryCode = model<string>('');
+  readonly disabled = input(false);
   private readonly editedSinceFocus = signal(false);
 
   readonly countryQuery = linkedSignal<string>(() => {

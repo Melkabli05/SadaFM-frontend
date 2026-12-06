@@ -12,7 +12,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { form, FormField, maxLength } from '@angular/forms/signals';
+import { form, FormField, maxLength, readonly as readonlyField } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import type { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -110,10 +110,12 @@ export class ProfileOnboardingForm {
     maxLength(schemaPath.displayName, PROFILE_DISPLAY_NAME_MAX, {
       message: `Max ${PROFILE_DISPLAY_NAME_MAX} characters.`,
     });
+    readonlyField(schemaPath.displayName, { when: () => this.saving() });
     noBlankOnlyText(schemaPath.bio, 'Write something or leave your bio blank.', true);
     maxLength(schemaPath.bio, PROFILE_BIO_MAX, {
       message: `Max ${PROFILE_BIO_MAX} characters.`,
     });
+    readonlyField(schemaPath.bio, { when: () => this.saving() });
   });
 
   readonly displayNameLength = computed(() => this.model().displayName.length);
@@ -156,6 +158,18 @@ export class ProfileOnboardingForm {
     if (!this.submitAttempted() || this.saving() || this.canSubmit()) return null;
     return this.missingItemsMessage();
   });
+  readonly primaryNativeMissing = computed(
+    () => this.submitAttempted() && !this.hasPrimaryNative(),
+  );
+  readonly languageSelectionInvalid = computed(
+    () => this.primaryNativeMissing() || Boolean(this.serverErrors().languages),
+  );
+  readonly languageDescriptionIds = computed(() => {
+    const ids: string[] = [];
+    if (!this.hasPrimaryNative()) ids.push('onboardingLanguagesHint');
+    if (this.serverErrors().languages) ids.push('onboardingLanguagesServerError');
+    return ids.length > 0 ? ids.join(' ') : null;
+  });
 
   private prevSaving = false;
 
@@ -172,9 +186,9 @@ export class ProfileOnboardingForm {
       this.prevSaving = saving;
     });
 
-    // Guide users straight to the first thing still missing when the page loads.
+    // Reveal the first incomplete item without opening the mobile keyboard.
     afterNextRender(() => {
-      this.focusFirstIncompleteOnLoad();
+      this.scrollFirstIncompleteIntoView();
     });
   }
 
@@ -274,15 +288,17 @@ export class ProfileOnboardingForm {
       : 'Check the highlighted fields.';
   }
 
-  private focusFirstIncompleteOnLoad(): void {
+  private scrollFirstIncompleteIntoView(): void {
     if (this.onboardingForm.displayName().invalid()) {
-      this.focusDisplayName();
+      this.scrollElementIntoView(
+        this.hostRef.nativeElement.querySelector<HTMLElement>('#onboardingDisplayName'),
+      );
       return;
     }
-    // A browser-language suggestion is added as the primary native language by
-    // the languages section, so only focus it when no suggestion exists.
     if (!this.hasPrimaryNative() && suggestBrowserNativeLanguage() === null) {
-      this.focusLanguagesInput();
+      this.scrollElementIntoView(
+        this.hostRef.nativeElement.querySelector<HTMLElement>('#onboardingLanguagesSection'),
+      );
     }
   }
 
@@ -312,12 +328,17 @@ export class ProfileOnboardingForm {
 
   private focusElement(el: HTMLElement | null | undefined): void {
     if (!el) return;
-    try {
-      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    } catch {
-      // Environments without smooth scrolling (tests): focusing still works.
-    }
+    this.scrollElementIntoView(el);
     el.focus({ preventScroll: true });
+  }
+
+  private scrollElementIntoView(el: HTMLElement | null | undefined): void {
+    if (!el) return;
+    try {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch {
+      // Focusing still works in environments without smooth scrolling.
+    }
   }
 
   private revokePreviewUrl(): void {

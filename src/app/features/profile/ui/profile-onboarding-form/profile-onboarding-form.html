@@ -2,16 +2,24 @@
   <header class="pof-header" id="profileOnboardingBanner">
     <div>
       <h2 class="pof-title" id="onboardingFormTitle">Finish setting up your profile</h2>
-      <p class="pof-hint">Add your name and languages to join rooms.</p>
+      <p class="pof-hint">A display name and native language are required to join rooms.</p>
     </div>
-    <button matButton="outlined" type="button" class="pof-signout-btn" (click)="signOut.emit()">
+    <button
+      matButton="outlined"
+      type="button"
+      class="pof-signout-btn"
+      [disabled]="saving()"
+      (click)="signOut.emit()"
+    >
       <mat-icon aria-hidden="true">logout</mat-icon>
       Sign out
     </button>
   </header>
 
   <form class="pof-form" id="profileOnboardingForm" (submit)="onSubmit($event)" novalidate>
-    <p class="sr-only" aria-live="polite">{{ saveStatusMessage() }}</p>
+    <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">
+      {{ saveStatusMessage() }}
+    </p>
 
     <div class="pof-avatar-row">
       <input
@@ -26,6 +34,7 @@
         class="pof-avatar-btn"
         [disabled]="saving()"
         aria-label="Choose profile photo"
+        [attr.aria-describedby]="serverErrors().avatar ? 'onboardingAvatarError' : null"
         (click)="triggerAvatarPick()"
       >
         @if (pendingPreviewUrl(); as img) {
@@ -38,7 +47,7 @@
         </span>
       </button>
       <div class="pof-avatar-meta">
-        <span class="pof-label">Photo</span>
+        <span class="pof-label">Photo <span class="pof-field-tag">Optional</span></span>
         <span class="pof-hint">JPEG or PNG, up to 5 MB</span>
         @if (pendingPreviewUrl()) {
           <button
@@ -51,13 +60,12 @@
           </button>
         }
         @if (serverErrors().avatar; as avatarErr) {
-          <p class="pof-error" role="alert">{{ avatarErr }}</p>
+          <p class="pof-error" id="onboardingAvatarError" role="alert">{{ avatarErr }}</p>
         }
       </div>
     </div>
 
     <div class="pof-section" id="onboardingIdentitySection">
-      <h3 class="pof-section-title">Identity</h3>
       <mat-form-field class="full-width">
         <mat-label>Display name</mat-label>
         <input
@@ -65,6 +73,7 @@
           id="onboardingDisplayName"
           type="text"
           dir="auto"
+          aria-required="true"
           [formField]="onboardingForm.displayName"
           [errorStateMatcher]="submitErrorMatcher"
           autocomplete="name"
@@ -76,21 +85,26 @@
         }
         <mat-hint align="end">{{ displayNameLength() }} / {{ displayNameMax }}</mat-hint>
       </mat-form-field>
-      <p class="pof-hint">
-        We’ll create your username for you. You can change it later in your profile.
-      </p>
       @if (serverErrors().username) {
         <p class="pof-error" role="alert">We couldn’t create your username. Please try again.</p>
       }
     </div>
 
-    <div class="pof-section" id="onboardingLanguagesSection">
-      <h3 class="pof-section-title">Languages <span class="pof-field-tag">Required</span></h3>
+    <div
+      class="pof-section"
+      id="onboardingLanguagesSection"
+      role="group"
+      aria-labelledby="onboardingLanguagesTitle"
+      [attr.aria-describedby]="languageDescriptionIds()"
+    >
+      <h3 class="pof-section-title" id="onboardingLanguagesTitle">
+        Languages <span class="pof-field-tag">Required</span>
+      </h3>
       @if (!hasPrimaryNative()) {
-        <p class="pof-hint">Pick at least 1 native language.</p>
+        <p class="pof-hint" id="onboardingLanguagesHint">Pick at least 1 native language.</p>
       }
       @if (serverErrors().languages; as langErr) {
-        <p class="pof-error" role="alert">{{ langErr }}</p>
+        <p class="pof-error" id="onboardingLanguagesServerError" role="alert">{{ langErr }}</p>
       }
       <app-profile-languages-section
         [rows]="[]"
@@ -99,6 +113,9 @@
         [maxLanguages]="maxLanguages"
         [allowSetPrimary]="true"
         [suggestBrowserLanguage]="true"
+        [primaryNativeRequired]="true"
+        [selectionInvalid]="languageSelectionInvalid()"
+        [selectionDescriptionIds]="languageDescriptionIds()"
         (draftChange)="onLanguagesChange($event)"
       />
     </div>
@@ -107,6 +124,7 @@
       <h3 class="pof-section-title">Location <span class="pof-field-tag">Optional</span></h3>
       <app-profile-country-field
         [countryCode]="model().countryCode"
+        [disabled]="saving()"
         (countryCodeChange)="onCountryChange($event)"
       />
     </div>
@@ -160,7 +178,7 @@
           />
           <span>Creating…</span>
         } @else {
-          <span>Create profile</span>
+          <span>{{ saveError() ? 'Try again' : 'Create profile' }}</span>
         }
       </button>
     </div>
