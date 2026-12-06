@@ -3906,6 +3906,12 @@ button.room-host-avatar,
   text-wrap: pretty;
 }
 
+.engage-card[data-mode='WORD_CHALLENGE'] .engage-prompt {
+  font-size: 1rem;
+  line-height: 1.35;
+  font-weight: 650;
+}
+
 .engage-participation-copy {
   margin: -2px 0 0;
   font-size: 0.78125rem;
@@ -3945,29 +3951,30 @@ button.room-host-avatar,
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 14px;
+  gap: 8px 12px;
   margin: 4px 0 2px;
 }
 
 .engage-word-group {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 4px;
 }
 
 .engage-word-tile {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 28px;
-  height: 34px;
-  padding: 0 5px;
-  border-radius: 7px;
+  width: 36px;
+  min-width: 36px;
+  height: 42px;
+  padding: 0;
+  border-radius: 8px;
   border: 1.5px solid
-    color-mix(in srgb, var(--engage-accent, var(--mat-sys-primary)) 34%, var(--mat-sys-outline-variant));
+    color-mix(in srgb, var(--engage-accent, var(--mat-sys-primary)) 52%, var(--mat-sys-outline-variant));
   background: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface);
-  font-size: 0.9375rem;
+  font-size: 1rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -3990,7 +3997,9 @@ button.room-host-avatar,
 }
 
 .engage-word-tile.is-punct {
+  width: 14px;
   min-width: 14px;
+  height: auto;
   border-color: transparent;
   background: transparent;
   padding-inline: 1px;
