@@ -2,6 +2,11 @@
   display: contents;
 }
 
+.engagement-shell.is-empty {
+  padding: 0;
+  gap: 0;
+}
+
 .smart-spark-bar {
   --spark-accent: light-dark(#e11d48, #fb7185);
   display: flex;

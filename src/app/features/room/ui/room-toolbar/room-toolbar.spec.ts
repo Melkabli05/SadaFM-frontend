@@ -292,4 +292,25 @@ describe('RoomToolbar', () => {
     editMenuItem?.click();
     expect(editSpy).toHaveBeenCalledTimes(2);
   });
+
+  it('should emit openStandings from the mobile room options menu without adding an extra toolbar button', () => {
+    const fixture = TestBed.createComponent(RoomToolbar);
+    const standingsSpy = vi.fn();
+    fixture.componentInstance.openStandings.subscribe(standingsSpy);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#openRoomLeaderboardBtn')).toBeNull();
+
+    const moreBtn = fixture.nativeElement.querySelector('#roomMoreBtn') as HTMLButtonElement;
+    moreBtn.click();
+    fixture.detectChanges();
+
+    const standingsItem = document.querySelector(
+      '#mobileStandingsMenuItem',
+    ) as HTMLButtonElement | null;
+    expect(standingsItem).not.toBeNull();
+    expect(standingsItem?.textContent).toContain('Standings');
+    standingsItem?.click();
+    expect(standingsSpy).toHaveBeenCalledTimes(1);
+  });
 });

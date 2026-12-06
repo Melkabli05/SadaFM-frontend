@@ -1,9 +1,14 @@
-<section class="engagement-shell" aria-label="Room activities" tabindex="-1">
+<section
+  class="engagement-shell"
+  [class.is-empty]="!hasVisibleEngagementContent()"
+  aria-label="Room activities"
+  tabindex="-1"
+>
   <span class="sr-only" aria-live="polite" aria-atomic="true">{{ liveAnnouncement() }}</span>
 
   @if (showLauncherBar()) {
     <div class="engagement-bar">
-      @if (canModerate() || hasGamificationData() || hasActiveCards()) {
+      @if (showBarActions()) {
         <div
           class="engagement-bar-actions"
           [class.has-active-game]="!!activity() || !!visiblePoll()"
@@ -49,17 +54,19 @@
             </button>
           }
 
-          <button
-            type="button"
-            class="engage-pill-btn engage-tool-leaderboard"
-            [class.has-standings]="hasGamificationData()"
-            id="openRoomLeaderboardBtn"
-            aria-label="Open room standings"
-            (click)="openStandings()"
-          >
-            <mat-icon aria-hidden="true">leaderboard</mat-icon>
-            <span>Standings</span>
-          </button>
+          @if (!hideBarStandings()) {
+            <button
+              type="button"
+              class="engage-pill-btn engage-tool-leaderboard"
+              [class.has-standings]="hasGamificationData()"
+              id="openRoomLeaderboardBtn"
+              aria-label="Open room standings"
+              (click)="openStandings()"
+            >
+              <mat-icon aria-hidden="true">leaderboard</mat-icon>
+              <span>Standings</span>
+            </button>
+          }
         </div>
       } @else if (isCurrentUserOnStage() && !activity()) {
         <div class="engagement-speaker-nudge">

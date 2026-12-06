@@ -319,6 +319,10 @@ export class RoomPage {
     }
   }
 
+  openStandings(): void {
+    this.engagementPanel()?.openStandings();
+  }
+
   onListenerAction(event: { action: ListenerMenuAction; listener: RoomListener }): void {
     if (event.action === 'invite-mic') {
       this.engagementPanel()?.openInviteStudio(event.listener.id);

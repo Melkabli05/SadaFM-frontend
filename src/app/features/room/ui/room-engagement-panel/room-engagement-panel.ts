@@ -153,6 +153,7 @@ export class RoomEngagementPanel {
   readonly keyboardOpen = input(false);
   readonly chatScrolled = input(false);
   readonly externalPeekHost = input(false);
+  readonly hideBarStandings = input(false);
   readonly quietSparkDelayMs = input(16_000);
   readonly quizAutoRevealMs = input(30_000);
   readonly truthsAutoRevealMs = input(22_000);
@@ -838,8 +839,14 @@ export class RoomEngagementPanel {
     });
   });
 
+  readonly showBarActions = computed(
+    () =>
+      this.canModerate() ||
+      (!this.hideBarStandings() && (this.hasGamificationData() || this.hasActiveCards())),
+  );
+
   readonly showLauncherBar = computed(() => {
-    if (this.canModerate() || this.hasGamificationData() || this.hasActiveCards()) {
+    if (this.showBarActions()) {
       return true;
     }
     return (
@@ -847,6 +854,12 @@ export class RoomEngagementPanel {
       (this.canJoinMicroMic() && !this.isCurrentUserOnStage())
     );
   });
+
+  readonly hasVisibleEngagementContent = computed(
+    () =>
+      this.showLauncherBar() ||
+      (this.hasActiveCards() && (!this.effectiveCardsCollapsed() || !this.externalPeekHost())),
+  );
 
   constructor() {
     let synchronizedTimerKey: string | null | undefined;

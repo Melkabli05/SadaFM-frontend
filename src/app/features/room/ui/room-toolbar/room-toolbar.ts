@@ -70,6 +70,7 @@ export class RoomToolbar {
   readonly openEditRoom = output<void>();
   readonly openEndRoom = output<void>();
   readonly openRecap = output<void>();
+  readonly openStandings = output<void>();
   readonly approveRequest = output<string>();
   readonly dismissRequest = output<string>();
   readonly viewRequestProfile = output<string>();

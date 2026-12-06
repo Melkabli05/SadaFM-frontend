@@ -206,6 +206,15 @@
           <mat-icon>menu_book</mat-icon>
           <span>Session notes{{ recapCount() > 0 ? ' (' + recapCount() + ')' : '' }}</span>
         </button>
+        <button
+          mat-menu-item
+          type="button"
+          id="mobileStandingsMenuItem"
+          (click)="openStandings.emit()"
+        >
+          <mat-icon>leaderboard</mat-icon>
+          <span>Standings</span>
+        </button>
         <button mat-menu-item type="button" (click)="findPeople.emit()">
           <mat-icon>group</mat-icon>
           <span>Find people</span>

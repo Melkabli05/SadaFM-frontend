@@ -2917,4 +2917,72 @@ describe('RoomEngagementPanel', () => {
       'Vote saved',
     );
   });
+
+  it('omits #openRoomLeaderboardBtn and collapses empty engagement bar on compact mobile while still opening standings programmatically', () => {
+    const fixture = createPanelFixture();
+    fixture.componentRef.setInput('hideBarStandings', true);
+    fixture.componentRef.setInput('canModerate', false);
+    fixture.componentRef.setInput('currentUserId', 'l-1');
+    fixture.componentRef.setInput('speakers', speakers);
+    fixture.componentRef.setInput('listeners', listeners);
+    const now = Date.now();
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: now,
+      microMicEnabled: false,
+      activity: {
+        id: 'quiz-mobile-clean',
+        type: 'QUIZ_ROUND',
+        authorId: 'host-1',
+        startedAt: now,
+        prompt: 'Which sounds warmer?',
+        options: ['A', 'B'],
+        counts: [1, 0],
+      },
+      gamification: {
+        players: [
+          {
+            userId: 'l-1',
+            points: 90,
+            quizPoints: 90,
+            quizCorrectCount: 1,
+            quizStreak: 1,
+            quizBestStreak: 1,
+            truthsPoints: 0,
+            truthsSpottedCount: 0,
+            truthsStreak: 0,
+            truthsBluffWinsCount: 0,
+            pollsVotedCount: 0,
+            storyPoints: 0,
+            storyLinesCount: 0,
+            hotSeatTurnsCount: 0,
+            wordPoints: 0,
+            wordSolvesCount: 0,
+            wordStreak: 0,
+            wordBestStreak: 0,
+          },
+        ],
+      },
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#openRoomLeaderboardBtn')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.engagement-bar')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.engagement-shell')?.classList.contains('is-empty'),
+    ).toBe(false);
+
+    // Moderator on mobile keeps host tool pills cleanly without Standings taking a slot
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#openRoomLeaderboardBtn')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#openActivitiesStudioBtn')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#openMicroMicStudioBtn')).not.toBeNull();
+
+    // Standings dialog still opens via openStandings()
+    fixture.componentInstance.openStandings();
+    fixture.detectChanges();
+    expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain('Room standings');
+    TestBed.inject(MatDialog).closeAll();
+  });
 });
