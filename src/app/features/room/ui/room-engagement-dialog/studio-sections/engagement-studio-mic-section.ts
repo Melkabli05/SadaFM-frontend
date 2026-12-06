@@ -62,7 +62,7 @@ export interface StudioMicPerson {
                   }
                 </span>
                 <span class="studio-person-meta">
-                  <strong>{{ speaker.name }}</strong>
+                  <strong dir="auto">{{ speaker.name }}</strong>
                   @if (speaker.remainingLabel) {
                     <small class="studio-person-status">{{ speaker.remainingLabel }}</small>
                   }
@@ -89,6 +89,7 @@ export interface StudioMicPerson {
             <mat-label>Invite note</mat-label>
             <input
               matInput
+              dir="auto"
               maxlength="100"
               enterkeyhint="done"
               [value]="inviteNote()"
@@ -102,6 +103,7 @@ export interface StudioMicPerson {
               <button
                 type="button"
                 class="studio-preset-chip"
+                dir="auto"
                 [class.is-chosen]="inviteNote() === note"
                 [attr.aria-pressed]="inviteNote() === note"
                 (click)="inviteNoteChange.emit(note)"
@@ -116,6 +118,7 @@ export interface StudioMicPerson {
               <mat-label>Search listeners</mat-label>
               <input
                 matInput
+                dir="auto"
                 enterkeyhint="search"
                 [value]="query()"
                 (input)="queryChange.emit($any($event.target).value)"
@@ -150,7 +153,7 @@ export interface StudioMicPerson {
                       }
                     </span>
                     <span class="studio-person-meta">
-                      <strong>{{ listener.name }}</strong>
+                      <strong dir="auto">{{ listener.name }}</strong>
                       @if (listener.statusLabel) {
                         <small class="studio-person-status">{{ listener.statusLabel }}</small>
                       }

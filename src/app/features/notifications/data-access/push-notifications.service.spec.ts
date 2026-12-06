@@ -3,24 +3,28 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { deleteToken, getToken, onMessage } from 'firebase/messaging';
 import type { MessagePayload } from 'firebase/messaging';
 import { vi } from 'vitest';
 import { PwaService } from '../../../core/services/pwa';
 import { environment } from '../../../../environments/environment';
-import { PushNotificationsService } from './push-notifications.service';
+import {
+  FIREBASE_MESSAGING_SDK,
+  type FirebaseMessagingSdk,
+  PushNotificationsService,
+} from './push-notifications.service';
 
-vi.mock('firebase/app', () => ({
+const getToken = vi.fn<FirebaseMessagingSdk['getToken']>();
+const deleteToken = vi.fn<FirebaseMessagingSdk['deleteToken']>().mockResolvedValue(true);
+const onMessage = vi.fn<FirebaseMessagingSdk['onMessage']>(() => () => undefined);
+const mockSdk = {
   getApps: vi.fn(() => []),
   getApp: vi.fn(),
   initializeApp: vi.fn(() => ({ name: '[DEFAULT]' })),
-}));
-vi.mock('firebase/messaging', () => ({
   getMessaging: vi.fn(() => ({})),
-  getToken: vi.fn(),
-  deleteToken: vi.fn().mockResolvedValue(undefined),
-  onMessage: vi.fn(() => () => undefined),
-}));
+  getToken,
+  deleteToken,
+  onMessage,
+} as unknown as FirebaseMessagingSdk;
 
 const TEST_FIREBASE_CONFIG = {
   apiKey: 'test-api-key',
@@ -93,9 +97,9 @@ describe('PushNotificationsService', () => {
     Object.assign(environment, { firebase: { ...TEST_FIREBASE_CONFIG } });
     Reflect.set(globalThis, 'Notification', mockNotification);
 
-    vi.mocked(getToken).mockReset().mockResolvedValue('fcm-test-token-1');
-    vi.mocked(deleteToken).mockReset().mockResolvedValue(undefined);
-    vi.mocked(onMessage).mockReset().mockImplementation((_msg, cb) => {
+    getToken.mockReset().mockResolvedValue('fcm-test-token-1');
+    deleteToken.mockReset().mockResolvedValue(true);
+    onMessage.mockReset().mockImplementation((_msg, cb) => {
       onMessageCb = cb as (payload: MessagePayload) => void;
       return () => undefined;
     });
@@ -124,6 +128,7 @@ describe('PushNotificationsService', () => {
         provideZonelessChangeDetection(),
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: FIREBASE_MESSAGING_SDK, useValue: mockSdk },
         { provide: PwaService, useValue: { isStandalone: isStandalone.asReadonly() } },
         { provide: Router, useValue: { navigateByUrl } },
       ],
@@ -228,6 +233,9 @@ describe('PushNotificationsService', () => {
 
     expect(onMessageCb).not.toBeNull();
     onMessageCb?.({
+      from: 'fcm-test',
+      collapseKey: 'test',
+      messageId: 'm-101',
       notification: { title: 'Sami went live', body: 'French café' },
       data: {
         notificationId: 'n-101',
@@ -235,7 +243,7 @@ describe('PushNotificationsService', () => {
         referenceId: 'r-101',
         actorName: 'Sami',
       },
-    } as MessagePayload);
+    });
     expect(push.incomingPush()?.item?.id).toBe('n-101');
     expect(push.incomingPush()?.item?.type).toBe('HOST_WENT_LIVE');
     expect(push.incomingPush()?.item?.actorName).toBe('Sami');
@@ -298,7 +306,7 @@ describe('PushNotificationsService', () => {
     http.expectNone('/api/v1/notifications/push-subscriptions');
 
     // Re-enabling via requestAndSubscribe clears opt-out synchronously
-    vi.mocked(getToken).mockResolvedValue('fcm-test-token-2');
+    getToken.mockResolvedValue('fcm-test-token-2');
     let reenabled = false;
     push.requestAndSubscribe((ok) => {
       reenabled = ok;
@@ -317,7 +325,7 @@ describe('PushNotificationsService', () => {
   it('registers the FCM worker under its own scope and unsubscribes legacy VAPID subscriptions', async () => {
     const legacyUnsubscribe = vi.fn().mockResolvedValue(true);
     pmGetSubscription.mockResolvedValue({ unsubscribe: legacyUnsubscribe });
-    vi.mocked(getToken).mockResolvedValue('fcm-test-token-9');
+    getToken.mockResolvedValue('fcm-test-token-9');
 
     const push = TestBed.inject(PushNotificationsService);
     const http = TestBed.inject(HttpTestingController);

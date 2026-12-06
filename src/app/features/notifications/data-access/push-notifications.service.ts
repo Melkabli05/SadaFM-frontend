@@ -1,5 +1,13 @@
 import { isPlatformBrowser } from '@angular/common';
-import { computed, DestroyRef, inject, PLATFORM_ID, Service, signal } from '@angular/core';
+import {
+  computed,
+  DestroyRef,
+  inject,
+  InjectionToken,
+  PLATFORM_ID,
+  Service,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import type { FirebaseApp } from 'firebase/app';
@@ -94,6 +102,32 @@ export interface IncomingPushMessage {
  * FCM web on iOS also needs the app installed to the Home Screen — the
  * 'ios-browser-tab' capability keeps that guidance.
  */
+export interface FirebaseMessagingSdk {
+  readonly getApps: typeof getApps;
+  readonly getApp: typeof getApp;
+  readonly initializeApp: typeof initializeApp;
+  readonly getMessaging: typeof getMessaging;
+  readonly getToken: typeof getToken;
+  readonly deleteToken: typeof deleteToken;
+  readonly onMessage: typeof onMessage;
+}
+
+export const FIREBASE_MESSAGING_SDK = new InjectionToken<FirebaseMessagingSdk>(
+  'FIREBASE_MESSAGING_SDK',
+  {
+    providedIn: 'root',
+    factory: () => ({
+      getApps,
+      getApp,
+      initializeApp,
+      getMessaging,
+      getToken,
+      deleteToken,
+      onMessage,
+    }),
+  },
+);
+
 @Service()
 export class PushNotificationsService {
   private readonly platformId = inject(PLATFORM_ID);
@@ -102,6 +136,7 @@ export class PushNotificationsService {
   private readonly api = inject(NotificationsApi);
   private readonly storage = inject(BrowserStorage);
   private readonly router = inject(Router);
+  private readonly sdk = inject(FIREBASE_MESSAGING_SDK);
 
   private readonly permissionTick = signal(0);
   private readonly dismissedState = signal(
@@ -173,7 +208,7 @@ export class PushNotificationsService {
     // Foreground FCM messages (app open): route into the toast/inbox logic.
     const messaging = this.getMessagingInstance();
     if (messaging) {
-      const off = onMessage(messaging, (payload: MessagePayload) => {
+      const off = this.sdk.onMessage(messaging, (payload: MessagePayload) => {
         this.handlePushMessage(payload);
       });
       this.destroyRef.onDestroy(() => off());
@@ -244,9 +279,9 @@ export class PushNotificationsService {
       const cfg = resolvedFirebaseConfig();
       if (!cfg || !isPlatformBrowser(this.platformId)) return null;
       const app: FirebaseApp =
-        getApps().length > 0
-          ? getApp()
-          : initializeApp({
+        this.sdk.getApps().length > 0
+          ? this.sdk.getApp()
+          : this.sdk.initializeApp({
               apiKey: cfg.apiKey,
               authDomain: cfg.authDomain,
               projectId: cfg.projectId,
@@ -254,7 +289,7 @@ export class PushNotificationsService {
               messagingSenderId: cfg.messagingSenderId,
               appId: cfg.appId,
             });
-      this.messaging = getMessaging(app);
+      this.messaging = this.sdk.getMessaging(app);
     } catch {
       this.messaging = null;
     }
@@ -316,7 +351,7 @@ export class PushNotificationsService {
     if (!config) {
       throw new Error('Firebase messaging is not configured.');
     }
-    const token = await getToken(messaging, {
+    const token = await this.sdk.getToken(messaging, {
       vapidKey: config.vapidKey,
       serviceWorkerRegistration: registration,
     });
@@ -330,7 +365,7 @@ export class PushNotificationsService {
     try {
       const messaging = this.getMessagingInstance();
       if (messaging) {
-        await deleteToken(messaging).catch(() => undefined);
+        await this.sdk.deleteToken(messaging).catch(() => undefined);
       }
     } catch {
       // Best effort.

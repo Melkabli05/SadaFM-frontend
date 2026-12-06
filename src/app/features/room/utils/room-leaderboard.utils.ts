@@ -56,6 +56,8 @@ export interface LeaderboardParticipantRef {
 export interface RankedLeaderboardRow {
   readonly userId: string;
   readonly rank: number;
+  readonly isTied: boolean;
+  readonly tiedCount: number;
   readonly points: number;
   readonly name: string;
   readonly initial: string;
@@ -63,6 +65,10 @@ export interface RankedLeaderboardRow {
   readonly subtitle: string | null;
   readonly isYou: boolean;
   readonly separatorBefore: boolean;
+}
+
+export function formatRankDisplay(rank: number, isTied: boolean): string {
+  return isTied ? `=${rank}` : `#${rank}`;
 }
 
 export interface PodiumSlotRow extends RankedLeaderboardRow {
@@ -313,7 +319,7 @@ export function buildLeaderboardModeView(params: {
 
   // Standard competition ranking (1, 1, 3) based on primary mode points
   let currentRank = 1;
-  const allRankedRows: RankedLeaderboardRow[] = sorted.map((item, idx) => {
+  const rawRanked = sorted.map((item, idx) => {
     if (idx > 0 && item.points < sorted[idx - 1]!.points) {
       currentRank = idx + 1;
     }
@@ -328,6 +334,19 @@ export function buildLeaderboardModeView(params: {
       subtitle: formatModeSubtitle(item.player, mode),
       isYou,
       separatorBefore: false,
+    };
+  });
+
+  const rankCounts = new Map<number, number>();
+  for (const row of rawRanked) {
+    rankCounts.set(row.rank, (rankCounts.get(row.rank) ?? 0) + 1);
+  }
+  const allRankedRows: RankedLeaderboardRow[] = rawRanked.map((row) => {
+    const tiedCount = rankCounts.get(row.rank) ?? 1;
+    return {
+      ...row,
+      isTied: tiedCount > 1,
+      tiedCount,
     };
   });
 

@@ -215,6 +215,9 @@ app-room-leaderboard-dialog[data-mode='story'] {
 }
 
 .leaderboard-your-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--lb-accent);
   font-size: 0.6875rem;
   font-weight: 680;
@@ -237,6 +240,13 @@ app-room-leaderboard-dialog[data-mode='story'] {
   font-variant-numeric: tabular-nums;
 }
 
+.leaderboard-your-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+
 .leaderboard-your-score {
   display: inline-flex;
   align-items: baseline;
@@ -244,6 +254,12 @@ app-room-leaderboard-dialog[data-mode='story'] {
   flex: 0 0 auto;
   color: var(--mat-sys-on-surface);
   font-variant-numeric: tabular-nums;
+}
+
+.leaderboard-find-me-btn {
+  min-height: 36px;
+  padding-inline: 10px;
+  font-size: 0.78125rem;
 }
 
 .leaderboard-score-num {
@@ -308,7 +324,7 @@ app-room-leaderboard-dialog[data-mode='story'] {
     color-mix(in srgb, var(--lb-accent) 11%, var(--mat-sys-surface-container-lowest)),
     color-mix(in srgb, var(--lb-accent-2) 7%, var(--mat-sys-surface-container-low))
   );
-  text-align: left;
+  text-align: start;
   animation-delay: 40ms;
 }
 
@@ -455,7 +471,7 @@ app-room-leaderboard-dialog[data-mode='story'] {
 
 .leaderboard-avatar-crown {
   position: absolute;
-  right: -4px;
+  inset-inline-end: -4px;
   bottom: -4px;
   display: grid;
   width: 20px;
@@ -612,7 +628,7 @@ app-room-leaderboard-dialog[data-mode='story'] {
 
 .leaderboard-row {
   display: grid;
-  grid-template-columns: 2.25rem 2.5rem minmax(0, 1fr) max-content;
+  grid-template-columns: 2.5rem 2.5rem minmax(0, 1fr) max-content;
   align-items: center;
   gap: 10px;
   min-height: 54px;
@@ -620,6 +636,10 @@ app-room-leaderboard-dialog[data-mode='story'] {
   border: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 55%, transparent);
   border-radius: var(--r-l);
   background: var(--mat-sys-surface-container-low);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
 }
 
 .leaderboard-row.is-you {
@@ -627,10 +647,17 @@ app-room-leaderboard-dialog[data-mode='story'] {
   background: color-mix(in srgb, var(--lb-accent) 9%, var(--mat-sys-surface-container-lowest));
 }
 
+.leaderboard-row.is-located,
+.leaderboard-podium-player.is-located {
+  border-color: var(--lb-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--lb-accent) 28%, transparent);
+}
+
 .leaderboard-rank {
   display: inline-grid;
-  min-width: 28px;
+  min-width: 34px;
   height: 28px;
+  padding: 0 4px;
   place-items: center;
   border-radius: var(--r-s);
   color: var(--mat-sys-on-surface-variant);
@@ -677,6 +704,22 @@ app-room-leaderboard-dialog[data-mode='story'] {
   font-weight: 700;
 }
 
+.leaderboard-tie-tag {
+  display: inline-block;
+  margin-inline-start: 5px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.6875rem;
+  font-weight: 680;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.leaderboard-podium-step .leaderboard-tie-tag {
+  margin-inline-start: 0;
+  color: inherit;
+  opacity: 0.85;
+}
+
 .leaderboard-points {
   color: var(--mat-sys-on-surface);
   font-size: 0.875rem;
@@ -691,6 +734,18 @@ app-room-leaderboard-dialog[data-mode='story'] {
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.75rem;
   font-weight: 640;
+}
+
+.leaderboard-show-all-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+.leaderboard-show-all-btn {
+  min-height: 44px;
+  font-size: 0.8125rem;
+  font-weight: 620;
 }
 
 .leaderboard-empty {
@@ -756,6 +811,10 @@ app-room-leaderboard-dialog[data-mode='story'] {
     display: block;
   }
 
+  .leaderboard-find-me-btn {
+    min-height: 44px;
+  }
+
   .leaderboard-footer {
     padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   }
@@ -769,17 +828,27 @@ app-room-leaderboard-dialog[data-mode='story'] {
     padding-inline: 14px;
   }
 
+  .leaderboard-your-banner {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .leaderboard-your-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
   .leaderboard-tabs {
     gap: 2px;
     padding: 3px;
   }
 
   .leaderboard-tab {
-    flex: 1 1 0;
-    min-width: 0;
+    flex: 1 0 auto;
+    min-width: max-content;
     min-height: 44px;
     gap: 4px;
-    padding: 0 5px;
+    padding: 0 8px;
     font-size: 0.75rem;
   }
 
@@ -800,5 +869,14 @@ app-room-leaderboard-dialog[data-mode='story'] {
   .leaderboard-footer-btn {
     flex: 1 1 0;
     white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leaderboard-podium-player,
+  .leaderboard-tab,
+  .leaderboard-row {
+    animation: none;
+    transition: none;
   }
 }

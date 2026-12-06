@@ -34,6 +34,13 @@ export class RoomsHero {
   readonly nextScene = output<void>();
   readonly startRoom = output<void>();
 
+  private readonly initialSceneId = linkedSignal<string, string>({
+    source: () => this.activeScene().id,
+    computation: (activeId, previous) => previous?.value ?? activeId,
+  });
+
+  readonly prioritySceneId = this.initialSceneId.asReadonly();
+
   private readonly visitedSceneIds = linkedSignal<string, ReadonlySet<string>>({
     source: () => this.activeScene().id,
     computation: (activeId, previous) => {

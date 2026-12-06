@@ -212,7 +212,7 @@ describe('room session', () => {
     await vi.waitFor(() =>
       http.expectOne({ method: 'POST', url: base + '/participants/leave' }).flush(null),
     );
-    expect(leaveRes?.ok).toBe(true);
+    await vi.waitFor(() => expect(leaveRes?.ok).toBe(true));
     expect(disconnect).toHaveBeenCalledOnce();
     expect(store.room()).toBeNull();
     http.verify();
@@ -287,7 +287,7 @@ describe('room session', () => {
     expect(reactRes?.ok).toBe(true);
     expect(store.stage.stageReaction()).toMatchObject({
       emoji: '👏',
-      reactorName: 'Host',
+      reactorName: 'host',
       count: 1,
     });
     expect(store.stage.stageReactions()).toHaveLength(1);

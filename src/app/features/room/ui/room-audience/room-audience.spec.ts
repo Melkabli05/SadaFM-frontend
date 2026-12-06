@@ -285,8 +285,8 @@ describe('RoomAudience', () => {
     fixture.detectChanges();
 
     const items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')) as HTMLButtonElement[];
-    const passBtn = items.find((el) => el.textContent?.includes('Pass the mic'));
-    const microBtn = items.find((el) => el.textContent?.includes('30s Micro-Mic turn'));
+    const passBtn = items.find((el) => el.textContent?.includes('Invite to speak'));
+    const microBtn = items.find((el) => el.textContent?.includes('Micro-Mic · 30 sec'));
     expect(passBtn).toBeDefined();
     expect(microBtn).toBeDefined();
     expect(microBtn?.disabled).toBe(false);

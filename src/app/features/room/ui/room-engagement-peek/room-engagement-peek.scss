@@ -10,7 +10,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 7px 8px 7px 10px;
+  padding-block: 7px;
+  padding-inline: 10px 8px;
   border-radius: var(--r-l);
   border: 1px solid color-mix(in srgb, var(--peek-accent) 30%, var(--mat-sys-outline-variant));
   background: light-dark(
@@ -128,7 +129,7 @@
   align-items: center;
   gap: 5px;
   flex: 0 0 auto;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .live-peek-btn-group {

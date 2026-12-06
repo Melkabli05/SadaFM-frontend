@@ -25,6 +25,7 @@ describe('RoomLauncher', () => {
   let returnedConfig: CreateVoiceRoomPayload | undefined;
   const dialogSpy = {
     getDialogById: vi.fn(() => undefined),
+    closeAll: vi.fn(),
     open: vi.fn<
       (
         component: unknown,

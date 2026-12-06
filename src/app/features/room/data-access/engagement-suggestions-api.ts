@@ -116,7 +116,9 @@ export class EngagementSuggestionsApi {
     const scheduledAt = Math.max(now, this.nextTriviaRequestAt);
     this.nextTriviaRequestAt = scheduledAt + TRIVIA_REQUEST_INTERVAL_MS;
 
-    return timer(scheduledAt - now).pipe(
+    const delayMs = scheduledAt - now;
+
+    return (delayMs > 0 ? timer(delayMs) : of(0)).pipe(
       switchMap(() =>
         this.http
           .get<unknown>('https://opentdb.com/api.php', { params: requestParams })

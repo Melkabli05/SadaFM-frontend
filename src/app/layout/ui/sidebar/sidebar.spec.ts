@@ -29,7 +29,7 @@ describe('Sidebar', () => {
     const views = Array.from(
       fixture.nativeElement.querySelectorAll('.nav-pill-item') as NodeListOf<Element>,
     ).map((el) => el.getAttribute('data-view'));
-    expect(views).toEqual(['rooms', 'people', 'profile', 'notifications']);
+    expect(views).toEqual(['rooms', 'people', 'notifications']);
     const cta: HTMLButtonElement | null = fixture.nativeElement.querySelector('.golive-cta');
     expect(cta).toBeTruthy();
     cta?.click();
@@ -57,7 +57,7 @@ describe('Sidebar', () => {
 
     const accountLink: HTMLAnchorElement | null =
       fixture.nativeElement.querySelector('a.account');
-    expect(accountLink?.getAttribute('href')).toBe('/profile/account');
+    expect(accountLink?.getAttribute('href')).toBe('/profile');
     const img: HTMLImageElement | null =
       fixture.nativeElement.querySelector('.account .avatar img');
     expect(img).toBeTruthy();

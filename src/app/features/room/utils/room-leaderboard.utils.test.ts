@@ -6,6 +6,7 @@ import {
   buildLeaderboardModeView,
   defaultLeaderboardModeForActivity,
   deriveRoomAwards,
+  formatRankDisplay,
   LEADERBOARD_MODES,
   type LeaderboardParticipantRef,
 } from './room-leaderboard.utils';
@@ -118,24 +119,26 @@ test('buildLeaderboardModeView applies standard competition ranking (1, 1, 3) an
 
   assert.equal(view.totalPlayers, 4);
   assert.deepEqual(
-    view.allRankedRows.map((r) => [r.name, r.rank, r.points]),
+    view.allRankedRows.map((r) => [r.name, r.rank, r.isTied, r.tiedCount, r.points]),
     [
-      ['Tariq', 1, 240],
-      ['Nadia', 1, 240],
-      ['Maya', 3, 150],
-      ['Omar', 4, 80],
+      ['Tariq', 1, true, 2, 240],
+      ['Nadia', 1, true, 2, 240],
+      ['Maya', 3, false, 1, 150],
+      ['Omar', 4, false, 1, 80],
     ],
   );
+  assert.equal(formatRankDisplay(1, true), '=1');
+  assert.equal(formatRankDisplay(3, false), '#3');
   assert.equal(view.personalRow?.rank, 3);
   assert.equal(view.personalRow?.isYou, true);
 
   // Podium slots are strictly unique left / center / right even when rank 1 is tied
   assert.deepEqual(
-    view.podiumSlots.map((slot) => [slot.name, slot.rank, slot.visualSlot]),
+    view.podiumSlots.map((slot) => [slot.name, slot.rank, slot.isTied, slot.visualSlot]),
     [
-      ['Nadia', 1, 'left'],
-      ['Tariq', 1, 'center'],
-      ['Maya', 3, 'right'],
+      ['Nadia', 1, true, 'left'],
+      ['Tariq', 1, true, 'center'],
+      ['Maya', 3, false, 'right'],
     ],
   );
   assert.equal(view.listRows.length, 1);

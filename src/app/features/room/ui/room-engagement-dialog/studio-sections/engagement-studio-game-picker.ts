@@ -46,9 +46,6 @@ export const STUDIO_GAME_OPTIONS: readonly StudioGameOption[] = [
   selector: 'app-engagement-studio-game-picker',
   imports: [EngagementIcon],
   template: `
-    <div class="studio-section-head">
-      <span class="studio-step-label">Pick a game</span>
-    </div>
     <div class="studio-mode-grid" role="group" aria-label="Choose a room game">
       @for (game of games(); track game.mode) {
         @let isRecommended = recommendedMode() === game.mode;

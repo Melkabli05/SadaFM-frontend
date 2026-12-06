@@ -14,7 +14,7 @@ import {
   normalizeSiteOrigin,
   serializeJsonLd,
 } from './seo.utils';
-import { PUBLIC_ROUTES } from '../features/public/public.routes';
+import { PUBLIC_ROUTES } from '../../features/public/public.routes';
 
 @Component({ selector: 'app-seo-test-home', template: '<h1>Home</h1>' })
 class DummyHome {}
@@ -27,7 +27,7 @@ class DummyNotFound {}
 
 describe('seo.utils', () => {
   it('normalizes site origins safely and falls back on malformed values', () => {
-    expect(normalizeSiteOrigin('https://SadaFM.example/some/path?x=1')).toBe('https://SadaFM.example');
+    expect(normalizeSiteOrigin('https://SadaFM.example/some/path?x=1')).toBe('https://sadafm.example');
     expect(normalizeSiteOrigin('javascript:alert(1)')).toBe('https://sadafm.com');
     expect(normalizeSiteOrigin('')).toBe('https://sadafm.com');
   });
@@ -68,7 +68,7 @@ describe('seo.utils', () => {
 
 describe('public SEO routes', () => {
   it('exposes only indexable public pages with canonical and structured data', () => {
-    expect(PUBLIC_ROUTES.length).toBe(1);
+    expect(PUBLIC_ROUTES.length).toBe(2);
     for (const route of PUBLIC_ROUTES) {
       const seo = route.data?.['seo'] as RouteSeoData | undefined;
       expect(seo?.robots).toBe('index, follow');

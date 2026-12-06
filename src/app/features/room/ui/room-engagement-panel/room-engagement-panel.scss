@@ -10,7 +10,8 @@
   justify-content: space-between;
   gap: 8px 10px;
   width: 100%;
-  padding: 9px 10px 9px 12px;
+  padding-block: 9px;
+  padding-inline: 12px 10px;
   border: 1px solid color-mix(in srgb, var(--spark-accent) 26%, var(--mat-sys-outline-variant));
   border-radius: var(--r-l);
   background: light-dark(
@@ -55,7 +56,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .engage-pill-btn,
@@ -140,8 +141,7 @@
 
   .engage-pill-btn {
     justify-content: center;
-    padding-left: 10px;
-    padding-right: 10px;
+    padding-inline: 10px;
     font-size: 0.8125rem;
     font-weight: 600;
     gap: 6px;

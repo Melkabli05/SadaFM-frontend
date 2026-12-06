@@ -90,7 +90,7 @@
           <app-engagement-icon [kind]="spark.mode" size="md" />
           <div class="smart-spark-copy">
             <span class="smart-spark-kicker">Idea · {{ spark.badge }}</span>
-            <span class="smart-spark-text">{{ spark.preview }}</span>
+            <span class="smart-spark-text" dir="auto">{{ spark.preview }}</span>
           </div>
           <div class="smart-spark-actions">
             @if (smartSuggestions().sparkDeck.length > 1) {
@@ -246,18 +246,14 @@
           >
             @if (showActivityTimer()) {
               @if (activityProgressPercent(); as progressPct) {
-                <div
+                <mat-progress-bar
                   class="engage-card-progress"
-                  role="progressbar"
+                  mode="determinate"
+                  [value]="progressPct"
                   aria-label="Round time remaining"
-                  [attr.aria-valuemin]="0"
-                  [attr.aria-valuemax]="100"
-                  [attr.aria-valuenow]="progressPct"
                   [class.is-ending]="isActivityEndingSoon()"
                   [class.is-wrap]="isActivityWrapUp()"
-                >
-                  <span [style.width.%]="progressPct"></span>
-                </div>
+                />
               }
             }
 
@@ -353,7 +349,7 @@
                       id="activityInlineSwitchBtn"
                       (click)="openStudio('warmup')"
                     >
-                      <mat-icon aria-hidden="true">swap_horiz</mat-icon>
+                      <mat-icon class="rtl-flip-icon" aria-hidden="true">swap_horiz</mat-icon>
                       <span>Switch game</span>
                     </button>
                     <button
@@ -393,7 +389,7 @@
                     @if (active.type === 'WORD_CHALLENGE' && wordChainProgress(); as wordChain) {
                       @if (wordChain.remainingCount > 0) {
                         <button mat-menu-item type="button" (click)="advanceWordChain.emit()">
-                          <mat-icon aria-hidden="true">skip_next</mat-icon>
+                          <mat-icon class="rtl-flip-icon" aria-hidden="true">skip_next</mat-icon>
                           <span>Next word ({{ wordChain.remainingCount }} left)</span>
                         </button>
                         <button mat-menu-item type="button" (click)="endWordChain.emit()">
@@ -403,7 +399,7 @@
                       }
                     }
                     <button mat-menu-item type="button" (click)="openStudio('warmup')">
-                      <mat-icon aria-hidden="true">swap_horiz</mat-icon>
+                      <mat-icon class="rtl-flip-icon" aria-hidden="true">swap_horiz</mat-icon>
                       <span>Switch game</span>
                     </button>
                     @if (active.type !== 'QUIZ_ROUND') {
@@ -442,6 +438,19 @@
               </div>
             </header>
 
+            @if (activityStatusCue(); as cue) {
+              <div
+                class="engage-status-bar"
+                id="activityStatusBar"
+                [attr.data-phase]="cue.phase"
+                aria-live="polite"
+              >
+                <span class="engage-status-primary">{{ cue.statusText }}</span>
+                <span class="engage-status-sep" aria-hidden="true">·</span>
+                <span class="engage-status-next">{{ cue.nextActionText }}</span>
+              </div>
+            }
+
             @if (active.type === 'HOT_SEAT') {
               <app-engagement-hot-seat-view
                 [prompt]="active.prompt ?? null"
@@ -467,6 +476,7 @@
               <app-engagement-word-card
                 [activityId]="active.id"
                 [prompt]="active.prompt"
+                [boardDirection]="wordBoardDirection()"
                 [revealed]="isWordChallengeRevealed()"
                 [answerText]="active.answerText ?? null"
                 [tileGroups]="wordTileGroups()"
@@ -709,9 +719,9 @@
       <div class="floating-banner-body">
         <app-engagement-icon kind="INVITE" size="md" />
         <div class="floating-banner-text">
-          <strong>{{ micInviteSender() }} invited you to speak</strong>
+          <strong dir="auto">{{ micInviteSender() }} invited you to speak</strong>
           @if (invite.note) {
-            <span>{{ invite.note }}</span>
+            <span dir="auto">{{ invite.note }}</span>
           }
           <span class="invite-timer-copy">Expires in {{ inviteSeconds() }}s</span>
         </div>

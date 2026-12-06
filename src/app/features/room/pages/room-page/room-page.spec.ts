@@ -7,11 +7,12 @@ import { MatDialog } from '@angular/material/dialog';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AuthService } from '@auth0/auth0-angular';
-import { from } from 'rxjs';
+import { EMPTY, from } from 'rxjs';
 import { vi } from 'vitest';
 import { provideNoopAuthForTests } from '../../../../core/auth/auth.providers';
 import { IdentityStore } from '../../../../core/auth/identity';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
+import { EngagementGamificationApi } from '../../../../shared/data-access/engagement-gamification-api';
 import type { LiveKitListener } from '../../models/livekit.model';
 import { LIVEKIT_CONNECTOR } from '../../tokens/livekit-connector.token';
 import {
@@ -53,6 +54,7 @@ describe('RoomPage', () => {
         LiveRoomStore,
         { provide: ToastNotifier, useValue: toastSpy },
         { provide: MatDialog, useValue: dialogSpy },
+        { provide: EngagementGamificationApi, useValue: { getMyProgress: () => EMPTY } },
       ],
     }).compileComponents();
     TestBed.inject(LiveRoomStore).rememberRoom(null);
@@ -457,6 +459,7 @@ describe('RoomPage', () => {
         LiveRoomStore,
         { provide: ToastNotifier, useValue: toastSpy },
         { provide: STAGE_MIC_PERMISSION_REQUESTER, useValue: micRequester },
+        { provide: EngagementGamificationApi, useValue: { getMyProgress: () => EMPTY } },
       ],
     }).compileComponents();
 
@@ -592,6 +595,7 @@ describe('RoomPage', () => {
         ),
         LiveRoomStore,
         { provide: ToastNotifier, useValue: toastSpy },
+        { provide: EngagementGamificationApi, useValue: { getMyProgress: () => EMPTY } },
         {
           provide: LIVEKIT_CONNECTOR,
           useValue: async (

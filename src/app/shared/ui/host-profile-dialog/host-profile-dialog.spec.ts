@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -5,7 +7,6 @@ import { vi } from 'vitest';
 import { provideNoopAuthForTests } from '../../../core/auth/auth.providers';
 import { IdentityStore } from '../../../core/auth/identity';
 import type { HostProfileDialogData } from '../../models/profile-preview.model';
-import { EngagementAchievementsService } from '../../services/engagement-achievements.service';
 import { HostProfileDialog } from './host-profile-dialog';
 
 describe('HostProfileDialog', () => {
@@ -33,6 +34,8 @@ describe('HostProfileDialog', () => {
       imports: [HostProfileDialog],
       providers: [
         provideZonelessChangeDetection(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideNoopAuthForTests(),
         { provide: MAT_DIALOG_DATA, useValue: data },
         { provide: MatDialogRef, useValue: { close: vi.fn() } },
@@ -41,6 +44,7 @@ describe('HostProfileDialog', () => {
   });
 
   afterEach(() => {
+    TestBed.inject(HttpTestingController).verify();
     window.localStorage.clear();
   });
 
@@ -57,10 +61,48 @@ describe('HostProfileDialog', () => {
       bio: null,
       createdAt: '2024-05-01T00:00:00Z',
     });
-    const achievements = TestBed.inject(EngagementAchievementsService);
-    achievements.recordWordSolve({ activityId: 'wc-hpd-1', rank: 2, points: 75, elapsedSec: 5 });
-
+    const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(HostProfileDialog);
+    fixture.detectChanges();
+
+    http.expectOne('/api/v1/engagement-gamification/me').flush({
+      totalPoints: 75,
+      wordSolvesCount: 1,
+      wordFirstSolvesCount: 0,
+      wordCurrentStreak: 1,
+      wordBestStreak: 1,
+      wordPointsTotal: 75,
+      wordFastestSolveSec: 5,
+      quizCorrectCount: 0,
+      quizCurrentStreak: 0,
+      quizBestStreak: 0,
+      truthsSpottedCount: 0,
+      truthsBluffWinsCount: 0,
+      hotSeatTurnsCount: 0,
+      activitiesParticipatedCount: 1,
+      pollsVotedCount: 0,
+      storyLinesCount: 0,
+      activeDaysCount: 1,
+      currentDayStreak: 1,
+      longestDayStreak: 1,
+      updatedAt: 1_700_000_000_000,
+      badges: [],
+      summary: {
+        unlockedCount: 1,
+        totalCount: 10,
+        wordSolvesCount: 1,
+        wordBestStreak: 1,
+        wordCurrentStreak: 1,
+        wordPointsTotal: 75,
+        quizCorrectCount: 0,
+        quizBestStreak: 0,
+        truthsSpottedCount: 0,
+        hotSeatTurnsCount: 0,
+        activeDaysCount: 1,
+        currentDayStreak: 1,
+        totalActionsCount: 1,
+      },
+    });
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('#hostProfileName')?.textContent).toContain(
@@ -86,6 +128,8 @@ describe('HostProfileDialog', () => {
       imports: [HostProfileDialog],
       providers: [
         provideZonelessChangeDetection(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideNoopAuthForTests(),
         {
           provide: MAT_DIALOG_DATA,

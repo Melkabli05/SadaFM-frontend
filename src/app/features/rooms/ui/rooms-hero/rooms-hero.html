@@ -1,18 +1,33 @@
 @let current = activeScene();
+@let initialId = prioritySceneId();
 @for (item of renderedScenes(); track item.id) {
   @let isActive = item.id === current.id;
-  <img
-    class="hero-bg"
-    [class.is-active]="isActive"
-    [ngSrc]="item.src"
-    fill
-    sizes="100vw"
-    [priority]="isActive"
-    [alt]="isActive ? item.alt : ''"
-    [attr.aria-hidden]="isActive ? null : 'true'"
-    decoding="async"
-    referrerpolicy="no-referrer"
-  />
+  @if (item.id === initialId) {
+    <img
+      class="hero-bg"
+      [class.is-active]="isActive"
+      [ngSrc]="item.src"
+      fill
+      sizes="100vw"
+      priority
+      [alt]="isActive ? item.alt : ''"
+      [attr.aria-hidden]="isActive ? null : 'true'"
+      decoding="async"
+      referrerpolicy="no-referrer"
+    />
+  } @else {
+    <img
+      class="hero-bg"
+      [class.is-active]="isActive"
+      [ngSrc]="item.src"
+      fill
+      sizes="100vw"
+      [alt]="isActive ? item.alt : ''"
+      [attr.aria-hidden]="isActive ? null : 'true'"
+      decoding="async"
+      referrerpolicy="no-referrer"
+    />
+  }
 }
 <div class="hero-inner">
   <span class="live-pill" [class.is-empty]="isEmpty()">

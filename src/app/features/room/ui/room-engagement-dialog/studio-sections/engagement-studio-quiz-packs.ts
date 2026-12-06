@@ -43,16 +43,17 @@ const PACK_ICON_KINDS: Readonly<Record<string, EngagementIconKind>> = {
           <span class="studio-mode-copy">
             <span class="studio-mode-title-row">
               <strong [attr.lang]="pack.languageCode" dir="auto">{{ pack.title }}</strong>
-              @if (pack.languageCode !== selectedLanguage()) {
-                <span class="studio-quiz-pack-language">
-                  {{ pack.languageCode.toUpperCase() }}
-                </span>
-              }
               @if (isSuggested) {
                 <span class="studio-rec-tag">Suggested</span>
               }
             </span>
-            <small [attr.lang]="pack.languageCode" dir="auto">{{ pack.description }}</small>
+            <small class="studio-quiz-pack-meta" [attr.lang]="pack.languageCode" dir="auto">
+              {{ pack.items.length }} Q
+              @if (pack.languageCode !== selectedLanguage()) {
+                · {{ pack.languageCode.toUpperCase() }}
+              }
+              · {{ pack.description }}
+            </small>
           </span>
         </button>
       }

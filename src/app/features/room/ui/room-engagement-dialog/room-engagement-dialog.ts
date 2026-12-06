@@ -38,6 +38,8 @@ import {
   selectQuizPacksForLanguage,
 } from '../../data-access/quiz-packs';
 import type { PrebuiltQuizPack, QuizPackLanguageCode } from '../../data-access/quiz-packs';
+import { quizFlagIconClass } from '../../data-access/quiz-packs/geography/quiz-flag-assets';
+import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
 import { MAX_SAVED_QUIZ_DECKS, QuizDeckStorage } from '../../data-access/quiz-deck-storage';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
 import type {
@@ -69,6 +71,10 @@ import {
   type SmartTruthsTemplate,
   sortListenersForMicInvite,
 } from '../../utils/room-engagement-suggestions';
+import {
+  buildQuizPackPreview,
+  buildStudioActivitySummary,
+} from '../../utils/engagement-studio.utils';
 
 import { EngagementIcon } from '../engagement-icon/engagement-icon';
 import { ConfirmActionDialog } from '../confirm-action-dialog/confirm-action-dialog';
@@ -287,8 +293,8 @@ export function openEngagementStudio(
   dialog.open<RoomEngagementDialog, RoomEngagementDialogData, void>(RoomEngagementDialog, {
     data,
     autoFocus: 'first-tabbable',
-    maxWidth: isMobile ? '100vw' : '580px',
-    width: isMobile ? '100vw' : '580px',
+    maxWidth: isMobile ? '100vw' : 'calc(100vw - 32px)',
+    width: isMobile ? '100vw' : 'min(880px, calc(100vw - 32px))',
     ...(isMobile ? { panelClass: 'spd-sheet-panel' } : {}),
   });
 }
@@ -508,8 +514,48 @@ export class RoomEngagementDialog implements OnInit {
     if (offset === 0) return base;
     return [...base.slice(offset), ...base.slice(0, offset)];
   });
+  readonly showPackSampleAnswers = signal(false);
+  readonly quizPackLanguageShortLabel = computed(
+    () =>
+      QUIZ_PACK_LANGUAGES.find((lang) => lang.code === this.quizPackLanguageCode())?.shortLabel ??
+      this.quizPackLanguageCode().toUpperCase(),
+  );
   readonly selectedQuizPack = computed<PrebuiltQuizPack | null>(
     () => this.prebuiltQuizPacks().find((pack) => pack.id === this.selectedQuizPackId()) ?? null,
+  );
+  readonly selectedQuizPackPreview = computed(() =>
+    buildQuizPackPreview(
+      this.selectedQuizPack(),
+      this.quizChainCount(),
+      this.quizDurationSeconds(),
+      3,
+    ),
+  );
+  readonly studioActivitySummary = computed(() =>
+    buildStudioActivitySummary({
+      mode: this.mode(),
+      tab: this.activeTab(),
+      quizSource: this.quizSource(),
+      quizCustomMode: this.quizCustomMode(),
+      quizChainCount: this.quizChainCount(),
+      quizDurationSeconds: this.quizDurationSeconds(),
+      packPreview: this.selectedQuizPackPreview(),
+      activeQuizSuggestion: this.activeQuizSuggestion(),
+      customQuizQuestion: this.customQuizQuestion(),
+      wordCustomMode: this.wordCustomMode(),
+      wordChainCount: this.wordChainCount(),
+      wordDurationSeconds: this.wordDurationSeconds(),
+      selectedWordSuggestion: this.selectedWordSuggestion(),
+      customWordClue: this.customWordClue(),
+      hotSeatPrompt: this.prompt(),
+      hotSeatMinutes: this.durationMinutes(),
+      storyStem: this.stem(),
+      truthStatementsCount: [this.statementOne(), this.statementTwo(), this.statementThree()].filter(
+        (s) => s.trim().length > 0,
+      ).length,
+      pollQuestion: this.pollQuestion(),
+      microMicEnabled: this.microMicEnabled(),
+    }),
   );
   readonly activeQuizSuggestion = computed(() => {
     const suggestions = this.quizSuggestions();
@@ -1151,6 +1197,18 @@ export class RoomEngagementDialog implements OnInit {
 
   toggleQuizAnswersPreview(): void {
     this.quizShowAnswers.update((shown) => !shown);
+  }
+
+  togglePackSampleAnswers(): void {
+    this.showPackSampleAnswers.update((shown) => !shown);
+  }
+
+  flagIconClass(assetId: string | null | undefined): string | null {
+    return quizFlagIconClass(assetId);
+  }
+
+  detectTextDirection(value: string | null | undefined): 'ltr' | 'rtl' {
+    return textDirection(value);
   }
 
   isQuizGroupExpanded(groupId: string, isFirst: boolean): boolean {

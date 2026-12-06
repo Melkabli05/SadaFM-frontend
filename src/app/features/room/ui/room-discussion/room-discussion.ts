@@ -442,7 +442,6 @@ export class RoomDiscussion {
       this.draftMessage.set('');
       this.draftTip.set('');
       this.replyingToTopic.set(false);
-      this.storyComposerMode.set(false);
       this.mentionSelectionAnnouncement.set('');
       this.mentionHelper.resetComposer();
     }

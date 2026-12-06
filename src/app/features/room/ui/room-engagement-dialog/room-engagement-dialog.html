@@ -41,6 +41,11 @@
 </div>
 
 <mat-dialog-content class="studio-content">
+  <div
+    class="studio-layout-grid"
+    [class.has-preview]="canModerate() && activeTab() !== 'submit-truths'"
+  >
+    <div class="studio-builder-col">
   @if (activeTab() === 'warmup' || activeTab() === 'submit-truths') {
     @if (canModerate() && activeTab() !== 'submit-truths') {
       <app-engagement-studio-game-picker
@@ -127,6 +132,7 @@
             <input
               matInput
               id="studioTopicSearchInput"
+              dir="auto"
               enterkeyhint="search"
               maxlength="60"
               [value]="topicSearchDraft()"
@@ -210,19 +216,51 @@
               [suggestedPackId]="suggestedQuizPackId()"
               (packSelect)="selectQuizPack($event)"
             />
-            <div class="studio-duration-row studio-quiz-pack-length-row">
-              <span class="studio-field-label" id="prebuiltQuizLengthLabel">Round length</span>
-              <mat-button-toggle-group
-                [value]="quizChainCount()"
-                (change)="onQuizChainCountChange($event.value)"
-                aria-labelledby="prebuiltQuizLengthLabel"
-                hideSingleSelectionIndicator
-              >
-                @for (count of quizChainCounts; track count) {
-                  <mat-button-toggle [value]="count">{{ count }}</mat-button-toggle>
+
+            <details class="studio-optional-disclosure" id="packOptionsDisclosure">
+              <summary class="studio-optional-summary">
+                <span class="studio-optional-title">Round options</span>
+                <span class="studio-optional-meta">
+                  {{ quizChainCount() }} questions
+                  @if (isHost()) {
+                    · {{ quizDurationSeconds() }}s timer
+                  }
+                </span>
+              </summary>
+              <div class="studio-optional-body">
+                <div class="studio-duration-row studio-quiz-pack-length-row">
+                  <span class="studio-field-label" id="prebuiltQuizLengthLabel">Round length</span>
+                  <mat-button-toggle-group
+                    [value]="quizChainCount()"
+                    (change)="onQuizChainCountChange($event.value)"
+                    aria-labelledby="prebuiltQuizLengthLabel"
+                    hideSingleSelectionIndicator
+                  >
+                    @for (count of quizChainCounts; track count) {
+                      <mat-button-toggle [value]="count">{{ count }}</mat-button-toggle>
+                    }
+                  </mat-button-toggle-group>
+                </div>
+
+                @if (isHost()) {
+                  <div class="studio-duration-row studio-quiz-timer-row">
+                    <span class="studio-field-label" id="quizQuestionTimerLabel"
+                      >Question timer</span
+                    >
+                    <mat-button-toggle-group
+                      [value]="quizDurationSeconds()"
+                      (change)="quizDurationSeconds.set($event.value)"
+                      aria-labelledby="quizQuestionTimerLabel"
+                      hideSingleSelectionIndicator
+                    >
+                      @for (seconds of quizDurationChoices; track seconds) {
+                        <mat-button-toggle [value]="seconds">{{ seconds }}s</mat-button-toggle>
+                      }
+                    </mat-button-toggle-group>
+                  </div>
                 }
-              </mat-button-toggle-group>
-            </div>
+              </div>
+            </details>
           </div>
         } @else {
           <div class="studio-quick-bar">
@@ -276,360 +314,381 @@
             </div>
           </div>
 
-        @if (quizCustomMode()) {
-          <mat-form-field class="full-width">
-            <mat-label>Quiz question</mat-label>
-            <input
-              matInput
-              id="customQuizQuestionInput"
-              maxlength="180"
-              enterkeyhint="next"
-              [value]="customQuizQuestion()"
-              (input)="customQuizQuestion.set($any($event.target).value)"
-              placeholder="What does “break a leg” actually mean?"
-            />
-          </mat-form-field>
+          @if (quizCustomMode()) {
+            <mat-form-field class="full-width">
+              <mat-label>Quiz question</mat-label>
+              <input
+                matInput
+                id="customQuizQuestionInput"
+                dir="auto"
+                maxlength="180"
+                enterkeyhint="next"
+                [value]="customQuizQuestion()"
+                (input)="customQuizQuestion.set($any($event.target).value)"
+                placeholder="What does “break a leg” actually mean?"
+              />
+            </mat-form-field>
 
-          <p class="studio-hint-note">Add two choices, then add more if you need them.</p>
-          <div class="studio-poll-pair">
-            @for (option of customQuizOptions(); track $index) {
-              <mat-form-field>
-                <mat-label>Option {{ $index + 1 }}</mat-label>
-                <input
-                  matInput
-                  maxlength="80"
-                  [value]="option"
-                  [attr.aria-label]="'Quiz option ' + ($index + 1)"
-                  (input)="updateCustomQuizOption($index, $any($event.target).value)"
-                />
-              </mat-form-field>
-            }
-          </div>
-          <div class="studio-custom-quiz-controls">
-            @if (customQuizOptions().length < 4) {
-              <button
-                matButton="text"
-                type="button"
-                id="addCustomQuizOptionBtn"
-                (click)="addCustomQuizOption()"
-              >
-                <mat-icon aria-hidden="true">add</mat-icon>
-                Add option
-              </button>
-            }
-            @if (customQuizOptions().length > 2) {
-              <button
-                matButton="text"
-                type="button"
-                id="removeCustomQuizOptionBtn"
-                (click)="removeCustomQuizOption()"
-              >
-                <mat-icon aria-hidden="true">remove</mat-icon>
-                Remove last
-              </button>
-            }
-          </div>
-
-          @if (customQuizHasDuplicate()) {
-            <p class="studio-error-note" role="alert">Each choice needs a different answer.</p>
-          }
-
-          <div class="studio-duration-row">
-            <span class="studio-field-label">Correct option</span>
+            <div class="studio-poll-pair">
+              @for (option of customQuizOptions(); track $index) {
+                <mat-form-field>
+                  <mat-label>Option {{ $index + 1 }}</mat-label>
+                  <input
+                    matInput
+                    dir="auto"
+                    maxlength="80"
+                    [value]="option"
+                    [attr.aria-label]="'Quiz option ' + ($index + 1)"
+                    (input)="updateCustomQuizOption($index, $any($event.target).value)"
+                  />
+                </mat-form-field>
+              }
+            </div>
             <div class="studio-custom-quiz-controls">
-              <mat-button-toggle-group
-                [value]="customQuizAnswerIndex()"
-                (change)="customQuizAnswerIndex.set($event.value)"
-                aria-label="Select the correct quiz option"
-                hideSingleSelectionIndicator
-              >
-                @for (option of customQuizOptions(); track $index) {
-                  <mat-button-toggle [value]="$index">{{ $index + 1 }}</mat-button-toggle>
-                }
-              </mat-button-toggle-group>
-              <button
-                type="button"
-                class="studio-inline-btn"
-                id="shuffleCustomQuizOptionsBtn"
-                [disabled]="customQuizOptions().some((opt) => !opt.trim())"
-                (click)="shuffleCustomQuizOptions()"
-              >
-                <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
-                <span>Mix order</span>
-              </button>
+              @if (customQuizOptions().length < 4) {
+                <button
+                  matButton="text"
+                  type="button"
+                  id="addCustomQuizOptionBtn"
+                  (click)="addCustomQuizOption()"
+                >
+                  <mat-icon aria-hidden="true">add</mat-icon>
+                  Add option
+                </button>
+              }
+              @if (customQuizOptions().length > 2) {
+                <button
+                  matButton="text"
+                  type="button"
+                  id="removeCustomQuizOptionBtn"
+                  (click)="removeCustomQuizOption()"
+                >
+                  <mat-icon aria-hidden="true">remove</mat-icon>
+                  Remove last
+                </button>
+              }
             </div>
-          </div>
-        } @else {
-          @if (isHost()) {
-            <details class="studio-saved-decks">
-              <summary>
-                <span>Saved decks</span>
-                <span class="studio-saved-deck-count">
-                  {{ savedQuizDecks().length }}/{{ maxSavedQuizDecks }}
-                </span>
-              </summary>
-              <div class="studio-saved-decks-content">
-                <div class="studio-saved-deck-tools">
-                  <p class="studio-hint-note">Kept on this device.</p>
-                  <button
-                    matButton="tonal"
-                    type="button"
-                    id="saveQuizDeckBtn"
-                    [disabled]="
-                      queuedQuizItems().length < 2 || savedQuizDecks().length >= maxSavedQuizDecks
-                    "
-                    (click)="openQuizDeckSave()"
-                  >
-                    Save current questions
-                  </button>
-                </div>
 
-                @if (quizDeckSaveOpen()) {
-                  <form class="studio-save-deck-form" (submit)="saveCurrentQuizDeck($event)">
-                    <mat-form-field class="full-width">
-                      <mat-label>Deck name</mat-label>
-                      <input
-                        matInput
-                        id="quizDeckNameInput"
-                        maxlength="40"
-                        autocomplete="off"
-                        [value]="quizDeckName()"
-                        (input)="quizDeckName.set($any($event.target).value)"
-                      />
-                      @if (quizDeckNameConflict()) {
-                        <mat-error>That name is already in use.</mat-error>
-                      }
-                    </mat-form-field>
-                    <div class="studio-quick-tools">
-                      <button matButton="text" type="button" (click)="cancelQuizDeckSave()">
-                        Cancel
-                      </button>
-                      <button
-                        matButton="filled"
-                        type="submit"
-                        id="confirmSaveQuizDeckBtn"
-                        [disabled]="!canSaveQuizDeck()"
-                      >
-                        Save deck
-                      </button>
-                    </div>
-                  </form>
-                }
+            @if (customQuizHasDuplicate()) {
+              <p class="studio-error-note" role="alert">Each choice needs a different answer.</p>
+            }
 
-                @if (savedQuizDecks().length > 0) {
-                  <div class="studio-saved-deck-list" role="list" aria-label="Saved quiz decks">
-                    @for (deck of savedQuizDecks(); track deck.id) {
-                      <div class="studio-saved-deck-row" role="listitem">
-                        <div class="studio-saved-deck-copy">
-                          <strong>{{ deck.name }}</strong>
-                          <span>{{ deck.items.length }} questions · {{ deck.categoryLabel }}</span>
-                        </div>
-                        <div class="studio-saved-deck-actions">
-                          <button
-                            matButton="tonal"
-                            type="button"
-                            [attr.aria-label]="'Start ' + deck.name"
-                            (click)="playSavedQuizDeck(deck)"
-                          >
-                            Play
-                          </button>
-                          <button
-                            matButton="text"
-                            type="button"
-                            [attr.aria-label]="'Delete ' + deck.name"
-                            (click)="deleteQuizDeck(deck.id)"
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </div>
-                    }
-                  </div>
-                } @else {
-                  <p class="studio-hint-note">Save a question chain to use it again.</p>
-                }
-                @if (quizDeckNotice()) {
-                  <p class="studio-deck-notice" role="status">{{ quizDeckNotice() }}</p>
-                }
+            <div class="studio-duration-row">
+              <span class="studio-field-label">Correct option</span>
+              <div class="studio-custom-quiz-controls">
+                <mat-button-toggle-group
+                  [value]="customQuizAnswerIndex()"
+                  (change)="customQuizAnswerIndex.set($event.value)"
+                  aria-label="Select the correct quiz option"
+                  hideSingleSelectionIndicator
+                >
+                  @for (option of customQuizOptions(); track $index) {
+                    <mat-button-toggle [value]="$index">{{ $index + 1 }}</mat-button-toggle>
+                  }
+                </mat-button-toggle-group>
+                <button
+                  type="button"
+                  class="studio-inline-btn"
+                  id="shuffleCustomQuizOptionsBtn"
+                  [disabled]="customQuizOptions().some((opt) => !opt.trim())"
+                  (click)="shuffleCustomQuizOptions()"
+                >
+                  <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
+                  <span>Mix order</span>
+                </button>
               </div>
-            </details>
-          }
-
-          @if (quizChainCount() > 1) {
-            <div class="studio-chain-summary" role="status">
-              <app-engagement-icon kind="QUIZ_ROUND" size="xs" />
-              <span>
-                @if (quizSearchBackfillNotice(); as notice) {
-                  {{ notice }}
-                } @else {
-                  {{ queuedQuizItems().length }} questions ready in a row.
-                }
-              </span>
             </div>
-          }
-
-          @if (contentLoading() && quizSuggestions().length === 0) {
-            <p class="studio-hint-note" role="status">Finding quiz questions…</p>
-          } @else if (quizSuggestions().length > 0) {
-            <span class="studio-field-label">Quiz picks</span>
-            <div
-              class="studio-quiz-categories"
-              role="group"
-              aria-label="Quiz questions by category"
-            >
-              @for (group of quizSuggestionGroups(); track group.id; let first = $first) {
-                @let isExpanded = isQuizGroupExpanded(group.id, first);
-                <section class="studio-quiz-category" [class.is-expanded]="isExpanded">
-                  <button
-                    type="button"
-                    class="studio-quiz-category-head"
-                    [attr.aria-expanded]="isExpanded"
-                    (click)="toggleQuizGroup(group.id, first)"
-                  >
-                    <app-engagement-icon [kind]="group.categoryId" size="sm" />
-                    <span class="studio-quiz-category-title">{{ group.label }}</span>
-                    <span class="studio-quiz-category-count">
-                      @if (supportsTriviaPool(group.categoryId)) {
-                        {{ group.suggestions.length }} / {{ suggestionResultLimit }} loaded
-                      } @else {
-                        {{ group.suggestions.length }} picks
-                      }
-                    </span>
-                    <mat-icon class="studio-quiz-category-chevron" aria-hidden="true">
-                      expand_more
-                    </mat-icon>
-                  </button>
-                  @if (isExpanded) {
-                    <div
-                      class="studio-quiz-category-body"
-                      role="group"
-                      [attr.aria-label]="group.label + ' quiz questions'"
+          } @else {
+            @if (isHost()) {
+              <details class="studio-saved-decks">
+                <summary>
+                  <span>Saved decks</span>
+                  <span class="studio-saved-deck-count">
+                    {{ savedQuizDecks().length }}/{{ maxSavedQuizDecks }}
+                  </span>
+                </summary>
+                <div class="studio-saved-decks-content">
+                  <div class="studio-saved-deck-tools">
+                    <p class="studio-hint-note">Kept on this device.</p>
+                    <button
+                      matButton="tonal"
+                      type="button"
+                      id="saveQuizDeckBtn"
+                      [disabled]="
+                        queuedQuizItems().length < 2 || savedQuizDecks().length >= maxSavedQuizDecks
+                      "
+                      (click)="openQuizDeckSave()"
                     >
-                      @if (contentLoading() && group.suggestions.length < suggestionResultLimit) {
-                        <p class="studio-hint-note" role="status">Loading more questions…</p>
-                      }
-                      <div class="studio-suggestion-list">
-                        @for (suggestion of group.suggestions; track suggestion.id) {
-                          @let isChosen = activeQuizSuggestion()?.id === suggestion.id;
-                          @let diffLabel = quizDifficultyLabel(suggestion.difficulty);
-                          <div
-                            class="studio-suggestion-item studio-quiz-item"
-                            [class.is-chosen]="isChosen"
-                          >
+                      Save current questions
+                    </button>
+                  </div>
+
+                  @if (quizDeckSaveOpen()) {
+                    <form class="studio-save-deck-form" (submit)="saveCurrentQuizDeck($event)">
+                      <mat-form-field class="full-width">
+                        <mat-label>Deck name</mat-label>
+                        <input
+                          matInput
+                          id="quizDeckNameInput"
+                          dir="auto"
+                          maxlength="40"
+                          autocomplete="off"
+                          [value]="quizDeckName()"
+                          (input)="quizDeckName.set($any($event.target).value)"
+                        />
+                        @if (quizDeckNameConflict()) {
+                          <mat-error>That name is already in use.</mat-error>
+                        }
+                      </mat-form-field>
+                      <div class="studio-quick-tools">
+                        <button matButton="text" type="button" (click)="cancelQuizDeckSave()">
+                          Cancel
+                        </button>
+                        <button
+                          matButton="filled"
+                          type="submit"
+                          id="confirmSaveQuizDeckBtn"
+                          [disabled]="!canSaveQuizDeck()"
+                        >
+                          Save deck
+                        </button>
+                      </div>
+                    </form>
+                  }
+
+                  @if (savedQuizDecks().length > 0) {
+                    <div class="studio-saved-deck-list" role="list" aria-label="Saved quiz decks">
+                      @for (deck of savedQuizDecks(); track deck.id) {
+                        <div class="studio-saved-deck-row" role="listitem">
+                          <div class="studio-saved-deck-copy">
+                            <strong dir="auto">{{ deck.name }}</strong>
+                            <span>{{ deck.items.length }} questions · {{ deck.categoryLabel }}</span>
+                          </div>
+                          <div class="studio-saved-deck-actions">
                             <button
+                              matButton="tonal"
                               type="button"
-                              class="studio-preset-chip"
-                              [class.is-chosen]="isChosen"
-                              [attr.aria-pressed]="isChosen"
-                              (click)="applyQuizSuggestion(suggestion)"
+                              [attr.aria-label]="'Start ' + deck.name"
+                              (click)="playSavedQuizDeck(deck)"
                             >
-                              <span class="studio-quiz-head-block">
-                                @if (diffLabel || isChosen) {
-                                  <span class="studio-quiz-meta-row">
-                                    @if (diffLabel) {
-                                      <span
-                                        class="studio-choice-kicker"
-                                        [attr.data-difficulty]="suggestion.difficulty"
-                                      >
-                                        {{ diffLabel }}
-                                      </span>
-                                    }
-                                    @if (diffLabel && isChosen) {
-                                      <span aria-hidden="true">·</span>
-                                    }
-                                    @if (isChosen) {
-                                      <span class="studio-quiz-selected-label">Selected</span>
-                                    }
-                                  </span>
-                                }
-                                <span class="studio-quiz-prompt">{{ suggestion.text }}</span>
-                              </span>
-                              @if (suggestion.options; as options) {
-                                <span class="studio-quiz-options">
-                                  @for (option of options; track $index) {
-                                    @let isCorrectPreview =
-                                      quizShowAnswers() && suggestion.answerIndex === $index;
-                                    <span
-                                      class="studio-quiz-option-row"
-                                      [class.is-answer]="isCorrectPreview"
-                                    >
-                                      <span class="studio-quiz-option-num">{{ $index + 1 }}.</span>
-                                      <span class="studio-quiz-option-text">{{ option }}</span>
-                                      @if (isCorrectPreview) {
-                                        <mat-icon class="studio-quiz-answer-icon" aria-hidden="true">
-                                          check
-                                        </mat-icon>
+                              Play
+                            </button>
+                            <button
+                              matButton="text"
+                              type="button"
+                              [attr.aria-label]="'Delete ' + deck.name"
+                              (click)="deleteQuizDeck(deck.id)"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  } @else {
+                    <p class="studio-hint-note">Save a question chain to use it again.</p>
+                  }
+                  @if (quizDeckNotice()) {
+                    <p class="studio-deck-notice" role="status">{{ quizDeckNotice() }}</p>
+                  }
+                </div>
+              </details>
+            }
+
+            @if (quizChainCount() > 1) {
+              <div class="studio-chain-summary" role="status">
+                <app-engagement-icon kind="QUIZ_ROUND" size="xs" />
+                <span>
+                  @if (quizSearchBackfillNotice(); as notice) {
+                    {{ notice }}
+                  } @else {
+                    {{ queuedQuizItems().length }} questions ready in a row.
+                  }
+                </span>
+              </div>
+            }
+
+            @if (contentLoading() && quizSuggestions().length === 0) {
+              <p class="studio-hint-note" role="status">Finding quiz questions…</p>
+            } @else if (quizSuggestions().length > 0) {
+              <div
+                class="studio-quiz-categories"
+                role="group"
+                aria-label="Quiz questions by category"
+              >
+                @for (group of quizSuggestionGroups(); track group.id; let first = $first) {
+                  @let isExpanded = isQuizGroupExpanded(group.id, first);
+                  <section class="studio-quiz-category" [class.is-expanded]="isExpanded">
+                    <button
+                      type="button"
+                      class="studio-quiz-category-head"
+                      [attr.aria-expanded]="isExpanded"
+                      (click)="toggleQuizGroup(group.id, first)"
+                    >
+                      <app-engagement-icon [kind]="group.categoryId" size="sm" />
+                      <span class="studio-quiz-category-title">{{ group.label }}</span>
+                      <span class="studio-quiz-category-count">
+                        @if (supportsTriviaPool(group.categoryId)) {
+                          {{ group.suggestions.length }} / {{ suggestionResultLimit }} loaded
+                        } @else {
+                          {{ group.suggestions.length }} picks
+                        }
+                      </span>
+                      <mat-icon class="studio-quiz-category-chevron" aria-hidden="true">
+                        expand_more
+                      </mat-icon>
+                    </button>
+                    @if (isExpanded) {
+                      <div
+                        class="studio-quiz-category-body"
+                        role="group"
+                        [attr.aria-label]="group.label + ' quiz questions'"
+                      >
+                        @if (contentLoading() && group.suggestions.length < suggestionResultLimit) {
+                          <p class="studio-hint-note" role="status">Loading more questions…</p>
+                        }
+                        <div class="studio-suggestion-list">
+                          @for (suggestion of group.suggestions; track suggestion.id) {
+                            @let isChosen = activeQuizSuggestion()?.id === suggestion.id;
+                            @let diffLabel = quizDifficultyLabel(suggestion.difficulty);
+                            <div
+                              class="studio-suggestion-item studio-quiz-item"
+                              [class.is-chosen]="isChosen"
+                            >
+                              <button
+                                type="button"
+                                class="studio-preset-chip"
+                                [class.is-chosen]="isChosen"
+                                [attr.aria-pressed]="isChosen"
+                                (click)="applyQuizSuggestion(suggestion)"
+                              >
+                                <span class="studio-quiz-head-block">
+                                  @if (diffLabel || isChosen) {
+                                    <span class="studio-quiz-meta-row">
+                                      @if (diffLabel) {
+                                        <span
+                                          class="studio-choice-kicker"
+                                          [attr.data-difficulty]="suggestion.difficulty"
+                                        >
+                                          {{ diffLabel }}
+                                        </span>
+                                      }
+                                      @if (diffLabel && isChosen) {
+                                        <span aria-hidden="true">·</span>
+                                      }
+                                      @if (isChosen) {
+                                        <span class="studio-quiz-selected-label">Selected</span>
                                       }
                                     </span>
                                   }
+                                  <span class="studio-quiz-prompt" dir="auto">{{
+                                    suggestion.text
+                                  }}</span>
                                 </span>
-                              }
-                            </button>
-                            <button
-                              type="button"
-                              class="studio-quiz-edit-btn"
-                              [attr.aria-label]="'Edit question: ' + suggestion.text"
-                              title="Edit before starting"
-                              (click)="editQuizSuggestion(suggestion)"
-                            >
-                              <mat-icon aria-hidden="true">edit</mat-icon>
-                            </button>
-                          </div>
+                                @if (suggestion.options; as options) {
+                                  <span class="studio-quiz-options">
+                                    @for (option of options; track $index) {
+                                      @let isCorrectPreview =
+                                        quizShowAnswers() && suggestion.answerIndex === $index;
+                                      <span
+                                        class="studio-quiz-option-row"
+                                        [class.is-answer]="isCorrectPreview"
+                                      >
+                                        <span class="studio-quiz-option-num">{{ $index + 1 }}.</span>
+                                        <span class="studio-quiz-option-text" dir="auto">{{
+                                          option
+                                        }}</span>
+                                        @if (isCorrectPreview) {
+                                          <mat-icon
+                                            class="studio-quiz-answer-icon"
+                                            aria-hidden="true"
+                                          >
+                                            check
+                                          </mat-icon>
+                                        }
+                                      </span>
+                                    }
+                                  </span>
+                                }
+                              </button>
+                              <button
+                                type="button"
+                                class="studio-quiz-edit-btn"
+                                [attr.aria-label]="'Edit question: ' + suggestion.text"
+                                title="Edit before starting"
+                                (click)="editQuizSuggestion(suggestion)"
+                              >
+                                <mat-icon aria-hidden="true">edit</mat-icon>
+                              </button>
+                            </div>
+                          }
+                        </div>
+                        @if (
+                          supportsTriviaPool(group.categoryId) &&
+                          group.suggestions.length < suggestionResultLimit
+                        ) {
+                          <button
+                            matButton
+                            type="button"
+                            class="studio-inline-btn"
+                            [disabled]="contentLoading()"
+                            (click)="reloadTriviaCategory(group.categoryId)"
+                          >
+                            <mat-icon aria-hidden="true">refresh</mat-icon>
+                            <span>Load more questions</span>
+                          </button>
                         }
                       </div>
-                      @if (
-                        supportsTriviaPool(group.categoryId) &&
-                        group.suggestions.length < suggestionResultLimit
-                      ) {
-                        <button
-                          matButton
-                          type="button"
-                          class="studio-inline-btn"
-                          [disabled]="contentLoading()"
-                          (click)="reloadTriviaCategory(group.categoryId)"
-                        >
-                          <mat-icon aria-hidden="true">refresh</mat-icon>
-                          <span>Load more questions</span>
-                        </button>
-                      }
-                    </div>
-                  }
-                </section>
-              }
-            </div>
-          } @else if (hasActiveTopicFilter()) {
-            <div class="studio-empty-filter">
-              <p class="studio-hint-note">Nothing matched that.</p>
-              <button type="button" class="studio-inline-btn" (click)="resetTopicFilters()">
-                Show all topics
-              </button>
-            </div>
-          } @else {
-            <div class="studio-empty-filter" role="status">
-              <p class="studio-hint-note">No quiz questions right now.</p>
-              <button type="button" class="studio-inline-btn" (click)="refreshTopicSuggestions()">
-                Try again
-              </button>
-            </div>
+                    }
+                  </section>
+                }
+              </div>
+            } @else if (hasActiveTopicFilter()) {
+              <div class="studio-empty-filter">
+                <p class="studio-hint-note">Nothing matched that.</p>
+                <button type="button" class="studio-inline-btn" (click)="resetTopicFilters()">
+                  Show all topics
+                </button>
+              </div>
+            } @else {
+              <div class="studio-empty-filter" role="status">
+                <p class="studio-hint-note">No quiz questions right now.</p>
+                <button
+                  type="button"
+                  class="studio-inline-btn"
+                  (click)="refreshTopicSuggestions()"
+                >
+                  Try again
+                </button>
+              </div>
+            }
           }
-        }
-        }
-        @if (isHost()) {
-          <div class="studio-duration-row studio-quiz-timer-row">
-            <span class="studio-field-label" id="quizQuestionTimerLabel">Question timer</span>
-            <mat-button-toggle-group
-              [value]="quizDurationSeconds()"
-              (change)="quizDurationSeconds.set($event.value)"
-              aria-labelledby="quizQuestionTimerLabel"
-              hideSingleSelectionIndicator
-            >
-              @for (seconds of quizDurationChoices; track seconds) {
-                <mat-button-toggle [value]="seconds">{{ seconds }}s</mat-button-toggle>
-              }
-            </mat-button-toggle-group>
-          </div>
-        } @else {
-          <p class="studio-hint-note">Each question runs for 30 seconds. The host can change it.</p>
+
+          @if (isHost()) {
+            <details class="studio-optional-disclosure" id="browseQuizTimerDisclosure">
+              <summary class="studio-optional-summary">
+                <span class="studio-optional-title">Timer</span>
+                <span class="studio-optional-meta">{{ quizDurationSeconds() }}s per question</span>
+              </summary>
+              <div class="studio-optional-body">
+                <div class="studio-duration-row studio-quiz-timer-row">
+                  <span class="studio-field-label" id="quizQuestionTimerLabel"
+                    >Question timer</span
+                  >
+                  <mat-button-toggle-group
+                    [value]="quizDurationSeconds()"
+                    (change)="quizDurationSeconds.set($event.value)"
+                    aria-labelledby="quizQuestionTimerLabel"
+                    hideSingleSelectionIndicator
+                  >
+                    @for (seconds of quizDurationChoices; track seconds) {
+                      <mat-button-toggle [value]="seconds">{{ seconds }}s</mat-button-toggle>
+                    }
+                  </mat-button-toggle-group>
+                </div>
+              </div>
+            </details>
+          }
         }
       </div>
     }
@@ -667,6 +726,7 @@
             <input
               matInput
               id="customWordClueInput"
+              dir="auto"
               maxlength="180"
               enterkeyhint="next"
               [value]="customWordClue()"
@@ -680,6 +740,7 @@
             <input
               matInput
               id="customWordAnswerInput"
+              dir="auto"
               maxlength="60"
               enterkeyhint="done"
               [value]="customWordAnswer()"
@@ -701,7 +762,6 @@
           @if (contentLoading() && wordSuggestions().length === 0) {
             <p class="studio-hint-note" role="status">Loading clues…</p>
           } @else if (wordSuggestions().length > 0) {
-            <span class="studio-field-label">Topic clues</span>
             <div class="studio-suggestion-list" role="group" aria-label="More word clues">
               @for (suggestion of wordSuggestions(); track suggestion.id) {
                 <div class="studio-suggestion-item">
@@ -715,9 +775,11 @@
                     @if (suggestion.categoryLabel) {
                       <span class="studio-choice-kicker">{{ suggestion.categoryLabel }}</span>
                     }
-                    <span>{{ suggestion.text }}</span>
+                    <span dir="auto">{{ suggestion.text }}</span>
                     @if (suggestion.answerText) {
-                      <span class="studio-word-answer">Answer: {{ suggestion.answerText }}</span>
+                      <span class="studio-word-answer" dir="auto"
+                        >Answer: {{ suggestion.answerText }}</span
+                      >
                     }
                   </button>
                 </div>
@@ -734,23 +796,27 @@
         }
 
         @if (isHost()) {
-          <div class="studio-duration-row studio-quiz-timer-row">
-            <span class="studio-field-label" id="wordClueTimerLabel">Clue timer</span>
-            <mat-button-toggle-group
-              [value]="wordDurationSeconds()"
-              (change)="wordDurationSeconds.set($event.value)"
-              aria-labelledby="wordClueTimerLabel"
-              hideSingleSelectionIndicator
-            >
-              @for (seconds of wordDurationChoices; track seconds) {
-                <mat-button-toggle [value]="seconds">{{ seconds }}s</mat-button-toggle>
-              }
-            </mat-button-toggle-group>
-          </div>
-        } @else {
-          <p class="studio-hint-note studio-quiz-search-hint">
-            Each clue gets 30s. The host can change it.
-          </p>
+          <details class="studio-optional-disclosure" id="wordTimerDisclosure">
+            <summary class="studio-optional-summary">
+              <span class="studio-optional-title">Timer</span>
+              <span class="studio-optional-meta">{{ wordDurationSeconds() }}s per clue</span>
+            </summary>
+            <div class="studio-optional-body">
+              <div class="studio-duration-row studio-quiz-timer-row">
+                <span class="studio-field-label" id="wordClueTimerLabel">Clue timer</span>
+                <mat-button-toggle-group
+                  [value]="wordDurationSeconds()"
+                  (change)="wordDurationSeconds.set($event.value)"
+                  aria-labelledby="wordClueTimerLabel"
+                  hideSingleSelectionIndicator
+                >
+                  @for (seconds of wordDurationChoices; track seconds) {
+                    <mat-button-toggle [value]="seconds">{{ seconds }}s</mat-button-toggle>
+                  }
+                </mat-button-toggle-group>
+              </div>
+            </div>
+          </details>
         }
       </div>
     }
@@ -788,6 +854,7 @@
           <input
             matInput
             id="hotSeatPromptInput"
+            dir="auto"
             maxlength="200"
             enterkeyhint="done"
             [value]="prompt()"
@@ -800,7 +867,6 @@
         @if (contentLoading() && hotSeatSuggestions().length === 0) {
           <p class="studio-hint-note" role="status">Finding ideas…</p>
         } @else if (hotSeatSuggestions().length > 0) {
-          <span class="studio-field-label">Room picks</span>
           <div class="studio-suggestion-list" role="group" aria-label="Hot seat ideas">
             @for (suggestion of hotSeatSuggestions(); track suggestion.id) {
               <div class="studio-suggestion-item">
@@ -814,7 +880,7 @@
                   @if (suggestion.categoryLabel) {
                     <span class="studio-choice-kicker">{{ suggestion.categoryLabel }}</span>
                   }
-                  <span>{{ suggestion.text }}</span>
+                  <span dir="auto">{{ suggestion.text }}</span>
                 </button>
               </div>
             }
@@ -836,26 +902,32 @@
         }
 
         @if (isHost()) {
-          <div class="studio-duration-row">
-            <span class="studio-duration-copy">
-              <span class="studio-field-label">Turn timer</span>
-              <small class="studio-hint-note">
-                Suggested: {{ smart().recommendedDurationMinutes }} min
-              </small>
-            </span>
-            <mat-button-toggle-group
-              [value]="durationMinutes()"
-              (change)="durationMinutes.set($event.value)"
-              aria-label="Turn duration in minutes"
-              hideSingleSelectionIndicator
-            >
-              @for (mins of durationChoices; track mins) {
-                <mat-button-toggle [value]="mins">{{ mins }}m</mat-button-toggle>
-              }
-            </mat-button-toggle-group>
-          </div>
-        } @else {
-          <p class="studio-hint-note">The host sets the turn timer.</p>
+          <details class="studio-optional-disclosure" id="hotSeatTimerDisclosure">
+            <summary class="studio-optional-summary">
+              <span class="studio-optional-title">Turn length</span>
+              <span class="studio-optional-meta">{{ durationMinutes() }}m per speaker</span>
+            </summary>
+            <div class="studio-optional-body">
+              <div class="studio-duration-row">
+                <span class="studio-duration-copy">
+                  <span class="studio-field-label">Turn timer</span>
+                  <small class="studio-hint-note">
+                    Suggested: {{ smart().recommendedDurationMinutes }} min
+                  </small>
+                </span>
+                <mat-button-toggle-group
+                  [value]="durationMinutes()"
+                  (change)="durationMinutes.set($event.value)"
+                  aria-label="Turn duration in minutes"
+                  hideSingleSelectionIndicator
+                >
+                  @for (mins of durationChoices; track mins) {
+                    <mat-button-toggle [value]="mins">{{ mins }}m</mat-button-toggle>
+                  }
+                </mat-button-toggle-group>
+              </div>
+            </div>
+          </details>
         }
       </div>
     }
@@ -887,6 +959,7 @@
           <input
             matInput
             id="finishSentenceInput"
+            dir="auto"
             maxlength="160"
             enterkeyhint="done"
             [value]="stem()"
@@ -896,12 +969,12 @@
           <mat-hint align="end">{{ stem().length }}/160</mat-hint>
         </mat-form-field>
 
-        <span class="studio-field-label">Starters</span>
         <div class="studio-chip-row" role="group" aria-label="Story opening lines">
           @for (preset of storyStarterChoices(); track preset) {
             <button
               type="button"
               class="studio-preset-chip"
+              dir="auto"
               [class.is-chosen]="stem() === preset"
               [attr.aria-pressed]="stem() === preset"
               (click)="applyFinishLinePreset(preset)"
@@ -910,28 +983,6 @@
             </button>
           }
         </div>
-
-        @if (contentLoading() && storySuggestions().length === 0) {
-          <p class="studio-hint-note" role="status">Loading ideas…</p>
-        }
-        @if (storySuggestions().length > 0) {
-          <span class="studio-field-label">More starters</span>
-          <div class="studio-suggestion-list" role="group" aria-label="Story starters">
-            @for (suggestion of storySuggestions(); track suggestion.id) {
-              <div class="studio-suggestion-item">
-                <button
-                  type="button"
-                  class="studio-preset-chip"
-                  [class.is-chosen]="stem() === suggestion.text"
-                  [attr.aria-pressed]="stem() === suggestion.text"
-                  (click)="applyStorySuggestion(suggestion)"
-                >
-                  {{ suggestion.text }}
-                </button>
-              </div>
-            }
-          </div>
-        }
       </div>
     }
 
@@ -953,11 +1004,15 @@
           </div>
         </div>
 
-        <p class="studio-hint-note">Add two true statements and one bluff.</p>
-        <p class="studio-hint-note">Try a starter set, then edit it to fit you.</p>
+        <p class="studio-hint-note">Pick a starter or write two true lines and one bluff.</p>
         <div class="studio-chip-row" role="group" aria-label="Two truths starter sets">
           @for (template of smart().twoTruthsTemplates; track template.label) {
-            <button type="button" class="studio-preset-chip" (click)="applyTruthTemplate(template)">
+            <button
+              type="button"
+              class="studio-preset-chip"
+              dir="auto"
+              (click)="applyTruthTemplate(template)"
+            >
               {{ template.label }}
             </button>
           }
@@ -968,6 +1023,7 @@
             <mat-label>Statement 1</mat-label>
             <input
               matInput
+              dir="auto"
               maxlength="140"
               enterkeyhint="next"
               [value]="statementOne()"
@@ -979,6 +1035,7 @@
             <mat-label>Statement 2</mat-label>
             <input
               matInput
+              dir="auto"
               maxlength="140"
               enterkeyhint="next"
               [value]="statementTwo()"
@@ -990,6 +1047,7 @@
             <mat-label>Statement 3</mat-label>
             <input
               matInput
+              dir="auto"
               maxlength="140"
               enterkeyhint="next"
               [value]="statementThree()"
@@ -1021,6 +1079,7 @@
           <input
             matInput
             id="oddExplanationInput"
+            dir="auto"
             maxlength="160"
             enterkeyhint="done"
             [value]="oddExplanation()"
@@ -1065,6 +1124,75 @@
       (extend)="extendSpeaker($event)"
     />
   }
+    </div>
+
+    @if (canModerate() && activeTab() !== 'submit-truths') {
+      <aside class="studio-preview-col" aria-label="Activity summary and preview">
+        <div class="studio-preview-card">
+          <div class="studio-preview-head">
+            <span class="studio-preview-kicker">Ready to start</span>
+            <h3 class="studio-preview-title" dir="auto">{{ studioActivitySummary().headline }}</h3>
+            <p class="studio-preview-meta">{{ studioActivitySummary().defaultsLine }}</p>
+          </div>
+          <p class="studio-preview-rule">{{ studioActivitySummary().autoRule }}</p>
+
+          @if (
+            activeTab() === 'warmup' &&
+            mode() === 'QUIZ_ROUND' &&
+            quizSource() === 'packs' &&
+            selectedQuizPackPreview();
+            as preview
+          ) {
+            <div class="studio-pack-preview-section" [attr.dir]="preview.direction">
+              <div class="studio-pack-preview-bar">
+                <span class="studio-preview-kicker">Sample questions</span>
+                <button
+                  type="button"
+                  class="studio-inline-btn"
+                  id="togglePackAnswersBtn"
+                  [class.is-active]="showPackSampleAnswers()"
+                  [attr.aria-pressed]="showPackSampleAnswers()"
+                  (click)="togglePackSampleAnswers()"
+                >
+                  <mat-icon class="studio-inline-icon" aria-hidden="true">{{
+                    showPackSampleAnswers() ? 'visibility_off' : 'visibility'
+                  }}</mat-icon>
+                  <span>{{ showPackSampleAnswers() ? 'Hide answers' : 'Peek answers' }}</span>
+                </button>
+              </div>
+              <ol class="studio-pack-sample-list">
+                @for (sample of preview.samples; track $index) {
+                  <li class="studio-pack-sample-item">
+                    <span class="studio-pack-sample-num">{{ $index + 1 }}.</span>
+                    <div class="studio-pack-sample-copy">
+                      <div class="studio-pack-sample-q" [attr.dir]="sample.dir">
+                        @if (flagIconClass(sample.flagAssetId); as flagCls) {
+                          <span class="studio-sample-flag" [class]="flagCls" aria-hidden="true"></span>
+                        }
+                        <span>{{ sample.prompt }}</span>
+                      </div>
+                      @if (showPackSampleAnswers()) {
+                        <span class="studio-pack-sample-answer" [attr.dir]="sample.dir">
+                          {{ sample.options[sample.answerIndex] }}
+                        </span>
+                      }
+                    </div>
+                  </li>
+                }
+              </ol>
+            </div>
+          } @else if (studioActivitySummary().previewPrompt; as promptText) {
+            <div class="studio-live-prompt-preview">
+              <span class="studio-preview-kicker">Prompt preview</span>
+              <p class="studio-live-prompt-text" [attr.dir]="studioActivitySummary().previewDir">
+                {{ promptText }}
+              </p>
+            </div>
+          }
+        </div>
+      </aside>
+    }
+  </div>
 </mat-dialog-content>
 
 <mat-dialog-actions class="studio-actions" align="end">

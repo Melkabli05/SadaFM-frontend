@@ -28,6 +28,7 @@ const EMPTY_SUMMARY: EngagementProgressSummary = {
 export class EngagementAchievementsService {
   private readonly api = inject(EngagementGamificationApi);
   private readonly identity = inject(IdentityStore, { optional: true });
+  private readonly userId = computed(() => this.identity?.me()?.id ?? null);
   private readonly refreshVersion = signal(0);
   private readonly progressState = signal<EngagementProgressResponse | null>(null);
   private readonly loadingState = signal(false);
@@ -43,7 +44,7 @@ export class EngagementAchievementsService {
 
   constructor() {
     effect((onCleanup) => {
-      const userId = this.identity?.me()?.id;
+      const userId = this.userId();
       this.refreshVersion();
       if (!userId) {
         this.progressState.set(null);

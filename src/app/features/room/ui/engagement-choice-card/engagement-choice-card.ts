@@ -142,7 +142,7 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
                 (click)="selectOption.emit($index)"
               >
                 <span class="truth-index">{{ $index + 1 }}</span>
-                <span class="truth-text">{{ statement }}</span>
+                <span class="truth-text" dir="auto">{{ statement }}</span>
                 @if (isPicked) {
                   <span class="truth-picked-tag">
                     <mat-icon aria-hidden="true">check_circle</mat-icon>
@@ -159,7 +159,7 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
               >
                 <span class="truth-fill-bar" [style.width.%]="pct" aria-hidden="true"></span>
                 <span class="truth-index">{{ $index + 1 }}</span>
-                <span class="truth-text">{{ statement }}</span>
+                <span class="truth-text" dir="auto">{{ statement }}</span>
                 @if (isOdd || isPicked || count > 0) {
                   <span class="truth-outcome">
                     @if (isOdd) {
@@ -210,7 +210,7 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
             </p>
           }
           @if (truthExplanation(); as why) {
-            <p class="truth-explanation">
+            <p class="truth-explanation" dir="auto">
               <mat-icon aria-hidden="true">lightbulb</mat-icon>
               <span>{{ why }}</span>
             </p>

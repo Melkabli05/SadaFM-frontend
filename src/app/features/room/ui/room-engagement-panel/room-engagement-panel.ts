@@ -17,6 +17,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type {
   EngagementMode,
@@ -60,6 +61,8 @@ import type {
   WordPeekMeta,
 } from '../../utils/room-engagement-peek.utils';
 import { buildWordTileGroups, type WordClueSolverEntry } from '../../utils/word-clue-game.utils';
+import { deriveActivityStatusCue } from '../../utils/engagement-status.utils';
+import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
 import { EngagementChoiceCard } from '../engagement-choice-card/engagement-choice-card';
 import { EngagementHotSeatView } from '../engagement-hot-seat-view/engagement-hot-seat-view';
 import { EngagementIcon } from '../engagement-icon/engagement-icon';
@@ -114,6 +117,7 @@ type PendingSuggestionStart =
     MatButtonModule,
     MatIconModule,
     MatMenuModule,
+    MatProgressBarModule,
     MatTooltipModule,
     RoomEngagementPeek,
   ],
@@ -770,6 +774,70 @@ export class RoomEngagementPanel {
     };
   });
 
+  readonly wordBoardDirection = computed<'ltr' | 'rtl'>(() => {
+    const active = this.activity();
+    if (!active || active.type !== 'WORD_CHALLENGE') return 'ltr';
+    return textDirection(`${active.answerText ?? ''} ${active.wordMask ?? ''} ${active.prompt ?? ''}`);
+  });
+
+  readonly activityStatusCue = computed(() => {
+    const active = this.activity();
+    if (!active) return null;
+    const chain = active.quizChain ?? this.quizChainProgress();
+    const wordChain = active.wordChain ?? this.wordChainProgress();
+    const isRevealed =
+      active.type === 'QUIZ_ROUND'
+        ? this.isQuizRevealed()
+        : active.type === 'WORD_CHALLENGE'
+          ? this.isWordChallengeRevealed()
+          : active.type === 'TWO_TRUTHS'
+            ? this.isTruthsRevealed()
+            : false;
+    const activeSpeaker = this.activeTurnSpeaker() ?? this.chainSpeaker();
+    const nextSpeaker = this.nextChainSpeaker();
+    const isAuthor = Boolean(this.currentUserId() && active.authorId === this.currentUserId());
+    return deriveActivityStatusCue({
+      activity: active,
+      isHostOrModerator: this.canModerate(),
+      isRevealed,
+      autopilotActive: this.autopilotActive(),
+      myGuess: this.snapshot()?.myGuess ?? null,
+      totalVotes: this.activityTotalVotes(),
+      chainRemainingCount:
+        active.type === 'QUIZ_ROUND'
+          ? (chain?.remainingCount ?? 0)
+          : active.type === 'WORD_CHALLENGE'
+            ? (wordChain?.remainingCount ?? 0)
+            : 0,
+      chainTotalCount:
+        active.type === 'QUIZ_ROUND'
+          ? (chain?.totalCount ?? 1)
+          : active.type === 'WORD_CHALLENGE'
+            ? (wordChain?.totalCount ?? 1)
+            : 1,
+      isAuthor,
+      hasSolvedWord: this.hasCurrentUserSolvedWord(),
+      wordSolversCount: this.wordSolvers().length,
+      canContributeStory: this.canContributeStory(),
+      storyLineSubmitted: Boolean(active.storyLineSubmitted),
+      storyLineCount: this.storySummary().lineCount,
+      storyTargetBeats: this.storySummary().targetBeats || 5,
+      isMyTurn: this.isMyHotSeatTurn(),
+      activeSpeakerName: activeSpeaker
+        ? activeSpeaker.id === this.currentUserId()
+          ? 'You'
+          : activeSpeaker.name
+        : null,
+      nextSpeakerName:
+        nextSpeaker && nextSpeaker.id !== activeSpeaker?.id
+          ? nextSpeaker.id === this.currentUserId()
+            ? 'You'
+            : nextSpeaker.name
+          : null,
+      canSubmitTruths: this.canModerate() || this.isCurrentUserOnStage(),
+    });
+  });
+
   readonly showLauncherBar = computed(() => {
     if (this.canModerate() || this.hasGamificationData() || this.hasActiveCards()) {
       return true;
@@ -1125,9 +1193,9 @@ export class RoomEngagementPanel {
         },
         ariaLabelledBy: 'roomLeaderboardHeading',
         autoFocus: 'dialog',
-        maxHeight: isMobile ? '88dvh' : 'min(740px, calc(100dvh - 48px))',
+        maxHeight: isMobile ? '88dvh' : 'min(760px, calc(100dvh - 48px))',
         maxWidth: isMobile ? '100vw' : 'calc(100vw - 32px)',
-        width: isMobile ? '100vw' : '520px',
+        width: isMobile ? '100vw' : 'min(660px, calc(100vw - 32px))',
         panelClass: isMobile ? ['spd-sheet-panel', 'leaderboard-dialog-panel'] : 'leaderboard-dialog-panel',
       },
     );

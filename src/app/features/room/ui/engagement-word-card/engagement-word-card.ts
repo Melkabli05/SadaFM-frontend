@@ -8,11 +8,12 @@ import type { WordTileGroup } from '../../utils/word-clue-game.utils';
   imports: [MatIconModule],
   template: `
     <div class="engage-clue-box" [class.is-revealed]="revealed()" [class.is-solved]="hasSolved()">
-      <h2 class="engage-prompt">{{ prompt() }}</h2>
+      <h2 class="engage-prompt" dir="auto">{{ prompt() }}</h2>
 
       @if (tileGroups().length > 0) {
         <div
           class="engage-word-board"
+          [attr.dir]="boardDirection()"
           role="group"
           [attr.aria-label]="
             revealed()
@@ -57,6 +58,7 @@ import type { WordTileGroup } from '../../utils/word-clue-game.utils';
             type="text"
             id="wordGuessInput"
             class="engage-word-guess-input"
+            dir="auto"
             maxlength="120"
             enterkeyhint="send"
             [value]="draft()"
@@ -95,7 +97,7 @@ import type { WordTileGroup } from '../../utils/word-clue-game.utils';
       @if (revealed() && answerText()) {
         <p class="truth-feedback engage-word-answer">
           <mat-icon aria-hidden="true">check_circle</mat-icon>
-          <span>Answer: {{ answerText() }}</span>
+          <span dir="auto">Answer: {{ answerText() }}</span>
         </p>
         @if (chainCompletionMessage(); as message) {
           <p class="engage-round-summary" role="status">{{ message }}</p>
@@ -110,6 +112,7 @@ import type { WordTileGroup } from '../../utils/word-clue-game.utils';
 export class EngagementWordCard {
   readonly activityId = input.required<string>();
   readonly prompt = input.required<string>();
+  readonly boardDirection = input<'ltr' | 'rtl'>('ltr');
   readonly revealed = input(false);
   readonly answerText = input<string | null>(null);
   readonly tileGroups = input<readonly WordTileGroup[]>([]);

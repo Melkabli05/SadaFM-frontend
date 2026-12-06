@@ -6,7 +6,7 @@ import type { RoomSpeaker } from '../../models/live-room.model';
   imports: [],
   template: `
     @if (prompt(); as promptText) {
-      <h2 class="engage-prompt">{{ promptText }}</h2>
+      <h2 class="engage-prompt" dir="auto">{{ promptText }}</h2>
     }
 
     @if (activeTurnSpeaker(); as spotSpeaker) {
@@ -25,7 +25,7 @@ import type { RoomSpeaker } from '../../models/live-room.model';
               {{ spotSpeaker.initial }}
             }
           </span>
-          <span>
+          <span dir="auto">
             <strong>On mic:</strong>
             {{ spotSpeaker.isYou ? 'You' : spotSpeaker.name }}
           </span>
@@ -36,7 +36,7 @@ import type { RoomSpeaker } from '../../models/live-room.model';
           </span>
         }
         @if (nextSpot && nextSpot.id !== spotSpeaker.id) {
-          <span class="engage-turn-next">
+          <span class="engage-turn-next" dir="auto">
             · Next: {{ nextSpot.isYou ? 'You' : nextSpot.name }}
           </span>
         }

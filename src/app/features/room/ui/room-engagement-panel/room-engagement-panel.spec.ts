@@ -2789,4 +2789,132 @@ describe('RoomEngagementPanel', () => {
 
     TestBed.inject(MatDialog).closeAll();
   });
+
+  it('renders pack sample preview with spoiler toggle and collapses optional round settings in Studio', () => {
+    const fixture = createPanelFixture();
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('currentUserId', 'host-1');
+    fixture.componentRef.setInput('roomTitle', 'Tokyo Travel Stories');
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: Date.now(),
+      microMicEnabled: false,
+    });
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const quizMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
+      button.textContent?.includes('Quick quiz'),
+    ) as HTMLButtonElement;
+    quizMode.click();
+    fixture.detectChanges();
+
+    const preview = document.querySelector('.studio-preview-card');
+    expect(preview).not.toBeNull();
+    expect(preview?.textContent).toContain('Ready to start');
+    expect(preview?.textContent).toContain('5 of 100 questions');
+    expect(document.querySelectorAll('.studio-pack-sample-item').length).toBeGreaterThanOrEqual(2);
+    expect(document.querySelectorAll('.studio-pack-sample-answer').length).toBe(0);
+
+    const peekBtn = document.querySelector('#togglePackAnswersBtn') as HTMLButtonElement | null;
+    expect(peekBtn?.textContent).toContain('Peek answers');
+    peekBtn?.click();
+    fixture.detectChanges();
+    expect(document.querySelectorAll('.studio-pack-sample-answer').length).toBeGreaterThan(0);
+
+    const optionsDisclosure = document.querySelector(
+      '#packOptionsDisclosure',
+    ) as HTMLDetailsElement | null;
+    expect(optionsDisclosure).not.toBeNull();
+    expect(optionsDisclosure?.open).toBe(false);
+
+    TestBed.inject(MatDialog).closeAll();
+  });
+
+  it('shows clear host and participant status cues on activity and poll cards and sets RTL on Arabic word clues', () => {
+    const now = Date.now();
+    const fixture = createPanelFixture();
+    fixture.componentRef.setInput('canModerate', false);
+    fixture.componentRef.setInput('isHost', false);
+    fixture.componentRef.setInput('currentUserId', 'l-1');
+    fixture.componentRef.setInput('speakers', speakers);
+    fixture.componentRef.setInput('listeners', listeners);
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: now,
+      microMicEnabled: false,
+      activity: {
+        id: 'word-ar-1',
+        type: 'WORD_CHALLENGE',
+        authorId: 'host-1',
+        startedAt: now,
+        prompt: 'مبنى قديم في القاهرة',
+        wordMask: '_ _ _',
+      },
+      poll: {
+        id: 'poll-cue-1',
+        question: 'Prefer Arabic or English round next?',
+        optionA: 'Arabic',
+        optionB: 'English',
+        status: 'OPEN',
+        countA: 1,
+        countB: 0,
+      },
+    });
+    fixture.detectChanges();
+
+    const activityBar = fixture.nativeElement.querySelector('#activityStatusBar') as HTMLElement | null;
+    expect(activityBar?.getAttribute('data-phase')).toBe('waiting');
+    expect(activityBar?.textContent).toContain('Type your guess below');
+
+    const pollBar = fixture.nativeElement.querySelector('#pollStatusBar') as HTMLElement | null;
+    expect(pollBar?.getAttribute('data-phase')).toBe('waiting');
+    expect(pollBar?.textContent).toContain('1 voted');
+
+    const wordBoard = fixture.nativeElement.querySelector('.engage-word-board') as HTMLElement | null;
+    expect(wordBoard?.getAttribute('dir')).toBe('rtl');
+
+    // Host sees moderation status cue on active Two Truths round
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('currentUserId', 'host-1');
+    fixture.componentRef.setInput('snapshot', {
+      revision: 2,
+      serverNow: now,
+      microMicEnabled: false,
+      myPollVote: 'A',
+      activity: {
+        id: 'tt-cue-1',
+        type: 'TWO_TRUTHS',
+        authorId: 'host-1',
+        startedAt: now,
+        statements: ['A', 'B', 'C'],
+        counts: [1, 1, 0],
+        oddIndex: null,
+      },
+      poll: {
+        id: 'poll-cue-1',
+        question: 'Prefer Arabic or English round next?',
+        optionA: 'Arabic',
+        optionB: 'English',
+        status: 'OPEN',
+        countA: 2,
+        countB: 0,
+      },
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#activityStatusBar')?.textContent).toContain(
+      '2 guesses submitted',
+    );
+    expect(fixture.nativeElement.querySelector('#pollStatusBar')?.getAttribute('data-phase')).toBe(
+      'picked',
+    );
+    expect(fixture.nativeElement.querySelector('#pollStatusBar')?.textContent).toContain(
+      'Vote saved',
+    );
+  });
 });

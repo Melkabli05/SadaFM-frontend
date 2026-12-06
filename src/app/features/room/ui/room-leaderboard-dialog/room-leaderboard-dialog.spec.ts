@@ -421,4 +421,105 @@ describe('RoomLeaderboardDialog', () => {
       'Your standing',
     );
   });
+
+  it('displays explicit tie formatting (=1 / Tied) across standing banner, podium, and rows', () => {
+    openLeaderboard({
+      presentation: 'GAME_RESULTS',
+      snapshot: signal({
+        revision: 1,
+        serverNow: Date.now(),
+        microMicEnabled: false,
+        gamification: {
+          players: [
+            makePlayer('u-1', { points: 220, quizPoints: 220 }),
+            makePlayer('u-2', { points: 220, quizPoints: 220 }),
+            makePlayer('u-3', { points: 150, truthsPoints: 150 }),
+            makePlayer('u-4', { points: 100, wordPoints: 100 }),
+            makePlayer('u-5', { points: 100, wordPoints: 100 }),
+          ],
+        },
+      }),
+    });
+
+    const banner = document.querySelector('.leaderboard-your-banner');
+    expect(banner?.textContent).toContain('=1');
+    expect(banner?.textContent).toContain('Tied');
+
+    const podiumSteps = Array.from(
+      document.querySelectorAll('.leaderboard-podium-step'),
+    ).map((el) => el.textContent ?? '');
+    expect(podiumSteps.filter((text) => text.includes('=1') && text.includes('Tied')).length).toBe(
+      2,
+    );
+
+    const rowRanks = Array.from(document.querySelectorAll('.leaderboard-row .leaderboard-rank')).map(
+      (el) => el.textContent?.trim(),
+    );
+    expect(rowRanks).toEqual(['=4', '=4']);
+    expect(
+      document.querySelectorAll('.leaderboard-row .leaderboard-tie-tag').length,
+    ).toBe(2);
+  });
+
+  it('supports Find me and Show all players when user ranks outside top 10 in results', () => {
+    const twelvePlayers: EngagementPlayerStats[] = [
+      makePlayer('u-2', { points: 240 }),
+      makePlayer('u-3', { points: 230 }),
+      makePlayer('u-4', { points: 210 }),
+      makePlayer('u-5', { points: 190 }),
+      makePlayer('u-6', { points: 180 }),
+      makePlayer('u-7', { points: 170 }),
+      makePlayer('u-8', { points: 160 }),
+      makePlayer('u-9', { points: 150 }),
+      makePlayer('u-10', { points: 140 }),
+      makePlayer('u-11', { points: 130 }),
+      makePlayer('u-12', { points: 120 }),
+      makePlayer('u-1', { points: 60 }),
+    ];
+
+    openLeaderboard({
+      presentation: 'GAME_RESULTS',
+      snapshot: signal({
+        revision: 1,
+        serverNow: Date.now(),
+        microMicEnabled: false,
+        gamification: { players: twelvePlayers },
+      }),
+    });
+
+    const showAllBtn = document.querySelector('#leaderboardShowAllBtn') as HTMLButtonElement | null;
+    expect(showAllBtn?.textContent).toContain('Show all 12 players');
+    expect(document.querySelector('[data-user-id="u-12"]')).toBeNull();
+
+    const findMeBtn = document.querySelector('#leaderboardFindMeBtn') as HTMLButtonElement | null;
+    expect(findMeBtn).not.toBeNull();
+    findMeBtn?.click();
+    TestBed.tick();
+
+    expect(document.querySelector('[data-user-id="u-12"]')).not.toBeNull();
+    expect(
+      document.querySelector('[data-user-id="u-1"]')?.classList.contains('is-located'),
+    ).toBe(true);
+    expect(document.querySelector('#leaderboardShowAllBtn')?.textContent).toContain('Show top 10');
+  });
+
+  it('reverses ArrowLeft/ArrowRight tab navigation when container direction is RTL', () => {
+    openLeaderboard({ presentation: 'LIVE' });
+    const tabsContainer = document.querySelector('.leaderboard-tabs') as HTMLElement;
+    tabsContainer.setAttribute('dir', 'rtl');
+
+    const overallTab = document.querySelector('#leaderboardTab-overall') as HTMLButtonElement;
+    overallTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    TestBed.tick();
+    expect(document.querySelector('#leaderboardTab-quiz')?.getAttribute('aria-selected')).toBe(
+      'true',
+    );
+
+    const quizTab = document.querySelector('#leaderboardTab-quiz') as HTMLButtonElement;
+    quizTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    TestBed.tick();
+    expect(document.querySelector('#leaderboardTab-overall')?.getAttribute('aria-selected')).toBe(
+      'true',
+    );
+  });
 });

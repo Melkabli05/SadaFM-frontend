@@ -1,4 +1,5 @@
 import { Component, input, output, signal } from '@angular/core';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
 import { STORY_TWIST_STARTERS } from '../../utils/room-engagement-suggestions';
 import { EngagementIcon } from '../engagement-icon/engagement-icon';
@@ -24,11 +25,11 @@ export interface StorySummaryView {
 
 @Component({
   selector: 'app-engagement-story-card',
-  imports: [EngagementIcon],
+  imports: [EngagementIcon, MatProgressBarModule],
   template: `
     <div class="engage-story-stem-box">
       <span class="engage-story-label">Story starter</span>
-      <p class="engage-story-stem">“{{ prompt() }}”</p>
+      <p class="engage-story-stem" dir="auto">“{{ prompt() }}”</p>
     </div>
 
     @let sum = summary();
@@ -50,24 +51,20 @@ export interface StorySummaryView {
           <span class="engage-hud-stat" id="storyTotalPointsStat"> {{ sum.totalPoints }} pts </span>
         }
       </div>
-      <div
+      <mat-progress-bar
         class="engage-story-meter"
-        role="progressbar"
+        mode="determinate"
+        [value]="sum.progressPercent"
         aria-label="Story chain progress"
-        [attr.aria-valuemin]="0"
-        [attr.aria-valuemax]="sum.targetBeats"
-        [attr.aria-valuenow]="sum.lineCount"
         [class.is-complete]="sum.goalReached"
-      >
-        <span [style.width.%]="sum.progressPercent"></span>
-      </div>
+      />
     </div>
 
     @if (entries().length > 0) {
       <ol class="engage-story-chain" aria-label="Story continuations">
         @for (entry of entries(); track entry.id) {
           <li class="engage-story-line">
-            <span class="engage-story-line-copy">
+            <span class="engage-story-line-copy" dir="auto">
               <strong>{{ entry.author }}: </strong><span>{{ entry.text }}</span>
             </span>
             <span class="engage-story-line-pts" [class.is-twist]="entry.usedTwist">
@@ -119,7 +116,12 @@ export interface StorySummaryView {
           <span class="engage-story-quick-label">Tap to continue</span>
           <div class="engage-story-quick-list">
             @for (line of continuations(); track line) {
-              <button type="button" class="engage-story-quick-btn" (click)="sendQuickLine(line)">
+              <button
+                type="button"
+                class="engage-story-quick-btn"
+                dir="auto"
+                (click)="sendQuickLine(line)"
+              >
                 {{ line }}
               </button>
             }
@@ -128,7 +130,12 @@ export interface StorySummaryView {
       }
       <div class="engage-twist-row" role="group" aria-label="Quick story starters">
         @for (twist of twistStarters(); track twist) {
-          <button type="button" class="engage-twist-chip" (click)="suggestTwist.emit(twist)">
+          <button
+            type="button"
+            class="engage-twist-chip"
+            dir="auto"
+            (click)="suggestTwist.emit(twist)"
+          >
             {{ twist }}
           </button>
         }

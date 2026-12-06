@@ -4,6 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type { PollChoice, RoomPoll } from '../../../../shared/models/voice-room.model';
+import { derivePollStatusCue } from '../../utils/engagement-status.utils';
 import { EngagementIcon } from '../engagement-icon/engagement-icon';
 
 @Component({
@@ -97,7 +98,18 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
         </div>
       </header>
 
-      <h2 class="engage-prompt" id="activePollQuestion">
+      <div
+        class="engage-status-bar"
+        id="pollStatusBar"
+        [attr.data-phase]="pollStatusCue().phase"
+        aria-live="polite"
+      >
+        <span class="engage-status-primary">{{ pollStatusCue().statusText }}</span>
+        <span class="engage-status-sep" aria-hidden="true">·</span>
+        <span class="engage-status-next">{{ pollStatusCue().nextActionText }}</span>
+      </div>
+
+      <h2 class="engage-prompt" id="activePollQuestion" dir="auto">
         {{ activePoll.question }}
       </h2>
 
@@ -115,7 +127,7 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
             @if (myPollVote() === 'A') {
               <mat-icon aria-hidden="true">check_circle</mat-icon>
             }
-            <span>{{ activePoll.optionA }}</span>
+            <span dir="auto">{{ activePoll.optionA }}</span>
           </span>
           <span class="poll-choice-stat">{{ percentA() }}% · {{ activePoll.countA }}</span>
         </button>
@@ -133,7 +145,7 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
             @if (myPollVote() === 'B') {
               <mat-icon aria-hidden="true">check_circle</mat-icon>
             }
-            <span>{{ activePoll.optionB }}</span>
+            <span dir="auto">{{ activePoll.optionB }}</span>
           </span>
           <span class="poll-choice-stat">{{ percentB() }}% · {{ activePoll.countB }}</span>
         </button>
@@ -178,6 +190,13 @@ export class EngagementPollCard {
     const total = this.totalVotes();
     return total === 0 ? 0 : Math.max(0, 100 - this.percentA());
   });
+  readonly pollStatusCue = computed(() =>
+    derivePollStatusCue({
+      poll: this.poll(),
+      myVote: this.myPollVote(),
+      autopilotActive: this.autopilotActive(),
+    }),
+  );
 
   castVote(choice: PollChoice): void {
     if (this.poll().status === 'OPEN') {

@@ -6,12 +6,13 @@ import { MatDialog } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { type Observable, of } from 'rxjs';
+import { EMPTY, type Observable, of } from 'rxjs';
 import { vi } from 'vitest';
 import { provideNoopAuthForTests } from '../../../../core/auth/auth.providers';
 import { IdentityStore } from '../../../../core/auth/identity';
 import { httpErrorInterceptor } from '../../../../core/http/http-error.interceptor';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
+import { EngagementGamificationApi } from '../../../../shared/data-access/engagement-gamification-api';
 import { PROFILE_ROUTES } from '../../profile.routes';
 import { ProfileLanguagesSection } from '../../ui/profile-languages-section/profile-languages-section';
 import { ProfilePage } from './profile-page';
@@ -38,6 +39,7 @@ describe('ProfilePage (routed profile, per-section editing & redirects)', () => 
         provideRouter([{ path: 'profile', children: PROFILE_ROUTES }]),
         { provide: ToastNotifier, useValue: toastSpy },
         { provide: MatDialog, useValue: dialogSpy },
+        { provide: EngagementGamificationApi, useValue: { getMyProgress: () => EMPTY } },
       ],
     }).compileComponents();
   });
@@ -102,6 +104,7 @@ describe('ProfilePage (routed profile, per-section editing & redirects)', () => 
         provideRouter([{ path: 'profile', children: PROFILE_ROUTES }]),
         { provide: ToastNotifier, useValue: toastSpy },
         { provide: MatDialog, useValue: dialogSpy },
+        { provide: EngagementGamificationApi, useValue: { getMyProgress: () => EMPTY } },
       ],
     }).compileComponents();
 
@@ -333,6 +336,7 @@ describe('ProfilePage (routed profile, per-section editing & redirects)', () => 
         provideNoopAuthForTests(),
         provideRouter([{ path: 'profile', children: PROFILE_ROUTES }]),
         { provide: ToastNotifier, useValue: toastSpy },
+        { provide: EngagementGamificationApi, useValue: { getMyProgress: () => EMPTY } },
       ],
     }).compileComponents();
 
@@ -605,6 +609,7 @@ describe('ProfilePage (routed profile, per-section editing & redirects)', () => 
         provideNoopAuthForTests(),
         provideRouter([{ path: 'profile', children: PROFILE_ROUTES }]),
         { provide: ToastNotifier, useValue: toastSpy },
+        { provide: EngagementGamificationApi, useValue: { getMyProgress: () => EMPTY } },
       ],
     }).compileComponents();
 

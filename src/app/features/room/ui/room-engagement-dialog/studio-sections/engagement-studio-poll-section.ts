@@ -17,12 +17,12 @@ import { EngagementIcon } from '../../engagement-icon/engagement-icon';
         </button>
       </div>
 
-      <p class="studio-hint-note">Ready to launch as-is, or swap a question.</p>
       <div class="studio-chip-row" role="group" aria-label="Poll presets">
         @for (preset of presets(); track preset.label) {
           <button
             type="button"
             class="studio-preset-chip"
+            dir="auto"
             [class.is-chosen]="question() === preset.question"
             [attr.aria-pressed]="question() === preset.question"
             (click)="choosePreset.emit(preset)"
@@ -37,6 +37,7 @@ import { EngagementIcon } from '../../engagement-icon/engagement-icon';
         <input
           matInput
           id="pollQuestionInput"
+          dir="auto"
           maxlength="140"
           enterkeyhint="next"
           [value]="question()"
@@ -51,6 +52,7 @@ import { EngagementIcon } from '../../engagement-icon/engagement-icon';
           <input
             matInput
             id="pollOptionAInput"
+            dir="auto"
             maxlength="60"
             enterkeyhint="next"
             [value]="optionA()"
@@ -63,6 +65,7 @@ import { EngagementIcon } from '../../engagement-icon/engagement-icon';
           <input
             matInput
             id="pollOptionBInput"
+            dir="auto"
             maxlength="60"
             enterkeyhint="done"
             [value]="optionB()"

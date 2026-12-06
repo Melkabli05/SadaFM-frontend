@@ -29,10 +29,10 @@
       </div>
 
       @if (card.prompt) {
-        <p class="live-peek-prompt">{{ card.prompt }}</p>
+        <p class="live-peek-prompt" dir="auto">{{ card.prompt }}</p>
       }
       @if (card.hint) {
-        <p class="live-peek-hint">{{ card.hint }}</p>
+        <p class="live-peek-hint" dir="auto">{{ card.hint }}</p>
       }
     </div>
 
@@ -67,7 +67,7 @@
           matTooltip="Open full card"
           (click)="expand.emit()"
         >
-          <mat-icon aria-hidden="true">open_in_full</mat-icon>
+          <mat-icon class="rtl-flip-icon" aria-hidden="true">open_in_full</mat-icon>
         </button>
       }
     </div>
