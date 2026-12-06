@@ -350,6 +350,92 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg';
             />
           </svg>
         }
+        @case ('daily_life') {
+          <svg viewBox="0 0 24 24" fill="none">
+            <circle class="icon-fill-soft" cx="12" cy="12" r="8.5" />
+            <circle class="icon-stroke" cx="12" cy="12" r="8.5" stroke-width="1.8" />
+            <path
+              class="icon-accent"
+              d="M12 7.5v4.8l3.2 2"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        }
+        @case ('work_study') {
+          <svg viewBox="0 0 24 24" fill="none">
+            <rect class="icon-fill-soft" x="3.5" y="7.5" width="17" height="12" rx="3" />
+            <rect class="icon-stroke" x="3.5" y="7.5" width="17" height="12" rx="3" stroke-width="1.8" />
+            <path
+              class="icon-stroke"
+              d="M9 7.5V5.8A1.8 1.8 0 0 1 10.8 4h2.4A1.8 1.8 0 0 1 15 5.8v1.7"
+              stroke-width="1.75"
+              stroke-linecap="round"
+            />
+            <path class="icon-accent" d="M3.8 12.2h16.4" stroke-width="1.65" />
+            <circle class="icon-accent-dot" cx="12" cy="12.2" r="1.3" />
+          </svg>
+        }
+        @case ('relationships') {
+          <svg viewBox="0 0 24 24" fill="none">
+            <path
+              class="icon-fill-soft"
+              d="M4.5 6.5A2.5 2.5 0 0 1 7 4h7.5a2.5 2.5 0 0 1 2.5 2.5v5A2.5 2.5 0 0 1 14.5 14H9l-3.2 2.4c-.5.38-1.3.02-1.3-.62V6.5Z"
+            />
+            <path
+              class="icon-stroke"
+              d="M4.5 6.5A2.5 2.5 0 0 1 7 4h7.5a2.5 2.5 0 0 1 2.5 2.5v5A2.5 2.5 0 0 1 14.5 14H9l-3.2 2.4c-.5.38-1.3.02-1.3-.62V6.5Z"
+              stroke-width="1.75"
+              stroke-linejoin="round"
+            />
+            <path
+              class="icon-accent"
+              d="M17 9h.8A2.2 2.2 0 0 1 20 11.2v6.6c0 .58-.68.9-1.15.55L16 16.2h-4.2"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        }
+        @case ('hobbies') {
+          <svg viewBox="0 0 24 24" fill="none">
+            <path
+              class="icon-fill-soft"
+              d="M12 3.5a8.5 8.5 0 1 0 0 17c1.3 0 2.2-.85 2.2-1.95 0-.55-.2-1-.5-1.38-.3-.37-.48-.78-.48-1.22 0-1 .8-1.75 1.9-1.75h2.1A3.3 3.3 0 0 0 20.5 11C20.5 6.8 16.7 3.5 12 3.5Z"
+            />
+            <path
+              class="icon-stroke"
+              d="M12 3.5a8.5 8.5 0 1 0 0 17c1.3 0 2.2-.85 2.2-1.95 0-.55-.2-1-.5-1.38-.3-.37-.48-.78-.48-1.22 0-1 .8-1.75 1.9-1.75h2.1A3.3 3.3 0 0 0 20.5 11C20.5 6.8 16.7 3.5 12 3.5Z"
+              stroke-width="1.75"
+              stroke-linejoin="round"
+            />
+            <circle class="icon-accent-dot" cx="8.2" cy="10.2" r="1.2" />
+            <circle class="icon-accent-dot" cx="11.5" cy="7.6" r="1.2" />
+            <circle class="icon-accent-dot" cx="15.3" cy="8.7" r="1.2" />
+            <circle class="icon-accent-dot" cx="7.9" cy="14" r="1.2" />
+          </svg>
+        }
+        @case ('wellness') {
+          <svg viewBox="0 0 24 24" fill="none">
+            <path
+              class="icon-fill-soft"
+              d="M19 5c-6.5 0-11.5 3.6-12.6 9.8-.3 1.7.6 3.5 2.2 4.1 5.6 2 10.4-2.5 10.4-13.9Z"
+            />
+            <path
+              class="icon-stroke"
+              d="M19 5c-6.5 0-11.5 3.6-12.6 9.8-.3 1.7.6 3.5 2.2 4.1 5.6 2 10.4-2.5 10.4-13.9Z"
+              stroke-width="1.8"
+              stroke-linejoin="round"
+            />
+            <path
+              class="icon-accent"
+              d="M5 19.5c2.2-3.4 5.5-6.2 9.5-8.5"
+              stroke-width="1.75"
+              stroke-linecap="round"
+            />
+          </svg>
+        }
         @default {
           <svg viewBox="0 0 24 24" fill="none">
             <circle class="icon-fill-soft" cx="12" cy="12" r="8.5" />
@@ -542,6 +628,26 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg';
     .engage-svg-badge[data-kind='food'] {
       --badge-accent: light-dark(#dc2626, #f87171);
       --badge-secondary: light-dark(#f59e0b, #fbbf24);
+    }
+    .engage-svg-badge[data-kind='daily_life'] {
+      --badge-accent: light-dark(#d97706, #fbbf24);
+      --badge-secondary: light-dark(#0284c7, #38bdf8);
+    }
+    .engage-svg-badge[data-kind='work_study'] {
+      --badge-accent: light-dark(#4338ca, #818cf8);
+      --badge-secondary: light-dark(#0d9488, #2dd4bf);
+    }
+    .engage-svg-badge[data-kind='relationships'] {
+      --badge-accent: light-dark(#e11d48, #fb7185);
+      --badge-secondary: light-dark(#f59e0b, #fbbf24);
+    }
+    .engage-svg-badge[data-kind='hobbies'] {
+      --badge-accent: light-dark(#7c3aed, #a78bfa);
+      --badge-secondary: light-dark(#ec4899, #f472b6);
+    }
+    .engage-svg-badge[data-kind='wellness'] {
+      --badge-accent: light-dark(#059669, #34d399);
+      --badge-secondary: light-dark(#0d9488, #2dd4bf);
     }
 
     .icon-fill-soft {
