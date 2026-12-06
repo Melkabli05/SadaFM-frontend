@@ -17,10 +17,15 @@ declare global {
  * the environment (NG_APP_GA_MEASUREMENT_ID via generate-environment.mjs).
  *
  * No-ops entirely when the ID is missing or empty — local dev without the var
- * and SSR never break, and no request ever goes to Google. Page views are
- * sent on every Angular route change (the initial navigation included), since
- * this is an SPA: the first config call suppresses gtag's automatic page_view
- * so the initial load is not counted twice.
+ * and SSR never break, and no request ever goes to Google.
+ *
+ * Page views are sent for the initial load and on every Angular route change.
+ * The first config call suppresses gtag's automatic page_view, and the initial
+ * load is reported directly: the router's initial navigation runs before this
+ * initializer (provideCore is registered first in app.config.ts), so its
+ * NavigationEnd is already gone by the time we subscribe. sendPageView
+ * remembers the last reported path, so the same URL is never counted twice
+ * even if the provider order changes and a NavigationEnd for it arrives.
  */
 @Service()
 export class GoogleAnalyticsService {
@@ -30,6 +35,7 @@ export class GoogleAnalyticsService {
   private readonly destroyRef = inject(DestroyRef);
 
   private initialized = false;
+  private lastSentPath: string | null = null;
 
   init(): void {
     if (this.initialized || !isPlatformBrowser(this.platformId)) return;
@@ -54,13 +60,26 @@ export class GoogleAnalyticsService {
     script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`;
     this.document.head.appendChild(script);
 
+    // The initial navigation already completed before this initializer ran,
+    // so report the current page directly instead of waiting for a
+    // NavigationEnd that will never come for it.
+    this.sendPageView(this.router.url);
+
     this.router.events
       .pipe(
         filter((event): event is NavigationEnd => event instanceof NavigationEnd),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((event) => {
-        win.gtag?.('config', measurementId, { page_path: event.urlAfterRedirects });
+        this.sendPageView(event.urlAfterRedirects);
       });
+  }
+
+  private sendPageView(path: string): void {
+    const measurementId = environment.gaMeasurementId?.trim();
+    const win = this.document.defaultView;
+    if (!measurementId || !win || this.lastSentPath === path) return;
+    this.lastSentPath = path;
+    win.gtag?.('config', measurementId, { page_path: path });
   }
 }
