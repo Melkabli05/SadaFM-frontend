@@ -161,55 +161,98 @@
     @if (canModerate() && activeTab() !== 'submit-truths' && mode() === 'QUIZ_ROUND') {
       <div class="studio-field-stack" data-mode="QUIZ_ROUND">
         <div class="studio-quick-bar">
-          <span class="studio-step-label">Pick a question</span>
-          <div class="studio-quick-tools">
-            @if (!quizCustomMode() && quizSuggestions().length > 0) {
-              <button
-                type="button"
-                class="studio-inline-btn"
-                id="toggleQuizAnswersBtn"
-                [class.is-active]="quizShowAnswers()"
-                [attr.aria-pressed]="quizShowAnswers()"
-                (click)="toggleQuizAnswersPreview()"
-              >
-                <mat-icon class="studio-inline-icon" aria-hidden="true">{{
-                  quizShowAnswers() ? 'visibility_off' : 'visibility'
-                }}</mat-icon>
-                <span>{{ quizShowAnswers() ? 'Hide answers' : 'Show answers' }}</span>
-              </button>
-              @if (quizSuggestions().length > 1) {
+          <span class="studio-step-label">Quiz setup</span>
+          <mat-button-toggle-group
+            [value]="quizSource()"
+            (change)="selectQuizSource($event.value)"
+            aria-label="Quiz source"
+            hideSingleSelectionIndicator
+          >
+            <mat-button-toggle value="packs">Ready-made</mat-button-toggle>
+            <mat-button-toggle value="browse">Browse questions</mat-button-toggle>
+          </mat-button-toggle-group>
+        </div>
+
+        @if (quizSource() === 'packs') {
+          <app-engagement-studio-quiz-packs
+            [packs]="prebuiltQuizPacks"
+            [selectedPackId]="selectedQuizPackId()"
+            (packSelect)="selectQuizPack($event)"
+          />
+          @if (selectedQuizPack(); as pack) {
+            <div class="studio-chain-summary" role="status">
+              <app-engagement-icon kind="QUIZ_ROUND" size="xs" />
+              <span>{{ pack.items.length }} questions · fixed order</span>
+            </div>
+            <div class="studio-quiz-pack-preview">
+              <span class="studio-choice-kicker">First question</span>
+              <p>{{ pack.items[0]?.prompt }}</p>
+            </div>
+          }
+          <div class="studio-duration-row studio-quiz-pack-length-row">
+            <span class="studio-field-label" id="prebuiltQuizLengthLabel">Round length</span>
+            <mat-button-toggle-group
+              [value]="quizChainCount()"
+              (change)="onQuizChainCountChange($event.value)"
+              aria-labelledby="prebuiltQuizLengthLabel"
+              hideSingleSelectionIndicator
+            >
+              @for (count of quizChainCounts; track count) {
+                <mat-button-toggle [value]="count">{{ count }}</mat-button-toggle>
+              }
+            </mat-button-toggle-group>
+          </div>
+        } @else {
+          <div class="studio-quick-bar">
+            <span class="studio-step-label">Pick a question</span>
+            <div class="studio-quick-tools">
+              @if (!quizCustomMode() && quizSuggestions().length > 0) {
                 <button
                   type="button"
                   class="studio-inline-btn"
-                  id="shuffleQuizDeckBtn"
-                  (click)="shuffleQuizDeck()"
+                  id="toggleQuizAnswersBtn"
+                  [class.is-active]="quizShowAnswers()"
+                  [attr.aria-pressed]="quizShowAnswers()"
+                  (click)="toggleQuizAnswersPreview()"
                 >
-                  <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
-                  <span>Shuffle</span>
+                  <mat-icon class="studio-inline-icon" aria-hidden="true">{{
+                    quizShowAnswers() ? 'visibility_off' : 'visibility'
+                  }}</mat-icon>
+                  <span>{{ quizShowAnswers() ? 'Hide answers' : 'Show answers' }}</span>
                 </button>
+                @if (quizSuggestions().length > 1) {
+                  <button
+                    type="button"
+                    class="studio-inline-btn"
+                    id="shuffleQuizDeckBtn"
+                    (click)="shuffleQuizDeck()"
+                  >
+                    <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
+                    <span>Shuffle</span>
+                  </button>
+                }
               }
-            }
-            <button
-              type="button"
-              class="studio-inline-btn"
-              [class.is-active]="!quizCustomMode()"
-              [attr.aria-pressed]="!quizCustomMode()"
-              (click)="quizCustomMode.set(false)"
-            >
-              Suggestions
-            </button>
-            <button
-              type="button"
-              class="studio-inline-btn"
-              id="customQuizToggleBtn"
-              [class.is-active]="quizCustomMode()"
-              [attr.aria-pressed]="quizCustomMode()"
-              (click)="enableCustomQuiz()"
-            >
-              Write your own
-            </button>
+              <button
+                type="button"
+                class="studio-inline-btn"
+                [class.is-active]="!quizCustomMode()"
+                [attr.aria-pressed]="!quizCustomMode()"
+                (click)="quizCustomMode.set(false)"
+              >
+                Suggestions
+              </button>
+              <button
+                type="button"
+                class="studio-inline-btn"
+                id="customQuizToggleBtn"
+                [class.is-active]="quizCustomMode()"
+                [attr.aria-pressed]="quizCustomMode()"
+                (click)="enableCustomQuiz()"
+              >
+                Write your own
+              </button>
+            </div>
           </div>
-        </div>
 
         @if (quizCustomMode()) {
           <mat-form-field class="full-width">
@@ -547,6 +590,7 @@
               </button>
             </div>
           }
+        }
         }
         @if (isHost()) {
           <div class="studio-duration-row studio-quiz-timer-row">

@@ -1,0 +1,40 @@
+import { Component, input, output } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
+import type { PrebuiltQuizPack } from '../../../data-access/quiz-packs';
+
+@Component({
+  selector: 'app-engagement-studio-quiz-packs',
+  imports: [MatIconModule],
+  template: `
+    <div class="studio-mode-grid studio-quiz-pack-grid" role="group" aria-label="Ready-made quizzes">
+      @for (pack of packs(); track pack.id) {
+        @let isSelected = selectedPackId() === pack.id;
+        <button
+          type="button"
+          class="studio-mode-card studio-quiz-pack-card"
+          data-mode="QUIZ_ROUND"
+          [class.is-selected]="isSelected"
+          [attr.aria-pressed]="isSelected"
+          [attr.aria-label]="pack.title + ', ' + pack.items.length + ' questions. ' + pack.description"
+          (click)="packSelect.emit(pack.id)"
+        >
+          <span class="studio-quiz-pack-icon" aria-hidden="true">
+            <mat-icon>{{ pack.icon }}</mat-icon>
+          </span>
+          <span class="studio-mode-copy">
+            <span class="studio-mode-title-row">
+              <strong>{{ pack.title }}</strong>
+              <span class="studio-quiz-pack-count">{{ pack.items.length }}</span>
+            </span>
+            <small>{{ pack.description }}</small>
+          </span>
+        </button>
+      }
+    </div>
+  `,
+})
+export class EngagementStudioQuizPacks {
+  readonly packs = input.required<readonly PrebuiltQuizPack[]>();
+  readonly selectedPackId = input.required<string | null>();
+  readonly packSelect = output<string>();
+}

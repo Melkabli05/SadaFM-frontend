@@ -31,6 +31,8 @@ import type {
 import type { ConfirmActionDialogData } from '../../models/live-room.model';
 import type { EngagementContentFetchOptions } from '../../data-access/engagement-content-catalog';
 import { supportsTriviaCategory } from '../../data-access/engagement-trivia-categories';
+import { PREBUILT_QUIZ_PACKS } from '../../data-access/quiz-packs';
+import type { PrebuiltQuizPack } from '../../data-access/quiz-packs';
 import { MAX_SAVED_QUIZ_DECKS, QuizDeckStorage } from '../../data-access/quiz-deck-storage';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
 import type {
@@ -69,6 +71,7 @@ import {
   EngagementStudioGamePicker,
   STUDIO_GAME_OPTIONS,
 } from './studio-sections/engagement-studio-game-picker';
+import { EngagementStudioQuizPacks } from './studio-sections/engagement-studio-quiz-packs';
 import {
   EngagementStudioMicSection,
   type StudioMicPerson,
@@ -245,6 +248,7 @@ export function openEngagementStudio(
     MatInputModule,
     MatSelectModule,
     EngagementStudioGamePicker,
+    EngagementStudioQuizPacks,
     EngagementStudioMicSection,
     EngagementStudioPollSection,
   ],
@@ -283,6 +287,7 @@ export class RoomEngagementDialog implements OnInit {
   readonly categories = ENGAGEMENT_CATEGORIES;
   readonly suggestionResultLimit = ENGAGEMENT_SUGGESTION_RESULT_LIMIT;
   readonly quizChainCounts = QUIZ_CHAIN_COUNT_OPTIONS;
+  readonly prebuiltQuizPacks = PREBUILT_QUIZ_PACKS;
   readonly wordChainCounts = WORD_CHAIN_COUNT_OPTIONS;
   readonly maxSavedQuizDecks = MAX_SAVED_QUIZ_DECKS;
   readonly durationChoices = [1, 2, 3, 5] as const;
@@ -308,6 +313,7 @@ export class RoomEngagementDialog implements OnInit {
   readonly mode = signal<EngagementMode>(
     untracked(() => this.canModerate()) ? (this.data.initialMode ?? 'HOT_SEAT') : 'TWO_TRUTHS',
   );
+  readonly quizSource = signal<'packs' | 'browse'>('packs');
   private readonly recentHotSeatPrompts: string[] = [];
   private readonly autoSuggestedHotSeatPrompt = signal('');
   private readonly hasEditedHotSeatPrompt = signal(false);
@@ -318,6 +324,7 @@ export class RoomEngagementDialog implements OnInit {
   readonly selectedCategoryId = signal<EngagementCategoryId>('all');
   readonly topicSearchDraft = signal('');
   readonly quizChainCount = signal<number>(5);
+  readonly selectedQuizPackId = signal<string | null>(null);
   readonly savedQuizDecks = signal<readonly SavedQuizDeck[]>([]);
   readonly quizDeckName = signal('');
   readonly quizDeckSaveOpen = signal(false);
@@ -330,7 +337,11 @@ export class RoomEngagementDialog implements OnInit {
     () => this.selectedCategoryId() !== 'all' || this.topicSearchDraft().trim().length > 0,
   );
   readonly showTopicSearchBar = computed(
-    () => this.canModerate() && this.activeTab() === 'warmup' && this.mode() !== 'TWO_TRUTHS',
+    () =>
+      this.canModerate() &&
+      this.activeTab() === 'warmup' &&
+      this.mode() !== 'TWO_TRUTHS' &&
+      !(this.mode() === 'QUIZ_ROUND' && this.quizSource() === 'packs'),
   );
 
   // Quiz state supports API suggestions, quiz chains, spoiler-safe preview, and custom authoring.
@@ -413,6 +424,12 @@ export class RoomEngagementDialog implements OnInit {
     if (offset === 0) return base;
     return [...base.slice(offset), ...base.slice(0, offset)];
   });
+  readonly selectedQuizPack = computed<PrebuiltQuizPack | null>(
+    () => this.prebuiltQuizPacks.find((pack) => pack.id === this.selectedQuizPackId()) ?? null,
+  );
+  readonly selectedQuizPackItems = computed(
+    () => this.selectedQuizPack()?.items.slice(0, this.quizChainCount()) ?? [],
+  );
   readonly activeQuizSuggestion = computed(() => {
     const suggestions = this.quizSuggestions();
     const selectedId = this.selectedQuizSuggestion()?.id;
@@ -567,6 +584,13 @@ export class RoomEngagementDialog implements OnInit {
       return this.prompt().trim().length > 0;
     }
     if (this.mode() === 'QUIZ_ROUND') {
+      if (this.quizSource() === 'packs') {
+        return Boolean(
+          this.data.onStartQuizChain &&
+            this.selectedQuizPack() &&
+            this.selectedQuizPackItems().length === this.quizChainCount(),
+        );
+      }
       if (this.quizCustomMode()) return this.hasValidCustomQuiz();
       return this.activeQuizSuggestion() !== null || this.queuedQuizItems().length > 0;
     }
@@ -585,6 +609,9 @@ export class RoomEngagementDialog implements OnInit {
       case 'TWO_TRUTHS':
         return 'Start two truths';
       case 'QUIZ_ROUND': {
+        if (this.quizSource() === 'packs') {
+          return `Start ${this.quizChainCount()}-question quiz`;
+        }
         if (!this.quizCustomMode() && this.quizChainCount() > 1) {
           const total = this.queuedQuizItems().length;
           if (total > 1) return `Start ${total}-question chain`;
@@ -724,7 +751,7 @@ export class RoomEngagementDialog implements OnInit {
 
   private fetchSuggestionsForControls(refresh: boolean): void {
     const mode = this.mode();
-    if (mode === 'TWO_TRUTHS') return;
+    if (mode === 'TWO_TRUTHS' || (mode === 'QUIZ_ROUND' && this.quizSource() === 'packs')) return;
 
     const categoryId = this.selectedCategoryId();
     const typedQuery = this.topicSearchDraft().trim();
@@ -969,6 +996,17 @@ export class RoomEngagementDialog implements OnInit {
   selectMode(mode: EngagementMode): void {
     this.mode.set(mode);
     this.fetchSuggestionsForControls(false);
+  }
+
+  selectQuizSource(source: 'packs' | 'browse'): void {
+    this.quizSource.set(source);
+    if (source === 'browse') {
+      this.fetchSuggestionsForControls(false);
+    }
+  }
+
+  selectQuizPack(packId: string): void {
+    this.selectedQuizPackId.set(packId);
   }
 
   editHotSeatPrompt(text: string): void {
@@ -1258,6 +1296,19 @@ export class RoomEngagementDialog implements OnInit {
     }
 
     if (this.mode() === 'QUIZ_ROUND') {
+      if (this.quizSource() === 'packs') {
+        const pack = this.selectedQuizPack();
+        const items = this.selectedQuizPackItems();
+        if (!pack || items.length !== this.quizChainCount() || !this.data.onStartQuizChain) return;
+        this.data.onStartQuizChain({
+          items,
+          categoryLabel: pack.title,
+          ...(this.isHost() ? { durationSeconds: this.quizDurationSeconds() } : {}),
+        });
+        this.dialogRef.close();
+        return;
+      }
+
       if (this.quizCustomMode()) {
         this.data.onStartActivity({
           type: 'QUIZ_ROUND',
