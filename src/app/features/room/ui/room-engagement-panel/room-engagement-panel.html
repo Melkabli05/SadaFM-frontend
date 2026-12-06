@@ -445,24 +445,26 @@
               </div>
             </header>
 
-            @if (activityStatusCue(); as cue) {
-              @if (cue.statusText || cue.nextActionText) {
-                <div
-                  class="engage-status-bar"
-                  id="activityStatusBar"
-                  [attr.data-phase]="cue.phase"
-                  aria-live="polite"
-                >
-                  @if (cue.statusText) {
-                    <span class="engage-status-primary">{{ cue.statusText }}</span>
-                  }
-                  @if (cue.statusText && cue.nextActionText) {
-                    <span class="engage-status-sep" aria-hidden="true">·</span>
-                  }
-                  @if (cue.nextActionText) {
-                    <span class="engage-status-next">{{ cue.nextActionText }}</span>
-                  }
-                </div>
+            @if (active.type !== 'QUIZ_ROUND') {
+              @if (activityStatusCue(); as cue) {
+                @if (cue.statusText || cue.nextActionText) {
+                  <div
+                    class="engage-status-bar"
+                    id="activityStatusBar"
+                    [attr.data-phase]="cue.phase"
+                    aria-live="polite"
+                  >
+                    @if (cue.statusText) {
+                      <span class="engage-status-primary">{{ cue.statusText }}</span>
+                    }
+                    @if (cue.statusText && cue.nextActionText) {
+                      <span class="engage-status-sep" aria-hidden="true">·</span>
+                    }
+                    @if (cue.nextActionText) {
+                      <span class="engage-status-next">{{ cue.nextActionText }}</span>
+                    }
+                  </div>
+                }
               }
             }
 
