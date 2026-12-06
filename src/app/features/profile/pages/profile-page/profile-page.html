@@ -61,12 +61,9 @@
           [initialDisplayName]="store.suggestedDisplayName()"
           [saving]="store.savingProfile()"
           [serverErrors]="onboardingErrors()"
-          [usernameChecking]="store.usernameChecking()"
-          [usernameAvailability]="store.usernameAvailability()"
           (saved)="onOnboardingSaved($event)"
           (cropFileRequested)="onOnboardingCropRequested($event)"
           (avatarError)="onOnboardingAvatarError($event)"
-          (usernameChanged)="store.checkUsernameAvailability($event)"
           (serverErrorCleared)="clearOnboardingError($event)"
           (signOut)="store.signOut()"
         />

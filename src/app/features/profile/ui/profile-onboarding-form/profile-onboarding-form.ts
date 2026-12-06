@@ -10,9 +10,8 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { form, FormField, maxLength, validate } from '@angular/forms/signals';
+import { form, FormField, maxLength } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
-import type { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -29,7 +28,6 @@ import {
   PROFILE_BIO_MAX,
   PROFILE_DISPLAY_NAME_MAX,
   PROFILE_MAX_LANGUAGES,
-  PROFILE_USERNAME_PATTERN,
 } from '../../constants/profile.constants';
 import type {
   ProfileEditSaveEvent,
@@ -37,13 +35,12 @@ import type {
   ProfileServerFieldErrors,
 } from '../../models/profile.model';
 import { validateAvatarFileSignature } from '../../utils/avatar-file.utils';
-import { normalizeUsername, profileInitials } from '../../utils/profile-format.utils';
+import { profileInitials } from '../../utils/profile-format.utils';
 import { ProfileCountryField } from '../profile-country-field/profile-country-field';
 import { ProfileLanguagesSection } from '../profile-languages-section/profile-languages-section';
 
 interface OnboardingFormModel {
   displayName: string;
-  username: string;
   countryCode: string;
   bio: string;
 }
@@ -69,14 +66,11 @@ export class ProfileOnboardingForm {
   readonly initialDisplayName = input('');
   readonly saving = input(false);
   readonly serverErrors = input<ProfileServerFieldErrors>({});
-  readonly usernameChecking = input(false);
-  readonly usernameAvailability = input<'available' | 'taken' | null>(null);
 
   readonly saved = output<ProfileEditSaveEvent>();
   readonly cropFileRequested = output<File>();
   readonly avatarError = output<string>();
-  readonly usernameChanged = output<string>();
-  readonly serverErrorCleared = output<'username' | 'avatar' | 'languages'>();
+  readonly serverErrorCleared = output<'avatar' | 'languages'>();
   readonly signOut = output<void>();
 
   readonly displayNameMax = PROFILE_DISPLAY_NAME_MAX;
@@ -95,7 +89,6 @@ export class ProfileOnboardingForm {
       }
       return {
         displayName: trimmedSuggestion,
-        username: '',
         countryCode: '',
         bio: '',
       };
@@ -111,33 +104,11 @@ export class ProfileOnboardingForm {
     maxLength(schemaPath.displayName, PROFILE_DISPLAY_NAME_MAX, {
       message: `Max ${PROFILE_DISPLAY_NAME_MAX} characters.`,
     });
-    validate(schemaPath.username, ({ value }) => {
-      const serverErr = this.serverErrors().username;
-      if (serverErr) return { kind: 'server', message: serverErr };
-      const normalized = normalizeUsername(value());
-      if (!normalized) return undefined;
-      if (!PROFILE_USERNAME_PATTERN.test(normalized)) {
-        return {
-          kind: 'pattern',
-          message: '3–30 lowercase letters, numbers, dots, or underscores.',
-        };
-      }
-      return this.usernameAvailability() === 'taken'
-        ? { kind: 'taken', message: 'Already taken.' }
-        : undefined;
-    });
     noBlankOnlyText(schemaPath.bio, 'Write something or leave your bio blank.', true);
     maxLength(schemaPath.bio, PROFILE_BIO_MAX, {
       message: `Max ${PROFILE_BIO_MAX} characters.`,
     });
   });
-
-  readonly usernameErrorMatcher: ErrorStateMatcher = {
-    isErrorState: (control) => {
-      if (this.serverErrors().username || this.usernameAvailability() === 'taken') return true;
-      return Boolean(control?.invalid && (control.touched || control.dirty));
-    },
-  };
 
   readonly displayNameLength = computed(() => this.model().displayName.length);
   readonly bioLength = computed(() => this.model().bio.length);
@@ -146,11 +117,7 @@ export class ProfileOnboardingForm {
     this.languageDrafts().some((row) => row.role === 'NATIVE' && row.isPrimaryNative),
   );
   readonly canSubmit = computed(
-    () =>
-      !this.saving() &&
-      this.onboardingForm().valid() &&
-      !this.usernameChecking() &&
-      this.hasPrimaryNative(),
+    () => !this.saving() && this.onboardingForm().valid() && this.hasPrimaryNative(),
   );
 
   constructor() {
@@ -198,13 +165,6 @@ export class ProfileOnboardingForm {
     this.pendingPreviewUrl.set(null);
   }
 
-  onUsernameInput(): void {
-    if (this.serverErrors().username) {
-      this.serverErrorCleared.emit('username');
-    }
-    this.usernameChanged.emit(normalizeUsername(this.model().username));
-  }
-
   onLanguagesChange(drafts: readonly ProfileLanguageDraft[]): void {
     if (this.serverErrors().languages) {
       this.serverErrorCleared.emit('languages');
@@ -229,7 +189,6 @@ export class ProfileOnboardingForm {
     this.saved.emit({
       input: {
         displayName: sanitizeUserText(val.displayName),
-        username: normalizeUsername(val.username),
         nativeLanguage: primaryNative,
         learningLanguage: learningEntries[0]?.languageCode ?? null,
         ...(learningEntries.length > 0 ? { learningLanguages: learningEntries } : {}),

@@ -58,7 +58,7 @@ function buildProfilePatch(
       ? currentLearning
       : input.learningLanguage;
 
-  const trimmedUsername = input.username.trim();
+  const trimmedUsername = input.username?.trim() ?? '';
   const displayName = input.displayName.trim();
   const bio = input.bio.trim();
 
@@ -633,7 +633,7 @@ export class IdentityStore {
   }
 
   private createInitialProfile(input: ProfileSaveInput): Observable<UserProfileResponse> {
-    const trimmedUsername = input.username.trim();
+    const trimmedUsername = input.username?.trim() ?? '';
     const learningList =
       input.learningLanguages && input.learningLanguages.length > 0
         ? input.learningLanguages

@@ -12,7 +12,7 @@ describe('ProfileOnboardingForm', () => {
     }).compileComponents();
   });
 
-  it('requires display name and primary native language, accepts optional blank username, and validates image signatures', () => {
+  it('requires display name and primary native language, omits username, and validates image signatures', () => {
     const fixture = TestBed.createComponent(ProfileOnboardingForm);
     fixture.detectChanges();
 
@@ -25,7 +25,6 @@ describe('ProfileOnboardingForm', () => {
 
     comp.model.set({
       displayName: 'Nadia',
-      username: '',
       countryCode: 'MA',
       bio: 'Hello!',
     });
@@ -43,7 +42,6 @@ describe('ProfileOnboardingForm', () => {
     expect(savedSpy).toHaveBeenCalledWith({
       input: {
         displayName: 'Nadia',
-        username: '',
         nativeLanguage: 'ar',
         learningLanguage: 'en',
         learningLanguages: [{ languageCode: 'en', proficiencyLevel: 'INTERMEDIATE' }],

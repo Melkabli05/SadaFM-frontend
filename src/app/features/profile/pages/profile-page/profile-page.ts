@@ -392,7 +392,7 @@ export class ProfilePage implements HasUnsavedProfileChanges {
     );
   }
 
-  clearOnboardingError(field: 'username' | 'avatar' | 'languages'): void {
+  clearOnboardingError(field: 'avatar' | 'languages'): void {
     this.onboardingErrors.update((prev) => ({ ...prev, [field]: null }));
   }
 

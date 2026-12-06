@@ -118,7 +118,6 @@ describe('IdentityStore profile edits', () => {
     identity.saveProfile(
       {
         displayName: 'Person',
-        username: '',
         nativeLanguage: 'en',
         learningLanguage: 'fr',
         countryCode: null,
@@ -129,7 +128,9 @@ describe('IdentityStore profile edits', () => {
         saveResult = res;
       },
     );
-    http.expectOne({ method: 'POST', url }).flush(
+    const createRequest = http.expectOne({ method: 'POST', url });
+    expect(createRequest.request.body).not.toHaveProperty('username');
+    createRequest.flush(
       {
         type: 'urn:SadaFM:user:problem:profile-already-exists',
         detail: 'You already have a profile',

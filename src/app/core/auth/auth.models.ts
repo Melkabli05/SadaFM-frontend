@@ -103,7 +103,7 @@ export type ProfileLoadStatus = 'unauthenticated' | 'loading' | 'ready' | 'missi
 
 export interface ProfileSaveInput {
   readonly displayName: string;
-  readonly username: string;
+  readonly username?: string;
   readonly nativeLanguage: string;
   readonly learningLanguage: string | null;
   readonly learningLanguages?: readonly LearningLanguageEntry[];
