@@ -424,8 +424,11 @@
                     <app-engagement-icon [kind]="group.categoryId" size="sm" />
                     <span class="studio-quiz-category-title">{{ group.label }}</span>
                     <span class="studio-quiz-category-count">
-                      {{ group.suggestions.length }}
-                      {{ group.suggestions.length === 1 ? 'question' : 'questions' }}
+                      @if (supportsTriviaPool(group.categoryId)) {
+                        {{ group.suggestions.length }} / {{ suggestionResultLimit }} loaded
+                      } @else {
+                        {{ group.suggestions.length }} picks
+                      }
                     </span>
                     <mat-icon class="studio-quiz-category-chevron" aria-hidden="true">
                       expand_more
@@ -509,6 +512,21 @@
                           </div>
                         }
                       </div>
+                      @if (
+                        supportsTriviaPool(group.categoryId) &&
+                        group.suggestions.length < suggestionResultLimit
+                      ) {
+                        <button
+                          matButton
+                          type="button"
+                          class="studio-inline-btn"
+                          [disabled]="contentLoading()"
+                          (click)="reloadTriviaCategory(group.categoryId)"
+                        >
+                          <mat-icon aria-hidden="true">refresh</mat-icon>
+                          <span>Load more questions</span>
+                        </button>
+                      }
                     </div>
                   }
                 </section>

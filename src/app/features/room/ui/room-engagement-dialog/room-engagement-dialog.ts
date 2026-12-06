@@ -30,6 +30,7 @@ import type {
 } from '../../../../shared/models/voice-room.model';
 import type { ConfirmActionDialogData } from '../../models/live-room.model';
 import type { EngagementContentFetchOptions } from '../../data-access/engagement-content-catalog';
+import { supportsTriviaCategory } from '../../data-access/engagement-trivia-categories';
 import { MAX_SAVED_QUIZ_DECKS, QuizDeckStorage } from '../../data-access/quiz-deck-storage';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
 import type {
@@ -1029,6 +1030,15 @@ export class RoomEngagementDialog implements OnInit {
       next.set(groupId, nextState);
       return next;
     });
+  }
+
+  supportsTriviaPool(categoryId: EngagementCategoryId): boolean {
+    return supportsTriviaCategory(categoryId);
+  }
+
+  reloadTriviaCategory(categoryId: EngagementCategoryId): void {
+    if (!supportsTriviaCategory(categoryId) || this.contentLoading()) return;
+    this.data.onLoadContent({ categoryId, mode: 'QUIZ_ROUND', refresh: true });
   }
 
   shuffleQuizDeck(): void {

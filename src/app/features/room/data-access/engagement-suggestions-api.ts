@@ -22,23 +22,18 @@ import {
   type EngagementCategoryId,
   type SuggestionQueryContext,
 } from '../utils/engagement-categories';
+import {
+  supportsTriviaCategory,
+  TRIVIA_CATEGORY_IDS,
+} from './engagement-trivia-categories';
 import { ENGAGEMENT_SUGGESTION_RESULT_LIMIT } from '../utils/engagement-limits';
 import { parseTriviaSuggestions } from './engagement-suggestion-parsers';
 
 const CACHE_DURATION_MS = 5 * 60_000;
+const TRIVIA_REQUEST_INTERVAL_MS = 5_100;
+const RATE_LIMIT_RETRIES = 2;
 const TRIVIA_FETCH_LIMIT = ENGAGEMENT_SUGGESTION_RESULT_LIMIT;
-const TRIVIA_CATEGORY_IDS: Readonly<Partial<Record<EngagementCategoryId, number>>> = {
-  science: 17,
-  geography: 22,
-  history: 23,
-  tech: 18,
-  film_tv: 11,
-  music: 12,
-  books_language: 10,
-  sports: 21,
-  animals: 27,
-  food: 9,
-};
+const TRIVIA_FETCH_AMOUNTS = [TRIVIA_FETCH_LIMIT, 25, 10, 5, 1] as const;
 
 interface SuggestionCacheEntry {
   readonly expiresAt: number;
@@ -55,6 +50,7 @@ export class EngagementSuggestionsApi {
   private readonly http = inject(HttpClient);
   private readonly cache = new Map<string, SuggestionCacheEntry>();
   private readonly inFlight = new Map<string, Observable<EngagementSuggestionsResponse>>();
+  private nextTriviaRequestAt = 0;
 
   get(
     language: string,
@@ -103,24 +99,40 @@ export class EngagementSuggestionsApi {
     const category = TRIVIA_CATEGORY_IDS[categoryId];
     if (category !== undefined) params = params.set('category', String(category));
 
-    const request = () =>
-      this.http.get<unknown>('https://opentdb.com/api.php', {
-        params: params.set('amount', String(TRIVIA_FETCH_LIMIT)),
-      });
-
-    return request().pipe(
-      switchMap((response) =>
-        isTriviaRateLimited(response) ? timer(5_100).pipe(switchMap(request)) : of(response),
-      ),
+    return this.requestTrivia(params, 0).pipe(
       map((response) => parseTriviaSuggestions(response, categoryId)),
-      timeout({ first: 11_000 }),
       catchError(() => of([])),
     );
   }
-}
 
-function supportsTriviaCategory(categoryId: EngagementCategoryId): boolean {
-  return categoryId === 'all' || TRIVIA_CATEGORY_IDS[categoryId] !== undefined;
+  private requestTrivia(
+    params: HttpParams,
+    amountIndex: number,
+    rateLimitRetries = RATE_LIMIT_RETRIES,
+  ): Observable<unknown> {
+    const amount = TRIVIA_FETCH_AMOUNTS[amountIndex] ?? TRIVIA_FETCH_LIMIT;
+    const requestParams = params.set('amount', String(amount));
+    const now = Date.now();
+    const scheduledAt = Math.max(now, this.nextTriviaRequestAt);
+    this.nextTriviaRequestAt = scheduledAt + TRIVIA_REQUEST_INTERVAL_MS;
+
+    return timer(scheduledAt - now).pipe(
+      switchMap(() =>
+        this.http
+          .get<unknown>('https://opentdb.com/api.php', { params: requestParams })
+          .pipe(timeout({ first: 11_000 })),
+      ),
+      switchMap((response) => {
+        if (isTriviaRateLimited(response) && rateLimitRetries > 0) {
+          return this.requestTrivia(params, amountIndex, rateLimitRetries - 1);
+        }
+        if (isTriviaInsufficientResults(response) && amountIndex < TRIVIA_FETCH_AMOUNTS.length - 1) {
+          return this.requestTrivia(params, amountIndex + 1);
+        }
+        return of(response);
+      }),
+    );
+  }
 }
 
 function isTriviaRateLimited(response: unknown): boolean {
@@ -129,5 +141,14 @@ function isTriviaRateLimited(response: unknown): boolean {
     response !== null &&
     'response_code' in response &&
     response.response_code === 5
+  );
+}
+
+function isTriviaInsufficientResults(response: unknown): boolean {
+  return (
+    typeof response === 'object' &&
+    response !== null &&
+    'response_code' in response &&
+    response.response_code === 1
   );
 }
