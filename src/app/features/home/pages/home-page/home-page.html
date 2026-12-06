@@ -1,7 +1,7 @@
 @let greeting = activeGreeting();
 @let currentRoom = selectedRoom();
 
-<div #homeShell class="home-shell">
+<div class="home-shell">
   <a class="home-skip-link" href="#main-content">Skip to main content</a>
 
   <header class="home-header">
@@ -82,7 +82,7 @@
 
   <main id="main-content" class="home-main">
     <section class="home-hero" aria-labelledby="homeHeroHeading">
-      <p class="home-status home-anim-fade">
+      <p class="home-status">
         <span class="home-eq" aria-hidden="true"><i></i><i></i><i></i></span>
         <span>Live rooms</span>
         <span class="home-dot" aria-hidden="true">·</span>
@@ -91,18 +91,18 @@
 
       <h1 id="homeHeroHeading" class="home-headline">
         <span class="home-line-mask"
-          ><span class="home-line-reveal home-title-light">Learn a language</span></span
+          ><span class="home-title-light">Learn a language</span></span
         >{{ ' '
         }}<span class="home-line-mask"
-          ><span class="home-line-reveal home-title-heavy">by talking.</span></span
+          ><span class="home-title-heavy">by talking.</span></span
         >
       </h1>
 
-      <p class="home-lead home-anim-fade">
+      <p class="home-lead">
         Listen in first, and talk when you're ready.
       </p>
 
-      <div class="home-actions home-anim-fade">
+      <div class="home-actions">
         <button
           matButton="tonal"
           type="button"
@@ -139,7 +139,7 @@
 
       @if (currentRoom) {
         <div
-          class="home-live-bar home-anim-fade"
+          class="home-live-bar"
           aria-label="Currently live room"
           (pointerenter)="autoCyclePaused.set(true)"
         >
@@ -175,7 +175,7 @@
     </section>
   </main>
 
-  <footer class="home-footer home-anim-fade">
+  <footer class="home-footer">
     <div class="home-footer-inner">
       <div class="home-footer-left">
         <span class="home-footer-note">Voice only · No camera</span>

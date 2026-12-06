@@ -22,7 +22,6 @@ import { ThemeService } from '../../../../core/services/theme';
 import { VoiceRoomDto } from '../../../../shared/models/voice-room.model';
 import {
   EASE_EDITORIAL,
-  EASE_SNAPPY,
   GREETING_INTERVAL_MS,
   ROOM_CYCLE_INTERVAL_MS,
 } from '../../constants/home.constants';
@@ -59,7 +58,6 @@ export class HomePage {
     this.theme.isDark() ? 'Switch to light mode' : 'Switch to dark mode',
   );
 
-  private readonly shellRef = viewChild<ElementRef<HTMLElement>>('homeShell');
   private readonly liveStripRef = viewChild<ElementRef<HTMLElement>>('liveStrip');
   private redirected = false;
 
@@ -92,11 +90,6 @@ export class HomePage {
 
     afterNextRender(() => {
       const reducedMotion = this.prefersReducedMotion();
-
-      if (!reducedMotion && this.supportsWebAnimations()) {
-        this.runEntranceChoreography();
-      }
-
       if (reducedMotion) return;
 
       const greetingTimer = window.setInterval(() => {
@@ -187,30 +180,6 @@ export class HomePage {
 
   private supportsWebAnimations(): boolean {
     return typeof Element !== 'undefined' && typeof Element.prototype.animate === 'function';
-  }
-
-  private runEntranceChoreography(): void {
-    const root = this.shellRef()?.nativeElement;
-    if (!root) return;
-
-    root
-      .querySelector('.home-header')
-      ?.animate(
-        { opacity: [0, 1], transform: ['translateY(-6px)', 'translateY(0)'] },
-        { duration: 450, easing: EASE_SNAPPY },
-      );
-    root.querySelectorAll('.home-line-reveal').forEach((line, index) => {
-      line.animate(
-        { opacity: [0.01, 1], transform: ['translateY(106%)', 'translateY(0)'] },
-        { duration: 700, delay: 50 + index * 80, easing: EASE_EDITORIAL, fill: 'backwards' },
-      );
-    });
-    root.querySelectorAll('.home-anim-fade').forEach((item, index) => {
-      item.animate(
-        { opacity: [0, 1], transform: ['translateY(12px)', 'translateY(0)'] },
-        { duration: 540, delay: 160 + index * 75, easing: EASE_SNAPPY, fill: 'backwards' },
-      );
-    });
   }
 
   private animateLiveStrip(): void {
