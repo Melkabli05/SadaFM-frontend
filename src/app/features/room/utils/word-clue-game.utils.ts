@@ -97,7 +97,13 @@ export function buildWordTileGroups(options: {
 
   const wordSegments = pattern.split(/\s*\/\s*/).filter(Boolean);
   return wordSegments.map((segment, wordIndex) => {
-    const tokens = segment.trim().split(/\s+/).filter(Boolean);
+    const trimmedSegment = segment.trim();
+    const tokens = /\s/u.test(trimmedSegment)
+      ? trimmedSegment
+          .split(/\s+/u)
+          .filter(Boolean)
+          .flatMap((token) => Array.from(token))
+      : Array.from(trimmedSegment);
     const tiles: WordTile[] = tokens.map((token) => {
       const blank = token === '_';
       const punctuation = !blank && !isRevealableChar(token);
