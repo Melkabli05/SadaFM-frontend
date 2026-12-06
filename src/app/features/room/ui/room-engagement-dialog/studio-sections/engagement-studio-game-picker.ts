@@ -60,7 +60,7 @@ export const STUDIO_GAME_OPTIONS: readonly StudioGameOption[] = [
           [class.is-selected]="isSelected"
           [class.is-featured]="isRecommended"
           [attr.aria-pressed]="isSelected"
-          (click)="select.emit(game.mode)"
+          (click)="modeSelect.emit(game.mode)"
         >
           <app-engagement-icon [kind]="game.mode" size="md" />
           <span class="studio-mode-copy">
@@ -81,5 +81,5 @@ export class EngagementStudioGamePicker {
   readonly games = input.required<readonly StudioGameOption[]>();
   readonly selectedMode = input.required<EngagementMode>();
   readonly recommendedMode = input.required<EngagementMode>();
-  readonly select = output<EngagementMode>();
+  readonly modeSelect = output<EngagementMode>();
 }

@@ -38,7 +38,7 @@ export interface StudioMicPerson {
         </div>
         <mat-slide-toggle
           [checked]="enabled()"
-          (change)="toggle.emit($event.checked)"
+          (change)="enabledChange.emit($event.checked)"
           aria-label="Allow 30-second Micro-Mic turns"
         />
       </div>
@@ -207,7 +207,7 @@ export class EngagementStudioMicSection {
   readonly inviteNotes = input<readonly string[]>([]);
   readonly query = input('');
 
-  readonly toggle = output<boolean>();
+  readonly enabledChange = output<boolean>();
   readonly inviteNoteChange = output<string>();
   readonly queryChange = output<string>();
   readonly invite = output<string>();

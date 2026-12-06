@@ -277,7 +277,7 @@ describe('RoomLeaderboardDialog', () => {
     );
   });
 
-  it('shows an empty state and opens the game studio from the results action', async () => {
+  it('shows solo champion banner (no empty 3-column podium) and opens the game studio from the results action', async () => {
     let replayed = false;
     openLeaderboard({
       presentation: 'QUIZ_RESULTS',
@@ -286,7 +286,14 @@ describe('RoomLeaderboardDialog', () => {
         serverNow: Date.now(),
         microMicEnabled: false,
         gamification: {
-          players: [makePlayer('u-1', { points: 90, quizPoints: 90, quizCorrectCount: 1 })],
+          players: [
+            makePlayer('u-1', {
+              points: 179,
+              quizPoints: 179,
+              quizCorrectCount: 2,
+              quizBestStreak: 2,
+            }),
+          ],
         },
       }),
       canChooseNextGame: signal(true),
@@ -296,9 +303,20 @@ describe('RoomLeaderboardDialog', () => {
     });
 
     expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain('Quiz standings');
-    // Pre-selected Quiz tab when opened for QUIZ_RESULTS
+    // Pre-selected Quiz tab when opened for QUIZ_RESULTS with colored SVG emblem
     expect(document.querySelector('#leaderboardTab-quiz')?.getAttribute('aria-selected')).toBe(
       'true',
+    );
+    expect(document.querySelectorAll('app-room-leaderboard-dialog app-engagement-icon').length).toBeGreaterThanOrEqual(6);
+
+    const podium = document.querySelector('.leaderboard-podium');
+    expect(podium?.getAttribute('data-count')).toBe('1');
+    expect(podium?.classList.contains('is-solo')).toBe(true);
+    expect(document.querySelector('.leaderboard-podium-player.is-solo')?.textContent).toContain(
+      'Quiz champion',
+    );
+    expect(document.querySelector('.leaderboard-podium-player.is-solo')?.textContent).toContain(
+      '179',
     );
 
     // Switch to Word tab -> empty message
@@ -316,5 +334,35 @@ describe('RoomLeaderboardDialog', () => {
       expect(TestBed.inject(MatDialog).openDialogs.length).toBe(0);
       expect(document.querySelector('#roomLeaderboardHeading')).toBeNull();
     });
+  });
+
+  it('uses a symmetric 2-column duet layout when two players compete and shows live personal banner', () => {
+    openLeaderboard({
+      presentation: 'GAME_RESULTS',
+      snapshot: signal({
+        revision: 1,
+        serverNow: Date.now(),
+        microMicEnabled: false,
+        gamification: {
+          players: [
+            makePlayer('u-1', { points: 180, quizPoints: 180, quizCorrectCount: 2 }),
+            makePlayer('u-2', { points: 140, quizPoints: 140, quizCorrectCount: 1 }),
+          ],
+        },
+      }),
+    });
+
+    const podium = document.querySelector('.leaderboard-podium');
+    expect(podium?.getAttribute('data-count')).toBe('2');
+    expect(podium?.classList.contains('is-duet')).toBe(true);
+    expect(document.querySelectorAll('.leaderboard-podium-player').length).toBe(2);
+
+    TestBed.inject(MatDialog).closeAll();
+    TestBed.tick();
+
+    openLeaderboard({ presentation: 'LIVE' });
+    expect(document.querySelector('.leaderboard-your-banner')?.textContent).toContain(
+      'Your standing',
+    );
   });
 });

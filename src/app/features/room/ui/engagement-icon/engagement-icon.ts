@@ -11,7 +11,8 @@ export type EngagementIconKind =
   | 'GAMES'
   | 'SHUFFLE'
   | 'STORY'
-  | 'INVITE';
+  | 'INVITE'
+  | 'TROPHY';
 
 export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg';
 
@@ -206,6 +207,24 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg';
             <circle class="icon-accent-dot" cx="12" cy="12" r="1.35" />
             <circle class="icon-accent-dot" cx="8.5" cy="15.5" r="1.35" />
             <circle class="icon-accent-dot" cx="15.5" cy="15.5" r="1.35" />
+          </svg>
+        }
+        @case ('TROPHY') {
+          <svg viewBox="0 0 24 24" fill="none">
+            <path class="icon-fill-soft" d="M7.5 4h9v5.2a4.5 4.5 0 0 1-9 0V4Z" />
+            <path
+              class="icon-stroke"
+              d="M7.5 4h9v5.2a4.5 4.5 0 0 1-9 0V4ZM7.5 5.6H4.8a1.5 1.5 0 0 0-1.5 1.5v1a3 3 0 0 0 3 3h1.4M16.5 5.6h2.7a1.5 1.5 0 0 1 1.5 1.5v1a3 3 0 0 1-3 3h-1.4M12 13.7v4.8M8.5 19.8h7"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path
+              class="icon-accent"
+              d="m12 6.3.58 1.24 1.37.18-1 .95.25 1.36-1.2-.66-1.2.66.25-1.36-1-.95 1.37-.18L12 6.3Z"
+              stroke-width="1.35"
+              stroke-linejoin="round"
+            />
           </svg>
         }
         @case ('science') {
@@ -582,6 +601,10 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg';
     .engage-svg-badge[data-kind='GAMES'] {
       --badge-accent: light-dark(#6d28d9, #a78bfa);
       --badge-secondary: light-dark(#f97316, #fb923c);
+    }
+    .engage-svg-badge[data-kind='TROPHY'] {
+      --badge-accent: light-dark(#d97706, #fbbf24);
+      --badge-secondary: light-dark(#2563eb, #60a5fa);
     }
 
     /* Category accents */

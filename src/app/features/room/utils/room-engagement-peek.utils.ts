@@ -198,8 +198,17 @@ export function buildEngagementPeekModel(
 
   if (!activity) return null;
 
+  const isRevealed =
+    (activity.type === 'QUIZ_ROUND' &&
+      activity.answerIndex !== null &&
+      activity.answerIndex !== undefined) ||
+    (activity.type === 'TWO_TRUTHS' &&
+      activity.oddIndex !== null &&
+      activity.oddIndex !== undefined) ||
+    (activity.type === 'WORD_CHALLENGE' && Boolean(activity.answerText));
+
   const remainingSeconds =
-    activity.endsAt != null
+    !isRevealed && activity.endsAt != null
       ? Math.max(0, Math.ceil((activity.endsAt - (nowMs + serverOffsetMs)) / 1000))
       : null;
   const timerLabel =

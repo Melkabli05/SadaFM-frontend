@@ -166,7 +166,11 @@ export class NotificationsStore {
     readonly NotificationDto[] | undefined,
     readonly NotificationDto[]
   >({
-    source: () => (this.inboxResource.hasValue() ? this.inboxResource.value().content : undefined),
+    source: () => {
+      if (!this.inboxResource.hasValue()) return undefined;
+      const page = this.inboxResource.value();
+      return Array.isArray(page?.content) ? page.content : [];
+    },
     computation: (fetched, previous) => {
       if (!this.enabled()) return [];
       if (fetched === undefined) return previous?.value ?? [];
@@ -455,7 +459,8 @@ export class NotificationsStore {
     // Trigger social-stats refresh when post-hydration inbox reconciliation discovers a new follower.
     effect(() => {
       if (!this.enabled() || !this.inboxResource.hasValue()) return;
-      const content = this.inboxResource.value().content;
+      const rawContent = this.inboxResource.value()?.content;
+      const content = Array.isArray(rawContent) ? rawContent : [];
       untracked(() => {
         let foundNewFollowerAfterInit = false;
         for (const item of content) {
@@ -558,8 +563,9 @@ export class NotificationsStore {
     this.api.fetchPage(last.createdAt, last.id, NOTIFICATIONS_PAGE_SIZE).subscribe({
       next: (page) => {
         this.loadingMoreState.set(false);
-        this.itemsState.update((existing) => mergeDeduplicated(existing, page.content, false));
-        if (page.content.length < NOTIFICATIONS_PAGE_SIZE) {
+        const content = Array.isArray(page?.content) ? page.content : [];
+        this.itemsState.update((existing) => mergeDeduplicated(existing, content, false));
+        if (content.length < NOTIFICATIONS_PAGE_SIZE) {
           this.hasMoreState.set(false);
         }
       },

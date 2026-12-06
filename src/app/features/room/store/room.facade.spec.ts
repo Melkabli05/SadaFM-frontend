@@ -554,9 +554,6 @@ describe('RoomFacade', () => {
       },
     });
     await vi.waitFor(() => expect(facade.roomId()).toBe('room-1'));
-    for (const request of http.match('/api/v1/engagement-gamification/me')) {
-      request.flush(null);
-    }
     expect(facade.hasPendingStageInvite()).toBe(false);
 
     // Moderator invites current user
@@ -633,6 +630,9 @@ describe('RoomFacade', () => {
     expect(facade.muted()).toBe(true);
     expect(setMicrophoneSpy).not.toHaveBeenCalledWith(true);
     expect(toastSpy.show).not.toHaveBeenCalled();
+    for (const req of http.match('/api/v1/engagement-gamification/me')) {
+      req.flush(null);
+    }
     http.verify();
   });
 

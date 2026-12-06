@@ -47,7 +47,7 @@
         [games]="orderedGameOptions()"
         [selectedMode]="mode()"
         [recommendedMode]="smart().recommendedMode"
-        (select)="selectMode($event)"
+        (modeSelect)="selectMode($event)"
       />
     }
 
@@ -161,11 +161,6 @@
             <span>Find</span>
           </button>
         </form>
-        @if (mode() === 'QUIZ_ROUND') {
-          <p class="studio-hint-note studio-quiz-search-hint">
-            Quiz picks filter as you type, or hit Find for more.
-          </p>
-        }
       </div>
     }
 
@@ -424,82 +419,105 @@
               aria-label="Quiz questions by category"
             >
               @for (group of quizSuggestionGroups(); track group.id; let first = $first) {
-                <mat-expansion-panel
-                  class="studio-quiz-category"
-                  [expanded]="first"
-                  (opened)="onQuizCategoryOpened(group.id)"
-                >
-                  <mat-expansion-panel-header>
-                    <mat-panel-title class="studio-quiz-category-title">
-                      {{ group.label }}
-                    </mat-panel-title>
-                    <mat-panel-description class="studio-quiz-category-count">
+                @let isExpanded = isQuizGroupExpanded(group.id, first);
+                <section class="studio-quiz-category" [class.is-expanded]="isExpanded">
+                  <button
+                    type="button"
+                    class="studio-quiz-category-head"
+                    [attr.aria-expanded]="isExpanded"
+                    (click)="toggleQuizGroup(group.id, first)"
+                  >
+                    <app-engagement-icon [kind]="group.categoryId" size="sm" />
+                    <span class="studio-quiz-category-title">{{ group.label }}</span>
+                    <span class="studio-quiz-category-count">
                       {{ group.suggestions.length }}
                       {{ group.suggestions.length === 1 ? 'question' : 'questions' }}
-                    </mat-panel-description>
-                  </mat-expansion-panel-header>
-                  <ng-template matExpansionPanelContent>
-                    @if (contentLoading() && group.suggestions.length < suggestionResultLimit) {
-                      <p class="studio-hint-note" role="status">Loading more questions…</p>
-                    }
+                    </span>
+                    <mat-icon class="studio-quiz-category-chevron" aria-hidden="true">
+                      expand_more
+                    </mat-icon>
+                  </button>
+                  @if (isExpanded) {
                     <div
-                      class="studio-suggestion-list"
+                      class="studio-quiz-category-body"
                       role="group"
                       [attr.aria-label]="group.label + ' quiz questions'"
                     >
-                      @for (suggestion of group.suggestions; track suggestion.id) {
-                        @let isChosen = activeQuizSuggestion()?.id === suggestion.id;
-                        @let diffLabel = quizDifficultyLabel(suggestion.difficulty);
-                        <div
-                          class="studio-suggestion-item studio-quiz-item"
-                          [class.is-chosen]="isChosen"
-                        >
-                          <button
-                            type="button"
-                            class="studio-preset-chip"
+                      @if (contentLoading() && group.suggestions.length < suggestionResultLimit) {
+                        <p class="studio-hint-note" role="status">Loading more questions…</p>
+                      }
+                      <div class="studio-suggestion-list">
+                        @for (suggestion of group.suggestions; track suggestion.id) {
+                          @let isChosen = activeQuizSuggestion()?.id === suggestion.id;
+                          @let diffLabel = quizDifficultyLabel(suggestion.difficulty);
+                          <div
+                            class="studio-suggestion-item studio-quiz-item"
                             [class.is-chosen]="isChosen"
-                            [attr.aria-pressed]="isChosen"
-                            (click)="applyQuizSuggestion(suggestion)"
                           >
-                            @if (diffLabel) {
-                              <span class="studio-choice-kicker">{{ diffLabel }}</span>
-                            }
-                            <span>{{ suggestion.text }}</span>
-                            @if (suggestion.options; as options) {
-                              <span class="studio-quiz-options">
-                                @for (option of options; track $index) {
-                                  @let isCorrectPreview =
-                                    quizShowAnswers() && suggestion.answerIndex === $index;
-                                  <span
-                                    class="studio-quiz-option-row"
-                                    [class.is-answer]="isCorrectPreview"
-                                  >
-                                    <span class="studio-quiz-option-num">{{ $index + 1 }}.</span>
-                                    <span>{{ option }}</span>
-                                    @if (isCorrectPreview) {
-                                      <mat-icon class="studio-quiz-answer-icon" aria-hidden="true">
-                                        check
-                                      </mat-icon>
+                            <button
+                              type="button"
+                              class="studio-preset-chip"
+                              [class.is-chosen]="isChosen"
+                              [attr.aria-pressed]="isChosen"
+                              (click)="applyQuizSuggestion(suggestion)"
+                            >
+                              <span class="studio-quiz-head-block">
+                                @if (diffLabel || isChosen) {
+                                  <span class="studio-quiz-meta-row">
+                                    @if (diffLabel) {
+                                      <span
+                                        class="studio-choice-kicker"
+                                        [attr.data-difficulty]="suggestion.difficulty"
+                                      >
+                                        {{ diffLabel }}
+                                      </span>
+                                    }
+                                    @if (diffLabel && isChosen) {
+                                      <span aria-hidden="true">·</span>
+                                    }
+                                    @if (isChosen) {
+                                      <span class="studio-quiz-selected-label">Selected</span>
                                     }
                                   </span>
                                 }
+                                <span class="studio-quiz-prompt">{{ suggestion.text }}</span>
                               </span>
-                            }
-                          </button>
-                          <button
-                            type="button"
-                            class="studio-quiz-edit-btn"
-                            [attr.aria-label]="'Edit question: ' + suggestion.text"
-                            title="Edit before starting"
-                            (click)="editQuizSuggestion(suggestion)"
-                          >
-                            <mat-icon aria-hidden="true">edit</mat-icon>
-                          </button>
-                        </div>
-                      }
+                              @if (suggestion.options; as options) {
+                                <span class="studio-quiz-options">
+                                  @for (option of options; track $index) {
+                                    @let isCorrectPreview =
+                                      quizShowAnswers() && suggestion.answerIndex === $index;
+                                    <span
+                                      class="studio-quiz-option-row"
+                                      [class.is-answer]="isCorrectPreview"
+                                    >
+                                      <span class="studio-quiz-option-num">{{ $index + 1 }}.</span>
+                                      <span class="studio-quiz-option-text">{{ option }}</span>
+                                      @if (isCorrectPreview) {
+                                        <mat-icon class="studio-quiz-answer-icon" aria-hidden="true">
+                                          check
+                                        </mat-icon>
+                                      }
+                                    </span>
+                                  }
+                                </span>
+                              }
+                            </button>
+                            <button
+                              type="button"
+                              class="studio-quiz-edit-btn"
+                              [attr.aria-label]="'Edit question: ' + suggestion.text"
+                              title="Edit before starting"
+                              (click)="editQuizSuggestion(suggestion)"
+                            >
+                              <mat-icon aria-hidden="true">edit</mat-icon>
+                            </button>
+                          </div>
+                        }
+                      </div>
                     </div>
-                  </ng-template>
-                </mat-expansion-panel>
+                  }
+                </section>
               }
             </div>
           } @else if (hasActiveTopicFilter()) {
@@ -621,7 +639,7 @@
                     }
                     <span>{{ suggestion.text }}</span>
                     @if (suggestion.answerText) {
-                      <span class="studio-quiz-options">Answer: {{ suggestion.answerText }}</span>
+                      <span class="studio-word-answer">Answer: {{ suggestion.answerText }}</span>
                     }
                   </button>
                 </div>
@@ -961,7 +979,7 @@
       [inviteNote]="inviteNote()"
       [inviteNotes]="smart().inviteNotes"
       [query]="listenerQuery()"
-      (toggle)="onMicroMicToggle($event)"
+      (enabledChange)="onMicroMicToggle($event)"
       (inviteNoteChange)="inviteNote.set($event)"
       (queryChange)="listenerQuery.set($event)"
       (invite)="sendInvite($event)"

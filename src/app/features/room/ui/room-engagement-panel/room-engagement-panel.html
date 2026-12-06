@@ -244,27 +244,29 @@
               hasTwoActiveCards() && effectiveMobileCardFocus() !== 'activity'
             "
           >
-            @if (activityProgressPercent(); as progressPct) {
-              <div
-                class="engage-card-progress"
-                role="progressbar"
-                aria-label="Round time remaining"
-                [attr.aria-valuemin]="0"
-                [attr.aria-valuemax]="100"
-                [attr.aria-valuenow]="progressPct"
-                [class.is-ending]="isActivityEndingSoon()"
-                [class.is-wrap]="isActivityWrapUp()"
-              >
-                <span [style.width.%]="progressPct"></span>
-              </div>
+            @if (showActivityTimer()) {
+              @if (activityProgressPercent(); as progressPct) {
+                <div
+                  class="engage-card-progress"
+                  role="progressbar"
+                  aria-label="Round time remaining"
+                  [attr.aria-valuemin]="0"
+                  [attr.aria-valuemax]="100"
+                  [attr.aria-valuenow]="progressPct"
+                  [class.is-ending]="isActivityEndingSoon()"
+                  [class.is-wrap]="isActivityWrapUp()"
+                >
+                  <span [style.width.%]="progressPct"></span>
+                </div>
+              }
             }
 
             <header class="engage-card-head">
               <div class="engage-card-title-group">
                 <app-engagement-icon [kind]="active.type" size="sm" />
                 <span class="engage-card-title">{{ activityLabel(active.type) }}</span>
-                @if (activityAuthorName(); as author) {
-                  <span class="engage-card-meta">· by {{ author }}</span>
+                @if (active.type === 'TWO_TRUTHS' && activityAuthorName(); as author) {
+                  <span class="engage-card-meta">· {{ author }}</span>
                 }
               </div>
 
@@ -298,7 +300,7 @@
                     Word {{ wordChain.currentNumber }} of {{ wordChain.totalCount }}
                   </span>
                 }
-                @if (activityDeadline() !== null) {
+                @if (showActivityTimer()) {
                   @let secondsLeft = activitySeconds();
                   <span
                     class="engage-timer"
@@ -491,8 +493,6 @@
                 [quizOutcome]="quizOutcome()"
                 [truthsOutcome]="truthsOutcome()"
                 [truthExplanation]="resolvedTruthExplanation()"
-                [quizDiscussionPrompt]="quizDiscussionPrompt()"
-                [showQuizDiscussionPrompt]="showQuizDiscussionPrompt()"
                 [quizChainReviewSeconds]="quizChainReviewSeconds()"
                 [quizChainCompletionMessage]="quizChainCompletionMessage()"
                 [isCurrentUserOnStage]="isCurrentUserOnStage()"

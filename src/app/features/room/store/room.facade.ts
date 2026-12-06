@@ -930,7 +930,7 @@ export class RoomFacade {
       )
       .subscribe({
         next: (response) => {
-          if (this.roomId() !== roomId) return;
+          if (this.roomId() !== roomId || this.loadedSuggestionBaseContext !== baseContext) return;
           this.loadedSuggestionContexts.add(context);
           this.engagementContentState.update((current) =>
             mergeEngagementSuggestions(current, response.suggestions),

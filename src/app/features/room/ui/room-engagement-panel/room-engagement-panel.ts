@@ -46,7 +46,6 @@ import {
   type QuizRoundOutcome,
   type TwoTruthsOutcome,
 } from '../../utils/engagement-gamification.utils';
-import { getQuizDiscussionPrompt } from '../../utils/quiz-discussion-prompts';
 import {
   extractTruthsRevealExplanation,
   getSmartEngagementSuggestions,
@@ -326,6 +325,14 @@ export class RoomEngagementPanel {
     if (active.endsAt != null) return active.endsAt;
     return active.type === 'QUIZ_ROUND' ? active.startedAt + this.quizAutoRevealMs() : null;
   });
+  readonly showActivityTimer = computed(() => {
+    const active = this.activity();
+    if (!active || this.activityDeadline() === null) return false;
+    if (active.type === 'QUIZ_ROUND' && this.isQuizRevealed()) return false;
+    if (active.type === 'TWO_TRUTHS' && this.isTruthsRevealed()) return false;
+    if (active.type === 'WORD_CHALLENGE' && this.isWordChallengeRevealed()) return false;
+    return true;
+  });
   readonly activitySeconds = computed(() => {
     const deadline = this.activityDeadline();
     if (deadline === null) return null;
@@ -486,13 +493,6 @@ export class RoomEngagementPanel {
     const answerIndex = this.activity()?.answerIndex;
     return answerIndex !== null && answerIndex !== undefined;
   });
-  readonly quizDiscussionPrompt = computed(() => {
-    const active = this.activity();
-    if (active?.type !== 'QUIZ_ROUND') return '';
-    const categoryLabel =
-      active.quizChain?.categoryLabel ?? this.quizChainProgress()?.categoryLabel ?? '';
-    return getQuizDiscussionPrompt(active.id, categoryLabel);
-  });
   readonly isWordChallengeRevealed = computed(() => {
     const answerText = this.activity()?.answerText;
     return answerText !== null && answerText !== undefined;
@@ -512,13 +512,6 @@ export class RoomEngagementPanel {
     return (
       active.oddExplanation ?? extractTruthsRevealExplanation(this.messages(), active.oddIndex)
     );
-  });
-  readonly showQuizDiscussionPrompt = computed(() => {
-    const active = this.activity();
-    if (active?.type !== 'QUIZ_ROUND') return false;
-    const remaining =
-      active.quizChain?.remainingCount ?? this.quizChainProgress()?.remainingCount ?? 0;
-    return remaining === 0 || !this.autopilotActive();
   });
 
   readonly quizOutcome = computed<QuizRoundOutcome | null>(() => {
@@ -807,7 +800,7 @@ export class RoomEngagementPanel {
   constructor() {
     let synchronizedTimerKey: string | null | undefined;
     let previousActivity: RoomActivity | null | undefined;
-    let pendingResults = new Map<string, RoomActivity>();
+    const pendingResults = new Map<string, RoomActivity>();
     let requestedRecommendedMode: EngagementSuggestionMode | null = null;
 
     this.autopilot.bind({
@@ -913,15 +906,16 @@ export class RoomEngagementPanel {
 
       const previous = previousActivity;
       previousActivity = active;
-      if (previous && previous.id !== active?.id) {
+      if (active !== null) {
+        pendingResults.clear();
+        return;
+      }
+
+      if (previous) {
         const continuedQuizChain =
-          previous.type === 'QUIZ_ROUND' &&
-          (previous.quizChain?.remainingCount ?? 0) > 0 &&
-          active?.type === 'QUIZ_ROUND';
+          previous.type === 'QUIZ_ROUND' && (previous.quizChain?.remainingCount ?? 0) > 0;
         const continuedWordChain =
-          previous.type === 'WORD_CHALLENGE' &&
-          (previous.wordChain?.remainingCount ?? 0) > 0 &&
-          active?.type === 'WORD_CHALLENGE';
+          previous.type === 'WORD_CHALLENGE' && (previous.wordChain?.remainingCount ?? 0) > 0;
         if (
           !continuedQuizChain &&
           !continuedWordChain &&
@@ -1159,11 +1153,12 @@ export class RoomEngagementPanel {
           canChooseNextGame: this.canModerate,
           onChooseNextGame: () => this.openStudio('warmup'),
         },
-        autoFocus: 'first-tabbable',
-        maxHeight: isMobile ? '88dvh' : 'min(720px, calc(100dvh - 48px))',
+        ariaLabelledBy: 'roomLeaderboardHeading',
+        autoFocus: 'dialog',
+        maxHeight: isMobile ? '88dvh' : 'min(740px, calc(100dvh - 48px))',
         maxWidth: isMobile ? '100vw' : 'calc(100vw - 32px)',
-        width: isMobile ? '100vw' : '500px',
-        ...(isMobile ? { panelClass: 'spd-sheet-panel' } : {}),
+        width: isMobile ? '100vw' : '520px',
+        panelClass: isMobile ? ['spd-sheet-panel', 'leaderboard-dialog-panel'] : 'leaderboard-dialog-panel',
       },
     );
   }

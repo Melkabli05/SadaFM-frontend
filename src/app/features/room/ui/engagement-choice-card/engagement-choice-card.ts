@@ -14,7 +14,7 @@ import type { QuizRoundOutcome, TwoTruthsOutcome } from '../../utils/engagement-
       <h2 class="engage-prompt">{{ active.prompt }}</h2>
       @if (!revealed() && totalVotes() > 0) {
         <p class="engage-participation-copy">
-          {{ totalVotes() + (totalVotes() === 1 ? ' pick' : ' picks') }}
+          {{ totalVotes() + (totalVotes() === 1 ? ' vote' : ' votes') }}
         </p>
       }
       @if (active.options; as options) {
@@ -56,51 +56,45 @@ import type { QuizRoundOutcome, TwoTruthsOutcome } from '../../utils/engagement-
                 <span class="truth-fill-bar" [style.width.%]="pct" aria-hidden="true"></span>
                 <span class="truth-index">{{ $index + 1 }}</span>
                 <span class="truth-text">{{ option }}</span>
-                <span class="truth-outcome">
-                  <mat-icon aria-hidden="true">{{
-                    isAnswer ? 'check_circle' : 'bar_chart'
-                  }}</mat-icon>
-                  <span>{{ isAnswer ? 'Right' : 'Votes' }} · {{ pct }}% · {{ count }}</span>
-                </span>
+                @if (isAnswer || isPicked || count > 0) {
+                  <span class="truth-outcome">
+                    @if (isAnswer) {
+                      <mat-icon aria-hidden="true">check_circle</mat-icon>
+                    }
+                    @if (isPicked && !isAnswer) {
+                      <span class="truth-outcome-you">You</span>
+                    }
+                    @if (totalVotes() > 0 && (isAnswer || count > 0)) {
+                      <span>{{ pct }}%</span>
+                    }
+                  </span>
+                }
               </div>
             }
           }
         </div>
-        @if (!revealed() && myGuess() !== null && myGuess() !== undefined) {
-          <p class="engage-participation-copy">Tap another choice to change your pick.</p>
-        }
         @if (revealed() && quizOutcome(); as outcome) {
           @if (outcome.isCorrect !== null) {
+            @let elapsed = formatElapsed(outcome.elapsedSec);
             <p class="truth-feedback" [class.is-miss]="outcome.isCorrect === false">
               @if (outcome.isCorrect) {
-                Correct!
-                @if (outcome.points > 0) {
-                  (+{{ outcome.points }} pts
-                  @if (outcome.streakBonus > 0) {
-                    · {{ outcome.streakBonus }} streak bonus
-                  }
-                  @if (outcome.elapsedSec !== null) {
-                    · {{ outcome.elapsedSec }}s
-                  }
-                  )
+                Correct!@if (outcome.points > 0) {
+                  (+{{ outcome.points }} pts{{ elapsed ? ' · ' + elapsed : '' }})
                 }
               } @else {
-                Not quite. The answer was {{ outcome.answerText }}.
+                Not quite — answer: {{ outcome.answerText }}.
               }
             </p>
           }
-          @if (outcome.stats.totalVotes > 0) {
+          @if (outcome.stats.totalVotes > 1) {
             <p class="engage-round-summary" id="quizRoundSummary">
-              {{ outcome.stats.correctCount }} of {{ outcome.stats.totalVotes }} answered right ({{
+              {{ outcome.stats.correctCount }} of {{ outcome.stats.totalVotes }} right ({{
                 outcome.stats.accuracyPercent
               }}%)
             </p>
           }
         }
-        @if (revealed() && showQuizDiscussionPrompt()) {
-          <p class="engage-participation-copy" role="status">
-            Talk it over: {{ quizDiscussionPrompt() }}
-          </p>
+        @if (revealed()) {
           @let reviewSecs = quizChainReviewSeconds();
           @if (reviewSecs !== null) {
             <div
@@ -109,16 +103,15 @@ import type { QuizRoundOutcome, TwoTruthsOutcome } from '../../utils/engagement-
               aria-live="off"
               [attr.aria-label]="
                 reviewSecs > 0
-                  ? 'Review answer and leaderboard. Next question in ' + reviewSecs + ' seconds.'
-                  : 'Review complete. Starting the next question.'
+                  ? 'Next question in ' + reviewSecs + ' seconds.'
+                  : 'Starting the next question.'
               "
             >
-              <mat-icon aria-hidden="true">leaderboard</mat-icon>
-              <span>Review answer &amp; leaderboard</span>
+              <mat-icon aria-hidden="true">schedule</mat-icon>
               @if (reviewSecs > 0) {
-                <span class="engage-quiz-review-countdown">Next in {{ reviewSecs }}s</span>
+                <span class="engage-quiz-review-countdown">Next question in {{ reviewSecs }}s</span>
               } @else {
-                <span class="engage-quiz-review-countdown">Next question…</span>
+                <span class="engage-quiz-review-countdown">Starting next question…</span>
               }
             </div>
           }
@@ -179,10 +172,21 @@ import type { QuizRoundOutcome, TwoTruthsOutcome } from '../../utils/engagement-
                 <span class="truth-fill-bar" [style.width.%]="pct" aria-hidden="true"></span>
                 <span class="truth-index">{{ $index + 1 }}</span>
                 <span class="truth-text">{{ statement }}</span>
-                <span class="truth-outcome">
-                  <mat-icon aria-hidden="true">{{ isOdd ? 'flag' : 'check' }}</mat-icon>
-                  <span>{{ isOdd ? 'Lie' : 'True' }} · {{ pct }}% · {{ count }}</span>
-                </span>
+                @if (isOdd || isPicked || count > 0) {
+                  <span class="truth-outcome">
+                    @if (isOdd) {
+                      <mat-icon aria-hidden="true">flag</mat-icon>
+                      <span>Lie{{ totalVotes() > 0 && count > 0 ? ' · ' + pct + '%' : '' }}</span>
+                    } @else {
+                      @if (isPicked) {
+                        <span class="truth-outcome-you">You</span>
+                      }
+                      @if (count > 0) {
+                        <span>{{ pct }}%</span>
+                      }
+                    }
+                  </span>
+                }
               </div>
             }
           }
@@ -201,22 +205,18 @@ import type { QuizRoundOutcome, TwoTruthsOutcome } from '../../utils/engagement-
               }
             </p>
           } @else if (outcome.isCorrect !== null) {
+            @let elapsed = formatElapsed(outcome.elapsedSec);
             <p class="truth-feedback" [class.is-miss]="outcome.isCorrect === false">
               @if (outcome.isCorrect) {
-                Nailed it — you spotted the lie!
-                @if (outcome.points > 0) {
-                  (+{{ outcome.points }} pts
-                  @if (outcome.elapsedSec !== null) {
-                    · {{ outcome.elapsedSec }}s
-                  }
-                  )
+                Nailed it — you spotted the lie!@if (outcome.points > 0) {
+                  (+{{ outcome.points }} pts{{ elapsed ? ' · ' + elapsed : '' }})
                 }
               } @else {
                 The lie was statement {{ outcome.oddIndex + 1 }}.
               }
             </p>
           }
-          @if (outcome.totalVotes > 0 && outcome.role !== 'author') {
+          @if (outcome.totalVotes > 1 && outcome.role !== 'author') {
             <p class="engage-round-summary" id="truthsRoundSummary">
               {{ outcome.spottedCount }} of {{ outcome.totalVotes }} spotted the lie
             </p>
@@ -259,8 +259,6 @@ export class EngagementChoiceCard {
   readonly quizOutcome = input<QuizRoundOutcome | null>(null);
   readonly truthsOutcome = input<TwoTruthsOutcome | null>(null);
   readonly truthExplanation = input<string | null>(null);
-  readonly quizDiscussionPrompt = input('');
-  readonly showQuizDiscussionPrompt = input(true);
   readonly quizChainReviewSeconds = input<number | null>(null);
   readonly quizChainCompletionMessage = input<string | null>(null);
   readonly isCurrentUserOnStage = input(false);
@@ -274,5 +272,11 @@ export class EngagementChoiceCard {
     if (total === 0) return 0;
     const count = this.activity().counts?.[index] ?? 0;
     return Math.round((count / total) * 100);
+  }
+
+  formatElapsed(seconds: number | null | undefined): string | null {
+    if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return null;
+    const rounded = Math.round(seconds * 10) / 10;
+    return Number.isInteger(rounded) ? `${rounded}s` : `${rounded.toFixed(1)}s`;
   }
 }

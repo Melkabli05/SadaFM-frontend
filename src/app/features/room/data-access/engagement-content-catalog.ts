@@ -64,19 +64,22 @@ export class EngagementContentCatalog {
 
     return this.suggestionsApi.get(language, options).pipe(
       startWith({ suggestions: limitQuizSuggestions(curated, context) }),
-      map((response) => ({
-        suggestions: limitQuizSuggestions(
-          uniqueSuggestions([
-            ...curated,
-            ...filterSuggestionsByCategoryAndQuery(
-              response.suggestions.filter((suggestion) => suggestion.mode === 'QUIZ_ROUND'),
-              context.categoryId,
-              context.query,
-            ),
-          ]),
-          context,
-        ),
-      })),
+      map((response) => {
+        const remote = Array.isArray(response?.suggestions) ? response.suggestions : [];
+        return {
+          suggestions: limitQuizSuggestions(
+            uniqueSuggestions([
+              ...curated,
+              ...filterSuggestionsByCategoryAndQuery(
+                remote.filter((suggestion) => suggestion.mode === 'QUIZ_ROUND'),
+                context.categoryId,
+                context.query,
+              ),
+            ]),
+            context,
+          ),
+        };
+      }),
       catchError(() => of({ suggestions: limitQuizSuggestions(curated, context) })),
     );
   }

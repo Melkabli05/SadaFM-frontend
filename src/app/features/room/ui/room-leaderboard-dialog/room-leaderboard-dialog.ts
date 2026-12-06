@@ -9,9 +9,11 @@ import {
   defaultLeaderboardModeForActivity,
   deriveRoomAwards,
   LEADERBOARD_MODES,
+  type LeaderboardAward,
   type LeaderboardModeId,
   type LeaderboardParticipantRef,
 } from '../../utils/room-leaderboard.utils';
+import { EngagementIcon, type EngagementIconKind } from '../engagement-icon/engagement-icon';
 
 export type RoomLeaderboardPresentation = 'QUIZ_RESULTS' | 'GAME_RESULTS' | 'LIVE';
 
@@ -28,50 +30,66 @@ export interface RoomLeaderboardDialogData {
 
 @Component({
   selector: 'app-room-leaderboard-dialog',
-  imports: [MatButtonModule, MatDialogModule, MatIconModule],
+  imports: [EngagementIcon, MatButtonModule, MatDialogModule, MatIconModule],
   styleUrl: './room-leaderboard-dialog.scss',
+  host: {
+    '[attr.data-mode]': 'selectedMode()',
+  },
   template: `
     @let currentView = view();
     @let activeModeMeta = currentModeMeta();
+    @let podiumCount = currentView.podiumSlots.length;
+    @let livePersonal = livePersonalBanner();
 
     <header class="leaderboard-head">
-      <div class="leaderboard-title-stack">
-        <h2 mat-dialog-title id="roomLeaderboardHeading">{{ heading() }}</h2>
-        <p class="leaderboard-status">
-          {{ statusPrefix() }} · {{ currentView.totalPlayers }}
-          {{ currentView.totalPlayers === 1 ? 'player' : 'players' }}
-        </p>
+      <span class="leaderboard-sheet-handle" aria-hidden="true"></span>
+      <div class="leaderboard-head-row">
+        <div class="leaderboard-title-wrap">
+          <app-engagement-icon [kind]="activeIconKind()" size="lg" />
+          <div class="leaderboard-title-stack">
+            <h2 class="leaderboard-title" id="roomLeaderboardHeading" tabindex="-1">
+              {{ heading() }}
+            </h2>
+            <p class="leaderboard-status">
+              {{ statusPrefix() }} · {{ currentView.totalPlayers }}
+              {{ currentView.totalPlayers === 1 ? 'player' : 'players' }}
+            </p>
+          </div>
+        </div>
+        <button
+          matIconButton
+          type="button"
+          class="leaderboard-close"
+          mat-dialog-close
+          aria-label="Close leaderboard"
+        >
+          <mat-icon aria-hidden="true">close</mat-icon>
+        </button>
       </div>
-      <button
-        matIconButton
-        type="button"
-        class="leaderboard-close"
-        mat-dialog-close
-        aria-label="Close leaderboard"
-      >
-        <mat-icon aria-hidden="true">close</mat-icon>
-      </button>
     </header>
 
-    <div class="leaderboard-tabs" role="tablist" aria-label="Leaderboard game modes">
-      @for (tab of modes; track tab.id) {
-        @let isSelected = selectedMode() === tab.id;
-        <button
-          type="button"
-          role="tab"
-          class="leaderboard-tab"
-          [id]="'leaderboardTab-' + tab.id"
-          [class.is-active]="isSelected"
-          [attr.aria-selected]="isSelected"
-          [attr.tabindex]="isSelected ? 0 : -1"
-          aria-controls="leaderboardTabPanel"
-          (keydown)="onTabKeydown($event)"
-          (click)="selectMode(tab.id)"
-        >
-          <mat-icon class="leaderboard-tab-icon" aria-hidden="true">{{ tab.icon }}</mat-icon>
-          <span>{{ tab.label }}</span>
-        </button>
-      }
+    <div class="leaderboard-tabs-shell">
+      <div class="leaderboard-tabs" role="tablist" aria-label="Leaderboard game modes">
+        @for (tab of modes; track tab.id) {
+          @let isSelected = selectedMode() === tab.id;
+          <button
+            type="button"
+            role="tab"
+            class="leaderboard-tab"
+            [id]="'leaderboardTab-' + tab.id"
+            [class.is-active]="isSelected"
+            [attr.data-tab-mode]="tab.id"
+            [attr.aria-selected]="isSelected"
+            [attr.tabindex]="isSelected ? 0 : -1"
+            aria-controls="leaderboardTabPanel"
+            (keydown)="onTabKeydown($event)"
+            (click)="selectMode(tab.id)"
+          >
+            <app-engagement-icon [kind]="modeIconKind(tab.id)" size="xs" [bare]="true" />
+            <span>{{ tab.label }}</span>
+          </button>
+        }
+      </div>
     </div>
 
     <mat-dialog-content
@@ -80,41 +98,119 @@ export interface RoomLeaderboardDialogData {
       role="tabpanel"
       [attr.aria-labelledby]="'leaderboardTab-' + selectedMode()"
     >
-      @if (data.presentation !== 'LIVE' && currentView.podiumSlots.length > 0) {
-        <section class="leaderboard-podium" aria-label="Top players">
+      @if (livePersonal; as personal) {
+        <section class="leaderboard-your-banner" aria-label="Your standing">
+          <div class="leaderboard-your-left">
+            <span class="leaderboard-your-rank">#{{ personal.rank }}</span>
+            <div class="leaderboard-your-copy">
+              <span class="leaderboard-your-eyebrow">Your standing</span>
+              <span class="leaderboard-your-name">
+                {{ personal.name }}
+                @if (personal.subtitle) {
+                  <span class="leaderboard-your-sub">· {{ personal.subtitle }}</span>
+                }
+              </span>
+            </div>
+          </div>
+          <div class="leaderboard-your-score">
+            <span class="leaderboard-score-num">{{ personal.points }}</span>
+            <span class="leaderboard-score-unit">pts</span>
+          </div>
+        </section>
+      }
+
+      @if (data.presentation !== 'LIVE' && podiumCount > 0) {
+        <section
+          class="leaderboard-podium"
+          [class.is-solo]="podiumCount === 1"
+          [class.is-duet]="podiumCount === 2"
+          [class.is-trio]="podiumCount >= 3"
+          [attr.data-count]="podiumCount"
+          aria-label="Top players"
+        >
           @for (slot of currentView.podiumSlots; track slot.userId) {
-            <article
-              class="leaderboard-podium-player"
-              [class.is-slot-left]="slot.visualSlot === 'left'"
-              [class.is-slot-center]="slot.visualSlot === 'center'"
-              [class.is-slot-right]="slot.visualSlot === 'right'"
-              [class.is-you]="slot.isYou"
-              [class.is-first]="slot.rank === 1"
-              [class.is-second]="slot.rank === 2"
-              [class.is-third]="slot.rank === 3"
-              [attr.aria-label]="
-                'Rank ' + slot.rank + ': ' + slot.name + ', ' + slot.points + ' points'
-              "
-            >
-              <span class="leaderboard-podium-avatar" aria-hidden="true">{{ slot.initial }}</span>
-              <span class="leaderboard-podium-name">
-                {{ slot.name }}
-                @if (slot.isYou) {
-                  <span class="leaderboard-you-tag">You</span>
+            @if (podiumCount === 1) {
+              <article
+                class="leaderboard-podium-player is-solo is-slot-center is-first"
+                [class.is-you]="slot.isYou"
+                [attr.aria-label]="
+                  'Rank ' + slot.rank + ': ' + slot.name + ', ' + slot.points + ' points'
+                "
+              >
+                <div class="leaderboard-solo-main">
+                  <div class="leaderboard-solo-avatar-wrap" aria-hidden="true">
+                    <span class="leaderboard-podium-avatar">{{ slot.initial }}</span>
+                    <span class="leaderboard-avatar-crown">
+                      <mat-icon>emoji_events</mat-icon>
+                    </span>
+                  </div>
+                  <div class="leaderboard-solo-copy">
+                    <span class="leaderboard-solo-eyebrow">{{ soloEyebrow() }}</span>
+                    <span class="leaderboard-podium-name">
+                      {{ slot.name }}
+                      @if (slot.isYou) {
+                        <span class="leaderboard-you-tag">You</span>
+                      }
+                    </span>
+                    @if (slot.subtitle) {
+                      <span class="leaderboard-podium-sub">{{ slot.subtitle }}</span>
+                    }
+                  </div>
+                </div>
+                <div class="leaderboard-solo-score">
+                  <strong class="leaderboard-podium-points">
+                    <span class="leaderboard-score-num">{{ slot.points }}</span>
+                    <span class="leaderboard-score-unit">pts</span>
+                  </strong>
+                  <span class="leaderboard-solo-rank-label">#1 in room</span>
+                </div>
+              </article>
+            } @else {
+              <article
+                class="leaderboard-podium-player"
+                [class.is-slot-left]="slot.visualSlot === 'left'"
+                [class.is-slot-center]="slot.visualSlot === 'center'"
+                [class.is-slot-right]="slot.visualSlot === 'right'"
+                [class.is-you]="slot.isYou"
+                [class.is-first]="slot.rank === 1"
+                [class.is-second]="slot.rank === 2"
+                [class.is-third]="slot.rank === 3"
+                [attr.aria-label]="
+                  'Rank ' + slot.rank + ': ' + slot.name + ', ' + slot.points + ' points'
+                "
+              >
+                <span class="leaderboard-podium-avatar" aria-hidden="true">
+                  {{ slot.initial }}
+                  @if (slot.rank === 1) {
+                    <span class="leaderboard-avatar-crown">
+                      <mat-icon>emoji_events</mat-icon>
+                    </span>
+                  }
+                </span>
+                <span class="leaderboard-podium-name">
+                  {{ slot.name }}
+                  @if (slot.isYou) {
+                    <span class="leaderboard-you-tag">You</span>
+                  }
+                </span>
+                <strong class="leaderboard-podium-points">{{ slot.points }} pts</strong>
+                @if (slot.subtitle) {
+                  <span class="leaderboard-podium-sub">{{ slot.subtitle }}</span>
                 }
-              </span>
-              <strong class="leaderboard-podium-points">{{ slot.points }} pts</strong>
-              @if (slot.subtitle) {
-                <span class="leaderboard-podium-sub">{{ slot.subtitle }}</span>
-              }
-              <span class="leaderboard-podium-step" aria-hidden="true">
-                @if (slot.rank === 1) {
-                  <mat-icon>emoji_events</mat-icon>
-                } @else {
-                  #{{ slot.rank }}
-                }
-              </span>
-            </article>
+                <span class="leaderboard-podium-step" aria-hidden="true">
+                  @if (slot.rank === 1) {
+                    <mat-icon class="leaderboard-step-trophy">emoji_events</mat-icon>
+                    <span>1st</span>
+                  } @else if (slot.rank === 2) {
+                    <span>2nd</span>
+                  } @else if (slot.rank === 3) {
+                    <span>3rd</span>
+                  } @else {
+                    <span>#{{ slot.rank }}</span>
+                  }
+                </span>
+              </article>
+            }
           }
         </section>
       }
@@ -125,9 +221,7 @@ export interface RoomLeaderboardDialogData {
           <div class="leaderboard-awards-grid">
             @for (award of awards(); track award.id) {
               <div class="leaderboard-award-card" [class.is-you]="award.isYou">
-                <mat-icon class="leaderboard-award-icon" aria-hidden="true">{{
-                  award.icon
-                }}</mat-icon>
+                <app-engagement-icon [kind]="awardIconKind(award.id)" size="sm" />
                 <div class="leaderboard-award-copy">
                   <span class="leaderboard-award-title">{{ award.title }}</span>
                   <span class="leaderboard-award-winner">
@@ -148,7 +242,14 @@ export interface RoomLeaderboardDialogData {
               <li class="leaderboard-separator" role="presentation">Your place</li>
             }
             <li class="leaderboard-row" [class.is-you]="row.isYou">
-              <span class="leaderboard-rank">#{{ row.rank }}</span>
+              <span
+                class="leaderboard-rank"
+                [class.is-rank-1]="row.rank === 1"
+                [class.is-rank-2]="row.rank === 2"
+                [class.is-rank-3]="row.rank === 3"
+              >
+                #{{ row.rank }}
+              </span>
               <span class="leaderboard-avatar" aria-hidden="true">{{ row.initial }}</span>
               <span class="leaderboard-identity">
                 <span class="leaderboard-name">
@@ -165,10 +266,11 @@ export interface RoomLeaderboardDialogData {
             </li>
           }
         </ol>
-      } @else if (currentView.podiumSlots.length === 0) {
+      } @else if (podiumCount === 0) {
         <div class="leaderboard-empty" role="status">
-          <mat-icon aria-hidden="true">{{ activeModeMeta.icon }}</mat-icon>
-          <p>{{ activeModeMeta.emptyMessage }}</p>
+          <app-engagement-icon [kind]="activeIconKind()" size="lg" />
+          <p class="leaderboard-empty-title">No {{ activeModeMeta.label.toLowerCase() }} scores yet</p>
+          <p class="leaderboard-empty-copy">{{ activeModeMeta.emptyMessage }}</p>
         </div>
       }
     </mat-dialog-content>
@@ -215,9 +317,25 @@ export class RoomLeaderboardDialog {
       case 'QUIZ_RESULTS':
         return 'Quiz standings';
       case 'GAME_RESULTS':
-        return 'Room standings';
       case 'LIVE':
         return 'Room standings';
+    }
+  });
+
+  readonly activeIconKind = computed(() => this.modeIconKind(this.selectedMode()));
+
+  readonly soloEyebrow = computed(() => {
+    switch (this.selectedMode()) {
+      case 'quiz':
+        return 'Quiz champion';
+      case 'word':
+        return 'Word champion';
+      case 'truths':
+        return 'Bluff champion';
+      case 'story':
+        return 'Story champion';
+      case 'overall':
+        return 'Room leader';
     }
   });
 
@@ -252,6 +370,13 @@ export class RoomLeaderboardDialog {
     }),
   );
 
+  readonly livePersonalBanner = computed(() => {
+    if (this.data.presentation !== 'LIVE') return null;
+    const currentView = this.view();
+    if (!currentView.personalRow || currentView.totalPlayers < 2) return null;
+    return currentView.personalRow;
+  });
+
   readonly standingsRows = computed(() => {
     const currentView = this.view();
     if (this.data.presentation !== 'LIVE') return currentView.listRows;
@@ -268,6 +393,34 @@ export class RoomLeaderboardDialog {
       currentUserId: this.data.currentUserId(),
     }),
   );
+
+  modeIconKind(mode: LeaderboardModeId): EngagementIconKind {
+    switch (mode) {
+      case 'overall':
+        return 'TROPHY';
+      case 'quiz':
+        return 'QUIZ_ROUND';
+      case 'word':
+        return 'WORD_CHALLENGE';
+      case 'truths':
+        return 'TWO_TRUTHS';
+      case 'story':
+        return 'FINISH_SENTENCE';
+    }
+  }
+
+  awardIconKind(awardId: LeaderboardAward['id']): EngagementIconKind {
+    switch (awardId) {
+      case 'speed-solver':
+        return 'WORD_CHALLENGE';
+      case 'bluff-master':
+        return 'TWO_TRUTHS';
+      case 'hot-streak':
+        return 'HOT_SEAT';
+      case 'storyteller':
+        return 'FINISH_SENTENCE';
+    }
+  }
 
   selectMode(mode: LeaderboardModeId): void {
     this.selectedMode.set(mode);

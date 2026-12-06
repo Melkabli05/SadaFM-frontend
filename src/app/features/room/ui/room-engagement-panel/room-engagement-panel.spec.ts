@@ -1070,51 +1070,6 @@ describe('RoomEngagementPanel', () => {
     TestBed.inject(MatDialog).closeAll();
   });
 
-  it('shows up to 50 quiz questions in each All topics category', () => {
-    const fixture = createPanelFixture();
-    const suggestions: EngagementSuggestion[] = [
-      ...(['science', 'geography'] as const).flatMap((categoryId) =>
-        Array.from({ length: 55 }, (_, index) => ({
-          id: `${categoryId}-quiz-${index}`,
-          mode: 'QUIZ_ROUND' as const,
-          text: `${categoryId} question ${index + 1}`,
-          options: ['A', 'B', 'C', 'D'],
-          answerIndex: 0,
-          categoryId,
-          categoryLabel: categoryId === 'science' ? 'Science & Nature' : 'Geography & Travel',
-        })),
-      ),
-    ];
-    fixture.componentRef.setInput('contentSuggestions', suggestions);
-    fixture.componentRef.setInput('canModerate', true);
-    fixture.componentRef.setInput('isHost', true);
-    fixture.componentRef.setInput('currentUserId', 'host-1');
-    fixture.componentRef.setInput('speakers', speakers);
-    fixture.componentRef.setInput('listeners', listeners);
-    fixture.componentRef.setInput('snapshot', {
-      revision: 1,
-      serverNow: Date.now(),
-      microMicEnabled: false,
-    });
-    fixture.detectChanges();
-
-    (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    const quizMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
-      button.textContent?.includes('Quick quiz'),
-    ) as HTMLButtonElement;
-    quizMode.click();
-    fixture.detectChanges();
-
-    const questionCounts = Array.from(document.querySelectorAll('.studio-quiz-category-count')).map(
-      (element) => element.textContent?.trim(),
-    );
-    expect(questionCounts).toHaveLength(2);
-    expect(questionCounts.every((count) => count?.startsWith('50'))).toBe(true);
-
-    TestBed.inject(MatDialog).closeAll();
-  });
-
   it('exposes inline desktop header actions for switching/ending games, canceling chains, and closing polls', () => {
     const now = Date.now();
     const fixture = createPanelFixture();
@@ -2143,7 +2098,7 @@ describe('RoomEngagementPanel', () => {
       .trim();
     expect(hud).toContain('Score 95');
     expect(hud).toContain('1 streak');
-    expect(summary).toContain('3 of 4 answered right (75%)');
+    expect(summary).toContain('3 of 4 right (75%)');
     expect(feedback).toContain('Correct! (+95 pts · 2s');
     expect(/\p{Extended_Pictographic}/u.test(fixture.nativeElement.textContent ?? '')).toBe(false);
 
@@ -2560,5 +2515,201 @@ describe('RoomEngagementPanel', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('keeps revealed Quick quiz clean without redundant author, Wrap up timer, or zero-vote labels', () => {
+    const fixture = createPanelFixture();
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('currentUserId', 'host-1');
+    fixture.componentRef.setInput('speakers', speakers);
+
+    const t0 = Date.now();
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: t0 + 6_000,
+      microMicEnabled: false,
+      myGuess: 1,
+      activity: {
+        id: 'quiz-clean-1',
+        type: 'QUIZ_ROUND',
+        authorId: 'host-1',
+        startedAt: t0,
+        endsAt: t0 + 1_000, // already expired; should still stay hidden once revealed
+        prompt: 'Which sounds warmest when you did not catch what a speaker just said?',
+        options: ['“Repeat that.”', '“Sorry, could you say it once more?”', '“Speak louder.”'],
+        answerIndex: 1,
+        counts: [0, 1, 0],
+        outcomes: [
+          {
+            userId: 'host-1',
+            activityId: 'quiz-clean-1',
+            type: 'QUIZ_ROUND',
+            role: 'GUESSER',
+            correct: true,
+            bluffWin: false,
+            points: 96,
+            totalPoints: 179,
+            basePoints: 86,
+            streakBonus: 10,
+            streak: 2,
+            bestStreak: 2,
+            totalVotes: 1,
+            correctCount: 1,
+            wrongCount: 0,
+            accuracyPercent: 100,
+            elapsedSeconds: 5.586,
+          },
+        ],
+        roundSummary: { totalVotes: 1, correctCount: 1, wrongCount: 0, accuracyPercent: 100 },
+      },
+    });
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement.textContent ?? '').replace(/\s+/g, ' ').trim();
+    expect(text).not.toContain('by Nadia');
+    expect(text).not.toContain('Wrap up');
+    expect(text).not.toContain('Right ·');
+    expect(text).not.toContain('Votes ·');
+    expect(text).not.toContain('streak bonus');
+    expect(text).not.toContain('Talk it over');
+    expect(fixture.nativeElement.querySelector('#quizRoundSummary')).toBeNull();
+
+    const feedback = (fixture.nativeElement.querySelector('.truth-feedback')?.textContent ?? '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    expect(feedback).toBe('Correct! (+96 pts · 5.6s)');
+
+    const outcomes = Array.from(
+      fixture.nativeElement.querySelectorAll('.truth-outcome'),
+    ) as HTMLElement[];
+    expect(outcomes.length).toBe(1);
+    expect(outcomes[0]?.textContent?.replace(/\s+/g, ' ').trim()).toContain('100%');
+  });
+
+  it('keeps Two Truths author concise and omits empty True vote clutter', () => {
+    const fixture = createPanelFixture();
+    fixture.componentRef.setInput('canModerate', false);
+    fixture.componentRef.setInput('currentUserId', 'l-2');
+    fixture.componentRef.setInput('speakers', speakers);
+
+    const now = Date.now();
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: now + 5_000,
+      microMicEnabled: false,
+      myGuess: 0,
+      activity: {
+        id: 'tt-clean-1',
+        type: 'TWO_TRUTHS',
+        authorId: 'host-1',
+        startedAt: now,
+        endsAt: now + 1_000,
+        statements: ['Line 1', 'Line 2', 'Line 3'],
+        oddIndex: 2,
+        counts: [1, 0, 0],
+      },
+    });
+    fixture.detectChanges();
+
+    const headerMeta = fixture.nativeElement.querySelector('.engage-card-meta')?.textContent ?? '';
+    expect(headerMeta).toContain('Nadia');
+    expect(headerMeta).not.toContain('by Nadia');
+    expect(fixture.nativeElement.querySelector('.engage-timer')).toBeNull();
+
+    const text = fixture.nativeElement.textContent ?? '';
+    expect(text).not.toContain('True ·');
+    expect(text).not.toContain('Votes ·');
+  });
+
+  it('renders custom Quiz picks category accordions with icons and toggles expanded state cleanly', () => {
+    const fixture = createPanelFixture();
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('currentUserId', 'host-1');
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: Date.now(),
+      microMicEnabled: false,
+    });
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const quizBtn = Array.from(document.querySelectorAll('.studio-mode-card')).find((el) =>
+      el.textContent?.includes('Quick quiz'),
+    ) as HTMLButtonElement;
+    expect(quizBtn).toBeDefined();
+    quizBtn.click();
+    fixture.detectChanges();
+
+    const headers = Array.from(
+      document.querySelectorAll('.studio-quiz-category-head'),
+    ) as HTMLButtonElement[];
+    expect(headers.length).toBeGreaterThanOrEqual(2);
+    expect(document.querySelectorAll('mat-expansion-panel').length).toBe(0);
+    expect(headers[0]?.querySelector('app-engagement-icon')).not.toBeNull();
+    expect(headers[0]?.getAttribute('aria-expanded')).toBe('true');
+    expect(headers[1]?.getAttribute('aria-expanded')).toBe('false');
+
+    // Toggle second category open cleanly
+    headers[1]?.click();
+    fixture.detectChanges();
+    expect(headers[1]?.getAttribute('aria-expanded')).toBe('true');
+    expect(document.querySelectorAll('.studio-quiz-category-body').length).toBe(2);
+
+    // Toggle Show answers highlights the right option cleanly
+    (document.querySelector('#toggleQuizAnswersBtn') as HTMLButtonElement)?.click();
+    fixture.detectChanges();
+    expect(document.querySelectorAll('.studio-quiz-option-row.is-answer').length).toBeGreaterThan(0);
+
+    TestBed.inject(MatDialog).closeAll();
+    TestBed.tick();
+  });
+
+  it('shows up to 50 quiz questions in each All topics category', () => {
+    const fixture = createPanelFixture();
+    const suggestions: EngagementSuggestion[] = [
+      ...(['science', 'geography'] as const).flatMap((categoryId) =>
+        Array.from({ length: 55 }, (_, index) => ({
+          id: `${categoryId}-quiz-${index}`,
+          mode: 'QUIZ_ROUND' as const,
+          text: `${categoryId} question ${index + 1}`,
+          options: ['A', 'B', 'C', 'D'],
+          answerIndex: 0,
+          categoryId,
+          categoryLabel: categoryId === 'science' ? 'Science & Nature' : 'Geography & Travel',
+        })),
+      ),
+    ];
+    fixture.componentRef.setInput('contentSuggestions', suggestions);
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('currentUserId', 'host-1');
+    fixture.componentRef.setInput('speakers', speakers);
+    fixture.componentRef.setInput('listeners', listeners);
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: Date.now(),
+      microMicEnabled: false,
+    });
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const quizMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
+      button.textContent?.includes('Quick quiz'),
+    ) as HTMLButtonElement;
+    quizMode.click();
+    fixture.detectChanges();
+
+    const questionCounts = Array.from(document.querySelectorAll('.studio-quiz-category-count')).map(
+      (element) => element.textContent?.trim(),
+    );
+    expect(questionCounts).toHaveLength(2);
+    expect(questionCounts.every((count) => count?.startsWith('50'))).toBe(true);
+
+    TestBed.inject(MatDialog).closeAll();
   });
 });

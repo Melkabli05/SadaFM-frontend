@@ -20,7 +20,6 @@ import {
   MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
-import { MatExpansionModule } from '@angular/material/expansion';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -41,8 +40,8 @@ import type { SavedQuizDeck } from '../../models/saved-quiz-deck.model';
 import {
   buildQuizChainQueue,
   buildWordChainQueue,
-  ENGAGEMENT_CATEGORIES,
   classifyCategoryFromLabel,
+  ENGAGEMENT_CATEGORIES,
   filterSuggestionsByCategoryAndQuery,
   getEngagementCategoryOption,
   QUIZ_CHAIN_COUNT_OPTIONS,
@@ -120,23 +119,23 @@ function suggestionPreview(
     return filtered.slice(0, ENGAGEMENT_SUGGESTION_RESULT_LIMIT);
   }
 
-  const countsByCategory = new Map<string, number>();
+  const countsByCategory = new Map<EngagementCategoryId, number>();
   return filtered.filter((suggestion) => {
-    const category =
+    const categoryId =
       suggestion.categoryId && suggestion.categoryId !== 'all'
         ? suggestion.categoryId
         : classifyCategoryFromLabel(suggestion.categoryLabel ?? suggestion.text);
-    const key = category === 'all' ? 'general' : category;
-    const count = countsByCategory.get(key) ?? 0;
+    const count = countsByCategory.get(categoryId) ?? 0;
     const categoryLimit = showUpToResultLimitPerCategory ? ENGAGEMENT_SUGGESTION_RESULT_LIMIT : 1;
     if (count >= categoryLimit) return false;
-    countsByCategory.set(key, count + 1);
+    countsByCategory.set(categoryId, count + 1);
     return true;
   });
 }
 
 interface QuizSuggestionCategoryGroup {
   readonly id: EngagementCategoryId;
+  readonly categoryId: EngagementCategoryId;
   readonly label: string;
   readonly suggestions: readonly EngagementSuggestion[];
 }
@@ -145,8 +144,13 @@ function groupQuizSuggestions(
   suggestions: readonly EngagementSuggestion[],
 ): readonly QuizSuggestionCategoryGroup[] {
   const groups = new Map<
-    string,
-    { id: EngagementCategoryId; label: string; suggestions: EngagementSuggestion[] }
+    EngagementCategoryId,
+    {
+      id: EngagementCategoryId;
+      categoryId: EngagementCategoryId;
+      label: string;
+      suggestions: EngagementSuggestion[];
+    }
   >();
 
   for (const suggestion of suggestions) {
@@ -154,16 +158,20 @@ function groupQuizSuggestions(
       suggestion.categoryId && suggestion.categoryId !== 'all'
         ? getEngagementCategoryOption(suggestion.categoryId).label
         : 'General';
-    const label = suggestion.categoryLabel?.trim() || categoryFallback;
-    const id =
+    const categoryId =
       suggestion.categoryId && suggestion.categoryId !== 'all'
         ? suggestion.categoryId
-        : classifyCategoryFromLabel(label);
+        : classifyCategoryFromLabel(suggestion.categoryLabel ?? suggestion.text);
+    const label =
+      categoryId === 'all'
+        ? suggestion.categoryLabel?.trim() || categoryFallback
+        : getEngagementCategoryOption(categoryId).label;
+    const id = categoryId;
     const group = groups.get(id);
     if (group) {
       group.suggestions.push(suggestion);
     } else {
-      groups.set(id, { id, label, suggestions: [suggestion] });
+      groups.set(id, { id, categoryId, label, suggestions: [suggestion] });
     }
   }
 
@@ -231,7 +239,6 @@ export function openEngagementStudio(
     MatButtonModule,
     MatButtonToggleModule,
     MatDialogModule,
-    MatExpansionModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -329,6 +336,7 @@ export class RoomEngagementDialog implements OnInit {
   readonly quizCustomMode = signal(false);
   readonly quizShowAnswers = signal(false);
   readonly quizDeckOffset = signal(0);
+  readonly quizGroupOverrides = signal<ReadonlyMap<string, boolean>>(new Map());
   readonly selectedQuizSuggestion = signal<EngagementSuggestion | null>(null);
   readonly customQuizQuestion = signal('');
   readonly customQuizOptions = signal<readonly string[]>(['', '']);
@@ -643,6 +651,25 @@ export class RoomEngagementDialog implements OnInit {
       this.savedQuizDecks.set(this.quizDeckStorage.read(this.currentUserId()));
     });
 
+    effect(() => {
+      if (
+        this.mode() !== 'QUIZ_ROUND' ||
+        this.selectedCategoryId() !== 'all' ||
+        this.topicSearchDraft().trim()
+      ) {
+        return;
+      }
+
+      const groups = this.quizSuggestionGroups();
+      const overrides = this.quizGroupOverrides();
+      const expandedGroups = groups.filter(
+        (group, index) => overrides.get(group.id) ?? index === 0,
+      );
+      for (const group of expandedGroups) {
+        untracked(() => this.onQuizCategoryOpened(group.categoryId));
+      }
+    });
+
     let seededHotSeatPrompt = '';
     let seededStory = false;
 
@@ -712,28 +739,39 @@ export class RoomEngagementDialog implements OnInit {
 
   onCategoryChange(categoryId: EngagementCategoryId): void {
     this.selectedCategoryId.set(categoryId);
+    this.quizGroupOverrides.set(new Map());
     this.selectedQuizSuggestion.set(null);
     this.selectedWordSuggestion.set(null);
     this.fetchSuggestionsForControls(false);
   }
 
-  onQuizCategoryOpened(categoryId: EngagementCategoryId): void {
-    if (categoryId === 'all' || this.requestedQuizCategoryPools.has(categoryId)) return;
+  private onQuizCategoryOpened(categoryId: EngagementCategoryId): void {
+    if (
+      categoryId === 'all' ||
+      this.selectedCategoryId() !== 'all' ||
+      this.topicSearchDraft().trim() ||
+      this.requestedQuizCategoryPools.has(categoryId)
+    ) {
+      return;
+    }
+
     const categoryCount = this.contentSuggestions().filter((suggestion) => {
       if (suggestion.mode !== 'QUIZ_ROUND') return false;
-      const suggestionCategory =
+      const suggestionCategoryId =
         suggestion.categoryId && suggestion.categoryId !== 'all'
           ? suggestion.categoryId
           : classifyCategoryFromLabel(suggestion.categoryLabel ?? suggestion.text);
-      return suggestionCategory === categoryId;
+      return suggestionCategoryId === categoryId;
     }).length;
     if (categoryCount >= ENGAGEMENT_SUGGESTION_RESULT_LIMIT) return;
+
     this.requestedQuizCategoryPools.add(categoryId);
     this.data.onLoadContent({ categoryId, mode: 'QUIZ_ROUND' });
   }
 
   onTopicSearchInput(query: string): void {
     this.topicSearchDraft.set(query);
+    this.quizGroupOverrides.set(new Map());
     this.selectedQuizSuggestion.set(null);
     this.selectedWordSuggestion.set(null);
   }
@@ -897,6 +935,7 @@ export class RoomEngagementDialog implements OnInit {
       this.prompt.set('');
       this.autoSuggestedHotSeatPrompt.set('');
     }
+    this.quizGroupOverrides.set(new Map());
     this.selectedQuizSuggestion.set(null);
     this.selectedWordSuggestion.set(null);
     this.fetchSuggestionsForControls(true);
@@ -904,6 +943,7 @@ export class RoomEngagementDialog implements OnInit {
 
   clearTopicSearch(): void {
     this.topicSearchDraft.set('');
+    this.quizGroupOverrides.set(new Map());
     this.selectedQuizSuggestion.set(null);
     this.selectedWordSuggestion.set(null);
     this.fetchSuggestionsForControls(false);
@@ -916,6 +956,7 @@ export class RoomEngagementDialog implements OnInit {
   resetTopicFilters(): void {
     this.selectedCategoryId.set('all');
     this.topicSearchDraft.set('');
+    this.quizGroupOverrides.set(new Map());
     this.selectedQuizSuggestion.set(null);
     this.selectedWordSuggestion.set(null);
     this.fetchSuggestionsForControls(false);
@@ -976,6 +1017,20 @@ export class RoomEngagementDialog implements OnInit {
 
   toggleQuizAnswersPreview(): void {
     this.quizShowAnswers.update((shown) => !shown);
+  }
+
+  isQuizGroupExpanded(groupId: string, isFirst: boolean): boolean {
+    const override = this.quizGroupOverrides().get(groupId);
+    return override !== undefined ? override : isFirst;
+  }
+
+  toggleQuizGroup(groupId: string, isFirst: boolean): void {
+    const nextState = !this.isQuizGroupExpanded(groupId, isFirst);
+    this.quizGroupOverrides.update((prev) => {
+      const next = new Map(prev);
+      next.set(groupId, nextState);
+      return next;
+    });
   }
 
   shuffleQuizDeck(): void {
