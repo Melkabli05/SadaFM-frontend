@@ -46,7 +46,7 @@ const additionalLandmarks = [
   ['Oslo Opera House', 'Oslo, Norway'],
   ['Hallgrímskirkja', 'Reykjavík, Iceland'],
   ['Tallinn Old Town', 'Tallinn, Estonia'],
-  ['House of the Black Heads', 'Riga, Latvia'],
+  ['House of the Blackheads', 'Riga, Latvia'],
   ['Vilnius Cathedral', 'Vilnius, Lithuania'],
   ['Kyiv Pechersk Lavra', 'Kyiv, Ukraine'],
   ['Narikala Fortress', 'Tbilisi, Georgia'],

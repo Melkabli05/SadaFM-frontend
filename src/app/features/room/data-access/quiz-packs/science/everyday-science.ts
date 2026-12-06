@@ -406,7 +406,7 @@ export const EVERYDAY_SCIENCE_PACK = defineQuizPack({
       prompt: 'What three things help form a rainbow in raindrops?',
       options: [
         'Absorption, freezing, and melting',
-        'Refraction, reflection, and color separation',
+        'Refraction, reflection, and dispersion',
         'Magnetism, pressure, and heat',
         'Evaporation, shadow, and sound',
       ],

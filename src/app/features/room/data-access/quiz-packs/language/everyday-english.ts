@@ -94,7 +94,7 @@ const additionalPhrases = [
   ['You politely confirm that something cannot happen. What can you say?', 'I’m afraid not.'],
   ['You want to disagree gently. What can you say?', 'Not really.'],
   ['You strongly agree with a suggestion. What can you say?', 'Absolutely.'],
-  ['You are willing to do something if needed. What can you say?', 'I wouldn’t mind.'],
+  ['You are open to helping if needed. What can you say?', 'I wouldn’t mind helping.'],
   [
     'You want the other person to choose whatever is convenient. What can you say?',
     'Whatever works for you.',
