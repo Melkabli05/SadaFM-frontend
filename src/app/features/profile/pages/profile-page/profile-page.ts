@@ -1,12 +1,4 @@
-import {
-  Component,
-  computed,
-  DestroyRef,
-  effect,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -89,6 +81,8 @@ export class ProfilePage implements HasUnsavedProfileChanges {
   private readonly aboutForm = viewChild(ProfileAboutForm);
 
   readonly onboardingErrors = signal<ProfileServerFieldErrors>({});
+  /** Generic (unmapped) save failure for the onboarding form's retry alert. */
+  readonly onboardingSaveError = signal<string | null>(null);
 
   // Avatar editing state
   private readonly pendingAvatarBlob = signal<Blob | null>(null);
@@ -387,6 +381,7 @@ export class ProfilePage implements HasUnsavedProfileChanges {
   // Onboarding
   onOnboardingSaved(event: ProfileEditSaveEvent): void {
     this.onboardingErrors.set({});
+    this.onboardingSaveError.set(null);
     this.store.createProfile(event.input, event.avatarBlob, (res) =>
       this.handleOnboardingResult(res),
     );
@@ -410,14 +405,19 @@ export class ProfilePage implements HasUnsavedProfileChanges {
     if (res.ok) {
       this.onboardingForm()?.clearPendingAvatar();
       this.onboardingErrors.set({});
+      this.onboardingSaveError.set(null);
       return;
     }
     const mapped = mapProfileSaveErrors(res);
-    this.onboardingErrors.set(
-      mapped ?? {
-        languages: res.error ?? "Couldn't create profile.",
-      },
-    );
+    if (mapped) {
+      this.onboardingErrors.set(mapped);
+      this.onboardingSaveError.set(null);
+      return;
+    }
+    // Unmapped failures (network, server) are generic, not a languages error:
+    // show them as the form-level alert so the user can retry with edits intact.
+    this.onboardingErrors.set({});
+    this.onboardingSaveError.set(res.error ?? "Couldn't create profile.");
   }
 
   private closeSection(id: ProfileSectionId): void {

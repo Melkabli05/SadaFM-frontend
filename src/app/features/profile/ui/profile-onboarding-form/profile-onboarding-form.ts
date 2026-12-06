@@ -1,7 +1,9 @@
 import {
+  afterNextRender,
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   input,
@@ -12,6 +14,7 @@ import {
 } from '@angular/core';
 import { form, FormField, maxLength } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
+import type { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -35,7 +38,7 @@ import type {
   ProfileServerFieldErrors,
 } from '../../models/profile.model';
 import { validateAvatarFileSignature } from '../../utils/avatar-file.utils';
-import { profileInitials } from '../../utils/profile-format.utils';
+import { profileInitials, suggestBrowserNativeLanguage } from '../../utils/profile-format.utils';
 import { ProfileCountryField } from '../profile-country-field/profile-country-field';
 import { ProfileLanguagesSection } from '../profile-languages-section/profile-languages-section';
 
@@ -61,11 +64,14 @@ interface OnboardingFormModel {
   styleUrl: './profile-onboarding-form.scss',
 })
 export class ProfileOnboardingForm {
+  private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly fileInputRef = viewChild<ElementRef<HTMLInputElement>>('avatarFileInput');
 
   readonly initialDisplayName = input('');
   readonly saving = input(false);
   readonly serverErrors = input<ProfileServerFieldErrors>({});
+  /** Generic save failure (network, server) — shown as a form-level alert with retry. */
+  readonly saveError = input<string | null>(null);
 
   readonly saved = output<ProfileEditSaveEvent>();
   readonly cropFileRequested = output<File>();
@@ -120,8 +126,56 @@ export class ProfileOnboardingForm {
     () => !this.saving() && this.onboardingForm().valid() && this.hasPrimaryNative(),
   );
 
+  /** Set on the first submit attempt; field errors show after touch or a submit attempt. */
+  readonly submitAttempted = signal(false);
+  /**
+   * Same rule as the identity form's username matcher: show a field's errors
+   * once it was touched, edited, or the user tried to submit. Signals forms
+   * never call isErrorState with a real control (it is null), so the
+   * isSignalErrorState path is the one Material actually uses here.
+   */
+  readonly submitErrorMatcher: ErrorStateMatcher = {
+    isErrorState: (control) =>
+      Boolean(control?.invalid && (this.submitAttempted() || control.touched || control.dirty)),
+    isSignalErrorState: (field) => {
+      const state = field?.();
+      return Boolean(
+        state?.invalid() && (this.submitAttempted() || state.touched() || state.dirty()),
+      );
+    },
+  };
+  /** Local double-submit guard; cleared when the parent reports the save finished. */
+  readonly submitInFlight = signal(false);
+  /** Politeness-announced save progress for screen readers. */
+  readonly saveStatusMessage = computed(() => (this.saving() ? 'Creating your profile…' : ''));
+  /**
+   * What's still missing, shown only after a failed submit attempt while the
+   * form is still not submittable. Recomputes live as the user fixes fields.
+   */
+  readonly validationSummary = computed(() => {
+    if (!this.submitAttempted() || this.saving() || this.canSubmit()) return null;
+    return this.missingItemsMessage();
+  });
+
+  private prevSaving = false;
+
   constructor() {
     inject(DestroyRef).onDestroy(() => this.revokePreviewUrl());
+
+    // Clear the local double-submit guard once the parent reports the save
+    // finished (success or failure), so retry is possible after a failure.
+    effect(() => {
+      const saving = this.saving();
+      if (this.prevSaving && !saving) {
+        this.submitInFlight.set(false);
+      }
+      this.prevSaving = saving;
+    });
+
+    // Guide users straight to the first thing still missing when the page loads.
+    afterNextRender(() => {
+      this.focusFirstIncompleteOnLoad();
+    });
   }
 
   triggerAvatarPick(): void {
@@ -178,7 +232,15 @@ export class ProfileOnboardingForm {
 
   onSubmit(event: Event): void {
     event.preventDefault();
-    if (!this.canSubmit()) return;
+    if (this.submitInFlight() || this.saving()) return;
+    this.submitAttempted.set(true);
+    if (!this.canSubmit()) {
+      // Mark the fields touched so their errors show live while the user fixes them.
+      this.onboardingForm().markAsTouched();
+      this.focusFirstInvalid();
+      return;
+    }
+    this.submitInFlight.set(true);
     const drafts = this.languageDrafts();
     const primaryNative = drafts.find((r) => r.role === 'NATIVE' && r.isPrimaryNative)?.code ?? '';
     const learningEntries: readonly LearningLanguageEntry[] = drafts
@@ -197,6 +259,65 @@ export class ProfileOnboardingForm {
       },
       avatarBlob: this.selectedBlob(),
     });
+  }
+
+  private missingItemsMessage(): string {
+    const missing: string[] = [];
+    if (this.onboardingForm.displayName().invalid()) {
+      missing.push('a display name');
+    }
+    if (!this.hasPrimaryNative()) {
+      missing.push('a native language');
+    }
+    return missing.length > 0
+      ? `Add ${missing.join(' and ')} to continue.`
+      : 'Check the highlighted fields.';
+  }
+
+  private focusFirstIncompleteOnLoad(): void {
+    if (this.onboardingForm.displayName().invalid()) {
+      this.focusDisplayName();
+      return;
+    }
+    // A browser-language suggestion is added as the primary native language by
+    // the languages section, so only focus it when no suggestion exists.
+    if (!this.hasPrimaryNative() && suggestBrowserNativeLanguage() === null) {
+      this.focusLanguagesInput();
+    }
+  }
+
+  private focusFirstInvalid(): void {
+    if (this.onboardingForm.displayName().invalid()) {
+      this.focusDisplayName();
+      return;
+    }
+    if (!this.hasPrimaryNative()) {
+      this.focusLanguagesInput();
+    }
+  }
+
+  private focusDisplayName(): void {
+    this.focusElement(
+      this.hostRef.nativeElement.querySelector<HTMLInputElement>('#onboardingDisplayName'),
+    );
+  }
+
+  private focusLanguagesInput(): void {
+    const section = this.hostRef.nativeElement.querySelector('#onboardingLanguagesSection');
+    const target =
+      section?.querySelector<HTMLInputElement>('#addLanguageInput') ??
+      section?.querySelector<HTMLElement>('input, select, button');
+    this.focusElement(target);
+  }
+
+  private focusElement(el: HTMLElement | null | undefined): void {
+    if (!el) return;
+    try {
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch {
+      // Environments without smooth scrolling (tests): focusing still works.
+    }
+    el.focus({ preventScroll: true });
   }
 
   private revokePreviewUrl(): void {

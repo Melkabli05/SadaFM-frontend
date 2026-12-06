@@ -34,6 +34,10 @@
   margin-block-end: var(--sp-xxs);
 }
 
+.pof-signout-btn {
+  min-height: var(--touch-min);
+}
+
 .pof-form,
 .pof-section,
 .pof-avatar-meta {
@@ -43,6 +47,8 @@
 
 .pof-form {
   gap: var(--sp-xl);
+  /* Room to scroll the last field above the on-screen keyboard. */
+  padding-block-end: var(--sp-xxxl);
 }
 
 .pof-section {
@@ -55,6 +61,21 @@
   color: var(--mat-sys-on-surface);
   font-size: var(--mat-sys-title-medium-size);
   font-weight: var(--mat-sys-title-small-weight);
+}
+
+/* Required / optional marker next to a section title. */
+.pof-field-tag {
+  color: var(--muted);
+  font-size: var(--mat-sys-body-small-size);
+  font-weight: var(--mat-sys-body-small-weight);
+  margin-inline-start: var(--sp-xs);
+}
+
+/* Keep a focused field (and its error) clear of the keyboard and any
+   sticky header when it is scrolled into view. */
+.pof-form input[matInput],
+.pof-form textarea[matInput] {
+  scroll-margin-block: 5rem 8rem;
 }
 
 .pof-avatar-row {
@@ -144,17 +165,27 @@
   font-weight: var(--mat-sys-label-large-weight);
 }
 
+/* Form-level alert: validation summary and save failure. Announced via role="alert". */
+.pof-alert {
+  margin: 0;
+  padding: var(--sp-m);
+  border-radius: var(--r-m);
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+  font-size: var(--mat-sys-body-medium-size);
+  line-height: var(--mat-sys-body-medium-line-height);
+
+  p {
+    margin: 0;
+  }
+
+  p + p {
+    margin-block-start: var(--sp-xxs);
+  }
+}
+
 .full-width {
   width: 100%;
-}
-
-.pof-at-prefix {
-  color: var(--muted);
-  padding-inline-end: var(--sp-xxs);
-}
-
-.pof-ltr {
-  unicode-bidi: plaintext;
 }
 
 .pof-submit-row {
@@ -163,6 +194,17 @@
 
   button {
     min-height: var(--touch-min);
+  }
+}
+
+/* One full-width primary action on phones. */
+@media (max-width: 37.5rem) {
+  .pof-submit-row {
+    justify-content: stretch;
+
+    button {
+      flex: 1 1 auto;
+    }
   }
 }
 

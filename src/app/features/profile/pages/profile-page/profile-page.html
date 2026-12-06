@@ -61,6 +61,7 @@
           [initialDisplayName]="store.suggestedDisplayName()"
           [saving]="store.savingProfile()"
           [serverErrors]="onboardingErrors()"
+          [saveError]="onboardingSaveError()"
           (saved)="onOnboardingSaved($event)"
           (cropFileRequested)="onOnboardingCropRequested($event)"
           (avatarError)="onOnboardingAvatarError($event)"
@@ -219,7 +220,9 @@
               </div>
               <div class="profile-identity-row">
                 <span class="profile-field-label">Username</span>
-                <span class="profile-field-val profile-handle" dir="ltr">&#64;{{ me?.username }}</span>
+                <span class="profile-field-val profile-handle" dir="ltr"
+                  >&#64;{{ me?.username }}</span
+                >
               </div>
             </div>
             <div sectionEdit>

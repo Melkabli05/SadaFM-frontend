@@ -4,13 +4,15 @@
       <h2 class="pof-title" id="onboardingFormTitle">Finish setting up your profile</h2>
       <p class="pof-hint">Add your name and languages to join rooms.</p>
     </div>
-    <button matButton="outlined" type="button" (click)="signOut.emit()">
+    <button matButton="outlined" type="button" class="pof-signout-btn" (click)="signOut.emit()">
       <mat-icon aria-hidden="true">logout</mat-icon>
       Sign out
     </button>
   </header>
 
-  <form class="pof-form" id="profileOnboardingForm" (submit)="onSubmit($event)">
+  <form class="pof-form" id="profileOnboardingForm" (submit)="onSubmit($event)" novalidate>
+    <p class="sr-only" aria-live="polite">{{ saveStatusMessage() }}</p>
+
     <div class="pof-avatar-row">
       <input
         #avatarFileInput
@@ -39,7 +41,12 @@
         <span class="pof-label">Photo</span>
         <span class="pof-hint">JPEG or PNG, up to 5 MB</span>
         @if (pendingPreviewUrl()) {
-          <button matButton="text" type="button" [disabled]="saving()" (click)="clearPendingAvatar()">
+          <button
+            matButton="text"
+            type="button"
+            [disabled]="saving()"
+            (click)="clearPendingAvatar()"
+          >
             Remove photo
           </button>
         }
@@ -49,8 +56,8 @@
       </div>
     </div>
 
-    <div class="pof-section">
-      <h4 class="pof-section-title">Identity</h4>
+    <div class="pof-section" id="onboardingIdentitySection">
+      <h3 class="pof-section-title">Identity</h3>
       <mat-form-field class="full-width">
         <mat-label>Display name</mat-label>
         <input
@@ -59,10 +66,13 @@
           type="text"
           dir="auto"
           [formField]="onboardingForm.displayName"
+          [errorStateMatcher]="submitErrorMatcher"
           autocomplete="name"
         />
-        @for (error of onboardingForm.displayName().errors(); track error.kind) {
-          <mat-error>{{ error.message }}</mat-error>
+        @if (onboardingForm.displayName().touched() || submitAttempted()) {
+          @for (error of onboardingForm.displayName().errors(); track error.kind) {
+            <mat-error>{{ error.message }}</mat-error>
+          }
         }
         <mat-hint align="end">{{ displayNameLength() }} / {{ displayNameMax }}</mat-hint>
       </mat-form-field>
@@ -74,8 +84,8 @@
       }
     </div>
 
-    <div class="pof-section">
-      <h4 class="pof-section-title">Languages</h4>
+    <div class="pof-section" id="onboardingLanguagesSection">
+      <h3 class="pof-section-title">Languages <span class="pof-field-tag">Required</span></h3>
       @if (!hasPrimaryNative()) {
         <p class="pof-hint">Pick at least 1 native language.</p>
       }
@@ -93,16 +103,16 @@
       />
     </div>
 
-    <div class="pof-section">
-      <h4 class="pof-section-title">Location</h4>
+    <div class="pof-section" id="onboardingLocationSection">
+      <h3 class="pof-section-title">Location <span class="pof-field-tag">Optional</span></h3>
       <app-profile-country-field
         [countryCode]="model().countryCode"
         (countryCodeChange)="onCountryChange($event)"
       />
     </div>
 
-    <div class="pof-section">
-      <h4 class="pof-section-title">About</h4>
+    <div class="pof-section" id="onboardingAboutSection">
+      <h3 class="pof-section-title">About <span class="pof-field-tag">Optional</span></h3>
       <mat-form-field class="full-width">
         <mat-label>Short bio</mat-label>
         <textarea
@@ -111,17 +121,35 @@
           dir="auto"
           rows="3"
           [formField]="onboardingForm.bio"
+          [errorStateMatcher]="submitErrorMatcher"
           placeholder="Say a little about what you like to talk about…"
         ></textarea>
-        @for (error of onboardingForm.bio().errors(); track error.kind) {
-          <mat-error>{{ error.message }}</mat-error>
+        @if (onboardingForm.bio().touched() || submitAttempted()) {
+          @for (error of onboardingForm.bio().errors(); track error.kind) {
+            <mat-error>{{ error.message }}</mat-error>
+          }
         }
         <mat-hint align="end">{{ bioLength() }} / {{ bioMax }}</mat-hint>
       </mat-form-field>
     </div>
 
+    @if (validationSummary(); as summary) {
+      <div class="pof-alert" role="alert">{{ summary }}</div>
+    }
+    @if (saveError(); as err) {
+      <div class="pof-alert" role="alert">
+        <p>{{ err }}</p>
+        <p>Your entries are still here — try again.</p>
+      </div>
+    }
+
     <div class="pof-submit-row">
-      <button matButton="filled" type="submit" id="createProfileBtn" [disabled]="!canSubmit()">
+      <button
+        matButton="filled"
+        type="submit"
+        id="createProfileBtn"
+        [disabled]="!canSubmit() || submitInFlight()"
+      >
         @if (saving()) {
           <mat-progress-spinner
             class="pof-spinner"
