@@ -1,5 +1,8 @@
 import { Component, input, output } from '@angular/core';
-import type { PrebuiltQuizPack } from '../../../data-access/quiz-packs';
+import type {
+  PrebuiltQuizPack,
+  QuizPackLanguageCode,
+} from '../../../data-access/quiz-packs';
 import { EngagementIcon, type EngagementIconKind } from '../../engagement-icon/engagement-icon';
 
 const PACK_ICON_KINDS: Readonly<Record<string, EngagementIconKind>> = {
@@ -36,18 +39,20 @@ const PACK_ICON_KINDS: Readonly<Record<string, EngagementIconKind>> = {
         >
           <span class="studio-quiz-pack-head">
             <app-engagement-icon [kind]="iconKind(pack)" size="md" />
-            <span class="studio-quiz-pack-count-inline">{{ pack.items.length }} Qs</span>
           </span>
           <span class="studio-mode-copy">
             <span class="studio-mode-title-row">
               <strong [attr.lang]="pack.languageCode" dir="auto">{{ pack.title }}</strong>
-              <span class="studio-quiz-pack-language">{{ pack.languageCode.toUpperCase() }}</span>
+              @if (pack.languageCode !== selectedLanguage()) {
+                <span class="studio-quiz-pack-language">
+                  {{ pack.languageCode.toUpperCase() }}
+                </span>
+              }
               @if (isSuggested) {
                 <span class="studio-rec-tag">Suggested</span>
               }
             </span>
             <small [attr.lang]="pack.languageCode" dir="auto">{{ pack.description }}</small>
-            <span class="studio-quiz-pack-meta">{{ pack.items.length }} questions</span>
           </span>
         </button>
       }
@@ -56,6 +61,7 @@ const PACK_ICON_KINDS: Readonly<Record<string, EngagementIconKind>> = {
 })
 export class EngagementStudioQuizPacks {
   readonly packs = input.required<readonly PrebuiltQuizPack[]>();
+  readonly selectedLanguage = input.required<QuizPackLanguageCode>();
   readonly selectedPackId = input.required<string | null>();
   readonly suggestedPackId = input<string | null>(null);
   readonly packSelect = output<string>();

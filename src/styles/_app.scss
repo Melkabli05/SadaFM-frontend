@@ -4990,36 +4990,24 @@ app-engagement-poll-card {
 }
 
 .studio-quiz-pack-card {
-  min-height: 78px;
+  --mode-accent: var(--mat-sys-primary);
+  min-height: 72px;
   align-items: flex-start;
   padding: 11px 12px;
+  border-radius: var(--r-m);
 }
 
-.studio-quiz-pack-card[data-pack='capital-cities'] {
-  --mode-accent: light-dark(#2563eb, #60a5fa);
-}
-.studio-quiz-pack-card[data-pack='flag-clues'] {
-  --mode-accent: light-dark(#e11d48, #fb7185);
-}
-.studio-quiz-pack-card[data-pack='landmarks'] {
-  --mode-accent: light-dark(#059669, #34d399);
-}
-.studio-quiz-pack-card[data-pack='everyday-english'] {
-  --mode-accent: light-dark(#0d9488, #2dd4bf);
-}
-.studio-quiz-pack-card[data-pack='food-around-world'] {
-  --mode-accent: light-dark(#dc2626, #f87171);
-}
-.studio-quiz-pack-card[data-pack='everyday-science'] {
-  --mode-accent: light-dark(#0891b2, #22d3ee);
+.studio-quiz-pack-card.is-selected {
+  border-color: var(--mat-sys-outline-variant);
+  background: color-mix(
+    in srgb,
+    var(--mat-sys-primary) 8%,
+    var(--mat-sys-surface-container-low)
+  );
 }
 
 .studio-quiz-pack-card:hover:not(.is-selected) {
-  border-color: color-mix(in srgb, var(--mode-accent) 42%, var(--mat-sys-outline-variant));
-  background: light-dark(
-    color-mix(in srgb, var(--mode-accent) 5%, #ffffff),
-    color-mix(in srgb, var(--mode-accent) 10%, #18191c)
-  );
+  border-color: var(--mat-sys-outline);
 }
 
 .studio-quiz-pack-card .studio-mode-copy {
@@ -5028,9 +5016,12 @@ app-engagement-poll-card {
 
 .studio-quiz-pack-language {
   flex: 0 0 auto;
-  color: var(--mode-accent);
+  padding: 2px 6px;
+  border-radius: var(--r-full);
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface-variant);
   font-size: 0.625rem;
-  font-weight: 720;
+  font-weight: 650;
   line-height: 1.2;
 }
 
@@ -5038,30 +5029,6 @@ app-engagement-poll-card {
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
-}
-
-.studio-quiz-pack-count-inline {
-  display: none;
-  color: var(--mat-sys-on-surface-variant);
-  font-size: 0.71875rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.studio-quiz-pack-meta {
-  display: block;
-  margin-top: 2px;
-  color: var(--mat-sys-on-surface-variant);
-  font-size: 0.71875rem;
-  font-weight: 560;
-  font-variant-numeric: tabular-nums;
-}
-
-.studio-quiz-pack-card.is-selected .studio-quiz-pack-meta,
-.studio-quiz-pack-card.is-selected .studio-quiz-pack-count-inline {
-  color: var(--mode-accent);
-  font-weight: 640;
 }
 
 .studio-quiz-pack-length-row {
@@ -6002,23 +5969,13 @@ app-engagement-poll-card {
   .studio-quiz-pack-card {
     flex-direction: column;
     align-items: flex-start;
-    gap: 8px;
-    min-height: 108px;
-    padding: 11px 12px;
+    gap: 6px;
+    min-height: 92px;
+    padding: 10px;
   }
 
   .studio-quiz-pack-head {
-    width: 100%;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .studio-quiz-pack-count-inline {
-    display: inline;
-  }
-
-  .studio-quiz-pack-meta {
-    display: none;
+    justify-content: flex-start;
   }
 
   .studio-poll-pair,
