@@ -182,11 +182,7 @@
           @if (selectedQuizPack(); as pack) {
             <div class="studio-chain-summary" role="status">
               <app-engagement-icon kind="QUIZ_ROUND" size="xs" />
-              <span>{{ pack.items.length }} questions · fixed order</span>
-            </div>
-            <div class="studio-quiz-pack-preview">
-              <span class="studio-choice-kicker">First question</span>
-              <p>{{ pack.items[0]?.prompt }}</p>
+              <span>{{ pack.items.length }} questions · no repeats until all are used</span>
             </div>
           }
           <div class="studio-duration-row studio-quiz-pack-length-row">

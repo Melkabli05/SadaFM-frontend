@@ -259,6 +259,7 @@ export interface RoomActivity {
   readonly counts?: readonly number[] | null;
   readonly options?: readonly string[] | null;
   readonly answerIndex?: number | null;
+  readonly flagAssetId?: string | null;
   readonly answerText?: string | null;
   readonly outcomes?: readonly EngagementPlayerOutcome[] | null;
   readonly storyLines?: readonly EngagementStoryLine[] | null;

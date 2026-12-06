@@ -31,7 +31,7 @@ import type {
 import type { ConfirmActionDialogData } from '../../models/live-room.model';
 import type { EngagementContentFetchOptions } from '../../data-access/engagement-content-catalog';
 import { supportsTriviaCategory } from '../../data-access/engagement-trivia-categories';
-import { PREBUILT_QUIZ_PACKS } from '../../data-access/quiz-packs';
+import { PREBUILT_QUIZ_PACKS, QuizPackRotationStorage } from '../../data-access/quiz-packs';
 import type { PrebuiltQuizPack } from '../../data-access/quiz-packs';
 import { MAX_SAVED_QUIZ_DECKS, QuizDeckStorage } from '../../data-access/quiz-deck-storage';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
@@ -260,6 +260,7 @@ export class RoomEngagementDialog implements OnInit {
   private readonly dialogRef = inject(MatDialogRef<RoomEngagementDialog, void>);
   private readonly destroyRef = inject(DestroyRef);
   private readonly quizDeckStorage = inject(QuizDeckStorage);
+  private readonly quizPackRotationStorage = inject(QuizPackRotationStorage);
   readonly data = inject<RoomEngagementDialogData>(MAT_DIALOG_DATA);
 
   readonly canModerate = computed(() => readSignalInput(this.data.canModerate));
@@ -427,9 +428,6 @@ export class RoomEngagementDialog implements OnInit {
   readonly selectedQuizPack = computed<PrebuiltQuizPack | null>(
     () => this.prebuiltQuizPacks.find((pack) => pack.id === this.selectedQuizPackId()) ?? null,
   );
-  readonly selectedQuizPackItems = computed(
-    () => this.selectedQuizPack()?.items.slice(0, this.quizChainCount()) ?? [],
-  );
   readonly activeQuizSuggestion = computed(() => {
     const suggestions = this.quizSuggestions();
     const selectedId = this.selectedQuizSuggestion()?.id;
@@ -585,10 +583,12 @@ export class RoomEngagementDialog implements OnInit {
     }
     if (this.mode() === 'QUIZ_ROUND') {
       if (this.quizSource() === 'packs') {
+        const pack = this.selectedQuizPack();
         return Boolean(
           this.data.onStartQuizChain &&
-            this.selectedQuizPack() &&
-            this.selectedQuizPackItems().length === this.quizChainCount(),
+          this.currentUserId() &&
+          pack &&
+          pack.items.length >= this.quizChainCount(),
         );
       }
       if (this.quizCustomMode()) return this.hasValidCustomQuiz();
@@ -1298,7 +1298,9 @@ export class RoomEngagementDialog implements OnInit {
     if (this.mode() === 'QUIZ_ROUND') {
       if (this.quizSource() === 'packs') {
         const pack = this.selectedQuizPack();
-        const items = this.selectedQuizPackItems();
+        const items = pack
+          ? this.quizPackRotationStorage.pick(this.currentUserId(), pack, this.quizChainCount())
+          : [];
         if (!pack || items.length !== this.quizChainCount() || !this.data.onStartQuizChain) return;
         this.data.onStartQuizChain({
           items,

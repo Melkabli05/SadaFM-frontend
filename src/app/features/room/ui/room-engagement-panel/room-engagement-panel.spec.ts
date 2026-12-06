@@ -986,7 +986,7 @@ describe('RoomEngagementPanel', () => {
       Array.from(document.querySelectorAll('mat-option')).map((option) =>
         option.textContent?.trim(),
       ),
-    ).toEqual(['5 questions', '10 questions', '15 questions']);
+    ).toEqual(['5 questions', '10 questions', '15 questions', '20 questions']);
     const fiveOpt = Array.from(document.querySelectorAll('mat-option')).find((opt) =>
       opt.textContent?.includes('5 questions'),
     ) as HTMLElement | undefined;

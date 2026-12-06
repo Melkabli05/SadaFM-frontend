@@ -16,3 +16,4 @@ export const PREBUILT_QUIZ_PACKS: readonly PrebuiltQuizPack[] = [
 ];
 
 export type { PrebuiltQuizPack } from './quiz-pack.model';
+export { QuizPackRotationStorage } from './quiz-pack-rotation-storage';

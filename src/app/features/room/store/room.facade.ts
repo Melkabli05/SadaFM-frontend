@@ -784,6 +784,7 @@ export class RoomFacade {
       readonly options?: readonly string[];
       readonly answerIndex?: number;
       readonly answerText?: string;
+      readonly flagAssetId?: string;
     },
   ): void {
     this.runEngagement(this.voiceRoomApi.startActivity(roomId, payload));
@@ -805,15 +806,17 @@ export class RoomFacade {
         prompt: firstItem.prompt,
         options: firstItem.options,
         answerIndex: firstItem.answerIndex,
+        ...(firstItem.flagAssetId ? { flagAssetId: firstItem.flagAssetId } : {}),
         ...(payload.durationSeconds ? { durationSeconds: payload.durationSeconds } : {}),
         ...(remainingItems.length > 0
           ? {
               quizChain: {
                 categoryLabel: payload.categoryLabel,
-                items: remainingItems.map(({ prompt, options, answerIndex }) => ({
+                items: remainingItems.map(({ prompt, options, answerIndex, flagAssetId }) => ({
                   prompt,
                   options,
                   answerIndex,
+                  ...(flagAssetId ? { flagAssetId } : {}),
                 })),
               },
             }

@@ -14,6 +14,14 @@ export interface QuizPackQuestion {
   readonly prompt: string;
   readonly options: readonly [string, string, string, string];
   readonly answerIndex: number;
+  readonly flagAssetId?: string;
+}
+
+export interface QuizPackFact {
+  readonly prompt: string;
+  readonly answer: string;
+  readonly group?: string;
+  readonly flagAssetId?: string;
 }
 
 export interface QuizPackDefinition extends Omit<PrebuiltQuizPack, 'items'> {

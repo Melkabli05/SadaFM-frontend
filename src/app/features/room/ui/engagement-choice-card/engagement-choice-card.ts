@@ -3,6 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import type { RoomActivity } from '../../../../shared/models/voice-room.model';
 import type { QuizRoundOutcome, TwoTruthsOutcome } from '../../utils/engagement-gamification.utils';
+import { quizFlagIconClass } from '../../data-access/quiz-packs/geography/quiz-flag-assets';
 
 @Component({
   selector: 'app-engagement-choice-card',
@@ -12,6 +13,11 @@ import type { QuizRoundOutcome, TwoTruthsOutcome } from '../../utils/engagement-
 
     @if (active.type === 'QUIZ_ROUND' && active.prompt) {
       <h2 class="engage-prompt">{{ active.prompt }}</h2>
+      @if (active.flagAssetId; as flagAssetId) {
+        <div class="engage-flag-frame">
+          <span [class]="flagIconClass(flagAssetId)" role="img" aria-label="Flag clue"></span>
+        </div>
+      }
       @if (!revealed() && totalVotes() > 0) {
         <p class="engage-participation-copy">
           {{ totalVotes() + (totalVotes() === 1 ? ' vote' : ' votes') }}
@@ -263,6 +269,10 @@ export class EngagementChoiceCard {
   readonly quizChainCompletionMessage = input<string | null>(null);
   readonly isCurrentUserOnStage = input(false);
   readonly canSubmitTruths = input(false);
+
+  flagIconClass(assetId: string | null | undefined): string | null {
+    return quizFlagIconClass(assetId);
+  }
 
   readonly selectOption = output<number>();
   readonly openSubmitTruths = output<void>();

@@ -135,12 +135,14 @@ export class VoiceRoomApi {
       readonly options?: readonly string[];
       readonly answerIndex?: number;
       readonly answerText?: string;
+      readonly flagAssetId?: string;
       readonly quizChain?: {
         readonly categoryLabel: string;
         readonly items: readonly {
           readonly prompt: string;
           readonly options: readonly string[];
           readonly answerIndex: number;
+          readonly flagAssetId?: string;
         }[];
       };
       readonly wordChain?: {

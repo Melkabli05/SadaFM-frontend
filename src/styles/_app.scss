@@ -4972,11 +4972,30 @@ app-engagement-poll-card {
 }
 
 .studio-quiz-pack-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
   margin-bottom: 0;
 }
 
 .studio-quiz-pack-card {
-  min-height: 76px;
+  min-height: 84px;
+  align-items: flex-start;
+  padding: 12px 14px;
+}
+
+.studio-quiz-pack-card .studio-mode-copy {
+  gap: 5px;
+}
+
+.studio-quiz-pack-title-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+}
+
+.studio-quiz-pack-title-row strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .studio-quiz-pack-icon {
@@ -4999,33 +5018,35 @@ app-engagement-poll-card {
 
 .studio-quiz-pack-count {
   flex: 0 0 auto;
-  padding: 2px 7px;
+  padding: 3px 8px;
   border-radius: var(--r-full);
   background: var(--mat-sys-surface-container-high);
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.6875rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
-}
-
-.studio-quiz-pack-preview {
-  display: grid;
-  gap: 5px;
-  padding: 12px 14px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: var(--r-m);
-  background: var(--mat-sys-surface-container-low);
-}
-
-.studio-quiz-pack-preview p {
-  margin: 0;
-  color: var(--mat-sys-on-surface);
-  font-size: 0.875rem;
-  line-height: 1.4;
+  white-space: nowrap;
 }
 
 .studio-quiz-pack-length-row {
   justify-content: space-between;
+}
+
+.engage-flag-frame {
+  display: grid;
+  place-items: center;
+  min-height: 112px;
+  padding: 14px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--r-l);
+  background: var(--mat-sys-surface-container-low);
+}
+
+.engage-flag-frame .fi {
+  overflow: hidden;
+  border-radius: var(--r-xs);
+  font-size: clamp(4.5rem, 18vw, 7rem);
+  box-shadow: var(--elev-1);
 }
 
 .studio-rec-tag {
@@ -5888,6 +5909,10 @@ app-engagement-poll-card {
   .studio-mode-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 7px;
+  }
+
+  .studio-quiz-pack-grid {
+    grid-template-columns: 1fr;
   }
 
   .studio-mode-card {

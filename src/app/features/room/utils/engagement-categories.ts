@@ -26,8 +26,8 @@ export interface EngagementCategoryOption {
   readonly matchKeywords: readonly string[];
 }
 
-export const MAX_QUIZ_CHAIN_ITEMS = 15;
-export const QUIZ_CHAIN_COUNT_OPTIONS: readonly number[] = [5, 10, 15];
+export const MAX_QUIZ_CHAIN_ITEMS = 20;
+export const QUIZ_CHAIN_COUNT_OPTIONS: readonly number[] = [5, 10, 15, 20];
 export const WORD_CHAIN_COUNT_OPTIONS: readonly number[] = [1, 3, 5];
 
 export const ENGAGEMENT_CATEGORIES: readonly EngagementCategoryOption[] = [
@@ -316,6 +316,7 @@ export interface QuizChainItem {
   readonly prompt: string;
   readonly options: readonly string[];
   readonly answerIndex: number;
+  readonly flagAssetId?: string;
   readonly categoryId?: EngagementCategoryId;
   readonly categoryLabel?: string;
 }

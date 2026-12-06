@@ -6,7 +6,11 @@ import type { PrebuiltQuizPack } from '../../../data-access/quiz-packs';
   selector: 'app-engagement-studio-quiz-packs',
   imports: [MatIconModule],
   template: `
-    <div class="studio-mode-grid studio-quiz-pack-grid" role="group" aria-label="Ready-made quizzes">
+    <div
+      class="studio-mode-grid studio-quiz-pack-grid"
+      role="group"
+      aria-label="Ready-made quizzes"
+    >
       @for (pack of packs(); track pack.id) {
         @let isSelected = selectedPackId() === pack.id;
         <button
@@ -15,16 +19,18 @@ import type { PrebuiltQuizPack } from '../../../data-access/quiz-packs';
           data-mode="QUIZ_ROUND"
           [class.is-selected]="isSelected"
           [attr.aria-pressed]="isSelected"
-          [attr.aria-label]="pack.title + ', ' + pack.items.length + ' questions. ' + pack.description"
+          [attr.aria-label]="
+            pack.title + ', ' + pack.items.length + ' questions. ' + pack.description
+          "
           (click)="packSelect.emit(pack.id)"
         >
           <span class="studio-quiz-pack-icon" aria-hidden="true">
             <mat-icon>{{ pack.icon }}</mat-icon>
           </span>
           <span class="studio-mode-copy">
-            <span class="studio-mode-title-row">
+            <span class="studio-quiz-pack-title-row">
               <strong>{{ pack.title }}</strong>
-              <span class="studio-quiz-pack-count">{{ pack.items.length }}</span>
+              <span class="studio-quiz-pack-count">{{ pack.items.length }} questions</span>
             </span>
             <small>{{ pack.description }}</small>
           </span>
