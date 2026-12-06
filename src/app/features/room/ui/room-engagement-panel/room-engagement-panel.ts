@@ -142,6 +142,7 @@ export class RoomEngagementPanel {
   readonly externalPeekHost = input(false);
   readonly quietSparkDelayMs = input(16_000);
   readonly quizAutoRevealMs = input(30_000);
+  readonly quizChainAdvanceDelayMs = input(4_000);
   readonly truthsAutoRevealMs = input(22_000);
   readonly pollAutoCloseMs = input(45_000);
   readonly wordHintDelayMs = input(14_000);
@@ -237,6 +238,10 @@ export class RoomEngagementPanel {
   private readonly dismissedPollId = signal<string | null>(null);
   private readonly serverOffset = signal(0);
   private readonly activityServerOffset = signal(0);
+  private readonly quizChainReview = signal<{
+    readonly activityId: string;
+    readonly startedAtServer: number;
+  } | null>(null);
   private readonly quietSince = signal<number | null>(null);
   private readonly lastSpeechAt = signal<number | null>(null);
   private readonly autoActedKeys = new Set<string>();
@@ -351,6 +356,23 @@ export class RoomEngagementPanel {
       0,
       Math.ceil((deadline - (this.now() + this.activityServerOffset())) / 1000),
     );
+  });
+  readonly quizChainReviewSeconds = computed<number | null>(() => {
+    const active = this.activity();
+    const chain = this.quizChainProgress();
+    const review = this.quizChainReview();
+    if (
+      active?.type !== 'QUIZ_ROUND' ||
+      !this.isQuizRevealed() ||
+      !chain ||
+      chain.remainingCount === 0 ||
+      review?.activityId !== active.id
+    ) {
+      return null;
+    }
+
+    const deadline = review.startedAtServer + this.quizChainAdvanceDelayMs();
+    return Math.max(0, Math.ceil((deadline - (this.now() + this.serverOffset())) / 1000));
   });
   readonly activityProgressPercent = computed(() => {
     const active = this.activity();
@@ -899,6 +921,28 @@ export class RoomEngagementPanel {
     });
 
     effect(() => {
+      const active = this.activity();
+      const chain = this.quizChainProgress();
+      const hasSynchronizedScores = this.snapshot()?.gamification != null;
+      const canReviewAndAdvance =
+        active?.type === 'QUIZ_ROUND' &&
+        this.isQuizRevealed() &&
+        Boolean(chain?.remainingCount) &&
+        hasSynchronizedScores;
+
+      if (!canReviewAndAdvance || !active) {
+        if (this.quizChainReview()) this.quizChainReview.set(null);
+        return;
+      }
+
+      if (this.quizChainReview()?.activityId === active.id) return;
+      this.quizChainReview.set({
+        activityId: active.id,
+        startedAtServer: this.snapshot()?.serverNow ?? Date.now(),
+      });
+    });
+
+    effect(() => {
       if (!this.hasActiveCards() && this.cardsCollapsed()) {
         this.cardsCollapsed.set(false);
         this.cardsCollapsedChange.emit(false);
@@ -1137,6 +1181,40 @@ export class RoomEngagementPanel {
           this.onRevealTruths(active.id);
         }, delay);
         onCleanup(() => clearTimeout(revealTimer));
+        return;
+      }
+
+      if (
+        active.type === 'QUIZ_ROUND' &&
+        this.isHost() &&
+        this.isQuizRevealed() &&
+        this.quizChainProgress()?.remainingCount &&
+        this.snapshot()?.gamification
+      ) {
+        const review = this.quizChainReview();
+        if (review?.activityId !== active.id) return;
+
+        const actionKey = `advanceQuiz:${active.id}`;
+        if (this.autoActedKeys.has(actionKey)) return;
+
+        const deadline = review.startedAtServer + this.quizChainAdvanceDelayMs();
+        const delay = Math.max(
+          0,
+          deadline - (Date.now() + untracked(() => this.serverOffset())),
+        );
+        const advanceTimer = setTimeout(() => {
+          if (
+            this.autoActedKeys.has(actionKey) ||
+            this.activity()?.id !== active.id ||
+            !this.isQuizRevealed() ||
+            !this.quizChainProgress()?.remainingCount ||
+            !this.snapshot()?.gamification
+          ) {
+            return;
+          }
+          this.advanceQuizChainNow();
+        }, delay);
+        onCleanup(() => clearTimeout(advanceTimer));
         return;
       }
 
@@ -1434,6 +1512,26 @@ export class RoomEngagementPanel {
 
   toggleAutopilot(): void {
     this.autopilotEnabled.set(!this.autopilotActive());
+  }
+
+  advanceQuizChainNow(): void {
+    const active = this.activity();
+    const review = this.quizChainReview();
+    const chain = this.quizChainProgress();
+    if (
+      active?.type !== 'QUIZ_ROUND' ||
+      !this.isQuizRevealed() ||
+      !chain?.remainingCount ||
+      review?.activityId !== active.id ||
+      review.startedAtServer + this.quizChainAdvanceDelayMs() > Date.now() + this.serverOffset()
+    ) {
+      return;
+    }
+
+    const actionKey = `advanceQuiz:${active.id}`;
+    if (this.autoActedKeys.has(actionKey)) return;
+    this.autoActedKeys.add(actionKey);
+    this.advanceQuizChain.emit();
   }
 
   launchAutoPick(): void {

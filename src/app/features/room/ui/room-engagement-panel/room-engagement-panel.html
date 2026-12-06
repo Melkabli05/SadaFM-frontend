@@ -759,6 +759,25 @@
                   <p class="engage-participation-copy" role="status">
                     Keep it going: {{ quizDiscussionPrompt() }}
                   </p>
+                  @let quizReviewSeconds = quizChainReviewSeconds();
+                  @if (quizReviewSeconds !== null) {
+                    <p
+                      class="engage-participation-copy"
+                      role="timer"
+                      aria-live="off"
+                      [attr.aria-label]="
+                        quizReviewSeconds > 0
+                          ? 'Review answer and leaderboard. Next question in ' + quizReviewSeconds + ' seconds.'
+                          : 'Review complete. Starting the next question.'
+                      "
+                    >
+                      @if (quizReviewSeconds > 0) {
+                        Review answer &amp; leaderboard · next question in {{ quizReviewSeconds }}s
+                      } @else {
+                        Starting next question…
+                      }
+                    </p>
+                  }
                 }
                 @if (quizChainCompletionMessage(); as completionMessage) {
                   <p class="engage-round-summary" role="status">{{ completionMessage }}</p>
@@ -1160,14 +1179,20 @@
                   </button>
                 }
                 @if (hasNextChainQuiz && quizChainProgress(); as chain) {
+                  @let reviewSeconds = quizChainReviewSeconds();
                   <button
                     [matButton]="isQuizRevealed() ? 'filled' : 'tonal'"
                     type="button"
                     id="nextChainQuizBtn"
                     class="btn-banner-pill engage-primary-cta"
-                    (click)="advanceQuizChain.emit()"
+                    [disabled]="quizChainReviewSeconds() !== 0"
+                    (click)="advanceQuizChainNow()"
                   >
-                    Next quiz ({{ chain.remainingCount }} left)
+                    @if (reviewSeconds !== null) {
+                      Next quiz · {{ reviewSeconds }}s
+                    } @else {
+                      Next quiz ({{ chain.remainingCount }} left)
+                    }
                   </button>
                 }
                 @if (hasNextChainWord && wordChainProgress(); as wordChain) {
