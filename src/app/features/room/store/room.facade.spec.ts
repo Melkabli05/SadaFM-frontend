@@ -6,9 +6,11 @@ import { vi } from 'vitest';
 import { provideNoopAuthForTests } from '../../../core/auth/auth.providers';
 import { IdentityStore } from '../../../core/auth/identity';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
+import { EngagementAchievementsService } from '../../../shared/services/engagement-achievements.service';
 import type { LiveKitListener } from '../models/livekit.model';
 import { LIVEKIT_CONNECTOR } from '../tokens/livekit-connector.token';
 import { LiveRoomStore } from './live-room-store';
+import { RoomStageStore } from './room-stage-store';
 import { RoomFacade } from './room.facade';
 
 describe('RoomFacade', () => {
@@ -370,6 +372,9 @@ describe('RoomFacade', () => {
     expect(facade.muted()).toBe(true);
     expect(setMicrophoneSpy).not.toHaveBeenCalledWith(true);
     expect(toastSpy.show).not.toHaveBeenCalled();
+    for (const req of http.match('/api/v1/engagement-gamification/me')) {
+      req.flush(null);
+    }
     http.verify();
   });
 
@@ -465,6 +470,9 @@ describe('RoomFacade', () => {
     TestBed.tick();
     expect(facade.listeners().find((l) => l.id === 'u-2')?.stageRequest.kind).toBe('none');
     expect(toastSpy.show).toHaveBeenCalledWith('Stage invite to Kenji expired.');
+    for (const req of http.match('/api/v1/engagement-gamification/me')) {
+      req.flush(null);
+    }
     http.verify();
   });
 
@@ -630,25 +638,69 @@ describe('RoomFacade', () => {
     http.verify();
   });
 
-  it('unlocks word solve badges with emoji-free toast and blocks reply/correct/pin/save-note on system messages', async () => {
+  it('refreshes server-backed achievements on new progressEvents and blocks save-note on system messages', async () => {
     window.localStorage.clear();
     const facade = TestBed.inject(RoomFacade);
     const http = TestBed.inject(HttpTestingController);
+    const achievements = TestBed.inject(EngagementAchievementsService);
+    const refreshSpy = vi.spyOn(achievements, 'refresh').mockImplementation(() => undefined);
 
     facade.enterRoom('room-1');
     http.expectOne('/api/v1/voice-rooms/room-1/participants/join').flush(session);
     await vi.waitFor(() => expect(facade.roomId()).toBe('room-1'));
     TestBed.tick();
 
-    facade.recordCurrentUserWordSolve({
-      activityId: 'wc-badge-1',
-      rank: 1,
-      points: 100,
-      elapsedSec: 2.5,
+    const myId = facade.currentUserId();
+    const stageStore = TestBed.inject(RoomStageStore);
+    stageStore.applyEngagementUpdate({
+      revision: 1,
+      serverNow: 1_000,
+      progressEvents: [
+        {
+          eventId: 'ev-other',
+          userId: 'someone-else',
+          activityId: 'wc-1',
+          kind: 'WORD_SOLVE',
+          correct: true,
+          points: 90,
+          createdAt: 1_000,
+        },
+        {
+          eventId: 'ev-me-1',
+          userId: myId,
+          activityId: 'wc-1',
+          kind: 'WORD_SOLVE',
+          correct: true,
+          points: 100,
+          rank: 1,
+          elapsedSeconds: 2,
+          createdAt: 1_000,
+        },
+      ],
     });
-    expect(toastSpy.show).toHaveBeenCalledWith('Badges earned: First word, First to solve');
-    const toastMsg = toastSpy.show.mock.calls[0]?.[0] as string;
-    expect(/\p{Extended_Pictographic}/u.test(toastMsg)).toBe(false);
+    TestBed.tick();
+    expect(refreshSpy).toHaveBeenCalledTimes(1);
+
+    // Repeating the same eventId does not re-trigger refresh
+    stageStore.applyEngagementUpdate({
+      revision: 2,
+      serverNow: 2_000,
+      progressEvents: [
+        {
+          eventId: 'ev-me-1',
+          userId: myId,
+          activityId: 'wc-1',
+          kind: 'WORD_SOLVE',
+          correct: true,
+          points: 100,
+          rank: 1,
+          elapsedSeconds: 2,
+          createdAt: 1_000,
+        },
+      ],
+    });
+    TestBed.tick();
+    expect(refreshSpy).toHaveBeenCalledTimes(1);
 
     toastSpy.show.mockClear();
     facade.commentAction('room-1', {
@@ -669,53 +721,6 @@ describe('RoomFacade', () => {
     });
     expect(facade.savedCorrectionIds().has('sys-1')).toBe(false);
     expect(toastSpy.show).not.toHaveBeenCalled();
-    http.verify();
-  });
-
-  it('posts standalone System round results and records quiz, two-truths, and hot-seat achievements without emojis', async () => {
-    window.localStorage.clear();
-    const facade = TestBed.inject(RoomFacade);
-    const http = TestBed.inject(HttpTestingController);
-
-    facade.enterRoom('room-1');
-    http.expectOne('/api/v1/voice-rooms/room-1/participants/join').flush(session);
-    await vi.waitFor(() => expect(facade.roomId()).toBe('room-1'));
-    TestBed.tick();
-
-    facade.announceRoundResult('room-1', 'Quiz result: Gravity — 3/4 answered right (75%).');
-    const postReq = http.expectOne({
-      method: 'POST',
-      url: '/api/v1/voice-rooms/room-1/comments',
-    });
-    expect(postReq.request.body).toEqual({
-      type: 'TEXT',
-      content: 'Quiz result: Gravity — 3/4 answered right (75%).',
-      replyTo: null,
-    });
-    postReq.flush({
-      id: 'sys-quiz-1',
-      type: 'TEXT',
-      authorId: 'host',
-      content: 'Quiz result: Gravity — 3/4 answered right (75%).',
-      createdAt: '2026-01-01T00:00:05Z',
-    });
-
-    toastSpy.show.mockClear();
-    facade.recordQuizOutcome({ activityId: 'q-1', isCorrect: true });
-    facade.recordQuizOutcome({ activityId: 'q-2', isCorrect: true });
-    facade.recordQuizOutcome({ activityId: 'q-3', isCorrect: true });
-    expect(toastSpy.show).toHaveBeenCalledWith('Badges earned: Quiz streak, Room regular');
-
-    toastSpy.show.mockClear();
-    facade.recordTwoTruthsOutcome({ activityId: 't-1', isCorrect: true, bluffWin: false });
-    facade.recordTwoTruthsOutcome({ activityId: 't-2', isCorrect: true, bluffWin: false });
-    facade.recordTwoTruthsOutcome({ activityId: 't-3', isCorrect: true, bluffWin: false });
-    expect(toastSpy.show).toHaveBeenCalledWith('Badge earned: Lie detector');
-
-    facade.recordHotSeatTurn('hs-1');
-    for (const call of toastSpy.show.mock.calls) {
-      expect(/\p{Extended_Pictographic}/u.test(String(call[0] ?? ''))).toBe(false);
-    }
     http.verify();
   });
 });

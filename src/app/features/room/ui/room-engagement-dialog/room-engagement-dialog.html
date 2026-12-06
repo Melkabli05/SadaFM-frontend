@@ -173,20 +173,18 @@
               </button>
             }
           </mat-form-field>
-          @if (mode() !== 'QUIZ_ROUND') {
-            <button
-              matButton="tonal"
-              type="submit"
-              id="studioSearchSubmitBtn"
-              class="studio-search-submit-btn"
-            >
-              <mat-icon aria-hidden="true">search</mat-icon>
-              <span>Find</span>
-            </button>
-          }
+          <button
+            matButton="tonal"
+            type="submit"
+            id="studioSearchSubmitBtn"
+            class="studio-search-submit-btn"
+          >
+            <mat-icon aria-hidden="true">search</mat-icon>
+            <span>Find</span>
+          </button>
         </form>
         @if (mode() === 'QUIZ_ROUND') {
-          <p class="studio-hint-note studio-quiz-search-hint">Quiz picks update as you type.</p>
+          <p class="studio-hint-note studio-quiz-search-hint">Quiz picks filter as you type, or hit Find for more.</p>
         }
       </div>
     }

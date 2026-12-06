@@ -33,6 +33,7 @@ export interface LiveEngagementPeek {
 export interface QuizChainPeekMeta {
   readonly currentNumber: number;
   readonly totalCount: number;
+  readonly remainingCount?: number;
   readonly categoryLabel: string;
 }
 
@@ -72,6 +73,7 @@ export interface StoryPeekMeta {
 
 export interface HotSeatPeekMeta {
   readonly speakerName?: string | null;
+  readonly propsCount?: number;
 }
 
 export interface BuildEngagementPeekParams {
@@ -221,7 +223,11 @@ export function buildEngagementPeekModel(
 
   if (activity.type === 'HOT_SEAT') {
     if (hotSeatMeta?.speakerName) {
-      hint = `On mic: ${hotSeatMeta.speakerName}`;
+      const props = hotSeatMeta.propsCount ?? 0;
+      hint =
+        props > 0
+          ? `On mic: ${hotSeatMeta.speakerName} · ${props} ${props === 1 ? 'prop' : 'props'}`
+          : `On mic: ${hotSeatMeta.speakerName}`;
     }
   } else if (activity.type === 'FINISH_SENTENCE') {
     if (storyMeta?.latestLine) {

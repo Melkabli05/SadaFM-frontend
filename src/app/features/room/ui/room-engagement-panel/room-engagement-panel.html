@@ -3,48 +3,62 @@
 
   @if (showLauncherBar()) {
     <div class="engagement-bar">
-      @if (canModerate()) {
-        @let pick = smartSuggestions().autoPick;
+      @if (canModerate() || hasGamificationStandings()) {
         <div
           class="engagement-bar-actions"
           [class.has-active-game]="!!activity() || !!visiblePoll()"
           role="group"
           aria-label="Room tools"
         >
-          @if (!activity() && !visiblePoll()) {
+          @if (canModerate()) {
+            @if (!activity() && !visiblePoll()) {
+              @let pick = smartSuggestions().autoPick;
+              <button
+                type="button"
+                class="engage-pill-btn engage-tool-autopick is-primary"
+                id="autoPickEngagementBtn"
+                [attr.data-kind]="pick.kind"
+                [attr.aria-label]="pick.label + ' — ' + pick.reason"
+                [matTooltip]="pick.reason"
+                (click)="launchAutoPick()"
+              >
+                <app-engagement-icon [kind]="pick.iconKind" size="xs" />
+                <span>{{ pick.label }}</span>
+              </button>
+            }
+
             <button
               type="button"
-              class="engage-pill-btn engage-tool-autopick is-primary"
-              id="autoPickEngagementBtn"
-              [attr.data-kind]="pick.kind"
-              [attr.aria-label]="pick.label + ' — ' + pick.reason"
-              [matTooltip]="pick.reason"
-              (click)="launchAutoPick()"
+              class="engage-pill-btn engage-tool-games"
+              id="openActivitiesStudioBtn"
+              (click)="openStudio('warmup')"
             >
-              <app-engagement-icon [kind]="pick.iconKind" size="xs" />
-              <span>{{ pick.label }}</span>
+              <app-engagement-icon [kind]="activity() ? activity()!.type : 'GAMES'" size="xs" />
+              <span>{{ activity() ? 'Switch game' : 'Customize' }}</span>
+            </button>
+
+            <button
+              type="button"
+              class="engage-pill-btn engage-tool-mic"
+              [class.is-active]="microMicEnabled()"
+              id="openMicroMicStudioBtn"
+              (click)="openStudio('mic')"
+            >
+              <app-engagement-icon kind="MIC" size="xs" />
+              <span>{{ microMicEnabled() ? '30s Mic on' : '30s Mic' }}</span>
             </button>
           }
 
           <button
             type="button"
-            class="engage-pill-btn engage-tool-games"
-            id="openActivitiesStudioBtn"
-            (click)="openStudio('warmup')"
+            class="engage-pill-btn engage-tool-leaderboard"
+            [class.has-standings]="hasGamificationStandings()"
+            id="openRoomLeaderboardBtn"
+            aria-label="Open room standings"
+            (click)="openStandings()"
           >
-            <app-engagement-icon [kind]="activity() ? activity()!.type : 'GAMES'" size="xs" />
-            <span>{{ activity() ? 'Switch game' : 'Customize' }}</span>
-          </button>
-
-          <button
-            type="button"
-            class="engage-pill-btn engage-tool-mic"
-            [class.is-active]="microMicEnabled()"
-            id="openMicroMicStudioBtn"
-            (click)="openStudio('mic')"
-          >
-            <app-engagement-icon kind="MIC" size="xs" />
-            <span>{{ microMicEnabled() ? '30s Mic on' : '30s Mic' }}</span>
+            <mat-icon aria-hidden="true">leaderboard</mat-icon>
+            <span>Standings</span>
           </button>
         </div>
       } @else if (isCurrentUserOnStage() && !activity()) {
@@ -426,652 +440,64 @@
               </div>
             </header>
 
-            @if (active.type === 'HOT_SEAT' && active.prompt) {
-              <h2 class="engage-prompt">{{ active.prompt }}</h2>
-              @if (activeTurnSpeaker(); as spotSpeaker) {
-                @let nextSpot = nextChainSpeaker();
-                <div class="engage-turn-strip">
-                  <span class="engage-turn-person">
-                    <span
-                      class="engage-mini-avatar"
-                      [class]="spotSpeaker.chipClass"
-                      aria-hidden="true"
-                    >
-                      @if (avatarSrc(spotSpeaker); as url) {
-                        <img
-                          [src]="url"
-                          alt=""
-                          referrerpolicy="no-referrer"
-                          (error)="markAvatarFailed(spotSpeaker.id, url)"
-                        />
-                      } @else {
-                        {{ spotSpeaker.initial }}
-                      }
-                    </span>
-                    <span>
-                      <strong>On mic:</strong>
-                      {{ spotSpeaker.isYou ? 'You' : spotSpeaker.name }}
-                    </span>
-                  </span>
-                  @if (hotSeatQueuePosition(); as queuePos) {
-                    <span class="engage-turn-next" id="hotSeatQueueStat">
-                      · Speaker {{ queuePos.index }} of {{ queuePos.total }}
-                    </span>
-                  }
-                  @if (nextSpot && nextSpot.id !== spotSpeaker.id) {
-                    <span class="engage-turn-next">
-                      · Next: {{ nextSpot.isYou ? 'You' : nextSpot.name }}
-                    </span>
-                  }
-                </div>
-              }
-            }
-
-            @if (active.type === 'FINISH_SENTENCE') {
-              <div class="engage-story-stem-box">
-                <span class="engage-story-label">Story starter</span>
-                <p class="engage-story-stem">“{{ active.prompt }}”</p>
-              </div>
-
-              @let summary = storySummary();
-              <div class="engage-story-progress-box">
-                <div class="engage-story-progress-meta">
-                  <span class="engage-story-beat-label" id="storyProgressLabel">
-                    @if (summary.goalReached) {
-                      Goal reached · {{ summary.lineCount }} lines ·
-                      {{ summary.contributorCount }}
-                      {{ summary.contributorCount === 1 ? 'speaker' : 'speakers' }}
-                    } @else {
-                      Beat {{ summary.lineCount }} of {{ summary.targetBeats }}
-                      @if (summary.contributorCount > 0) {
-                        · {{ summary.contributorCount }}
-                        {{ summary.contributorCount === 1 ? 'speaker' : 'speakers' }}
-                      }
-                    }
-                  </span>
-                  @if (summary.totalPoints > 0) {
-                    <span class="engage-hud-stat" id="storyTotalPointsStat">
-                      {{ summary.totalPoints }} pts
-                    </span>
-                  }
-                </div>
-                <div
-                  class="engage-story-meter"
-                  role="progressbar"
-                  aria-label="Story chain progress"
-                  [attr.aria-valuemin]="0"
-                  [attr.aria-valuemax]="summary.targetBeats"
-                  [attr.aria-valuenow]="summary.lineCount"
-                >
-                  <span [style.width.%]="summary.progressPercent"></span>
-                </div>
-              </div>
-
-              @if (storyEntries().length > 0) {
-                <ol class="engage-story-chain" aria-label="Story continuations">
-                  @for (entry of storyEntries(); track entry.id) {
-                    <li class="engage-story-line">
-                      <span class="engage-story-line-copy">
-                        <strong>{{ entry.author }}: </strong><span>{{ entry.text }}</span>
-                      </span>
-                      <span
-                        class="engage-story-line-pts"
-                        [class.is-twist]="entry.usedTwist"
-                      >
-                        {{ entry.usedTwist ? 'Twist +' : '+' }}{{ entry.points }}
-                      </span>
-                    </li>
-                  }
-                </ol>
-              }
-
-              @if (summary.contributors.length > 0) {
-                <div class="engage-word-leaderboard">
-                  <button
-                    type="button"
-                    id="toggleStoryContributorsBtn"
-                    class="engage-word-lb-toggle"
-                    [attr.aria-expanded]="showStoryContributors()"
-                    (click)="toggleStoryContributors()"
-                  >
-                    <span class="engage-word-lb-summary">
-                      <mat-icon class="engage-inline-icon" aria-hidden="true">leaderboard</mat-icon>
-                      <span>
-                        Contributors · {{ summary.contributors[0]!.isYou ? 'You' : summary.contributors[0]!.author }} ({{ summary.contributors[0]!.points }} pts)
-                      </span>
-                    </span>
-                    <mat-icon aria-hidden="true">{{
-                      showStoryContributors() ? 'expand_less' : 'expand_more'
-                    }}</mat-icon>
-                  </button>
-                  @if (showStoryContributors()) {
-                    <ol class="engage-word-lb-list" aria-label="Story contributors">
-                      @for (person of summary.contributors; track person.key) {
-                        <li class="engage-word-lb-row" [class.is-you]="person.isYou">
-                          <span class="engage-word-lb-rank">#{{ $index + 1 }}</span>
-                          <span class="engage-word-lb-name">{{
-                            person.isYou ? 'You' : person.author
-                          }}</span>
-                          <span class="engage-word-lb-meta">
-                            <span>{{ person.lineCount }} {{ person.lineCount === 1 ? 'line' : 'lines' }}</span>
-                            <strong>{{ person.points }} pts</strong>
-                          </span>
-                        </li>
-                      }
-                    </ol>
-                  }
-                </div>
-              }
-
-              <div class="engage-chain-turn">
-                @if (chainSpeaker(); as turnSpeaker) {
-                  <span
-                    class="engage-mini-avatar"
-                    [class]="turnSpeaker.chipClass"
-                    aria-hidden="true"
-                  >
-                    @if (avatarSrc(turnSpeaker); as url) {
-                      <img
-                        [src]="url"
-                        alt=""
-                        referrerpolicy="no-referrer"
-                        (error)="markAvatarFailed(turnSpeaker.id, url)"
-                      />
-                    } @else {
-                      {{ turnSpeaker.initial }}
-                    }
-                  </span>
-                  <span>
-                    {{
-                      turnSpeaker.id === currentUserId()
-                        ? 'Your turn — keep it rolling!'
-                        : turnSpeaker.name + "'s turn"
-                    }}
-                    @if (nextChainSpeaker(); as nextChain) {
-                      @if (nextChain.id !== turnSpeaker.id) {
-                        · Next: {{ nextChain.name }}
-                      }
-                    }
-                  </span>
-                } @else {
-                  <app-engagement-icon kind="MIC" size="xs" [bare]="true" />
-                  <span>Continue out loud or drop a line below.</span>
-                }
-              </div>
-
-              @if (canContributeStory()) {
-                @if (storyContinuations().length > 0) {
-                  <div class="engage-story-quick-lines" role="group" aria-label="1-tap story lines">
-                    <span class="engage-story-quick-label">Tap to continue</span>
-                    <div class="engage-story-quick-list">
-                      @for (line of storyContinuations(); track line) {
-                        <button
-                          type="button"
-                          class="engage-story-quick-btn"
-                          (click)="sendQuickStoryLine(line)"
-                        >
-                          {{ line }}
-                        </button>
-                      }
-                    </div>
-                  </div>
-                }
-                <div class="engage-twist-row" role="group" aria-label="Quick story starters">
-                  @for (twist of storyTwistStarters; track twist) {
-                    <button type="button" class="engage-twist-chip" (click)="useStoryTwist(twist)">
-                      {{ twist }}
-                    </button>
-                  }
-                </div>
-                <form class="engage-story-form" (submit)="submitStoryLine($event)">
-                  <input
-                    type="text"
-                    id="storyChainInput"
-                    class="engage-story-input"
-                    maxlength="140"
-                    enterkeyhint="send"
-                    [value]="storyDraft()"
-                    (input)="storyDraft.set($any($event.target).value)"
-                    placeholder="What happens next…"
-                    aria-label="Add a sentence to the story"
-                    autocomplete="off"
-                  />
-                  <button
-                    type="submit"
-                    id="submitStoryLineBtn"
-                    class="engage-story-send"
-                    [disabled]="!storyDraft().trim()"
-                  >
-                    Add
-                  </button>
-                </form>
-              } @else if (active.storyLineSubmitted) {
-                <p class="engage-participation-copy" role="status">Line added. Waiting for the next turn.</p>
-              }
-            }
-
-            @if (active.type === 'QUIZ_ROUND' && active.prompt) {
-              <h2 class="engage-prompt">{{ active.prompt }}</h2>
-              @if (!isQuizRevealed() && activityTotalVotes() > 0) {
-                <p class="engage-participation-copy">
-                  {{ activityTotalVotes() + (activityTotalVotes() === 1 ? ' pick' : ' picks') }}
-                </p>
-              }
-              @if (active.options; as options) {
-                <div
-                  class="truth-options"
-                  [attr.role]="isQuizRevealed() ? 'list' : 'group'"
-                  [attr.aria-label]="isQuizRevealed() ? 'Answers and results' : 'Choose an answer'"
-                >
-                  @for (option of options; track $index) {
-                    @let isPicked = snapshot()?.myGuess === $index;
-                    @let isAnswer = isQuizRevealed() && active.answerIndex === $index;
-                    @let pct = optionVotePercent($index);
-                    @let count = active.counts?.[$index] ?? 0;
-                    @if (!isQuizRevealed()) {
-                      <button
-                        type="button"
-                        class="truth-option is-interactive"
-                        [class.is-selected]="isPicked"
-                        [attr.aria-pressed]="isPicked"
-                        [attr.aria-label]="'Answer ' + ($index + 1) + ': ' + option"
-                        (click)="onSelectActivityOption(active.id, $index)"
-                      >
-                        <span class="truth-index">{{ $index + 1 }}</span>
-                        <span class="truth-text">{{ option }}</span>
-                        @if (isPicked) {
-                          <span class="truth-picked-tag">
-                            <mat-icon aria-hidden="true">check_circle</mat-icon>
-                            <span>Picked</span>
-                          </span>
-                        }
-                      </button>
-                    } @else {
-                      <div
-                        role="listitem"
-                        class="truth-option is-revealed"
-                        [class.is-odd]="isAnswer"
-                        [class.is-selected]="isPicked"
-                      >
-                        <span
-                          class="truth-fill-bar"
-                          [style.width.%]="pct"
-                          aria-hidden="true"
-                        ></span>
-                        <span class="truth-index">{{ $index + 1 }}</span>
-                        <span class="truth-text">{{ option }}</span>
-                        <span class="truth-outcome">
-                          <mat-icon aria-hidden="true">{{
-                            isAnswer ? 'check_circle' : 'bar_chart'
-                          }}</mat-icon>
-                          <span>{{ isAnswer ? 'Right' : 'Votes' }} · {{ pct }}% · {{ count }}</span>
-                        </span>
-                      </div>
-                    }
-                  }
-                </div>
-                @if (
-                  !isQuizRevealed() &&
-                  snapshot()?.myGuess !== null &&
-                  snapshot()?.myGuess !== undefined
-                ) {
-                  <p class="engage-participation-copy">Tap another choice to change your pick.</p>
-                }
-                @if (isQuizRevealed() && quizOutcome(); as outcome) {
-                  @if (outcome.isCorrect !== null) {
-                    <p
-                      class="truth-feedback"
-                      [class.is-miss]="outcome.isCorrect === false"
-                    >
-                      @if (outcome.isCorrect) {
-                        Correct! (+{{ outcome.points }} pts@if (outcome.streakBonus > 0) { ·
-                        {{ outcome.streakBonus }} streak bonus}@if (outcome.elapsedSec !== null) {
-                        · {{ outcome.elapsedSec }}s})
-                      } @else {
-                        Not quite. The answer was {{ outcome.answerText }}.
-                      }
-                    </p>
-                  }
-                  @if (outcome.stats.totalVotes > 0) {
-                    <p class="engage-round-summary" id="quizRoundSummary">
-                      {{ outcome.stats.correctCount }} of {{ outcome.stats.totalVotes }} answered
-                      right ({{ outcome.stats.accuracyPercent }}%)
-                    </p>
-                  }
-                }
-                @if (isQuizRevealed()) {
-                  <p class="engage-participation-copy" role="status">
-                    Talk it over: {{ quizDiscussionPrompt() }}
-                  </p>
-                  @let quizReviewSeconds = quizChainReviewSeconds();
-                  @if (quizReviewSeconds !== null) {
-                    <div
-                      class="engage-quiz-review"
-                      role="timer"
-                      aria-live="off"
-                      [attr.aria-label]="
-                        quizReviewSeconds > 0
-                          ? 'Review answer and leaderboard. Next question in ' + quizReviewSeconds + ' seconds.'
-                          : 'Review complete. Starting the next question.'
-                      "
-                    >
-                      <mat-icon aria-hidden="true">leaderboard</mat-icon>
-                      <span>Review answer &amp; leaderboard</span>
-                      @if (quizReviewSeconds > 0) {
-                        <span class="engage-quiz-review-countdown">
-                          Next in {{ quizReviewSeconds }}s
-                        </span>
-                      } @else {
-                        <span class="engage-quiz-review-countdown">Next question…</span>
-                      }
-                    </div>
-                  }
-                }
-                @if (quizChainCompletionMessage(); as completionMessage) {
-                  <p class="engage-round-summary" role="status">{{ completionMessage }}</p>
-                }
-              }
-            }
-
-            @if (active.type === 'WORD_CHALLENGE' && active.prompt) {
-              <div
-                class="engage-clue-box"
-                [class.is-revealed]="isWordChallengeRevealed()"
-                [class.is-solved]="hasCurrentUserSolvedWord()"
-              >
-                <h2 class="engage-prompt">{{ active.prompt }}</h2>
-
-                @if (wordTileGroups().length > 0) {
-                  <div
-                    class="engage-word-board"
-                    role="group"
-                    [attr.aria-label]="
-                      isWordChallengeRevealed()
-                        ? 'Answer letters: ' + (active.answerText ?? '')
-                        : (wordLetterCount() ?? 0) + ' letter word puzzle'
-                    "
-                  >
-                    @for (group of wordTileGroups(); track group.wordIndex) {
-                      <span class="engage-word-group">
-                        @for (tile of group.tiles; track $index) {
-                          <span
-                            class="engage-word-tile"
-                            [class.is-revealed]="tile.revealed"
-                            [class.is-punct]="tile.isPunctuation"
-                            [class.is-solved]="isWordChallengeRevealed() || hasCurrentUserSolvedWord()"
-                            [attr.aria-label]="tile.revealed ? tile.display : 'Blank letter'"
-                          >
-                            {{ tile.revealed ? tile.display : '' }}
-                          </span>
-                        }
-                      </span>
-                    }
-                  </div>
-                }
-
-                @if (!isWordChallengeRevealed()) {
-                  <div class="engage-word-meta-row">
-                    @if (wordLetterCount(); as letters) {
-                      <span class="engage-word-stat">
-                        {{ letters }} {{ letters === 1 ? 'letter' : 'letters' }}
-                      </span>
-                    }
-                    @if (wordTileGroups().length === 0) {
-                      <span class="engage-word-stat">Guess below or in chat.</span>
-                    }
-                  </div>
-                }
-
-                @if (wordSolvers().length > 0) {
-                  <div class="engage-word-podium" role="list" aria-label="Round solvers">
-                    @for (solver of wordSolvers(); track solver.userId + ':' + solver.rank) {
-                      <span
-                        role="listitem"
-                        class="engage-solver-chip"
-                        [class.is-first]="solver.rank === 1"
-                        [class.is-you]="solver.isYou"
-                      >
-                        <span class="engage-solver-rank">#{{ solver.rank }}</span>
-                        <span class="engage-solver-name">{{
-                          solver.isYou ? 'You' : solver.name
-                        }}</span>
-                        <span class="engage-solver-score"
-                          >{{ solver.elapsedSec }}s · +{{ solver.points }}</span
-                        >
-                      </span>
-                    }
-                  </div>
-                }
-
-                @if (
-                  !isWordChallengeRevealed() &&
-                  canSendChat() &&
-                  !isWordAuthor() &&
-                  !hasCurrentUserSolvedWord()
-                ) {
-                  <form class="engage-word-guess-form" (submit)="submitWordGuessDraft($event)">
-                    <input
-                      type="text"
-                      id="wordGuessInput"
-                      class="engage-word-guess-input"
-                      maxlength="64"
-                      enterkeyhint="send"
-                      [value]="wordGuessDraft()"
-                      (input)="wordGuessDraft.set($any($event.target).value)"
-                      placeholder="Type your guess…"
-                      aria-label="Guess the word"
-                      autocomplete="off"
-                    />
-                    <button
-                      type="submit"
-                      id="submitWordGuessBtn"
-                      class="engage-word-guess-send"
-                      [disabled]="!wordGuessDraft().trim()"
-                    >
-                      Guess
-                    </button>
-                  </form>
-                }
-
-                @if (myWordGuessFeedback(); as fb) {
-                  <p
-                    class="engage-word-feedback"
-                    role="status"
-                    [class.is-exact]="fb.outcome === 'exact'"
-                    [class.is-miss]="fb.outcome === 'miss'"
-                  >
-                    @if (fb.outcome === 'exact') {
-                      <mat-icon class="engage-inline-icon" aria-hidden="true">check_circle</mat-icon>
-                      <span>Solved</span>
-                    } @else if (!isWordChallengeRevealed()) {
-                      <span>Not “{{ fb.guessText }}” — try again</span>
-                    }
-                  </p>
-                }
-
-                @if (isWordChallengeRevealed() && active.answerText) {
-                  <p class="truth-feedback engage-word-answer">
-                    <mat-icon aria-hidden="true">check_circle</mat-icon>
-                    <span>Answer: {{ active.answerText }}</span>
-                  </p>
-                  @if (wordChainCompletionMessage(); as message) {
-                    <p class="engage-round-summary" role="status">{{ message }}</p>
-                  }
-                  @if (autopilotActive() && (wordChainProgress()?.remainingCount ?? 0) > 0) {
-                    <p class="engage-auto-caption" role="status">Next word coming up…</p>
-                  }
-                }
-
-                @if (wordLeaderboard().length > 0) {
-                  @let leader = wordLeaderboard()[0]!;
-                  <div class="engage-word-leaderboard">
-                    <button
-                      type="button"
-                      id="toggleWordLeaderboardBtn"
-                      class="engage-word-lb-toggle"
-                      [attr.aria-expanded]="showWordLeaderboard()"
-                      (click)="toggleWordLeaderboard()"
-                    >
-                      <span class="engage-word-lb-summary">
-                        <mat-icon class="engage-inline-icon" aria-hidden="true">leaderboard</mat-icon>
-                        <span>
-                          Standings · {{ leader.isYou ? 'You' : leader.name }} ({{ leader.points }} pts@if (leader.streak > 1) { · {{ leader.streak }} streak})
-                        </span>
-                      </span>
-                      <mat-icon aria-hidden="true">{{
-                        showWordLeaderboard() ? 'expand_less' : 'expand_more'
-                      }}</mat-icon>
-                    </button>
-                    @if (showWordLeaderboard()) {
-                      <ol class="engage-word-lb-list" aria-label="Word clue leaderboard">
-                        @for (entry of wordLeaderboard(); track entry.userId) {
-                          <li class="engage-word-lb-row" [class.is-you]="entry.isYou">
-                            <span class="engage-word-lb-rank">#{{ $index + 1 }}</span>
-                            <span class="engage-word-lb-name">{{
-                              entry.isYou ? 'You' : entry.name
-                            }}</span>
-                            <span class="engage-word-lb-meta">
-                              @if (entry.streak > 1) {
-                                <span class="engage-word-streak">{{ entry.streak }} streak</span>
-                              }
-                              <strong>{{ entry.points }} pts</strong>
-                            </span>
-                          </li>
-                        }
-                      </ol>
-                    }
-                  </div>
-                }
-              </div>
-            }
-
-            @if (active.type === 'TWO_TRUTHS') {
-              @if (active.statements; as statements) {
-                @if (!isTruthsRevealed()) {
-                  <p class="engage-participation-copy">
-                    {{
-                      activityTotalVotes() > 0
-                        ? activityTotalVotes() +
-                          (activityTotalVotes() === 1 ? ' guess' : ' guesses')
-                        : 'Pick the lie'
-                    }}
-                  </p>
-                }
-                <div
-                  class="truth-options"
-                  [attr.role]="isTruthsRevealed() ? 'list' : 'group'"
-                  [attr.aria-label]="
-                    isTruthsRevealed() ? 'Statements and results' : 'Choose the lie'
-                  "
-                >
-                  @for (statement of statements; track $index) {
-                    @let isPicked = snapshot()?.myGuess === $index;
-                    @let isOdd = isTruthsRevealed() && active.oddIndex === $index;
-                    @let pct = optionVotePercent($index);
-                    @let count = active.counts?.[$index] ?? 0;
-
-                    @if (!isTruthsRevealed()) {
-                      <button
-                        type="button"
-                        class="truth-option is-interactive"
-                        [class.is-selected]="isPicked"
-                        [attr.aria-pressed]="isPicked"
-                        [attr.aria-label]="'Guess statement ' + ($index + 1) + ': ' + statement"
-                        (click)="onSelectActivityOption(active.id, $index)"
-                      >
-                        <span class="truth-index">{{ $index + 1 }}</span>
-                        <span class="truth-text">{{ statement }}</span>
-                        @if (isPicked) {
-                          <span class="truth-picked-tag">
-                            <mat-icon aria-hidden="true">check_circle</mat-icon>
-                            <span>Yours</span>
-                          </span>
-                        }
-                      </button>
-                    } @else {
-                      <div
-                        role="listitem"
-                        class="truth-option is-revealed"
-                        [class.is-odd]="isOdd"
-                        [class.is-selected]="isPicked"
-                      >
-                        <span
-                          class="truth-fill-bar"
-                          [style.width.%]="pct"
-                          aria-hidden="true"
-                        ></span>
-                        <span class="truth-index">{{ $index + 1 }}</span>
-                        <span class="truth-text">{{ statement }}</span>
-                        <span class="truth-outcome">
-                          <mat-icon aria-hidden="true">{{ isOdd ? 'flag' : 'check' }}</mat-icon>
-                          <span>{{ isOdd ? 'Lie' : 'True' }} · {{ pct }}% · {{ count }}</span>
-                        </span>
-                      </div>
-                    }
-                  }
-                </div>
-
-                @if (isTruthsRevealed() && truthsOutcome(); as outcome) {
-                  @if (outcome.role === 'author') {
-                    <p
-                      class="truth-feedback"
-                      [class.is-miss]="!outcome.bluffWin"
-                    >
-                      @if (outcome.bluffWin) {
-                        Fooled {{ outcome.fooledCount }} of {{ outcome.totalVotes }} (+{{
-                          outcome.points
-                        }}
-                        bluff pts)
-                      } @else if (outcome.totalVotes > 0) {
-                        Room spotted the lie (0 fooled)
-                      } @else {
-                        No votes cast this round.
-                      }
-                    </p>
-                  } @else if (outcome.isCorrect !== null) {
-                    <p
-                      class="truth-feedback"
-                      [class.is-miss]="outcome.isCorrect === false"
-                    >
-                      @if (outcome.isCorrect) {
-                        Nailed it — you spotted the lie! (+{{ outcome.points }} pts@if (
-                          outcome.elapsedSec !== null
-                        ) { · {{ outcome.elapsedSec }}s})
-                      } @else {
-                        The lie was statement {{ outcome.oddIndex + 1 }}.
-                      }
-                    </p>
-                  }
-                  @if (outcome.totalVotes > 0 && outcome.role !== 'author') {
-                    <p class="engage-round-summary" id="truthsRoundSummary">
-                      {{ outcome.spottedCount }} of {{ outcome.totalVotes }} spotted the lie
-                    </p>
-                  }
-                  @if (resolvedTruthExplanation(); as why) {
-                    <p class="truth-explanation">
-                      <mat-icon aria-hidden="true">lightbulb</mat-icon>
-                      <span>{{ why }}</span>
-                    </p>
-                  }
-                }
-              } @else {
-                <div class="truth-waiting">
-                  @if (isCurrentUserOnStage()) {
-                    <span>Drop 3 lines — 2 true, 1 lie.</span>
-                    <button
-                      matButton="tonal"
-                      type="button"
-                      class="btn-banner-pill"
-                      id="submitTruthsTriggerBtn"
-                      (click)="openStudio('submit-truths')"
-                    >
-                      Write 3 lines
-                    </button>
-                  } @else {
-                    <span>Waiting on 3 lines from stage…</span>
-                  }
-                </div>
-              }
+            @if (active.type === 'HOT_SEAT') {
+              <app-engagement-hot-seat-view
+                [prompt]="active.prompt ?? null"
+                [activeTurnSpeaker]="activeTurnSpeaker()"
+                [nextChainSpeaker]="nextChainSpeaker()"
+                [queuePosition]="hotSeatQueuePosition()"
+                [isMyTurn]="isMyHotSeatTurn()"
+                [propsCount]="hotSeatPropsCount()"
+                (sendProp)="onHotSeatProp($event)"
+              />
+            } @else if (active.type === 'FINISH_SENTENCE') {
+              <app-engagement-story-card
+                [prompt]="active.prompt ?? null"
+                [entries]="storyEntries()"
+                [summary]="storySummary()"
+                [chainSpeaker]="chainSpeaker()"
+                [nextChainSpeaker]="nextChainSpeaker()"
+                [currentUserId]="currentUserId()"
+                [canContribute]="canContributeStory()"
+                [storyLineSubmitted]="!!active.storyLineSubmitted"
+                [continuations]="storyContinuations()"
+                (appendLine)="appendStoryLine.emit($event)"
+              />
+            } @else if (active.type === 'WORD_CHALLENGE' && active.prompt) {
+              <app-engagement-word-card
+                [activityId]="active.id"
+                [prompt]="active.prompt"
+                [revealed]="isWordChallengeRevealed()"
+                [answerText]="active.answerText ?? null"
+                [tileGroups]="wordTileGroups()"
+                [letterCount]="wordLetterCount()"
+                [solvers]="wordSolvers()"
+                [canSendChat]="canSendChat()"
+                [isAuthor]="isWordAuthor()"
+                [hasSolved]="hasCurrentUserSolvedWord()"
+                [feedback]="myWordGuessFeedback()"
+                [chainProgress]="wordChainProgress()"
+                [chainCompletionMessage]="wordChainCompletionMessage()"
+                [autopilotActive]="autopilotActive()"
+                [leaderboard]="wordLeaderboard()"
+                (submitGuess)="submitWordGuess.emit($event)"
+              />
+            } @else if (active.type === 'QUIZ_ROUND' || active.type === 'TWO_TRUTHS') {
+              <app-engagement-choice-card
+                [activity]="active"
+                [myGuess]="snapshot()?.myGuess"
+                [revealed]="active.type === 'QUIZ_ROUND' ? isQuizRevealed() : isTruthsRevealed()"
+                [totalVotes]="activityTotalVotes()"
+                [quizOutcome]="quizOutcome()"
+                [truthsOutcome]="truthsOutcome()"
+                [truthExplanation]="resolvedTruthExplanation()"
+                [quizDiscussionPrompt]="quizDiscussionPrompt()"
+                [quizChainReviewSeconds]="quizChainReviewSeconds()"
+                [quizChainCompletionMessage]="quizChainCompletionMessage()"
+                [isCurrentUserOnStage]="isCurrentUserOnStage()"
+                (selectOption)="onSelectActivityOption(active.id, $event)"
+                (openSubmitTruths)="openStudio('submit-truths')"
+              />
             }
 
             @let hasNextChainQuiz =
@@ -1141,25 +567,24 @@
                     Practice aloud
                   </button>
                 }
-                @if (hasNextChainQuiz && isQuizRevealed() && quizChainProgress(); as chain) {
+                @if (hasNextChainQuiz && quizChainProgress(); as chain) {
                   @let reviewSeconds = quizChainReviewSeconds();
                   <button
-                    matButton="filled"
+                    [matButton]="isQuizRevealed() ? 'filled' : 'tonal'"
                     type="button"
                     id="nextChainQuizBtn"
                     class="btn-banner-pill engage-primary-cta engage-quiz-next-cta"
-                    [disabled]="reviewSeconds !== 0"
                     [attr.aria-label]="
-                      reviewSeconds === null
-                        ? 'Waiting for quiz results to sync'
+                      !isQuizRevealed() || reviewSeconds === null
+                        ? 'Next quiz (' + chain.remainingCount + ' left)'
                         : reviewSeconds > 0
-                          ? 'Next quiz in ' + reviewSeconds + ' seconds'
+                          ? 'Skip countdown and start next quiz (' + reviewSeconds + 's left)'
                           : 'Next quiz'
                     "
                     (click)="advanceQuizChainNow()"
                   >
-                    @if (reviewSeconds === null) {
-                      Updating results…
+                    @if (!isQuizRevealed() || reviewSeconds === null) {
+                      Next quiz ({{ chain.remainingCount }} left)
                     } @else if (reviewSeconds > 0) {
                       Next quiz · {{ reviewSeconds }}s
                     } @else {
@@ -1241,160 +666,20 @@
         }
 
         @if (visiblePoll(); as activePoll) {
-          <article
-            class="engage-card"
-            id="pollEngagementCard"
-            data-mode="POLL"
-            [class.is-mobile-hidden]="hasTwoActiveCards() && effectiveMobileCardFocus() !== 'poll'"
-          >
-            <header class="engage-card-head">
-              <div class="engage-card-title-group">
-                <app-engagement-icon kind="POLL" size="sm" />
-                <span class="engage-card-title">Room poll</span>
-                <span class="engage-card-meta">
-                  · {{ activePoll.status === 'CLOSED' ? 'Final' : 'Open' }} ·
-                  {{ pollTotalVotes() }}
-                  {{ pollTotalVotes() === 1 ? 'vote' : 'votes' }}
-                </span>
-              </div>
-
-              <div class="engage-card-head-right">
-                @if (canModerate() && activePoll.status === 'OPEN') {
-                  <div class="engage-head-inline-actions" role="group" aria-label="Poll actions">
-                    <button
-                      type="button"
-                      class="engage-head-inline-btn is-danger"
-                      id="pollInlineCloseBtn"
-                      (click)="closePoll.emit(activePoll.id)"
-                    >
-                      <mat-icon aria-hidden="true">stop_circle</mat-icon>
-                      <span>Close poll</span>
-                    </button>
-                  </div>
-
-                  <button
-                    type="button"
-                    class="engage-collapse-btn engage-head-overflow-btn"
-                    id="pollMoreMenuBtn"
-                    aria-label="Poll options"
-                    matTooltip="Poll options"
-                    [matMenuTriggerFor]="pollMoreMenu"
-                  >
-                    <mat-icon aria-hidden="true">more_vert</mat-icon>
-                  </button>
-                  <mat-menu #pollMoreMenu="matMenu">
-                    <button
-                      mat-menu-item
-                      type="button"
-                      id="togglePollAutopilotBtn"
-                      (click)="toggleAutopilot()"
-                    >
-                      <mat-icon aria-hidden="true">{{
-                        autopilotActive() ? 'pause_circle' : 'play_circle'
-                      }}</mat-icon>
-                      <span>{{
-                        autopilotActive() ? 'Pause auto-pacing' : 'Resume auto-pacing'
-                      }}</span>
-                    </button>
-                    <button mat-menu-item type="button" (click)="closePoll.emit(activePoll.id)">
-                      <mat-icon aria-hidden="true">stop_circle</mat-icon>
-                      <span>Close poll</span>
-                    </button>
-                  </mat-menu>
-                }
-
-                @if (activePoll.status === 'CLOSED') {
-                  <button
-                    type="button"
-                    id="dismissClosedPollBtn"
-                    class="engage-collapse-btn"
-                    aria-label="Dismiss poll"
-                    matTooltip="Dismiss poll"
-                    (click)="dismissPoll(activePoll.id)"
-                  >
-                    <mat-icon aria-hidden="true">close</mat-icon>
-                  </button>
-                } @else if (!activity()) {
-                  <button
-                    type="button"
-                    class="engage-collapse-btn"
-                    aria-label="Minimize poll card"
-                    matTooltip="Minimize"
-                    (click)="toggleCardsCollapsed()"
-                  >
-                    <mat-icon aria-hidden="true">expand_less</mat-icon>
-                  </button>
-                }
-              </div>
-            </header>
-
-            <h2 class="engage-prompt" id="activePollQuestion">
-              {{ activePoll.question }}
-            </h2>
-
-            <div class="poll-choice-list" role="group" aria-labelledby="activePollQuestion">
-              <button
-                type="button"
-                class="poll-choice-btn"
-                [class.is-picked]="snapshot()?.myPollVote === 'A'"
-                [disabled]="activePoll.status !== 'OPEN'"
-                [attr.aria-pressed]="snapshot()?.myPollVote === 'A'"
-                (click)="vote('A')"
-              >
-                <span
-                  class="poll-choice-fill"
-                  [style.width.%]="pollAPercent()"
-                  aria-hidden="true"
-                ></span>
-                <span class="poll-choice-label">
-                  @if (snapshot()?.myPollVote === 'A') {
-                    <mat-icon aria-hidden="true">check_circle</mat-icon>
-                  }
-                  <span>{{ activePoll.optionA }}</span>
-                </span>
-                <span class="poll-choice-stat"
-                  >{{ pollAPercent() }}% · {{ activePoll.countA }}</span
-                >
-              </button>
-
-              <button
-                type="button"
-                class="poll-choice-btn"
-                [class.is-picked]="snapshot()?.myPollVote === 'B'"
-                [disabled]="activePoll.status !== 'OPEN'"
-                [attr.aria-pressed]="snapshot()?.myPollVote === 'B'"
-                (click)="vote('B')"
-              >
-                <span
-                  class="poll-choice-fill"
-                  [style.width.%]="pollBPercent()"
-                  aria-hidden="true"
-                ></span>
-                <span class="poll-choice-label">
-                  @if (snapshot()?.myPollVote === 'B') {
-                    <mat-icon aria-hidden="true">check_circle</mat-icon>
-                  }
-                  <span>{{ activePoll.optionB }}</span>
-                </span>
-                <span class="poll-choice-stat"
-                  >{{ pollBPercent() }}% · {{ activePoll.countB }}</span
-                >
-              </button>
-            </div>
-
-            @if (canModerate() && activePoll.status !== 'OPEN') {
-              <footer class="engage-card-actions">
-                <button
-                  matButton="tonal"
-                  type="button"
-                  class="btn-banner-pill engage-primary-cta"
-                  (click)="openStudio('poll')"
-                >
-                  New poll
-                </button>
-              </footer>
-            }
-          </article>
+          <app-engagement-poll-card
+            [poll]="activePoll"
+            [myPollVote]="snapshot()?.myPollVote"
+            [canModerate]="canModerate()"
+            [autopilotActive]="autopilotActive()"
+            [hasActivity]="!!activity()"
+            [mobileHidden]="hasTwoActiveCards() && effectiveMobileCardFocus() !== 'poll'"
+            (vote)="vote($event)"
+            (closePoll)="closePoll.emit($event)"
+            (dismissPoll)="dismissPoll($event)"
+            (toggleAutopilot)="toggleAutopilot()"
+            (toggleCollapse)="toggleCardsCollapsed()"
+            (openNewPoll)="openStudio('poll')"
+          />
         }
       </div>
     }

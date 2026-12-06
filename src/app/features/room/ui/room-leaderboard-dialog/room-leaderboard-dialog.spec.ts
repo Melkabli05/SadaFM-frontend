@@ -1,0 +1,294 @@
+import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import type {
+  EngagementPlayerStats,
+  EngagementSnapshot,
+} from '../../../../shared/models/voice-room.model';
+import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
+import {
+  RoomLeaderboardDialog,
+  type RoomLeaderboardDialogData,
+} from './room-leaderboard-dialog';
+
+function makePlayer(
+  userId: string,
+  overrides: Partial<EngagementPlayerStats> = {},
+): EngagementPlayerStats {
+  return {
+    userId,
+    points: 0,
+    quizPoints: 0,
+    quizCorrectCount: 0,
+    quizStreak: 0,
+    quizBestStreak: 0,
+    truthsPoints: 0,
+    truthsSpottedCount: 0,
+    truthsStreak: 0,
+    truthsBluffWinsCount: 0,
+    pollsVotedCount: 0,
+    storyPoints: 0,
+    storyLinesCount: 0,
+    hotSeatTurnsCount: 0,
+    wordPoints: 0,
+    wordSolvesCount: 0,
+    wordStreak: 0,
+    wordBestStreak: 0,
+    wordFastestSolveSec: null,
+    ...overrides,
+  };
+}
+
+describe('RoomLeaderboardDialog', () => {
+  const speakers: readonly RoomSpeaker[] = [
+    {
+      id: 'u-1',
+      name: 'Nadia',
+      initial: 'N',
+      chipClass: 'c1',
+      role: 'host',
+      muted: false,
+      speaking: false,
+      isYou: true,
+    },
+    {
+      id: 'u-2',
+      name: 'Tariq',
+      initial: 'T',
+      chipClass: 'c2',
+      role: 'speaker',
+      muted: false,
+      speaking: false,
+    },
+    {
+      id: 'u-3',
+      name: 'Maya',
+      initial: 'M',
+      chipClass: 'c3',
+      role: 'speaker',
+      muted: false,
+      speaking: false,
+    },
+  ];
+
+  const listeners: readonly RoomListener[] = Array.from({ length: 10 }, (_, idx) => ({
+    id: `u-${idx + 4}`,
+    name: `Player ${idx + 4}`,
+    initial: 'P',
+    chipClass: 'c4',
+    stageRequest: { kind: 'none' as const },
+  }));
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [MatDialogModule, RoomLeaderboardDialog],
+      providers: [provideZonelessChangeDetection()],
+    }).compileComponents();
+  });
+
+  afterEach(() => {
+    TestBed.inject(MatDialog).closeAll();
+  });
+
+  function openLeaderboard(overrides: Partial<RoomLeaderboardDialogData> = {}) {
+    const snapshot = signal<EngagementSnapshot | null>({
+      revision: 1,
+      serverNow: Date.now(),
+      microMicEnabled: false,
+      gamification: {
+        players: [
+          makePlayer('u-1', {
+            points: 220,
+            quizPoints: 140,
+            quizCorrectCount: 2,
+            quizBestStreak: 2,
+            storyPoints: 80,
+            storyLinesCount: 2,
+          }),
+          makePlayer('u-2', {
+            points: 220,
+            quizPoints: 140,
+            quizCorrectCount: 2,
+            quizBestStreak: 2,
+            wordPoints: 80,
+            wordSolvesCount: 1,
+            wordFastestSolveSec: 3,
+          }),
+          makePlayer('u-3', {
+            points: 150,
+            truthsPoints: 150,
+            truthsSpottedCount: 2,
+            truthsBluffWinsCount: 1,
+          }),
+        ],
+      },
+    });
+
+    const data: RoomLeaderboardDialogData = {
+      snapshot,
+      currentUserId: signal('u-1'),
+      speakers: signal(speakers),
+      listeners: signal(listeners),
+      presentation: 'LIVE',
+      canPlayAgain: signal(true),
+      ...overrides,
+    };
+
+    const dialog = TestBed.inject(MatDialog);
+    const ref = dialog.open(RoomLeaderboardDialog, { data });
+    TestBed.tick();
+    return { ref, snapshot };
+  }
+
+  it('renders tied podium slots without overlap, shows room highlights, and reactively updates while open', () => {
+    const { snapshot } = openLeaderboard();
+
+    expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain(
+      'Room standings',
+    );
+
+    const podiumCards = Array.from(document.querySelectorAll('.leaderboard-podium-player'));
+    expect(podiumCards.length).toBe(3);
+    expect(podiumCards[0]?.classList.contains('is-slot-left')).toBe(true);
+    expect(podiumCards[1]?.classList.contains('is-slot-center')).toBe(true);
+    expect(podiumCards[2]?.classList.contains('is-slot-right')).toBe(true);
+
+    const podiumLabels = podiumCards.map((el) => el.getAttribute('aria-label') ?? '');
+    expect(podiumLabels).toEqual([
+      'Rank 1: Tariq, 220 points',
+      'Rank 1: Nadia, 220 points',
+      'Rank 3: Maya, 150 points',
+    ]);
+
+    expect(document.querySelector('.leaderboard-awards')?.textContent).toContain('Fastest solve');
+    expect(document.querySelector('.leaderboard-personal-score')?.textContent).toContain(
+      '#1 · 220 pts',
+    );
+
+    // Live reactive update from WebSocket snapshot while dialog remains open
+    snapshot.set({
+      revision: 2,
+      serverNow: Date.now(),
+      microMicEnabled: false,
+      gamification: {
+        players: [
+          makePlayer('u-1', { points: 320, quizPoints: 240, quizCorrectCount: 3 }),
+          makePlayer('u-2', { points: 220, quizPoints: 140, quizCorrectCount: 2 }),
+          makePlayer('u-3', { points: 150, truthsPoints: 150, truthsSpottedCount: 2 }),
+        ],
+      },
+    });
+    TestBed.tick();
+
+    expect(document.querySelector('.leaderboard-personal-score')?.textContent).toContain(
+      '#1 · 320 pts',
+    );
+    const updatedPodiumLabels = Array.from(
+      document.querySelectorAll('.leaderboard-podium-player'),
+    ).map((el) => el.getAttribute('aria-label') ?? '');
+    expect(updatedPodiumLabels).toEqual([
+      'Rank 2: Tariq, 220 points',
+      'Rank 1: Nadia, 320 points',
+      'Rank 3: Maya, 150 points',
+    ]);
+  });
+
+  it('supports all 5 mode tabs with Arrow/Home/End keyboard navigation, mode subtitles, and outside-top-10 personal separator', () => {
+    const twelvePlayers: EngagementPlayerStats[] = [
+      makePlayer('u-2', { points: 240, quizPoints: 240, quizCorrectCount: 3, quizBestStreak: 3 }),
+      makePlayer('u-3', { points: 230, wordPoints: 230, wordSolvesCount: 3, wordFastestSolveSec: 2 }),
+      makePlayer('u-4', { points: 210, truthsPoints: 210, truthsSpottedCount: 2, truthsBluffWinsCount: 1 }),
+      makePlayer('u-5', { points: 190, quizPoints: 190 }),
+      makePlayer('u-6', { points: 180, quizPoints: 180 }),
+      makePlayer('u-7', { points: 170, quizPoints: 170 }),
+      makePlayer('u-8', { points: 160, quizPoints: 160 }),
+      makePlayer('u-9', { points: 150, quizPoints: 150 }),
+      makePlayer('u-10', { points: 140, quizPoints: 140 }),
+      makePlayer('u-11', { points: 130, quizPoints: 130 }),
+      makePlayer('u-12', { points: 120, quizPoints: 120 }),
+      makePlayer('u-1', { points: 60, storyPoints: 60, storyLinesCount: 3 }),
+    ];
+
+    openLeaderboard({
+      snapshot: signal({
+        revision: 1,
+        serverNow: Date.now(),
+        microMicEnabled: false,
+        gamification: { players: twelvePlayers },
+      }),
+    });
+
+    expect(document.querySelector('.leaderboard-separator')?.textContent).toContain('Your place');
+
+    const overallTab = document.querySelector('#leaderboardTab-overall') as HTMLButtonElement;
+    expect(overallTab.getAttribute('aria-selected')).toBe('true');
+
+    // ArrowRight moves to Quiz
+    overallTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    TestBed.tick();
+    const quizTab = document.querySelector('#leaderboardTab-quiz') as HTMLButtonElement;
+    expect(quizTab.getAttribute('aria-selected')).toBe('true');
+    expect(document.querySelector('#leaderboardTabPanel')?.textContent).toContain('3 streak');
+
+    // End jumps to Story
+    quizTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    TestBed.tick();
+    const storyTab = document.querySelector('#leaderboardTab-story') as HTMLButtonElement;
+    expect(storyTab.getAttribute('aria-selected')).toBe('true');
+    expect(document.querySelector('#leaderboardTabPanel')?.textContent).toContain('3 lines');
+
+    // ArrowLeft goes back to Truths
+    storyTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    TestBed.tick();
+    const truthsTab = document.querySelector('#leaderboardTab-truths') as HTMLButtonElement;
+    expect(truthsTab.getAttribute('aria-selected')).toBe('true');
+    expect(document.querySelector('#leaderboardTabPanel')?.textContent).toContain('1 bluff');
+
+    // Home returns to Overall
+    truthsTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    TestBed.tick();
+    expect(document.querySelector('#leaderboardTab-overall')?.getAttribute('aria-selected')).toBe(
+      'true',
+    );
+  });
+
+  it('shows empty state per mode and closes dialog when clicking Play again', async () => {
+    let replayed = false;
+    openLeaderboard({
+      presentation: 'QUIZ_RESULTS',
+      snapshot: signal({
+        revision: 1,
+        serverNow: Date.now(),
+        microMicEnabled: false,
+        gamification: {
+          players: [makePlayer('u-1', { points: 90, quizPoints: 90, quizCorrectCount: 1 })],
+        },
+      }),
+      onPlayAgain: () => {
+        replayed = true;
+      },
+    });
+
+    expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain('Quiz results');
+    // Pre-selected Quiz tab when opened for QUIZ_RESULTS
+    expect(document.querySelector('#leaderboardTab-quiz')?.getAttribute('aria-selected')).toBe(
+      'true',
+    );
+
+    // Switch to Word tab -> empty message
+    (document.querySelector('#leaderboardTab-word') as HTMLButtonElement).click();
+    TestBed.tick();
+    expect(document.querySelector('.leaderboard-empty')?.textContent).toContain(
+      'No word clues solved yet',
+    );
+
+    (document.querySelector('#leaderboardPlayAgainBtn') as HTMLButtonElement).click();
+    TestBed.tick();
+    expect(replayed).toBe(true);
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(TestBed.inject(MatDialog).openDialogs.length).toBe(0);
+      expect(document.querySelector('#roomLeaderboardHeading')).toBeNull();
+    });
+  });
+});

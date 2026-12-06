@@ -59,6 +59,22 @@ const TEST_ENGAGEMENT_CONTENT: readonly EngagementSuggestion[] = [
     categoryLabel: 'Geography & Travel',
   },
   {
+    id: 'test-word-compass',
+    mode: 'WORD_CHALLENGE',
+    text: 'An instrument that always points north.',
+    answerText: 'compass',
+    categoryId: 'geography',
+    categoryLabel: 'Geography & Travel',
+  },
+  {
+    id: 'test-word-telescope',
+    mode: 'WORD_CHALLENGE',
+    text: 'Optical tool used to observe distant stars.',
+    answerText: 'telescope',
+    categoryId: 'science',
+    categoryLabel: 'Science & Nature',
+  },
+  {
     id: 'test-story-science',
     mode: 'FINISH_SENTENCE',
     text: 'The lab was quiet until one small light began to blink…',
@@ -373,6 +389,7 @@ describe('RoomEngagementPanel', () => {
         authorId: 'host-1',
         startedAt: Date.now(),
         prompt: 'A vehicle that runs on rails.',
+        wordMask: '_ _ _ _ _',
       },
     } satisfies EngagementSnapshot);
     fixture.detectChanges();
@@ -718,6 +735,16 @@ describe('RoomEngagementPanel', () => {
         turn: 1,
         prompt: 'I arrived five minutes late when…',
         startedAt: now,
+        storyLines: [
+          {
+            id: 'm1',
+            userId: 'sp-2',
+            text: 'the train doors opened just as I sprinted.',
+            points: 15,
+            usedTwist: false,
+            createdAt: now,
+          },
+        ],
       },
       poll: {
         id: 'poll-1',
@@ -961,7 +988,7 @@ describe('RoomEngagementPanel', () => {
     expect(launchedChains.length).toBe(1);
     expect(launchedChains[0]).toMatchObject({
       categoryLabel: 'Science & Nature',
-      durationSeconds: 120,
+      durationSeconds: 30,
     });
     expect((launchedChains[0] as { items: unknown[] }).items.length).toBe(3);
 
@@ -1352,6 +1379,7 @@ describe('RoomEngagementPanel', () => {
         id: 'story-quick-1',
         type: 'FINISH_SENTENCE',
         authorId: 'host-1',
+        speakerUserId: 'sp-2',
         prompt: 'The boarding call came three minutes early…',
         startedAt: now,
       },
@@ -1646,22 +1674,15 @@ describe('RoomEngagementPanel', () => {
     }
   });
 
-  it('gamifies Word Clue with letter hints, close-guess feedback, speed podium, leaderboard streaks, chains, and Practice Aloud', () => {
+  it('renders Word Clue tiles, backend hints, close/solve feedback, speed podium, leaderboard streaks, chains, and Practice Aloud', () => {
     const now = Date.now();
     const hostFixture = createPanelFixture();
-    const sharedHints: { readonly pattern: string; readonly letterCount: number }[] = [];
-    const announcedSolves: {
-      readonly authorName: string;
-      readonly rank: number;
-      readonly points: number;
-      readonly elapsedSec: number;
-    }[] = [];
+    const revealedHints: string[] = [];
     const practicedWords: string[] = [];
     const startedWordChains: unknown[] = [];
     const advancedWordChains: boolean[] = [];
 
-    hostFixture.componentInstance.shareWordHint.subscribe((h) => sharedHints.push(h));
-    hostFixture.componentInstance.announceWordSolve.subscribe((s) => announcedSolves.push(s));
+    hostFixture.componentInstance.revealWordHint.subscribe((id) => revealedHints.push(id));
     hostFixture.componentInstance.practiceWord.subscribe((w) => practicedWords.push(w));
     hostFixture.componentInstance.startWordChain.subscribe((c) => startedWordChains.push(c));
     hostFixture.componentInstance.advanceWordChain.subscribe(() => advancedWordChains.push(true));
@@ -1700,34 +1721,19 @@ describe('RoomEngagementPanel', () => {
     expect(startedWordChains.length).toBe(1);
     TestBed.inject(MatDialog).closeAll();
 
-    // 2. Active Word Clue with known secret answer via StartWordChain / StartActivity
-    hostFixture.componentRef.setInput('wordChainProgress', {
-      currentNumber: 1,
-      totalCount: 3,
-      remainingCount: 2,
-      categoryLabel: 'All topics',
-    });
+    // 2. Active Word Clue with backend wordMask, hint button, and live solvers
     const firstWordChain = startedWordChains[0] as {
       readonly items: readonly { readonly prompt: string; readonly answerText: string }[];
     };
     const round1Prompt = firstWordChain.items[0]!.prompt;
     const round1Answer = firstWordChain.items[0]!.answerText;
 
-    // Pre-round chat message matching answer must NOT count as a solve
-    hostFixture.componentRef.setInput('messages', [
-      {
-        id: 'pre-msg',
-        authorId: 'sp-2',
-        author: 'Maya',
-        avatarText: 'M',
-        avatarClass: 'c2',
-        timeLabel: '1m ago',
-        createdAtMs: now - 20_000,
-        text: round1Answer,
-        reactions: [],
-      },
-    ]);
-
+    hostFixture.componentRef.setInput('wordChainProgress', {
+      currentNumber: 1,
+      totalCount: 3,
+      remainingCount: 2,
+      categoryLabel: 'All topics',
+    });
     hostFixture.componentRef.setInput('snapshot', {
       revision: 2,
       serverNow: now,
@@ -1738,6 +1744,9 @@ describe('RoomEngagementPanel', () => {
         authorId: 'host-1',
         startedAt: now,
         prompt: round1Prompt,
+        wordMask: 't _ _ _ _',
+        revealedLettersCount: 1,
+        canRevealWordHint: true,
       },
     });
     hostFixture.detectChanges();
@@ -1746,97 +1755,84 @@ describe('RoomEngagementPanel', () => {
     expect(
       hostFixture.nativeElement.querySelectorAll('.engage-word-tile').length,
     ).toBeGreaterThanOrEqual(4);
-
-    // 3. Host clicks Hint letter -> emits pattern & updates board
-    (hostFixture.nativeElement.querySelector('#revealWordLetterBtn') as HTMLButtonElement).click();
-    hostFixture.detectChanges();
-    expect(sharedHints.length).toBe(1);
-    expect(sharedHints[0]!.pattern).toContain(round1Answer[0]!);
     expect(hostFixture.nativeElement.querySelectorAll('.engage-word-tile.is-revealed').length).toBe(
       1,
     );
 
-    // 4. Close guess + exact guess in room chat triggers pulse, host announcement, podium & standings
-    const nearAnswer = `${round1Answer.slice(0, -1)}`;
-    hostFixture.componentRef.setInput('messages', [
-      {
-        id: 'pre-msg',
-        authorId: 'sp-2',
-        author: 'Maya',
-        avatarText: 'M',
-        avatarClass: 'c2',
-        timeLabel: '1m ago',
-        createdAtMs: now - 20_000,
-        text: round1Answer,
-        reactions: [],
-      },
-      {
-        id: 'msg-close',
-        authorId: 'l-1',
-        author: 'Noor',
-        avatarText: 'N',
-        avatarClass: 'c3',
-        timeLabel: 'now',
-        createdAtMs: now + 2_000,
-        text: nearAnswer,
-        reactions: [],
-      },
-    ]);
-    hostFixture.detectChanges();
-    expect(hostFixture.nativeElement.querySelector('.engage-word-pulse')?.textContent).toContain(
-      'Noor is close',
-    );
-    expect(hostFixture.nativeElement.querySelector('.engage-word-pulse')?.textContent).not.toContain(
-      '🔥',
-    );
+    // 3. Host clicks Hint letter -> emits revealWordHint with activity id
+    (hostFixture.nativeElement.querySelector('#revealWordLetterBtn') as HTMLButtonElement).click();
+    expect(revealedHints).toEqual(['wc-1']);
 
-    hostFixture.componentRef.setInput('messages', [
-      {
-        id: 'msg-close',
-        authorId: 'l-1',
-        author: 'Noor',
-        avatarText: 'N',
-        avatarClass: 'c3',
-        timeLabel: 'now',
-        createdAtMs: now + 2_000,
-        text: nearAnswer,
-        reactions: [],
+    // 4. Backend delivers solved guess & gamification leaderboard
+    hostFixture.componentRef.setInput('snapshot', {
+      revision: 3,
+      serverNow: now + 4_000,
+      microMicEnabled: false,
+      activity: {
+        id: 'wc-1',
+        type: 'WORD_CHALLENGE',
+        authorId: 'host-1',
+        startedAt: now,
+        prompt: round1Prompt,
+        wordMask: 't r _ _ n',
+        revealedLettersCount: 2,
+        canRevealWordHint: true,
+        wordGuesses: [
+          {
+            id: 'wg-1',
+            userId: 'sp-2',
+            author: 'Tariq',
+            text: round1Answer,
+            result: 'solved',
+            rank: 1,
+            points: 90,
+            elapsedSeconds: 4,
+            createdAt: now + 4_000,
+          },
+        ],
       },
-      {
-        id: 'msg-solve',
-        authorId: 'sp-2',
-        author: 'Maya',
-        avatarText: 'M',
-        avatarClass: 'c2',
-        timeLabel: 'now',
-        createdAtMs: now + 4_000,
-        text: `Guess: ${round1Answer}`,
-        reactions: [],
+      gamification: {
+        players: [
+          {
+            userId: 'sp-2',
+            points: 90,
+            quizPoints: 0,
+            quizCorrectCount: 0,
+            quizStreak: 0,
+            quizBestStreak: 0,
+            truthsPoints: 0,
+            truthsSpottedCount: 0,
+            truthsStreak: 0,
+            truthsBluffWinsCount: 0,
+            pollsVotedCount: 0,
+            storyPoints: 0,
+            storyLinesCount: 0,
+            hotSeatTurnsCount: 0,
+            wordPoints: 90,
+            wordSolvesCount: 1,
+            wordStreak: 2,
+            wordBestStreak: 2,
+            wordFastestSolveSec: 4,
+          },
+        ],
       },
-    ]);
-    hostFixture.detectChanges();
-
-    expect(announcedSolves.length).toBe(1);
-    expect(announcedSolves[0]).toMatchObject({
-      authorName: 'Maya',
-      rank: 1,
-      points: 90,
-      elapsedSec: 4,
     });
+    hostFixture.detectChanges();
+
     const podiumText = hostFixture.nativeElement.querySelector('.engage-word-podium')?.textContent ?? '';
-    expect(podiumText).toContain('Maya');
+    expect(podiumText).toContain('Tariq');
     expect(podiumText).toContain('#1');
     expect(podiumText).not.toMatch(/🥇|🥈|🥉|🔥|🏆/);
     expect(
       hostFixture.nativeElement.querySelector('#toggleWordLeaderboardBtn')?.textContent,
-    ).toContain('Maya (90 pts');
+    ).toContain('Tariq (90 pts · 2 streak)');
     expect(
       hostFixture.nativeElement.querySelector('#toggleWordLeaderboardBtn')?.textContent,
     ).not.toContain('🏆');
 
-    // 5. Reveal answer shows green tiles, Practice aloud CTA, and Next word button
+    // 5. Reveal answer shows solved tiles, Practice aloud CTA, and unlocked Next word button
     hostFixture.componentRef.setInput('snapshot', {
-      revision: 3,
+      revision: 4,
       serverNow: now + 5_000,
       microMicEnabled: false,
       activity: {
@@ -1862,32 +1858,14 @@ describe('RoomEngagementPanel', () => {
     (hostFixture.nativeElement.querySelector('#nextChainWordBtn') as HTMLButtonElement).click();
     expect(advancedWordChains).toEqual([true]);
 
-    // 6. Listener perspective: submits guess inside card input, renders chat hint tiles without answer, and emits solve badge event
+    // 6. Listener perspective: submits guess inside card input, sees miss then solved feedback
     const listenerFixture = createPanelFixture();
     const submittedGuesses: string[] = [];
-    const currentUserSolves: { readonly activityId: string; readonly rank: number }[] = [];
     listenerFixture.componentInstance.submitWordGuess.subscribe((g) => submittedGuesses.push(g));
-    listenerFixture.componentInstance.currentUserSolvedWord.subscribe((s) =>
-      currentUserSolves.push(s),
-    );
     listenerFixture.componentRef.setInput('canModerate', false);
     listenerFixture.componentRef.setInput('currentUserId', 'l-1');
     listenerFixture.componentRef.setInput('speakers', speakers);
     listenerFixture.componentRef.setInput('listeners', listeners);
-    listenerFixture.componentRef.setInput('messages', [
-      {
-        id: 'h-1',
-        author: 'System',
-        avatarText: 'SYS',
-        avatarClass: 'msg-system-avatar',
-        isSystem: true,
-        systemKind: 'hint',
-        timeLabel: 'now',
-        createdAtMs: now + 1_000,
-        text: 'Word hint: e _ p _ _ _ _ o (8 letters)',
-        reactions: [],
-      },
-    ]);
     listenerFixture.componentRef.setInput('snapshot', {
       revision: 1,
       serverNow: now,
@@ -1898,6 +1876,7 @@ describe('RoomEngagementPanel', () => {
         authorId: 'host-1',
         startedAt: now,
         prompt: 'Bold tiny shot of coffee brewed under pressure.',
+        wordMask: 'e _ p _ _ _ _ o',
       },
     });
     listenerFixture.detectChanges();
@@ -1914,58 +1893,88 @@ describe('RoomEngagementPanel', () => {
     ).click();
     expect(submittedGuesses).toEqual(['espresso']);
 
-    listenerFixture.componentRef.setInput('messages', [
-      {
-        id: 'h-1',
-        author: 'System',
-        avatarText: 'SYS',
-        avatarClass: 'msg-system-avatar',
-        isSystem: true,
-        systemKind: 'hint',
-        timeLabel: 'now',
-        createdAtMs: now + 1_000,
-        text: 'Word hint: e _ p _ _ _ _ o (8 letters)',
-        reactions: [],
+    listenerFixture.componentRef.setInput('snapshot', {
+      revision: 2,
+      serverNow: now + 2_000,
+      microMicEnabled: false,
+      activity: {
+        id: 'wc-listener-1',
+        type: 'WORD_CHALLENGE',
+        authorId: 'host-1',
+        startedAt: now,
+        prompt: 'Bold tiny shot of coffee brewed under pressure.',
+        wordMask: 'e _ p _ _ _ _ o',
+        wordGuesses: [
+          {
+            id: 'wg-miss',
+            userId: 'l-1',
+            author: 'Maya',
+            text: 'latte',
+            result: 'miss',
+            createdAt: now + 1_500,
+          },
+        ],
       },
-      {
-        id: 'r-1',
-        author: 'System',
-        avatarText: 'SYS',
-        avatarClass: 'msg-system-avatar',
-        isSystem: true,
-        systemKind: 'result',
-        timeLabel: 'now',
-        createdAtMs: now + 3_000,
-        text: 'Maya solved the word! (#1 · +90 pts · 3.0s)',
-        reactions: [],
+    });
+    listenerFixture.detectChanges();
+    expect(
+      listenerFixture.nativeElement.querySelector('.engage-word-feedback')?.textContent,
+    ).toContain('Not “latte”');
+
+    listenerFixture.componentRef.setInput('snapshot', {
+      revision: 3,
+      serverNow: now + 3_000,
+      microMicEnabled: false,
+      activity: {
+        id: 'wc-listener-1',
+        type: 'WORD_CHALLENGE',
+        authorId: 'host-1',
+        startedAt: now,
+        prompt: 'Bold tiny shot of coffee brewed under pressure.',
+        wordMask: 'e _ p _ _ _ _ o',
+        wordGuesses: [
+          {
+            id: 'wg-solved',
+            userId: 'l-1',
+            author: 'Maya',
+            text: 'espresso',
+            result: 'solved',
+            rank: 1,
+            points: 95,
+            elapsedSeconds: 3,
+            createdAt: now + 3_000,
+          },
+        ],
       },
-    ]);
+    });
     listenerFixture.detectChanges();
 
-    expect(currentUserSolves).toEqual([
-      expect.objectContaining({ activityId: 'wc-listener-1', rank: 1 }),
-    ]);
     const feedbackText =
       listenerFixture.nativeElement.querySelector('.engage-word-feedback')?.textContent ?? '';
     expect(feedbackText).toContain('Solved');
     expect(/\p{Extended_Pictographic}/u.test(feedbackText)).toBe(false);
   });
 
-  it('tracks Quick Quiz speed points, streak HUD, accuracy summary, badge emission, and deduplicated System announcements', () => {
+  it('displays Quick Quiz outcomes, streak HUD, unlocked Next quiz controls, Standings button, and quiz-end leaderboard', async () => {
     const fixture = createPanelFixture();
     const guesses: { readonly activityId: string; readonly choice: number }[] = [];
-    const results: string[] = [];
-    const quizOutcomes: { readonly activityId: string; readonly isCorrect: boolean }[] = [];
+    const advanced: boolean[] = [];
 
     fixture.componentInstance.guess.subscribe((g) => guesses.push(g));
-    fixture.componentInstance.announceRoundResult.subscribe((text) => results.push(text));
-    fixture.componentInstance.currentUserQuizOutcome.subscribe((o) => quizOutcomes.push(o));
+    fixture.componentInstance.advanceQuizChain.subscribe(() => advanced.push(true));
 
     fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('isHost', true);
     fixture.componentRef.setInput('currentUserId', 'u-1');
     fixture.componentRef.setInput('speakers', [
       { id: 'u-1', name: 'Me', initial: 'M', chipClass: 'c1', role: 'host', muted: false, speaking: false, isYou: true },
     ]);
+    fixture.componentRef.setInput('quizChainProgress', {
+      currentNumber: 1,
+      totalCount: 2,
+      remainingCount: 1,
+      categoryLabel: 'Science',
+    });
 
     const t0 = Date.now();
     fixture.componentRef.setInput('snapshot', {
@@ -1983,6 +1992,14 @@ describe('RoomEngagementPanel', () => {
       },
     });
     fixture.detectChanges();
+
+    const nextBeforeReveal = fixture.nativeElement.querySelector(
+      '#nextChainQuizBtn',
+    ) as HTMLButtonElement | null;
+    expect(nextBeforeReveal).not.toBeNull();
+    expect(nextBeforeReveal?.disabled).toBe(false);
+    nextBeforeReveal?.click();
+    expect(advanced).toEqual([true]);
 
     const firstOption = fixture.nativeElement.querySelector('.truth-option.is-interactive') as HTMLButtonElement;
     firstOption.click();
@@ -2003,6 +2020,57 @@ describe('RoomEngagementPanel', () => {
         options: ['Gravity', 'Magnetism', 'Wind'],
         answerIndex: 0,
         counts: [3, 1, 0],
+        outcomes: [
+          {
+            userId: 'u-1',
+            activityId: 'quiz-g-1',
+            type: 'QUIZ_ROUND',
+            role: 'GUESSER',
+            correct: true,
+            bluffWin: false,
+            points: 95,
+            totalPoints: 95,
+            basePoints: 95,
+            streakBonus: 0,
+            streak: 1,
+            bestStreak: 1,
+            totalVotes: 4,
+            correctCount: 3,
+            wrongCount: 1,
+            accuracyPercent: 75,
+            elapsedSeconds: 2,
+          },
+        ],
+        roundSummary: {
+          totalVotes: 4,
+          correctCount: 3,
+          wrongCount: 1,
+          accuracyPercent: 75,
+        },
+      },
+      gamification: {
+        players: [
+          {
+            userId: 'u-1',
+            points: 95,
+            quizPoints: 95,
+            quizCorrectCount: 1,
+            quizStreak: 1,
+            quizBestStreak: 1,
+            truthsPoints: 0,
+            truthsSpottedCount: 0,
+            truthsStreak: 0,
+            truthsBluffWinsCount: 0,
+            pollsVotedCount: 0,
+            storyPoints: 0,
+            storyLinesCount: 0,
+            hotSeatTurnsCount: 0,
+            wordPoints: 0,
+            wordSolvesCount: 0,
+            wordStreak: 0,
+            wordBestStreak: 0,
+          },
+        ],
       },
     });
     fixture.detectChanges();
@@ -2010,22 +2078,87 @@ describe('RoomEngagementPanel', () => {
     const hud = fixture.nativeElement.querySelector('#quizHudStat')?.textContent ?? '';
     const summary = fixture.nativeElement.querySelector('#quizRoundSummary')?.textContent ?? '';
     const feedback = fixture.nativeElement.querySelector('.truth-feedback')?.textContent ?? '';
-    expect(hud).toMatch(/Score (9\d|100)/);
+    expect(hud).toContain('Score 95');
     expect(hud).toContain('1 streak');
     expect(summary).toContain('3 of 4 answered right (75%)');
-    expect(feedback).toMatch(/Correct! \(\+(9\d|100) pts/);
-    expect(quizOutcomes).toEqual([{ activityId: 'quiz-g-1', isCorrect: true }]);
-    expect(results).toEqual(['Quiz result: Gravity — 3 of 4 answered right (75%)']);
+    expect(feedback).toContain('Correct! (+95 pts · 2s)');
     expect(/\p{Extended_Pictographic}/u.test(fixture.nativeElement.textContent ?? '')).toBe(false);
-    expect(/\p{Extended_Pictographic}/u.test(results[0] ?? '')).toBe(false);
+
+    // Unlocked Next quiz button can skip the review countdown immediately
+    const nextDuringReview = fixture.nativeElement.querySelector(
+      '#nextChainQuizBtn',
+    ) as HTMLButtonElement | null;
+    expect(nextDuringReview?.disabled).toBe(false);
+    nextDuringReview?.click();
+    expect(advanced).toEqual([true, true]);
+
+    // Standings button opens the leaderboard on demand
+    const standingsBtn = fixture.nativeElement.querySelector(
+      '#openRoomLeaderboardBtn',
+    ) as HTMLButtonElement | null;
+    expect(standingsBtn).not.toBeNull();
+    standingsBtn?.click();
+    fixture.detectChanges();
+    expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain('Room standings');
+    TestBed.inject(MatDialog).closeAll();
+    TestBed.tick();
+    await vi.waitFor(() => expect(document.querySelector('#roomLeaderboardHeading')).toBeNull());
+
+    // Final revealed quiz auto-opens Quiz results once
+    fixture.componentRef.setInput('quizChainProgress', {
+      currentNumber: 2,
+      totalCount: 2,
+      remainingCount: 0,
+      categoryLabel: 'Science',
+    });
+    fixture.componentRef.setInput('snapshot', {
+      revision: 3,
+      serverNow: t0 + 8_000,
+      microMicEnabled: false,
+      myGuess: 0,
+      activity: {
+        id: 'quiz-g-2',
+        type: 'QUIZ_ROUND',
+        authorId: 'u-1',
+        startedAt: t0 + 5_000,
+        prompt: 'Final question?',
+        options: ['Yes', 'No'],
+        answerIndex: 0,
+        counts: [1, 0],
+        roundSummary: { totalVotes: 1, correctCount: 1, wrongCount: 0, accuracyPercent: 100 },
+      },
+      gamification: {
+        players: [
+          {
+            userId: 'u-1',
+            points: 185,
+            quizPoints: 185,
+            quizCorrectCount: 2,
+            quizStreak: 2,
+            quizBestStreak: 2,
+            truthsPoints: 0,
+            truthsSpottedCount: 0,
+            truthsStreak: 0,
+            truthsBluffWinsCount: 0,
+            pollsVotedCount: 0,
+            storyPoints: 0,
+            storyLinesCount: 0,
+            hotSeatTurnsCount: 0,
+            wordPoints: 0,
+            wordSolvesCount: 0,
+            wordStreak: 0,
+            wordBestStreak: 0,
+          },
+        ],
+      },
+    });
+    fixture.detectChanges();
+    expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain('Quiz results');
+    TestBed.inject(MatDialog).closeAll();
   });
 
-  it('tracks Two Truths author bluff wins, guesser speed scoring, System summaries, and badge outputs', () => {
+  it('shows Two Truths author bluff wins, guesser outcomes, and round summary from backend snapshot', () => {
     const authorFixture = createPanelFixture();
-    const authorResults: string[] = [];
-    const authorOutcomes: { readonly activityId: string; readonly isCorrect: boolean; readonly bluffWin: boolean }[] = [];
-    authorFixture.componentInstance.announceRoundResult.subscribe((t) => authorResults.push(t));
-    authorFixture.componentInstance.currentUserTruthsOutcome.subscribe((o) => authorOutcomes.push(o));
     authorFixture.componentRef.setInput('canModerate', true);
     authorFixture.componentRef.setInput('currentUserId', 'host-1');
 
@@ -2042,22 +2175,63 @@ describe('RoomEngagementPanel', () => {
         statements: ['I speak 3 languages', 'I climbed Fuji', 'I dislike coffee'],
         oddIndex: 2,
         counts: [2, 1, 1],
+        outcomes: [
+          {
+            userId: 'host-1',
+            activityId: 'tt-author-1',
+            type: 'TWO_TRUTHS',
+            role: 'AUTHOR',
+            correct: false,
+            bluffWin: true,
+            points: 45,
+            totalPoints: 45,
+            basePoints: 45,
+            streakBonus: 0,
+            streak: 0,
+            bestStreak: 0,
+            totalVotes: 4,
+            correctCount: 1,
+            wrongCount: 3,
+            accuracyPercent: 25,
+          },
+        ],
+        roundSummary: { totalVotes: 4, correctCount: 1, wrongCount: 3, accuracyPercent: 25 },
+      },
+      gamification: {
+        players: [
+          {
+            userId: 'host-1',
+            points: 45,
+            quizPoints: 0,
+            quizCorrectCount: 0,
+            quizStreak: 0,
+            quizBestStreak: 0,
+            truthsPoints: 45,
+            truthsSpottedCount: 0,
+            truthsStreak: 0,
+            truthsBluffWinsCount: 1,
+            pollsVotedCount: 0,
+            storyPoints: 0,
+            storyLinesCount: 0,
+            hotSeatTurnsCount: 0,
+            wordPoints: 0,
+            wordSolvesCount: 0,
+            wordStreak: 0,
+            wordBestStreak: 0,
+          },
+        ],
       },
     });
     authorFixture.detectChanges();
 
     const authorFeedback = authorFixture.nativeElement.querySelector('.truth-feedback')?.textContent ?? '';
     expect(authorFeedback).toContain('Fooled 3 of 4');
+    expect(authorFeedback).toContain('+45');
     expect(authorFeedback).toContain('bluff pts');
-    expect(authorFixture.nativeElement.querySelector('#truthsHudStat')?.textContent).toContain('Score');
-    expect(authorOutcomes).toEqual([{ activityId: 'tt-author-1', isCorrect: false, bluffWin: true }]);
-    expect(authorResults[0]).toContain('Two truths result: Lie was #3');
-    expect(authorResults[0]).toContain('fooled 3 of 4');
+    expect(authorFixture.nativeElement.querySelector('#truthsHudStat')?.textContent).toContain('Score 45');
 
     // Guesser perspective
     const guesserFixture = createPanelFixture();
-    const guesserOutcomes: { readonly activityId: string; readonly isCorrect: boolean; readonly bluffWin: boolean }[] = [];
-    guesserFixture.componentInstance.currentUserTruthsOutcome.subscribe((o) => guesserOutcomes.push(o));
     guesserFixture.componentRef.setInput('canModerate', false);
     guesserFixture.componentRef.setInput('currentUserId', 'l-2');
 
@@ -2089,6 +2263,28 @@ describe('RoomEngagementPanel', () => {
         statements: ['One', 'Two', 'Three'],
         oddIndex: 1,
         counts: [1, 2, 1],
+        outcomes: [
+          {
+            userId: 'l-2',
+            activityId: 'tt-guess-1',
+            type: 'TWO_TRUTHS',
+            role: 'GUESSER',
+            correct: true,
+            bluffWin: false,
+            points: 80,
+            totalPoints: 80,
+            basePoints: 80,
+            streakBonus: 0,
+            streak: 1,
+            bestStreak: 1,
+            totalVotes: 4,
+            correctCount: 2,
+            wrongCount: 2,
+            accuracyPercent: 50,
+            elapsedSeconds: 2,
+          },
+        ],
+        roundSummary: { totalVotes: 4, correctCount: 2, wrongCount: 2, accuracyPercent: 50 },
       },
     });
     guesserFixture.detectChanges();
@@ -2099,16 +2295,16 @@ describe('RoomEngagementPanel', () => {
     expect(guesserFixture.nativeElement.querySelector('#truthsRoundSummary')?.textContent).toContain(
       '2 of 4 spotted the lie',
     );
-    expect(guesserOutcomes).toEqual([{ activityId: 'tt-guess-1', isCorrect: true, bluffWin: false }]);
     expect(/\p{Extended_Pictographic}/u.test(guesserFixture.nativeElement.textContent ?? '')).toBe(false);
   });
 
-  it('tracks Story Chain beat progress, Twist bonuses, contributor leaderboard, and System milestone announcement', () => {
+  it('tracks Story Chain beat progress, Twist bonuses, contributor leaderboard, and 1-tap continuations', () => {
     const fixture = createPanelFixture();
-    const announcements: string[] = [];
-    fixture.componentInstance.announceRoundResult.subscribe((msg) => announcements.push(msg));
+    const appendedLines: string[] = [];
+    fixture.componentInstance.appendStoryLine.subscribe((line) => appendedLines.push(line));
     fixture.componentRef.setInput('canModerate', true);
-    fixture.componentRef.setInput('currentUserId', 'u-1');
+    fixture.componentRef.setInput('currentUserId', 'host-1');
+    fixture.componentRef.setInput('speakers', speakers);
 
     const startedAt = Date.now();
     fixture.componentRef.setInput('snapshot', {
@@ -2118,78 +2314,43 @@ describe('RoomEngagementPanel', () => {
       activity: {
         id: 'story-g-1',
         type: 'FINISH_SENTENCE',
-        authorId: 'u-1',
+        authorId: 'host-1',
+        speakerUserId: 'host-1',
         startedAt,
         prompt: 'The train stopped right before...',
         turn: 5,
+        storyLines: [
+          { id: 's1', userId: 'host-1', author: 'Nadia', text: 'Suddenly, the lights went out.', points: 25, usedTwist: true, createdAt: startedAt + 100 },
+          { id: 's2', userId: 'sp-2', author: 'Tariq', text: 'Nobody checked the last car.', points: 15, usedTwist: false, createdAt: startedAt + 200 },
+          { id: 's3', userId: 'host-1', author: 'Nadia', text: 'Plot twist: a suitcase began ringing.', points: 25, usedTwist: true, createdAt: startedAt + 300 },
+          { id: 's4', userId: 'l-1', author: 'Maya', text: 'The conductor smiled calmly.', points: 15, usedTwist: false, createdAt: startedAt + 400 },
+          { id: 's5', userId: 'host-1', author: 'Nadia', text: 'And the station appeared ahead.', points: 15, usedTwist: false, createdAt: startedAt + 500 },
+        ],
+        storySummary: {
+          lineCount: 5,
+          targetBeats: 5,
+          progressPercent: 100,
+          goalReached: true,
+          contributorCount: 3,
+          totalPoints: 95,
+          contributors: [
+            { userId: 'host-1', lineCount: 3, twistCount: 2, points: 65 },
+            { userId: 'sp-2', lineCount: 1, twistCount: 0, points: 15 },
+            { userId: 'l-1', lineCount: 1, twistCount: 0, points: 15 },
+          ],
+        },
       },
     });
-    fixture.componentRef.setInput('messages', [
-      {
-        id: 's1',
-        authorId: 'u-1',
-        author: 'Maya',
-        avatarText: 'M',
-        avatarClass: 'c1',
-        timeLabel: 'now',
-        createdAtMs: startedAt + 100,
-        text: 'Story: Suddenly, the lights went out.',
-        reactions: [],
-      },
-      {
-        id: 's2',
-        authorId: 'u-2',
-        author: 'Kenji',
-        avatarText: 'K',
-        avatarClass: 'c2',
-        timeLabel: 'now',
-        createdAtMs: startedAt + 200,
-        text: 'Story: Nobody checked the last car.',
-        reactions: [],
-      },
-      {
-        id: 's3',
-        authorId: 'u-1',
-        author: 'Maya',
-        avatarText: 'M',
-        avatarClass: 'c1',
-        timeLabel: 'now',
-        createdAtMs: startedAt + 300,
-        text: 'Story: Plot twist: a suitcase began ringing.',
-        reactions: [],
-      },
-      {
-        id: 's4',
-        authorId: 'u-3',
-        author: 'Lina',
-        avatarText: 'L',
-        avatarClass: 'c3',
-        timeLabel: 'now',
-        createdAtMs: startedAt + 400,
-        text: 'Story: The conductor smiled calmly.',
-        reactions: [],
-      },
-      {
-        id: 's5',
-        authorId: 'u-1',
-        author: 'Maya',
-        avatarText: 'M',
-        avatarClass: 'c1',
-        timeLabel: 'now',
-        createdAtMs: startedAt + 500,
-        text: 'Story: And the station appeared ahead.',
-        reactions: [],
-      },
-    ]);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('#storyProgressLabel')?.textContent).toContain(
       'Goal reached · 5 lines · 3 speakers',
     );
-    expect(fixture.nativeElement.querySelector('#storyTotalPointsStat')?.textContent).toContain('pts');
+    expect(fixture.nativeElement.querySelector('#storyTotalPointsStat')?.textContent).toContain('95 pts');
+    expect(fixture.nativeElement.querySelector('.engage-story-meter.is-complete')).not.toBeNull();
 
     const twistTags = fixture.nativeElement.querySelectorAll('.engage-story-line-pts.is-twist');
-    expect(twistTags.length).toBeGreaterThanOrEqual(2);
+    expect(twistTags.length).toBe(2);
 
     const toggleBtn = fixture.nativeElement.querySelector('#toggleStoryContributorsBtn') as HTMLButtonElement;
     expect(toggleBtn.textContent).toContain('Contributors');
@@ -2197,94 +2358,152 @@ describe('RoomEngagementPanel', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('.engage-word-lb-row').length).toBe(3);
 
-    expect(announcements).toEqual([
-      'Story round: 5 lines added by 3 speakers · Lead: Maya',
-    ]);
+    const quickLineBtn = fixture.nativeElement.querySelector('.engage-story-quick-btn') as HTMLButtonElement;
+    expect(quickLineBtn).not.toBeNull();
+    quickLineBtn.click();
+    expect(appendedLines.length).toBe(1);
   });
 
-  it('tracks Hot Seat speaker queue position, quick props reactions, and turn completion badge/System notice', () => {
-    const fixture = createPanelFixture();
-    const sentProps: string[] = [];
-    const results: string[] = [];
-    const completedTurns: string[] = [];
+  it('tracks Hot Seat queue position, quick props reactions, Standings access for listeners with scores, and voice-aware turn pacing', () => {
+    vi.useFakeTimers();
+    try {
+      const fixture = createPanelFixture();
+      const sentProps: string[] = [];
+      const nextTurns: { activityId: string; speakerUserId?: string }[] = [];
 
-    fixture.componentInstance.sendStageReaction.subscribe((r) => sentProps.push(r));
-    fixture.componentInstance.announceRoundResult.subscribe((t) => results.push(t));
-    fixture.componentInstance.hotSeatTurnCompleted.subscribe((id) => completedTurns.push(id));
+      fixture.componentInstance.sendStageReaction.subscribe((r) => sentProps.push(r));
+      fixture.componentInstance.nextTurn.subscribe((t) => nextTurns.push(t));
 
-    fixture.componentRef.setInput('canModerate', true);
-    fixture.componentRef.setInput('currentUserId', 'sp-1');
-    fixture.componentRef.setInput('speakers', [
-      { id: 'host-1', name: 'Host', initial: 'H', chipClass: 'c1', role: 'host', muted: false, speaking: false },
-      { id: 'sp-1', name: 'Noor', initial: 'N', chipClass: 'c2', role: 'speaker', muted: false, speaking: true, isYou: true },
-      { id: 'sp-2', name: 'Omar', initial: 'O', chipClass: 'c3', role: 'speaker', muted: false, speaking: false },
-    ]);
+      fixture.componentRef.setInput('canModerate', true);
+      fixture.componentRef.setInput('isHost', true);
+      fixture.componentRef.setInput('currentUserId', 'sp-1');
+      fixture.componentRef.setInput('speakers', [
+        { id: 'host-1', name: 'Host', initial: 'H', chipClass: 'c1', role: 'host', muted: false, speaking: true },
+        { id: 'sp-1', name: 'Noor', initial: 'N', chipClass: 'c2', role: 'speaker', muted: false, speaking: false, isYou: true },
+        { id: 'sp-2', name: 'Omar', initial: 'O', chipClass: 'c3', role: 'speaker', muted: false, speaking: false },
+      ]);
 
-    const t0 = Date.now();
-    // Listener sends prop first while host-1 is in hot seat
-    fixture.componentRef.setInput('snapshot', {
-      revision: 1,
-      serverNow: t0,
-      microMicEnabled: false,
-      activity: {
-        id: 'hs-1',
-        type: 'HOT_SEAT',
-        authorId: 'host-1',
-        speakerUserId: 'host-1',
-        startedAt: t0,
-        prompt: 'What habit changed your week?',
-      },
-    });
-    fixture.detectChanges();
+      const t0 = Date.now();
+      vi.setSystemTime(t0);
+      fixture.componentRef.setInput('snapshot', {
+        revision: 1,
+        serverNow: t0,
+        microMicEnabled: false,
+        activity: {
+          id: 'hs-1',
+          type: 'HOT_SEAT',
+          authorId: 'host-1',
+          speakerUserId: 'host-1',
+          startedAt: t0,
+          endsAt: t0 + 3_000,
+          prompt: 'What habit changed your week?',
+        },
+      });
+      fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('#hotSeatQueueStat')?.textContent).toContain(
-      'Speaker 1 of 3',
-    );
-    (fixture.nativeElement.querySelector('#hotSeatProp-CLAP') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    expect(sentProps).toEqual(['CLAP']);
-    expect(fixture.nativeElement.querySelector('#hotSeatPropsCount')?.textContent).toContain('1 prop');
+      expect(fixture.nativeElement.querySelector('#hotSeatQueueStat')?.textContent).toContain(
+        'Speaker 1 of 3',
+      );
+      (fixture.nativeElement.querySelector('#hotSeatProp-CLAP') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(sentProps).toEqual(['CLAP']);
+      expect(fixture.nativeElement.querySelector('#hotSeatPropsCount')?.textContent).toContain('1 prop');
 
-    // Pass turn to sp-1 (Noor / current user) -> emits System announcement for host-1's turn
-    fixture.componentRef.setInput('snapshot', {
-      revision: 2,
-      serverNow: t0 + 10_000,
-      microMicEnabled: false,
-      activity: {
-        id: 'hs-1',
-        type: 'HOT_SEAT',
-        authorId: 'host-1',
-        speakerUserId: 'sp-1',
-        startedAt: t0,
-        prompt: 'What habit changed your week?',
-      },
-    });
-    fixture.detectChanges();
+      // While host-1 is actively speaking, Hot Seat holds before passing the mic at endsAt + 1.5s
+      vi.advanceTimersByTime(4_600);
+      expect(nextTurns).toEqual([]);
 
-    expect(results).toEqual(['Hot seat: Host finished their turn (1 prop)']);
-    expect(fixture.nativeElement.querySelector('#hotSeatQueueStat')?.textContent).toContain(
-      'Speaker 2 of 3',
-    );
-    // Quick props buttons hide while it's your own hot seat turn
-    expect(fixture.nativeElement.querySelector('#hotSeatProp-CLAP')).toBeNull();
+      // When host-1 stops speaking, turn passes cleanly with next speakerUserId
+      fixture.componentRef.setInput('speakers', [
+        { id: 'host-1', name: 'Host', initial: 'H', chipClass: 'c1', role: 'host', muted: false, speaking: false },
+        { id: 'sp-1', name: 'Noor', initial: 'N', chipClass: 'c2', role: 'speaker', muted: false, speaking: false, isYou: true },
+        { id: 'sp-2', name: 'Omar', initial: 'O', chipClass: 'c3', role: 'speaker', muted: false, speaking: false },
+      ]);
+      fixture.detectChanges();
+      vi.advanceTimersByTime(500);
+      expect(nextTurns).toEqual([{ activityId: 'hs-1', speakerUserId: 'sp-1' }]);
 
-    // Advance away from sp-1's turn -> emits hotSeatTurnCompleted for badge credit
-    fixture.componentRef.setInput('snapshot', {
-      revision: 3,
-      serverNow: t0 + 20_000,
-      microMicEnabled: false,
-      activity: {
-        id: 'hs-1',
-        type: 'HOT_SEAT',
-        authorId: 'host-1',
-        speakerUserId: 'sp-2',
-        startedAt: t0,
-        prompt: 'What habit changed your week?',
-      },
-    });
-    fixture.detectChanges();
+      // Pass turn to sp-1 (current user): props buttons hide during your own turn
+      fixture.componentRef.setInput('snapshot', {
+        revision: 2,
+        serverNow: Date.now(),
+        microMicEnabled: false,
+        activity: {
+          id: 'hs-1',
+          type: 'HOT_SEAT',
+          authorId: 'host-1',
+          speakerUserId: 'sp-1',
+          startedAt: t0,
+          prompt: 'What habit changed your week?',
+        },
+        gamification: {
+          players: [
+            {
+              userId: 'sp-1',
+              points: 20,
+              quizPoints: 0,
+              quizCorrectCount: 0,
+              quizStreak: 0,
+              quizBestStreak: 0,
+              truthsPoints: 0,
+              truthsSpottedCount: 0,
+              truthsStreak: 0,
+              truthsBluffWinsCount: 0,
+              pollsVotedCount: 0,
+              storyPoints: 0,
+              storyLinesCount: 0,
+              hotSeatTurnsCount: 1,
+              wordPoints: 0,
+              wordSolvesCount: 0,
+              wordStreak: 0,
+              wordBestStreak: 0,
+            },
+          ],
+        },
+      });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('#hotSeatQueueStat')?.textContent).toContain(
+        'Speaker 2 of 3',
+      );
+      expect(fixture.nativeElement.querySelector('#hotSeatProp-CLAP')).toBeNull();
 
-    expect(completedTurns).toEqual(['hs-1']);
+      // Passive listener still gets Standings button when room scores exist
+      fixture.componentRef.setInput('canModerate', false);
+      fixture.componentRef.setInput('isHost', false);
+      fixture.componentRef.setInput('currentUserId', 'l-1');
+      fixture.componentRef.setInput('snapshot', {
+        revision: 3,
+        serverNow: Date.now(),
+        microMicEnabled: false,
+        gamification: {
+          players: [
+            {
+              userId: 'sp-1',
+              points: 20,
+              quizPoints: 0,
+              quizCorrectCount: 0,
+              quizStreak: 0,
+              quizBestStreak: 0,
+              truthsPoints: 0,
+              truthsSpottedCount: 0,
+              truthsStreak: 0,
+              truthsBluffWinsCount: 0,
+              pollsVotedCount: 0,
+              storyPoints: 0,
+              storyLinesCount: 0,
+              hotSeatTurnsCount: 1,
+              wordPoints: 0,
+              wordSolvesCount: 0,
+              wordStreak: 0,
+              wordBestStreak: 0,
+            },
+          ],
+        },
+      });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('#openRoomLeaderboardBtn')).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
-

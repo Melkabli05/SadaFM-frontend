@@ -1,14 +1,19 @@
-import { Component, computed, inject, type Signal } from '@angular/core';
+import { Component, computed, inject, signal, type Signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import type {
-  EngagementLeaderboardEntry,
-  EngagementSnapshot,
-} from '../../../../shared/models/voice-room.model';
+import type { EngagementSnapshot } from '../../../../shared/models/voice-room.model';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
+import {
+  buildLeaderboardModeView,
+  defaultLeaderboardModeForActivity,
+  deriveRoomAwards,
+  LEADERBOARD_MODES,
+  type LeaderboardModeId,
+  type LeaderboardParticipantRef,
+} from '../../utils/room-leaderboard.utils';
 
-export type RoomLeaderboardPresentation = 'QUIZ_RESULTS' | 'GAME_RESULTS';
+export type RoomLeaderboardPresentation = 'QUIZ_RESULTS' | 'GAME_RESULTS' | 'LIVE';
 
 export interface RoomLeaderboardDialogData {
   readonly snapshot: Signal<EngagementSnapshot | null>;
@@ -16,13 +21,8 @@ export interface RoomLeaderboardDialogData {
   readonly speakers: Signal<readonly RoomSpeaker[]>;
   readonly listeners: Signal<readonly RoomListener[]>;
   readonly presentation: RoomLeaderboardPresentation;
-}
-
-interface RoomLeaderboardRow extends EngagementLeaderboardEntry {
-  readonly name: string;
-  readonly initial: string;
-  readonly isYou: boolean;
-  readonly separatorBefore: boolean;
+  readonly canPlayAgain?: Signal<boolean>;
+  readonly onPlayAgain?: () => void;
 }
 
 @Component({
@@ -30,13 +30,16 @@ interface RoomLeaderboardRow extends EngagementLeaderboardEntry {
   imports: [MatButtonModule, MatDialogModule, MatIconModule],
   styleUrl: './room-leaderboard-dialog.scss',
   template: `
-    @let me = personalEntry();
+    @let currentView = view();
+    @let me = currentView.personalRow;
+    @let activeModeMeta = currentModeMeta();
+
     <header class="leaderboard-head">
       <div class="leaderboard-title-stack">
         <h2 mat-dialog-title id="roomLeaderboardHeading">{{ heading() }}</h2>
         <p class="leaderboard-status">
-          Final standings · {{ standings().length }}
-          {{ standings().length === 1 ? 'player' : 'players' }}
+          {{ statusPrefix() }} · {{ currentView.totalPlayers }}
+          {{ currentView.totalPlayers === 1 ? 'player' : 'players' }}
         </p>
       </div>
       <button
@@ -44,46 +47,80 @@ interface RoomLeaderboardRow extends EngagementLeaderboardEntry {
         type="button"
         class="leaderboard-close"
         mat-dialog-close
-        aria-label="Close results"
+        aria-label="Close leaderboard"
       >
         <mat-icon aria-hidden="true">close</mat-icon>
       </button>
     </header>
 
+    <div class="leaderboard-tabs" role="tablist" aria-label="Leaderboard game modes">
+      @for (tab of modes; track tab.id) {
+        @let isSelected = selectedMode() === tab.id;
+        <button
+          type="button"
+          role="tab"
+          class="leaderboard-tab"
+          [id]="'leaderboardTab-' + tab.id"
+          [class.is-active]="isSelected"
+          [attr.aria-selected]="isSelected"
+          [attr.tabindex]="isSelected ? 0 : -1"
+          aria-controls="leaderboardTabPanel"
+          (keydown)="onTabKeydown($event)"
+          (click)="selectMode(tab.id)"
+        >
+          <mat-icon class="leaderboard-tab-icon" aria-hidden="true">{{ tab.icon }}</mat-icon>
+          <span>{{ tab.label }}</span>
+        </button>
+      }
+    </div>
+
     <mat-dialog-content
-      class="leaderboard-content is-results"
-      aria-labelledby="roomLeaderboardHeading"
+      id="leaderboardTabPanel"
+      class="leaderboard-content"
+      role="tabpanel"
+      [attr.aria-labelledby]="'leaderboardTab-' + selectedMode()"
     >
       @if (me) {
-        <div class="leaderboard-personal-summary" role="group" aria-label="Your final score">
-          <span>Your final place</span>
-          <strong>#{{ me.rank }} · {{ me.points }} pts</strong>
+        <div class="leaderboard-personal-summary" role="group" aria-label="Your standing">
+          <div class="leaderboard-personal-left">
+            <span class="leaderboard-personal-label">Your standing</span>
+            @if (me.subtitle) {
+              <span class="leaderboard-personal-sub">{{ me.subtitle }}</span>
+            }
+          </div>
+          <strong class="leaderboard-personal-score">#{{ me.rank }} · {{ me.points }} pts</strong>
         </div>
       }
 
-      @if (podiumRows().length > 0) {
-        <section class="leaderboard-podium" aria-label="Top three players">
-          @for (row of podiumRows(); track row.userId) {
+      @if (currentView.podiumSlots.length > 0) {
+        <section class="leaderboard-podium" aria-label="Top players">
+          @for (slot of currentView.podiumSlots; track slot.userId) {
             <article
               class="leaderboard-podium-player"
-              [class.is-you]="row.isYou"
-              [class.is-first]="row.rank === 1"
-              [class.is-second]="row.rank === 2"
-              [class.is-third]="row.rank === 3"
+              [class.is-slot-left]="slot.visualSlot === 'left'"
+              [class.is-slot-center]="slot.visualSlot === 'center'"
+              [class.is-slot-right]="slot.visualSlot === 'right'"
+              [class.is-you]="slot.isYou"
+              [class.is-first]="slot.rank === 1"
+              [class.is-second]="slot.rank === 2"
+              [class.is-third]="slot.rank === 3"
               [attr.aria-label]="
-                'Rank ' + row.rank + ': ' + row.name + ', ' + row.points + ' points'
+                'Rank ' + slot.rank + ': ' + slot.name + ', ' + slot.points + ' points'
               "
             >
-              <span class="leaderboard-podium-avatar" aria-hidden="true">{{ row.initial }}</span>
+              <span class="leaderboard-podium-avatar" aria-hidden="true">{{ slot.initial }}</span>
               <span class="leaderboard-podium-name">
-                {{ row.name }}@if (row.isYou) { <span class="leaderboard-you-tag">You</span> }
+                {{ slot.name }}@if (slot.isYou) { <span class="leaderboard-you-tag">You</span> }
               </span>
-              <strong class="leaderboard-podium-points">{{ row.points }} pts</strong>
+              <strong class="leaderboard-podium-points">{{ slot.points }} pts</strong>
+              @if (slot.subtitle) {
+                <span class="leaderboard-podium-sub">{{ slot.subtitle }}</span>
+              }
               <span class="leaderboard-podium-step" aria-hidden="true">
-                @if (row.rank === 1) {
+                @if (slot.rank === 1) {
                   <mat-icon>emoji_events</mat-icon>
                 } @else {
-                  #{{ row.rank }}
+                  #{{ slot.rank }}
                 }
               </span>
             </article>
@@ -91,105 +128,166 @@ interface RoomLeaderboardRow extends EngagementLeaderboardEntry {
         </section>
       }
 
-      @if (otherRows().length > 0) {
-        <h3 class="leaderboard-list-heading">More players</h3>
-        <ol class="leaderboard-list" role="list" aria-label="Other final standings">
-          @for (row of otherRows(); track row.userId) {
+      @if (selectedMode() === 'overall' && awards().length > 0) {
+        <section class="leaderboard-awards" aria-label="Room highlights">
+          <h3 class="leaderboard-section-heading">Room highlights</h3>
+          <div class="leaderboard-awards-grid">
+            @for (award of awards(); track award.id) {
+              <div class="leaderboard-award-card" [class.is-you]="award.isYou">
+                <mat-icon class="leaderboard-award-icon" aria-hidden="true">{{ award.icon }}</mat-icon>
+                <div class="leaderboard-award-copy">
+                  <span class="leaderboard-award-title">{{ award.title }}</span>
+                  <span class="leaderboard-award-winner">
+                    {{ award.isYou ? 'You' : award.winnerName }} · {{ award.detail }}
+                  </span>
+                </div>
+              </div>
+            }
+          </div>
+        </section>
+      }
+
+      @if (currentView.listRows.length > 0) {
+        <h3 class="leaderboard-section-heading">Standings</h3>
+        <ol class="leaderboard-list" role="list" aria-label="Player standings">
+          @for (row of currentView.listRows; track row.userId) {
             @if (row.separatorBefore) {
               <li class="leaderboard-separator" role="presentation">Your place</li>
             }
             <li class="leaderboard-row" [class.is-you]="row.isYou">
               <span class="leaderboard-rank">#{{ row.rank }}</span>
               <span class="leaderboard-avatar" aria-hidden="true">{{ row.initial }}</span>
-              <span class="leaderboard-name">
-                {{ row.name }}
-                @if (row.isYou) {
-                  <span class="leaderboard-you-tag">You</span>
+              <span class="leaderboard-identity">
+                <span class="leaderboard-name">
+                  {{ row.name }}
+                  @if (row.isYou) {
+                    <span class="leaderboard-you-tag">You</span>
+                  }
+                </span>
+                @if (row.subtitle) {
+                  <span class="leaderboard-row-sub">{{ row.subtitle }}</span>
                 }
               </span>
               <span class="leaderboard-points">{{ row.points }} pts</span>
             </li>
           }
         </ol>
-      } @else {
-        @if (podiumRows().length === 0) {
-          <div class="leaderboard-empty" role="status">
-            <mat-icon aria-hidden="true">emoji_events</mat-icon>
-            <p>{{ emptyMessage() }}</p>
-          </div>
-        }
+      } @else if (currentView.podiumSlots.length === 0) {
+        <div class="leaderboard-empty" role="status">
+          <mat-icon aria-hidden="true">{{ activeModeMeta.icon }}</mat-icon>
+          <p>{{ activeModeMeta.emptyMessage }}</p>
+        </div>
       }
     </mat-dialog-content>
+
+    <footer class="leaderboard-footer">
+      @if (canShowPlayAgain()) {
+        <button
+          matButton="filled"
+          type="button"
+          id="leaderboardPlayAgainBtn"
+          class="leaderboard-footer-btn"
+          (click)="playAgain()"
+        >
+          <mat-icon aria-hidden="true">replay</mat-icon>
+          <span>Play again</span>
+        </button>
+      }
+      <button
+        matButton="tonal"
+        type="button"
+        id="leaderboardCloseBtn"
+        class="leaderboard-footer-btn"
+        mat-dialog-close
+      >
+        Close
+      </button>
+    </footer>
   `,
 })
 export class RoomLeaderboardDialog {
   readonly data = inject<RoomLeaderboardDialogData>(MAT_DIALOG_DATA);
+  private readonly dialogRef = inject(MatDialogRef<RoomLeaderboardDialog, void>);
 
-  readonly heading = computed(() =>
-    this.data.presentation === 'QUIZ_RESULTS' ? 'Quiz results' : 'Game results',
+  readonly modes = LEADERBOARD_MODES;
+  readonly selectedMode = signal<LeaderboardModeId>(
+    defaultLeaderboardModeForActivity(
+      this.data.snapshot()?.activity?.type ?? null,
+      this.data.presentation,
+    ),
   );
-  readonly emptyMessage = computed(() =>
-    this.data.presentation === 'QUIZ_RESULTS'
-      ? 'No quiz points this time. Ready for the next round?'
-      : 'No points earned this time. Play another game to get on the board.',
+
+  readonly heading = computed(() => {
+    switch (this.data.presentation) {
+      case 'QUIZ_RESULTS':
+        return 'Quiz results';
+      case 'GAME_RESULTS':
+        return 'Game results';
+      case 'LIVE':
+        return 'Room standings';
+    }
+  });
+
+  readonly statusPrefix = computed(() =>
+    this.data.presentation === 'LIVE' ? 'Live standings' : 'Final standings',
   );
-  readonly standings = computed(() => {
-    const gamification = this.data.snapshot()?.gamification;
-    if (!gamification) return [];
-    if (this.data.presentation !== 'QUIZ_RESULTS') return gamification.leaderboard ?? [];
 
-    return [...gamification.players]
-      .filter((player) => player.quizPoints > 0)
-      .sort(
-        (left, right) =>
-          right.quizPoints - left.quizPoints ||
-          right.quizCorrectCount - left.quizCorrectCount ||
-          right.quizBestStreak - left.quizBestStreak ||
-          left.userId.localeCompare(right.userId),
-      )
-      .map((player, index) => ({
-        userId: player.userId,
-        rank: index + 1,
-        points: player.quizPoints,
-      }));
-  });
-  readonly personalEntry = computed(() => {
-    const userId = this.data.currentUserId();
-    return this.standings().find((entry) => entry.userId === userId) ?? null;
-  });
-  readonly visibleRows = computed<readonly RoomLeaderboardRow[]>(() => {
-    const entries = this.standings();
-    if (entries.length === 0) return [];
-
-    const topEntries = entries.slice(0, 10);
-    const currentUserId = this.data.currentUserId();
-    const personal = entries.find((entry) => entry.userId === currentUserId);
-    const personalInTop = topEntries.some((entry) => entry.userId === currentUserId);
-    const visibleEntries = personal && !personalInTop ? [...topEntries, personal] : topEntries;
-
-    return visibleEntries.map((entry, index) => {
-      const person = this.participant(entry.userId);
-      const isYou = entry.userId === currentUserId;
-      const name = person?.name?.trim() || (isYou ? 'You' : 'Player');
-      return {
-        ...entry,
-        name,
-        initial: person?.initial || name.charAt(0).toUpperCase(),
-        isYou,
-        separatorBefore: Boolean(personal && !personalInTop && index === topEntries.length),
-      };
-    });
-  });
-  readonly podiumRows = computed(() =>
-    this.visibleRows().filter((row) => row.rank <= 3),
+  readonly canShowPlayAgain = computed(() =>
+    Boolean(this.data.canPlayAgain?.() && this.data.onPlayAgain),
   );
-  readonly otherRows = computed(() => this.visibleRows().filter((row) => row.rank > 3));
 
-  private participant(userId: string): RoomSpeaker | RoomListener | null {
-    return (
-      this.data.speakers().find((speaker) => speaker.id === userId) ??
-      this.data.listeners().find((listener) => listener.id === userId) ??
-      null
-    );
+  private readonly participants = computed<readonly LeaderboardParticipantRef[]>(() => [
+    ...this.data.speakers().map((s) => ({ id: s.id, name: s.name, initial: s.initial })),
+    ...this.data.listeners().map((l) => ({ id: l.id, name: l.name, initial: l.initial })),
+  ]);
+
+  readonly currentModeMeta = computed(
+    () => this.modes.find((m) => m.id === this.selectedMode()) ?? this.modes[0]!,
+  );
+
+  readonly view = computed(() =>
+    buildLeaderboardModeView({
+      gamification: this.data.snapshot()?.gamification,
+      mode: this.selectedMode(),
+      participants: this.participants(),
+      currentUserId: this.data.currentUserId(),
+    }),
+  );
+
+  readonly awards = computed(() =>
+    deriveRoomAwards({
+      gamification: this.data.snapshot()?.gamification,
+      participants: this.participants(),
+      currentUserId: this.data.currentUserId(),
+    }),
+  );
+
+  selectMode(mode: LeaderboardModeId): void {
+    this.selectedMode.set(mode);
+  }
+
+  onTabKeydown(event: KeyboardEvent): void {
+    const idx = this.modes.findIndex((m) => m.id === this.selectedMode());
+    if (idx < 0) return;
+
+    let nextIdx: number | null = null;
+    if (event.key === 'ArrowRight') nextIdx = (idx + 1) % this.modes.length;
+    else if (event.key === 'ArrowLeft') nextIdx = (idx - 1 + this.modes.length) % this.modes.length;
+    else if (event.key === 'Home') nextIdx = 0;
+    else if (event.key === 'End') nextIdx = this.modes.length - 1;
+    if (nextIdx === null) return;
+
+    event.preventDefault();
+    const nextTab = this.modes[nextIdx];
+    if (!nextTab) return;
+    this.selectedMode.set(nextTab.id);
+    if (typeof document !== 'undefined') {
+      document.getElementById(`leaderboardTab-${nextTab.id}`)?.focus();
+    }
+  }
+
+  playAgain(): void {
+    this.dialogRef.close();
+    this.data.onPlayAgain?.();
   }
 }

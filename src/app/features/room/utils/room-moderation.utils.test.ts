@@ -5,7 +5,7 @@ import {
   deriveSpeakerMuteState,
   orderListenersByRaisedHand,
   pruneHandRaiseQueue,
-} from './room-moderation.utils.ts';
+} from './room-moderation.utils';
 
 describe('pruneHandRaiseQueue', () => {
   it('removes departed users and seated speakers while preserving FIFO order', () => {
