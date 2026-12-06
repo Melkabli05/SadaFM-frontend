@@ -37,7 +37,7 @@ import {
   QuizPackRotationStorage,
   selectQuizPacksForLanguage,
 } from '../../data-access/quiz-packs';
-import type { PrebuiltQuizPack } from '../../data-access/quiz-packs';
+import type { PrebuiltQuizPack, QuizPackLanguageCode } from '../../data-access/quiz-packs';
 import { MAX_SAVED_QUIZ_DECKS, QuizDeckStorage } from '../../data-access/quiz-deck-storage';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
 import type {
@@ -214,6 +214,16 @@ const QUIZ_PACK_KEYWORDS: readonly { readonly id: string; readonly terms: readon
   },
 ];
 
+const QUIZ_PACK_LANGUAGES: readonly {
+  readonly code: QuizPackLanguageCode;
+  readonly label: string;
+  readonly shortLabel: string;
+}[] = [
+  { code: 'en', label: 'English', shortLabel: 'EN' },
+  { code: 'fr', label: 'Français', shortLabel: 'FR' },
+  { code: 'ar', label: 'العربية', shortLabel: 'AR' },
+];
+
 function suggestQuizPackForRoom(
   roomTitle: string,
   roomTopic: string,
@@ -335,11 +345,18 @@ export class RoomEngagementDialog implements OnInit {
   readonly categories = ENGAGEMENT_CATEGORIES;
   readonly suggestionResultLimit = ENGAGEMENT_SUGGESTION_RESULT_LIMIT;
   readonly quizChainCounts = QUIZ_CHAIN_COUNT_OPTIONS;
-  readonly quizPackLanguageCode = computed(() =>
-    normalizeQuizPackLanguage(
-      readSignalInput(this.data.targetLanguageCode ?? this.data.practiseLang ?? 'en'),
-    ),
+  private readonly quizPackLanguageOverride = signal<QuizPackLanguageCode | null>(null);
+  readonly quizPackLanguageCode = computed(
+    () =>
+      this.quizPackLanguageOverride() ??
+      normalizeQuizPackLanguage(
+        readSignalInput(this.data.targetLanguageCode ?? this.data.practiseLang ?? 'en'),
+      ),
   );
+  readonly quizPackDirection = computed(() =>
+    this.quizPackLanguageCode() === 'ar' ? 'rtl' : 'ltr',
+  );
+  readonly quizPackLanguages = QUIZ_PACK_LANGUAGES;
   readonly prebuiltQuizPacks = computed(() =>
     selectQuizPacksForLanguage(PREBUILT_QUIZ_PACKS, this.quizPackLanguageCode()),
   );
@@ -1073,6 +1090,15 @@ export class RoomEngagementDialog implements OnInit {
 
   selectQuizPack(packId: string): void {
     this.selectedQuizPackIdOverride.set(packId);
+  }
+
+  selectQuizPackLanguage(languageCode: QuizPackLanguageCode): void {
+    const selectedSeriesId = this.selectedQuizPack()?.seriesId;
+    const packs = selectQuizPacksForLanguage(PREBUILT_QUIZ_PACKS, languageCode);
+    const nextPack = packs.find((pack) => pack.seriesId === selectedSeriesId) ?? packs[0] ?? null;
+
+    this.quizPackLanguageOverride.set(languageCode);
+    this.selectedQuizPackIdOverride.set(nextPack?.id ?? null);
   }
 
   private findLocalizedQuizPackId(seriesId: string | null): string | null {

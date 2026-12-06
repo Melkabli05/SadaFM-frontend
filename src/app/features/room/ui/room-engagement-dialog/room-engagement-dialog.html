@@ -160,39 +160,72 @@
 
     @if (canModerate() && activeTab() !== 'submit-truths' && mode() === 'QUIZ_ROUND') {
       <div class="studio-field-stack" data-mode="QUIZ_ROUND">
-        <div class="studio-quick-bar">
+        <div class="studio-quick-bar studio-quiz-setup-bar">
           <span class="studio-step-label">Quiz setup</span>
-          <mat-button-toggle-group
-            [value]="quizSource()"
-            (change)="selectQuizSource($event.value)"
-            aria-label="Quiz source"
-            hideSingleSelectionIndicator
-          >
-            <mat-button-toggle id="quizSourcePacksToggle" value="packs">Ready-made</mat-button-toggle>
-            <mat-button-toggle id="quizSourceBrowseToggle" value="browse">Browse questions</mat-button-toggle>
-          </mat-button-toggle-group>
+          <div class="studio-quiz-setup-controls">
+            <mat-button-toggle-group
+              class="studio-quiz-source-toggle-group"
+              [value]="quizSource()"
+              (change)="selectQuizSource($event.value)"
+              aria-label="Quiz source"
+              hideSingleSelectionIndicator
+            >
+              <mat-button-toggle id="quizSourcePacksToggle" value="packs"
+                >Ready-made</mat-button-toggle
+              >
+              <mat-button-toggle id="quizSourceBrowseToggle" value="browse"
+                >Browse questions</mat-button-toggle
+              >
+            </mat-button-toggle-group>
+            @if (quizSource() === 'packs') {
+              <div class="studio-quiz-language-control">
+                <span class="studio-field-label" id="quizPackLanguageLabel">Language</span>
+                <mat-button-toggle-group
+                  id="quizPackLanguageToggle"
+                  [value]="quizPackLanguageCode()"
+                  (change)="selectQuizPackLanguage($event.value)"
+                  aria-labelledby="quizPackLanguageLabel"
+                  hideSingleSelectionIndicator
+                >
+                  @for (language of quizPackLanguages; track language.code) {
+                    <mat-button-toggle
+                      [id]="'quizPackLanguage-' + language.code"
+                      [value]="language.code"
+                      [attr.aria-label]="language.label"
+                    >
+                      {{ language.shortLabel }}
+                    </mat-button-toggle>
+                  }
+                </mat-button-toggle-group>
+              </div>
+            }
+          </div>
         </div>
 
         @if (quizSource() === 'packs') {
-          <app-engagement-studio-quiz-packs
-            [packs]="prebuiltQuizPacks()"
-            [selectedPackId]="selectedQuizPackId()"
-            [suggestedPackId]="suggestedQuizPackId()"
-            (packSelect)="selectQuizPack($event)"
-          />
-          <p class="studio-hint-note">Fresh questions every round — no repeats until you finish a pack.</p>
-          <div class="studio-duration-row studio-quiz-pack-length-row">
-            <span class="studio-field-label" id="prebuiltQuizLengthLabel">Round length</span>
-            <mat-button-toggle-group
-              [value]="quizChainCount()"
-              (change)="onQuizChainCountChange($event.value)"
-              aria-labelledby="prebuiltQuizLengthLabel"
-              hideSingleSelectionIndicator
-            >
-              @for (count of quizChainCounts; track count) {
-                <mat-button-toggle [value]="count">{{ count }}</mat-button-toggle>
-              }
-            </mat-button-toggle-group>
+          <div class="studio-quiz-ready-made-content" [attr.dir]="quizPackDirection()">
+            <app-engagement-studio-quiz-packs
+              [packs]="prebuiltQuizPacks()"
+              [selectedPackId]="selectedQuizPackId()"
+              [suggestedPackId]="suggestedQuizPackId()"
+              (packSelect)="selectQuizPack($event)"
+            />
+            <p class="studio-hint-note">
+              Fresh questions every round — no repeats until you finish a pack.
+            </p>
+            <div class="studio-duration-row studio-quiz-pack-length-row">
+              <span class="studio-field-label" id="prebuiltQuizLengthLabel">Round length</span>
+              <mat-button-toggle-group
+                [value]="quizChainCount()"
+                (change)="onQuizChainCountChange($event.value)"
+                aria-labelledby="prebuiltQuizLengthLabel"
+                hideSingleSelectionIndicator
+              >
+                @for (count of quizChainCounts; track count) {
+                  <mat-button-toggle [value]="count">{{ count }}</mat-button-toggle>
+                }
+              </mat-button-toggle-group>
+            </div>
           </div>
         } @else {
           <div class="studio-quick-bar">

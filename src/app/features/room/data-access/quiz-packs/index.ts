@@ -23,6 +23,6 @@ export const PREBUILT_QUIZ_PACKS: readonly PrebuiltQuizPack[] = [
   EVERYDAY_SCIENCE_PACK,
 ];
 
-export type { PrebuiltQuizPack } from './quiz-pack.model';
+export type { PrebuiltQuizPack, QuizPackLanguageCode } from './quiz-pack.model';
 export { QuizPackRotationStorage } from './quiz-pack-rotation-storage';
 export { normalizeQuizPackLanguage, selectQuizPacksForLanguage } from './quiz-pack-locale';

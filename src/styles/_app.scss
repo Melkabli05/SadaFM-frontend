@@ -5104,6 +5104,28 @@ app-engagement-poll-card {
   flex-wrap: wrap;
 }
 
+.studio-quiz-setup-controls,
+.studio-quiz-language-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.studio-quiz-setup-controls {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.studio-quiz-language-control {
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
+.studio-quiz-language-control mat-button-toggle {
+  min-width: 42px;
+  min-height: 42px;
+}
+
 .studio-quick-tools {
   justify-content: flex-end;
   flex-wrap: wrap;
@@ -5892,6 +5914,26 @@ app-engagement-poll-card {
   .studio-quick-bar {
     align-items: flex-start;
     flex-wrap: wrap;
+  }
+
+  .studio-quiz-setup-bar,
+  .studio-quiz-setup-controls {
+    width: 100%;
+  }
+
+  .studio-quiz-setup-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+
+  .studio-quiz-source-toggle-group {
+    width: 100%;
+  }
+
+  .studio-quiz-source-toggle-group mat-button-toggle {
+    flex: 1 1 0;
+    min-width: 0;
   }
 
   .studio-quick-tools {
