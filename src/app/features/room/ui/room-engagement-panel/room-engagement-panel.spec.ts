@@ -1070,6 +1070,51 @@ describe('RoomEngagementPanel', () => {
     TestBed.inject(MatDialog).closeAll();
   });
 
+  it('shows up to 20 quiz questions in each All topics category', () => {
+    const fixture = createPanelFixture();
+    const suggestions: EngagementSuggestion[] = [
+      ...(['science', 'geography'] as const).flatMap((categoryId) =>
+        Array.from({ length: 24 }, (_, index) => ({
+          id: `${categoryId}-quiz-${index}`,
+          mode: 'QUIZ_ROUND' as const,
+          text: `${categoryId} question ${index + 1}`,
+          options: ['A', 'B', 'C', 'D'],
+          answerIndex: 0,
+          categoryId,
+          categoryLabel: categoryId === 'science' ? 'Science & Nature' : 'Geography & Travel',
+        })),
+      ),
+    ];
+    fixture.componentRef.setInput('contentSuggestions', suggestions);
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('currentUserId', 'host-1');
+    fixture.componentRef.setInput('speakers', speakers);
+    fixture.componentRef.setInput('listeners', listeners);
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: Date.now(),
+      microMicEnabled: false,
+    });
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const quizMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
+      button.textContent?.includes('Quick quiz'),
+    ) as HTMLButtonElement;
+    quizMode.click();
+    fixture.detectChanges();
+
+    const questionCounts = Array.from(document.querySelectorAll('.studio-quiz-category-count')).map(
+      (element) => element.textContent?.trim(),
+    );
+    expect(questionCounts).toHaveLength(2);
+    expect(questionCounts.every((count) => count?.startsWith('20'))).toBe(true);
+
+    TestBed.inject(MatDialog).closeAll();
+  });
+
   it('exposes inline desktop header actions for switching/ending games, canceling chains, and closing polls', () => {
     const now = Date.now();
     const fixture = createPanelFixture();

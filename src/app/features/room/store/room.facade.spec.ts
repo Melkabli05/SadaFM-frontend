@@ -1,12 +1,15 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
 import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
 import { provideNoopAuthForTests } from '../../../core/auth/auth.providers';
 import { IdentityStore } from '../../../core/auth/identity';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
 import { EngagementAchievementsService } from '../../../shared/services/engagement-achievements.service';
+import type { EngagementSuggestion } from '../models/engagement-suggestion.model';
+import { EngagementContentCatalog } from '../data-access/engagement-content-catalog';
 import type { LiveKitListener } from '../models/livekit.model';
 import { LIVEKIT_CONNECTOR } from '../tokens/livekit-connector.token';
 import { LiveRoomStore } from './live-room-store';
@@ -116,6 +119,46 @@ describe('RoomFacade', () => {
     facade.endRoom('room-1');
     http.expectOne({ method: 'DELETE', url: '/api/v1/voice-rooms/room-1' }).flush(null);
     await vi.waitFor(() => expect(navSpy).toHaveBeenCalledWith(['/rooms']));
+    http.verify();
+  });
+
+  it('keeps category quiz pools alongside the All topics pool', async () => {
+    const facade = TestBed.inject(RoomFacade);
+    const http = TestBed.inject(HttpTestingController);
+    facade.enterRoom('room-1');
+    http.expectOne('/api/v1/voice-rooms/room-1/participants/join').flush(session);
+    await vi.waitFor(() => expect(facade.roomId()).toBe('room-1'));
+
+    const allTopicQuestion: EngagementSuggestion = {
+      id: 'quiz-all-1',
+      mode: 'QUIZ_ROUND',
+      text: 'All topics question',
+      options: ['A', 'B', 'C', 'D'],
+      answerIndex: 0,
+      categoryId: 'geography',
+      categoryLabel: 'Geography & Travel',
+    };
+    const scienceQuestion: EngagementSuggestion = {
+      id: 'quiz-science-1',
+      mode: 'QUIZ_ROUND',
+      text: 'Science question',
+      options: ['A', 'B', 'C', 'D'],
+      answerIndex: 0,
+      categoryId: 'science',
+      categoryLabel: 'Science & Nature',
+    };
+    vi.spyOn(TestBed.inject(EngagementContentCatalog), 'get').mockImplementation(
+      (_language, options) =>
+        of({
+          suggestions: options?.categoryId === 'science' ? [scienceQuestion] : [allTopicQuestion],
+        }),
+    );
+
+    facade.loadEngagementContent({ mode: 'QUIZ_ROUND', categoryId: 'all' });
+    facade.loadEngagementContent({ mode: 'QUIZ_ROUND', categoryId: 'science' });
+
+    expect(facade.engagementContentSuggestions()).toEqual([allTopicQuestion, scienceQuestion]);
+    expect(facade.engagementContentLoading()).toBe(false);
     http.verify();
   });
 
@@ -511,6 +554,9 @@ describe('RoomFacade', () => {
       },
     });
     await vi.waitFor(() => expect(facade.roomId()).toBe('room-1'));
+    for (const request of http.match('/api/v1/engagement-gamification/me')) {
+      request.flush(null);
+    }
     expect(facade.hasPendingStageInvite()).toBe(false);
 
     // Moderator invites current user

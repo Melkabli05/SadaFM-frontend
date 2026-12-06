@@ -42,6 +42,7 @@ import {
   buildQuizChainQueue,
   buildWordChainQueue,
   ENGAGEMENT_CATEGORIES,
+  classifyCategoryFromLabel,
   filterSuggestionsByCategoryAndQuery,
   getEngagementCategoryOption,
   QUIZ_CHAIN_COUNT_OPTIONS,
@@ -112,27 +113,30 @@ function suggestionPreview(
   suggestions: readonly EngagementSuggestion[],
   categoryId: EngagementCategoryId,
   query: string,
+  allowTwentyPerCategory = false,
 ): readonly EngagementSuggestion[] {
   const filtered = filterSuggestionsByCategoryAndQuery(suggestions, categoryId, query);
   if (categoryId !== 'all' || query.trim()) {
     return filtered.slice(0, ENGAGEMENT_SUGGESTION_RESULT_LIMIT);
   }
 
-  const firstByCategory = new Map<string, EngagementSuggestion>();
-  for (const suggestion of filtered) {
-    if (suggestion.categoryId && !firstByCategory.has(suggestion.categoryId)) {
-      firstByCategory.set(suggestion.categoryId, suggestion);
-    }
-  }
-  const uncategorized = filtered.filter((suggestion) => !suggestion.categoryId);
-  return [...firstByCategory.values(), ...uncategorized].slice(
-    0,
-    ENGAGEMENT_SUGGESTION_RESULT_LIMIT,
-  );
+  const countsByCategory = new Map<string, number>();
+  return filtered.filter((suggestion) => {
+    const category =
+      suggestion.categoryId && suggestion.categoryId !== 'all'
+        ? suggestion.categoryId
+        : classifyCategoryFromLabel(suggestion.categoryLabel ?? suggestion.text);
+    const key = category === 'all' ? 'general' : category;
+    const count = countsByCategory.get(key) ?? 0;
+    const categoryLimit = allowTwentyPerCategory ? ENGAGEMENT_SUGGESTION_RESULT_LIMIT : 1;
+    if (count >= categoryLimit) return false;
+    countsByCategory.set(key, count + 1);
+    return true;
+  });
 }
 
 interface QuizSuggestionCategoryGroup {
-  readonly id: string;
+  readonly id: EngagementCategoryId;
   readonly label: string;
   readonly suggestions: readonly EngagementSuggestion[];
 }
@@ -142,7 +146,7 @@ function groupQuizSuggestions(
 ): readonly QuizSuggestionCategoryGroup[] {
   const groups = new Map<
     string,
-    { id: string; label: string; suggestions: EngagementSuggestion[] }
+    { id: EngagementCategoryId; label: string; suggestions: EngagementSuggestion[] }
   >();
 
   for (const suggestion of suggestions) {
@@ -151,7 +155,10 @@ function groupQuizSuggestions(
         ? getEngagementCategoryOption(suggestion.categoryId).label
         : 'General';
     const label = suggestion.categoryLabel?.trim() || categoryFallback;
-    const id = label.toLowerCase();
+    const id =
+      suggestion.categoryId && suggestion.categoryId !== 'all'
+        ? suggestion.categoryId
+        : classifyCategoryFromLabel(label);
     const group = groups.get(id);
     if (group) {
       group.suggestions.push(suggestion);
@@ -266,6 +273,7 @@ export class RoomEngagementDialog implements OnInit {
   );
 
   readonly categories = ENGAGEMENT_CATEGORIES;
+  readonly suggestionResultLimit = ENGAGEMENT_SUGGESTION_RESULT_LIMIT;
   readonly quizChainCounts = QUIZ_CHAIN_COUNT_OPTIONS;
   readonly wordChainCounts = WORD_CHAIN_COUNT_OPTIONS;
   readonly maxSavedQuizDecks = MAX_SAVED_QUIZ_DECKS;
@@ -390,6 +398,7 @@ export class RoomEngagementDialog implements OnInit {
       this.contentSuggestions().filter((suggestion) => suggestion.mode === 'QUIZ_ROUND'),
       this.selectedCategoryId(),
       this.topicSearchDraft(),
+      true,
     );
     const offset = base.length > 1 ? this.quizDeckOffset() % base.length : 0;
     if (offset === 0) return base;
@@ -491,6 +500,7 @@ export class RoomEngagementDialog implements OnInit {
   private finishLineIndex = 0;
   private pollPresetIndex = 0;
   private suggestionsRequested = false;
+  private readonly requestedQuizCategoryPools = new Set<EngagementCategoryId>();
 
   readonly isSubmittingPendingTruths = computed(
     () => this.activeTab() === 'submit-truths' && Boolean(this.data.pendingSubmitActivityId),
@@ -705,6 +715,21 @@ export class RoomEngagementDialog implements OnInit {
     this.selectedQuizSuggestion.set(null);
     this.selectedWordSuggestion.set(null);
     this.fetchSuggestionsForControls(false);
+  }
+
+  onQuizCategoryOpened(categoryId: EngagementCategoryId): void {
+    if (categoryId === 'all' || this.requestedQuizCategoryPools.has(categoryId)) return;
+    const categoryCount = this.contentSuggestions().filter((suggestion) => {
+      if (suggestion.mode !== 'QUIZ_ROUND') return false;
+      const suggestionCategory =
+        suggestion.categoryId && suggestion.categoryId !== 'all'
+          ? suggestion.categoryId
+          : classifyCategoryFromLabel(suggestion.categoryLabel ?? suggestion.text);
+      return suggestionCategory === categoryId;
+    }).length;
+    if (categoryCount >= ENGAGEMENT_SUGGESTION_RESULT_LIMIT) return;
+    this.requestedQuizCategoryPools.add(categoryId);
+    this.data.onLoadContent({ categoryId, mode: 'QUIZ_ROUND' });
   }
 
   onTopicSearchInput(query: string): void {

@@ -424,7 +424,11 @@
               aria-label="Quiz questions by category"
             >
               @for (group of quizSuggestionGroups(); track group.id; let first = $first) {
-                <mat-expansion-panel class="studio-quiz-category" [expanded]="first">
+                <mat-expansion-panel
+                  class="studio-quiz-category"
+                  [expanded]="first"
+                  (opened)="onQuizCategoryOpened(group.id)"
+                >
                   <mat-expansion-panel-header>
                     <mat-panel-title class="studio-quiz-category-title">
                       {{ group.label }}
@@ -435,6 +439,9 @@
                     </mat-panel-description>
                   </mat-expansion-panel-header>
                   <ng-template matExpansionPanelContent>
+                    @if (contentLoading() && group.suggestions.length < suggestionResultLimit) {
+                      <p class="studio-hint-note" role="status">Loading more questions…</p>
+                    }
                     <div
                       class="studio-suggestion-list"
                       role="group"

@@ -63,20 +63,32 @@ export class EngagementContentCatalog {
     }
 
     return this.suggestionsApi.get(language, options).pipe(
-      startWith({ suggestions: curated.slice(0, ENGAGEMENT_SUGGESTION_RESULT_LIMIT) }),
+      startWith({ suggestions: limitQuizSuggestions(curated, context) }),
       map((response) => ({
-        suggestions: uniqueSuggestions([
-          ...curated,
-          ...filterSuggestionsByCategoryAndQuery(
-            response.suggestions.filter((suggestion) => suggestion.mode === 'QUIZ_ROUND'),
-            context.categoryId,
-            context.query,
-          ),
-        ]).slice(0, ENGAGEMENT_SUGGESTION_RESULT_LIMIT),
+        suggestions: limitQuizSuggestions(
+          uniqueSuggestions([
+            ...curated,
+            ...filterSuggestionsByCategoryAndQuery(
+              response.suggestions.filter((suggestion) => suggestion.mode === 'QUIZ_ROUND'),
+              context.categoryId,
+              context.query,
+            ),
+          ]),
+          context,
+        ),
       })),
-      catchError(() => of({ suggestions: curated.slice(0, ENGAGEMENT_SUGGESTION_RESULT_LIMIT) })),
+      catchError(() => of({ suggestions: limitQuizSuggestions(curated, context) })),
     );
   }
+}
+
+function limitQuizSuggestions(
+  suggestions: readonly EngagementSuggestion[],
+  context: SuggestionQueryContext,
+): readonly EngagementSuggestion[] {
+  return context.categoryId === 'all' && !context.query
+    ? suggestions
+    : suggestions.slice(0, ENGAGEMENT_SUGGESTION_RESULT_LIMIT);
 }
 
 function uniqueSuggestions(
@@ -84,7 +96,11 @@ function uniqueSuggestions(
 ): readonly EngagementSuggestion[] {
   const seen = new Set<string>();
   return suggestions.filter((suggestion) => {
-    const key = `${suggestion.mode}:${suggestion.text.trim().toLowerCase()}`;
+    const category =
+      suggestion.categoryId && suggestion.categoryId !== 'all'
+        ? suggestion.categoryId
+        : suggestion.categoryLabel?.trim().toLowerCase() || 'general';
+    const key = `${suggestion.mode}:${category}:${suggestion.text.trim().toLowerCase()}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

@@ -74,6 +74,23 @@ import { RoomStageStore } from './room-stage-store';
 
 const ENGAGEMENT_SUGGESTION_LANGUAGE = 'en';
 
+function mergeEngagementSuggestions(
+  current: readonly EngagementSuggestion[],
+  incoming: readonly EngagementSuggestion[],
+): readonly EngagementSuggestion[] {
+  const seen = new Set<string>();
+  return [...current, ...incoming].filter((suggestion) => {
+    const category =
+      suggestion.categoryId && suggestion.categoryId !== 'all'
+        ? suggestion.categoryId
+        : suggestion.categoryLabel?.trim().toLowerCase() || 'general';
+    const key = `${suggestion.mode}:${category}:${suggestion.text.trim().toLowerCase()}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 @Service()
 export class RoomFacade {
   private readonly roomStore = inject(LiveRoomStore);
@@ -113,7 +130,9 @@ export class RoomFacade {
   private readonly engagementContentLoadingState = signal(false);
   readonly engagementContentSuggestions = this.engagementContentState.asReadonly();
   readonly engagementContentLoading = this.engagementContentLoadingState.asReadonly();
-  private loadedSuggestionContext = '';
+  private readonly loadedSuggestionContexts = new Set<string>();
+  private readonly activeSuggestionRequests = new Map<number, string>();
+  private loadedSuggestionBaseContext = '';
   private suggestionRequestSeq = 0;
 
   readonly quizChainProgress = computed(() => {
@@ -867,51 +886,55 @@ export class RoomFacade {
     const roomId = this.roomId();
     if (!this.canModerate() || !roomId) return;
 
+    const roomTitle = this.effectiveRoomTitle();
+    const roomTopic = this.effectiveRoomTopic();
+    const practiseLang = this.practiseLangLabel();
     const contentOptions: EngagementContentFetchOptions = {
       ...options,
-      roomTitle: this.effectiveRoomTitle(),
-      roomTopic: this.effectiveRoomTopic(),
-      practiseLang: this.practiseLangLabel(),
+      roomTitle,
+      roomTopic,
+      practiseLang,
     };
     const normalized = normalizeSuggestionQueryContext(options);
     const mode = options?.mode ?? 'all';
+    const baseContext = [roomId, roomTitle, roomTopic, practiseLang].join(':');
+    if (baseContext !== this.loadedSuggestionBaseContext) {
+      this.loadedSuggestionBaseContext = baseContext;
+      this.loadedSuggestionContexts.clear();
+      this.engagementContentState.set([]);
+    }
     const context = [
-      roomId,
+      baseContext,
       mode,
-      this.effectiveRoomTitle(),
-      this.effectiveRoomTopic(),
-      this.practiseLangLabel(),
       suggestionCacheKey(ENGAGEMENT_SUGGESTION_LANGUAGE, normalized),
     ].join(':');
-    if (!options?.refresh && this.loadedSuggestionContext === context) return;
+    if (!options?.refresh && this.loadedSuggestionContexts.has(context)) return;
 
     const requestSeq = ++this.suggestionRequestSeq;
-    this.loadedSuggestionContext = '';
+    this.activeSuggestionRequests.set(requestSeq, roomId);
     this.engagementContentLoadingState.set(true);
-    this.engagementContentState.set([]);
 
     this.engagementContentCatalog
       .get(ENGAGEMENT_SUGGESTION_LANGUAGE, contentOptions)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
-          if (requestSeq === this.suggestionRequestSeq) {
-            this.engagementContentLoadingState.set(false);
-          }
+          this.activeSuggestionRequests.delete(requestSeq);
+          const currentRoomId = this.roomId();
+          this.engagementContentLoadingState.set(
+            [...this.activeSuggestionRequests.values()].some(
+              (activeRoomId) => activeRoomId === currentRoomId,
+            ),
+          );
         }),
       )
       .subscribe({
         next: (response) => {
-          if (requestSeq !== this.suggestionRequestSeq || this.roomId() !== roomId) {
-            return;
-          }
-          this.loadedSuggestionContext = context;
-          this.engagementContentState.set(response.suggestions);
-        },
-        error: () => {
-          if (requestSeq === this.suggestionRequestSeq && this.roomId() === roomId) {
-            this.engagementContentState.set([]);
-          }
+          if (this.roomId() !== roomId) return;
+          this.loadedSuggestionContexts.add(context);
+          this.engagementContentState.update((current) =>
+            mergeEngagementSuggestions(current, response.suggestions),
+          );
         },
       });
   }
