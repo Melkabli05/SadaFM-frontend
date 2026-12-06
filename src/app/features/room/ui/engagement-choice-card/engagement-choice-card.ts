@@ -4,6 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import type { RoomActivity } from '../../../../shared/models/voice-room.model';
 import type { QuizRoundOutcome, TwoTruthsOutcome } from '../../utils/engagement-gamification.utils';
 import { quizFlagIconClass } from '../../data-access/quiz-packs/geography/quiz-flag-assets';
+import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
 
 @Component({
   selector: 'app-engagement-choice-card',
@@ -12,7 +13,7 @@ import { quizFlagIconClass } from '../../data-access/quiz-packs/geography/quiz-f
     @let active = activity();
 
     @if (active.type === 'QUIZ_ROUND' && active.prompt) {
-      <h2 class="engage-prompt">{{ active.prompt }}</h2>
+      <h2 class="engage-prompt" [attr.dir]="textDirection(active.prompt)">{{ active.prompt }}</h2>
       @if (active.flagAssetId; as flagAssetId) {
         <div class="engage-flag-frame">
           <span [class]="flagIconClass(flagAssetId)" role="img" aria-label="Flag clue"></span>
@@ -26,6 +27,7 @@ import { quizFlagIconClass } from '../../data-access/quiz-packs/geography/quiz-f
       @if (active.options; as options) {
         <div
           class="truth-options"
+          [attr.dir]="textDirection(active.prompt)"
           [attr.role]="revealed() ? 'list' : 'group'"
           [attr.aria-label]="revealed() ? 'Answers and results' : 'Choose an answer'"
         >
@@ -38,13 +40,14 @@ import { quizFlagIconClass } from '../../data-access/quiz-packs/geography/quiz-f
               <button
                 type="button"
                 class="truth-option is-interactive"
+                [attr.dir]="textDirection(active.prompt)"
                 [class.is-selected]="isPicked"
                 [attr.aria-pressed]="isPicked"
                 [attr.aria-label]="'Answer ' + ($index + 1) + ': ' + option"
                 (click)="selectOption.emit($index)"
               >
                 <span class="truth-index">{{ $index + 1 }}</span>
-                <span class="truth-text">{{ option }}</span>
+                <span class="truth-text" dir="auto">{{ option }}</span>
                 @if (isPicked) {
                   <span class="truth-picked-tag">
                     <mat-icon aria-hidden="true">check_circle</mat-icon>
@@ -56,12 +59,13 @@ import { quizFlagIconClass } from '../../data-access/quiz-packs/geography/quiz-f
               <div
                 role="listitem"
                 class="truth-option is-revealed"
+                [attr.dir]="textDirection(active.prompt)"
                 [class.is-odd]="isAnswer"
                 [class.is-selected]="isPicked"
               >
                 <span class="truth-fill-bar" [style.width.%]="pct" aria-hidden="true"></span>
                 <span class="truth-index">{{ $index + 1 }}</span>
-                <span class="truth-text">{{ option }}</span>
+                <span class="truth-text" dir="auto">{{ option }}</span>
                 @if (isAnswer || isPicked || count > 0) {
                   <span class="truth-outcome">
                     @if (isAnswer) {
@@ -82,7 +86,7 @@ import { quizFlagIconClass } from '../../data-access/quiz-packs/geography/quiz-f
         @if (revealed() && quizOutcome(); as outcome) {
           @if (outcome.isCorrect !== null) {
             @let elapsed = formatElapsed(outcome.elapsedSec);
-            <p class="truth-feedback" [class.is-miss]="outcome.isCorrect === false">
+            <p class="truth-feedback" dir="auto" [class.is-miss]="outcome.isCorrect === false">
               @if (outcome.isCorrect) {
                 Correct!@if (outcome.points > 0) {
                   (+{{ outcome.points }} pts{{ elapsed ? ' · ' + elapsed : '' }})
@@ -267,6 +271,8 @@ export class EngagementChoiceCard {
   readonly truthExplanation = input<string | null>(null);
   readonly quizChainReviewSeconds = input<number | null>(null);
   readonly quizChainCompletionMessage = input<string | null>(null);
+
+  readonly textDirection = textDirection;
   readonly isCurrentUserOnStage = input(false);
   readonly canSubmitTruths = input(false);
 

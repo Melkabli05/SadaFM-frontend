@@ -175,7 +175,7 @@
 
         @if (quizSource() === 'packs') {
           <app-engagement-studio-quiz-packs
-            [packs]="prebuiltQuizPacks"
+            [packs]="prebuiltQuizPacks()"
             [selectedPackId]="selectedQuizPackId()"
             (packSelect)="selectQuizPack($event)"
           />

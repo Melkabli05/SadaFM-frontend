@@ -29,10 +29,11 @@ import type { PrebuiltQuizPack } from '../../../data-access/quiz-packs';
           </span>
           <span class="studio-mode-copy">
             <span class="studio-quiz-pack-title-row">
-              <strong>{{ pack.title }}</strong>
+              <strong [attr.lang]="pack.languageCode" dir="auto">{{ pack.title }}</strong>
+              <span class="studio-quiz-pack-language">{{ pack.languageCode.toUpperCase() }}</span>
               <span class="studio-quiz-pack-count">{{ pack.items.length }} questions</span>
             </span>
-            <small>{{ pack.description }}</small>
+            <small [attr.lang]="pack.languageCode" dir="auto">{{ pack.description }}</small>
           </span>
         </button>
       }

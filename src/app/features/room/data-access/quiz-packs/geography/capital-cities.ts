@@ -9,7 +9,7 @@ const capitalQuestionTemplates = [
   (country: string) => `If you visit ${country}, which city is its capital?`,
 ] as const;
 
-const capitalOverrides: Partial<Record<(typeof QUIZ_COUNTRY_CODES)[number], string>> = {
+export const capitalOverrides: Partial<Record<(typeof QUIZ_COUNTRY_CODES)[number], string>> = {
   IL: 'Jerusalem',
   LK: 'Sri Jayawardenepura Kotte',
   ZA: 'Pretoria',
@@ -22,6 +22,8 @@ const capitalPromptOverrides: Partial<Record<(typeof QUIZ_COUNTRY_CODES)[number]
 
 export const CAPITAL_CITIES_PACK = defineQuizPack({
   id: 'capital-cities',
+  seriesId: 'capital-cities',
+  languageCode: 'en',
   title: 'Capital cities',
   description: 'Find the city behind the country name',
   icon: 'location_city',

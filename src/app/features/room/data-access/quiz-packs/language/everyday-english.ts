@@ -115,6 +115,8 @@ const additionalPhrases = [
 
 export const EVERYDAY_ENGLISH_PACK = defineQuizPack({
   id: 'everyday-english',
+  seriesId: 'everyday-english',
+  languageCode: 'en',
   title: 'Everyday English',
   description: 'Choose the phrase you’d actually say',
   icon: 'forum',

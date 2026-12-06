@@ -1,7 +1,11 @@
 import type { EngagementCategoryId, QuizChainItem } from '../../utils/engagement-categories';
 
+export type QuizPackLanguageCode = 'en' | 'fr' | 'ar';
+
 export interface PrebuiltQuizPack {
   readonly id: string;
+  readonly seriesId: string;
+  readonly languageCode: QuizPackLanguageCode;
   readonly title: string;
   readonly description: string;
   readonly icon: string;

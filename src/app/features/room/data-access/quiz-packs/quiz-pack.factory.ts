@@ -9,6 +9,8 @@ import type {
 export function defineQuizPack(definition: QuizPackDefinition): PrebuiltQuizPack {
   return {
     id: definition.id,
+    seriesId: definition.seriesId,
+    languageCode: definition.languageCode,
     title: definition.title,
     description: definition.description,
     icon: definition.icon,

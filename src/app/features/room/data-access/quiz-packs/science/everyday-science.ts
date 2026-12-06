@@ -325,6 +325,8 @@ const additionalScienceFacts = [
 
 export const EVERYDAY_SCIENCE_PACK = defineQuizPack({
   id: 'everyday-science',
+  seriesId: 'everyday-science',
+  languageCode: 'en',
   title: 'Everyday science',
   description: 'Small mysteries from home and the street',
   icon: 'science',

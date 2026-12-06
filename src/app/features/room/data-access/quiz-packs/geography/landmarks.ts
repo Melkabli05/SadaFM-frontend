@@ -85,6 +85,8 @@ const additionalLandmarks = [
 
 export const LANDMARKS_PACK = defineQuizPack({
   id: 'landmarks',
+  seriesId: 'landmarks',
+  languageCode: 'en',
   title: 'Landmark trail',
   description: 'Place famous sights on the map',
   icon: 'landscape',

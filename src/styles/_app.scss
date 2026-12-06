@@ -3918,6 +3918,10 @@ app-engagement-poll-card {
   text-wrap: pretty;
 }
 
+.engage-prompt[dir='rtl'] {
+  text-align: end;
+}
+
 .engage-participation-copy {
   margin: -2px 0 0;
   font-size: 0.78125rem;
@@ -4304,6 +4308,15 @@ app-engagement-poll-card {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.truth-options[dir='rtl'] .truth-option {
+  direction: rtl;
+}
+
+.truth-options[dir='rtl'] .truth-fill-bar {
+  right: 0;
+  left: auto;
 }
 
 .truth-option {
@@ -4988,7 +5001,7 @@ app-engagement-poll-card {
 
 .studio-quiz-pack-title-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: start;
   gap: 8px;
 }
@@ -5026,6 +5039,16 @@ app-engagement-poll-card {
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.studio-quiz-pack-language {
+  padding: 3px 6px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--r-full);
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .studio-quiz-pack-length-row {

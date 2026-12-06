@@ -4,6 +4,8 @@ import { QUIZ_COUNTRY_CODES } from './quiz-country-codes';
 
 export const FLAG_CLUES_PACK = defineQuizPack({
   id: 'flag-clues',
+  seriesId: 'flag-clues',
+  languageCode: 'en',
   title: 'Flags & countries',
   description: 'Name the country from its flag',
   icon: 'flag',

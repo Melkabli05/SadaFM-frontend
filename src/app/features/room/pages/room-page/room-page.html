@@ -147,6 +147,7 @@
           [roomTitle]="facade.effectiveRoomTitle()"
           [roomTopic]="facade.effectiveRoomTopic()"
           [practiseLang]="facade.practiseLangLabel()"
+          [targetLanguageCode]="facade.targetLanguageCode()"
           [keyboardOpen]="isCompactMobile() && keyboardOffset() > 0"
           [externalPeekHost]="isCompactMobile()"
           (cardsCollapsedChange)="engagementCardsCollapsed.set($event)"

@@ -91,6 +91,8 @@ const sharedFoodAssociations: Readonly<Record<string, readonly string[]>> = {
 
 export const FOOD_AROUND_WORLD_PACK = defineQuizPack({
   id: 'food-around-world',
+  seriesId: 'food-around-world',
+  languageCode: 'en',
   title: 'Food around the table',
   description: 'Dishes, ingredients, and kitchen know-how',
   icon: 'restaurant',

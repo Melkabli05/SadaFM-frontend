@@ -31,7 +31,12 @@ import type {
 import type { ConfirmActionDialogData } from '../../models/live-room.model';
 import type { EngagementContentFetchOptions } from '../../data-access/engagement-content-catalog';
 import { supportsTriviaCategory } from '../../data-access/engagement-trivia-categories';
-import { PREBUILT_QUIZ_PACKS, QuizPackRotationStorage } from '../../data-access/quiz-packs';
+import {
+  normalizeQuizPackLanguage,
+  PREBUILT_QUIZ_PACKS,
+  QuizPackRotationStorage,
+  selectQuizPacksForLanguage,
+} from '../../data-access/quiz-packs';
 import type { PrebuiltQuizPack } from '../../data-access/quiz-packs';
 import { MAX_SAVED_QUIZ_DECKS, QuizDeckStorage } from '../../data-access/quiz-deck-storage';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
@@ -194,6 +199,7 @@ export interface RoomEngagementDialogData {
   readonly roomTitle?: SignalInput<string>;
   readonly roomTopic?: SignalInput<string>;
   readonly practiseLang?: SignalInput<string>;
+  readonly targetLanguageCode?: SignalInput<string>;
   readonly snapshot: SignalInput<EngagementSnapshot | null>;
   readonly currentUserId?: SignalInput<string>;
   readonly listeners: SignalInput<readonly RoomListener[]>;
@@ -288,7 +294,14 @@ export class RoomEngagementDialog implements OnInit {
   readonly categories = ENGAGEMENT_CATEGORIES;
   readonly suggestionResultLimit = ENGAGEMENT_SUGGESTION_RESULT_LIMIT;
   readonly quizChainCounts = QUIZ_CHAIN_COUNT_OPTIONS;
-  readonly prebuiltQuizPacks = PREBUILT_QUIZ_PACKS;
+  readonly quizPackLanguageCode = computed(() =>
+    normalizeQuizPackLanguage(
+      readSignalInput(this.data.targetLanguageCode ?? this.data.practiseLang ?? 'en'),
+    ),
+  );
+  readonly prebuiltQuizPacks = computed(() =>
+    selectQuizPacksForLanguage(PREBUILT_QUIZ_PACKS, this.quizPackLanguageCode()),
+  );
   readonly wordChainCounts = WORD_CHAIN_COUNT_OPTIONS;
   readonly maxSavedQuizDecks = MAX_SAVED_QUIZ_DECKS;
   readonly durationChoices = [1, 2, 3, 5] as const;
@@ -426,7 +439,7 @@ export class RoomEngagementDialog implements OnInit {
     return [...base.slice(offset), ...base.slice(0, offset)];
   });
   readonly selectedQuizPack = computed<PrebuiltQuizPack | null>(
-    () => this.prebuiltQuizPacks.find((pack) => pack.id === this.selectedQuizPackId()) ?? null,
+    () => this.prebuiltQuizPacks().find((pack) => pack.id === this.selectedQuizPackId()) ?? null,
   );
   readonly activeQuizSuggestion = computed(() => {
     const suggestions = this.quizSuggestions();
