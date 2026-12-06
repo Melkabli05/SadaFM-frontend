@@ -14,7 +14,7 @@ export const FLAG_CLUES_FR_PACK = defineQuizPack({
   categoryLabel: 'Géographie et voyages',
   questions: questionsFromFacts(
     QUIZ_COUNTRY_CODES.map((code, index) => ({
-      prompt: 'Quel pays est représenté par ce drapeau ?',
+      prompt: 'À quel pays correspond ce drapeau ?',
       answer: localizedCountryName(code, countries[code].name, 'fr'),
       group: 'flags',
       flagAssetId: `flag-${String(index + 1).padStart(3, '0')}`,

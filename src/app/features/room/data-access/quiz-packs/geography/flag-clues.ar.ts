@@ -14,7 +14,7 @@ export const FLAG_CLUES_AR_PACK = defineQuizPack({
   categoryLabel: 'الجغرافيا والسفر',
   questions: questionsFromFacts(
     QUIZ_COUNTRY_CODES.map((code, index) => ({
-      prompt: 'ما الدولة التي يظهرها هذا العلم؟',
+      prompt: 'إلى أي دولة ينتمي هذا العلم؟',
       answer: localizedCountryName(code, countries[code].name, 'ar'),
       group: 'flags',
       flagAssetId: `flag-${String(index + 1).padStart(3, '0')}`,
