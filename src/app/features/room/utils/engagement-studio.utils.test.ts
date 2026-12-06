@@ -10,7 +10,6 @@ import {
 const SAMPLE_AR_PACK: PrebuiltQuizPack = {
   id: 'capitals-ar',
   seriesId: 'capital-cities',
-  difficulty: 'medium',
   languageCode: 'ar',
   title: 'عواصم العالم',
   description: 'تحدي العواصم السريع',

@@ -2751,19 +2751,6 @@ describe('RoomEngagementPanel', () => {
     quizMode.click();
     fixture.detectChanges();
 
-    const difficultyGroups = Array.from(
-      document.querySelectorAll('.studio-quiz-difficulty-groups .studio-quiz-category-head'),
-    ) as HTMLButtonElement[];
-    expect(difficultyGroups.map((group) => group.textContent?.trim())).toEqual([
-      expect.stringContaining('Easy'),
-      expect.stringContaining('Medium'),
-      expect.stringContaining('Hard'),
-    ]);
-    for (const group of difficultyGroups) {
-      if (group.getAttribute('aria-expanded') === 'false') group.click();
-    }
-    fixture.detectChanges();
-
     const packCards = Array.from(
       document.querySelectorAll('.studio-quiz-pack-card'),
     ) as HTMLButtonElement[];

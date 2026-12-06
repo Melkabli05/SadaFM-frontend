@@ -39,11 +39,6 @@ export const PREBUILT_QUIZ_PACKS: readonly PrebuiltQuizPack[] = [
   EVERYDAY_SCIENCE_AR_PACK,
 ];
 
-export type {
-  PrebuiltQuizPack,
-  QuizPackDifficulty,
-  QuizPackLanguageCode,
-  QuizPackSeriesId,
-} from './quiz-pack.model';
+export type { PrebuiltQuizPack, QuizPackLanguageCode } from './quiz-pack.model';
 export { QuizPackRotationStorage } from './quiz-pack-rotation-storage';
 export { normalizeQuizPackLanguage, selectQuizPacksForLanguage } from './quiz-pack-locale';
