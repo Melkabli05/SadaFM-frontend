@@ -4439,6 +4439,54 @@ button.room-host-avatar,
   font-variant-numeric: tabular-nums;
 }
 
+.engage-card[data-mode='QUIZ_ROUND'] .engage-prompt {
+  font-size: clamp(1rem, 2vw, 1.125rem);
+  font-weight: 600;
+}
+
+.engage-card[data-mode='QUIZ_ROUND'] .engage-timer:not(.is-ending, .is-wrap) {
+  background: color-mix(in srgb, var(--engage-accent) 10%, var(--mat-sys-surface-container-low));
+  color: var(--engage-accent);
+}
+
+.engage-card[data-mode='QUIZ_ROUND'] .truth-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.engage-card[data-mode='QUIZ_ROUND'] .truth-option {
+  min-height: 64px;
+  border-radius: var(--r-l);
+}
+
+.engage-card[data-mode='QUIZ_ROUND'] .truth-index {
+  border-color: color-mix(in srgb, var(--engage-accent) 26%, var(--mat-sys-outline-variant));
+  background: color-mix(in srgb, var(--engage-accent) 9%, var(--mat-sys-surface));
+  color: var(--engage-accent);
+}
+
+.engage-card[data-mode='QUIZ_ROUND'] .truth-option.is-selected {
+  border-color: color-mix(in srgb, var(--engage-accent) 58%, var(--mat-sys-outline-variant));
+  background: color-mix(in srgb, var(--engage-accent) 10%, var(--mat-sys-surface-container-low));
+}
+
+.engage-card[data-mode='QUIZ_ROUND'] .truth-option.is-selected .truth-index {
+  border-color: transparent;
+  background: var(--engage-accent);
+  color: var(--mat-sys-on-primary);
+}
+
+.engage-card[data-mode='QUIZ_ROUND'] .truth-option.is-revealed.is-odd {
+  background: color-mix(in srgb, var(--positive) 7%, var(--mat-sys-surface-container-low));
+}
+
+.engage-card[data-mode='QUIZ_ROUND'] .truth-option.is-revealed.is-odd .truth-index {
+  border-color: color-mix(in srgb, var(--positive) 32%, var(--mat-sys-outline-variant));
+  background: color-mix(in srgb, var(--positive) 12%, var(--mat-sys-surface));
+  color: var(--positive-ink);
+}
+
 .engage-quiz-review {
   display: inline-flex;
   align-items: center;
@@ -4447,9 +4495,9 @@ button.room-host-avatar,
   width: fit-content;
   max-width: 100%;
   padding: 6px 10px;
-  border: 1px solid var(--mat-sys-outline-variant);
+  border: 1px solid color-mix(in srgb, var(--engage-accent) 24%, var(--mat-sys-outline-variant));
   border-radius: var(--r-full);
-  background: var(--mat-sys-surface-container-low);
+  background: color-mix(in srgb, var(--engage-accent) 6%, var(--mat-sys-surface-container-low));
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.75rem;
   font-weight: 550;
@@ -4461,7 +4509,7 @@ button.room-host-avatar,
   width: 16px;
   height: 16px;
   flex: 0 0 auto;
-  color: var(--mat-sys-primary);
+  color: var(--engage-accent);
   font-size: 16px;
 }
 
@@ -4472,6 +4520,15 @@ button.room-host-avatar,
 }
 
 @media (max-width: 47.99rem) {
+  .engage-card[data-mode='QUIZ_ROUND'] .truth-options {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+
+  .engage-card[data-mode='QUIZ_ROUND'] .truth-option {
+    min-height: 56px;
+  }
+
   .engage-quiz-review {
     order: 6;
     width: 100%;
