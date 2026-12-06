@@ -1,7 +1,8 @@
 // Generates src/environments/environment.ts (production) and
 // src/environments/environment.development.ts from environment variables,
-// so the Auth0 tenant config lives in Vercel (or a local .env file),
-// not in the repository.
+// plus public/firebase-messaging-sw.js (the FCM background-message worker),
+// so the Auth0 tenant config and Firebase web config live in Vercel
+// (or a local .env file), not in the repository.
 //
 // Sources, in order of precedence:
 //   1. process.env (Vercel exposes project env vars at build time)
@@ -56,7 +57,13 @@ const values = {
   auth0Audience: get('NG_APP_AUTH0_AUDIENCE'),
   apiBaseUrl: get('NG_APP_API_BASE_URL') || '/api',
   notificationsStreamUrl: get('NG_APP_NOTIFICATIONS_STREAM_URL'),
-  vapidPublicKey: get('NG_APP_VAPID_PUBLIC_KEY'),
+  firebaseApiKey: get('NG_APP_FIREBASE_API_KEY'),
+  firebaseAuthDomain: get('NG_APP_FIREBASE_AUTH_DOMAIN'),
+  firebaseProjectId: get('NG_APP_FIREBASE_PROJECT_ID'),
+  firebaseStorageBucket: get('NG_APP_FIREBASE_STORAGE_BUCKET'),
+  firebaseMessagingSenderId: get('NG_APP_FIREBASE_MESSAGING_SENDER_ID'),
+  firebaseAppId: get('NG_APP_FIREBASE_APP_ID'),
+  firebaseVapidKey: get('NG_APP_FIREBASE_VAPID_KEY'),
   klipyApiKey: get('NG_APP_KLIPY_API_KEY'),
 };
 
@@ -65,6 +72,15 @@ const required = [
   ['NG_APP_AUTH0_CLIENT_ID', 'auth0ClientId'],
   ['NG_APP_AUTH0_AUDIENCE', 'auth0Audience'],
   ['NG_APP_KLIPY_API_KEY', 'klipyApiKey'],
+  // Firebase Cloud Messaging (project "SadaFM Push"): the web app config is
+  // client-side by design, but push breaks silently without it, so fail loudly.
+  ['NG_APP_FIREBASE_API_KEY', 'firebaseApiKey'],
+  ['NG_APP_FIREBASE_AUTH_DOMAIN', 'firebaseAuthDomain'],
+  ['NG_APP_FIREBASE_PROJECT_ID', 'firebaseProjectId'],
+  ['NG_APP_FIREBASE_STORAGE_BUCKET', 'firebaseStorageBucket'],
+  ['NG_APP_FIREBASE_MESSAGING_SENDER_ID', 'firebaseMessagingSenderId'],
+  ['NG_APP_FIREBASE_APP_ID', 'firebaseAppId'],
+  ['NG_APP_FIREBASE_VAPID_KEY', 'firebaseVapidKey'],
 ];
 const missing = required.filter(([name]) => !get(name)).map(([name]) => name);
 
@@ -75,11 +91,14 @@ if (missing.length > 0) {
   if (process.env.VERCEL) {
     throw new Error(message);
   }
-  console.warn(`[generate-environment] WARNING: ${message} Using placeholder values — Auth0 login and GIF search will not work until they are set.`);
+  console.warn(`[generate-environment] WARNING: ${message} Using placeholder values — Auth0 login and GIF search will not work until they are set. Push notifications stay disabled until the Firebase vars are set.`);
   values.auth0Domain ||= 'YOUR_AUTH0_DOMAIN';
   values.auth0ClientId ||= 'YOUR_AUTH0_CLIENT_ID';
   values.auth0Audience ||= 'YOUR_AUTH0_AUDIENCE';
   values.klipyApiKey ||= 'YOUR_KLIPY_API_KEY';
+  // No placeholders for the Firebase vars: an empty config makes the app
+  // report push as unsupported instead of showing a soft-ask that can never
+  // subscribe.
 }
 
 const header =
@@ -100,7 +119,15 @@ function render(production) {
     `  production: ${production},\n` +
     `  apiBaseUrl: '${values.apiBaseUrl}',\n` +
     `  notificationsStreamUrl: '${streamUrl}',\n` +
-    `  vapidPublicKey: '${values.vapidPublicKey}',\n` +
+    `  firebase: {\n` +
+    `    apiKey: '${values.firebaseApiKey}',\n` +
+    `    authDomain: '${values.firebaseAuthDomain}',\n` +
+    `    projectId: '${values.firebaseProjectId}',\n` +
+    `    storageBucket: '${values.firebaseStorageBucket}',\n` +
+    `    messagingSenderId: '${values.firebaseMessagingSenderId}',\n` +
+    `    appId: '${values.firebaseAppId}',\n` +
+    `    vapidKey: '${values.firebaseVapidKey}',\n` +
+    `  },\n` +
     `  klipyApiKey: '${values.klipyApiKey}',\n` +
     `  auth0: {\n` +
     `    domain: '${values.auth0Domain}',\n` +
@@ -119,3 +146,127 @@ writeFileSync(
 console.log(
   '[generate-environment] Wrote src/environments/environment.ts and src/environments/environment.development.ts',
 );
+
+// Firebase Cloud Messaging background-message worker. Generated at build time
+// (gitignored, like environment.ts) from the same NG_APP_FIREBASE_* vars.
+// Registered by the app under the /firebase-cloud-messaging-push-scope scope
+// so it never takes over page control and never conflicts with the app's own
+// service worker (public/sw.js / ngsw). Clicks and messages are forwarded to
+// open app tabs with the same SADA_PUSH_* shapes the app already listens for.
+const firebaseConfig = {
+  apiKey: values.firebaseApiKey,
+  authDomain: values.firebaseAuthDomain,
+  projectId: values.firebaseProjectId,
+  storageBucket: values.firebaseStorageBucket,
+  messagingSenderId: values.firebaseMessagingSenderId,
+  appId: values.firebaseAppId,
+};
+
+const firebaseSw = `// Generated at build time by scripts/generate-environment.mjs — do not edit by hand.
+// Firebase Cloud Messaging background-message worker (project "SadaFM Push").
+// Registered under the /firebase-cloud-messaging-push-scope scope so it never
+// takes over page control and never conflicts with the app's own service
+// worker (public/sw.js / ngsw).
+
+importScripts('https://www.gstatic.com/firebasejs/12.19.0/firebase-app-compat.js');
+importScripts('https://www.gstatic.com/firebasejs/12.19.0/firebase-messaging-compat.js');
+
+firebase.initializeApp(${JSON.stringify(firebaseConfig)});
+
+const messaging = firebase.messaging();
+
+function readNonEmptyString(obj, key) {
+  if (!obj || typeof obj !== 'object') return null;
+  const val = obj[key];
+  return typeof val === 'string' && val.trim().length > 0 ? val.trim() : null;
+}
+
+function normalizeSameOriginPath(raw) {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed, self.location.origin);
+    if (parsed.origin === self.location.origin) {
+      return parsed.pathname + parsed.search + parsed.hash;
+    }
+  } catch {
+    // Ignore malformed URLs.
+  }
+  return null;
+}
+
+// Same deep-link rules as the app (resolveNotificationTargetUrl): room URL for
+// room events, /people for new followers, /notifications otherwise. The server
+// already sends data.url, so this is only a fallback.
+function resolvePushTargetUrl(data) {
+  const direct =
+    normalizeSameOriginPath(readNonEmptyString(data, 'url')) ||
+    normalizeSameOriginPath(readNonEmptyString(data, 'clickUrl'));
+  if (direct) return direct;
+  const type = readNonEmptyString(data, 'type');
+  const referenceId = readNonEmptyString(data, 'referenceId');
+  const actorName = readNonEmptyString(data, 'actorName');
+  if (type === 'NEW_FOLLOWER') {
+    return actorName && actorName.length >= 2
+      ? '/people?q=' + encodeURIComponent(actorName)
+      : '/people';
+  }
+  if (referenceId) {
+    return '/room/' + encodeURIComponent(referenceId);
+  }
+  return '/notifications';
+}
+
+messaging.onBackgroundMessage((payload) => {
+  const data = (payload && payload.data) || {};
+  const notification = (payload && payload.notification) || {};
+  const url = resolvePushTargetUrl(data);
+  const show = self.registration.showNotification(notification.title || 'SadaFM', {
+    body: notification.body || '',
+    icon: '/icons/icon-192x192.png',
+    data: { ...data, url },
+  });
+  // Let any open app tab update its inbox/badge while backgrounded.
+  const forward = self.clients
+    .matchAll({ type: 'window', includeUncontrolled: true })
+    .then((clientList) => {
+      for (const client of clientList) {
+        client.postMessage({ type: 'SADA_PUSH_MESSAGE', payload });
+      }
+    })
+    .catch(() => undefined);
+  return Promise.all([show, forward]);
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const data = event.notification.data || {};
+  const url = resolvePushTargetUrl(data);
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then((clientList) => {
+        const existing = clientList.find((c) => 'focus' in c);
+        const target = existing ? existing.focus() : self.clients.openWindow(url);
+        return Promise.resolve(target).then((client) => {
+          if (client) {
+            client.postMessage({
+              type: 'SADA_PUSH_CLICK',
+              data,
+              url,
+              notificationId: readNonEmptyString(data, 'notificationId'),
+            });
+          }
+          return undefined;
+        });
+      }),
+  );
+});
+`;
+
+writeFileSync(join(root, 'public/firebase-messaging-sw.js'), firebaseSw);
+console.log('[generate-environment] Wrote public/firebase-messaging-sw.js');

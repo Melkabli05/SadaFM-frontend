@@ -2,7 +2,17 @@ export interface AppEnvironment {
   readonly production: boolean;
   readonly apiBaseUrl: string;
   readonly notificationsStreamUrl: string;
-  readonly vapidPublicKey: string;
+  /** Firebase Cloud Messaging web config (project "SadaFM Push"). */
+  readonly firebase: {
+    readonly apiKey: string;
+    readonly authDomain: string;
+    readonly projectId: string;
+    readonly storageBucket: string;
+    readonly messagingSenderId: string;
+    readonly appId: string;
+    /** FCM VAPID public key used by getToken — NOT the old app VAPID key. */
+    readonly vapidKey: string;
+  };
   readonly klipyApiKey: string;
   readonly auth0: {
     readonly domain: string;

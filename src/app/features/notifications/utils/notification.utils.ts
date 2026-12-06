@@ -230,40 +230,37 @@ export function parseNotificationFromPushData(payload: unknown): NotificationDto
   const envelope: unknown = Reflect.get(payload, 'notification') ?? payload;
   const dataObj: unknown =
     (envelope && typeof envelope === 'object' ? Reflect.get(envelope, 'data') : null) ?? payload;
+  // FCM foreground messages carry the fields in a top-level `data` bag
+  // (payload.data, all strings) instead of the notification envelope.
+  const fcmData: unknown = Reflect.get(payload, 'data') ?? null;
 
-  const id =
-    readStringField(dataObj, 'notificationId') ??
-    readStringField(dataObj, 'id') ??
-    readStringField(payload, 'notificationId') ??
-    readStringField(payload, 'id');
-  const rawType = readStringField(dataObj, 'type') ?? readStringField(payload, 'type');
+  const read = (key: string): string | null =>
+    readStringField(dataObj, key) ??
+    readStringField(fcmData, key) ??
+    readStringField(payload, key);
+
+  const id = read('notificationId') ?? read('id');
+  const rawType = read('type');
 
   if (!id || !isNotificationType(rawType)) {
     return null;
   }
 
-  const createdAt =
-    readStringField(dataObj, 'createdAt') ??
-    readStringField(payload, 'createdAt') ??
-    new Date().toISOString();
+  const createdAt = read('createdAt') ?? new Date().toISOString();
 
   return {
     id,
-    actorId: readStringField(dataObj, 'actorId') ?? readStringField(payload, 'actorId') ?? '',
-    actorName: readStringField(dataObj, 'actorName') ?? readStringField(payload, 'actorName'),
-    actorAvatar:
-      readStringField(dataObj, 'actorAvatar') ?? readStringField(payload, 'actorAvatar'),
+    actorId: read('actorId') ?? '',
+    actorName: read('actorName'),
+    actorAvatar: read('actorAvatar'),
     type: rawType,
-    referenceId:
-      readStringField(dataObj, 'referenceId') ?? readStringField(payload, 'referenceId'),
+    referenceId: read('referenceId'),
     title:
       readStringField(envelope, 'title') ??
-      readStringField(dataObj, 'title') ??
-      readStringField(payload, 'title'),
+      read('title'),
     body:
       readStringField(envelope, 'body') ??
-      readStringField(dataObj, 'body') ??
-      readStringField(payload, 'body'),
+      read('body'),
     read: false,
     createdAt,
   };

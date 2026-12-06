@@ -41,6 +41,7 @@
     "@vercel/speed-insights": "^2.1.1",
     "countries-list": "^3.4.1",
     "express": "^5.1.0",
+    "firebase": "12.19.0",
     "flag-icons": "^7.6.0",
     "livekit-client": "^2.25.0",
     "ngx-sse-client": "21.0.0",

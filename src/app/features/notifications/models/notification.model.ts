@@ -28,10 +28,8 @@ export interface UnreadCountDto {
   readonly count: number;
 }
 
-export interface PushSubscriptionPayload {
-  readonly endpoint: string;
-  readonly p256dh: string;
-  readonly auth: string;
+export interface PushDeviceTokenPayload {
+  readonly token: string;
   readonly platform: string;
 }
 

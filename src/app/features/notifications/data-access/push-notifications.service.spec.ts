@@ -3,48 +3,121 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { SwPush } from '@angular/service-worker';
-import { BehaviorSubject, Subject } from 'rxjs';
+import { deleteToken, getToken, onMessage } from 'firebase/messaging';
+import type { MessagePayload } from 'firebase/messaging';
 import { vi } from 'vitest';
 import { PwaService } from '../../../core/services/pwa';
 import { environment } from '../../../../environments/environment';
-import { PushNotificationsService, urlBase64ToUint8Array } from './push-notifications.service';
+import { PushNotificationsService } from './push-notifications.service';
+
+vi.mock('firebase/app', () => ({
+  getApps: vi.fn(() => []),
+  getApp: vi.fn(),
+  initializeApp: vi.fn(() => ({ name: '[DEFAULT]' })),
+}));
+vi.mock('firebase/messaging', () => ({
+  getMessaging: vi.fn(() => ({})),
+  getToken: vi.fn(),
+  deleteToken: vi.fn().mockResolvedValue(undefined),
+  onMessage: vi.fn(() => () => undefined),
+}));
+
+const TEST_FIREBASE_CONFIG = {
+  apiKey: 'test-api-key',
+  authDomain: 'test.firebaseapp.com',
+  projectId: 'sadafm-push-test',
+  storageBucket: 'test.firebasestorage.app',
+  messagingSenderId: '123456',
+  appId: '1:123456:web:abcdef',
+  vapidKey: 'BTestFcmVapidKey',
+};
 
 describe('PushNotificationsService', () => {
-  const clicks$ = new Subject<{ action: string; notification: NotificationOptions & { title: string } }>();
-  const messages$ = new Subject<object>();
-  const pushSubChanges$ = new Subject<{
-    oldSubscription: PushSubscription | null;
-    newSubscription: PushSubscription | null;
-  }>();
-  const subscription$ = new BehaviorSubject<{
-    endpoint: string;
-    getKey: (name: string) => ArrayBuffer;
-  } | null>({
-    endpoint: 'https://push.test/ep-1',
-    getKey: () => new Uint8Array([1, 2, 3, 4]).buffer,
-  });
-  const requestSubscription = vi.fn();
-  const unsubscribe = vi.fn().mockResolvedValue(undefined);
   const navigateByUrl = vi.fn().mockResolvedValue(true);
   const isStandalone = signal(false);
+  const mockNotification = {
+    permission: 'default' as NotificationPermission,
+    requestPermission: vi.fn(),
+  };
 
-  const originalVapid = environment.vapidPublicKey;
+  const originalFirebase = environment.firebase;
   const originalNotification = globalThis.Notification;
+
+  const fcmRegistration = { scope: '/firebase-cloud-messaging-push-scope' };
+  const pmGetSubscription = vi.fn().mockResolvedValue(null);
+  const mockRegister = vi.fn().mockResolvedValue(fcmRegistration);
+  const mockGetRegistration = vi.fn((scope?: string) =>
+    scope === '/firebase-cloud-messaging-push-scope'
+      ? Promise.resolve(undefined)
+      : Promise.resolve({ pushManager: { getSubscription: pmGetSubscription } }),
+  );
+  const swListeners = new Map<string, Set<(event: MessageEvent<unknown>) => void>>();
+  const mockServiceWorker = {
+    controller: null,
+    ready: Promise.resolve({ pushManager: { getSubscription: pmGetSubscription } }),
+    getRegistration: mockGetRegistration,
+    register: mockRegister,
+    addEventListener: (type: string, cb: (event: MessageEvent<unknown>) => void) => {
+      const set = swListeners.get(type) ?? new Set();
+      set.add(cb);
+      swListeners.set(type, set);
+    },
+    removeEventListener: (type: string, cb: (event: MessageEvent<unknown>) => void) => {
+      swListeners.get(type)?.delete(cb);
+    },
+  };
+
+  let onMessageCb: ((payload: MessagePayload) => void) | null = null;
+  let restoreServiceWorker: (() => void) | null = null;
+  const emitSwMessage = (data: unknown) => {
+    swListeners
+      .get('message')
+      ?.forEach((cb) => cb({ data } as MessageEvent<unknown>));
+  };
 
   beforeEach(() => {
     localStorage.clear();
-    requestSubscription.mockReset();
-    unsubscribe.mockReset().mockResolvedValue(undefined);
+    swListeners.clear();
+    onMessageCb = null;
     navigateByUrl.mockReset().mockResolvedValue(true);
-    isStandalone.set(false);
-    Object.assign(environment, { vapidPublicKey: 'BTestVapidPublicKey' });
-    Reflect.set(globalThis, 'Notification', { permission: 'default' });
-
-    subscription$.next({
-      endpoint: 'https://push.test/ep-1',
-      getKey: () => new Uint8Array([1, 2, 3, 4]).buffer,
+    mockNotification.permission = 'default';
+    mockNotification.requestPermission.mockReset().mockImplementation(async () => {
+      // Like the real API, granting flips the permission flag.
+      mockNotification.permission = 'granted';
+      return 'granted';
     });
+    pmGetSubscription.mockReset().mockResolvedValue(null);
+    mockRegister.mockReset().mockResolvedValue(fcmRegistration);
+    mockGetRegistration.mockClear();
+    isStandalone.set(false);
+    Object.assign(environment, { firebase: { ...TEST_FIREBASE_CONFIG } });
+    Reflect.set(globalThis, 'Notification', mockNotification);
+
+    vi.mocked(getToken).mockReset().mockResolvedValue('fcm-test-token-1');
+    vi.mocked(deleteToken).mockReset().mockResolvedValue(undefined);
+    vi.mocked(onMessage).mockReset().mockImplementation((_msg, cb) => {
+      onMessageCb = cb as (payload: MessagePayload) => void;
+      return () => undefined;
+    });
+
+    const originalSwDescriptor = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: mockServiceWorker,
+    });
+    Object.defineProperty(window, 'PushManager', {
+      configurable: true,
+      value: class {},
+    });
+    // Restore the real navigator.serviceWorker after each test.
+    restoreServiceWorker = () => {
+      if (originalSwDescriptor) {
+        Object.defineProperty(navigator, 'serviceWorker', originalSwDescriptor);
+      } else {
+        Reflect.deleteProperty(navigator, 'serviceWorker');
+      }
+      Reflect.deleteProperty(window, 'PushManager');
+    };
 
     TestBed.configureTestingModule({
       providers: [
@@ -53,29 +126,19 @@ describe('PushNotificationsService', () => {
         provideHttpClientTesting(),
         { provide: PwaService, useValue: { isStandalone: isStandalone.asReadonly() } },
         { provide: Router, useValue: { navigateByUrl } },
-        {
-          provide: SwPush,
-          useValue: {
-            isEnabled: true,
-            subscription: subscription$.asObservable(),
-            notificationClicks: clicks$.asObservable(),
-            messages: messages$.asObservable(),
-            pushSubscriptionChanges: pushSubChanges$.asObservable(),
-            requestSubscription,
-            unsubscribe,
-          },
-        },
       ],
     });
   });
 
   afterEach(() => {
-    Object.assign(environment, { vapidPublicKey: originalVapid });
+    Object.assign(environment, { firebase: originalFirebase });
     if (originalNotification === undefined) {
       Reflect.deleteProperty(globalThis, 'Notification');
     } else {
       Reflect.set(globalThis, 'Notification', originalNotification);
     }
+    restoreServiceWorker?.();
+    restoreServiceWorker = null;
     TestBed.inject(HttpTestingController).verify();
   });
 
@@ -90,12 +153,171 @@ describe('PushNotificationsService', () => {
     expect(push.shouldShowSoftAsk()).toBe(false);
   });
 
-  it('subscribes via SwPush directly, auto-heals granted subscriptions once, and cleans up on logout', async () => {
-    const fakeKey = new Uint8Array([1, 2, 3, 4]).buffer;
-    requestSubscription.mockResolvedValue({
-      endpoint: 'https://push.test/ep-1',
-      getKey: () => fakeKey,
+  it('reports push as unsupported without Firebase config', () => {
+    Object.assign(environment, {
+      firebase: {
+        apiKey: '',
+        authDomain: '',
+        projectId: '',
+        storageBucket: '',
+        messagingSenderId: '',
+        appId: '',
+        vapidKey: '',
+      },
     });
+    const push = TestBed.inject(PushNotificationsService);
+    expect(push.capability()).toBe('unsupported');
+    expect(push.shouldShowSoftAsk()).toBe(false);
+  });
+
+  it('subscribes via FCM getToken, auto-heals granted tokens once, and cleans up on logout', async () => {
+    const push = TestBed.inject(PushNotificationsService);
+    const http = TestBed.inject(HttpTestingController);
+
+    let okResult: boolean | undefined;
+    push.requestAndSubscribe((ok) => {
+      okResult = ok;
+    });
+    // Permission is requested synchronously so the user gesture is preserved.
+    expect(mockNotification.requestPermission).toHaveBeenCalledTimes(1);
+
+    await vi.waitFor(() => {
+      expect(getToken).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          vapidKey: 'BTestFcmVapidKey',
+          serviceWorkerRegistration: fcmRegistration,
+        }),
+      );
+      const req = http.expectOne('/api/v1/notifications/push-subscriptions');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({ token: 'fcm-test-token-1', platform: 'web' });
+      req.flush(null);
+    });
+    await vi.waitFor(() => expect(okResult).toBe(true));
+    expect(push.isSubscribed()).toBe(true);
+
+    // Permission was already flipped to granted by the requestPermission mock.
+    // When already synced in session, syncIfGranted avoids redundant POSTs
+    await push.syncIfGranted(true);
+    http.expectNone('/api/v1/notifications/push-subscriptions');
+
+    const logoutPromise = push.unsubscribeOnLogout();
+    await vi.waitFor(() => {
+      const req = http.expectOne('/api/v1/notifications/push-subscriptions');
+      expect(req.request.method).toBe('DELETE');
+      expect(req.request.body).toEqual({ token: 'fcm-test-token-1' });
+      req.flush(null);
+    });
+    await logoutPromise;
+    expect(deleteToken).toHaveBeenCalledTimes(1);
+    expect(push.isSubscribed()).toBe(false);
+
+    // After logout cleared the synced token, syncIfGranted re-registers once
+    const syncPromise = push.syncIfGranted(true);
+    await vi.waitFor(() => {
+      const req = http.expectOne('/api/v1/notifications/push-subscriptions');
+      expect(req.request.method).toBe('POST');
+      req.flush(null);
+    });
+    await syncPromise;
+  });
+
+  it('routes FCM foreground messages and worker clicks, derives type routes', () => {
+    const push = TestBed.inject(PushNotificationsService);
+
+    expect(onMessageCb).not.toBeNull();
+    onMessageCb?.({
+      notification: { title: 'Sami went live', body: 'French café' },
+      data: {
+        notificationId: 'n-101',
+        type: 'HOST_WENT_LIVE',
+        referenceId: 'r-101',
+        actorName: 'Sami',
+      },
+    } as MessagePayload);
+    expect(push.incomingPush()?.item?.id).toBe('n-101');
+    expect(push.incomingPush()?.item?.type).toBe('HOST_WENT_LIVE');
+    expect(push.incomingPush()?.item?.actorName).toBe('Sami');
+
+    emitSwMessage({
+      type: 'SADA_PUSH_CLICK',
+      notificationId: 'n-99',
+      url: '/room/r-99',
+      data: { type: 'ROOM_DIRECT_INVITE', referenceId: 'r-99' },
+    });
+    expect(navigateByUrl).toHaveBeenCalledWith('/room/r-99');
+    expect(push.clickedNotification()?.id).toBe('n-99');
+
+    emitSwMessage({
+      type: 'SADA_PUSH_CLICK',
+      notificationId: 'n-100',
+      data: { type: 'NEW_FOLLOWER', actorName: 'Nadia' },
+    });
+    expect(navigateByUrl).toHaveBeenCalledWith('/people?q=Nadia');
+    expect(push.clickedNotification()?.type).toBe('NEW_FOLLOWER');
+  });
+
+  it('recreates missing token when permission is already granted and respects disablePush opt-out', async () => {
+    mockNotification.permission = 'granted';
+
+    const push = TestBed.inject(PushNotificationsService);
+    const http = TestBed.inject(HttpTestingController);
+
+    expect(push.isSubscribed()).toBe(false);
+
+    const syncPromise = push.syncIfGranted(true);
+    await vi.waitFor(() => {
+      expect(getToken).toHaveBeenCalled();
+      const req = http.expectOne('/api/v1/notifications/push-subscriptions');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toMatchObject({
+        token: 'fcm-test-token-1',
+        platform: 'web',
+      });
+      req.flush(null);
+    });
+    await syncPromise;
+    expect(push.isSubscribed()).toBe(true);
+
+    // Pausing push sets opt-out flag, deletes the token server-side, and
+    // blocks auto syncIfGranted until explicit re-enable
+    const disablePromise = push.disablePush();
+    await vi.waitFor(() => {
+      const req = http.expectOne('/api/v1/notifications/push-subscriptions');
+      expect(req.request.method).toBe('DELETE');
+      expect(req.request.body).toEqual({ token: 'fcm-test-token-1' });
+      req.flush(null);
+    });
+    expect(await disablePromise).toBe(true);
+    expect(deleteToken).toHaveBeenCalledTimes(1);
+    expect(push.isSubscribed()).toBe(false);
+    expect(push.optedOut()).toBe(true);
+
+    await push.syncIfGranted(true);
+    http.expectNone('/api/v1/notifications/push-subscriptions');
+
+    // Re-enabling via requestAndSubscribe clears opt-out synchronously
+    vi.mocked(getToken).mockResolvedValue('fcm-test-token-2');
+    let reenabled = false;
+    push.requestAndSubscribe((ok) => {
+      reenabled = ok;
+    });
+    await vi.waitFor(() => {
+      const req = http.expectOne('/api/v1/notifications/push-subscriptions');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toMatchObject({ token: 'fcm-test-token-2' });
+      req.flush(null);
+    });
+    await vi.waitFor(() => expect(reenabled).toBe(true));
+    expect(push.optedOut()).toBe(false);
+    expect(push.isSubscribed()).toBe(true);
+  });
+
+  it('registers the FCM worker under its own scope and unsubscribes legacy VAPID subscriptions', async () => {
+    const legacyUnsubscribe = vi.fn().mockResolvedValue(true);
+    pmGetSubscription.mockResolvedValue({ unsubscribe: legacyUnsubscribe });
+    vi.mocked(getToken).mockResolvedValue('fcm-test-token-9');
 
     const push = TestBed.inject(PushNotificationsService);
     const http = TestBed.inject(HttpTestingController);
@@ -104,260 +326,21 @@ describe('PushNotificationsService', () => {
     push.requestAndSubscribe((ok) => {
       okResult = ok;
     });
-    expect(requestSubscription).toHaveBeenCalledWith({ serverPublicKey: 'BTestVapidPublicKey' });
-
     await vi.waitFor(() => {
+      expect(mockRegister).toHaveBeenCalledWith('/firebase-messaging-sw.js', {
+        scope: '/firebase-cloud-messaging-push-scope',
+      });
+      expect(legacyUnsubscribe).toHaveBeenCalledTimes(1);
+      expect(getToken).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ serviceWorkerRegistration: fcmRegistration }),
+      );
       const req = http.expectOne('/api/v1/notifications/push-subscriptions');
       expect(req.request.method).toBe('POST');
+      expect(req.request.body).toMatchObject({ token: 'fcm-test-token-9' });
       req.flush(null);
     });
     await vi.waitFor(() => expect(okResult).toBe(true));
-
-    // When already synced in session, syncIfGranted avoids redundant POSTs
-    Reflect.set(globalThis, 'Notification', { permission: 'granted' });
-    await push.syncIfGranted(true);
-    http.expectNone('/api/v1/notifications/push-subscriptions');
-
-    const logoutPromise = push.unsubscribeOnLogout();
-    await vi.waitFor(() => {
-      const req = http.expectOne('/api/v1/notifications/push-subscriptions');
-      expect(req.request.method).toBe('DELETE');
-      expect(req.request.body).toEqual({ endpoint: 'https://push.test/ep-1' });
-      req.flush(null);
-    });
-    await logoutPromise;
-    expect(unsubscribe).toHaveBeenCalledTimes(1);
-
-    // After logout cleared syncedEndpoint, syncIfGranted re-registers once
-    const syncPromise = push.syncIfGranted(true);
-    await vi.waitFor(() => {
-      const req = http.expectOne('/api/v1/notifications/push-subscriptions');
-      expect(req.request.method).toBe('POST');
-      req.flush(null);
-    });
-    await syncPromise;
-  });
-
-  it('routes fallback push notification URLs, derives type routes, and emits foreground messages', () => {
-    const push = TestBed.inject(PushNotificationsService);
-    clicks$.next({
-      action: 'default',
-      notification: {
-        title: 'Alice invited you',
-        data: { url: '/room/r-99', notificationId: 'n-99', type: 'ROOM_DIRECT_INVITE', referenceId: 'r-99' },
-      },
-    });
-
-    expect(navigateByUrl).toHaveBeenCalledWith('/room/r-99');
-    expect(push.clickedNotification()?.id).toBe('n-99');
-
-    clicks$.next({
-      action: 'default',
-      notification: {
-        title: 'Nadia followed you',
-        data: { notificationId: 'n-100', type: 'NEW_FOLLOWER', actorName: 'Nadia' },
-      },
-    });
-    expect(navigateByUrl).toHaveBeenCalledWith('/people?q=Nadia');
-    expect(push.clickedNotification()?.type).toBe('NEW_FOLLOWER');
-
-    messages$.next({
-      notification: {
-        title: 'Sami went live',
-        body: 'French café',
-        data: { notificationId: 'n-101', type: 'HOST_WENT_LIVE', referenceId: 'r-101', actorName: 'Sami' },
-      },
-    });
-    expect(push.incomingPush()?.item?.id).toBe('n-101');
-    expect(push.incomingPush()?.item?.type).toBe('HOST_WENT_LIVE');
-  });
-
-  it('recreates missing browser subscription when permission is already granted and respects disablePush opt-out', async () => {
-    const fakeKey = new Uint8Array([1, 2, 3, 4]).buffer;
-    Reflect.set(globalThis, 'Notification', { permission: 'granted' });
-    subscription$.next(null);
-    requestSubscription.mockResolvedValue({
-      endpoint: 'https://push.test/ep-desktop-1',
-      getKey: () => fakeKey,
-    });
-
-    const push = TestBed.inject(PushNotificationsService);
-    const http = TestBed.inject(HttpTestingController);
-
-    expect(push.isSubscribed()).toBe(false);
-
-    const syncPromise = push.syncIfGranted(true);
-    await vi.waitFor(() => {
-      expect(requestSubscription).toHaveBeenCalledWith({ serverPublicKey: 'BTestVapidPublicKey' });
-      const req = http.expectOne('/api/v1/notifications/push-subscriptions');
-      expect(req.request.method).toBe('POST');
-      expect(req.request.body).toMatchObject({
-        endpoint: 'https://push.test/ep-desktop-1',
-        platform: 'web',
-      });
-      req.flush(null);
-    });
-    await syncPromise;
     expect(push.isSubscribed()).toBe(true);
-
-    // Subscription rotation re-syncs new endpoint automatically
-    requestSubscription.mockClear();
-    subscription$.next({
-      endpoint: 'https://push.test/ep-desktop-2',
-      getKey: () => fakeKey,
-    });
-    pushSubChanges$.next({ oldSubscription: null, newSubscription: null });
-    await vi.waitFor(() => {
-      const req = http.expectOne('/api/v1/notifications/push-subscriptions');
-      expect(req.request.method).toBe('POST');
-      expect(req.request.body).toMatchObject({ endpoint: 'https://push.test/ep-desktop-2' });
-      req.flush(null);
-    });
-
-    // Pausing push sets opt-out flag, unsubscribes, and blocks auto syncIfGranted until explicit re-enable
-    const disablePromise = push.disablePush();
-    await vi.waitFor(() => {
-      const req = http.expectOne('/api/v1/notifications/push-subscriptions');
-      expect(req.request.method).toBe('DELETE');
-      expect(req.request.body).toEqual({ endpoint: 'https://push.test/ep-desktop-2' });
-      req.flush(null);
-    });
-    expect(await disablePromise).toBe(true);
-    expect(unsubscribe).toHaveBeenCalledTimes(1);
-    expect(push.isSubscribed()).toBe(false);
-    expect(push.optedOut()).toBe(true);
-
-    await push.syncIfGranted(true);
-    http.expectNone('/api/v1/notifications/push-subscriptions');
-
-    // Re-enabling via requestAndSubscribe clears opt-out synchronously
-    requestSubscription.mockResolvedValue({
-      endpoint: 'https://push.test/ep-desktop-3',
-      getKey: () => fakeKey,
-    });
-    let reenabled = false;
-    push.requestAndSubscribe((ok) => {
-      reenabled = ok;
-    });
-    await vi.waitFor(() => {
-      const req = http.expectOne('/api/v1/notifications/push-subscriptions');
-      expect(req.request.method).toBe('POST');
-      req.flush(null);
-    });
-    await vi.waitFor(() => expect(reenabled).toBe(true));
-    expect(push.optedOut()).toBe(false);
-    expect(push.isSubscribed()).toBe(true);
-  });
-
-  it('falls back to PushManager with decoded VAPID key when controller is pending and handles service worker messages', async () => {
-    const rawBytes = new Uint8Array([4, 10, 20, 30, 40]);
-    const base64UrlVapid = btoa(String.fromCharCode(...rawBytes))
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_')
-      .replace(/=+$/, '');
-    expect(Array.from(urlBase64ToUint8Array(base64UrlVapid))).toEqual([4, 10, 20, 30, 40]);
-
-    const fakeKey = new Uint8Array([5, 6, 7, 8]).buffer;
-    const pmSubscribe = vi.fn().mockResolvedValue({
-      endpoint: 'https://push.test/ep-fallback',
-      getKey: () => fakeKey,
-    });
-    const pmGetSubscription = vi.fn().mockResolvedValue(null);
-    const swListeners = new Map<string, Set<(event: MessageEvent<unknown>) => void>>();
-    const mockServiceWorker = {
-      controller: null,
-      ready: Promise.resolve({
-        pushManager: {
-          getSubscription: pmGetSubscription,
-          subscribe: pmSubscribe,
-        },
-      }),
-      getRegistration: vi.fn().mockResolvedValue(undefined),
-      addEventListener: (type: string, cb: (event: MessageEvent<unknown>) => void) => {
-        const set = swListeners.get(type) ?? new Set();
-        set.add(cb);
-        swListeners.set(type, set);
-      },
-      removeEventListener: (type: string, cb: (event: MessageEvent<unknown>) => void) => {
-        swListeners.get(type)?.delete(cb);
-      },
-    };
-
-    const originalSwDescriptor = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
-    Object.defineProperty(navigator, 'serviceWorker', {
-      configurable: true,
-      value: mockServiceWorker,
-    });
-    const requestPermission = vi.fn().mockResolvedValue('granted');
-    Reflect.set(globalThis, 'Notification', {
-      permission: 'default',
-      requestPermission,
-    });
-    Object.assign(environment, { vapidPublicKey: base64UrlVapid });
-
-    try {
-      const push = TestBed.inject(PushNotificationsService);
-      const http = TestBed.inject(HttpTestingController);
-
-      let okResult: boolean | undefined;
-      push.requestAndSubscribe((ok) => {
-        okResult = ok;
-      });
-      expect(requestPermission).toHaveBeenCalledTimes(1);
-      expect(requestSubscription).not.toHaveBeenCalled();
-
-      await vi.waitFor(() => {
-        expect(pmSubscribe).toHaveBeenCalledTimes(1);
-        const arg = pmSubscribe.mock.calls[0]?.[0] as {
-          userVisibleOnly: boolean;
-          applicationServerKey: Uint8Array;
-        };
-        expect(arg.userVisibleOnly).toBe(true);
-        expect(Array.from(arg.applicationServerKey)).toEqual([4, 10, 20, 30, 40]);
-        const req = http.expectOne('/api/v1/notifications/push-subscriptions');
-        expect(req.request.method).toBe('POST');
-        req.flush(null);
-      });
-      await vi.waitFor(() => expect(okResult).toBe(true));
-
-      const listeners = swListeners.get('message');
-      expect(listeners?.size).toBe(1);
-      const emitSwMessage = (data: unknown) => {
-        listeners?.forEach((cb) => cb({ data } as MessageEvent<unknown>));
-      };
-
-      emitSwMessage({
-        type: 'SADA_PUSH_MESSAGE',
-        payload: {
-          notification: {
-            title: 'Lina went live',
-            body: 'Spanish Cafe',
-            data: {
-              notificationId: 'n-sw-1',
-              type: 'HOST_WENT_LIVE',
-              referenceId: 'r-sw-1',
-              actorName: 'Lina',
-            },
-          },
-        },
-      });
-      expect(push.incomingPush()?.item?.id).toBe('n-sw-1');
-      expect(push.incomingPush()?.item?.actorName).toBe('Lina');
-
-      emitSwMessage({
-        type: 'SADA_PUSH_CLICK',
-        notificationId: 'n-sw-1',
-        url: '/room/r-sw-1',
-        data: { type: 'HOST_WENT_LIVE', referenceId: 'r-sw-1' },
-      });
-      expect(navigateByUrl).toHaveBeenCalledWith('/room/r-sw-1');
-      expect(push.clickedNotification()?.id).toBe('n-sw-1');
-    } finally {
-      if (originalSwDescriptor) {
-        Object.defineProperty(navigator, 'serviceWorker', originalSwDescriptor);
-      } else {
-        Reflect.deleteProperty(navigator, 'serviceWorker');
-      }
-    }
   });
 });

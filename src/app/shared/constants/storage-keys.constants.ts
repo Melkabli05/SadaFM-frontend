@@ -12,4 +12,5 @@ export const BG_AUDIO_NOTICE_DISMISSED_STORAGE_KEY =
 export const PUSH_PROMPT_DISMISSED_STORAGE_KEY = 'SadaFM:push-prompt-dismissed';
 export const PUSH_HIGH_INTENT_STORAGE_KEY = 'SadaFM:push-high-intent';
 export const PUSH_OPT_OUT_STORAGE_KEY = 'SadaFM:push-disabled';
+export const PUSH_DEVICE_TOKEN_STORAGE_KEY = 'SadaFM:push-device-token';
 export const PWA_PROMPTED_VERSION_KEY = 'SadaFM:pwa-prompted-version';

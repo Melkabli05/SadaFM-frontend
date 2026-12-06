@@ -1,12 +1,16 @@
 import { isPlatformBrowser } from '@angular/common';
 import { computed, DestroyRef, inject, PLATFORM_ID, Service, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { SwPush } from '@angular/service-worker';
-import { catchError, firstValueFrom, of, take } from 'rxjs';
+import { getApp, getApps, initializeApp } from 'firebase/app';
+import type { FirebaseApp } from 'firebase/app';
+import { deleteToken, getMessaging, getToken, onMessage } from 'firebase/messaging';
+import type { MessagePayload, Messaging } from 'firebase/messaging';
+import { catchError, firstValueFrom, of } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { BrowserStorage } from '../../../core/services/browser-storage';
 import { PwaService } from '../../../core/services/pwa';
 import {
+  PUSH_DEVICE_TOKEN_STORAGE_KEY,
   PUSH_HIGH_INTENT_STORAGE_KEY,
   PUSH_OPT_OUT_STORAGE_KEY,
   PUSH_PROMPT_DISMISSED_STORAGE_KEY,
@@ -19,30 +23,34 @@ import {
 } from '../utils/notification.utils';
 import { NotificationsApi } from './notifications-api';
 
-function arrayBufferToBase64Url(buffer: ArrayBuffer | null): string {
-  if (!buffer) return '';
-  const bytes = new Uint8Array(buffer);
-  let binary = '';
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
-  }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+interface FirebasePushConfig {
+  readonly apiKey: string;
+  readonly authDomain: string;
+  readonly projectId: string;
+  readonly storageBucket: string;
+  readonly messagingSenderId: string;
+  readonly appId: string;
+  readonly vapidKey: string;
 }
 
-export function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
-  const normalized = base64String.trim();
-  const padding = '='.repeat((4 - (normalized.length % 4)) % 4);
-  const base64 = (normalized + padding).replace(/-/g, '+').replace(/_/g, '/');
-  const rawData = atob(base64);
-  const output = new Uint8Array(new ArrayBuffer(rawData.length));
-  for (let i = 0; i < rawData.length; i++) {
-    output[i] = rawData.charCodeAt(i);
+/**
+ * Firebase Cloud Messaging web config (project "SadaFM Push"), or null when
+ * the build has no Firebase vars — push then reports as unsupported instead
+ * of showing a soft-ask that can never subscribe.
+ */
+function resolvedFirebaseConfig(): FirebasePushConfig | null {
+  const cfg = environment.firebase;
+  const apiKey = cfg?.apiKey?.trim() ?? '';
+  const authDomain = cfg?.authDomain?.trim() ?? '';
+  const projectId = cfg?.projectId?.trim() ?? '';
+  const storageBucket = cfg?.storageBucket?.trim() ?? '';
+  const messagingSenderId = cfg?.messagingSenderId?.trim() ?? '';
+  const appId = cfg?.appId?.trim() ?? '';
+  const vapidKey = cfg?.vapidKey?.trim() ?? '';
+  if (!apiKey || !projectId || !appId || !messagingSenderId || !vapidKey) {
+    return null;
   }
-  return output;
-}
-
-function resolvedVapidPublicKey(): string {
-  return environment.vapidPublicKey?.trim() ?? '';
+  return { apiKey, authDomain, projectId, storageBucket, messagingSenderId, appId, vapidKey };
 }
 
 function isIosDevice(): boolean {
@@ -72,11 +80,24 @@ export interface IncomingPushMessage {
   readonly seq: number;
 }
 
+/**
+ * Push notifications over Firebase Cloud Messaging (web).
+ *
+ * The FCM worker (public/firebase-messaging-sw.js, generated at build time)
+ * is registered under the /firebase-cloud-messaging-push-scope scope so it
+ * never takes over page control and never conflicts with the app's own
+ * service worker (public/sw.js / ngsw), which is left untouched. Background
+ * messages arrive via that worker; foreground messages via onMessage below.
+ * Both forward to the app with the same SADA_PUSH_* message shapes, so the
+ * toast/inbox logic is unchanged.
+ *
+ * FCM web on iOS also needs the app installed to the Home Screen — the
+ * 'ios-browser-tab' capability keeps that guidance.
+ */
 @Service()
 export class PushNotificationsService {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly swPush = inject(SwPush, { optional: true });
   private readonly pwa = inject(PwaService);
   private readonly api = inject(NotificationsApi);
   private readonly storage = inject(BrowserStorage);
@@ -94,15 +115,16 @@ export class PushNotificationsService {
   );
   private readonly subscribedState = signal(false);
   private readonly subscribingState = signal(false);
-  private readonly swRegisteredState = signal(false);
   private readonly clickedNotificationState = signal<ClickedPushNotification | null>(null);
   private readonly incomingPushState = signal<IncomingPushMessage | null>(null);
 
   private clickSeq = 0;
   private pushSeq = 0;
-  private syncedEndpoint: string | null = null;
+  private syncedToken: string | null = null;
   private syncInFlight = false;
   private profileReady = false;
+  /** undefined = Firebase not attempted yet; null = unavailable/unconfigured. */
+  private messaging: Messaging | null | undefined = undefined;
 
   readonly subscribing = this.subscribingState.asReadonly();
   readonly dismissed = this.dismissedState.asReadonly();
@@ -118,9 +140,7 @@ export class PushNotificationsService {
     if (isIosDevice() && !this.pwa.isStandalone()) {
       return 'ios-browser-tab';
     }
-    const vapidKey = resolvedVapidPublicKey();
-    const hasPushSupport = Boolean(this.swPush?.isEnabled) || this.hasDirectPushRegistration();
-    if (!vapidKey || !hasPushSupport || typeof Notification === 'undefined') {
+    if (!resolvedFirebaseConfig() || !this.hasPushSupport() || typeof Notification === 'undefined') {
       return 'unsupported';
     }
     switch (Notification.permission) {
@@ -149,74 +169,27 @@ export class PushNotificationsService {
     if (!isPlatformBrowser(this.platformId)) {
       return;
     }
-    if (this.swPush?.isEnabled) {
-      const clickSub = this.swPush.notificationClicks.subscribe(({ action, notification }) => {
-        this.handlePushClick(notification?.data, action);
+
+    // Foreground FCM messages (app open): route into the toast/inbox logic.
+    const messaging = this.getMessagingInstance();
+    if (messaging) {
+      const off = onMessage(messaging, (payload: MessagePayload) => {
+        this.handlePushMessage(payload);
       });
-      this.destroyRef.onDestroy(() => clickSub.unsubscribe());
+      this.destroyRef.onDestroy(() => off());
+    }
 
-      if (this.swPush.messages) {
-        const msgSub = this.swPush.messages.subscribe((payload) => {
-          this.handlePushMessage(payload);
-        });
-        this.destroyRef.onDestroy(() => msgSub.unsubscribe());
-      }
-
-      if (this.swPush.pushSubscriptionChanges) {
-        const rotationSub = this.swPush.pushSubscriptionChanges.subscribe((change) => {
-          this.syncedEndpoint = null;
-          if (!change.newSubscription) {
-            this.subscribedState.set(false);
-          }
-          void this.syncIfGranted();
-        });
-        this.destroyRef.onDestroy(() => rotationSub.unsubscribe());
-      }
-
-      if (
-        !this.optedOutState() &&
-        typeof Notification !== 'undefined' &&
-        Notification.permission === 'granted' &&
-        this.swPush.subscription
-      ) {
-        const initSub = this.swPush.subscription
-          .pipe(
-            take(1),
-            catchError(() => of(null)),
-          )
-          .subscribe((sub) => {
-            this.subscribedState.set(Boolean(sub));
-          });
-        this.destroyRef.onDestroy(() => initSub.unsubscribe());
-      }
+    // A token stored from a previous session means push was enabled; the live
+    // state is re-confirmed by syncIfGranted once the profile is ready.
+    if (
+      !this.optedOutState() &&
+      typeof Notification !== 'undefined' &&
+      Notification.permission === 'granted'
+    ) {
+      this.subscribedState.set(this.storedToken() !== null);
     }
 
     if (typeof navigator !== 'undefined' && navigator.serviceWorker) {
-      if (
-        !this.swPush?.isEnabled &&
-        typeof navigator.serviceWorker.getRegistration === 'function'
-      ) {
-        void navigator.serviceWorker
-          .getRegistration()
-          .then((reg) => {
-            if (reg) {
-              this.swRegisteredState.set(true);
-              this.permissionTick.update((n) => n + 1);
-              if (
-                !this.optedOutState() &&
-                typeof Notification !== 'undefined' &&
-                Notification.permission === 'granted'
-              ) {
-                return reg.pushManager?.getSubscription?.().then((sub) => {
-                  this.subscribedState.set(Boolean(sub));
-                });
-              }
-            }
-            return undefined;
-          })
-          .catch(() => undefined);
-      }
-
       if (typeof navigator.serviceWorker.addEventListener === 'function') {
         const sw = navigator.serviceWorker;
         const onSwMessage = (event: MessageEvent<unknown>): void => {
@@ -234,19 +207,17 @@ export class PushNotificationsService {
             this.handlePushClick(mergedData);
           } else if (msgType === 'SADA_PUSH_MESSAGE') {
             this.handlePushMessage(Reflect.get(msg, 'payload'));
-          } else if (!this.swPush?.isEnabled) {
-            if (msgType === 'PUSH') {
-              this.handlePushMessage(Reflect.get(msg, 'data') ?? Reflect.get(msg, 'payload') ?? msg);
-            } else if (msgType === 'NOTIFICATION_CLICK') {
-              const notif = Reflect.get(msg, 'notification');
-              const notifData =
-                notif && typeof notif === 'object' ? Reflect.get(notif, 'data') : undefined;
-              const action = readPushDataString(msg, 'action') ?? undefined;
-              this.handlePushClick(notifData ?? Reflect.get(msg, 'data') ?? msg, action);
-            } else if (msgType === 'PUSH_SUBSCRIPTION_CHANGE') {
-              this.syncedEndpoint = null;
-              void this.syncIfGranted();
-            }
+          } else if (msgType === 'PUSH') {
+            this.handlePushMessage(Reflect.get(msg, 'data') ?? Reflect.get(msg, 'payload') ?? msg);
+          } else if (msgType === 'NOTIFICATION_CLICK') {
+            const notif = Reflect.get(msg, 'notification');
+            const notifData =
+              notif && typeof notif === 'object' ? Reflect.get(notif, 'data') : undefined;
+            const action = readPushDataString(msg, 'action') ?? undefined;
+            this.handlePushClick(notifData ?? Reflect.get(msg, 'data') ?? msg, action);
+          } else if (msgType === 'PUSH_SUBSCRIPTION_CHANGE') {
+            this.syncedToken = null;
+            void this.syncIfGranted();
           }
         };
         sw.addEventListener('message', onSwMessage);
@@ -257,9 +228,8 @@ export class PushNotificationsService {
     this.watchBrowserPermission();
   }
 
-  private hasDirectPushRegistration(): boolean {
+  private hasPushSupport(): boolean {
     return (
-      this.swRegisteredState() &&
       typeof navigator !== 'undefined' &&
       'serviceWorker' in navigator &&
       typeof window !== 'undefined' &&
@@ -267,61 +237,117 @@ export class PushNotificationsService {
     );
   }
 
-  private shouldUseSwPush(): boolean {
-    if (!this.swPush?.isEnabled) {
-      return false;
+  private getMessagingInstance(): Messaging | null {
+    if (this.messaging !== undefined) return this.messaging;
+    this.messaging = null;
+    try {
+      const cfg = resolvedFirebaseConfig();
+      if (!cfg || !isPlatformBrowser(this.platformId)) return null;
+      const app: FirebaseApp =
+        getApps().length > 0
+          ? getApp()
+          : initializeApp({
+              apiKey: cfg.apiKey,
+              authDomain: cfg.authDomain,
+              projectId: cfg.projectId,
+              storageBucket: cfg.storageBucket,
+              messagingSenderId: cfg.messagingSenderId,
+              appId: cfg.appId,
+            });
+      this.messaging = getMessaging(app);
+    } catch {
+      this.messaging = null;
     }
-    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
-      return true;
-    }
-    return navigator.serviceWorker.controller !== null;
+    return this.messaging;
   }
 
-  private async getCurrentSubscription(): Promise<PushSubscription | null> {
-    if (this.shouldUseSwPush() && this.swPush) {
-      return firstValueFrom(
-        this.swPush.subscription.pipe(
-          take(1),
-          catchError(() => of(null)),
-        ),
-      );
-    }
+  /**
+   * The FCM worker registration (own scope, so it never conflicts with the
+   * app worker). Reused across calls; registering is idempotent.
+   */
+  private async ensureMessagingRegistration(): Promise<ServiceWorkerRegistration | null> {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
       return null;
     }
-    const reg =
-      (await navigator.serviceWorker.getRegistration?.().catch(() => undefined)) ??
-      (await navigator.serviceWorker.ready?.catch(() => undefined));
-    return (await reg?.pushManager?.getSubscription?.().catch(() => null)) ?? null;
+    try {
+      const existing = await navigator.serviceWorker
+        .getRegistration('/firebase-cloud-messaging-push-scope')
+        .catch(() => undefined);
+      if (existing) return existing;
+      return await navigator.serviceWorker
+        .register('/firebase-messaging-sw.js', { scope: '/firebase-cloud-messaging-push-scope' })
+        .catch(() => null);
+    } catch {
+      return null;
+    }
   }
 
-  private async subscribeBrowserWithVapid(
-    vapidKey: string,
-    permission: NotificationPermission = typeof Notification !== 'undefined'
-      ? Notification.permission
-      : 'denied',
-  ): Promise<PushSubscription> {
-    if (this.shouldUseSwPush() && this.swPush) {
-      return this.swPush.requestSubscription({ serverPublicKey: vapidKey });
+  /**
+   * The old Web Push (VAPID) subscription, if one still exists on the app's
+   * own worker, is dead — the server dropped the push_subscriptions table —
+   * so remove it best-effort. The FCM worker lives under its own scope and
+   * is never touched here.
+   */
+  private async cleanupLegacyVapidSubscription(): Promise<void> {
+    try {
+      if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+      const reg = await navigator.serviceWorker.getRegistration().catch(() => undefined);
+      const sub = await reg?.pushManager?.getSubscription?.().catch(() => null);
+      if (sub) {
+        await sub.unsubscribe().catch(() => undefined);
+      }
+    } catch {
+      // Best effort: a leftover VAPID subscription is inert once the server
+      // dropped the table; failing to remove it changes nothing.
     }
-    if (permission !== 'granted') {
-      throw new Error('Notification permission not granted.');
+  }
+
+  private async requestFcmToken(): Promise<string> {
+    const messaging = this.getMessagingInstance();
+    if (!messaging) {
+      throw new Error('Firebase messaging is unavailable.');
     }
-    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
-      throw new Error('Service workers are not available.');
+    const registration = await this.ensureMessagingRegistration();
+    if (!registration) {
+      throw new Error('FCM service worker registration failed.');
     }
-    const reg = await navigator.serviceWorker.ready;
-    if (!reg?.pushManager) {
-      throw new Error('PushManager is unavailable.');
+    await this.cleanupLegacyVapidSubscription();
+    const config = resolvedFirebaseConfig();
+    if (!config) {
+      throw new Error('Firebase messaging is not configured.');
     }
-    const existing = await reg.pushManager.getSubscription();
-    if (existing) {
-      return existing;
-    }
-    return reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(vapidKey),
+    const token = await getToken(messaging, {
+      vapidKey: config.vapidKey,
+      serviceWorkerRegistration: registration,
     });
+    if (!token) {
+      throw new Error('Firebase messaging token is empty.');
+    }
+    return token;
+  }
+
+  private async deleteFcmToken(): Promise<void> {
+    try {
+      const messaging = this.getMessagingInstance();
+      if (messaging) {
+        await deleteToken(messaging).catch(() => undefined);
+      }
+    } catch {
+      // Best effort.
+    }
+  }
+
+  private storedToken(): string | null {
+    const token = this.storage.getString('local', PUSH_DEVICE_TOKEN_STORAGE_KEY);
+    return token && token.length > 0 ? token : null;
+  }
+
+  private storeToken(token: string): void {
+    this.storage.setString('local', PUSH_DEVICE_TOKEN_STORAGE_KEY, token);
+  }
+
+  private clearStoredToken(): void {
+    this.storage.remove('local', PUSH_DEVICE_TOKEN_STORAGE_KEY);
   }
 
   private handlePushClick(data: unknown, action?: string): void {
@@ -376,19 +402,19 @@ export class PushNotificationsService {
   }
 
   /**
-   * Automatically registers an already-granted browser push subscription with the backend once
-   * per session/endpoint so previously interrupted registrations self-heal without prompting.
+   * Automatically registers an already-granted FCM token with the backend
+   * once per session so previously interrupted registrations self-heal
+   * without prompting. getToken returns the existing token when one is
+   * already minted, and mints a fresh one after rotation.
    */
   async syncIfGranted(hasProfile = this.profileReady): Promise<void> {
     this.profileReady = hasProfile;
-    const vapidKey = resolvedVapidPublicKey();
-    const hasPushSupport = Boolean(this.swPush?.isEnabled) || this.hasDirectPushRegistration();
     if (
       !hasProfile ||
       this.optedOutState() ||
       !isPlatformBrowser(this.platformId) ||
-      !hasPushSupport ||
-      !vapidKey ||
+      !resolvedFirebaseConfig() ||
+      !this.hasPushSupport() ||
       typeof Notification === 'undefined' ||
       Notification.permission !== 'granted' ||
       this.syncInFlight ||
@@ -398,32 +424,23 @@ export class PushNotificationsService {
     }
     this.syncInFlight = true;
     try {
-      let sub = await this.getCurrentSubscription();
-      if (!sub) {
-        sub = await this.subscribeBrowserWithVapid(vapidKey).catch(() => null);
-      }
-      if (!sub) {
+      const token = await this.requestFcmToken().catch(() => null);
+      if (!token) {
         this.subscribedState.set(false);
         return;
       }
-      if (sub.endpoint === this.syncedEndpoint) {
+      if (token === this.syncedToken) {
         this.subscribedState.set(true);
         return;
       }
-      const p256dh = arrayBufferToBase64Url(sub.getKey('p256dh'));
-      const auth = arrayBufferToBase64Url(sub.getKey('auth'));
-      if (!p256dh || !auth) {
-        return;
-      }
       await firstValueFrom(
-        this.api.registerPushSubscription({
-          endpoint: sub.endpoint,
-          p256dh,
-          auth,
+        this.api.registerPushDeviceToken({
+          token,
           platform: isIosDevice() ? 'ios-pwa' : 'web',
         }),
       );
-      this.syncedEndpoint = sub.endpoint;
+      this.syncedToken = token;
+      this.storeToken(token);
       this.subscribedState.set(true);
     } catch {
       // Non-fatal: next trigger or manual opt-in retries registration.
@@ -433,16 +450,15 @@ export class PushNotificationsService {
   }
 
   /**
-   * Must be invoked directly from a user click/tap handler without preceding async awaits
-   * so browsers preserve the user gesture requirement for `requestSubscription`.
+   * Must be invoked directly from a user click/tap handler without preceding
+   * async awaits so browsers preserve the user gesture requirement for the
+   * notification permission prompt.
    */
   requestAndSubscribe(onDone?: (ok: boolean) => void): void {
-    const vapidKey = resolvedVapidPublicKey();
-    const hasPushSupport = Boolean(this.swPush?.isEnabled) || this.hasDirectPushRegistration();
     if (
       !isPlatformBrowser(this.platformId) ||
-      !hasPushSupport ||
-      !vapidKey ||
+      !this.hasPushSupport() ||
+      !resolvedFirebaseConfig() ||
       this.subscribingState()
     ) {
       onDone?.(false);
@@ -452,39 +468,35 @@ export class PushNotificationsService {
     this.storage.remove('local', PUSH_OPT_OUT_STORAGE_KEY);
     this.subscribingState.set(true);
 
-    // Trigger permission synchronously when falling back outside SwPush so user gesture is preserved.
+    // Trigger permission synchronously so the user gesture is preserved.
     const permissionPromise: Promise<NotificationPermission> =
-      !this.shouldUseSwPush() &&
-      typeof Notification !== 'undefined' &&
-      Notification.permission === 'default'
+      typeof Notification !== 'undefined' && Notification.permission === 'default'
         ? Promise.resolve(Notification.requestPermission())
         : Promise.resolve(typeof Notification !== 'undefined' ? Notification.permission : 'denied');
 
-    let registeredEndpoint: string | null = null;
-    const subscriptionPromise = this.shouldUseSwPush() && this.swPush
-      ? this.swPush.requestSubscription({ serverPublicKey: vapidKey })
-      : permissionPromise.then((permission) =>
-          this.subscribeBrowserWithVapid(vapidKey, permission),
-        );
-
-    void subscriptionPromise
-      .then((sub) => {
-        registeredEndpoint = sub.endpoint;
-        const p256dh = arrayBufferToBase64Url(sub.getKey('p256dh'));
-        const auth = arrayBufferToBase64Url(sub.getKey('auth'));
-        const platform = isIosDevice() ? 'ios-pwa' : 'web';
+    let registeredToken: string | null = null;
+    void permissionPromise
+      .then((permission) => {
+        if (permission !== 'granted') {
+          throw new Error('Notification permission not granted.');
+        }
+        return this.requestFcmToken();
+      })
+      .then((token) => {
+        registeredToken = token;
         return firstValueFrom(
-          this.api.registerPushSubscription({
-            endpoint: sub.endpoint,
-            p256dh,
-            auth,
-            platform,
+          this.api.registerPushDeviceToken({
+            token,
+            platform: isIosDevice() ? 'ios-pwa' : 'web',
           }),
         );
       })
       .then(
         () => {
-          this.syncedEndpoint = registeredEndpoint;
+          this.syncedToken = registeredToken;
+          if (registeredToken) {
+            this.storeToken(registeredToken);
+          }
           this.subscribedState.set(true);
           this.permissionTick.update((n) => n + 1);
           this.subscribingState.set(false);
@@ -504,24 +516,17 @@ export class PushNotificationsService {
     }
     this.optedOutState.set(true);
     this.storage.setString('local', PUSH_OPT_OUT_STORAGE_KEY, '1');
-    this.syncedEndpoint = null;
+    const token = this.storedToken();
+    this.syncedToken = null;
     this.subscribedState.set(false);
-    if (!this.swPush?.isEnabled && !this.hasDirectPushRegistration()) {
-      this.permissionTick.update((n) => n + 1);
-      return true;
-    }
+    this.clearStoredToken();
     try {
-      const sub = await this.getCurrentSubscription();
-      if (sub?.endpoint) {
+      if (token) {
         await firstValueFrom(
-          this.api.removePushSubscription(sub.endpoint).pipe(catchError(() => of(undefined))),
+          this.api.removePushDeviceToken(token).pipe(catchError(() => of(undefined))),
         );
       }
-      if (this.shouldUseSwPush() && this.swPush) {
-        await this.swPush.unsubscribe().catch(() => undefined);
-      } else if (sub) {
-        await sub.unsubscribe().catch(() => undefined);
-      }
+      await this.deleteFcmToken();
       this.permissionTick.update((n) => n + 1);
       return true;
     } catch {
@@ -532,23 +537,20 @@ export class PushNotificationsService {
 
   async unsubscribeOnLogout(): Promise<void> {
     this.profileReady = false;
-    this.syncedEndpoint = null;
+    const token = this.storedToken();
+    this.syncedToken = null;
     this.subscribedState.set(false);
-    if (!isPlatformBrowser(this.platformId) || (!this.swPush?.isEnabled && !this.hasDirectPushRegistration())) {
+    this.clearStoredToken();
+    if (!isPlatformBrowser(this.platformId)) {
       return;
     }
     try {
-      const sub = await this.getCurrentSubscription();
-      if (sub?.endpoint) {
+      if (token) {
         await firstValueFrom(
-          this.api.removePushSubscription(sub.endpoint).pipe(catchError(() => of(undefined))),
+          this.api.removePushDeviceToken(token).pipe(catchError(() => of(undefined))),
         );
       }
-      if (this.shouldUseSwPush() && this.swPush) {
-        await this.swPush.unsubscribe().catch(() => undefined);
-      } else if (sub) {
-        await sub.unsubscribe().catch(() => undefined);
-      }
+      await this.deleteFcmToken();
       this.permissionTick.update((n) => n + 1);
     } catch {
       // Best effort cleanup on logout.

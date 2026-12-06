@@ -5,7 +5,7 @@ import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import type {
   NotificationFilter,
   NotificationPageDto,
-  PushSubscriptionPayload,
+  PushDeviceTokenPayload,
   UnreadCountDto,
 } from '../models/notification.model';
 
@@ -64,13 +64,13 @@ export class NotificationsApi {
     );
   }
 
-  registerPushSubscription(payload: PushSubscriptionPayload): Observable<void> {
+  registerPushDeviceToken(payload: PushDeviceTokenPayload): Observable<void> {
     return this.http.post<void>(`${this.base}/push-subscriptions`, payload);
   }
 
-  removePushSubscription(endpoint: string): Observable<void> {
+  removePushDeviceToken(token: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/push-subscriptions`, {
-      body: { endpoint },
+      body: { token },
     });
   }
 }
