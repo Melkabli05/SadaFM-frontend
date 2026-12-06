@@ -5085,7 +5085,7 @@ app-engagement-poll-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--sp-s);
   min-height: 44px;
   padding: 8px 12px;
   font-size: 0.84375rem;
@@ -5107,6 +5107,11 @@ app-engagement-poll-card {
 }
 
 .studio-optional-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-s);
+  direction: ltr;
+  unicode-bidi: isolate;
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.78125rem;
   font-weight: 500;

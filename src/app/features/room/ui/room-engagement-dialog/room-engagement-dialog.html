@@ -220,10 +220,11 @@
             <details class="studio-optional-disclosure" id="packOptionsDisclosure">
               <summary class="studio-optional-summary">
                 <span class="studio-optional-title">Round options</span>
-                <span class="studio-optional-meta">
-                  {{ quizChainCount() }} questions
+                <span class="studio-optional-meta" lang="en" dir="ltr">
+                  <span>{{ quizChainCount() }} questions</span>
                   @if (isHost()) {
-                    · {{ quizDurationSeconds() }}s timer
+                    <span aria-hidden="true">·</span>
+                    <span>{{ quizDurationSeconds() }}s timer</span>
                   }
                 </span>
               </summary>
