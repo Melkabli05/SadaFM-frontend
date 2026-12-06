@@ -444,6 +444,15 @@ app-room-leaderboard-dialog[data-mode='story'] {
   color: var(--lb-bronze);
 }
 
+.leaderboard-podium-avatar img,
+.leaderboard-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
 .leaderboard-avatar-crown {
   position: absolute;
   right: -4px;

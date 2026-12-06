@@ -336,6 +336,62 @@ describe('RoomLeaderboardDialog', () => {
     });
   });
 
+  it('updates participant names and avatars live in final results and falls back when an avatar fails', () => {
+    const snapshot = signal<EngagementSnapshot | null>({
+      revision: 1,
+      serverNow: Date.now(),
+      microMicEnabled: false,
+      gamification: {
+        players: [makePlayer('u-1', { points: 93, quizPoints: 93, quizCorrectCount: 1 })],
+      },
+    });
+    const { speakerState } = openLeaderboard({ presentation: 'QUIZ_RESULTS', snapshot });
+    const champion = document.querySelector('[data-user-id="u-1"]') as HTMLElement;
+    expect(champion.querySelector('.leaderboard-podium-name')?.textContent).toContain('Nadia');
+
+    speakerState.set(
+      speakers.map((speaker) =>
+        speaker.id === 'u-1'
+          ? {
+              ...speaker,
+              name: 'Jilali',
+              initial: 'J',
+              avatarUrl: 'https://cdn.example.com/jilali-v1.png',
+            }
+          : speaker,
+      ),
+    );
+    TestBed.tick();
+    expect(champion.querySelector('.leaderboard-podium-name')?.textContent).toContain('Jilali');
+    expect(champion.querySelector('img')?.getAttribute('src')).toBe(
+      'https://cdn.example.com/jilali-v1.png',
+    );
+
+    speakerState.set(
+      speakers.map((speaker) =>
+        speaker.id === 'u-1'
+          ? {
+              ...speaker,
+              name: 'Jilali Updated',
+              initial: 'J',
+              avatarUrl: 'https://cdn.example.com/jilali-v2.png',
+            }
+          : speaker,
+      ),
+    );
+    TestBed.tick();
+    expect(champion.querySelector('.leaderboard-podium-name')?.textContent).toContain(
+      'Jilali Updated',
+    );
+    const updatedAvatar = champion.querySelector('img') as HTMLImageElement;
+    expect(updatedAvatar.getAttribute('src')).toBe('https://cdn.example.com/jilali-v2.png');
+
+    updatedAvatar.dispatchEvent(new Event('error'));
+    TestBed.tick();
+    expect(champion.querySelector('img')).toBeNull();
+    expect(champion.querySelector('.leaderboard-podium-avatar')?.textContent).toContain('J');
+  });
+
   it('uses a symmetric 2-column duet layout when two players compete and shows live personal banner', () => {
     openLeaderboard({
       presentation: 'GAME_RESULTS',

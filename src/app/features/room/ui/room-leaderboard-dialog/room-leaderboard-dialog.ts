@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal, type Signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, type Signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -133,13 +133,25 @@ export interface RoomLeaderboardDialogData {
               <article
                 class="leaderboard-podium-player is-solo is-slot-center is-first"
                 [class.is-you]="slot.isYou"
+                [attr.data-user-id]="slot.userId"
                 [attr.aria-label]="
                   'Rank ' + slot.rank + ': ' + slot.name + ', ' + slot.points + ' points'
                 "
               >
                 <div class="leaderboard-solo-main">
                   <div class="leaderboard-solo-avatar-wrap" aria-hidden="true">
-                    <span class="leaderboard-podium-avatar">{{ slot.initial }}</span>
+                    <span class="leaderboard-podium-avatar">
+                      @if (slot.avatarUrl && !failedAvatarUrls().has(slot.avatarUrl)) {
+                        <img
+                          [src]="slot.avatarUrl"
+                          alt=""
+                          referrerpolicy="no-referrer"
+                          (error)="onAvatarImageError(slot.avatarUrl)"
+                        />
+                      } @else {
+                        {{ slot.initial }}
+                      }
+                    </span>
                     <span class="leaderboard-avatar-crown">
                       <mat-icon>emoji_events</mat-icon>
                     </span>
@@ -175,12 +187,22 @@ export interface RoomLeaderboardDialogData {
                 [class.is-first]="slot.rank === 1"
                 [class.is-second]="slot.rank === 2"
                 [class.is-third]="slot.rank === 3"
+                [attr.data-user-id]="slot.userId"
                 [attr.aria-label]="
                   'Rank ' + slot.rank + ': ' + slot.name + ', ' + slot.points + ' points'
                 "
               >
                 <span class="leaderboard-podium-avatar" aria-hidden="true">
-                  {{ slot.initial }}
+                  @if (slot.avatarUrl && !failedAvatarUrls().has(slot.avatarUrl)) {
+                    <img
+                      [src]="slot.avatarUrl"
+                      alt=""
+                      referrerpolicy="no-referrer"
+                      (error)="onAvatarImageError(slot.avatarUrl)"
+                    />
+                  } @else {
+                    {{ slot.initial }}
+                  }
                   @if (slot.rank === 1) {
                     <span class="leaderboard-avatar-crown">
                       <mat-icon>emoji_events</mat-icon>
@@ -241,7 +263,11 @@ export interface RoomLeaderboardDialogData {
             @if (row.separatorBefore) {
               <li class="leaderboard-separator" role="presentation">Your place</li>
             }
-            <li class="leaderboard-row" [class.is-you]="row.isYou">
+            <li
+              class="leaderboard-row"
+              [class.is-you]="row.isYou"
+              [attr.data-user-id]="row.userId"
+            >
               <span
                 class="leaderboard-rank"
                 [class.is-rank-1]="row.rank === 1"
@@ -250,7 +276,18 @@ export interface RoomLeaderboardDialogData {
               >
                 #{{ row.rank }}
               </span>
-              <span class="leaderboard-avatar" aria-hidden="true">{{ row.initial }}</span>
+              <span class="leaderboard-avatar" aria-hidden="true">
+                @if (row.avatarUrl && !failedAvatarUrls().has(row.avatarUrl)) {
+                  <img
+                    [src]="row.avatarUrl"
+                    alt=""
+                    referrerpolicy="no-referrer"
+                    (error)="onAvatarImageError(row.avatarUrl)"
+                  />
+                } @else {
+                  {{ row.initial }}
+                }
+              </span>
               <span class="leaderboard-identity">
                 <span class="leaderboard-name">
                   {{ row.name }}
@@ -303,6 +340,7 @@ export interface RoomLeaderboardDialogData {
 export class RoomLeaderboardDialog {
   readonly data = inject<RoomLeaderboardDialogData>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject(MatDialogRef<RoomLeaderboardDialog, void>);
+  readonly failedAvatarUrls = signal<ReadonlySet<string>>(new Set());
 
   readonly modes = LEADERBOARD_MODES;
   readonly selectedMode = signal<LeaderboardModeId>(
@@ -350,12 +388,45 @@ export class RoomLeaderboardDialog {
     Boolean(this.data.canChooseNextGame?.() && this.data.onChooseNextGame),
   );
 
-  private readonly participants = computed<readonly LeaderboardParticipantRef[]>(() => [
-    ...this.data.speakers().map((s) => ({ id: s.id, name: s.name, initial: s.initial })),
-    ...this.data.listeners().map((l) => ({ id: l.id, name: l.name, initial: l.initial })),
-  ]);
-  private readonly participantsForView: Signal<readonly LeaderboardParticipantRef[]> =
-    this.data.presentation === 'LIVE' ? this.participants : signal(this.participants());
+  private readonly participantCache = signal<ReadonlyMap<string, LeaderboardParticipantRef>>(
+    new Map(),
+  );
+  private readonly syncParticipantCache = effect(() => {
+    const currentParticipants: readonly LeaderboardParticipantRef[] = [
+      ...this.data.speakers().map((speaker) => ({
+        id: speaker.id,
+        name: speaker.name,
+        initial: speaker.initial,
+        avatarUrl: speaker.avatarUrl,
+      })),
+      ...this.data.listeners().map((listener) => ({
+        id: listener.id,
+        name: listener.name,
+        initial: listener.initial,
+        avatarUrl: listener.avatarUrl,
+      })),
+    ];
+    this.participantCache.update((cached) => {
+      const next = new Map(cached);
+      for (const participant of currentParticipants) {
+        const previous = cached.get(participant.id);
+        next.set(participant.id, {
+          ...previous,
+          ...participant,
+          name: participant.name || previous?.name || 'Player',
+          initial: participant.initial || previous?.initial,
+          avatarUrl:
+            participant.avatarUrl !== undefined
+              ? participant.avatarUrl
+              : (previous?.avatarUrl ?? null),
+        });
+      }
+      return next;
+    });
+  });
+  private readonly participants = computed<readonly LeaderboardParticipantRef[]>(() =>
+    [...this.participantCache().values()],
+  );
 
   readonly currentModeMeta = computed(
     () => this.modes.find((m) => m.id === this.selectedMode()) ?? this.modes[0]!,
@@ -365,7 +436,7 @@ export class RoomLeaderboardDialog {
     buildLeaderboardModeView({
       gamification: this.snapshotForView()?.gamification,
       mode: this.selectedMode(),
-      participants: this.participantsForView(),
+      participants: this.participants(),
       currentUserId: this.data.currentUserId(),
     }),
   );
@@ -389,7 +460,7 @@ export class RoomLeaderboardDialog {
   readonly awards = computed(() =>
     deriveRoomAwards({
       gamification: this.snapshotForView()?.gamification,
-      participants: this.participantsForView(),
+      participants: this.participants(),
       currentUserId: this.data.currentUserId(),
     }),
   );
@@ -420,6 +491,11 @@ export class RoomLeaderboardDialog {
       case 'storyteller':
         return 'FINISH_SENTENCE';
     }
+  }
+
+  onAvatarImageError(avatarUrl: string | null | undefined): void {
+    if (!avatarUrl) return;
+    this.failedAvatarUrls.update((current) => new Set(current).add(avatarUrl));
   }
 
   selectMode(mode: LeaderboardModeId): void {

@@ -50,6 +50,7 @@ export interface LeaderboardParticipantRef {
   readonly id: string;
   readonly name: string;
   readonly initial?: string;
+  readonly avatarUrl?: string | null;
 }
 
 export interface RankedLeaderboardRow {
@@ -58,6 +59,7 @@ export interface RankedLeaderboardRow {
   readonly points: number;
   readonly name: string;
   readonly initial: string;
+  readonly avatarUrl: string | null;
   readonly subtitle: string | null;
   readonly isYou: boolean;
   readonly separatorBefore: boolean;
@@ -106,12 +108,17 @@ function resolveDisplay(
   userId: string,
   map: ReadonlyMap<string, LeaderboardParticipantRef>,
   currentUserId: string,
-): { readonly name: string; readonly initial: string; readonly isYou: boolean } {
+): {
+  readonly name: string;
+  readonly initial: string;
+  readonly avatarUrl: string | null;
+  readonly isYou: boolean;
+} {
   const isYou = Boolean(currentUserId && userId === currentUserId);
   const found = map.get(userId);
   const name = found?.name?.trim() || (isYou ? 'You' : 'Player');
   const initial = found?.initial?.trim() || name.charAt(0).toUpperCase() || 'P';
-  return { name, initial, isYou };
+  return { name, initial, avatarUrl: found?.avatarUrl ?? null, isYou };
 }
 
 function formatOverallSubtitle(player: EngagementPlayerStats): string | null {
@@ -310,13 +317,14 @@ export function buildLeaderboardModeView(params: {
     if (idx > 0 && item.points < sorted[idx - 1]!.points) {
       currentRank = idx + 1;
     }
-    const { name, initial, isYou } = resolveDisplay(item.userId, map, currentUserId);
+    const { name, initial, avatarUrl, isYou } = resolveDisplay(item.userId, map, currentUserId);
     return {
       userId: item.userId,
       rank: currentRank,
       points: item.points,
       name,
       initial,
+      avatarUrl,
       subtitle: formatModeSubtitle(item.player, mode),
       isYou,
       separatorBefore: false,
