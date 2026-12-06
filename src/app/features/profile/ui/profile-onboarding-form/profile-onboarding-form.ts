@@ -1,3 +1,4 @@
+import { isPlatformBrowser } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -9,12 +10,14 @@ import {
   input,
   linkedSignal,
   output,
+  PLATFORM_ID,
   signal,
   viewChild,
 } from '@angular/core';
 import { form, FormField, maxLength, readonly as readonlyField } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import type { ErrorStateMatcher } from '@angular/material/core';
+import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -39,6 +42,7 @@ import type {
 } from '../../models/profile.model';
 import { validateAvatarFileSignature } from '../../utils/avatar-file.utils';
 import { profileInitials, suggestBrowserNativeLanguage } from '../../utils/profile-format.utils';
+import { ProfileAboutForm } from '../profile-about-form/profile-about-form';
 import { ProfileCountryField } from '../profile-country-field/profile-country-field';
 import { ProfileLanguagesSection } from '../profile-languages-section/profile-languages-section';
 
@@ -53,10 +57,12 @@ interface OnboardingFormModel {
   imports: [
     FormField,
     MatButtonModule,
+    MatDividerModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
     MatProgressSpinnerModule,
+    ProfileAboutForm,
     ProfileCountryField,
     ProfileLanguagesSection,
   ],
@@ -65,7 +71,10 @@ interface OnboardingFormModel {
 })
 export class ProfileOnboardingForm {
   private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly platformId = inject(PLATFORM_ID);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly fileInputRef = viewChild<ElementRef<HTMLInputElement>>('avatarFileInput');
+  private readonly aboutForm = viewChild(ProfileAboutForm);
 
   readonly initialDisplayName = input('');
   readonly saving = input(false);
@@ -104,6 +113,18 @@ export class ProfileOnboardingForm {
   readonly languageDrafts = signal<readonly ProfileLanguageDraft[]>([]);
   private readonly selectedBlob = signal<Blob | null>(null);
   readonly pendingPreviewUrl = signal<string | null>(null);
+  readonly keyboardInsetPx = signal(0);
+  private lastBioFromChild: string | null = null;
+  readonly bioSeed = linkedSignal<string, string>({
+    source: () => this.model().bio,
+    computation: (bio, previous) => {
+      if (bio === this.lastBioFromChild) {
+        return previous?.value ?? bio;
+      }
+      this.lastBioFromChild = null;
+      return bio;
+    },
+  });
 
   readonly onboardingForm = form(this.model, (schemaPath) => {
     trimmedRequired(schemaPath.displayName, 'Enter a display name.');
@@ -119,22 +140,27 @@ export class ProfileOnboardingForm {
   });
 
   readonly displayNameLength = computed(() => this.model().displayName.length);
-  readonly bioLength = computed(() => this.model().bio.length);
   readonly previewInitials = computed(() => profileInitials(this.model().displayName || 'S'));
   readonly hasPrimaryNative = computed(() =>
     this.languageDrafts().some((row) => row.role === 'NATIVE' && row.isPrimaryNative),
   );
+  readonly bioValid = computed(() => {
+    const about = this.aboutForm();
+    return about ? about.aboutForm().valid() : this.onboardingForm.bio().valid();
+  });
   readonly canSubmit = computed(
-    () => !this.saving() && this.onboardingForm().valid() && this.hasPrimaryNative(),
+    () =>
+      !this.saving() &&
+      this.onboardingForm.displayName().valid() &&
+      this.bioValid() &&
+      this.hasPrimaryNative(),
   );
 
   /** Set on the first submit attempt; field errors show after touch or a submit attempt. */
   readonly submitAttempted = signal(false);
   /**
-   * Same rule as the identity form's username matcher: show a field's errors
-   * once it was touched, edited, or the user tried to submit. Signals forms
-   * never call isErrorState with a real control (it is null), so the
-   * isSignalErrorState path is the one Material actually uses here.
+   * Show a field's errors once it was touched, edited, or the user tried to submit.
+   * Signals forms expose state through isSignalErrorState.
    */
   readonly submitErrorMatcher: ErrorStateMatcher = {
     isErrorState: (control) =>
@@ -146,13 +172,31 @@ export class ProfileOnboardingForm {
       );
     },
   };
+
   /** Local double-submit guard; cleared when the parent reports the save finished. */
   readonly submitInFlight = signal(false);
   /** Politeness-announced save progress for screen readers. */
   readonly saveStatusMessage = computed(() => (this.saving() ? 'Creating your profile…' : ''));
+  /** Live list of required items still missing before the profile can be created. */
+  readonly missingItems = computed<readonly string[]>(() => {
+    const items: string[] = [];
+    if (this.onboardingForm.displayName().invalid()) {
+      items.push('Display name');
+    }
+    if (!this.hasPrimaryNative()) {
+      items.push('Native language');
+    }
+    return items;
+  });
+  readonly missingSummaryText = computed(() => {
+    const items = this.missingItems();
+    if (items.length === 0) return 'Required details ready.';
+    return `Still needed: ${items.join(' · ')}`;
+  });
+
   /**
-   * What's still missing, shown only after a failed submit attempt while the
-   * form is still not submittable. Recomputes live as the user fixes fields.
+   * Validation alert shown after a submit attempt while required or invalid fields remain.
+   * Updates live as the user completes or fixes each item.
    */
   readonly validationSummary = computed(() => {
     if (!this.submitAttempted() || this.saving() || this.canSubmit()) return null;
@@ -174,10 +218,8 @@ export class ProfileOnboardingForm {
   private prevSaving = false;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.revokePreviewUrl());
+    this.destroyRef.onDestroy(() => this.revokePreviewUrl());
 
-    // Clear the local double-submit guard once the parent reports the save
-    // finished (success or failure), so retry is possible after a failure.
     effect(() => {
       const saving = this.saving();
       if (this.prevSaving && !saving) {
@@ -186,9 +228,9 @@ export class ProfileOnboardingForm {
       this.prevSaving = saving;
     });
 
-    // Reveal the first incomplete item without opening the mobile keyboard.
     afterNextRender(() => {
       this.scrollFirstIncompleteIntoView();
+      this.setupMobileKeyboardViewportTracking();
     });
   }
 
@@ -244,13 +286,19 @@ export class ProfileOnboardingForm {
     this.model.update((m) => ({ ...m, countryCode: code }));
   }
 
+  onBioChange(bio: string): void {
+    if (this.model().bio === bio) return;
+    this.lastBioFromChild = bio;
+    this.model.update((m) => ({ ...m, bio }));
+  }
+
   onSubmit(event: Event): void {
     event.preventDefault();
     if (this.submitInFlight() || this.saving()) return;
     this.submitAttempted.set(true);
     if (!this.canSubmit()) {
-      // Mark the fields touched so their errors show live while the user fixes them.
       this.onboardingForm().markAsTouched();
+      this.aboutForm()?.aboutForm().markAsTouched();
       this.focusFirstInvalid();
       return;
     }
@@ -309,6 +357,12 @@ export class ProfileOnboardingForm {
     }
     if (!this.hasPrimaryNative()) {
       this.focusLanguagesInput();
+      return;
+    }
+    if (!this.bioValid()) {
+      this.focusElement(
+        this.hostRef.nativeElement.querySelector<HTMLTextAreaElement>('#onboardingBio'),
+      );
     }
   }
 
@@ -328,7 +382,7 @@ export class ProfileOnboardingForm {
 
   private focusElement(el: HTMLElement | null | undefined): void {
     if (!el) return;
-    this.scrollElementIntoView(el);
+    this.scrollElementIntoView(el.closest('mat-form-field') ?? el);
     el.focus({ preventScroll: true });
   }
 
@@ -339,6 +393,62 @@ export class ProfileOnboardingForm {
     } catch {
       // Focusing still works in environments without smooth scrolling.
     }
+  }
+
+  private setupMobileKeyboardViewportTracking(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    const doc = this.hostRef.nativeElement.ownerDocument;
+    const win = doc.defaultView;
+    const vv = win?.visualViewport;
+    if (!win) return;
+
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const ensureFocusedFieldVisible = (target?: Element | null): void => {
+      const el = target ?? doc.activeElement;
+      if (
+        !(el instanceof HTMLElement) ||
+        !this.hostRef.nativeElement.contains(el) ||
+        !el.matches('input, textarea, select')
+      ) {
+        return;
+      }
+      const container = el.closest<HTMLElement>('mat-form-field') ?? el;
+      const rect = container.getBoundingClientRect();
+      const visibleBottom = vv ? Math.min(win.innerHeight, vv.height + vv.offsetTop) : win.innerHeight;
+      if (rect.bottom > visibleBottom - 16 || rect.top < 12) {
+        this.scrollElementIntoView(container);
+      }
+    };
+
+    const updateInset = (): void => {
+      const obscuredBottom = vv ? Math.max(0, Math.round(win.innerHeight - vv.height - vv.offsetTop)) : 0;
+      this.keyboardInsetPx.set(obscuredBottom);
+      ensureFocusedFieldVisible();
+    };
+
+    const onFocusIn = (ev: FocusEvent): void => {
+      const target = ev.target;
+      if (!(target instanceof HTMLElement) || !target.matches('input, textarea, select')) return;
+      ensureFocusedFieldVisible(target);
+      if (settleTimer !== null) clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => {
+        settleTimer = null;
+        ensureFocusedFieldVisible(target);
+      }, 150);
+    };
+
+    win.addEventListener('resize', updateInset);
+    vv?.addEventListener('resize', updateInset);
+    vv?.addEventListener('scroll', updateInset);
+    this.hostRef.nativeElement.addEventListener('focusin', onFocusIn);
+    this.destroyRef.onDestroy(() => {
+      if (settleTimer !== null) clearTimeout(settleTimer);
+      win.removeEventListener('resize', updateInset);
+      vv?.removeEventListener('resize', updateInset);
+      vv?.removeEventListener('scroll', updateInset);
+      this.hostRef.nativeElement.removeEventListener('focusin', onFocusIn);
+    });
   }
 
   private revokePreviewUrl(): void {

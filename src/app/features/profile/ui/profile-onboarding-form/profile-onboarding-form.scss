@@ -17,8 +17,15 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--sp-m);
-  flex-wrap: wrap;
+  gap: var(--sp-s) var(--sp-m);
+}
+
+.pof-header-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-xs);
+  min-width: 0;
+  flex: 1 1 0;
 }
 
 .pof-title,
@@ -29,13 +36,38 @@
 
 .pof-title {
   color: var(--mat-sys-on-surface);
-  font-size: var(--mat-sys-title-large-size);
-  font-weight: var(--mat-sys-title-large-weight);
-  margin-block-end: var(--sp-xxs);
+  font-size: var(--type-page-title);
+  line-height: 1.25;
+  font-weight: 540;
+  letter-spacing: -0.01em;
+}
+
+.pof-status-line {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  color: var(--mat-sys-on-surface-variant);
+  font-size: var(--mat-sys-body-medium-size);
+  line-height: 1.35;
+
+  &.is-ready {
+    color: var(--positive-ink);
+  }
+}
+
+.pof-status-icon {
+  width: var(--icon-s);
+  height: var(--icon-s);
+  font-size: var(--icon-s);
+  flex: 0 0 auto;
 }
 
 .pof-signout-btn {
   min-height: var(--touch-min);
+  flex: 0 0 auto;
+  margin-top: calc(var(--sp-xxs) * -1);
+  margin-inline-end: calc(var(--sp-s) * -1);
 }
 
 .pof-form,
@@ -47,14 +79,19 @@
 
 .pof-form {
   gap: var(--sp-xl);
-  /* Room to scroll the last field above the on-screen keyboard. */
-  padding-block-end: var(--sp-xxxl);
+  padding-block-end: calc(var(--sp-l) + var(--pof-kb-inset, 0px));
 }
 
 .pof-section {
   gap: var(--sp-m);
-  padding-block-start: var(--sp-m);
-  border-block-start: 1px solid var(--mat-sys-outline);
+}
+
+.pof-required-block {
+  padding-block-start: var(--sp-xs);
+}
+
+.pof-optional-section {
+  gap: var(--sp-l);
 }
 
 .pof-section-title {
@@ -63,19 +100,17 @@
   font-weight: var(--mat-sys-title-small-weight);
 }
 
-/* Required / optional marker next to a section title. */
-.pof-field-tag {
-  color: var(--muted);
-  font-size: var(--mat-sys-body-small-size);
-  font-weight: var(--mat-sys-body-small-weight);
-  margin-inline-start: var(--sp-xs);
+.pof-optional-heading {
+  color: var(--mat-sys-on-surface-variant);
 }
 
-/* Keep a focused field (and its error) clear of the keyboard and any
-   sticky header when it is scrolled into view. */
+/* Keep a focused field and its error message clear of the on-screen keyboard. */
+.pof-form mat-form-field,
 .pof-form input[matInput],
-.pof-form textarea[matInput] {
-  scroll-margin-block: 4rem 8rem;
+.pof-form textarea[matInput],
+.pof-form .pof-alert,
+.pof-form .pof-submit-row {
+  scroll-margin-block: 4rem 6rem;
 }
 
 .pof-avatar-row {

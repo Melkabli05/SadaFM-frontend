@@ -1109,6 +1109,10 @@ button.inroom-host-avatar-btn {
   //gap: var(--section-gap);
 }
 
+.app.onboarding-active .main {
+  padding-bottom: var(--page-pad-y);
+}
+
 .app.banner-visible .main {
   padding-top: calc(
     var(--page-pad-y) + var(--inroom-banner-height) + env(safe-area-inset-top, 0px)

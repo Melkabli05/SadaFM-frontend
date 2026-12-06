@@ -4,13 +4,14 @@ import { MatCardModule } from '@angular/material/card';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { RouterLink } from '@angular/router';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 import { ThemeService } from '../../../../core/services/theme';
 
 @Component({
   selector: 'app-about-page',
   imports: [
     RouterLink,
+    RouterLinkActive,
     MatButtonModule,
     MatCardModule,
     MatDividerModule,
@@ -18,7 +19,6 @@ import { ThemeService } from '../../../../core/services/theme';
     MatTooltipModule,
   ],
   templateUrl: './about-page.html',
-  styleUrl: '../../public-page.scss',
 })
 export class AboutPage {
   readonly theme = inject(ThemeService);

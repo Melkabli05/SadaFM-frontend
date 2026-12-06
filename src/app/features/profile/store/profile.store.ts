@@ -200,7 +200,11 @@ export class ProfileStore {
 
   readonly suggestedDisplayName: Signal<string> = computed(() => {
     const user = this.identity.authUser();
-    const candidate = readAuthString(user, 'name') ?? readAuthString(user, 'nickname');
+    const given = readAuthString(user, 'given_name');
+    const family = readAuthString(user, 'family_name');
+    const fullFromParts = given && family ? `${given} ${family}` : given;
+    const candidate =
+      readAuthString(user, 'name') ?? fullFromParts ?? readAuthString(user, 'nickname');
     if (!candidate || candidate.includes('@')) return '';
     return candidate.slice(0, 60);
   });
@@ -709,8 +713,6 @@ export class ProfileStore {
       if (res.ok) {
         this.toast?.show('Profile created.');
         void this.router?.navigate(['/rooms']);
-      } else {
-        this.toast?.show(res.error ?? "Couldn't create profile.");
       }
     });
   }

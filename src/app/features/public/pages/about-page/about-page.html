@@ -11,7 +11,9 @@
         height="20"
         aria-hidden="true"
       />
-      <span class="home-brand-name"><span class="brand-sada">Sada</span><span class="brand-fm">FM</span></span>
+      <span class="home-brand-name"
+        ><span class="brand-sada">Sada</span><span class="brand-fm">FM</span></span
+      >
     </a>
 
     <div class="home-header-actions">
@@ -32,82 +34,154 @@
   </header>
 
   <main id="main-content" class="public-main">
-    <p class="public-eyebrow">
-      <span>Live audio · Language practice rooms</span>
-    </p>
-
-    <h1>About SadaFM</h1>
-
-    <p class="public-lead">
-      Practice speaking languages in free live audio rooms. Listen first, then talk when you're
-      ready.
-    </p>
-
-    <section aria-labelledby="whatHeading">
-      <h2 id="whatHeading">What is SadaFM?</h2>
-      <p>
-        Live audio rooms for real conversation — no lessons, quizzes, or scripts. Pick a language,
-        drop in to listen, and raise your hand to speak.
+    <section class="public-hero" aria-labelledby="aboutHeroTitle">
+      <p class="public-eyebrow">
+        <span class="home-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>About SadaFM</span>
+        <span class="home-dot" aria-hidden="true">·</span>
+        <span>Live audio language practice</span>
       </p>
+
+      <h1 class="public-title" id="aboutHeroTitle">
+        <span class="public-title-light">Speak languages</span>{{ ' '
+        }}<span class="public-title-heavy">out loud.</span>
+      </h1>
+
+      <p class="public-lead">
+        Practice speaking languages in free live audio rooms. Listen first, then talk when you're
+        ready.
+      </p>
+
+      <div class="public-hero-actions">
+        <a matButton="tonal" class="btn-lg-pill home-primary-btn public-primary-cta" routerLink="/rooms">
+          <span>Browse live rooms</span>
+          <mat-icon class="home-primary-arrow" iconPositionEnd aria-hidden="true"
+            >arrow_forward</mat-icon
+          >
+        </a>
+        <a matButton="text" class="public-secondary-cta" routerLink="/privacy">Privacy Policy</a>
+      </div>
     </section>
 
-    <section aria-labelledby="whyHeading">
-      <h2 id="whyHeading">Why audio only?</h2>
-      <p>
-        Practice from anywhere without a camera. Focus on speaking and listening with zero
-        on-screen pressure.
-      </p>
-    </section>
+    <div class="public-split">
+      <section class="public-split-col" aria-labelledby="whatHeading">
+        <h2 id="whatHeading">What is SadaFM?</h2>
+        <p>
+          Live audio rooms for real conversation — no lessons, quizzes, or scripts. Pick a
+          language, drop in to listen, and raise your hand to speak.
+        </p>
+      </section>
 
-    <section aria-labelledby="howHeading">
-      <h2 id="howHeading">How it works</h2>
+      <section class="public-split-col" aria-labelledby="whyHeading">
+        <h2 id="whyHeading">Why audio only?</h2>
+        <p>
+          Practice from anywhere without a camera. Focus on speaking and listening with zero
+          on-screen pressure.
+        </p>
+      </section>
+    </div>
+
+    <section class="public-section" aria-labelledby="howHeading">
+      <div>
+        <p class="public-section-kicker">How it works</p>
+        <h2 class="public-section-heading" id="howHeading">Three steps into a conversation</h2>
+      </div>
+
       <div class="public-steps">
         <mat-card appearance="filled" class="public-step-card">
-          <mat-icon aria-hidden="true">forum</mat-icon>
-          <h3>Browse live rooms</h3>
-          <p>Filter by language and pick a room.</p>
+          <div class="public-step-top">
+            <span class="public-step-icon is-forum" aria-hidden="true">
+              <mat-icon>forum</mat-icon>
+            </span>
+            <span class="public-step-num" aria-hidden="true">01</span>
+          </div>
+          <div>
+            <h3>Browse live rooms</h3>
+            <p>Filter by language and pick a room.</p>
+          </div>
         </mat-card>
+
         <mat-card appearance="filled" class="public-step-card">
-          <mat-icon aria-hidden="true">headphones</mat-icon>
-          <h3>Listen first</h3>
-          <p>Drop in quietly to hear real pace and rhythm.</p>
+          <div class="public-step-top">
+            <span class="public-step-icon is-listen" aria-hidden="true">
+              <mat-icon>headphones</mat-icon>
+            </span>
+            <span class="public-step-num" aria-hidden="true">02</span>
+          </div>
+          <div>
+            <h3>Listen first</h3>
+            <p>Drop in quietly to hear real pace and rhythm.</p>
+          </div>
         </mat-card>
+
         <mat-card appearance="filled" class="public-step-card">
-          <mat-icon aria-hidden="true">mic</mat-icon>
-          <h3>Join on stage</h3>
-          <p>Raise your hand to speak, or start your own room.</p>
+          <div class="public-step-top">
+            <span class="public-step-icon is-mic" aria-hidden="true">
+              <mat-icon>mic</mat-icon>
+            </span>
+            <span class="public-step-num" aria-hidden="true">03</span>
+          </div>
+          <div>
+            <h3>Join on stage</h3>
+            <p>Raise your hand to speak, or start your own room.</p>
+          </div>
         </mat-card>
       </div>
     </section>
 
-    <section aria-labelledby="faqHeading">
-      <h2 id="faqHeading">FAQ</h2>
-      <mat-card appearance="filled" class="public-faq-card">
-        <h3>Is SadaFM free?</h3>
-        <p>Yes — completely free.</p>
-        <mat-divider></mat-divider>
-        <h3>Do I need a camera?</h3>
-        <p>No. Rooms are audio only.</p>
-        <mat-divider></mat-divider>
-        <h3>What level do I need?</h3>
-        <p>Any level. Listen as long as you want before speaking.</p>
-        <mat-divider></mat-divider>
-        <h3>Do I need an account?</h3>
-        <p>Only to join or host rooms.</p>
+    <section class="public-section" aria-labelledby="faqHeading">
+      <div>
+        <p class="public-section-kicker">FAQ</p>
+        <h2 class="public-section-heading" id="faqHeading">Common questions</h2>
+      </div>
+
+      <mat-card appearance="outlined" class="public-faq-card">
+        <div class="public-faq-grid">
+          <article class="public-faq-item">
+            <h3>Is SadaFM free?</h3>
+            <p>Yes — completely free.</p>
+          </article>
+          <article class="public-faq-item">
+            <h3>Do I need a camera?</h3>
+            <p>No. Rooms are audio only.</p>
+          </article>
+          <article class="public-faq-item">
+            <h3>What level do I need?</h3>
+            <p>Any level. Listen as long as you want before speaking.</p>
+          </article>
+          <article class="public-faq-item">
+            <h3>Do I need an account?</h3>
+            <p>Only to join or host rooms.</p>
+          </article>
+        </div>
       </mat-card>
     </section>
 
-    <a matButton="tonal" class="btn-lg-pill home-primary-btn" routerLink="/rooms">
-      <span>Browse live rooms</span>
-      <mat-icon iconPositionEnd aria-hidden="true">arrow_forward</mat-icon>
-    </a>
+    <aside class="public-closing-band" aria-label="Join a room">
+      <div class="public-closing-copy">
+        <h2>Ready to listen in?</h2>
+        <p>Join an open room or start your own conversation in seconds.</p>
+      </div>
+      <a matButton="tonal" class="btn-lg-pill home-primary-btn" routerLink="/rooms">
+        <span>Open rooms</span>
+        <mat-icon class="home-primary-arrow" iconPositionEnd aria-hidden="true"
+          >arrow_forward</mat-icon
+        >
+      </a>
+    </aside>
   </main>
 
   <footer class="public-footer">
     <mat-divider></mat-divider>
-    <nav aria-label="More on SadaFM">
-      <a routerLink="/">Home</a>
-      <a routerLink="/privacy">Privacy Policy</a>
-    </nav>
+    <div class="public-footer-inner">
+      <span class="public-footer-note">Voice only · No camera</span>
+      <nav class="public-footer-nav" aria-label="More on SadaFM">
+        <a routerLink="/">Home</a>
+        <a routerLink="/about" routerLinkActive="is-current" ariaCurrentWhenActive="page">About</a>
+        <a routerLink="/privacy" routerLinkActive="is-current" ariaCurrentWhenActive="page"
+          >Privacy Policy</a
+        >
+      </nav>
+    </div>
   </footer>
 </div>

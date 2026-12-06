@@ -3,6 +3,7 @@
 @let inRoom = app.inRoom();
 @let isRoomView = activeView() === 'room';
 @let bannerVisible = inRoom && !isRoomView;
+@let onboardingActive = app.needsOnboarding();
 <div
   class="app"
   id="app"
@@ -10,6 +11,7 @@
   [class.in-room]="inRoom"
   [class.banner-visible]="bannerVisible"
   [class.room-active]="isRoomView"
+  [class.onboarding-active]="onboardingActive"
 >
   <a class="skip-link" href="#main-content">Skip to main content</a>
 
@@ -95,7 +97,7 @@
   </mat-sidenav-container>
 </div>
 
-@if (!isRoomView) {
+@if (!isRoomView && !onboardingActive) {
   <app-mobile-tabbar
     [profileName]="profileName"
     [avatarUrl]="profileAvatarUrl"

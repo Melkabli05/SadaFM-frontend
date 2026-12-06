@@ -221,4 +221,66 @@ describe('ProfileOnboardingForm', () => {
     expect(root.querySelector<HTMLButtonElement>('#createProfileBtn')?.disabled).toBe(false);
     expect(root.querySelector('#createProfileBtn')?.textContent).toContain('Try again');
   });
+
+  it('shows live missing items, lets users click Submit while invalid to focus the first missing field, and updates status once valid', () => {
+    const fixture = TestBed.createComponent(ProfileOnboardingForm);
+    fixture.detectChanges();
+
+    const comp = fixture.componentInstance;
+    const root = fixture.nativeElement as HTMLElement;
+    const status = root.querySelector('#onboardingMissingStatus');
+    const submitBtn = root.querySelector<HTMLButtonElement>('#createProfileBtn');
+
+    expect(status?.textContent).toContain('Still needed: Display name');
+    expect(submitBtn?.disabled).toBe(false);
+
+    // Clicking Submit while invalid reveals validation feedback and focuses Display name.
+    submitBtn?.click();
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(root.querySelector('#onboardingValidationAlert')?.textContent).toContain(
+      'Add a display name to continue.',
+    );
+    expect(document.activeElement).toBe(root.querySelector('#onboardingDisplayName'));
+
+    // Filling display name clears the missing summary live and removes the validation alert.
+    comp.model.update((m) => ({ ...m, displayName: 'Nadia' }));
+    fixture.detectChanges();
+    expect(status?.textContent).toContain('Required details ready.');
+    expect(root.querySelector('#onboardingValidationAlert')).toBeNull();
+  });
+
+  it('validates bio via reused ProfileAboutForm and focuses #onboardingBio when blank-only spaces are submitted', () => {
+    const fixture = TestBed.createComponent(ProfileOnboardingForm);
+    fixture.detectChanges();
+
+    const comp = fixture.componentInstance;
+    const root = fixture.nativeElement as HTMLElement;
+    const savedSpy = vi.fn();
+    comp.saved.subscribe(savedSpy);
+
+    comp.model.set({ displayName: 'Nadia', countryCode: 'MA', bio: '   ' });
+    comp.onLanguagesChange([{ code: 'ar', role: 'NATIVE', isPrimaryNative: true, level: null }]);
+    fixture.detectChanges();
+
+    (root.querySelector('#createProfileBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(savedSpy).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(root.querySelector('#onboardingBio'));
+    expect(root.querySelector('#onboardingOptionalTitle')?.textContent).toContain('Optional details');
+
+    const bioTextarea = root.querySelector('#onboardingBio') as HTMLTextAreaElement;
+    bioTextarea.value = 'Practicing French daily.';
+    bioTextarea.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+
+    (root.querySelector('#createProfileBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(savedSpy).toHaveBeenCalledOnce();
+    const emitted = savedSpy.mock.calls[0]?.[0] as { input: { bio: string } } | undefined;
+    expect(emitted?.input.bio).toBe('Practicing French daily.');
+  });
 });
