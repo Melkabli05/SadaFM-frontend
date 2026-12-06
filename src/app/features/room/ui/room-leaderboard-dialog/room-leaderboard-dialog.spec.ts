@@ -461,7 +461,7 @@ describe('RoomLeaderboardDialog', () => {
     ).toBe(2);
   });
 
-  it('supports Find me and Show all players when user ranks outside top 10 in results', () => {
+  it('shows players outside the top 10 in results', () => {
     const twelvePlayers: EngagementPlayerStats[] = [
       makePlayer('u-2', { points: 240 }),
       makePlayer('u-3', { points: 230 }),
@@ -491,15 +491,10 @@ describe('RoomLeaderboardDialog', () => {
     expect(showAllBtn?.textContent).toContain('Show all 12 players');
     expect(document.querySelector('[data-user-id="u-12"]')).toBeNull();
 
-    const findMeBtn = document.querySelector('#leaderboardFindMeBtn') as HTMLButtonElement | null;
-    expect(findMeBtn).not.toBeNull();
-    findMeBtn?.click();
+    showAllBtn?.click();
     TestBed.tick();
 
     expect(document.querySelector('[data-user-id="u-12"]')).not.toBeNull();
-    expect(
-      document.querySelector('[data-user-id="u-1"]')?.classList.contains('is-located'),
-    ).toBe(true);
     expect(document.querySelector('#leaderboardShowAllBtn')?.textContent).toContain('Show top 10');
   });
 

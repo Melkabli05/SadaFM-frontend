@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, signal, type Signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, type Signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -125,16 +125,6 @@ export interface RoomLeaderboardDialogData {
               <span class="leaderboard-score-num">{{ personal.points }}</span>
               <span class="leaderboard-score-unit">pts</span>
             </div>
-            <button
-              matButton="outlined"
-              type="button"
-              id="leaderboardFindMeBtn"
-              class="leaderboard-find-me-btn"
-              (click)="findMe()"
-            >
-              <mat-icon aria-hidden="true">my_location</mat-icon>
-              <span>Find me</span>
-            </button>
           </div>
         </section>
       }
@@ -153,7 +143,6 @@ export interface RoomLeaderboardDialogData {
               <article
                 class="leaderboard-podium-player is-solo is-slot-center is-first"
                 [class.is-you]="slot.isYou"
-                [class.is-located]="locatedUserId() === slot.userId"
                 [attr.data-user-id]="slot.userId"
                 [attr.aria-label]="
                   'Rank ' + slot.rank + ': ' + slot.name + ', ' + slot.points + ' points'
@@ -208,7 +197,6 @@ export interface RoomLeaderboardDialogData {
                 [class.is-slot-center]="slot.visualSlot === 'center'"
                 [class.is-slot-right]="slot.visualSlot === 'right'"
                 [class.is-you]="slot.isYou"
-                [class.is-located]="locatedUserId() === slot.userId"
                 [class.is-first]="slot.rank === 1"
                 [class.is-second]="slot.rank === 2"
                 [class.is-third]="slot.rank === 3"
@@ -295,7 +283,6 @@ export interface RoomLeaderboardDialogData {
             <li
               class="leaderboard-row"
               [class.is-you]="row.isYou"
-              [class.is-located]="locatedUserId() === row.userId"
               [attr.data-user-id]="row.userId"
               [attr.aria-description]="row.isTied ? 'Tied for rank ' + row.rank : null"
             >
@@ -392,20 +379,8 @@ export interface RoomLeaderboardDialogData {
 export class RoomLeaderboardDialog {
   readonly data = inject<RoomLeaderboardDialogData>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject(MatDialogRef<RoomLeaderboardDialog, void>);
-  private readonly destroyRef = inject(DestroyRef);
   readonly failedAvatarUrls = signal<ReadonlySet<string>>(new Set());
   readonly showAllRows = signal(false);
-  readonly locatedUserId = signal<string | null>(null);
-  private locateResetTimer: ReturnType<typeof setTimeout> | null = null;
-
-  constructor() {
-    this.destroyRef.onDestroy(() => {
-      if (this.locateResetTimer !== null) {
-        clearTimeout(this.locateResetTimer);
-        this.locateResetTimer = null;
-      }
-    });
-  }
 
   readonly modes = LEADERBOARD_MODES;
   readonly selectedMode = signal<LeaderboardModeId>(
@@ -559,30 +534,6 @@ export class RoomLeaderboardDialog {
     this.showAllRows.update((v) => !v);
   }
 
-  findMe(): void {
-    const personal = this.view().personalRow;
-    if (!personal) return;
-    if (this.standingsRows().some((row) => row.userId === personal.userId && row.separatorBefore)) {
-      this.showAllRows.set(true);
-    }
-    this.locatedUserId.set(personal.userId);
-    if (this.locateResetTimer !== null) {
-      clearTimeout(this.locateResetTimer);
-    }
-    this.locateResetTimer = setTimeout(() => {
-      this.locatedUserId.set(null);
-      this.locateResetTimer = null;
-    }, 2200);
-
-    setTimeout(() => {
-      if (typeof document === 'undefined') return;
-      const target = document.querySelector<HTMLElement>(
-        `app-room-leaderboard-dialog [data-user-id="${personal.userId}"]`,
-      );
-      target?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
-    }, 0);
-  }
-
   modeIconKind(mode: LeaderboardModeId): EngagementIconKind {
     switch (mode) {
       case 'overall':
@@ -619,7 +570,6 @@ export class RoomLeaderboardDialog {
   selectMode(mode: LeaderboardModeId): void {
     this.selectedMode.set(mode);
     this.showAllRows.set(false);
-    this.locatedUserId.set(null);
   }
 
   onTabKeydown(event: KeyboardEvent): void {

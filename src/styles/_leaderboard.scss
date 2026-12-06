@@ -256,12 +256,6 @@ app-room-leaderboard-dialog[data-mode='story'] {
   font-variant-numeric: tabular-nums;
 }
 
-.leaderboard-find-me-btn {
-  min-height: 36px;
-  padding-inline: 10px;
-  font-size: 0.78125rem;
-}
-
 .leaderboard-score-num {
   font-size: 1.25rem;
   font-weight: 740;
@@ -647,12 +641,6 @@ app-room-leaderboard-dialog[data-mode='story'] {
   background: color-mix(in srgb, var(--lb-accent) 9%, var(--mat-sys-surface-container-lowest));
 }
 
-.leaderboard-row.is-located,
-.leaderboard-podium-player.is-located {
-  border-color: var(--lb-accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--lb-accent) 28%, transparent);
-}
-
 .leaderboard-rank {
   display: inline-grid;
   min-width: 34px;
@@ -809,10 +797,6 @@ app-room-leaderboard-dialog[data-mode='story'] {
 
   .leaderboard-sheet-handle {
     display: block;
-  }
-
-  .leaderboard-find-me-btn {
-    min-height: 44px;
   }
 
   .leaderboard-footer {
