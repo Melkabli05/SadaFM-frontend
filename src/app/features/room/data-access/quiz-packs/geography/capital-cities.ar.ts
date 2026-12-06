@@ -4,6 +4,7 @@ import { localizedCountryName } from '../quiz-pack-locale';
 import { QUIZ_COUNTRY_CODES } from './quiz-country-codes';
 
 const capitalNames = {
+  AD: 'أندورا لا فيلا',
   US: 'واشنطن',
   CA: 'أوتاوا',
   MX: 'مكسيكو سيتي',

@@ -16,6 +16,7 @@ export const QUIZ_COUNTRY_CODES = [
   'CO',
   'EC',
   'UY',
+  'AD',
   'GB',
   'IE',
   'FR',

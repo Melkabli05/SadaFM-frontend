@@ -35,15 +35,5 @@ export function selectQuizPacksForLanguage(
   packs: readonly PrebuiltQuizPack[],
   languageCode: QuizPackLanguageCode,
 ): readonly PrebuiltQuizPack[] {
-  if (languageCode === 'en') return packs.filter((pack) => pack.languageCode === 'en');
-
-  const localizedSeries = new Set(
-    packs.filter((pack) => pack.languageCode === languageCode).map((pack) => pack.seriesId),
-  );
-
-  return packs.filter(
-    (pack) =>
-      pack.languageCode === languageCode ||
-      (pack.languageCode === 'en' && !localizedSeries.has(pack.seriesId)),
-  );
+  return packs.filter((pack) => pack.languageCode === languageCode);
 }

@@ -5,9 +5,17 @@ import { FLAG_CLUES_PACK } from './geography/flag-clues';
 import { FLAG_CLUES_AR_PACK } from './geography/flag-clues.ar';
 import { FLAG_CLUES_FR_PACK } from './geography/flag-clues.fr';
 import { LANDMARKS_PACK } from './geography/landmarks';
+import { LANDMARKS_AR_PACK } from './geography/landmarks.ar';
+import { LANDMARKS_FR_PACK } from './geography/landmarks.fr';
 import { EVERYDAY_ENGLISH_PACK } from './language/everyday-english';
+import { EVERYDAY_ENGLISH_AR_PACK } from './language/everyday-english.ar';
+import { EVERYDAY_ENGLISH_FR_PACK } from './language/everyday-english.fr';
 import { FOOD_AROUND_WORLD_PACK } from './food/food-around-world';
+import { FOOD_AROUND_WORLD_AR_PACK } from './food/food-around-world.ar';
+import { FOOD_AROUND_WORLD_FR_PACK } from './food/food-around-world.fr';
 import { EVERYDAY_SCIENCE_PACK } from './science/everyday-science';
+import { EVERYDAY_SCIENCE_AR_PACK } from './science/everyday-science.ar';
+import { EVERYDAY_SCIENCE_FR_PACK } from './science/everyday-science.fr';
 import type { PrebuiltQuizPack } from './quiz-pack.model';
 
 export const PREBUILT_QUIZ_PACKS: readonly PrebuiltQuizPack[] = [
@@ -18,9 +26,17 @@ export const PREBUILT_QUIZ_PACKS: readonly PrebuiltQuizPack[] = [
   FLAG_CLUES_FR_PACK,
   FLAG_CLUES_AR_PACK,
   LANDMARKS_PACK,
+  LANDMARKS_FR_PACK,
+  LANDMARKS_AR_PACK,
   EVERYDAY_ENGLISH_PACK,
+  EVERYDAY_ENGLISH_FR_PACK,
+  EVERYDAY_ENGLISH_AR_PACK,
   FOOD_AROUND_WORLD_PACK,
+  FOOD_AROUND_WORLD_FR_PACK,
+  FOOD_AROUND_WORLD_AR_PACK,
   EVERYDAY_SCIENCE_PACK,
+  EVERYDAY_SCIENCE_FR_PACK,
+  EVERYDAY_SCIENCE_AR_PACK,
 ];
 
 export type { PrebuiltQuizPack, QuizPackLanguageCode } from './quiz-pack.model';

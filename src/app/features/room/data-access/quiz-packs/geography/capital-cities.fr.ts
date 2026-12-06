@@ -4,6 +4,7 @@ import { localizedCountryName } from '../quiz-pack-locale';
 import { QUIZ_COUNTRY_CODES } from './quiz-country-codes';
 
 const capitalNames = {
+  AD: 'Andorre-la-Vieille',
   US: 'Washington',
   CA: 'Ottawa',
   MX: 'Mexico',
