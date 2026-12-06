@@ -9861,6 +9861,16 @@ body:has(.app.room-active) .SadaFM-snackbar {
   box-shadow: var(--elevation-2);
 }
 
+@media (max-width: 47.99rem) {
+  .spd-sheet-panel .mat-mdc-dialog-surface {
+    border-radius: 24px 24px 0 0 !important;
+  }
+
+  .spd-sheet-panel:has(app-searchable-picker-dialog) .mat-mdc-dialog-surface {
+    overflow: hidden;
+  }
+}
+
 
 // ---- Reduced Motion Accessibility ----
 @media (prefers-reduced-motion: reduce) {

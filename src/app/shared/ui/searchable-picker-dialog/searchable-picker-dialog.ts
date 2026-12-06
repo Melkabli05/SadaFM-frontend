@@ -51,8 +51,8 @@ export function openSearchablePicker(
     ? {
         data,
         panelClass: 'spd-sheet-panel',
-        width: '100vw',
-        maxWidth: '100vw',
+        width: '100%',
+        maxWidth: '100%',
         maxHeight: '86dvh',
         position: { bottom: '0px' },
         autoFocus: 'dialog',
