@@ -217,6 +217,13 @@
               (packSelect)="selectQuizPack($event)"
             />
 
+            <app-engagement-studio-difficulty-bar
+              labelId="quizPackDifficultyLabel"
+              [selected]="selectedDifficulty()"
+              [counts]="selectedQuizPackPreview()?.difficultyCounts ?? null"
+              (difficultyChange)="setDifficulty($event)"
+            />
+
             <details class="studio-optional-disclosure" id="packOptionsDisclosure">
               <summary class="studio-optional-summary">
                 <span class="studio-optional-title">Round options</span>
@@ -509,6 +516,13 @@
               </div>
             }
 
+            <app-engagement-studio-difficulty-bar
+              labelId="quizBrowseDifficultyLabel"
+              [selected]="selectedDifficulty()"
+              [counts]="quizBrowseDifficultyCounts()"
+              (difficultyChange)="setDifficulty($event)"
+            />
+
             @if (contentLoading() && quizSuggestions().length === 0) {
               <p class="studio-hint-note" role="status">Finding quiz questions…</p>
             } @else if (quizSuggestions().length > 0) {
@@ -548,82 +562,99 @@
                         @if (contentLoading() && group.suggestions.length < suggestionResultLimit) {
                           <p class="studio-hint-note" role="status">Loading more questions…</p>
                         }
-                        <div class="studio-suggestion-list">
-                          @for (suggestion of group.suggestions; track suggestion.id) {
-                            @let isChosen = activeQuizSuggestion()?.id === suggestion.id;
-                            @let diffLabel = quizDifficultyLabel(suggestion.difficulty);
-                            <div
-                              class="studio-suggestion-item studio-quiz-item"
-                              [class.is-chosen]="isChosen"
-                            >
-                              <button
-                                type="button"
-                                class="studio-preset-chip"
-                                [class.is-chosen]="isChosen"
-                                [attr.aria-pressed]="isChosen"
-                                (click)="applyQuizSuggestion(suggestion)"
-                              >
-                                <span class="studio-quiz-head-block">
-                                  @if (diffLabel || isChosen) {
-                                    <span class="studio-quiz-meta-row">
-                                      @if (diffLabel) {
-                                        <span
-                                          class="studio-choice-kicker"
-                                          [attr.data-difficulty]="suggestion.difficulty"
-                                        >
-                                          {{ diffLabel }}
+                        @for (
+                          bucket of groupSuggestionsByDifficulty(group.suggestions);
+                          track bucket.difficulty
+                        ) {
+                          <div class="studio-difficulty-group">
+                            @if (bucket.label) {
+                              <div class="studio-difficulty-group-head">
+                                <span
+                                  class="studio-difficulty-dot"
+                                  [attr.data-difficulty]="bucket.difficulty"
+                                  aria-hidden="true"
+                                ></span>
+                                <span>{{ bucket.label }}</span>
+                              </div>
+                            }
+                            <div class="studio-suggestion-list">
+                              @for (suggestion of bucket.items; track suggestion.id) {
+                                @let isChosen = activeQuizSuggestion()?.id === suggestion.id;
+                                @let diffLabel = quizDifficultyLabel(suggestion.difficulty);
+                                <div
+                                  class="studio-suggestion-item studio-quiz-item"
+                                  [class.is-chosen]="isChosen"
+                                >
+                                  <button
+                                    type="button"
+                                    class="studio-preset-chip"
+                                    [class.is-chosen]="isChosen"
+                                    [attr.aria-pressed]="isChosen"
+                                    (click)="applyQuizSuggestion(suggestion)"
+                                  >
+                                    <span class="studio-quiz-head-block">
+                                      @if (diffLabel || isChosen) {
+                                        <span class="studio-quiz-meta-row">
+                                          @if (diffLabel) {
+                                            <span
+                                              class="studio-choice-kicker"
+                                              [attr.data-difficulty]="suggestion.difficulty"
+                                            >
+                                              {{ diffLabel }}
+                                            </span>
+                                          }
+                                          @if (diffLabel && isChosen) {
+                                            <span aria-hidden="true">·</span>
+                                          }
+                                          @if (isChosen) {
+                                            <span class="studio-quiz-selected-label">Selected</span>
+                                          }
                                         </span>
                                       }
-                                      @if (diffLabel && isChosen) {
-                                        <span aria-hidden="true">·</span>
-                                      }
-                                      @if (isChosen) {
-                                        <span class="studio-quiz-selected-label">Selected</span>
-                                      }
+                                      <span class="studio-quiz-prompt" dir="auto">{{
+                                        suggestion.text
+                                      }}</span>
                                     </span>
-                                  }
-                                  <span class="studio-quiz-prompt" dir="auto">{{
-                                    suggestion.text
-                                  }}</span>
-                                </span>
-                                @if (suggestion.options; as options) {
-                                  <span class="studio-quiz-options">
-                                    @for (option of options; track $index) {
-                                      @let isCorrectPreview =
-                                        quizShowAnswers() && suggestion.answerIndex === $index;
-                                      <span
-                                        class="studio-quiz-option-row"
-                                        [class.is-answer]="isCorrectPreview"
-                                      >
-                                        <span class="studio-quiz-option-num">{{ $index + 1 }}.</span>
-                                        <span class="studio-quiz-option-text" dir="auto">{{
-                                          option
-                                        }}</span>
-                                        @if (isCorrectPreview) {
-                                          <mat-icon
-                                            class="studio-quiz-answer-icon"
-                                            aria-hidden="true"
+                                    @if (suggestion.options; as options) {
+                                      <span class="studio-quiz-options">
+                                        @for (option of options; track $index) {
+                                          @let isCorrectPreview =
+                                            quizShowAnswers() && suggestion.answerIndex === $index;
+                                          <span
+                                            class="studio-quiz-option-row"
+                                            [class.is-answer]="isCorrectPreview"
                                           >
-                                            check
-                                          </mat-icon>
+                                            <span class="studio-quiz-option-num">{{ $index + 1 }}.</span>
+                                            <span class="studio-quiz-option-text" dir="auto">{{
+                                              option
+                                            }}</span>
+                                            @if (isCorrectPreview) {
+                                              <mat-icon
+                                                class="studio-quiz-answer-icon"
+                                                aria-hidden="true"
+                                              >
+                                                check
+                                              </mat-icon>
+                                            }
+                                          </span>
                                         }
                                       </span>
                                     }
-                                  </span>
-                                }
-                              </button>
-                              <button
-                                type="button"
-                                class="studio-quiz-edit-btn"
-                                [attr.aria-label]="'Edit question: ' + suggestion.text"
-                                title="Edit before starting"
-                                (click)="editQuizSuggestion(suggestion)"
-                              >
-                                <mat-icon aria-hidden="true">edit</mat-icon>
-                              </button>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    class="studio-quiz-edit-btn"
+                                    [attr.aria-label]="'Edit question: ' + suggestion.text"
+                                    title="Edit before starting"
+                                    (click)="editQuizSuggestion(suggestion)"
+                                  >
+                                    <mat-icon aria-hidden="true">edit</mat-icon>
+                                  </button>
+                                </div>
+                              }
                             </div>
-                          }
-                        </div>
+                          </div>
+                        }
                         @if (
                           supportsTriviaPool(group.categoryId) &&
                           group.suggestions.length < suggestionResultLimit
@@ -754,44 +785,131 @@
             <div class="studio-chain-summary" role="status">
               <app-engagement-icon kind="WORD_CHALLENGE" size="xs" />
               <span>
-                {{ queuedWordItems().length }} {{ selectedCategoryLabel().toLowerCase() }}
+                {{ queuedWordItems().length }}
+                {{
+                  wordPackTouched() && selectedWordCluePack()
+                    ? selectedWordCluePack()!.title
+                    : selectedCategoryLabel().toLowerCase()
+                }}
                 {{ queuedWordItems().length === 1 ? 'word' : 'words' }} queued back-to-back.
               </span>
             </div>
           }
 
-          @if (contentLoading() && wordSuggestions().length === 0) {
-            <p class="studio-hint-note" role="status">Loading clues…</p>
-          } @else if (wordSuggestions().length > 0) {
-            <div class="studio-suggestion-list" role="group" aria-label="More word clues">
-              @for (suggestion of wordSuggestions(); track suggestion.id) {
-                <div class="studio-suggestion-item">
-                  <button
-                    type="button"
-                    class="studio-preset-chip"
-                    [class.is-chosen]="selectedWordSuggestion()?.id === suggestion.id"
-                    [attr.aria-pressed]="selectedWordSuggestion()?.id === suggestion.id"
-                    (click)="applyWordSuggestion(suggestion)"
-                  >
-                    @if (suggestion.categoryLabel) {
-                      <span class="studio-choice-kicker">{{ suggestion.categoryLabel }}</span>
+          @if (wordSuggestionGroups().length > 0 && (!wordPackTouched() || hasActiveTopicFilter())) {
+            <div class="studio-difficulty-sections" role="group" aria-label="Topic word clues">
+              @for (bucket of wordSuggestionGroups(); track bucket.difficulty) {
+                <div class="studio-difficulty-group">
+                  @if (bucket.label) {
+                    <div class="studio-difficulty-group-head">
+                      <span
+                        class="studio-difficulty-dot"
+                        [attr.data-difficulty]="bucket.difficulty"
+                        aria-hidden="true"
+                      ></span>
+                      <span>{{ bucket.label }}</span>
+                    </div>
+                  }
+                  <div class="studio-suggestion-list">
+                    @for (suggestion of bucket.items; track suggestion.id) {
+                      <div class="studio-suggestion-item">
+                        <button
+                          type="button"
+                          class="studio-preset-chip"
+                          [class.is-chosen]="selectedWordSuggestion()?.id === suggestion.id"
+                          [attr.aria-pressed]="selectedWordSuggestion()?.id === suggestion.id"
+                          (click)="applyWordSuggestion(suggestion)"
+                        >
+                          @if (suggestion.categoryLabel || suggestion.difficulty) {
+                            <span class="studio-choice-kicker" [attr.data-difficulty]="suggestion.difficulty ?? null">
+                              {{ suggestion.categoryLabel || formatDifficultyBadge(suggestion.difficulty) }}
+                            </span>
+                          }
+                          <span dir="auto">{{ suggestion.text }}</span>
+                          @if (suggestion.answerText) {
+                            <span class="studio-word-answer" dir="auto"
+                              >Answer: {{ suggestion.answerText }}</span
+                            >
+                          }
+                        </button>
+                      </div>
                     }
-                    <span dir="auto">{{ suggestion.text }}</span>
-                    @if (suggestion.answerText) {
-                      <span class="studio-word-answer" dir="auto"
-                        >Answer: {{ suggestion.answerText }}</span
-                      >
-                    }
-                  </button>
+                  </div>
                 </div>
               }
             </div>
-          } @else if (hasActiveTopicFilter()) {
+          } @else if (hasActiveTopicFilter() && wordSuggestions().length === 0) {
             <div class="studio-empty-filter">
-              <p class="studio-hint-note">Nothing matched that.</p>
+              <p class="studio-hint-note">No topic clues matched that filter.</p>
               <button type="button" class="studio-inline-btn" (click)="resetTopicFilters()">
                 Show all topics
               </button>
+            </div>
+          }
+
+          <app-engagement-studio-game-packs
+            heading="Ready-made clue packs"
+            itemUnit="clues"
+            languageLabelId="wordPackLanguageLabel"
+            [packs]="wordCluePacks()"
+            [selectedLanguage]="quizPackLanguageCode()"
+            [selectedPackId]="selectedWordCluePackId()"
+            [suggestedPackId]="suggestedWordCluePackId()"
+            (languageChange)="selectStudioLanguage($event)"
+            (packSelect)="selectWordCluePack($event)"
+          />
+
+          <app-engagement-studio-difficulty-bar
+            labelId="wordDifficultyLabel"
+            [selected]="selectedDifficulty()"
+            [counts]="wordPackDifficultyCounts()"
+            (difficultyChange)="setDifficulty($event)"
+          />
+
+          @if (wordPackGroups().length > 0) {
+            <div
+              class="studio-difficulty-sections"
+              [attr.dir]="quizPackDirection()"
+              role="group"
+              aria-label="Word clues by difficulty"
+            >
+              @for (bucket of wordPackGroups(); track bucket.difficulty) {
+                <div class="studio-difficulty-group">
+                  @if (bucket.label) {
+                    <div class="studio-difficulty-group-head">
+                      <span
+                        class="studio-difficulty-dot"
+                        [attr.data-difficulty]="bucket.difficulty"
+                        aria-hidden="true"
+                      ></span>
+                      <span>{{ bucket.label }}</span>
+                    </div>
+                  }
+                  <div class="studio-suggestion-list">
+                    @for (item of bucket.items; track item.id) {
+                      @let isPackChosen =
+                        selectedWordSuggestion() === null && selectedWordPackItem()?.id === item.id;
+                      <div class="studio-suggestion-item studio-pack-clue-item">
+                        <button
+                          type="button"
+                          class="studio-preset-chip"
+                          [class.is-chosen]="isPackChosen"
+                          [attr.aria-pressed]="isPackChosen"
+                          (click)="applyWordPackItem(item)"
+                        >
+                          <span class="studio-choice-kicker" [attr.data-difficulty]="item.difficulty">
+                            {{ formatDifficultyBadge(item.difficulty) }}
+                          </span>
+                          <span dir="auto">{{ item.clue }}</span>
+                          <span class="studio-word-answer" dir="auto"
+                            >Answer: {{ item.answerText }}</span
+                          >
+                        </button>
+                      </div>
+                    }
+                  </div>
+                </div>
+              }
             </div>
           }
         }
@@ -865,10 +983,69 @@
           <mat-hint align="end">{{ prompt().length }}/200</mat-hint>
         </mat-form-field>
 
-        @if (contentLoading() && hotSeatSuggestions().length === 0) {
-          <p class="studio-hint-note" role="status">Finding ideas…</p>
-        } @else if (hotSeatSuggestions().length > 0) {
-          <div class="studio-suggestion-list" role="group" aria-label="Hot seat ideas">
+        <app-engagement-studio-game-packs
+          heading="Ready-made prompt packs"
+          itemUnit="prompts"
+          languageLabelId="hotSeatPackLanguageLabel"
+          [packs]="hotSeatPacks()"
+          [selectedLanguage]="quizPackLanguageCode()"
+          [selectedPackId]="selectedHotSeatPackId()"
+          [suggestedPackId]="suggestedHotSeatPackId()"
+          (languageChange)="selectStudioLanguage($event)"
+          (packSelect)="selectHotSeatPack($event)"
+        />
+
+        <app-engagement-studio-difficulty-bar
+          labelId="hotSeatDifficultyLabel"
+          [selected]="selectedDifficulty()"
+          [counts]="hotSeatPackDifficultyCounts()"
+          (difficultyChange)="setDifficulty($event)"
+        />
+
+        @if (hotSeatPackGroups().length > 0) {
+          <div
+            class="studio-difficulty-sections"
+            [attr.dir]="quizPackDirection()"
+            role="group"
+            aria-label="Hot seat prompts by difficulty"
+          >
+            @for (bucket of hotSeatPackGroups(); track bucket.difficulty) {
+              <div class="studio-difficulty-group">
+                @if (bucket.label) {
+                  <div class="studio-difficulty-group-head">
+                    <span
+                      class="studio-difficulty-dot"
+                      [attr.data-difficulty]="bucket.difficulty"
+                      aria-hidden="true"
+                    ></span>
+                    <span>{{ bucket.label }}</span>
+                  </div>
+                }
+                <div class="studio-suggestion-list">
+                  @for (item of bucket.items; track item.id) {
+                    <div class="studio-suggestion-item">
+                      <button
+                        type="button"
+                        class="studio-preset-chip"
+                        [class.is-chosen]="prompt() === item.prompt"
+                        [attr.aria-pressed]="prompt() === item.prompt"
+                        (click)="applyHotSeatPackPrompt(item)"
+                      >
+                        <span class="studio-choice-kicker" [attr.data-difficulty]="item.difficulty">
+                          {{ formatDifficultyBadge(item.difficulty) }}
+                        </span>
+                        <span dir="auto">{{ item.prompt }}</span>
+                      </button>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+        @if (hotSeatSuggestions().length > 0 && hasActiveTopicFilter()) {
+          <div class="studio-suggestion-list" role="group" aria-label="Topic prompts">
             @for (suggestion of hotSeatSuggestions(); track suggestion.id) {
               <div class="studio-suggestion-item">
                 <button
@@ -884,20 +1061,6 @@
                   <span dir="auto">{{ suggestion.text }}</span>
                 </button>
               </div>
-            }
-          </div>
-        } @else {
-          <div class="studio-empty-filter" role="status">
-            @if (hasActiveTopicFilter()) {
-              <p class="studio-hint-note">No ideas match those filters.</p>
-              <button type="button" class="studio-inline-btn" (click)="resetTopicFilters()">
-                Show all topics
-              </button>
-            } @else {
-              <p class="studio-hint-note">No ideas right now.</p>
-              <button type="button" class="studio-inline-btn" (click)="refreshTopicSuggestions()">
-                Try again
-              </button>
             }
           </div>
         }
@@ -965,25 +1128,82 @@
             enterkeyhint="done"
             [value]="stem()"
             (input)="stem.set($any($event.target).value)"
-            placeholder="The boarding call came three minutes early, right as my bag zipper…"
+            placeholder="Standing by the rain-streaked window at dusk, I asked myself what freedom really costs…"
           />
           <mat-hint align="end">{{ stem().length }}/160</mat-hint>
         </mat-form-field>
 
-        <div class="studio-chip-row" role="group" aria-label="Story opening lines">
-          @for (preset of storyStarterChoices(); track preset) {
-            <button
-              type="button"
-              class="studio-preset-chip"
-              dir="auto"
-              [class.is-chosen]="stem() === preset"
-              [attr.aria-pressed]="stem() === preset"
-              (click)="applyFinishLinePreset(preset)"
-            >
-              {{ preset }}
-            </button>
-          }
-        </div>
+        <app-engagement-studio-game-packs
+          heading="Ready-made story packs"
+          itemUnit="starters"
+          languageLabelId="storyPackLanguageLabel"
+          [packs]="storyChainPacks()"
+          [selectedLanguage]="quizPackLanguageCode()"
+          [selectedPackId]="selectedStoryChainPackId()"
+          [suggestedPackId]="suggestedStoryChainPackId()"
+          (languageChange)="selectStudioLanguage($event)"
+          (packSelect)="selectStoryChainPack($event)"
+        />
+
+        <app-engagement-studio-difficulty-bar
+          labelId="storyDifficultyLabel"
+          [selected]="selectedDifficulty()"
+          [counts]="storyPackDifficultyCounts()"
+          (difficultyChange)="setDifficulty($event)"
+        />
+
+        @if (storyPackGroups().length > 0) {
+          <div
+            class="studio-difficulty-sections"
+            [attr.dir]="quizPackDirection()"
+            role="group"
+            aria-label="Story opening lines by difficulty"
+          >
+            @for (bucket of storyPackGroups(); track bucket.difficulty) {
+              <div class="studio-difficulty-group">
+                @if (bucket.label) {
+                  <div class="studio-difficulty-group-head">
+                    <span
+                      class="studio-difficulty-dot"
+                      [attr.data-difficulty]="bucket.difficulty"
+                      aria-hidden="true"
+                    ></span>
+                    <span>{{ bucket.label }}</span>
+                  </div>
+                }
+                <div class="studio-chip-row">
+                  @for (item of bucket.items; track item.id) {
+                    <button
+                      type="button"
+                      class="studio-preset-chip"
+                      dir="auto"
+                      [class.is-chosen]="stem() === item.stem"
+                      [attr.aria-pressed]="stem() === item.stem"
+                      (click)="applyStoryPackItem(item)"
+                    >
+                      {{ item.stem }}
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        } @else if (storyStarterChoices().length > 0) {
+          <div class="studio-chip-row" role="group" aria-label="Story opening lines">
+            @for (preset of storyStarterChoices(); track preset) {
+              <button
+                type="button"
+                class="studio-preset-chip"
+                dir="auto"
+                [class.is-chosen]="stem() === preset"
+                [attr.aria-pressed]="stem() === preset"
+                (click)="applyFinishLinePreset(preset)"
+              >
+                {{ preset }}
+              </button>
+            }
+          </div>
+        }
       </div>
     }
 
@@ -1005,19 +1225,76 @@
           </div>
         </div>
 
+        <app-engagement-studio-game-packs
+          heading="Ready-made two truths packs"
+          itemUnit="sets"
+          languageLabelId="twoTruthsPackLanguageLabel"
+          [packs]="twoTruthsPacks()"
+          [selectedLanguage]="quizPackLanguageCode()"
+          [selectedPackId]="selectedTwoTruthsPackId()"
+          [suggestedPackId]="suggestedTwoTruthsPackId()"
+          (languageChange)="selectStudioLanguage($event)"
+          (packSelect)="selectTwoTruthsPack($event)"
+        />
+
+        <app-engagement-studio-difficulty-bar
+          labelId="twoTruthsDifficultyLabel"
+          [selected]="selectedDifficulty()"
+          [counts]="twoTruthsPackDifficultyCounts()"
+          (difficultyChange)="setDifficulty($event)"
+        />
+
         <p class="studio-hint-note">Pick a starter or write two true lines and one bluff.</p>
-        <div class="studio-chip-row" role="group" aria-label="Two truths starter sets">
-          @for (template of smart().twoTruthsTemplates; track template.label) {
-            <button
-              type="button"
-              class="studio-preset-chip"
-              dir="auto"
-              (click)="applyTruthTemplate(template)"
-            >
-              {{ template.label }}
-            </button>
-          }
-        </div>
+        @if (twoTruthsPackGroups().length > 0) {
+          <div
+            class="studio-difficulty-sections"
+            [attr.dir]="quizPackDirection()"
+            role="group"
+            aria-label="Two truths starter sets"
+          >
+            @for (bucket of twoTruthsPackGroups(); track bucket.difficulty) {
+              <div class="studio-difficulty-group">
+                @if (bucket.label) {
+                  <div class="studio-difficulty-group-head">
+                    <span
+                      class="studio-difficulty-dot"
+                      [attr.data-difficulty]="bucket.difficulty"
+                      aria-hidden="true"
+                    ></span>
+                    <span>{{ bucket.label }}</span>
+                  </div>
+                }
+                <div class="studio-chip-row">
+                  @for (item of bucket.items; track item.id) {
+                    <button
+                      type="button"
+                      class="studio-preset-chip"
+                      dir="auto"
+                      [class.is-chosen]="statementOne() === item.statements[0]"
+                      [attr.aria-pressed]="statementOne() === item.statements[0]"
+                      (click)="applyTwoTruthsPackItem(item)"
+                    >
+                      {{ item.label }}
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="studio-chip-row" role="group" aria-label="Two truths starter sets">
+            @for (template of smart().twoTruthsTemplates; track template.label) {
+              <button
+                type="button"
+                class="studio-preset-chip"
+                dir="auto"
+                (click)="applyTruthTemplate(template)"
+              >
+                {{ template.label }}
+              </button>
+            }
+          </div>
+        }
 
         <div class="studio-truths-stack">
           <mat-form-field class="full-width">
@@ -1094,11 +1371,19 @@
 
   @if (activeTab() === 'poll' && canModerate()) {
     <app-engagement-studio-poll-section
+      [packs]="pollPacks()"
+      [selectedLanguage]="quizPackLanguageCode()"
+      [selectedPackId]="selectedPollPackId()"
+      [suggestedPackId]="suggestedPollPackId()"
+      [selectedDifficulty]="selectedDifficulty()"
       [presets]="smart().pollPresets"
       [question]="pollQuestion()"
       [optionA]="pollOptionA()"
       [optionB]="pollOptionB()"
       [hasDuplicate]="pollHasDuplicate()"
+      (languageChange)="selectStudioLanguage($event)"
+      (packSelect)="selectPollPack($event)"
+      (difficultyChange)="setDifficulty($event)"
       (shuffle)="shufflePollPreset()"
       (choosePreset)="applyPollPreset($event)"
       (questionChange)="pollQuestion.set($event)"
@@ -1166,6 +1451,14 @@
                   <li class="studio-pack-sample-item">
                     <span class="studio-pack-sample-num">{{ $index + 1 }}.</span>
                     <div class="studio-pack-sample-copy">
+                      @if (sample.difficulty) {
+                        <span
+                          class="studio-choice-kicker"
+                          [attr.data-difficulty]="sample.difficulty"
+                        >
+                          {{ formatDifficultyBadge(sample.difficulty) }}
+                        </span>
+                      }
                       <div class="studio-pack-sample-q" [attr.dir]="sample.dir">
                         @if (flagIconClass(sample.flagAssetId); as flagCls) {
                           <span class="studio-sample-flag" [class]="flagCls" aria-hidden="true"></span>

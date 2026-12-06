@@ -1,4 +1,7 @@
-import type { QuizChainItem } from '../../utils/engagement-categories';
+import {
+  inferEngagementDifficulty,
+  type QuizChainItem,
+} from '../../utils/engagement-categories';
 import type {
   PrebuiltQuizPack,
   QuizPackDefinition,
@@ -7,6 +10,7 @@ import type {
 } from './quiz-pack.model';
 
 export function defineQuizPack(definition: QuizPackDefinition): PrebuiltQuizPack {
+  const total = definition.questions.length;
   return {
     id: definition.id,
     seriesId: definition.seriesId,
@@ -24,6 +28,7 @@ export function defineQuizPack(definition: QuizPackDefinition): PrebuiltQuizPack
       ...(question.flagAssetId ? { flagAssetId: question.flagAssetId } : {}),
       categoryId: definition.categoryId,
       categoryLabel: definition.categoryLabel,
+      difficulty: question.difficulty ?? inferEngagementDifficulty(index, total),
     })),
   };
 }
@@ -80,6 +85,7 @@ export function questionsFromFacts(facts: readonly QuizPackFact[]): readonly Qui
       options,
       answerIndex,
       ...(fact.flagAssetId ? { flagAssetId: fact.flagAssetId } : {}),
+      ...(fact.difficulty ? { difficulty: fact.difficulty } : {}),
     };
   });
 }

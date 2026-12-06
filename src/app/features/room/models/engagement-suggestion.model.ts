@@ -3,7 +3,9 @@ import type { EngagementCategoryId } from '../utils/engagement-categories';
 export type EngagementSuggestionMode =
   'HOT_SEAT' | 'FINISH_SENTENCE' | 'QUIZ_ROUND' | 'WORD_CHALLENGE';
 
-export type QuizDifficulty = 'easy' | 'medium' | 'hard';
+export type EngagementDifficulty = 'easy' | 'medium' | 'hard';
+export type DifficultyFilter = 'all' | EngagementDifficulty;
+export type QuizDifficulty = EngagementDifficulty;
 
 export interface EngagementSuggestion {
   readonly id: string;
@@ -14,7 +16,7 @@ export interface EngagementSuggestion {
   readonly options?: readonly string[];
   readonly answerIndex?: number;
   readonly answerText?: string;
-  readonly difficulty?: QuizDifficulty;
+  readonly difficulty?: EngagementDifficulty;
 }
 
 export interface EngagementSuggestionsResponse {

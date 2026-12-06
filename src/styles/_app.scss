@@ -5414,6 +5414,96 @@ app-engagement-poll-card {
   color: light-dark(#be123c, #fb7185);
 }
 
+.studio-game-packs-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.studio-pack-lang-toggle mat-button-toggle {
+  min-width: 42px;
+  min-height: 40px;
+}
+
+.studio-difficulty-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  border-radius: var(--r-m);
+  border: 1px solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface-container-low);
+}
+
+.studio-difficulty-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.studio-difficulty-toggle mat-button-toggle {
+  min-height: 38px;
+}
+
+.studio-difficulty-btn-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78125rem;
+  font-weight: 560;
+}
+
+.studio-difficulty-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-full);
+  flex: 0 0 auto;
+  background: var(--mat-sys-primary);
+}
+
+.studio-difficulty-dot[data-difficulty='easy'] {
+  background: var(--positive);
+}
+
+.studio-difficulty-dot[data-difficulty='medium'] {
+  background: light-dark(#d97706, #fbbf24);
+}
+
+.studio-difficulty-dot[data-difficulty='hard'] {
+  background: light-dark(#e11d48, #fb7185);
+}
+
+.studio-difficulty-count {
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.72;
+}
+
+.studio-difficulty-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.studio-difficulty-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.studio-difficulty-group-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.75rem;
+  font-weight: 680;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--mat-sys-on-surface-variant);
+}
+
 .studio-suggestion-list,
 .studio-quiz-categories {
   display: flex;
@@ -6205,6 +6295,20 @@ app-engagement-poll-card {
 
   .studio-quiz-pack-head {
     justify-content: flex-start;
+  }
+
+  .studio-difficulty-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .studio-difficulty-toggle {
+    width: 100%;
+  }
+
+  .studio-difficulty-toggle mat-button-toggle {
+    flex: 1 1 0;
+    min-width: 0;
   }
 
   .studio-poll-pair,

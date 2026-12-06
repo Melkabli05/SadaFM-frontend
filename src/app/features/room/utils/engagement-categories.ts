@@ -1,4 +1,8 @@
-import type { EngagementSuggestion } from '../models/engagement-suggestion.model';
+import type {
+  DifficultyFilter,
+  EngagementDifficulty,
+  EngagementSuggestion,
+} from '../models/engagement-suggestion.model';
 import type { SmartQuizPreset, SmartWordCluePreset } from './room-engagement-suggestions';
 
 export type EngagementCategoryId =
@@ -311,6 +315,102 @@ export function filterSuggestionsByCategoryAndQuery(
   );
 }
 
+export const ENGAGEMENT_DIFFICULTY_ORDER: readonly EngagementDifficulty[] = [
+  'easy',
+  'medium',
+  'hard',
+];
+
+export interface DifficultyBucket<T> {
+  readonly difficulty: EngagementDifficulty | 'mixed';
+  readonly label: string;
+  readonly items: readonly T[];
+}
+
+export function inferEngagementDifficulty(index: number, total: number): EngagementDifficulty {
+  if (total <= 1) return 'easy';
+  const easyEnd = Math.ceil(total / 3);
+  const mediumEnd = Math.ceil((total * 2) / 3);
+  if (index < easyEnd) return 'easy';
+  if (index < mediumEnd) return 'medium';
+  return 'hard';
+}
+
+export function difficultyLabel(
+  difficulty: EngagementDifficulty | DifficultyFilter | 'mixed' | null | undefined,
+): string {
+  switch (difficulty) {
+    case 'easy':
+      return 'Easy';
+    case 'medium':
+      return 'Medium';
+    case 'hard':
+      return 'Hard';
+    case 'all':
+      return 'All levels';
+    default:
+      return '';
+  }
+}
+
+export function matchesDifficultyFilter(
+  itemDifficulty: EngagementDifficulty | undefined,
+  filter: DifficultyFilter,
+): boolean {
+  if (filter === 'all') return true;
+  return itemDifficulty === filter;
+}
+
+export function filterItemsByDifficulty<T extends { readonly difficulty?: EngagementDifficulty }>(
+  items: readonly T[],
+  filter: DifficultyFilter,
+): readonly T[] {
+  if (filter === 'all') return items;
+  return items.filter((item) => item.difficulty === filter);
+}
+
+export function countByDifficulty<T extends { readonly difficulty?: EngagementDifficulty }>(
+  items: readonly T[],
+): Readonly<Record<EngagementDifficulty, number>> {
+  let easy = 0;
+  let medium = 0;
+  let hard = 0;
+  for (const item of items) {
+    if (item.difficulty === 'easy') easy += 1;
+    else if (item.difficulty === 'medium') medium += 1;
+    else if (item.difficulty === 'hard') hard += 1;
+  }
+  return { easy, medium, hard };
+}
+
+export function groupItemsByDifficulty<T extends { readonly difficulty?: EngagementDifficulty }>(
+  items: readonly T[],
+): readonly DifficultyBucket<T>[] {
+  if (items.length === 0) return [];
+  const hasAnyDifficulty = items.some((item) => item.difficulty !== undefined);
+  if (!hasAnyDifficulty) {
+    return [{ difficulty: 'mixed', label: '', items }];
+  }
+
+  const buckets: Record<EngagementDifficulty, T[]> = {
+    easy: [],
+    medium: [],
+    hard: [],
+  };
+  for (const item of items) {
+    const bucketKey: EngagementDifficulty = item.difficulty ?? 'medium';
+    buckets[bucketKey].push(item);
+  }
+
+  return ENGAGEMENT_DIFFICULTY_ORDER.filter((difficulty) => buckets[difficulty].length > 0).map(
+    (difficulty) => ({
+      difficulty,
+      label: difficultyLabel(difficulty),
+      items: buckets[difficulty],
+    }),
+  );
+}
+
 export interface QuizChainItem {
   readonly id: string;
   readonly prompt: string;
@@ -319,6 +419,7 @@ export interface QuizChainItem {
   readonly flagAssetId?: string;
   readonly categoryId?: EngagementCategoryId;
   readonly categoryLabel?: string;
+  readonly difficulty?: EngagementDifficulty;
 }
 
 export interface QuizChainState {
@@ -347,6 +448,7 @@ export function quizChainItemFromSuggestion(
     answerIndex: suggestion.answerIndex,
     categoryId: suggestion.categoryId,
     categoryLabel: suggestion.categoryLabel,
+    ...(suggestion.difficulty ? { difficulty: suggestion.difficulty } : {}),
   };
 }
 
@@ -359,18 +461,21 @@ export function quizChainItemFromPreset(preset: SmartQuizPreset): QuizChainItem 
     answerIndex: preset.answerIndex,
     categoryId,
     categoryLabel: preset.label,
+    ...(preset.difficulty ? { difficulty: preset.difficulty } : {}),
   };
 }
 
 export function buildQuizChainQueue(options: {
   readonly categoryId: EngagementCategoryId;
   readonly query: string;
+  readonly difficulty?: DifficultyFilter;
   readonly contentSuggestions: readonly EngagementSuggestion[];
   readonly localPresets: readonly SmartQuizPreset[];
   readonly preferredFirst?: QuizChainItem | null;
   readonly count: number;
   readonly allowSearchBackfill?: boolean;
 }): readonly QuizChainItem[] {
+  const difficulty = options.difficulty ?? 'all';
   const targetCount = Math.max(1, Math.min(MAX_QUIZ_CHAIN_ITEMS, Math.round(options.count)));
   const pool: QuizChainItem[] = [];
   const seenPrompts = new Set<string>();
@@ -391,7 +496,8 @@ export function buildQuizChainQueue(options: {
     .filter(
       (suggestion) =>
         suggestion.mode === 'QUIZ_ROUND' &&
-        matchesCategoryAndSearch(suggestion, options.categoryId, options.query),
+        matchesCategoryAndSearch(suggestion, options.categoryId, options.query) &&
+        matchesDifficultyFilter(suggestion.difficulty, difficulty),
     )
     .map(quizChainItemFromSuggestion)
     .filter((item): item is QuizChainItem => item !== null);
@@ -413,7 +519,8 @@ export function buildQuizChainQueue(options: {
         },
         options.categoryId,
         options.query,
-      )
+      ) ||
+      !matchesDifficultyFilter(item.difficulty, difficulty)
     ) {
       continue;
     }
@@ -488,6 +595,7 @@ export interface WordChainItem {
   readonly answerText: string;
   readonly categoryId?: EngagementCategoryId;
   readonly categoryLabel?: string;
+  readonly difficulty?: EngagementDifficulty;
 }
 
 export function wordChainItemFromSuggestion(
@@ -504,6 +612,7 @@ export function wordChainItemFromSuggestion(
     answerText,
     categoryId: suggestion.categoryId,
     categoryLabel: suggestion.categoryLabel,
+    ...(suggestion.difficulty ? { difficulty: suggestion.difficulty } : {}),
   };
 }
 
@@ -515,17 +624,21 @@ export function wordChainItemFromPreset(preset: SmartWordCluePreset): WordChainI
     answerText: preset.answerText,
     categoryId,
     categoryLabel: preset.category,
+    ...(preset.difficulty ? { difficulty: preset.difficulty } : {}),
   };
 }
 
 export function buildWordChainQueue(options: {
   readonly categoryId: EngagementCategoryId;
   readonly query: string;
+  readonly difficulty?: DifficultyFilter;
   readonly contentSuggestions: readonly EngagementSuggestion[];
   readonly localPresets: readonly SmartWordCluePreset[];
+  readonly extraItems?: readonly WordChainItem[];
   readonly preferredFirst?: WordChainItem | null;
   readonly count: number;
 }): readonly WordChainItem[] {
+  const difficulty = options.difficulty ?? 'all';
   const targetCount = Math.max(1, Math.min(5, Math.round(options.count)));
   const pool: WordChainItem[] = [];
   const seenAnswers = new Set<string>();
@@ -542,6 +655,11 @@ export function buildWordChainQueue(options: {
     pushUnique(options.preferredFirst);
   }
 
+  for (const item of options.extraItems ?? []) {
+    if (!matchesDifficultyFilter(item.difficulty, difficulty)) continue;
+    pushUnique(item);
+  }
+
   for (const preset of options.localPresets) {
     const item = wordChainItemFromPreset(preset);
     if (
@@ -554,7 +672,8 @@ export function buildWordChainQueue(options: {
         },
         options.categoryId,
         options.query,
-      )
+      ) ||
+      !matchesDifficultyFilter(item.difficulty, difficulty)
     ) {
       continue;
     }
@@ -565,7 +684,8 @@ export function buildWordChainQueue(options: {
     .filter(
       (suggestion) =>
         suggestion.mode === 'WORD_CHALLENGE' &&
-        matchesCategoryAndSearch(suggestion, options.categoryId, options.query),
+        matchesCategoryAndSearch(suggestion, options.categoryId, options.query) &&
+        matchesDifficultyFilter(suggestion.difficulty, difficulty),
     )
     .map(wordChainItemFromSuggestion)
     .filter((item): item is WordChainItem => item !== null);

@@ -1,0 +1,97 @@
+import { Component, input, output } from '@angular/core';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import type { AnyGamePack } from '../../../data-access/game-packs';
+import type { QuizPackLanguageCode } from '../../../data-access/quiz-packs';
+import { EngagementIcon } from '../../engagement-icon/engagement-icon';
+
+const GAME_PACK_LANGUAGES: readonly {
+  readonly code: QuizPackLanguageCode;
+  readonly label: string;
+  readonly shortLabel: string;
+}[] = [
+  { code: 'en', label: 'English', shortLabel: 'EN' },
+  { code: 'fr', label: 'Français', shortLabel: 'FR' },
+  { code: 'ar', label: 'العربية', shortLabel: 'AR' },
+];
+
+@Component({
+  selector: 'app-engagement-studio-game-packs',
+  imports: [EngagementIcon, MatButtonToggleModule],
+  template: `
+    <div class="studio-game-packs-block">
+      <div class="studio-quick-bar">
+        <span class="studio-step-label">{{ heading() }}</span>
+        <div class="studio-quiz-language-control">
+          <span class="studio-field-label" [attr.id]="languageLabelId()">Language</span>
+          <mat-button-toggle-group
+            class="studio-pack-lang-toggle"
+            [value]="selectedLanguage()"
+            (change)="languageChange.emit($event.value)"
+            [attr.aria-labelledby]="languageLabelId()"
+            hideSingleSelectionIndicator
+          >
+            @for (language of languages; track language.code) {
+              <mat-button-toggle
+                [value]="language.code"
+                [attr.data-pack-lang]="language.code"
+                [attr.aria-label]="language.label"
+              >
+                {{ language.shortLabel }}
+              </mat-button-toggle>
+            }
+          </mat-button-toggle-group>
+        </div>
+      </div>
+
+      <div
+        class="studio-mode-grid studio-quiz-pack-grid"
+        [attr.dir]="selectedLanguage() === 'ar' ? 'rtl' : 'ltr'"
+        role="group"
+        [attr.aria-label]="heading()"
+      >
+        @for (pack of packs(); track pack.id) {
+          @let isSelected = selectedPackId() === pack.id;
+          @let isSuggested = suggestedPackId() === pack.id;
+          <button
+            type="button"
+            class="studio-mode-card studio-game-pack-card studio-quiz-pack-card"
+            [attr.data-game-pack]="pack.id"
+            [class.is-selected]="isSelected"
+            [attr.aria-pressed]="isSelected"
+            [attr.aria-label]="pack.title + ', ' + pack.items.length + ' items. ' + pack.description"
+            (click)="packSelect.emit(pack.id)"
+          >
+            <span class="studio-quiz-pack-head">
+              <app-engagement-icon [kind]="pack.categoryId" size="md" />
+            </span>
+            <span class="studio-mode-copy">
+              <span class="studio-mode-title-row">
+                <strong [attr.lang]="pack.languageCode" dir="auto">{{ pack.title }}</strong>
+                @if (isSuggested) {
+                  <span class="studio-rec-tag">Suggested</span>
+                }
+              </span>
+              <small class="studio-quiz-pack-meta" [attr.lang]="pack.languageCode" dir="auto">
+                {{ pack.items.length }} {{ itemUnit() }} · {{ pack.description }}
+              </small>
+            </span>
+          </button>
+        }
+      </div>
+    </div>
+  `,
+})
+export class EngagementStudioGamePacks {
+  readonly heading = input('Ready-made packs');
+  readonly itemUnit = input('picks');
+  readonly languageLabelId = input('studioGamePackLanguageLabel');
+  readonly packs = input.required<readonly AnyGamePack[]>();
+  readonly selectedLanguage = input.required<QuizPackLanguageCode>();
+  readonly selectedPackId = input.required<string | null>();
+  readonly suggestedPackId = input<string | null>(null);
+
+  readonly languageChange = output<QuizPackLanguageCode>();
+  readonly packSelect = output<string>();
+
+  readonly languages = GAME_PACK_LANGUAGES;
+}

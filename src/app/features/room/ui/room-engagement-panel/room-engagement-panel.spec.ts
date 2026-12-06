@@ -2979,4 +2979,152 @@ describe('RoomEngagementPanel', () => {
     expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain('Room standings');
     TestBed.inject(MatDialog).closeAll();
   });
+
+  it('filters Hot Seat, Story Chain, Two Truths, and Poll by EN/FR/AR packs and difficulty', () => {
+    const fixture = createPanelFixture();
+    const openedPolls: unknown[] = [];
+    fixture.componentInstance.openPoll.subscribe((payload) => openedPolls.push(payload));
+
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('currentUserId', 'host-1');
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: Date.now(),
+      microMicEnabled: false,
+    });
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(document.querySelectorAll('.studio-game-pack-card')).toHaveLength(4);
+    expect(
+      Array.from(document.querySelectorAll('.studio-difficulty-group-head')).map((el) =>
+        el.textContent?.trim(),
+      ),
+    ).toEqual(['Easy', 'Medium', 'Hard']);
+
+    (document.querySelector('[data-pack-lang="fr"] button') as HTMLButtonElement | null)?.click();
+    fixture.detectChanges();
+    expect(document.querySelector('[data-game-pack$="-fr"]')).not.toBeNull();
+    (document.querySelector('[data-difficulty-filter="hard"] button') as HTMLButtonElement | null)?.click();
+    fixture.detectChanges();
+    expect(
+      Array.from(document.querySelectorAll('.studio-difficulty-group-head')).map((el) =>
+        el.textContent?.trim(),
+      ),
+    ).toEqual(['Hard']);
+
+    const storyMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
+      button.textContent?.includes('Story chain'),
+    ) as HTMLButtonElement;
+    storyMode.click();
+    fixture.detectChanges();
+    expect(document.querySelectorAll('.studio-game-pack-card')).toHaveLength(4);
+    expect(document.querySelector('.studio-difficulty-sections')?.textContent).toMatch(
+      /conscience|miroir|pardon|inconnu|nuit/i,
+    );
+
+    const truthsMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
+      button.textContent?.includes('Two truths'),
+    ) as HTMLButtonElement;
+    truthsMode.click();
+    fixture.detectChanges();
+    expect(document.querySelectorAll('.studio-game-pack-card')).toHaveLength(4);
+
+    const pollTab = Array.from(document.querySelectorAll('.studio-tabs mat-button-toggle button')).find(
+      (btn) => btn.textContent?.includes('Poll'),
+    ) as HTMLButtonElement | undefined;
+    pollTab?.click();
+    fixture.detectChanges();
+    expect(document.querySelectorAll('.studio-game-pack-card')).toHaveLength(4);
+    (document.querySelector('#launchPollBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(openedPolls).toHaveLength(1);
+
+    TestBed.inject(MatDialog).closeAll();
+  });
+
+  it('launches Quick Quiz ready-made packs filtered to Hard difficulty', () => {
+    const fixture = createPanelFixture();
+    const launchedQuizChains: unknown[] = [];
+    fixture.componentInstance.startQuizChain.subscribe((payload) => launchedQuizChains.push(payload));
+
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('currentUserId', 'host-1');
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: Date.now(),
+      microMicEnabled: false,
+    });
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const quizMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
+      button.textContent?.includes('Quick quiz'),
+    ) as HTMLButtonElement;
+    quizMode.click();
+    fixture.detectChanges();
+    (document.querySelector('[data-difficulty-filter="hard"] button') as HTMLButtonElement | null)?.click();
+    fixture.detectChanges();
+    expect(document.querySelector('.studio-preview-card')?.textContent).toContain('5 of 33 hard questions');
+    (document.querySelector('#launchEngagementBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(launchedQuizChains).toHaveLength(1);
+    const hardQuizItems = (launchedQuizChains[0] as { items: { difficulty?: string }[] }).items;
+    expect(hardQuizItems).toHaveLength(5);
+    expect(hardQuizItems.every((item) => item.difficulty === 'hard')).toBe(true);
+
+    TestBed.inject(MatDialog).closeAll();
+  });
+
+  it('launches Word Clue Arabic pack 3-word chain filtered to Medium difficulty', () => {
+    const fixture = createPanelFixture();
+    const launchedWordChains: unknown[] = [];
+    fixture.componentInstance.startWordChain.subscribe((payload) => launchedWordChains.push(payload));
+
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('currentUserId', 'host-1');
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: Date.now(),
+      microMicEnabled: false,
+    });
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const wordMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
+      button.textContent?.includes('Word clue'),
+    ) as HTMLButtonElement;
+    wordMode.click();
+    fixture.detectChanges();
+    (document.querySelector('[data-pack-lang="ar"] button') as HTMLButtonElement | null)?.click();
+    fixture.detectChanges();
+    (document.querySelector('[data-difficulty-filter="medium"] button') as HTMLButtonElement | null)?.click();
+    fixture.detectChanges();
+    (document.querySelector('#wordChainCountSelect') as HTMLElement).click();
+    fixture.detectChanges();
+    const threeWordsOpt = Array.from(document.querySelectorAll('mat-option')).find((opt) =>
+      opt.textContent?.includes('3 words in a row'),
+    ) as HTMLElement;
+    threeWordsOpt.click();
+    fixture.detectChanges();
+    (document.querySelector('#launchEngagementBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(launchedWordChains).toHaveLength(1);
+    const mediumArWords = (launchedWordChains[0] as { items: { difficulty?: string }[] }).items;
+    expect(mediumArWords).toHaveLength(3);
+    expect(mediumArWords.every((item) => item.difficulty === 'medium')).toBe(true);
+
+    TestBed.inject(MatDialog).closeAll();
+  });
 });

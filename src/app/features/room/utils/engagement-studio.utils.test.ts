@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { CAPITAL_CITIES_PACK } from '../data-access/quiz-packs/geography/capital-cities';
 import type { PrebuiltQuizPack } from '../data-access/quiz-packs/quiz-pack.model';
 import {
   buildQuizPackPreview,
@@ -14,26 +15,30 @@ const SAMPLE_AR_PACK: PrebuiltQuizPack = {
   title: 'عواصم العالم',
   description: 'تحدي العواصم السريع',
   icon: 'public',
-  categoryId: 'travel',
+  categoryId: 'geography',
   categoryLabel: 'سفر وثقافة',
   items: [
     {
+      id: 'capitals-ar-1',
       prompt: 'ما عاصمة المغرب؟',
       options: ['الرباط', 'الدار البيضاء', 'فاس', 'مراكش'],
       answerIndex: 0,
       flagAssetId: 'ma',
     },
     {
+      id: 'capitals-ar-2',
       prompt: 'ما عاصمة اليابان؟',
       options: ['أوساكا', 'طوكيو', 'كيوتو', 'سابورو'],
       answerIndex: 1,
     },
     {
+      id: 'capitals-ar-3',
       prompt: 'ما عاصمة مصر؟',
       options: ['الإسكندرية', 'القاهرة', 'أسوان', 'الأقصر'],
       answerIndex: 1,
     },
     {
+      id: 'capitals-ar-4',
       prompt: 'ما عاصمة فرنسا؟',
       options: ['ليون', 'مرسيليا', 'باريس', 'نيس'],
       answerIndex: 2,
@@ -119,4 +124,47 @@ test('buildStudioActivitySummary summarizes sensible defaults and automation rul
   assert.equal(hotSeatSummary.headline, 'Hot seat spotlight');
   assert.match(hotSeatSummary.defaultsLine, /2 min per turn/);
   assert.equal(hotSeatSummary.previewPrompt, 'Share a story from your hometown');
+});
+
+test('all prebuilt quiz packs include balanced easy/medium/hard items and preview supports difficulty filtering', () => {
+  const firstPack = CAPITAL_CITIES_PACK;
+  assert.ok(firstPack);
+
+  const previewAll = buildQuizPackPreview(firstPack, 5, 30, 3, 'all');
+  assert.ok(previewAll);
+  assert.equal(previewAll.totalPackQuestions, 100);
+  assert.equal(previewAll.difficultyCounts.easy, 34);
+  assert.equal(previewAll.difficultyCounts.medium, 33);
+  assert.equal(previewAll.difficultyCounts.hard, 33);
+
+  const previewHard = buildQuizPackPreview(firstPack, 5, 30, 3, 'hard');
+  assert.ok(previewHard);
+  assert.equal(previewHard.difficultyFilter, 'hard');
+  assert.equal(previewHard.filteredQuestionCount, 33);
+  assert.equal(previewHard.selectedQuestionCount, 5);
+  assert.ok(previewHard.samples.every((sample) => sample.difficulty === 'hard'));
+
+  const hardSummary = buildStudioActivitySummary({
+    mode: 'QUIZ_ROUND',
+    tab: 'warmup',
+    quizSource: 'packs',
+    quizCustomMode: false,
+    quizChainCount: 5,
+    quizDurationSeconds: 30,
+    packPreview: previewHard,
+    activeQuizSuggestion: null,
+    customQuizQuestion: '',
+    wordCustomMode: false,
+    wordChainCount: 1,
+    wordDurationSeconds: 30,
+    selectedWordSuggestion: null,
+    customWordClue: '',
+    hotSeatPrompt: '',
+    hotSeatMinutes: 2,
+    storyStem: '',
+    truthStatementsCount: 3,
+    pollQuestion: '',
+    microMicEnabled: false,
+  });
+  assert.match(hardSummary.defaultsLine, /5 of 33 hard questions/);
 });

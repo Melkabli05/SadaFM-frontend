@@ -1,3 +1,4 @@
+import type { EngagementDifficulty } from '../../models/engagement-suggestion.model';
 import type { EngagementCategoryId, QuizChainItem } from '../../utils/engagement-categories';
 
 export type QuizPackLanguageCode = 'en' | 'fr' | 'ar';
@@ -19,6 +20,7 @@ export interface QuizPackQuestion {
   readonly options: readonly [string, string, string, string];
   readonly answerIndex: number;
   readonly flagAssetId?: string;
+  readonly difficulty?: EngagementDifficulty;
 }
 
 export interface QuizPackFact {
@@ -27,6 +29,7 @@ export interface QuizPackFact {
   readonly group?: string;
   readonly distractorExclusions?: readonly string[];
   readonly flagAssetId?: string;
+  readonly difficulty?: EngagementDifficulty;
 }
 
 export interface QuizPackDefinition extends Omit<PrebuiltQuizPack, 'items'> {

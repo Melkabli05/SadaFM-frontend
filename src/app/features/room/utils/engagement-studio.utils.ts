@@ -1,14 +1,24 @@
 import type { EngagementMode } from '../../../shared/models/voice-room.model';
 import { textDirection } from '../data-access/quiz-packs/quiz-pack-locale';
 import type { PrebuiltQuizPack, QuizPackLanguageCode } from '../data-access/quiz-packs/quiz-pack.model';
-import type { EngagementSuggestion } from '../models/engagement-suggestion.model';
-import type { QuizChainItem } from './engagement-categories';
+import type {
+  DifficultyFilter,
+  EngagementDifficulty,
+  EngagementSuggestion,
+} from '../models/engagement-suggestion.model';
+import {
+  countByDifficulty,
+  difficultyLabel,
+  filterItemsByDifficulty,
+  type QuizChainItem,
+} from './engagement-categories';
 
 export interface StudioQuizPackSample {
   readonly prompt: string;
   readonly options: readonly string[];
   readonly answerIndex: number;
   readonly flagAssetId?: string;
+  readonly difficulty?: EngagementDifficulty;
   readonly dir: 'ltr' | 'rtl';
 }
 
@@ -19,8 +29,11 @@ export interface StudioQuizPackPreview {
   readonly categoryLabel: string;
   readonly languageLabel: string;
   readonly direction: 'ltr' | 'rtl';
+  readonly difficultyFilter: DifficultyFilter;
   readonly selectedQuestionCount: number;
+  readonly filteredQuestionCount: number;
   readonly totalPackQuestions: number;
+  readonly difficultyCounts: Readonly<Record<EngagementDifficulty, number>>;
   readonly estimatedMinutesLabel: string;
   readonly hasFlags: boolean;
   readonly samples: readonly StudioQuizPackSample[];
@@ -53,15 +66,21 @@ export function buildQuizPackPreview(
   roundLength: number,
   durationSeconds = 30,
   sampleLimit = 3,
+  difficultyFilter: DifficultyFilter = 'all',
 ): StudioQuizPackPreview | null {
   if (!pack) return null;
   const totalPackQuestions = pack.items.length;
-  const selectedQuestionCount = Math.min(Math.max(1, roundLength), totalPackQuestions);
-  const samples = pack.items.slice(0, Math.max(1, sampleLimit)).map((item: QuizChainItem) => ({
+  const difficultyCounts = countByDifficulty(pack.items);
+  const filteredItems = filterItemsByDifficulty(pack.items, difficultyFilter);
+  const filteredQuestionCount = filteredItems.length;
+  const selectedQuestionCount =
+    filteredQuestionCount === 0 ? 0 : Math.min(Math.max(1, roundLength), filteredQuestionCount);
+  const samples = filteredItems.slice(0, Math.max(1, sampleLimit)).map((item: QuizChainItem) => ({
     prompt: item.prompt,
     options: item.options,
     answerIndex: item.answerIndex,
     ...(item.flagAssetId ? { flagAssetId: item.flagAssetId } : {}),
+    ...(item.difficulty ? { difficulty: item.difficulty } : {}),
     dir: textDirection(item.prompt),
   }));
 
@@ -72,10 +91,13 @@ export function buildQuizPackPreview(
     categoryLabel: pack.categoryLabel,
     languageLabel: LANGUAGE_LABELS[pack.languageCode] ?? pack.languageCode.toUpperCase(),
     direction: pack.languageCode === 'ar' ? 'rtl' : 'ltr',
+    difficultyFilter,
     selectedQuestionCount,
+    filteredQuestionCount,
     totalPackQuestions,
-    estimatedMinutesLabel: formatEstimatedPlayTime(selectedQuestionCount, durationSeconds),
-    hasFlags: pack.items.some((item) => Boolean(item.flagAssetId)),
+    difficultyCounts,
+    estimatedMinutesLabel: formatEstimatedPlayTime(Math.max(1, selectedQuestionCount), durationSeconds),
+    hasFlags: filteredItems.some((item) => Boolean(item.flagAssetId)),
     samples,
   };
 }
@@ -137,9 +159,13 @@ export function buildStudioActivitySummary(params: {
     case 'QUIZ_ROUND': {
       if (params.quizSource === 'packs' && params.packPreview) {
         const p = params.packPreview;
+        const countLabel =
+          p.difficultyFilter === 'all'
+            ? `${p.selectedQuestionCount} of ${p.totalPackQuestions} questions`
+            : `${p.selectedQuestionCount} of ${p.filteredQuestionCount} ${difficultyLabel(p.difficultyFilter).toLowerCase()} questions`;
         return {
           headline: p.title,
-          defaultsLine: `${p.selectedQuestionCount} of ${p.totalPackQuestions} questions · ${p.languageLabel} · ${params.quizDurationSeconds}s each · ${p.estimatedMinutesLabel}`,
+          defaultsLine: `${countLabel} · ${p.languageLabel} · ${params.quizDurationSeconds}s each · ${p.estimatedMinutesLabel}`,
           autoRule: 'Auto-reveals answers, advances chain, and opens final standings.',
           previewPrompt: p.samples[0]?.prompt ?? null,
           previewDir: p.direction,

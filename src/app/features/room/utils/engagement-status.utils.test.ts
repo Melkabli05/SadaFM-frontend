@@ -110,7 +110,6 @@ test('derivePollStatusCue tracks vote state and auto-close cues', () => {
     countA: 2,
     countB: 1,
     status: 'OPEN',
-    createdAt: 1000,
   };
 
   assert.equal(

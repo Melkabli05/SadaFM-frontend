@@ -1,4 +1,5 @@
 import type { EngagementMode } from '../../../shared/models/voice-room.model';
+import type { EngagementDifficulty } from '../models/engagement-suggestion.model';
 import type { EngagementCategoryId } from './engagement-categories';
 import type {
   DiscussionMessage,
@@ -43,6 +44,7 @@ export interface SmartPollPreset {
   readonly question: string;
   readonly optionA: string;
   readonly optionB: string;
+  readonly difficulty?: EngagementDifficulty;
 }
 
 export interface SmartTruthsTemplate {
@@ -51,6 +53,7 @@ export interface SmartTruthsTemplate {
   readonly statements: readonly [string, string, string];
   readonly oddIndex: 0 | 1 | 2;
   readonly explanation?: string;
+  readonly difficulty?: EngagementDifficulty;
 }
 
 export interface SmartQuizPreset {
@@ -83,6 +86,7 @@ export interface SmartWordCluePreset {
   readonly clue: string;
   readonly answerText: string;
   readonly category: string;
+  readonly difficulty?: EngagementDifficulty;
 }
 
 export interface SmartAutoPickAction {
@@ -474,9 +478,9 @@ export function getSmartEngagementSuggestions(
       'The quietest person at the table knew every word to…',
     ],
     books_language: [
-      'I used a phrase I had only ever read in a book, and the reply was…',
-      'The word had no direct translation, so I tried to explain it by…',
-      'I opened the book to find one line, but the page before it…',
+      'In the margin of a secondhand novel, a faded pencil note from an unknown reader warned…',
+      'I searched three languages for a word that holds both grief and gratitude, and finally realized…',
+      'To tell a flawless lie takes cleverness, my old teacher smiled, whereas telling the naked truth requires…',
     ],
     technology: [
       'My phone suggested a reminder for something I had already forgotten when…',
@@ -504,9 +508,9 @@ export function getSmartEngagementSuggestions(
       'The cat ignored its expensive new bed and chose…',
     ],
     relationships: [
-      'I recognized someone in the queue, but could not remember where we had…',
-      'My friend said “I’m fine” in a way that made me ask…',
-      'The neighbor left a note at our door, and it began…',
+      'We mistook each other’s pride for coldness for years, only because neither of us dared say…',
+      'My friend said “I’m fine” in a way that forced both of us to confront…',
+      'I spent an hour rehearsing my prideful silence, yet the second they knocked at my door…',
     ],
     hobbies: [
       'I brought my half-finished project to the table, and everyone immediately…',
@@ -519,14 +523,14 @@ export function getSmartEngagementSuggestions(
       'I tried the routine everyone recommended, and the part that helped was…',
     ],
     daily_life: [
-      'I stepped outside without my keys for ten seconds, and the door…',
-      'My quick run to the corner shop took an unexpected turn when…',
-      'What was supposed to be a 10-minute errand ended with…',
+      'Standing by the rain-streaked window at dusk, I suddenly realized how long I had been pretending…',
+      'If no law could judge me and no memory outside my own mind remained, my conscience would still…',
+      'Between a comforting illusion and a sharp truth, my hand hovered over the truth only because…',
     ],
     general: [
-      'The boarding call came three minutes early, right as my bag zipper…',
-      'I pointed at something random on the menu, and five minutes later they brought out…',
-      'I stepped outside without my keys for ten seconds, and the door…',
+      'In the feverish hush past midnight, the person in the mirror asked why freedom feels heaviest when…',
+      'Every confession begins as an argument with oneself, yet the instant I spoke mine aloud…',
+      'Over two glasses of cooling tea after closing time, we stopped making small talk and admitted…',
     ],
   };
 

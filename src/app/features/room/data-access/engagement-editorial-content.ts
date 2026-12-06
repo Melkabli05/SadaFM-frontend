@@ -5,6 +5,7 @@ import type {
 import {
   classifyCategoryFromLabel,
   getEngagementCategoryOption,
+  inferEngagementDifficulty,
   type EngagementCategoryId,
 } from '../utils/engagement-categories';
 import {
@@ -54,20 +55,26 @@ export function getEditorialEngagementSuggestions(
     categoryId === 'all' ? undefined : getEngagementCategoryOption(categoryId).label;
 
   switch (context.mode) {
-    case 'HOT_SEAT':
+    case 'HOT_SEAT': {
+      const total = suggestions.hotSeatPrompts.length;
       return suggestions.hotSeatPrompts.map((text, index) => ({
         id: `editorial-hot-seat-${suggestions.theme}-${index}`,
         mode: 'HOT_SEAT',
         text,
+        difficulty: inferEngagementDifficulty(index, total),
         ...(categoryId !== 'all' ? { categoryId, categoryLabel } : {}),
       }));
-    case 'FINISH_SENTENCE':
+    }
+    case 'FINISH_SENTENCE': {
+      const total = suggestions.finishSentenceStems.length;
       return suggestions.finishSentenceStems.map((text, index) => ({
         id: `editorial-story-${suggestions.theme}-${index}`,
         mode: 'FINISH_SENTENCE',
         text,
+        difficulty: inferEngagementDifficulty(index, total),
         ...(categoryId !== 'all' ? { categoryId, categoryLabel } : {}),
       }));
+    }
     case 'QUIZ_ROUND':
       return suggestions.quizPresets.map((preset) => {
         const presetCategory = classifyCategoryFromLabel(preset.label);
@@ -82,8 +89,9 @@ export function getEditorialEngagementSuggestions(
           categoryLabel: preset.label,
         };
       });
-    case 'WORD_CHALLENGE':
-      return suggestions.wordCluePresets.map((preset) => {
+    case 'WORD_CHALLENGE': {
+      const total = suggestions.wordCluePresets.length;
+      return suggestions.wordCluePresets.map((preset, index) => {
         const presetCategory =
           context.categoryId === 'all'
             ? classifyCategoryFromLabel(preset.category)
@@ -93,6 +101,7 @@ export function getEditorialEngagementSuggestions(
           mode: 'WORD_CHALLENGE',
           text: preset.clue,
           answerText: preset.answerText,
+          difficulty: preset.difficulty ?? inferEngagementDifficulty(index, total),
           ...(presetCategory !== 'all'
             ? {
                 categoryId: presetCategory,
@@ -104,6 +113,7 @@ export function getEditorialEngagementSuggestions(
             : { categoryLabel: preset.category }),
         };
       });
+    }
     default:
       return [];
   }

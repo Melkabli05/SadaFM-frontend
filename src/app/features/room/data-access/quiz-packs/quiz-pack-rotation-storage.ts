@@ -1,5 +1,6 @@
 import { inject, Service } from '@angular/core';
 import { BrowserStorage } from '../../../../core/services/browser-storage';
+import type { DifficultyFilter } from '../../models/engagement-suggestion.model';
 import type { QuizChainItem } from '../../utils/engagement-categories';
 import type { PrebuiltQuizPack } from './quiz-pack.model';
 
@@ -27,13 +28,22 @@ function isRotationState(value: unknown): value is QuizPackRotationState {
 export class QuizPackRotationStorage {
   private readonly storage = inject(BrowserStorage);
 
-  pick(userId: string, pack: PrebuiltQuizPack, requestedCount: number): readonly QuizChainItem[] {
-    if (pack.items.length === 0) return [];
+  pick(
+    userId: string,
+    pack: PrebuiltQuizPack,
+    requestedCount: number,
+    difficulty: DifficultyFilter = 'all',
+  ): readonly QuizChainItem[] {
+    const pool =
+      difficulty === 'all'
+        ? pack.items
+        : pack.items.filter((item) => item.difficulty === difficulty);
+    if (pool.length === 0) return [];
 
     const requested = Number.isFinite(requestedCount) ? Math.floor(requestedCount) : 1;
-    const count = Math.max(1, Math.min(pack.items.length, requested));
+    const count = Math.max(1, Math.min(pool.length, requested));
     const storageKey = this.storageKey(userId, pack.id);
-    if (!storageKey) return this.shuffle(pack.items).slice(0, count);
+    if (!storageKey) return this.shuffle(pool).slice(0, count);
 
     const validIds = new Set(pack.items.map(({ id }) => id));
     const state = this.storage.getJson<QuizPackRotationState>(
@@ -43,7 +53,7 @@ export class QuizPackRotationStorage {
       { usedIds: [], lastRunIds: [] },
     );
     const usedIds = new Set(state.usedIds.filter((id) => validIds.has(id)));
-    const unseen = this.shuffle(pack.items.filter(({ id }) => !usedIds.has(id)));
+    const unseen = this.shuffle(pool.filter(({ id }) => !usedIds.has(id)));
     let selected: readonly QuizChainItem[];
     let cycleUsedIds = usedIds;
 
@@ -53,15 +63,15 @@ export class QuizPackRotationStorage {
       const lastRunIds = new Set(state.lastRunIds);
       const unseenIds = new Set(unseen.map(({ id }) => id));
       let refill = this.shuffle(
-        pack.items.filter(({ id }) => !unseenIds.has(id) && !lastRunIds.has(id)),
+        pool.filter(({ id }) => !unseenIds.has(id) && !lastRunIds.has(id)),
       );
 
       if (refill.length < count - unseen.length) {
-        refill = this.shuffle(pack.items.filter(({ id }) => !unseenIds.has(id)));
+        refill = this.shuffle(pool.filter(({ id }) => !unseenIds.has(id)));
       }
 
       selected = this.shuffle([...unseen, ...refill.slice(0, count - unseen.length)]);
-      cycleUsedIds = new Set();
+      cycleUsedIds = new Set([...usedIds].filter((id) => !pool.some((item) => item.id === id)));
     }
 
     const nextUsedIds = new Set([...cycleUsedIds, ...selected.map(({ id }) => id)]);
