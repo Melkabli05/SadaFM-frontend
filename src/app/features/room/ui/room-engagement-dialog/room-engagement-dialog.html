@@ -92,13 +92,7 @@
               >
                 @for (count of quizChainCounts; track count) {
                   <mat-option [value]="count">
-                    {{
-                      count === 1
-                        ? '1 quiz (single)'
-                        : count === 5
-                          ? '5-question sprint'
-                          : count + ' quizzes in a row'
-                    }}
+                    {{ count }} questions
                   </mat-option>
                 }
               </mat-select>

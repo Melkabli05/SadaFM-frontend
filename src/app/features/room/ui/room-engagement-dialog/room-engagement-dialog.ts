@@ -316,7 +316,7 @@ export class RoomEngagementDialog implements OnInit {
   // Shared category + search across Trivia & Topic Explorer modes
   readonly selectedCategoryId = signal<EngagementCategoryId>('all');
   readonly topicSearchDraft = signal('');
-  readonly quizChainCount = signal<number>(1);
+  readonly quizChainCount = signal<number>(5);
   readonly savedQuizDecks = signal<readonly SavedQuizDeck[]>([]);
   readonly quizDeckName = signal('');
   readonly quizDeckSaveOpen = signal(false);
@@ -586,9 +586,7 @@ export class RoomEngagementDialog implements OnInit {
       case 'QUIZ_ROUND': {
         if (!this.quizCustomMode() && this.quizChainCount() > 1) {
           const total = this.queuedQuizItems().length;
-          if (total > 1) {
-            return total === 5 ? 'Start 5-question sprint' : `Start ${total}-quiz chain`;
-          }
+          if (total > 1) return `Start ${total}-question chain`;
         }
         return 'Start quiz';
       }

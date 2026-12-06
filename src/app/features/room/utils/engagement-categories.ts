@@ -26,8 +26,8 @@ export interface EngagementCategoryOption {
   readonly matchKeywords: readonly string[];
 }
 
-export const MAX_QUIZ_CHAIN_ITEMS = 9;
-export const QUIZ_CHAIN_COUNT_OPTIONS: readonly number[] = [1, 3, 5, 7, 9];
+export const MAX_QUIZ_CHAIN_ITEMS = 15;
+export const QUIZ_CHAIN_COUNT_OPTIONS: readonly number[] = [5, 10, 15];
 export const WORD_CHAIN_COUNT_OPTIONS: readonly number[] = [1, 3, 5];
 
 export const ENGAGEMENT_CATEGORIES: readonly EngagementCategoryOption[] = [

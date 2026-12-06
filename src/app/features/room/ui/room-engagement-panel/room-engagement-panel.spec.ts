@@ -283,8 +283,8 @@ describe('RoomEngagementPanel', () => {
 
   it('lets a host preview and launch a quiz suggestion', () => {
     const fixture = createPanelFixture();
-    const started: unknown[] = [];
-    fixture.componentInstance.startActivity.subscribe((payload) => started.push(payload));
+    const launchedChains: unknown[] = [];
+    fixture.componentInstance.startQuizChain.subscribe((payload) => launchedChains.push(payload));
 
     fixture.componentRef.setInput('canModerate', true);
     fixture.componentRef.setInput('isHost', true);
@@ -322,12 +322,17 @@ describe('RoomEngagementPanel', () => {
     fixture.detectChanges();
     (document.querySelector('#launchEngagementBtn') as HTMLButtonElement).click();
 
-    expect(started[0]).toMatchObject({
-      type: 'QUIZ_ROUND',
-      prompt: 'Which answer is right?',
-      options: ['A', 'B', 'C', 'D'],
-      answerIndex: 2,
+    expect(launchedChains).toHaveLength(1);
+    expect(launchedChains[0]).toMatchObject({
+      items: expect.arrayContaining([
+        expect.objectContaining({
+          prompt: 'Which answer is right?',
+          options: ['A', 'B', 'C', 'D'],
+          answerIndex: 2,
+        }),
+      ]),
     });
+    expect((launchedChains[0] as { items: unknown[] }).items).toHaveLength(5);
     expect(document.querySelector('.studio-suggestion-item a')).toBeNull();
     TestBed.inject(MatDialog).closeAll();
   });
@@ -808,7 +813,9 @@ describe('RoomEngagementPanel', () => {
     const now = Date.now();
     const fixture = createPanelFixture();
     const started: unknown[] = [];
+    const launchedChains: unknown[] = [];
     fixture.componentInstance.startActivity.subscribe((payload) => started.push(payload));
+    fixture.componentInstance.startQuizChain.subscribe((payload) => launchedChains.push(payload));
 
     fixture.componentRef.setInput('canModerate', true);
     fixture.componentRef.setInput('isHost', true);
@@ -850,11 +857,10 @@ describe('RoomEngagementPanel', () => {
     fixture.detectChanges();
     (document.querySelector('#launchEngagementBtn') as HTMLButtonElement).click();
 
-    expect(started[0]).toMatchObject({
-      type: 'QUIZ_ROUND',
-      options: expect.any(Array),
-      answerIndex: 0,
-    });
+    expect(launchedChains).toHaveLength(1);
+    expect((launchedChains[0] as { items: unknown[] }).items).toHaveLength(5);
+    expect((launchedChains[0] as { items: { options: unknown[]; answerIndex: number }[] }).items[0])
+      .toMatchObject({ options: expect.any(Array), answerIndex: 0 });
 
     (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
     fixture.detectChanges();
@@ -872,7 +878,7 @@ describe('RoomEngagementPanel', () => {
     fixture.detectChanges();
     (document.querySelector('#launchEngagementBtn') as HTMLButtonElement).click();
 
-    expect(started[1]).toMatchObject({
+    expect(started[0]).toMatchObject({
       type: 'WORD_CHALLENGE',
       answerText: expect.any(String),
     });
@@ -972,19 +978,24 @@ describe('RoomEngagementPanel', () => {
     (document.querySelector('[aria-label="Clear topic search"]') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    // Select 3 quizzes in a row via <mat-select>
+    // Select five quiz rounds via <mat-select>
     const countSelect = document.querySelector('#quizChainCountSelect') as HTMLElement;
     countSelect.click();
     fixture.detectChanges();
-    const threeOpt = Array.from(document.querySelectorAll('mat-option')).find((opt) =>
-      opt.textContent?.includes('3 quizzes in a row'),
+    expect(
+      Array.from(document.querySelectorAll('mat-option')).map((option) =>
+        option.textContent?.trim(),
+      ),
+    ).toEqual(['5 questions', '10 questions', '15 questions']);
+    const fiveOpt = Array.from(document.querySelectorAll('mat-option')).find((opt) =>
+      opt.textContent?.includes('5 questions'),
     ) as HTMLElement | undefined;
-    expect(threeOpt).toBeDefined();
-    threeOpt?.click();
+    expect(fiveOpt).toBeDefined();
+    fiveOpt?.click();
     fixture.detectChanges();
 
     const launchBtn = document.querySelector('#launchEngagementBtn') as HTMLButtonElement;
-    expect(launchBtn.textContent).toContain('Start 3-quiz chain');
+    expect(launchBtn.textContent).toContain('Start 5-question chain');
     launchBtn.click();
     fixture.detectChanges();
 
@@ -993,7 +1004,7 @@ describe('RoomEngagementPanel', () => {
       categoryLabel: 'Science & Nature',
       durationSeconds: 30,
     });
-    expect((launchedChains[0] as { items: unknown[] }).items.length).toBe(3);
+    expect((launchedChains[0] as { items: unknown[] }).items.length).toBe(5);
 
     // Render live card with quizChainProgress active
     fixture.componentRef.setInput('quizChainProgress', {
