@@ -287,9 +287,8 @@ test('buildEngagementPeekModel surfaces Quiz, Two Truths, Story Chain, and Hot S
     nowMs: now,
     hotSeatMeta: {
       speakerName: 'Maya',
-      propsCount: 4,
     },
   });
   if (!hotSeatPeek) throw new Error('Expected hotSeatPeek');
-  assert.equal(hotSeatPeek.hint, 'On mic: Maya · 4 props');
+  assert.equal(hotSeatPeek.hint, 'On mic: Maya');
 });

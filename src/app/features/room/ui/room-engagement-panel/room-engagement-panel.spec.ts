@@ -680,8 +680,10 @@ describe('RoomEngagementPanel', () => {
     const now = Date.now();
     const fixture = createPanelFixture();
     const storyLines: string[] = [];
+    const storyTwists: string[] = [];
     const intents: (string | null)[] = [];
     fixture.componentInstance.appendStoryLine.subscribe((line) => storyLines.push(line));
+    fixture.componentInstance.suggestStoryTwist.subscribe((twist) => storyTwists.push(twist));
     fixture.componentInstance.microMicIntentChange.subscribe((i) => intents.push(i));
 
     fixture.componentRef.setInput('canModerate', true);
@@ -740,7 +742,7 @@ describe('RoomEngagementPanel', () => {
             id: 'm1',
             userId: 'sp-2',
             text: 'the train doors opened just as I sprinted.',
-            points: 15,
+            points: 20,
             usedTwist: false,
             createdAt: now,
           },
@@ -768,14 +770,15 @@ describe('RoomEngagementPanel', () => {
     expect(storyTwist?.textContent?.trim()).toBe('Plot twist:');
     storyTwist?.click();
     fixture.detectChanges();
+    expect(storyTwists).toEqual(['Plot twist:']);
 
-    const storyInput = fixture.nativeElement.querySelector('#storyChainInput') as HTMLInputElement;
-    expect(storyInput.value).toBe('Plot twist: ');
-    storyInput.value = 'Plot twist: everyone applauded.';
-    storyInput.dispatchEvent(new Event('input'));
+    const quickLine = fixture.nativeElement.querySelector(
+      '.engage-story-quick-btn',
+    ) as HTMLButtonElement | null;
+    expect(quickLine).not.toBeNull();
+    quickLine?.click();
     fixture.detectChanges();
-    (fixture.nativeElement.querySelector('#submitStoryLineBtn') as HTMLButtonElement).click();
-    expect(storyLines).toEqual(['Plot twist: everyone applauded.']);
+    expect(storyLines).toEqual([quickLine?.textContent?.trim()]);
 
     // Mobile switcher toggles between Activity and Poll and highlights unvoted Poll cue.
     const pollTab = fixture.nativeElement.querySelector(
@@ -1021,7 +1024,28 @@ describe('RoomEngagementPanel', () => {
     const nextChainBtn = fixture.nativeElement.querySelector(
       '#nextChainQuizBtn',
     ) as HTMLButtonElement | null;
+    expect(nextChainBtn?.textContent).toContain('Reveal to continue');
+    expect(nextChainBtn?.disabled).toBe(true);
+    nextChainBtn?.click();
+    expect(advanced.length).toBe(0);
+
+    fixture.componentRef.setInput('snapshot', {
+      revision: 3,
+      serverNow: now + 4_000,
+      microMicEnabled: false,
+      activity: {
+        id: 'quiz-chain-1',
+        type: 'QUIZ_ROUND',
+        authorId: 'host-1',
+        startedAt: now,
+        prompt: 'What particle has zero electric charge?',
+        options: ['Neutron', 'Proton', 'Electron', 'Positron'],
+        answerIndex: 0,
+      },
+    });
+    fixture.detectChanges();
     expect(nextChainBtn?.textContent).toContain('Next quiz (2 left)');
+    expect(nextChainBtn?.disabled).toBe(false);
     nextChainBtn?.click();
     expect(advanced.length).toBe(1);
 
@@ -1911,7 +1935,7 @@ describe('RoomEngagementPanel', () => {
     listenerFixture.detectChanges();
     expect(
       listenerFixture.nativeElement.querySelector('.engage-word-feedback')?.textContent,
-    ).toContain('Not “latte”');
+    ).toContain('Not quite — try again.');
 
     listenerFixture.componentRef.setInput('snapshot', {
       revision: 3,
@@ -1989,9 +2013,9 @@ describe('RoomEngagementPanel', () => {
       '#nextChainQuizBtn',
     ) as HTMLButtonElement | null;
     expect(nextBeforeReveal).not.toBeNull();
-    expect(nextBeforeReveal?.disabled).toBe(false);
+    expect(nextBeforeReveal?.disabled).toBe(true);
     nextBeforeReveal?.click();
-    expect(advanced).toEqual([true]);
+    expect(advanced).toEqual([]);
 
     const firstOption = fixture.nativeElement.querySelector('.truth-option.is-interactive') as HTMLButtonElement;
     firstOption.click();
@@ -2069,11 +2093,13 @@ describe('RoomEngagementPanel', () => {
 
     const hud = fixture.nativeElement.querySelector('#quizHudStat')?.textContent ?? '';
     const summary = fixture.nativeElement.querySelector('#quizRoundSummary')?.textContent ?? '';
-    const feedback = fixture.nativeElement.querySelector('.truth-feedback')?.textContent ?? '';
+    const feedback = (fixture.nativeElement.querySelector('.truth-feedback')?.textContent ?? '')
+      .replace(/\s+/g, ' ')
+      .trim();
     expect(hud).toContain('Score 95');
     expect(hud).toContain('1 streak');
     expect(summary).toContain('3 of 4 answered right (75%)');
-    expect(feedback).toContain('Correct! (+95 pts · 2s)');
+    expect(feedback).toContain('Correct! (+95 pts · 2s');
     expect(/\p{Extended_Pictographic}/u.test(fixture.nativeElement.textContent ?? '')).toBe(false);
 
     // Unlocked Next quiz button can skip the review countdown immediately
@@ -2082,7 +2108,7 @@ describe('RoomEngagementPanel', () => {
     ) as HTMLButtonElement | null;
     expect(nextDuringReview?.disabled).toBe(false);
     nextDuringReview?.click();
-    expect(advanced).toEqual([true, true]);
+    expect(advanced).toEqual([true]);
 
     // Standings button opens the leaderboard on demand
     const standingsBtn = fixture.nativeElement.querySelector(
@@ -2145,7 +2171,7 @@ describe('RoomEngagementPanel', () => {
       },
     });
     fixture.detectChanges();
-    expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain('Quiz results');
+    expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain('Quiz standings');
     TestBed.inject(MatDialog).closeAll();
   });
 
@@ -2290,7 +2316,7 @@ describe('RoomEngagementPanel', () => {
     expect(/\p{Extended_Pictographic}/u.test(guesserFixture.nativeElement.textContent ?? '')).toBe(false);
   });
 
-  it('tracks Story Chain beat progress, Twist bonuses, contributor leaderboard, and 1-tap continuations', () => {
+  it('tracks Story Chain beat progress, equal line points, contributor leaderboard, and continuations', () => {
     const fixture = createPanelFixture();
     const appendedLines: string[] = [];
     fixture.componentInstance.appendStoryLine.subscribe((line) => appendedLines.push(line));
@@ -2312,11 +2338,11 @@ describe('RoomEngagementPanel', () => {
         prompt: 'The train stopped right before...',
         turn: 5,
         storyLines: [
-          { id: 's1', userId: 'host-1', author: 'Nadia', text: 'Suddenly, the lights went out.', points: 25, usedTwist: true, createdAt: startedAt + 100 },
-          { id: 's2', userId: 'sp-2', author: 'Tariq', text: 'Nobody checked the last car.', points: 15, usedTwist: false, createdAt: startedAt + 200 },
-          { id: 's3', userId: 'host-1', author: 'Nadia', text: 'Plot twist: a suitcase began ringing.', points: 25, usedTwist: true, createdAt: startedAt + 300 },
-          { id: 's4', userId: 'l-1', author: 'Maya', text: 'The conductor smiled calmly.', points: 15, usedTwist: false, createdAt: startedAt + 400 },
-          { id: 's5', userId: 'host-1', author: 'Nadia', text: 'And the station appeared ahead.', points: 15, usedTwist: false, createdAt: startedAt + 500 },
+          { id: 's1', userId: 'host-1', author: 'Nadia', text: 'Suddenly, the lights went out.', points: 20, usedTwist: true, createdAt: startedAt + 100 },
+          { id: 's2', userId: 'sp-2', author: 'Tariq', text: 'Nobody checked the last car.', points: 20, usedTwist: false, createdAt: startedAt + 200 },
+          { id: 's3', userId: 'host-1', author: 'Nadia', text: 'Plot twist: a suitcase began ringing.', points: 20, usedTwist: true, createdAt: startedAt + 300 },
+          { id: 's4', userId: 'l-1', author: 'Maya', text: 'The conductor smiled calmly.', points: 20, usedTwist: false, createdAt: startedAt + 400 },
+          { id: 's5', userId: 'host-1', author: 'Nadia', text: 'And the station appeared ahead.', points: 20, usedTwist: false, createdAt: startedAt + 500 },
         ],
         storySummary: {
           lineCount: 5,
@@ -2324,11 +2350,11 @@ describe('RoomEngagementPanel', () => {
           progressPercent: 100,
           goalReached: true,
           contributorCount: 3,
-          totalPoints: 95,
+          totalPoints: 100,
           contributors: [
-            { userId: 'host-1', lineCount: 3, twistCount: 2, points: 65 },
-            { userId: 'sp-2', lineCount: 1, twistCount: 0, points: 15 },
-            { userId: 'l-1', lineCount: 1, twistCount: 0, points: 15 },
+            { userId: 'host-1', lineCount: 3, twistCount: 2, points: 60 },
+            { userId: 'sp-2', lineCount: 1, twistCount: 0, points: 20 },
+            { userId: 'l-1', lineCount: 1, twistCount: 0, points: 20 },
           ],
         },
       },
@@ -2338,11 +2364,13 @@ describe('RoomEngagementPanel', () => {
     expect(fixture.nativeElement.querySelector('#storyProgressLabel')?.textContent).toContain(
       'Goal reached · 5 lines · 3 speakers',
     );
-    expect(fixture.nativeElement.querySelector('#storyTotalPointsStat')?.textContent).toContain('95 pts');
+    expect(fixture.nativeElement.querySelector('#storyTotalPointsStat')?.textContent).toContain('100 pts');
     expect(fixture.nativeElement.querySelector('.engage-story-meter.is-complete')).not.toBeNull();
 
     const twistTags = fixture.nativeElement.querySelectorAll('.engage-story-line-pts.is-twist');
     expect(twistTags.length).toBe(2);
+    expect(twistTags[0]?.textContent?.replace(/\s+/g, ' ').trim()).toContain('Twist · 20 pts');
+    expect(fixture.nativeElement.querySelector('.engage-story-line-pts:not(.is-twist)')?.textContent).toContain('20 pts');
 
     expect(fixture.nativeElement.querySelector('#toggleStoryContributorsBtn')).toBeNull();
     expect(fixture.nativeElement.querySelectorAll('.engage-word-lb-row').length).toBe(0);

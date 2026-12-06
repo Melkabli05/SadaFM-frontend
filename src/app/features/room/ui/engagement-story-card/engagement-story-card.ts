@@ -71,7 +71,10 @@ export interface StorySummaryView {
               <strong>{{ entry.author }}: </strong><span>{{ entry.text }}</span>
             </span>
             <span class="engage-story-line-pts" [class.is-twist]="entry.usedTwist">
-              {{ entry.usedTwist ? 'Twist +' : '+' }}{{ entry.points }}
+              @if (entry.usedTwist) {
+                Twist ·
+              }
+              {{ entry.points }} pts
             </span>
           </li>
         }

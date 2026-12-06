@@ -124,11 +124,13 @@ describe('RoomLeaderboardDialog', () => {
       },
     });
 
+    const speakerState = signal(speakers);
+    const listenerState = signal(listeners);
     const data: RoomLeaderboardDialogData = {
       snapshot,
       currentUserId: signal('u-1'),
-      speakers: signal(speakers),
-      listeners: signal(listeners),
+      speakers: speakerState,
+      listeners: listenerState,
       presentation: 'LIVE',
       ...overrides,
     };
@@ -136,13 +138,13 @@ describe('RoomLeaderboardDialog', () => {
     const dialog = TestBed.inject(MatDialog);
     const ref = dialog.open(RoomLeaderboardDialog, { data });
     TestBed.tick();
-    return { ref, snapshot };
+    return { ref, snapshot, speakerState, listenerState };
   }
 
-  it('shows a final podium without duplicating the player row and updates while open', () => {
+  it('shows frozen final room totals without duplicating the player row', () => {
     const { snapshot } = openLeaderboard({ presentation: 'GAME_RESULTS' });
 
-    expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain('Game results');
+    expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain('Room standings');
 
     const podiumCards = Array.from(document.querySelectorAll('.leaderboard-podium-player'));
     expect(podiumCards.length).toBe(3);
@@ -162,7 +164,6 @@ describe('RoomLeaderboardDialog', () => {
       document.querySelectorAll('.leaderboard-podium-player.is-you, .leaderboard-row.is-you').length,
     ).toBe(1);
 
-    // Live reactive update from WebSocket snapshot while dialog remains open
     snapshot.set({
       revision: 2,
       serverNow: Date.now(),
@@ -180,14 +181,41 @@ describe('RoomLeaderboardDialog', () => {
     expect(
       document.querySelectorAll('.leaderboard-podium-player.is-you, .leaderboard-row.is-you').length,
     ).toBe(1);
-    const updatedPodiumLabels = Array.from(
+    const finalPodiumLabels = Array.from(
       document.querySelectorAll('.leaderboard-podium-player'),
     ).map((el) => el.getAttribute('aria-label') ?? '');
-    expect(updatedPodiumLabels).toEqual([
-      'Rank 2: Tariq, 220 points',
-      'Rank 1: Nadia, 320 points',
-      'Rank 3: Maya, 150 points',
-    ]);
+    expect(finalPodiumLabels).toEqual(podiumLabels);
+  });
+
+  it('keeps live room totals reactive while the dialog is open', () => {
+    const { snapshot } = openLeaderboard({ presentation: 'LIVE' });
+    expect(document.querySelector('.leaderboard-points')?.textContent).toContain('220 pts');
+
+    snapshot.set({
+      revision: 2,
+      serverNow: Date.now(),
+      microMicEnabled: false,
+      gamification: {
+        players: [makePlayer('u-2', { points: 320 }), makePlayer('u-1', { points: 220 })],
+      },
+    });
+    TestBed.tick();
+
+    expect(document.querySelector('.leaderboard-points')?.textContent).toContain('320 pts');
+  });
+
+  it('keeps final player names stable when room presence changes', () => {
+    const { speakerState, listenerState } = openLeaderboard({ presentation: 'GAME_RESULTS' });
+
+    speakerState.set([]);
+    listenerState.set([]);
+    TestBed.tick();
+
+    const podiumText = Array.from(document.querySelectorAll('.leaderboard-podium-player'))
+      .map((player) => player.textContent ?? '')
+      .join(' ');
+    expect(podiumText).toContain('Nadia');
+    expect(podiumText).not.toContain('Player');
   });
 
   it('supports all 5 mode tabs with Arrow/Home/End keyboard navigation, mode subtitles, and outside-top-10 personal separator', () => {
@@ -267,7 +295,7 @@ describe('RoomLeaderboardDialog', () => {
       },
     });
 
-    expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain('Quiz results');
+    expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain('Quiz standings');
     // Pre-selected Quiz tab when opened for QUIZ_RESULTS
     expect(document.querySelector('#leaderboardTab-quiz')?.getAttribute('aria-selected')).toBe(
       'true',

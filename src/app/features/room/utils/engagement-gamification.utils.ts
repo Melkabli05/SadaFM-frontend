@@ -1,5 +1,3 @@
-import type { BackendReaction } from '../../../shared/models/voice-room.model';
-
 export const STORY_CHAIN_TARGET_LINES = 5;
 
 export interface ChoiceRoundStats {
@@ -34,18 +32,6 @@ export interface TwoTruthsOutcome {
   readonly elapsedSec: number | null;
   readonly points: number;
 }
-
-export interface HotSeatPropOption {
-  readonly reaction: BackendReaction;
-  readonly label: string;
-  readonly icon: string;
-}
-
-export const HOT_SEAT_QUICK_PROPS: readonly HotSeatPropOption[] = [
-  { reaction: 'CLAP', label: 'Applause', icon: 'front_hand' },
-  { reaction: 'FIRE', label: 'Sharp point', icon: 'local_fire_department' },
-  { reaction: 'THANKS', label: 'Thanks', icon: 'volunteer_activism' },
-];
 
 export interface PersonalGameHudState {
   readonly quizPoints: number;

@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   formatQuizChainSummaryMessage,
-  HOT_SEAT_QUICK_PROPS,
   STORY_CHAIN_TARGET_LINES,
 } from './engagement-gamification.utils';
 
@@ -21,14 +20,6 @@ test('formatQuizChainSummaryMessage summarizes sprints and category chains clean
   assert.equal(EMOJI_REGEX.test(formatQuizChainSummaryMessage({ totalRounds: 3 })), false);
 });
 
-test('HOT_SEAT_QUICK_PROPS and STORY_CHAIN_TARGET_LINES remain valid icon-first constants', () => {
+test('STORY_CHAIN_TARGET_LINES remains the shared story goal', () => {
   assert.equal(STORY_CHAIN_TARGET_LINES, 5);
-  assert.deepEqual(
-    HOT_SEAT_QUICK_PROPS.map((item) => item.reaction),
-    ['CLAP', 'FIRE', 'THANKS'],
-  );
-  for (const prop of HOT_SEAT_QUICK_PROPS) {
-    assert.equal(EMOJI_REGEX.test(prop.label), false);
-    assert.ok(prop.icon.length > 0);
-  }
 });

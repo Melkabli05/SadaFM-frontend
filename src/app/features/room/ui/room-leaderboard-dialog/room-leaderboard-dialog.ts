@@ -213,16 +213,19 @@ export class RoomLeaderboardDialog {
   readonly heading = computed(() => {
     switch (this.data.presentation) {
       case 'QUIZ_RESULTS':
-        return 'Quiz results';
+        return 'Quiz standings';
       case 'GAME_RESULTS':
-        return 'Game results';
+        return 'Room standings';
       case 'LIVE':
         return 'Room standings';
     }
   });
 
+  private readonly snapshotForView: Signal<EngagementSnapshot | null> =
+    this.data.presentation === 'LIVE' ? this.data.snapshot : signal(this.data.snapshot());
+
   readonly statusPrefix = computed(() =>
-    this.data.presentation === 'LIVE' ? 'Live standings' : 'Final standings',
+    this.data.presentation === 'LIVE' ? 'Live room totals' : 'Final room totals',
   );
 
   readonly canShowChooseNextGame = computed(() =>
@@ -233,6 +236,8 @@ export class RoomLeaderboardDialog {
     ...this.data.speakers().map((s) => ({ id: s.id, name: s.name, initial: s.initial })),
     ...this.data.listeners().map((l) => ({ id: l.id, name: l.name, initial: l.initial })),
   ]);
+  private readonly participantsForView: Signal<readonly LeaderboardParticipantRef[]> =
+    this.data.presentation === 'LIVE' ? this.participants : signal(this.participants());
 
   readonly currentModeMeta = computed(
     () => this.modes.find((m) => m.id === this.selectedMode()) ?? this.modes[0]!,
@@ -240,9 +245,9 @@ export class RoomLeaderboardDialog {
 
   readonly view = computed(() =>
     buildLeaderboardModeView({
-      gamification: this.data.snapshot()?.gamification,
+      gamification: this.snapshotForView()?.gamification,
       mode: this.selectedMode(),
-      participants: this.participants(),
+      participants: this.participantsForView(),
       currentUserId: this.data.currentUserId(),
     }),
   );
@@ -258,8 +263,8 @@ export class RoomLeaderboardDialog {
 
   readonly awards = computed(() =>
     deriveRoomAwards({
-      gamification: this.data.snapshot()?.gamification,
-      participants: this.participants(),
+      gamification: this.snapshotForView()?.gamification,
+      participants: this.participantsForView(),
       currentUserId: this.data.currentUserId(),
     }),
   );
