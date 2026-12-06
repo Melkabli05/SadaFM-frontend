@@ -5,11 +5,13 @@ import type {
   QuizPackFact,
   QuizPackQuestion,
 } from './quiz-pack.model';
+import { quizPackDifficulty } from './quiz-pack-difficulty';
 
 export function defineQuizPack(definition: QuizPackDefinition): PrebuiltQuizPack {
   return {
     id: definition.id,
     seriesId: definition.seriesId,
+    difficulty: quizPackDifficulty(definition.seriesId),
     languageCode: definition.languageCode,
     title: definition.title,
     description: definition.description,

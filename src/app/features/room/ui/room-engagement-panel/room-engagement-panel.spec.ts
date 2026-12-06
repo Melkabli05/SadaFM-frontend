@@ -564,6 +564,7 @@ describe('RoomEngagementPanel', () => {
         startedAt: Date.now(),
         prompt: 'Which answer is right?',
         options: ['A', 'B', 'C', 'D'],
+        counts: [0, 0, 1, 0],
         answerIndex: null,
       },
     } satisfies EngagementSnapshot);
@@ -572,6 +573,7 @@ describe('RoomEngagementPanel', () => {
     expect(fixture.nativeElement.querySelectorAll('.truth-option.is-interactive')).toHaveLength(4);
     expect(fixture.nativeElement.textContent).not.toContain('Correct answer');
     expect(fixture.nativeElement.textContent).not.toContain('Answer ·');
+    expect(fixture.nativeElement.textContent).not.toContain('1 vote');
     expect(fixture.nativeElement.querySelector('.engage-content-source')).toBeNull();
 
     fixture.componentRef.setInput('snapshot', {
@@ -594,9 +596,7 @@ describe('RoomEngagementPanel', () => {
 
     expect(fixture.nativeElement.querySelectorAll('.truth-option.is-interactive')).toHaveLength(0);
     expect(fixture.nativeElement.querySelectorAll('.truth-option.is-revealed')).toHaveLength(4);
-    expect(fixture.nativeElement.querySelector('.truth-feedback')?.textContent).toContain(
-      'Correct!',
-    );
+    expect(fixture.nativeElement.querySelector('.truth-feedback')).toBeNull();
     expect(
       fixture.nativeElement.querySelector('.sr-only[aria-live="polite"]')?.textContent,
     ).toContain('correct answer is C');
@@ -2107,13 +2107,10 @@ describe('RoomEngagementPanel', () => {
 
     const hud = fixture.nativeElement.querySelector('#quizHudStat')?.textContent ?? '';
     const summary = fixture.nativeElement.querySelector('#quizRoundSummary')?.textContent ?? '';
-    const feedback = (fixture.nativeElement.querySelector('.truth-feedback')?.textContent ?? '')
-      .replace(/\s+/g, ' ')
-      .trim();
     expect(hud).toContain('Score 95');
     expect(hud).toContain('1 streak');
     expect(summary).toContain('3 of 4 right (75%)');
-    expect(feedback).toContain('Correct! (+95 pts · 2s');
+    expect(fixture.nativeElement.querySelector('.truth-feedback')).toBeNull();
     expect(/\p{Extended_Pictographic}/u.test(fixture.nativeElement.textContent ?? '')).toBe(false);
 
     // Standings button opens the leaderboard on demand
@@ -2588,12 +2585,9 @@ describe('RoomEngagementPanel', () => {
     expect(text).not.toContain('Votes ·');
     expect(text).not.toContain('streak bonus');
     expect(text).not.toContain('Talk it over');
+    expect(text).not.toContain('1 vote');
     expect(fixture.nativeElement.querySelector('#quizRoundSummary')).toBeNull();
-
-    const feedback = (fixture.nativeElement.querySelector('.truth-feedback')?.textContent ?? '')
-      .replace(/\s+/g, ' ')
-      .trim();
-    expect(feedback).toBe('Correct! (+96 pts · 5.6s)');
+    expect(fixture.nativeElement.querySelector('.truth-feedback')).toBeNull();
 
     const outcomes = Array.from(
       fixture.nativeElement.querySelectorAll('.truth-outcome'),
@@ -2755,6 +2749,19 @@ describe('RoomEngagementPanel', () => {
       button.textContent?.includes('Quick quiz'),
     ) as HTMLButtonElement;
     quizMode.click();
+    fixture.detectChanges();
+
+    const difficultyGroups = Array.from(
+      document.querySelectorAll('.studio-quiz-difficulty-groups .studio-quiz-category-head'),
+    ) as HTMLButtonElement[];
+    expect(difficultyGroups.map((group) => group.textContent?.trim())).toEqual([
+      expect.stringContaining('Easy'),
+      expect.stringContaining('Medium'),
+      expect.stringContaining('Hard'),
+    ]);
+    for (const group of difficultyGroups) {
+      if (group.getAttribute('aria-expanded') === 'false') group.click();
+    }
     fixture.detectChanges();
 
     const packCards = Array.from(

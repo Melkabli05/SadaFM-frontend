@@ -19,11 +19,6 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
           <span [class]="flagIconClass(flagAssetId)" role="img" aria-label="Flag clue"></span>
         </div>
       }
-      @if (!revealed() && totalVotes() > 0) {
-        <p class="engage-participation-copy">
-          {{ totalVotes() + (totalVotes() === 1 ? ' vote' : ' votes') }}
-        </p>
-      }
       @if (active.options; as options) {
         <div
           class="truth-options"
@@ -84,18 +79,6 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
           }
         </div>
         @if (revealed() && quizOutcome(); as outcome) {
-          @if (outcome.isCorrect !== null) {
-            @let elapsed = formatElapsed(outcome.elapsedSec);
-            <p class="truth-feedback" dir="auto" [class.is-miss]="outcome.isCorrect === false">
-              @if (outcome.isCorrect) {
-                Correct!@if (outcome.points > 0) {
-                  (+{{ outcome.points }} pts{{ elapsed ? ' · ' + elapsed : '' }})
-                }
-              } @else {
-                Not quite — answer: {{ outcome.answerText }}.
-              }
-            </p>
-          }
           @if (outcome.stats.totalVotes > 1) {
             <p class="engage-round-summary" id="quizRoundSummary">
               {{ outcome.stats.correctCount }} of {{ outcome.stats.totalVotes }} right ({{
