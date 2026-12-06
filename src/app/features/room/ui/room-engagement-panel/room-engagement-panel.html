@@ -757,12 +757,12 @@
                 }
                 @if (isQuizRevealed()) {
                   <p class="engage-participation-copy" role="status">
-                    Keep it going: {{ quizDiscussionPrompt() }}
+                    Talk it over: {{ quizDiscussionPrompt() }}
                   </p>
                   @let quizReviewSeconds = quizChainReviewSeconds();
                   @if (quizReviewSeconds !== null) {
-                    <p
-                      class="engage-participation-copy"
+                    <div
+                      class="engage-quiz-review"
                       role="timer"
                       aria-live="off"
                       [attr.aria-label]="
@@ -771,12 +771,16 @@
                           : 'Review complete. Starting the next question.'
                       "
                     >
+                      <mat-icon aria-hidden="true">leaderboard</mat-icon>
+                      <span>Review answer &amp; leaderboard</span>
                       @if (quizReviewSeconds > 0) {
-                        Review answer &amp; leaderboard · next question in {{ quizReviewSeconds }}s
+                        <span class="engage-quiz-review-countdown">
+                          Next in {{ quizReviewSeconds }}s
+                        </span>
                       } @else {
-                        Starting next question…
+                        <span class="engage-quiz-review-countdown">Next question…</span>
                       }
-                    </p>
+                    </div>
                   }
                 }
                 @if (quizChainCompletionMessage(); as completionMessage) {
@@ -1178,20 +1182,29 @@
                     Practice aloud
                   </button>
                 }
-                @if (hasNextChainQuiz && quizChainProgress(); as chain) {
+                @if (hasNextChainQuiz && isQuizRevealed() && quizChainProgress(); as chain) {
                   @let reviewSeconds = quizChainReviewSeconds();
                   <button
-                    [matButton]="isQuizRevealed() ? 'filled' : 'tonal'"
+                    matButton="filled"
                     type="button"
                     id="nextChainQuizBtn"
-                    class="btn-banner-pill engage-primary-cta"
-                    [disabled]="quizChainReviewSeconds() !== 0"
+                    class="btn-banner-pill engage-primary-cta engage-quiz-next-cta"
+                    [disabled]="reviewSeconds !== 0"
+                    [attr.aria-label]="
+                      reviewSeconds === null
+                        ? 'Waiting for quiz results to sync'
+                        : reviewSeconds > 0
+                          ? 'Next quiz in ' + reviewSeconds + ' seconds'
+                          : 'Next quiz'
+                    "
                     (click)="advanceQuizChainNow()"
                   >
-                    @if (reviewSeconds !== null) {
+                    @if (reviewSeconds === null) {
+                      Updating results…
+                    } @else if (reviewSeconds > 0) {
                       Next quiz · {{ reviewSeconds }}s
                     } @else {
-                      Next quiz ({{ chain.remainingCount }} left)
+                      Next quiz
                     }
                   </button>
                 }
