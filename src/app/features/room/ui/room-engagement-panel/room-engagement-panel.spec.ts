@@ -1035,9 +1035,8 @@ describe('RoomEngagementPanel', () => {
     const nextChainBtn = fixture.nativeElement.querySelector(
       '#nextChainQuizBtn',
     ) as HTMLButtonElement | null;
-    expect(nextChainBtn?.textContent).toContain('Reveal to continue');
-    expect(nextChainBtn?.disabled).toBe(true);
-    nextChainBtn?.click();
+    expect(nextChainBtn).toBeNull();
+    expect(fixture.nativeElement.querySelector('#revealActivityBtn')).toBeNull();
     expect(advanced.length).toBe(0);
 
     fixture.componentRef.setInput('snapshot', {
@@ -1055,9 +1054,12 @@ describe('RoomEngagementPanel', () => {
       },
     });
     fixture.detectChanges();
-    expect(nextChainBtn?.textContent).toContain('Next quiz (2 left)');
-    expect(nextChainBtn?.disabled).toBe(false);
-    nextChainBtn?.click();
+    const nextRevealedBtn = fixture.nativeElement.querySelector(
+      '#nextChainQuizBtn',
+    ) as HTMLButtonElement | null;
+    expect(nextRevealedBtn?.textContent).toContain('Next quiz (2 left)');
+    expect(nextRevealedBtn?.disabled).toBe(false);
+    nextRevealedBtn?.click();
     expect(advanced.length).toBe(1);
 
     // Moderator overflow menu offers Cancel remaining chain
@@ -1630,7 +1632,7 @@ describe('RoomEngagementPanel', () => {
       expect(advanced).toEqual([]);
       expect(fixture.nativeElement.querySelector('#nextChainQuizBtn')).not.toBeNull();
 
-      // Final quiz in chain revealed -> fades and archives at 8s alongside closed poll
+      // The final answer stays visible for the review window, then requests automatic game end.
       fixture.componentRef.setInput('quizChainProgress', {
         currentNumber: 2,
         totalCount: 2,
@@ -1650,6 +1652,7 @@ describe('RoomEngagementPanel', () => {
           options: ['A', 'B', 'C', 'D'],
           counts: [1, 0, 0, 0],
           answerIndex: 0,
+          quizReviewEndsAt: Date.now() + 4_000,
         },
         poll: {
           id: 'poll-auto-1',
@@ -1666,7 +1669,7 @@ describe('RoomEngagementPanel', () => {
       vi.advanceTimersByTime(8_100);
       fixture.detectChanges();
       expect(dismissedPolls).toEqual([]);
-      expect(cleared).toEqual([]);
+      expect(cleared).toEqual([true]);
       expect(fixture.nativeElement.querySelector('#activityEngagementCard')).not.toBeNull();
       expect(fixture.nativeElement.querySelector('#pollEngagementCard')).not.toBeNull();
 
@@ -1676,7 +1679,8 @@ describe('RoomEngagementPanel', () => {
       expect(fixture.nativeElement.querySelector('#activityEngagementCard')).not.toBeNull();
       expect(fixture.nativeElement.querySelector('#pollEngagementCard')).toBeNull();
 
-      // 4. The host can pause quiz auto-reveal.
+      // Quiz reveal stays automatic even when other auto-pacing is paused.
+      fixture.componentRef.setInput('autopilotDefault', false);
       fixture.componentRef.setInput('snapshot', {
         revision: 6,
         serverNow: Date.now(),
@@ -1695,15 +1699,13 @@ describe('RoomEngagementPanel', () => {
       fixture.detectChanges();
       (fixture.nativeElement.querySelector('#activityMoreMenuBtn') as HTMLButtonElement).click();
       fixture.detectChanges();
-      const pauseBtn = document.querySelector(
+      const autoPacingToggle = document.querySelector(
         '#toggleActivityAutopilotBtn',
       ) as HTMLButtonElement | null;
-      expect(pauseBtn?.textContent).toContain('Pause auto-reveal');
-      pauseBtn?.click();
-      fixture.detectChanges();
+      expect(autoPacingToggle).toBeNull();
 
-      vi.advanceTimersByTime(5_000);
-      expect(revealed).toEqual(['quiz-auto-1']); // still not auto-revealed while paused
+      vi.advanceTimersByTime(1_600);
+      expect(revealed).toEqual(['quiz-auto-1', 'quiz-paused-1']);
     } finally {
       vi.useRealTimers();
     }
@@ -2023,9 +2025,8 @@ describe('RoomEngagementPanel', () => {
     const nextBeforeReveal = fixture.nativeElement.querySelector(
       '#nextChainQuizBtn',
     ) as HTMLButtonElement | null;
-    expect(nextBeforeReveal).not.toBeNull();
-    expect(nextBeforeReveal?.disabled).toBe(true);
-    nextBeforeReveal?.click();
+    expect(nextBeforeReveal).toBeNull();
+    expect(fixture.nativeElement.querySelector('#revealActivityBtn')).toBeNull();
     expect(advanced).toEqual([]);
 
     const firstOption = fixture.nativeElement.querySelector('.truth-option.is-interactive') as HTMLButtonElement;
@@ -2046,6 +2047,7 @@ describe('RoomEngagementPanel', () => {
         prompt: 'What keeps planets in orbit?',
         options: ['Gravity', 'Magnetism', 'Wind'],
         answerIndex: 0,
+        quizReviewEndsAt: t0 + 6_000,
         counts: [3, 1, 0],
         outcomes: [
           {
@@ -2133,7 +2135,7 @@ describe('RoomEngagementPanel', () => {
     TestBed.tick();
     await vi.waitFor(() => expect(document.querySelector('#roomLeaderboardHeading')).toBeNull());
 
-    // Final revealed quiz auto-opens Quiz results once
+    // Quiz results open after the game is ended automatically.
     fixture.componentRef.setInput('quizChainProgress', {
       currentNumber: 2,
       totalCount: 2,
@@ -2153,6 +2155,7 @@ describe('RoomEngagementPanel', () => {
         prompt: 'Final question?',
         options: ['Yes', 'No'],
         answerIndex: 0,
+        quizReviewEndsAt: t0 + 12_000,
         counts: [1, 0],
         roundSummary: { totalVotes: 1, correctCount: 1, wrongCount: 0, accuracyPercent: 100 },
       },
@@ -2180,6 +2183,14 @@ describe('RoomEngagementPanel', () => {
           },
         ],
       },
+    });
+    fixture.detectChanges();
+    expect(document.querySelector('#roomLeaderboardHeading')).toBeNull();
+    fixture.componentRef.setInput('snapshot', {
+      ...fixture.componentInstance.snapshot()!,
+      revision: 4,
+      serverNow: t0 + 12_000,
+      activity: null,
     });
     fixture.detectChanges();
     expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain('Quiz standings');

@@ -229,7 +229,6 @@ export class RoomEngagementPanel {
   private readonly lastSpeechAt = signal<number | null>(null);
   private readonly pendingSuggestionStart = signal<PendingSuggestionStart | null>(null);
   private readonly failedAvatarKeys = signal<ReadonlySet<string>>(new Set());
-  private shownQuizResultsActivityId: string | null = null;
   private lastResultsActivityId: string | null = null;
 
   readonly microMicIntents = MICRO_MIC_INTENTS;
@@ -844,6 +843,9 @@ export class RoomEngagementPanel {
       onRevealChoiceGame: (activityId) => this.onRevealTruths(activityId),
       onRevealWordChallenge: (activityId) => this.revealActivity.emit(activityId),
       onAdvanceQuizChain: () => this.advanceQuizChainNow(false),
+      onEndQuizGame: (activityId) => {
+        if (this.activity()?.id === activityId && this.isHost()) this.clearActivity.emit();
+      },
       onRevealNextWordLetter: () => this.revealNextWordLetter(),
       onAdvanceWordChain: () => this.advanceWordChain.emit(),
     });
@@ -879,23 +881,6 @@ export class RoomEngagementPanel {
     });
 
     effect(() => {
-      const active = this.activity();
-      const chain = active?.quizChain ?? this.quizChainProgress();
-      const hasSnapshot = this.snapshot()?.gamification != null;
-      const quizHasFinished =
-        active?.type === 'QUIZ_ROUND' &&
-        this.isQuizRevealed() &&
-        (chain?.remainingCount ?? 0) === 0 &&
-        hasSnapshot;
-
-      if (!quizHasFinished || active?.type !== 'QUIZ_ROUND') return;
-      if (this.shownQuizResultsActivityId === active.id) return;
-
-      this.shownQuizResultsActivityId = active.id;
-      untracked(() => this.openLeaderboard('QUIZ_RESULTS', active.id, active));
-    });
-
-    effect(() => {
       const state = this.snapshot();
       if (!state) return;
       const active = state.activity ?? null;
@@ -919,7 +904,6 @@ export class RoomEngagementPanel {
         if (
           !continuedQuizChain &&
           !continuedWordChain &&
-          previous.id !== this.shownQuizResultsActivityId &&
           previous.id !== this.lastResultsActivityId
         ) {
           pendingResults.set(previous.id, previous);
@@ -929,7 +913,9 @@ export class RoomEngagementPanel {
       if (pendingResults.size > 0 && state.gamification) {
         const [activityId, endedActivity] = [...pendingResults.entries()].at(-1)!;
         pendingResults.clear();
-        untracked(() => this.openLeaderboard('GAME_RESULTS', activityId, endedActivity));
+        const presentation =
+          endedActivity.type === 'QUIZ_ROUND' ? 'QUIZ_RESULTS' : 'GAME_RESULTS';
+        untracked(() => this.openLeaderboard(presentation, activityId, endedActivity));
       }
     });
 

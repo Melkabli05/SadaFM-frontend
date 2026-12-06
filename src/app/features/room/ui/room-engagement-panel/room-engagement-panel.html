@@ -406,7 +406,7 @@
                       <mat-icon aria-hidden="true">swap_horiz</mat-icon>
                       <span>Switch game</span>
                     </button>
-                    @if (active.type !== 'QUIZ_ROUND' || isHost()) {
+                    @if (active.type !== 'QUIZ_ROUND') {
                       <button
                         mat-menu-item
                         type="button"
@@ -417,11 +417,7 @@
                           autopilotActive() ? 'pause_circle' : 'play_circle'
                         }}</mat-icon>
                         <span>
-                          @if (active.type === 'QUIZ_ROUND') {
-                            {{ autopilotActive() ? 'Pause auto-reveal' : 'Resume auto-reveal' }}
-                          } @else {
-                            {{ autopilotActive() ? 'Pause auto-pacing' : 'Resume auto-pacing' }}
-                          }
+                          {{ autopilotActive() ? 'Pause auto-pacing' : 'Resume auto-pacing' }}
                         </span>
                       </button>
                     }
@@ -505,6 +501,7 @@
             @let hasNextChainQuiz =
               canModerate() &&
               active.type === 'QUIZ_ROUND' &&
+              isQuizRevealed() &&
               (quizChainProgress()?.remainingCount ?? 0) > 0;
             @let hasNextChainWord =
               canModerate() &&
@@ -517,7 +514,7 @@
               !!active.answerText?.trim();
             @if (
               (canModerate() &&
-                (isUnrevealedGuessGame() ||
+                ((isUnrevealedGuessGame() && active.type !== 'QUIZ_ROUND') ||
                   hasNextChainQuiz ||
                   hasNextChainWord ||
                   canRevealAnotherWordLetter() ||
@@ -545,7 +542,11 @@
                     Hint letter
                   </button>
                 }
-                @if (canModerate() && isUnrevealedGuessGame()) {
+                @if (
+                  canModerate() &&
+                  active.type !== 'QUIZ_ROUND' &&
+                  isUnrevealedGuessGame()
+                ) {
                   <button
                     matButton="filled"
                     type="button"
@@ -567,28 +568,23 @@
                     Practice aloud
                   </button>
                 }
-                @if (hasNextChainQuiz && quizChainProgress(); as chain) {
+                @if (hasNextChainQuiz && isQuizRevealed() && quizChainProgress(); as chain) {
                   @let reviewSeconds = quizChainReviewSeconds();
                   <button
                     matButton="filled"
                     type="button"
                     id="nextChainQuizBtn"
                     class="btn-banner-pill engage-primary-cta engage-quiz-next-cta"
-                    [disabled]="!isQuizRevealed()"
                     [attr.aria-label]="
-                      !isQuizRevealed()
-                        ? 'Reveal the answer before continuing'
-                        : reviewSeconds === null
-                          ? 'Next quiz (' + chain.remainingCount + ' left)'
-                          : reviewSeconds > 0
-                            ? 'Skip countdown and start next quiz (' + reviewSeconds + 's left)'
-                            : 'Next quiz'
+                      reviewSeconds === null
+                        ? 'Next quiz (' + chain.remainingCount + ' left)'
+                        : reviewSeconds > 0
+                          ? 'Skip countdown and start next quiz (' + reviewSeconds + 's left)'
+                          : 'Next quiz'
                     "
                     (click)="advanceQuizChainNow()"
                   >
-                    @if (!isQuizRevealed()) {
-                      Reveal to continue
-                    } @else if (reviewSeconds === null) {
+                    @if (reviewSeconds === null) {
                       Next quiz ({{ chain.remainingCount }} left)
                     } @else if (reviewSeconds > 0) {
                       Next quiz · {{ reviewSeconds }}s

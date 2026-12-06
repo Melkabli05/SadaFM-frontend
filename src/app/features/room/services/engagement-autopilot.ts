@@ -49,6 +49,7 @@ export interface EngagementAutopilotContext {
   readonly onRevealChoiceGame: (activityId: string) => void;
   readonly onRevealWordChallenge: (activityId: string) => void;
   readonly onAdvanceQuizChain: (activityId: string) => void;
+  readonly onEndQuizGame: (activityId: string) => void;
   readonly onRevealNextWordLetter: () => void;
   readonly onAdvanceWordChain: () => void;
 }
@@ -198,7 +199,7 @@ export class EngagementAutopilot {
     // 4. Quiz, Two Truths, and Word Clue pacing
     effect((onCleanup) => {
       const active = ctx.activity();
-      if (!active || !ctx.autopilotActive()) return;
+      if (!active || (!ctx.autopilotActive() && active.type !== 'QUIZ_ROUND')) return;
 
       const isUnrevealedQuiz =
         active.type === 'QUIZ_ROUND' && Boolean(active.options?.length) && !ctx.isQuizRevealed();
@@ -237,9 +238,39 @@ export class EngagementAutopilot {
         active.type === 'QUIZ_ROUND' &&
         ctx.isHost() &&
         ctx.isQuizRevealed() &&
+        ctx.quizChainRemaining() === 0 &&
+        active.quizReviewEndsAt != null
+      ) {
+        const actionKey = `endQuiz:${active.id}`;
+        if (this.autoActedKeys.has(actionKey)) return;
+
+        const delay = Math.max(
+          0,
+          active.quizReviewEndsAt - (Date.now() + untracked(() => ctx.serverOffset())),
+        );
+
+        const timer = setTimeout(() => {
+          if (
+            this.autoActedKeys.has(actionKey) ||
+            ctx.activity()?.id !== active.id ||
+            !ctx.isQuizRevealed() ||
+            ctx.quizChainRemaining() !== 0
+          ) {
+            return;
+          }
+          this.autoActedKeys.add(actionKey);
+          ctx.onEndQuizGame(active.id);
+        }, delay);
+        onCleanup(() => clearTimeout(timer));
+        return;
+      }
+
+      if (
+        active.type === 'QUIZ_ROUND' &&
+        ctx.isHost() &&
+        ctx.isQuizRevealed() &&
         ctx.quizChainRemaining() > 0 &&
-        active.quizReviewEndsAt != null &&
-        ctx.snapshot()?.gamification
+        active.quizReviewEndsAt != null
       ) {
         const actionKey = `advanceQuiz:${active.id}`;
         if (this.autoActedKeys.has(actionKey)) return;
@@ -254,8 +285,7 @@ export class EngagementAutopilot {
             this.autoActedKeys.has(actionKey) ||
             ctx.activity()?.id !== active.id ||
             !ctx.isQuizRevealed() ||
-            ctx.quizChainRemaining() <= 0 ||
-            !ctx.snapshot()?.gamification
+            ctx.quizChainRemaining() <= 0
           ) {
             return;
           }
