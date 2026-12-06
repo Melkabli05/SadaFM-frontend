@@ -83,7 +83,7 @@ export function deriveActivityStatusCue(params: DeriveActivityStatusParams): Act
         return {
           phase: 'picked',
           statusText: 'Answer saved — you can switch until reveal',
-          nextActionText: 'Reveals automatically when timer ends',
+          nextActionText: '',
         };
       }
 
@@ -91,17 +91,15 @@ export function deriveActivityStatusCue(params: DeriveActivityStatusParams): Act
         return {
           phase: 'waiting',
           statusText:
-            totalVotes > 0
-              ? `${totalVotes} ${totalVotes === 1 ? 'answer' : 'answers'} in`
-              : 'Waiting for room answers',
-          nextActionText: 'Reveals automatically when timer ends',
+            totalVotes > 0 ? `${totalVotes} ${totalVotes === 1 ? 'answer' : 'answers'} in` : '',
+          nextActionText: '',
         };
       }
 
       return {
         phase: 'waiting',
         statusText: 'Tap an option to answer',
-        nextActionText: 'Reveals automatically when timer ends',
+        nextActionText: '',
       };
     }
 

@@ -446,16 +446,24 @@
             </header>
 
             @if (activityStatusCue(); as cue) {
-              <div
-                class="engage-status-bar"
-                id="activityStatusBar"
-                [attr.data-phase]="cue.phase"
-                aria-live="polite"
-              >
-                <span class="engage-status-primary">{{ cue.statusText }}</span>
-                <span class="engage-status-sep" aria-hidden="true">·</span>
-                <span class="engage-status-next">{{ cue.nextActionText }}</span>
-              </div>
+              @if (cue.statusText || cue.nextActionText) {
+                <div
+                  class="engage-status-bar"
+                  id="activityStatusBar"
+                  [attr.data-phase]="cue.phase"
+                  aria-live="polite"
+                >
+                  @if (cue.statusText) {
+                    <span class="engage-status-primary">{{ cue.statusText }}</span>
+                  }
+                  @if (cue.statusText && cue.nextActionText) {
+                    <span class="engage-status-sep" aria-hidden="true">·</span>
+                  }
+                  @if (cue.nextActionText) {
+                    <span class="engage-status-next">{{ cue.nextActionText }}</span>
+                  }
+                </div>
+              }
             }
 
             @if (active.type === 'HOT_SEAT') {
