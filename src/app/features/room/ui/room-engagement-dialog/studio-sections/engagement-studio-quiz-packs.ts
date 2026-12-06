@@ -1,10 +1,19 @@
 import { Component, input, output } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
 import type { PrebuiltQuizPack } from '../../../data-access/quiz-packs';
+import { EngagementIcon, type EngagementIconKind } from '../../engagement-icon/engagement-icon';
+
+const PACK_ICON_KINDS: Readonly<Record<string, EngagementIconKind>> = {
+  'capital-cities': 'PACK_CAPITALS',
+  'flag-clues': 'PACK_FLAGS',
+  landmarks: 'PACK_LANDMARKS',
+  'everyday-english': 'PACK_ENGLISH',
+  'food-around-world': 'PACK_FOOD',
+  'everyday-science': 'PACK_SCIENCE',
+};
 
 @Component({
   selector: 'app-engagement-studio-quiz-packs',
-  imports: [MatIconModule],
+  imports: [EngagementIcon],
   template: `
     <div
       class="studio-mode-grid studio-quiz-pack-grid"
@@ -13,10 +22,11 @@ import type { PrebuiltQuizPack } from '../../../data-access/quiz-packs';
     >
       @for (pack of packs(); track pack.id) {
         @let isSelected = selectedPackId() === pack.id;
+        @let isSuggested = suggestedPackId() === pack.id;
         <button
           type="button"
           class="studio-mode-card studio-quiz-pack-card"
-          data-mode="QUIZ_ROUND"
+          [attr.data-pack]="pack.id"
           [class.is-selected]="isSelected"
           [attr.aria-pressed]="isSelected"
           [attr.aria-label]="
@@ -24,16 +34,20 @@ import type { PrebuiltQuizPack } from '../../../data-access/quiz-packs';
           "
           (click)="packSelect.emit(pack.id)"
         >
-          <span class="studio-quiz-pack-icon" aria-hidden="true">
-            <mat-icon>{{ pack.icon }}</mat-icon>
+          <span class="studio-quiz-pack-head">
+            <app-engagement-icon [kind]="iconKind(pack)" size="md" />
+            <span class="studio-quiz-pack-count-inline">{{ pack.items.length }} Qs</span>
           </span>
           <span class="studio-mode-copy">
-            <span class="studio-quiz-pack-title-row">
+            <span class="studio-mode-title-row">
               <strong [attr.lang]="pack.languageCode" dir="auto">{{ pack.title }}</strong>
               <span class="studio-quiz-pack-language">{{ pack.languageCode.toUpperCase() }}</span>
-              <span class="studio-quiz-pack-count">{{ pack.items.length }} questions</span>
+              @if (isSuggested) {
+                <span class="studio-rec-tag">Suggested</span>
+              }
             </span>
             <small [attr.lang]="pack.languageCode" dir="auto">{{ pack.description }}</small>
+            <span class="studio-quiz-pack-meta">{{ pack.items.length }} questions</span>
           </span>
         </button>
       }
@@ -43,5 +57,10 @@ import type { PrebuiltQuizPack } from '../../../data-access/quiz-packs';
 export class EngagementStudioQuizPacks {
   readonly packs = input.required<readonly PrebuiltQuizPack[]>();
   readonly selectedPackId = input.required<string | null>();
+  readonly suggestedPackId = input<string | null>(null);
   readonly packSelect = output<string>();
+
+  iconKind(pack: PrebuiltQuizPack): EngagementIconKind | string {
+    return PACK_ICON_KINDS[pack.seriesId] ?? pack.categoryId;
+  }
 }

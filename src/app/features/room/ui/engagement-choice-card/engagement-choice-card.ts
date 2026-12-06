@@ -271,7 +271,6 @@ export class EngagementChoiceCard {
   readonly truthExplanation = input<string | null>(null);
   readonly quizChainReviewSeconds = input<number | null>(null);
   readonly quizChainCompletionMessage = input<string | null>(null);
-
   readonly textDirection = textDirection;
   readonly isCurrentUserOnStage = input(false);
   readonly canSubmitTruths = input(false);

@@ -12,7 +12,13 @@ export type EngagementIconKind =
   | 'SHUFFLE'
   | 'STORY'
   | 'INVITE'
-  | 'TROPHY';
+  | 'TROPHY'
+  | 'PACK_CAPITALS'
+  | 'PACK_FLAGS'
+  | 'PACK_LANDMARKS'
+  | 'PACK_ENGLISH'
+  | 'PACK_FOOD'
+  | 'PACK_SCIENCE';
 
 export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg';
 
@@ -45,6 +51,132 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg';
               class="icon-accent"
               d="M12 19.8a2.7 2.7 0 0 1-2.7-2.7c0-1.4 1-2.5 2.4-3.7 1.3 1.2 2.5 2.2 2.5 3.7A2.7 2.7 0 0 1 12 19.8Z"
             />
+          </svg>
+        }
+        @case ('PACK_CAPITALS') {
+          <svg viewBox="0 0 24 24" fill="none">
+            <path
+              class="icon-fill-soft"
+              d="M5 19.5h14v-3l-2-1.2V11a5 5 0 0 0-10 0v4.3l-2 1.2v3Z"
+            />
+            <path
+              class="icon-stroke"
+              d="M4 19.5h16M6.5 19.5V15m11 4.5V15M7 11a5 5 0 0 1 10 0v4H7v-4Z"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path
+              class="icon-accent"
+              d="M12 3.2v2.4m-2.5 5.4h5M12 11v4"
+              stroke-width="1.75"
+              stroke-linecap="round"
+            />
+            <circle class="icon-accent-dot" cx="18.2" cy="5.5" r="1.65" />
+          </svg>
+        }
+        @case ('PACK_FLAGS') {
+          <svg viewBox="0 0 24 24" fill="none">
+            <path
+              class="icon-fill-soft"
+              d="M6.5 4.8c2.4-1.2 4.4.8 6.8 0 1.6-.5 3.1-.3 4.4.5v8.2c-1.3-.8-2.8-1-4.4-.5-2.4.8-4.4-1.2-6.8 0V4.8Z"
+            />
+            <path
+              class="icon-stroke"
+              d="M6.5 20V4.8m0 0c2.4-1.2 4.4.8 6.8 0 1.6-.5 3.1-.3 4.4.5v8.2c-1.3-.8-2.8-1-4.4-.5-2.4.8-4.4-1.2-6.8 0"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path
+              class="icon-accent"
+              d="M11 7.6v3.6m-1.8-1.8h3.6"
+              stroke-width="1.7"
+              stroke-linecap="round"
+            />
+            <circle class="icon-accent-dot" cx="17.8" cy="17.2" r="1.6" />
+          </svg>
+        }
+        @case ('PACK_LANDMARKS') {
+          <svg viewBox="0 0 24 24" fill="none">
+            <path
+              class="icon-fill-soft"
+              d="M4.5 19.5V11a7.5 7.5 0 0 1 15 0v8.5h-4.2V13a3.3 3.3 0 0 0-6.6 0v6.5H4.5Z"
+            />
+            <path
+              class="icon-stroke"
+              d="M3.5 19.5h17M5 19.5V11a7 7 0 0 1 14 0v8.5M9.2 19.5V13a2.8 2.8 0 0 1 5.6 0v6.5"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <circle class="icon-accent-dot" cx="12" cy="7.2" r="1.4" />
+          </svg>
+        }
+        @case ('PACK_ENGLISH') {
+          <svg viewBox="0 0 24 24" fill="none">
+            <path
+              class="icon-fill-soft"
+              d="M4.2 6.8A2.8 2.8 0 0 1 7 4h9a2.8 2.8 0 0 1 2.8 2.8v5.8A2.8 2.8 0 0 1 16 15.4H9.4l-3.4 2.6c-.55.42-1.35.03-1.35-.66V15.3A2.8 2.8 0 0 1 4.2 12.6V6.8Z"
+            />
+            <path
+              class="icon-stroke"
+              d="M4.2 6.8A2.8 2.8 0 0 1 7 4h9a2.8 2.8 0 0 1 2.8 2.8v5.8A2.8 2.8 0 0 1 16 15.4H9.4l-3.4 2.6c-.55.42-1.35.03-1.35-.66V15.3A2.8 2.8 0 0 1 4.2 12.6V6.8Z"
+              stroke-width="1.8"
+              stroke-linejoin="round"
+            />
+            <path
+              class="icon-accent"
+              d="M8.5 8.6h6m-6 3h3.8"
+              stroke-width="1.75"
+              stroke-linecap="round"
+            />
+            <circle class="icon-accent-dot" cx="19.2" cy="18" r="1.7" />
+          </svg>
+        }
+        @case ('PACK_FOOD') {
+          <svg viewBox="0 0 24 24" fill="none">
+            <path
+              class="icon-fill-soft"
+              d="M4 11.5h16v1.8a6.8 6.8 0 0 1-6.8 6.7h-2.4A6.8 6.8 0 0 1 4 13.3v-1.8Z"
+            />
+            <path
+              class="icon-stroke"
+              d="M4 11.5h16v1.8a6.8 6.8 0 0 1-6.8 6.7h-2.4A6.8 6.8 0 0 1 4 13.3v-1.8ZM8.2 20h7.6"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path
+              class="icon-accent"
+              d="M8.4 8.2c0-1.2.9-1.8.9-3M12 8.2c0-1.2.9-1.8.9-3M15.6 8.2c0-1.2.9-1.8.9-3"
+              stroke-width="1.7"
+              stroke-linecap="round"
+            />
+          </svg>
+        }
+        @case ('PACK_SCIENCE') {
+          <svg viewBox="0 0 24 24" fill="none">
+            <path
+              class="icon-fill-soft"
+              d="M9.5 4h5v5.2l4.7 7.6A2.2 2.2 0 0 1 17.3 20H6.7a2.2 2.2 0 0 1-1.9-3.2l4.7-7.6V4Z"
+            />
+            <path
+              class="icon-stroke"
+              d="M8.5 4h7M10 4v5.2L5.3 16.8A2.2 2.2 0 0 0 7.2 20h9.6a2.2 2.2 0 0 0 1.9-3.2L14 9.2V4"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path
+              class="icon-accent"
+              d="M7.6 15.2h8.8"
+              stroke-width="1.6"
+              stroke-linecap="round"
+            />
+            <circle class="icon-accent-dot" cx="10.5" cy="17.2" r="1.15" />
+            <circle class="icon-accent-dot" cx="14.2" cy="16.8" r="1" />
+            <circle class="icon-accent-dot" cx="18.2" cy="6.2" r="1.5" />
           </svg>
         }
         @case ('TWO_TRUTHS') {
@@ -605,6 +737,30 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg';
     .engage-svg-badge[data-kind='TROPHY'] {
       --badge-accent: light-dark(#d97706, #fbbf24);
       --badge-secondary: light-dark(#2563eb, #60a5fa);
+    }
+    .engage-svg-badge[data-kind='PACK_CAPITALS'] {
+      --badge-accent: light-dark(#2563eb, #60a5fa);
+      --badge-secondary: light-dark(#f59e0b, #fbbf24);
+    }
+    .engage-svg-badge[data-kind='PACK_FLAGS'] {
+      --badge-accent: light-dark(#e11d48, #fb7185);
+      --badge-secondary: light-dark(#f59e0b, #fcd34d);
+    }
+    .engage-svg-badge[data-kind='PACK_LANDMARKS'] {
+      --badge-accent: light-dark(#059669, #34d399);
+      --badge-secondary: light-dark(#0284c7, #38bdf8);
+    }
+    .engage-svg-badge[data-kind='PACK_ENGLISH'] {
+      --badge-accent: light-dark(#0d9488, #2dd4bf);
+      --badge-secondary: light-dark(#d97706, #fbbf24);
+    }
+    .engage-svg-badge[data-kind='PACK_FOOD'] {
+      --badge-accent: light-dark(#dc2626, #f87171);
+      --badge-secondary: light-dark(#f59e0b, #fbbf24);
+    }
+    .engage-svg-badge[data-kind='PACK_SCIENCE'] {
+      --badge-accent: light-dark(#0891b2, #22d3ee);
+      --badge-secondary: light-dark(#7c3aed, #a78bfa);
     }
 
     /* Category accents */

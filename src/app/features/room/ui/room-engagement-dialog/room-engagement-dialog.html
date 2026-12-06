@@ -168,8 +168,8 @@
             aria-label="Quiz source"
             hideSingleSelectionIndicator
           >
-            <mat-button-toggle value="packs">Ready-made</mat-button-toggle>
-            <mat-button-toggle value="browse">Browse questions</mat-button-toggle>
+            <mat-button-toggle id="quizSourcePacksToggle" value="packs">Ready-made</mat-button-toggle>
+            <mat-button-toggle id="quizSourceBrowseToggle" value="browse">Browse questions</mat-button-toggle>
           </mat-button-toggle-group>
         </div>
 
@@ -177,14 +177,10 @@
           <app-engagement-studio-quiz-packs
             [packs]="prebuiltQuizPacks()"
             [selectedPackId]="selectedQuizPackId()"
+            [suggestedPackId]="suggestedQuizPackId()"
             (packSelect)="selectQuizPack($event)"
           />
-          @if (selectedQuizPack(); as pack) {
-            <div class="studio-chain-summary" role="status">
-              <app-engagement-icon kind="QUIZ_ROUND" size="xs" />
-              <span>{{ pack.items.length }} questions · no repeats until all are used</span>
-            </div>
-          }
+          <p class="studio-hint-note">Fresh questions every round — no repeats until you finish a pack.</p>
           <div class="studio-duration-row studio-quiz-pack-length-row">
             <span class="studio-field-label" id="prebuiltQuizLengthLabel">Round length</span>
             <mat-button-toggle-group

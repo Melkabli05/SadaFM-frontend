@@ -187,6 +187,47 @@ function groupQuizSuggestions(
   return [...groups.values()];
 }
 
+const QUIZ_PACK_KEYWORDS: readonly { readonly id: string; readonly terms: readonly string[] }[] = [
+  {
+    id: 'everyday-english',
+    terms: ['english', 'phrase', 'idiom', 'speak', 'fluency', 'vocabulary', 'slang', 'grammar'],
+  },
+  {
+    id: 'food-around-world',
+    terms: ['food', 'cook', 'dish', 'kitchen', 'coffee', 'tea', 'eat', 'cuisine', 'dinner'],
+  },
+  {
+    id: 'flag-clues',
+    terms: ['flag', 'flags'],
+  },
+  {
+    id: 'landmarks',
+    terms: ['travel', 'trip', 'sight', 'landmark', 'monument', 'tokyo', 'paris', 'kyoto', 'visit'],
+  },
+  {
+    id: 'capital-cities',
+    terms: ['capital', 'city', 'cities', 'country', 'countries', 'world', 'geography'],
+  },
+  {
+    id: 'everyday-science',
+    terms: ['science', 'space', 'planet', 'body', 'nature', 'physics', 'weather'],
+  },
+];
+
+function suggestQuizPackForRoom(
+  roomTitle: string,
+  roomTopic: string,
+  practiseLang: string,
+): string | null {
+  const haystack = `${roomTitle} ${roomTopic} ${practiseLang}`.toLowerCase();
+  for (const candidate of QUIZ_PACK_KEYWORDS) {
+    if (candidate.terms.some((term) => haystack.includes(term))) {
+      return candidate.id;
+    }
+  }
+  return null;
+}
+
 export interface RoomEngagementDialogData {
   readonly initialTab: EngagementStudioTab;
   readonly initialMode?: EngagementMode;
@@ -338,7 +379,19 @@ export class RoomEngagementDialog implements OnInit {
   readonly selectedCategoryId = signal<EngagementCategoryId>('all');
   readonly topicSearchDraft = signal('');
   readonly quizChainCount = signal<number>(5);
-  readonly selectedQuizPackId = signal<string | null>(null);
+  readonly suggestedQuizPackId = computed(() =>
+    this.findLocalizedQuizPackId(
+      suggestQuizPackForRoom(this.roomTitle(), this.roomTopic(), this.practiseLang()),
+    ),
+  );
+  private readonly selectedQuizPackIdOverride = signal<string | null>(null);
+  readonly selectedQuizPackId = computed(
+    () =>
+      this.selectedQuizPackIdOverride() ??
+      this.suggestedQuizPackId() ??
+      this.prebuiltQuizPacks()[0]?.id ??
+      null,
+  );
   readonly savedQuizDecks = signal<readonly SavedQuizDeck[]>([]);
   readonly quizDeckName = signal('');
   readonly quizDeckSaveOpen = signal(false);
@@ -1019,7 +1072,12 @@ export class RoomEngagementDialog implements OnInit {
   }
 
   selectQuizPack(packId: string): void {
-    this.selectedQuizPackId.set(packId);
+    this.selectedQuizPackIdOverride.set(packId);
+  }
+
+  private findLocalizedQuizPackId(seriesId: string | null): string | null {
+    if (!seriesId) return null;
+    return this.prebuiltQuizPacks().find((pack) => pack.seriesId === seriesId)?.id ?? null;
   }
 
   editHotSeatPrompt(text: string): void {

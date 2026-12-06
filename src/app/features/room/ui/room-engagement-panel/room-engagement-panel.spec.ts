@@ -314,6 +314,8 @@ describe('RoomEngagementPanel', () => {
     ) as HTMLButtonElement | undefined;
     quizMode?.click();
     fixture.detectChanges();
+    (document.querySelector('#quizSourceBrowseToggle button') as HTMLButtonElement | null)?.click();
+    fixture.detectChanges();
 
     const suggestion = document.querySelector(
       '.studio-suggestion-item .studio-preset-chip',
@@ -849,6 +851,8 @@ describe('RoomEngagementPanel', () => {
     ) as HTMLButtonElement;
     quizMode.click();
     fixture.detectChanges();
+    (document.querySelector('#quizSourceBrowseToggle button') as HTMLButtonElement | null)?.click();
+    fixture.detectChanges();
 
     expect(document.querySelectorAll('.studio-suggestion-item').length).toBeGreaterThan(0);
     (
@@ -942,6 +946,8 @@ describe('RoomEngagementPanel', () => {
     ) as HTMLButtonElement;
     quizMode.click();
     fixture.detectChanges();
+    (document.querySelector('#quizSourceBrowseToggle button') as HTMLButtonElement | null)?.click();
+    fixture.detectChanges();
 
     // Open Category <mat-select> and pick "Science & Nature"
     const categoryTrigger = document.querySelector('#studioCategorySelect') as HTMLElement;
@@ -982,14 +988,19 @@ describe('RoomEngagementPanel', () => {
     const countSelect = document.querySelector('#quizChainCountSelect') as HTMLElement;
     countSelect.click();
     fixture.detectChanges();
-    expect(
-      Array.from(document.querySelectorAll('mat-option')).map((option) =>
-        option.textContent?.trim(),
-      ),
-    ).toEqual(['5 questions', '10 questions', '15 questions', '20 questions']);
-    const fiveOpt = Array.from(document.querySelectorAll('mat-option')).find((opt) =>
-      opt.textContent?.includes('5 questions'),
-    ) as HTMLElement | undefined;
+    const countPanelId = countSelect.getAttribute('aria-controls');
+    const countOptions = Array.from(
+      document.querySelectorAll(countPanelId ? `#${countPanelId} mat-option` : 'mat-option'),
+    );
+    expect(countOptions.map((option) => option.textContent?.trim())).toEqual([
+      '5 questions',
+      '10 questions',
+      '15 questions',
+      '20 questions',
+    ]);
+    const fiveOpt = countOptions.find((opt) => opt.textContent?.includes('5 questions')) as
+      | HTMLElement
+      | undefined;
     expect(fiveOpt).toBeDefined();
     fiveOpt?.click();
     fixture.detectChanges();
@@ -2665,6 +2676,8 @@ describe('RoomEngagementPanel', () => {
     expect(quizBtn).toBeDefined();
     quizBtn.click();
     fixture.detectChanges();
+    (document.querySelector('#quizSourceBrowseToggle button') as HTMLButtonElement | null)?.click();
+    fixture.detectChanges();
 
     const headers = Array.from(
       document.querySelectorAll('.studio-quiz-category-head'),
@@ -2725,12 +2738,72 @@ describe('RoomEngagementPanel', () => {
     ) as HTMLButtonElement;
     quizMode.click();
     fixture.detectChanges();
+    (document.querySelector('#quizSourceBrowseToggle button') as HTMLButtonElement | null)?.click();
+    fixture.detectChanges();
 
     const questionCounts = Array.from(document.querySelectorAll('.studio-quiz-category-count')).map(
       (element) => element.textContent?.trim(),
     );
     expect(questionCounts).toHaveLength(2);
     expect(questionCounts.every((count) => count?.startsWith('50'))).toBe(true);
+
+    TestBed.inject(MatDialog).closeAll();
+  });
+
+  it('pre-selects a smart Ready-made quiz pack with duotone icons and launches cleanly in 1 tap', () => {
+    const fixture = createPanelFixture();
+    const launchedChains: unknown[] = [];
+    fixture.componentInstance.startQuizChain.subscribe((payload) => launchedChains.push(payload));
+
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('currentUserId', 'host-1');
+    fixture.componentRef.setInput('roomTitle', 'Tokyo Travel Stories');
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: Date.now(),
+      microMicEnabled: false,
+    });
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const quizMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
+      button.textContent?.includes('Quick quiz'),
+    ) as HTMLButtonElement;
+    quizMode.click();
+    fixture.detectChanges();
+
+    const packCards = Array.from(
+      document.querySelectorAll('.studio-quiz-pack-card'),
+    ) as HTMLButtonElement[];
+    expect(packCards).toHaveLength(6);
+    expect(packCards.every((card) => Boolean(card.querySelector('app-engagement-icon svg')))).toBe(
+      true,
+    );
+
+    const landmarksCard = packCards.find((card) => card.dataset['pack'] === 'landmarks');
+    expect(landmarksCard?.getAttribute('aria-pressed')).toBe('true');
+    expect(landmarksCard?.textContent).toContain('Suggested');
+
+    const launchBtn = document.querySelector('#launchEngagementBtn') as HTMLButtonElement;
+    expect(launchBtn.disabled).toBe(false);
+
+    const englishCard = packCards.find((card) => card.dataset['pack'] === 'everyday-english');
+    englishCard?.click();
+    fixture.detectChanges();
+    expect(englishCard?.getAttribute('aria-pressed')).toBe('true');
+    expect(landmarksCard?.getAttribute('aria-pressed')).toBe('false');
+
+    launchBtn.click();
+    fixture.detectChanges();
+
+    expect(launchedChains).toHaveLength(1);
+    expect(launchedChains[0]).toMatchObject({
+      categoryLabel: 'Everyday English',
+    });
+    expect((launchedChains[0] as { items: unknown[] }).items).toHaveLength(5);
 
     TestBed.inject(MatDialog).closeAll();
   });
