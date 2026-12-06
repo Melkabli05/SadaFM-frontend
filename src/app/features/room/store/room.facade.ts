@@ -74,6 +74,13 @@ import { RoomStageStore } from './room-stage-store';
 
 const ENGAGEMENT_SUGGESTION_LANGUAGE = 'en';
 
+interface ActivityGuessTransaction {
+  latestRequestId: number;
+  committedRequestId: number;
+  committedGuess: number | null;
+  readonly pendingGuesses: Map<number, number>;
+}
+
 function mergeEngagementSuggestions(
   current: readonly EngagementSuggestion[],
   incoming: readonly EngagementSuggestion[],
@@ -110,6 +117,8 @@ export class RoomFacade {
   private readonly recap = inject(RoomRecapService);
   private readonly achievements = inject(EngagementAchievementsService);
   private readonly handledProgressEventIds = new Set<string>();
+  private readonly activityGuessTransactions = new Map<string, ActivityGuessTransaction>();
+  private activityGuessRequestId = 0;
 
   readonly liveRecap = this.recap.liveRecap;
   readonly liveRecapHighlightCount = this.recap.liveHighlightCount;
@@ -1016,14 +1025,78 @@ export class RoomFacade {
   }
 
   guessActivity(roomId: string, activityId: string, choice: number): void {
+    const snapshot = this.stageStore.engagement();
+    if (snapshot?.activity?.id !== activityId) return;
+
+    const transactionKey = `${roomId}:${activityId}`;
+    const transaction =
+      this.activityGuessTransactions.get(transactionKey) ??
+      {
+        latestRequestId: 0,
+        committedRequestId: 0,
+        committedGuess: snapshot.myGuess ?? null,
+        pendingGuesses: new Map<number, number>(),
+      };
+    const requestId = ++this.activityGuessRequestId;
+    transaction.latestRequestId = requestId;
+    transaction.pendingGuesses.set(requestId, choice);
+    this.activityGuessTransactions.set(transactionKey, transaction);
+    this.stageStore.setMyActivityGuess(choice);
+
     this.voiceRoomApi.guessActivity(roomId, activityId, choice).subscribe({
       next: (update) => {
+        if (this.stageStore.engagement()?.activity?.id !== activityId) {
+          this.activityGuessTransactions.delete(transactionKey);
+          return;
+        }
+
         this.stageStore.applyEngagementUpdate(update);
-        this.stageStore.setMyActivityGuess(choice);
+        if (this.stageStore.engagement()?.activity?.id !== activityId) {
+          this.activityGuessTransactions.delete(transactionKey);
+          return;
+        }
+        transaction.pendingGuesses.delete(requestId);
+        if (requestId > transaction.committedRequestId) {
+          transaction.committedRequestId = requestId;
+          transaction.committedGuess = choice;
+        }
+        this.stageStore.setMyActivityGuess(this.visibleActivityGuess(transaction));
         this.recap.recordActivityPlay(activityId);
+        this.clearSettledActivityGuess(transactionKey, transaction);
       },
-      error: (error: unknown) => this.toast.show(errorMessage(error, 'Could not save your guess.')),
+      error: (error: unknown) => {
+        transaction.pendingGuesses.delete(requestId);
+        if (this.stageStore.engagement()?.activity?.id === activityId) {
+          this.stageStore.setMyActivityGuess(this.visibleActivityGuess(transaction));
+        }
+        if (requestId === transaction.latestRequestId) {
+          this.toast.show(errorMessage(error, 'Could not save your guess.'));
+        }
+        this.clearSettledActivityGuess(transactionKey, transaction);
+      },
     });
+  }
+
+  private visibleActivityGuess(transaction: ActivityGuessTransaction): number | null {
+    let latestPending: readonly [number, number] | null = null;
+    for (const pendingGuess of transaction.pendingGuesses) {
+      if (!latestPending || pendingGuess[0] > latestPending[0]) latestPending = pendingGuess;
+    }
+    return latestPending && latestPending[0] > transaction.committedRequestId
+      ? latestPending[1]
+      : transaction.committedGuess;
+  }
+
+  private clearSettledActivityGuess(
+    transactionKey: string,
+    transaction: ActivityGuessTransaction,
+  ): void {
+    if (
+      transaction.pendingGuesses.size === 0 &&
+      this.activityGuessTransactions.get(transactionKey) === transaction
+    ) {
+      this.activityGuessTransactions.delete(transactionKey);
+    }
   }
 
   clearActivity(roomId: string): void {

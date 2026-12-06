@@ -1248,7 +1248,7 @@ export class RoomStageStore {
     });
   }
 
-  setMyActivityGuess(guess: number): void {
+  setMyActivityGuess(guess: number | null): void {
     this.engagementState.update((state) => state ? { ...state, myGuess: guess } : state);
   }
 
