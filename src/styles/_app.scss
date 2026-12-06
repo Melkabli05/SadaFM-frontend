@@ -3919,7 +3919,13 @@ app-engagement-poll-card {
 }
 
 .engage-prompt[dir='rtl'] {
-  text-align: end;
+  direction: rtl;
+  text-align: right;
+}
+
+.engage-prompt[dir='ltr'] {
+  direction: ltr;
+  text-align: left;
 }
 
 .engage-participation-copy {
@@ -4312,6 +4318,12 @@ app-engagement-poll-card {
 
 .truth-options[dir='rtl'] .truth-option {
   direction: rtl;
+  text-align: right;
+}
+
+.truth-options[dir='ltr'] .truth-option {
+  direction: ltr;
+  text-align: left;
 }
 
 .truth-options[dir='rtl'] .truth-fill-bar {
