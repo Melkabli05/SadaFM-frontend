@@ -2,17 +2,6 @@
   display: contents;
 }
 
-.engagement-leaderboard-access {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 6px;
-}
-
-.engagement-leaderboard-access button {
-  min-height: 44px;
-  touch-action: manipulation;
-}
-
 .smart-spark-bar {
   --spark-accent: light-dark(#e11d48, #fb7185);
   display: flex;

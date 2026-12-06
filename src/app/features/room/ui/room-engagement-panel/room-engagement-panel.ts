@@ -20,9 +20,9 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type {
   EngagementMode,
-  EngagementLeaderboardEntry,
   EngagementSnapshot,
   PollChoice,
+  RoomActivity,
   RoomMicInvite,
   WordChainProgress,
 } from '../../../../shared/models/voice-room.model';
@@ -76,6 +76,7 @@ import {
 import { EngagementIcon } from '../engagement-icon/engagement-icon';
 import {
   RoomLeaderboardDialog,
+  type RoomLeaderboardPresentation,
   type RoomLeaderboardDialogData,
 } from '../room-leaderboard-dialog/room-leaderboard-dialog';
 import { RoomEngagementPeek } from '../room-engagement-peek/room-engagement-peek';
@@ -158,20 +159,6 @@ export class RoomEngagementPanel {
   } | null>(null);
   readonly wordChainProgress = input<WordChainProgress | null>(null);
 
-  readonly leaderboardEntries = computed(
-    () => this.snapshot()?.gamification?.leaderboard ?? [],
-  );
-  readonly personalLeaderboardEntry = computed<EngagementLeaderboardEntry | null>(() => {
-    const userId = this.currentUserId();
-    return this.leaderboardEntries().find((entry) => entry.userId === userId) ?? null;
-  });
-  readonly leaderboardButtonLabel = computed(() => {
-    const entry = this.personalLeaderboardEntry();
-    return entry
-      ? `Open room leaderboard. You rank ${entry.rank} with ${entry.points} points.`
-      : 'Open room leaderboard';
-  });
-
   readonly startActivity = output<StartActivityRequest>();
   readonly startQuizChain = output<StartQuizChainRequest>();
   readonly advanceQuizChain = output<void>();
@@ -251,6 +238,7 @@ export class RoomEngagementPanel {
   private readonly pendingStartExplanation = signal<string | null>(null);
   private readonly pendingRevealActivityId = signal<string | null>(null);
   private readonly pendingSuggestionStart = signal<PendingSuggestionStart | null>(null);
+  private lastResultsActivityId: string | null = null;
 
   readonly microMicIntents = MICRO_MIC_INTENTS;
   readonly storyTwistStarters = STORY_TWIST_STARTERS;
@@ -628,27 +616,6 @@ export class RoomEngagementPanel {
     };
   });
 
-  readonly quizPodium = computed(() => {
-    const players = this.snapshot()?.gamification?.players ?? [];
-    return [...players]
-      .filter((player) => player.quizPoints > 0)
-      .sort(
-        (left, right) =>
-          right.quizPoints - left.quizPoints ||
-          right.quizCorrectCount - left.quizCorrectCount ||
-          right.quizBestStreak - left.quizBestStreak ||
-          left.userId.localeCompare(right.userId),
-      )
-      .slice(0, 3)
-      .map((player, index) => ({
-        userId: player.userId,
-        name: this.participantName(player.userId),
-        points: player.quizPoints,
-        isYou: player.userId === this.currentUserId(),
-        rank: index + 1,
-      }));
-  });
-
   readonly wordHintPattern = computed<string | null>(() => {
     const active = this.activity();
     if (!active || active.type !== 'WORD_CHALLENGE') return null;
@@ -881,6 +848,7 @@ export class RoomEngagementPanel {
 
   constructor() {
     let synchronizedTimerKey: string | null | undefined;
+    let lastKnownActivity: RoomActivity | null = null;
 
     effect(() => {
       if (!this.isCurrentUserStoryTurn()) this.storyDraft.set('');
@@ -940,6 +908,36 @@ export class RoomEngagementPanel {
         activityId: active.id,
         startedAtServer: this.snapshot()?.serverNow ?? Date.now(),
       });
+    });
+
+    let shownQuizResultsActivityId: string | null = null;
+    effect(() => {
+      const active = this.activity();
+      const chain = active?.quizChain ?? this.quizChainProgress();
+      const hasSynchronizedScores = this.snapshot()?.gamification != null;
+      const quizHasFinished =
+        active?.type === 'QUIZ_ROUND' &&
+        this.isQuizRevealed() &&
+        chain?.remainingCount === 0 &&
+        hasSynchronizedScores;
+
+      if (!quizHasFinished || active?.type !== 'QUIZ_ROUND') return;
+      if (shownQuizResultsActivityId === active.id) return;
+
+      shownQuizResultsActivityId = active.id;
+      this.openLeaderboard('QUIZ_RESULTS', active.id);
+    });
+
+    effect(() => {
+      const active = this.activity();
+      if (active) {
+        lastKnownActivity = active;
+        return;
+      }
+
+      const endedActivity = lastKnownActivity;
+      lastKnownActivity = null;
+      if (endedActivity) this.openLeaderboard('GAME_RESULTS', endedActivity.id);
     });
 
     effect(() => {
@@ -1431,16 +1429,25 @@ export class RoomEngagementPanel {
     });
   }
 
-  openLeaderboard(): void {
+  private openLeaderboard(presentation: RoomLeaderboardPresentation, activityId: string): void {
+    if (this.lastResultsActivityId === activityId) return;
+    this.lastResultsActivityId = activityId;
+
+    for (const dialogRef of this.dialog.openDialogs) {
+      if (dialogRef.componentInstance instanceof RoomLeaderboardDialog) dialogRef.close();
+    }
+
     const isMobile = this.breakpoints.isMatched('(max-width: 47.99rem)');
+    const finalSnapshot = signal(this.snapshot());
     this.dialog.open<RoomLeaderboardDialog, RoomLeaderboardDialogData, void>(
       RoomLeaderboardDialog,
       {
         data: {
-          snapshot: this.snapshot,
+          snapshot: finalSnapshot,
           currentUserId: this.currentUserId,
           speakers: this.speakers,
           listeners: this.listeners,
+          presentation,
         },
         autoFocus: 'first-tabbable',
         maxHeight: isMobile ? '88dvh' : 'min(720px, calc(100dvh - 48px))',
