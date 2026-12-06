@@ -10,13 +10,11 @@ const capitalQuestionTemplates = [
 ] as const;
 
 export const capitalOverrides: Partial<Record<(typeof QUIZ_COUNTRY_CODES)[number], string>> = {
-  IL: 'Jerusalem',
   LK: 'Sri Jayawardenepura Kotte',
   ZA: 'Pretoria',
 };
 
 const capitalPromptOverrides: Partial<Record<(typeof QUIZ_COUNTRY_CODES)[number], string>> = {
-  IL: 'Which city is the seat of Israel’s national government?',
   ZA: 'Which city is South Africa’s administrative capital?',
 };
 

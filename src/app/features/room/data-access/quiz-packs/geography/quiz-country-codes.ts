@@ -47,7 +47,6 @@ export const QUIZ_COUNTRY_CODES = [
   'AZ',
   'TR',
   'CY',
-  'IL',
   'JO',
   'LB',
   'IQ',

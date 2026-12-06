@@ -50,7 +50,6 @@ const capitalNames = {
   AZ: 'Bakou',
   TR: 'Ankara',
   CY: 'Nicosie',
-  IL: 'Jérusalem',
   JO: 'Amman',
   LB: 'Beyrouth',
   IQ: 'Bagdad',
@@ -107,7 +106,6 @@ const capitalNames = {
 } as const satisfies Record<(typeof QUIZ_COUNTRY_CODES)[number], string>;
 
 const capitalPromptOverrides: Partial<Record<(typeof QUIZ_COUNTRY_CODES)[number], string>> = {
-  IL: 'Quelle ville abrite le siège du gouvernement national israélien ?',
   ZA: 'Quelle est la capitale administrative de l’Afrique du Sud ?',
 };
 

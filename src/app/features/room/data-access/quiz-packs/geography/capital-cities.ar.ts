@@ -50,7 +50,6 @@ const capitalNames = {
   AZ: 'باكو',
   TR: 'أنقرة',
   CY: 'نيقوسيا',
-  IL: 'القدس',
   JO: 'عمّان',
   LB: 'بيروت',
   IQ: 'بغداد',
@@ -107,7 +106,6 @@ const capitalNames = {
 } as const satisfies Record<(typeof QUIZ_COUNTRY_CODES)[number], string>;
 
 const capitalPromptOverrides: Partial<Record<(typeof QUIZ_COUNTRY_CODES)[number], string>> = {
-  IL: 'ما المدينة التي يوجد فيها مقر الحكومة الوطنية الإسرائيلية؟',
   ZA: 'ما العاصمة الإدارية لجنوب أفريقيا؟',
 };
 
