@@ -1,0 +1,142 @@
+<div class="public-shell">
+  <a class="home-skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="home-header">
+    <a class="home-brand" routerLink="/" aria-label="SadaFM home">
+      <img
+        class="brand-mark"
+        [src]="theme.isDark() ? 'brand/SadaFM-mark-dark.svg' : 'brand/SadaFM-mark.svg'"
+        alt=""
+        width="24"
+        height="20"
+        aria-hidden="true"
+      />
+      <span class="home-brand-name"
+        ><span class="brand-sada">Sada</span><span class="brand-fm">FM</span></span
+      >
+    </a>
+
+    <div class="home-header-actions">
+      <button
+        matIconButton
+        type="button"
+        class="home-theme-btn"
+        [attr.aria-label]="themeToggleLabel()"
+        [attr.aria-pressed]="theme.isDark()"
+        [matTooltip]="themeToggleLabel()"
+        (click)="theme.toggle()"
+      >
+        <mat-icon aria-hidden="true">{{ theme.isDark() ? 'light_mode' : 'dark_mode' }}</mat-icon>
+      </button>
+
+      <a matButton="outlined" class="home-signin-btn" routerLink="/rooms">Browse rooms</a>
+    </div>
+  </header>
+
+  <main id="main-content" class="public-main">
+    <p class="public-eyebrow">
+      <span>Effective 6 December 2026</span>
+    </p>
+
+    <h1>Privacy Policy</h1>
+
+    <p class="public-lead">
+      Short version: we collect what the service needs to work, we don't sell your data, and your
+      voice is never recorded.
+    </p>
+
+    <section aria-labelledby="collectHeading">
+      <h2 id="collectHeading">What we collect</h2>
+      <p>
+        <strong>Account info.</strong> When you sign in, Auth0 gives us your name and email address.
+        If you sign in with Google, that name and email come from your Google account.
+      </p>
+      <p>
+        <strong>Profile.</strong> Whatever you put in your profile: display name, username,
+        languages, country, bio, and avatar. Only a display name and a native language are required
+        — the rest is your choice.
+      </p>
+      <p>
+        <strong>Rooms and chat.</strong> Which rooms you join, and the text messages you send in
+        room chat.
+      </p>
+      <p>
+        <strong>Usage.</strong> Vercel Analytics counts page visits. We see aggregate numbers, not
+        individual browsing.
+      </p>
+    </section>
+
+    <section aria-labelledby="audioHeading">
+      <h2 id="audioHeading">Live audio</h2>
+      <p>
+        Your voice is streamed live to the people in the room. We do not record audio — there is no
+        recording feature in the service, and nothing is kept after the call ends.
+      </p>
+    </section>
+
+    <section aria-labelledby="useHeading">
+      <h2 id="useHeading">How we use it</h2>
+      <p>
+        To run the service: sign you in, show your profile in rooms, keep your place in a room, and
+        show you live rooms. Aggregate usage numbers help us see what is broken or slow. We don't
+        sell your data.
+      </p>
+    </section>
+
+    <section aria-labelledby="thirdPartiesHeading">
+      <h2 id="thirdPartiesHeading">Third parties</h2>
+      <p><strong>Auth0</strong> — handles sign-in and stores your account credentials.</p>
+      <p>
+        <strong>Google</strong> — sign-in, if you choose it. Google sends us your name and email.
+      </p>
+      <p><strong>LiveKit</strong> — carries the live audio between people in a room.</p>
+      <p>
+        <strong>Vercel</strong> — hosts the website and counts page visits (cookieless analytics).
+      </p>
+      <p><strong>Render</strong> — runs our backends.</p>
+      <p><strong>Neon</strong> — stores the database.</p>
+      <p><strong>Upstash</strong> — stores temporary live data, like who is in a room, in Redis.</p>
+      <p><strong>KLIPY</strong> — GIF search, when you open the GIF picker.</p>
+    </section>
+
+    <section aria-labelledby="cookiesHeading">
+      <h2 id="cookiesHeading">Cookies and storage</h2>
+      <p>
+        We don't use tracking cookies. Sign-in tokens are kept in your browser's local storage so
+        you stay signed in; clearing site data signs you out. Vercel Analytics is cookieless.
+      </p>
+    </section>
+
+    <section aria-labelledby="rightsHeading">
+      <h2 id="rightsHeading">Your rights</h2>
+      <p>
+        You can edit your profile any time. You can delete your account — that removes your profile
+        and your Auth0 sign-in identity. To ask for a copy of your data, a correction, or deletion,
+        email melkabli05&#64;gmail.com.
+      </p>
+    </section>
+
+    <section aria-labelledby="childrenHeading">
+      <h2 id="childrenHeading">Children</h2>
+      <p>SadaFM is not for children under 13. If you're under 13, don't use it.</p>
+    </section>
+
+    <section aria-labelledby="changesHeading">
+      <h2 id="changesHeading">Changes</h2>
+      <p>If this policy changes, we'll update this page and change the effective date.</p>
+    </section>
+
+    <section aria-labelledby="contactHeading">
+      <h2 id="contactHeading">Contact</h2>
+      <p>Questions about this policy, or a request about your data: melkabli05&#64;gmail.com.</p>
+    </section>
+  </main>
+
+  <footer class="public-footer">
+    <mat-divider></mat-divider>
+    <nav aria-label="More on SadaFM">
+      <a routerLink="/">Home</a>
+      <a routerLink="/about">About</a>
+    </nav>
+  </footer>
+</div>

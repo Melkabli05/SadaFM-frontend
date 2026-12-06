@@ -34,6 +34,7 @@ function resolveLastMod(repoRoot) {
     'src/app/features/home/home.routes.ts',
     'src/app/features/public/public.routes.ts',
     'src/app/features/public/pages/about-page/about-page.html',
+    'src/app/features/public/pages/privacy-page/privacy-page.html',
     'src/index.html',
   ];
   let latestMs = 0;
@@ -54,7 +55,7 @@ const repoRoot = resolve(scriptDir, '..');
 const siteOrigin = resolveOrigin(process.env.SITE_URL);
 const lastMod = resolveLastMod(repoRoot);
 
-const PUBLIC_INDEXABLE_ROUTES = ['/', '/about'];
+const PUBLIC_INDEXABLE_ROUTES = ['/', '/about', '/privacy'];
 
 const urlEntries = PUBLIC_INDEXABLE_ROUTES.map((routePath) => {
   const loc = escapeXml(`${siteOrigin}${routePath}`);

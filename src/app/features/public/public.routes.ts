@@ -17,4 +17,19 @@ export const PUBLIC_ROUTES: Routes = [
     },
     loadComponent: () => import('./pages/about-page/about-page').then((m) => m.AboutPage),
   },
+  {
+    path: 'privacy',
+    title: 'Privacy Policy',
+    data: {
+      seo: {
+        description:
+          'Privacy Policy for SadaFM — what data we collect, how we use it, and your rights.',
+        robots: 'index, follow',
+        includeCanonical: true,
+        ogType: 'website',
+        structuredData: true,
+      } satisfies RouteSeoData,
+    },
+    loadComponent: () => import('./pages/privacy-page/privacy-page').then((m) => m.PrivacyPage),
+  },
 ];
