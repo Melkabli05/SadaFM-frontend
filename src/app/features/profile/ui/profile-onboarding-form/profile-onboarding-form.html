@@ -2,16 +2,7 @@
   <header class="pof-header" id="profileOnboardingBanner">
     <div class="pof-header-copy">
       <h1 class="pof-title" id="onboardingFormTitle">Finish setting up your profile</h1>
-      <p
-        class="pof-status-line"
-        id="onboardingMissingStatus"
-        [class.is-ready]="missingItems().length === 0"
-      >
-        <mat-icon class="pof-status-icon" aria-hidden="true">{{
-          missingItems().length === 0 ? 'check_circle' : 'radio_button_unchecked'
-        }}</mat-icon>
-        <span>{{ missingSummaryText() }}</span>
-      </p>
+      <p class="pof-subtitle">Add a few details to introduce yourself.</p>
     </div>
 
     <button
@@ -37,7 +28,51 @@
       {{ saveStatusMessage() }}
     </p>
 
-    <div class="pof-section pof-required-block" id="onboardingIdentitySection">
+    <div class="pof-avatar-row" id="onboardingPhotoSection">
+      <input
+        #avatarFileInput
+        type="file"
+        accept="image/jpeg,image/png"
+        hidden
+        (change)="onFileSelected($event)"
+      />
+      <button
+        type="button"
+        class="pof-avatar-btn"
+        [disabled]="saving()"
+        aria-label="Choose profile photo"
+        [attr.aria-describedby]="serverErrors().avatar ? 'onboardingAvatarError' : null"
+        (click)="triggerAvatarPick()"
+      >
+        @if (pendingPreviewUrl(); as img) {
+          <img [src]="img" alt="" />
+        } @else {
+          <span class="pof-initials" aria-hidden="true">{{ previewInitials() }}</span>
+        }
+        <span class="pof-camera-badge" aria-hidden="true">
+          <mat-icon>photo_camera</mat-icon>
+        </span>
+      </button>
+      <div class="pof-avatar-meta">
+        <span class="pof-label">Profile photo</span>
+        <span class="pof-hint">Optional · JPEG or PNG, up to 5 MB</span>
+        @if (pendingPreviewUrl()) {
+          <button
+            matButton="text"
+            type="button"
+            [disabled]="saving()"
+            (click)="clearPendingAvatar()"
+          >
+            Remove photo
+          </button>
+        }
+        @if (serverErrors().avatar; as avatarErr) {
+          <p class="pof-error" id="onboardingAvatarError" role="alert">{{ avatarErr }}</p>
+        }
+      </div>
+    </div>
+
+    <div class="pof-section" id="onboardingIdentitySection">
       <mat-form-field class="full-width">
         <mat-label>Display name</mat-label>
         <input
@@ -46,6 +81,7 @@
           type="text"
           dir="auto"
           aria-required="true"
+          placeholder="How you’ll show up in rooms"
           [formField]="onboardingForm.displayName"
           [errorStateMatcher]="submitErrorMatcher"
           autocomplete="name"
@@ -59,9 +95,23 @@
         <mat-hint align="end">{{ displayNameLength() }} / {{ displayNameMax }}</mat-hint>
       </mat-form-field>
       @if (serverErrors().username) {
-        <p class="pof-error" role="alert">We couldn’t create your username. Please try again.</p>
+        <p class="pof-error" role="alert">We couldn’t save that username — please try again.</p>
       }
     </div>
+
+    <div class="pof-section" id="onboardingBioSection">
+      <app-profile-about-form
+        inputId="onboardingBio"
+        [rows]="3"
+        [savedBio]="bioSeed()"
+        [readonly]="saving()"
+        [preserveWhitespace]="true"
+        [errorStateMatcher]="submitErrorMatcher"
+        (bioChange)="onBioChange($event)"
+      />
+    </div>
+
+    <mat-divider></mat-divider>
 
     <div
       class="pof-section"
@@ -77,10 +127,14 @@
           id="onboardingLanguagesHint"
           [class.pof-error]="primaryNativeMissing()"
         >
-          Pick at least 1 native language (required).
+          {{
+            primaryNativeMissing()
+              ? 'Choose your native language to continue.'
+              : 'Pick your native language, plus any you’re practicing.'
+          }}
         </p>
       } @else {
-        <p class="pof-hint">Add any languages you want to practice (optional).</p>
+        <p class="pof-hint">Add any languages you’re practicing (optional).</p>
       }
       @if (serverErrors().languages; as langErr) {
         <p class="pof-error" id="onboardingLanguagesServerError" role="alert">{{ langErr }}</p>
@@ -91,7 +145,7 @@
         [busy]="saving()"
         [maxLanguages]="maxLanguages"
         [allowSetPrimary]="true"
-        [suggestBrowserLanguage]="true"
+        [suggestBrowserLanguage]="false"
         [primaryNativeRequired]="true"
         [selectionInvalid]="languageSelectionInvalid()"
         [selectionDescriptionIds]="languageDescriptionIds()"
@@ -99,73 +153,13 @@
       />
     </div>
 
-    <mat-divider></mat-divider>
-
-    <section class="pof-section pof-optional-section" aria-labelledby="onboardingOptionalTitle">
-      <h2 class="pof-section-title pof-optional-heading" id="onboardingOptionalTitle">
-        Optional details
-      </h2>
-
-      <div class="pof-avatar-row">
-        <input
-          #avatarFileInput
-          type="file"
-          accept="image/jpeg,image/png"
-          hidden
-          (change)="onFileSelected($event)"
-        />
-        <button
-          type="button"
-          class="pof-avatar-btn"
-          [disabled]="saving()"
-          aria-label="Choose profile photo"
-          [attr.aria-describedby]="serverErrors().avatar ? 'onboardingAvatarError' : null"
-          (click)="triggerAvatarPick()"
-        >
-          @if (pendingPreviewUrl(); as img) {
-            <img [src]="img" alt="" />
-          } @else {
-            <span class="pof-initials" aria-hidden="true">{{ previewInitials() }}</span>
-          }
-          <span class="pof-camera-badge" aria-hidden="true">
-            <mat-icon>photo_camera</mat-icon>
-          </span>
-        </button>
-        <div class="pof-avatar-meta">
-          <span class="pof-label">Profile photo</span>
-          <span class="pof-hint">JPEG or PNG, up to 5 MB</span>
-          @if (pendingPreviewUrl()) {
-            <button
-              matButton="text"
-              type="button"
-              [disabled]="saving()"
-              (click)="clearPendingAvatar()"
-            >
-              Remove photo
-            </button>
-          }
-          @if (serverErrors().avatar; as avatarErr) {
-            <p class="pof-error" id="onboardingAvatarError" role="alert">{{ avatarErr }}</p>
-          }
-        </div>
-      </div>
-
+    <div class="pof-section" id="onboardingCountrySection">
       <app-profile-country-field
         [countryCode]="model().countryCode"
         [disabled]="saving()"
         (countryCodeChange)="onCountryChange($event)"
       />
-
-      <app-profile-about-form
-        inputId="onboardingBio"
-        [rows]="3"
-        [savedBio]="bioSeed()"
-        [readonly]="saving()"
-        [preserveWhitespace]="true"
-        [errorStateMatcher]="submitErrorMatcher"
-        (bioChange)="onBioChange($event)"
-      />
-    </section>
+    </div>
 
     @if (validationSummary(); as summary) {
       <div class="pof-alert" id="onboardingValidationAlert" role="alert">{{ summary }}</div>
@@ -173,7 +167,7 @@
     @if (saveError(); as err) {
       <div class="pof-alert" id="onboardingSaveAlert" role="alert">
         <p>{{ err }}</p>
-        <p>Your entries are still here — try again.</p>
+        <p>Your details are still here — give it another try.</p>
       </div>
     }
 
@@ -192,7 +186,7 @@
             strokeWidth="2"
             aria-hidden="true"
           />
-          <span>Creating…</span>
+          <span>Saving…</span>
         } @else {
           <span>{{ saveError() ? 'Try again' : 'Create profile' }}</span>
         }

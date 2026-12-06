@@ -115,13 +115,45 @@
         </li>
       }
     </ul>
-  } @else {
-    <p class="pls-empty">No languages listed yet.</p>
+  } @else if (!isEditing) {
+    <p class="pls-empty">No languages added yet.</p>
   }
 
   @if (isEditing && !atLimit()) {
-    @let langPart = partition();
-    <div class="pls-add-bar" id="addLanguageRow">
+    @if (isMobilePicker()) {
+      <div class="pls-mobile-shell" id="addLanguageRow">
+        <button
+          type="button"
+          id="addLanguagePickerBtn"
+          class="pls-mobile-btn"
+          [class.is-invalid]="selectionInvalid()"
+          [disabled]="isBusy"
+          aria-haspopup="dialog"
+          [attr.aria-required]="primaryNativeRequired() && !hasPrimaryNative() ? 'true' : null"
+          [attr.aria-invalid]="selectionInvalid() ? 'true' : null"
+          [attr.aria-describedby]="selectionDescriptionIds()"
+          [attr.aria-label]="mobilePickerAriaLabel()"
+          (click)="openBrowseLanguages($event)"
+        >
+          <span class="pls-mobile-kicker">
+            {{ hasNative() ? 'Add another language' : 'Native language' }}@if (
+              primaryNativeRequired() && !hasNative()
+            ) {
+              <span aria-hidden="true"> *</span>
+            }
+          </span>
+          <span class="pls-mobile-value-row">
+            <mat-icon class="pls-mobile-fallback" aria-hidden="true">translate</mat-icon>
+            <span class="pls-mobile-value is-placeholder">
+              {{ hasNative() ? 'Choose a language' : 'Choose your native language' }}
+            </span>
+            <mat-icon class="pls-mobile-chevron" aria-hidden="true">expand_more</mat-icon>
+          </span>
+        </button>
+      </div>
+    } @else {
+      @let langPart = partition();
+      <div class="pls-add-bar" id="addLanguageRow">
       <mat-form-field class="pls-add-search" subscriptSizing="dynamic">
         <mat-label>Add language</mat-label>
         <input
@@ -284,9 +316,10 @@
         <span>Add</span>
       </button>
     </div>
+    }
   }
 
-  @if (isEditing) {
+  @if (isEditing && items.length > 0) {
     <div class="pls-footer">
       <span class="pls-counter" aria-live="polite">{{ countText() }} languages</span>
     </div>

@@ -12,6 +12,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatAutocompleteModule, MatAutocompleteTrigger } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -20,6 +21,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { map } from 'rxjs';
 import type { LanguageType, ProficiencyLevel } from '../../../../core/auth/auth.models';
 import {
   normalizeSearchText,
@@ -90,6 +92,13 @@ export class ProfileLanguagesSection {
   private readonly addLanguageInputRef = viewChild<ElementRef<HTMLInputElement>>('addLanguageInput');
   private readonly indexedLanguages = getIndexedLanguageOptions();
 
+  readonly isMobilePicker = toSignal(
+    this.breakpoints
+      .observe(['(max-width: 47.99rem)', '(pointer: coarse)'])
+      .pipe(map((state) => state.matches)),
+    { initialValue: false },
+  );
+
   readonly rows = input<readonly ProfileLanguageRow[]>([]);
   readonly editing = input(false);
   readonly busy = input(false);
@@ -156,6 +165,11 @@ export class ProfileLanguagesSection {
   );
   readonly atLimit = computed(() => this.draftRows().length >= this.maxLanguages());
   readonly countText = computed(() => `${this.draftRows().length} / ${this.maxLanguages()}`);
+  readonly mobilePickerAriaLabel = computed(() =>
+    this.hasNative()
+      ? 'Add another language'
+      : 'Native language: Not chosen. Choose your native language',
+  );
 
   readonly browserSuggestion = computed(() => {
     if (!this.suggestBrowserLanguage() || this.hasNative()) return null;
@@ -266,13 +280,14 @@ export class ProfileLanguagesSection {
       event.currentTarget.focus({ preventScroll: true });
     }
     openSearchablePicker(this.dialog, this.breakpoints, {
-      title: 'Add language',
+      title: this.hasNative() ? 'Add a language' : 'Choose your native language',
       searchLabel: 'Search languages',
       searchPlaceholder: 'Language, native name, or code…',
       allGroupLabel: 'All languages',
       emptyNoun: 'languages',
       options: this.indexedLanguages,
       excludedValues: this.excludedBaseCodes(),
+      fallbackIcon: 'translate',
     }).subscribe((selected) => {
       if (selected) {
         this.onAddOptionSelected(selected, true);

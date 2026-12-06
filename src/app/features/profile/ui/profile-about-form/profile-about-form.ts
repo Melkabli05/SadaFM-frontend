@@ -40,7 +40,7 @@ const DEFAULT_ERROR_MATCHER: ErrorStateMatcher = {
         [rows]="rows()"
         [formField]="aboutForm.bio"
         [errorStateMatcher]="activeErrorMatcher()"
-        placeholder="Say a little about what you like to talk about…"
+        placeholder="Share a bit about yourself or what you love talking about…"
       ></textarea>
       @for (error of aboutForm.bio().errors(); track error.kind) {
         <mat-error>{{ error.message }}</mat-error>
@@ -83,7 +83,7 @@ export class ProfileAboutForm {
   readonly model = linkedSignal<AboutDraftModel>(() => ({ ...this.savedValue() }));
 
   readonly aboutForm = form(this.model, (schemaPath) => {
-    noBlankOnlyText(schemaPath.bio, 'Write something or leave your bio blank.', true);
+    noBlankOnlyText(schemaPath.bio, 'Write a few words or leave your bio blank.', true);
     maxLength(schemaPath.bio, PROFILE_BIO_MAX, {
       message: `Max ${PROFILE_BIO_MAX} characters.`,
     });

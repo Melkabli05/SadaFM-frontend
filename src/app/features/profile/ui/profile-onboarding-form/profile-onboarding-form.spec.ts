@@ -24,7 +24,7 @@ describe('ProfileOnboardingForm', () => {
     ]);
   }
 
-  it('requires display name and primary native language, omits username, and validates image signatures', () => {
+  it('requires display name and manual native language choice, omits username, and validates image signatures', () => {
     const fixture = TestBed.createComponent(ProfileOnboardingForm);
     fixture.detectChanges();
 
@@ -33,7 +33,7 @@ describe('ProfileOnboardingForm', () => {
     comp.saved.subscribe(savedSpy);
 
     expect(comp.canSubmit()).toBe(false);
-    expect(comp.hasPrimaryNative()).toBe(true);
+    expect(comp.hasPrimaryNative()).toBe(false);
 
     comp.model.set({
       displayName: 'Nadia',
@@ -41,7 +41,7 @@ describe('ProfileOnboardingForm', () => {
       bio: 'Hello!',
     });
     fixture.detectChanges();
-    expect(comp.canSubmit()).toBe(true);
+    expect(comp.canSubmit()).toBe(false);
 
     comp.onLanguagesChange([
       { code: 'ar', role: 'NATIVE', isPrimaryNative: true, level: null },
@@ -72,6 +72,29 @@ describe('ProfileOnboardingForm', () => {
     expect(isValidImageSignature(validJpeg, 'image/jpeg')).toBe(true);
   });
 
+  it('orders sections Photo -> Display name -> Bio -> Languages -> Country without Still needed clutter', () => {
+    const fixture = TestBed.createComponent(ProfileOnboardingForm);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('#onboardingMissingStatus')).toBeNull();
+    expect(root.textContent).not.toContain('Still needed');
+
+    const idsInOrder = Array.from(
+      root.querySelectorAll(
+        '#onboardingPhotoSection, #onboardingIdentitySection, #onboardingBioSection, #onboardingLanguagesSection, #onboardingCountrySection',
+      ),
+    ).map((el) => el.id);
+
+    expect(idsInOrder).toEqual([
+      'onboardingPhotoSection',
+      'onboardingIdentitySection',
+      'onboardingBioSection',
+      'onboardingLanguagesSection',
+      'onboardingCountrySection',
+    ]);
+  });
+
   it('prefills display name from initialDisplayName when provided', () => {
     const fixture = TestBed.createComponent(ProfileOnboardingForm);
     fixture.componentRef.setInput('initialDisplayName', 'Amina');
@@ -87,55 +110,48 @@ describe('ProfileOnboardingForm', () => {
     const comp = fixture.componentInstance;
     const root = fixture.nativeElement as HTMLElement;
 
-    expect(root.textContent).not.toContain('Enter a display name.');
+    expect(root.textContent).not.toContain('Add a display name to continue.');
     expect(root.querySelector('.mat-form-field-invalid')).toBeNull();
     expect(document.activeElement).not.toBe(root.querySelector('#onboardingDisplayName'));
     expect(root.querySelector('#onboardingDisplayName')?.getAttribute('aria-required')).toBe(
       'true',
     );
-    // The required marker is provided by the signal-form validator.
     expect(
       root.querySelector('#onboardingIdentitySection .mat-mdc-form-field-required-marker'),
     ).not.toBeNull();
 
     comp.onSubmit(new Event('submit'));
     fixture.detectChanges();
-    // Material's invalid class is applied via the input's ngDoCheck →
-    // stateChanges → form field, so it lands one change-detection pass later.
     fixture.detectChanges();
 
-    expect(root.textContent).toContain('Enter a display name.');
-    // The browser language (English in this environment) is auto-added as the
-    // primary native language, so only the display name is missing here.
     expect(root.textContent).toContain('Add a display name to continue.');
+    expect(root.textContent).toContain(
+      'Please add your display name and your native language to continue.',
+    );
     expect(root.querySelector('.mat-form-field-invalid')).not.toBeNull();
     expect(document.activeElement).toBe(root.querySelector('#onboardingDisplayName'));
   });
 
-  it('lists both missing items when neither the name nor a native language is set', () => {
+  it('links language field validation attributes when native language is missing on submit', () => {
     const fixture = TestBed.createComponent(ProfileOnboardingForm);
     fixture.detectChanges();
 
     const comp = fixture.componentInstance;
     const root = fixture.nativeElement as HTMLElement;
 
-    comp.onLanguagesChange([]);
     comp.onSubmit(new Event('submit'));
     fixture.detectChanges();
 
-    expect(root.textContent).toContain('Add a display name and a native language to continue.');
-    expect(root.querySelector('#addLanguageInput')?.getAttribute('aria-invalid')).toBe('true');
-    expect(root.querySelector('#addLanguageInput')?.getAttribute('aria-describedby')).toBe(
-      'onboardingLanguagesHint',
-    );
+    const langControl = root.querySelector('#addLanguagePickerBtn, #addLanguageInput');
+    expect(langControl?.getAttribute('aria-invalid')).toBe('true');
+    expect(langControl?.getAttribute('aria-describedby')).toBe('onboardingLanguagesHint');
     expect(root.querySelector('#onboardingLanguagesSection')?.getAttribute('role')).toBe('group');
     expect(root.querySelector('#onboardingLanguagesSection')?.getAttribute('aria-labelledby')).toBe(
       'onboardingLanguagesTitle',
     );
-    expect(document.activeElement).toBe(root.querySelector('#onboardingDisplayName'));
   });
 
-  it('focuses the languages search when only the native language is missing', () => {
+  it('focuses the language control when only the native language is missing', () => {
     const fixture = TestBed.createComponent(ProfileOnboardingForm);
     fixture.detectChanges();
 
@@ -143,12 +159,13 @@ describe('ProfileOnboardingForm', () => {
     const root = fixture.nativeElement as HTMLElement;
 
     comp.model.set({ displayName: 'Nadia', countryCode: '', bio: '' });
-    comp.onLanguagesChange([]);
     comp.onSubmit(new Event('submit'));
     fixture.detectChanges();
 
-    expect(root.textContent).toContain('Add a native language to continue.');
-    expect(document.activeElement).toBe(root.querySelector('#addLanguageInput'));
+    expect(root.textContent).toContain('Please add your native language to continue.');
+    expect(document.activeElement).toBe(
+      root.querySelector('#addLanguagePickerBtn, #addLanguageInput'),
+    );
   });
 
   it('blocks a double submit, then allows a retry once the save finishes', () => {
@@ -165,7 +182,6 @@ describe('ProfileOnboardingForm', () => {
     comp.onSubmit(new Event('submit'));
     expect(savedSpy).toHaveBeenCalledTimes(1);
 
-    // The parent reports the save finished: the guard clears and retry works.
     fixture.componentRef.setInput('saving', true);
     fixture.detectChanges();
     fixture.componentRef.setInput('saving', false);
@@ -189,11 +205,10 @@ describe('ProfileOnboardingForm', () => {
     comp.onSubmit(new Event('submit'));
     expect(savedSpy).toHaveBeenCalledTimes(1);
 
-    // The parent reports a failed save.
     fixture.componentRef.setInput('saving', true);
     fixture.componentRef.setInput('saveError', "Couldn't create profile.");
     fixture.detectChanges();
-    expect(root.querySelector('#createProfileBtn')?.textContent).toContain('Creating…');
+    expect(root.querySelector('#createProfileBtn')?.textContent).toContain('Saving…');
     expect((root.querySelector('#onboardingDisplayName') as HTMLInputElement).readOnly).toBe(true);
     expect((root.querySelector('#onboardingBio') as HTMLTextAreaElement).readOnly).toBe(true);
     const countryControl =
@@ -206,48 +221,42 @@ describe('ProfileOnboardingForm', () => {
     fixture.componentRef.setInput('saving', false);
     fixture.detectChanges();
 
-    // Edits are untouched by the failure.
     expect(comp.model()).toEqual({ displayName: 'Nadia', countryCode: 'MA', bio: 'Hello!' });
     expect(comp.languageDrafts()).toEqual([
       { code: 'ar', role: 'NATIVE', isPrimaryNative: true, level: null },
       { code: 'en', role: 'LEARNING', isPrimaryNative: false, level: 'INTERMEDIATE' },
     ]);
 
-    // The failure is announced and the primary action is available again.
     const alert = root.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain("Couldn't create profile.");
-    expect(alert?.textContent).toContain('Your entries are still here');
+    expect(alert?.textContent).toContain('Your details are still here');
     expect(comp.canSubmit()).toBe(true);
     expect(root.querySelector<HTMLButtonElement>('#createProfileBtn')?.disabled).toBe(false);
     expect(root.querySelector('#createProfileBtn')?.textContent).toContain('Try again');
   });
 
-  it('shows live missing items, lets users click Submit while invalid to focus the first missing field, and updates status once valid', () => {
+  it('lets users click Submit while invalid, reveals validation feedback, and clears it live when completed', () => {
     const fixture = TestBed.createComponent(ProfileOnboardingForm);
     fixture.detectChanges();
 
     const comp = fixture.componentInstance;
     const root = fixture.nativeElement as HTMLElement;
-    const status = root.querySelector('#onboardingMissingStatus');
     const submitBtn = root.querySelector<HTMLButtonElement>('#createProfileBtn');
 
-    expect(status?.textContent).toContain('Still needed: Display name');
     expect(submitBtn?.disabled).toBe(false);
 
-    // Clicking Submit while invalid reveals validation feedback and focuses Display name.
     submitBtn?.click();
     fixture.detectChanges();
     fixture.detectChanges();
 
     expect(root.querySelector('#onboardingValidationAlert')?.textContent).toContain(
-      'Add a display name to continue.',
+      'Please add your display name and your native language to continue.',
     );
     expect(document.activeElement).toBe(root.querySelector('#onboardingDisplayName'));
 
-    // Filling display name clears the missing summary live and removes the validation alert.
     comp.model.update((m) => ({ ...m, displayName: 'Nadia' }));
+    comp.onLanguagesChange([{ code: 'ar', role: 'NATIVE', isPrimaryNative: true, level: null }]);
     fixture.detectChanges();
-    expect(status?.textContent).toContain('Required details ready.');
     expect(root.querySelector('#onboardingValidationAlert')).toBeNull();
   });
 
@@ -269,7 +278,6 @@ describe('ProfileOnboardingForm', () => {
 
     expect(savedSpy).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(root.querySelector('#onboardingBio'));
-    expect(root.querySelector('#onboardingOptionalTitle')?.textContent).toContain('Optional details');
 
     const bioTextarea = root.querySelector('#onboardingBio') as HTMLTextAreaElement;
     bioTextarea.value = 'Practicing French daily.';

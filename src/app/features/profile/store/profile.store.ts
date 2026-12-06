@@ -200,11 +200,10 @@ export class ProfileStore {
 
   readonly suggestedDisplayName: Signal<string> = computed(() => {
     const user = this.identity.authUser();
-    const given = readAuthString(user, 'given_name');
-    const family = readAuthString(user, 'family_name');
-    const fullFromParts = given && family ? `${given} ${family}` : given;
     const candidate =
-      readAuthString(user, 'name') ?? fullFromParts ?? readAuthString(user, 'nickname');
+      readAuthString(user, 'name') ??
+      readAuthString(user, 'given_name') ??
+      readAuthString(user, 'nickname');
     if (!candidate || candidate.includes('@')) return '';
     return candidate.slice(0, 60);
   });

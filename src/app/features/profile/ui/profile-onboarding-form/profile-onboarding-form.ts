@@ -41,7 +41,7 @@ import type {
   ProfileServerFieldErrors,
 } from '../../models/profile.model';
 import { validateAvatarFileSignature } from '../../utils/avatar-file.utils';
-import { profileInitials, suggestBrowserNativeLanguage } from '../../utils/profile-format.utils';
+import { profileInitials } from '../../utils/profile-format.utils';
 import { ProfileAboutForm } from '../profile-about-form/profile-about-form';
 import { ProfileCountryField } from '../profile-country-field/profile-country-field';
 import { ProfileLanguagesSection } from '../profile-languages-section/profile-languages-section';
@@ -127,12 +127,12 @@ export class ProfileOnboardingForm {
   });
 
   readonly onboardingForm = form(this.model, (schemaPath) => {
-    trimmedRequired(schemaPath.displayName, 'Enter a display name.');
+    trimmedRequired(schemaPath.displayName, 'Add a display name to continue.');
     maxLength(schemaPath.displayName, PROFILE_DISPLAY_NAME_MAX, {
       message: `Max ${PROFILE_DISPLAY_NAME_MAX} characters.`,
     });
     readonlyField(schemaPath.displayName, { when: () => this.saving() });
-    noBlankOnlyText(schemaPath.bio, 'Write something or leave your bio blank.', true);
+    noBlankOnlyText(schemaPath.bio, 'Write a few words or leave your bio blank.', true);
     maxLength(schemaPath.bio, PROFILE_BIO_MAX, {
       message: `Max ${PROFILE_BIO_MAX} characters.`,
     });
@@ -177,22 +177,6 @@ export class ProfileOnboardingForm {
   readonly submitInFlight = signal(false);
   /** Politeness-announced save progress for screen readers. */
   readonly saveStatusMessage = computed(() => (this.saving() ? 'Creating your profile…' : ''));
-  /** Live list of required items still missing before the profile can be created. */
-  readonly missingItems = computed<readonly string[]>(() => {
-    const items: string[] = [];
-    if (this.onboardingForm.displayName().invalid()) {
-      items.push('Display name');
-    }
-    if (!this.hasPrimaryNative()) {
-      items.push('Native language');
-    }
-    return items;
-  });
-  readonly missingSummaryText = computed(() => {
-    const items = this.missingItems();
-    if (items.length === 0) return 'Required details ready.';
-    return `Still needed: ${items.join(' · ')}`;
-  });
 
   /**
    * Validation alert shown after a submit attempt while required or invalid fields remain.
@@ -229,7 +213,6 @@ export class ProfileOnboardingForm {
     });
 
     afterNextRender(() => {
-      this.scrollFirstIncompleteIntoView();
       this.setupMobileKeyboardViewportTracking();
     });
   }
@@ -326,28 +309,15 @@ export class ProfileOnboardingForm {
   private missingItemsMessage(): string {
     const missing: string[] = [];
     if (this.onboardingForm.displayName().invalid()) {
-      missing.push('a display name');
+      missing.push('your display name');
     }
     if (!this.hasPrimaryNative()) {
-      missing.push('a native language');
+      missing.push('your native language');
     }
-    return missing.length > 0
-      ? `Add ${missing.join(' and ')} to continue.`
-      : 'Check the highlighted fields.';
-  }
-
-  private scrollFirstIncompleteIntoView(): void {
-    if (this.onboardingForm.displayName().invalid()) {
-      this.scrollElementIntoView(
-        this.hostRef.nativeElement.querySelector<HTMLElement>('#onboardingDisplayName'),
-      );
-      return;
+    if (missing.length > 0) {
+      return `Please add ${missing.join(' and ')} to continue.`;
     }
-    if (!this.hasPrimaryNative() && suggestBrowserNativeLanguage() === null) {
-      this.scrollElementIntoView(
-        this.hostRef.nativeElement.querySelector<HTMLElement>('#onboardingLanguagesSection'),
-      );
-    }
+    return 'Write a few words in your bio or leave it blank.';
   }
 
   private focusFirstInvalid(): void {
@@ -355,14 +325,14 @@ export class ProfileOnboardingForm {
       this.focusDisplayName();
       return;
     }
-    if (!this.hasPrimaryNative()) {
-      this.focusLanguagesInput();
-      return;
-    }
     if (!this.bioValid()) {
       this.focusElement(
         this.hostRef.nativeElement.querySelector<HTMLTextAreaElement>('#onboardingBio'),
       );
+      return;
+    }
+    if (!this.hasPrimaryNative()) {
+      this.focusLanguagesInput();
     }
   }
 
@@ -375,7 +345,7 @@ export class ProfileOnboardingForm {
   private focusLanguagesInput(): void {
     const section = this.hostRef.nativeElement.querySelector('#onboardingLanguagesSection');
     const target =
-      section?.querySelector<HTMLInputElement>('#addLanguageInput') ??
+      section?.querySelector<HTMLElement>('#addLanguagePickerBtn, #addLanguageInput') ??
       section?.querySelector<HTMLElement>('input, select, button');
     this.focusElement(target);
   }

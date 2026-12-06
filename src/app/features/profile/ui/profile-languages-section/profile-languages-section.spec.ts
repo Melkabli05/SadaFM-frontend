@@ -1,7 +1,9 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DEFAULT_OPTIONS } from '@angular/material/dialog';
+import { of } from 'rxjs';
 import { POPULAR_LANGUAGE_CODES } from '../../../../core/utils/language-codes';
 import type { ProfileLanguageRow } from '../../utils/profile-format.utils';
 import { ProfileLanguagesSection } from './profile-languages-section';
@@ -142,5 +144,44 @@ describe('ProfileLanguagesSection', () => {
     fixture.detectChanges();
 
     expect(comp.draftRows().map((r) => r.code)).toEqual(['ar', 'en', 'ko']);
+  });
+
+  it('uses country-style mobile picker button on narrow/coarse screens and adds native language in one selection', async () => {
+    TestBed.overrideProvider(BreakpointObserver, {
+      useValue: {
+        observe: () => of({ matches: true, breakpoints: {} }),
+        isMatched: () => true,
+      },
+    });
+
+    const fixture = TestBed.createComponent(ProfileLanguagesSection);
+    fixture.componentRef.setInput('rows', []);
+    fixture.componentRef.setInput('editing', true);
+    fixture.componentRef.setInput('suggestBrowserLanguage', false);
+    fixture.componentRef.setInput('primaryNativeRequired', true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const pickerBtn = host.querySelector('#addLanguagePickerBtn') as HTMLButtonElement;
+    expect(pickerBtn).toBeTruthy();
+    expect(pickerBtn.textContent).toContain('Choose your native language');
+    expect(host.querySelector('#addLanguageInput')).toBeNull();
+
+    pickerBtn.click();
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 30));
+
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    const arOption = overlay.querySelector('button[data-picker-value="ar"]') as HTMLButtonElement;
+    expect(arOption).toBeTruthy();
+    arOption.click();
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 50));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.draftRows()).toEqual([
+      { code: 'ar', role: 'NATIVE', isPrimaryNative: true, level: null },
+    ]);
+    expect(host.querySelector('#addLanguagePickerBtn')?.textContent).toContain('Choose a language');
   });
 });
