@@ -10,7 +10,8 @@
 //
 // Required: NG_APP_AUTH0_DOMAIN, NG_APP_AUTH0_CLIENT_ID, NG_APP_AUTH0_AUDIENCE,
 // NG_APP_KLIPY_API_KEY (the KLIPY key ships in the frontend bundle: it is a
-// client-side key for browser-originated GIF search, not a server secret).
+// client-side key for browser-originated GIF search, not a server secret),
+// NG_APP_FIREBASE_* (FCM push config) and NG_APP_GA_MEASUREMENT_ID (GA4 tag).
 // Optional: NG_APP_API_BASE_URL (defaults to '/api').
 //
 // On Vercel a missing required variable fails the build loudly, so a deploy
@@ -64,6 +65,7 @@ const values = {
   firebaseMessagingSenderId: get('NG_APP_FIREBASE_MESSAGING_SENDER_ID'),
   firebaseAppId: get('NG_APP_FIREBASE_APP_ID'),
   firebaseVapidKey: get('NG_APP_FIREBASE_VAPID_KEY'),
+  gaMeasurementId: get('NG_APP_GA_MEASUREMENT_ID'),
   klipyApiKey: get('NG_APP_KLIPY_API_KEY'),
 };
 
@@ -81,6 +83,9 @@ const required = [
   ['NG_APP_FIREBASE_MESSAGING_SENDER_ID', 'firebaseMessagingSenderId'],
   ['NG_APP_FIREBASE_APP_ID', 'firebaseAppId'],
   ['NG_APP_FIREBASE_VAPID_KEY', 'firebaseVapidKey'],
+  // Google Analytics 4 (property "SadaFM"): the tag must not silently stay
+  // off in production, so fail loudly like the Firebase vars.
+  ['NG_APP_GA_MEASUREMENT_ID', 'gaMeasurementId'],
 ];
 const missing = required.filter(([name]) => !get(name)).map(([name]) => name);
 
@@ -91,7 +96,7 @@ if (missing.length > 0) {
   if (process.env.VERCEL) {
     throw new Error(message);
   }
-  console.warn(`[generate-environment] WARNING: ${message} Using placeholder values — Auth0 login and GIF search will not work until they are set. Push notifications stay disabled until the Firebase vars are set.`);
+  console.warn(`[generate-environment] WARNING: ${message} Using placeholder values — Auth0 login and GIF search will not work until they are set. Push notifications stay disabled until the Firebase vars are set. Google Analytics stays disabled until NG_APP_GA_MEASUREMENT_ID is set.`);
   values.auth0Domain ||= 'YOUR_AUTH0_DOMAIN';
   values.auth0ClientId ||= 'YOUR_AUTH0_CLIENT_ID';
   values.auth0Audience ||= 'YOUR_AUTH0_AUDIENCE';
@@ -128,6 +133,7 @@ function render(production) {
     `    appId: '${values.firebaseAppId}',\n` +
     `    vapidKey: '${values.firebaseVapidKey}',\n` +
     `  },\n` +
+    `  gaMeasurementId: '${values.gaMeasurementId}',\n` +
     `  klipyApiKey: '${values.klipyApiKey}',\n` +
     `  auth0: {\n` +
     `    domain: '${values.auth0Domain}',\n` +

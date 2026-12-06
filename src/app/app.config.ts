@@ -5,6 +5,7 @@ import { injectSpeedInsights } from '@vercel/speed-insights';
 import { routes } from './app.routes';
 import { provideBrowserAuth0 } from './core/auth/auth.providers';
 import { provideCore } from './core/provide-core';
+import { GoogleAnalyticsService } from './core/services/google-analytics';
 import { PwaService } from './core/services/pwa';
 
 export const appConfig: ApplicationConfig = {
@@ -23,6 +24,11 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => {
       injectVercelAnalytics({ mode: isDevMode() ? 'development' : 'production' });
       injectSpeedInsights();
+    }),
+    // Google Analytics 4 (gtag.js) — no-ops when NG_APP_GA_MEASUREMENT_ID
+    // is unset, so local dev and SSR are unaffected.
+    provideAppInitializer(() => {
+      inject(GoogleAnalyticsService).init();
     }),
   ],
 };
