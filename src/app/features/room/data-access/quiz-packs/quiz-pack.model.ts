@@ -21,6 +21,7 @@ export interface QuizPackFact {
   readonly prompt: string;
   readonly answer: string;
   readonly group?: string;
+  readonly distractorExclusions?: readonly string[];
   readonly flagAssetId?: string;
 }
 

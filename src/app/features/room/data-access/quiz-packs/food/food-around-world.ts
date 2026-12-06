@@ -83,6 +83,12 @@ const additionalFoods = [
   ['Bobotie', 'South Africa'],
 ] as const;
 
+const sharedFoodAssociations: Readonly<Record<string, readonly string[]>> = {
+  Asado: ['Uruguay'],
+  Goulash: ['Germany', 'Austria'],
+  'Dal bhat': ['India'],
+};
+
 export const FOOD_AROUND_WORLD_PACK = defineQuizPack({
   id: 'food-around-world',
   title: 'Food around the table',
@@ -201,6 +207,7 @@ export const FOOD_AROUND_WORLD_PACK = defineQuizPack({
         prompt: `Which country is ${dish} associated with?`,
         answer: country,
         group: 'food-countries',
+        distractorExclusions: sharedFoodAssociations[dish],
       })),
     ),
   ],

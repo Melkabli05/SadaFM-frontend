@@ -42,7 +42,10 @@ export function questionsFromFacts(facts: readonly QuizPackFact[]): readonly Qui
     const groupIndex = groupPositions.get(group) ?? 0;
     groupPositions.set(group, groupIndex + 1);
     const answers = groupedAnswers.get(group) ?? [];
-    const distractors = answers.filter((answer) => answer !== fact.answer);
+    const excludedDistractors = new Set(fact.distractorExclusions ?? []);
+    const distractors = answers.filter(
+      (answer) => answer !== fact.answer && !excludedDistractors.has(answer),
+    );
 
     if (distractors.length < 3) {
       throw new Error(`Quiz pack fact group "${group}" needs at least four distinct answers`);
