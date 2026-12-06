@@ -104,28 +104,6 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
             </p>
           }
         }
-        @if (revealed()) {
-          @let reviewSecs = quizChainReviewSeconds();
-          @if (reviewSecs !== null) {
-            <div
-              class="engage-quiz-review"
-              role="timer"
-              aria-live="off"
-              [attr.aria-label]="
-                reviewSecs > 0
-                  ? 'Next question in ' + reviewSecs + ' seconds.'
-                  : 'Starting the next question.'
-              "
-            >
-              <mat-icon aria-hidden="true">schedule</mat-icon>
-              @if (reviewSecs > 0) {
-                <span class="engage-quiz-review-countdown">Next question in {{ reviewSecs }}s</span>
-              } @else {
-                <span class="engage-quiz-review-countdown">Starting next question…</span>
-              }
-            </div>
-          }
-        }
         @if (quizChainCompletionMessage(); as completionMessage) {
           <p class="engage-round-summary" role="status">{{ completionMessage }}</p>
         }
@@ -269,7 +247,6 @@ export class EngagementChoiceCard {
   readonly quizOutcome = input<QuizRoundOutcome | null>(null);
   readonly truthsOutcome = input<TwoTruthsOutcome | null>(null);
   readonly truthExplanation = input<string | null>(null);
-  readonly quizChainReviewSeconds = input<number | null>(null);
   readonly quizChainCompletionMessage = input<string | null>(null);
   readonly textDirection = textDirection;
   readonly isCurrentUserOnStage = input(false);

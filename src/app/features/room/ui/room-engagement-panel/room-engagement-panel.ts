@@ -338,23 +338,6 @@ export class RoomEngagementPanel {
     if (deadline === null) return null;
     return Math.max(0, Math.ceil((deadline - (this.now() + this.activityServerOffset())) / 1000));
   });
-  readonly quizChainReviewSeconds = computed<number | null>(() => {
-    const active = this.activity();
-    const chain = active?.quizChain ?? this.quizChainProgress();
-    if (
-      active?.type !== 'QUIZ_ROUND' ||
-      !this.isQuizRevealed() ||
-      !chain ||
-      chain.remainingCount === 0 ||
-      active.quizReviewEndsAt == null
-    ) {
-      return null;
-    }
-    return Math.max(
-      0,
-      Math.ceil((active.quizReviewEndsAt - (this.now() + this.serverOffset())) / 1000),
-    );
-  });
   readonly activityProgressPercent = computed(() => {
     const active = this.activity();
     const deadline = this.activityDeadline();
@@ -843,7 +826,7 @@ export class RoomEngagementPanel {
         this.nextTurn.emit(speakerUserId ? { activityId, speakerUserId } : { activityId }),
       onRevealChoiceGame: (activityId) => this.onRevealTruths(activityId),
       onRevealWordChallenge: (activityId) => this.revealActivity.emit(activityId),
-      onAdvanceQuizChain: () => this.advanceQuizChainNow(false),
+      onAdvanceQuizChain: () => this.advanceQuizChainAutomatically(),
       onEndQuizGame: (activityId) => {
         if (this.activity()?.id === activityId && this.isHost()) this.clearActivity.emit();
       },
@@ -1205,7 +1188,7 @@ export class RoomEngagementPanel {
     this.autopilotEnabled.set(!this.autopilotActive());
   }
 
-  advanceQuizChainNow(manual = true): void {
+  private advanceQuizChainAutomatically(): void {
     const active = this.activity();
     const chain = active?.quizChain ?? this.quizChainProgress();
     if (active?.type !== 'QUIZ_ROUND' || !this.isQuizRevealed() || !chain?.remainingCount) {
@@ -1213,7 +1196,7 @@ export class RoomEngagementPanel {
     }
 
     const actionKey = `advanceQuiz:${active.id}`;
-    if (!manual && this.autopilot.hasActed(actionKey)) return;
+    if (this.autopilot.hasActed(actionKey)) return;
     this.autopilot.markActed(actionKey);
     this.advanceQuizChain.emit();
   }

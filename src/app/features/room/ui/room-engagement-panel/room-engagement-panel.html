@@ -489,7 +489,6 @@
                 [quizOutcome]="quizOutcome()"
                 [truthsOutcome]="truthsOutcome()"
                 [truthExplanation]="resolvedTruthExplanation()"
-                [quizChainReviewSeconds]="quizChainReviewSeconds()"
                 [quizChainCompletionMessage]="quizChainCompletionMessage()"
                 [isCurrentUserOnStage]="isCurrentUserOnStage()"
                 [canSubmitTruths]="canModerate() || isCurrentUserOnStage()"
@@ -498,11 +497,6 @@
               />
             }
 
-            @let hasNextChainQuiz =
-              canModerate() &&
-              active.type === 'QUIZ_ROUND' &&
-              isQuizRevealed() &&
-              (quizChainProgress()?.remainingCount ?? 0) > 0;
             @let hasNextChainWord =
               canModerate() &&
               active.type === 'WORD_CHALLENGE' &&
@@ -515,7 +509,6 @@
             @if (
               (canModerate() &&
                 ((isUnrevealedGuessGame() && active.type !== 'QUIZ_ROUND') ||
-                  hasNextChainQuiz ||
                   hasNextChainWord ||
                   canRevealAnotherWordLetter() ||
                   canPracticeWordAloud ||
@@ -566,31 +559,6 @@
                     (click)="triggerPracticeWord()"
                   >
                     Practice aloud
-                  </button>
-                }
-                @if (hasNextChainQuiz && isQuizRevealed() && quizChainProgress(); as chain) {
-                  @let reviewSeconds = quizChainReviewSeconds();
-                  <button
-                    matButton="filled"
-                    type="button"
-                    id="nextChainQuizBtn"
-                    class="btn-banner-pill engage-primary-cta engage-quiz-next-cta"
-                    [attr.aria-label]="
-                      reviewSeconds === null
-                        ? 'Next quiz (' + chain.remainingCount + ' left)'
-                        : reviewSeconds > 0
-                          ? 'Skip countdown and start next quiz (' + reviewSeconds + 's left)'
-                          : 'Next quiz'
-                    "
-                    (click)="advanceQuizChainNow()"
-                  >
-                    @if (reviewSeconds === null) {
-                      Next quiz ({{ chain.remainingCount }} left)
-                    } @else if (reviewSeconds > 0) {
-                      Next quiz · {{ reviewSeconds }}s
-                    } @else {
-                      Next quiz
-                    }
                   </button>
                 }
                 @if (hasNextChainWord && wordChainProgress(); as wordChain) {

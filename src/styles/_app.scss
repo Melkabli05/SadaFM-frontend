@@ -4525,38 +4525,6 @@ app-engagement-poll-card {
   color: var(--positive-ink);
 }
 
-.engage-quiz-review {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  width: fit-content;
-  max-width: 100%;
-  padding: 6px 10px;
-  border: 1px solid color-mix(in srgb, var(--engage-accent) 24%, var(--mat-sys-outline-variant));
-  border-radius: var(--r-full);
-  background: color-mix(in srgb, var(--engage-accent) 6%, var(--mat-sys-surface-container-low));
-  color: var(--mat-sys-on-surface-variant);
-  font-size: 0.75rem;
-  font-weight: 550;
-  line-height: 1.35;
-  font-variant-numeric: tabular-nums;
-}
-
-.engage-quiz-review mat-icon {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 auto;
-  color: var(--engage-accent);
-  font-size: 16px;
-}
-
-.engage-quiz-review-countdown {
-  color: var(--mat-sys-on-surface);
-  font-weight: 650;
-  white-space: nowrap;
-}
-
 @media (max-width: 47.99rem) {
   .engage-card[data-mode='QUIZ_ROUND'] .truth-options {
     grid-template-columns: minmax(0, 1fr);
@@ -4567,24 +4535,6 @@ app-engagement-poll-card {
     min-height: 56px;
   }
 
-  .engage-quiz-review {
-    order: 6;
-    width: 100%;
-    justify-content: space-between;
-    gap: 6px 8px;
-    padding: 8px 10px;
-    border-radius: var(--r-m);
-  }
-
-  .engage-quiz-review > span:first-of-type {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  .engagement-shell .engage-quiz-next-cta {
-    min-height: 48px;
-    font-size: 0.9375rem;
-  }
 }
 
 .truth-waiting {
@@ -9026,7 +8976,6 @@ body:has(.app.room-active) .SadaFM-snackbar {
   .truth-feedback,
   .truth-explanation,
   .engage-round-summary,
-  .engage-quiz-review,
   .engage-auto-caption,
   .engage-word-leaderboard {
     order: 6;

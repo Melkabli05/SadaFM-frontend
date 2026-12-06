@@ -1065,13 +1065,8 @@ describe('RoomEngagementPanel', () => {
       },
     });
     fixture.detectChanges();
-    const nextRevealedBtn = fixture.nativeElement.querySelector(
-      '#nextChainQuizBtn',
-    ) as HTMLButtonElement | null;
-    expect(nextRevealedBtn?.textContent).toContain('Next quiz (2 left)');
-    expect(nextRevealedBtn?.disabled).toBe(false);
-    nextRevealedBtn?.click();
-    expect(advanced.length).toBe(1);
+    expect(fixture.nativeElement.querySelector('#nextChainQuizBtn')).toBeNull();
+    expect(advanced.length).toBe(0);
 
     // Moderator overflow menu offers Cancel remaining chain
     (fixture.nativeElement.querySelector('#activityMoreMenuBtn') as HTMLButtonElement).click();
@@ -1641,7 +1636,6 @@ describe('RoomEngagementPanel', () => {
 
       vi.advanceTimersByTime(4_100);
       expect(advanced).toEqual([]);
-      expect(fixture.nativeElement.querySelector('#nextChainQuizBtn')).not.toBeNull();
 
       // The final answer stays visible for the review window, then requests automatic game end.
       fixture.componentRef.setInput('quizChainProgress', {
@@ -1995,13 +1989,11 @@ describe('RoomEngagementPanel', () => {
     expect(/\p{Extended_Pictographic}/u.test(feedbackText)).toBe(false);
   });
 
-  it('displays Quick Quiz outcomes, streak HUD, unlocked Next quiz controls, Standings button, and quiz-end leaderboard', async () => {
+  it('displays Quick Quiz outcomes, streak HUD, Standings button, and quiz-end leaderboard', async () => {
     const fixture = createPanelFixture();
     const guesses: { readonly activityId: string; readonly choice: number }[] = [];
-    const advanced: boolean[] = [];
 
     fixture.componentInstance.guess.subscribe((g) => guesses.push(g));
-    fixture.componentInstance.advanceQuizChain.subscribe(() => advanced.push(true));
 
     fixture.componentRef.setInput('canModerate', true);
     fixture.componentRef.setInput('isHost', true);
@@ -2038,8 +2030,6 @@ describe('RoomEngagementPanel', () => {
     ) as HTMLButtonElement | null;
     expect(nextBeforeReveal).toBeNull();
     expect(fixture.nativeElement.querySelector('#revealActivityBtn')).toBeNull();
-    expect(advanced).toEqual([]);
-
     const firstOption = fixture.nativeElement.querySelector('.truth-option.is-interactive') as HTMLButtonElement;
     firstOption.click();
     fixture.detectChanges();
@@ -2125,14 +2115,6 @@ describe('RoomEngagementPanel', () => {
     expect(summary).toContain('3 of 4 right (75%)');
     expect(feedback).toContain('Correct! (+95 pts · 2s');
     expect(/\p{Extended_Pictographic}/u.test(fixture.nativeElement.textContent ?? '')).toBe(false);
-
-    // Unlocked Next quiz button can skip the review countdown immediately
-    const nextDuringReview = fixture.nativeElement.querySelector(
-      '#nextChainQuizBtn',
-    ) as HTMLButtonElement | null;
-    expect(nextDuringReview?.disabled).toBe(false);
-    nextDuringReview?.click();
-    expect(advanced).toEqual([true]);
 
     // Standings button opens the leaderboard on demand
     const standingsBtn = fixture.nativeElement.querySelector(
