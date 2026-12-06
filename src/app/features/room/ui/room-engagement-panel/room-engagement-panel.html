@@ -285,14 +285,7 @@
                   <span
                     class="engage-timer"
                     role="timer"
-                    [class.engage-quiz-timer]="active.type === 'QUIZ_ROUND'"
                     [class.is-ending]="isActivityEndingSoon()"
-                    [class.is-final-countdown]="
-                      active.type === 'QUIZ_ROUND' &&
-                      secondsLeft !== null &&
-                      secondsLeft > 0 &&
-                      secondsLeft <= 5
-                    "
                     [class.is-wrap]="isActivityWrapUp()"
                     [attr.aria-label]="'Remaining time: ' + formatTimer(secondsLeft)"
                   >
@@ -658,7 +651,7 @@
             }
 
             @if (active.type === 'QUIZ_ROUND' && active.prompt) {
-              <h2 class="engage-prompt engage-quiz-question">{{ active.prompt }}</h2>
+              <h2 class="engage-prompt">{{ active.prompt }}</h2>
               @if (!isQuizRevealed() && activityTotalVotes() > 0) {
                 <p class="engage-participation-copy">
                   {{ activityTotalVotes() + (activityTotalVotes() === 1 ? ' pick' : ' picks') }}
@@ -666,7 +659,7 @@
               }
               @if (active.options; as options) {
                 <div
-                  class="truth-options engage-quiz-options"
+                  class="truth-options"
                   [attr.role]="isQuizRevealed() ? 'list' : 'group'"
                   [attr.aria-label]="isQuizRevealed() ? 'Answers and results' : 'Choose an answer'"
                 >
@@ -727,25 +720,15 @@
                 @if (isQuizRevealed() && quizOutcome(); as outcome) {
                   @if (outcome.isCorrect !== null) {
                     <p
-                      class="truth-feedback engage-quiz-feedback"
+                      class="truth-feedback"
                       [class.is-miss]="outcome.isCorrect === false"
                     >
                       @if (outcome.isCorrect) {
-                        <mat-icon aria-hidden="true">check_circle</mat-icon>
-                        <span>Correct</span>
-                        <strong class="engage-quiz-points">+{{ outcome.points }} pts</strong>
-                        @if (outcome.streakBonus > 0) {
-                          <span class="engage-quiz-streak">
-                            <mat-icon aria-hidden="true">local_fire_department</mat-icon>
-                            {{ outcome.streakBonus }} streak bonus
-                          </span>
-                        }
-                        @if (outcome.elapsedSec !== null) {
-                          <span class="engage-quiz-speed">{{ outcome.elapsedSec }}s</span>
-                        }
+                        Correct! (+{{ outcome.points }} pts@if (outcome.streakBonus > 0) { ·
+                        {{ outcome.streakBonus }} streak bonus}@if (outcome.elapsedSec !== null) {
+                        · {{ outcome.elapsedSec }}s})
                       } @else {
-                        <mat-icon aria-hidden="true">lightbulb</mat-icon>
-                        <span>Answer: {{ outcome.answerText }}</span>
+                        Not quite. The answer was {{ outcome.answerText }}.
                       }
                     </p>
                   }
