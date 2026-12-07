@@ -4,6 +4,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatIconModule } from '@angular/material/icon';
 import type { EngagementSnapshot, RoomActivity } from '../../../../shared/models/voice-room.model';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
+import { RoomSoundEffects } from '../../services/room-sound-effects.service';
 import {
   buildLeaderboardModeView,
   defaultLeaderboardModeForActivity,
@@ -379,8 +380,13 @@ export interface RoomLeaderboardDialogData {
 export class RoomLeaderboardDialog {
   readonly data = inject<RoomLeaderboardDialogData>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject(MatDialogRef<RoomLeaderboardDialog, void>);
+  private readonly soundEffects = inject(RoomSoundEffects);
   readonly failedAvatarUrls = signal<ReadonlySet<string>>(new Set());
   readonly showAllRows = signal(false);
+
+  constructor() {
+    if (this.data.presentation !== 'LIVE') this.soundEffects.playLeaderboardResults();
+  }
 
   readonly modes = LEADERBOARD_MODES;
   readonly selectedMode = signal<LeaderboardModeId>(
