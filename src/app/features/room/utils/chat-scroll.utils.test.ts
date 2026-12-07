@@ -2,8 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   canCopyMessage,
-  canCorrectMessage,
-  canPinMessageToStage,
+  canPinOrCorrectMessage,
   canScrollChat,
   distanceFromChatBottom,
   formatLatestMessagesLabel,
@@ -92,14 +91,14 @@ test('formatLatestMessagesLabel formats zero, singular, and plural unread counts
   assert.equal(formatLatestMessagesLabel(5), '5 new messages');
 });
 
-test('GIF messages cannot be pinned, corrected, or copied', () => {
+test('only plain comments can be pinned or corrected', () => {
   const textMsg = { text: 'Hello room', gifUrl: undefined };
   const gifMsg = { text: '', gifUrl: 'https://media.tenor.com/example.gif' };
+  const systemMsg = { text: 'Notice', gifUrl: undefined, isSystem: true };
 
-  assert.equal(canPinMessageToStage(textMsg), true);
-  assert.equal(canPinMessageToStage(gifMsg), false);
-  assert.equal(canCorrectMessage(textMsg), true);
-  assert.equal(canCorrectMessage(gifMsg), false);
+  assert.equal(canPinOrCorrectMessage(textMsg), true);
+  assert.equal(canPinOrCorrectMessage(gifMsg), false);
+  assert.equal(canPinOrCorrectMessage(systemMsg), false);
   assert.equal(canCopyMessage(textMsg), true);
   assert.equal(canCopyMessage(gifMsg), false);
 });
