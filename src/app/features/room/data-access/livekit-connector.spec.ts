@@ -55,6 +55,16 @@ describe('livekit-connector room event validation', () => {
     }
   });
 
+  it('accepts the targeted raised-hand approval event', () => {
+    expect(
+      isRoomRealtimeEvent({
+        type: 'HAND_RAISE_APPROVED',
+        roomId: 'room-1',
+        targetUserId: 'listener-1',
+      }),
+    ).toBe(true);
+  });
+
   it('rejects malformed or unknown realtime event payloads', () => {
     expect(isRoomRealtimeEvent(null)).toBe(false);
     expect(isRoomRealtimeEvent('STAGE_INVITED')).toBe(false);

@@ -1,5 +1,11 @@
 import { isDevMode } from '@angular/core';
-import type { AudioCaptureOptions, AudioPreset, Participant, RoomOptions, TrackPublication } from 'livekit-client';
+import type {
+  AudioCaptureOptions,
+  AudioPreset,
+  Participant,
+  RoomOptions,
+  TrackPublication,
+} from 'livekit-client';
 import type { ChatRealtimeEvent, RoomRealtimeEvent } from '../../../shared/models/voice-room.model';
 import { CHAT_EVENTS_TOPIC, ROOM_EVENTS_TOPIC } from '../constants/room.constants';
 import type {
@@ -119,10 +125,7 @@ export function createRemoteAudioRegistry(
     return element;
   };
 
-  const detachRemoteAudio = (
-    track: RemoteAudioTrackLike | undefined,
-    trackSid?: string,
-  ): void => {
+  const detachRemoteAudio = (track: RemoteAudioTrackLike | undefined, trackSid?: string): void => {
     if (trackSid) {
       const entry = attachedBySid.get(trackSid);
       if (entry) {
@@ -177,6 +180,7 @@ export const ROOM_EVENT_TYPES = new Set<string>([
   'STAGE_INVITE_EXPIRED',
   'HAND_RAISED',
   'HAND_LOWERED',
+  'HAND_RAISE_APPROVED',
   'SPEAKER_RECONNECTING',
   'SPEAKER_RECONNECTED',
   'SPEAKER_MUTED',
@@ -461,7 +465,11 @@ export async function defaultLiveKitConnector(
     })
     .on(RoomEvent.TrackUnpublished, (publication, participant) => {
       const identity = participant.identity?.trim();
-      if (identity && isHumanParticipant(participant) && publication.source === Track.Source.Microphone) {
+      if (
+        identity &&
+        isHumanParticipant(participant) &&
+        publication.source === Track.Source.Microphone
+      ) {
         listener.onMicrophoneMuted(identity, true, false);
       }
     })
@@ -662,8 +670,7 @@ export async function defaultLiveKitConnector(
       } else if (pub.isMuted) {
         await room.localParticipant.setMicrophoneEnabled(true, captureDefaults());
       }
-      const refreshed = room.localParticipant
-        .getTrackPublication(Track.Source.Microphone)
+      const refreshed = room.localParticipant.getTrackPublication(Track.Source.Microphone)
         ?.audioTrack?.mediaStreamTrack;
       return Boolean(refreshed && refreshed.readyState === 'live');
     },
