@@ -153,9 +153,14 @@ export class GoogleAnalyticsService {
           }`,
       )
       .join('|');
+    // Is dataLayer.push still the native Array.push (gtag never took over),
+    // and is window.gtag still our tiny stub? The real gtag is thousands of
+    // chars; the stub is ~70.
+    const pushNative = String(win.dataLayer?.push).includes('[native code]');
+    const gtagLen = String(win.gtag ?? '').length;
     const msg =
       `${phase} script=${this.gaScriptState} gtag=${typeof win.gtag} ` +
-      `dl=${win.dataLayer?.length ?? 0} [${dlTypes}] gtagJs=${gtagJs} collect=${collect} fetch=${this.fetchProbeState} gres=[${googleRes}]`;
+      `dl=${win.dataLayer?.length ?? 0} [${dlTypes}] gtagJs=${gtagJs} collect=${collect} fetch=${this.fetchProbeState} pushNative=${pushNative} gtagLen=${gtagLen} gres=[${googleRes}]`;
     this.document.title = 'GA-DEBUG ' + msg;
     const existing = this.document.getElementById('ga-debug');
     const line = this.document.createElement('div');
