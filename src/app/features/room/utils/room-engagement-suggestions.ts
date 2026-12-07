@@ -154,6 +154,12 @@ function extractShortQuizTopic(focusPhrase: string, lang: string): string {
   return lang || '';
 }
 
+function requireFirst<T>(items: readonly T[], label: string): T {
+  const first = items[0];
+  if (first === undefined) throw new Error(`Room engagement content is missing: ${label}`);
+  return first;
+}
+
 export function detectRoomTheme(
   roomTitle = '',
   roomTopic = '',
@@ -207,6 +213,9 @@ export function getSmartEngagementSuggestions(
   const pollPresets = getPollPresets(lang);
 
   const twoTruthsTemplates = getTwoTruthsTemplates(theme, lang);
+  const firstPollPreset = requireFirst(pollPresets, 'poll preset');
+  const firstHotSeatPrompt = requireFirst(hotSeatPrompts, 'hot-seat prompt');
+  const firstFinishSentenceStem = requireFirst(finishSentenceStems, 'story stem');
 
   const inviteNotes: readonly string[] = [
     lang
@@ -243,7 +252,7 @@ export function getSmartEngagementSuggestions(
       listenerCount >= 4
         ? `${listenerCount} listening · 1-tap vote`
         : 'Fast room temperature check',
-    poll: pollPresets[0]!,
+    poll: firstPollPreset,
   };
 
   const hotSeatAutoPick: SmartAutoPickAction = {
@@ -251,7 +260,7 @@ export function getSmartEngagementSuggestions(
     iconKind: 'HOT_SEAT',
     label: 'Start hot seat',
     reason: `${recommendedDurationMinutes}m spotlight · auto-rotates speakers`,
-    prompt: hotSeatPrompts[0]!,
+    prompt: firstHotSeatPrompt,
     durationSeconds: recommendedDurationMinutes * 60,
   };
 
@@ -267,7 +276,7 @@ export function getSmartEngagementSuggestions(
     iconKind: 'FINISH_SENTENCE',
     label: 'Start story chain',
     reason: 'Take turns or tap a line',
-    stem: finishSentenceStems[0]!,
+    stem: firstFinishSentenceStem,
   };
 
   const prefersPollFirst =
@@ -291,7 +300,7 @@ export function getSmartEngagementSuggestions(
         : [quizAutoPick, hotSeatAutoPick, pollAutoPick, storyAutoPick];
   }
 
-  const autoPick = autoPickDeck[0]!;
+  const autoPick = requireFirst(autoPickDeck, 'auto-pick action');
 
   const hotSeatSparks: SmartSparkSuggestion[] = hotSeatPrompts.map((promptText) => ({
     mode: 'HOT_SEAT' as const,
@@ -315,12 +324,15 @@ export function getSmartEngagementSuggestions(
     poll: preset,
   }));
 
+  const firstHotSeatSpark = requireFirst(hotSeatSparks, 'hot-seat spark');
+  const firstFinishSpark = requireFirst(finishSparks, 'story spark');
+  const firstPollSpark = requireFirst(pollSparks, 'poll spark');
   const primarySpark: SmartSparkSuggestion =
     energyState === 'crowded_audience' && recommendedTab === 'poll'
-      ? (pollSparks[0] ?? hotSeatSparks[0]!)
+      ? firstPollSpark
       : recommendedMode === 'FINISH_SENTENCE'
-        ? (finishSparks[0] ?? hotSeatSparks[0]!)
-        : (hotSeatSparks[0] ?? finishSparks[0]!);
+        ? firstFinishSpark
+        : firstHotSeatSpark;
 
   const sparkDeck: SmartSparkSuggestion[] = [primarySpark];
   const maxLen = Math.max(hotSeatSparks.length, finishSparks.length, pollSparks.length);
@@ -374,7 +386,7 @@ export function getSmartStoryContinuations(options: {
 
   const byTheme = STORY_CONTINUATIONS_BY_THEME;
 
-  let pool = [...(byTheme[theme] ?? byTheme.general!)];
+  let pool = [...(byTheme[theme] ?? byTheme.general ?? [])];
   if (/train|airport|boarding|bag|flight|station/.test(promptText) && theme !== 'travel') {
     pool = [...(byTheme.travel ?? []), ...pool];
   } else if (/menu|sauce|cafe|coffee|dish|waiter/.test(promptText) && theme !== 'coffee_food') {

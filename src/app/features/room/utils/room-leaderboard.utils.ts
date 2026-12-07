@@ -13,13 +13,15 @@ export interface LeaderboardModeMeta {
   readonly icon: string;
 }
 
+export const DEFAULT_LEADERBOARD_MODE: LeaderboardModeMeta = {
+  id: 'overall',
+  label: 'Overall',
+  emptyMessage: 'No points earned yet. Play any room game to get on the board.',
+  icon: 'emoji_events',
+};
+
 export const LEADERBOARD_MODES: readonly LeaderboardModeMeta[] = [
-  {
-    id: 'overall',
-    label: 'Overall',
-    emptyMessage: 'No points earned yet. Play any room game to get on the board.',
-    icon: 'emoji_events',
-  },
+  DEFAULT_LEADERBOARD_MODE,
   {
     id: 'quiz',
     label: 'Quiz',

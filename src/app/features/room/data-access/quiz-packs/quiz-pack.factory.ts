@@ -71,14 +71,21 @@ export function questionsFromFacts(facts: readonly QuizPackFact[]): readonly Qui
 
     const answerIndex = (index * 3 + 1) % 4;
     const [firstDistractor, secondDistractor, thirdDistractor] = selectedDistractors;
+    if (
+      firstDistractor === undefined ||
+      secondDistractor === undefined ||
+      thirdDistractor === undefined
+    ) {
+      throw new Error(`Quiz pack fact group "${group}" needs three distinct distractors`);
+    }
     const options: readonly [string, string, string, string] =
       answerIndex === 0
-        ? [fact.answer, firstDistractor!, secondDistractor!, thirdDistractor!]
+        ? [fact.answer, firstDistractor, secondDistractor, thirdDistractor]
         : answerIndex === 1
-          ? [firstDistractor!, fact.answer, secondDistractor!, thirdDistractor!]
+          ? [firstDistractor, fact.answer, secondDistractor, thirdDistractor]
           : answerIndex === 2
-            ? [firstDistractor!, secondDistractor!, fact.answer, thirdDistractor!]
-            : [firstDistractor!, secondDistractor!, thirdDistractor!, fact.answer];
+            ? [firstDistractor, secondDistractor, fact.answer, thirdDistractor]
+            : [firstDistractor, secondDistractor, thirdDistractor, fact.answer];
 
     return {
       prompt: fact.prompt,

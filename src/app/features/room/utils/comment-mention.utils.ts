@@ -142,9 +142,11 @@ export function encodeWireCommentMentions(
     let out = '';
     let cursor = 0;
     for (let i = 0; i < valid.length; i++) {
-      const item = valid[i]!;
+      const item = valid[i];
+      const token = tokens[i];
+      if (!item || token === undefined) return text;
       out += text.slice(cursor, item.offset);
-      out += tokens[i]!;
+      out += token;
       cursor = item.offset + item.length;
     }
     out += text.slice(cursor);
@@ -165,7 +167,8 @@ export function encodeWireCommentMentions(
   const chosenTokens = valid.map((v) => text.slice(v.offset, v.offset + v.length));
   let currentLength = text.length;
   for (let i = 0; i < valid.length; i++) {
-    const item = valid[i]!;
+    const item = valid[i];
+    if (!item) continue;
     const delta = item.compactToken.length - item.length;
     if (currentLength + delta <= maxLength) {
       chosenTokens[i] = item.compactToken;

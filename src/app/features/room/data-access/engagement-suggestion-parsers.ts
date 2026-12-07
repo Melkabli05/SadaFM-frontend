@@ -65,7 +65,12 @@ function shuffle<T>(values: readonly T[]): T[] {
   const result = [...values];
   for (let index = result.length - 1; index > 0; index -= 1) {
     const swapIndex = Math.floor(Math.random() * (index + 1));
-    [result[index], result[swapIndex]!] = [result[swapIndex]!, result[index]!];
+    const current = result[index];
+    const swap = result[swapIndex];
+    if (current !== undefined && swap !== undefined) {
+      result[index] = swap;
+      result[swapIndex] = current;
+    }
   }
   return result;
 }

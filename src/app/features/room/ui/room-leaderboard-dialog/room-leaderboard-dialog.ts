@@ -7,6 +7,7 @@ import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
 import { RoomSoundEffects } from '../../services/room-sound-effects.service';
 import {
   buildLeaderboardModeView,
+  DEFAULT_LEADERBOARD_MODE,
   defaultLeaderboardModeForActivity,
   deriveRoomAwards,
   formatRankDisplay,
@@ -478,7 +479,7 @@ export class RoomLeaderboardDialog {
   );
 
   readonly currentModeMeta = computed(
-    () => this.modes.find((m) => m.id === this.selectedMode()) ?? this.modes[0]!,
+    () => this.modes.find((m) => m.id === this.selectedMode()) ?? DEFAULT_LEADERBOARD_MODE,
   );
 
   readonly view = computed(() =>
