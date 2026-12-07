@@ -42,7 +42,7 @@ import type {
 } from '../../models/live-room.model';
 import { RoomChatScrollController } from '../../services/room-chat-scroll-controller';
 import { RoomMentionHelper } from '../../services/room-mention-helper';
-import { canCorrectMessage } from '../../utils/chat-scroll.utils';
+import { canPinOrCorrectMessage } from '../../utils/chat-scroll.utils';
 import { applyStoryTwist } from '../../utils/room-engagement-suggestions';
 import { formatMentionHandle, mentionOptionId } from '../../utils/comment-mention.utils';
 import { groupMessagesIntoThreads, resolveReplySelection } from '../../utils/comment-thread.utils';
@@ -396,7 +396,7 @@ export class RoomDiscussion {
   }
 
   onCorrectMessage(message: DiscussionMessage): void {
-    if (!canCorrectMessage(message)) return;
+    if (!canPinOrCorrectMessage(message)) return;
     this.commentAction.emit({ action: 'correct', message });
     this.composerRef()?.focus();
   }

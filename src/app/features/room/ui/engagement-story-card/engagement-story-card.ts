@@ -1,7 +1,7 @@
 import { Component, input, output, signal } from '@angular/core';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
-import { STORY_TWIST_STARTERS } from '../../utils/room-engagement-suggestions';
+import { STORY_TWIST_STARTERS } from '../../data-access/engagement-suggestion-packs/story-chain-prompts';
 import { EngagementIcon } from '../engagement-icon/engagement-icon';
 
 export interface StoryLineView {

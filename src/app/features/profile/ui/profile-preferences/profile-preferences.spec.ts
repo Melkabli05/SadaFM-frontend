@@ -24,6 +24,11 @@ function makePrefs(overrides?: Partial<UserPreferences>): UserPreferences {
       showOnlineStatus: true,
       ...overrides?.privacy,
     },
+    engagement: {
+      personalizationEnabled: false,
+      preferredCategories: [],
+      ...overrides?.engagement,
+    },
   };
 }
 

@@ -10,7 +10,6 @@ import {
   OnInit,
   signal,
   untracked,
-  type Signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -24,12 +23,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import type {
-  EngagementMode,
-  EngagementSnapshot,
-} from '../../../../shared/models/voice-room.model';
+import type { EngagementMode } from '../../../../shared/models/voice-room.model';
 import type { ConfirmActionDialogData } from '../../models/live-room.model';
-import type { EngagementContentFetchOptions } from '../../data-access/engagement-content-catalog';
 import { PreferencesStore } from '../../../../core/preferences/preferences.store';
 import { supportsTriviaCategory } from '../../data-access/engagement-trivia-categories';
 import {
@@ -49,26 +44,18 @@ import type {
 } from '../../models/engagement-suggestion.model';
 import type { SavedQuizDeck } from '../../models/saved-quiz-deck.model';
 import {
-  countGamePackItemsByDifficulty,
   filterGamePackItems,
-  groupGamePackItemsByDifficulty,
   HOT_SEAT_PACKS,
   POLL_PACKS,
   selectGamePacks,
   STORY_CHAIN_PACKS,
-  suggestGamePackIdForRoom,
   TWO_TRUTHS_PACKS,
   WORD_CLUE_PACKS,
   wordChainItemsFromGamePack,
-  type HotSeatGamePack,
+  type AnyGamePack,
   type HotSeatPackItem,
-  type PollGamePack,
-  type PollPackItem,
-  type StoryChainGamePack,
   type StoryChainPackItem,
-  type TwoTruthsGamePack,
   type TwoTruthsPackItem,
-  type WordClueGamePack,
   type WordCluePackItem,
 } from '../../data-access/game-packs';
 import {
@@ -79,7 +66,6 @@ import {
   difficultyLabel,
   ENGAGEMENT_CATEGORIES,
   filterItemsByDifficulty,
-  filterSuggestionsByCategoryAndQuery,
   getEngagementCategoryOption,
   groupItemsByDifficulty,
   QUIZ_CHAIN_COUNT_OPTIONS,
@@ -94,11 +80,13 @@ import { ENGAGEMENT_SUGGESTION_RESULT_LIMIT } from '../../utils/engagement-limit
 import {
   getSmartEngagementSuggestions,
   hasDuplicateEntries,
-  shuffleQuizOptions,
-  type SmartPollPreset,
-  type SmartTruthsTemplate,
   sortListenersForMicInvite,
 } from '../../utils/room-engagement-suggestions';
+import { shuffleQuizOptions } from '../../utils/quiz-options.utils';
+import type {
+  SmartPollPreset,
+  SmartTruthsTemplate,
+} from '../../models/room-engagement-suggestions.model';
 import {
   buildQuizPackPreview,
   buildStudioActivitySummary,
@@ -108,6 +96,22 @@ import {
   pickRandomUnseen,
   type ShuffleHistory,
 } from '../../utils/engagement-shuffle.utils';
+import { createLocalizedGamePackSelection } from '../../utils/localized-game-pack-selection.utils';
+import { createEngagementGamePackView } from '../../utils/engagement-game-pack-view.utils';
+import { getActiveGameReplacementCopy } from '../../utils/engagement-replacement.utils';
+import {
+  groupQuizSuggestions,
+  pollShuffleKey,
+  QUIZ_PACK_LANGUAGES,
+  suggestionPreview,
+  suggestQuizPackForRoom,
+  twoTruthsShuffleKey,
+} from '../../utils/engagement-studio-content.utils';
+import type {
+  EngagementStudioTab,
+  RoomEngagementDialogData,
+  SignalInput,
+} from './room-engagement-dialog.model';
 
 import { EngagementIcon } from '../engagement-icon/engagement-icon';
 import { ConfirmActionDialog } from '../confirm-action-dialog/confirm-action-dialog';
@@ -124,208 +128,8 @@ import {
 } from './studio-sections/engagement-studio-mic-section';
 import { EngagementStudioPollSection } from './studio-sections/engagement-studio-poll-section';
 
-export type EngagementStudioTab = 'warmup' | 'poll' | 'mic' | 'submit-truths';
-
-export interface StartActivityRequest {
-  readonly type: EngagementMode;
-  readonly prompt?: string;
-  readonly stem?: string;
-  readonly durationSeconds?: number;
-  readonly speakerUserId?: string;
-  readonly statements?: readonly string[];
-  readonly oddIndex?: number;
-  readonly options?: readonly string[];
-  readonly answerIndex?: number;
-  readonly answerText?: string;
-  readonly oddExplanation?: string;
-}
-
-export interface StartQuizChainRequest {
-  readonly items: readonly QuizChainItem[];
-  readonly categoryLabel: string;
-  readonly durationSeconds?: number;
-}
-
-export interface StartWordChainRequest {
-  readonly items: readonly WordChainItem[];
-  readonly categoryLabel: string;
-  readonly durationSeconds?: number;
-}
-
-export type SignalInput<T> = T | Signal<T>;
-
 function readSignalInput<T>(value: SignalInput<T>): T {
   return isSignal(value) ? value() : value;
-}
-
-function suggestionPreview(
-  suggestions: readonly EngagementSuggestion[],
-  categoryId: EngagementCategoryId,
-  query: string,
-  showUpToResultLimitPerCategory = false,
-): readonly EngagementSuggestion[] {
-  const filtered = filterSuggestionsByCategoryAndQuery(suggestions, categoryId, query);
-  if (categoryId !== 'all' || query.trim()) {
-    return filtered.slice(0, ENGAGEMENT_SUGGESTION_RESULT_LIMIT);
-  }
-
-  const countsByCategory = new Map<EngagementCategoryId, number>();
-  return filtered.filter((suggestion) => {
-    const categoryId =
-      suggestion.categoryId && suggestion.categoryId !== 'all'
-        ? suggestion.categoryId
-        : classifyCategoryFromLabel(suggestion.categoryLabel ?? suggestion.text);
-    const count = countsByCategory.get(categoryId) ?? 0;
-    const categoryLimit = showUpToResultLimitPerCategory ? ENGAGEMENT_SUGGESTION_RESULT_LIMIT : 1;
-    if (count >= categoryLimit) return false;
-    countsByCategory.set(categoryId, count + 1);
-    return true;
-  });
-}
-
-interface QuizSuggestionCategoryGroup {
-  readonly id: EngagementCategoryId;
-  readonly categoryId: EngagementCategoryId;
-  readonly label: string;
-  readonly suggestions: readonly EngagementSuggestion[];
-}
-
-function groupQuizSuggestions(
-  suggestions: readonly EngagementSuggestion[],
-): readonly QuizSuggestionCategoryGroup[] {
-  const groups = new Map<
-    EngagementCategoryId,
-    {
-      id: EngagementCategoryId;
-      categoryId: EngagementCategoryId;
-      label: string;
-      suggestions: EngagementSuggestion[];
-    }
-  >();
-
-  for (const suggestion of suggestions) {
-    const categoryFallback =
-      suggestion.categoryId && suggestion.categoryId !== 'all'
-        ? getEngagementCategoryOption(suggestion.categoryId).label
-        : 'General';
-    const categoryId =
-      suggestion.categoryId && suggestion.categoryId !== 'all'
-        ? suggestion.categoryId
-        : classifyCategoryFromLabel(suggestion.categoryLabel ?? suggestion.text);
-    const label =
-      categoryId === 'all'
-        ? suggestion.categoryLabel?.trim() || categoryFallback
-        : getEngagementCategoryOption(categoryId).label;
-    const id = categoryId;
-    const group = groups.get(id);
-    if (group) {
-      group.suggestions.push(suggestion);
-    } else {
-      groups.set(id, { id, categoryId, label, suggestions: [suggestion] });
-    }
-  }
-
-  return [...groups.values()];
-}
-
-function twoTruthsShuffleKey(statements: readonly string[]): string {
-  return statements.map(normalizeShuffleKey).sort().join('|');
-}
-
-function pollShuffleKey(item: Pick<PollPackItem | SmartPollPreset, 'question' | 'optionA' | 'optionB'>): string {
-  const options = [item.optionA, item.optionB].map(normalizeShuffleKey).sort();
-  return `${normalizeShuffleKey(item.question)}|${options.join('|')}`;
-}
-
-const QUIZ_PACK_KEYWORDS: readonly { readonly id: string; readonly terms: readonly string[] }[] = [
-  {
-    id: 'everyday-english',
-    terms: ['english', 'phrase', 'idiom', 'speak', 'fluency', 'vocabulary', 'slang', 'grammar'],
-  },
-  {
-    id: 'food-around-world',
-    terms: ['food', 'cook', 'dish', 'kitchen', 'coffee', 'tea', 'eat', 'cuisine', 'dinner'],
-  },
-  {
-    id: 'flag-clues',
-    terms: ['flag', 'flags'],
-  },
-  {
-    id: 'landmarks',
-    terms: ['travel', 'trip', 'sight', 'landmark', 'monument', 'tokyo', 'paris', 'kyoto', 'visit'],
-  },
-  {
-    id: 'capital-cities',
-    terms: ['capital', 'city', 'cities', 'country', 'countries', 'world', 'geography'],
-  },
-  {
-    id: 'everyday-science',
-    terms: ['science', 'space', 'planet', 'body', 'nature', 'physics', 'weather'],
-  },
-];
-
-const QUIZ_PACK_LANGUAGES: readonly {
-  readonly code: QuizPackLanguageCode;
-  readonly label: string;
-  readonly shortLabel: string;
-}[] = [
-  { code: 'en', label: 'English', shortLabel: 'EN' },
-  { code: 'fr', label: 'Français', shortLabel: 'FR' },
-  { code: 'ar', label: 'العربية', shortLabel: 'AR' },
-];
-
-function suggestQuizPackForRoom(
-  roomTitle: string,
-  roomTopic: string,
-  practiseLang: string,
-): string | null {
-  const haystack = `${roomTitle} ${roomTopic} ${practiseLang}`.toLowerCase();
-  for (const candidate of QUIZ_PACK_KEYWORDS) {
-    if (candidate.terms.some((term) => haystack.includes(term))) {
-      return candidate.id;
-    }
-  }
-  return null;
-}
-
-export interface RoomEngagementDialogData {
-  readonly initialTab: EngagementStudioTab;
-  readonly initialMode?: EngagementMode;
-  readonly canModerate: SignalInput<boolean>;
-  readonly isHost: SignalInput<boolean>;
-  readonly isStageFull: SignalInput<boolean>;
-  readonly contentSuggestions: Signal<readonly EngagementSuggestion[]>;
-  readonly contentLoading: Signal<boolean>;
-  readonly onLoadContent: (options?: EngagementContentFetchOptions) => void;
-  readonly roomTitle?: SignalInput<string>;
-  readonly roomTopic?: SignalInput<string>;
-  readonly practiseLang?: SignalInput<string>;
-  readonly targetLanguageCode?: SignalInput<string>;
-  readonly snapshot: SignalInput<EngagementSnapshot | null>;
-  readonly currentUserId?: SignalInput<string>;
-  readonly listeners: SignalInput<readonly RoomListener[]>;
-  readonly speakers: SignalInput<readonly RoomSpeaker[]>;
-  readonly preselectedListenerId?: string;
-  readonly preselectedNote?: string;
-  readonly pendingSubmitActivityId?: string;
-  readonly onStartActivity: (payload: StartActivityRequest) => void;
-  readonly onStartQuizChain?: (payload: StartQuizChainRequest) => void;
-  readonly onStartWordChain?: (payload: StartWordChainRequest) => void;
-  readonly onSubmitStatements: (payload: {
-    readonly activityId: string;
-    readonly statements: readonly string[];
-    readonly oddIndex: number;
-    readonly oddExplanation?: string;
-  }) => void;
-  readonly onOpenPoll: (payload: {
-    readonly question: string;
-    readonly optionA: string;
-    readonly optionB: string;
-  }) => void;
-  readonly onToggleMicroMic: (enabled: boolean) => void;
-  readonly onInviteToMic: (payload: { readonly userId: string; readonly note: string }) => void;
-  readonly onPromoteMicroMic: (userId: string) => void;
-  readonly onExtendMicroMic: (userId: string) => void;
 }
 
 export function openEngagementStudio(
@@ -495,43 +299,28 @@ export class RoomEngagementDialog implements OnInit {
     return this.canModerate() && this.activeTab() === 'warmup' && isSuggestionMode;
   });
 
+  private createPackSelection<TPack extends AnyGamePack>(packs: readonly TPack[]) {
+    return createLocalizedGamePackSelection(packs, {
+      languageCode: this.quizPackLanguageCode,
+      roomTitle: this.roomTitle,
+      roomTopic: this.roomTopic,
+      practiseLang: this.practiseLang,
+    });
+  }
+
   // Ready-made localized packs for all non-quiz engagement games
-  readonly hotSeatPacks = computed(() =>
-    selectGamePacks(HOT_SEAT_PACKS, this.quizPackLanguageCode()),
+  private readonly hotSeatPackSelection = this.createPackSelection(HOT_SEAT_PACKS);
+  readonly hotSeatPacks = this.hotSeatPackSelection.packs;
+  readonly suggestedHotSeatPackId = this.hotSeatPackSelection.suggestedPackId;
+  readonly selectedHotSeatPackId = this.hotSeatPackSelection.selectedPackId;
+  readonly selectedHotSeatPack = this.hotSeatPackSelection.selectedPack;
+  private readonly hotSeatPackView = createEngagementGamePackView(
+    this.selectedHotSeatPack,
+    this.selectedDifficulty,
   );
-  readonly suggestedHotSeatPackId = computed(() =>
-    suggestGamePackIdForRoom(
-      HOT_SEAT_PACKS,
-      this.quizPackLanguageCode(),
-      this.roomTitle(),
-      this.roomTopic(),
-      this.practiseLang(),
-    ),
-  );
-  private readonly selectedHotSeatPackIdOverride = signal<string | null>(null);
-  readonly selectedHotSeatPackId = computed(
-    () =>
-      this.selectedHotSeatPackIdOverride() ??
-      this.suggestedHotSeatPackId() ??
-      this.hotSeatPacks()[0]?.id ??
-      null,
-  );
-  readonly selectedHotSeatPack = computed<HotSeatGamePack | null>(
-    () => this.hotSeatPacks().find((pack) => pack.id === this.selectedHotSeatPackId()) ?? null,
-  );
-  readonly hotSeatPackDifficultyCounts = computed(() => {
-    const pack = this.selectedHotSeatPack();
-    return pack ? countGamePackItemsByDifficulty(pack.items) : null;
-  });
-  readonly hotSeatPackGroups = computed(() =>
-    groupGamePackItemsByDifficulty(
-      this.selectedHotSeatPack()?.items ?? [],
-      this.selectedDifficulty(),
-    ),
-  );
-  readonly hotSeatFilteredPackItems = computed(() =>
-    filterGamePackItems(this.selectedHotSeatPack()?.items ?? [], this.selectedDifficulty()),
-  );
+  readonly hotSeatPackDifficultyCounts = this.hotSeatPackView.difficultyCounts;
+  readonly hotSeatPackGroups = this.hotSeatPackView.groups;
+  readonly hotSeatFilteredPackItems = this.hotSeatPackView.filteredItems;
   readonly canShuffleHotSeatPrompt = computed(
     () =>
       (this.gameSource() === 'packs'
@@ -539,42 +328,18 @@ export class RoomEngagementDialog implements OnInit {
         : filterItemsByDifficulty(this.hotSeatSuggestions(), this.selectedDifficulty()).length) > 1,
   );
 
-  readonly wordCluePacks = computed(() =>
-    selectGamePacks(WORD_CLUE_PACKS, this.quizPackLanguageCode()),
+  private readonly wordCluePackSelection = this.createPackSelection(WORD_CLUE_PACKS);
+  readonly wordCluePacks = this.wordCluePackSelection.packs;
+  readonly suggestedWordCluePackId = this.wordCluePackSelection.suggestedPackId;
+  readonly selectedWordCluePackId = this.wordCluePackSelection.selectedPackId;
+  readonly selectedWordCluePack = this.wordCluePackSelection.selectedPack;
+  private readonly wordCluePackView = createEngagementGamePackView(
+    this.selectedWordCluePack,
+    this.selectedDifficulty,
   );
-  readonly suggestedWordCluePackId = computed(() =>
-    suggestGamePackIdForRoom(
-      WORD_CLUE_PACKS,
-      this.quizPackLanguageCode(),
-      this.roomTitle(),
-      this.roomTopic(),
-      this.practiseLang(),
-    ),
-  );
-  private readonly selectedWordCluePackIdOverride = signal<string | null>(null);
-  readonly selectedWordCluePackId = computed(
-    () =>
-      this.selectedWordCluePackIdOverride() ??
-      this.suggestedWordCluePackId() ??
-      this.wordCluePacks()[0]?.id ??
-      null,
-  );
-  readonly selectedWordCluePack = computed<WordClueGamePack | null>(
-    () => this.wordCluePacks().find((pack) => pack.id === this.selectedWordCluePackId()) ?? null,
-  );
-  readonly wordPackDifficultyCounts = computed(() => {
-    const pack = this.selectedWordCluePack();
-    return pack ? countGamePackItemsByDifficulty(pack.items) : null;
-  });
-  readonly wordPackGroups = computed(() =>
-    groupGamePackItemsByDifficulty(
-      this.selectedWordCluePack()?.items ?? [],
-      this.selectedDifficulty(),
-    ),
-  );
-  readonly wordPackFilteredItems = computed(() =>
-    filterGamePackItems(this.selectedWordCluePack()?.items ?? [], this.selectedDifficulty()),
-  );
+  readonly wordPackDifficultyCounts = this.wordCluePackView.difficultyCounts;
+  readonly wordPackGroups = this.wordCluePackView.groups;
+  readonly wordPackFilteredItems = this.wordCluePackView.filteredItems;
   readonly selectedWordPackItemId = signal<string | null>(null);
   readonly selectedWordPackItem = computed<WordCluePackItem | null>(() => {
     const id = this.selectedWordPackItemId();
@@ -592,43 +357,18 @@ export class RoomEngagementDialog implements OnInit {
         : this.wordSuggestionsFiltered().length) > 1,
   );
 
-  readonly storyChainPacks = computed(() =>
-    selectGamePacks(STORY_CHAIN_PACKS, this.quizPackLanguageCode()),
+  private readonly storyChainPackSelection = this.createPackSelection(STORY_CHAIN_PACKS);
+  readonly storyChainPacks = this.storyChainPackSelection.packs;
+  readonly suggestedStoryChainPackId = this.storyChainPackSelection.suggestedPackId;
+  readonly selectedStoryChainPackId = this.storyChainPackSelection.selectedPackId;
+  readonly selectedStoryChainPack = this.storyChainPackSelection.selectedPack;
+  private readonly storyChainPackView = createEngagementGamePackView(
+    this.selectedStoryChainPack,
+    this.selectedDifficulty,
   );
-  readonly suggestedStoryChainPackId = computed(() =>
-    suggestGamePackIdForRoom(
-      STORY_CHAIN_PACKS,
-      this.quizPackLanguageCode(),
-      this.roomTitle(),
-      this.roomTopic(),
-      this.practiseLang(),
-    ),
-  );
-  private readonly selectedStoryChainPackIdOverride = signal<string | null>(null);
-  readonly selectedStoryChainPackId = computed(
-    () =>
-      this.selectedStoryChainPackIdOverride() ??
-      this.suggestedStoryChainPackId() ??
-      this.storyChainPacks()[0]?.id ??
-      null,
-  );
-  readonly selectedStoryChainPack = computed<StoryChainGamePack | null>(
-    () =>
-      this.storyChainPacks().find((pack) => pack.id === this.selectedStoryChainPackId()) ?? null,
-  );
-  readonly storyPackDifficultyCounts = computed(() => {
-    const pack = this.selectedStoryChainPack();
-    return pack ? countGamePackItemsByDifficulty(pack.items) : null;
-  });
-  readonly storyPackGroups = computed(() =>
-    groupGamePackItemsByDifficulty(
-      this.selectedStoryChainPack()?.items ?? [],
-      this.selectedDifficulty(),
-    ),
-  );
-  readonly storyFilteredPackItems = computed(() =>
-    filterGamePackItems(this.selectedStoryChainPack()?.items ?? [], this.selectedDifficulty()),
-  );
+  readonly storyPackDifficultyCounts = this.storyChainPackView.difficultyCounts;
+  readonly storyPackGroups = this.storyChainPackView.groups;
+  readonly storyFilteredPackItems = this.storyChainPackView.filteredItems;
   readonly canShuffleStoryOpening = computed(
     () =>
       (this.gameSource() === 'packs'
@@ -636,44 +376,19 @@ export class RoomEngagementDialog implements OnInit {
         : this.storySuggestionsFiltered().length) > 1,
   );
 
-  readonly twoTruthsPacks = computed(() =>
-    selectGamePacks(TWO_TRUTHS_PACKS, this.quizPackLanguageCode()),
+  private readonly twoTruthsPackSelection = this.createPackSelection(TWO_TRUTHS_PACKS);
+  readonly twoTruthsPacks = this.twoTruthsPackSelection.packs;
+  readonly suggestedTwoTruthsPackId = this.twoTruthsPackSelection.suggestedPackId;
+  readonly selectedTwoTruthsPackId = this.twoTruthsPackSelection.selectedPackId;
+  readonly selectedTwoTruthsPack = this.twoTruthsPackSelection.selectedPack;
+  private readonly twoTruthsPackView = createEngagementGamePackView(
+    this.selectedTwoTruthsPack,
+    this.selectedDifficulty,
   );
-  readonly suggestedTwoTruthsPackId = computed(() =>
-    suggestGamePackIdForRoom(
-      TWO_TRUTHS_PACKS,
-      this.quizPackLanguageCode(),
-      this.roomTitle(),
-      this.roomTopic(),
-      this.practiseLang(),
-    ),
-  );
-  private readonly selectedTwoTruthsPackIdOverride = signal<string | null>(null);
-  readonly selectedTwoTruthsPackId = computed(
-    () =>
-      this.selectedTwoTruthsPackIdOverride() ??
-      this.suggestedTwoTruthsPackId() ??
-      this.twoTruthsPacks()[0]?.id ??
-      null,
-  );
-  readonly selectedTwoTruthsPack = computed<TwoTruthsGamePack | null>(
-    () => this.twoTruthsPacks().find((pack) => pack.id === this.selectedTwoTruthsPackId()) ?? null,
-  );
-  readonly twoTruthsPackDifficultyCounts = computed(() => {
-    const pack = this.selectedTwoTruthsPack();
-    return pack ? countGamePackItemsByDifficulty(pack.items) : null;
-  });
-  readonly twoTruthsPackGroups = computed(() =>
-    groupGamePackItemsByDifficulty(
-      this.selectedTwoTruthsPack()?.items ?? [],
-      this.selectedDifficulty(),
-    ),
-  );
+  readonly twoTruthsPackDifficultyCounts = this.twoTruthsPackView.difficultyCounts;
+  readonly twoTruthsPackGroups = this.twoTruthsPackView.groups;
   readonly canShuffleTwoTruthsStarter = computed(() => {
-    const packItems = filterGamePackItems(
-      this.selectedTwoTruthsPack()?.items ?? [],
-      this.selectedDifficulty(),
-    );
+    const packItems = this.twoTruthsPackView.filteredItems();
     return (
       packItems.length > 1 ||
       (packItems.length === 0 &&
@@ -682,27 +397,11 @@ export class RoomEngagementDialog implements OnInit {
     );
   });
 
-  readonly pollPacks = computed(() => selectGamePacks(POLL_PACKS, this.quizPackLanguageCode()));
-  readonly suggestedPollPackId = computed(() =>
-    suggestGamePackIdForRoom(
-      POLL_PACKS,
-      this.quizPackLanguageCode(),
-      this.roomTitle(),
-      this.roomTopic(),
-      this.practiseLang(),
-    ),
-  );
-  private readonly selectedPollPackIdOverride = signal<string | null>(null);
-  readonly selectedPollPackId = computed(
-    () =>
-      this.selectedPollPackIdOverride() ??
-      this.suggestedPollPackId() ??
-      this.pollPacks()[0]?.id ??
-      null,
-  );
-  readonly selectedPollPack = computed<PollGamePack | null>(
-    () => this.pollPacks().find((pack) => pack.id === this.selectedPollPackId()) ?? null,
-  );
+  private readonly pollPackSelection = this.createPackSelection(POLL_PACKS);
+  readonly pollPacks = this.pollPackSelection.packs;
+  readonly suggestedPollPackId = this.pollPackSelection.suggestedPackId;
+  readonly selectedPollPackId = this.pollPackSelection.selectedPackId;
+  readonly selectedPollPack = this.pollPackSelection.selectedPack;
 
   // Quiz state supports API suggestions, quiz chains, spoiler-safe preview, and custom authoring.
   readonly quizCustomMode = signal(false);
@@ -1384,7 +1083,7 @@ export class RoomEngagementDialog implements OnInit {
 
   private confirmActiveGameReplacement(onConfirm: () => void): void {
     const active = this.snapshot()?.activity;
-    const copy = active ? this.activeGameReplacementCopy(active) : null;
+    const copy = active ? getActiveGameReplacementCopy(active) : null;
     if (!copy) {
       onConfirm();
       return;
@@ -1404,63 +1103,6 @@ export class RoomEngagementDialog implements OnInit {
       .subscribe((confirmed) => {
         if (confirmed) onConfirm();
       });
-  }
-
-  private activeGameReplacementCopy(
-    active: NonNullable<EngagementSnapshot['activity']>,
-  ): Pick<ConfirmActionDialogData, 'title' | 'message' | 'confirmLabel'> | null {
-    switch (active.type) {
-      case 'QUIZ_ROUND': {
-        const revealed = active.answerIndex !== null && active.answerIndex !== undefined;
-        const hasVotes = (active.counts ?? []).some((count) => count > 0);
-        const hasRemainingChain = (active.quizChain?.remainingCount ?? 0) > 0;
-        if ((!revealed && hasVotes) || hasRemainingChain) {
-          return {
-            title: 'Replace this quiz?',
-            message: 'Starting a new game will end this quiz and clear its votes.',
-            confirmLabel: 'Replace quiz',
-          };
-        }
-        return null;
-      }
-      case 'WORD_CHALLENGE': {
-        const solvedOrRevealed = Boolean(active.answerText?.trim());
-        const hasRemainingChain = (active.wordChain?.remainingCount ?? 0) > 0;
-        if (!solvedOrRevealed || hasRemainingChain) {
-          return {
-            title: 'Replace this word clue?',
-            message: 'Starting a new game will end this word clue round.',
-            confirmLabel: 'Replace word',
-          };
-        }
-        return null;
-      }
-      case 'TWO_TRUTHS': {
-        const revealed = active.oddIndex !== null && active.oddIndex !== undefined;
-        if (!revealed) {
-          return {
-            title: 'Replace two truths?',
-            message: 'Starting a new game will end the current Two truths round.',
-            confirmLabel: 'Replace round',
-          };
-        }
-        return null;
-      }
-      case 'FINISH_SENTENCE': {
-        const hasLines = (active.storyLines?.length ?? 0) > 0;
-        const goalReached = Boolean(active.storySummary?.goalReached);
-        if (hasLines && !goalReached) {
-          return {
-            title: 'Replace this story?',
-            message: 'Starting a new game will end the current story chain.',
-            confirmLabel: 'Replace story',
-          };
-        }
-        return null;
-      }
-      default:
-        return null;
-    }
   }
 
   onWordChainCountChange(count: number): void {
@@ -1601,11 +1243,11 @@ export class RoomEngagementDialog implements OnInit {
 
     this.studioLanguageOverride.set(languageCode);
     this.selectedQuizPackIdOverride.set(nextQuizPack?.id ?? null);
-    this.selectedHotSeatPackIdOverride.set(nextHotPack?.id ?? null);
-    this.selectedWordCluePackIdOverride.set(nextWordPack?.id ?? null);
-    this.selectedStoryChainPackIdOverride.set(nextStoryPack?.id ?? null);
-    this.selectedTwoTruthsPackIdOverride.set(nextTruthsPack?.id ?? null);
-    this.selectedPollPackIdOverride.set(nextPollPack?.id ?? null);
+    this.hotSeatPackSelection.setSelectedPackId(nextHotPack?.id ?? null);
+    this.wordCluePackSelection.setSelectedPackId(nextWordPack?.id ?? null);
+    this.storyChainPackSelection.setSelectedPackId(nextStoryPack?.id ?? null);
+    this.twoTruthsPackSelection.setSelectedPackId(nextTruthsPack?.id ?? null);
+    this.pollPackSelection.setSelectedPackId(nextPollPack?.id ?? null);
 
     if (this.activeTab() === 'poll' && nextPollPack) {
       const firstPoll = filterGamePackItems(nextPollPack.items, this.selectedDifficulty())[0];
@@ -1667,7 +1309,7 @@ export class RoomEngagementDialog implements OnInit {
   }
 
   selectHotSeatPack(packId: string): void {
-    this.selectedHotSeatPackIdOverride.set(packId);
+    this.hotSeatPackSelection.setSelectedPackId(packId);
     const pack = this.hotSeatPacks().find((item) => item.id === packId);
     const first = filterGamePackItems(pack?.items ?? [], this.selectedDifficulty())[0];
     if (first) {
@@ -1684,7 +1326,7 @@ export class RoomEngagementDialog implements OnInit {
   selectWordCluePack(packId: string): void {
     this.wordCustomMode.set(false);
     this.selectedWordSuggestion.set(null);
-    this.selectedWordCluePackIdOverride.set(packId);
+    this.wordCluePackSelection.setSelectedPackId(packId);
     const pack = this.wordCluePacks().find((item) => item.id === packId);
     const first = filterGamePackItems(pack?.items ?? [], this.selectedDifficulty())[0];
     this.selectedWordPackItemId.set(first?.id ?? null);
@@ -1697,7 +1339,7 @@ export class RoomEngagementDialog implements OnInit {
   }
 
   selectStoryChainPack(packId: string): void {
-    this.selectedStoryChainPackIdOverride.set(packId);
+    this.storyChainPackSelection.setSelectedPackId(packId);
     const pack = this.storyChainPacks().find((item) => item.id === packId);
     const first = filterGamePackItems(pack?.items ?? [], this.selectedDifficulty())[0];
     if (first) {
@@ -1710,7 +1352,7 @@ export class RoomEngagementDialog implements OnInit {
   }
 
   selectTwoTruthsPack(packId: string): void {
-    this.selectedTwoTruthsPackIdOverride.set(packId);
+    this.twoTruthsPackSelection.setSelectedPackId(packId);
     const pack = this.twoTruthsPacks().find((item) => item.id === packId);
     const first = filterGamePackItems(pack?.items ?? [], this.selectedDifficulty())[0];
     if (first) {
@@ -1727,7 +1369,7 @@ export class RoomEngagementDialog implements OnInit {
   }
 
   selectPollPack(packId: string): void {
-    this.selectedPollPackIdOverride.set(packId);
+    this.pollPackSelection.setSelectedPackId(packId);
     const pack = this.pollPacks().find((item) => item.id === packId);
     const first = filterGamePackItems(pack?.items ?? [], this.selectedDifficulty())[0];
     if (first) {
@@ -1865,8 +1507,8 @@ export class RoomEngagementDialog implements OnInit {
     );
     if (items.length !== this.quizChainCount()) return;
     this.randomizedQuizPackItems.set(items);
-    this.quizPackPreviewIds.update((previousIds) =>
-      new Set([...previousIds, ...items.map(({ id }) => id)]),
+    this.quizPackPreviewIds.update(
+      (previousIds) => new Set([...previousIds, ...items.map(({ id }) => id)]),
     );
     this.announceShuffle('New quiz set', items[0]?.prompt);
   }
@@ -2120,10 +1762,7 @@ export class RoomEngagementDialog implements OnInit {
         ? [this.quizPackLanguageCode(), packId ?? '']
         : source === 'smart'
           ? [this.practiseLang(), normalizeShuffleKey(this.roomTopic())]
-          : [
-              this.selectedCategoryId(),
-              normalizeShuffleKey(this.topicSearchDraft()),
-            ];
+          : [this.selectedCategoryId(), normalizeShuffleKey(this.topicSearchDraft())];
     return [...sharedContext, ...sourceContext].map(encodeURIComponent).join('|');
   }
 
@@ -2383,12 +2022,10 @@ export class RoomEngagementDialog implements OnInit {
       if (this.wordChainCount() > 1 && this.data.onStartWordChain) {
         const wordItems = this.queuedWordItems();
         if (wordItems.length > 1) {
+          const selectedPack = this.gameSource() === 'packs' ? this.selectedWordCluePack() : null;
           this.data.onStartWordChain({
             items: wordItems,
-            categoryLabel:
-              this.gameSource() === 'packs' && this.selectedWordCluePack()
-                ? this.selectedWordCluePack()!.title
-                : this.selectedCategoryLabel(),
+            categoryLabel: selectedPack?.title ?? this.selectedCategoryLabel(),
             ...(this.isHost() ? { durationSeconds: this.wordDurationSeconds() } : {}),
           });
           this.dialogRef.close();

@@ -9,7 +9,7 @@ import {
   popNextQuizFromChain,
   suggestionCacheKey,
 } from './engagement-categories';
-import type { SmartQuizPreset } from './room-engagement-suggestions';
+import type { SmartQuizPreset } from '../models/room-engagement-suggestions.model';
 
 test('classifyCategoryFromLabel maps category labels consistently', () => {
   assert.equal(classifyCategoryFromLabel('Science & Nature'), 'science');

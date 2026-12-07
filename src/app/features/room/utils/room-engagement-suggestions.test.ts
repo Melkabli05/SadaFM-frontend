@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { STORY_TWIST_STARTERS } from '../data-access/engagement-suggestion-packs/story-chain-prompts';
 import {
   applyStoryTwist,
   detectRoomTheme,
   formatWordMask,
   getSmartEngagementSuggestions,
-  STORY_TWIST_STARTERS,
 } from './room-engagement-suggestions';
 
 test('formatWordMask hides letters and preserves word separators cleanly', () => {
@@ -16,7 +16,10 @@ test('formatWordMask hides letters and preserves word separators cleanly', () =>
 
 test('applyStoryTwist prepends a starter without duplicating it', () => {
   assert.equal(applyStoryTwist('', 'Plot twist:'), 'Plot twist: ');
-  assert.equal(applyStoryTwist('the lights went out.', 'Plot twist:'), 'Plot twist: the lights went out.');
+  assert.equal(
+    applyStoryTwist('the lights went out.', 'Plot twist:'),
+    'Plot twist: the lights went out.',
+  );
   assert.equal(
     applyStoryTwist('Plot twist: the bus vanished.', 'Plot twist:'),
     'Plot twist: the bus vanished.',

@@ -148,7 +148,8 @@ export class RoomChatStore {
       const name = this.stageStore.resolveDisplayName(comment.authorId, 'Speaker');
       const tally = reactionsMap.get(comment.id);
       const reactions = this.resolveReactions(comment.id, tally);
-      const isCorrection = comment.type === 'CORRECTION' && Boolean(comment.correctedContent);
+      const correctedContent =
+        comment.type === 'CORRECTION' && comment.correctedContent ? comment.correctedContent : null;
       const rawMentions = comment.mentions ?? this.localCommentMentions.get(comment.id);
       const resolveLiveName = (uid: string) => this.stageStore.resolveDisplayName(uid, '');
       const resolved =
@@ -157,14 +158,13 @@ export class RoomChatStore {
           : hasWireCommentMentions(comment.content)
             ? decodeWireCommentMentions(comment.content, resolveLiveName)
             : applyResolvedMentionNames(comment.content, rawMentions, resolveLiveName);
-      const diff = isCorrection
-        ? computeCorrectionDiff(resolved.text, comment.correctedContent!)
-        : null;
+      const diff =
+        correctedContent !== null ? computeCorrectionDiff(resolved.text, correctedContent) : null;
       const text =
         comment.type === 'GIF'
           ? ''
-          : isCorrection
-            ? `${resolved.text} → ${comment.correctedContent}`
+          : correctedContent !== null
+            ? `${resolved.text} → ${correctedContent}`
             : resolved.text;
 
       const replyToId = comment.replyTo ?? null;
@@ -197,7 +197,9 @@ export class RoomChatStore {
 
       const parsedCreatedAtMs = Date.parse(comment.createdAt);
       const systemKind =
-        comment.type !== 'GIF' && !isCorrection ? getRoomSystemMessageKind(resolved.text) : null;
+        comment.type !== 'GIF' && correctedContent === null
+          ? getRoomSystemMessageKind(resolved.text)
+          : null;
 
       if (systemKind) {
         return {
@@ -435,9 +437,7 @@ export class RoomChatStore {
     const generation = this.stageStore.generation();
     const original = reply?.original ?? null;
     const cleanedTip = tip ? sanitizeUserText(tip) : '';
-    const replyToId = reply?.commentId
-      ? this.flattenReplyParentId(reply.commentId)
-      : null;
+    const replyToId = reply?.commentId ? this.flattenReplyParentId(reply.commentId) : null;
     const cleanedMentions =
       original === null && mentions && mentions.length > 0 ? mentions : undefined;
 
@@ -475,9 +475,7 @@ export class RoomChatStore {
     }
     const reply = this.reply();
     const generation = this.stageStore.generation();
-    const replyToId = reply?.commentId
-      ? this.flattenReplyParentId(reply.commentId)
-      : null;
+    const replyToId = reply?.commentId ? this.flattenReplyParentId(reply.commentId) : null;
     this.voiceRoomApi
       .postComment(id, {
         type: 'GIF',
@@ -919,17 +917,22 @@ export class RoomChatStore {
     this.reactionBatchThreadRootId = null;
 
     if (actors.length === 0) return;
+    const firstActor = actors[0];
+    if (!firstActor) return;
     this.lastReactionNotificationAt = Date.now();
 
     let summary: string;
     if (actors.length === 1 && count === 1) {
-      summary = `${actors[0]} reacted ${emoji} to your comment`;
+      summary = `${firstActor} reacted ${emoji} to your comment`;
     } else if (actors.length === 1) {
-      summary = `${actors[0]} reacted to your comments`;
+      summary = `${firstActor} reacted to your comments`;
     } else if (actors.length === 2) {
-      summary = `${actors[0]} and ${actors[1]} reacted to your comments`;
+      const secondActor = actors[1];
+      summary = secondActor
+        ? `${firstActor} and ${secondActor} reacted to your comments`
+        : `${firstActor} and ${actors.length - 1} others reacted to your comments`;
     } else {
-      summary = `${actors[0]} and ${actors.length - 1} others reacted to your comments`;
+      summary = `${firstActor} and ${actors.length - 1} others reacted to your comments`;
     }
 
     this.latestNotificationState.set({
@@ -937,7 +940,7 @@ export class RoomChatStore {
       kind: 'reaction',
       commentId,
       threadRootId,
-      actorName: actors[0]!,
+      actorName: firstActor,
       summary,
     });
   }

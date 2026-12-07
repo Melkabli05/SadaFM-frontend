@@ -11,7 +11,7 @@ import {
 import type { QuizPackLanguageCode } from '../../../data-access/quiz-packs';
 import type { DifficultyFilter } from '../../../models/engagement-suggestion.model';
 import { filterItemsByDifficulty } from '../../../utils/engagement-categories';
-import type { SmartPollPreset } from '../../../utils/room-engagement-suggestions';
+import type { SmartPollPreset } from '../../../models/room-engagement-suggestions.model';
 import { EngagementIcon } from '../../engagement-icon/engagement-icon';
 import { EngagementStudioDifficultyBar } from './engagement-studio-difficulty-bar';
 import { EngagementStudioGamePacks } from './engagement-studio-game-packs';

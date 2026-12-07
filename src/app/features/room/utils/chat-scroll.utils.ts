@@ -76,19 +76,7 @@ export function formatLatestMessagesLabel(unreadCount: number): string {
   return unreadCount === 1 ? '1 new message' : `${unreadCount} new messages`;
 }
 
-/**
- * GIF and system messages cannot be pinned to the stage banner.
- */
-export function canPinMessageToStage(
-  message: Pick<DiscussionMessage, 'gifUrl' | 'isSystem'>,
-): boolean {
-  return !message.gifUrl && !message.isSystem;
-}
-
-/**
- * GIF and system messages cannot be language-corrected.
- */
-export function canCorrectMessage(
+export function canPinOrCorrectMessage(
   message: Pick<DiscussionMessage, 'gifUrl' | 'isSystem'>,
 ): boolean {
   return !message.gifUrl && !message.isSystem;

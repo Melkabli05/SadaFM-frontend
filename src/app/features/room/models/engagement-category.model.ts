@@ -1,0 +1,17 @@
+export type EngagementCategoryId =
+  | 'all'
+  | 'science'
+  | 'geography'
+  | 'history'
+  | 'tech'
+  | 'film_tv'
+  | 'music'
+  | 'books_language'
+  | 'sports'
+  | 'animals'
+  | 'food'
+  | 'daily_life'
+  | 'work_study'
+  | 'relationships'
+  | 'hobbies'
+  | 'wellness';

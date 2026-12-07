@@ -70,13 +70,13 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
 import { EngagementPollCard } from '../engagement-poll-card/engagement-poll-card';
 import { EngagementStoryCard } from '../engagement-story-card/engagement-story-card';
 import { EngagementWordCard } from '../engagement-word-card/engagement-word-card';
-import {
-  type EngagementStudioTab,
-  openEngagementStudio,
-  type StartActivityRequest,
-  type StartQuizChainRequest,
-  type StartWordChainRequest,
-} from '../room-engagement-dialog/room-engagement-dialog';
+import { openEngagementStudio } from '../room-engagement-dialog/room-engagement-dialog';
+import type {
+  EngagementStudioTab,
+  StartActivityRequest,
+  StartQuizChainRequest,
+  StartWordChainRequest,
+} from '../room-engagement-dialog/room-engagement-dialog.model';
 import { RoomEngagementPeek } from '../room-engagement-peek/room-engagement-peek';
 import {
   RoomLeaderboardDialog,
@@ -780,7 +780,9 @@ export class RoomEngagementPanel {
   readonly wordBoardDirection = computed<'ltr' | 'rtl'>(() => {
     const active = this.activity();
     if (!active || active.type !== 'WORD_CHALLENGE') return 'ltr';
-    return textDirection(`${active.answerText ?? ''} ${active.wordMask ?? ''} ${active.prompt ?? ''}`);
+    return textDirection(
+      `${active.answerText ?? ''} ${active.wordMask ?? ''} ${active.prompt ?? ''}`,
+    );
   });
 
   readonly activityStatusCue = computed(() => {
@@ -1045,11 +1047,11 @@ export class RoomEngagementPanel {
         }
       }
 
-      if (pendingResults.size > 0 && state.gamification) {
-        const [activityId, endedActivity] = [...pendingResults.entries()].at(-1)!;
+      const latestPendingResult = [...pendingResults.entries()].at(-1);
+      if (latestPendingResult && state.gamification) {
+        const [activityId, endedActivity] = latestPendingResult;
         pendingResults.clear();
-        const presentation =
-          endedActivity.type === 'QUIZ_ROUND' ? 'QUIZ_RESULTS' : 'GAME_RESULTS';
+        const presentation = endedActivity.type === 'QUIZ_ROUND' ? 'QUIZ_RESULTS' : 'GAME_RESULTS';
         untracked(() => this.openLeaderboard(presentation, activityId, endedActivity));
       }
     });
@@ -1137,16 +1139,16 @@ export class RoomEngagementPanel {
       const announcements: string[] = [];
       const active = this.activity();
       const activeKey = active ? `${active.id}:${active.type}:${active.prompt ?? ''}` : '';
-      if (activeKey && activeKey !== prevActivityKey) {
+      if (active && activeKey !== prevActivityKey) {
         prevActivityKey = activeKey;
         prevTenSecWarnedForId = '';
         prevWrapUpForId = '';
         announcements.push(
-          active?.prompt
+          active.prompt
             ? `${this.activityLabel(active.type)}: ${active.prompt}`
-            : `${this.activityLabel(active!.type)} started`,
+            : `${this.activityLabel(active.type)} started`,
         );
-      } else if (!activeKey) {
+      } else if (!active) {
         prevActivityKey = '';
       }
 
@@ -1210,12 +1212,12 @@ export class RoomEngagementPanel {
 
       const activePoll = this.poll();
       const pollKey = activePoll ? `${activePoll.id}:${activePoll.status}` : '';
-      if (pollKey && pollKey !== prevPollKey) {
+      if (activePoll && pollKey !== prevPollKey) {
         prevPollKey = pollKey;
         announcements.push(
-          activePoll?.status === 'CLOSED'
+          activePoll.status === 'CLOSED'
             ? `Poll closed: ${activePoll.question}`
-            : `New poll: ${activePoll!.question}`,
+            : `New poll: ${activePoll.question}`,
         );
       } else if (!pollKey) {
         prevPollKey = '';
@@ -1279,7 +1281,9 @@ export class RoomEngagementPanel {
         maxHeight: isMobile ? '88dvh' : 'min(760px, calc(100dvh - 48px))',
         maxWidth: isMobile ? '100vw' : 'calc(100vw - 32px)',
         width: isMobile ? '100vw' : 'min(660px, calc(100vw - 32px))',
-        panelClass: isMobile ? ['spd-sheet-panel', 'leaderboard-dialog-panel'] : 'leaderboard-dialog-panel',
+        panelClass: isMobile
+          ? ['spd-sheet-panel', 'leaderboard-dialog-panel']
+          : 'leaderboard-dialog-panel',
       },
     );
   }

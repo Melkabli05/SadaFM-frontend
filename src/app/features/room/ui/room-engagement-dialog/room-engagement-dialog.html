@@ -130,24 +130,6 @@
             </mat-form-field>
           }
 
-          @if (mode() === 'WORD_CHALLENGE' && !wordCustomMode()) {
-            <mat-form-field class="studio-chain-field" subscriptSizing="dynamic">
-              <mat-label>Round length</mat-label>
-              <mat-select
-                hideSingleSelectionIndicator
-                id="wordChainCountSelect"
-                [value]="wordChainCount()"
-                (selectionChange)="onWordChainCountChange($event.value)"
-                aria-label="Number of words in chain"
-              >
-                @for (count of wordChainCounts; track count) {
-                  <mat-option [value]="count">
-                    {{ count === 1 ? '1 word (single)' : count + ' words in a row' }}
-                  </mat-option>
-                }
-              </mat-select>
-            </mat-form-field>
-          }
         </div>
 
         <form class="studio-topic-search-form" (submit)="submitTopicSearch($event)">
@@ -822,6 +804,23 @@
             />
           </mat-form-field>
         } @else {
+          <mat-form-field class="studio-chain-field" subscriptSizing="dynamic">
+            <mat-label>Round length</mat-label>
+            <mat-select
+              hideSingleSelectionIndicator
+              id="wordChainCountSelect"
+              [value]="wordChainCount()"
+              (selectionChange)="onWordChainCountChange($event.value)"
+              aria-label="Number of words in chain"
+            >
+              @for (count of wordChainCounts; track count) {
+                <mat-option [value]="count">
+                  {{ count === 1 ? '1 word (single)' : count + ' words in a row' }}
+                </mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+
           @if (gameSource() === 'suggestions' && wordChainCount() > 1) {
             <div class="studio-chain-summary" role="status">
               <app-engagement-icon kind="WORD_CHALLENGE" size="xs" />

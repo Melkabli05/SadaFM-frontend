@@ -3,25 +3,13 @@ import type {
   EngagementDifficulty,
   EngagementSuggestion,
 } from '../models/engagement-suggestion.model';
-import type { SmartQuizPreset, SmartWordCluePreset } from './room-engagement-suggestions';
+import type { EngagementCategoryId } from '../models/engagement-category.model';
+import type {
+  SmartQuizPreset,
+  SmartWordCluePreset,
+} from '../models/room-engagement-suggestions.model';
 
-export type EngagementCategoryId =
-  | 'all'
-  | 'science'
-  | 'geography'
-  | 'history'
-  | 'tech'
-  | 'film_tv'
-  | 'music'
-  | 'books_language'
-  | 'sports'
-  | 'animals'
-  | 'food'
-  | 'daily_life'
-  | 'work_study'
-  | 'relationships'
-  | 'hobbies'
-  | 'wellness';
+export type { EngagementCategoryId } from '../models/engagement-category.model';
 
 export interface EngagementCategoryOption {
   readonly id: EngagementCategoryId;

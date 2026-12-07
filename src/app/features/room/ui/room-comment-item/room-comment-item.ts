@@ -12,8 +12,7 @@ import type {
 } from '../../models/live-room.model';
 import {
   canCopyMessage,
-  canCorrectMessage,
-  canPinMessageToStage,
+  canPinOrCorrectMessage,
 } from '../../utils/chat-scroll.utils';
 import { canModerateTargetUser } from '../../utils/room-moderation.utils';
 import { RoomCommentCorrection } from '../room-comment-correction/room-comment-correction';
@@ -55,8 +54,8 @@ export class RoomCommentItem {
 
   readonly effectiveCanModerate = computed(() => this.isHost() || this.canModerate());
   readonly isSystemMessage = computed(() => Boolean(this.message().isSystem));
-  readonly canPin = computed(() => canPinMessageToStage(this.message()));
-  readonly canCorrect = computed(() => canCorrectMessage(this.message()));
+  readonly canPin = computed(() => canPinOrCorrectMessage(this.message()));
+  readonly canCorrect = computed(() => canPinOrCorrectMessage(this.message()));
   readonly canCopy = computed(() => canCopyMessage(this.message()));
   readonly canReply = computed(() => this.canSend() && !this.isSystemMessage());
 

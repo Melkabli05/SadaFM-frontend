@@ -1,4 +1,4 @@
-import type { EngagementCategoryId } from '../utils/engagement-categories';
+import type { EngagementCategoryId } from './engagement-category.model';
 
 export type EngagementSuggestionMode =
   'HOT_SEAT' | 'FINISH_SENTENCE' | 'QUIZ_ROUND' | 'WORD_CHALLENGE';
