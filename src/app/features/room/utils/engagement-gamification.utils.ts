@@ -36,14 +36,9 @@ export interface TwoTruthsOutcome {
 export interface PersonalGameHudState {
   readonly quizPoints: number;
   readonly quizStreak: number;
-  readonly quizBestStreak: number;
   readonly quizAnsweredCount: number;
-  readonly quizCorrectCount: number;
   readonly truthsPoints: number;
   readonly truthsStreak: number;
-  readonly truthsSpottedCount: number;
-  readonly truthsBluffWinsCount: number;
-  readonly scoredActivityIds: ReadonlySet<string>;
 }
 
 export function formatQuizChainSummaryMessage(params: {

@@ -44,6 +44,7 @@ import { CLOSED_POLL_AUTO_DISMISS_MS } from '../../utils/engagement-autopilot.ut
 import { quizChainItemFromSuggestion } from '../../utils/engagement-categories';
 import {
   formatQuizChainSummaryMessage,
+  type ChoiceRoundStats,
   type PersonalGameHudState,
   type QuizRoundOutcome,
   type TwoTruthsOutcome,
@@ -92,6 +93,13 @@ const MICRO_MIC_INTENTS: readonly {
   { id: 'pronunciation', label: 'Pronunciation' },
   { id: 'one-liner', label: 'Quick take' },
 ];
+
+const EMPTY_ROUND_STATS: ChoiceRoundStats = {
+  totalVotes: 0,
+  correctCount: 0,
+  wrongCount: 0,
+  accuracyPercent: 0,
+};
 
 type PendingSuggestionStart =
   | {
@@ -506,28 +514,17 @@ export class RoomEngagementPanel {
 
   readonly quizOutcome = computed<QuizRoundOutcome | null>(() => {
     const active = this.activity();
-    if (!active || active.type !== 'QUIZ_ROUND' || !this.isQuizRevealed()) return null;
-    const answerIndex = active.answerIndex ?? 0;
-    const counts = active.counts ?? [];
-    const totalFromCounts = counts.reduce((sum, n) => sum + (Number.isFinite(n) ? n : 0), 0);
-    const correctFromCounts = Math.max(0, counts[answerIndex] ?? 0);
-    const summary = active.roundSummary ?? {
-      totalVotes: totalFromCounts,
-      correctCount: correctFromCounts,
-      wrongCount: Math.max(0, totalFromCounts - correctFromCounts),
-      accuracyPercent:
-        totalFromCounts > 0 ? Math.round((correctFromCounts / totalFromCounts) * 100) : 0,
-    };
+    if (!active || active.type !== 'QUIZ_ROUND' || active.answerIndex == null) return null;
+    const answerIndex = active.answerIndex;
     const outcome = active.outcomes?.find((item) => item.userId === this.currentUserId());
-    const myGuess = this.snapshot()?.myGuess ?? null;
     return {
       answerIndex,
       answerText: active.options?.[answerIndex] ?? '',
-      stats: summary,
-      myGuess,
-      isCorrect: outcome ? outcome.correct : myGuess !== null ? myGuess === answerIndex : null,
+      stats: active.roundSummary ?? EMPTY_ROUND_STATS,
+      myGuess: this.snapshot()?.myGuess ?? null,
+      isCorrect: outcome?.correct ?? null,
       elapsedSec: outcome?.elapsedSeconds ?? null,
-      basePoints: outcome?.basePoints ?? outcome?.points ?? 0,
+      basePoints: outcome?.basePoints ?? 0,
       streakBonus: outcome?.streakBonus ?? 0,
       points: outcome?.points ?? 0,
     };
@@ -552,21 +549,11 @@ export class RoomEngagementPanel {
 
   readonly truthsOutcome = computed<TwoTruthsOutcome | null>(() => {
     const active = this.activity();
-    if (!active || active.type !== 'TWO_TRUTHS' || !this.isTruthsRevealed()) return null;
-    const oddIndex = active.oddIndex ?? 0;
-    const counts = active.counts ?? [];
-    const totalFromCounts = counts.reduce((sum, n) => sum + (Number.isFinite(n) ? n : 0), 0);
-    const spottedFromCounts = Math.max(0, counts[oddIndex] ?? 0);
-    const summary = active.roundSummary ?? {
-      totalVotes: totalFromCounts,
-      correctCount: spottedFromCounts,
-      wrongCount: Math.max(0, totalFromCounts - spottedFromCounts),
-      accuracyPercent:
-        totalFromCounts > 0 ? Math.round((spottedFromCounts / totalFromCounts) * 100) : 0,
-    };
+    if (!active || active.type !== 'TWO_TRUTHS' || active.oddIndex == null) return null;
+    const oddIndex = active.oddIndex;
     const playerOutcome = active.outcomes?.find((item) => item.userId === this.currentUserId());
     const isAuthor = active.authorId === this.currentUserId();
-    const myGuess = this.snapshot()?.myGuess ?? null;
+    const summary = active.roundSummary ?? EMPTY_ROUND_STATS;
     return {
       role: isAuthor ? 'author' : 'guesser',
       oddIndex,
@@ -575,14 +562,8 @@ export class RoomEngagementPanel {
       spottedCount: summary.correctCount,
       fooledCount: summary.wrongCount,
       accuracyPercent: summary.accuracyPercent,
-      bluffWin: playerOutcome?.bluffWin ?? (isAuthor && summary.wrongCount > 0),
-      isCorrect: isAuthor
-        ? null
-        : playerOutcome
-          ? playerOutcome.correct
-          : myGuess !== null
-            ? myGuess === oddIndex
-            : null,
+      bluffWin: playerOutcome?.bluffWin ?? false,
+      isCorrect: isAuthor ? null : (playerOutcome?.correct ?? null),
       elapsedSec: playerOutcome?.elapsedSeconds ?? null,
       points: playerOutcome?.points ?? 0,
     };
@@ -594,14 +575,9 @@ export class RoomEngagementPanel {
     return {
       quizPoints: player?.quizPoints ?? 0,
       quizStreak: player?.quizStreak ?? 0,
-      quizBestStreak: player?.quizBestStreak ?? 0,
-      quizAnsweredCount: player?.quizCorrectCount ?? 0,
-      quizCorrectCount: player?.quizCorrectCount ?? 0,
+      quizAnsweredCount: player?.quizRoundsPlayed ?? player?.quizCorrectCount ?? 0,
       truthsPoints: player?.truthsPoints ?? 0,
       truthsStreak: player?.truthsStreak ?? 0,
-      truthsSpottedCount: player?.truthsSpottedCount ?? 0,
-      truthsBluffWinsCount: player?.truthsBluffWinsCount ?? 0,
-      scoredActivityIds: new Set<string>(),
     };
   });
 
