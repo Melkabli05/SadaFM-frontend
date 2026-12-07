@@ -56,6 +56,29 @@
       />
     }
 
+    @if (
+      canModerate() &&
+      activeTab() === 'warmup' &&
+      (mode() === 'HOT_SEAT' || mode() === 'WORD_CHALLENGE' || mode() === 'FINISH_SENTENCE')
+    ) {
+      <div class="studio-quick-bar studio-quiz-setup-bar">
+        <div class="studio-quiz-setup-controls">
+          <mat-button-toggle-group
+            class="studio-quiz-source-toggle-group"
+            [value]="gameSource()"
+            (change)="selectGameSource($event.value)"
+            aria-label="Game content source"
+            hideSingleSelectionIndicator
+          >
+            <mat-button-toggle id="gameSourcePacksToggle" value="packs">Ready-made</mat-button-toggle>
+            <mat-button-toggle id="gameSourceSuggestionsToggle" value="suggestions">
+              Suggestions
+            </mat-button-toggle>
+          </mat-button-toggle-group>
+        </div>
+      </div>
+    }
+
     @if (showTopicSearchBar()) {
       <div class="studio-topic-toolbar" role="region" aria-label="Filter and search topics">
         <div class="studio-select-pair">
@@ -727,7 +750,8 @@
 
     @if (canModerate() && activeTab() !== 'submit-truths' && mode() === 'WORD_CHALLENGE') {
       <div class="studio-field-stack" data-mode="WORD_CHALLENGE">
-        <div class="studio-quick-bar">
+        @if (gameSource() === 'suggestions') {
+          <div class="studio-quick-bar">
           <span class="studio-step-label">Pick a clue</span>
           <div class="studio-quick-tools">
             <button
@@ -750,9 +774,10 @@
               Write your own
             </button>
           </div>
-        </div>
+          </div>
+        }
 
-        @if (wordCustomMode()) {
+        @if (wordCustomMode() && gameSource() === 'suggestions') {
           <mat-form-field class="full-width">
             <mat-label>Clue for the room</mat-label>
             <input
@@ -781,22 +806,20 @@
             />
           </mat-form-field>
         } @else {
-          @if (wordChainCount() > 1) {
+          @if (gameSource() === 'suggestions' && wordChainCount() > 1) {
             <div class="studio-chain-summary" role="status">
               <app-engagement-icon kind="WORD_CHALLENGE" size="xs" />
               <span>
                 {{ queuedWordItems().length }}
                 {{
-                  wordPackTouched() && selectedWordCluePack()
-                    ? selectedWordCluePack()!.title
-                    : selectedCategoryLabel().toLowerCase()
+                  selectedCategoryLabel().toLowerCase()
                 }}
                 {{ queuedWordItems().length === 1 ? 'word' : 'words' }} queued back-to-back.
               </span>
             </div>
           }
 
-          @if (wordSuggestionGroups().length > 0 && (!wordPackTouched() || hasActiveTopicFilter())) {
+          @if (gameSource() === 'suggestions' && wordSuggestionGroups().length > 0) {
             <div class="studio-difficulty-sections" role="group" aria-label="Topic word clues">
               @for (bucket of wordSuggestionGroups(); track bucket.difficulty) {
                 <div class="studio-difficulty-group">
@@ -838,7 +861,7 @@
                 </div>
               }
             </div>
-          } @else if (hasActiveTopicFilter() && wordSuggestions().length === 0) {
+          } @else if (gameSource() === 'suggestions' && wordSuggestions().length === 0) {
             <div class="studio-empty-filter">
               <p class="studio-hint-note">No topic clues matched that filter.</p>
               <button type="button" class="studio-inline-btn" (click)="resetTopicFilters()">
@@ -847,7 +870,8 @@
             </div>
           }
 
-          <app-engagement-studio-game-packs
+          @if (gameSource() === 'packs') {
+            <app-engagement-studio-game-packs
             heading="Ready-made clue packs"
             itemUnit="clues"
             languageLabelId="wordPackLanguageLabel"
@@ -857,16 +881,16 @@
             [suggestedPackId]="suggestedWordCluePackId()"
             (languageChange)="selectStudioLanguage($event)"
             (packSelect)="selectWordCluePack($event)"
-          />
+            />
 
-          <app-engagement-studio-difficulty-bar
+            <app-engagement-studio-difficulty-bar
             labelId="wordDifficultyLabel"
             [selected]="selectedDifficulty()"
             [counts]="wordPackDifficultyCounts()"
             (difficultyChange)="setDifficulty($event)"
-          />
+            />
 
-          @if (wordPackGroups().length > 0) {
+            @if (wordPackGroups().length > 0) {
             <div
               class="studio-difficulty-sections"
               [attr.dir]="quizPackDirection()"
@@ -911,6 +935,7 @@
                 </div>
               }
             </div>
+            }
           }
         }
 
@@ -983,6 +1008,7 @@
           <mat-hint align="end">{{ prompt().length }}/200</mat-hint>
         </mat-form-field>
 
+        @if (gameSource() === 'packs') {
         <app-engagement-studio-game-packs
           heading="Ready-made prompt packs"
           itemUnit="prompts"
@@ -1043,26 +1069,38 @@
             }
           </div>
         }
+        }
 
-        @if (hotSeatSuggestions().length > 0 && hasActiveTopicFilter()) {
-          <div class="studio-suggestion-list" role="group" aria-label="Topic prompts">
-            @for (suggestion of hotSeatSuggestions(); track suggestion.id) {
-              <div class="studio-suggestion-item">
-                <button
-                  type="button"
-                  class="studio-preset-chip"
-                  [class.is-chosen]="prompt() === suggestion.text"
-                  [attr.aria-pressed]="prompt() === suggestion.text"
-                  (click)="applyHotSeatSuggestion(suggestion)"
-                >
-                  @if (suggestion.categoryLabel) {
-                    <span class="studio-choice-kicker">{{ suggestion.categoryLabel }}</span>
-                  }
-                  <span dir="auto">{{ suggestion.text }}</span>
-                </button>
-              </div>
-            }
-          </div>
+        @if (gameSource() === 'suggestions') {
+          @if (hotSeatSuggestions().length > 0) {
+            <div class="studio-suggestion-list" role="group" aria-label="Topic prompts">
+              @for (suggestion of hotSeatSuggestions(); track suggestion.id) {
+                <div class="studio-suggestion-item">
+                  <button
+                    type="button"
+                    class="studio-preset-chip"
+                    [class.is-chosen]="prompt() === suggestion.text"
+                    [attr.aria-pressed]="prompt() === suggestion.text"
+                    (click)="applyHotSeatSuggestion(suggestion)"
+                  >
+                    @if (suggestion.categoryLabel) {
+                      <span class="studio-choice-kicker">{{ suggestion.categoryLabel }}</span>
+                    }
+                    <span dir="auto">{{ suggestion.text }}</span>
+                  </button>
+                </div>
+              }
+            </div>
+          } @else if (contentLoading()) {
+            <p class="studio-hint-note" role="status">Finding prompts…</p>
+          } @else {
+            <div class="studio-empty-filter">
+              <p class="studio-hint-note">No prompts match those filters.</p>
+              <button type="button" class="studio-inline-btn" (click)="resetTopicFilters()">
+                Show all topics
+              </button>
+            </div>
+          }
         }
 
         @if (isHost()) {
@@ -1133,6 +1171,7 @@
           <mat-hint align="end">{{ stem().length }}/160</mat-hint>
         </mat-form-field>
 
+        @if (gameSource() === 'packs') {
         <app-engagement-studio-game-packs
           heading="Ready-made story packs"
           itemUnit="starters"
@@ -1188,21 +1227,42 @@
               </div>
             }
           </div>
-        } @else if (storyStarterChoices().length > 0) {
-          <div class="studio-chip-row" role="group" aria-label="Story opening lines">
-            @for (preset of storyStarterChoices(); track preset) {
-              <button
-                type="button"
-                class="studio-preset-chip"
-                dir="auto"
-                [class.is-chosen]="stem() === preset"
-                [attr.aria-pressed]="stem() === preset"
-                (click)="applyFinishLinePreset(preset)"
-              >
-                {{ preset }}
+        }
+        }
+
+        @if (gameSource() === 'suggestions') {
+          @if (storySuggestionsFiltered().length > 0) {
+            <div class="studio-suggestion-list" role="group" aria-label="Story opening suggestions">
+              @for (suggestion of storySuggestionsFiltered(); track suggestion.id) {
+                <div class="studio-suggestion-item">
+                  <button
+                    type="button"
+                    class="studio-preset-chip"
+                    dir="auto"
+                    [class.is-chosen]="stem() === suggestion.text"
+                    [attr.aria-pressed]="stem() === suggestion.text"
+                    (click)="applyStorySuggestion(suggestion)"
+                  >
+                    @if (suggestion.categoryLabel || suggestion.difficulty) {
+                      <span class="studio-choice-kicker" [attr.data-difficulty]="suggestion.difficulty ?? null">
+                        {{ suggestion.categoryLabel || formatDifficultyBadge(suggestion.difficulty) }}
+                      </span>
+                    }
+                    <span>{{ suggestion.text }}</span>
+                  </button>
+                </div>
+              }
+            </div>
+          } @else if (contentLoading()) {
+            <p class="studio-hint-note" role="status">Finding story starters…</p>
+          } @else {
+            <div class="studio-empty-filter">
+              <p class="studio-hint-note">No story starters match those filters.</p>
+              <button type="button" class="studio-inline-btn" (click)="resetTopicFilters()">
+                Show all topics
               </button>
-            }
-          </div>
+            </div>
+          }
         }
       </div>
     }

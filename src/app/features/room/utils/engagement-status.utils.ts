@@ -125,9 +125,7 @@ export function deriveActivityStatusCue(params: DeriveActivityStatusParams): Act
         return {
           phase: 'picked',
           statusText: 'Solved — score locked in',
-          nextActionText: autopilotActive
-            ? 'Revealing full answer shortly…'
-            : 'Waiting for reveal',
+          nextActionText: autopilotActive ? 'Revealing full answer shortly…' : 'Waiting for reveal',
         };
       }
 
@@ -137,10 +135,8 @@ export function deriveActivityStatusCue(params: DeriveActivityStatusParams): Act
           statusText:
             wordSolversCount > 0
               ? `${wordSolversCount} ${wordSolversCount === 1 ? 'player' : 'players'} solved`
-              : 'Watching live guesses',
-          nextActionText: autopilotActive
-            ? 'Hints & reveal trigger automatically'
-            : 'Reveal letter hints anytime',
+              : '',
+          nextActionText: autopilotActive ? '' : 'Reveal letter hints anytime',
         };
       }
 
@@ -269,7 +265,9 @@ export function derivePollStatusCue(params: {
     return {
       phase: 'picked',
       statusText: `Vote saved (${total} ${total === 1 ? 'total' : 'total votes'})`,
-      nextActionText: autopilotActive ? 'Closes automatically once room votes' : 'Results update live',
+      nextActionText: autopilotActive
+        ? 'Closes automatically once room votes'
+        : 'Results update live',
     };
   }
 

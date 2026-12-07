@@ -45,7 +45,6 @@ import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
 import type {
   DifficultyFilter,
   EngagementSuggestion,
-  EngagementSuggestionMode,
 } from '../../models/engagement-suggestion.model';
 import type { SavedQuizDeck } from '../../models/saved-quiz-deck.model';
 import {
@@ -425,13 +424,14 @@ export class RoomEngagementDialog implements OnInit {
     untracked(() => this.canModerate()) ? (this.data.initialMode ?? 'HOT_SEAT') : 'TWO_TRUTHS',
   );
   readonly quizSource = signal<'packs' | 'browse'>('packs');
+  readonly gameSource = signal<'packs' | 'suggestions'>('packs');
   private readonly recentHotSeatPrompts: string[] = [];
   private readonly autoSuggestedHotSeatPrompt = signal('');
   private readonly hasEditedHotSeatPrompt = signal(false);
   readonly prompt = signal('');
   readonly stem = signal('');
 
-  // Shared category + search across Trivia & Topic Explorer modes
+  // Shared category + search across browse-based game modes
   readonly selectedCategoryId = signal<EngagementCategoryId>('all');
   readonly topicSearchDraft = signal('');
   readonly quizChainCount = signal<number>(5);
@@ -459,13 +459,15 @@ export class RoomEngagementDialog implements OnInit {
   readonly hasActiveTopicFilter = computed(
     () => this.selectedCategoryId() !== 'all' || this.topicSearchDraft().trim().length > 0,
   );
-  readonly showTopicSearchBar = computed(
-    () =>
-      this.canModerate() &&
-      this.activeTab() === 'warmup' &&
-      this.mode() !== 'TWO_TRUTHS' &&
-      !(this.mode() === 'QUIZ_ROUND' && this.quizSource() === 'packs'),
-  );
+  readonly showTopicSearchBar = computed(() => {
+    const mode = this.mode();
+    const isSuggestionMode =
+      (mode === 'QUIZ_ROUND' && this.quizSource() === 'browse') ||
+      ((mode === 'HOT_SEAT' || mode === 'WORD_CHALLENGE' || mode === 'FINISH_SENTENCE') &&
+        this.gameSource() === 'suggestions' &&
+        !(mode === 'WORD_CHALLENGE' && this.wordCustomMode()));
+    return this.canModerate() && this.activeTab() === 'warmup' && isSuggestionMode;
+  });
 
   // Ready-made localized packs for all non-quiz engagement games
   readonly hotSeatPacks = computed(() =>
@@ -538,7 +540,6 @@ export class RoomEngagementDialog implements OnInit {
       this.selectedDifficulty(),
     ),
   );
-  readonly wordPackTouched = signal(false);
   readonly selectedWordPackItemId = signal<string | null>(null);
   readonly selectedWordPackItem = computed<WordCluePackItem | null>(() => {
     const pack = this.selectedWordCluePack();
@@ -698,18 +699,18 @@ export class RoomEngagementDialog implements OnInit {
     suggestionPreview(
       this.contentSuggestions().filter((suggestion) => suggestion.mode === 'HOT_SEAT'),
       this.selectedCategoryId(),
-      '',
+      this.topicSearchDraft(),
     ),
   );
   readonly storySuggestions = computed(() =>
     suggestionPreview(
       this.contentSuggestions().filter((suggestion) => suggestion.mode === 'FINISH_SENTENCE'),
       this.selectedCategoryId(),
-      '',
+      this.topicSearchDraft(),
     ),
   );
-  readonly storyStarterChoices = computed(() =>
-    this.visibleSuggestionsForMode('FINISH_SENTENCE').map((suggestion) => suggestion.text),
+  readonly storySuggestionsFiltered = computed(() =>
+    filterItemsByDifficulty(this.storySuggestions(), this.selectedDifficulty()),
   );
   readonly quizSuggestionsBeforeDifficulty = computed(() => {
     const base = suggestionPreview(
@@ -748,10 +749,9 @@ export class RoomEngagementDialog implements OnInit {
     ),
   );
   readonly previewWordSuggestion = computed<EngagementSuggestion | null>(() => {
-    const direct = this.selectedWordSuggestion();
-    if (direct) return direct;
     const packItem = this.selectedWordPackItem();
-    if (this.wordPackTouched() && packItem) {
+    if (this.gameSource() === 'packs') {
+      if (!packItem) return null;
       return {
         id: packItem.id,
         mode: 'WORD_CHALLENGE',
@@ -760,18 +760,7 @@ export class RoomEngagementDialog implements OnInit {
         difficulty: packItem.difficulty,
       };
     }
-    const filtered = this.wordSuggestionsFiltered()[0];
-    if (filtered) return filtered;
-    if (packItem) {
-      return {
-        id: packItem.id,
-        mode: 'WORD_CHALLENGE',
-        text: packItem.clue,
-        answerText: packItem.answerText,
-        difficulty: packItem.difficulty,
-      };
-    }
-    return null;
+    return this.selectedWordSuggestion() ?? this.wordSuggestionsFiltered()[0] ?? null;
   });
   readonly studioActivitySummary = computed(() =>
     buildStudioActivitySummary({
@@ -792,9 +781,11 @@ export class RoomEngagementDialog implements OnInit {
       hotSeatPrompt: this.prompt(),
       hotSeatMinutes: this.durationMinutes(),
       storyStem: this.stem(),
-      truthStatementsCount: [this.statementOne(), this.statementTwo(), this.statementThree()].filter(
-        (s) => s.trim().length > 0,
-      ).length,
+      truthStatementsCount: [
+        this.statementOne(),
+        this.statementTwo(),
+        this.statementThree(),
+      ].filter((s) => s.trim().length > 0).length,
       pollQuestion: this.pollQuestion(),
       microMicEnabled: this.microMicEnabled(),
     }),
@@ -883,13 +874,13 @@ export class RoomEngagementDialog implements OnInit {
 
   readonly preferredFirstWordItem = computed<WordChainItem | null>(() => {
     const selectedSug = this.selectedWordSuggestion();
-    if (selectedSug) {
+    if (this.gameSource() === 'suggestions' && selectedSug) {
       const converted = wordChainItemFromSuggestion(selectedSug);
       if (converted) return converted;
     }
     const packItem = this.selectedWordPackItem();
     const pack = this.selectedWordCluePack();
-    if (this.wordPackTouched() && packItem && pack) {
+    if (this.gameSource() === 'packs' && packItem && pack) {
       return {
         id: packItem.id,
         prompt: packItem.clue,
@@ -907,10 +898,7 @@ export class RoomEngagementDialog implements OnInit {
       this.selectedWordCluePack(),
       this.selectedDifficulty(),
     );
-    const usePackFirst =
-      this.wordPackTouched() ||
-      this.wordSuggestionsFiltered().length === 0 ||
-      this.selectedDifficulty() !== 'all';
+    const usePackFirst = this.gameSource() === 'packs';
 
     return buildWordChainQueue({
       categoryId: this.selectedCategoryId(),
@@ -918,10 +906,7 @@ export class RoomEngagementDialog implements OnInit {
       difficulty: this.selectedDifficulty(),
       contentSuggestions: usePackFirst ? [] : this.contentSuggestions(),
       localPresets: [],
-      extraItems:
-        usePackFirst || this.wordSuggestionsFiltered().length < this.wordChainCount()
-          ? packItems
-          : [],
+      extraItems: usePackFirst ? packItems : [],
       preferredFirst: this.preferredFirstWordItem(),
       count: this.wordChainCount(),
     });
@@ -1001,13 +986,11 @@ export class RoomEngagementDialog implements OnInit {
       return this.activeQuizSuggestion() !== null || this.queuedQuizItems().length > 0;
     }
     if (this.mode() === 'WORD_CHALLENGE') {
+      if (this.gameSource() === 'packs') {
+        return this.selectedWordPackItem() !== null && this.queuedWordItems().length > 0;
+      }
       if (this.wordCustomMode()) return this.hasValidCustomWord();
-      return (
-        this.selectedWordSuggestion() !== null ||
-        this.selectedWordPackItem() !== null ||
-        this.wordSuggestionsFiltered().length > 0 ||
-        this.queuedWordItems().length > 0
-      );
+      return this.selectedWordSuggestion() !== null || this.queuedWordItems().length > 0;
     }
     return this.stem().trim().length > 0;
   });
@@ -1108,25 +1091,31 @@ export class RoomEngagementDialog implements OnInit {
     });
 
     let seededHotSeatPrompt = '';
-    let seededStory = false;
+    let seededStoryStem = '';
 
     effect(() => {
-      const hotSeat = this.hotSeatSuggestions();
+      const hotSeatPrompt =
+        this.gameSource() === 'packs'
+          ? this.hotSeatFilteredPackItems()[0]?.prompt
+          : this.hotSeatSuggestions()[0]?.text;
       const currentPrompt = this.prompt().trim();
       if (
-        hotSeat.length > 0 &&
+        hotSeatPrompt &&
         !this.hasEditedHotSeatPrompt() &&
         (!currentPrompt || currentPrompt === seededHotSeatPrompt)
       ) {
-        seededHotSeatPrompt = hotSeat[0]?.text ?? '';
+        seededHotSeatPrompt = hotSeatPrompt;
         this.autoSuggestedHotSeatPrompt.set(seededHotSeatPrompt);
         this.prompt.set(seededHotSeatPrompt);
       }
 
-      const stories = this.storySuggestions();
-      if (!seededStory && stories.length > 0) {
-        seededStory = true;
-        if (!this.stem().trim()) this.stem.set(stories[0]?.text ?? '');
+      const storyStem =
+        this.gameSource() === 'packs'
+          ? this.storyFilteredPackItems()[0]?.stem
+          : this.storySuggestions()[0]?.text;
+      if (storyStem && (!this.stem().trim() || this.stem() === seededStoryStem)) {
+        seededStoryStem = storyStem;
+        this.stem.set(storyStem);
       }
     });
 
@@ -1162,7 +1151,14 @@ export class RoomEngagementDialog implements OnInit {
 
   private fetchSuggestionsForControls(refresh: boolean): void {
     const mode = this.mode();
-    if (mode === 'TWO_TRUTHS' || (mode === 'QUIZ_ROUND' && this.quizSource() === 'packs')) return;
+    if (
+      mode === 'TWO_TRUTHS' ||
+      (mode === 'QUIZ_ROUND' && this.quizSource() === 'packs') ||
+      ((mode === 'HOT_SEAT' || mode === 'WORD_CHALLENGE' || mode === 'FINISH_SENTENCE') &&
+        this.gameSource() === 'packs')
+    ) {
+      return;
+    }
 
     const categoryId = this.selectedCategoryId();
     const typedQuery = this.topicSearchDraft().trim();
@@ -1416,6 +1412,22 @@ export class RoomEngagementDialog implements OnInit {
     }
   }
 
+  selectGameSource(source: 'packs' | 'suggestions'): void {
+    this.gameSource.set(source);
+
+    if (this.mode() === 'WORD_CHALLENGE') {
+      this.wordCustomMode.set(false);
+      if (source === 'packs') {
+        this.selectedWordSuggestion.set(null);
+        this.wordChainCount.set(1);
+      }
+    }
+
+    if (source === 'suggestions') {
+      this.fetchSuggestionsForControls(false);
+    }
+  }
+
   selectQuizPack(packId: string): void {
     this.selectedQuizPackIdOverride.set(packId);
   }
@@ -1493,7 +1505,6 @@ export class RoomEngagementDialog implements OnInit {
       }
       case 'WORD_CHALLENGE': {
         this.wordCustomMode.set(false);
-        this.wordPackTouched.set(true);
         this.selectedWordSuggestion.set(null);
         const firstWord = filterGamePackItems(
           nextWordPack?.items ?? [],
@@ -1549,7 +1560,6 @@ export class RoomEngagementDialog implements OnInit {
 
   selectWordCluePack(packId: string): void {
     this.wordCustomMode.set(false);
-    this.wordPackTouched.set(true);
     this.selectedWordSuggestion.set(null);
     this.selectedWordCluePackIdOverride.set(packId);
     const pack = this.wordCluePacks().find((item) => item.id === packId);
@@ -1559,7 +1569,6 @@ export class RoomEngagementDialog implements OnInit {
 
   applyWordPackItem(item: WordCluePackItem): void {
     this.wordCustomMode.set(false);
-    this.wordPackTouched.set(true);
     this.selectedWordSuggestion.set(null);
     this.selectedWordPackItemId.set(item.id);
   }
@@ -1625,19 +1634,15 @@ export class RoomEngagementDialog implements OnInit {
     this.hasEditedHotSeatPrompt.set(true);
     this.autoSuggestedHotSeatPrompt.set('');
     this.rememberHotSeatPrompt(this.prompt());
-    const packPrompts = this.hotSeatFilteredPackItems().map((item) => item.prompt);
-    const remotePrompts = filterItemsByDifficulty(
-      this.hotSeatSuggestions(),
-      this.selectedDifficulty(),
-    ).map((suggestion) => suggestion.text);
-    const prompts = packPrompts.length > 0 ? packPrompts : remotePrompts;
+    const prompts =
+      this.gameSource() === 'packs'
+        ? this.hotSeatFilteredPackItems().map((item) => item.prompt)
+        : filterItemsByDifficulty(this.hotSeatSuggestions(), this.selectedDifficulty()).map(
+            (suggestion) => suggestion.text,
+          );
     const freshPrompts = prompts.filter((text) => !this.recentHotSeatPrompts.includes(text));
     const choices = freshPrompts.length > 0 ? freshPrompts : prompts;
     this.prompt.set(choices[Math.floor(Math.random() * choices.length)] ?? '');
-  }
-
-  applyFinishLinePreset(text: string): void {
-    this.stem.set(text);
   }
 
   applyStorySuggestion(suggestion: EngagementSuggestion): void {
@@ -1752,7 +1757,6 @@ export class RoomEngagementDialog implements OnInit {
 
   applyWordSuggestion(suggestion: EngagementSuggestion): void {
     this.wordCustomMode.set(false);
-    this.wordPackTouched.set(false);
     this.selectedWordPackItemId.set(null);
     this.selectedWordSuggestion.set(suggestion);
   }
@@ -1769,16 +1773,6 @@ export class RoomEngagementDialog implements OnInit {
     return difficultyLabel(difficulty);
   }
 
-  private suggestionsForMode(mode: EngagementSuggestionMode) {
-    return this.contentSuggestions().filter((suggestion) => suggestion.mode === mode);
-  }
-
-  private visibleSuggestionsForMode(
-    mode: EngagementSuggestionMode,
-  ): readonly EngagementSuggestion[] {
-    return suggestionPreview(this.suggestionsForMode(mode), this.selectedCategoryId(), '');
-  }
-
   private rememberHotSeatPrompt(prompt: string): void {
     const trimmed = prompt.trim();
     if (!trimmed) return;
@@ -1789,12 +1783,10 @@ export class RoomEngagementDialog implements OnInit {
   }
 
   shuffleFinishLineStem(): void {
-    const packStems = this.storyFilteredPackItems().map((item) => item.stem);
-    const remoteStems = filterItemsByDifficulty(
-      this.storySuggestions(),
-      this.selectedDifficulty(),
-    ).map((suggestion) => suggestion.text);
-    const stems = packStems.length > 0 ? packStems : remoteStems;
+    const stems =
+      this.gameSource() === 'packs'
+        ? this.storyFilteredPackItems().map((item) => item.stem)
+        : this.storySuggestionsFiltered().map((suggestion) => suggestion.text);
     if (stems.length > 0) {
       this.finishLineIndex = (this.finishLineIndex + 1) % stems.length;
       const stem = stems[this.finishLineIndex];
@@ -1993,7 +1985,7 @@ export class RoomEngagementDialog implements OnInit {
     }
 
     if (this.mode() === 'WORD_CHALLENGE') {
-      if (this.wordCustomMode()) {
+      if (this.gameSource() === 'suggestions' && this.wordCustomMode()) {
         this.data.onStartActivity({
           type: 'WORD_CHALLENGE',
           prompt: this.customWordClue().trim(),
@@ -2010,7 +2002,7 @@ export class RoomEngagementDialog implements OnInit {
           this.data.onStartWordChain({
             items: wordItems,
             categoryLabel:
-              this.wordPackTouched() && this.selectedWordCluePack()
+              this.gameSource() === 'packs' && this.selectedWordCluePack()
                 ? this.selectedWordCluePack()!.title
                 : this.selectedCategoryLabel(),
             ...(this.isHost() ? { durationSeconds: this.wordDurationSeconds() } : {}),
@@ -2020,7 +2012,8 @@ export class RoomEngagementDialog implements OnInit {
         }
       }
 
-      const selectedSuggestion = this.selectedWordSuggestion();
+      const selectedSuggestion =
+        this.gameSource() === 'suggestions' ? this.selectedWordSuggestion() : null;
       if (selectedSuggestion?.answerText) {
         this.data.onStartActivity({
           type: 'WORD_CHALLENGE',
@@ -2033,7 +2026,7 @@ export class RoomEngagementDialog implements OnInit {
       }
 
       const packItem = this.selectedWordPackItem();
-      if (this.wordPackTouched() && packItem) {
+      if (this.gameSource() === 'packs' && packItem) {
         this.data.onStartActivity({
           type: 'WORD_CHALLENGE',
           prompt: packItem.clue,
@@ -2044,7 +2037,8 @@ export class RoomEngagementDialog implements OnInit {
         return;
       }
 
-      const fallbackRemote = this.wordSuggestionsFiltered()[0];
+      const fallbackRemote =
+        this.gameSource() === 'suggestions' ? this.wordSuggestionsFiltered()[0] : null;
       if (fallbackRemote?.answerText) {
         this.data.onStartActivity({
           type: 'WORD_CHALLENGE',
@@ -2056,7 +2050,7 @@ export class RoomEngagementDialog implements OnInit {
         return;
       }
 
-      if (!packItem) return;
+      if (this.gameSource() !== 'packs' || !packItem) return;
       this.data.onStartActivity({
         type: 'WORD_CHALLENGE',
         prompt: packItem.clue,
