@@ -1,9 +1,18 @@
-import { Component, computed, DestroyRef, effect, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize } from 'rxjs';
 import type { ProfileGender, ProfileSaveResult } from '../../../../core/auth/auth.models';
@@ -83,7 +92,10 @@ export class ProfilePage implements HasUnsavedProfileChanges {
     const normalized = value.trim().toLowerCase();
     return normalized === 'male' ? 'MALE' : normalized === 'female' ? 'FEMALE' : null;
   });
-  readonly requiredGender = signal<ProfileGender | null>(null);
+  readonly requiredGender = linkedSignal<ProfileGender | null, ProfileGender | null>({
+    source: () => this.store.me()?.gender ?? this.auth0Gender(),
+    computation: (suggestion, previous) => previous?.value ?? suggestion,
+  });
   readonly requiredGenderSaving = signal(false);
   readonly requiredGenderError = signal<string | null>(null);
   private readonly route = inject(ActivatedRoute);
@@ -164,12 +176,6 @@ export class ProfilePage implements HasUnsavedProfileChanges {
         clearTimeout(timer);
       }
       this.savedTimers.clear();
-    });
-
-    effect(() => {
-      const savedGender = this.store.me()?.gender;
-      if (savedGender) this.requiredGender.set(savedGender);
-      else if (!this.requiredGender()) this.requiredGender.set(this.auth0Gender());
     });
 
     effect(() => {
