@@ -320,7 +320,8 @@ export function buildLeaderboardModeView(params: {
   // Standard competition ranking (1, 1, 3) based on primary mode points
   let currentRank = 1;
   const rawRanked = sorted.map((item, idx) => {
-    if (idx > 0 && item.points < sorted[idx - 1]!.points) {
+    const previous = sorted[idx - 1];
+    if (previous && item.points < previous.points) {
       currentRank = idx + 1;
     }
     const { name, initial, avatarUrl, isYou } = resolveDisplay(item.userId, map, currentUserId);
@@ -378,20 +379,19 @@ export function buildLeaderboardModeView(params: {
 }
 
 export function assignPodiumSlots(rows: readonly RankedLeaderboardRow[]): readonly PodiumSlotRow[] {
-  if (rows.length === 0) return [];
-  if (rows.length === 1) {
-    return [{ ...rows[0]!, visualSlot: 'center' }];
-  }
-  if (rows.length === 2) {
+  const [first, second, third] = rows;
+  if (!first) return [];
+  if (!second) return [{ ...first, visualSlot: 'center' }];
+  if (!third) {
     return [
-      { ...rows[0]!, visualSlot: 'center' },
-      { ...rows[1]!, visualSlot: 'right' },
+      { ...first, visualSlot: 'center' },
+      { ...second, visualSlot: 'right' },
     ];
   }
   return [
-    { ...rows[1]!, visualSlot: 'left' },
-    { ...rows[0]!, visualSlot: 'center' },
-    { ...rows[2]!, visualSlot: 'right' },
+    { ...second, visualSlot: 'left' },
+    { ...first, visualSlot: 'center' },
+    { ...third, visualSlot: 'right' },
   ];
 }
 
