@@ -2,6 +2,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { DestroyRef, inject, PLATFORM_ID, Service } from '@angular/core';
 
 const PENDING_EFFECT_TTL_MS = 3_000;
+const ENGAGEMENT_OUTPUT_GAIN = 0.5;
 
 type BrowserWindow = Window & typeof globalThis & { webkitAudioContext?: typeof AudioContext };
 type RoomSoundEffect =
@@ -23,20 +24,20 @@ interface SoundEffectAsset {
 }
 
 const SOUND_EFFECT_ASSETS: Readonly<Record<RoomSoundEffect, SoundEffectAsset>> = {
-  'hand-raise': { url: '/assets/audio/hand-raise-welcome.mp3', gain: 1.55 },
-  'answer-submitted': { url: '/assets/audio/answer-submit.mp3', gain: 0.6 },
-  'answer-reveal': { url: '/assets/audio/answer-reveal.mp3', gain: 0.72 },
-  'answer-correct': { url: '/assets/audio/answer-correct.mp3', gain: 0.95 },
-  'answer-incorrect': { url: '/assets/audio/answer-incorrect.mp3', gain: 0.7 },
-  'round-start': { url: '/assets/audio/round-start.mp3', gain: 0.7 },
-  'story-turn': { url: '/assets/audio/story-turn.mp3', gain: 0.65 },
+  'hand-raise': { url: '/assets/audio/hand-raise-welcome.mp3', gain: 0.5 },
+  'answer-submitted': { url: '/assets/audio/answer-submit.mp3', gain: 0.45 },
+  'answer-reveal': { url: '/assets/audio/answer-reveal.mp3', gain: 0.45 },
+  'answer-correct': { url: '/assets/audio/answer-correct.mp3', gain: 0.55 },
+  'answer-incorrect': { url: '/assets/audio/answer-incorrect.mp3', gain: 0.4 },
+  'round-start': { url: '/assets/audio/round-start.mp3', gain: 0.35 },
+  'story-turn': { url: '/assets/audio/story-turn.mp3', gain: 0.4 },
   'gamification-results': {
     url: '/assets/audio/gamification-results-celebration.mp3',
-    gain: 1.8,
+    gain: 0.65,
   },
   'gamification-applause': {
     url: '/assets/audio/standings-applause.mp3',
-    gain: 1.25,
+    gain: 0.6,
     playbackDurationSeconds: 2.4,
     fadeOutSeconds: 0.6,
   },
@@ -169,7 +170,7 @@ export class RoomSoundEffects {
     const compressor = context.createDynamicsCompressor();
     const now = context.currentTime;
 
-    volume.gain.setValueAtTime(1, now);
+    volume.gain.setValueAtTime(ENGAGEMENT_OUTPUT_GAIN, now);
     compressor.threshold.setValueAtTime(-4, now);
     compressor.knee.setValueAtTime(4, now);
     compressor.ratio.setValueAtTime(12, now);
