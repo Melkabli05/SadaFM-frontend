@@ -13,6 +13,7 @@ describe('ProfileOnboardingForm', () => {
   });
 
   function fillValidForm(comp: ProfileOnboardingForm): void {
+    comp.selectedGender.set('FEMALE');
     comp.model.set({
       displayName: 'Nadia',
       countryCode: 'MA',
@@ -40,6 +41,7 @@ describe('ProfileOnboardingForm', () => {
       countryCode: 'MA',
       bio: 'Hello!',
     });
+    comp.selectedGender.set('FEMALE');
     fixture.detectChanges();
     expect(comp.canSubmit()).toBe(false);
 
@@ -54,6 +56,7 @@ describe('ProfileOnboardingForm', () => {
     expect(savedSpy).toHaveBeenCalledWith({
       input: {
         displayName: 'Nadia',
+        gender: 'FEMALE',
         nativeLanguage: 'ar',
         learningLanguage: 'en',
         learningLanguages: [{ languageCode: 'en', proficiencyLevel: 'INTERMEDIATE' }],
@@ -126,7 +129,7 @@ describe('ProfileOnboardingForm', () => {
 
     expect(root.textContent).toContain('Add a display name to continue.');
     expect(root.textContent).toContain(
-      'Please add your display name and your native language to continue.',
+      'Please add your display name and your gender and your native language to continue.',
     );
     expect(root.querySelector('.mat-form-field-invalid')).not.toBeNull();
     expect(document.activeElement).toBe(root.querySelector('#onboardingDisplayName'));
@@ -159,6 +162,7 @@ describe('ProfileOnboardingForm', () => {
     const root = fixture.nativeElement as HTMLElement;
 
     comp.model.set({ displayName: 'Nadia', countryCode: '', bio: '' });
+    comp.selectedGender.set('FEMALE');
     comp.onSubmit(new Event('submit'));
     fixture.detectChanges();
 
@@ -250,11 +254,12 @@ describe('ProfileOnboardingForm', () => {
     fixture.detectChanges();
 
     expect(root.querySelector('#onboardingValidationAlert')?.textContent).toContain(
-      'Please add your display name and your native language to continue.',
+      'Please add your display name and your gender and your native language to continue.',
     );
     expect(document.activeElement).toBe(root.querySelector('#onboardingDisplayName'));
 
     comp.model.update((m) => ({ ...m, displayName: 'Nadia' }));
+    comp.selectedGender.set('FEMALE');
     comp.onLanguagesChange([{ code: 'ar', role: 'NATIVE', isPrimaryNative: true, level: null }]);
     fixture.detectChanges();
     expect(root.querySelector('#onboardingValidationAlert')).toBeNull();
@@ -270,6 +275,7 @@ describe('ProfileOnboardingForm', () => {
     comp.saved.subscribe(savedSpy);
 
     comp.model.set({ displayName: 'Nadia', countryCode: 'MA', bio: '   ' });
+    comp.selectedGender.set('FEMALE');
     comp.onLanguagesChange([{ code: 'ar', role: 'NATIVE', isPrimaryNative: true, level: null }]);
     fixture.detectChanges();
 

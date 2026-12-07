@@ -23,6 +23,7 @@ const defaults: UserPreferences = {
     stageHandRaiseVibration: false,
   },
   privacy: { allowRoomInvites: 'EVERYONE', showOnlineStatus: true },
+  engagement: { personalizationEnabled: false, preferredCategories: [] },
 };
 
 afterEach(() => {
