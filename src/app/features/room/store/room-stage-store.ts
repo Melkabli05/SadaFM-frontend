@@ -55,6 +55,13 @@ import {
   hasPendingInvite,
   hasRaisedHand,
 } from '../utils/stage-request.utils';
+import {
+  liveKitUserSummaries,
+  previewUserSummaries,
+  resolveRoomParticipantAvatar,
+  resolveRoomParticipantName,
+  sessionRoomUserSummaries,
+} from '../utils/room-stage-participant.utils';
 
 @Service()
 export class RoomStageStore {
@@ -408,26 +415,24 @@ export class RoomStageStore {
   }
 
   resolveDisplayName(userId: string, fallback: string): string {
-    const lk = this.audio.connectedParticipants().get(userId);
-    const lkDisplayName = lk?.displayName?.trim();
-    if (lkDisplayName) return lkDisplayName;
-    const dirName = this.identity.userDirectory().get(userId)?.displayName?.trim();
-    if (dirName) return dirName;
-    const lkName = lk?.name?.trim();
-    if (lkName) return lkName;
-    const selfName =
-      userId === this.currentUserId() ? this.identity.me()?.displayName?.trim() : undefined;
-    if (selfName) return selfName;
-    return lk ? 'Guest' : fallback;
+    return resolveRoomParticipantName({
+      userId,
+      fallback,
+      liveKitParticipant: this.audio.connectedParticipants().get(userId),
+      directoryUser: this.identity.userDirectory().get(userId),
+      currentUserId: this.currentUserId(),
+      currentUserDisplayName: this.identity.me()?.displayName,
+    });
   }
 
   resolveAvatarUrl(userId: string): string | null {
-    const lkAvatar = this.audio.connectedParticipants().get(userId)?.avatarUrl?.trim();
-    if (lkAvatar) return lkAvatar;
-    return (
-      this.identity.userDirectory().get(userId)?.avatarUrl ??
-      (userId === this.currentUserId() ? (this.identity.me()?.avatarUrl ?? null) : null)
-    );
+    return resolveRoomParticipantAvatar({
+      userId,
+      liveKitParticipant: this.audio.connectedParticipants().get(userId),
+      directoryUser: this.identity.userDirectory().get(userId),
+      currentUserId: this.currentUserId(),
+      currentUserAvatarUrl: this.identity.me()?.avatarUrl,
+    });
   }
 
   resolveMissingUsers(ids: readonly string[]): void {
@@ -481,24 +486,7 @@ export class RoomStageStore {
     this.engagementState.set(null);
     this.activeMicInviteState.set(null);
     this.stageState.set({ speakers: session.room.speakers, handRaiseQueue: [] });
-    const existing = this.identity.userDirectory();
-    const summaries = [
-      ...(session.room.host ? [session.room.host] : []),
-      ...(session.room.speakerProfiles ?? []),
-      ...(session.room.participantProfiles ?? []),
-    ]
-      .filter((s) => Boolean(s.displayName || s.username))
-      .map((s) => {
-        const prev = existing.get(s.id);
-        return {
-          id: s.id,
-          username: s.username ?? prev?.username ?? '',
-          displayName: s.displayName ?? prev?.displayName ?? s.username ?? 'Speaker',
-          avatarUrl: s.avatarUrl ?? prev?.avatarUrl ?? null,
-          countryCode: s.countryCode ?? prev?.countryCode ?? null,
-          nativeLanguage: s.nativeLanguage ?? prev?.nativeLanguage ?? 'en',
-        };
-      });
+    const summaries = sessionRoomUserSummaries(session.room, this.identity.userDirectory());
     if (summaries.length > 0) {
       this.identity.mergeUserSummaries(summaries);
     }
@@ -1947,22 +1935,7 @@ export class RoomStageStore {
   }
 
   private cachePreviews(previews: readonly ParticipantPreview[]): void {
-    const existing = this.identity.userDirectory();
-    const summaries = previews
-      .filter((preview): preview is ParticipantPreview & { readonly displayName: string } =>
-        Boolean(preview.displayName),
-      )
-      .map((preview) => {
-        const prev = existing.get(preview.userId);
-        return {
-          id: preview.userId,
-          username: prev?.username ?? '',
-          displayName: preview.displayName,
-          avatarUrl: preview.avatarUrl ?? prev?.avatarUrl ?? null,
-          countryCode: prev?.countryCode ?? null,
-          nativeLanguage: preview.nativeLanguage ?? prev?.nativeLanguage ?? 'en',
-        };
-      });
+    const summaries = previewUserSummaries(previews, this.identity.userDirectory());
     this.identity.mergeUserSummaries(summaries);
   }
 
@@ -2076,23 +2049,7 @@ export class RoomStageStore {
   private syncLiveKitProfilesToDirectory(
     participants: readonly LiveKitParticipantPresence[],
   ): void {
-    const existing = this.identity.userDirectory();
-    const summaries = participants
-      .filter((p) => Boolean(p.identity && (p.displayName?.trim() || p.avatarUrl?.trim())))
-      .map((p) => {
-        const prev = existing.get(p.identity);
-        const displayName = p.displayName?.trim() || prev?.displayName || p.name?.trim() || '';
-        if (!displayName) return null;
-        return {
-          id: p.identity,
-          username: prev?.username ?? '',
-          displayName,
-          avatarUrl: p.avatarUrl?.trim() || prev?.avatarUrl || null,
-          countryCode: prev?.countryCode ?? null,
-          nativeLanguage: prev?.nativeLanguage ?? 'en',
-        };
-      })
-      .filter((item): item is NonNullable<typeof item> => item !== null);
+    const summaries = liveKitUserSummaries(participants, this.identity.userDirectory());
     if (summaries.length > 0) {
       this.identity.mergeUserSummaries(summaries);
     }
