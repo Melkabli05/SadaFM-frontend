@@ -6,7 +6,7 @@ Each cue has a distinct role: the answer tap stays brief for repeat use, while r
 
 | Room event                      | Bundled file                                               | Mixkit item                                                                                  |
 | ------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Hand raised                     | `public/assets/audio/hand-raise-alert.mp3`                 | [Double beep tone alert](https://mixkit.co/free-sound-effects/alerts/) · item 2868           |
+| Hand raised                     | `public/assets/audio/hand-raise-welcome.mp3`               | [Guitar notification alert](https://mixkit.co/free-sound-effects/guitar/) · item 2320        |
 | Answer selected                 | `public/assets/audio/answer-submit.mp3`                    | [Interface option select](https://mixkit.co/free-sound-effects/interface/) · item 2573       |
 | Answer revealed without a guess | `public/assets/audio/answer-reveal.mp3`                    | [Musical reveal](https://mixkit.co/free-sound-effects/game-show/) · item 961                 |
 | Correct answer                  | `public/assets/audio/answer-correct.mp3`                   | [Correct answer reward](https://mixkit.co/free-sound-effects/correct/) · item 952            |
