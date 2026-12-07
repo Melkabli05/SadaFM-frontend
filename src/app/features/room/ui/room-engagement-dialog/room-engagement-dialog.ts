@@ -659,7 +659,7 @@ export class RoomEngagementDialog implements OnInit {
   readonly selectedWordSuggestion = signal<EngagementSuggestion | null>(null);
   readonly customWordClue = signal('');
   readonly customWordAnswer = signal('');
-  readonly wordDurationSeconds = signal(30);
+  readonly wordDurationSeconds = signal(15);
 
   readonly durationMinutes = signal<number>(
     untracked(() => this.smart().recommendedDurationMinutes),
