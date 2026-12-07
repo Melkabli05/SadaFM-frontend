@@ -77,9 +77,15 @@ export function pickRandomUnseen<T>({
   const startsNewGroupCycle = availableGroups.length === 0;
   if (startsNewGroupCycle) availableGroups = [...groupedCandidates.keys()];
 
-  const selectedGroupKey = availableGroups[randomIndex(availableGroups.length, random)]!;
-  const groupItems = groupedCandidates.get(selectedGroupKey)!;
-  const [selectedKey, item] = groupItems[randomIndex(groupItems.length, random)]!;
+  const selectedGroupKey = availableGroups[randomIndex(availableGroups.length, random)];
+  if (selectedGroupKey === undefined) return { item: null, history };
+
+  const groupItems = groupedCandidates.get(selectedGroupKey);
+  if (!groupItems?.length) return { item: null, history };
+
+  const selectedEntry = groupItems[randomIndex(groupItems.length, random)];
+  if (!selectedEntry) return { item: null, history };
+  const [selectedKey, item] = selectedEntry;
 
   const nextItemKeys = new Set(startsNewItemCycle ? [] : seenItems);
   if (currentIsAvailable && normalizedCurrentKey) nextItemKeys.add(normalizedCurrentKey);
@@ -95,5 +101,8 @@ export function pickRandomUnseen<T>({
 }
 
 function randomIndex(length: number, random: () => number): number {
-  return Math.min(length - 1, Math.max(0, Math.floor(random() * length)));
+  if (length <= 1) return 0;
+  const sample = random();
+  if (!Number.isFinite(sample)) return 0;
+  return Math.min(length - 1, Math.max(0, Math.floor(sample * length)));
 }
