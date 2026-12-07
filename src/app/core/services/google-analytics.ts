@@ -37,6 +37,7 @@ export class GoogleAnalyticsService {
   private initialized = false;
   private lastSentPath: string | null = null;
   private gaScriptState = 'pending';
+  private fetchProbeState = 'not-run';
 
   init(): void {
     if (this.initialized || !isPlatformBrowser(this.platformId)) return;
@@ -61,15 +62,44 @@ export class GoogleAnalyticsService {
     script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`;
     script.onload = () => {
       this.gaScriptState = 'loaded';
-      this.reportGaDebug();
+      this.reportGaDebug('onload');
     };
     script.onerror = () => {
       this.gaScriptState = 'error';
-      this.reportGaDebug();
+      this.reportGaDebug('onerror');
     };
     this.document.head.appendChild(script);
     // Report even if the script hangs (never loads nor errors).
-    setTimeout(() => this.reportGaDebug(), 4000);
+    setTimeout(() => this.reportGaDebug('baseline'), 4000);
+    // Phased probes, debug-gated only: does an explicit gtag event send, and
+    // can this browser reach google-analytics.com at all?
+    if (win.location.search.includes('ga-debug=1')) {
+      setTimeout(() => {
+        win.gtag?.('event', 'page_view', { page_title: 'ga-debug-event' });
+        setTimeout(() => this.reportGaDebug('after-gtag-event'), 3000);
+      }, 6000);
+      setTimeout(() => {
+        const probeParams =
+          'v=2&tid=' +
+          encodeURIComponent(measurementId) +
+          '&cid=ga-debug-probe&en=page_view' +
+          '&dl=' +
+          encodeURIComponent('https://sadafm.com/ga-debug-probe') +
+          '&dt=ga-debug-probe';
+        fetch('https://www.google-analytics.com/g/collect?' + probeParams, {
+          method: 'POST',
+          mode: 'no-cors',
+          keepalive: true,
+        })
+          .then(() => {
+            this.fetchProbeState = 'ok';
+          })
+          .catch(() => {
+            this.fetchProbeState = 'fail';
+          })
+          .finally(() => setTimeout(() => this.reportGaDebug('after-fetch-probe'), 3000));
+      }, 10000);
+    }
 
     // The initial navigation already completed before this initializer ran,
     // so report the current page directly instead of waiting for a
@@ -92,24 +122,29 @@ export class GoogleAnalyticsService {
    * page title and a #ga-debug div. No-op for normal visits. REMOVE after
    * the GA4 zero-hits issue is fixed.
    */
-  private reportGaDebug(): void {
+  private reportGaDebug(phase: string): void {
     const win = this.document.defaultView;
     if (!win || !win.location.search.includes('ga-debug=1')) return;
     const resources = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
     const gtagJs = resources.filter((r) => r.name.includes('googletagmanager.com/gtag/js')).length;
     const collect = resources.filter((r) => r.name.includes('google-analytics.com/g/collect')).length;
+    const dlTypes = (win.dataLayer ?? [])
+      .map((e) => (Array.isArray(e) ? String(e[0]) : typeof e))
+      .join(',');
     const msg =
-      `GA-DEBUG script=${this.gaScriptState} gtag=${typeof win.gtag} ` +
-      `dl=${win.dataLayer?.length ?? 0} gtagJs=${gtagJs} collect=${collect}`;
-    this.document.title = msg;
+      `${phase} script=${this.gaScriptState} gtag=${typeof win.gtag} ` +
+      `dl=${win.dataLayer?.length ?? 0} [${dlTypes}] gtagJs=${gtagJs} collect=${collect} fetch=${this.fetchProbeState}`;
+    this.document.title = 'GA-DEBUG ' + msg;
     const existing = this.document.getElementById('ga-debug');
-    if (existing) existing.textContent = msg;
+    const line = this.document.createElement('div');
+    line.textContent = msg;
+    if (existing) existing.appendChild(line);
     else {
       const div = this.document.createElement('div');
       div.id = 'ga-debug';
-      div.textContent = msg;
       div.style.cssText =
-        'position:fixed;top:0;left:0;z-index:99999;background:#fff;color:#000;padding:8px;font-size:14px;';
+        'position:fixed;top:0;left:0;z-index:99999;background:#fff;color:#000;padding:8px;font-size:14px;white-space:pre;';
+      div.appendChild(line);
       this.document.body.appendChild(div);
     }
   }
