@@ -99,6 +99,33 @@
       }
     </div>
 
+    <fieldset class="pof-section pof-gender-section" id="onboardingGenderSection">
+      <legend class="pof-section-title" id="onboardingGenderLabel">Gender</legend>
+      <mat-button-toggle-group
+        id="onboardingGenderGroup"
+        class="pof-gender-options"
+        aria-label="Gender"
+        [attr.aria-describedby]="
+          submitAttempted() && !selectedGender() ? 'onboardingGenderError' : null
+        "
+        [value]="selectedGender()"
+        [disabled]="saving()"
+        (change)="selectedGender.set($event.value)"
+      >
+        <mat-button-toggle id="onboardingGenderMale" class="pof-gender-option" value="MALE">
+          <mat-icon aria-hidden="true">male</mat-icon>
+          <span>Male</span>
+        </mat-button-toggle>
+        <mat-button-toggle id="onboardingGenderFemale" class="pof-gender-option" value="FEMALE">
+          <mat-icon aria-hidden="true">female</mat-icon>
+          <span>Female</span>
+        </mat-button-toggle>
+      </mat-button-toggle-group>
+      @if (submitAttempted() && !selectedGender()) {
+        <p class="pof-error" id="onboardingGenderError" role="alert">Choose one to continue.</p>
+      }
+    </fieldset>
+
     <div class="pof-section" id="onboardingBioSection">
       <app-profile-about-form
         inputId="onboardingBio"

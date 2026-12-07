@@ -28,6 +28,7 @@ import { API_BASE_URL } from '../http/api-base-url.token';
 import { BrowserStorage } from '../services/browser-storage';
 import { ThemeService } from '../services/theme';
 import { ToastNotifier } from '../services/toast-notifier';
+import type { EngagementPreferenceCategoryId } from './engagement-preference-categories';
 
 interface QuietHours {
   readonly start: string;
@@ -52,14 +53,24 @@ export interface UserPreferences {
     readonly allowRoomInvites: 'EVERYONE' | 'FOLLOWING' | 'NOBODY';
     readonly showOnlineStatus: boolean;
   };
+  readonly engagement: {
+    readonly personalizationEnabled: boolean;
+    readonly preferredCategories: readonly EngagementPreferenceCategoryId[];
+  };
 }
 
-export type PreferencesPatch = Partial<Omit<UserPreferences, 'notifications' | 'privacy'>> & {
+export type PreferencesPatch = Partial<
+  Omit<UserPreferences, 'notifications' | 'privacy' | 'engagement'>
+> & {
   readonly notifications?: Partial<UserPreferences['notifications']>;
   readonly privacy?: Partial<UserPreferences['privacy']>;
+  readonly engagement?: Partial<UserPreferences['engagement']>;
 };
 
-type PreferencesResponse = Omit<UserPreferences, 'roomLanguages' | 'notifications'> & {
+type PreferencesResponse = Omit<
+  UserPreferences,
+  'roomLanguages' | 'notifications' | 'engagement'
+> & {
   readonly roomLanguages?: readonly string[] | null;
   readonly notifications: Omit<
     UserPreferences['notifications'],
@@ -68,12 +79,17 @@ type PreferencesResponse = Omit<UserPreferences, 'roomLanguages' | 'notification
     readonly stageHandRaiseSound?: boolean | null;
     readonly stageHandRaiseVibration?: boolean | null;
   };
+  readonly engagement?: Partial<UserPreferences['engagement']> | null;
 };
 
 function normalizePreferences(response: PreferencesResponse): UserPreferences {
   return {
     ...response,
     roomLanguages: response.roomLanguages ?? [],
+    engagement: {
+      personalizationEnabled: response.engagement?.personalizationEnabled ?? false,
+      preferredCategories: response.engagement?.preferredCategories ?? [],
+    },
     notifications: {
       ...response.notifications,
       stageHandRaiseSound: response.notifications.stageHandRaiseSound ?? true,
@@ -90,6 +106,7 @@ function mergePatch(first: PreferencesPatch, second: PreferencesPatch): Preferen
       notifications: { ...first.notifications, ...second.notifications },
     }),
     ...(second.privacy && { privacy: { ...first.privacy, ...second.privacy } }),
+    ...(second.engagement && { engagement: { ...first.engagement, ...second.engagement } }),
   };
 }
 
@@ -146,6 +163,7 @@ export class PreferencesStore {
           ...pending,
           notifications: { ...saved.notifications, ...pending.notifications },
           privacy: { ...saved.privacy, ...pending.privacy },
+          engagement: { ...saved.engagement, ...pending.engagement },
         }
       : undefined;
   });

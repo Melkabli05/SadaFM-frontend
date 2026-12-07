@@ -202,6 +202,36 @@
     }
   </section>
 
+  <section class="pa-surface" aria-labelledby="pref-engagement-h">
+    <header class="pp-card-head">
+      <div class="pp-card-head-copy">
+        <h2 class="pa-title" id="pref-engagement-h">Game suggestions</h2>
+        <p class="pa-sub">Use favorite topics when you shuffle suggestions.</p>
+      </div>
+      <mat-slide-toggle
+        id="engagementPersonalizationToggle"
+        aria-label="Personalize game suggestions"
+        [checked]="prefs.engagement?.personalizationEnabled ?? false"
+        [disabled]="!preferencesOnline()"
+        (change)="setEngagementPersonalization($event.checked)"
+      />
+    </header>
+
+    @if (prefs.engagement?.personalizationEnabled) {
+      <div class="pp-engagement-categories" role="group" aria-label="Favorite game topics">
+        @for (category of engagementCategories; track category.id) {
+          <mat-checkbox
+            [checked]="isEngagementCategorySelected(category.id)"
+            [disabled]="!preferencesOnline()"
+            (change)="setEngagementCategory(category.id, $event.checked)"
+          >
+            {{ category.label }}
+          </mat-checkbox>
+        }
+      </div>
+    }
+  </section>
+
   <section class="pa-surface" aria-labelledby="pref-privacy-h">
     <header class="pp-card-head">
       <h2 class="pa-title" id="pref-privacy-h">Privacy</h2>

@@ -1,5 +1,6 @@
 export type ProficiencyLevel = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED' | 'FLUENT';
 export type LanguageType = 'NATIVE' | 'LEARNING';
+export type ProfileGender = 'MALE' | 'FEMALE';
 
 export interface LearningLanguageEntry {
   readonly languageCode: string;
@@ -20,6 +21,7 @@ export interface UserProfileResponse {
   readonly avatarUrl?: string | null;
   readonly countryCode?: string | null;
   readonly nativeLanguage: string;
+  readonly gender?: ProfileGender | null;
   readonly learningLanguages: readonly LearningLanguageEntry[];
   readonly nativeLanguages: readonly string[];
   readonly createdAt: string;
@@ -80,6 +82,7 @@ export interface CreateProfileRequest {
   readonly avatarUrl?: string | null;
   readonly countryCode?: string | null;
   readonly nativeLanguage: string;
+  readonly gender: ProfileGender;
   readonly learningLanguages?: readonly LearningLanguageEntry[];
 }
 
@@ -90,6 +93,7 @@ export interface UpdateProfileRequest {
   readonly avatarUrl?: string;
   readonly countryCode?: string;
   readonly nativeLanguage?: string;
+  readonly gender?: ProfileGender;
   readonly learningLanguages?: readonly LearningLanguageEntry[];
 }
 
@@ -105,6 +109,7 @@ export interface ProfileSaveInput {
   readonly displayName: string;
   readonly username?: string;
   readonly nativeLanguage: string;
+  readonly gender: ProfileGender;
   readonly learningLanguage: string | null;
   readonly learningLanguages?: readonly LearningLanguageEntry[];
   readonly countryCode: string | null;

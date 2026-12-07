@@ -19,6 +19,7 @@ export function provideBrowserAuth0(): EnvironmentProviders {
     authorizationParams: {
       redirect_uri: redirectUri,
       audience: environment.auth0.audience,
+      scope: 'openid profile email',
     },
   });
 }

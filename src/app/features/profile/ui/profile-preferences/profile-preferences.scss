@@ -70,6 +70,17 @@
   opacity: 0.72;
 }
 
+.pp-engagement-categories {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--sp-xs) var(--sp-m);
+
+  mat-checkbox {
+    min-height: var(--touch-min);
+    align-content: center;
+  }
+}
+
 .pp-inline-active {
   color: var(--primary);
   font-weight: 560;

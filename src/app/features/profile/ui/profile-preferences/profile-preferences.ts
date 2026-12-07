@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -25,6 +26,10 @@ import type {
   PreferencesPatch,
   UserPreferences,
 } from '../../../../core/preferences/preferences.store';
+import {
+  ENGAGEMENT_PREFERENCE_CATEGORIES,
+  type EngagementPreferenceCategoryId,
+} from '../../../../core/preferences/engagement-preference-categories';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import type { PushCapability } from '../../../notifications/models/notification.model';
 import {
@@ -98,6 +103,7 @@ const INVITE_POLICY_OPTIONS: readonly InvitePolicyOption[] = [
   imports: [
     FormsModule,
     MatButtonModule,
+    MatCheckboxModule,
     MatDividerModule,
     MatFormFieldModule,
     MatIconModule,
@@ -125,6 +131,7 @@ export class ProfilePreferences {
   private readonly browserPushToggleRef = viewChild<MatSlideToggle>('browserPushSwitch');
 
   readonly notificationOptions = NOTIFICATION_OPTIONS;
+  readonly engagementCategories = ENGAGEMENT_PREFERENCE_CATEGORIES;
   readonly invitePolicyOptions = INVITE_POLICY_OPTIONS;
   readonly quietPresets = QUIET_HOURS_PRESETS;
   readonly deviceTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -245,6 +252,29 @@ export class ProfilePreferences {
       return;
     }
     this.pushToggle.emit(event.checked);
+  }
+
+  setEngagementPersonalization(enabled: boolean): void {
+    this.preferencesChange.emit({ engagement: { personalizationEnabled: enabled } });
+  }
+
+  isEngagementCategorySelected(categoryId: EngagementPreferenceCategoryId): boolean {
+    return this.preferences()?.engagement?.preferredCategories.includes(categoryId) ?? false;
+  }
+
+  setEngagementCategory(categoryId: EngagementPreferenceCategoryId, selected: boolean): void {
+    const current = this.preferences()?.engagement;
+    if (!current) return;
+    const selectedIds = new Set(current.preferredCategories);
+    if (selected) selectedIds.add(categoryId);
+    else selectedIds.delete(categoryId);
+    this.preferencesChange.emit({
+      engagement: {
+        preferredCategories: this.engagementCategories
+          .filter(({ id }) => selectedIds.has(id))
+          .map(({ id }) => id),
+      },
+    });
   }
 
   notificationDescription(option: NotificationPreferenceOption): string {

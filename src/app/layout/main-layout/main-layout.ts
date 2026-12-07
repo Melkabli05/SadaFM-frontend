@@ -80,7 +80,11 @@ export class MainLayout {
       this.roomsStore.ensureLoaded();
     });
     effect(() => {
-      if (this.app.needsOnboarding() && this.activeView() !== 'profile') {
+      if (
+        this.app.needsOnboarding() &&
+        this.activeView() !== 'profile' &&
+        this.activeView() !== 'room'
+      ) {
         void this.router.navigate(['/profile']);
       }
     });

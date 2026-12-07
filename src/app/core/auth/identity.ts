@@ -67,6 +67,7 @@ function buildProfilePatch(
       ? { username: trimmedUsername }
       : {}),
     ...(displayName && displayName !== current.displayName ? { displayName } : {}),
+    ...(input.gender !== current.gender ? { gender: input.gender } : {}),
     ...(bio !== (current.bio ?? '') ? { bio } : {}),
     ...(nextNative !== current.nativeLanguage ? { nativeLanguage: nextNative } : {}),
     ...(nextLearning !== currentLearning
@@ -217,7 +218,9 @@ export class IdentityStore {
 
   readonly hasProfile = computed(() => this.profileStatus() === 'ready' && this.me() !== null);
   readonly needsOnboarding = computed(
-    () => this.isAuthenticated() && this.profileStatus() === 'missing',
+    () =>
+      this.isAuthenticated() &&
+      (this.profileStatus() === 'missing' || (this.me() !== null && !this.me()?.gender)),
   );
 
   constructor() {
@@ -644,6 +647,7 @@ export class IdentityStore {
       ...(trimmedUsername ? { username: trimmedUsername } : {}),
       displayName: input.displayName.trim(),
       nativeLanguage: input.nativeLanguage,
+      gender: input.gender,
       ...(learningList ? { learningLanguages: learningList } : {}),
       ...(input.bio.trim() ? { bio: input.bio.trim() } : {}),
       ...(input.avatarUrl ? { avatarUrl: input.avatarUrl } : {}),

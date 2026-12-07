@@ -22,7 +22,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import type { LearningLanguageEntry } from '../../../../core/auth/auth.models';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import type { LearningLanguageEntry, ProfileGender } from '../../../../core/auth/auth.models';
 import {
   noBlankOnlyText,
   sanitizeUserText,
@@ -62,6 +63,7 @@ interface OnboardingFormModel {
     MatIconModule,
     MatInputModule,
     MatProgressSpinnerModule,
+    MatButtonToggleModule,
     ProfileAboutForm,
     ProfileCountryField,
     ProfileLanguagesSection,
@@ -77,6 +79,11 @@ export class ProfileOnboardingForm {
   private readonly aboutForm = viewChild(ProfileAboutForm);
 
   readonly initialDisplayName = input('');
+  readonly initialGender = input<ProfileGender | null>(null);
+  readonly selectedGender = linkedSignal<ProfileGender | null, ProfileGender | null>({
+    source: () => this.initialGender(),
+    computation: (suggestion, previous) => previous?.value ?? suggestion,
+  });
   readonly saving = input(false);
   readonly serverErrors = input<ProfileServerFieldErrors>({});
   /** Generic save failure (network, server) — shown as a form-level alert with retry. */
@@ -152,6 +159,7 @@ export class ProfileOnboardingForm {
     () =>
       !this.saving() &&
       this.onboardingForm.displayName().valid() &&
+      this.selectedGender() !== null &&
       this.bioValid() &&
       this.hasPrimaryNative(),
   );
@@ -296,6 +304,7 @@ export class ProfileOnboardingForm {
     this.saved.emit({
       input: {
         displayName: sanitizeUserText(val.displayName),
+        gender: this.selectedGender()!,
         nativeLanguage: primaryNative,
         learningLanguage: learningEntries[0]?.languageCode ?? null,
         ...(learningEntries.length > 0 ? { learningLanguages: learningEntries } : {}),
@@ -311,6 +320,9 @@ export class ProfileOnboardingForm {
     if (this.onboardingForm.displayName().invalid()) {
       missing.push('your display name');
     }
+    if (!this.selectedGender()) {
+      missing.push('your gender');
+    }
     if (!this.hasPrimaryNative()) {
       missing.push('your native language');
     }
@@ -323,6 +335,12 @@ export class ProfileOnboardingForm {
   private focusFirstInvalid(): void {
     if (this.onboardingForm.displayName().invalid()) {
       this.focusDisplayName();
+      return;
+    }
+    if (!this.selectedGender()) {
+      this.focusElement(
+        this.hostRef.nativeElement.querySelector<HTMLElement>('#onboardingGenderMale'),
+      );
       return;
     }
     if (!this.bioValid()) {

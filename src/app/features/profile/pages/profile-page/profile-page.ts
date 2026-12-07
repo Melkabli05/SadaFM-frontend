@@ -1,10 +1,13 @@
 import { Component, computed, DestroyRef, effect, inject, signal, viewChild } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { ActivatedRoute, Router } from '@angular/router';
-import type { ProfileSaveResult } from '../../../../core/auth/auth.models';
+import { finalize } from 'rxjs';
+import type { ProfileGender, ProfileSaveResult } from '../../../../core/auth/auth.models';
+import { IdentityStore } from '../../../../core/auth/identity';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { parseProfileTab } from '../../constants/profile.constants';
 import type { HasUnsavedProfileChanges } from '../../guards/unsaved-profile.guard';
@@ -52,6 +55,7 @@ function fragmentToSectionId(fragment: string | null): ProfileSectionId | null {
     MatButtonModule,
     MatCardModule,
     MatIconModule,
+    MatButtonToggleModule,
     SkeletonLoader,
     EditableSection,
     ProfileAboutForm,
@@ -70,6 +74,18 @@ function fragmentToSectionId(fragment: string | null): ProfileSectionId | null {
 })
 export class ProfilePage implements HasUnsavedProfileChanges {
   readonly store = inject(ProfileStore);
+  private readonly identity = inject(IdentityStore);
+  readonly auth0Gender = computed<ProfileGender | null>(() => {
+    const user = this.identity.authUser();
+    if (!user || typeof user !== 'object') return null;
+    const value = Reflect.get(user, 'gender');
+    if (typeof value !== 'string') return null;
+    const normalized = value.trim().toLowerCase();
+    return normalized === 'male' ? 'MALE' : normalized === 'female' ? 'FEMALE' : null;
+  });
+  readonly requiredGender = signal<ProfileGender | null>(null);
+  readonly requiredGenderSaving = signal(false);
+  readonly requiredGenderError = signal<string | null>(null);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -148,6 +164,12 @@ export class ProfilePage implements HasUnsavedProfileChanges {
         clearTimeout(timer);
       }
       this.savedTimers.clear();
+    });
+
+    effect(() => {
+      const savedGender = this.store.me()?.gender;
+      if (savedGender) this.requiredGender.set(savedGender);
+      else if (!this.requiredGender()) this.requiredGender.set(this.auth0Gender());
     });
 
     effect(() => {
@@ -385,6 +407,22 @@ export class ProfilePage implements HasUnsavedProfileChanges {
     this.store.createProfile(event.input, event.avatarBlob, (res) =>
       this.handleOnboardingResult(res),
     );
+  }
+
+  saveRequiredGender(): void {
+    const gender = this.requiredGender();
+    if (!gender || this.requiredGenderSaving()) return;
+    this.requiredGenderError.set(null);
+    this.requiredGenderSaving.set(true);
+    this.identity
+      .patchMe({ gender })
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.requiredGenderSaving.set(false)),
+      )
+      .subscribe({
+        error: () => this.requiredGenderError.set("Couldn't save that choice. Try again."),
+      });
   }
 
   clearOnboardingError(field: 'avatar' | 'languages'): void {

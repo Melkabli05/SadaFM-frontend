@@ -30,6 +30,7 @@ import type {
 } from '../../../../shared/models/voice-room.model';
 import type { ConfirmActionDialogData } from '../../models/live-room.model';
 import type { EngagementContentFetchOptions } from '../../data-access/engagement-content-catalog';
+import { PreferencesStore } from '../../../../core/preferences/preferences.store';
 import { supportsTriviaCategory } from '../../data-access/engagement-trivia-categories';
 import {
   normalizeQuizPackLanguage,
@@ -364,6 +365,7 @@ export function openEngagementStudio(
   styleUrl: './room-engagement-dialog.scss',
 })
 export class RoomEngagementDialog implements OnInit {
+  private readonly preferences = inject(PreferencesStore);
   private readonly dialog = inject(MatDialog);
   private readonly dialogRef = inject(MatDialogRef<RoomEngagementDialog, void>);
   private readonly destroyRef = inject(DestroyRef);
@@ -382,12 +384,21 @@ export class RoomEngagementDialog implements OnInit {
   readonly listeners = computed(() => readSignalInput(this.data.listeners));
   readonly speakers = computed(() => readSignalInput(this.data.speakers));
 
+  readonly effectiveSuggestionCategoryId = computed<EngagementCategoryId>(() => {
+    const category = this.selectedCategoryId();
+    if (category !== 'all' || this.topicSearchDraft().trim()) return category;
+    const engagement = this.preferences.preferences()?.engagement;
+    return engagement?.personalizationEnabled
+      ? (engagement.preferredCategories[0] ?? category)
+      : category;
+  });
+
   readonly smart = computed(() =>
     getSmartEngagementSuggestions({
       roomTitle: this.roomTitle(),
       roomTopic: this.roomTopic(),
       practiseLang: this.practiseLang(),
-      categoryId: this.selectedCategoryId(),
+      categoryId: this.effectiveSuggestionCategoryId(),
       speakerCount: this.speakers().length,
       listenerCount: this.listeners().length,
     }),
@@ -788,14 +799,18 @@ export class RoomEngagementDialog implements OnInit {
 
   readonly hotSeatSuggestions = computed(() =>
     suggestionPreview(
-      this.contentSuggestions().filter((suggestion) => suggestion.mode === 'HOT_SEAT'),
+      this.filterByPreferredTopics(
+        this.contentSuggestions().filter((suggestion) => suggestion.mode === 'HOT_SEAT'),
+      ),
       this.selectedCategoryId(),
       this.topicSearchDraft(),
     ),
   );
   readonly storySuggestions = computed(() =>
     suggestionPreview(
-      this.contentSuggestions().filter((suggestion) => suggestion.mode === 'FINISH_SENTENCE'),
+      this.filterByPreferredTopics(
+        this.contentSuggestions().filter((suggestion) => suggestion.mode === 'FINISH_SENTENCE'),
+      ),
       this.selectedCategoryId(),
       this.topicSearchDraft(),
     ),
@@ -805,7 +820,9 @@ export class RoomEngagementDialog implements OnInit {
   );
   readonly quizSuggestionsBeforeDifficulty = computed(() => {
     return suggestionPreview(
-      this.contentSuggestions().filter((suggestion) => suggestion.mode === 'QUIZ_ROUND'),
+      this.filterByPreferredTopics(
+        this.contentSuggestions().filter((suggestion) => suggestion.mode === 'QUIZ_ROUND'),
+      ),
       this.selectedCategoryId(),
       this.topicSearchDraft(),
       true,
@@ -891,7 +908,9 @@ export class RoomEngagementDialog implements OnInit {
   readonly quizSuggestionGroups = computed(() => groupQuizSuggestions(this.quizSuggestions()));
   readonly wordSuggestions = computed(() =>
     suggestionPreview(
-      this.contentSuggestions().filter((suggestion) => suggestion.mode === 'WORD_CHALLENGE'),
+      this.filterByPreferredTopics(
+        this.contentSuggestions().filter((suggestion) => suggestion.mode === 'WORD_CHALLENGE'),
+      ),
       this.selectedCategoryId(),
       this.topicSearchDraft(),
       true,
@@ -917,7 +936,7 @@ export class RoomEngagementDialog implements OnInit {
       categoryId: this.selectedCategoryId(),
       query: this.topicSearchDraft(),
       difficulty: this.selectedDifficulty(),
-      contentSuggestions: this.contentSuggestions(),
+      contentSuggestions: this.filterByPreferredTopics(this.contentSuggestions()),
       localPresets: this.smart().quizPresets,
       preferredFirst: this.preferredFirstChainItem(),
       count: this.quizChainCount(),
@@ -928,7 +947,7 @@ export class RoomEngagementDialog implements OnInit {
       categoryId: this.selectedCategoryId(),
       query: this.topicSearchDraft(),
       difficulty: this.selectedDifficulty(),
-      contentSuggestions: this.contentSuggestions(),
+      contentSuggestions: this.filterByPreferredTopics(this.contentSuggestions()),
       localPresets: this.smart().quizPresets,
       preferredFirst: this.preferredFirstChainItem(),
       count: this.quizChainCount(),
@@ -997,7 +1016,9 @@ export class RoomEngagementDialog implements OnInit {
       categoryId: this.selectedCategoryId(),
       query: this.topicSearchDraft(),
       difficulty: this.selectedDifficulty(),
-      contentSuggestions: usePackFirst ? [] : this.contentSuggestions(),
+      contentSuggestions: usePackFirst
+        ? []
+        : this.filterByPreferredTopics(this.contentSuggestions()),
       localPresets: [],
       extraItems: usePackFirst ? packItems : [],
       preferredFirst: this.preferredFirstWordItem(),
@@ -2044,6 +2065,24 @@ export class RoomEngagementDialog implements OnInit {
 
   formatDifficultyBadge(difficulty: DifficultyFilter | null | undefined): string {
     return difficultyLabel(difficulty);
+  }
+
+  private filterByPreferredTopics(
+    suggestions: readonly EngagementSuggestion[],
+  ): readonly EngagementSuggestion[] {
+    if (this.selectedCategoryId() !== 'all' || this.topicSearchDraft().trim()) return suggestions;
+    const engagement = this.preferences.preferences()?.engagement;
+    if (!engagement?.personalizationEnabled || engagement.preferredCategories.length === 0) {
+      return suggestions;
+    }
+    const preferred = new Set(engagement.preferredCategories);
+    const matches = suggestions.filter(
+      (suggestion) =>
+        suggestion.categoryId !== undefined &&
+        suggestion.categoryId !== 'all' &&
+        preferred.has(suggestion.categoryId),
+    );
+    return matches.length > 0 ? matches : suggestions;
   }
 
   private pickUnseenItem<T>(
