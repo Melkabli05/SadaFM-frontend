@@ -2670,10 +2670,8 @@ describe('RoomEngagementPanel', () => {
     expect(headers[1]?.getAttribute('aria-expanded')).toBe('true');
     expect(document.querySelectorAll('.studio-quiz-category-body').length).toBe(2);
 
-    // Toggle Show answers highlights the right option cleanly
-    (document.querySelector('#toggleQuizAnswersBtn') as HTMLButtonElement)?.click();
-    fixture.detectChanges();
-    expect(document.querySelectorAll('.studio-quiz-option-row.is-answer').length).toBeGreaterThan(0);
+    expect(document.querySelector('#toggleQuizAnswersBtn')).toBeNull();
+    expect(document.querySelectorAll('.studio-quiz-option-row.is-answer').length).toBe(0);
 
     TestBed.inject(MatDialog).closeAll();
     TestBed.tick();
@@ -2784,7 +2782,7 @@ describe('RoomEngagementPanel', () => {
     TestBed.inject(MatDialog).closeAll();
   });
 
-  it('renders pack sample preview with spoiler toggle and collapses optional round settings in Studio', () => {
+  it('renders pack sample preview without answer peeking and collapses optional round settings in Studio', () => {
     const fixture = createPanelFixture();
     fixture.componentRef.setInput('canModerate', true);
     fixture.componentRef.setInput('isHost', true);
@@ -2813,11 +2811,8 @@ describe('RoomEngagementPanel', () => {
     expect(document.querySelectorAll('.studio-pack-sample-item').length).toBeGreaterThanOrEqual(2);
     expect(document.querySelectorAll('.studio-pack-sample-answer').length).toBe(0);
 
-    const peekBtn = document.querySelector('#togglePackAnswersBtn') as HTMLButtonElement | null;
-    expect(peekBtn?.textContent).toContain('Peek answers');
-    peekBtn?.click();
-    fixture.detectChanges();
-    expect(document.querySelectorAll('.studio-pack-sample-answer').length).toBeGreaterThan(0);
+    expect(document.querySelector('#togglePackAnswersBtn')).toBeNull();
+    expect(document.querySelector('#shuffleQuizPackBtn')).not.toBeNull();
 
     const optionsDisclosure = document.querySelector(
       '#packOptionsDisclosure',

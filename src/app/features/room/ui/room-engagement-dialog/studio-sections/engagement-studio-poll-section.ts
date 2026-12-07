@@ -10,6 +10,7 @@ import {
 } from '../../../data-access/game-packs';
 import type { QuizPackLanguageCode } from '../../../data-access/quiz-packs';
 import type { DifficultyFilter } from '../../../models/engagement-suggestion.model';
+import { filterItemsByDifficulty } from '../../../utils/engagement-categories';
 import type { SmartPollPreset } from '../../../utils/room-engagement-suggestions';
 import { EngagementIcon } from '../../engagement-icon/engagement-icon';
 import { EngagementStudioDifficultyBar } from './engagement-studio-difficulty-bar';
@@ -43,9 +44,15 @@ import { EngagementStudioGamePacks } from './engagement-studio-game-packs';
 
       <div class="studio-quick-bar">
         <span class="studio-step-label">Poll ideas</span>
-        <button type="button" class="studio-inline-btn" (click)="shuffle.emit()">
+        <button
+          type="button"
+          class="studio-inline-btn"
+          aria-label="Choose a different poll"
+          [disabled]="!canShuffle()"
+          (click)="shuffle.emit()"
+        >
           <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
-          <span>New idea</span>
+          <span>New poll</span>
         </button>
       </div>
 
@@ -53,9 +60,7 @@ import { EngagementStudioGamePacks } from './engagement-studio-game-packs';
         <details class="studio-optional-disclosure">
           <summary class="studio-optional-summary">
             <span class="studio-optional-title">Browse poll ideas</span>
-            @if (groupedPackItems().length > 0) {
-              <span class="studio-optional-meta">{{ itemCount() }} available</span>
-            }
+            <span class="studio-optional-meta">{{ availableIdeaCount() }} available</span>
             <mat-icon class="studio-disclosure-icon" aria-hidden="true">expand_more</mat-icon>
           </summary>
           <div class="studio-optional-body">
@@ -106,7 +111,7 @@ import { EngagementStudioGamePacks } from './engagement-studio-game-packs';
               </div>
             } @else {
               <div class="studio-chip-row" role="group" aria-label="Poll presets">
-                @for (preset of presets(); track preset.label) {
+                @for (preset of filteredPresets(); track preset.label) {
                   <button
                     type="button"
                     class="studio-preset-chip"
@@ -213,6 +218,13 @@ export class EngagementStudioPollSection {
   readonly itemCount = computed(() =>
     this.groupedPackItems().reduce((count, group) => count + group.items.length, 0),
   );
+  readonly filteredPresets = computed(() =>
+    filterItemsByDifficulty(this.presets(), this.selectedDifficulty()),
+  );
+  readonly availableIdeaCount = computed(() =>
+    this.itemCount() > 0 ? this.itemCount() : this.filteredPresets().length,
+  );
+  readonly canShuffle = computed(() => this.availableIdeaCount() > 1);
 
   choosePackItem(item: PollPackItem): void {
     this.choosePreset.emit({

@@ -5055,14 +5055,6 @@ app-engagement-poll-card {
   box-shadow: var(--elev-1);
 }
 
-.studio-pack-sample-answer {
-  font-size: 0.75rem;
-  font-weight: 620;
-  line-height: 1.35;
-  color: var(--positive-ink);
-  overflow-wrap: anywhere;
-}
-
 .studio-live-prompt-preview {
   display: flex;
   flex-direction: column;
@@ -6150,12 +6142,6 @@ app-engagement-poll-card {
   overflow-wrap: anywhere;
 }
 
-.studio-quiz-option-row.is-answer {
-  background: color-mix(in srgb, var(--positive) 14%, var(--mat-sys-surface));
-  color: var(--positive-ink);
-  font-weight: 620;
-}
-
 .studio-quiz-option-num {
   flex: 0 0 auto;
   font-variant-numeric: tabular-nums;
@@ -6165,15 +6151,6 @@ app-engagement-poll-card {
 .studio-quiz-option-text {
   flex: 1 1 auto;
   min-width: 0;
-}
-
-.studio-quiz-answer-icon {
-  align-self: center;
-  flex: 0 0 auto;
-  width: 14px !important;
-  height: 14px !important;
-  color: var(--positive);
-  font-size: 14px !important;
 }
 
 @media (max-width: 34rem) {

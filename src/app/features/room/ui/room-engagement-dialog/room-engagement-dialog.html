@@ -41,6 +41,9 @@
 </div>
 
 <mat-dialog-content class="studio-content">
+  <span class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{
+    shuffleAnnouncement()
+  }}</span>
   <div
     class="studio-layout-grid"
     [class.has-preview]="canModerate() && activeTab() !== 'submit-truths'"
@@ -302,31 +305,17 @@
           <div class="studio-quick-bar">
             <span class="studio-step-label">Pick a question</span>
             <div class="studio-quick-tools">
-              @if (!quizCustomMode() && quizSuggestions().length > 0) {
+              @if (!quizCustomMode() && quizSuggestions().length > 1) {
                 <button
                   type="button"
                   class="studio-inline-btn"
-                  id="toggleQuizAnswersBtn"
-                  [class.is-active]="quizShowAnswers()"
-                  [attr.aria-pressed]="quizShowAnswers()"
-                  (click)="toggleQuizAnswersPreview()"
+                  id="shuffleQuizDeckBtn"
+                  aria-label="Choose a different quiz question"
+                  (click)="shuffleQuizDeck()"
                 >
-                  <mat-icon class="studio-inline-icon" aria-hidden="true">{{
-                    quizShowAnswers() ? 'visibility_off' : 'visibility'
-                  }}</mat-icon>
-                  <span>{{ quizShowAnswers() ? 'Hide answers' : 'Show answers' }}</span>
+                  <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
+                  <span>New question</span>
                 </button>
-                @if (quizSuggestions().length > 1) {
-                  <button
-                    type="button"
-                    class="studio-inline-btn"
-                    id="shuffleQuizDeckBtn"
-                    (click)="shuffleQuizDeck()"
-                  >
-                    <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
-                    <span>Shuffle</span>
-                  </button>
-                }
               }
               <button
                 type="button"
@@ -660,12 +649,8 @@
                                     @if (suggestion.options; as options) {
                                       <span class="studio-quiz-options">
                                         @for (option of options; track $index) {
-                                          @let isCorrectPreview =
-                                                quizShowAnswers() &&
-                                                suggestion.answerIndex === $index;
                                           <span
                                             class="studio-quiz-option-row"
-                                            [class.is-answer]="isCorrectPreview"
                                           >
                                                 <span class="studio-quiz-option-num"
                                                   >{{ $index + 1 }}.</span
@@ -673,14 +658,6 @@
                                             <span class="studio-quiz-option-text" dir="auto">{{
                                               option
                                             }}</span>
-                                            @if (isCorrectPreview) {
-                                              <mat-icon
-                                                class="studio-quiz-answer-icon"
-                                                aria-hidden="true"
-                                              >
-                                                check
-                                              </mat-icon>
-                                            }
                                           </span>
                                         }
                                       </span>
@@ -777,10 +754,22 @@
 
     @if (canModerate() && activeTab() !== 'submit-truths' && mode() === 'WORD_CHALLENGE') {
       <div class="studio-field-stack" data-mode="WORD_CHALLENGE">
-        @if (gameSource() === 'suggestions') {
-          <div class="studio-quick-bar">
+        <div class="studio-quick-bar">
           <span class="studio-step-label">Pick a clue</span>
           <div class="studio-quick-tools">
+            @if (!wordCustomMode()) {
+              <button
+                type="button"
+                class="studio-inline-btn"
+                aria-label="Choose a different word clue"
+                [disabled]="!canShuffleWordClue()"
+                (click)="shuffleWordClue()"
+              >
+                <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
+                <span>New clue</span>
+              </button>
+            }
+            @if (gameSource() === 'suggestions') {
             <button
               type="button"
               class="studio-inline-btn"
@@ -800,9 +789,9 @@
             >
               Write your own
             </button>
+            }
           </div>
-          </div>
-        }
+        </div>
 
         @if (wordCustomMode() && gameSource() === 'suggestions') {
           <mat-form-field class="full-width">
@@ -1051,6 +1040,7 @@
               class="studio-inline-btn"
               id="shuffleHotSeatBtn"
               aria-label="Generate another Hot Seat prompt"
+              [disabled]="!canShuffleHotSeatPrompt()"
               (click)="shuffleHotSeatPrompt()"
             >
               <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
@@ -1245,9 +1235,15 @@
         <div class="studio-quick-bar">
           <span class="studio-step-label">First line</span>
           <div class="studio-quick-tools">
-            <button type="button" class="studio-inline-btn" (click)="shuffleFinishLineStem()">
+            <button
+              type="button"
+              class="studio-inline-btn"
+              aria-label="Choose a different story opening"
+              [disabled]="!canShuffleStoryOpening()"
+              (click)="shuffleStoryOpening()"
+            >
               <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
-              <span>Shuffle</span>
+              <span>New opening</span>
             </button>
             @if (stem()) {
               <button
@@ -1412,6 +1408,18 @@
         <div class="studio-quick-bar">
           <span class="studio-step-label">Your 3 lines</span>
           <div class="studio-quick-tools">
+            @if (canModerate() && activeTab() !== 'submit-truths') {
+              <button
+                type="button"
+                class="studio-inline-btn"
+                aria-label="Choose a different two truths set"
+                [disabled]="!canShuffleTwoTruthsStarter()"
+                (click)="shuffleTwoTruthsStarter()"
+              >
+                <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
+                <span>New set</span>
+              </button>
+            }
             @if (statementOne() || statementTwo() || statementThree()) {
               <button
                 type="button"
@@ -1645,15 +1653,13 @@
                 <button
                   type="button"
                   class="studio-inline-btn"
-                  id="togglePackAnswersBtn"
-                  [class.is-active]="showPackSampleAnswers()"
-                  [attr.aria-pressed]="showPackSampleAnswers()"
-                  (click)="togglePackSampleAnswers()"
+                  id="shuffleQuizPackBtn"
+                  aria-label="Shuffle the quiz questions"
+                  [disabled]="!canShuffleQuizPack()"
+                  (click)="shuffleQuizPackQueue()"
                 >
-                  <mat-icon class="studio-inline-icon" aria-hidden="true">{{
-                    showPackSampleAnswers() ? 'visibility_off' : 'visibility'
-                  }}</mat-icon>
-                  <span>{{ showPackSampleAnswers() ? 'Hide answers' : 'Peek answers' }}</span>
+                  <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
+                  <span>New questions</span>
                 </button>
               </div>
               <ol class="studio-pack-sample-list">
@@ -1679,11 +1685,6 @@
                         }
                         <span>{{ sample.prompt }}</span>
                       </div>
-                      @if (showPackSampleAnswers()) {
-                        <span class="studio-pack-sample-answer" [attr.dir]="sample.dir">
-                          {{ sample.options[sample.answerIndex] }}
-                        </span>
-                      }
                     </div>
                   </li>
                 }

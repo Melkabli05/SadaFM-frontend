@@ -15,8 +15,6 @@ import {
 
 export interface StudioQuizPackSample {
   readonly prompt: string;
-  readonly options: readonly string[];
-  readonly answerIndex: number;
   readonly flagAssetId?: string;
   readonly difficulty?: EngagementDifficulty;
   readonly dir: 'ltr' | 'rtl';
@@ -67,6 +65,7 @@ export function buildQuizPackPreview(
   durationSeconds = 15,
   sampleLimit = 3,
   difficultyFilter: DifficultyFilter = 'all',
+  selectedItems: readonly QuizChainItem[] | null = null,
 ): StudioQuizPackPreview | null {
   if (!pack) return null;
   const totalPackQuestions = pack.items.length;
@@ -75,10 +74,12 @@ export function buildQuizPackPreview(
   const filteredQuestionCount = filteredItems.length;
   const selectedQuestionCount =
     filteredQuestionCount === 0 ? 0 : Math.min(Math.max(1, roundLength), filteredQuestionCount);
-  const samples = filteredItems.slice(0, Math.max(1, sampleLimit)).map((item: QuizChainItem) => ({
+  const filteredIds = new Set(filteredItems.map(({ id }) => id));
+  const sampleItems = selectedItems
+    ? selectedItems.filter(({ id }) => filteredIds.has(id))
+    : filteredItems;
+  const samples = sampleItems.slice(0, Math.max(1, sampleLimit)).map((item: QuizChainItem) => ({
     prompt: item.prompt,
-    options: item.options,
-    answerIndex: item.answerIndex,
     ...(item.flagAssetId ? { flagAssetId: item.flagAssetId } : {}),
     ...(item.difficulty ? { difficulty: item.difficulty } : {}),
     dir: textDirection(item.prompt),
