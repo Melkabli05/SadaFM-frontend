@@ -1,5 +1,6 @@
 import { Component, computed, input, output } from '@angular/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import {
   countGamePackItemsByDifficulty,
@@ -21,6 +22,7 @@ import { EngagementStudioGamePacks } from './engagement-studio-game-packs';
     EngagementStudioDifficultyBar,
     EngagementStudioGamePacks,
     MatFormFieldModule,
+    MatIconModule,
     MatInputModule,
   ],
   template: `
@@ -37,74 +39,89 @@ import { EngagementStudioGamePacks } from './engagement-studio-game-packs';
           (languageChange)="languageChange.emit($event)"
           (packSelect)="packSelect.emit($event)"
         />
-
-        <app-engagement-studio-difficulty-bar
-          labelId="pollDifficultyLabel"
-          [selected]="selectedDifficulty()"
-          [counts]="difficultyCounts()"
-          (difficultyChange)="difficultyChange.emit($event)"
-        />
       }
 
       <div class="studio-quick-bar">
         <span class="studio-step-label">Poll ideas</span>
         <button type="button" class="studio-inline-btn" (click)="shuffle.emit()">
           <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
-          <span>Shuffle</span>
+          <span>New idea</span>
         </button>
       </div>
 
-      @if (groupedPackItems().length > 0) {
-        <div
-          class="studio-difficulty-sections"
-          [attr.dir]="selectedLanguage() === 'ar' ? 'rtl' : 'ltr'"
-          role="group"
-          aria-label="Poll presets by difficulty"
-        >
-          @for (bucket of groupedPackItems(); track bucket.difficulty) {
-            <div class="studio-difficulty-group">
-              @if (bucket.label) {
-                <div class="studio-difficulty-group-head">
-                  <span
-                    class="studio-difficulty-dot"
-                    [attr.data-difficulty]="bucket.difficulty"
-                    aria-hidden="true"
-                  ></span>
-                  <span>{{ bucket.label }}</span>
-                </div>
-              }
-              <div class="studio-chip-row">
-                @for (item of bucket.items; track item.id) {
+      @if (groupedPackItems().length > 0 || presets().length > 0) {
+        <details class="studio-optional-disclosure">
+          <summary class="studio-optional-summary">
+            <span class="studio-optional-title">Browse poll ideas</span>
+            @if (groupedPackItems().length > 0) {
+              <span class="studio-optional-meta">{{ itemCount() }} available</span>
+            }
+            <mat-icon class="studio-disclosure-icon" aria-hidden="true">expand_more</mat-icon>
+          </summary>
+          <div class="studio-optional-body">
+            @if (packs().length > 0) {
+              <app-engagement-studio-difficulty-bar
+                labelId="pollDifficultyLabel"
+                [selected]="selectedDifficulty()"
+                [counts]="difficultyCounts()"
+                (difficultyChange)="difficultyChange.emit($event)"
+              />
+            }
+
+            @if (groupedPackItems().length > 0) {
+              <div
+                class="studio-difficulty-sections"
+                [attr.dir]="selectedLanguage() === 'ar' ? 'rtl' : 'ltr'"
+                role="group"
+                aria-label="Poll presets by difficulty"
+              >
+                @for (bucket of groupedPackItems(); track bucket.difficulty) {
+                  <div class="studio-difficulty-group">
+                    @if (bucket.label) {
+                      <div class="studio-difficulty-group-head">
+                        <span
+                          class="studio-difficulty-dot"
+                          [attr.data-difficulty]="bucket.difficulty"
+                          aria-hidden="true"
+                        ></span>
+                        <span>{{ bucket.label }}</span>
+                      </div>
+                    }
+                    <div class="studio-chip-row">
+                      @for (item of bucket.items; track item.id) {
+                        <button
+                          type="button"
+                          class="studio-preset-chip"
+                          dir="auto"
+                          [class.is-chosen]="question() === item.question"
+                          [attr.aria-pressed]="question() === item.question"
+                          (click)="choosePackItem(item)"
+                        >
+                          {{ item.label }}
+                        </button>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            } @else {
+              <div class="studio-chip-row" role="group" aria-label="Poll presets">
+                @for (preset of presets(); track preset.label) {
                   <button
                     type="button"
                     class="studio-preset-chip"
                     dir="auto"
-                    [class.is-chosen]="question() === item.question"
-                    [attr.aria-pressed]="question() === item.question"
-                    (click)="choosePackItem(item)"
+                    [class.is-chosen]="question() === preset.question"
+                    [attr.aria-pressed]="question() === preset.question"
+                    (click)="choosePreset.emit(preset)"
                   >
-                    {{ item.label }}
+                    {{ preset.label }}
                   </button>
                 }
               </div>
-            </div>
-          }
-        </div>
-      } @else if (presets().length > 0) {
-        <div class="studio-chip-row" role="group" aria-label="Poll presets">
-          @for (preset of presets(); track preset.label) {
-            <button
-              type="button"
-              class="studio-preset-chip"
-              dir="auto"
-              [class.is-chosen]="question() === preset.question"
-              [attr.aria-pressed]="question() === preset.question"
-              (click)="choosePreset.emit(preset)"
-            >
-              {{ preset.label }}
-            </button>
-          }
-        </div>
+            }
+          </div>
+        </details>
       }
 
       <mat-form-field class="full-width">
@@ -193,6 +210,9 @@ export class EngagementStudioPollSection {
     if (!pack) return [];
     return groupGamePackItemsByDifficulty(pack.items, this.selectedDifficulty());
   });
+  readonly itemCount = computed(() =>
+    this.groupedPackItems().reduce((count, group) => count + group.items.length, 0),
+  );
 
   choosePackItem(item: PollPackItem): void {
     this.choosePreset.emit({

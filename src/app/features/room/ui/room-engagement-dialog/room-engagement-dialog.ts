@@ -665,24 +665,64 @@ export class RoomEngagementDialog implements OnInit {
     untracked(() => this.smart().recommendedDurationMinutes),
   );
   readonly statementOne = signal(
-    untracked(() => this.smart().twoTruthsTemplates[0]?.statements[0] ?? ''),
+    untracked(
+      () =>
+        this.selectedTwoTruthsPack()?.items[0]?.statements[0] ??
+        this.smart().twoTruthsTemplates[0]?.statements[0] ??
+        '',
+    ),
   );
   readonly statementTwo = signal(
-    untracked(() => this.smart().twoTruthsTemplates[0]?.statements[1] ?? ''),
+    untracked(
+      () =>
+        this.selectedTwoTruthsPack()?.items[0]?.statements[1] ??
+        this.smart().twoTruthsTemplates[0]?.statements[1] ??
+        '',
+    ),
   );
   readonly statementThree = signal(
-    untracked(() => this.smart().twoTruthsTemplates[0]?.statements[2] ?? ''),
+    untracked(
+      () =>
+        this.selectedTwoTruthsPack()?.items[0]?.statements[2] ??
+        this.smart().twoTruthsTemplates[0]?.statements[2] ??
+        '',
+    ),
   );
   readonly oddIndex = signal<number>(
-    untracked(() => this.smart().twoTruthsTemplates[0]?.oddIndex ?? 2),
+    untracked(
+      () =>
+        this.selectedTwoTruthsPack()?.items[0]?.oddIndex ??
+        this.smart().twoTruthsTemplates[0]?.oddIndex ??
+        2,
+    ),
   );
   readonly oddExplanation = signal(
-    untracked(() => this.smart().twoTruthsTemplates[0]?.explanation ?? ''),
+    untracked(
+      () =>
+        this.selectedTwoTruthsPack()?.items[0]?.explanation ??
+        this.smart().twoTruthsTemplates[0]?.explanation ??
+        '',
+    ),
   );
 
-  readonly pollQuestion = signal(untracked(() => this.smart().pollPresets[0]?.question ?? ''));
-  readonly pollOptionA = signal(untracked(() => this.smart().pollPresets[0]?.optionA ?? ''));
-  readonly pollOptionB = signal(untracked(() => this.smart().pollPresets[0]?.optionB ?? ''));
+  readonly pollQuestion = signal(
+    untracked(
+      () =>
+        this.selectedPollPack()?.items[0]?.question ?? this.smart().pollPresets[0]?.question ?? '',
+    ),
+  );
+  readonly pollOptionA = signal(
+    untracked(
+      () =>
+        this.selectedPollPack()?.items[0]?.optionA ?? this.smart().pollPresets[0]?.optionA ?? '',
+    ),
+  );
+  readonly pollOptionB = signal(
+    untracked(
+      () =>
+        this.selectedPollPack()?.items[0]?.optionB ?? this.smart().pollPresets[0]?.optionB ?? '',
+    ),
+  );
 
   readonly now = signal(Date.now());
   private readonly serverOffset = signal(0);
@@ -1401,6 +1441,11 @@ export class RoomEngagementDialog implements OnInit {
   }
 
   selectMode(mode: EngagementMode): void {
+    if (this.mode() !== mode) {
+      this.selectedDifficulty.set('all');
+      this.selectedCategoryId.set('all');
+      this.topicSearchDraft.set('');
+    }
     this.mode.set(mode);
     this.fetchSuggestionsForControls(false);
   }

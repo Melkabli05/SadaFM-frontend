@@ -1,8 +1,6 @@
-import { Component, input, output } from '@angular/core';
-import type {
-  PrebuiltQuizPack,
-  QuizPackLanguageCode,
-} from '../../../data-access/quiz-packs';
+import { Component, computed, input, output } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
+import type { PrebuiltQuizPack, QuizPackLanguageCode } from '../../../data-access/quiz-packs';
 import { EngagementIcon, type EngagementIconKind } from '../../engagement-icon/engagement-icon';
 
 const PACK_ICON_KINDS: Readonly<Record<string, EngagementIconKind>> = {
@@ -16,48 +14,82 @@ const PACK_ICON_KINDS: Readonly<Record<string, EngagementIconKind>> = {
 
 @Component({
   selector: 'app-engagement-studio-quiz-packs',
-  imports: [EngagementIcon],
+  imports: [EngagementIcon, MatIconModule],
   template: `
-    <div
-      class="studio-mode-grid studio-quiz-pack-grid"
-      role="group"
-      aria-label="Ready-made quizzes"
-    >
-      @for (pack of packs(); track pack.id) {
-        @let isSelected = selectedPackId() === pack.id;
-        @let isSuggested = suggestedPackId() === pack.id;
-        <button
-          type="button"
-          class="studio-mode-card studio-quiz-pack-card"
-          [attr.data-pack]="pack.id"
-          [class.is-selected]="isSelected"
-          [attr.aria-pressed]="isSelected"
-          [attr.aria-label]="
-            pack.title + ', ' + pack.items.length + ' questions. ' + pack.description
-          "
-          (click)="packSelect.emit(pack.id)"
-        >
-          <span class="studio-quiz-pack-head">
-            <app-engagement-icon [kind]="iconKind(pack)" size="md" />
-          </span>
-          <span class="studio-mode-copy">
-            <span class="studio-mode-title-row">
-              <strong [attr.lang]="pack.languageCode" dir="auto">{{ pack.title }}</strong>
-              @if (isSuggested) {
-                <span class="studio-rec-tag">Suggested</span>
-              }
+    @if (selectedPack(); as pack) {
+      <div
+        class="studio-mode-card studio-quiz-pack-card is-selected studio-current-pack-card"
+        [attr.data-pack]="pack.id"
+        [attr.dir]="pack.languageCode === 'ar' ? 'rtl' : 'ltr'"
+        role="status"
+      >
+        <span class="studio-quiz-pack-head">
+          <app-engagement-icon [kind]="iconKind(pack)" size="md" />
+        </span>
+        <span class="studio-mode-copy">
+          <span class="studio-mode-title-row">
+            <strong [attr.lang]="pack.languageCode" dir="auto">{{ pack.title }}</strong>
+            <span class="studio-rec-tag">
+              {{ suggestedPackId() === pack.id ? 'Suggested' : 'Selected' }}
             </span>
-            <small class="studio-quiz-pack-meta" [attr.lang]="pack.languageCode" dir="auto">
-              {{ pack.items.length }} Q
-              @if (pack.languageCode !== selectedLanguage()) {
-                · {{ pack.languageCode.toUpperCase() }}
-              }
-              · {{ pack.description }}
-            </small>
           </span>
-        </button>
-      }
-    </div>
+          <small class="studio-quiz-pack-meta" [attr.lang]="pack.languageCode" dir="auto">
+            {{ pack.items.length }} questions · {{ pack.description }}
+          </small>
+        </span>
+      </div>
+    }
+
+    @if (packs().length > 1) {
+      <details class="studio-optional-disclosure studio-pack-browser">
+        <summary class="studio-optional-summary">
+          <span class="studio-optional-title">Browse packs</span>
+          <span class="studio-optional-meta">{{ packs().length }} available</span>
+          <mat-icon class="studio-disclosure-icon" aria-hidden="true">expand_more</mat-icon>
+        </summary>
+        <div class="studio-optional-body">
+          <div
+            class="studio-mode-grid studio-quiz-pack-grid"
+            role="group"
+            aria-label="Ready-made quizzes"
+          >
+            @for (pack of packs(); track pack.id) {
+              @let isSelected = selectedPackId() === pack.id;
+              <button
+                type="button"
+                class="studio-mode-card studio-quiz-pack-card"
+                [attr.data-pack]="pack.id"
+                [class.is-selected]="isSelected"
+                [attr.aria-pressed]="isSelected"
+                [attr.aria-label]="
+                  pack.title + ', ' + pack.items.length + ' questions. ' + pack.description
+                "
+                (click)="packSelect.emit(pack.id)"
+              >
+                <span class="studio-quiz-pack-head">
+                  <app-engagement-icon [kind]="iconKind(pack)" size="md" />
+                </span>
+                <span class="studio-mode-copy">
+                  <span class="studio-mode-title-row">
+                    <strong [attr.lang]="pack.languageCode" dir="auto">{{ pack.title }}</strong>
+                    @if (suggestedPackId() === pack.id) {
+                      <span class="studio-rec-tag">Suggested</span>
+                    }
+                  </span>
+                  <small class="studio-quiz-pack-meta" [attr.lang]="pack.languageCode" dir="auto">
+                    {{ pack.items.length }} Q
+                    @if (pack.languageCode !== selectedLanguage()) {
+                      · {{ pack.languageCode.toUpperCase() }}
+                    }
+                    · {{ pack.description }}
+                  </small>
+                </span>
+              </button>
+            }
+          </div>
+        </div>
+      </details>
+    }
   `,
 })
 export class EngagementStudioQuizPacks {
@@ -66,6 +98,9 @@ export class EngagementStudioQuizPacks {
   readonly selectedPackId = input.required<string | null>();
   readonly suggestedPackId = input<string | null>(null);
   readonly packSelect = output<string>();
+  readonly selectedPack = computed(
+    () => this.packs().find((pack) => pack.id === this.selectedPackId()) ?? null,
+  );
 
   iconKind(pack: PrebuiltQuizPack): EngagementIconKind | string {
     return PACK_ICON_KINDS[pack.seriesId] ?? pack.categoryId;

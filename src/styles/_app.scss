@@ -5101,6 +5101,26 @@ app-engagement-poll-card {
   list-style: none;
 }
 
+.studio-disclosure-icon {
+  flex: 0 0 auto;
+  color: var(--mat-sys-on-surface-variant);
+  transition: transform 160ms ease;
+}
+
+.studio-optional-disclosure[open] > .studio-optional-summary .studio-disclosure-icon {
+  transform: rotate(180deg);
+}
+
+.studio-current-pack-card {
+  width: 100%;
+  cursor: default;
+  transition: none;
+}
+
+.studio-pack-browser .studio-mode-grid {
+  margin-bottom: 0;
+}
+
 .studio-optional-summary::-webkit-details-marker {
   display: none;
 }
@@ -5129,6 +5149,12 @@ app-engagement-poll-card {
   gap: 12px;
   padding: 10px 12px 12px;
   border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-disclosure-icon {
+    transition: none;
+  }
 }
 
 .studio-mode-grid {
@@ -6038,13 +6064,6 @@ app-engagement-poll-card {
   line-height: 1.4;
   color: var(--mat-sys-on-surface);
   overflow-wrap: anywhere;
-}
-
-.studio-word-answer {
-  display: block;
-  font-size: 0.75rem;
-  font-weight: 540;
-  color: var(--mat-sys-on-surface-variant);
 }
 
 .studio-inline-icon {

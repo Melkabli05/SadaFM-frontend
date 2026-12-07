@@ -1,5 +1,6 @@
-import { Component, input, output } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatIconModule } from '@angular/material/icon';
 import type { AnyGamePack } from '../../../data-access/game-packs';
 import type { QuizPackLanguageCode } from '../../../data-access/quiz-packs';
 import { EngagementIcon } from '../../engagement-icon/engagement-icon';
@@ -16,7 +17,7 @@ const GAME_PACK_LANGUAGES: readonly {
 
 @Component({
   selector: 'app-engagement-studio-game-packs',
-  imports: [EngagementIcon, MatButtonToggleModule],
+  imports: [EngagementIcon, MatButtonToggleModule, MatIconModule],
   template: `
     <div class="studio-game-packs-block">
       <div class="studio-quick-bar">
@@ -43,41 +44,77 @@ const GAME_PACK_LANGUAGES: readonly {
         </div>
       </div>
 
-      <div
-        class="studio-mode-grid studio-quiz-pack-grid"
-        [attr.dir]="selectedLanguage() === 'ar' ? 'rtl' : 'ltr'"
-        role="group"
-        [attr.aria-label]="heading()"
-      >
-        @for (pack of packs(); track pack.id) {
-          @let isSelected = selectedPackId() === pack.id;
-          @let isSuggested = suggestedPackId() === pack.id;
-          <button
-            type="button"
-            class="studio-mode-card studio-game-pack-card studio-quiz-pack-card"
-            [attr.data-game-pack]="pack.id"
-            [class.is-selected]="isSelected"
-            [attr.aria-pressed]="isSelected"
-            [attr.aria-label]="pack.title + ', ' + pack.items.length + ' items. ' + pack.description"
-            (click)="packSelect.emit(pack.id)"
-          >
-            <span class="studio-quiz-pack-head">
-              <app-engagement-icon [kind]="pack.categoryId" size="md" />
-            </span>
-            <span class="studio-mode-copy">
-              <span class="studio-mode-title-row">
-                <strong [attr.lang]="pack.languageCode" dir="auto">{{ pack.title }}</strong>
-                @if (isSuggested) {
-                  <span class="studio-rec-tag">Suggested</span>
-                }
+      @if (selectedPack(); as pack) {
+        <div
+          class="studio-mode-card studio-quiz-pack-card is-selected studio-current-pack-card"
+          [attr.data-game-pack]="pack.id"
+          [attr.dir]="selectedLanguage() === 'ar' ? 'rtl' : 'ltr'"
+          role="status"
+        >
+          <span class="studio-quiz-pack-head">
+            <app-engagement-icon [kind]="pack.categoryId" size="md" />
+          </span>
+          <span class="studio-mode-copy">
+            <span class="studio-mode-title-row">
+              <strong [attr.lang]="pack.languageCode" dir="auto">{{ pack.title }}</strong>
+              <span class="studio-rec-tag">
+                {{ suggestedPackId() === pack.id ? 'Suggested' : 'Selected' }}
               </span>
-              <small class="studio-quiz-pack-meta" [attr.lang]="pack.languageCode" dir="auto">
-                {{ pack.items.length }} {{ itemUnit() }} · {{ pack.description }}
-              </small>
             </span>
-          </button>
-        }
-      </div>
+            <small class="studio-quiz-pack-meta" [attr.lang]="pack.languageCode" dir="auto">
+              {{ pack.items.length }} {{ itemUnit() }} · {{ pack.description }}
+            </small>
+          </span>
+        </div>
+      }
+
+      @if (packs().length > 1) {
+        <details class="studio-optional-disclosure studio-pack-browser">
+          <summary class="studio-optional-summary">
+            <span class="studio-optional-title">Browse packs</span>
+            <span class="studio-optional-meta">{{ packs().length }} available</span>
+            <mat-icon class="studio-disclosure-icon" aria-hidden="true">expand_more</mat-icon>
+          </summary>
+          <div class="studio-optional-body">
+            <div
+              class="studio-mode-grid studio-quiz-pack-grid"
+              [attr.dir]="selectedLanguage() === 'ar' ? 'rtl' : 'ltr'"
+              role="group"
+              [attr.aria-label]="heading()"
+            >
+              @for (pack of packs(); track pack.id) {
+                @let isSelected = selectedPackId() === pack.id;
+                <button
+                  type="button"
+                  class="studio-mode-card studio-game-pack-card studio-quiz-pack-card"
+                  [attr.data-game-pack]="pack.id"
+                  [class.is-selected]="isSelected"
+                  [attr.aria-pressed]="isSelected"
+                  [attr.aria-label]="
+                    pack.title + ', ' + pack.items.length + ' items. ' + pack.description
+                  "
+                  (click)="packSelect.emit(pack.id)"
+                >
+                  <span class="studio-quiz-pack-head">
+                    <app-engagement-icon [kind]="pack.categoryId" size="md" />
+                  </span>
+                  <span class="studio-mode-copy">
+                    <span class="studio-mode-title-row">
+                      <strong [attr.lang]="pack.languageCode" dir="auto">{{ pack.title }}</strong>
+                      @if (suggestedPackId() === pack.id) {
+                        <span class="studio-rec-tag">Suggested</span>
+                      }
+                    </span>
+                    <small class="studio-quiz-pack-meta" [attr.lang]="pack.languageCode" dir="auto">
+                      {{ pack.items.length }} {{ itemUnit() }} · {{ pack.description }}
+                    </small>
+                  </span>
+                </button>
+              }
+            </div>
+          </div>
+        </details>
+      }
     </div>
   `,
 })
@@ -94,4 +131,7 @@ export class EngagementStudioGamePacks {
   readonly packSelect = output<string>();
 
   readonly languages = GAME_PACK_LANGUAGES;
+  readonly selectedPack = computed(
+    () => this.packs().find((pack) => pack.id === this.selectedPackId()) ?? null,
+  );
 }
