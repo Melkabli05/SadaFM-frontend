@@ -375,7 +375,11 @@ describe('RoomEngagementPanel', () => {
     ) as HTMLButtonElement | undefined;
     wordMode?.click();
     fixture.detectChanges();
-    (document.querySelector('#gameSourceSuggestionsToggle button') as HTMLButtonElement).click();
+    const suggestionsToggle = document.querySelector('#gameSourceSuggestionsToggle button');
+    if (!(suggestionsToggle instanceof HTMLButtonElement)) {
+      throw new Error('Suggestions source toggle was not rendered');
+    }
+    suggestionsToggle.click();
     fixture.detectChanges();
 
     const suggestion = document.querySelector(

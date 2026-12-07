@@ -347,7 +347,5 @@ const wordClueByTheme: Partial<Record<RoomTheme, readonly SmartWordCluePreset[]>
 };
 
 export function getWordCluePresets(theme: RoomTheme): readonly SmartWordCluePreset[] {
-  const wordCluePresets = wordClueByTheme[theme] ?? wordClueByTheme.general!;
-
-  return wordCluePresets;
+  return wordClueByTheme[theme] ?? wordClueByTheme.general ?? [];
 }

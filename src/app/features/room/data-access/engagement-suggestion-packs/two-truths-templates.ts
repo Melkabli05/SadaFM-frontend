@@ -68,18 +68,12 @@ export function getTwoTruthsTemplates(
     },
   ];
 
-  const twoTruthsTemplates: readonly SmartTruthsTemplate[] =
-    theme === 'travel'
-      ? [
-          rawTruthsTemplates[4]!,
-          ...rawTruthsTemplates.filter((tpl) => tpl.label !== 'Travel bluff'),
-        ]
-      : theme === 'coffee_food'
-        ? [
-            rawTruthsTemplates[3]!,
-            ...rawTruthsTemplates.filter((tpl) => tpl.label !== 'Speaker confessions'),
-          ]
-        : rawTruthsTemplates;
+  const priorityLabel =
+    theme === 'travel' ? 'Travel bluff' : theme === 'coffee_food' ? 'Speaker confessions' : null;
+  const priorityTemplate = rawTruthsTemplates.find((template) => template.label === priorityLabel);
+  const twoTruthsTemplates = priorityTemplate
+    ? [priorityTemplate, ...rawTruthsTemplates.filter((template) => template !== priorityTemplate)]
+    : rawTruthsTemplates;
 
   return twoTruthsTemplates;
 }

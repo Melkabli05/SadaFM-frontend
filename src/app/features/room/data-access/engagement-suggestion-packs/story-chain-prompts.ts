@@ -96,9 +96,7 @@ export const STORY_TWIST_STARTERS: readonly string[] = [
 ];
 
 export function getFinishSentenceStems(theme: RoomTheme): readonly string[] {
-  const finishSentenceStems = finishByTheme[theme] ?? finishByTheme.general!;
-
-  return finishSentenceStems;
+  return finishByTheme[theme] ?? finishByTheme.general ?? [];
 }
 
 export const STORY_CONTINUATIONS_BY_THEME: Partial<Record<RoomTheme, readonly string[]>> = {
