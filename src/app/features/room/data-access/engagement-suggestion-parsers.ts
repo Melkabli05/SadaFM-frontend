@@ -4,16 +4,17 @@ import {
   getEngagementCategoryOption,
   type EngagementCategoryId,
 } from '../utils/engagement-categories';
+import { isRecord } from '../utils/record.utils';
 
 export function parseTriviaSuggestions(
   response: unknown,
   requestedCategoryId: EngagementCategoryId = 'all',
 ): readonly EngagementSuggestion[] {
-  const payload = readRecord(response);
+  const payload = isRecord(response) ? response : null;
   if (payload?.['response_code'] !== 0) return [];
 
   return readArray(payload['results']).flatMap((rawQuestion, index) => {
-    const question = readRecord(rawQuestion);
+    const question = isRecord(rawQuestion) ? rawQuestion : null;
     if (!question) return [];
 
     const prompt = decodeUrl3986(question['question'], 200);
@@ -79,12 +80,6 @@ function cleanText(value: unknown, maxLength: number): string | null {
   if (typeof value !== 'string') return null;
   const cleaned = value.replace(/\s+/g, ' ').trim().slice(0, maxLength);
   return cleaned.length > 0 ? cleaned : null;
-}
-
-function readRecord(value: unknown): Record<string, unknown> | null {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
 }
 
 function readArray(value: unknown): readonly unknown[] {

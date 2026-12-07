@@ -2,6 +2,7 @@ import { inject, Service } from '@angular/core';
 import { BrowserStorage } from '../../../../core/services/browser-storage';
 import type { DifficultyFilter } from '../../models/engagement-suggestion.model';
 import type { QuizChainItem } from '../../utils/engagement-categories';
+import { isRecord } from '../../utils/record.utils';
 import type { PrebuiltQuizPack } from './quiz-pack.model';
 
 interface QuizPackRotationState {
@@ -17,8 +18,8 @@ interface QuizPackSelection {
 const STORAGE_KEY_PREFIX = 'sadafm:engagement_quiz_pack_rotation:v1:';
 
 function isRotationState(value: unknown): value is QuizPackRotationState {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
-  const state = value as Record<string, unknown>;
+  if (!isRecord(value)) return false;
+  const state = value;
   return (
     Array.isArray(state['usedIds']) &&
     state['usedIds'].length <= 100 &&

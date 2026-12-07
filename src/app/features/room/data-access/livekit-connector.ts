@@ -479,7 +479,7 @@ export async function defaultLiveKitConnector(
       }
     })
     .on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
-      const isLocal = (participant as Participant) === room.localParticipant || participant.isLocal;
+      const isLocal = participant.isLocal;
       if (!isLocal && track.kind === Track.Kind.Audio) {
         const trackSid = publication.trackSid || track.sid;
         remoteAudioRegistry.attachRemoteAudio(track, trackSid, false);

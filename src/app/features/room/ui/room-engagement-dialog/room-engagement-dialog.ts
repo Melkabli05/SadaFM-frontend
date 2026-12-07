@@ -83,7 +83,10 @@ import {
   hasDuplicateEntries,
   sortListenersForMicInvite,
 } from '../../utils/room-engagement-suggestions';
-import { shuffleQuizOptions } from '../../utils/quiz-options.utils';
+import {
+  normalizeQuizAnswerIndex,
+  shuffleQuizOptions,
+} from '../../utils/quiz-options.utils';
 import type {
   SmartPollPreset,
   SmartTruthsTemplate,
@@ -1656,7 +1659,7 @@ export class RoomEngagementDialog implements OnInit {
     this.customQuizQuestion.set(suggestion.text);
     this.customQuizOptions.set(options.slice(0, 4));
     const idx = suggestion.answerIndex ?? 0;
-    this.customQuizAnswerIndex.set((idx >= 0 && idx <= 3 ? idx : 0) as 0 | 1 | 2 | 3);
+    this.customQuizAnswerIndex.set(normalizeQuizAnswerIndex(idx));
     this.quizCustomMode.set(true);
   }
 
@@ -1687,10 +1690,7 @@ export class RoomEngagementDialog implements OnInit {
   shuffleCustomQuizOptions(): void {
     const shuffled = shuffleQuizOptions(this.customQuizOptions(), this.customQuizAnswerIndex());
     this.customQuizOptions.set(shuffled.options);
-    this.customQuizAnswerIndex.set(
-      (shuffled.answerIndex >= 0 && shuffled.answerIndex <= 3 ? shuffled.answerIndex : 0) as
-        0 | 1 | 2 | 3,
-    );
+    this.customQuizAnswerIndex.set(normalizeQuizAnswerIndex(shuffled.answerIndex));
   }
 
   quizDifficultyLabel(difficulty: EngagementSuggestion['difficulty']): string | null {

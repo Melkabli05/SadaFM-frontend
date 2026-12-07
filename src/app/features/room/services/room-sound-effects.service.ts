@@ -4,7 +4,6 @@ import { DestroyRef, inject, PLATFORM_ID, Service } from '@angular/core';
 const PENDING_EFFECT_TTL_MS = 3_000;
 const ENGAGEMENT_OUTPUT_GAIN = 0.5;
 
-type BrowserWindow = Window & typeof globalThis & { webkitAudioContext?: typeof AudioContext };
 type RoomSoundEffect =
   | 'hand-raise'
   | 'answer-submitted'
@@ -147,8 +146,7 @@ export class RoomSoundEffects {
     }
     if (this.audioContext) return this.audioContext;
 
-    const browserWindow = window as BrowserWindow;
-    const AudioContextConstructor = browserWindow.AudioContext ?? browserWindow.webkitAudioContext;
+    const AudioContextConstructor = window.AudioContext ?? window.webkitAudioContext;
     if (!AudioContextConstructor) return null;
 
     let context: AudioContext | null = null;

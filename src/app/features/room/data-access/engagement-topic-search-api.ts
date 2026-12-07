@@ -11,6 +11,7 @@ import {
   normalizeSuggestionQueryContext,
   type EngagementCategoryId,
 } from '../utils/engagement-categories';
+import { isRecord } from '../utils/record.utils';
 
 const CACHE_DURATION_MS = 5 * 60_000;
 const SEARCH_RESULT_LIMIT = 6;
@@ -154,12 +155,13 @@ function parseTopicSearchResults(
   mode: EngagementSuggestionMode,
   requestedCategoryId: EngagementCategoryId,
 ): readonly EngagementSuggestion[] {
-  const pages = readRecord(readRecord(readRecord(response)?.['query'])?.['pages']);
+  const responseRecord = isRecord(response) ? response : null;
+  const query = isRecord(responseRecord?.['query']) ? responseRecord['query'] : null;
+  const pages = isRecord(query?.['pages']) ? query['pages'] : null;
   if (!pages) return [];
 
   return Object.values(pages)
-    .map(readRecord)
-    .filter((page): page is Record<string, unknown> => page !== null)
+    .filter(isRecord)
     .sort((left, right) => readIndex(left) - readIndex(right))
     .flatMap<EngagementSuggestion>((page, index): EngagementSuggestion[] => {
       const title = cleanText(page['title'], 120);
@@ -256,10 +258,4 @@ function escapeRegExp(value: string): string {
 
 function readIndex(page: Record<string, unknown>): number {
   return typeof page['index'] === 'number' ? page['index'] : Number.MAX_SAFE_INTEGER;
-}
-
-function readRecord(value: unknown): Record<string, unknown> | null {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
 }

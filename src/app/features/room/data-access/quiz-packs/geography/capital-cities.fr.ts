@@ -119,10 +119,11 @@ const prompts = [
 
 const questions = QUIZ_COUNTRY_CODES.map((code, index) => {
   const country = countries[code];
+  const promptTemplate = prompts[index % prompts.length] ?? prompts[0];
   return {
     prompt:
       capitalPromptOverrides[code] ??
-      prompts[index % prompts.length]!(localizedCountryName(code, country.name, 'fr')),
+      promptTemplate(localizedCountryName(code, country.name, 'fr')),
     answer: capitalNames[code],
     group: 'capitals',
   };

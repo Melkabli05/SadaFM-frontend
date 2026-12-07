@@ -87,10 +87,10 @@ export class RoomEngagementPeek {
     const model = this.peek();
     if (!model) return;
     if (btn.kind === 'poll') {
-      this.votePoll.emit({ pollId: model.id, choice: btn.choice as PollChoice });
+      this.votePoll.emit({ pollId: model.id, choice: btn.choice });
       return;
     }
-    this.guess.emit({ activityId: model.id, choice: btn.choice as number });
+    this.guess.emit({ activityId: model.id, choice: btn.choice });
   }
 
   onSwitchCard(): void {

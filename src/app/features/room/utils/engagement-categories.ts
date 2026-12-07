@@ -22,7 +22,10 @@ export const MAX_QUIZ_CHAIN_ITEMS = 20;
 export const QUIZ_CHAIN_COUNT_OPTIONS: readonly number[] = [5, 10, 15, 20];
 export const WORD_CHAIN_COUNT_OPTIONS: readonly number[] = [1, 3, 5];
 
-export const ENGAGEMENT_CATEGORIES: readonly EngagementCategoryOption[] = [
+export const ENGAGEMENT_CATEGORIES: readonly [
+  EngagementCategoryOption,
+  ...EngagementCategoryOption[],
+] = [
   {
     id: 'all',
     label: 'All topics',
@@ -175,16 +178,14 @@ export const ENGAGEMENT_CATEGORIES: readonly EngagementCategoryOption[] = [
   },
 ];
 
-const CATEGORY_BY_ID = new Map<EngagementCategoryId, EngagementCategoryOption>(
+const CATEGORY_BY_ID = new Map<string, EngagementCategoryOption>(
   ENGAGEMENT_CATEGORIES.map((category) => [category.id, category]),
 );
 
 export function getEngagementCategoryOption(
   categoryId: EngagementCategoryId | string | null | undefined,
 ): EngagementCategoryOption {
-  return (
-    CATEGORY_BY_ID.get((categoryId ?? 'all') as EngagementCategoryId) ?? ENGAGEMENT_CATEGORIES[0]!
-  );
+  return CATEGORY_BY_ID.get(categoryId ?? 'all') ?? ENGAGEMENT_CATEGORIES[0];
 }
 
 export function classifyCategoryFromLabel(

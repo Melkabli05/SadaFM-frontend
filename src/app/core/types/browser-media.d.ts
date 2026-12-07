@@ -36,6 +36,7 @@ declare global {
 
   interface Window {
     readonly documentPictureInPicture?: DocumentPictureInPicture;
+    readonly webkitAudioContext?: typeof AudioContext;
   }
 
   interface HTMLMediaElement {

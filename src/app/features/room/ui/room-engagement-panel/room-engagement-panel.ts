@@ -1517,10 +1517,10 @@ export class RoomEngagementPanel {
     this.pollDismissed.emit(pollId);
     this.liveAnnouncement.set('Poll dismissed.');
     afterNextRender(
-      () =>
-        (
-          this.hostElement.nativeElement.querySelector('.engagement-shell') as HTMLElement | null
-        )?.focus(),
+      () => {
+        const shell = this.hostElement.nativeElement.querySelector('.engagement-shell');
+        if (shell instanceof HTMLElement) shell.focus();
+      },
       { injector: this.injector },
     );
   }

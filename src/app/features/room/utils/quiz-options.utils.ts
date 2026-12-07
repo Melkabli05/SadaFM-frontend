@@ -1,3 +1,18 @@
+export type QuizAnswerIndex = 0 | 1 | 2 | 3;
+
+export function normalizeQuizAnswerIndex(index: number): QuizAnswerIndex {
+  switch (index) {
+    case 1:
+      return 1;
+    case 2:
+      return 2;
+    case 3:
+      return 3;
+    default:
+      return 0;
+  }
+}
+
 export function shuffleQuizOptions<T extends readonly string[]>(
   options: T,
   answerIndex: number,

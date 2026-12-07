@@ -139,6 +139,12 @@ interface SpeakerNodeRefs {
   readonly avatarUrl: string;
 }
 
+interface MiniPlayerRenderState {
+  lastMicIconMuted: boolean | null;
+  lastDeafenIconState: boolean | null;
+  lastExitHostState: boolean | null;
+}
+
 @Service()
 export class DocumentPipService {
   private readonly platformId = inject(PLATFORM_ID);
@@ -838,6 +844,12 @@ export class DocumentPipService {
     shell.append(card, reactionTray, actionRow);
     doc.body.replaceChildren(shell);
 
+    const renderState: MiniPlayerRenderState = {
+      lastMicIconMuted: null,
+      lastDeafenIconState: null,
+      lastExitHostState: null,
+    };
+
     return {
       doc,
       langText,
@@ -864,9 +876,7 @@ export class DocumentPipService {
       },
       speakerNodeCache: new Map<string, SpeakerNodeRefs>(),
       lastRenderedSignature: '',
-      lastMicIconMuted: null as boolean | null,
-      lastDeafenIconState: null as boolean | null,
-      lastExitHostState: null as boolean | null,
+      ...renderState,
     };
   }
 

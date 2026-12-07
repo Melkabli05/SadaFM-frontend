@@ -152,9 +152,9 @@ export class RoomChatStore {
         comment.type === 'CORRECTION' && comment.correctedContent ? comment.correctedContent : null;
       const rawMentions = comment.mentions ?? this.localCommentMentions.get(comment.id);
       const resolveLiveName = (uid: string) => this.stageStore.resolveDisplayName(uid, '');
-      const resolved =
+      const resolved: { readonly text: string; readonly mentions: readonly CommentMention[] } =
         comment.type === 'GIF'
-          ? { text: '', mentions: [] as readonly CommentMention[] }
+          ? { text: '', mentions: [] }
           : hasWireCommentMentions(comment.content)
             ? decodeWireCommentMentions(comment.content, resolveLiveName)
             : applyResolvedMentionNames(comment.content, rawMentions, resolveLiveName);

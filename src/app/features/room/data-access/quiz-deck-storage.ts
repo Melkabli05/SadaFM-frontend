@@ -1,6 +1,7 @@
 import { inject, Service } from '@angular/core';
 import { BrowserStorage } from '../../../core/services/browser-storage';
 import type { SavedQuizDeck } from '../models/saved-quiz-deck.model';
+import { isRecord } from '../utils/record.utils';
 import {
   MAX_QUIZ_CHAIN_ITEMS,
   type QuizChainItem,
@@ -8,10 +9,6 @@ import {
 
 const STORAGE_KEY_PREFIX = 'sadafm:engagement_quiz_decks:v1:';
 export const MAX_SAVED_QUIZ_DECKS = 20;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function isQuizChainItem(value: unknown): value is QuizChainItem {
   if (!isRecord(value)) return false;

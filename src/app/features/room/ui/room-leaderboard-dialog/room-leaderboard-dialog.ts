@@ -586,7 +586,7 @@ export class RoomLeaderboardDialog {
     const idx = this.modes.findIndex((m) => m.id === this.selectedMode());
     if (idx < 0) return;
 
-    const targetEl = event.currentTarget as HTMLElement | null;
+    const targetEl = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
     const isRtl =
       targetEl !== null &&
       (targetEl.closest('[dir]')?.getAttribute('dir')?.toLowerCase() === 'rtl' ||

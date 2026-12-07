@@ -30,9 +30,12 @@ export const CAPITAL_CITIES_PACK = defineQuizPack({
   questions: questionsFromFacts(
     QUIZ_COUNTRY_CODES.map((code, index) => {
       const country = countries[code];
+      const promptTemplate =
+        capitalQuestionTemplates[index % capitalQuestionTemplates.length] ??
+        capitalQuestionTemplates[0];
       const prompt =
         capitalPromptOverrides[code] ??
-        capitalQuestionTemplates[index % capitalQuestionTemplates.length]!(country.name);
+        promptTemplate(country.name);
 
       return {
         prompt,

@@ -5,13 +5,15 @@ import type {
   RoomPoll,
 } from '../../../shared/models/voice-room.model';
 
-export interface EngagementPeekButton {
-  readonly kind: 'poll' | 'activity';
+interface EngagementPeekButtonBase {
   readonly label: string;
-  readonly choice: PollChoice | number;
   readonly picked: boolean;
   readonly ariaLabel: string;
 }
+
+export type EngagementPeekButton =
+  | (EngagementPeekButtonBase & { readonly kind: 'poll'; readonly choice: PollChoice })
+  | (EngagementPeekButtonBase & { readonly kind: 'activity'; readonly choice: number });
 
 export interface LiveEngagementPeek {
   readonly kind: 'poll' | 'activity';
