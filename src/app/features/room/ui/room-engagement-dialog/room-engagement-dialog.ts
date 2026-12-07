@@ -47,9 +47,7 @@ import type {
 } from '../../models/engagement-suggestion.model';
 import type { SavedQuizDeck } from '../../models/saved-quiz-deck.model';
 import {
-  countGamePackItemsByDifficulty,
   filterGamePackItems,
-  groupGamePackItemsByDifficulty,
   HOT_SEAT_PACKS,
   POLL_PACKS,
   selectGamePacks,
@@ -102,6 +100,7 @@ import {
   type ShuffleHistory,
 } from '../../utils/engagement-shuffle.utils';
 import { createLocalizedGamePackSelection } from '../../utils/localized-game-pack-selection.utils';
+import { createEngagementGamePackView } from '../../utils/engagement-game-pack-view.utils';
 import {
   groupQuizSuggestions,
   pollShuffleKey,
@@ -317,19 +316,13 @@ export class RoomEngagementDialog implements OnInit {
   readonly suggestedHotSeatPackId = this.hotSeatPackSelection.suggestedPackId;
   readonly selectedHotSeatPackId = this.hotSeatPackSelection.selectedPackId;
   readonly selectedHotSeatPack = this.hotSeatPackSelection.selectedPack;
-  readonly hotSeatPackDifficultyCounts = computed(() => {
-    const pack = this.selectedHotSeatPack();
-    return pack ? countGamePackItemsByDifficulty(pack.items) : null;
-  });
-  readonly hotSeatPackGroups = computed(() =>
-    groupGamePackItemsByDifficulty(
-      this.selectedHotSeatPack()?.items ?? [],
-      this.selectedDifficulty(),
-    ),
+  private readonly hotSeatPackView = createEngagementGamePackView(
+    this.selectedHotSeatPack,
+    this.selectedDifficulty,
   );
-  readonly hotSeatFilteredPackItems = computed(() =>
-    filterGamePackItems(this.selectedHotSeatPack()?.items ?? [], this.selectedDifficulty()),
-  );
+  readonly hotSeatPackDifficultyCounts = this.hotSeatPackView.difficultyCounts;
+  readonly hotSeatPackGroups = this.hotSeatPackView.groups;
+  readonly hotSeatFilteredPackItems = this.hotSeatPackView.filteredItems;
   readonly canShuffleHotSeatPrompt = computed(
     () =>
       (this.gameSource() === 'packs'
@@ -342,19 +335,13 @@ export class RoomEngagementDialog implements OnInit {
   readonly suggestedWordCluePackId = this.wordCluePackSelection.suggestedPackId;
   readonly selectedWordCluePackId = this.wordCluePackSelection.selectedPackId;
   readonly selectedWordCluePack = this.wordCluePackSelection.selectedPack;
-  readonly wordPackDifficultyCounts = computed(() => {
-    const pack = this.selectedWordCluePack();
-    return pack ? countGamePackItemsByDifficulty(pack.items) : null;
-  });
-  readonly wordPackGroups = computed(() =>
-    groupGamePackItemsByDifficulty(
-      this.selectedWordCluePack()?.items ?? [],
-      this.selectedDifficulty(),
-    ),
+  private readonly wordCluePackView = createEngagementGamePackView(
+    this.selectedWordCluePack,
+    this.selectedDifficulty,
   );
-  readonly wordPackFilteredItems = computed(() =>
-    filterGamePackItems(this.selectedWordCluePack()?.items ?? [], this.selectedDifficulty()),
-  );
+  readonly wordPackDifficultyCounts = this.wordCluePackView.difficultyCounts;
+  readonly wordPackGroups = this.wordCluePackView.groups;
+  readonly wordPackFilteredItems = this.wordCluePackView.filteredItems;
   readonly selectedWordPackItemId = signal<string | null>(null);
   readonly selectedWordPackItem = computed<WordCluePackItem | null>(() => {
     const id = this.selectedWordPackItemId();
@@ -377,19 +364,13 @@ export class RoomEngagementDialog implements OnInit {
   readonly suggestedStoryChainPackId = this.storyChainPackSelection.suggestedPackId;
   readonly selectedStoryChainPackId = this.storyChainPackSelection.selectedPackId;
   readonly selectedStoryChainPack = this.storyChainPackSelection.selectedPack;
-  readonly storyPackDifficultyCounts = computed(() => {
-    const pack = this.selectedStoryChainPack();
-    return pack ? countGamePackItemsByDifficulty(pack.items) : null;
-  });
-  readonly storyPackGroups = computed(() =>
-    groupGamePackItemsByDifficulty(
-      this.selectedStoryChainPack()?.items ?? [],
-      this.selectedDifficulty(),
-    ),
+  private readonly storyChainPackView = createEngagementGamePackView(
+    this.selectedStoryChainPack,
+    this.selectedDifficulty,
   );
-  readonly storyFilteredPackItems = computed(() =>
-    filterGamePackItems(this.selectedStoryChainPack()?.items ?? [], this.selectedDifficulty()),
-  );
+  readonly storyPackDifficultyCounts = this.storyChainPackView.difficultyCounts;
+  readonly storyPackGroups = this.storyChainPackView.groups;
+  readonly storyFilteredPackItems = this.storyChainPackView.filteredItems;
   readonly canShuffleStoryOpening = computed(
     () =>
       (this.gameSource() === 'packs'
@@ -402,21 +383,14 @@ export class RoomEngagementDialog implements OnInit {
   readonly suggestedTwoTruthsPackId = this.twoTruthsPackSelection.suggestedPackId;
   readonly selectedTwoTruthsPackId = this.twoTruthsPackSelection.selectedPackId;
   readonly selectedTwoTruthsPack = this.twoTruthsPackSelection.selectedPack;
-  readonly twoTruthsPackDifficultyCounts = computed(() => {
-    const pack = this.selectedTwoTruthsPack();
-    return pack ? countGamePackItemsByDifficulty(pack.items) : null;
-  });
-  readonly twoTruthsPackGroups = computed(() =>
-    groupGamePackItemsByDifficulty(
-      this.selectedTwoTruthsPack()?.items ?? [],
-      this.selectedDifficulty(),
-    ),
+  private readonly twoTruthsPackView = createEngagementGamePackView(
+    this.selectedTwoTruthsPack,
+    this.selectedDifficulty,
   );
+  readonly twoTruthsPackDifficultyCounts = this.twoTruthsPackView.difficultyCounts;
+  readonly twoTruthsPackGroups = this.twoTruthsPackView.groups;
   readonly canShuffleTwoTruthsStarter = computed(() => {
-    const packItems = filterGamePackItems(
-      this.selectedTwoTruthsPack()?.items ?? [],
-      this.selectedDifficulty(),
-    );
+    const packItems = this.twoTruthsPackView.filteredItems();
     return (
       packItems.length > 1 ||
       (packItems.length === 0 &&
