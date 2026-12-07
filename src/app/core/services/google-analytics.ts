@@ -75,8 +75,16 @@ export class GoogleAnalyticsService {
     // can this browser reach google-analytics.com at all?
     if (win.location.search.includes('ga-debug=1')) {
       setTimeout(() => {
-        win.gtag?.('event', 'page_view', { page_title: 'ga-debug-event' });
-        setTimeout(() => this.reportGaDebug('after-gtag-event'), 3000);
+        // If consent is denied by default somewhere, gtag queues events and
+        // never sends them. Grant it and retry an explicit event.
+        win.gtag?.('consent', 'update', {
+          analytics_storage: 'granted',
+          ad_storage: 'granted',
+          ad_user_data: 'granted',
+          ad_personalization: 'granted',
+        });
+        win.gtag?.('event', 'page_view', { page_title: 'ga-debug-consent' });
+        setTimeout(() => this.reportGaDebug('after-consent'), 3000);
       }, 6000);
       setTimeout(() => {
         const probeParams =
@@ -129,11 +137,25 @@ export class GoogleAnalyticsService {
     const gtagJs = resources.filter((r) => r.name.includes('googletagmanager.com/gtag/js')).length;
     const collect = resources.filter((r) => r.name.includes('google-analytics.com/g/collect')).length;
     const dlTypes = (win.dataLayer ?? [])
-      .map((e) => (Array.isArray(e) ? String(e[0]) : typeof e))
+      .map((e) => {
+        if (Array.isArray(e)) return String(e[0]);
+        if (e && typeof e === 'object' && 'event' in e)
+          return 'obj:' + String((e as Record<string, unknown>).event);
+        return typeof e;
+      })
       .join(',');
+    const googleRes = resources
+      .filter((r) => r.name.includes('google'))
+      .map(
+        (r) =>
+          `${r.name.replace(/^https?:\/\/[^/]+/, '')}:${
+            (r as PerformanceResourceTiming).responseStatus ?? '?'
+          }`,
+      )
+      .join('|');
     const msg =
       `${phase} script=${this.gaScriptState} gtag=${typeof win.gtag} ` +
-      `dl=${win.dataLayer?.length ?? 0} [${dlTypes}] gtagJs=${gtagJs} collect=${collect} fetch=${this.fetchProbeState}`;
+      `dl=${win.dataLayer?.length ?? 0} [${dlTypes}] gtagJs=${gtagJs} collect=${collect} fetch=${this.fetchProbeState} gres=[${googleRes}]`;
     this.document.title = 'GA-DEBUG ' + msg;
     const existing = this.document.getElementById('ga-debug');
     const line = this.document.createElement('div');
