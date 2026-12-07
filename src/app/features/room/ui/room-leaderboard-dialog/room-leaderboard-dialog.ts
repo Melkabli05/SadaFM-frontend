@@ -385,11 +385,7 @@ export class RoomLeaderboardDialog {
   readonly showAllRows = signal(false);
 
   constructor() {
-    if (this.data.presentation === 'QUIZ_RESULTS') {
-      this.soundEffects.playQuizResultsCelebration();
-    } else if (this.data.presentation === 'GAME_RESULTS') {
-      this.soundEffects.playLeaderboardResults();
-    }
+    if (this.data.presentation !== 'LIVE') this.soundEffects.playGamificationResults();
   }
 
   readonly modes = LEADERBOARD_MODES;

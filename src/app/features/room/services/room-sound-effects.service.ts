@@ -5,30 +5,21 @@ const HAND_RAISE_NOTES = [
   { frequencyHz: 740, offsetSeconds: 0, durationSeconds: 0.12 },
   { frequencyHz: 988, offsetSeconds: 0.14, durationSeconds: 0.2 },
 ] as const;
-const LEADERBOARD_RESULTS_NOTES = [
-  { frequencyHz: 523, offsetSeconds: 0, durationSeconds: 0.16 },
-  { frequencyHz: 659, offsetSeconds: 0.12, durationSeconds: 0.16 },
-  { frequencyHz: 784, offsetSeconds: 0.24, durationSeconds: 0.24 },
-] as const;
-const QUIZ_RESULTS_NOTES = [
-  { frequencyHz: 523, offsetSeconds: 0, durationSeconds: 0.18 },
-  { frequencyHz: 659, offsetSeconds: 0.13, durationSeconds: 0.18 },
-  { frequencyHz: 784, offsetSeconds: 0.26, durationSeconds: 0.2 },
-  { frequencyHz: 1047, offsetSeconds: 0.4, durationSeconds: 0.42 },
-] as const;
 const HAND_RAISE_PEAK_GAIN = 0.08;
-const LEADERBOARD_RESULTS_PEAK_GAIN = 0.055;
-const QUIZ_RESULTS_PEAK_GAIN = 0.35;
+const GAMIFICATION_RESULTS_AUDIO_URL = '/assets/audio/gamification-results-celebration.mp3';
+const GAMIFICATION_RESULTS_GAIN = 1.6;
 const PENDING_EFFECT_TTL_MS = 3_000;
 
 type BrowserWindow = Window & typeof globalThis & { webkitAudioContext?: typeof AudioContext };
-type RoomSoundEffect = 'hand-raise' | 'leaderboard-results' | 'quiz-results-celebration';
+type RoomSoundEffect = 'hand-raise' | 'gamification-results';
 
 @Service()
 export class RoomSoundEffects {
   private readonly destroyRef = inject(DestroyRef);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private audioContext: AudioContext | null = null;
+  private gamificationResultsBuffer: AudioBuffer | null = null;
+  private gamificationResultsBufferPromise: Promise<AudioBuffer | null> | null = null;
   private pendingEffect: RoomSoundEffect | null = null;
   private pendingEffectTimer: number | null = null;
 
@@ -54,12 +45,8 @@ export class RoomSoundEffects {
     this.play('hand-raise');
   }
 
-  playLeaderboardResults(): void {
-    this.play('leaderboard-results');
-  }
-
-  playQuizResultsCelebration(): void {
-    this.play('quiz-results-celebration');
+  playGamificationResults(): void {
+    this.play('gamification-results');
   }
 
   cancelPendingHandRaise(): void {
@@ -78,7 +65,7 @@ export class RoomSoundEffects {
       return;
     }
 
-    this.playNotes(context, effect);
+    this.playEffect(context, effect);
   }
 
   private readonly unlockAudio = (): void => {
@@ -120,29 +107,22 @@ export class RoomSoundEffects {
     }
   }
 
-  private playNotes(context: AudioContext, effect: RoomSoundEffect): void {
-    const sound = {
-      'hand-raise': { notes: HAND_RAISE_NOTES, peakGain: HAND_RAISE_PEAK_GAIN },
-      'leaderboard-results': {
-        notes: LEADERBOARD_RESULTS_NOTES,
-        peakGain: LEADERBOARD_RESULTS_PEAK_GAIN,
-      },
-      'quiz-results-celebration': {
-        notes: QUIZ_RESULTS_NOTES,
-        peakGain: QUIZ_RESULTS_PEAK_GAIN,
-      },
-    }[effect];
+  private playEffect(context: AudioContext, effect: RoomSoundEffect): void {
+    if (effect === 'gamification-results') {
+      void this.playGamificationResultsSound(context);
+      return;
+    }
 
     try {
       const startAt = context.currentTime + 0.01;
-      for (const note of sound.notes) {
+      for (const note of HAND_RAISE_NOTES) {
         const noteStart = startAt + note.offsetSeconds;
         const noteEnd = noteStart + note.durationSeconds;
         const oscillator = context.createOscillator();
         const volume = context.createGain();
 
         volume.gain.setValueAtTime(0.0001, noteStart);
-        volume.gain.exponentialRampToValueAtTime(sound.peakGain, noteStart + 0.012);
+        volume.gain.exponentialRampToValueAtTime(HAND_RAISE_PEAK_GAIN, noteStart + 0.012);
         volume.gain.exponentialRampToValueAtTime(0.0001, noteEnd);
         oscillator.frequency.setValueAtTime(note.frequencyHz, noteStart);
         oscillator.type = 'sine';
@@ -154,6 +134,68 @@ export class RoomSoundEffects {
     } catch {
       return;
     }
+  }
+
+  private async playGamificationResultsSound(context: AudioContext): Promise<void> {
+    const buffer = await this.loadGamificationResultsBuffer(context);
+    if (!buffer) return;
+
+    if (context.state !== 'running') {
+      if (this.browser && document.visibilityState === 'visible') {
+        this.queuePendingEffect('gamification-results');
+        this.resumeAudioContext(context);
+      }
+      return;
+    }
+
+    if (!this.browser || document.visibilityState !== 'visible') return;
+
+    try {
+      const source = context.createBufferSource();
+      const gain = context.createGain();
+      const compressor = context.createDynamicsCompressor();
+      const now = context.currentTime;
+
+      source.buffer = buffer;
+      gain.gain.setValueAtTime(GAMIFICATION_RESULTS_GAIN, now);
+      compressor.threshold.setValueAtTime(-9, now);
+      compressor.knee.setValueAtTime(8, now);
+      compressor.ratio.setValueAtTime(4, now);
+      compressor.attack.setValueAtTime(0.003, now);
+      compressor.release.setValueAtTime(0.2, now);
+      source.connect(gain);
+      gain.connect(compressor);
+      compressor.connect(context.destination);
+      source.start(now);
+    } catch {
+      return;
+    }
+  }
+
+  private loadGamificationResultsBuffer(context: AudioContext): Promise<AudioBuffer | null> {
+    if (this.gamificationResultsBuffer) {
+      return Promise.resolve(this.gamificationResultsBuffer);
+    }
+    if (this.gamificationResultsBufferPromise) return this.gamificationResultsBufferPromise;
+
+    this.gamificationResultsBufferPromise = fetch(GAMIFICATION_RESULTS_AUDIO_URL, {
+      cache: 'force-cache',
+    })
+      .then((response) => {
+        if (!response.ok) return null;
+        return response.arrayBuffer();
+      })
+      .then((audio) => (audio ? context.decodeAudioData(audio) : null))
+      .then((buffer) => {
+        this.gamificationResultsBuffer = buffer;
+        return buffer;
+      })
+      .catch(() => null)
+      .finally(() => {
+        this.gamificationResultsBufferPromise = null;
+      });
+
+    return this.gamificationResultsBufferPromise;
   }
 
   private resumeAudioContext(context: AudioContext): void {
@@ -170,7 +212,7 @@ export class RoomSoundEffects {
     if (!effect || context?.state !== 'running') return;
 
     this.clearPendingEffect();
-    this.playNotes(context, effect);
+    this.playEffect(context, effect);
   }
 
   private queuePendingEffect(effect: RoomSoundEffect): void {
