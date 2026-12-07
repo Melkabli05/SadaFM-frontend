@@ -36,6 +36,7 @@ export class GoogleAnalyticsService {
 
   private initialized = false;
   private lastSentPath: string | null = null;
+  private gaScriptState = 'pending';
 
   init(): void {
     if (this.initialized || !isPlatformBrowser(this.platformId)) return;
@@ -58,7 +59,17 @@ export class GoogleAnalyticsService {
     const script = this.document.createElement('script');
     script.async = true;
     script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`;
+    script.onload = () => {
+      this.gaScriptState = 'loaded';
+      this.reportGaDebug();
+    };
+    script.onerror = () => {
+      this.gaScriptState = 'error';
+      this.reportGaDebug();
+    };
     this.document.head.appendChild(script);
+    // Report even if the script hangs (never loads nor errors).
+    setTimeout(() => this.reportGaDebug(), 4000);
 
     // The initial navigation already completed before this initializer ran,
     // so report the current page directly instead of waiting for a
@@ -73,6 +84,34 @@ export class GoogleAnalyticsService {
       .subscribe((event) => {
         this.sendPageView(event.urlAfterRedirects);
       });
+  }
+
+  /**
+   * TEMPORARY diagnostic, gated behind ?ga-debug=1: reports whether the gtag
+   * script loaded and whether any collect request left the browser, into the
+   * page title and a #ga-debug div. No-op for normal visits. REMOVE after
+   * the GA4 zero-hits issue is fixed.
+   */
+  private reportGaDebug(): void {
+    const win = this.document.defaultView;
+    if (!win || !win.location.search.includes('ga-debug=1')) return;
+    const resources = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+    const gtagJs = resources.filter((r) => r.name.includes('googletagmanager.com/gtag/js')).length;
+    const collect = resources.filter((r) => r.name.includes('google-analytics.com/g/collect')).length;
+    const msg =
+      `GA-DEBUG script=${this.gaScriptState} gtag=${typeof win.gtag} ` +
+      `dl=${win.dataLayer?.length ?? 0} gtagJs=${gtagJs} collect=${collect}`;
+    this.document.title = msg;
+    const existing = this.document.getElementById('ga-debug');
+    if (existing) existing.textContent = msg;
+    else {
+      const div = this.document.createElement('div');
+      div.id = 'ga-debug';
+      div.textContent = msg;
+      div.style.cssText =
+        'position:fixed;top:0;left:0;z-index:99999;background:#fff;color:#000;padding:8px;font-size:14px;';
+      this.document.body.appendChild(div);
+    }
   }
 
   private sendPageView(path: string): void {
