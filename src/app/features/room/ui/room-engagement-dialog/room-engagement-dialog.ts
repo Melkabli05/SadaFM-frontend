@@ -10,6 +10,7 @@ import {
   OnInit,
   signal,
   untracked,
+  type WritableSignal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -112,6 +113,7 @@ import type {
   RoomEngagementDialogData,
   SignalInput,
 } from './room-engagement-dialog.model';
+import { readTextInputValue } from '../../utils/input-event.utils';
 
 import { EngagementIcon } from '../engagement-icon/engagement-icon';
 import { ConfirmActionDialog } from '../confirm-action-dialog/confirm-action-dialog';
@@ -1013,7 +1015,9 @@ export class RoomEngagementDialog implements OnInit {
     this.data.onLoadContent({ categoryId, mode: 'QUIZ_ROUND' });
   }
 
-  onTopicSearchInput(query: string): void {
+  onTopicSearchInput(event: Event): void {
+    const query = readTextInputValue(event);
+    if (query === null) return;
     this.topicSearchDraft.set(query);
     this.quizGroupOverrides.set(new Map());
     this.selectedQuizSuggestion.set(null);
@@ -1383,6 +1387,16 @@ export class RoomEngagementDialog implements OnInit {
     this.prompt.set(text);
   }
 
+  onHotSeatPromptInput(event: Event): void {
+    const value = readTextInputValue(event);
+    if (value !== null) this.editHotSeatPrompt(value);
+  }
+
+  onTextInput(event: Event, target: WritableSignal<string>): void {
+    const value = readTextInputValue(event);
+    if (value !== null) target.set(value);
+  }
+
   applyHotSeatSuggestion(suggestion: EngagementSuggestion): void {
     this.hasEditedHotSeatPrompt.set(true);
     this.autoSuggestedHotSeatPrompt.set('');
@@ -1650,6 +1664,11 @@ export class RoomEngagementDialog implements OnInit {
     this.customQuizOptions.update((options) =>
       options.map((option, optionIndex) => (optionIndex === index ? value : option)),
     );
+  }
+
+  onCustomQuizOptionInput(index: number, event: Event): void {
+    const value = readTextInputValue(event);
+    if (value !== null) this.updateCustomQuizOption(index, value);
   }
 
   addCustomQuizOption(): void {

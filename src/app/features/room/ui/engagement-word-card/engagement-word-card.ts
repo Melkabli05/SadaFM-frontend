@@ -2,6 +2,7 @@ import { Component, effect, input, output, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import type { WordChainProgress } from '../../../../shared/models/voice-room.model';
 import type { WordTileGroup } from '../../utils/word-clue-game.utils';
+import { readTextInputValue } from '../../utils/input-event.utils';
 
 @Component({
   selector: 'app-engagement-word-card',
@@ -62,7 +63,7 @@ import type { WordTileGroup } from '../../utils/word-clue-game.utils';
             maxlength="120"
             enterkeyhint="send"
             [value]="draft()"
-            (input)="draft.set($any($event.target).value)"
+            (input)="onDraftInput($event)"
             placeholder="Type your guess…"
             aria-label="Guess the word"
             autocomplete="off"
@@ -137,6 +138,11 @@ export class EngagementWordCard {
       this.activityId();
       this.draft.set('');
     });
+  }
+
+  onDraftInput(event: Event): void {
+    const value = readTextInputValue(event);
+    if (value !== null) this.draft.set(value);
   }
 
   submitGuessDraft(event?: Event): void {

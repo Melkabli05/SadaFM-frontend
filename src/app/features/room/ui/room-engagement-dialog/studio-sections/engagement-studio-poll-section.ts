@@ -1,4 +1,4 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, input, output, type OutputEmitterRef } from '@angular/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -15,6 +15,7 @@ import type { SmartPollPreset } from '../../../models/room-engagement-suggestion
 import { EngagementIcon } from '../../engagement-icon/engagement-icon';
 import { EngagementStudioDifficultyBar } from './engagement-studio-difficulty-bar';
 import { EngagementStudioGamePacks } from './engagement-studio-game-packs';
+import { readTextInputValue } from '../../../utils/input-event.utils';
 
 @Component({
   selector: 'app-engagement-studio-poll-section',
@@ -138,7 +139,7 @@ import { EngagementStudioGamePacks } from './engagement-studio-game-packs';
           maxlength="140"
           enterkeyhint="next"
           [value]="question()"
-          (input)="questionChange.emit($any($event.target).value)"
+          (input)="onTextInput($event, questionChange)"
           placeholder="Which vibe should we lean into?"
         />
       </mat-form-field>
@@ -153,7 +154,7 @@ import { EngagementStudioGamePacks } from './engagement-studio-game-packs';
             maxlength="60"
             enterkeyhint="next"
             [value]="optionA()"
-            (input)="optionAChange.emit($any($event.target).value)"
+            (input)="onTextInput($event, optionAChange)"
           />
         </mat-form-field>
 
@@ -166,7 +167,7 @@ import { EngagementStudioGamePacks } from './engagement-studio-game-packs';
             maxlength="60"
             enterkeyhint="done"
             [value]="optionB()"
-            (input)="optionBChange.emit($any($event.target).value)"
+            (input)="onTextInput($event, optionBChange)"
           />
         </mat-form-field>
       </div>
@@ -198,6 +199,11 @@ export class EngagementStudioPollSection {
   readonly questionChange = output<string>();
   readonly optionAChange = output<string>();
   readonly optionBChange = output<string>();
+
+  onTextInput(event: Event, output: OutputEmitterRef<string>): void {
+    const value = readTextInputValue(event);
+    if (value !== null) output.emit(value);
+  }
 
   readonly activePack = computed(() => {
     const id = this.selectedPackId();

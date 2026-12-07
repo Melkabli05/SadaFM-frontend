@@ -1,9 +1,10 @@
-import { Component, input, output, signal } from '@angular/core';
+import { Component, input, output, signal, type OutputEmitterRef } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { EngagementIcon } from '../../engagement-icon/engagement-icon';
+import { readTextInputValue } from '../../../utils/input-event.utils';
 
 export interface StudioMicPerson {
   readonly id: string;
@@ -93,7 +94,7 @@ export interface StudioMicPerson {
               maxlength="100"
               enterkeyhint="done"
               [value]="inviteNote()"
-              (input)="inviteNoteChange.emit($any($event.target).value)"
+              (input)="onTextInput($event, inviteNoteChange)"
               placeholder="Great point in chat — want to hop on mic?"
             />
           </mat-form-field>
@@ -121,7 +122,7 @@ export interface StudioMicPerson {
                 dir="auto"
                 enterkeyhint="search"
                 [value]="query()"
-                (input)="queryChange.emit($any($event.target).value)"
+                (input)="onTextInput($event, queryChange)"
                 placeholder="Type a name"
               />
             </mat-form-field>
@@ -218,6 +219,11 @@ export class EngagementStudioMicSection {
   readonly extend = output<string>();
 
   private readonly failedAvatarKeys = signal<ReadonlySet<string>>(new Set());
+
+  onTextInput(event: Event, output: OutputEmitterRef<string>): void {
+    const value = readTextInputValue(event);
+    if (value !== null) output.emit(value);
+  }
 
   avatarSrc(person: StudioMicPerson): string | null {
     const url = person.avatarUrl?.trim();

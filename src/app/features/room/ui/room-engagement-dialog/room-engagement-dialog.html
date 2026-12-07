@@ -144,7 +144,7 @@
               enterkeyhint="search"
               maxlength="60"
               [value]="topicSearchDraft()"
-              (input)="onTopicSearchInput($any($event.target).value)"
+              (input)="onTopicSearchInput($event)"
               placeholder="Space, jazz, Kyoto, coffee…"
             />
             @if (topicSearchDraft()) {
@@ -331,7 +331,7 @@
                 maxlength="180"
                 enterkeyhint="next"
                 [value]="customQuizQuestion()"
-                (input)="customQuizQuestion.set($any($event.target).value)"
+                (input)="onTextInput($event, customQuizQuestion)"
                 placeholder="What does “break a leg” actually mean?"
               />
             </mat-form-field>
@@ -346,7 +346,7 @@
                     maxlength="80"
                     [value]="option"
                     [attr.aria-label]="'Quiz option ' + ($index + 1)"
-                    (input)="updateCustomQuizOption($index, $any($event.target).value)"
+                    (input)="onCustomQuizOptionInput($index, $event)"
                   />
                 </mat-form-field>
               }
@@ -444,7 +444,7 @@
                           maxlength="40"
                           autocomplete="off"
                           [value]="quizDeckName()"
-                          (input)="quizDeckName.set($any($event.target).value)"
+                          (input)="onTextInput($event, quizDeckName)"
                         />
                         @if (quizDeckNameConflict()) {
                           <mat-error>That name is already in use.</mat-error>
@@ -785,7 +785,7 @@
               maxlength="180"
               enterkeyhint="next"
               [value]="customWordClue()"
-              (input)="customWordClue.set($any($event.target).value)"
+              (input)="onTextInput($event, customWordClue)"
               placeholder="A tiny bold shot of coffee brewed under pressure"
             />
           </mat-form-field>
@@ -799,7 +799,7 @@
               maxlength="60"
               enterkeyhint="done"
               [value]="customWordAnswer()"
-              (input)="customWordAnswer.set($any($event.target).value)"
+              (input)="onTextInput($event, customWordAnswer)"
               placeholder="espresso"
             />
           </mat-form-field>
@@ -1067,7 +1067,7 @@
             maxlength="200"
             enterkeyhint="done"
             [value]="prompt()"
-            (input)="editHotSeatPrompt($any($event.target).value)"
+            (input)="onHotSeatPromptInput($event)"
             placeholder="Order your favorite street snack like you are starving"
           />
           <mat-hint align="end">{{ prompt().length }}/200</mat-hint>
@@ -1266,7 +1266,7 @@
             maxlength="160"
             enterkeyhint="done"
             [value]="stem()"
-            (input)="stem.set($any($event.target).value)"
+            (input)="onTextInput($event, stem)"
             placeholder="Standing by the rain-streaked window at dusk, I asked myself what freedom really costs…"
           />
           <mat-hint align="end">{{ stem().length }}/160</mat-hint>
@@ -1522,7 +1522,7 @@
               maxlength="140"
               enterkeyhint="next"
               [value]="statementOne()"
-              (input)="statementOne.set($any($event.target).value)"
+              (input)="onTextInput($event, statementOne)"
             />
           </mat-form-field>
 
@@ -1534,7 +1534,7 @@
               maxlength="140"
               enterkeyhint="next"
               [value]="statementTwo()"
-              (input)="statementTwo.set($any($event.target).value)"
+              (input)="onTextInput($event, statementTwo)"
             />
           </mat-form-field>
 
@@ -1546,7 +1546,7 @@
               maxlength="140"
               enterkeyhint="next"
               [value]="statementThree()"
-              (input)="statementThree.set($any($event.target).value)"
+              (input)="onTextInput($event, statementThree)"
             />
           </mat-form-field>
         </div>
@@ -1578,7 +1578,7 @@
             maxlength="160"
             enterkeyhint="done"
             [value]="oddExplanation()"
-            (input)="oddExplanation.set($any($event.target).value)"
+            (input)="onTextInput($event, oddExplanation)"
             placeholder="Shown once you reveal the answer"
           />
         </mat-form-field>
