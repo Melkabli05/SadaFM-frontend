@@ -13,6 +13,7 @@ Each cue has a distinct role: the answer tap stays brief for repeat use, while r
 | Incorrect answer                | `public/assets/audio/answer-incorrect.mp3`                 | [Wrong answer fail notification](https://mixkit.co/free-sound-effects/game-show/) · item 946 |
 | New activity or round           | `public/assets/audio/round-start.mp3`                      | [Arcade game opener](https://mixkit.co/free-sound-effects/arcade/?page=2) · item 222         |
 | Story turn passed               | `public/assets/audio/story-turn.mp3`                       | [Page forward single chime](https://mixkit.co/free-sound-effects/interface/) · item 1107     |
-| Final standings                 | `public/assets/audio/gamification-results-celebration.mp3` | [Game level completed](https://mixkit.co/free-sound-effects/game/) · item 2059               |
+| Multiplayer final standings     | `public/assets/audio/standings-applause.mp3`               | [Small group cheer and applause](https://mixkit.co/free-sound-effects/applause/) · item 518  |
+| Solo final standings            | `public/assets/audio/gamification-results-celebration.mp3` | [Game level completed](https://mixkit.co/free-sound-effects/game/) · item 2059               |
 
 These items are used under the [Mixkit Sound Effects Free License](https://mixkit.co/license/modal/sfxFree/) and must remain integrated into the app experience rather than offered as standalone downloads.

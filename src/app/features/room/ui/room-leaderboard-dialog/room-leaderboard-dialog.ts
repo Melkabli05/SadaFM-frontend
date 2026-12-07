@@ -385,7 +385,10 @@ export class RoomLeaderboardDialog {
   readonly showAllRows = signal(false);
 
   constructor() {
-    if (this.data.presentation !== 'LIVE') this.soundEffects.playGamificationResults();
+    if (this.data.presentation !== 'LIVE') {
+      const playerCount = this.data.snapshot()?.gamification?.players.length ?? 0;
+      this.soundEffects.playGamificationResults(playerCount);
+    }
   }
 
   readonly modes = LEADERBOARD_MODES;

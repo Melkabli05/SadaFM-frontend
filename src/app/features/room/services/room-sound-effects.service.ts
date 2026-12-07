@@ -12,11 +12,14 @@ type RoomSoundEffect =
   | 'answer-incorrect'
   | 'round-start'
   | 'story-turn'
-  | 'gamification-results';
+  | 'gamification-results'
+  | 'gamification-applause';
 
 interface SoundEffectAsset {
   readonly url: string;
   readonly gain: number;
+  readonly playbackDurationSeconds?: number;
+  readonly fadeOutSeconds?: number;
 }
 
 const SOUND_EFFECT_ASSETS: Readonly<Record<RoomSoundEffect, SoundEffectAsset>> = {
@@ -30,6 +33,12 @@ const SOUND_EFFECT_ASSETS: Readonly<Record<RoomSoundEffect, SoundEffectAsset>> =
   'gamification-results': {
     url: '/assets/audio/gamification-results-celebration.mp3',
     gain: 1.8,
+  },
+  'gamification-applause': {
+    url: '/assets/audio/standings-applause.mp3',
+    gain: 1.25,
+    playbackDurationSeconds: 2.4,
+    fadeOutSeconds: 0.6,
   },
 };
 
@@ -84,8 +93,8 @@ export class RoomSoundEffects {
     this.play('story-turn');
   }
 
-  playGamificationResults(): void {
-    this.play('gamification-results');
+  playGamificationResults(playerCount: number): void {
+    this.play(playerCount > 1 ? 'gamification-applause' : 'gamification-results');
   }
 
   cancelPendingHandRaise(): void {
@@ -193,12 +202,19 @@ export class RoomSoundEffects {
       const source = context.createBufferSource();
       const volume = context.createGain();
       const now = context.currentTime;
+      const asset = SOUND_EFFECT_ASSETS[effect];
+      const duration = Math.min(asset.playbackDurationSeconds ?? buffer.duration, buffer.duration);
+      const fadeOut = Math.min(asset.fadeOutSeconds ?? 0, duration);
 
       source.buffer = buffer;
-      volume.gain.setValueAtTime(SOUND_EFFECT_ASSETS[effect].gain, now);
+      volume.gain.setValueAtTime(asset.gain, now);
+      if (fadeOut > 0) {
+        volume.gain.setValueAtTime(asset.gain, now + duration - fadeOut);
+        volume.gain.linearRampToValueAtTime(0, now + duration);
+      }
       source.connect(volume);
       volume.connect(this.engagementGain ?? context.destination);
-      source.start(now);
+      source.start(now, 0, duration);
     } catch {
       return;
     }
