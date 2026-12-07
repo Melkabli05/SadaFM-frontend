@@ -6,11 +6,24 @@ interface SoundNote {
   readonly offsetSeconds: number;
   readonly durationSeconds: number;
   readonly peakGain: number;
+  readonly waveform?: OscillatorType;
 }
 
 const HAND_RAISE_NOTES: readonly SoundNote[] = [
-  { frequencyHz: 740, offsetSeconds: 0, durationSeconds: 0.12, peakGain: 0.08 },
-  { frequencyHz: 988, offsetSeconds: 0.14, durationSeconds: 0.2, peakGain: 0.08 },
+  {
+    frequencyHz: 880,
+    offsetSeconds: 0,
+    durationSeconds: 0.16,
+    peakGain: 0.14,
+    waveform: 'triangle',
+  },
+  {
+    frequencyHz: 1175,
+    offsetSeconds: 0.13,
+    durationSeconds: 0.24,
+    peakGain: 0.14,
+    waveform: 'triangle',
+  },
 ];
 const GAMIFICATION_RESULTS_AUDIO_URL = '/assets/audio/gamification-results-celebration.mp3';
 const GAMIFICATION_RESULTS_GAIN = 1.8;
@@ -218,7 +231,7 @@ export class RoomSoundEffects {
         volume.gain.exponentialRampToValueAtTime(note.peakGain, noteStart + 0.012);
         volume.gain.exponentialRampToValueAtTime(0.0001, noteEnd);
         oscillator.frequency.setValueAtTime(note.frequencyHz, noteStart);
-        oscillator.type = 'sine';
+        oscillator.type = note.waveform ?? 'sine';
         oscillator.connect(volume);
         volume.connect(destination);
         oscillator.start(noteStart);
