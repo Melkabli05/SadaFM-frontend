@@ -805,11 +805,25 @@ export class RoomFacade {
     payload: {
       readonly items: readonly QuizChainItem[];
       readonly categoryLabel: string;
+      readonly packId?: string;
       readonly durationSeconds?: number;
     },
   ): void {
     const [firstItem, ...remainingItems] = payload.items;
     if (!firstItem) return;
+    if (payload.packId) {
+      this.voiceRoomApi
+        .startActivity(roomId, {
+          type: 'QUIZ_ROUND',
+          quizPackSelection: { packId: payload.packId, questionIds: payload.items.map(({ id }) => id) },
+          ...(payload.durationSeconds ? { durationSeconds: payload.durationSeconds } : {}),
+        })
+        .subscribe({
+          next: (update) => this.stageStore.applyEngagementUpdate(update),
+          error: (error: unknown) => this.toast.show(errorMessage(error, 'Could not start quiz chain.')),
+        });
+      return;
+    }
     this.voiceRoomApi
       .startActivity(roomId, {
         type: 'QUIZ_ROUND',
@@ -837,18 +851,6 @@ export class RoomFacade {
         error: (error: unknown) =>
           this.toast.show(errorMessage(error, 'Could not start quiz chain.')),
       });
-  }
-
-  advanceQuizChain(roomId: string): void {
-    const activity = this.engagement()?.activity;
-    if (activity?.type !== 'QUIZ_ROUND' || !activity.quizChain?.remainingCount) return;
-    this.runEngagement(this.voiceRoomApi.advanceQuizChain(roomId, activity.id));
-  }
-
-  stopQuizChain(roomId: string): void {
-    const activity = this.engagement()?.activity;
-    if (activity?.type !== 'QUIZ_ROUND' || !activity.quizChain) return;
-    this.runEngagement(this.voiceRoomApi.stopQuizChain(roomId, activity.id));
   }
 
   startWordChain(

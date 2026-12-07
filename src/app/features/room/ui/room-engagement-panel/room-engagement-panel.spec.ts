@@ -905,13 +905,9 @@ describe('RoomEngagementPanel', () => {
     const fixture = createPanelFixture();
     const suggestionRequests: unknown[] = [];
     const launchedChains: unknown[] = [];
-    const advanced: boolean[] = [];
-    const endedChains: boolean[] = [];
 
     fixture.componentInstance.requestContent.subscribe((opts) => suggestionRequests.push(opts));
     fixture.componentInstance.startQuizChain.subscribe((chain) => launchedChains.push(chain));
-    fixture.componentInstance.advanceQuizChain.subscribe(() => advanced.push(true));
-    fixture.componentInstance.endQuizChain.subscribe(() => endedChains.push(true));
 
     fixture.componentRef.setInput('canModerate', true);
     fixture.componentRef.setInput('isHost', true);
@@ -1058,7 +1054,6 @@ describe('RoomEngagementPanel', () => {
     ) as HTMLButtonElement | null;
     expect(nextChainBtn).toBeNull();
     expect(fixture.nativeElement.querySelector('#revealActivityBtn')).toBeNull();
-    expect(advanced.length).toBe(0);
 
     fixture.componentRef.setInput('snapshot', {
       revision: 3,
@@ -1076,18 +1071,14 @@ describe('RoomEngagementPanel', () => {
     });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('#nextChainQuizBtn')).toBeNull();
-    expect(advanced.length).toBe(0);
-
-    // Moderator overflow menu offers Cancel remaining chain
+    expect(fixture.nativeElement.querySelector('#activityInlineCancelChainBtn')).toBeNull();
     (fixture.nativeElement.querySelector('#activityMoreMenuBtn') as HTMLButtonElement).click();
     fixture.detectChanges();
-    const cancelChainItem = Array.from(document.querySelectorAll('[mat-menu-item]')).find((btn) =>
-      btn.textContent?.includes('Cancel remaining chain'),
-    ) as HTMLButtonElement | undefined;
-    expect(cancelChainItem).toBeDefined();
-    cancelChainItem?.click();
-    fixture.detectChanges();
-    expect(endedChains.length).toBe(1);
+    expect(
+      Array.from(document.querySelectorAll('[mat-menu-item]')).some((item) =>
+        item.textContent?.includes('Cancel remaining chain'),
+      ),
+    ).toBe(false);
 
     // Live Peek Strip shows Quiz 1/3 when collapsed
     fixture.componentRef.setInput('keyboardOpen', true);
@@ -1099,15 +1090,13 @@ describe('RoomEngagementPanel', () => {
     TestBed.inject(MatDialog).closeAll();
   });
 
-  it('exposes inline desktop header actions for switching/ending games, canceling chains, and closing polls', () => {
+  it('exposes inline desktop header actions for switching/ending games and closing polls', () => {
     const now = Date.now();
     const fixture = createPanelFixture();
     let clearedCount = 0;
-    let canceledChainCount = 0;
     const closedPolls: string[] = [];
 
     fixture.componentInstance.clearActivity.subscribe(() => (clearedCount += 1));
-    fixture.componentInstance.endQuizChain.subscribe(() => (canceledChainCount += 1));
     fixture.componentInstance.closePoll.subscribe((id) => closedPolls.push(id));
 
     fixture.componentRef.setInput('canModerate', true);
@@ -1159,13 +1148,11 @@ describe('RoomEngagementPanel', () => {
     expect(switchBtn?.textContent).toContain('Switch game');
     expect(endBtn?.textContent).toContain('End game');
     expect(endBtn?.getAttribute('aria-label')).toBe('End without revealing');
-    expect(cancelChainBtn?.textContent).toContain('Cancel chain');
+    expect(cancelChainBtn).toBeNull();
     expect(closePollBtn?.textContent).toContain('Close poll');
 
-    cancelChainBtn?.click();
     endBtn?.click();
     closePollBtn?.click();
-    expect(canceledChainCount).toBe(1);
     expect(clearedCount).toBe(1);
     expect(closedPolls).toEqual(['poll-inline-1']);
 
@@ -1498,15 +1485,11 @@ describe('RoomEngagementPanel', () => {
       const startMs = Date.now();
       const fixture = createPanelFixture();
       const nextTurns: { activityId: string; speakerUserId?: string }[] = [];
-      const revealed: string[] = [];
-      const advanced: boolean[] = [];
       const cleared: boolean[] = [];
       const closedPolls: string[] = [];
       const dismissedPolls: string[] = [];
 
       fixture.componentInstance.nextTurn.subscribe((turn) => nextTurns.push(turn));
-      fixture.componentInstance.revealActivity.subscribe((id) => revealed.push(id));
-      fixture.componentInstance.advanceQuizChain.subscribe(() => advanced.push(true));
       fixture.componentInstance.clearActivity.subscribe(() => cleared.push(true));
       fixture.componentInstance.closePoll.subscribe((id) => closedPolls.push(id));
       fixture.componentInstance.pollDismissed.subscribe((id) => dismissedPolls.push(id));
@@ -1560,7 +1543,7 @@ describe('RoomEngagementPanel', () => {
       vi.advanceTimersByTime(6_100);
       expect(nextTurns).toContainEqual({ activityId: 'story-auto-1' });
 
-      // 3. Quiz all-voted auto-reveal and Poll auto-close; quiz chains wait for the host.
+      // 3. Quiz progression is server-owned; the room autopilot still closes the poll.
       fixture.componentRef.setInput('quizChainProgress', {
         currentNumber: 1,
         totalCount: 2,
@@ -1614,7 +1597,6 @@ describe('RoomEngagementPanel', () => {
       expect(fixture.componentInstance.effectiveMobileCardFocus()).toBe('poll');
 
       vi.advanceTimersByTime(1_600);
-      expect(revealed).toEqual(['quiz-auto-1']);
       expect(closedPolls).toEqual(['poll-auto-1']);
 
       // Server reflects revealed Q1 & closed Poll
@@ -1645,9 +1627,8 @@ describe('RoomEngagementPanel', () => {
       fixture.detectChanges();
 
       vi.advanceTimersByTime(4_100);
-      expect(advanced).toEqual([]);
 
-      // The final answer stays visible for the review window, then requests automatic game end.
+      // A server update advances or clears the quiz; this tab does not issue the transition.
       fixture.componentRef.setInput('quizChainProgress', {
         currentNumber: 2,
         totalCount: 2,
@@ -1684,7 +1665,7 @@ describe('RoomEngagementPanel', () => {
       vi.advanceTimersByTime(8_100);
       fixture.detectChanges();
       expect(dismissedPolls).toEqual([]);
-      expect(cleared).toEqual([true]);
+      expect(cleared).toEqual([]);
       expect(fixture.nativeElement.querySelector('#activityEngagementCard')).not.toBeNull();
       expect(fixture.nativeElement.querySelector('#pollEngagementCard')).not.toBeNull();
 

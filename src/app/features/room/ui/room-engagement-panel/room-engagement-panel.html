@@ -320,21 +320,6 @@
 
                 @if (canModerate()) {
                   <div class="engage-head-inline-actions" role="group" aria-label="Game actions">
-                    @if (active.type === 'QUIZ_ROUND' && quizChainProgress(); as chain) {
-                      @if (chain.remainingCount > 0) {
-                        <button
-                          type="button"
-                          class="engage-head-inline-btn is-danger"
-                          id="activityInlineCancelChainBtn"
-                          aria-label="Cancel remaining chain"
-                          matTooltip="Cancel remaining chain"
-                          (click)="endQuizChain.emit()"
-                        >
-                          <mat-icon aria-hidden="true">playlist_remove</mat-icon>
-                          <span>Cancel chain</span>
-                        </button>
-                      }
-                    }
                     @if (active.type === 'WORD_CHALLENGE' && wordChainProgress(); as wordChain) {
                       @if (wordChain.remainingCount > 0) {
                         <button
@@ -385,14 +370,6 @@
                     <mat-icon aria-hidden="true">more_vert</mat-icon>
                   </button>
                   <mat-menu #activityMoreMenu="matMenu">
-                    @if (active.type === 'QUIZ_ROUND' && quizChainProgress(); as chain) {
-                      @if (chain.remainingCount > 0) {
-                        <button mat-menu-item type="button" (click)="endQuizChain.emit()">
-                          <mat-icon aria-hidden="true">playlist_remove</mat-icon>
-                          <span>Cancel remaining chain</span>
-                        </button>
-                      }
-                    }
                     @if (active.type === 'WORD_CHALLENGE' && wordChainProgress(); as wordChain) {
                       @if (wordChain.remainingCount > 0) {
                         <button mat-menu-item type="button" (click)="advanceWordChain.emit()">

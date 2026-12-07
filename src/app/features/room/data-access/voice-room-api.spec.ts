@@ -234,18 +234,6 @@ describe('VoiceRoomApi HTTP contract', () => {
       },
       {
         method: 'POST',
-        path: 'activity/quiz-chain/next',
-        body: { id: 'activity-1' },
-        invoke: (client) => client.advanceQuizChain(ROOM_ID, 'activity-1'),
-      },
-      {
-        method: 'POST',
-        path: 'activity/quiz-chain/stop',
-        body: { id: 'activity-1' },
-        invoke: (client) => client.stopQuizChain(ROOM_ID, 'activity-1'),
-      },
-      {
-        method: 'POST',
         path: 'activity/word-chain/next',
         body: { id: 'activity-1' },
         invoke: (client) => client.advanceWordChain(ROOM_ID, 'activity-1'),

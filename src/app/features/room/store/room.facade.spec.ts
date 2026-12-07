@@ -229,51 +229,6 @@ describe('RoomFacade', () => {
       categoryLabel: 'Science & Nature',
     });
 
-    facade.advanceQuizChain('room-1');
-    const advance = http.expectOne({
-      method: 'POST',
-      url: '/api/v1/voice-rooms/room-1/activity/quiz-chain/next',
-    });
-    expect(advance.request.body).toEqual({ id: 'quiz-1' });
-    advance.flush({
-      revision: 2,
-      serverNow: Date.now(),
-      activity: {
-        id: 'quiz-2',
-        type: 'QUIZ_ROUND',
-        authorId: 'host',
-        startedAt: Date.now(),
-        prompt: items[1]!.prompt,
-        options: items[1]!.options,
-        quizChain: {
-          currentNumber: 2,
-          totalCount: 2,
-          remainingCount: 0,
-          categoryLabel: 'Science & Nature',
-        },
-      },
-    });
-    expect(facade.quizChainProgress()?.currentNumber).toBe(2);
-
-    facade.stopQuizChain('room-1');
-    const stop = http.expectOne({
-      method: 'POST',
-      url: '/api/v1/voice-rooms/room-1/activity/quiz-chain/stop',
-    });
-    expect(stop.request.body).toEqual({ id: 'quiz-2' });
-    stop.flush({
-      revision: 3,
-      serverNow: Date.now(),
-      activity: {
-        id: 'quiz-2',
-        type: 'QUIZ_ROUND',
-        authorId: 'host',
-        startedAt: Date.now(),
-        prompt: items[1]!.prompt,
-        options: items[1]!.options,
-      },
-    });
-    expect(facade.quizChainProgress()).toBeNull();
     http.verify();
   });
 

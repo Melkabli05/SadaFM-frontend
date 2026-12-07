@@ -197,6 +197,7 @@ function formatModeSubtitle(
 interface RawModeCandidate {
   readonly userId: string;
   readonly points: number;
+  readonly rank?: number | null;
   readonly secondarySort: number;
   readonly tertiarySort: number;
   readonly player: EngagementPlayerStats | null;
@@ -212,6 +213,17 @@ function candidatesForMode(
   if (mode === 'overall') {
     const playerById = new Map(players.map((p) => [p.userId, p]));
     const leaderboardEntries = gamification.leaderboard ?? [];
+
+    if (leaderboardEntries.length > 0) {
+      return leaderboardEntries.map((entry) => ({
+        userId: entry.userId,
+        points: entry.points,
+        rank: entry.rank,
+        secondarySort: 0,
+        tertiarySort: 0,
+        player: playerById.get(entry.userId) ?? null,
+      }));
+    }
 
     if (players.length > 0) {
       return players
@@ -235,18 +247,7 @@ function candidatesForMode(
         }));
     }
 
-    return leaderboardEntries
-      .filter((e) => e.points > 0)
-      .map((e) => {
-        const player = playerById.get(e.userId) ?? null;
-        return {
-          userId: e.userId,
-          points: e.points,
-          secondarySort: player ? player.quizCorrectCount + player.wordSolvesCount : 0,
-          tertiarySort: 0,
-          player,
-        };
-      });
+    return [];
   }
 
   return players
@@ -297,6 +298,26 @@ function candidatesForMode(
     .filter((item): item is RawModeCandidate => item !== null);
 }
 
+function serverRank(player: EngagementPlayerStats | null, mode: LeaderboardModeId): number | null {
+  if (!player) return null;
+  switch (mode) {
+    case 'quiz':
+      return player.quizRank ?? null;
+    case 'word':
+      return player.wordRank ?? null;
+    case 'truths':
+      return player.truthsRank ?? null;
+    case 'story':
+      return player.storyRank ?? null;
+    case 'overall':
+      return null;
+  }
+}
+
+function candidateRank(candidate: RawModeCandidate, mode: LeaderboardModeId): number | null {
+  return mode === 'overall' ? (candidate.rank ?? null) : serverRank(candidate.player, mode);
+}
+
 /**
  * Assigns standard competition ranking (1, 1, 3) when primary scores match,
  * and orders podium slots explicitly (`left`, `center`, `right`) so ties never overlap in CSS grid.
@@ -309,8 +330,15 @@ export function buildLeaderboardModeView(params: {
 }): LeaderboardModeView {
   const { gamification, mode, participants, currentUserId } = params;
   const map = participantMap(participants);
-
-  const sorted = [...candidatesForMode(gamification, mode)].sort((a, b) => {
+  const candidates = [...candidatesForMode(gamification, mode)];
+  const hasServerRanks = candidates.some((item) => candidateRank(item, mode) !== null);
+  const sorted = candidates.sort((a, b) => {
+    if (hasServerRanks) {
+      const rankDifference =
+        (candidateRank(a, mode) ?? Number.MAX_SAFE_INTEGER) -
+        (candidateRank(b, mode) ?? Number.MAX_SAFE_INTEGER);
+      return rankDifference || a.userId.localeCompare(b.userId);
+    }
     if (b.points !== a.points) return b.points - a.points;
     if (b.secondarySort !== a.secondarySort) return b.secondarySort - a.secondarySort;
     if (b.tertiarySort !== a.tertiarySort) return b.tertiarySort - a.tertiarySort;
@@ -329,7 +357,7 @@ export function buildLeaderboardModeView(params: {
     const { name, initial, avatarUrl, isYou } = resolveDisplay(item.userId, map, currentUserId);
     return {
       userId: item.userId,
-      rank: currentRank,
+      rank: (hasServerRanks ? candidateRank(item, mode) : null) ?? currentRank,
       points: item.points,
       name,
       initial,

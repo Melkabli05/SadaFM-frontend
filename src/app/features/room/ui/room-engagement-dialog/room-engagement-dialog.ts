@@ -1969,6 +1969,7 @@ export class RoomEngagementDialog implements OnInit {
         this.data.onStartQuizChain({
           items,
           categoryLabel: pack.title,
+          packId: pack.id,
           ...(this.isHost() ? { durationSeconds: this.quizDurationSeconds() } : {}),
         });
         this.dialogRef.close();

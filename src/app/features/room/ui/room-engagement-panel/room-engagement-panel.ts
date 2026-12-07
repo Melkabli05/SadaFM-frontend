@@ -165,7 +165,6 @@ export class RoomEngagementPanel {
   readonly externalPeekHost = input(false);
   readonly hideBarStandings = input(false);
   readonly quietSparkDelayMs = input(16_000);
-  readonly quizAutoRevealMs = input(30_000);
   readonly truthsAutoRevealMs = input(22_000);
   readonly pollAutoCloseMs = input(45_000);
   readonly closedPollAutoDismissMs = input(CLOSED_POLL_AUTO_DISMISS_MS);
@@ -184,8 +183,6 @@ export class RoomEngagementPanel {
 
   readonly startActivity = output<StartActivityRequest>();
   readonly startQuizChain = output<StartQuizChainRequest>();
-  readonly advanceQuizChain = output<void>();
-  readonly endQuizChain = output<void>();
   readonly startWordChain = output<StartWordChainRequest>();
   readonly advanceWordChain = output<void>();
   readonly endWordChain = output<void>();
@@ -338,7 +335,7 @@ export class RoomEngagementPanel {
     const active = this.activity();
     if (!active) return null;
     if (active.endsAt != null) return active.endsAt;
-    return active.type === 'QUIZ_ROUND' ? active.startedAt + this.quizAutoRevealMs() : null;
+    return active.type === 'QUIZ_ROUND' ? active.startedAt + 15_000 : null;
   });
   readonly showActivityTimer = computed(() => {
     const active = this.activity();
@@ -869,19 +866,13 @@ export class RoomEngagementPanel {
       nextChainSpeaker: this.nextChainSpeaker,
       storyEntriesCount: computed(() => this.storyEntries().length),
       wordSolversCount: computed(() => this.wordSolvers().length),
-      isQuizRevealed: this.isQuizRevealed,
       isTruthsRevealed: this.isTruthsRevealed,
       isWordChallengeRevealed: this.isWordChallengeRevealed,
-      quizChainRemaining: computed(
-        () => (this.activity()?.quizChain ?? this.quizChainProgress())?.remainingCount ?? 0,
-      ),
       wordChainRemaining: computed(
         () => (this.activity()?.wordChain ?? this.wordChainProgress())?.remainingCount ?? 0,
       ),
-      serverOffset: this.serverOffset,
       activityServerOffset: this.activityServerOffset,
       pollAutoCloseMs: this.pollAutoCloseMs,
-      quizAutoRevealMs: this.quizAutoRevealMs,
       truthsAutoRevealMs: this.truthsAutoRevealMs,
       wordHintDelayMs: this.wordHintDelayMs,
       wordAutoRevealAfterSolveMs: this.wordAutoRevealAfterSolveMs,
@@ -894,10 +885,6 @@ export class RoomEngagementPanel {
         this.nextTurn.emit(speakerUserId ? { activityId, speakerUserId } : { activityId }),
       onRevealChoiceGame: (activityId) => this.onRevealTruths(activityId),
       onRevealWordChallenge: (activityId) => this.revealActivity.emit(activityId),
-      onAdvanceQuizChain: () => this.advanceQuizChainAutomatically(),
-      onEndQuizGame: (activityId) => {
-        if (this.activity()?.id === activityId && this.isHost()) this.clearActivity.emit();
-      },
       onRevealNextWordLetter: () => this.revealNextWordLetter(),
       onAdvanceWordChain: () => this.advanceWordChain.emit(),
     });
@@ -1317,19 +1304,6 @@ export class RoomEngagementPanel {
 
   toggleAutopilot(): void {
     this.autopilotEnabled.set(!this.autopilotActive());
-  }
-
-  private advanceQuizChainAutomatically(): void {
-    const active = this.activity();
-    const chain = active?.quizChain ?? this.quizChainProgress();
-    if (active?.type !== 'QUIZ_ROUND' || !this.isQuizRevealed() || !chain?.remainingCount) {
-      return;
-    }
-
-    const actionKey = `advanceQuiz:${active.id}`;
-    if (this.autopilot.hasActed(actionKey)) return;
-    this.autopilot.markActed(actionKey);
-    this.advanceQuizChain.emit();
   }
 
   launchAutoPick(): void {

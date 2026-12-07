@@ -28,15 +28,11 @@ export interface EngagementAutopilotContext {
   readonly nextChainSpeaker: Signal<RoomSpeaker | null>;
   readonly storyEntriesCount: Signal<number>;
   readonly wordSolversCount: Signal<number>;
-  readonly isQuizRevealed: Signal<boolean>;
   readonly isTruthsRevealed: Signal<boolean>;
   readonly isWordChallengeRevealed: Signal<boolean>;
-  readonly quizChainRemaining: Signal<number>;
   readonly wordChainRemaining: Signal<number>;
-  readonly serverOffset: Signal<number>;
   readonly activityServerOffset: Signal<number>;
   readonly pollAutoCloseMs: Signal<number>;
-  readonly quizAutoRevealMs: Signal<number>;
   readonly truthsAutoRevealMs: Signal<number>;
   readonly wordHintDelayMs: Signal<number>;
   readonly wordAutoRevealAfterSolveMs: Signal<number>;
@@ -48,8 +44,6 @@ export interface EngagementAutopilotContext {
   readonly onNextTurn: (activityId: string, speakerUserId?: string) => void;
   readonly onRevealChoiceGame: (activityId: string) => void;
   readonly onRevealWordChallenge: (activityId: string) => void;
-  readonly onAdvanceQuizChain: (activityId: string) => void;
-  readonly onEndQuizGame: (activityId: string) => void;
   readonly onRevealNextWordLetter: () => void;
   readonly onAdvanceWordChain: () => void;
 }
@@ -199,16 +193,14 @@ export class EngagementAutopilot {
     // 4. Quiz, Two Truths, and Word Clue pacing
     effect((onCleanup) => {
       const active = ctx.activity();
-      if (!active || (!ctx.autopilotActive() && active.type !== 'QUIZ_ROUND')) return;
+      if (!active || !ctx.autopilotActive()) return;
 
-      const isUnrevealedQuiz =
-        active.type === 'QUIZ_ROUND' && Boolean(active.options?.length) && !ctx.isQuizRevealed();
       const isUnrevealedTruths =
         active.type === 'TWO_TRUTHS' &&
         Boolean(active.statements?.length) &&
         !ctx.isTruthsRevealed();
 
-      if ((isUnrevealedQuiz && ctx.isHost()) || (isUnrevealedTruths && ctx.canModerate())) {
+      if (isUnrevealedTruths && ctx.canModerate()) {
         const actionKey = `reveal:${active.id}`;
         if (this.autoActedKeys.has(actionKey)) return;
 
@@ -216,12 +208,12 @@ export class EngagementAutopilot {
           peopleCount: ctx.totalPeopleInRoom(),
           totalVotes: ctx.activityTotalVotes(),
           authorId: active.authorId,
-          isQuiz: isUnrevealedQuiz,
+          isQuiz: false,
           endsAtMs: active.endsAt,
           startedAtMs: active.startedAt,
           serverOffsetMs: untracked(() => ctx.activityServerOffset()),
           nowMs: Date.now(),
-          fallbackMs: isUnrevealedQuiz ? ctx.quizAutoRevealMs() : ctx.truthsAutoRevealMs(),
+          fallbackMs: ctx.truthsAutoRevealMs(),
           isHost: ctx.isHost(),
         });
 
@@ -229,67 +221,6 @@ export class EngagementAutopilot {
           if (this.autoActedKeys.has(actionKey)) return;
           this.autoActedKeys.add(actionKey);
           ctx.onRevealChoiceGame(active.id);
-        }, delay);
-        onCleanup(() => clearTimeout(timer));
-        return;
-      }
-
-      if (
-        active.type === 'QUIZ_ROUND' &&
-        ctx.isHost() &&
-        ctx.isQuizRevealed() &&
-        ctx.quizChainRemaining() === 0 &&
-        active.quizReviewEndsAt != null
-      ) {
-        const actionKey = `endQuiz:${active.id}`;
-        if (this.autoActedKeys.has(actionKey)) return;
-
-        const delay = Math.max(
-          0,
-          active.quizReviewEndsAt - (Date.now() + untracked(() => ctx.serverOffset())),
-        );
-
-        const timer = setTimeout(() => {
-          if (
-            this.autoActedKeys.has(actionKey) ||
-            ctx.activity()?.id !== active.id ||
-            !ctx.isQuizRevealed() ||
-            ctx.quizChainRemaining() !== 0
-          ) {
-            return;
-          }
-          this.autoActedKeys.add(actionKey);
-          ctx.onEndQuizGame(active.id);
-        }, delay);
-        onCleanup(() => clearTimeout(timer));
-        return;
-      }
-
-      if (
-        active.type === 'QUIZ_ROUND' &&
-        ctx.isHost() &&
-        ctx.isQuizRevealed() &&
-        ctx.quizChainRemaining() > 0 &&
-        active.quizReviewEndsAt != null
-      ) {
-        const actionKey = `advanceQuiz:${active.id}`;
-        if (this.autoActedKeys.has(actionKey)) return;
-
-        const delay = Math.max(
-          0,
-          active.quizReviewEndsAt - (Date.now() + untracked(() => ctx.serverOffset())),
-        );
-
-        const timer = setTimeout(() => {
-          if (
-            this.autoActedKeys.has(actionKey) ||
-            ctx.activity()?.id !== active.id ||
-            !ctx.isQuizRevealed() ||
-            ctx.quizChainRemaining() <= 0
-          ) {
-            return;
-          }
-          ctx.onAdvanceQuizChain(active.id);
         }, delay);
         onCleanup(() => clearTimeout(timer));
         return;

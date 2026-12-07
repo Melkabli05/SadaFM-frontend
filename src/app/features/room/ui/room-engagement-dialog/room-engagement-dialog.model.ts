@@ -28,6 +28,7 @@ export interface StartActivityRequest {
 export interface StartQuizChainRequest {
   readonly items: readonly QuizChainItem[];
   readonly categoryLabel: string;
+  readonly packId?: string;
   readonly durationSeconds?: number;
 }
 
