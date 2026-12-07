@@ -1,0 +1,56 @@
+<mat-card
+  class="profile-card profile-gender-card"
+  appearance="outlined"
+  aria-labelledby="genderSetupTitle"
+>
+  <div class="profile-gender-heading">
+    <span class="profile-gender-heading-icon" aria-hidden="true">
+      <mat-icon>person</mat-icon>
+    </span>
+    <h1 id="genderSetupTitle">Finish setting up your profile</h1>
+  </div>
+
+  <mat-button-toggle-group
+    class="profile-gender-options"
+    aria-label="Gender"
+    aria-required="true"
+    [attr.aria-describedby]="error() ? 'profileGenderError' : null"
+    [attr.aria-invalid]="error() ? 'true' : null"
+    [value]="gender()"
+    [disabled]="saving()"
+    (change)="onGenderChange($event.value)"
+  >
+    <mat-button-toggle class="profile-gender-option" value="MALE">
+      <span class="profile-gender-choice">
+        <mat-icon aria-hidden="true">male</mat-icon>
+        <span>Male</span>
+        @if (gender() === 'MALE') {
+          <mat-icon class="profile-gender-check" aria-hidden="true">check</mat-icon>
+        }
+      </span>
+    </mat-button-toggle>
+    <mat-button-toggle class="profile-gender-option" value="FEMALE">
+      <span class="profile-gender-choice">
+        <mat-icon aria-hidden="true">female</mat-icon>
+        <span>Female</span>
+        @if (gender() === 'FEMALE') {
+          <mat-icon class="profile-gender-check" aria-hidden="true">check</mat-icon>
+        }
+      </span>
+    </mat-button-toggle>
+  </mat-button-toggle-group>
+
+  @if (error(); as saveError) {
+    <p class="profile-gender-error" id="profileGenderError" role="alert">{{ saveError }}</p>
+  }
+
+  <button
+    matButton="filled"
+    class="profile-gender-submit"
+    type="button"
+    [disabled]="!gender() || saving()"
+    (click)="save.emit()"
+  >
+    {{ saving() ? 'Saving…' : 'Save and continue' }}
+  </button>
+</mat-card>

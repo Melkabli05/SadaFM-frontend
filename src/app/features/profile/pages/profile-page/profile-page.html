@@ -57,40 +57,13 @@
       }
 
       @case ('gender') {
-        <mat-card
-          class="profile-card profile-state-card"
-          appearance="outlined"
-          aria-labelledby="genderSetupTitle"
-        >
-          <h1 id="genderSetupTitle">Finish setting up your profile</h1>
-          <mat-button-toggle-group
-            class="profile-gender-options"
-            aria-label="Gender"
-            [value]="requiredGender()"
-            [disabled]="requiredGenderSaving()"
-            (change)="requiredGender.set($event.value)"
-          >
-            <mat-button-toggle class="profile-gender-option" value="MALE">
-              <mat-icon aria-hidden="true">male</mat-icon>
-              <span>Male</span>
-            </mat-button-toggle>
-            <mat-button-toggle class="profile-gender-option" value="FEMALE">
-              <mat-icon aria-hidden="true">female</mat-icon>
-              <span>Female</span>
-            </mat-button-toggle>
-          </mat-button-toggle-group>
-          @if (requiredGenderError(); as error) {
-            <p role="alert">{{ error }}</p>
-          }
-          <button
-            matButton="filled"
-            type="button"
-            [disabled]="!requiredGender() || requiredGenderSaving()"
-            (click)="saveRequiredGender()"
-          >
-            {{ requiredGenderSaving() ? 'Saving…' : 'Save and continue' }}
-          </button>
-        </mat-card>
+        <app-profile-gender-setup
+          [gender]="requiredGender()"
+          [saving]="requiredGenderSaving()"
+          [error]="requiredGenderError()"
+          (genderChange)="selectRequiredGender($event)"
+          (save)="saveRequiredGender()"
+        />
       }
 
       @case ('missing') {

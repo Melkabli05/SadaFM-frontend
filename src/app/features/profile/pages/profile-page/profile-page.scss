@@ -3,45 +3,6 @@
   min-width: 0;
 }
 
-.profile-gender-options {
-  display: flex;
-  width: fit-content;
-  max-width: 100%;
-  gap: var(--sp-s);
-  border: 0;
-}
-
-.profile-gender-option {
-  min-width: 8rem;
-  min-height: var(--touch-min);
-  border: 1px solid var(--mat-sys-outline-variant) !important;
-  border-radius: var(--r-m) !important;
-  background: var(--mat-sys-surface-container-low);
-  color: var(--mat-sys-on-surface);
-
-  mat-icon {
-    margin-inline-end: var(--sp-xs);
-    vertical-align: middle;
-  }
-
-  &.mat-button-toggle-checked {
-    border-color: var(--mat-sys-primary) !important;
-    background: var(--mat-sys-primary-container);
-    color: var(--mat-sys-on-primary-container);
-  }
-}
-
-@media (max-width: 37.5rem) {
-  .profile-gender-options {
-    width: 100%;
-  }
-
-  .profile-gender-option {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-}
-
 .profile-stack {
   display: flex;
   flex-direction: column;

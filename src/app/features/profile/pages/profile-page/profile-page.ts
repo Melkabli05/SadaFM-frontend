@@ -10,7 +10,6 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -33,6 +32,7 @@ import { ProfileAboutForm } from '../../ui/profile-about-form/profile-about-form
 import { ProfileAchievements } from '../../ui/profile-achievements/profile-achievements';
 import { ProfileCountryField } from '../../ui/profile-country-field/profile-country-field';
 import { ProfileHeader } from '../../ui/profile-header/profile-header';
+import { ProfileGenderSetup } from '../../ui/profile-gender-setup/profile-gender-setup';
 import { ProfileIdentityForm } from '../../ui/profile-identity-form/profile-identity-form';
 import { ProfileLanguagesSection } from '../../ui/profile-languages-section/profile-languages-section';
 import { ProfileOnboardingForm } from '../../ui/profile-onboarding-form/profile-onboarding-form';
@@ -64,12 +64,12 @@ function fragmentToSectionId(fragment: string | null): ProfileSectionId | null {
     MatButtonModule,
     MatCardModule,
     MatIconModule,
-    MatButtonToggleModule,
     SkeletonLoader,
     EditableSection,
     ProfileAboutForm,
     ProfileAchievements,
     ProfileCountryField,
+    ProfileGenderSetup,
     ProfileHeader,
     ProfileIdentityForm,
     ProfileLanguagesSection,
@@ -429,6 +429,11 @@ export class ProfilePage implements HasUnsavedProfileChanges {
       .subscribe({
         error: () => this.requiredGenderError.set("Couldn't save that choice. Try again."),
       });
+  }
+
+  selectRequiredGender(gender: ProfileGender): void {
+    this.requiredGender.set(gender);
+    this.requiredGenderError.set(null);
   }
 
   clearOnboardingError(field: 'avatar' | 'languages'): void {
