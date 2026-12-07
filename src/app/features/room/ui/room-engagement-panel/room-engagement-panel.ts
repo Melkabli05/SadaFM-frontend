@@ -967,10 +967,10 @@ export class RoomEngagementPanel {
       }
 
       if (isQuiz && revealed && !previous.revealed) {
-        untracked(() => this.soundEffects.playAnswerReveal(this.quizOutcome()?.isCorrect === true));
+        untracked(() => this.soundEffects.playAnswerReveal(this.quizOutcome()?.isCorrect ?? null));
       } else if (isTruths && revealed && !previous.revealed) {
         untracked(() =>
-          this.soundEffects.playAnswerReveal(this.truthsOutcome()?.isCorrect === true),
+          this.soundEffects.playAnswerReveal(this.truthsOutcome()?.isCorrect ?? null),
         );
       } else if (isWordChallenge && wordSolved && !previous.wordSolved) {
         untracked(() => this.soundEffects.playAnswerReveal(true));
@@ -981,7 +981,7 @@ export class RoomEngagementPanel {
         !wordSolved &&
         !previous.wordSolved
       ) {
-        untracked(() => this.soundEffects.playAnswerReveal(false));
+        untracked(() => this.soundEffects.playAnswerReveal(null));
       }
     });
 
