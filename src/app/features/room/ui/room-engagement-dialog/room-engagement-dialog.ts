@@ -23,10 +23,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import type {
-  EngagementMode,
-  EngagementSnapshot,
-} from '../../../../shared/models/voice-room.model';
+import type { EngagementMode } from '../../../../shared/models/voice-room.model';
 import type { ConfirmActionDialogData } from '../../models/live-room.model';
 import { PreferencesStore } from '../../../../core/preferences/preferences.store';
 import { supportsTriviaCategory } from '../../data-access/engagement-trivia-categories';
@@ -101,6 +98,7 @@ import {
 } from '../../utils/engagement-shuffle.utils';
 import { createLocalizedGamePackSelection } from '../../utils/localized-game-pack-selection.utils';
 import { createEngagementGamePackView } from '../../utils/engagement-game-pack-view.utils';
+import { getActiveGameReplacementCopy } from '../../utils/engagement-replacement.utils';
 import {
   groupQuizSuggestions,
   pollShuffleKey,
@@ -1085,7 +1083,7 @@ export class RoomEngagementDialog implements OnInit {
 
   private confirmActiveGameReplacement(onConfirm: () => void): void {
     const active = this.snapshot()?.activity;
-    const copy = active ? this.activeGameReplacementCopy(active) : null;
+    const copy = active ? getActiveGameReplacementCopy(active) : null;
     if (!copy) {
       onConfirm();
       return;
@@ -1105,63 +1103,6 @@ export class RoomEngagementDialog implements OnInit {
       .subscribe((confirmed) => {
         if (confirmed) onConfirm();
       });
-  }
-
-  private activeGameReplacementCopy(
-    active: NonNullable<EngagementSnapshot['activity']>,
-  ): Pick<ConfirmActionDialogData, 'title' | 'message' | 'confirmLabel'> | null {
-    switch (active.type) {
-      case 'QUIZ_ROUND': {
-        const revealed = active.answerIndex !== null && active.answerIndex !== undefined;
-        const hasVotes = (active.counts ?? []).some((count) => count > 0);
-        const hasRemainingChain = (active.quizChain?.remainingCount ?? 0) > 0;
-        if ((!revealed && hasVotes) || hasRemainingChain) {
-          return {
-            title: 'Replace this quiz?',
-            message: 'Starting a new game will end this quiz and clear its votes.',
-            confirmLabel: 'Replace quiz',
-          };
-        }
-        return null;
-      }
-      case 'WORD_CHALLENGE': {
-        const solvedOrRevealed = Boolean(active.answerText?.trim());
-        const hasRemainingChain = (active.wordChain?.remainingCount ?? 0) > 0;
-        if (!solvedOrRevealed || hasRemainingChain) {
-          return {
-            title: 'Replace this word clue?',
-            message: 'Starting a new game will end this word clue round.',
-            confirmLabel: 'Replace word',
-          };
-        }
-        return null;
-      }
-      case 'TWO_TRUTHS': {
-        const revealed = active.oddIndex !== null && active.oddIndex !== undefined;
-        if (!revealed) {
-          return {
-            title: 'Replace two truths?',
-            message: 'Starting a new game will end the current Two truths round.',
-            confirmLabel: 'Replace round',
-          };
-        }
-        return null;
-      }
-      case 'FINISH_SENTENCE': {
-        const hasLines = (active.storyLines?.length ?? 0) > 0;
-        const goalReached = Boolean(active.storySummary?.goalReached);
-        if (hasLines && !goalReached) {
-          return {
-            title: 'Replace this story?',
-            message: 'Starting a new game will end the current story chain.',
-            confirmLabel: 'Replace story',
-          };
-        }
-        return null;
-      }
-      default:
-        return null;
-    }
   }
 
   onWordChainCountChange(count: number): void {
