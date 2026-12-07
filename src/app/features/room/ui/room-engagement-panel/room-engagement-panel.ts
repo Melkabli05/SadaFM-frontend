@@ -1047,8 +1047,9 @@ export class RoomEngagementPanel {
         }
       }
 
-      if (pendingResults.size > 0 && state.gamification) {
-        const [activityId, endedActivity] = [...pendingResults.entries()].at(-1)!;
+      const latestPendingResult = [...pendingResults.entries()].at(-1);
+      if (latestPendingResult && state.gamification) {
+        const [activityId, endedActivity] = latestPendingResult;
         pendingResults.clear();
         const presentation = endedActivity.type === 'QUIZ_ROUND' ? 'QUIZ_RESULTS' : 'GAME_RESULTS';
         untracked(() => this.openLeaderboard(presentation, activityId, endedActivity));
@@ -1138,16 +1139,16 @@ export class RoomEngagementPanel {
       const announcements: string[] = [];
       const active = this.activity();
       const activeKey = active ? `${active.id}:${active.type}:${active.prompt ?? ''}` : '';
-      if (activeKey && activeKey !== prevActivityKey) {
+      if (active && activeKey !== prevActivityKey) {
         prevActivityKey = activeKey;
         prevTenSecWarnedForId = '';
         prevWrapUpForId = '';
         announcements.push(
-          active?.prompt
+          active.prompt
             ? `${this.activityLabel(active.type)}: ${active.prompt}`
-            : `${this.activityLabel(active!.type)} started`,
+            : `${this.activityLabel(active.type)} started`,
         );
-      } else if (!activeKey) {
+      } else if (!active) {
         prevActivityKey = '';
       }
 
@@ -1211,12 +1212,12 @@ export class RoomEngagementPanel {
 
       const activePoll = this.poll();
       const pollKey = activePoll ? `${activePoll.id}:${activePoll.status}` : '';
-      if (pollKey && pollKey !== prevPollKey) {
+      if (activePoll && pollKey !== prevPollKey) {
         prevPollKey = pollKey;
         announcements.push(
-          activePoll?.status === 'CLOSED'
+          activePoll.status === 'CLOSED'
             ? `Poll closed: ${activePoll.question}`
-            : `New poll: ${activePoll!.question}`,
+            : `New poll: ${activePoll.question}`,
         );
       } else if (!pollKey) {
         prevPollKey = '';

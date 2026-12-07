@@ -2081,12 +2081,10 @@ export class RoomEngagementDialog implements OnInit {
       if (this.wordChainCount() > 1 && this.data.onStartWordChain) {
         const wordItems = this.queuedWordItems();
         if (wordItems.length > 1) {
+          const selectedPack = this.gameSource() === 'packs' ? this.selectedWordCluePack() : null;
           this.data.onStartWordChain({
             items: wordItems,
-            categoryLabel:
-              this.gameSource() === 'packs' && this.selectedWordCluePack()
-                ? this.selectedWordCluePack()!.title
-                : this.selectedCategoryLabel(),
+            categoryLabel: selectedPack?.title ?? this.selectedCategoryLabel(),
             ...(this.isHost() ? { durationSeconds: this.wordDurationSeconds() } : {}),
           });
           this.dialogRef.close();
