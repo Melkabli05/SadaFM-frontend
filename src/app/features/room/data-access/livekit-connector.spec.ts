@@ -37,7 +37,12 @@ describe('livekit-connector room event validation', () => {
   });
 
   it('accepts grace-lease reconnecting events carrying expiresAt', () => {
-    for (const type of ['SPEAKER_RECONNECTING', 'HOST_RECONNECTING', 'SPEAKER_RECONNECTED', 'HOST_RECONNECTED'] as const) {
+    for (const type of [
+      'SPEAKER_RECONNECTING',
+      'HOST_RECONNECTING',
+      'SPEAKER_RECONNECTED',
+      'HOST_RECONNECTED',
+    ] as const) {
       expect(ROOM_EVENT_TYPES.has(type)).toBe(true);
       expect(
         isRoomRealtimeEvent({
@@ -85,6 +90,8 @@ describe('livekit-connector room event validation', () => {
   it('deduplicates remote audio tracks by trackSid, ignores local tracks, and cleans up on detach', () => {
     const audioHost = document.createElement('div');
     document.body.append(audioHost);
+    const addListener = vi.spyOn(HTMLMediaElement.prototype, 'addEventListener');
+    const removeListener = vi.spyOn(HTMLMediaElement.prototype, 'removeEventListener');
 
     const makeTrack = (sid: string): RemoteAudioTrackLike => {
       const attached: HTMLMediaElement[] = [];
@@ -137,7 +144,17 @@ describe('livekit-connector room event validation', () => {
     registry.clearAll();
     expect(audioHost.querySelectorAll('audio')).toHaveLength(0);
     expect(registry.attachedCount).toBe(0);
+    const attachedListeners = addListener.mock.calls.filter(
+      ([type]) => type === 'pause' || type === 'ended',
+    );
+    const detachedListeners = removeListener.mock.calls.filter(
+      ([type]) => type === 'pause' || type === 'ended',
+    );
+    expect(attachedListeners).toHaveLength(4);
+    expect(detachedListeners).toEqual(attachedListeners);
 
+    addListener.mockRestore();
+    removeListener.mockRestore();
     audioHost.remove();
   });
 
@@ -152,7 +169,9 @@ describe('livekit-connector room event validation', () => {
     document.body.append(host);
     const keepAlive = createBackgroundAudioKeepAlive(host);
     const playSpy = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
-    const pauseSpy = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+    const pauseSpy = vi
+      .spyOn(HTMLMediaElement.prototype, 'pause')
+      .mockImplementation(() => undefined);
 
     keepAlive.start();
     const el = host.querySelector('audio[data-sadafm-keepalive="true"]') as HTMLAudioElement | null;
