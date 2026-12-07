@@ -10,12 +10,19 @@ const LEADERBOARD_RESULTS_NOTES = [
   { frequencyHz: 659, offsetSeconds: 0.12, durationSeconds: 0.16 },
   { frequencyHz: 784, offsetSeconds: 0.24, durationSeconds: 0.24 },
 ] as const;
+const QUIZ_RESULTS_NOTES = [
+  { frequencyHz: 523, offsetSeconds: 0, durationSeconds: 0.18 },
+  { frequencyHz: 659, offsetSeconds: 0.13, durationSeconds: 0.18 },
+  { frequencyHz: 784, offsetSeconds: 0.26, durationSeconds: 0.2 },
+  { frequencyHz: 1047, offsetSeconds: 0.4, durationSeconds: 0.42 },
+] as const;
 const HAND_RAISE_PEAK_GAIN = 0.08;
 const LEADERBOARD_RESULTS_PEAK_GAIN = 0.055;
+const QUIZ_RESULTS_PEAK_GAIN = 0.35;
 const PENDING_EFFECT_TTL_MS = 3_000;
 
 type BrowserWindow = Window & typeof globalThis & { webkitAudioContext?: typeof AudioContext };
-type RoomSoundEffect = 'hand-raise' | 'leaderboard-results';
+type RoomSoundEffect = 'hand-raise' | 'leaderboard-results' | 'quiz-results-celebration';
 
 @Service()
 export class RoomSoundEffects {
@@ -49,6 +56,10 @@ export class RoomSoundEffects {
 
   playLeaderboardResults(): void {
     this.play('leaderboard-results');
+  }
+
+  playQuizResultsCelebration(): void {
+    this.play('quiz-results-celebration');
   }
 
   cancelPendingHandRaise(): void {
@@ -110,19 +121,28 @@ export class RoomSoundEffects {
   }
 
   private playNotes(context: AudioContext, effect: RoomSoundEffect): void {
-    const notes = effect === 'hand-raise' ? HAND_RAISE_NOTES : LEADERBOARD_RESULTS_NOTES;
-    const peakGain = effect === 'hand-raise' ? HAND_RAISE_PEAK_GAIN : LEADERBOARD_RESULTS_PEAK_GAIN;
+    const sound = {
+      'hand-raise': { notes: HAND_RAISE_NOTES, peakGain: HAND_RAISE_PEAK_GAIN },
+      'leaderboard-results': {
+        notes: LEADERBOARD_RESULTS_NOTES,
+        peakGain: LEADERBOARD_RESULTS_PEAK_GAIN,
+      },
+      'quiz-results-celebration': {
+        notes: QUIZ_RESULTS_NOTES,
+        peakGain: QUIZ_RESULTS_PEAK_GAIN,
+      },
+    }[effect];
 
     try {
       const startAt = context.currentTime + 0.01;
-      for (const note of notes) {
+      for (const note of sound.notes) {
         const noteStart = startAt + note.offsetSeconds;
         const noteEnd = noteStart + note.durationSeconds;
         const oscillator = context.createOscillator();
         const volume = context.createGain();
 
         volume.gain.setValueAtTime(0.0001, noteStart);
-        volume.gain.exponentialRampToValueAtTime(peakGain, noteStart + 0.012);
+        volume.gain.exponentialRampToValueAtTime(sound.peakGain, noteStart + 0.012);
         volume.gain.exponentialRampToValueAtTime(0.0001, noteEnd);
         oscillator.frequency.setValueAtTime(note.frequencyHz, noteStart);
         oscillator.type = 'sine';
