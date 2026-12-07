@@ -1533,7 +1533,7 @@ export function getSmartEngagementSuggestions(
     quizCount: 3,
     categoryLabel: shortQuizTopic || (theme === 'travel' ? 'Geography & Travel' : 'Room picks'),
     quizItems: quizPresets.slice(0, 3),
-    durationSeconds: 20,
+    durationSeconds: 15,
   };
 
   const pollAutoPick: SmartAutoPickAction = {

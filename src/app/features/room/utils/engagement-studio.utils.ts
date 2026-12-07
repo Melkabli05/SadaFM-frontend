@@ -64,7 +64,7 @@ export function formatEstimatedPlayTime(questionCount: number, secondsPerQuestio
 export function buildQuizPackPreview(
   pack: PrebuiltQuizPack | null,
   roundLength: number,
-  durationSeconds = 30,
+  durationSeconds = 15,
   sampleLimit = 3,
   difficultyFilter: DifficultyFilter = 'all',
 ): StudioQuizPackPreview | null {

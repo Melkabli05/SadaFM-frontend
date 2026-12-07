@@ -652,7 +652,7 @@ export class RoomEngagementDialog implements OnInit {
   readonly customQuizQuestion = signal('');
   readonly customQuizOptions = signal<readonly string[]>(['', '']);
   readonly customQuizAnswerIndex = signal<0 | 1 | 2 | 3>(0);
-  readonly quizDurationSeconds = signal(30);
+  readonly quizDurationSeconds = signal(15);
 
   // Word clue state supports API suggestions and custom authoring.
   readonly wordCustomMode = signal(false);
