@@ -1,6 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { PreferencesStore } from '../../../../core/preferences/preferences.store';
 import type { EngagementSnapshot } from '../../../../shared/models/voice-room.model';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
 import type { EngagementSuggestion } from '../../models/engagement-suggestion.model';
@@ -125,7 +126,10 @@ describe('RoomEngagementPanel', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [RoomEngagementPanel],
-      providers: [provideZonelessChangeDetection()],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: PreferencesStore, useValue: { preferences: () => undefined } },
+      ],
     }).compileComponents();
   });
 
@@ -370,6 +374,8 @@ describe('RoomEngagementPanel', () => {
       button.textContent?.includes('Word clue'),
     ) as HTMLButtonElement | undefined;
     wordMode?.click();
+    fixture.detectChanges();
+    (document.querySelector('#gameSourceSuggestionsToggle button') as HTMLButtonElement).click();
     fixture.detectChanges();
 
     const suggestion = document.querySelector(
@@ -1013,7 +1019,7 @@ describe('RoomEngagementPanel', () => {
     expect(launchedChains.length).toBe(1);
     expect(launchedChains[0]).toMatchObject({
       categoryLabel: 'Science & Nature',
-      durationSeconds: 30,
+      durationSeconds: 15,
     });
     expect((launchedChains[0] as { items: unknown[] }).items.length).toBe(5);
 
@@ -2750,7 +2756,7 @@ describe('RoomEngagementPanel', () => {
     fixture.detectChanges();
 
     const packCards = Array.from(
-      document.querySelectorAll('.studio-quiz-pack-card'),
+      document.querySelectorAll('button.studio-quiz-pack-card'),
     ) as HTMLButtonElement[];
     expect(packCards).toHaveLength(6);
     expect(packCards.every((card) => Boolean(card.querySelector('app-engagement-icon svg')))).toBe(
