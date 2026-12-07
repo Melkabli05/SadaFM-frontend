@@ -10,7 +10,6 @@ import {
   OnInit,
   signal,
   untracked,
-  type Signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -29,7 +28,6 @@ import type {
   EngagementSnapshot,
 } from '../../../../shared/models/voice-room.model';
 import type { ConfirmActionDialogData } from '../../models/live-room.model';
-import type { EngagementContentFetchOptions } from '../../data-access/engagement-content-catalog';
 import { PreferencesStore } from '../../../../core/preferences/preferences.store';
 import { supportsTriviaCategory } from '../../data-access/engagement-trivia-categories';
 import {
@@ -63,7 +61,6 @@ import {
   type HotSeatGamePack,
   type HotSeatPackItem,
   type PollGamePack,
-  type PollPackItem,
   type StoryChainGamePack,
   type StoryChainPackItem,
   type TwoTruthsGamePack,
@@ -79,7 +76,6 @@ import {
   difficultyLabel,
   ENGAGEMENT_CATEGORIES,
   filterItemsByDifficulty,
-  filterSuggestionsByCategoryAndQuery,
   getEngagementCategoryOption,
   groupItemsByDifficulty,
   QUIZ_CHAIN_COUNT_OPTIONS,
@@ -110,6 +106,19 @@ import {
   pickRandomUnseen,
   type ShuffleHistory,
 } from '../../utils/engagement-shuffle.utils';
+import {
+  groupQuizSuggestions,
+  pollShuffleKey,
+  QUIZ_PACK_LANGUAGES,
+  suggestionPreview,
+  suggestQuizPackForRoom,
+  twoTruthsShuffleKey,
+} from '../../utils/engagement-studio-content.utils';
+import type {
+  EngagementStudioTab,
+  RoomEngagementDialogData,
+  SignalInput,
+} from './room-engagement-dialog.model';
 
 import { EngagementIcon } from '../engagement-icon/engagement-icon';
 import { ConfirmActionDialog } from '../confirm-action-dialog/confirm-action-dialog';
@@ -126,210 +135,8 @@ import {
 } from './studio-sections/engagement-studio-mic-section';
 import { EngagementStudioPollSection } from './studio-sections/engagement-studio-poll-section';
 
-export type EngagementStudioTab = 'warmup' | 'poll' | 'mic' | 'submit-truths';
-
-export interface StartActivityRequest {
-  readonly type: EngagementMode;
-  readonly prompt?: string;
-  readonly stem?: string;
-  readonly durationSeconds?: number;
-  readonly speakerUserId?: string;
-  readonly statements?: readonly string[];
-  readonly oddIndex?: number;
-  readonly options?: readonly string[];
-  readonly answerIndex?: number;
-  readonly answerText?: string;
-  readonly oddExplanation?: string;
-}
-
-export interface StartQuizChainRequest {
-  readonly items: readonly QuizChainItem[];
-  readonly categoryLabel: string;
-  readonly durationSeconds?: number;
-}
-
-export interface StartWordChainRequest {
-  readonly items: readonly WordChainItem[];
-  readonly categoryLabel: string;
-  readonly durationSeconds?: number;
-}
-
-export type SignalInput<T> = T | Signal<T>;
-
 function readSignalInput<T>(value: SignalInput<T>): T {
   return isSignal(value) ? value() : value;
-}
-
-function suggestionPreview(
-  suggestions: readonly EngagementSuggestion[],
-  categoryId: EngagementCategoryId,
-  query: string,
-  showUpToResultLimitPerCategory = false,
-): readonly EngagementSuggestion[] {
-  const filtered = filterSuggestionsByCategoryAndQuery(suggestions, categoryId, query);
-  if (categoryId !== 'all' || query.trim()) {
-    return filtered.slice(0, ENGAGEMENT_SUGGESTION_RESULT_LIMIT);
-  }
-
-  const countsByCategory = new Map<EngagementCategoryId, number>();
-  return filtered.filter((suggestion) => {
-    const categoryId =
-      suggestion.categoryId && suggestion.categoryId !== 'all'
-        ? suggestion.categoryId
-        : classifyCategoryFromLabel(suggestion.categoryLabel ?? suggestion.text);
-    const count = countsByCategory.get(categoryId) ?? 0;
-    const categoryLimit = showUpToResultLimitPerCategory ? ENGAGEMENT_SUGGESTION_RESULT_LIMIT : 1;
-    if (count >= categoryLimit) return false;
-    countsByCategory.set(categoryId, count + 1);
-    return true;
-  });
-}
-
-interface QuizSuggestionCategoryGroup {
-  readonly id: EngagementCategoryId;
-  readonly categoryId: EngagementCategoryId;
-  readonly label: string;
-  readonly suggestions: readonly EngagementSuggestion[];
-}
-
-function groupQuizSuggestions(
-  suggestions: readonly EngagementSuggestion[],
-): readonly QuizSuggestionCategoryGroup[] {
-  const groups = new Map<
-    EngagementCategoryId,
-    {
-      id: EngagementCategoryId;
-      categoryId: EngagementCategoryId;
-      label: string;
-      suggestions: EngagementSuggestion[];
-    }
-  >();
-
-  for (const suggestion of suggestions) {
-    const categoryFallback =
-      suggestion.categoryId && suggestion.categoryId !== 'all'
-        ? getEngagementCategoryOption(suggestion.categoryId).label
-        : 'General';
-    const categoryId =
-      suggestion.categoryId && suggestion.categoryId !== 'all'
-        ? suggestion.categoryId
-        : classifyCategoryFromLabel(suggestion.categoryLabel ?? suggestion.text);
-    const label =
-      categoryId === 'all'
-        ? suggestion.categoryLabel?.trim() || categoryFallback
-        : getEngagementCategoryOption(categoryId).label;
-    const id = categoryId;
-    const group = groups.get(id);
-    if (group) {
-      group.suggestions.push(suggestion);
-    } else {
-      groups.set(id, { id, categoryId, label, suggestions: [suggestion] });
-    }
-  }
-
-  return [...groups.values()];
-}
-
-function twoTruthsShuffleKey(statements: readonly string[]): string {
-  return statements.map(normalizeShuffleKey).sort().join('|');
-}
-
-function pollShuffleKey(
-  item: Pick<PollPackItem | SmartPollPreset, 'question' | 'optionA' | 'optionB'>,
-): string {
-  const options = [item.optionA, item.optionB].map(normalizeShuffleKey).sort();
-  return `${normalizeShuffleKey(item.question)}|${options.join('|')}`;
-}
-
-const QUIZ_PACK_KEYWORDS: readonly { readonly id: string; readonly terms: readonly string[] }[] = [
-  {
-    id: 'everyday-english',
-    terms: ['english', 'phrase', 'idiom', 'speak', 'fluency', 'vocabulary', 'slang', 'grammar'],
-  },
-  {
-    id: 'food-around-world',
-    terms: ['food', 'cook', 'dish', 'kitchen', 'coffee', 'tea', 'eat', 'cuisine', 'dinner'],
-  },
-  {
-    id: 'flag-clues',
-    terms: ['flag', 'flags'],
-  },
-  {
-    id: 'landmarks',
-    terms: ['travel', 'trip', 'sight', 'landmark', 'monument', 'tokyo', 'paris', 'kyoto', 'visit'],
-  },
-  {
-    id: 'capital-cities',
-    terms: ['capital', 'city', 'cities', 'country', 'countries', 'world', 'geography'],
-  },
-  {
-    id: 'everyday-science',
-    terms: ['science', 'space', 'planet', 'body', 'nature', 'physics', 'weather'],
-  },
-];
-
-const QUIZ_PACK_LANGUAGES: readonly {
-  readonly code: QuizPackLanguageCode;
-  readonly label: string;
-  readonly shortLabel: string;
-}[] = [
-  { code: 'en', label: 'English', shortLabel: 'EN' },
-  { code: 'fr', label: 'Français', shortLabel: 'FR' },
-  { code: 'ar', label: 'العربية', shortLabel: 'AR' },
-];
-
-function suggestQuizPackForRoom(
-  roomTitle: string,
-  roomTopic: string,
-  practiseLang: string,
-): string | null {
-  const haystack = `${roomTitle} ${roomTopic} ${practiseLang}`.toLowerCase();
-  for (const candidate of QUIZ_PACK_KEYWORDS) {
-    if (candidate.terms.some((term) => haystack.includes(term))) {
-      return candidate.id;
-    }
-  }
-  return null;
-}
-
-export interface RoomEngagementDialogData {
-  readonly initialTab: EngagementStudioTab;
-  readonly initialMode?: EngagementMode;
-  readonly canModerate: SignalInput<boolean>;
-  readonly isHost: SignalInput<boolean>;
-  readonly isStageFull: SignalInput<boolean>;
-  readonly contentSuggestions: Signal<readonly EngagementSuggestion[]>;
-  readonly contentLoading: Signal<boolean>;
-  readonly onLoadContent: (options?: EngagementContentFetchOptions) => void;
-  readonly roomTitle?: SignalInput<string>;
-  readonly roomTopic?: SignalInput<string>;
-  readonly practiseLang?: SignalInput<string>;
-  readonly targetLanguageCode?: SignalInput<string>;
-  readonly snapshot: SignalInput<EngagementSnapshot | null>;
-  readonly currentUserId?: SignalInput<string>;
-  readonly listeners: SignalInput<readonly RoomListener[]>;
-  readonly speakers: SignalInput<readonly RoomSpeaker[]>;
-  readonly preselectedListenerId?: string;
-  readonly preselectedNote?: string;
-  readonly pendingSubmitActivityId?: string;
-  readonly onStartActivity: (payload: StartActivityRequest) => void;
-  readonly onStartQuizChain?: (payload: StartQuizChainRequest) => void;
-  readonly onStartWordChain?: (payload: StartWordChainRequest) => void;
-  readonly onSubmitStatements: (payload: {
-    readonly activityId: string;
-    readonly statements: readonly string[];
-    readonly oddIndex: number;
-    readonly oddExplanation?: string;
-  }) => void;
-  readonly onOpenPoll: (payload: {
-    readonly question: string;
-    readonly optionA: string;
-    readonly optionB: string;
-  }) => void;
-  readonly onToggleMicroMic: (enabled: boolean) => void;
-  readonly onInviteToMic: (payload: { readonly userId: string; readonly note: string }) => void;
-  readonly onPromoteMicroMic: (userId: string) => void;
-  readonly onExtendMicroMic: (userId: string) => void;
 }
 
 export function openEngagementStudio(
