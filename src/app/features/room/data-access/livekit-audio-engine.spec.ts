@@ -97,6 +97,60 @@ describe('LiveKitAudioEngine', () => {
     expect(handle.selectAudioInputDevice).toHaveBeenCalledWith('mic-1');
   });
 
+  it('cancels an older overlapping join and keeps the latest connection active', async () => {
+    window.sessionStorage.clear();
+    const { engine, connector } = setupMockConnector();
+
+    const firstJoin = engine.connect(session);
+    const secondJoin = engine.connect(session);
+    const outcomes = await Promise.all([firstJoin, secondJoin]);
+
+    expect(outcomes).toEqual([false, true]);
+    expect(connector).toHaveBeenCalledOnce();
+    expect(engine.status()).toBe('connected');
+  });
+
+  it('keeps a rapid leave-and-rejoin on the newest room session', async () => {
+    window.sessionStorage.clear();
+    const { engine, connector } = setupMockConnector();
+
+    const staleJoin = engine.connect(session);
+    const leave = engine.disconnect();
+    const rejoin = engine.connect({
+      ...session,
+      room: { ...session.room, id: 'room-2' },
+    });
+    const [staleJoinResult, , rejoinResult] = await Promise.all([staleJoin, leave, rejoin]);
+
+    expect(staleJoinResult).toBe(false);
+    expect(rejoinResult).toBe(true);
+    expect(connector).toHaveBeenCalledOnce();
+    expect(engine.status()).toBe('connected');
+  });
+
+  it('keeps the room connected and reports microphone permission denial', async () => {
+    window.sessionStorage.clear();
+    const { engine, handle } = setupMockConnector();
+    vi.mocked(handle.setMicrophone).mockRejectedValueOnce(new Error('Permission denied'));
+
+    expect(await engine.connect(session)).toBe(true);
+    expect(engine.status()).toBe('connected');
+    expect(engine.micOn()).toBe(false);
+    expect(engine.micError()).toBe('Mic access blocked or unavailable.');
+  });
+
+  it('settles a failed connector attempt and allows a later retry', async () => {
+    const { engine, connector } = setupMockConnector();
+    vi.mocked(connector).mockRejectedValueOnce(new Error('Network unavailable'));
+
+    expect(await engine.connect(session)).toBe(false);
+    expect(engine.status()).toBe('failed');
+    expect(engine.canPublish()).toBe(false);
+
+    expect(await engine.connect(session)).toBe(true);
+    expect(engine.status()).toBe('connected');
+  });
+
   it('syncs server-side remote mute, autoplay unlock, and LOW_BANDWIDTH network mode reporting', async () => {
     const { engine, handle, getListener } = setupMockConnector();
     await engine.connect(session);
@@ -122,6 +176,11 @@ describe('LiveKitAudioEngine', () => {
     expect(engine.lastNetworkModeChange()?.mode).toBe('LOW_BANDWIDTH');
     expect(emissions).toEqual(['LOW_BANDWIDTH']);
     unbind();
+    getListener().onConnectionQuality('poor', {
+      primarySids: ['TR_3'],
+      secondarySids: [],
+    });
+    expect(emissions).toEqual(['LOW_BANDWIDTH']);
 
     await engine.disconnect();
     expect(handle.disconnect).toHaveBeenCalled();
