@@ -94,11 +94,13 @@ import { ENGAGEMENT_SUGGESTION_RESULT_LIMIT } from '../../utils/engagement-limit
 import {
   getSmartEngagementSuggestions,
   hasDuplicateEntries,
-  shuffleQuizOptions,
-  type SmartPollPreset,
-  type SmartTruthsTemplate,
   sortListenersForMicInvite,
 } from '../../utils/room-engagement-suggestions';
+import { shuffleQuizOptions } from '../../utils/quiz-options.utils';
+import type {
+  SmartPollPreset,
+  SmartTruthsTemplate,
+} from '../../models/room-engagement-suggestions.model';
 import {
   buildQuizPackPreview,
   buildStudioActivitySummary,
@@ -232,7 +234,9 @@ function twoTruthsShuffleKey(statements: readonly string[]): string {
   return statements.map(normalizeShuffleKey).sort().join('|');
 }
 
-function pollShuffleKey(item: Pick<PollPackItem | SmartPollPreset, 'question' | 'optionA' | 'optionB'>): string {
+function pollShuffleKey(
+  item: Pick<PollPackItem | SmartPollPreset, 'question' | 'optionA' | 'optionB'>,
+): string {
   const options = [item.optionA, item.optionB].map(normalizeShuffleKey).sort();
   return `${normalizeShuffleKey(item.question)}|${options.join('|')}`;
 }
@@ -1865,8 +1869,8 @@ export class RoomEngagementDialog implements OnInit {
     );
     if (items.length !== this.quizChainCount()) return;
     this.randomizedQuizPackItems.set(items);
-    this.quizPackPreviewIds.update((previousIds) =>
-      new Set([...previousIds, ...items.map(({ id }) => id)]),
+    this.quizPackPreviewIds.update(
+      (previousIds) => new Set([...previousIds, ...items.map(({ id }) => id)]),
     );
     this.announceShuffle('New quiz set', items[0]?.prompt);
   }
@@ -2120,10 +2124,7 @@ export class RoomEngagementDialog implements OnInit {
         ? [this.quizPackLanguageCode(), packId ?? '']
         : source === 'smart'
           ? [this.practiseLang(), normalizeShuffleKey(this.roomTopic())]
-          : [
-              this.selectedCategoryId(),
-              normalizeShuffleKey(this.topicSearchDraft()),
-            ];
+          : [this.selectedCategoryId(), normalizeShuffleKey(this.topicSearchDraft())];
     return [...sharedContext, ...sourceContext].map(encodeURIComponent).join('|');
   }
 

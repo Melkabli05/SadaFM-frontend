@@ -8,10 +8,8 @@ import {
   inferEngagementDifficulty,
   type EngagementCategoryId,
 } from '../utils/engagement-categories';
-import {
-  getSmartEngagementSuggestions,
-  type RoomTheme,
-} from '../utils/room-engagement-suggestions';
+import { getSmartEngagementSuggestions } from '../utils/room-engagement-suggestions';
+import type { RoomTheme } from '../models/room-engagement-suggestions.model';
 
 export interface EngagementEditorialContext {
   readonly roomTitle?: string;
