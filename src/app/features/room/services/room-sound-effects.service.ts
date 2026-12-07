@@ -10,7 +10,6 @@ type RoomSoundEffect =
   | 'answer-reveal'
   | 'answer-correct'
   | 'answer-incorrect'
-  | 'round-start'
   | 'story-turn'
   | 'gamification-results'
   | 'gamification-applause';
@@ -28,7 +27,6 @@ const SOUND_EFFECT_ASSETS: Readonly<Record<RoomSoundEffect, SoundEffectAsset>> =
   'answer-reveal': { url: '/assets/audio/answer-reveal.mp3', gain: 0.45 },
   'answer-correct': { url: '/assets/audio/answer-correct.mp3', gain: 0.55 },
   'answer-incorrect': { url: '/assets/audio/answer-incorrect.mp3', gain: 0.4 },
-  'round-start': { url: '/assets/audio/round-start.mp3', gain: 0.35 },
   'story-turn': { url: '/assets/audio/story-turn.mp3', gain: 0.4 },
   'gamification-results': {
     url: '/assets/audio/gamification-results-celebration.mp3',
@@ -83,10 +81,6 @@ export class RoomSoundEffects {
     const effect =
       isCorrect === null ? 'answer-reveal' : isCorrect ? 'answer-correct' : 'answer-incorrect';
     this.play(effect);
-  }
-
-  playNewRound(): void {
-    this.play('round-start');
   }
 
   playStoryTurnPassed(): void {

@@ -916,10 +916,7 @@ export class RoomEngagementPanel {
       previousSoundState = current;
       if (!previous || !active) return;
 
-      if (current.id !== previous.id) {
-        if (!revealed) untracked(() => this.soundEffects.playNewRound());
-        return;
-      }
+      if (current.id !== previous.id) return;
 
       if (
         active.type === 'FINISH_SENTENCE' &&

@@ -132,23 +132,6 @@ describe('RoomSoundEffects', () => {
     return context;
   }
 
-  it('plays the next-question cue through the shared output chain', async () => {
-    const service = createService();
-    service.playNewRound();
-
-    await vi.waitFor(() => expect(audioContext().sources).toHaveLength(1));
-
-    expect(fetch).toHaveBeenCalledWith('/assets/audio/round-start.mp3', {
-      cache: 'force-cache',
-    });
-    expect(audioContext().sources[0]?.start).toHaveBeenCalledWith(0, 0, 4);
-    expect(audioContext().gains[0]?.connect).toHaveBeenCalledWith(audioContext().compressors[0]);
-    expect(audioContext().compressors[0]?.connect).toHaveBeenCalledWith(audioContext().destination);
-    expect(audioContext().gains[1]?.connect).toHaveBeenCalledWith(audioContext().gains[0]);
-    expect(audioContext().gains[0]?.gain.setValueAtTime).toHaveBeenCalledWith(0.5, 0);
-    expect(audioContext().gains[1]?.gain.setValueAtTime).toHaveBeenCalledWith(0.35, 0);
-  });
-
   it('uses the solo celebration and timed group applause for standings', async () => {
     const service = createService();
     service.playGamificationResults(1);
@@ -175,7 +158,7 @@ describe('RoomSoundEffects', () => {
     const addDocumentListener = vi.spyOn(document, 'addEventListener');
     const removeDocumentListener = vi.spyOn(document, 'removeEventListener');
     const service = createService();
-    service.playNewRound();
+    service.playHandRaise();
     await vi.waitFor(() => expect(audioContext().sources).toHaveLength(1));
 
     const pointerDown = addWindowListener.mock.calls.find(([type]) => type === 'pointerdown');
