@@ -140,7 +140,7 @@ export class GoogleAnalyticsService {
       .map((e) => {
         if (Array.isArray(e)) return String(e[0]);
         if (e && typeof e === 'object' && 'event' in e)
-          return 'obj:' + String((e as Record<string, unknown>).event);
+          return 'obj:' + String((e as Record<string, unknown>)['event']);
         return typeof e;
       })
       .join(',');
