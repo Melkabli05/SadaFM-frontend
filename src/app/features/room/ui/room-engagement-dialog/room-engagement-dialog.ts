@@ -62,6 +62,7 @@ import {
   type HotSeatGamePack,
   type HotSeatPackItem,
   type PollGamePack,
+  type PollPackItem,
   type StoryChainGamePack,
   type StoryChainPackItem,
   type TwoTruthsGamePack,
@@ -101,7 +102,11 @@ import {
   buildQuizPackPreview,
   buildStudioActivitySummary,
 } from '../../utils/engagement-studio.utils';
-import { pickRandomUnseen } from '../../utils/engagement-shuffle.utils';
+import {
+  normalizeShuffleKey,
+  pickRandomUnseen,
+  type ShuffleHistory,
+} from '../../utils/engagement-shuffle.utils';
 
 import { EngagementIcon } from '../engagement-icon/engagement-icon';
 import { ConfirmActionDialog } from '../confirm-action-dialog/confirm-action-dialog';
@@ -220,6 +225,15 @@ function groupQuizSuggestions(
   }
 
   return [...groups.values()];
+}
+
+function twoTruthsShuffleKey(statements: readonly string[]): string {
+  return statements.map(normalizeShuffleKey).sort().join('|');
+}
+
+function pollShuffleKey(item: Pick<PollPackItem | SmartPollPreset, 'question' | 'optionA' | 'optionB'>): string {
+  const options = [item.optionA, item.optionB].map(normalizeShuffleKey).sort();
+  return `${normalizeShuffleKey(item.question)}|${options.join('|')}`;
 }
 
 const QUIZ_PACK_KEYWORDS: readonly { readonly id: string; readonly terms: readonly string[] }[] = [
@@ -426,7 +440,7 @@ export class RoomEngagementDialog implements OnInit {
   );
   readonly quizSource = signal<'packs' | 'browse'>('packs');
   readonly gameSource = signal<'packs' | 'suggestions'>('packs');
-  private readonly shuffleHistory = new Map<string, readonly string[]>();
+  private readonly shuffleHistory = new Map<string, ShuffleHistory>();
   private readonly autoSuggestedHotSeatPrompt = signal('');
   private readonly hasEditedHotSeatPrompt = signal(false);
   readonly prompt = signal('');
@@ -682,6 +696,7 @@ export class RoomEngagementDialog implements OnInit {
   // Quiz state supports API suggestions, quiz chains, spoiler-safe preview, and custom authoring.
   readonly quizCustomMode = signal(false);
   readonly randomizedQuizPackItems = signal<readonly QuizChainItem[] | null>(null);
+  private readonly quizPackPreviewIds = signal<ReadonlySet<string>>(new Set());
   readonly shuffleAnnouncement = signal('');
   readonly quizGroupOverrides = signal<ReadonlyMap<string, boolean>>(new Map());
   readonly selectedQuizSuggestion = signal<EngagementSuggestion | null>(null);
@@ -1287,8 +1302,7 @@ export class RoomEngagementDialog implements OnInit {
 
   onQuizChainCountChange(count: number): void {
     this.quizChainCount.set(count);
-    this.randomizedQuizPackItems.set(null);
-    this.shuffleAnnouncement.set('');
+    this.resetQuizPackPreview();
     if (count > 1) {
       this.quizCustomMode.set(false);
     }
@@ -1483,8 +1497,7 @@ export class RoomEngagementDialog implements OnInit {
       this.selectedDifficulty.set('all');
       this.selectedCategoryId.set('all');
       this.topicSearchDraft.set('');
-      this.randomizedQuizPackItems.set(null);
-      this.shuffleAnnouncement.set('');
+      this.resetQuizPackPreview();
     }
     this.mode.set(mode);
     this.fetchSuggestionsForControls(false);
@@ -1492,8 +1505,7 @@ export class RoomEngagementDialog implements OnInit {
 
   selectQuizSource(source: 'packs' | 'browse'): void {
     this.quizSource.set(source);
-    this.randomizedQuizPackItems.set(null);
-    this.shuffleAnnouncement.set('');
+    this.resetQuizPackPreview();
     if (source === 'browse') {
       this.fetchSuggestionsForControls(false);
     }
@@ -1517,14 +1529,12 @@ export class RoomEngagementDialog implements OnInit {
 
   selectQuizPack(packId: string): void {
     this.selectedQuizPackIdOverride.set(packId);
-    this.randomizedQuizPackItems.set(null);
-    this.shuffleAnnouncement.set('');
+    this.resetQuizPackPreview();
   }
 
   setDifficulty(filter: DifficultyFilter): void {
     this.selectedDifficulty.set(filter);
-    this.randomizedQuizPackItems.set(null);
-    this.shuffleAnnouncement.set('');
+    this.resetQuizPackPreview();
     this.selectedQuizSuggestion.set(null);
     this.selectedWordSuggestion.set(null);
     this.selectedWordPackItemId.set(null);
@@ -1535,8 +1545,7 @@ export class RoomEngagementDialog implements OnInit {
   }
 
   selectStudioLanguage(languageCode: QuizPackLanguageCode): void {
-    this.randomizedQuizPackItems.set(null);
-    this.shuffleAnnouncement.set('');
+    this.resetQuizPackPreview();
     const selectedQuizSeries = this.selectedQuizPack()?.seriesId;
     const quizPacks = selectQuizPacksForLanguage(PREBUILT_QUIZ_PACKS, languageCode);
     const nextQuizPack =
@@ -1729,7 +1738,13 @@ export class RoomEngagementDialog implements OnInit {
     if (this.gameSource() === 'packs') {
       const items = this.hotSeatFilteredPackItems();
       const current = items.find((item) => item.prompt === this.prompt()) ?? null;
-      const next = this.pickUnseenItem('hot-seat', items, (item) => item.id, current);
+      const next = this.pickUnseenItem(
+        this.shuffleContextKey('hot-seat', 'packs', this.selectedHotSeatPackId()),
+        items,
+        (item) => item.prompt,
+        (item) => item.difficulty,
+        current,
+      );
       if (next) {
         this.applyHotSeatPackPrompt(next);
         this.announceShuffle('New Hot Seat prompt', next.prompt);
@@ -1742,7 +1757,16 @@ export class RoomEngagementDialog implements OnInit {
       this.selectedDifficulty(),
     );
     const current = suggestions.find((item) => item.text === this.prompt()) ?? null;
-    const next = this.pickUnseenItem('hot-seat', suggestions, (item) => item.id, current);
+    const next = this.pickUnseenItem(
+      this.shuffleContextKey('hot-seat', 'suggestions'),
+      suggestions,
+      (item) => item.text,
+      (item) =>
+        this.selectedCategoryId() === 'all'
+          ? (item.categoryId ?? item.categoryLabel ?? item.difficulty ?? 'mixed')
+          : (item.difficulty ?? 'mixed'),
+      current,
+    );
     if (next) {
       this.applyHotSeatSuggestion(next);
       this.announceShuffle('New Hot Seat prompt', next.text);
@@ -1792,7 +1816,16 @@ export class RoomEngagementDialog implements OnInit {
   shuffleQuizDeck(): void {
     const list = this.quizSuggestions();
     const current = this.activeQuizSuggestion();
-    const next = this.pickUnseenItem('quiz-browse', list, (item) => item.id, current);
+    const next = this.pickUnseenItem(
+      this.shuffleContextKey('quiz-browse', 'browse'),
+      list,
+      (item) => item.text,
+      (item) =>
+        this.selectedCategoryId() === 'all'
+          ? (item.categoryId ?? item.categoryLabel ?? item.difficulty ?? 'mixed')
+          : (item.difficulty ?? 'mixed'),
+      current,
+    );
     if (next) {
       this.selectedQuizSuggestion.set(next);
       this.announceShuffle('New quiz question', next.text);
@@ -1802,14 +1835,18 @@ export class RoomEngagementDialog implements OnInit {
   shuffleQuizPackQueue(): void {
     const pack = this.selectedQuizPack();
     if (!pack || !this.canShuffleQuizPack()) return;
-    const items = this.quizPackRotationStorage.pick(
+    const items = this.quizPackRotationStorage.preview(
       this.currentUserId() ?? '',
       pack,
       this.quizChainCount(),
       this.selectedDifficulty(),
+      [...this.quizPackPreviewIds()],
     );
     if (items.length !== this.quizChainCount()) return;
     this.randomizedQuizPackItems.set(items);
+    this.quizPackPreviewIds.update((previousIds) =>
+      new Set([...previousIds, ...items.map(({ id }) => id)]),
+    );
     this.announceShuffle('New quiz set', items[0]?.prompt);
   }
 
@@ -1818,9 +1855,10 @@ export class RoomEngagementDialog implements OnInit {
     if (this.gameSource() === 'packs') {
       const items = this.wordPackFilteredItems();
       const next = this.pickUnseenItem(
-        'word-clue',
+        this.shuffleContextKey('word-clue', 'packs', this.selectedWordCluePackId()),
         items,
-        (item) => item.id,
+        (item) => item.clue,
+        (item) => item.difficulty,
         this.selectedWordPackItem(),
       );
       if (next) {
@@ -1833,7 +1871,16 @@ export class RoomEngagementDialog implements OnInit {
     const items = this.wordSuggestionsFiltered();
     const current =
       items.find((item) => item.id === this.selectedWordSuggestion()?.id) ?? items[0] ?? null;
-    const next = this.pickUnseenItem('word-clue', items, (item) => item.id, current);
+    const next = this.pickUnseenItem(
+      this.shuffleContextKey('word-clue', 'suggestions'),
+      items,
+      (item) => item.text,
+      (item) =>
+        this.selectedCategoryId() === 'all'
+          ? (item.categoryId ?? item.categoryLabel ?? item.difficulty ?? 'mixed')
+          : (item.difficulty ?? 'mixed'),
+      current,
+    );
     if (next) {
       this.applyWordSuggestion(next);
       this.announceShuffle('New word clue', next.text);
@@ -1844,7 +1891,13 @@ export class RoomEngagementDialog implements OnInit {
     if (this.gameSource() === 'packs') {
       const items = this.storyFilteredPackItems();
       const current = items.find((item) => item.stem === this.stem()) ?? null;
-      const next = this.pickUnseenItem('story-chain', items, (item) => item.id, current);
+      const next = this.pickUnseenItem(
+        this.shuffleContextKey('story-chain', 'packs', this.selectedStoryChainPackId()),
+        items,
+        (item) => item.stem,
+        (item) => item.difficulty,
+        current,
+      );
       if (next) {
         this.applyStoryPackItem(next);
         this.announceShuffle('New story opening', next.stem);
@@ -1854,7 +1907,16 @@ export class RoomEngagementDialog implements OnInit {
 
     const items = this.storySuggestionsFiltered();
     const current = items.find((item) => item.text === this.stem()) ?? null;
-    const next = this.pickUnseenItem('story-chain', items, (item) => item.id, current);
+    const next = this.pickUnseenItem(
+      this.shuffleContextKey('story-chain', 'suggestions'),
+      items,
+      (item) => item.text,
+      (item) =>
+        this.selectedCategoryId() === 'all'
+          ? (item.categoryId ?? item.categoryLabel ?? item.difficulty ?? 'mixed')
+          : (item.difficulty ?? 'mixed'),
+      current,
+    );
     if (next) {
       this.applyStorySuggestion(next);
       this.announceShuffle('New story opening', next.text);
@@ -1867,8 +1929,20 @@ export class RoomEngagementDialog implements OnInit {
       this.selectedDifficulty(),
     );
     if (packItems.length > 0) {
-      const current = packItems.find((item) => item.statements[0] === this.statementOne()) ?? null;
-      const next = this.pickUnseenItem('two-truths', packItems, (item) => item.id, current);
+      const currentKey = twoTruthsShuffleKey([
+        this.statementOne(),
+        this.statementTwo(),
+        this.statementThree(),
+      ] as const);
+      const current =
+        packItems.find((item) => twoTruthsShuffleKey(item.statements) === currentKey) ?? null;
+      const next = this.pickUnseenItem(
+        this.shuffleContextKey('two-truths', 'packs', this.selectedTwoTruthsPackId()),
+        packItems,
+        (item) => twoTruthsShuffleKey(item.statements),
+        (item) => item.difficulty,
+        current,
+      );
       if (next) {
         this.applyTwoTruthsPackItem(next);
         this.announceShuffle('New two truths set', next.statements[0]);
@@ -1880,8 +1954,20 @@ export class RoomEngagementDialog implements OnInit {
       this.smart().twoTruthsTemplates,
       this.selectedDifficulty(),
     );
-    const current = templates.find((item) => item.statements[0] === this.statementOne()) ?? null;
-    const next = this.pickUnseenItem('two-truths', templates, (item) => item.label, current);
+    const currentKey = twoTruthsShuffleKey([
+      this.statementOne(),
+      this.statementTwo(),
+      this.statementThree(),
+    ] as const);
+    const current =
+      templates.find((item) => twoTruthsShuffleKey(item.statements) === currentKey) ?? null;
+    const next = this.pickUnseenItem(
+      this.shuffleContextKey('two-truths', 'smart'),
+      templates,
+      (item) => twoTruthsShuffleKey(item.statements),
+      (item) => item.category ?? item.difficulty ?? 'mixed',
+      current,
+    );
     if (next) {
       this.applyTruthTemplate(next);
       this.announceShuffle('New two truths set', next.statements[0]);
@@ -1964,20 +2050,52 @@ export class RoomEngagementDialog implements OnInit {
     historyKey: string,
     items: readonly T[],
     keyOf: (item: T) => string,
+    groupOf: (item: T) => string,
     current: T | null,
   ): T | null {
-    const selection = pickRandomUnseen(
+    const selection = pickRandomUnseen({
       items,
       keyOf,
-      current ? keyOf(current) : null,
-      this.shuffleHistory.get(historyKey) ?? [],
-    );
-    this.shuffleHistory.set(historyKey, selection.recentKeys);
+      groupOf,
+      currentKey: current ? keyOf(current) : null,
+      history: this.shuffleHistory.get(historyKey) ?? { itemKeys: [], groupKeys: [] },
+    });
+    this.shuffleHistory.delete(historyKey);
+    this.shuffleHistory.set(historyKey, selection.history);
+    while (this.shuffleHistory.size > 32) {
+      const oldestContext = this.shuffleHistory.keys().next().value;
+      if (oldestContext === undefined) break;
+      this.shuffleHistory.delete(oldestContext);
+    }
     return selection.item;
+  }
+
+  private shuffleContextKey(
+    game: string,
+    source: 'packs' | 'suggestions' | 'browse' | 'smart',
+    packId: string | null = null,
+  ): string {
+    const sharedContext = [game, source, this.selectedDifficulty()];
+    const sourceContext =
+      source === 'packs'
+        ? [this.quizPackLanguageCode(), packId ?? '']
+        : source === 'smart'
+          ? [this.practiseLang(), normalizeShuffleKey(this.roomTopic())]
+          : [
+              this.selectedCategoryId(),
+              normalizeShuffleKey(this.topicSearchDraft()),
+            ];
+    return [...sharedContext, ...sourceContext].map(encodeURIComponent).join('|');
   }
 
   private announceShuffle(label: string, detail?: string | null): void {
     this.shuffleAnnouncement.set(`${label}${detail ? `: ${detail.trim().slice(0, 180)}` : ''}`);
+  }
+
+  private resetQuizPackPreview(): void {
+    this.randomizedQuizPackItems.set(null);
+    this.quizPackPreviewIds.set(new Set());
+    this.shuffleAnnouncement.set('');
   }
 
   clearTruths(): void {
@@ -2007,8 +2125,19 @@ export class RoomEngagementDialog implements OnInit {
       this.selectedDifficulty(),
     );
     if (packItems.length > 0) {
-      const current = packItems.find((item) => item.question === this.pollQuestion()) ?? null;
-      const next = this.pickUnseenItem('poll', packItems, (item) => item.id, current);
+      const currentKey = pollShuffleKey({
+        question: this.pollQuestion(),
+        optionA: this.pollOptionA(),
+        optionB: this.pollOptionB(),
+      });
+      const current = packItems.find((item) => pollShuffleKey(item) === currentKey) ?? null;
+      const next = this.pickUnseenItem(
+        this.shuffleContextKey('poll', 'packs', this.selectedPollPackId()),
+        packItems,
+        pollShuffleKey,
+        (item) => item.difficulty,
+        current,
+      );
       if (next) {
         this.applyPollPreset(next);
         this.announceShuffle('New poll', next.question);
@@ -2017,8 +2146,19 @@ export class RoomEngagementDialog implements OnInit {
     }
 
     const presets = filterItemsByDifficulty(this.smart().pollPresets, this.selectedDifficulty());
-    const current = presets.find((item) => item.question === this.pollQuestion()) ?? null;
-    const next = this.pickUnseenItem('poll', presets, (item) => item.label, current);
+    const currentKey = pollShuffleKey({
+      question: this.pollQuestion(),
+      optionA: this.pollOptionA(),
+      optionB: this.pollOptionB(),
+    });
+    const current = presets.find((item) => pollShuffleKey(item) === currentKey) ?? null;
+    const next = this.pickUnseenItem(
+      this.shuffleContextKey('poll', 'smart'),
+      presets,
+      pollShuffleKey,
+      (item) => item.difficulty ?? 'mixed',
+      current,
+    );
     if (next) {
       this.applyPollPreset(next);
       this.announceShuffle('New poll', next.question);
@@ -2113,17 +2253,21 @@ export class RoomEngagementDialog implements OnInit {
       if (this.quizSource() === 'packs') {
         const pack = this.selectedQuizPack();
         const preparedItems = this.randomizedQuizPackItems();
-        const items =
-          preparedItems?.length === this.quizChainCount()
-            ? preparedItems
-            : pack
-              ? this.quizPackRotationStorage.pick(
-                  this.currentUserId(),
-                  pack,
-                  this.quizChainCount(),
-                  this.selectedDifficulty(),
-                )
-              : [];
+        const items = pack
+          ? preparedItems?.length === this.quizChainCount()
+            ? this.quizPackRotationStorage.commitSelection(
+                this.currentUserId(),
+                pack,
+                preparedItems,
+                this.selectedDifficulty(),
+              )
+            : this.quizPackRotationStorage.pick(
+                this.currentUserId(),
+                pack,
+                this.quizChainCount(),
+                this.selectedDifficulty(),
+              )
+          : [];
         if (!pack || items.length !== this.quizChainCount() || !this.data.onStartQuizChain) return;
         this.data.onStartQuizChain({
           items,
