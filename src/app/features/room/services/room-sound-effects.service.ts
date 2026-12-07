@@ -1,23 +1,61 @@
 import { isPlatformBrowser } from '@angular/common';
 import { DestroyRef, inject, PLATFORM_ID, Service } from '@angular/core';
 
-const HAND_RAISE_NOTES = [
-  { frequencyHz: 740, offsetSeconds: 0, durationSeconds: 0.12 },
-  { frequencyHz: 988, offsetSeconds: 0.14, durationSeconds: 0.2 },
-] as const;
-const HAND_RAISE_PEAK_GAIN = 0.08;
+interface SoundNote {
+  readonly frequencyHz: number;
+  readonly offsetSeconds: number;
+  readonly durationSeconds: number;
+  readonly peakGain: number;
+}
+
+const HAND_RAISE_NOTES: readonly SoundNote[] = [
+  { frequencyHz: 740, offsetSeconds: 0, durationSeconds: 0.12, peakGain: 0.08 },
+  { frequencyHz: 988, offsetSeconds: 0.14, durationSeconds: 0.2, peakGain: 0.08 },
+];
 const GAMIFICATION_RESULTS_AUDIO_URL = '/assets/audio/gamification-results-celebration.mp3';
-const GAMIFICATION_RESULTS_GAIN = 1.6;
+const GAMIFICATION_RESULTS_GAIN = 1.8;
 const PENDING_EFFECT_TTL_MS = 3_000;
 
 type BrowserWindow = Window & typeof globalThis & { webkitAudioContext?: typeof AudioContext };
-type RoomSoundEffect = 'hand-raise' | 'gamification-results';
+type RoomSoundEffect =
+  | 'hand-raise'
+  | 'answer-submitted'
+  | 'answer-reveal'
+  | 'answer-correct'
+  | 'round-start'
+  | 'story-turn'
+  | 'gamification-results';
+
+const SOUND_NOTES: Readonly<
+  Record<Exclude<RoomSoundEffect, 'hand-raise' | 'gamification-results'>, readonly SoundNote[]>
+> = {
+  'answer-submitted': [
+    { frequencyHz: 587, offsetSeconds: 0, durationSeconds: 0.055, peakGain: 0.035 },
+  ],
+  'answer-reveal': [
+    { frequencyHz: 440, offsetSeconds: 0, durationSeconds: 0.105, peakGain: 0.045 },
+    { frequencyHz: 554, offsetSeconds: 0.095, durationSeconds: 0.12, peakGain: 0.045 },
+  ],
+  'answer-correct': [
+    { frequencyHz: 659, offsetSeconds: 0, durationSeconds: 0.11, peakGain: 0.065 },
+    { frequencyHz: 880, offsetSeconds: 0.105, durationSeconds: 0.16, peakGain: 0.065 },
+  ],
+  'round-start': [
+    { frequencyHz: 494, offsetSeconds: 0, durationSeconds: 0.07, peakGain: 0.04 },
+    { frequencyHz: 659, offsetSeconds: 0.075, durationSeconds: 0.095, peakGain: 0.04 },
+  ],
+  'story-turn': [
+    { frequencyHz: 523, offsetSeconds: 0, durationSeconds: 0.06, peakGain: 0.035 },
+    { frequencyHz: 659, offsetSeconds: 0.07, durationSeconds: 0.085, peakGain: 0.035 },
+  ],
+};
 
 @Service()
 export class RoomSoundEffects {
   private readonly destroyRef = inject(DestroyRef);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private audioContext: AudioContext | null = null;
+  private engagementGain: GainNode | null = null;
   private gamificationResultsBuffer: AudioBuffer | null = null;
   private gamificationResultsBufferPromise: Promise<AudioBuffer | null> | null = null;
   private pendingEffect: RoomSoundEffect | null = null;
@@ -43,6 +81,22 @@ export class RoomSoundEffects {
 
   playHandRaise(): void {
     this.play('hand-raise');
+  }
+
+  playAnswerSubmitted(): void {
+    this.play('answer-submitted');
+  }
+
+  playAnswerReveal(isCorrect: boolean): void {
+    this.play(isCorrect ? 'answer-correct' : 'answer-reveal');
+  }
+
+  playNewRound(): void {
+    this.play('round-start');
+  }
+
+  playStoryTurnPassed(): void {
+    this.play('story-turn');
   }
 
   playGamificationResults(): void {
@@ -92,19 +146,45 @@ export class RoomSoundEffects {
   };
 
   private getOrCreateAudioContext(): AudioContext | null {
-    if (this.audioContext?.state === 'closed') this.audioContext = null;
+    if (this.audioContext?.state === 'closed') {
+      this.audioContext = null;
+      this.engagementGain = null;
+    }
     if (this.audioContext) return this.audioContext;
 
     const browserWindow = window as BrowserWindow;
     const AudioContextConstructor = browserWindow.AudioContext ?? browserWindow.webkitAudioContext;
     if (!AudioContextConstructor) return null;
 
+    let context: AudioContext | null = null;
     try {
-      this.audioContext = new AudioContextConstructor();
-      return this.audioContext;
+      context = new AudioContextConstructor();
+      this.createEngagementOutput(context);
+      this.audioContext = context;
+      return context;
     } catch {
+      this.audioContext = null;
+      this.engagementGain = null;
+      if (context && context.state !== 'closed') void context.close().catch(() => undefined);
       return null;
     }
+  }
+
+  private createEngagementOutput(context: AudioContext): void {
+    const volume = context.createGain();
+    const compressor = context.createDynamicsCompressor();
+    const now = context.currentTime;
+
+    volume.gain.setValueAtTime(1, now);
+    compressor.threshold.setValueAtTime(-4, now);
+    compressor.knee.setValueAtTime(4, now);
+    compressor.ratio.setValueAtTime(12, now);
+    compressor.attack.setValueAtTime(0.003, now);
+    compressor.release.setValueAtTime(0.18, now);
+    volume.connect(compressor);
+    compressor.connect(context.destination);
+
+    this.engagementGain = volume;
   }
 
   private playEffect(context: AudioContext, effect: RoomSoundEffect): void {
@@ -113,21 +193,34 @@ export class RoomSoundEffects {
       return;
     }
 
+    if (effect === 'hand-raise') {
+      this.playNotes(context, HAND_RAISE_NOTES, context.destination);
+      return;
+    }
+
+    this.playNotes(context, SOUND_NOTES[effect], this.engagementGain ?? context.destination);
+  }
+
+  private playNotes(
+    context: AudioContext,
+    notes: readonly SoundNote[],
+    destination: AudioNode,
+  ): void {
     try {
       const startAt = context.currentTime + 0.01;
-      for (const note of HAND_RAISE_NOTES) {
+      for (const note of notes) {
         const noteStart = startAt + note.offsetSeconds;
         const noteEnd = noteStart + note.durationSeconds;
         const oscillator = context.createOscillator();
         const volume = context.createGain();
 
         volume.gain.setValueAtTime(0.0001, noteStart);
-        volume.gain.exponentialRampToValueAtTime(HAND_RAISE_PEAK_GAIN, noteStart + 0.012);
+        volume.gain.exponentialRampToValueAtTime(note.peakGain, noteStart + 0.012);
         volume.gain.exponentialRampToValueAtTime(0.0001, noteEnd);
         oscillator.frequency.setValueAtTime(note.frequencyHz, noteStart);
         oscillator.type = 'sine';
         oscillator.connect(volume);
-        volume.connect(context.destination);
+        volume.connect(destination);
         oscillator.start(noteStart);
         oscillator.stop(noteEnd);
       }
@@ -152,20 +245,13 @@ export class RoomSoundEffects {
 
     try {
       const source = context.createBufferSource();
-      const gain = context.createGain();
-      const compressor = context.createDynamicsCompressor();
+      const trim = context.createGain();
       const now = context.currentTime;
 
       source.buffer = buffer;
-      gain.gain.setValueAtTime(GAMIFICATION_RESULTS_GAIN, now);
-      compressor.threshold.setValueAtTime(-9, now);
-      compressor.knee.setValueAtTime(8, now);
-      compressor.ratio.setValueAtTime(4, now);
-      compressor.attack.setValueAtTime(0.003, now);
-      compressor.release.setValueAtTime(0.2, now);
-      source.connect(gain);
-      gain.connect(compressor);
-      compressor.connect(context.destination);
+      trim.gain.setValueAtTime(GAMIFICATION_RESULTS_GAIN, now);
+      source.connect(trim);
+      trim.connect(this.engagementGain ?? context.destination);
       source.start(now);
     } catch {
       return;
@@ -235,6 +321,7 @@ export class RoomSoundEffects {
   private closeAudioContext(): void {
     const context = this.audioContext;
     this.audioContext = null;
+    this.engagementGain = null;
     if (context && context.state !== 'closed') void context.close().catch(() => undefined);
   }
 }

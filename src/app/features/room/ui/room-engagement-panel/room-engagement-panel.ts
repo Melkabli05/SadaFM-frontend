@@ -39,6 +39,7 @@ import type {
 } from '../../models/engagement-suggestion.model';
 import type { EngagementContentFetchOptions } from '../../data-access/engagement-content-catalog';
 import { EngagementAutopilot } from '../../services/engagement-autopilot';
+import { RoomSoundEffects } from '../../services/room-sound-effects.service';
 import { CLOSED_POLL_AUTO_DISMISS_MS } from '../../utils/engagement-autopilot.utils';
 import { quizChainItemFromSuggestion } from '../../utils/engagement-categories';
 import {
@@ -131,6 +132,7 @@ export class RoomEngagementPanel {
   private readonly hostElement = inject(ElementRef<HTMLElement>);
   private readonly destroyRef = inject(DestroyRef);
   private readonly autopilot = inject(EngagementAutopilot);
+  private readonly soundEffects = inject(RoomSoundEffects);
 
   readonly snapshot = input<EngagementSnapshot | null>(null);
   readonly micInvite = input<RoomMicInvite | null>(null);
@@ -864,6 +866,13 @@ export class RoomEngagementPanel {
   constructor() {
     let synchronizedTimerKey: string | null | undefined;
     let previousActivity: RoomActivity | null | undefined;
+    let previousSoundState: {
+      readonly id: string | null;
+      readonly type: RoomActivity['type'] | null;
+      readonly speakerId: string | null;
+      readonly revealed: boolean;
+      readonly wordSolved: boolean;
+    } | null = null;
     const pendingResults = new Map<string, RoomActivity>();
     let requestedRecommendedMode: EngagementSuggestionMode | null = null;
 
@@ -913,6 +922,67 @@ export class RoomEngagementPanel {
       },
       onRevealNextWordLetter: () => this.revealNextWordLetter(),
       onAdvanceWordChain: () => this.advanceWordChain.emit(),
+    });
+
+    effect(() => {
+      if (!this.snapshot()) return;
+
+      const active = this.activity();
+      const isQuiz = active?.type === 'QUIZ_ROUND';
+      const isTruths = active?.type === 'TWO_TRUTHS';
+      const isWordChallenge = active?.type === 'WORD_CHALLENGE';
+      const revealed = isQuiz
+        ? this.isQuizRevealed()
+        : isTruths
+          ? this.isTruthsRevealed()
+          : isWordChallenge
+            ? this.isWordChallengeRevealed()
+            : false;
+      const wordSolved = isWordChallenge && this.hasCurrentUserSolvedWord();
+      const current: NonNullable<typeof previousSoundState> = {
+        id: active?.id ?? null,
+        type: active?.type ?? null,
+        speakerId: active?.type === 'FINISH_SENTENCE' ? (active.speakerUserId ?? null) : null,
+        revealed,
+        wordSolved,
+      };
+
+      const previous = previousSoundState;
+      previousSoundState = current;
+      if (!previous || !active) return;
+
+      if (current.id !== previous.id) {
+        if (!revealed) untracked(() => this.soundEffects.playNewRound());
+        return;
+      }
+
+      if (
+        active.type === 'FINISH_SENTENCE' &&
+        previous.type === 'FINISH_SENTENCE' &&
+        current.speakerId &&
+        previous.speakerId &&
+        current.speakerId !== previous.speakerId
+      ) {
+        untracked(() => this.soundEffects.playStoryTurnPassed());
+      }
+
+      if (isQuiz && revealed && !previous.revealed) {
+        untracked(() => this.soundEffects.playAnswerReveal(this.quizOutcome()?.isCorrect === true));
+      } else if (isTruths && revealed && !previous.revealed) {
+        untracked(() =>
+          this.soundEffects.playAnswerReveal(this.truthsOutcome()?.isCorrect === true),
+        );
+      } else if (isWordChallenge && wordSolved && !previous.wordSolved) {
+        untracked(() => this.soundEffects.playAnswerReveal(true));
+      } else if (
+        isWordChallenge &&
+        revealed &&
+        !previous.revealed &&
+        !wordSolved &&
+        !previous.wordSolved
+      ) {
+        untracked(() => this.soundEffects.playAnswerReveal(false));
+      }
     });
 
     effect(() => {
@@ -1458,7 +1528,37 @@ export class RoomEngagementPanel {
   }
 
   onSelectActivityOption(activityId: string, choice: number): void {
+    const active = this.activity();
+    const revealed =
+      active?.type === 'QUIZ_ROUND'
+        ? this.isQuizRevealed()
+        : active?.type === 'TWO_TRUTHS'
+          ? this.isTruthsRevealed()
+          : true;
+    if (
+      active?.id === activityId &&
+      (active.type === 'QUIZ_ROUND' || active.type === 'TWO_TRUTHS') &&
+      !revealed &&
+      this.snapshot()?.myGuess !== choice
+    ) {
+      untracked(() => this.soundEffects.playAnswerSubmitted());
+    }
     this.guess.emit({ activityId, choice });
+  }
+
+  onSubmitWordGuess(guess: string): void {
+    const active = this.activity();
+    if (
+      guess.trim() &&
+      active?.type === 'WORD_CHALLENGE' &&
+      !this.isWordChallengeRevealed() &&
+      this.canSendChat() &&
+      !this.isWordAuthor() &&
+      !this.hasCurrentUserSolvedWord()
+    ) {
+      untracked(() => this.soundEffects.playAnswerSubmitted());
+    }
+    this.submitWordGuess.emit(guess);
   }
 
   onRevealTruths(activityId: string): void {

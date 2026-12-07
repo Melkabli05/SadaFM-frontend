@@ -505,7 +505,7 @@
                 [chainProgress]="wordChainProgress()"
                 [chainCompletionMessage]="wordChainCompletionMessage()"
                 [autopilotActive]="autopilotActive()"
-                (submitGuess)="submitWordGuess.emit($event)"
+                (submitGuess)="onSubmitWordGuess($event)"
               />
             } @else if (active.type === 'QUIZ_ROUND' || active.type === 'TWO_TRUTHS') {
               <app-engagement-choice-card
