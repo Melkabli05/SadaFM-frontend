@@ -1,0 +1,24 @@
+:root {
+  --ion-background-color: var(--mat-sys-background);
+  --ion-text-color: var(--mat-sys-on-background);
+  --ion-font-family: var(--font);
+  --ion-color-primary: var(--mat-sys-primary);
+  --ion-color-primary-contrast: var(--mat-sys-on-primary);
+  --ion-color-secondary: var(--mat-sys-secondary);
+  --ion-color-secondary-contrast: var(--mat-sys-on-secondary);
+  --ion-color-tertiary: var(--mat-sys-tertiary);
+  --ion-color-tertiary-contrast: var(--mat-sys-on-tertiary);
+  --ion-color-success: var(--mat-sys-tertiary);
+  --ion-color-success-contrast: var(--mat-sys-on-tertiary);
+  --ion-color-warning: var(--mat-sys-secondary);
+  --ion-color-warning-contrast: var(--mat-sys-on-secondary);
+  --ion-color-danger: var(--mat-sys-error);
+  --ion-color-danger-contrast: var(--mat-sys-on-error);
+  --ion-color-dark: var(--mat-sys-on-surface);
+  --ion-color-medium: var(--mat-sys-on-surface-variant);
+  --ion-color-light: var(--mat-sys-surface);
+  --ion-safe-area-top: env(safe-area-inset-top, 0px);
+  --ion-safe-area-right: env(safe-area-inset-right, 0px);
+  --ion-safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  --ion-safe-area-left: env(safe-area-inset-left, 0px);
+}

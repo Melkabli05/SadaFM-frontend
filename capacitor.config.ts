@@ -9,6 +9,10 @@ const config: CapacitorConfig = {
     iosScheme: 'capacitor',
     androidScheme: 'https',
   },
+  plugins: {
+    Keyboard: { resize: 'native' },
+    StatusBar: { overlaysWebView: true },
+  },
 };
 
 export default config;

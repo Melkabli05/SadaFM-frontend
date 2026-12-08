@@ -62,6 +62,17 @@
             },
             "native": {
               "browser": "src/main.native.ts",
+              "styles": [
+                "node_modules/@ionic/angular/css/core.css",
+                "src/styles/tailwind.css",
+                "src/styles/main.scss",
+                "src/styles/ionic-theme.scss",
+                {
+                  "input": "src/styles/flag-icons.scss",
+                  "bundleName": "flag-icons",
+                  "inject": false
+                }
+              ],
               "serviceWorker": false,
               "server": false,
               "ssr": false,
@@ -83,7 +94,7 @@
                 {
                   "type": "initial",
                   "maximumWarning": "1MB",
-                  "maximumError": "1.5MB"
+                  "maximumError": "1.6MB"
                 },
                 {
                   "type": "anyComponentStyle",
