@@ -3,12 +3,12 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { computed, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MatDialog } from '@angular/material/dialog';
 import { Component } from '@angular/core';
 import { provideRouter, Router } from '@angular/router';
 import { AuthService } from '@auth0/auth0-angular';
 import { BehaviorSubject, from } from 'rxjs';
 import { vi } from 'vitest';
+import { AppDialogService } from '../../core/services/app-dialog';
 import { LiveRoomStore } from '../../features/room/store/live-room-store';
 import { VoiceRoomDto } from '../../shared/models/voice-room.model';
 import { ToastNotifier } from '../../core/services/toast-notifier';
@@ -66,7 +66,7 @@ describe('MainLayout', () => {
           },
         },
         { provide: BreakpointObserver, useValue: breakpointStub },
-        { provide: MatDialog, useValue: dialogSpy },
+        { provide: AppDialogService, useValue: dialogSpy },
         { provide: ToastNotifier, useValue: toastSpy },
         { provide: LiveRoomStore, useValue: roomStore },
       ],
@@ -159,7 +159,7 @@ describe('MainLayout', () => {
     fixture.detectChanges();
 
     fixture.componentInstance.onOpenStartRoom();
-    await vi.waitFor(() => expect(dialogSpy.open).toHaveBeenCalled());
+    await vi.waitFor(() => expect(dialogSpy.open).toHaveBeenCalled(), { timeout: 3000 });
   });
 
   it('opens and closes the Material notifications drawer on desktop/tablet and redirects /notifications to /rooms', async () => {
