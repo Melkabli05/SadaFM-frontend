@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SadaFM</string>
+    <string name="title_activity_main">SadaFM</string>
+    <string name="package_name">com.sadafm.app</string>
+    <string name="custom_url_scheme">com.sadafm.app</string>
+</resources>

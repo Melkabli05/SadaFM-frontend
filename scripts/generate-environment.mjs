@@ -57,6 +57,7 @@ const values = {
   auth0ClientId: get('NG_APP_AUTH0_CLIENT_ID'),
   auth0Audience: get('NG_APP_AUTH0_AUDIENCE'),
   apiBaseUrl: get('NG_APP_API_BASE_URL') || '/api',
+  nativeApiBaseUrl: get('NG_APP_NATIVE_API_BASE_URL') || 'https://sadafm.com/api',
   notificationsStreamUrl: get('NG_APP_NOTIFICATIONS_STREAM_URL'),
   firebaseApiKey: get('NG_APP_FIREBASE_API_KEY'),
   firebaseAuthDomain: get('NG_APP_FIREBASE_AUTH_DOMAIN'),
@@ -96,7 +97,9 @@ if (missing.length > 0) {
   if (process.env.VERCEL) {
     throw new Error(message);
   }
-  console.warn(`[generate-environment] WARNING: ${message} Using placeholder values — Auth0 login and GIF search will not work until they are set. Push notifications stay disabled until the Firebase vars are set. Google Analytics stays disabled until NG_APP_GA_MEASUREMENT_ID is set.`);
+  console.warn(
+    `[generate-environment] WARNING: ${message} Using placeholder values — Auth0 login and GIF search will not work until they are set. Push notifications stay disabled until the Firebase vars are set. Google Analytics stays disabled until NG_APP_GA_MEASUREMENT_ID is set.`,
+  );
   values.auth0Domain ||= 'YOUR_AUTH0_DOMAIN';
   values.auth0ClientId ||= 'YOUR_AUTH0_CLIENT_ID';
   values.auth0Audience ||= 'YOUR_AUTH0_AUDIENCE';
@@ -111,18 +114,21 @@ const header =
   '// and do not put real values here. Values come from Vercel env vars (production)\n' +
   '// or a local .env file (see .env.example).\n';
 
-function render(production) {
+function render(production, native = false) {
+  const apiBaseUrl = native ? values.nativeApiBaseUrl : values.apiBaseUrl;
   const streamUrl =
     values.notificationsStreamUrl ||
-    (production
-      ? 'https://SadaFM-user-service.onrender.com/api/v1/notifications/stream'
-      : '/api/v1/notifications/stream');
+    (native
+      ? `${apiBaseUrl}/v1/notifications/stream`
+      : production
+        ? 'https://SadaFM-user-service.onrender.com/api/v1/notifications/stream'
+        : '/api/v1/notifications/stream');
   return (
     `${header}import type { AppEnvironment } from './app-environment';\n` +
     `\n` +
     `export const environment: AppEnvironment = {\n` +
     `  production: ${production},\n` +
-    `  apiBaseUrl: '${values.apiBaseUrl}',\n` +
+    `  apiBaseUrl: '${apiBaseUrl}',\n` +
     `  notificationsStreamUrl: '${streamUrl}',\n` +
     `  firebase: {\n` +
     `    apiKey: '${values.firebaseApiKey}',\n` +
@@ -145,13 +151,9 @@ function render(production) {
 }
 
 writeFileSync(join(root, 'src/environments/environment.ts'), render(true));
-writeFileSync(
-  join(root, 'src/environments/environment.development.ts'),
-  render(false),
-);
-console.log(
-  '[generate-environment] Wrote src/environments/environment.ts and src/environments/environment.development.ts',
-);
+writeFileSync(join(root, 'src/environments/environment.development.ts'), render(false));
+writeFileSync(join(root, 'src/environments/environment.native.ts'), render(true, true));
+console.log('[generate-environment] Wrote production, development, and native environments');
 
 // Firebase Cloud Messaging background-message worker. Generated at build time
 // (gitignored, like environment.ts) from the same NG_APP_FIREBASE_* vars.

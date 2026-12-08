@@ -3,9 +3,7 @@
   "version": 1,
   "cli": {
     "packageManager": "npm",
-    "schematicCollections": [
-      "angular-eslint"
-    ],
+    "schematicCollections": ["angular-eslint"],
     "analytics": "8f92f631-9832-4284-86ac-c23ce7b7850f"
   },
   "newProjectRoot": "projects",
@@ -62,6 +60,39 @@
               ],
               "outputHashing": "all"
             },
+            "native": {
+              "browser": "src/main.native.ts",
+              "serviceWorker": false,
+              "server": false,
+              "ssr": false,
+              "outputMode": "static",
+              "outputPath": {
+                "base": "dist/native",
+                "browser": "www"
+              },
+              "baseHref": "/",
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.native.ts"
+                }
+              ],
+              "optimization": true,
+              "sourceMap": false,
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "1MB",
+                  "maximumError": "1.5MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "4kB",
+                  "maximumError": "8kB"
+                }
+              ],
+              "outputHashing": "all"
+            },
             "development": {
               "optimization": false,
               "extractLicenses": false,
@@ -92,18 +123,13 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "include": [
-              "src/**/*.spec.ts"
-            ]
+            "include": ["src/**/*.spec.ts"]
           }
         },
         "lint": {
           "builder": "@angular-eslint/builder:lint",
           "options": {
-            "lintFilePatterns": [
-              "src/**/*.ts",
-              "src/**/*.html"
-            ]
+            "lintFilePatterns": ["src/**/*.ts", "src/**/*.html"]
           }
         }
       }

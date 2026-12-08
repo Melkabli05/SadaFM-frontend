@@ -5,6 +5,7 @@
 !.env.example
 src/environments/environment.ts
 src/environments/environment.development.ts
+src/environments/environment.native.ts
 public/firebase-messaging-sw.js
 
 # Compiled output
