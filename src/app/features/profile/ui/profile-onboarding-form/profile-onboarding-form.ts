@@ -23,6 +23,16 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import {
+  IonButton,
+  IonInput,
+  IonLabel,
+  IonNote,
+  IonSegment,
+  IonSegmentButton,
+  IonSpinner,
+} from '@ionic/angular';
+import { isNative } from '../../../../core/native/platform';
 import type { LearningLanguageEntry, ProfileGender } from '../../../../core/auth/auth.models';
 import {
   noBlankOnlyText,
@@ -64,6 +74,13 @@ interface OnboardingFormModel {
     MatInputModule,
     MatProgressSpinnerModule,
     MatButtonToggleModule,
+    IonButton,
+    IonInput,
+    IonLabel,
+    IonNote,
+    IonSegment,
+    IonSegmentButton,
+    IonSpinner,
     ProfileAboutForm,
     ProfileCountryField,
     ProfileLanguagesSection,
@@ -72,6 +89,7 @@ interface OnboardingFormModel {
   styleUrl: './profile-onboarding-form.scss',
 })
 export class ProfileOnboardingForm {
+  readonly useIonicControls = isNative();
   private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
@@ -283,6 +301,14 @@ export class ProfileOnboardingForm {
     this.model.update((m) => ({ ...m, bio }));
   }
 
+  onGenderSelectChange(value: string | number | undefined): void {
+    if (value === 'MALE' || value === 'FEMALE') this.selectedGender.set(value);
+  }
+
+  onDisplayNameInput(value: string | null | undefined): void {
+    this.model.update((current) => ({ ...current, displayName: value ?? '' }));
+  }
+
   onSubmit(event: Event): void {
     event.preventDefault();
     if (this.submitInFlight() || this.saving()) return;
@@ -403,14 +429,18 @@ export class ProfileOnboardingForm {
       }
       const container = el.closest<HTMLElement>('mat-form-field') ?? el;
       const rect = container.getBoundingClientRect();
-      const visibleBottom = vv ? Math.min(win.innerHeight, vv.height + vv.offsetTop) : win.innerHeight;
+      const visibleBottom = vv
+        ? Math.min(win.innerHeight, vv.height + vv.offsetTop)
+        : win.innerHeight;
       if (rect.bottom > visibleBottom - 16 || rect.top < 12) {
         this.scrollElementIntoView(container);
       }
     };
 
     const updateInset = (): void => {
-      const obscuredBottom = vv ? Math.max(0, Math.round(win.innerHeight - vv.height - vv.offsetTop)) : 0;
+      const obscuredBottom = vv
+        ? Math.max(0, Math.round(win.innerHeight - vv.height - vv.offsetTop))
+        : 0;
       this.keyboardInsetPx.set(obscuredBottom);
       ensureFocusedFieldVisible();
     };

@@ -13,6 +13,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { IonButton, IonInput, IonNote } from '@ionic/angular';
+import { isNative } from '../../../../core/native/platform';
 import type { UpdateVoiceRoomPayload } from '../../../../shared/models/voice-room.model';
 import {
   noBlankOnlyText,
@@ -39,6 +41,9 @@ interface EditRoomFormModel {
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
+    IonButton,
+    IonInput,
+    IonNote,
   ],
   templateUrl: './edit-room-dialog.html',
   styleUrl: './edit-room-dialog.scss',
@@ -48,8 +53,9 @@ export class EditRoomDialog {
   private readonly data = inject<EditRoomDialogData>(MAT_DIALOG_DATA);
 
   readonly submitError = signal<string | null>(null);
+  readonly useIonicControls = isNative();
 
-  private readonly model = signal<EditRoomFormModel>({
+  readonly model = signal<EditRoomFormModel>({
     title: this.data.title,
     topic: this.data.topic,
     maxStageSeats: this.data.maxStageSeats,
@@ -104,4 +110,13 @@ export class EditRoomDialog {
       },
     },
   );
+
+  onTextInput(field: 'title' | 'topic', value: string | null | undefined): void {
+    this.model.update((current) => ({ ...current, [field]: value ?? '' }));
+  }
+
+  onSeatsInput(value: number | string | null | undefined): void {
+    const seats = value === '' || value == null ? null : Number(value);
+    this.model.update((current) => ({ ...current, maxStageSeats: seats }));
+  }
 }

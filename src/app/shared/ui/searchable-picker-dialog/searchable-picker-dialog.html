@@ -1,3 +1,107 @@
+@if (useIonicControls) {
+  @let part = partition();
+
+  <ion-header class="spd-native-header">
+    <ion-toolbar>
+      <ion-title>{{ data.title }}</ion-title>
+      <ion-buttons slot="end">
+        <ion-button type="button" aria-label="Close" (click)="close()">
+          <mat-icon slot="icon-only" aria-hidden="true">close</mat-icon>
+        </ion-button>
+      </ion-buttons>
+    </ion-toolbar>
+    <ion-toolbar class="spd-native-search-toolbar">
+      <ion-searchbar
+        id="pickerSearchInput"
+        class="spd-native-searchbar"
+        [value]="query()"
+        [placeholder]="data.searchPlaceholder ?? 'Search…'"
+        [attr.aria-label]="data.searchLabel ?? data.title"
+        [debounce]="0"
+        enterkeyhint="search"
+        autocapitalize="words"
+        autocomplete="off"
+        spellcheck="false"
+        (ionInput)="onIonicQueryInput($event)"
+        (keydown.enter)="onSearchEnter($event)"
+      />
+    </ion-toolbar>
+    <p class="spd-sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
+  </ion-header>
+
+  <ion-content class="spd-native-content">
+    <ion-list lines="none" [attr.aria-label]="data.title">
+      @if (data.allowClear && part.mode === 'browse') {
+        <ion-item
+          button
+          detail="false"
+          class="spd-native-option"
+          [class.is-selected]="!data.selectedValue"
+          [attr.aria-pressed]="!data.selectedValue"
+          (click)="select('')"
+        >
+          <mat-icon slot="start" aria-hidden="true">close</mat-icon>
+          <ion-label>{{ data.clearLabel ?? 'Not set' }}</ion-label>
+          @if (!data.selectedValue) {
+            <mat-icon slot="end" aria-hidden="true">check</mat-icon>
+          }
+        </ion-item>
+      }
+
+      @for (section of sections(); track section.label) {
+        @if (section.label) {
+          <ion-list-header
+            ><ion-label>{{ section.label }}</ion-label></ion-list-header
+          >
+        }
+        @for (opt of section.options; track opt.value) {
+          @let selected = isSelected(opt.value);
+          <ion-item
+            button
+            detail="false"
+            class="spd-native-option"
+            [class.is-selected]="selected"
+            [attr.data-picker-value]="opt.value"
+            [attr.aria-label]="optionAriaLabel(opt)"
+            [attr.aria-pressed]="selected"
+            (click)="select(opt.value)"
+          >
+            @if (opt.flagCode; as cc) {
+              <span slot="start" [class]="'spd-native-flag fi fi-' + cc" aria-hidden="true"></span>
+            } @else {
+              <mat-icon
+                slot="start"
+                aria-hidden="true"
+                >{{ data.fallbackIcon === 'public' ? 'public' : 'translate' }}</mat-icon
+              >
+            }
+            <ion-label class="ion-text-wrap">
+              <span class="spd-native-label">{{ opt.label }}</span>
+              @if (opt.sublabel; as sub) {
+                <p
+                  [attr.lang]="opt.sublabelLang ?? null"
+                  [attr.dir]="opt.rtlSublabel ? 'rtl' : 'auto'"
+                >
+                  {{ sub }}
+                </p>
+              }
+            </ion-label>
+            @if (selected) {
+              <mat-icon slot="end" aria-hidden="true">check</mat-icon>
+            }
+          </ion-item>
+        }
+      } @empty {
+        @if (part.mode === 'search' && part.totalCount === 0) {
+          <ion-item lines="none" class="spd-native-empty">
+            <mat-icon slot="start" aria-hidden="true">search</mat-icon>
+            <ion-label>No matches for “{{ query().trim() }}”</ion-label>
+          </ion-item>
+        }
+      }
+    </ion-list>
+  </ion-content>
+} @else {
 @let part = partition();
 
 <div class="dialog-header-row">
@@ -220,3 +324,4 @@
     }
   </div>
 </mat-dialog-content>
+}

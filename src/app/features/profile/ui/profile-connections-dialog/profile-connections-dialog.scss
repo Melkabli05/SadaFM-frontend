@@ -46,6 +46,23 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+ion-segment.cdlg-toggle {
+  display: flex;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--r-full);
+  background: var(--mat-sys-surface-container-low);
+}
+
+.cdlg-controls ion-searchbar {
+  width: 100%;
+  padding: 0;
+  --background: var(--mat-sys-surface-container-low);
+  --border-radius: var(--r-full);
+  --box-shadow: none;
+  --color: var(--mat-sys-on-surface);
+  --placeholder-color: var(--mat-sys-on-surface-variant);
+}
+
 .cdlg-search {
   display: flex;
   align-items: center;

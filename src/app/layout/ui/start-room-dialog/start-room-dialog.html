@@ -1,133 +1,335 @@
 <div class="dialog-header-row">
   <h2 mat-dialog-title id="startRoomTitle">Start a room</h2>
-  <button matIconButton class="dialog-close-btn" type="button" aria-label="Close" mat-dialog-close>
-    <mat-icon>close</mat-icon>
-  </button>
+  @if (useIonicControls) {
+    <ion-button
+      class="dialog-close-btn"
+      fill="clear"
+      type="button"
+      aria-label="Close"
+      mat-dialog-close
+    >
+      <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+    </ion-button>
+  } @else {
+    <button
+      matIconButton
+      class="dialog-close-btn"
+      type="button"
+      aria-label="Close"
+      mat-dialog-close
+    >
+      <mat-icon>close</mat-icon>
+    </button>
+  }
 </div>
 
 <form id="startRoomForm" [formRoot]="roomForm">
   <mat-dialog-content>
     <div class="dialog-form-stack">
-      <mat-form-field class="full-width">
-        <mat-label>Title</mat-label>
-        <input
-          matInput
+      @if (useIonicControls) {
+        <ion-input
+          class="sr-native-input"
           id="srTitleInput"
+          label="Title"
+          labelPlacement="stacked"
+          fill="outline"
           type="text"
-          [formField]="roomForm.title"
-          (input)="onTitleInput()"
-          cdkFocusInitial
+          maxlength="80"
+          [attr.aria-invalid]="roomForm.title().invalid() ? 'true' : null"
+          [attr.aria-describedby]="roomForm.title().errors().length ? 'srTitleError' : null"
+          [value]="model().title"
+          (ionInput)="onTitleValueInput($event.detail.value)"
         />
-        @for (error of roomForm.title().errors(); track error.kind) {
-          <mat-error>{{ error.message }}</mat-error>
+        @if (roomForm.title().errors()[0]; as error) {
+          <p id="srTitleError" class="sr-native-field-error" role="alert">{{ error.message }}</p>
         }
-      </mat-form-field>
+      } @else {
+        <mat-form-field class="full-width">
+          <mat-label>Title</mat-label>
+          <input
+            matInput
+            id="srTitleInput"
+            type="text"
+            [formField]="roomForm.title"
+            (input)="onTitleInput()"
+            cdkFocusInitial
+          />
+          @for (error of roomForm.title().errors(); track error.kind) {
+            <mat-error>{{ error.message }}</mat-error>
+          }
+        </mat-form-field>
+      }
 
       @let targetOpt = targetLanguageOption();
       @let nativeOpt = nativeLanguageOption();
 
       <div class="sr-lang-row">
-        <button
-          type="button"
-          id="srTargetLanguageBtn"
-          class="sr-picker-btn"
-          aria-haspopup="dialog"
-          [attr.aria-label]="
-            'I want to practice: ' + (targetOpt?.label ?? model().targetLanguage) + '. Choose language'
-          "
-          (click)="pickLanguage('targetLanguage')"
-        >
-          <span class="sr-picker-kicker">I want to practice</span>
-          <span class="sr-picker-value-row">
-            @if (targetOpt?.flagCode; as cc) {
-              <span class="sr-picker-flag" [class]="'fi fi-' + cc" aria-hidden="true"></span>
-            } @else {
-              <mat-icon class="sr-picker-fallback" aria-hidden="true">translate</mat-icon>
-            }
-            <span class="sr-picker-value">{{ targetOpt?.label ?? model().targetLanguage }}</span>
-            @if (targetOpt?.sublabel; as sub) {
-              <span class="sr-picker-native" [attr.dir]="targetOpt?.rtlSublabel ? 'rtl' : 'auto'">
-                {{ sub }}
-              </span>
-            }
-            <mat-icon class="sr-picker-chevron" aria-hidden="true">expand_more</mat-icon>
-          </span>
-        </button>
+        @if (useIonicControls) {
+          <ion-button
+            type="button"
+            id="srTargetLanguageBtn"
+            class="sr-native-picker-btn"
+            expand="block"
+            fill="outline"
+            aria-haspopup="dialog"
+            [attr.aria-label]="
+              'I want to practice: ' +
+              (targetOpt?.label ?? model().targetLanguage) +
+              '. Choose language'
+            "
+            (click)="pickLanguage('targetLanguage')"
+          >
+            <span class="sr-picker-kicker">I want to practice</span>
+            <span class="sr-picker-value-row">
+              @if (targetOpt?.flagCode; as cc) {
+                <span class="sr-picker-flag" [class]="'fi fi-' + cc" aria-hidden="true"></span>
+              } @else {
+                @if (useIonicControls) {
+                  <ion-icon class="sr-picker-fallback" name="language-outline" aria-hidden="true" />
+                } @else {
+                  <mat-icon class="sr-picker-fallback" aria-hidden="true">translate</mat-icon>
+                }
+              }
+              <span class="sr-picker-value">{{ targetOpt?.label ?? model().targetLanguage }}</span>
+              @if (targetOpt?.sublabel; as sub) {
+                <span class="sr-picker-native" [attr.dir]="targetOpt?.rtlSublabel ? 'rtl' : 'auto'">
+                  {{ sub }}
+                </span>
+              }
+              @if (useIonicControls) {
+                <ion-icon
+                  class="sr-picker-chevron"
+                  name="chevron-down-outline"
+                  aria-hidden="true"
+                />
+              } @else {
+                <mat-icon class="sr-picker-chevron" aria-hidden="true">expand_more</mat-icon>
+              }
+            </span>
+          </ion-button>
+        } @else {
+          <button
+            type="button"
+            id="srTargetLanguageBtn"
+            class="sr-picker-btn"
+            aria-haspopup="dialog"
+            [attr.aria-label]="
+              'I want to practice: ' +
+              (targetOpt?.label ?? model().targetLanguage) +
+              '. Choose language'
+            "
+            (click)="pickLanguage('targetLanguage')"
+          >
+            <span class="sr-picker-kicker">I want to practice</span>
+            <span class="sr-picker-value-row">
+              @if (targetOpt?.flagCode; as cc) {
+                <span class="sr-picker-flag" [class]="'fi fi-' + cc" aria-hidden="true"></span>
+              } @else {
+                <mat-icon class="sr-picker-fallback" aria-hidden="true">translate</mat-icon>
+              }
+              <span class="sr-picker-value">{{ targetOpt?.label ?? model().targetLanguage }}</span>
+              @if (targetOpt?.sublabel; as sub) {
+                <span class="sr-picker-native" [attr.dir]="targetOpt?.rtlSublabel ? 'rtl' : 'auto'">
+                  {{ sub }}
+                </span>
+              }
+              <mat-icon class="sr-picker-chevron" aria-hidden="true">expand_more</mat-icon>
+            </span>
+          </button>
+        }
 
-        <button
-          matIconButton
-          type="button"
-          class="sr-swap-btn"
-          id="srSwapLangsBtn"
-          aria-label="Swap languages"
-          matTooltip="Swap languages"
-          (click)="swapLanguages()"
-        >
-          <mat-icon aria-hidden="true">swap_horiz</mat-icon>
-        </button>
+        @if (useIonicControls) {
+          <ion-button
+            type="button"
+            class="sr-native-swap-btn"
+            fill="clear"
+            id="srSwapLangsBtn"
+            aria-label="Swap languages"
+            (click)="swapLanguages()"
+          >
+            <ion-icon slot="icon-only" name="swap-horizontal-outline" aria-hidden="true" />
+          </ion-button>
+        } @else {
+          <button
+            matIconButton
+            type="button"
+            class="sr-swap-btn"
+            id="srSwapLangsBtn"
+            aria-label="Swap languages"
+            matTooltip="Swap languages"
+            (click)="swapLanguages()"
+          >
+            <mat-icon aria-hidden="true">swap_horiz</mat-icon>
+          </button>
+        }
 
-        <button
-          type="button"
-          id="srNativeLanguageBtn"
-          class="sr-picker-btn"
-          aria-haspopup="dialog"
-          [attr.aria-label]="
-            'For speakers of: ' + (nativeOpt?.label ?? model().nativeLanguage) + '. Choose language'
-          "
-          (click)="pickLanguage('nativeLanguage')"
-        >
-          <span class="sr-picker-kicker">For speakers of</span>
-          <span class="sr-picker-value-row">
-            @if (nativeOpt?.flagCode; as cc) {
-              <span class="sr-picker-flag" [class]="'fi fi-' + cc" aria-hidden="true"></span>
-            } @else {
-              <mat-icon class="sr-picker-fallback" aria-hidden="true">translate</mat-icon>
-            }
-            <span class="sr-picker-value">{{ nativeOpt?.label ?? model().nativeLanguage }}</span>
-            @if (nativeOpt?.sublabel; as sub) {
-              <span class="sr-picker-native" [attr.dir]="nativeOpt?.rtlSublabel ? 'rtl' : 'auto'">
-                {{ sub }}
-              </span>
-            }
-            <mat-icon class="sr-picker-chevron" aria-hidden="true">expand_more</mat-icon>
-          </span>
-        </button>
+        @if (useIonicControls) {
+          <ion-button
+            type="button"
+            id="srNativeLanguageBtn"
+            class="sr-native-picker-btn"
+            expand="block"
+            fill="outline"
+            aria-haspopup="dialog"
+            [attr.aria-label]="
+              'For speakers of: ' +
+              (nativeOpt?.label ?? model().nativeLanguage) +
+              '. Choose language'
+            "
+            (click)="pickLanguage('nativeLanguage')"
+          >
+            <span class="sr-picker-kicker">For speakers of</span>
+            <span class="sr-picker-value-row">
+              @if (nativeOpt?.flagCode; as cc) {
+                <span class="sr-picker-flag" [class]="'fi fi-' + cc" aria-hidden="true"></span>
+              } @else {
+                @if (useIonicControls) {
+                  <ion-icon class="sr-picker-fallback" name="language-outline" aria-hidden="true" />
+                } @else {
+                  <mat-icon class="sr-picker-fallback" aria-hidden="true">translate</mat-icon>
+                }
+              }
+              <span class="sr-picker-value">{{ nativeOpt?.label ?? model().nativeLanguage }}</span>
+              @if (nativeOpt?.sublabel; as sub) {
+                <span class="sr-picker-native" [attr.dir]="nativeOpt?.rtlSublabel ? 'rtl' : 'auto'">
+                  {{ sub }}
+                </span>
+              }
+              @if (useIonicControls) {
+                <ion-icon
+                  class="sr-picker-chevron"
+                  name="chevron-down-outline"
+                  aria-hidden="true"
+                />
+              } @else {
+                <mat-icon class="sr-picker-chevron" aria-hidden="true">expand_more</mat-icon>
+              }
+            </span>
+          </ion-button>
+        } @else {
+          <button
+            type="button"
+            id="srNativeLanguageBtn"
+            class="sr-picker-btn"
+            aria-haspopup="dialog"
+            [attr.aria-label]="
+              'For speakers of: ' +
+              (nativeOpt?.label ?? model().nativeLanguage) +
+              '. Choose language'
+            "
+            (click)="pickLanguage('nativeLanguage')"
+          >
+            <span class="sr-picker-kicker">For speakers of</span>
+            <span class="sr-picker-value-row">
+              @if (nativeOpt?.flagCode; as cc) {
+                <span class="sr-picker-flag" [class]="'fi fi-' + cc" aria-hidden="true"></span>
+              } @else {
+                <mat-icon class="sr-picker-fallback" aria-hidden="true">translate</mat-icon>
+              }
+              <span class="sr-picker-value">{{ nativeOpt?.label ?? model().nativeLanguage }}</span>
+              @if (nativeOpt?.sublabel; as sub) {
+                <span class="sr-picker-native" [attr.dir]="nativeOpt?.rtlSublabel ? 'rtl' : 'auto'">
+                  {{ sub }}
+                </span>
+              }
+              <mat-icon class="sr-picker-chevron" aria-hidden="true">expand_more</mat-icon>
+            </span>
+          </button>
+        }
       </div>
 
-      <button
-        matButton="text"
-        type="button"
-        id="srMoreOptionsBtn"
-        class="sr-more-toggle"
-        [attr.aria-expanded]="showMoreOptions()"
-        (click)="toggleMoreOptions()"
-      >
-        <mat-icon aria-hidden="true">{{ showMoreOptions() ? 'expand_less' : 'tune' }}</mat-icon>
-        <span>{{ showMoreOptions() ? 'Hide topic & seats' : 'Topic & seats · ' + moreSummary() }}</span>
-      </button>
+      @if (useIonicControls) {
+        <ion-button
+          fill="clear"
+          type="button"
+          id="srMoreOptionsBtn"
+          class="sr-more-toggle"
+          [attr.aria-expanded]="showMoreOptions()"
+          (click)="toggleMoreOptions()"
+        >
+          <ion-icon
+            slot="start"
+            [name]="showMoreOptions() ? 'chevron-up-outline' : 'options-outline'"
+            aria-hidden="true"
+          />
+          <span>{{
+            showMoreOptions() ? 'Hide topic & seats' : 'Topic & seats · ' + moreSummary()
+          }}</span>
+        </ion-button>
+      } @else {
+        <button
+          matButton="text"
+          type="button"
+          id="srMoreOptionsBtn"
+          class="sr-more-toggle"
+          [attr.aria-expanded]="showMoreOptions()"
+          (click)="toggleMoreOptions()"
+        >
+          <mat-icon aria-hidden="true">{{ showMoreOptions() ? 'expand_less' : 'tune' }}</mat-icon>
+          <span>{{
+            showMoreOptions() ? 'Hide topic & seats' : 'Topic & seats · ' + moreSummary()
+          }}</span>
+        </button>
+      }
 
       @if (showMoreOptions()) {
         <div class="sr-more-panel">
-          <mat-form-field class="full-width">
-            <mat-label>Topic</mat-label>
-            <input matInput id="srTopicInput" type="text" [formField]="roomForm.topic" />
-            @for (error of roomForm.topic().errors(); track error.kind) {
-              <mat-error>{{ error.message }}</mat-error>
+          @if (useIonicControls) {
+            <ion-input
+              class="sr-native-input"
+              id="srTopicInput"
+              label="Topic"
+              labelPlacement="stacked"
+              fill="outline"
+              type="text"
+              maxlength="255"
+              [attr.aria-invalid]="roomForm.topic().invalid() ? 'true' : null"
+              [attr.aria-describedby]="roomForm.topic().errors().length ? 'srTopicError' : null"
+              [value]="model().topic"
+              (ionInput)="onTopicValueInput($event.detail.value)"
+            />
+            @if (roomForm.topic().errors()[0]; as error) {
+              <p id="srTopicError" class="sr-native-field-error" role="alert">
+                {{ error.message }}
+              </p>
             }
-          </mat-form-field>
+          } @else {
+            <mat-form-field class="full-width">
+              <mat-label>Topic</mat-label>
+              <input matInput id="srTopicInput" type="text" [formField]="roomForm.topic" />
+              @for (error of roomForm.topic().errors(); track error.kind) {
+                <mat-error>{{ error.message }}</mat-error>
+              }
+            </mat-form-field>
+          }
 
-          <mat-form-field class="full-width">
-            <mat-label>Stage seats (including you)</mat-label>
-            <mat-select
-              hideSingleSelectionIndicator
-              [formField]="roomForm.maxStageSeats"
-              aria-label="Stage seats (including you)"
+          @if (useIonicControls) {
+            <ion-select
+              label="Stage seats (including you)"
+              labelPlacement="stacked"
+              fill="outline"
+              interface="popover"
+              [value]="model().maxStageSeats"
+              (ionChange)="onStageSeatsChange($event.detail.value)"
             >
               @for (seat of seatOptions; track seat) {
-                <mat-option [value]="seat">{{ seat }}</mat-option>
+                <ion-select-option [value]="seat">{{ seat }}</ion-select-option>
               }
-            </mat-select>
-          </mat-form-field>
+            </ion-select>
+          } @else {
+            <mat-form-field class="full-width">
+              <mat-label>Stage seats (including you)</mat-label>
+              <mat-select
+                hideSingleSelectionIndicator
+                [formField]="roomForm.maxStageSeats"
+                aria-label="Stage seats (including you)"
+              >
+                @for (seat of seatOptions; track seat) {
+                  <mat-option [value]="seat">{{ seat }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          }
         </div>
       }
 
@@ -138,15 +340,24 @@
   </mat-dialog-content>
 
   <mat-dialog-actions align="end">
-    <button matButton="text" type="button" mat-dialog-close [disabled]="roomForm().submitting()">
-      Cancel
-    </button>
-    <button
-      matButton="tonal"
-      type="submit"
-      [disabled]="roomForm().invalid() || roomForm().submitting()"
-    >
-      {{ roomForm().submitting() ? 'Opening…' : 'Open room' }}
-    </button>
+    @if (useIonicControls) {
+      <ion-button fill="clear" type="button" mat-dialog-close [disabled]="roomForm().submitting()">
+        Cancel
+      </ion-button>
+      <ion-button type="submit" [disabled]="roomForm().invalid() || roomForm().submitting()">
+        {{ roomForm().submitting() ? 'Opening…' : 'Open room' }}
+      </ion-button>
+    } @else {
+      <button matButton="text" type="button" mat-dialog-close [disabled]="roomForm().submitting()">
+        Cancel
+      </button>
+      <button
+        matButton="tonal"
+        type="submit"
+        [disabled]="roomForm().invalid() || roomForm().submitting()"
+      >
+        {{ roomForm().submitting() ? 'Opening…' : 'Open room' }}
+      </button>
+    }
   </mat-dialog-actions>
 </form>

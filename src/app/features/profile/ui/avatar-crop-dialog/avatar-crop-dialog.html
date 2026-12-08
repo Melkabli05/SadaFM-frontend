@@ -23,39 +23,81 @@
     </div>
 
     <div class="crop-zoom-row">
-      <button
-        matIconButton
-        type="button"
-        aria-label="Zoom out"
-        [disabled]="zoom() <= 1"
-        (click)="nudgeZoom(-0.2)"
-      >
-        <mat-icon aria-hidden="true">remove</mat-icon>
-      </button>
-      <mat-slider class="crop-slider" min="1" max="3" step="0.05" aria-label="Zoom">
-        <input matSliderThumb [value]="zoom()" (valueChange)="onZoomChange($event)" />
-      </mat-slider>
-      <button
-        matIconButton
-        type="button"
-        aria-label="Zoom in"
-        [disabled]="zoom() >= 3"
-        (click)="nudgeZoom(0.2)"
-      >
-        <mat-icon aria-hidden="true">add</mat-icon>
-      </button>
+      @if (useIonicControls) {
+        <ion-button
+          fill="clear"
+          type="button"
+          aria-label="Zoom out"
+          [disabled]="zoom() <= 1"
+          (click)="nudgeZoom(-0.2)"
+        >
+          <ion-icon name="remove-outline" aria-hidden="true" />
+        </ion-button>
+        <ion-range
+          class="crop-slider"
+          min="1"
+          max="3"
+          step="0.05"
+          [value]="zoom()"
+          aria-label="Zoom"
+          (ionInput)="onIonicZoomChange($event.detail.value)"
+        />
+        <ion-button
+          fill="clear"
+          type="button"
+          aria-label="Zoom in"
+          [disabled]="zoom() >= 3"
+          (click)="nudgeZoom(0.2)"
+        >
+          <ion-icon name="add-outline" aria-hidden="true" />
+        </ion-button>
+      } @else {
+        <button
+          matIconButton
+          type="button"
+          aria-label="Zoom out"
+          [disabled]="zoom() <= 1"
+          (click)="nudgeZoom(-0.2)"
+        >
+          <mat-icon aria-hidden="true">remove</mat-icon>
+        </button>
+        <mat-slider class="crop-slider" min="1" max="3" step="0.05" aria-label="Zoom">
+          <input matSliderThumb [value]="zoom()" (valueChange)="onZoomChange($event)" />
+        </mat-slider>
+        <button
+          matIconButton
+          type="button"
+          aria-label="Zoom in"
+          [disabled]="zoom() >= 3"
+          (click)="nudgeZoom(0.2)"
+        >
+          <mat-icon aria-hidden="true">add</mat-icon>
+        </button>
+      }
     </div>
   }
 </mat-dialog-content>
 <mat-dialog-actions align="end">
-  <button matButton="text" type="button" (click)="cancel()">Cancel</button>
-  <button
-    matButton="tonal"
-    type="button"
-    id="applyAvatarCropBtn"
-    [disabled]="!canApply()"
-    (click)="applyCrop()"
-  >
-    {{ exporting() ? 'Preparing…' : 'Use photo' }}
-  </button>
+  @if (useIonicControls) {
+    <ion-button fill="clear" type="button" (click)="cancel()">Cancel</ion-button>
+    <ion-button
+      type="button"
+      id="applyAvatarCropBtn"
+      [disabled]="!canApply()"
+      (click)="applyCrop()"
+    >
+      {{ exporting() ? 'Preparing…' : 'Use photo' }}
+    </ion-button>
+  } @else {
+    <button matButton="text" type="button" (click)="cancel()">Cancel</button>
+    <button
+      matButton="tonal"
+      type="button"
+      id="applyAvatarCropBtn"
+      [disabled]="!canApply()"
+      (click)="applyCrop()"
+    >
+      {{ exporting() ? 'Preparing…' : 'Use photo' }}
+    </button>
+  }
 </mat-dialog-actions>

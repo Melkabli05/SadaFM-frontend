@@ -38,6 +38,10 @@
   max-width: 100%;
 }
 
+ion-segment.pa-theme-group {
+  width: min(100%, 28rem);
+}
+
 .pa-toggle-icon {
   font-size: var(--icon-m);
   width: var(--icon-m);

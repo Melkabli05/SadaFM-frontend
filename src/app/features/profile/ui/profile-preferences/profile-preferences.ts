@@ -22,6 +22,8 @@ import {
   MatSlideToggleModule,
 } from '@angular/material/slide-toggle';
 import { MatTimepickerModule } from '@angular/material/timepicker';
+import { IonCheckbox, IonDatetime, IonDatetimeButton, IonModal, IonToggle } from '@ionic/angular';
+import { isNative } from '../../../../core/native/platform';
 import type {
   PreferencesPatch,
   UserPreferences,
@@ -110,6 +112,11 @@ const INVITE_POLICY_OPTIONS: readonly InvitePolicyOption[] = [
     MatInputModule,
     MatSlideToggleModule,
     MatTimepickerModule,
+    IonCheckbox,
+    IonDatetime,
+    IonDatetimeButton,
+    IonModal,
+    IonToggle,
     SkeletonLoader,
   ],
   providers: [provideNativeDateAdapter()],
@@ -125,6 +132,7 @@ export class ProfilePreferences {
   readonly pushEnabled = input(false);
   readonly pushBusy = input(false);
   readonly preferencesChange = output<PreferencesPatch>();
+  readonly useIonicControls = isNative();
   readonly preferencesRetry = output<void>();
   readonly pushToggle = output<boolean>();
 
@@ -252,6 +260,25 @@ export class ProfilePreferences {
       return;
     }
     this.pushToggle.emit(event.checked);
+  }
+
+  onIonicBrowserPushToggle(enabled: boolean): void {
+    if (this.pushToggleDisabled()) return;
+    this.pushToggle.emit(enabled);
+  }
+
+  ionicDateTimeValue(value: string): string {
+    return value ? `2000-01-01T${value}:00` : '';
+  }
+
+  onIonicTimeChange(field: 'start' | 'end', value: unknown): void {
+    if (typeof value !== 'string') return;
+    const time = value.includes('T')
+      ? value.slice(value.indexOf('T') + 1, value.indexOf('T') + 6)
+      : value;
+    const parsed = parseTimeOfDay(time);
+    if (field === 'start') this.startTime.set(parsed);
+    else this.endTime.set(parsed);
   }
 
   setEngagementPersonalization(enabled: boolean): void {

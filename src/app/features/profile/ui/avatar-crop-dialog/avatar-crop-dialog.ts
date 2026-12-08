@@ -11,6 +11,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSliderModule } from '@angular/material/slider';
+import { IonButton, IonIcon, IonRange } from '@ionic/angular';
+import { isNative } from '../../../../core/native/platform';
 import {
   PROFILE_AVATAR_EXPORT_PX,
   PROFILE_AVATAR_MAX_DECODE_PX,
@@ -33,11 +35,20 @@ const JPEG_QUALITIES: readonly number[] = [0.88, 0.78, 0.65, 0.5];
 
 @Component({
   selector: 'app-avatar-crop-dialog',
-  imports: [MatDialogModule, MatButtonModule, MatIconModule, MatSliderModule],
+  imports: [
+    MatDialogModule,
+    MatButtonModule,
+    MatIconModule,
+    MatSliderModule,
+    IonButton,
+    IonIcon,
+    IonRange,
+  ],
   templateUrl: './avatar-crop-dialog.html',
   styleUrl: './avatar-crop-dialog.scss',
 })
 export class AvatarCropDialog {
+  readonly useIonicControls = isNative();
   private readonly dialogRef = inject(
     MatDialogRef<AvatarCropDialog, AvatarCropDialogResult | undefined>,
   );
@@ -79,6 +90,10 @@ export class AvatarCropDialog {
     this.zoom.set(clamped);
     this.clampOffsets();
     this.redraw();
+  }
+
+  onIonicZoomChange(value: number | { lower: number; upper: number }): void {
+    this.onZoomChange(typeof value === 'number' ? value : value.lower);
   }
 
   nudgeZoom(delta: number): void {

@@ -1,6 +1,8 @@
 import { Component, computed, input, output } from '@angular/core';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
+import { IonSegment, IonSegmentButton } from '@ionic/angular';
+import { isNative } from '../../../../../core/native/platform';
 import type { AnyGamePack } from '../../../data-access/game-packs';
 import type { QuizPackLanguageCode } from '../../../data-access/quiz-packs';
 import { EngagementIcon } from '../../engagement-icon/engagement-icon';
@@ -17,30 +19,49 @@ const GAME_PACK_LANGUAGES: readonly {
 
 @Component({
   selector: 'app-engagement-studio-game-packs',
-  imports: [EngagementIcon, MatButtonToggleModule, MatIconModule],
+  imports: [EngagementIcon, MatButtonToggleModule, MatIconModule, IonSegment, IonSegmentButton],
   template: `
     <div class="studio-game-packs-block">
       <div class="studio-quick-bar">
         <span class="studio-step-label">{{ heading() }}</span>
         <div class="studio-quiz-language-control">
           <span class="studio-field-label" [attr.id]="languageLabelId()">Language</span>
-          <mat-button-toggle-group
-            class="studio-pack-lang-toggle"
-            [value]="selectedLanguage()"
-            (change)="languageChange.emit($event.value)"
-            [attr.aria-labelledby]="languageLabelId()"
-            hideSingleSelectionIndicator
-          >
-            @for (language of languages; track language.code) {
-              <mat-button-toggle
-                [value]="language.code"
-                [attr.data-pack-lang]="language.code"
-                [attr.aria-label]="language.label"
-              >
-                {{ language.shortLabel }}
-              </mat-button-toggle>
-            }
-          </mat-button-toggle-group>
+          @if (useIonicControls) {
+            <ion-segment
+              class="studio-pack-lang-segment"
+              [value]="selectedLanguage()"
+              [attr.aria-labelledby]="languageLabelId()"
+              (ionChange)="onLanguageChange($event.detail.value)"
+            >
+              @for (language of languages; track language.code) {
+                <ion-segment-button
+                  [value]="language.code"
+                  [attr.data-pack-lang]="language.code"
+                  [attr.aria-label]="language.label"
+                >
+                  {{ language.shortLabel }}
+                </ion-segment-button>
+              }
+            </ion-segment>
+          } @else {
+            <mat-button-toggle-group
+              class="studio-pack-lang-toggle"
+              [value]="selectedLanguage()"
+              (change)="languageChange.emit($event.value)"
+              [attr.aria-labelledby]="languageLabelId()"
+              hideSingleSelectionIndicator
+            >
+              @for (language of languages; track language.code) {
+                <mat-button-toggle
+                  [value]="language.code"
+                  [attr.data-pack-lang]="language.code"
+                  [attr.aria-label]="language.label"
+                >
+                  {{ language.shortLabel }}
+                </mat-button-toggle>
+              }
+            </mat-button-toggle-group>
+          }
         </div>
       </div>
 
@@ -119,6 +140,7 @@ const GAME_PACK_LANGUAGES: readonly {
   `,
 })
 export class EngagementStudioGamePacks {
+  readonly useIonicControls = isNative();
   readonly heading = input('Ready-made packs');
   readonly itemUnit = input('picks');
   readonly languageLabelId = input('studioGamePackLanguageLabel');
@@ -134,4 +156,10 @@ export class EngagementStudioGamePacks {
   readonly selectedPack = computed(
     () => this.packs().find((pack) => pack.id === this.selectedPackId()) ?? null,
   );
+
+  onLanguageChange(value: string | number | undefined): void {
+    if (value === 'en' || value === 'fr' || value === 'ar') {
+      this.languageChange.emit(value);
+    }
+  }
 }

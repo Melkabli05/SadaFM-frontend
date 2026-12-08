@@ -66,6 +66,11 @@
   }
 }
 
+.pa-setting-row > ion-toggle {
+  flex: 0 0 auto;
+  min-height: var(--touch-min);
+}
+
 .pp-row-muted .pa-setting-copy {
   opacity: 0.72;
 }
@@ -76,6 +81,11 @@
   gap: var(--sp-xs) var(--sp-m);
 
   mat-checkbox {
+    min-height: var(--touch-min);
+    align-content: center;
+  }
+
+  ion-checkbox {
     min-height: var(--touch-min);
     align-content: center;
   }
@@ -164,6 +174,18 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
   gap: var(--sp-s);
+}
+
+.pp-native-time-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-s);
+  min-height: var(--touch-min);
+  padding-inline: var(--sp-s);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--r-m);
+  color: var(--mat-sys-on-surface);
 }
 
 .pp-quiet-foot {

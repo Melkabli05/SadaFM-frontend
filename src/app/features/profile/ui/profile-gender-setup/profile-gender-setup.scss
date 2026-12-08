@@ -62,6 +62,33 @@
   }
 }
 
+.profile-gender-segment {
+  width: 100%;
+  gap: var(--sp-m);
+  overflow: visible;
+  background: transparent;
+  --background: transparent;
+  --indicator-color: transparent;
+}
+
+.profile-gender-segment-option {
+  min-height: 5.25rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--r-l);
+  background: var(--mat-sys-surface-container-low);
+  color: var(--mat-sys-on-surface);
+  --background-checked: var(--mat-sys-primary-container);
+  --border-radius: var(--r-l);
+  --color: var(--mat-sys-on-surface);
+  --color-checked: var(--mat-sys-on-primary-container);
+  --indicator-color: transparent;
+  --indicator-box-shadow: none;
+}
+
+.profile-gender-segment-option mat-icon {
+  font-size: var(--icon-l);
+}
+
 .profile-gender-choice {
   display: flex;
   align-items: center;
@@ -84,4 +111,7 @@
 .profile-gender-submit {
   width: 100%;
   min-height: var(--touch-min);
+  --background: var(--mat-sys-primary);
+  --background-activated: var(--mat-sys-primary);
+  --color: var(--mat-sys-on-primary);
 }

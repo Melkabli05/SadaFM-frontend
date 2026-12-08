@@ -15,6 +15,16 @@
   margin-bottom: 12px;
 }
 
+ion-searchbar.people-search-field {
+  width: 100%;
+  padding: 0;
+  --background: var(--mat-sys-surface-container-low);
+  --border-radius: var(--r-full);
+  --box-shadow: none;
+  --color: var(--mat-sys-on-surface);
+  --placeholder-color: var(--mat-sys-on-surface-variant);
+}
+
 .people-loading-list {
   display: flex;
   flex-direction: column;

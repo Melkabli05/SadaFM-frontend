@@ -4,26 +4,48 @@
       <h2 class="pa-title" id="appearance-h">Appearance</h2>
     </div>
 
-    <mat-button-toggle-group
-      class="pa-theme-group"
-      hideSingleSelectionIndicator
-      [value]="themePreference()"
-      aria-label="Theme preference"
-      (change)="themePreferenceChange.emit($event.value)"
-    >
-      <mat-button-toggle value="system" id="themeSystemBtn">
-        <mat-icon class="pa-toggle-icon" aria-hidden="true">brightness_auto</mat-icon>
-        <span>System</span>
-      </mat-button-toggle>
-      <mat-button-toggle value="light" id="themeLightBtn">
-        <mat-icon class="pa-toggle-icon" aria-hidden="true">light_mode</mat-icon>
-        <span>Light</span>
-      </mat-button-toggle>
-      <mat-button-toggle value="dark" id="themeDarkBtn">
-        <mat-icon class="pa-toggle-icon" aria-hidden="true">dark_mode</mat-icon>
-        <span>Dark</span>
-      </mat-button-toggle>
-    </mat-button-toggle-group>
+    @if (useIonicControls) {
+      <ion-segment
+        class="pa-theme-group"
+        [value]="themePreference()"
+        aria-label="Theme preference"
+        (ionChange)="onThemePreferenceChange($event.detail.value)"
+      >
+        <ion-segment-button value="system" id="themeSystemBtn">
+          <ion-icon name="contrast-outline" aria-hidden="true" />
+          <ion-label>System</ion-label>
+        </ion-segment-button>
+        <ion-segment-button value="light" id="themeLightBtn">
+          <ion-icon name="sunny-outline" aria-hidden="true" />
+          <ion-label>Light</ion-label>
+        </ion-segment-button>
+        <ion-segment-button value="dark" id="themeDarkBtn">
+          <ion-icon name="moon-outline" aria-hidden="true" />
+          <ion-label>Dark</ion-label>
+        </ion-segment-button>
+      </ion-segment>
+    } @else {
+      <mat-button-toggle-group
+        class="pa-theme-group"
+        hideSingleSelectionIndicator
+        [value]="themePreference()"
+        aria-label="Theme preference"
+        (change)="onThemePreferenceChange($event.value)"
+      >
+        <mat-button-toggle value="system" id="themeSystemBtn">
+          <mat-icon class="pa-toggle-icon" aria-hidden="true">brightness_auto</mat-icon>
+          <span>System</span>
+        </mat-button-toggle>
+        <mat-button-toggle value="light" id="themeLightBtn">
+          <mat-icon class="pa-toggle-icon" aria-hidden="true">light_mode</mat-icon>
+          <span>Light</span>
+        </mat-button-toggle>
+        <mat-button-toggle value="dark" id="themeDarkBtn">
+          <mat-icon class="pa-toggle-icon" aria-hidden="true">dark_mode</mat-icon>
+          <span>Dark</span>
+        </mat-button-toggle>
+      </mat-button-toggle-group>
+    }
   </section>
 
   <ng-content select="app-profile-preferences" />
@@ -52,32 +74,55 @@
           }}
         </span>
       </div>
-      <mat-slide-toggle
-        id="keepScreenOnToggle"
-        aria-labelledby="keepScreenOnLabel"
-        [checked]="keepScreenOn()"
-        [disabled]="!wakeLockSupported()"
-        (change)="keepScreenOnChange.emit($event.checked)"
-      />
+      @if (useIonicControls) {
+        <ion-toggle
+          id="keepScreenOnToggle"
+          aria-labelledby="keepScreenOnLabel"
+          [checked]="keepScreenOn()"
+          [disabled]="!wakeLockSupported()"
+          (ionChange)="keepScreenOnChange.emit($event.detail.checked)"
+        />
+      } @else {
+        <mat-slide-toggle
+          id="keepScreenOnToggle"
+          aria-labelledby="keepScreenOnLabel"
+          [checked]="keepScreenOn()"
+          [disabled]="!wakeLockSupported()"
+          (change)="keepScreenOnChange.emit($event.checked)"
+        />
+      }
     </div>
     <mat-divider />
 
-    <mat-action-list class="pa-list">
-      <button
-        mat-list-item
-        type="button"
-        id="blockedAccountsBtn"
-        (click)="blockedAccountsClicked.emit()"
-      >
-        <mat-icon matListItemIcon aria-hidden="true">block</mat-icon>
-        <span matListItemTitle>Blocked accounts</span>
-      </button>
-      <mat-divider />
-      <button mat-list-item type="button" id="signOutBtn" (click)="signOutClicked.emit()">
-        <mat-icon matListItemIcon aria-hidden="true">logout</mat-icon>
-        <span matListItemTitle>Sign out</span>
-      </button>
-    </mat-action-list>
+    @if (useIonicControls) {
+      <ion-list class="pa-list" lines="inset">
+        <ion-item button detail id="blockedAccountsBtn" (click)="blockedAccountsClicked.emit()">
+          <ion-icon slot="start" name="ban-outline" aria-hidden="true" />
+          <ion-label>Blocked accounts</ion-label>
+        </ion-item>
+        <ion-item button detail id="signOutBtn" (click)="signOutClicked.emit()">
+          <ion-icon slot="start" name="log-out-outline" aria-hidden="true" />
+          <ion-label>Sign out</ion-label>
+        </ion-item>
+      </ion-list>
+    } @else {
+      <mat-action-list class="pa-list">
+        <button
+          mat-list-item
+          type="button"
+          id="blockedAccountsBtn"
+          (click)="blockedAccountsClicked.emit()"
+        >
+          <mat-icon matListItemIcon aria-hidden="true">block</mat-icon>
+          <span matListItemTitle>Blocked accounts</span>
+        </button>
+        <mat-divider />
+        <button mat-list-item type="button" id="signOutBtn" (click)="signOutClicked.emit()">
+          <mat-icon matListItemIcon aria-hidden="true">logout</mat-icon>
+          <span matListItemTitle>Sign out</span>
+        </button>
+      </mat-action-list>
+    }
   </section>
 
   @if (canInstall() || showIosInstallHint()) {
@@ -87,12 +132,21 @@
       </div>
 
       @if (canInstall()) {
-        <mat-action-list class="pa-list">
-          <button mat-list-item type="button" id="installAppBtn" (click)="installClicked.emit()">
-            <mat-icon matListItemIcon aria-hidden="true">download</mat-icon>
-            <span matListItemTitle>Install SadaFM app</span>
-          </button>
-        </mat-action-list>
+        @if (useIonicControls) {
+          <ion-list class="pa-list" lines="inset">
+            <ion-item button detail id="installAppBtn" (click)="installClicked.emit()">
+              <ion-icon slot="start" name="download-outline" aria-hidden="true" />
+              <ion-label>Install SadaFM app</ion-label>
+            </ion-item>
+          </ion-list>
+        } @else {
+          <mat-action-list class="pa-list">
+            <button mat-list-item type="button" id="installAppBtn" (click)="installClicked.emit()">
+              <mat-icon matListItemIcon aria-hidden="true">download</mat-icon>
+              <span matListItemTitle>Install SadaFM app</span>
+            </button>
+          </mat-action-list>
+        }
       }
 
       @if (showIosInstallHint()) {
@@ -108,15 +162,28 @@
     <p class="pa-footer-note" id="delete-h">
       Permanently removes your profile, languages, and connections.
     </p>
-    <button
-      matButton="text"
-      class="pa-delete-btn"
-      type="button"
-      id="deleteAccountBtn"
-      [disabled]="deleting()"
-      (click)="deleteClicked.emit()"
-    >
-      {{ deleting() ? 'Deleting account…' : 'Delete account' }}
-    </button>
+    @if (useIonicControls) {
+      <ion-button
+        class="pa-delete-btn"
+        fill="clear"
+        color="danger"
+        id="deleteAccountBtn"
+        [disabled]="deleting()"
+        (click)="deleteClicked.emit()"
+      >
+        {{ deleting() ? 'Deleting account…' : 'Delete account' }}
+      </ion-button>
+    } @else {
+      <button
+        matButton="text"
+        class="pa-delete-btn"
+        type="button"
+        id="deleteAccountBtn"
+        [disabled]="deleting()"
+        (click)="deleteClicked.emit()"
+      >
+        {{ deleting() ? 'Deleting account…' : 'Delete account' }}
+      </button>
+    }
   </footer>
 </div>

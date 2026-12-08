@@ -2,6 +2,8 @@ import { Component, computed, input, output, type OutputEmitterRef } from '@angu
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { IonInput } from '@ionic/angular';
+import { isNative } from '../../../../../core/native/platform';
 import {
   countGamePackItemsByDifficulty,
   groupGamePackItemsByDifficulty,
@@ -26,6 +28,7 @@ import { readTextInputValue } from '../../../utils/input-event.utils';
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    IonInput,
   ],
   template: `
     <div class="studio-field-stack" data-mode="POLL">
@@ -130,46 +133,86 @@ import { readTextInputValue } from '../../../utils/input-event.utils';
         </details>
       }
 
-      <mat-form-field class="full-width">
-        <mat-label>Ask the room</mat-label>
-        <input
-          matInput
+      @if (useIonicControls) {
+        <ion-input
           id="pollQuestionInput"
+          label="Ask the room"
+          labelPlacement="floating"
+          fill="outline"
           dir="auto"
           maxlength="140"
           enterkeyhint="next"
           [value]="question()"
-          (input)="onTextInput($event, questionChange)"
+          (ionInput)="onIonicTextInput($event.detail.value, questionChange)"
           placeholder="Which vibe should we lean into?"
         />
-      </mat-form-field>
-
-      <div class="studio-poll-pair">
-        <mat-form-field>
-          <mat-label>Choice A</mat-label>
+      } @else {
+        <mat-form-field class="full-width">
+          <mat-label>Ask the room</mat-label>
           <input
             matInput
+            id="pollQuestionInput"
+            dir="auto"
+            maxlength="140"
+            enterkeyhint="next"
+            [value]="question()"
+            (input)="onTextInput($event, questionChange)"
+            placeholder="Which vibe should we lean into?"
+          />
+        </mat-form-field>
+      }
+
+      <div class="studio-poll-pair">
+        @if (useIonicControls) {
+          <ion-input
             id="pollOptionAInput"
+            label="Choice A"
+            labelPlacement="floating"
+            fill="outline"
             dir="auto"
             maxlength="60"
             enterkeyhint="next"
             [value]="optionA()"
-            (input)="onTextInput($event, optionAChange)"
+            (ionInput)="onIonicTextInput($event.detail.value, optionAChange)"
           />
-        </mat-form-field>
-
-        <mat-form-field>
-          <mat-label>Choice B</mat-label>
-          <input
-            matInput
+          <ion-input
             id="pollOptionBInput"
+            label="Choice B"
+            labelPlacement="floating"
+            fill="outline"
             dir="auto"
             maxlength="60"
             enterkeyhint="done"
             [value]="optionB()"
-            (input)="onTextInput($event, optionBChange)"
+            (ionInput)="onIonicTextInput($event.detail.value, optionBChange)"
           />
-        </mat-form-field>
+        } @else {
+          <mat-form-field>
+            <mat-label>Choice A</mat-label>
+            <input
+              matInput
+              id="pollOptionAInput"
+              dir="auto"
+              maxlength="60"
+              enterkeyhint="next"
+              [value]="optionA()"
+              (input)="onTextInput($event, optionAChange)"
+            />
+          </mat-form-field>
+
+          <mat-form-field>
+            <mat-label>Choice B</mat-label>
+            <input
+              matInput
+              id="pollOptionBInput"
+              dir="auto"
+              maxlength="60"
+              enterkeyhint="done"
+              [value]="optionB()"
+              (input)="onTextInput($event, optionBChange)"
+            />
+          </mat-form-field>
+        }
       </div>
 
       @if (hasDuplicate()) {
@@ -179,6 +222,7 @@ import { readTextInputValue } from '../../../utils/input-event.utils';
   `,
 })
 export class EngagementStudioPollSection {
+  readonly useIonicControls = isNative();
   readonly packs = input<readonly PollGamePack[]>([]);
   readonly selectedLanguage = input<QuizPackLanguageCode>('en');
   readonly selectedPackId = input<string | null>(null);
@@ -203,6 +247,10 @@ export class EngagementStudioPollSection {
   onTextInput(event: Event, output: OutputEmitterRef<string>): void {
     const value = readTextInputValue(event);
     if (value !== null) output.emit(value);
+  }
+
+  onIonicTextInput(value: string | null | undefined, output: OutputEmitterRef<string>): void {
+    output.emit(value ?? '');
   }
 
   readonly activePack = computed(() => {

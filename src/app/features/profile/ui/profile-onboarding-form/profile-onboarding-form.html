@@ -5,16 +5,29 @@
       <p class="pof-subtitle">Add a few details to introduce yourself.</p>
     </div>
 
-    <button
-      matButton="text"
-      type="button"
-      class="pof-signout-btn"
-      [disabled]="saving()"
-      (click)="signOut.emit()"
-    >
-      <mat-icon aria-hidden="true">logout</mat-icon>
-      <span>Sign out</span>
-    </button>
+    @if (useIonicControls) {
+      <ion-button
+        fill="clear"
+        type="button"
+        class="pof-signout-btn"
+        [disabled]="saving()"
+        (click)="signOut.emit()"
+      >
+        <mat-icon slot="start" aria-hidden="true">logout</mat-icon>
+        <span>Sign out</span>
+      </ion-button>
+    } @else {
+      <button
+        matButton="text"
+        type="button"
+        class="pof-signout-btn"
+        [disabled]="saving()"
+        (click)="signOut.emit()"
+      >
+        <mat-icon aria-hidden="true">logout</mat-icon>
+        <span>Sign out</span>
+      </button>
+    }
   </header>
 
   <form
@@ -57,14 +70,25 @@
         <span class="pof-label">Profile photo</span>
         <span class="pof-hint">Optional · JPEG or PNG, up to 5 MB</span>
         @if (pendingPreviewUrl()) {
-          <button
-            matButton="text"
-            type="button"
-            [disabled]="saving()"
-            (click)="clearPendingAvatar()"
-          >
-            Remove photo
-          </button>
+          @if (useIonicControls) {
+            <ion-button
+              fill="clear"
+              type="button"
+              [disabled]="saving()"
+              (click)="clearPendingAvatar()"
+            >
+              Remove photo
+            </ion-button>
+          } @else {
+            <button
+              matButton="text"
+              type="button"
+              [disabled]="saving()"
+              (click)="clearPendingAvatar()"
+            >
+              Remove photo
+            </button>
+          }
         }
         @if (serverErrors().avatar; as avatarErr) {
           <p class="pof-error" id="onboardingAvatarError" role="alert">{{ avatarErr }}</p>
@@ -73,27 +97,74 @@
     </div>
 
     <div class="pof-section" id="onboardingIdentitySection">
-      <mat-form-field class="full-width">
-        <mat-label>Display name</mat-label>
-        <input
-          matInput
+      @if (useIonicControls) {
+        <ion-input
           id="onboardingDisplayName"
+          label="Display name"
+          labelPlacement="floating"
+          fill="outline"
           type="text"
           dir="auto"
           aria-required="true"
-          placeholder="How you’ll show up in rooms"
-          [formField]="onboardingForm.displayName"
-          [errorStateMatcher]="submitErrorMatcher"
           autocomplete="name"
           enterkeyhint="next"
+          [attr.maxlength]="displayNameMax"
+          [value]="model().displayName"
+          [disabled]="saving()"
+          [attr.aria-invalid]="
+            onboardingForm.displayName().invalid() &&
+            (onboardingForm.displayName().touched() || submitAttempted())
+              ? 'true'
+              : null
+          "
+          [attr.aria-describedby]="
+            'onboardingDisplayNameHint' +
+            (onboardingForm.displayName().invalid() &&
+            (onboardingForm.displayName().touched() || submitAttempted())
+              ? ' onboardingDisplayNameError'
+              : '')
+          "
+          (ionInput)="onDisplayNameInput($event.detail.value)"
+          (ionBlur)="onboardingForm.displayName().markAsTouched()"
+          placeholder="How you’ll show up in rooms"
         />
+        <ion-note id="onboardingDisplayNameHint" class="pof-field-hint">
+          {{ displayNameLength() }} / {{ displayNameMax }}
+        </ion-note>
         @if (onboardingForm.displayName().touched() || submitAttempted()) {
-          @for (error of onboardingForm.displayName().errors(); track error.kind) {
-            <mat-error>{{ error.message }}</mat-error>
+          @if (onboardingForm.displayName().errors().length > 0) {
+            <div id="onboardingDisplayNameError" role="alert">
+              @for (error of onboardingForm.displayName().errors(); track error.kind) {
+                <ion-note color="danger">
+                  {{ error.message }}
+                </ion-note>
+              }
+            </div>
           }
         }
-        <mat-hint align="end">{{ displayNameLength() }} / {{ displayNameMax }}</mat-hint>
-      </mat-form-field>
+      } @else {
+        <mat-form-field class="full-width">
+          <mat-label>Display name</mat-label>
+          <input
+            matInput
+            id="onboardingDisplayName"
+            type="text"
+            dir="auto"
+            aria-required="true"
+            placeholder="How you’ll show up in rooms"
+            [formField]="onboardingForm.displayName"
+            [errorStateMatcher]="submitErrorMatcher"
+            autocomplete="name"
+            enterkeyhint="next"
+          />
+          @if (onboardingForm.displayName().touched() || submitAttempted()) {
+            @for (error of onboardingForm.displayName().errors(); track error.kind) {
+              <mat-error>{{ error.message }}</mat-error>
+            }
+          }
+          <mat-hint align="end">{{ displayNameLength() }} / {{ displayNameMax }}</mat-hint>
+        </mat-form-field>
+      }
       @if (serverErrors().username) {
         <p class="pof-error" role="alert">We couldn’t save that username — please try again.</p>
       }
@@ -101,26 +172,49 @@
 
     <fieldset class="pof-section pof-gender-section" id="onboardingGenderSection">
       <legend class="pof-section-title" id="onboardingGenderLabel">Gender</legend>
-      <mat-button-toggle-group
-        id="onboardingGenderGroup"
-        class="pof-gender-options"
-        aria-label="Gender"
-        [attr.aria-describedby]="
-          submitAttempted() && !selectedGender() ? 'onboardingGenderError' : null
-        "
-        [value]="selectedGender()"
-        [disabled]="saving()"
-        (change)="selectedGender.set($event.value)"
-      >
-        <mat-button-toggle id="onboardingGenderMale" class="pof-gender-option" value="MALE">
-          <mat-icon aria-hidden="true">male</mat-icon>
-          <span>Male</span>
-        </mat-button-toggle>
-        <mat-button-toggle id="onboardingGenderFemale" class="pof-gender-option" value="FEMALE">
-          <mat-icon aria-hidden="true">female</mat-icon>
-          <span>Female</span>
-        </mat-button-toggle>
-      </mat-button-toggle-group>
+      @if (useIonicControls) {
+        <ion-segment
+          id="onboardingGenderGroup"
+          class="pof-gender-segment"
+          aria-label="Gender"
+          [attr.aria-describedby]="
+            submitAttempted() && !selectedGender() ? 'onboardingGenderError' : null
+          "
+          [value]="selectedGender()"
+          [disabled]="saving()"
+          (ionChange)="onGenderSelectChange($event.detail.value)"
+        >
+          <ion-segment-button id="onboardingGenderMale" class="pof-gender-option" value="MALE">
+            <mat-icon aria-hidden="true">male</mat-icon>
+            <ion-label>Male</ion-label>
+          </ion-segment-button>
+          <ion-segment-button id="onboardingGenderFemale" class="pof-gender-option" value="FEMALE">
+            <mat-icon aria-hidden="true">female</mat-icon>
+            <ion-label>Female</ion-label>
+          </ion-segment-button>
+        </ion-segment>
+      } @else {
+        <mat-button-toggle-group
+          id="onboardingGenderGroup"
+          class="pof-gender-options"
+          aria-label="Gender"
+          [attr.aria-describedby]="
+            submitAttempted() && !selectedGender() ? 'onboardingGenderError' : null
+          "
+          [value]="selectedGender()"
+          [disabled]="saving()"
+          (change)="selectedGender.set($event.value)"
+        >
+          <mat-button-toggle id="onboardingGenderMale" class="pof-gender-option" value="MALE">
+            <mat-icon aria-hidden="true">male</mat-icon>
+            <span>Male</span>
+          </mat-button-toggle>
+          <mat-button-toggle id="onboardingGenderFemale" class="pof-gender-option" value="FEMALE">
+            <mat-icon aria-hidden="true">female</mat-icon>
+            <span>Female</span>
+          </mat-button-toggle>
+        </mat-button-toggle-group>
+      }
       @if (submitAttempted() && !selectedGender()) {
         <p class="pof-error" id="onboardingGenderError" role="alert">Choose one to continue.</p>
       }
@@ -149,11 +243,7 @@
     >
       <h2 class="pof-section-title" id="onboardingLanguagesTitle">Languages</h2>
       @if (!hasPrimaryNative()) {
-        <p
-          class="pof-hint"
-          id="onboardingLanguagesHint"
-          [class.pof-error]="primaryNativeMissing()"
-        >
+        <p class="pof-hint" id="onboardingLanguagesHint" [class.pof-error]="primaryNativeMissing()">
           {{
             primaryNativeMissing()
               ? 'Choose your native language to continue.'
@@ -199,25 +289,43 @@
     }
 
     <div class="pof-submit-row">
-      <button
-        matButton="filled"
-        type="submit"
-        id="createProfileBtn"
-        [disabled]="saving() || submitInFlight()"
-      >
-        @if (saving()) {
-          <mat-progress-spinner
-            class="pof-spinner"
-            mode="indeterminate"
-            diameter="16"
-            strokeWidth="2"
-            aria-hidden="true"
-          />
-          <span>Saving…</span>
-        } @else {
-          <span>{{ saveError() ? 'Try again' : 'Create profile' }}</span>
-        }
-      </button>
+      @if (useIonicControls) {
+        <ion-button
+          class="pof-native-submit"
+          type="submit"
+          id="createProfileBtn"
+          expand="block"
+          fill="solid"
+          [disabled]="saving() || submitInFlight()"
+        >
+          @if (saving()) {
+            <ion-spinner class="pof-spinner" name="crescent" aria-hidden="true" />
+            <span>Saving…</span>
+          } @else {
+            <span>{{ saveError() ? 'Try again' : 'Create profile' }}</span>
+          }
+        </ion-button>
+      } @else {
+        <button
+          matButton="filled"
+          type="submit"
+          id="createProfileBtn"
+          [disabled]="saving() || submitInFlight()"
+        >
+          @if (saving()) {
+            <mat-progress-spinner
+              class="pof-spinner"
+              mode="indeterminate"
+              diameter="16"
+              strokeWidth="2"
+              aria-hidden="true"
+            />
+            <span>Saving…</span>
+          } @else {
+            <span>{{ saveError() ? 'Try again' : 'Create profile' }}</span>
+          }
+        </button>
+      }
     </div>
   </form>
 </section>

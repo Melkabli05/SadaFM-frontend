@@ -12,6 +12,8 @@ import { form, FormField, maxLength, validate } from '@angular/forms/signals';
 import type { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { IonInput, IonNote } from '@ionic/angular';
+import { isNative } from '../../../../core/native/platform';
 import { sanitizeUserText, trimmedRequired } from '../../../../shared/utils/form-validators';
 import {
   PROFILE_DISPLAY_NAME_MAX,
@@ -33,43 +35,43 @@ function equalIdentity(a: IdentityDraftValue, b: IdentityDraftValue): boolean {
 
 @Component({
   selector: 'app-profile-identity-form',
-  imports: [FormField, MatFormFieldModule, MatInputModule],
+  imports: [FormField, MatFormFieldModule, MatInputModule, IonInput, IonNote],
   template: `
     <div class="pif-stack">
-      <mat-form-field class="full-width">
-        <mat-label>Display name</mat-label>
-        <input
-          matInput
+      @if (useIonicControls) {
+        <ion-input
           id="identityDisplayNameInput"
+          label="Display name"
+          labelPlacement="floating"
+          fill="outline"
           type="text"
           dir="auto"
-          [formField]="identityForm.displayName"
           autocomplete="name"
+          [maxlength]="displayNameMax"
+          [value]="model().displayName"
+          (ionInput)="onDisplayNameInput($event.detail.value)"
         />
         @for (error of identityForm.displayName().errors(); track error.kind) {
-          <mat-error>{{ error.message }}</mat-error>
+          <ion-note color="danger">{{ error.message }}</ion-note>
         }
-        <mat-hint align="end">{{ displayNameLength() }} / {{ displayNameMax }}</mat-hint>
-      </mat-form-field>
+        <div class="pif-hint">{{ displayNameLength() }} / {{ displayNameMax }}</div>
 
-      <mat-form-field class="full-width">
-        <mat-label>Username</mat-label>
-        <span matTextPrefix class="pif-at-prefix" aria-hidden="true">&#64;</span>
-        <input
-          matInput
+        <ion-input
           id="identityUsernameInput"
+          label="Username"
+          labelPlacement="floating"
+          fill="outline"
           type="text"
           dir="ltr"
-          class="pif-ltr-input"
-          [formField]="identityForm.username"
-          [errorStateMatcher]="usernameErrorMatcher"
           autocomplete="username"
-          (input)="onUsernameInput()"
+          autocapitalize="off"
+          [value]="model().username"
+          (ionInput)="onUsernameValueInput($event.detail.value)"
         />
         @for (error of identityForm.username().errors(); track error.kind) {
-          <mat-error>{{ error.message }}</mat-error>
+          <ion-note color="danger">{{ error.message }}</ion-note>
         }
-        <mat-hint>
+        <div class="pif-hint">
           @if (usernameChecking()) {
             Checking…
           } @else if (usernameAvailability() === 'available') {
@@ -77,8 +79,52 @@ function equalIdentity(a: IdentityDraftValue, b: IdentityDraftValue): boolean {
           } @else {
             Editable every 30 days.
           }
-        </mat-hint>
-      </mat-form-field>
+        </div>
+      } @else {
+        <mat-form-field class="full-width">
+          <mat-label>Display name</mat-label>
+          <input
+            matInput
+            id="identityDisplayNameInput"
+            type="text"
+            dir="auto"
+            [formField]="identityForm.displayName"
+            autocomplete="name"
+          />
+          @for (error of identityForm.displayName().errors(); track error.kind) {
+            <mat-error>{{ error.message }}</mat-error>
+          }
+          <mat-hint align="end">{{ displayNameLength() }} / {{ displayNameMax }}</mat-hint>
+        </mat-form-field>
+
+        <mat-form-field class="full-width">
+          <mat-label>Username</mat-label>
+          <span matTextPrefix class="pif-at-prefix" aria-hidden="true">&#64;</span>
+          <input
+            matInput
+            id="identityUsernameInput"
+            type="text"
+            dir="ltr"
+            class="pif-ltr-input"
+            [formField]="identityForm.username"
+            [errorStateMatcher]="usernameErrorMatcher"
+            autocomplete="username"
+            (input)="onUsernameInput()"
+          />
+          @for (error of identityForm.username().errors(); track error.kind) {
+            <mat-error>{{ error.message }}</mat-error>
+          }
+          <mat-hint>
+            @if (usernameChecking()) {
+              Checking…
+            } @else if (usernameAvailability() === 'available') {
+              Available.
+            } @else {
+              Editable every 30 days.
+            }
+          </mat-hint>
+        </mat-form-field>
+      }
     </div>
   `,
   styles: `
@@ -103,6 +149,12 @@ function equalIdentity(a: IdentityDraftValue, b: IdentityDraftValue): boolean {
       user-select: none;
     }
 
+    .pif-hint {
+      color: var(--muted);
+      font-size: 0.75rem;
+      text-align: end;
+    }
+
     .pif-ltr-input {
       unicode-bidi: plaintext;
     }
@@ -123,6 +175,7 @@ export class ProfileIdentityForm {
   readonly canSaveChange = output<boolean>();
 
   readonly displayNameMax = PROFILE_DISPLAY_NAME_MAX;
+  readonly useIonicControls = isNative();
 
   private readonly savedValue = computed<IdentityDraftValue>(
     () => ({
@@ -189,6 +242,15 @@ export class ProfileIdentityForm {
       this.serverErrorCleared.emit();
     }
     this.usernameChanged.emit(normalizeUsername(this.model().username));
+  }
+
+  onDisplayNameInput(value: string | null | undefined): void {
+    this.model.update((current) => ({ ...current, displayName: value ?? '' }));
+  }
+
+  onUsernameValueInput(value: string | null | undefined): void {
+    this.model.update((current) => ({ ...current, username: value ?? '' }));
+    this.onUsernameInput();
   }
 
   buildPatch(): { readonly displayName?: string; readonly username?: string } {

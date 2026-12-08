@@ -2,17 +2,15 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, computed, inject, signal } from '@angular/core';
 import { form, FormField, FormRoot, maxLength } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
-import {
-  MAT_DIALOG_DATA,
-  MatDialogModule,
-  MatDialogRef,
-} from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { AppDialogService } from '../../../core/services/app-dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { IonButton, IonIcon, IonInput, IonSelect, IonSelectOption } from '@ionic/angular';
+import { isNative } from '../../../core/native/platform';
 import { LANGUAGE_CATALOG } from '../../../core/utils/language-codes';
 import { CreateVoiceRoomPayload } from '../../../shared/models/voice-room.model';
 import { getIndexedLanguageOptions } from '../../../shared/ui/searchable-picker-dialog/picker-catalogs';
@@ -49,6 +47,11 @@ export function defaultRoomTitleForLanguage(code: string): string {
     MatButtonModule,
     MatIconModule,
     MatTooltipModule,
+    IonButton,
+    IonIcon,
+    IonInput,
+    IonSelect,
+    IonSelectOption,
   ],
   templateUrl: './start-room-dialog.html',
   styleUrl: './start-room-dialog.scss',
@@ -65,6 +68,7 @@ export class StartRoomDialog {
   );
 
   readonly seatOptions = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  readonly useIonicControls = isNative();
   readonly submitError = signal<string | null>(null);
   readonly showMoreOptions = signal(false);
 
@@ -131,6 +135,19 @@ export class StartRoomDialog {
 
   onTitleInput(): void {
     this.titleCustomized.set(true);
+  }
+
+  onTitleValueInput(value: string | null | undefined): void {
+    this.titleCustomized.set(true);
+    this.model.update((current) => ({ ...current, title: value ?? '' }));
+  }
+
+  onTopicValueInput(value: string | null | undefined): void {
+    this.model.update((current) => ({ ...current, topic: value ?? '' }));
+  }
+
+  onStageSeatsChange(value: number | undefined): void {
+    if (value !== undefined) this.model.update((current) => ({ ...current, maxStageSeats: value }));
   }
 
   pickLanguage(field: 'targetLanguage' | 'nativeLanguage'): void {

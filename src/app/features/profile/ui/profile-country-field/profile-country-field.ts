@@ -17,7 +17,9 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { IonButton } from '@ionic/angular';
 import { map } from 'rxjs';
+import { isNative } from '../../../../core/native/platform';
 import {
   normalizeSearchText,
   partitionPickerOptions,
@@ -37,6 +39,7 @@ import { countryFlagCodeFor, displayCountryName } from '../../utils/profile-form
     MatIconModule,
     MatInputModule,
     MatTooltipModule,
+    IonButton,
   ],
   styles: `
     :host {
@@ -112,6 +115,32 @@ import { countryFlagCodeFor, displayCountryName } from '../../utils/profile-form
         outline-offset: 2px;
         border-color: var(--mat-sys-primary);
       }
+    }
+
+    .pcf-native-picker {
+      width: 100%;
+      min-width: 0;
+      min-height: 58px;
+      margin: 0;
+      --background: var(--mat-sys-surface);
+      --background-hover: var(--mat-sys-surface-container-low);
+      --border-color: var(--mat-sys-outline-variant);
+      --border-radius: var(--r-m);
+      --border-width: 1px;
+      --color: var(--mat-sys-on-surface);
+      --padding-start: var(--sp-m);
+      --padding-end: var(--sp-m);
+      font: inherit;
+      letter-spacing: normal;
+      text-transform: none;
+    }
+
+    .pcf-native-picker::part(native) {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: center;
+      text-align: start;
     }
 
     .pcf-mobile-kicker {
@@ -203,38 +232,75 @@ import { countryFlagCodeFor, displayCountryName } from '../../utils/profile-form
       @let selectedOpt = selectedCountryOption();
       @let flagCode = selectedCountryFlag();
       <div class="pcf-mobile-shell">
-        <button
-          type="button"
-          id="profileCountryPickerBtn"
-          class="pcf-mobile-btn"
-          [disabled]="disabled()"
-          aria-haspopup="dialog"
-          [attr.aria-label]="mobilePickerAriaLabel()"
-          (click)="openBrowseDialog($event)"
-        >
-          <span class="pcf-mobile-kicker">Country</span>
-          <span class="pcf-mobile-value-row">
-            @if (flagCode) {
-              <span class="pcf-mobile-flag" [class]="'fi fi-' + flagCode" aria-hidden="true"></span>
-            } @else {
-              <mat-icon class="pcf-mobile-fallback" aria-hidden="true">public</mat-icon>
-            }
-            @if (selectedOpt) {
-              <span class="pcf-mobile-value">{{ selectedOpt.label }}</span>
-              @if (selectedOpt.sublabel; as sub) {
-                <span
-                  class="pcf-mobile-native"
-                  [attr.dir]="selectedOpt.rtlSublabel ? 'rtl' : 'auto'"
-                >
-                  {{ sub }}
-                </span>
+        @if (useIonicControls) {
+          <ion-button
+            type="button"
+            id="profileCountryPickerBtn"
+            class="pcf-native-picker"
+            expand="block"
+            fill="outline"
+            [disabled]="disabled()"
+            aria-haspopup="dialog"
+            [attr.aria-label]="mobilePickerAriaLabel()"
+            (click)="openBrowseDialog($event)"
+          >
+            <span class="pcf-mobile-kicker">Country</span>
+            <span class="pcf-mobile-value-row">
+              @if (flagCode) {
+                <span class="pcf-mobile-flag" [class]="'fi fi-' + flagCode" aria-hidden="true"></span>
+              } @else {
+                <mat-icon class="pcf-mobile-fallback" aria-hidden="true">public</mat-icon>
               }
-            } @else {
-              <span class="pcf-mobile-value is-placeholder">Choose country</span>
-            }
-            <mat-icon class="pcf-mobile-chevron" aria-hidden="true">expand_more</mat-icon>
-          </span>
-        </button>
+              @if (selectedOpt) {
+                <span class="pcf-mobile-value">{{ selectedOpt.label }}</span>
+                @if (selectedOpt.sublabel; as sub) {
+                  <span
+                    class="pcf-mobile-native"
+                    [attr.dir]="selectedOpt.rtlSublabel ? 'rtl' : 'auto'"
+                  >
+                    {{ sub }}
+                  </span>
+                }
+              } @else {
+                <span class="pcf-mobile-value is-placeholder">Choose country</span>
+              }
+              <mat-icon class="pcf-mobile-chevron" aria-hidden="true">expand_more</mat-icon>
+            </span>
+          </ion-button>
+        } @else {
+          <button
+            type="button"
+            id="profileCountryPickerBtn"
+            class="pcf-mobile-btn"
+            [disabled]="disabled()"
+            aria-haspopup="dialog"
+            [attr.aria-label]="mobilePickerAriaLabel()"
+            (click)="openBrowseDialog($event)"
+          >
+            <span class="pcf-mobile-kicker">Country</span>
+            <span class="pcf-mobile-value-row">
+              @if (flagCode) {
+                <span class="pcf-mobile-flag" [class]="'fi fi-' + flagCode" aria-hidden="true"></span>
+              } @else {
+                <mat-icon class="pcf-mobile-fallback" aria-hidden="true">public</mat-icon>
+              }
+              @if (selectedOpt) {
+                <span class="pcf-mobile-value">{{ selectedOpt.label }}</span>
+                @if (selectedOpt.sublabel; as sub) {
+                  <span
+                    class="pcf-mobile-native"
+                    [attr.dir]="selectedOpt.rtlSublabel ? 'rtl' : 'auto'"
+                  >
+                    {{ sub }}
+                  </span>
+                }
+              } @else {
+                <span class="pcf-mobile-value is-placeholder">Choose country</span>
+              }
+              <mat-icon class="pcf-mobile-chevron" aria-hidden="true">expand_more</mat-icon>
+            </span>
+          </button>
+        }
         @if (countryCode()) {
           <button
             matIconButton
@@ -406,9 +472,10 @@ export class ProfileCountryField {
   readonly isMobilePicker = toSignal(
     this.breakpoints
       .observe(['(max-width: 47.99rem)', '(pointer: coarse)'])
-      .pipe(map((state) => state.matches)),
-    { initialValue: false },
+      .pipe(map((state) => state.matches || isNative())),
+    { initialValue: isNative() },
   );
+  readonly useIonicControls = isNative();
 
   readonly countryCode = model<string>('');
   readonly disabled = input(false);

@@ -11,3 +11,12 @@
     gap: 10px;
     flex-direction: column;
 }
+
+.studio-native-select {
+  width: 100%;
+  min-width: 0;
+  --background: var(--mat-sys-surface);
+  --border-color: var(--mat-sys-outline-variant);
+  --border-radius: var(--r-m);
+  --color: var(--mat-sys-on-surface);
+}

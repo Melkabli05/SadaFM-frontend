@@ -5448,6 +5448,30 @@ app-engagement-poll-card {
   min-height: 40px;
 }
 
+.studio-pack-lang-segment,
+.studio-difficulty-segment {
+  width: fit-content;
+  max-width: 100%;
+  min-height: 40px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--r-full);
+  background: var(--mat-sys-surface);
+  --background: var(--mat-sys-surface);
+  --indicator-color: transparent;
+}
+
+.studio-pack-lang-segment ion-segment-button,
+.studio-difficulty-segment ion-segment-button {
+  min-width: 42px;
+  min-height: 38px;
+  --background-checked: var(--mat-sys-primary-container);
+  --border-radius: var(--r-full);
+  --color: var(--mat-sys-on-surface-variant);
+  --color-checked: var(--mat-sys-on-primary-container);
+  --indicator-color: transparent;
+  --indicator-box-shadow: none;
+}
+
 .studio-difficulty-bar {
   display: flex;
   flex-wrap: wrap;
@@ -6305,6 +6329,15 @@ app-engagement-poll-card {
 
   .studio-difficulty-toggle {
     width: 100%;
+  }
+
+  .studio-difficulty-segment {
+    width: 100%;
+  }
+
+  .studio-difficulty-segment ion-segment-button {
+    flex: 1 1 0;
+    min-width: 0;
   }
 
   .studio-difficulty-toggle mat-button-toggle {

@@ -5,31 +5,54 @@
       This permanently deletes your profile, languages, photo, and connections, and signs you out.
     </p>
     <div class="da-confirm">
-      <mat-form-field class="full-width">
-        <mat-label>Type DELETE to confirm</mat-label>
-        <input
-          matInput
+      @if (useIonicControls) {
+        <ion-input
           id="deleteConfirmInput"
+          label="Type DELETE to confirm"
+          labelPlacement="floating"
+          fill="outline"
           type="text"
           dir="ltr"
           autocomplete="off"
+          autocapitalize="characters"
           placeholder="DELETE"
-          [formField]="confirmField"
-          cdkFocusInitial
+          [value]="confirmModel()"
+          (ionInput)="confirmModel.set($event.detail.value ?? '')"
         />
-      </mat-form-field>
+      } @else {
+        <mat-form-field class="full-width">
+          <mat-label>Type DELETE to confirm</mat-label>
+          <input
+            matInput
+            id="deleteConfirmInput"
+            type="text"
+            dir="ltr"
+            autocomplete="off"
+            placeholder="DELETE"
+            [formField]="confirmField"
+            cdkFocusInitial
+          />
+        </mat-form-field>
+      }
     </div>
   </mat-dialog-content>
   <mat-dialog-actions align="end">
-    <button matButton="text" type="button" mat-dialog-close>Cancel</button>
-    <button
-      matButton="filled"
-      class="btn-danger-filled"
-      type="submit"
-      id="confirmDeleteProfile"
-      [disabled]="!canDelete()"
-    >
-      Delete account
-    </button>
+    @if (useIonicControls) {
+      <ion-button fill="clear" type="button" (click)="onCancel()">Cancel</ion-button>
+      <ion-button color="danger" type="submit" id="confirmDeleteProfile" [disabled]="!canDelete()">
+        Delete account
+      </ion-button>
+    } @else {
+      <button matButton="text" type="button" mat-dialog-close>Cancel</button>
+      <button
+        matButton="filled"
+        class="btn-danger-filled"
+        type="submit"
+        id="confirmDeleteProfile"
+        [disabled]="!canDelete()"
+      >
+        Delete account
+      </button>
+    }
   </mat-dialog-actions>
 </form>

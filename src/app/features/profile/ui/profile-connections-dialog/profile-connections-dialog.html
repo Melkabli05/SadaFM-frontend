@@ -6,60 +6,105 @@
 
 <div class="cdlg-head">
   <h2 mat-dialog-title class="cdlg-title" id="connectionsDialogTitle">{{ dialogTitle() }}</h2>
-  <button
-    matIconButton
-    type="button"
-    mat-dialog-close
-    class="cdlg-close-btn"
-    id="connectionsDialogCloseBtn"
-    aria-label="Close"
-  >
-    <mat-icon aria-hidden="true">close</mat-icon>
-  </button>
+  @if (useIonicControls) {
+    <ion-button
+      fill="clear"
+      type="button"
+      mat-dialog-close
+      class="cdlg-close-btn"
+      id="connectionsDialogCloseBtn"
+      aria-label="Close"
+    >
+      <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+    </ion-button>
+  } @else {
+    <button
+      matIconButton
+      type="button"
+      mat-dialog-close
+      class="cdlg-close-btn"
+      id="connectionsDialogCloseBtn"
+      aria-label="Close"
+    >
+      <mat-icon aria-hidden="true">close</mat-icon>
+    </button>
+  }
 </div>
 
 @if (mode === 'social' || items.length > 0) {
   <div class="cdlg-controls">
     @if (mode === 'social') {
-      <mat-button-toggle-group
-        class="cdlg-toggle"
-        hideSingleSelectionIndicator
-        aria-label="Connection lists"
-        [value]="list"
-        (valueChange)="onSegmentChange($event)"
-      >
-        <mat-button-toggle value="followers" id="connectionsFollowersTab">{{ followersLabel() }}</mat-button-toggle>
-        <mat-button-toggle value="following" id="connectionsFollowingTab">{{ followingLabel() }}</mat-button-toggle>
-      </mat-button-toggle-group>
+      @if (useIonicControls) {
+        <ion-segment
+          class="cdlg-toggle"
+          aria-label="Connection lists"
+          [value]="list"
+          (ionChange)="onSegmentChange($event.detail.value)"
+        >
+          <ion-segment-button value="followers" id="connectionsFollowersTab">
+            {{ followersLabel() }}
+          </ion-segment-button>
+          <ion-segment-button value="following" id="connectionsFollowingTab">
+            {{ followingLabel() }}
+          </ion-segment-button>
+        </ion-segment>
+      } @else {
+        <mat-button-toggle-group
+          class="cdlg-toggle"
+          hideSingleSelectionIndicator
+          aria-label="Connection lists"
+          [value]="list"
+          (valueChange)="onSegmentChange($event)"
+        >
+          <mat-button-toggle value="followers" id="connectionsFollowersTab">{{
+            followersLabel()
+          }}</mat-button-toggle>
+          <mat-button-toggle value="following" id="connectionsFollowingTab">{{
+            followingLabel()
+          }}</mat-button-toggle>
+        </mat-button-toggle-group>
+      }
     }
 
-    <div class="cdlg-search">
-      <mat-icon class="cdlg-search-icon" aria-hidden="true">search</mat-icon>
-      <input
-        type="search"
-        class="cdlg-search-input"
+    @if (useIonicControls) {
+      <ion-searchbar
         id="connectionsSearchInput"
-        [value]="query"
-        (input)="onSearchInput($event)"
-        placeholder="Filter by name, @handle, or language"
         aria-label="Filter connections"
-        autocomplete="off"
-        autocapitalize="none"
-        spellcheck="false"
+        placeholder="Name, @handle, or language"
+        type="search"
+        showClearButton="always"
+        [value]="query"
+        (ionInput)="onSearchValueChange($event.detail.value)"
       />
-      @if (query) {
-        <button
-          matIconButton
-          type="button"
-          class="cdlg-search-clear"
-          id="connectionsSearchClearBtn"
-          aria-label="Clear filter"
-          (click)="clearSearch()"
-        >
-          <mat-icon aria-hidden="true">close</mat-icon>
-        </button>
-      }
-    </div>
+    } @else {
+      <div class="cdlg-search">
+        <mat-icon class="cdlg-search-icon" aria-hidden="true">search</mat-icon>
+        <input
+          type="search"
+          class="cdlg-search-input"
+          id="connectionsSearchInput"
+          [value]="query"
+          (input)="onSearchInput($event)"
+          placeholder="Filter by name, @handle, or language"
+          aria-label="Filter connections"
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+        />
+        @if (query) {
+          <button
+            matIconButton
+            type="button"
+            class="cdlg-search-clear"
+            id="connectionsSearchClearBtn"
+            aria-label="Clear filter"
+            (click)="clearSearch()"
+          >
+            <mat-icon aria-hidden="true">close</mat-icon>
+          </button>
+        }
+      </div>
+    }
   </div>
 }
 
@@ -108,42 +153,90 @@
           </button>
 
           @if (list === 'blocks') {
-            <button
-              matButton="outlined"
-              type="button"
-              class="cdlg-unblock-btn"
-              [disabled]="store.unblockingIds().has(account.id)"
-              (click)="store.unblock(account.id)"
-            >
-              {{ store.unblockingIds().has(account.id) ? 'Unblocking…' : 'Unblock' }}
-            </button>
+            @if (useIonicControls) {
+              <ion-button
+                fill="outline"
+                type="button"
+                class="cdlg-unblock-btn"
+                [disabled]="store.unblockingIds().has(account.id)"
+                (click)="store.unblock(account.id)"
+              >
+                {{ store.unblockingIds().has(account.id) ? 'Unblocking…' : 'Unblock' }}
+              </ion-button>
+            } @else {
+              <button
+                matButton="outlined"
+                type="button"
+                class="cdlg-unblock-btn"
+                [disabled]="store.unblockingIds().has(account.id)"
+                (click)="store.unblock(account.id)"
+              >
+                {{ store.unblockingIds().has(account.id) ? 'Unblocking…' : 'Unblock' }}
+              </button>
+            }
           } @else if (!isSelf(account)) {
-            <button
-              [matButton]="following ? 'outlined' : 'tonal'"
-              type="button"
-              class="cdlg-action-btn"
-              [class.is-following]="following"
-              [disabled]="isFollowBusy(account.id)"
-              [attr.aria-label]="
-                (following ? 'Unfollow ' : followsMe ? 'Follow back ' : 'Follow ') +
-                account.displayName
-              "
-              (click)="onToggleFollow(account)"
-            >
-              @if (!following) {
-                <mat-icon class="cdlg-action-icon" aria-hidden="true">person_add</mat-icon>
-              }
-              <span>{{ following ? 'Following' : followsMe ? 'Follow back' : 'Follow' }}</span>
-            </button>
+            @if (useIonicControls) {
+              <ion-button
+                [fill]="following ? 'outline' : 'solid'"
+                type="button"
+                class="cdlg-action-btn"
+                [class.is-following]="following"
+                [disabled]="isFollowBusy(account.id)"
+                [attr.aria-label]="
+                  (following ? 'Unfollow ' : followsMe ? 'Follow back ' : 'Follow ') +
+                  account.displayName
+                "
+                (click)="onToggleFollow(account)"
+              >
+                @if (!following) {
+                  <ion-icon slot="start" name="person-add-outline" aria-hidden="true" />
+                }
+                <span>{{ following ? 'Following' : followsMe ? 'Follow back' : 'Follow' }}</span>
+              </ion-button>
+            } @else {
+              <button
+                [matButton]="following ? 'outlined' : 'tonal'"
+                type="button"
+                class="cdlg-action-btn"
+                [class.is-following]="following"
+                [disabled]="isFollowBusy(account.id)"
+                [attr.aria-label]="
+                  (following ? 'Unfollow ' : followsMe ? 'Follow back ' : 'Follow ') +
+                  account.displayName
+                "
+                (click)="onToggleFollow(account)"
+              >
+                @if (!following) {
+                  <mat-icon class="cdlg-action-icon" aria-hidden="true">person_add</mat-icon>
+                }
+                <span>{{ following ? 'Following' : followsMe ? 'Follow back' : 'Follow' }}</span>
+              </button>
+            }
           }
         </li>
       } @empty {
         @if (items.length > 0 && normalizedQuery()) {
           <li class="cdlg-empty cdlg-empty-filtered">
             <span>No matching accounts for "{{ query.trim() }}".</span>
-            <button matButton="text" type="button" class="cdlg-clear-filter-btn" (click)="clearSearch()">
-              Clear filter
-            </button>
+            @if (useIonicControls) {
+              <ion-button
+                fill="clear"
+                type="button"
+                class="cdlg-clear-filter-btn"
+                (click)="clearSearch()"
+              >
+                Clear filter
+              </ion-button>
+            } @else {
+              <button
+                matButton="text"
+                type="button"
+                class="cdlg-clear-filter-btn"
+                (click)="clearSearch()"
+              >
+                Clear filter
+              </button>
+            }
           </li>
         } @else {
           <li class="cdlg-empty">
@@ -165,15 +258,27 @@
 
     @if (store.moreConnections()) {
       <div class="cdlg-more">
-        <button
-          matButton="outlined"
-          type="button"
-          class="cdlg-more-btn"
-          [disabled]="store.connectionsBusy()"
-          (click)="store.loadConnections(list, true)"
-        >
-          {{ store.connectionsBusy() ? 'Loading…' : 'Load more' }}
-        </button>
+        @if (useIonicControls) {
+          <ion-button
+            fill="outline"
+            type="button"
+            class="cdlg-more-btn"
+            [disabled]="store.connectionsBusy()"
+            (click)="store.loadConnections(list, true)"
+          >
+            {{ store.connectionsBusy() ? 'Loading…' : 'Load more' }}
+          </ion-button>
+        } @else {
+          <button
+            matButton="outlined"
+            type="button"
+            class="cdlg-more-btn"
+            [disabled]="store.connectionsBusy()"
+            (click)="store.loadConnections(list, true)"
+          >
+            {{ store.connectionsBusy() ? 'Loading…' : 'Load more' }}
+          </button>
+        }
       </div>
     }
   </ng-template>
@@ -203,10 +308,17 @@
     @case ('error') {
       <div class="cdlg-error" role="alert">
         <p>{{ store.connectionsError() }}</p>
-        <button matButton="outlined" type="button" (click)="store.retryConnections()">
-          <mat-icon aria-hidden="true">refresh</mat-icon>
-          Retry
-        </button>
+        @if (useIonicControls) {
+          <ion-button fill="outline" type="button" (click)="store.retryConnections()">
+            <ion-icon slot="start" name="refresh-outline" aria-hidden="true" />
+            Retry
+          </ion-button>
+        } @else {
+          <button matButton="outlined" type="button" (click)="store.retryConnections()">
+            <mat-icon aria-hidden="true">refresh</mat-icon>
+            Retry
+          </button>
+        }
       </div>
     }
     @case ('idle')

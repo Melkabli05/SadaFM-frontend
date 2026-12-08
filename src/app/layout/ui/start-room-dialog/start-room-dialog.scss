@@ -42,6 +42,63 @@
   }
 }
 
+.sr-native-picker-btn {
+  width: 100%;
+  min-width: 0;
+  min-height: 58px;
+  margin: 0;
+  --background: var(--mat-sys-surface);
+  --background-hover: var(--mat-sys-surface-container-low);
+  --border-color: var(--mat-sys-outline-variant);
+  --border-radius: var(--r-m);
+  --border-width: 1px;
+  --color: var(--mat-sys-on-surface);
+  --padding-start: var(--sp-m);
+  --padding-end: var(--sp-m);
+  font: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.sr-native-picker-btn::part(native) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  text-align: start;
+}
+
+.sr-native-swap-btn {
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  margin: 0;
+  --color: var(--muted);
+}
+
+.sr-native-input {
+  width: 100%;
+  --background: var(--mat-sys-surface);
+  --border-color: var(--mat-sys-outline-variant);
+  --border-radius: var(--r-m);
+  --color: var(--mat-sys-on-surface);
+  --highlight-color-focused: var(--mat-sys-primary);
+}
+
+.sr-native-field-error {
+  margin: calc(var(--sp-xs) * -1) 0 0;
+  color: var(--mat-sys-error);
+  font-size: var(--mat-sys-body-small-size);
+}
+
+.sr-native-more-toggle {
+  align-self: flex-start;
+  min-height: var(--touch-min);
+  margin-inline-start: calc(var(--sp-s) * -1);
+  --color: var(--mat-sys-primary);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
 .sr-picker-kicker {
   font-size: var(--mat-sys-label-small-size);
   line-height: 1.2;
@@ -129,6 +186,11 @@
   }
 
   .sr-swap-btn {
+    justify-self: center;
+    transform: rotate(90deg);
+  }
+
+  .sr-native-swap-btn {
     justify-self: center;
     transform: rotate(90deg);
   }

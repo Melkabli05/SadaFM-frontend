@@ -16,30 +16,43 @@
       </button>
     </div>
 
-    <mat-form-field class="full-width people-search-field">
-      <mat-icon matPrefix aria-hidden="true">search</mat-icon>
-      <mat-label>Search name or @handle</mat-label>
-      <input
-        matInput
+    @if (useIonicControls) {
+      <ion-searchbar
+        class="people-search-field"
+        aria-label="Search name or username"
+        placeholder="Name or @handle"
         type="search"
-        #searchField
         maxlength="50"
+        showClearButton="always"
         [value]="facade.query()"
-        (input)="facade.setQuery(searchField.value)"
-        placeholder="Type at least 2 letters"
+        (ionInput)="onSearchInput($event.detail.value)"
       />
-      @if (facade.query()) {
-        <button
-          matIconButton
-          matSuffix
-          type="button"
-          aria-label="Clear search"
-          (click)="facade.setQuery('')"
-        >
-          <mat-icon>close</mat-icon>
-        </button>
-      }
-    </mat-form-field>
+    } @else {
+      <mat-form-field class="full-width people-search-field">
+        <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+        <mat-label>Search name or @handle</mat-label>
+        <input
+          matInput
+          type="search"
+          #searchField
+          maxlength="50"
+          [value]="facade.query()"
+          (input)="facade.setQuery(searchField.value)"
+          placeholder="Type at least 2 letters"
+        />
+        @if (facade.query()) {
+          <button
+            matIconButton
+            matSuffix
+            type="button"
+            aria-label="Clear search"
+            (click)="facade.setQuery('')"
+          >
+            <mat-icon>close</mat-icon>
+          </button>
+        }
+      </mat-form-field>
+    }
 
     @let status = facade.status();
     @let people = facade.people();
@@ -67,12 +80,7 @@
         <div class="people-state-hint" role="alert">
           <p>{{ facade.error() }}</p>
           @if (facade.needsLearningLanguage()) {
-            <a
-              matButton="tonal"
-              id="addLearningLangCta"
-              routerLink="/profile"
-              fragment="languages"
-            >
+            <a matButton="tonal" id="addLearningLangCta" routerLink="/profile" fragment="languages">
               <mat-icon aria-hidden="true">translate</mat-icon>
               Add a language you're learning
             </a>

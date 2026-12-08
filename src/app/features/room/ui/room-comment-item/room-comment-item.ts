@@ -91,16 +91,6 @@ export class RoomCommentItem {
 
   readonly canSaveToNotes = computed(() => this.canCopy() && !this.isSystemMessage());
 
-  readonly hasActions = computed(
-    () =>
-      this.canReply() ||
-      this.canCopy() ||
-      (this.effectiveCanModerate() && this.canPin()) ||
-      this.canInviteAuthorToMic() ||
-      this.canMuteAuthor() ||
-      this.canDelete(),
-  );
-
   readonly isAuthorMuted = computed(() => {
     const authorId = this.message().authorId;
     return Boolean(authorId && this.mutedUsers().has(authorId));
@@ -143,6 +133,9 @@ export class RoomCommentItem {
     }
     return [{ items }];
   });
+  readonly hasActions = computed(() =>
+    this.nativeMenuGroups().some((group) => group.items.length > 0),
+  );
 
   readonly systemRoleLabel = computed(() => {
     switch (this.message().systemKind) {
@@ -180,9 +173,14 @@ export class RoomCommentItem {
   });
 
   emitAction(action: CommentMenuAction): void {
-    if (action === 'correct' && !this.canCorrect()) return;
+    if (action === 'correct' && !(this.canReply() && this.canCorrect())) return;
     if (action === 'reply' && !this.canReply()) return;
+    if (action === 'pin' && !(this.effectiveCanModerate() && this.canPin())) return;
+    if (action === 'invite-mic' && !this.canInviteAuthorToMic()) return;
     if (action === 'save-note' && !this.canSaveToNotes()) return;
+    if (action === 'copy' && !this.canCopy()) return;
+    if (action === 'mute' && !this.canMuteAuthor()) return;
+    if (action === 'delete' && !this.canDelete()) return;
     this.commentAction.emit({ action, message: this.message() });
   }
 

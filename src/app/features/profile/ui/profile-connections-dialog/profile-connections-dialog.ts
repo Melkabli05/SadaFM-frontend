@@ -4,6 +4,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { IonButton, IonIcon, IonSearchbar, IonSegment, IonSegmentButton } from '@ionic/angular';
+import { isNative } from '../../../../core/native/platform';
 import type {
   ConnectionUserResponse,
   UserSummaryResponse,
@@ -26,6 +28,11 @@ export interface ProfileConnectionsDialogData {
     MatButtonToggleModule,
     MatDialogModule,
     MatIconModule,
+    IonSearchbar,
+    IonSegment,
+    IonSegmentButton,
+    IonButton,
+    IonIcon,
     SkeletonLoader,
   ],
   templateUrl: './profile-connections-dialog.html',
@@ -37,6 +44,7 @@ export class ProfileConnectionsDialog {
   readonly store = this.data.store;
   readonly mode = this.data.mode;
   readonly skeletonRows = [0, 1, 2, 3] as const;
+  readonly useIonicControls = isNative();
 
   readonly filterQuery = signal('');
   readonly normalizedQuery = computed(() => this.filterQuery().trim().toLowerCase());
@@ -88,6 +96,10 @@ export class ProfileConnectionsDialog {
   onSearchInput(event: Event): void {
     const input = event.target as HTMLInputElement | null;
     this.filterQuery.set(input?.value ?? '');
+  }
+
+  onSearchValueChange(value: string | null | undefined): void {
+    this.filterQuery.set(value ?? '');
   }
 
   clearSearch(): void {

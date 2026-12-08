@@ -17,6 +17,96 @@
   font-size: max(1rem, 16px);
 }
 
+.spd-native-header {
+  flex: 0 0 auto;
+  border-block-end: 1px solid var(--mat-sys-outline-variant);
+}
+
+.spd-native-search-toolbar {
+  --min-height: 64px;
+  --border-width: 0;
+}
+
+.spd-native-searchbar {
+  --background: var(--mat-sys-surface-container-low);
+  --border-radius: var(--r-m);
+  --box-shadow: none;
+  --color: var(--mat-sys-on-surface);
+  --placeholder-color: var(--mat-sys-on-surface-variant);
+  --icon-color: var(--mat-sys-on-surface-variant);
+  --clear-button-color: var(--mat-sys-on-surface-variant);
+  padding-inline: var(--sp-m);
+}
+
+.spd-native-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  --background: var(--mat-sys-surface);
+}
+
+.spd-native-content ion-list {
+  padding-block: var(--sp-xs) calc(var(--sp-l) + env(safe-area-inset-bottom, 0px));
+  background: transparent;
+}
+
+.spd-native-content ion-list-header {
+  min-height: 40px;
+  padding-inline: var(--sp-m);
+  color: var(--mat-sys-on-surface-variant);
+  font-size: var(--mat-sys-label-large-size);
+  font-weight: var(--mat-sys-label-large-weight);
+}
+
+.spd-native-option {
+  --background: transparent;
+  --color: var(--mat-sys-on-surface);
+  --min-height: 56px;
+  --padding-start: var(--sp-m);
+  --inner-padding-end: var(--sp-m);
+  --border-color: transparent;
+  font-size: var(--mat-sys-body-large-size);
+}
+
+.spd-native-option.is-selected {
+  --background: var(--mat-sys-primary-container);
+  --color: var(--mat-sys-on-primary-container);
+}
+
+.spd-native-option mat-icon[slot='start'] {
+  margin-inline-end: var(--sp-m);
+  color: var(--mat-sys-primary);
+  font-size: var(--icon-l);
+}
+
+.spd-native-option mat-icon[slot='end'] {
+  color: var(--mat-sys-primary);
+  font-size: var(--icon-m);
+}
+
+.spd-native-label {
+  font-weight: var(--mat-sys-label-large-weight);
+}
+
+.spd-native-option p {
+  margin-block: 3px 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: var(--mat-sys-body-small-size);
+  unicode-bidi: isolate;
+}
+
+.spd-native-flag {
+  width: var(--icon-l);
+  height: var(--icon-m);
+  margin-inline-end: var(--sp-m);
+  border-radius: var(--r-xs);
+  flex: 0 0 auto;
+}
+
+.spd-native-empty {
+  --color: var(--mat-sys-on-surface-variant);
+  --min-height: 72px;
+}
+
 .spd-sr-only {
   position: absolute;
   width: 1px;

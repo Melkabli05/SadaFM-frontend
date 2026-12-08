@@ -3,6 +3,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { IonInput, IonToggle } from '@ionic/angular';
+import { isNative } from '../../../../../core/native/platform';
 import { EngagementIcon } from '../../engagement-icon/engagement-icon';
 import { readTextInputValue } from '../../../utils/input-event.utils';
 
@@ -26,6 +28,8 @@ export interface StudioMicPerson {
     MatFormFieldModule,
     MatInputModule,
     MatSlideToggleModule,
+    IonInput,
+    IonToggle,
   ],
   template: `
     <div class="studio-field-stack" data-mode="MIC">
@@ -37,11 +41,19 @@ export interface StudioMicPerson {
             <span>Let listeners hop on stage for 30 seconds.</span>
           </div>
         </div>
-        <mat-slide-toggle
-          [checked]="enabled()"
-          (change)="enabledChange.emit($event.checked)"
-          aria-label="Allow 30-second Micro-Mic turns"
-        />
+        @if (useIonicControls) {
+          <ion-toggle
+            [checked]="enabled()"
+            (ionChange)="enabledChange.emit($event.detail.checked)"
+            aria-label="Allow 30-second Micro-Mic turns"
+          />
+        } @else {
+          <mat-slide-toggle
+            [checked]="enabled()"
+            (change)="enabledChange.emit($event.checked)"
+            aria-label="Allow 30-second Micro-Mic turns"
+          />
+        }
       </div>
 
       @if (speakers().length > 0) {
@@ -86,18 +98,32 @@ export interface StudioMicPerson {
         <div class="studio-sublist">
           <span class="studio-step-label">Invite from listeners</span>
 
-          <mat-form-field class="full-width">
-            <mat-label>Invite note</mat-label>
-            <input
-              matInput
+          @if (useIonicControls) {
+            <ion-input
+              label="Invite note"
+              labelPlacement="floating"
+              fill="outline"
               dir="auto"
               maxlength="100"
               enterkeyhint="done"
               [value]="inviteNote()"
-              (input)="onTextInput($event, inviteNoteChange)"
+              (ionInput)="onIonicTextInput($event.detail.value, inviteNoteChange)"
               placeholder="Great point in chat — want to hop on mic?"
             />
-          </mat-form-field>
+          } @else {
+            <mat-form-field class="full-width">
+              <mat-label>Invite note</mat-label>
+              <input
+                matInput
+                dir="auto"
+                maxlength="100"
+                enterkeyhint="done"
+                [value]="inviteNote()"
+                (input)="onTextInput($event, inviteNoteChange)"
+                placeholder="Great point in chat — want to hop on mic?"
+              />
+            </mat-form-field>
+          }
 
           <div class="studio-chip-row" role="group" aria-label="Quick invite notes">
             @for (note of inviteNotes(); track note) {
@@ -115,17 +141,30 @@ export interface StudioMicPerson {
           </div>
 
           @if (participantCount() > 4) {
-            <mat-form-field class="full-width">
-              <mat-label>Search listeners</mat-label>
-              <input
-                matInput
+            @if (useIonicControls) {
+              <ion-input
+                label="Search listeners"
+                labelPlacement="floating"
+                fill="outline"
                 dir="auto"
                 enterkeyhint="search"
                 [value]="query()"
-                (input)="onTextInput($event, queryChange)"
+                (ionInput)="onIonicTextInput($event.detail.value, queryChange)"
                 placeholder="Type a name"
               />
-            </mat-form-field>
+            } @else {
+              <mat-form-field class="full-width">
+                <mat-label>Search listeners</mat-label>
+                <input
+                  matInput
+                  dir="auto"
+                  enterkeyhint="search"
+                  [value]="query()"
+                  (input)="onTextInput($event, queryChange)"
+                  placeholder="Type a name"
+                />
+              </mat-form-field>
+            }
           }
 
           @if (listeners().length > 0) {
@@ -202,6 +241,7 @@ export interface StudioMicPerson {
   `,
 })
 export class EngagementStudioMicSection {
+  readonly useIonicControls = isNative();
   readonly enabled = input(false);
   readonly isStageFull = input(false);
   readonly speakers = input<readonly StudioMicPerson[]>([]);
@@ -223,6 +263,10 @@ export class EngagementStudioMicSection {
   onTextInput(event: Event, output: OutputEmitterRef<string>): void {
     const value = readTextInputValue(event);
     if (value !== null) output.emit(value);
+  }
+
+  onIonicTextInput(value: string | null | undefined, output: OutputEmitterRef<string>): void {
+    output.emit(value ?? '');
   }
 
   avatarSrc(person: StudioMicPerson): string | null {

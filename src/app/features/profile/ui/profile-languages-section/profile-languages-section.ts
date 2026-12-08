@@ -20,7 +20,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { IonButton, IonIcon, IonSelect, IonSelectOption } from '@ionic/angular';
 import { map } from 'rxjs';
+import { isNative } from '../../../../core/native/platform';
 import type { LanguageType, ProficiencyLevel } from '../../../../core/auth/auth.models';
 import {
   normalizeSearchText,
@@ -79,6 +81,10 @@ function draftsEqual(
     MatInputModule,
     MatSelectModule,
     MatTooltipModule,
+    IonButton,
+    IonIcon,
+    IonSelect,
+    IonSelectOption,
     LevelMeter,
   ],
   templateUrl: './profile-languages-section.html',
@@ -89,15 +95,17 @@ export class ProfileLanguagesSection {
   private readonly dialog = inject(AppDialogService);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly autocompleteTrigger = viewChild(MatAutocompleteTrigger);
-  private readonly addLanguageInputRef = viewChild<ElementRef<HTMLInputElement>>('addLanguageInput');
+  private readonly addLanguageInputRef =
+    viewChild<ElementRef<HTMLInputElement>>('addLanguageInput');
   private readonly indexedLanguages = getIndexedLanguageOptions();
 
   readonly isMobilePicker = toSignal(
     this.breakpoints
       .observe(['(max-width: 47.99rem)', '(pointer: coarse)'])
-      .pipe(map((state) => state.matches)),
-    { initialValue: false },
+      .pipe(map((state) => state.matches || isNative())),
+    { initialValue: isNative() },
   );
+  readonly useIonicControls = isNative();
 
   readonly rows = input<readonly ProfileLanguageRow[]>([]);
   readonly editing = input(false);
@@ -201,9 +209,7 @@ export class ProfileLanguagesSection {
     const part = this.partition();
     if (part.mode !== 'search') return '';
     if (part.totalCount === 0) return 'No matching languages';
-    return part.totalCount === 1
-      ? '1 matching language'
-      : `${part.totalCount} matching languages`;
+    return part.totalCount === 1 ? '1 matching language' : `${part.totalCount} matching languages`;
   });
 
   readonly canAdd = computed(

@@ -2,34 +2,80 @@
 <form id="editRoomForm" [formRoot]="roomForm">
   <mat-dialog-content>
     <div class="dialog-form-stack">
-      <mat-form-field class="full-width">
-        <mat-label>Room title</mat-label>
-        <input
-          matInput
+      @if (useIonicControls) {
+        <ion-input
           id="roomTitleInput"
+          label="Room title"
+          labelPlacement="floating"
+          fill="outline"
           type="text"
-          [formField]="roomForm.title"
-          cdkFocusInitial
+          maxlength="80"
+          [value]="model().title"
+          (ionInput)="onTextInput('title', $event.detail.value)"
         />
         @for (error of roomForm.title().errors(); track error.kind) {
-          <mat-error>{{ error.message }}</mat-error>
+          <ion-note color="danger">{{ error.message }}</ion-note>
         }
-      </mat-form-field>
+      } @else {
+        <mat-form-field class="full-width">
+          <mat-label>Room title</mat-label>
+          <input
+            matInput
+            id="roomTitleInput"
+            type="text"
+            [formField]="roomForm.title"
+            cdkFocusInitial
+          />
+          @for (error of roomForm.title().errors(); track error.kind) {
+            <mat-error>{{ error.message }}</mat-error>
+          }
+        </mat-form-field>
+      }
 
-      <mat-form-field class="full-width">
-        <mat-label>Topic</mat-label>
-        <input matInput id="roomTopicInput" type="text" [formField]="roomForm.topic" />
+      @if (useIonicControls) {
+        <ion-input
+          id="roomTopicInput"
+          label="Topic"
+          labelPlacement="floating"
+          fill="outline"
+          type="text"
+          maxlength="255"
+          [value]="model().topic"
+          (ionInput)="onTextInput('topic', $event.detail.value)"
+        />
         @for (error of roomForm.topic().errors(); track error.kind) {
-          <mat-error>{{ error.message }}</mat-error>
+          <ion-note color="danger">{{ error.message }}</ion-note>
         }
-      </mat-form-field>
-      <mat-form-field class="full-width">
-        <mat-label>Stage seats (including host)</mat-label>
-        <input matInput id="roomSeatsInput" type="number" [formField]="roomForm.maxStageSeats" />
+        <ion-input
+          id="roomSeatsInput"
+          label="Stage seats (including host)"
+          labelPlacement="floating"
+          fill="outline"
+          type="number"
+          min="2"
+          max="12"
+          [value]="model().maxStageSeats"
+          (ionInput)="onSeatsInput($event.detail.value)"
+        />
         @for (error of roomForm.maxStageSeats().errors(); track error.kind) {
-          <mat-error>{{ error.message }}</mat-error>
+          <ion-note color="danger">{{ error.message }}</ion-note>
         }
-      </mat-form-field>
+      } @else {
+        <mat-form-field class="full-width">
+          <mat-label>Topic</mat-label>
+          <input matInput id="roomTopicInput" type="text" [formField]="roomForm.topic" />
+          @for (error of roomForm.topic().errors(); track error.kind) {
+            <mat-error>{{ error.message }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field class="full-width">
+          <mat-label>Stage seats (including host)</mat-label>
+          <input matInput id="roomSeatsInput" type="number" [formField]="roomForm.maxStageSeats" />
+          @for (error of roomForm.maxStageSeats().errors(); track error.kind) {
+            <mat-error>{{ error.message }}</mat-error>
+          }
+        </mat-form-field>
+      }
 
       @if (submitError(); as error) {
         <p class="dialog-submit-error" role="alert">{{ error }}</p>
@@ -38,15 +84,24 @@
   </mat-dialog-content>
 
   <mat-dialog-actions align="end">
-    <button matButton="text" type="button" mat-dialog-close [disabled]="roomForm().submitting()">
-      Cancel
-    </button>
-    <button
-      matButton="tonal"
-      type="submit"
-      [disabled]="roomForm().invalid() || roomForm().submitting()"
-    >
-      {{ roomForm().submitting() ? 'Saving…' : 'Save' }}
-    </button>
+    @if (useIonicControls) {
+      <ion-button fill="clear" type="button" mat-dialog-close [disabled]="roomForm().submitting()">
+        Cancel
+      </ion-button>
+      <ion-button type="submit" [disabled]="roomForm().invalid() || roomForm().submitting()">
+        {{ roomForm().submitting() ? 'Saving…' : 'Save' }}
+      </ion-button>
+    } @else {
+      <button matButton="text" type="button" mat-dialog-close [disabled]="roomForm().submitting()">
+        Cancel
+      </button>
+      <button
+        matButton="tonal"
+        type="submit"
+        [disabled]="roomForm().invalid() || roomForm().submitting()"
+      >
+        {{ roomForm().submitting() ? 'Saving…' : 'Save' }}
+      </button>
+    }
   </mat-dialog-actions>
 </form>

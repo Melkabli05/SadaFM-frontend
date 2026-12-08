@@ -21,6 +21,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import type { Observable } from 'rxjs';
+import { IonButton, IonButtons, IonContent, IonHeader, IonItem, IonLabel, IonList, IonListHeader, IonSearchbar, IonTitle, IonToolbar } from '@ionic/angular';
+import { isNative } from '../../../core/native/platform';
 import {
   partitionPickerOptions,
   type IndexedPickerOption,
@@ -82,6 +84,17 @@ export function openSearchablePicker(
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    IonButton,
+    IonButtons,
+    IonContent,
+    IonHeader,
+    IonItem,
+    IonLabel,
+    IonList,
+    IonListHeader,
+    IonSearchbar,
+    IonTitle,
+    IonToolbar,
   ],
   templateUrl: './searchable-picker-dialog.html',
   styleUrl: './searchable-picker-dialog.scss',
@@ -89,6 +102,7 @@ export function openSearchablePicker(
 export class SearchablePickerDialog {
   private readonly dialogRef = inject(MatDialogRef<SearchablePickerDialog, string | undefined>);
   readonly data = inject<SearchablePickerDialogData>(MAT_DIALOG_DATA);
+  readonly useIonicControls = isNative();
 
   private readonly searchInputRef = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   private readonly listboxRef = viewChild<ElementRef<HTMLDivElement>>('listbox');
@@ -101,6 +115,16 @@ export class SearchablePickerDialog {
       maxSearchResults: 80,
     }),
   );
+
+  readonly sections = computed(() => {
+    const part = this.partition();
+    if (part.mode === 'search')
+      return part.results.length ? [{ label: '', options: part.results }] : [];
+    return [
+      { label: 'Popular', options: part.popular },
+      { label: this.data.allGroupLabel ?? 'All', options: part.rest },
+    ].filter((section) => section.options.length > 0);
+  });
 
   readonly announcement = computed(() => {
     const q = this.query().trim();
@@ -140,9 +164,21 @@ export class SearchablePickerDialog {
     this.query.set(value);
   }
 
+  onIonicQueryInput(event: CustomEvent<{ value?: string | null }>): void {
+    this.query.set(event.detail.value ?? '');
+  }
+
   clearSearch(): void {
     this.query.set('');
     this.searchInputRef()?.nativeElement.focus({ preventScroll: true });
+  }
+
+  close(): void {
+    this.dialogRef.close(undefined);
+  }
+
+  optionAriaLabel(option: PickerOptionItem): string {
+    return option.sublabel ? `${option.label}, ${option.sublabel}` : option.label;
   }
 
   select(value: string): void {
@@ -159,9 +195,8 @@ export class SearchablePickerDialog {
 
   onSearchKeydown(event: KeyboardEvent): void {
     if (event.key !== 'ArrowDown') return;
-    const first = this.listboxRef()?.nativeElement.querySelector<HTMLButtonElement>(
-      'button[role="option"]',
-    );
+    const first =
+      this.listboxRef()?.nativeElement.querySelector<HTMLButtonElement>('button[role="option"]');
     if (first) {
       event.preventDefault();
       first.focus();

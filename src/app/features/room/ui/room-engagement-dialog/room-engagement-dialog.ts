@@ -14,16 +14,21 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import {
-  MAT_DIALOG_DATA,
-  MatDialogModule,
-  MatDialogRef,
-} from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { AppDialogService } from '../../../../core/services/app-dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import {
+  IonSelect,
+  IonSelectOption,
+  IonSegment,
+  IonSegmentButton,
+  IonButton,
+  IonIcon,
+} from '@ionic/angular';
+import { isNative } from '../../../../core/native/platform';
 import type { EngagementMode } from '../../../../shared/models/voice-room.model';
 import type { ConfirmActionDialogData } from '../../models/live-room.model';
 import { PreferencesStore } from '../../../../core/preferences/preferences.store';
@@ -83,10 +88,7 @@ import {
   hasDuplicateEntries,
   sortListenersForMicInvite,
 } from '../../utils/room-engagement-suggestions';
-import {
-  normalizeQuizAnswerIndex,
-  shuffleQuizOptions,
-} from '../../utils/quiz-options.utils';
+import { normalizeQuizAnswerIndex, shuffleQuizOptions } from '../../utils/quiz-options.utils';
 import type {
   SmartPollPreset,
   SmartTruthsTemplate,
@@ -132,6 +134,7 @@ import {
   type StudioMicPerson,
 } from './studio-sections/engagement-studio-mic-section';
 import { EngagementStudioPollSection } from './studio-sections/engagement-studio-poll-section';
+import { EngagementStudioTextInput } from './studio-sections/engagement-studio-text-input';
 
 function readSignalInput<T>(value: SignalInput<T>): T {
   return isSignal(value) ? value() : value;
@@ -163,12 +166,19 @@ export function openEngagementStudio(
     MatIconModule,
     MatInputModule,
     MatSelectModule,
+    IonSelect,
+    IonSelectOption,
+    IonSegment,
+    IonSegmentButton,
+    IonButton,
+    IonIcon,
     EngagementStudioDifficultyBar,
     EngagementStudioGamePicker,
     EngagementStudioGamePacks,
     EngagementStudioQuizPacks,
     EngagementStudioMicSection,
     EngagementStudioPollSection,
+    EngagementStudioTextInput,
   ],
   templateUrl: './room-engagement-dialog.html',
   styleUrl: './room-engagement-dialog.scss',
@@ -182,6 +192,7 @@ export class RoomEngagementDialog implements OnInit {
   private readonly quizPackRotationStorage = inject(QuizPackRotationStorage);
   readonly data = inject<RoomEngagementDialogData>(MAT_DIALOG_DATA);
 
+  readonly useIonicControls = isNative();
   readonly canModerate = computed(() => readSignalInput(this.data.canModerate));
   readonly isHost = computed(() => readSignalInput(this.data.isHost));
   readonly isStageFull = computed(() => readSignalInput(this.data.isStageFull));
@@ -1020,11 +1031,72 @@ export class RoomEngagementDialog implements OnInit {
 
   onTopicSearchInput(event: Event): void {
     const query = readTextInputValue(event);
+    this.setTopicSearchDraft(query);
+  }
+
+  onTopicSearchValueInput(query: string | null | undefined): void {
+    this.setTopicSearchDraft(query ?? '');
+  }
+
+  private setTopicSearchDraft(query: string | null): void {
     if (query === null) return;
     this.topicSearchDraft.set(query);
     this.quizGroupOverrides.set(new Map());
     this.selectedQuizSuggestion.set(null);
     this.selectedWordSuggestion.set(null);
+  }
+
+  onStudioTabChange(value: unknown): void {
+    if (value === 'warmup' || value === 'poll' || value === 'mic' || value === 'submit-truths') {
+      this.selectTab(value);
+    }
+  }
+
+  onGameSourceControlChange(value: unknown): void {
+    if (value === 'packs' || value === 'suggestions') this.selectGameSource(value);
+  }
+
+  onQuizSourceControlChange(value: unknown): void {
+    if (value === 'packs' || value === 'browse') this.selectQuizSource(value);
+  }
+
+  onQuizPackLanguageControlChange(value: unknown): void {
+    if (value === 'en' || value === 'fr' || value === 'ar') {
+      this.selectQuizPackLanguage(value);
+    }
+  }
+
+  onQuizTimerControlChange(value: unknown): void {
+    const seconds = Number(value);
+    if (this.quizDurationChoices.includes(seconds as (typeof this.quizDurationChoices)[number])) {
+      this.quizDurationSeconds.set(seconds);
+    }
+  }
+
+  onWordTimerControlChange(value: unknown): void {
+    const seconds = Number(value);
+    if (this.wordDurationChoices.includes(seconds as (typeof this.wordDurationChoices)[number])) {
+      this.wordDurationSeconds.set(seconds);
+    }
+  }
+
+  onTurnTimerControlChange(value: unknown): void {
+    const minutes = Number(value);
+    if (this.durationChoices.includes(minutes as (typeof this.durationChoices)[number])) {
+      this.durationMinutes.set(minutes);
+    }
+  }
+
+  onQuizAnswerControlChange(value: unknown): void {
+    const index = Number(value);
+    if (Number.isInteger(index) && index >= 0 && index < this.customQuizOptions().length) {
+      this.customQuizAnswerIndex.set(normalizeQuizAnswerIndex(index));
+    }
+  }
+
+  onTruthAnswerControlChange(value: unknown): void {
+    const index = Number(value);
+    if (index === 0 || index === 1 || index === 2) this.oddIndex.set(index);
   }
 
   onQuizChainCountChange(count: number): void {
@@ -1033,6 +1105,11 @@ export class RoomEngagementDialog implements OnInit {
     if (count > 1) {
       this.quizCustomMode.set(false);
     }
+  }
+
+  onQuizChainCountSelectChange(value: number | string | null | undefined): void {
+    const count = Number(value);
+    if (this.quizChainCounts.includes(count)) this.onQuizChainCountChange(count);
   }
 
   openQuizDeckSave(): void {
@@ -1118,6 +1195,11 @@ export class RoomEngagementDialog implements OnInit {
       this.wordCustomMode.set(false);
     }
     this.fetchSuggestionsForControls(false);
+  }
+
+  onWordChainCountSelectChange(value: number | string | null | undefined): void {
+    const count = Number(value);
+    if (this.wordChainCounts.includes(count)) this.onWordChainCountChange(count);
   }
 
   submitTopicSearch(event?: Event): void {
@@ -1390,14 +1472,18 @@ export class RoomEngagementDialog implements OnInit {
     this.prompt.set(text);
   }
 
-  onHotSeatPromptInput(event: Event): void {
-    const value = readTextInputValue(event);
+  onHotSeatPromptInput(event: Event | string | null | undefined): void {
+    const value = this.readInputValue(event);
     if (value !== null) this.editHotSeatPrompt(value);
   }
 
-  onTextInput(event: Event, target: WritableSignal<string>): void {
-    const value = readTextInputValue(event);
+  onTextInput(event: Event | string | null | undefined, target: WritableSignal<string>): void {
+    const value = this.readInputValue(event);
     if (value !== null) target.set(value);
+  }
+
+  private readInputValue(event: Event | string | null | undefined): string | null {
+    return typeof event === 'string' ? event : event == null ? '' : readTextInputValue(event);
   }
 
   applyHotSeatSuggestion(suggestion: EngagementSuggestion): void {
@@ -1669,8 +1755,8 @@ export class RoomEngagementDialog implements OnInit {
     );
   }
 
-  onCustomQuizOptionInput(index: number, event: Event): void {
-    const value = readTextInputValue(event);
+  onCustomQuizOptionInput(index: number, event: Event | string | null | undefined): void {
+    const value = this.readInputValue(event);
     if (value !== null) this.updateCustomQuizOption(index, value);
   }
 

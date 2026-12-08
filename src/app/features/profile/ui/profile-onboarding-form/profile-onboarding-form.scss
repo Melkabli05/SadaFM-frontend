@@ -87,6 +87,15 @@
   border: 0;
 }
 
+.pof-gender-segment {
+  width: fit-content;
+  max-width: 100%;
+  gap: var(--sp-s);
+  background: transparent;
+  --background: transparent;
+  --indicator-color: transparent;
+}
+
 .pof-gender-option {
   min-width: 8rem;
   min-height: var(--touch-min);
@@ -96,6 +105,25 @@
 .pof-gender-option.mat-button-toggle-checked {
   background: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
+}
+
+.pof-gender-segment .pof-gender-option {
+  min-width: 8rem;
+  min-height: var(--touch-min);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--r-m);
+  background: var(--mat-sys-surface-container-low);
+  color: var(--mat-sys-on-surface);
+  --background-checked: var(--mat-sys-primary-container);
+  --border-radius: var(--r-m);
+  --color: var(--mat-sys-on-surface);
+  --color-checked: var(--mat-sys-on-primary-container);
+  --indicator-color: transparent;
+  --indicator-box-shadow: none;
+}
+
+.pof-gender-segment mat-icon {
+  font-size: var(--icon-m);
 }
 
 .pof-section-title {
@@ -232,9 +260,21 @@
   }
 }
 
+.pof-native-submit {
+  width: 100%;
+  min-height: var(--touch-min);
+  --background: var(--mat-sys-primary);
+  --background-activated: var(--mat-sys-primary);
+  --color: var(--mat-sys-on-primary);
+}
+
 /* One full-width primary action on phones. */
 @media (max-width: 37.5rem) {
   .pof-gender-options {
+    width: 100%;
+  }
+
+  .pof-gender-segment {
     width: 100%;
   }
 
