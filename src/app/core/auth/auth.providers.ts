@@ -2,6 +2,7 @@ import { EnvironmentProviders, makeEnvironmentProviders, Provider } from '@angul
 import { AuthService, provideAuth0 } from '@auth0/auth0-angular';
 import { EMPTY, from } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { nativeAuthCallbackUri } from '../native/native.constants';
 
 /**
  * Browser-only Auth0 SPA provider matching SadaFM's deployed Auth0 tenant.
@@ -18,6 +19,21 @@ export function provideBrowserAuth0(): EnvironmentProviders {
     cacheLocation: 'localstorage',
     authorizationParams: {
       redirect_uri: redirectUri,
+      audience: environment.auth0.audience,
+      scope: 'openid profile email',
+    },
+  });
+}
+
+export function provideNativeAuth0(): EnvironmentProviders {
+  return provideAuth0({
+    domain: environment.auth0.domain,
+    clientId: environment.auth0.nativeClientId,
+    useRefreshTokens: true,
+    useRefreshTokensFallback: false,
+    cacheLocation: 'localstorage',
+    authorizationParams: {
+      redirect_uri: nativeAuthCallbackUri(environment.auth0.domain),
       audience: environment.auth0.audience,
       scope: 'openid profile email',
     },

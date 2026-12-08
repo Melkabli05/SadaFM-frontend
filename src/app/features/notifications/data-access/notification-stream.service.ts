@@ -3,6 +3,7 @@ import { inject, PLATFORM_ID, Service, signal } from '@angular/core';
 import { AuthService } from '@auth0/auth0-angular';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../../environments/environment';
+import { buildApiUrl } from '../../../core/http/api-base-url.token';
 import { buildAuthHeaders$ } from '../../../core/auth/dpop-headers';
 import type {
   NotificationBroadcastMessage,
@@ -12,7 +13,7 @@ import type {
 
 const LOCK_NAME = 'sadafm-notifications-sse';
 const CHANNEL_NAME = 'sadafm-notifications';
-const DEFAULT_STREAM_PATH = '/api/v1/notifications/stream';
+const STREAM_PATH = '/v1/notifications/stream';
 const BASE_RETRY_MS = 2_000;
 const MAX_RETRY_MS = 30_000;
 const RESUME_RECONCILE_THRESHOLD_MS = 3_000;
@@ -307,10 +308,9 @@ export class NotificationStreamService {
   }
 
   private resolveStreamUrls(): readonly string[] {
-    const configured = environment.notificationsStreamUrl?.trim() || DEFAULT_STREAM_PATH;
-    return configured !== DEFAULT_STREAM_PATH
-      ? [configured, DEFAULT_STREAM_PATH]
-      : [DEFAULT_STREAM_PATH];
+    const fallback = buildApiUrl(environment.apiBaseUrl, STREAM_PATH);
+    const configured = environment.notificationsStreamUrl?.trim();
+    return configured && configured !== fallback ? [configured, fallback] : [fallback];
   }
 
   private attachLifecycleListeners(handlers: StreamHandlers): void {
@@ -375,7 +375,7 @@ export class NotificationStreamService {
       sessionSignal.addEventListener('abort', onSessionAbort, { once: true });
 
       const urls = this.resolveStreamUrls();
-      const targetUrl = urls[this.streamUrlIndex % urls.length] ?? DEFAULT_STREAM_PATH;
+      const targetUrl = urls[this.streamUrlIndex % urls.length] ?? buildApiUrl(environment.apiBaseUrl, STREAM_PATH);
       let openedThisAttempt = false;
 
       try {

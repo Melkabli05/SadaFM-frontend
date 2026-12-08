@@ -20,8 +20,7 @@ export const authBearerInterceptor: HttpInterceptorFn = (req, next) => {
   }
 
   const apiBase = inject(API_BASE_URL);
-  const isApiRequest =
-    req.url.startsWith(`${apiBase}/`) || req.url === apiBase || req.url.startsWith('/api/');
+  const isApiRequest = req.url.startsWith(`${apiBase}/`) || req.url === apiBase;
 
   if (!isApiRequest || (req.method === 'GET' && PUBLIC_AVATAR_PATH_RE.test(req.url))) {
     return next(req);

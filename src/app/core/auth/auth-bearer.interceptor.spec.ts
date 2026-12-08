@@ -6,6 +6,7 @@ import { AuthService } from '@auth0/auth0-angular';
 import { lastValueFrom, from, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { RoomsApi } from '../../features/rooms/data-access/rooms-api';
+import { API_BASE_URL } from '../http/api-base-url.token';
 import { roomFeedTransport } from '../http/room-feed-transport';
 import { SessionExpiryHandler } from '../http/session-expiry';
 import { authBearerInterceptor } from './auth-bearer.interceptor';
@@ -65,6 +66,23 @@ describe('authenticated HTTP requests', () => {
     expect(handleSpy).toHaveBeenCalledTimes(1);
   });
 
+  it('attaches bearer auth to absolute API URLs and leaves nearby external paths anonymous', async () => {
+    TestBed.overrideProvider(API_BASE_URL, { useValue: 'https://sadafm.com/api' });
+    const apiUrl = 'https://sadafm.com/api/v1/users/me';
+    const result = lastValueFrom(TestBed.inject(HttpClient).get(apiUrl));
+    const request = TestBed.inject(HttpTestingController).expectOne(apiUrl);
+    expect(request.request.headers.get('Authorization')).toBe('Bearer test-token');
+    request.flush({});
+    await result;
+
+    const externalUrl = 'https://sadafm.com/api-elsewhere/v1/users/me';
+    const externalResult = lastValueFrom(TestBed.inject(HttpClient).get(externalUrl));
+    const externalRequest = TestBed.inject(HttpTestingController).expectOne(externalUrl);
+    expect(externalRequest.request.headers.has('Authorization')).toBe(false);
+    externalRequest.flush({});
+    await externalResult;
+  });
+
   it('propagates a token acquisition failure before sending the request', async () => {
     token.mockReturnValueOnce(throwError(() => new Error('login required')));
     await expect(lastValueFrom(TestBed.inject(HttpClient).get('/api/v1/users/me'))).rejects.toThrow(
@@ -84,21 +102,12 @@ describe('authenticated HTTP requests', () => {
   });
 
   it('attaches Bearer auth without DPoP headers for notification endpoints', async () => {
-    const auth = TestBed.inject(AuthService) as unknown as {
-      generateDpopProof?: (params: { url: string; method: string; accessToken: string }) => unknown;
-    };
-    const proofFn = vi.fn(() => from(['dpop-proof-jwt']));
-    auth.generateDpopProof = proofFn;
-
-    const result = lastValueFrom(
-      TestBed.inject(HttpClient).get('/api/v1/notifications?size=20'),
-    );
+    const result = lastValueFrom(TestBed.inject(HttpClient).get('/api/v1/notifications?size=20'));
     const request = TestBed.inject(HttpTestingController).expectOne(
       '/api/v1/notifications?size=20',
     );
     expect(request.request.headers.get('Authorization')).toBe('Bearer test-token');
     expect(request.request.headers.has('DPoP')).toBe(false);
-    expect(proofFn).not.toHaveBeenCalled();
     request.flush({ content: [] });
     await result;
   });

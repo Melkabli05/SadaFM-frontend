@@ -4,6 +4,7 @@ import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { ThemeService } from '../services/theme';
+import { getNativeLaunchUrl, listenForNativeAppUrlOpen } from './platform';
 import {
   configureNativeKeyboard,
   exitNativeApp,
@@ -11,6 +12,7 @@ import {
   listenForNativeBackButton,
   setNativeStatusBarTheme,
 } from './platform';
+import { NativeAuthCallbackHandler } from './native-auth-callback';
 
 @Service()
 export class NativeRuntime {
@@ -19,6 +21,7 @@ export class NativeRuntime {
   private readonly bottomSheets = inject(MatBottomSheet);
   private readonly overlays = inject(OverlayContainer);
   private readonly theme = inject(ThemeService);
+  private readonly authCallback = inject(NativeAuthCallbackHandler);
 
   initialize(): void {
     afterNextRender(() => void hideNativeSplash().catch(() => undefined));
@@ -27,6 +30,12 @@ export class NativeRuntime {
     void listenForNativeBackButton(({ canGoBack }) => this.handleBack(canGoBack)).catch(
       () => undefined,
     );
+    void listenForNativeAppUrlOpen(({ url }) => this.authCallback.handle(url))
+      .then(async () => {
+        const launchUrl = await getNativeLaunchUrl();
+        if (launchUrl) this.authCallback.handle(launchUrl.url);
+      })
+      .catch(() => undefined);
   }
 
   private handleBack(canGoBack: boolean): void {

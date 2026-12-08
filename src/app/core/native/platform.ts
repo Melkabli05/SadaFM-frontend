@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import type { BackButtonListenerEvent } from '@capacitor/app';
+import type { AppLaunchUrl, BackButtonListenerEvent, URLOpenListenerEvent } from '@capacitor/app';
 import type { PluginListenerHandle } from '@capacitor/core';
 
 export function isNative(): boolean {
@@ -40,4 +40,30 @@ export async function exitNativeApp(): Promise<void> {
   if (!isNative()) return;
   const { App } = await import('@capacitor/app');
   await App.exitApp();
+}
+
+export async function openNativeAuthBrowser(url: string): Promise<void> {
+  if (!isNative()) return;
+  const { Browser } = await import('@capacitor/browser');
+  await Browser.open({ url });
+}
+
+export async function closeNativeAuthBrowser(): Promise<void> {
+  if (!isNative()) return;
+  const { Browser } = await import('@capacitor/browser');
+  await Browser.close();
+}
+
+export async function listenForNativeAppUrlOpen(
+  listener: (event: URLOpenListenerEvent) => void,
+): Promise<PluginListenerHandle | undefined> {
+  if (!isNative()) return undefined;
+  const { App } = await import('@capacitor/app');
+  return App.addListener('appUrlOpen', listener);
+}
+
+export async function getNativeLaunchUrl(): Promise<AppLaunchUrl | undefined> {
+  if (!isNative()) return undefined;
+  const { App } = await import('@capacitor/app');
+  return App.getLaunchUrl();
 }

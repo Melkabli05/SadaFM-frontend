@@ -55,6 +55,7 @@ function get(name) {
 const values = {
   auth0Domain: get('NG_APP_AUTH0_DOMAIN'),
   auth0ClientId: get('NG_APP_AUTH0_CLIENT_ID'),
+  nativeAuth0ClientId: get('NG_APP_NATIVE_AUTH0_CLIENT_ID'),
   auth0Audience: get('NG_APP_AUTH0_AUDIENCE'),
   apiBaseUrl: get('NG_APP_API_BASE_URL') || '/api',
   nativeApiBaseUrl: get('NG_APP_NATIVE_API_BASE_URL') || 'https://sadafm.com/api',
@@ -116,11 +117,10 @@ const header =
 
 function render(production, native = false) {
   const apiBaseUrl = native ? values.nativeApiBaseUrl : values.apiBaseUrl;
-  const streamUrl =
-    values.notificationsStreamUrl ||
-    (native
-      ? `${apiBaseUrl}/v1/notifications/stream`
-      : production
+  const streamUrl = native
+    ? `${apiBaseUrl.replace(/\/+$/, '')}/v1/notifications/stream`
+    : values.notificationsStreamUrl ||
+      (production
         ? 'https://SadaFM-user-service.onrender.com/api/v1/notifications/stream'
         : '/api/v1/notifications/stream');
   return (
@@ -128,6 +128,7 @@ function render(production, native = false) {
     `\n` +
     `export const environment: AppEnvironment = {\n` +
     `  production: ${production},\n` +
+    `  nativeShell: ${native},\n` +
     `  apiBaseUrl: '${apiBaseUrl}',\n` +
     `  notificationsStreamUrl: '${streamUrl}',\n` +
     `  firebase: {\n` +
@@ -144,6 +145,7 @@ function render(production, native = false) {
     `  auth0: {\n` +
     `    domain: '${values.auth0Domain}',\n` +
     `    clientId: '${values.auth0ClientId}',\n` +
+    `    nativeClientId: '${native ? values.nativeAuth0ClientId || 'YOUR_NATIVE_AUTH0_CLIENT_ID' : ''}',\n` +
     `    audience: '${values.auth0Audience}',\n` +
     `  },\n` +
     `};\n`

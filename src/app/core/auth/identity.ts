@@ -32,6 +32,8 @@ import { isTransientProfileError, sanitizeReturnUrl } from './auth.utils';
 import { UsersApi } from './users-api';
 import { SessionExpiryHandler } from '../http/session-expiry';
 import { PushNotificationsService } from '../../features/notifications/data-access/push-notifications.service';
+import { environment } from '../../../environments/environment';
+import { nativeAuthCallbackUri } from '../native/native.constants';
 
 const ME_RETRY_DELAYS_MS: readonly number[] = [2000, 4000];
 
@@ -504,9 +506,25 @@ export class IdentityStore {
     if (!this.auth || !isPlatformBrowser(this.platformId) || this.isLoading()) return;
     this.sessionExpiry.clear();
     const safeTarget = sanitizeReturnUrl(targetPath, '/rooms');
+    const native = environment.nativeShell;
     const redirect$ = this.auth.loginWithRedirect({
       appState: { target: safeTarget },
-      ...(mode === 'signup' ? { authorizationParams: { screen_hint: 'signup' } } : {}),
+      ...(native || mode === 'signup'
+        ? {
+            authorizationParams: {
+              ...(native ? { redirect_uri: nativeAuthCallbackUri(environment.auth0.domain) } : {}),
+              ...(mode === 'signup' ? { screen_hint: 'signup' } : {}),
+            },
+          }
+        : {}),
+      ...(native
+        ? {
+            openUrl: (url: string) =>
+              import('../native/platform').then(({ openNativeAuthBrowser }) =>
+                openNativeAuthBrowser(url),
+              ),
+          }
+        : {}),
     });
     redirect$?.subscribe?.({
       error: () => {
@@ -528,9 +546,32 @@ export class IdentityStore {
     void cleanup.finally(() => {
       this.clearCachedState();
       if (!auth || !isBrowser) return;
-      auth.logout({ logoutParams: { returnTo: window.location.origin } }).subscribe({
-        error: () => window.location.assign('/'),
-      });
+      const native = environment.nativeShell;
+      auth
+        .logout({
+          logoutParams: {
+            returnTo: native
+              ? nativeAuthCallbackUri(environment.auth0.domain)
+              : window.location.origin,
+          },
+          ...(native
+            ? {
+                openUrl: (url: string) =>
+                  import('../native/platform').then(({ openNativeAuthBrowser }) =>
+                    openNativeAuthBrowser(url),
+                  ),
+              }
+            : {}),
+        })
+        .subscribe({
+          error: () => {
+            if (native) {
+              auth.logout({ openUrl: false }).subscribe({ error: () => undefined });
+              return;
+            }
+            window.location.assign('/');
+          },
+        });
     });
   }
 
