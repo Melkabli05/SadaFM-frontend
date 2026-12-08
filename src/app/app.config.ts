@@ -25,7 +25,7 @@ export const appConfig: ApplicationConfig = {
       injectVercelAnalytics({ mode: isDevMode() ? 'development' : 'production' });
       injectSpeedInsights();
     }),
-    // Google Analytics 4 (gtag.js) — no-ops when NG_APP_GA_MEASUREMENT_ID
+    // Google Analytics 4 (Measurement Protocol, direct send) — no-ops when NG_APP_GA_MEASUREMENT_ID
     // is unset, so local dev and SSR are unaffected.
     provideAppInitializer(() => {
       inject(GoogleAnalyticsService).init();
