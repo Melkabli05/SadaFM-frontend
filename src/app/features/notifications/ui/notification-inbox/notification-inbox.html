@@ -209,7 +209,7 @@
         </div>
       }
 
-      @if (store.hasMore() && store.filter() === 'all') {
+      @if (!nativeInfiniteScroll() && store.hasMore() && store.filter() === 'all') {
         <div class="notifications-load-more">
           <button
             matButton="outlined"

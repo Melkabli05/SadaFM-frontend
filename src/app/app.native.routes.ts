@@ -19,6 +19,15 @@ const replaceNativeShell = (route: Route): Route =>
                 ),
             };
           }
+          if (child.path === 'room') {
+            return {
+              ...child,
+              loadChildren: () =>
+                import('./features/room/native-room.routes').then(
+                  (module) => module.NATIVE_ROOM_ROUTES,
+                ),
+            };
+          }
           if (child.path === 'notifications') {
             return {
               ...child,

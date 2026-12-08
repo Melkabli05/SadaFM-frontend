@@ -6,5 +6,15 @@
   >
     <ion-refresher-content pullingText="Pull to refresh" refreshingText="Refreshing alerts…" />
   </ion-refresher>
-  <app-notification-inbox variant="page" [active]="active()" />
+  <app-notification-inbox variant="page" [active]="active()" [nativeInfiniteScroll]="true" />
+  <ion-infinite-scroll
+    threshold="180px"
+    [disabled]="!store.hasMore() || store.filter() !== 'all' || store.loadingMore()"
+    (ionInfinite)="onLoadMore($event)"
+  >
+    <ion-infinite-scroll-content
+      loadingSpinner="crescent"
+      loadingText="Loading older notifications…"
+    />
+  </ion-infinite-scroll>
 </ion-content>

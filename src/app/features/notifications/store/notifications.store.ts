@@ -10,12 +10,13 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import type { NewFollowerNotice, UserSummaryResponse } from '../../../core/auth/auth.models';
 import { IdentityStore } from '../../../core/auth/identity';
 import { errorMessage } from '../../../core/http/http-error.interceptor';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
+import { AppDialogService } from '../../../core/services/app-dialog';
 import { ProfilePreviewService } from '../../../shared/services/profile-preview';
 import { openHostProfileDialog } from '../../../shared/ui/host-profile-dialog/host-profile-dialog';
 import { NotificationStreamService } from '../data-access/notification-stream.service';
@@ -130,7 +131,7 @@ export class NotificationsStore {
   private readonly stream = inject(NotificationStreamService);
   private readonly push = inject(PushNotificationsService);
   private readonly toast = inject(ToastNotifier, { optional: true });
-  private readonly dialog = inject(MatDialog, { optional: true });
+  private readonly dialog = inject(AppDialogService, { optional: true });
   private readonly profilePreviews = inject(ProfilePreviewService, { optional: true });
   private readonly router = inject(Router);
 
@@ -552,27 +553,25 @@ export class NotificationsStore {
     }
   }
 
-  loadMore(): void {
+  async loadMore(): Promise<void> {
     if (!this.enabled() || this.loadingMoreState() || !this.hasMore()) return;
     const current = this.itemsState();
     const last = current[current.length - 1];
     if (!last) return;
 
     this.loadingMoreState.set(true);
-    this.api.fetchPage(last.createdAt, last.id, NOTIFICATIONS_PAGE_SIZE).subscribe({
-      next: (page) => {
-        this.loadingMoreState.set(false);
-        const content = Array.isArray(page?.content) ? page.content : [];
-        this.itemsState.update((existing) => mergeDeduplicated(existing, content, false));
-        if (content.length < NOTIFICATIONS_PAGE_SIZE) {
-          this.hasMoreState.set(false);
-        }
-      },
-      error: (err: unknown) => {
-        this.loadingMoreState.set(false);
-        this.toast?.show(errorMessage(err, "Couldn't load older notifications."));
-      },
-    });
+    try {
+      const page = await firstValueFrom(
+        this.api.fetchPage(last.createdAt, last.id, NOTIFICATIONS_PAGE_SIZE),
+      );
+      const content = Array.isArray(page?.content) ? page.content : [];
+      this.itemsState.update((existing) => mergeDeduplicated(existing, content, false));
+      if (content.length < NOTIFICATIONS_PAGE_SIZE) this.hasMoreState.set(false);
+    } catch (error: unknown) {
+      this.toast?.show(errorMessage(error, "Couldn't load older notifications."));
+    } finally {
+      this.loadingMoreState.set(false);
+    }
   }
 
   markRead(id: string): void {
@@ -661,9 +660,7 @@ export class NotificationsStore {
     }
     const items = this.itemsState();
     const removed =
-      filter === 'all'
-        ? items
-        : items.filter((item) => matchesNotificationFilter(item, filter));
+      filter === 'all' ? items : items.filter((item) => matchesNotificationFilter(item, filter));
     const hasUnreadRemaining =
       (filter === 'all' || filter === 'unread') && this.unreadState() > 0;
     if (removed.length === 0 && !hasUnreadRemaining) {

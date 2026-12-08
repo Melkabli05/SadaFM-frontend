@@ -53,6 +53,7 @@ export class NotificationInbox {
   readonly variant = input<'page' | 'drawer'>('page');
   readonly active = input(true);
   readonly headingId = input('notifications-h');
+  readonly nativeInfiniteScroll = input(false);
 
   readonly closeRequested = output<void>();
   readonly itemActivated = output<void>();
