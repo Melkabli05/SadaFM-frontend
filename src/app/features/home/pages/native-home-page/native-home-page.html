@@ -1,0 +1,135 @@
+<ion-content class="native-home-content" [fullscreen]="true">
+  @let greeting = activeGreeting();
+  @let currentRoom = selectedRoom();
+
+  <main id="main-content" class="native-home">
+    <header class="native-home-header">
+      <a class="native-home-brand" routerLink="/" aria-label="SadaFM home">
+        <img
+          [src]="theme.isDark() ? 'brand/SadaFM-mark-dark.svg' : 'brand/SadaFM-mark.svg'"
+          alt=""
+          width="28"
+          height="24"
+          aria-hidden="true"
+        />
+        <span><strong>Sada</strong>FM</span>
+      </a>
+
+      <div class="native-home-header-actions">
+        <ion-button
+          fill="clear"
+          class="native-home-icon-button"
+          [attr.aria-label]="themeToggleLabel()"
+          [attr.aria-pressed]="theme.isDark()"
+          (click)="theme.toggle()"
+        >
+          <ion-icon
+            slot="icon-only"
+            [name]="theme.isDark() ? 'sunny-outline' : 'moon-outline'"
+            aria-hidden="true"
+          />
+        </ion-button>
+        <ion-button
+          fill="outline"
+          class="native-home-sign-in"
+          [disabled]="authBusy()"
+          (click)="enterRooms()"
+        >
+          {{ authBusy() ? 'Signing in…' : identity.isAuthenticated() ? 'Open rooms' : 'Sign in' }}
+        </ion-button>
+      </div>
+    </header>
+
+    @if (!pwa.isOnline()) {
+      <div class="native-home-notice" role="status" aria-live="polite">
+        <ion-icon name="cloud-offline-outline" aria-hidden="true" />
+        <span>You're offline. Reconnect to join a room.</span>
+      </div>
+    } @else if (sessionExpiry.sessionExpired()) {
+      <div class="native-home-notice" role="alert">
+        <ion-icon name="lock-closed-outline" aria-hidden="true" />
+        <span>You were signed out. Sign in again.</span>
+        <ion-button
+          fill="clear"
+          class="native-home-dismiss"
+          aria-label="Dismiss notice"
+          (click)="sessionExpiry.clear()"
+        >
+          <ion-icon slot="icon-only" name="close-outline" aria-hidden="true" />
+        </ion-button>
+      </div>
+    } @else if (identity.authError(); as authErr) {
+      <div class="native-home-notice" role="alert">
+        <ion-icon name="alert-circle-outline" aria-hidden="true" />
+        <span>{{ authErr }}</span>
+      </div>
+    }
+
+    <section class="native-home-hero" aria-labelledby="nativeHomeHeading">
+      <div class="native-home-live-label">
+        <span class="native-home-live-dot" aria-hidden="true"></span>
+        <span>{{ liveSummary() }}</span>
+      </div>
+
+      <h1 id="nativeHomeHeading">Learn a language <span>by talking.</span></h1>
+      <p class="native-home-lead">Listen in first. Join the conversation when you're ready.</p>
+
+      <div class="native-home-actions">
+        <ion-button
+          expand="block"
+          class="native-home-primary"
+          [disabled]="authBusy()"
+          (click)="enterRooms()"
+        >
+          Browse rooms
+          <ion-icon slot="end" name="arrow-forward-outline" aria-hidden="true" />
+        </ion-button>
+
+        @if (activeRoomId(); as roomId) {
+          <ion-button expand="block" fill="outline" [routerLink]="['/room', roomId]">
+            <ion-icon slot="start" name="radio-outline" aria-hidden="true" />
+            Back to your room
+          </ion-button>
+        } @else {
+          <ion-button
+            expand="block"
+            fill="outline"
+            [disabled]="authBusy()"
+            (click)="openStartRoom()"
+          >
+            <ion-icon slot="start" name="add-outline" aria-hidden="true" />
+            Start a room
+          </ion-button>
+        }
+      </div>
+
+      @if (currentRoom) {
+        <article class="native-home-room" aria-label="Live room suggestion">
+          <div class="native-home-room-copy">
+            <span class="native-home-room-kicker">A room is live</span>
+            <h2>{{ currentRoom.title }}</h2>
+            <p>{{ selectedRoomMeta() }}</p>
+          </div>
+          <ion-button fill="clear" (click)="joinRoom(currentRoom)">
+            Join
+            <ion-icon slot="end" name="arrow-forward-outline" aria-hidden="true" />
+          </ion-button>
+        </article>
+      }
+    </section>
+
+    <footer class="native-home-footer">
+      <span
+        class="native-home-greeting"
+        [attr.lang]="greeting.lang"
+        [attr.dir]="greeting.dir ?? 'ltr'"
+      >
+        {{ greeting.text }}
+      </span>
+      <nav aria-label="About SadaFM">
+        <a routerLink="/about">About</a>
+        <a routerLink="/privacy">Privacy</a>
+      </nav>
+    </footer>
+  </main>
+</ion-content>

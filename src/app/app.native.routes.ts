@@ -1,8 +1,16 @@
 import type { Route, Routes } from '@angular/router';
 import { routes } from './app.routes';
 
-const replaceNativeShell = (route: Route): Route =>
-  route.path === '' && route.children
+const replaceNativeShell = (route: Route): Route => {
+  if (route.path === '' && route.pathMatch === 'full') {
+    return {
+      ...route,
+      loadChildren: () =>
+        import('./features/home/native-home.routes').then((module) => module.NATIVE_HOME_ROUTES),
+    };
+  }
+
+  return route.path === '' && route.children
     ? {
         ...route,
         loadComponent: () =>
@@ -41,5 +49,6 @@ const replaceNativeShell = (route: Route): Route =>
         }),
       }
     : route;
+};
 
 export const nativeRoutes: Routes = routes.map(replaceNativeShell);
