@@ -12,8 +12,5 @@ import type { ImageLoaderConfig } from '@angular/common';
  * the variant count makes it unlikely.
  */
 export function vercelImageLoader(config: ImageLoaderConfig): string {
-  const src = config.src.startsWith('/') ? config.src : `/${config.src}`;
-  const width = config.width ?? 800;
-  const quality = config.loaderParams?.['quality'] ?? 75;
-  return `/_vercel/image?url=${encodeURIComponent(src)}&w=${width}&q=${quality}`;
+  return config.src.startsWith('/') ? config.src : `/${config.src}`;
 }

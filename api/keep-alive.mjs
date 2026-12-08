@@ -1,18 +1,11 @@
-import { handleSchedule } from '@vercel/schedules';
-
 // Render free-tier services spin down after ~15 minutes idle, so the first
-// visitor after a quiet spell waits on a cold start. This schedule pings both
-// backends' public /health endpoints every 15 minutes to keep them warm.
-// Runs on Vercel Schedules (Hobby allows every 15 minutes, 5,000 runs/month).
-// NOTE: this file must stay .mjs, not .ts — the project has no "type": "module"
-// in package.json, so a .ts function compiles to a .js file that Node treats
-// as CommonJS and crashes on the import statement above.
+// visitor after a quiet spell waits on a cold start.
 const BACKEND_HEALTH_URLS = [
   'https://SadaFM-user-service.onrender.com/health',
   'https://live-communication-service.onrender.com/health',
 ];
 
-export const POST = handleSchedule(async (metadata) => {
+export async function POST() {
   const results = await Promise.all(
     BACKEND_HEALTH_URLS.map(async (url) => {
       try {
@@ -29,7 +22,5 @@ export const POST = handleSchedule(async (metadata) => {
       }
     }),
   );
-  console.log(
-    `[keep-alive] ${metadata.name} run ${metadata.executionId}: ${results.join(' | ')}`,
-  );
-});
+  return Response.json({ results });
+}
