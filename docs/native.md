@@ -2,9 +2,13 @@
 
 ## Current scope
 
-The native target is an Angular 22 app in a Capacitor 8 WebView. Ionic is only the native shell. Angular Router and Angular Material remain the app's routing and component systems. The web/PWA entry, service worker, and web Auth0 client remain separate.
+The native target is an Angular 22 app in a Capacitor 8 WebView. Its native entry uses Ionic for the shell, route outlet, menus, tabs, toast feedback, and refreshable rooms/notifications pages. The web/PWA entry keeps its existing shell, router outlet, service worker, and web Auth0 client. Angular Material remains on feature screens and dialogs that are not migrated yet. See [the Ionic adoption ADR](adr/ionic-adoption.md) for component ownership, lifecycle rules, and the Material burn-down plan.
 
 The reviewed app id is `com.sadafm.app`, app name `SadaFM`, and custom authentication scheme `sadafm`. Confirm the bundle/application id before store submission. Room deep links, native push, and native audio behavior are outside the current phase.
+
+## Phase 4 build-size note
+
+The production web build's initial bundle is 1.35 MB raw (1.10 MB JavaScript and 247.36 kB CSS), unchanged from the Phase 3 baseline. The native initial bundle is 1.74 MB raw (1.47 MB JavaScript and 268.85 kB CSS), up about 220 kB from the 1.52 MB Phase 3 native baseline due to the Ionic router, tab/menu shell, and Ionic component runtime. The 1 MB warning remains; the native error ceiling is 1.8 MB so this required shell can build. The native bundle remains a follow-up optimization target.
 
 ## Local prerequisites and commands
 
@@ -26,11 +30,11 @@ The native build emits `dist/native/www`, disables Angular SSR and the service w
 
 The configured WebView origins are:
 
-| Target | Origin |
-| --- | --- |
-| iOS (`iosScheme: capacitor`) | `capacitor://localhost` |
-| Android (`androidScheme: https`) | `https://localhost` |
-| Production web app | `https://sadafm.com` |
+| Target                           | Origin                  |
+| -------------------------------- | ----------------------- |
+| iOS (`iosScheme: capacitor`)     | `capacitor://localhost` |
+| Android (`androidScheme: https`) | `https://localhost`     |
+| Production web app               | `https://sadafm.com`    |
 
 Both `SadaFM-user-service` and `SadaFM-live-communication-service` need explicit CORS allowlists containing `https://sadafm.com`, `capacitor://localhost`, and `https://localhost`. Replace any wildcard origin rule with these exact origins. The APIs use bearer tokens rather than cross-origin cookies. Allow the methods already used by the API (`GET`, `POST`, `PUT`, `PATCH`, and `DELETE`) and request headers `Authorization`, `Content-Type`, and `Last-Event-ID`; expose `Retry-After` for stream throttling. Apply this through the services' Micronaut `micronaut.server.cors.configurations.*` settings and verify preflight requests for JSON writes and the authenticated SSE `GET`. No backend changes were made in this branch.
 
@@ -76,10 +80,10 @@ Run the following on a real iPhone and Android phone before release. Expected be
 3. Relaunch after a successful login. The rotated refresh-token session restores or returns cleanly to sign-in if the stored refresh token is unavailable.
 4. Open rooms and profile. API calls go to the configured HTTPS API host with a bearer token; both services return CORS headers for the native WebView origin.
 5. Open notifications and keep the app active. The authenticated SSE stream stays open, reconnects after network loss, and resumes from `Last-Event-ID`.
-6. Confirm native and web builds do not register the Angular service worker in the WebView; the web PWA continues to use its existing service worker and web push flow.
+6. Confirm native and web builds do not register the Angular service worker in the WebView; the web PWA continues to use its existing service worker and web push flow. Pull to refresh on Rooms and Notifications and confirm the Ionic refresher completes after each request.
 7. Test a notched iPhone and an Android edge-to-edge device in light and dark mode. Content stays clear of system bars, status text contrasts with the themed background, and no safe-area padding is doubled.
 8. Test the room chat composer, grammar correction input, and search with the keyboard open. Focused controls and their actions remain visible.
-9. Press Android back with a Material dialog open, a Material sheet open, a navigable route, and at the app root. The overlay closes first, route history is used next, and the app exits only at the root.
+9. Press Android back with a Material dialog open, a Material sheet open, an Ionic menu open, a navigable route, and at the app root. The top overlay closes first, Ionic route history is used next, and the app exits only at the root.
 10. Join a voice room with two accounts. Verify microphone permission, publish/receive audio, mute, device switching, room leave cleanup, app background/resume, a phone-call interruption, Bluetooth change, and network reconnect. Do not treat WebView background audio as supported until those device checks pass.
 
 ## Remaining work beyond this phase

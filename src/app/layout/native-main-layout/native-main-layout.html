@@ -1,0 +1,183 @@
+@let profileName = app.displayNameFallback();
+@let profileAvatarUrl = app.me()?.avatarUrl ?? null;
+@let inRoom = app.inRoom();
+@let isRoomView = activeView() === 'room';
+@let bannerVisible = inRoom && !isRoomView;
+@let onboardingActive = app.needsOnboarding();
+
+<div
+  class="app native-app-shell"
+  [class.in-room]="inRoom"
+  [class.banner-visible]="bannerVisible"
+  [class.room-active]="isRoomView"
+  [class.onboarding-active]="onboardingActive"
+>
+  <a class="skip-link" href="#native-main">Skip to main content</a>
+
+  <ion-split-pane contentId="native-main" when="(min-width: 64rem)">
+    <ion-menu
+      menuId="native-navigation"
+      contentId="native-main"
+      type="overlay"
+      aria-label="Primary navigation"
+    >
+      <ion-content>
+        <ion-menu-toggle menu="native-navigation">
+          <app-sidebar
+            [collapsed]="false"
+            [liveRoomsCount]="roomsStore.liveCount()"
+            [unreadNotificationsCount]="notificationsStore.unreadCount()"
+            [profileName]="profileName"
+            [avatarUrl]="profileAvatarUrl"
+            [inRoom]="inRoom"
+            [activeView]="activeView()"
+            [activeRoomTitle]="app.activeRoomTitle()"
+            [activeRoomLang]="app.activeRoomLang()"
+            [activeRoomSeats]="app.activeRoomSeats()"
+            [activeRoomRole]="app.activeRoomRole()"
+            [activeRoomHostId]="app.activeRoomHostId()"
+            [activeRoomHostName]="app.activeRoomHostName()"
+            [activeRoomHostAvatarUrl]="app.activeRoomHostAvatarUrl()"
+            [colorScheme]="app.colorScheme()"
+            [notificationsOpen]="showNotificationsDrawer()"
+            (toggleCollapse)="toggleSidebar()"
+            (toggleNotifications)="toggleNotificationsDrawer()"
+            (closeNotifications)="closeNotificationsDrawer()"
+            (startRoom)="onOpenStartRoom()"
+            (backToRoom)="onBackToRoom()"
+            (openHostProfile)="onOpenHostProfile()"
+            (toggleTheme)="app.toggleTheme()"
+          />
+        </ion-menu-toggle>
+      </ion-content>
+    </ion-menu>
+
+    <div class="native-main">
+      @if (!isRoomView && !onboardingActive) {
+        <ion-header class="native-shell-header">
+          <ion-toolbar>
+            <ion-menu-button
+              slot="start"
+              menu="native-navigation"
+              aria-label="Open navigation menu"
+            />
+            <ion-title>
+              @switch (activeView()) {
+                @case ('people') {
+                  People
+                }
+                @case ('notifications') {
+                  Alerts
+                }
+                @case ('profile') {
+                  Profile
+                }
+                @default {
+                  Rooms
+                }
+              }
+            </ion-title>
+          </ion-toolbar>
+        </ion-header>
+      }
+      <ion-tabs id="native-main" tabindex="-1">
+        <app-inroom-banner
+          [visible]="bannerVisible"
+          [roomTitle]="app.activeRoomTitle()"
+          [micOn]="app.activeRoomMicOn()"
+          [canPublish]="app.activeRoomCanPublish()"
+          [mutedByHost]="app.activeRoomMutedByHost()"
+          [audioStatus]="app.activeRoomAudioStatus()"
+          (backToRoom)="onBackToRoom()"
+          (toggleMic)="onToggleActiveMic()"
+          (leaveRoom)="onLeaveActiveRoom()"
+        />
+
+        @if (!isRoomView) {
+          @if (!app.isOnline()) {
+            <div class="offline-banner" role="status" aria-live="polite">
+              <mat-icon class="icon-18" aria-hidden="true">cloud_off</mat-icon>
+              <span>You're offline — reconnecting when back online.</span>
+            </div>
+          } @else {
+            <app-audio-recovery-banner
+              [inRoom]="inRoom"
+              [audioState]="app.audioSessionState()"
+              (resumeAudio)="onResumeActiveAudio()"
+            />
+          }
+        }
+
+        <ion-router-outlet id="native-page-outlet" />
+
+        <ion-tab-bar slot="bottom" aria-label="Main" [hidden]="isRoomView || onboardingActive">
+          <ion-tab-button tab="rooms" routerLink="/rooms" aria-label="Rooms">
+            <mat-icon aria-hidden="true">mic</mat-icon>
+            <span>Rooms</span>
+          </ion-tab-button>
+          <ion-tab-button tab="people" routerLink="/people" aria-label="People">
+            <mat-icon aria-hidden="true">group</mat-icon>
+            <span>People</span>
+          </ion-tab-button>
+          <ion-tab-button
+            tab="profile"
+            routerLink="/profile"
+            [attr.aria-label]="'Profile — ' + profileName"
+          >
+            <span class="native-tab-avatar" aria-hidden="true">
+              @if (profileAvatarUrl; as avatarUrl) {
+                <img [src]="avatarUrl" alt="" referrerpolicy="no-referrer" />
+              } @else {
+                {{ profileName.charAt(0).toUpperCase() || 'S' }}
+              }
+            </span>
+            <span>Profile</span>
+          </ion-tab-button>
+          <ion-tab-button
+            tab="notifications"
+            routerLink="/notifications"
+            [attr.aria-label]="
+              notificationsStore.unreadCount() > 0
+                ? 'Alerts (' + notificationsStore.unreadCount() + ' unread)'
+                : 'Alerts'
+            "
+          >
+            <span class="native-tab-icon">
+              <mat-icon aria-hidden="true">notifications</mat-icon>
+              @if (notificationsStore.unreadCount() > 0) {
+                <span class="native-tab-badge" aria-hidden="true">
+                  {{
+                    notificationsStore.unreadCount() > 99 ? '99+' : notificationsStore.unreadCount()
+                  }}
+                </span>
+              }
+            </span>
+            <span>Alerts</span>
+          </ion-tab-button>
+        </ion-tab-bar>
+      </ion-tabs>
+    </div>
+  </ion-split-pane>
+
+  <ion-menu
+    menuId="native-notifications"
+    contentId="native-main"
+    side="end"
+    type="overlay"
+    aria-label="Notifications"
+    [swipeGesture]="false"
+    (ionDidClose)="onNativeNotificationsClosed()"
+  >
+    <ion-content>
+      @if (renderNotificationsDrawer()) {
+        <app-notification-inbox
+          variant="drawer"
+          headingId="native-notifications-heading"
+          [active]="showNotificationsDrawer()"
+          (closeRequested)="closeNotificationsDrawer()"
+          (itemActivated)="closeNotificationsDrawer()"
+        />
+      }
+    </ion-content>
+  </ion-menu>
+</div>

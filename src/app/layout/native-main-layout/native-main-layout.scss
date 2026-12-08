@@ -1,0 +1,35 @@
+:host {
+  display: block;
+  min-height: 100dvh;
+}
+
+.native-main {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  height: 100dvh;
+  min-height: 100dvh;
+  background: var(--mat-sys-background);
+}
+
+.native-shell-header {
+  flex: 0 0 auto;
+  background: var(--mat-sys-surface);
+}
+
+ion-tabs {
+  display: block;
+  flex: 1 1 0%;
+  min-height: 0;
+}
+
+ion-router-outlet {
+  height: 100%;
+}
+
+@media (min-width: 64rem) {
+  .native-shell-header ion-menu-button {
+    display: none;
+  }
+}

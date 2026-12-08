@@ -1,0 +1,10 @@
+<ion-content [fullscreen]="true">
+  <ion-refresher
+    slot="fixed"
+    [disabled]="store.loading() || store.refreshing()"
+    (ionRefresh)="onRefresh($event)"
+  >
+    <ion-refresher-content pullingText="Pull to refresh" refreshingText="Refreshing alerts…" />
+  </ion-refresher>
+  <app-notification-inbox variant="page" [active]="active()" />
+</ion-content>

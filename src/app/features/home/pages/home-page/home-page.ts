@@ -60,6 +60,8 @@ export class HomePage {
 
   private readonly liveStripRef = viewChild<ElementRef<HTMLElement>>('liveStrip');
   private redirected = false;
+  private greetingTimer: number | null = null;
+  private roomTimer: number | null = null;
 
   readonly greetings = this.store.greetings;
   readonly greetingIndex = this.store.greetingIndex;
@@ -86,28 +88,20 @@ export class HomePage {
 
     this.destroyRef.onDestroy(() => {
       this.sessionExpiry.clear();
+      this.stopCycling();
     });
 
     afterNextRender(() => {
-      const reducedMotion = this.prefersReducedMotion();
-      if (reducedMotion) return;
-
-      const greetingTimer = window.setInterval(() => {
-        this.cycleGreeting();
-      }, GREETING_INTERVAL_MS);
-
-      const roomTimer = window.setInterval(() => {
-        if (this.autoCyclePaused()) return;
-        if (this.store.cycleRoom(false)) {
-          this.animateLiveStrip();
-        }
-      }, ROOM_CYCLE_INTERVAL_MS);
-
-      this.destroyRef.onDestroy(() => {
-        window.clearInterval(greetingTimer);
-        window.clearInterval(roomTimer);
-      });
+      this.startCycling();
     });
+  }
+
+  ionViewWillEnter(): void {
+    this.startCycling();
+  }
+
+  ionViewWillLeave(): void {
+    this.stopCycling();
   }
 
   cycleRoom(): void {
@@ -118,6 +112,29 @@ export class HomePage {
 
   cycleGreeting(): void {
     this.store.cycleGreeting();
+  }
+
+  private startCycling(): void {
+    if (
+      this.greetingTimer !== null ||
+      this.roomTimer !== null ||
+      typeof window === 'undefined' ||
+      this.prefersReducedMotion()
+    ) {
+      return;
+    }
+    this.greetingTimer = window.setInterval(() => this.cycleGreeting(), GREETING_INTERVAL_MS);
+    this.roomTimer = window.setInterval(() => {
+      if (this.autoCyclePaused()) return;
+      if (this.store.cycleRoom(false)) this.animateLiveStrip();
+    }, ROOM_CYCLE_INTERVAL_MS);
+  }
+
+  private stopCycling(): void {
+    if (this.greetingTimer !== null) window.clearInterval(this.greetingTimer);
+    if (this.roomTimer !== null) window.clearInterval(this.roomTimer);
+    this.greetingTimer = null;
+    this.roomTimer = null;
   }
 
   onPrimaryMagnetMove(event: PointerEvent): void {

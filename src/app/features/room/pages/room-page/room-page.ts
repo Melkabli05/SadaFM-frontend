@@ -78,6 +78,10 @@ export class RoomPage {
   private readonly engagementPanel = viewChild(RoomEngagementPanel);
 
   readonly keyboardOffset = signal(0);
+  private readonly nativePageVisible = signal(true);
+  private keyboardViewport: VisualViewport | null = null;
+  private keyboardUpdateOffset: (() => void) | null = null;
+  private keyboardUpdateSoon: (() => void) | null = null;
   readonly engagementCardsCollapsed = signal(false);
   readonly mobilePeekFocus = signal<'activity' | 'poll'>('activity');
   readonly dismissedPeekPollId = signal<string | null>(null);
@@ -148,6 +152,7 @@ export class RoomPage {
     });
 
     this.destroyRef.onDestroy(() => this.dialog.closeAll());
+    this.destroyRef.onDestroy(() => this.unbindVisualViewportKeyboard());
 
     effect(() => {
       const currentRoom = this.isCurrentRoom();
@@ -182,6 +187,7 @@ export class RoomPage {
 
     afterRenderEffect({
       write: () => {
+        if (!this.nativePageVisible()) return;
         const tick = this.facade.focusStageTick();
         const stage = this.roomStageRef();
         if (stage && tick > this.lastFocusTick) {
@@ -190,6 +196,17 @@ export class RoomPage {
         }
       },
     });
+  }
+
+  ionViewWillEnter(): void {
+    this.nativePageVisible.set(true);
+    this.bindVisualViewportKeyboard();
+  }
+
+  ionViewWillLeave(): void {
+    this.nativePageVisible.set(false);
+    this.unbindVisualViewportKeyboard();
+    this.keyboardOffset.set(0);
   }
 
   openEditRoomDialog(): void {
@@ -388,7 +405,7 @@ export class RoomPage {
   }
 
   private bindVisualViewportKeyboard(): void {
-    if (typeof window === 'undefined' || !window.visualViewport) return;
+    if (this.keyboardViewport || typeof window === 'undefined' || !window.visualViewport) return;
     const vv = window.visualViewport;
     const updateOffset = () => {
       // Keyboard height = how much the visual viewport shrank. Do NOT subtract
@@ -411,11 +428,22 @@ export class RoomPage {
     vv.addEventListener('scroll', updateOffset);
     window.addEventListener('focusin', updateSoon);
     window.addEventListener('focusout', updateSoon);
-    this.destroyRef.onDestroy(() => {
-      vv.removeEventListener('resize', updateOffset);
-      vv.removeEventListener('scroll', updateOffset);
-      window.removeEventListener('focusin', updateSoon);
-      window.removeEventListener('focusout', updateSoon);
-    });
+    this.keyboardViewport = vv;
+    this.keyboardUpdateOffset = updateOffset;
+    this.keyboardUpdateSoon = updateSoon;
+  }
+
+  private unbindVisualViewportKeyboard(): void {
+    const viewport = this.keyboardViewport;
+    const updateOffset = this.keyboardUpdateOffset;
+    const updateSoon = this.keyboardUpdateSoon;
+    if (!viewport || !updateOffset || !updateSoon || typeof window === 'undefined') return;
+    viewport.removeEventListener('resize', updateOffset);
+    viewport.removeEventListener('scroll', updateOffset);
+    window.removeEventListener('focusin', updateSoon);
+    window.removeEventListener('focusout', updateSoon);
+    this.keyboardViewport = null;
+    this.keyboardUpdateOffset = null;
+    this.keyboardUpdateSoon = null;
   }
 }

@@ -1,0 +1,6 @@
+<ion-content [fullscreen]="true">
+  <ion-refresher slot="fixed" [disabled]="loading()" (ionRefresh)="onRefresh($event)">
+    <ion-refresher-content pullingText="Pull to refresh" refreshingText="Refreshing rooms…" />
+  </ion-refresher>
+  <app-rooms-page />
+</ion-content>

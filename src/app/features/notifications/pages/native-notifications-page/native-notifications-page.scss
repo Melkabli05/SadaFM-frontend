@@ -1,0 +1,14 @@
+:host {
+  display: block;
+  min-height: 100%;
+}
+
+:host ::ng-deep app-notification-inbox {
+  height: auto;
+  min-height: 100%;
+}
+
+:host ::ng-deep .notifications-scroll-region {
+  overflow: visible !important;
+  max-height: none;
+}

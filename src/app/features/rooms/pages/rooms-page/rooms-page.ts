@@ -75,6 +75,7 @@ export class RoomsPage {
   readonly completedRecap = this.recapService.completedRecap;
   readonly recapCopied = signal(false);
   private recapCopyTimer: ReturnType<typeof setTimeout> | null = null;
+  private heroCycleTimer: ReturnType<typeof setInterval> | null = null;
 
   private readonly queryParams = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
@@ -131,15 +132,21 @@ export class RoomsPage {
     this.destroyRef.onDestroy(() => {
       this.facade.setTargetLanguage('all');
       if (this.recapCopyTimer) clearTimeout(this.recapCopyTimer);
+      this.stopHeroCycle();
     });
 
     afterNextRender(() => {
       this.heroClock.set(new Date());
-      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-
-      const timer = setInterval(() => this.cycleHeroScene(), HERO_CYCLE_INTERVAL_MS);
-      this.destroyRef.onDestroy(() => clearInterval(timer));
+      this.startHeroCycle();
     });
+  }
+
+  ionViewWillEnter(): void {
+    this.startHeroCycle();
+  }
+
+  ionViewWillLeave(): void {
+    this.stopHeroCycle();
   }
 
   onFilterChange(filter: RoomLangFilter): void {
@@ -209,5 +216,22 @@ export class RoomsPage {
 
   dismissRecap(): void {
     this.recapService.dismissCompletedRecap();
+  }
+
+  private startHeroCycle(): void {
+    if (
+      this.heroCycleTimer !== null ||
+      typeof window === 'undefined' ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    this.heroCycleTimer = setInterval(() => this.cycleHeroScene(), HERO_CYCLE_INTERVAL_MS);
+  }
+
+  private stopHeroCycle(): void {
+    if (this.heroCycleTimer === null) return;
+    clearInterval(this.heroCycleTimer);
+    this.heroCycleTimer = null;
   }
 }

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { NotificationInbox } from '../../ui/notification-inbox/notification-inbox';
 
 @Component({
@@ -8,4 +8,14 @@ import { NotificationInbox } from '../../ui/notification-inbox/notification-inbo
   styleUrl: './notifications-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class NotificationsPage {}
+export class NotificationsPage {
+  readonly active = signal(true);
+
+  ionViewWillEnter(): void {
+    this.active.set(true);
+  }
+
+  ionViewWillLeave(): void {
+    this.active.set(false);
+  }
+}

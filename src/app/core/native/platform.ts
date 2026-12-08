@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import type { AppLaunchUrl, BackButtonListenerEvent, URLOpenListenerEvent } from '@capacitor/app';
+import type { AppLaunchUrl, URLOpenListenerEvent } from '@capacitor/app';
 import type { PluginListenerHandle } from '@capacitor/core';
 
 export function isNative(): boolean {
@@ -26,14 +26,6 @@ export async function hideNativeSplash(): Promise<void> {
   if (!isNative()) return;
   const { SplashScreen } = await import('@capacitor/splash-screen');
   await SplashScreen.hide();
-}
-
-export async function listenForNativeBackButton(
-  listener: (event: BackButtonListenerEvent) => void,
-): Promise<PluginListenerHandle | undefined> {
-  if (!isNative()) return undefined;
-  const { App } = await import('@capacitor/app');
-  return App.addListener('backButton', listener);
 }
 
 export async function exitNativeApp(): Promise<void> {

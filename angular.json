@@ -64,6 +64,7 @@
               "browser": "src/main.native.ts",
               "styles": [
                 "node_modules/@ionic/angular/css/core.css",
+                "node_modules/@ionic/angular/css/palettes/dark.class.css",
                 "src/styles/tailwind.css",
                 "src/styles/main.scss",
                 "src/styles/ionic-theme.scss",
@@ -94,7 +95,7 @@
                 {
                   "type": "initial",
                   "maximumWarning": "1MB",
-                  "maximumError": "1.6MB"
+                  "maximumError": "1.8MB"
                 },
                 {
                   "type": "anyComponentStyle",

@@ -15,10 +15,157 @@
   --ion-color-danger: var(--mat-sys-error);
   --ion-color-danger-contrast: var(--mat-sys-on-error);
   --ion-color-dark: var(--mat-sys-on-surface);
+  --ion-color-dark-contrast: var(--mat-sys-surface);
   --ion-color-medium: var(--mat-sys-on-surface-variant);
+  --ion-color-medium-contrast: var(--mat-sys-surface);
   --ion-color-light: var(--mat-sys-surface);
+  --ion-color-light-contrast: var(--mat-sys-on-surface);
+  --ion-color-primary-shade: color-mix(in srgb, var(--mat-sys-primary) 88%, black);
+  --ion-color-primary-tint: color-mix(in srgb, var(--mat-sys-primary) 88%, white);
+  --ion-color-secondary-shade: color-mix(in srgb, var(--mat-sys-secondary) 88%, black);
+  --ion-color-secondary-tint: color-mix(in srgb, var(--mat-sys-secondary) 88%, white);
+  --ion-color-tertiary-shade: color-mix(in srgb, var(--mat-sys-tertiary) 88%, black);
+  --ion-color-tertiary-tint: color-mix(in srgb, var(--mat-sys-tertiary) 88%, white);
+  --ion-toolbar-background: var(--mat-sys-surface);
+  --ion-toolbar-color: var(--mat-sys-on-surface);
+  --ion-toolbar-border-color: var(--mat-sys-outline-variant);
+  --ion-item-background: var(--mat-sys-surface);
+  --ion-item-color: var(--mat-sys-on-surface);
+  --ion-card-background: var(--mat-sys-surface-container-low);
+  --ion-border-color: var(--mat-sys-outline-variant);
+  --ion-tab-bar-background: var(--mat-sys-surface);
+  --ion-tab-bar-color: var(--mat-sys-on-surface-variant);
+  --ion-tab-bar-color-selected: var(--mat-sys-primary);
+  --ion-modal-background: var(--mat-sys-surface);
+  --ion-overlay-background-color: var(--mat-sys-scrim);
   --ion-safe-area-top: env(safe-area-inset-top, 0px);
   --ion-safe-area-right: env(safe-area-inset-right, 0px);
   --ion-safe-area-bottom: env(safe-area-inset-bottom, 0px);
   --ion-safe-area-left: env(safe-area-inset-left, 0px);
+}
+
+.native-app-shell {
+  min-height: 100dvh;
+  background: var(--mat-sys-background);
+}
+
+.native-app-shell ion-split-pane {
+  --side-width: 280px;
+  --side-min-width: 260px;
+  --side-max-width: 320px;
+  min-height: 100dvh;
+}
+
+.native-app-shell ion-menu {
+  --width: min(320px, 86vw);
+  --background: var(--mat-sys-surface);
+}
+
+.native-app-shell ion-menu app-sidebar.sidebar {
+  display: flex;
+  position: static;
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  border: 0;
+  padding: var(--sp-xl) var(--sp-l);
+  overflow-y: auto;
+}
+
+.native-app-shell app-sidebar .sidebar-toggle {
+  display: none;
+}
+
+.native-app-shell ion-tabs {
+  height: 100%;
+  background: var(--mat-sys-background);
+}
+
+.native-app-shell ion-tab-bar {
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--mat-sys-surface);
+}
+
+.native-app-shell ion-tab-button {
+  --color: var(--mat-sys-on-surface-variant);
+  --color-selected: var(--mat-sys-primary);
+  min-height: 56px;
+  font-family: var(--font);
+  font-size: var(--mat-sys-label-small-size);
+  font-weight: var(--mat-sys-label-medium-weight);
+}
+
+.native-app-shell .native-tab-avatar,
+.native-app-shell .native-tab-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+}
+
+.native-app-shell .native-tab-avatar {
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.native-app-shell .native-tab-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.native-app-shell .native-tab-badge {
+  position: absolute;
+  inset-block-start: -5px;
+  inset-inline-end: -9px;
+  min-width: 16px;
+  padding-inline: 3px;
+  border-radius: 999px;
+  background: var(--mat-sys-error);
+  color: var(--mat-sys-on-error);
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.native-app-shell ion-menu ion-content {
+  --background: var(--mat-sys-surface);
+}
+
+.native-app-shell ion-toolbar {
+  --background: var(--mat-sys-surface);
+  --color: var(--mat-sys-on-surface);
+  --border-color: var(--mat-sys-outline-variant);
+  font-family: var(--font);
+}
+
+.native-app-shell ion-title {
+  font-size: var(--type-page-title);
+  font-weight: 600;
+}
+
+.native-app-shell ion-header {
+  box-shadow: none;
+}
+
+.native-app-shell ion-menu[side='end'] {
+  --width: min(420px, 92vw);
+}
+
+.sadafm-native-toast {
+  --background: var(--mat-sys-inverse-surface);
+  --color: var(--mat-sys-inverse-on-surface);
+  --button-color: var(--mat-sys-primary);
+  --border-radius: var(--mat-sys-corner-large);
+}
+
+.native-app-shell ion-tab-bar[hidden] {
+  display: none;
 }

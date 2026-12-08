@@ -534,12 +534,11 @@ export class NotificationsStore {
     return this.roomsLoadedState() ? 'ended' : 'unknown';
   }
 
-  refresh(): void {
+  async refresh(): Promise<void> {
     if (!this.enabled()) return;
     this.lastReconcileMs = Date.now();
     this.hasMoreState.set(true);
-    this.unreadResource.reload();
-    this.inboxResource.reload();
+    await Promise.allSettled([this.unreadResource.reload(), this.inboxResource.reload()]);
   }
 
   syncOnFocus(): void {
