@@ -43,12 +43,6 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
               >
                 <span class="truth-index">{{ $index + 1 }}</span>
                 <span class="truth-text" dir="auto">{{ option }}</span>
-                @if (isPicked) {
-                  <span class="truth-picked-tag">
-                    <mat-icon aria-hidden="true">check_circle</mat-icon>
-                    <span>Picked</span>
-                  </span>
-                }
               </button>
             } @else {
               <div
@@ -126,12 +120,6 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
               >
                 <span class="truth-index">{{ $index + 1 }}</span>
                 <span class="truth-text" dir="auto">{{ statement }}</span>
-                @if (isPicked) {
-                  <span class="truth-picked-tag">
-                    <mat-icon aria-hidden="true">check_circle</mat-icon>
-                    <span>Yours</span>
-                  </span>
-                }
               </button>
             } @else {
               <div
