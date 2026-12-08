@@ -1,5 +1,4 @@
 import { computed, DestroyRef, effect, inject, Service, signal } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import type { ColorScheme, ThemePreference } from '../models/theme.model';
 import { IdentityStore } from '../auth/identity';
@@ -7,6 +6,7 @@ import { PwaService } from '../services/pwa';
 import { RoomLauncher } from '../services/room-launcher';
 import { ThemeService } from '../services/theme';
 import { ToastNotifier } from '../services/toast-notifier';
+import { AppDialogService } from '../services/app-dialog';
 import { ProfilePreviewService } from '../../shared/services/profile-preview';
 import { openHostProfileDialog } from '../../shared/ui/host-profile-dialog/host-profile-dialog';
 import type {
@@ -34,7 +34,7 @@ export class AppStore {
   private readonly theme = inject(ThemeService);
   private readonly pwa = inject(PwaService);
   private readonly roomLauncher = inject(RoomLauncher);
-  private readonly dialog = inject(MatDialog);
+  private readonly dialog = inject(AppDialogService);
   private readonly profilePreviews = inject(ProfilePreviewService, { optional: true });
   private readonly toast = inject(ToastNotifier);
   private readonly router = inject(Router);

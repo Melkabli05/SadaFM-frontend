@@ -12,7 +12,6 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { catchError, concat, finalize, last, map, type Observable, of, type Subscription } from 'rxjs';
 import type {
@@ -40,6 +39,7 @@ import {
 import { PwaService } from '../../../core/services/pwa';
 import { ThemeService } from '../../../core/services/theme';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
+import { AppDialogService } from '../../../core/services/app-dialog';
 import { WakeLockService } from '../../../core/services/wake-lock';
 import { AppStore } from '../../../core/store/app.store';
 import { ProfilePreviewService } from '../../../shared/services/profile-preview';
@@ -111,7 +111,7 @@ export class ProfileStore {
   private readonly roomStore = inject(LiveRoomStore);
   private readonly toast = inject(ToastNotifier, { optional: true });
   private readonly router = inject(Router, { optional: true });
-  private readonly dialog = inject(MatDialog);
+  private readonly dialog = inject(AppDialogService);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly languageBusyState = signal(false);

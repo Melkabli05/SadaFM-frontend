@@ -1,9 +1,9 @@
 import { computed, DestroyRef, inject, Service, type Signal } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
 import { IdentityStore } from '../../../core/auth/identity';
 import { RoomLauncher } from '../../../core/services/room-launcher';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
+import { AppDialogService } from '../../../core/services/app-dialog';
 import type { VoiceRoomDto } from '../../../shared/models/voice-room.model';
 import { ProfilePreviewService } from '../../../shared/services/profile-preview';
 import { openHostProfileDialog } from '../../../shared/ui/host-profile-dialog/host-profile-dialog';
@@ -21,7 +21,7 @@ export class RoomsFacade {
   private readonly store = inject(RoomsStore);
   private readonly destroyRef = inject(DestroyRef);
   private readonly identity = inject(IdentityStore, { optional: true });
-  private readonly dialog = inject(MatDialog, { optional: true });
+  private readonly dialog = inject(AppDialogService, { optional: true });
   private readonly profilePreviews = inject(ProfilePreviewService, { optional: true });
   private readonly toast = inject(ToastNotifier, { optional: true });
   private readonly router = inject(Router, { optional: true });

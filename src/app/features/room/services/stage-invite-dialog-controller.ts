@@ -1,6 +1,7 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { DestroyRef, inject, Service, signal } from '@angular/core';
-import { MatDialog, type MatDialogRef } from '@angular/material/dialog';
+import type { AppDialogRef } from '../../../core/services/app-dialog';
+import { AppDialogService } from '../../../core/services/app-dialog';
 import type { ActiveStageInvite } from '../models/stage-request.model';
 import { RoomFacade } from '../store/room.facade';
 import { STAGE_MIC_PERMISSION_REQUESTER } from '../tokens/stage-mic-permission.token';
@@ -17,12 +18,12 @@ import {
 @Service({ autoProvided: false })
 export class StageInviteDialogController {
   private readonly facade = inject(RoomFacade);
-  private readonly dialog = inject(MatDialog);
+  private readonly dialog = inject(AppDialogService);
   private readonly liveAnnouncer = inject(LiveAnnouncer);
   private readonly requestMicPermission = inject(STAGE_MIC_PERMISSION_REQUESTER);
   private readonly destroyRef = inject(DestroyRef);
 
-  private activeDialogRef: MatDialogRef<
+  private activeDialogRef: AppDialogRef<
     StageInviteDialog,
     StageInviteDialogCloseReason
   > | null = null;

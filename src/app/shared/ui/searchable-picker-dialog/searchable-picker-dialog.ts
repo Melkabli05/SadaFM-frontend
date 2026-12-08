@@ -11,11 +11,11 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
-  MatDialog,
   MatDialogConfig,
   MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
+import { AppDialogService } from '../../../core/services/app-dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -42,7 +42,7 @@ export interface SearchablePickerDialogData {
 }
 
 export function openSearchablePicker(
-  dialog: MatDialog,
+  dialog: AppDialogService,
   breakpoints: BreakpointObserver,
   data: SearchablePickerDialogData,
 ): Observable<string | undefined> {

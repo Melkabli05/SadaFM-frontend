@@ -1,6 +1,5 @@
 import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { PreferencesStore } from '../../../../core/preferences/preferences.store';
@@ -8,6 +7,7 @@ import { ToastNotifier } from '../../../../core/services/toast-notifier';
 import { PushNotificationsService } from '../../../notifications/data-access/push-notifications.service';
 import { ProfileStore } from '../../store/profile.store';
 import { DeleteAccountDialog } from '../../ui/delete-account-dialog/delete-account-dialog';
+import { AppDialogService } from '../../../../core/services/app-dialog';
 import { ProfileAccount } from '../../ui/profile-account/profile-account';
 import { ProfilePreferences } from '../../ui/profile-preferences/profile-preferences';
 
@@ -88,7 +88,7 @@ export class ProfileAccountPage {
   readonly store = inject(ProfileStore);
   readonly push = inject(PushNotificationsService);
   private readonly toast = inject(ToastNotifier, { optional: true });
-  private readonly dialog = inject(MatDialog);
+  private readonly dialog = inject(AppDialogService);
 
   onPushToggle(enabled: boolean): void {
     if (enabled) {

@@ -8,7 +8,8 @@ import {
   signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { AppDialogService } from '../../../../core/services/app-dialog';
 import { MatIconModule } from '@angular/material/icon';
 import type { ToastNotifier } from '../../../../core/services/toast-notifier';
 import type { RoomSessionRecap, SessionGameHighlight } from '../../models/live-room.model';
@@ -26,7 +27,7 @@ export interface RoomRecapDialogData {
 }
 
 export function openRoomRecapDialog(
-  dialog: MatDialog,
+  dialog: AppDialogService,
   breakpoints: BreakpointObserver,
   recap: RoomSessionRecap,
   toast: ToastNotifier,

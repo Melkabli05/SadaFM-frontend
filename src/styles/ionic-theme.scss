@@ -166,6 +166,27 @@
   --border-radius: var(--mat-sys-corner-large);
 }
 
+ion-modal.sadafm-native-dialog {
+  --width: min(560px, calc(100vw - 24px));
+  --height: min(88dvh, 760px);
+  --max-height: calc(100dvh - var(--ion-safe-area-top) - var(--ion-safe-area-bottom) - 16px);
+  --background: var(--mat-sys-surface);
+  --border-radius: var(--mat-sys-corner-extra-large);
+  --box-shadow: var(--mat-sys-level3);
+}
+
+@media (max-width: 47.99rem) {
+  ion-modal.sadafm-native-dialog {
+    --width: 100%;
+    --height: 88dvh;
+    --border-radius: var(--mat-sys-corner-extra-large) var(--mat-sys-corner-extra-large) 0 0;
+  }
+}
+
+ion-modal.sadafm-native-dialog .ion-page {
+  background: var(--mat-sys-surface);
+}
+
 .native-app-shell ion-tab-bar[hidden] {
   display: none;
 }

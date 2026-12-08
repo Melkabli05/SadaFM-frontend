@@ -16,10 +16,10 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import {
   MAT_DIALOG_DATA,
-  MatDialog,
   MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
+import { AppDialogService } from '../../../../core/services/app-dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -138,7 +138,7 @@ function readSignalInput<T>(value: SignalInput<T>): T {
 }
 
 export function openEngagementStudio(
-  dialog: MatDialog,
+  dialog: AppDialogService,
   breakpoints: BreakpointObserver,
   data: RoomEngagementDialogData,
 ): void {
@@ -175,7 +175,7 @@ export function openEngagementStudio(
 })
 export class RoomEngagementDialog implements OnInit {
   private readonly preferences = inject(PreferencesStore);
-  private readonly dialog = inject(MatDialog);
+  private readonly dialog = inject(AppDialogService);
   private readonly dialogRef = inject(MatDialogRef<RoomEngagementDialog, void>);
   private readonly destroyRef = inject(DestroyRef);
   private readonly quizDeckStorage = inject(QuizDeckStorage);

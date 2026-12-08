@@ -4,10 +4,10 @@ import { form, FormField, FormRoot, maxLength } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
-  MatDialog,
   MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
+import { AppDialogService } from '../../../core/services/app-dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -54,7 +54,7 @@ export function defaultRoomTitleForLanguage(code: string): string {
   styleUrl: './start-room-dialog.scss',
 })
 export class StartRoomDialog {
-  private readonly dialog = inject(MatDialog);
+  private readonly dialog = inject(AppDialogService);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly dialogRef = inject(MatDialogRef<StartRoomDialog, CreateVoiceRoomPayload>);
   private readonly data = inject<StartRoomDialogData | null>(MAT_DIALOG_DATA, { optional: true });

@@ -1,5 +1,4 @@
 import { DestroyRef, effect, inject, Injectable, type Signal } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
 import type { UpdateVoiceRoomPayload } from '../../../shared/models/voice-room.model';
 import { openHostProfileDialog } from '../../../shared/ui/host-profile-dialog/host-profile-dialog';
 import type {
@@ -7,6 +6,7 @@ import type {
   ProfilePreviewTarget,
 } from '../models/live-room.model';
 import { RoomFacade } from '../store/room.facade';
+import { AppDialogService } from '../../../core/services/app-dialog';
 import {
   ChooseSuccessorDialog,
   type ChooseSuccessorDialogData,
@@ -24,7 +24,7 @@ const STANDARD_DIALOG_CONFIG = {
 @Injectable()
 export class RoomDialogController {
   private readonly facade = inject(RoomFacade);
-  private readonly dialog = inject(MatDialog);
+  private readonly dialog = inject(AppDialogService);
   private readonly destroyRef = inject(DestroyRef);
 
   private idleDialogOpen = false;

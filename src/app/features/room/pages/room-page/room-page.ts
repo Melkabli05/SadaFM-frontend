@@ -14,10 +14,10 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { map } from 'rxjs';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
+import { AppDialogService } from '../../../../core/services/app-dialog';
 import { BackendReaction } from '../../../../shared/models/voice-room.model';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { KEYBOARD_OFFSET_THRESHOLD_PX } from '../../constants/room.constants';
@@ -68,7 +68,7 @@ export class RoomPage {
   readonly facade = inject(RoomFacade);
   private readonly dialogs = inject(RoomDialogController);
   private readonly stageInviteDialogs = inject(StageInviteDialogController);
-  private readonly dialog = inject(MatDialog);
+  private readonly dialog = inject(AppDialogService);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly toast = inject(ToastNotifier);
   private readonly destroyRef = inject(DestroyRef);

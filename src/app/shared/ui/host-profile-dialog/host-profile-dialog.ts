@@ -1,6 +1,7 @@
 import { Component, computed, inject, resource, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, type MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { AppDialogService } from '../../../core/services/app-dialog';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatIconModule } from '@angular/material/icon';
@@ -10,7 +11,7 @@ import { EngagementAchievementsService } from '../../services/engagement-achieve
 import { AvatarArt } from '../avatar-art/avatar-art';
 
 export function openHostProfileDialog(
-  dialog: MatDialog,
+  dialog: AppDialogService,
   data: HostProfileDialogData,
   onViewOwnProfile: () => void,
 ): void {

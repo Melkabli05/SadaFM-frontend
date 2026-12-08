@@ -1,15 +1,14 @@
 import { DOCUMENT } from '@angular/common';
 import { afterNextRender, effect, inject, Service } from '@angular/core';
-import { OverlayContainer } from '@angular/cdk/overlay';
-import { MatBottomSheet } from '@angular/material/bottom-sheet';
-import { MatDialog } from '@angular/material/dialog';
 import { Platform } from '@ionic/angular';
+import { AppDialogService } from '../services/app-dialog';
 import { ThemeService } from '../services/theme';
-import { getNativeLaunchUrl, listenForNativeAppUrlOpen } from './platform';
 import {
   configureNativeKeyboard,
   exitNativeApp,
+  getNativeLaunchUrl,
   hideNativeSplash,
+  listenForNativeAppUrlOpen,
   setNativeStatusBarTheme,
 } from './platform';
 import { NativeAuthCallbackHandler } from './native-auth-callback';
@@ -17,9 +16,7 @@ import { NativeAuthCallbackHandler } from './native-auth-callback';
 @Service()
 export class NativeRuntime {
   private readonly document = inject(DOCUMENT);
-  private readonly dialogs = inject(MatDialog);
-  private readonly bottomSheets = inject(MatBottomSheet);
-  private readonly overlays = inject(OverlayContainer);
+  private readonly dialogs = inject(AppDialogService);
   private readonly ionicPlatform = inject(Platform);
   private readonly theme = inject(ThemeService);
   private readonly authCallback = inject(NativeAuthCallbackHandler);
@@ -33,7 +30,7 @@ export class NativeRuntime {
     });
     void configureNativeKeyboard().catch(() => undefined);
     this.ionicPlatform.backButton.subscribeWithPriority(1000, (processNextHandler) => {
-      if (this.closeMaterialOverlay()) return;
+      if (this.dialogs.closeTopmost()) return;
       processNextHandler();
     });
     this.ionicPlatform.backButton.subscribeWithPriority(-1, () => {
@@ -45,20 +42,5 @@ export class NativeRuntime {
         if (launchUrl) this.authCallback.handle(launchUrl.url);
       })
       .catch(() => undefined);
-  }
-
-  private closeMaterialOverlay(): boolean {
-    const dialogs = this.dialogs.openDialogs;
-    const topDialog = dialogs.at(-1);
-    if (topDialog) {
-      topDialog.close();
-      return true;
-    }
-
-    if (this.overlays.getContainerElement().querySelector('.mat-bottom-sheet-container')) {
-      this.bottomSheets.dismiss();
-      return true;
-    }
-    return false;
   }
 }

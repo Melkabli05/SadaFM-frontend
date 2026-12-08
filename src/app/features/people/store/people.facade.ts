@@ -1,11 +1,11 @@
 import { DestroyRef, inject, type ResourceStatus, Service, type Signal } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
 import type { DiscoveredUserResponse } from '../../../core/auth/auth.models';
 import { IdentityStore } from '../../../core/auth/identity';
 import { UsersApi } from '../../../core/auth/users-api';
 import { errorMessage } from '../../../core/http/http-error.interceptor';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
+import { AppDialogService } from '../../../core/services/app-dialog';
 import { PushNotificationsService } from '../../notifications/data-access/push-notifications.service';
 import type { HostProfileDialogData } from '../../../shared/models/profile-preview.model';
 import { ProfilePreviewService } from '../../../shared/services/profile-preview';
@@ -26,7 +26,7 @@ export class PeopleFacade {
   private readonly profilePreviews = inject(ProfilePreviewService);
   private readonly toast = inject(ToastNotifier, { optional: true });
   private readonly pushNotifications = inject(PushNotificationsService, { optional: true });
-  private readonly dialog = inject(MatDialog, { optional: true });
+  private readonly dialog = inject(AppDialogService, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly router = inject(Router, { optional: true });
 

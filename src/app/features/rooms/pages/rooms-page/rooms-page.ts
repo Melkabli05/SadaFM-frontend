@@ -13,11 +13,11 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
-import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
 import { PreferencesStore } from '../../../../core/preferences/preferences.store';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
+import { AppDialogService } from '../../../../core/services/app-dialog';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import {
   buildRecapCopyText,
@@ -63,7 +63,7 @@ export class RoomsPage {
   readonly isInRoom = this.facade.isInRoom;
   private readonly preferences = inject(PreferencesStore);
   private readonly recapService = inject(RoomRecapService);
-  private readonly dialog = inject(MatDialog);
+  private readonly dialog = inject(AppDialogService);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly toast = inject(ToastNotifier);
   private readonly route = inject(ActivatedRoute);

@@ -14,7 +14,6 @@ import {
   untracked,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -38,6 +37,7 @@ import type {
   EngagementSuggestionMode,
 } from '../../models/engagement-suggestion.model';
 import type { EngagementContentFetchOptions } from '../../data-access/engagement-content-catalog';
+import { AppDialogService } from '../../../../core/services/app-dialog';
 import { EngagementAutopilot } from '../../services/engagement-autopilot';
 import { RoomSoundEffects } from '../../services/room-sound-effects.service';
 import { CLOSED_POLL_AUTO_DISMISS_MS } from '../../utils/engagement-autopilot.utils';
@@ -134,7 +134,7 @@ type PendingSuggestionStart =
   styleUrl: './room-engagement-panel.scss',
 })
 export class RoomEngagementPanel {
-  private readonly dialog = inject(MatDialog);
+  private readonly dialog = inject(AppDialogService);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly injector = inject(Injector);
   private readonly hostElement = inject(ElementRef<HTMLElement>);
@@ -1218,9 +1218,7 @@ export class RoomEngagementPanel {
     if (activityId && this.lastResultsActivityId === activityId) return;
     if (activityId) this.lastResultsActivityId = activityId;
 
-    for (const dialogRef of this.dialog.openDialogs) {
-      if (dialogRef.componentInstance instanceof RoomLeaderboardDialog) dialogRef.close();
-    }
+    this.dialog.closeDialogsOf(RoomLeaderboardDialog);
 
     const isMobile = this.breakpoints.isMatched('(max-width: 47.99rem)');
     this.dialog.open<RoomLeaderboardDialog, RoomLeaderboardDialogData, void>(

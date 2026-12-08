@@ -13,7 +13,6 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatAutocompleteModule, MatAutocompleteTrigger } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -26,6 +25,7 @@ import {
 } from '../../../../core/utils/picker-search.utils';
 import { getIndexedCountryOptions } from '../../../../shared/ui/searchable-picker-dialog/picker-catalogs';
 import { openSearchablePicker } from '../../../../shared/ui/searchable-picker-dialog/searchable-picker-dialog';
+import { AppDialogService } from '../../../../core/services/app-dialog';
 import { countryFlagCodeFor, displayCountryName } from '../../utils/profile-format.utils';
 
 @Component({
@@ -393,7 +393,7 @@ import { countryFlagCodeFor, displayCountryName } from '../../utils/profile-form
   `,
 })
 export class ProfileCountryField {
-  private readonly dialog = inject(MatDialog);
+  private readonly dialog = inject(AppDialogService);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly autocompleteTrigger = viewChild(MatAutocompleteTrigger);
   private readonly countryInputRef = viewChild<ElementRef<HTMLInputElement>>('countryInput');

@@ -1,6 +1,5 @@
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, inject, Service } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { IdentityStore } from '../auth/identity';
@@ -14,6 +13,7 @@ import {
 import { CreateVoiceRoomPayload } from '../../shared/models/voice-room.model';
 import { BrowserStorage } from './browser-storage';
 import { ToastNotifier } from './toast-notifier';
+import { AppDialogService } from './app-dialog';
 import { RoomsApi } from '../../features/rooms/data-access/rooms-api';
 import type { StartRoomDialogData } from '../../layout/ui/start-room-dialog/start-room-dialog';
 
@@ -51,7 +51,7 @@ function normalizeCatalogCode(code: string | null | undefined): string | null {
 @Service()
 export class RoomLauncher {
   private readonly document = inject(DOCUMENT);
-  private readonly dialog = inject(MatDialog);
+  private readonly dialog = inject(AppDialogService);
   private readonly identity = inject(IdentityStore);
   private readonly roomsApi = inject(RoomsApi);
   private readonly router = inject(Router);

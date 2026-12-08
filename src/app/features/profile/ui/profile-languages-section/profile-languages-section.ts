@@ -15,7 +15,6 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatAutocompleteModule, MatAutocompleteTrigger } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -30,6 +29,7 @@ import {
 } from '../../../../core/utils/picker-search.utils';
 import { getIndexedLanguageOptions } from '../../../../shared/ui/searchable-picker-dialog/picker-catalogs';
 import { openSearchablePicker } from '../../../../shared/ui/searchable-picker-dialog/searchable-picker-dialog';
+import { AppDialogService } from '../../../../core/services/app-dialog';
 import { PROFICIENCY_LEVELS, PROFILE_MAX_LANGUAGES } from '../../constants/profile.constants';
 import type { ProfileLanguageDraft } from '../../models/profile.model';
 import {
@@ -86,7 +86,7 @@ function draftsEqual(
 })
 export class ProfileLanguagesSection {
   private readonly destroyRef = inject(DestroyRef);
-  private readonly dialog = inject(MatDialog);
+  private readonly dialog = inject(AppDialogService);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly autocompleteTrigger = viewChild(MatAutocompleteTrigger);
   private readonly addLanguageInputRef = viewChild<ElementRef<HTMLInputElement>>('addLanguageInput');
