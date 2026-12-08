@@ -3,13 +3,22 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { NativeActionMenuTrigger } from '../../../../core/native/native-action-menu-trigger';
+import type { NativeActionMenuGroup } from '../../../../core/native/native-action-menu';
 import type { PollChoice, RoomPoll } from '../../../../shared/models/voice-room.model';
 import { derivePollStatusCue } from '../../utils/engagement-status.utils';
 import { EngagementIcon } from '../engagement-icon/engagement-icon';
 
 @Component({
   selector: 'app-engagement-poll-card',
-  imports: [EngagementIcon, MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule],
+  imports: [
+    EngagementIcon,
+    MatButtonModule,
+    MatIconModule,
+    MatMenuModule,
+    MatTooltipModule,
+    NativeActionMenuTrigger,
+  ],
   template: `
     @let activePoll = poll();
     <article
@@ -23,8 +32,8 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
           <app-engagement-icon kind="POLL" size="sm" />
           <span class="engage-card-title">Room poll</span>
           <span class="engage-card-meta">
-            · {{ activePoll.status === 'CLOSED' ? 'Final' : 'Open' }} ·
-            {{ totalVotes() }} {{ totalVotes() === 1 ? 'vote' : 'votes' }}
+            · {{ activePoll.status === 'CLOSED' ? 'Final' : 'Open' }} · {{ totalVotes() }}
+            {{ totalVotes() === 1 ? 'vote' : 'votes' }}
           </span>
         </div>
 
@@ -49,6 +58,9 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
               aria-label="Poll options"
               matTooltip="Poll options"
               [matMenuTriggerFor]="pollMoreMenu"
+              [appNativeActionMenu]="nativeMenuGroups()"
+              nativeActionMenuLabel="Poll options"
+              (nativeActionMenuSelect)="onNativeMenuSelect($event)"
             >
               <mat-icon aria-hidden="true">more_vert</mat-icon>
             </button>
@@ -62,9 +74,7 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
                 <mat-icon aria-hidden="true">{{
                   autopilotActive() ? 'pause_circle' : 'play_circle'
                 }}</mat-icon>
-                <span>{{
-                  autopilotActive() ? 'Pause auto-pacing' : 'Resume auto-pacing'
-                }}</span>
+                <span>{{ autopilotActive() ? 'Pause auto-pacing' : 'Resume auto-pacing' }}</span>
               </button>
               <button mat-menu-item type="button" (click)="closePoll.emit(activePoll.id)">
                 <mat-icon aria-hidden="true">stop_circle</mat-icon>
@@ -180,6 +190,24 @@ export class EngagementPollCard {
   readonly toggleAutopilot = output<void>();
   readonly toggleCollapse = output<void>();
   readonly openNewPoll = output<void>();
+
+  readonly nativeMenuGroups = computed<readonly NativeActionMenuGroup[]>(() => [
+    {
+      items: [
+        {
+          id: 'toggle-autopilot',
+          label: this.autopilotActive() ? 'Pause auto-pacing' : 'Resume auto-pacing',
+          icon: this.autopilotActive() ? 'pause_circle' : 'play_circle',
+        },
+        { id: 'close-poll', label: 'Close poll', icon: 'stop_circle' },
+      ],
+    },
+  ]);
+
+  onNativeMenuSelect(id: string): void {
+    if (id === 'toggle-autopilot') this.toggleAutopilot.emit();
+    if (id === 'close-poll') this.closePoll.emit(this.poll().id);
+  }
 
   readonly totalVotes = computed(() => this.poll().countA + this.poll().countB);
   readonly percentA = computed(() => {

@@ -25,12 +25,7 @@
     @if (audienceVisible()) {
       <ng-template #listenerTileBody let-listener>
         <span class="listener-avatar-shell">
-          <span
-            class="listener-avatar"
-            [class]="listener.chipClass"
-            matRipple
-            aria-hidden="true"
-          >
+          <span class="listener-avatar" [class]="listener.chipClass" matRipple aria-hidden="true">
             @if (listener.avatarUrl; as url) {
               <img
                 [src]="url"
@@ -109,6 +104,9 @@
               [attr.aria-label]="listenerAriaLabel(listener)"
               [matMenuTriggerFor]="listenerMenu"
               [matMenuTriggerData]="{ listener }"
+              [appNativeActionMenu]="nativeListenerMenu(listener)"
+              [nativeActionMenuLabel]="listener.name + ' actions'"
+              (nativeActionMenuSelect)="onNativeListenerAction($event, listener)"
             >
               <ng-container
                 [ngTemplateOutlet]="listenerTileBody"

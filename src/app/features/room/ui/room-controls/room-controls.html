@@ -35,6 +35,9 @@
         id="leaveMenuBtn"
         aria-label="Leave room menu"
         [matMenuTriggerFor]="leaveMenu"
+        [appNativeActionMenu]="nativeLeaveMenuGroups()"
+        nativeActionMenuLabel="Leave room options"
+        (nativeActionMenuSelect)="onNativeLeaveMenuSelect($event)"
       >
         <mat-icon aria-hidden="true">logout</mat-icon>
         <span>Leave</span>
@@ -46,7 +49,12 @@
           <span>Leave stage</span>
         </button>
         @if (canLeaveQuietly()) {
-          <button mat-menu-item type="button" id="leaveQuietlyMenuItem" (click)="leaveQuietly.emit()">
+          <button
+            mat-menu-item
+            type="button"
+            id="leaveQuietlyMenuItem"
+            (click)="leaveQuietly.emit()"
+          >
             <mat-icon>logout</mat-icon>
             <span>Leave room</span>
           </button>

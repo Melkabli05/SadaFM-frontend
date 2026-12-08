@@ -12,6 +12,9 @@
       type="button"
       [attr.aria-label]="'Options for ' + item.title"
       [matMenuTriggerFor]="roomMenu"
+      [appNativeActionMenu]="nativeMenuGroups()"
+      [nativeActionMenuLabel]="'Options for ' + item.title"
+      (nativeActionMenuSelect)="onNativeMenuSelect($event)"
     >
       <mat-icon>more_vert</mat-icon>
     </button>

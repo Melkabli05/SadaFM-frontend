@@ -3,13 +3,22 @@ import { Component, computed, input, output } from '@angular/core';
 import { MatRippleModule } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
 import { type MatMenu, MatMenuModule } from '@angular/material/menu';
+import { NativeActionMenuTrigger } from '../../../../core/native/native-action-menu-trigger';
+import type { NativeActionMenuGroup } from '../../../../core/native/native-action-menu';
 import { AnimatedEmoji } from '../../../../shared/ui/animated-emoji/animated-emoji';
 import type { MicroMicIntent, RoomSpeaker } from '../../models/live-room.model';
 import { microMicIntentLabel } from '../../utils/room-engagement-suggestions';
 
 @Component({
   selector: 'app-room-stage-speaker-tile',
-  imports: [AnimatedEmoji, MatIconModule, MatMenuModule, MatRippleModule, NgTemplateOutlet],
+  imports: [
+    AnimatedEmoji,
+    MatIconModule,
+    MatMenuModule,
+    MatRippleModule,
+    NativeActionMenuTrigger,
+    NgTemplateOutlet,
+  ],
   styles: `
     :host {
       display: contents;
@@ -123,6 +132,9 @@ import { microMicIntentLabel } from '../../utils/room-engagement-suggestions';
         [attr.aria-label]="ariaLabel()"
         [matMenuTriggerFor]="activeMenu"
         [matMenuTriggerData]="{ speaker: sp }"
+        [appNativeActionMenu]="nativeMenuGroups()"
+        [nativeActionMenuLabel]="sp.name + ' actions'"
+        (nativeActionMenuSelect)="nativeMenuSelect.emit({ action: $event, speaker: sp })"
       >
         <ng-container [ngTemplateOutlet]="tileContent" />
       </button>
@@ -155,8 +167,10 @@ export class RoomStageSpeakerTile {
   readonly isTurnNext = input(false);
   readonly microMicIntent = input<MicroMicIntent | null>(null);
   readonly menu = input<MatMenu | null>(null);
+  readonly nativeMenuGroups = input<readonly NativeActionMenuGroup[]>([]);
 
   readonly selectProfile = output<RoomSpeaker>();
+  readonly nativeMenuSelect = output<{ action: string; speaker: RoomSpeaker }>();
 
   readonly isHostMuted = computed(() => {
     const sp = this.speaker();

@@ -4,6 +4,8 @@ import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { NativeActionMenuTrigger } from '../../../../core/native/native-action-menu-trigger';
+import type { NativeActionMenuGroup } from '../../../../core/native/native-action-menu';
 import { languageLabelFor, languageNameFor } from '../../../../core/utils/language-codes';
 import type { RoomSpeakerSummary, VoiceRoomDto } from '../../../../shared/models/voice-room.model';
 import { avatarChipClassFor } from '../../../../shared/utils/avatar-chip.utils';
@@ -34,7 +36,14 @@ function toAvatarBadge(
 
 @Component({
   selector: 'app-room-card',
-  imports: [MatCardModule, MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule],
+  imports: [
+    MatCardModule,
+    MatButtonModule,
+    MatIconModule,
+    MatMenuModule,
+    MatTooltipModule,
+    NativeActionMenuTrigger,
+  ],
   templateUrl: './room-card.html',
   styleUrl: './room-card.scss',
 })
@@ -101,6 +110,16 @@ export class RoomCard {
     return overflow > 0 ? `+${overflow}` : '';
   });
 
+  readonly nativeMenuGroups = computed<readonly NativeActionMenuGroup[]>(() => [
+    {
+      items: [
+        { id: 'join', label: 'Join room', icon: 'mic' },
+        { id: 'pin', label: this.pinned() ? 'Unpin' : 'Pin to top', icon: 'push_pin' },
+        { id: 'not-interested', label: 'Not interested', icon: 'delete_outline' },
+      ],
+    },
+  ]);
+
   readonly meta = computed(() => {
     const r = this.room();
     return `${r.speakers.length} speaking · ${r.participantCount} here · ${r.maxStageSeats} seats`;
@@ -110,5 +129,12 @@ export class RoomCard {
     event.stopPropagation();
     if (!userId) return;
     this.openProfile.emit(userId);
+  }
+
+  onNativeMenuSelect(id: string): void {
+    const room = this.room();
+    if (id === 'join') this.join.emit(room);
+    if (id === 'pin') this.pin.emit(room);
+    if (id === 'not-interested') this.notInterested.emit(room);
   }
 }

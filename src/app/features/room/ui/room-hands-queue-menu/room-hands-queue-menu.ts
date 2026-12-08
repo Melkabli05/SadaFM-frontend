@@ -1,8 +1,10 @@
-import { Component, input, output } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { NativeActionMenuTrigger } from '../../../../core/native/native-action-menu-trigger';
+import type { NativeActionMenuGroup } from '../../../../core/native/native-action-menu';
 import type { ToolbarPendingRequest } from '../../models/live-room.model';
 import {
   canHostAcceptRaisedHand,
@@ -12,7 +14,13 @@ import {
 
 @Component({
   selector: 'app-room-hands-queue-menu',
-  imports: [MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule],
+  imports: [
+    MatButtonModule,
+    MatIconModule,
+    MatMenuModule,
+    MatTooltipModule,
+    NativeActionMenuTrigger,
+  ],
   styles: ':host { display: contents; }',
   template: `
     <button
@@ -34,6 +42,9 @@ import {
           : 'Raised hands'
       "
       [matMenuTriggerFor]="modQueueMenu"
+      [appNativeActionMenu]="nativeMenuGroups()"
+      nativeActionMenuLabel="Raised hands queue"
+      (nativeActionMenuSelect)="onNativeMenuSelect($event)"
     >
       <mat-icon>front_hand</mat-icon>
       @if (pendingRequests().length > 0) {
@@ -70,13 +81,7 @@ import {
               >
                 <span class="mod-req-avatar" [class]="req.chipClass" aria-hidden="true">
                   @if (req.avatarUrl; as url) {
-                    <img
-                      [src]="url"
-                      alt=""
-                      referrerpolicy="no-referrer"
-                      width="36"
-                      height="36"
-                    />
+                    <img [src]="url" alt="" referrerpolicy="no-referrer" width="36" height="36" />
                   } @else {
                     {{ req.initial }}
                   }
@@ -130,6 +135,39 @@ export class RoomHandsQueueMenu {
   readonly dismissRequest = output<string>();
   readonly viewRequestProfile = output<string>();
 
+  readonly nativeMenuGroups = computed<readonly NativeActionMenuGroup[]>(() => {
+    const requests = this.pendingRequests();
+    if (requests.length === 0) {
+      return [{ label: 'Raised hands', message: 'No hands raised yet.', items: [] }];
+    }
+
+    return [
+      {
+        label: `Raised hands · ${requests.length}`,
+        ...(this.isStageFull() ? { message: 'Stage is full — move someone down first.' } : {}),
+        items: [],
+      },
+      ...requests.map((request) => ({
+        label: `${request.position}. ${request.name}${this.hasPendingInvite(request) ? ' · Invite pending' : ''}`,
+        items: [
+          { id: `profile:${request.id}`, label: 'View profile', icon: 'person' },
+          {
+            id: `approve:${request.id}`,
+            label: 'Accept onto stage',
+            icon: 'check',
+            disabled: !this.canAcceptRequest(request),
+          },
+          {
+            id: `decline:${request.id}`,
+            label: 'Decline hand',
+            icon: 'close',
+            disabled: !this.canDeclineRequest(request),
+          },
+        ],
+      })),
+    ];
+  });
+
   hasPendingInvite(req: ToolbarPendingRequest): boolean {
     return hasPendingInvite(req.stageRequest);
   }
@@ -157,5 +195,17 @@ export class RoomHandsQueueMenu {
 
   declineAriaLabel(req: ToolbarPendingRequest): string {
     return `Decline ${req.name}'s raised hand`;
+  }
+
+  onNativeMenuSelect(id: string): void {
+    const separator = id.indexOf(':');
+    if (separator < 0) return;
+    const action = id.slice(0, separator);
+    const requestId = id.slice(separator + 1);
+    if (!requestId) return;
+
+    if (action === 'profile') this.viewRequestProfile.emit(requestId);
+    if (action === 'approve') this.approveRequest.emit(requestId);
+    if (action === 'decline') this.dismissRequest.emit(requestId);
   }
 }

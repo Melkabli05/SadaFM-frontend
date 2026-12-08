@@ -3,6 +3,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { NativeActionMenuTrigger } from '../../../../core/native/native-action-menu-trigger';
+import type { NativeActionMenuGroup } from '../../../../core/native/native-action-menu';
 import type {
   AudioDeviceOption,
   LiveKitConnectionStatus,
@@ -11,7 +13,13 @@ import type {
 
 @Component({
   selector: 'app-room-audio-settings-menu',
-  imports: [MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule],
+  imports: [
+    MatButtonModule,
+    MatIconModule,
+    MatMenuModule,
+    MatTooltipModule,
+    NativeActionMenuTrigger,
+  ],
   styles: ':host { display: contents; }',
   template: `
     <button
@@ -22,6 +30,9 @@ import type {
       [attr.aria-label]="audioStatusLabel() + '. Audio settings'"
       [matTooltip]="audioStatusLabel()"
       [matMenuTriggerFor]="audioMenu"
+      [appNativeActionMenu]="nativeMenuGroups()"
+      nativeActionMenuLabel="Audio settings"
+      (nativeActionMenuSelect)="onNativeMenuSelect($event)"
       (click)="refreshAudioDevices.emit()"
     >
       <mat-icon>
@@ -109,6 +120,73 @@ export class RoomAudioSettingsMenu {
   readonly selectedAudioOutputId = input<string | null>(null);
   readonly canModerate = input(false);
 
+  readonly nativeMenuGroups = computed<readonly NativeActionMenuGroup[]>(() => [
+    {
+      label: this.audioStatusLabel(),
+      items: [
+        {
+          id: 'noise-isolation',
+          label: this.noiseIsolationLabel(),
+          icon: this.noiseIsolationEnabled() ? 'noise_aware' : 'noise_control_off',
+        },
+        {
+          id: 'deafen',
+          label: this.deafened() ? 'Unmute room audio' : 'Mute room audio',
+          icon: this.deafened() ? 'volume_off' : 'volume_up',
+        },
+        ...(this.audioStatus() === 'failed'
+          ? [{ id: 'reconnect', label: 'Reconnect audio', icon: 'refresh' }]
+          : []),
+      ],
+    },
+    ...(this.audioInputDevices().length > 0
+      ? [
+          {
+            label: 'Mic',
+            items: this.audioInputDevices().map((device) => ({
+              id: `input:${device.deviceId}`,
+              label: device.label,
+              icon:
+                device.deviceId === this.selectedAudioInputId()
+                  ? 'radio_button_checked'
+                  : 'radio_button_unchecked',
+              checked: device.deviceId === this.selectedAudioInputId(),
+            })),
+          },
+        ]
+      : []),
+    ...(this.audioOutputDevices().length > 0
+      ? [
+          {
+            label: 'Speaker',
+            items: this.audioOutputDevices().map((device) => ({
+              id: `output:${device.deviceId}`,
+              label: device.label,
+              icon:
+                device.deviceId === this.selectedAudioOutputId()
+                  ? 'radio_button_checked'
+                  : 'radio_button_unchecked',
+              checked: device.deviceId === this.selectedAudioOutputId(),
+            })),
+          },
+        ]
+      : []),
+    ...(this.canModerate()
+      ? [
+          {
+            items: [
+              {
+                id: 'echo-tip',
+                label: 'Echo? Mute the highlighted speaker.',
+                icon: 'hearing',
+                disabled: true,
+              },
+            ],
+          },
+        ]
+      : []),
+  ]);
+
   readonly toggleNoiseIsolation = output<void>();
   readonly toggleDeafened = output<void>();
   readonly selectAudioDevice = output<string>();
@@ -146,4 +224,13 @@ export class RoomAudioSettingsMenu {
         return 'Noise filter unavailable';
     }
   });
+
+  onNativeMenuSelect(id: string): void {
+    if (id === 'noise-isolation') this.toggleNoiseIsolation.emit();
+    else if (id === 'deafen') this.toggleDeafened.emit();
+    else if (id === 'reconnect') this.reconnectAudio.emit();
+    else if (id.startsWith('input:')) this.selectAudioDevice.emit(id.slice('input:'.length));
+    else if (id.startsWith('output:'))
+      this.selectAudioOutputDevice.emit(id.slice('output:'.length));
+  }
 }

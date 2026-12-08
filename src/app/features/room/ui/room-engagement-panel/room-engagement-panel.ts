@@ -18,6 +18,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { NativeActionMenuTrigger } from '../../../../core/native/native-action-menu-trigger';
+import type { NativeActionMenuGroup } from '../../../../core/native/native-action-menu';
 import type {
   EngagementMode,
   EngagementSnapshot,
@@ -128,6 +130,7 @@ type PendingSuggestionStart =
     MatMenuModule,
     MatProgressBarModule,
     MatTooltipModule,
+    NativeActionMenuTrigger,
     RoomEngagementPeek,
   ],
   templateUrl: './room-engagement-panel.html',
@@ -234,6 +237,44 @@ export class RoomEngagementPanel {
   readonly liveAnnouncement = signal('');
   readonly autopilotEnabled = signal<boolean | null>(null);
   readonly autopilotActive = computed(() => this.autopilotEnabled() ?? this.autopilotDefault());
+  readonly nativeActivityMenuGroups = computed<readonly NativeActionMenuGroup[]>(() => {
+    const active = this.activity();
+    if (!active) return [];
+
+    const wordChain = this.wordChainProgress();
+    return [
+      {
+        items: [
+          ...(active.type === 'WORD_CHALLENGE' && wordChain?.remainingCount
+            ? [
+                {
+                  id: 'next-word',
+                  label: `Next word (${wordChain.remainingCount} left)`,
+                  icon: 'skip_next',
+                },
+                { id: 'cancel-chain', label: 'Cancel remaining chain', icon: 'playlist_remove' },
+              ]
+            : []),
+          { id: 'switch-game', label: 'Switch game', icon: 'swap_horiz' },
+          ...(active.type !== 'QUIZ_ROUND'
+            ? [
+                {
+                  id: 'toggle-autopilot',
+                  label: this.autopilotActive() ? 'Pause auto-pacing' : 'Resume auto-pacing',
+                  icon: this.autopilotActive() ? 'pause_circle' : 'play_circle',
+                },
+              ]
+            : []),
+          {
+            id: 'end-game',
+            label: this.isUnrevealedGuessGame() ? 'End without revealing' : 'End game',
+            icon: 'stop_circle',
+            destructive: true,
+          },
+        ],
+      },
+    ];
+  });
 
   private readonly dismissedPollId = signal<string | null>(null);
   private readonly serverOffset = signal(0);
@@ -1299,6 +1340,26 @@ export class RoomEngagementPanel {
 
   toggleAutopilot(): void {
     this.autopilotEnabled.set(!this.autopilotActive());
+  }
+
+  onNativeActivityMenuSelect(id: string): void {
+    switch (id) {
+      case 'next-word':
+        this.advanceWordChain.emit();
+        break;
+      case 'cancel-chain':
+        this.endWordChain.emit();
+        break;
+      case 'switch-game':
+        this.openStudio('warmup');
+        break;
+      case 'toggle-autopilot':
+        this.toggleAutopilot();
+        break;
+      case 'end-game':
+        this.clearActivity.emit();
+        break;
+    }
   }
 
   launchAutoPick(): void {

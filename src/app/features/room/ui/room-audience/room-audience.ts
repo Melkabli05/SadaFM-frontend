@@ -5,6 +5,8 @@ import { MatRippleModule } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { NativeActionMenuTrigger } from '../../../../core/native/native-action-menu-trigger';
+import type { NativeActionMenuGroup } from '../../../../core/native/native-action-menu';
 import type { ListenerMenuAction, RoomListener } from '../../models/live-room.model';
 import { canModerateTargetUser } from '../../utils/room-moderation.utils';
 import {
@@ -25,6 +27,7 @@ import {
     MatMenuModule,
     MatRippleModule,
     MatTooltipModule,
+    NativeActionMenuTrigger,
     NgTemplateOutlet,
   ],
   templateUrl: './room-audience.html',
@@ -110,5 +113,97 @@ export class RoomAudience {
         ? 'Host in audience'
         : describeListenerStageState(listener.stageRequest);
     return `${listener.name}, ${status}`;
+  }
+
+  nativeListenerMenu(listener: RoomListener): readonly NativeActionMenuGroup[] {
+    const items: NativeActionMenuGroup['items'][number][] = [];
+
+    if (this.effectiveCanModerate() && !this.isHostListener(listener)) {
+      if (this.hasRaisedHand(listener)) {
+        items.push(
+          {
+            id: 'approve',
+            label: this.isStageFull()
+              ? 'Stage is full — move someone down first'
+              : 'Accept onto stage',
+            icon: 'check_circle',
+            disabled: !this.canAcceptHand(listener),
+          },
+          {
+            id: 'dismiss-hand',
+            label: 'Decline hand',
+            icon: 'do_not_touch',
+            disabled: !this.canDeclineHand(listener),
+          },
+        );
+      }
+      if (this.hasPendingInvite(listener)) {
+        items.push({
+          id: 'cancel-invite',
+          label: 'Cancel invite',
+          icon: 'cancel_schedule_send',
+          disabled: !this.canCancelInvite(listener),
+        });
+      }
+      if (listener.stageRequest.kind === 'none') {
+        items.push(
+          {
+            id: 'invite',
+            label: this.isStageFull()
+              ? 'Stage is full — move someone down first'
+              : 'Invite to stage',
+            icon: 'mic',
+            disabled: !this.canInvite(listener),
+          },
+          { id: 'invite-mic', label: 'Invite to speak', icon: 'record_voice_over' },
+          {
+            id: 'promote-micro-mic',
+            label: 'Micro-Mic · 30 sec',
+            icon: 'timer',
+            disabled: this.isStageFull(),
+          },
+        );
+      }
+    }
+
+    items.push({ id: 'profile', label: 'View profile', icon: 'person' });
+    if (this.canModerateTarget(listener)) {
+      items.push({
+        id: 'mute-chat',
+        label: this.chatMutedUsers().has(listener.id) ? 'Unmute in chat' : 'Mute in chat',
+        icon: this.chatMutedUsers().has(listener.id) ? 'chat' : 'speaker_notes_off',
+      });
+    }
+    if (this.isHost() && !this.isHostListener(listener)) {
+      items.push({ id: 'transfer-host', label: 'Transfer host', icon: 'swap_horiz' });
+    }
+    if (this.canModerateTarget(listener)) {
+      items.push({
+        id: 'remove',
+        label: 'Remove from room',
+        icon: 'person_remove',
+        destructive: true,
+      });
+    }
+
+    return [{ items }];
+  }
+
+  onNativeListenerAction(action: string, listener: RoomListener): void {
+    const validActions: readonly ListenerMenuAction[] = [
+      'invite',
+      'invite-mic',
+      'promote-micro-mic',
+      'cancel-invite',
+      'approve',
+      'dismiss-hand',
+      'profile',
+      'mute-chat',
+      'transfer-host',
+      'remove',
+    ];
+    if (validActions.includes(action as ListenerMenuAction)) {
+      this.listenerAction.emit({ action: action as ListenerMenuAction, listener });
+    }
   }
 }

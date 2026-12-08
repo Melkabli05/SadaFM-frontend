@@ -26,7 +26,9 @@
               [matTooltip]="pill.tooltip"
               role="status"
             >
-              <mat-icon [class.spinning]="pill.spinning" aria-hidden="true">{{ pill.icon }}</mat-icon>
+              <mat-icon [class.spinning]="pill.spinning" aria-hidden="true">{{
+                pill.icon
+              }}</mat-icon>
               <span>{{ pill.label }}</span>
             </span>
           } @else {
@@ -41,7 +43,9 @@
               [attr.aria-label]="pill.tooltip"
               (click)="onAudioPillClick(pill.action)"
             >
-              <mat-icon [class.spinning]="pill.spinning" aria-hidden="true">{{ pill.icon }}</mat-icon>
+              <mat-icon [class.spinning]="pill.spinning" aria-hidden="true">{{
+                pill.icon
+              }}</mat-icon>
               <span>{{ pill.label }}</span>
             </button>
           }
@@ -137,6 +141,9 @@
           aria-label="Share room"
           matTooltip="Share room"
           [matMenuTriggerFor]="shareMenu"
+          [appNativeActionMenu]="nativeShareMenuGroups"
+          nativeActionMenuLabel="Share room"
+          (nativeActionMenuSelect)="onNativeMenuSelect($event)"
         >
           <mat-icon>ios_share</mat-icon>
         </button>
@@ -190,11 +197,19 @@
         aria-label="Room options"
         matTooltip="Room options"
         [matMenuTriggerFor]="mobileMoreMenu"
+        [appNativeActionMenu]="nativeMoreMenuGroups()"
+        nativeActionMenuLabel="Room options"
+        (nativeActionMenuSelect)="onNativeMenuSelect($event)"
       >
         <mat-icon>more_vert</mat-icon>
       </button>
       <mat-menu #mobileMoreMenu="matMenu" class="SadaFM-menu" xPosition="before">
-        <button mat-menu-item type="button" id="mobileShareRoomMenuItem" (click)="shareRoomLink.emit()">
+        <button
+          mat-menu-item
+          type="button"
+          id="mobileShareRoomMenuItem"
+          (click)="shareRoomLink.emit()"
+        >
           <mat-icon>share</mat-icon>
           <span>Share room</span>
         </button>
@@ -224,12 +239,7 @@
             <mat-icon>tune</mat-icon>
             <span>Edit room</span>
           </button>
-          <button
-            mat-menu-item
-            class="menu-item-danger"
-            type="button"
-            (click)="openEndRoom.emit()"
-          >
+          <button mat-menu-item class="menu-item-danger" type="button" (click)="openEndRoom.emit()">
             <mat-icon>power_settings_new</mat-icon>
             <span>End room for everyone</span>
           </button>

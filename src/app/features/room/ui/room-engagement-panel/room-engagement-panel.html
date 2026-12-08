@@ -366,6 +366,9 @@
                     aria-label="Game options"
                     matTooltip="Game options"
                     [matMenuTriggerFor]="activityMoreMenu"
+                    [appNativeActionMenu]="nativeActivityMenuGroups()"
+                    nativeActionMenuLabel="Game options"
+                    (nativeActionMenuSelect)="onNativeActivityMenuSelect($event)"
                   >
                     <mat-icon aria-hidden="true">more_vert</mat-icon>
                   </button>
@@ -539,11 +542,7 @@
                     Hint letter
                   </button>
                 }
-                @if (
-                  canModerate() &&
-                  active.type !== 'QUIZ_ROUND' &&
-                  isUnrevealedGuessGame()
-                ) {
+                @if (canModerate() && active.type !== 'QUIZ_ROUND' && isUnrevealedGuessGame()) {
                   <button
                     matButton="filled"
                     type="button"

@@ -187,6 +187,48 @@ ion-modal.sadafm-native-dialog .ion-page {
   background: var(--mat-sys-surface);
 }
 
+ion-popover.sadafm-native-action-menu {
+  --width: min(320px, calc(100vw - 24px));
+  --background: var(--mat-sys-surface-container);
+  --box-shadow: var(--mat-sys-level2);
+  --border-radius: var(--mat-sys-corner-large);
+  --backdrop-opacity: 0;
+}
+
+ion-popover.sadafm-native-action-menu ion-content {
+  --background: var(--mat-sys-surface-container);
+}
+
+ion-popover.sadafm-native-action-menu ion-list {
+  padding-block: 4px;
+  background: transparent;
+}
+
+ion-popover.sadafm-native-action-menu ion-list-header {
+  min-height: 36px;
+  padding-inline: 16px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-large);
+}
+
+ion-popover.sadafm-native-action-menu ion-item {
+  --background: transparent;
+  --color: var(--mat-sys-on-surface);
+  --min-height: 48px;
+  --padding-start: 16px;
+  --inner-padding-end: 16px;
+  font: var(--mat-sys-body-large);
+}
+
+ion-popover.sadafm-native-action-menu ion-item.action-menu-danger {
+  --color: var(--mat-sys-error);
+}
+
+ion-popover.sadafm-native-action-menu ion-item.action-menu-hint {
+  --color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+}
+
 .native-app-shell ion-tab-bar[hidden] {
   display: none;
 }

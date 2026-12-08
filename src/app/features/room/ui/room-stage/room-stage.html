@@ -116,8 +116,12 @@
         [possibleEcho]="isPossibleEcho(speaker)"
         [isTurnActive]="activeTurnSpeakerId() === speaker.id"
         [isTurnNext]="nextTurnSpeakerId() === speaker.id"
-        [microMicIntent]="speaker.isYou && speaker.seatMode === 'MICRO_MIC' ? selfMicroMicIntent() : null"
+        [microMicIntent]="
+          speaker.isYou && speaker.seatMode === 'MICRO_MIC' ? selfMicroMicIntent() : null
+        "
         [menu]="hasSpeakerMenuActions(speaker) ? speakerMenu : null"
+        [nativeMenuGroups]="nativeSpeakerMenu(speaker)"
+        (nativeMenuSelect)="onNativeSpeakerAction($event.action, $event.speaker)"
         (selectProfile)="speakerAction.emit({ action: 'profile', speaker: $event })"
       />
     }

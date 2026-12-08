@@ -3,6 +3,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { NativeActionMenuTrigger } from '../../../../core/native/native-action-menu-trigger';
+import type { NativeActionMenuGroup } from '../../../../core/native/native-action-menu';
 import type { ToolbarPendingRequest } from '../../models/live-room.model';
 import type {
   AudioDeviceOption,
@@ -30,6 +32,7 @@ export interface RoomAudioPillConfig {
     MatIconModule,
     MatMenuModule,
     MatTooltipModule,
+    NativeActionMenuTrigger,
     RoomAudioSettingsMenu,
     RoomHandsQueueMenu,
   ],
@@ -151,6 +154,69 @@ export class RoomToolbar {
 
     return null;
   });
+
+  readonly nativeShareMenuGroups: readonly NativeActionMenuGroup[] = [
+    {
+      items: [
+        { id: 'copy-room-link', label: 'Copy room link', icon: 'link' },
+        { id: 'share-room', label: 'Share room', icon: 'share' },
+        { id: 'find-people', label: 'Find people', icon: 'group' },
+      ],
+    },
+  ];
+
+  readonly nativeMoreMenuGroups = computed<readonly NativeActionMenuGroup[]>(() => [
+    {
+      items: [
+        { id: 'share-room', label: 'Share room', icon: 'share' },
+        { id: 'copy-room-link', label: 'Copy room link', icon: 'link' },
+        {
+          id: 'open-recap',
+          label: `Session notes${this.recapCount() > 0 ? ` (${this.recapCount()})` : ''}`,
+          icon: 'menu_book',
+        },
+        { id: 'open-standings', label: 'Standings', icon: 'leaderboard' },
+        { id: 'find-people', label: 'Find people', icon: 'group' },
+        ...(this.isHost()
+          ? [
+              { id: 'edit-room', label: 'Edit room', icon: 'tune' },
+              {
+                id: 'end-room',
+                label: 'End room for everyone',
+                icon: 'power_settings_new',
+                destructive: true,
+              },
+            ]
+          : []),
+      ],
+    },
+  ]);
+
+  onNativeMenuSelect(id: string): void {
+    switch (id) {
+      case 'copy-room-link':
+        this.copyRoomLink.emit();
+        break;
+      case 'share-room':
+        this.shareRoomLink.emit();
+        break;
+      case 'find-people':
+        this.findPeople.emit();
+        break;
+      case 'open-recap':
+        this.openRecap.emit();
+        break;
+      case 'open-standings':
+        this.openStandings.emit();
+        break;
+      case 'edit-room':
+        if (this.isHost()) this.openEditRoom.emit();
+        break;
+      case 'end-room':
+        if (this.isHost()) this.openEndRoom.emit();
+        break;
+    }
+  }
 
   onAudioPillClick(action: RoomAudioPillConfig['action']): void {
     switch (action) {

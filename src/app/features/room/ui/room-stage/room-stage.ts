@@ -13,6 +13,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type {
+  NativeActionMenuGroup,
+  NativeActionMenuItem,
+} from '../../../../core/native/native-action-menu';
+import type {
   DiscussionMessage,
   MicroMicIntent,
   RoomSpeaker,
@@ -96,7 +100,12 @@ export class RoomStage {
     if (!this.effectiveCanModerate()) return new Set();
     const list = this.speakers();
     const localSpeaker = list.find((speaker) => speaker.isYou);
-    if (!localSpeaker || localSpeaker.muted || localSpeaker.reconnecting || !localSpeaker.speaking) {
+    if (
+      !localSpeaker ||
+      localSpeaker.muted ||
+      localSpeaker.reconnecting ||
+      !localSpeaker.speaking
+    ) {
       return new Set();
     }
     const suspects = new Set<string>();
@@ -147,6 +156,85 @@ export class RoomStage {
       this.canModerateTarget(speaker) ||
       (speaker.role === 'host' && Boolean(speaker.isYou) && this.isHost())
     );
+  }
+
+  nativeSpeakerMenu(speaker: RoomSpeaker): readonly NativeActionMenuGroup[] {
+    const items: NativeActionMenuItem[] = [
+      { id: 'profile', label: 'View profile', icon: 'person' },
+    ];
+
+    if (this.canMuteSpeaker(speaker)) {
+      if (speaker.isYou) {
+        items.push({
+          id: 'mute',
+          label: speaker.muted ? 'Unmute mic' : 'Mute mic',
+          icon: speaker.muted ? 'mic' : 'mic_off',
+        });
+      } else if (this.isHostMuted(speaker)) {
+        items.push({ id: 'unmute', label: 'Unmute speaker', icon: 'mic' });
+      } else {
+        items.push({
+          id: 'mute',
+          label: this.isPossibleEcho(speaker) ? 'Mute (possible echo)' : 'Mute speaker',
+          icon: 'mic_off',
+        });
+      }
+    }
+    if (this.canLeaveOwnStage(speaker)) {
+      items.push({ id: 'leave-stage', label: 'Leave stage', icon: 'arrow_downward' });
+    }
+    if (this.canModerateTarget(speaker)) {
+      items.push({
+        id: 'mute-chat',
+        label: this.chatMutedUsers().has(speaker.id) ? 'Unmute in chat' : 'Mute in chat',
+        icon: this.chatMutedUsers().has(speaker.id) ? 'chat' : 'speaker_notes_off',
+      });
+      if (speaker.seatMode === 'MICRO_MIC') {
+        items.push({ id: 'extend-micro-mic', label: 'Extend Micro-Mic (+30s)', icon: 'more_time' });
+      }
+      items.push({ id: 'audience', label: 'Move to audience', icon: 'arrow_downward' });
+      if (this.canTransferHost(speaker)) {
+        items.push({ id: 'transfer-host', label: 'Transfer host', icon: 'swap_horiz' });
+      }
+      items.push({
+        id: 'remove',
+        label: 'Remove from room',
+        icon: 'person_remove',
+        destructive: true,
+      });
+    }
+    if (speaker.role === 'host' && speaker.isYou && this.isHost()) {
+      items.push({
+        id: 'end-room',
+        label: 'End room',
+        icon: 'power_settings_new',
+        destructive: true,
+      });
+    }
+
+    return [{ items }];
+  }
+
+  onNativeSpeakerAction(action: string, speaker: RoomSpeaker): void {
+    if (action === 'end-room') {
+      this.endRoom.emit();
+      return;
+    }
+
+    const validActions: readonly SpeakerMenuAction[] = [
+      'profile',
+      'mute',
+      'unmute',
+      'mute-chat',
+      'audience',
+      'leave-stage',
+      'extend-micro-mic',
+      'remove',
+      'transfer-host',
+    ];
+    if (validActions.includes(action as SpeakerMenuAction)) {
+      this.speakerAction.emit({ action: action as SpeakerMenuAction, speaker });
+    }
   }
 
   focusStage(): void {

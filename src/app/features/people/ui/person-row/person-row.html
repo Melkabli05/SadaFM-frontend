@@ -30,7 +30,9 @@
       class="person-profile-btn"
       [attr.aria-label]="'View ' + p.displayName + '\'s profile'"
       (click)="openProfile.emit(p)"
-    >{{ p.displayName }} <span class="person-handle">&#64;{{ p.username }}</span></button></span
+    >
+      {{ p.displayName }} <span class="person-handle">&#64;{{ p.username }}</span>
+    </button></span
   >
   <span matListItemLine>{{ languages() }}</span>
   <span matListItemMeta class="directory-list-meta">
@@ -50,6 +52,9 @@
       type="button"
       [attr.aria-label]="'More options for ' + p.displayName"
       [matMenuTriggerFor]="personMenu"
+      [appNativeActionMenu]="nativeMenuGroups()"
+      [nativeActionMenuLabel]="'More options for ' + p.displayName"
+      (nativeActionMenuSelect)="onNativeMenuSelect($event)"
     >
       <mat-icon>more_vert</mat-icon>
     </button>

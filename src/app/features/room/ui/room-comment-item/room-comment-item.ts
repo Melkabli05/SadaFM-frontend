@@ -3,6 +3,8 @@ import { Component, computed, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
+import { NativeActionMenuTrigger } from '../../../../core/native/native-action-menu-trigger';
+import type { NativeActionMenuGroup } from '../../../../core/native/native-action-menu';
 import type { BackendReaction } from '../../../../shared/models/voice-room.model';
 import type {
   CommentActionEvent,
@@ -10,10 +12,7 @@ import type {
   CommentTextSegment,
   DiscussionMessage,
 } from '../../models/live-room.model';
-import {
-  canCopyMessage,
-  canPinOrCorrectMessage,
-} from '../../utils/chat-scroll.utils';
+import { canCopyMessage, canPinOrCorrectMessage } from '../../utils/chat-scroll.utils';
 import { canModerateTargetUser } from '../../utils/room-moderation.utils';
 import { RoomCommentCorrection } from '../room-comment-correction/room-comment-correction';
 import { RoomCommentReactions } from '../room-comment-reactions/room-comment-reactions';
@@ -24,6 +23,7 @@ import { RoomCommentReactions } from '../room-comment-reactions/room-comment-rea
     MatButtonModule,
     MatIconModule,
     MatMenuModule,
+    NativeActionMenuTrigger,
     NgTemplateOutlet,
     RoomCommentCorrection,
     RoomCommentReactions,
@@ -107,6 +107,42 @@ export class RoomCommentItem {
   });
 
   readonly isPinned = computed(() => this.pinnedMessageId() === this.message().id);
+  readonly nativeMenuGroups = computed<readonly NativeActionMenuGroup[]>(() => {
+    const items = [];
+    if (this.canReply() && this.canCorrect()) {
+      items.push({ id: 'correct', label: 'Correct', icon: 'edit' });
+    }
+    if (this.canReply()) items.push({ id: 'reply', label: 'Reply', icon: 'reply' });
+    if (this.effectiveCanModerate() && this.canPin()) {
+      items.push({
+        id: 'pin',
+        label: this.isPinned() ? 'Unpin from stage' : 'Pin to stage',
+        icon: 'push_pin',
+      });
+    }
+    if (this.canInviteAuthorToMic()) {
+      items.push({ id: 'invite-mic', label: 'Invite to mic', icon: 'record_voice_over' });
+    }
+    if (this.canSaveToNotes()) {
+      items.push({
+        id: 'save-note',
+        label: this.savedInNotes() ? 'Saved in notes' : 'Save to notes',
+        icon: this.savedInNotes() ? 'bookmark' : 'bookmark_add',
+      });
+    }
+    if (this.canCopy()) items.push({ id: 'copy', label: 'Copy', icon: 'content_copy' });
+    if (this.canMuteAuthor()) {
+      items.push({
+        id: 'mute',
+        label: this.isAuthorMuted() ? 'Unmute in chat' : 'Mute in chat',
+        icon: this.isAuthorMuted() ? 'chat' : 'speaker_notes_off',
+      });
+    }
+    if (this.canDelete()) {
+      items.push({ id: 'delete', label: 'Delete', icon: 'delete_outline', destructive: true });
+    }
+    return [{ items }];
+  });
 
   readonly systemRoleLabel = computed(() => {
     switch (this.message().systemKind) {
@@ -148,5 +184,20 @@ export class RoomCommentItem {
     if (action === 'reply' && !this.canReply()) return;
     if (action === 'save-note' && !this.canSaveToNotes()) return;
     this.commentAction.emit({ action, message: this.message() });
+  }
+
+  onNativeMenuSelect(id: string): void {
+    switch (id) {
+      case 'correct':
+      case 'reply':
+      case 'pin':
+      case 'invite-mic':
+      case 'save-note':
+      case 'copy':
+      case 'mute':
+      case 'delete':
+        this.emitAction(id);
+        break;
+    }
   }
 }

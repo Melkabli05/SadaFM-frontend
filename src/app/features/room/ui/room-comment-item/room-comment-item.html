@@ -78,6 +78,9 @@
             type="button"
             [attr.aria-label]="actionsAriaLabel()"
             [matMenuTriggerFor]="commentActionsMenu"
+            [appNativeActionMenu]="nativeMenuGroups()"
+            [nativeActionMenuLabel]="actionsAriaLabel()"
+            (nativeActionMenuSelect)="onNativeMenuSelect($event)"
           >
             <mat-icon>more_horiz</mat-icon>
           </button>
@@ -99,7 +102,27 @@
     } @else if (msg.correction; as corr) {
       <app-room-comment-correction [correction]="corr" />
     } @else {
-      <p class="msg-text" dir="auto">@for (seg of segments(); track $index) {@switch (seg.kind) {@case ('mention') {<button type="button" class="msg-mention-token" [class.is-self]="seg.mention.userId === currentUserId()" dir="auto" [attr.aria-label]="'View profile for ' + seg.text" (click)="openMentionProfile.emit(seg.mention.userId)">{{ seg.text }}</button>} @case ('text') {{{ seg.text }}}}}</p>
+      <p class="msg-text" dir="auto">
+        @for (seg of segments(); track $index) {
+          @switch (seg.kind) {
+            @case ('mention') {
+              <button
+                type="button"
+                class="msg-mention-token"
+                [class.is-self]="seg.mention.userId === currentUserId()"
+                dir="auto"
+                [attr.aria-label]="'View profile for ' + seg.text"
+                (click)="openMentionProfile.emit(seg.mention.userId)"
+              >
+                {{ seg.text }}
+              </button>
+            }
+            @case ('text') {
+              {{ seg.text }}
+            }
+          }
+        }
+      </p>
     }
 
     @if (!msg.isSystem) {
