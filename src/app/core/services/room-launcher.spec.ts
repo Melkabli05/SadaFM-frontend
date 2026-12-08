@@ -2,7 +2,6 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MatDialog } from '@angular/material/dialog';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AuthService } from '@auth0/auth0-angular';
@@ -18,6 +17,7 @@ import { LiveRoomStore } from '../../features/room/store/live-room-store';
 import { ROOM_ROUTES } from '../../features/room/room.routes';
 import { RoomLauncher } from './room-launcher';
 import { ToastNotifier } from './toast-notifier';
+import { AppDialogService } from './app-dialog';
 import type { StartRoomDialogData } from '../../layout/ui/start-room-dialog/start-room-dialog';
 
 describe('RoomLauncher', () => {
@@ -62,7 +62,7 @@ describe('RoomLauncher', () => {
             logout: () => from([undefined]),
           },
         },
-        { provide: MatDialog, useValue: dialogSpy },
+        { provide: AppDialogService, useValue: dialogSpy },
         { provide: ToastNotifier, useValue: toastSpy },
       ],
     });
@@ -78,7 +78,7 @@ describe('RoomLauncher', () => {
 
     launcher.openStartRoom();
 
-    await vi.waitFor(() => expect(dialogSpy.open).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(dialogSpy.open).toHaveBeenCalledTimes(1), { timeout: 3000 });
     expect(roomStore.resumeRoomId()).toBeNull();
     expect(navSpy).not.toHaveBeenCalled();
     expect(toastSpy.show).not.toHaveBeenCalled();

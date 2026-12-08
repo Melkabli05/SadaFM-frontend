@@ -1625,6 +1625,7 @@ describe('RoomEngagementPanel', () => {
         },
       });
       fixture.detectChanges();
+      expect(fixture.componentInstance.isQuizRevealed()).toBe(true);
 
       vi.advanceTimersByTime(4_100);
 
@@ -1701,7 +1702,26 @@ describe('RoomEngagementPanel', () => {
       expect(autoPacingToggle).toBeNull();
 
       vi.advanceTimersByTime(1_600);
-      expect(revealed).toEqual(['quiz-auto-1', 'quiz-paused-1']);
+      expect(fixture.componentInstance.isQuizRevealed()).toBe(false);
+
+      // Automatic reveal arrives as a server state update even when local auto-pacing is paused.
+      fixture.componentRef.setInput('snapshot', {
+        revision: 7,
+        serverNow: Date.now(),
+        microMicEnabled: false,
+        activity: {
+          id: 'quiz-paused-1',
+          type: 'QUIZ_ROUND',
+          authorId: 'host-1',
+          startedAt: Date.now() - 15_000,
+          prompt: 'Paused question',
+          options: ['A', 'B', 'C', 'D'],
+          counts: [2, 1, 0, 0],
+          answerIndex: 2,
+        },
+      });
+      fixture.detectChanges();
+      expect(fixture.componentInstance.isQuizRevealed()).toBe(true);
     } finally {
       vi.useRealTimers();
     }

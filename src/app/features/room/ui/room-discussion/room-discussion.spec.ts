@@ -576,7 +576,7 @@ describe('RoomDiscussion', () => {
     const tokenBtns = Array.from(
       fixture.nativeElement.querySelectorAll('.msg-mention-token') as NodeListOf<HTMLButtonElement>,
     );
-    expect(tokenBtns.map((b) => b.textContent)).toEqual(['@Sara', '@Sara']);
+    expect(tokenBtns.map((b) => b.textContent?.trim())).toEqual(['@Sara', '@Sara']);
     tokenBtns[0]!.click();
     tokenBtns[1]!.click();
     expect(mentionProfileSpy).toHaveBeenNthCalledWith(1, 'u-sara-1');
@@ -686,7 +686,7 @@ describe('RoomDiscussion', () => {
     const mentionBtns = Array.from(
       msgEl.querySelectorAll<HTMLButtonElement>('.msg-mention-token'),
     );
-    expect(mentionBtns.map((b) => b.textContent)).toEqual(['@Me User', '@Sofia Ruiz']);
+    expect(mentionBtns.map((b) => b.textContent?.trim())).toEqual(['@Me User', '@Sofia Ruiz']);
     expect(mentionBtns[0]?.classList.contains('is-self')).toBe(true);
     expect(mentionBtns[1]?.classList.contains('is-self')).toBe(false);
     expect(mentionBtns[0]?.getAttribute('dir')).toBe('auto');

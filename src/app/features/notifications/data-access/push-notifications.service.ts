@@ -175,7 +175,12 @@ export class PushNotificationsService {
     if (isIosDevice() && !this.pwa.isStandalone()) {
       return 'ios-browser-tab';
     }
-    if (!resolvedFirebaseConfig() || !this.hasPushSupport() || typeof Notification === 'undefined') {
+    if (
+      environment.nativeShell ||
+      !resolvedFirebaseConfig() ||
+      !this.hasPushSupport() ||
+      typeof Notification === 'undefined'
+    ) {
       return 'unsupported';
     }
     switch (Notification.permission) {
@@ -277,7 +282,14 @@ export class PushNotificationsService {
     this.messaging = null;
     try {
       const cfg = resolvedFirebaseConfig();
-      if (!cfg || !isPlatformBrowser(this.platformId)) return null;
+      if (
+        !cfg ||
+        environment.nativeShell ||
+        !isPlatformBrowser(this.platformId) ||
+        !this.hasPushSupport()
+      ) {
+        return null;
+      }
       const app: FirebaseApp =
         this.sdk.getApps().length > 0
           ? this.sdk.getApp()
@@ -447,6 +459,7 @@ export class PushNotificationsService {
     if (
       !hasProfile ||
       this.optedOutState() ||
+      environment.nativeShell ||
       !isPlatformBrowser(this.platformId) ||
       !resolvedFirebaseConfig() ||
       !this.hasPushSupport() ||
@@ -492,6 +505,7 @@ export class PushNotificationsService {
   requestAndSubscribe(onDone?: (ok: boolean) => void): void {
     if (
       !isPlatformBrowser(this.platformId) ||
+      environment.nativeShell ||
       !this.hasPushSupport() ||
       !resolvedFirebaseConfig() ||
       this.subscribingState()

@@ -101,6 +101,7 @@ describe('StartRoomDialog', () => {
   it('opens a popular-first searchable picker for room languages and searches aliases', async () => {
     const fixture = TestBed.createComponent(StartRoomDialog);
     const loader = TestbedHarnessEnvironment.loader(fixture);
+    fixture.detectChanges();
     const targetBtn = fixture.nativeElement.querySelector('#srTargetLanguageBtn') as HTMLButtonElement;
     targetBtn.click();
     fixture.detectChanges();
