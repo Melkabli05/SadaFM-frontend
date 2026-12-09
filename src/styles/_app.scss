@@ -565,6 +565,14 @@ body:has(.app.room-active) .SadaFM-snackbar {
     color: var(--on-primary-btn);
   }
 
+  .golive-card {
+    background: var(--card) !important;
+    border: 1px solid var(--mat-sys-outline) !important;
+    padding: var(--sp-xxl) !important;
+    align-items: stretch;
+    gap: var(--sp-s);
+  }
+
   .golive-card h2,
   .golive-card p,
   .golive-cta-label {
@@ -572,6 +580,7 @@ body:has(.app.room-active) .SadaFM-snackbar {
   }
 
   .golive-cta {
+    width: 100%;
     min-width: 0 !important;
     padding: 0 24px !important;
   }
@@ -596,7 +605,25 @@ body:has(.app.room-active) .SadaFM-snackbar {
     display: block;
   }
 
+  .inroom-card {
+    background: var(--mat-sys-surface-container-low) !important;
+    border: 1px solid var(--mat-sys-outline-variant) !important;
+    padding: var(--sp-xl) !important;
+    align-items: stretch;
+    gap: var(--sp-l);
+  }
+
+  .inroom-host {
+    display: flex;
+  }
+
+  .inroom-live-pill {
+    padding: var(--sp-xs) var(--sp-m);
+    gap: var(--sp-s);
+  }
+
   .inroom-back-btn {
+    width: 100%;
     min-width: 0 !important;
     padding: 0 24px !important;
   }
