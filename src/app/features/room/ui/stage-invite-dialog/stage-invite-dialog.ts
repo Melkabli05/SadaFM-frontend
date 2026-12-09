@@ -12,6 +12,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import type { ActiveStageInvite } from '../../models/stage-request.model';
 
 export type StageInviteDialogCloseReason =
@@ -35,7 +36,14 @@ const COUNTDOWN_TICK_MS = 250;
 
 @Component({
   selector: 'app-stage-invite-dialog',
-  imports: [A11yModule, MatButtonModule, MatDialogModule, MatIconModule, MatProgressBarModule],
+  imports: [
+    A11yModule,
+    MatButtonModule,
+    MatDialogModule,
+    MatIconModule,
+    MatProgressBarModule,
+    UserAvatar,
+  ],
   templateUrl: './stage-invite-dialog.html',
   styleUrl: './stage-invite-dialog.scss',
 })

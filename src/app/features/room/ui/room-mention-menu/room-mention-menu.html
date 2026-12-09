@@ -18,13 +18,13 @@
         (mousedown)="$event.preventDefault()"
         (click)="candidateSelected.emit({ candidate, event: $event })"
       >
-        <span class="avatar mention-option-avatar" [class]="candidate.avatarClass" aria-hidden="true">
-          @if (candidate.avatarUrl; as url) {
-            <img [src]="url" [alt]="candidate.displayName" referrerpolicy="no-referrer" />
-          } @else {
-            {{ candidate.avatarText }}
-          }
-        </span>
+        <app-user-avatar
+          class="avatar mention-option-avatar"
+          [class]="candidate.avatarClass"
+          [avatarUrl]="candidate.avatarUrl"
+          [fallbackText]="candidate.avatarText"
+          aria-hidden="true"
+        />
         <span class="mention-option-meta">
           <span class="mention-option-name" dir="auto">{{ candidate.displayName }}</span>
           @if (candidate.username) {

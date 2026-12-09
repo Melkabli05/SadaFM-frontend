@@ -5,6 +5,7 @@ import { MatRippleModule } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import type { ListenerMenuAction, RoomListener } from '../../models/live-room.model';
 import { canModerateTargetUser } from '../../utils/room-moderation.utils';
 import {
@@ -26,6 +27,7 @@ import {
     MatRippleModule,
     MatTooltipModule,
     NgTemplateOutlet,
+    UserAvatar,
   ],
   templateUrl: './room-audience.html',
   styleUrl: './room-audience.scss',

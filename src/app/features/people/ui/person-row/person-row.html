@@ -1,12 +1,12 @@
 @let p = person();
 <button type="button" class="person-profile-btn" (click)="openProfile.emit(p)">
-  <span class="avatar" [class]="chipClass()" aria-hidden="true">
-    @if (p.avatarUrl) {
-      <img [src]="p.avatarUrl" alt="" referrerpolicy="no-referrer" />
-    } @else {
-      {{ initial() }}
-    }
-  </span>
+  <app-user-avatar
+    class="avatar"
+    [class]="chipClass()"
+    [avatarUrl]="p.avatarUrl"
+    [fallbackText]="initial()"
+    aria-hidden="true"
+  />
   <span class="person-copy">
     <strong dir="auto">{{ p.displayName }}</strong>
     <bdi class="person-handle" dir="ltr">&#64;{{ p.username }}</bdi>

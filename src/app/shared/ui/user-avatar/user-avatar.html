@@ -1,0 +1,5 @@
+@if (visibleAvatarUrl(); as url) {
+  <img [src]="url" alt="" referrerpolicy="no-referrer" (error)="onImageError(url)" />
+} @else {
+  {{ fallbackText() }}
+}

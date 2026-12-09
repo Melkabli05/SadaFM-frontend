@@ -2,13 +2,12 @@
 
 <div class="stage-invite-dialog-header" mat-dialog-title>
   <div class="stage-invite-avatar-wrap" aria-hidden="true">
-    <span class="stage-invite-avatar" [class]="invite.inviterChipClass">
-      @if (invite.inviterAvatarUrl; as avatarUrl) {
-        <img [src]="avatarUrl" alt="" referrerpolicy="no-referrer" width="48" height="48" />
-      } @else {
-        {{ invite.inviterInitial }}
-      }
-    </span>
+    <app-user-avatar
+      class="avatar stage-invite-avatar"
+      [class]="invite.inviterChipClass"
+      [avatarUrl]="invite.inviterAvatarUrl"
+      [fallbackText]="invite.inviterInitial"
+    />
     <span class="stage-invite-mic-badge">
       <mat-icon>mic</mat-icon>
     </span>
