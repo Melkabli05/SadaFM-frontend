@@ -15,7 +15,9 @@
       height="20"
       aria-hidden="true"
     />
-    <span class="brand-name"><span class="brand-sada">Sada</span><span class="brand-fm">FM</span></span>
+    <span class="brand-name"
+      ><span class="brand-sada">Sada</span><span class="brand-fm">FM</span></span
+    >
   </a>
   <button
     matIconButton
@@ -99,7 +101,7 @@
 
 <div class="sidebar-spacer"></div>
 
-@if (!inRoom()) {
+@if (!inRoom() && activeView() !== 'rooms') {
   <mat-card class="golive-card" appearance="filled" aria-labelledby="golive-h">
     <h2 id="golive-h">Go live</h2>
     <p>Open a room and start talking.</p>

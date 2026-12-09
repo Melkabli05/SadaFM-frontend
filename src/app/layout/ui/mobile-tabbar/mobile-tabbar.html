@@ -13,24 +13,6 @@
   </a>
   <a
     class="mobile-tab"
-    routerLink="/profile"
-    routerLinkActive="active"
-    ariaCurrentWhenActive="page"
-    [attr.aria-label]="'Profile — ' + profileName()"
-  >
-    <span class="mobile-tab-icon" aria-hidden="true">
-      <span class="mobile-tab-avatar">
-        @if (avatarUrl(); as url) {
-          <img [src]="url" alt="" referrerpolicy="no-referrer" />
-        } @else {
-          {{ avatarInitial() }}
-        }
-      </span>
-    </span>
-    <span class="mobile-tab-label">Profile</span>
-  </a>
-  <a
-    class="mobile-tab"
     routerLink="/notifications"
     routerLinkActive="active"
     ariaCurrentWhenActive="page"
@@ -49,6 +31,24 @@
       }
     </span>
     <span class="mobile-tab-label">Alerts</span>
+  </a>
+  <a
+    class="mobile-tab"
+    routerLink="/profile"
+    routerLinkActive="active"
+    ariaCurrentWhenActive="page"
+    [attr.aria-label]="'Profile — ' + profileName()"
+  >
+    <span class="mobile-tab-icon" aria-hidden="true">
+      <span class="mobile-tab-avatar">
+        @if (avatarUrl(); as url) {
+          <img [src]="url" alt="" referrerpolicy="no-referrer" />
+        } @else {
+          {{ avatarInitial() }}
+        }
+      </span>
+    </span>
+    <span class="mobile-tab-label">Profile</span>
   </a>
 </nav>
 @if (!inRoom()) {

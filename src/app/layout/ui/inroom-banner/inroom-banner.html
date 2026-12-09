@@ -6,9 +6,8 @@
   [attr.aria-label]="'In room: ' + roomTitle()"
 >
   <div class="inroom-banner-inner">
-    <span class="banner-live-pill">
-      <span class="live-dot" aria-hidden="true"></span>
-      <span>Live</span>
+    <span class="banner-audio-icon" aria-hidden="true">
+      <mat-icon>graphic_eq</mat-icon>
     </span>
     @if (hostUserId()) {
       <button
@@ -25,16 +24,21 @@
         }
       </button>
     }
-    <button
-      type="button"
-      class="banner-room-name"
-      dir="auto"
-      [attr.aria-label]="'Back to room: ' + roomTitle()"
-      matTooltip="Back to room"
-      (click)="backToRoom.emit()"
-    >
-      {{ roomTitle() }}
-    </button>
+    <div class="banner-room-copy">
+      <button
+        type="button"
+        class="banner-room-name"
+        dir="auto"
+        [attr.aria-label]="'Back to room: ' + roomTitle()"
+        matTooltip="Back to room"
+        (click)="backToRoom.emit()"
+      >
+        {{ roomTitle() }}
+      </button>
+      <span class="banner-room-status" [class.is-connected]="audioStatus() === 'connected'">
+        {{ connectionSummary() }}
+      </span>
+    </div>
     <div class="banner-actions">
       @if (showMicControl()) {
         <button

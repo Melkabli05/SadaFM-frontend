@@ -15,9 +15,11 @@
       </div>
     </div>
   } @else if (!isCurrentRoom()) {
-    <div class="rooms-empty-hint" role="alert">
-      <p>{{ facade.roomError() }}</p>
-      <div class="room-error-actions">
+    <mat-card class="room-error-state" appearance="filled" role="alert">
+      <mat-card-content>
+        <p>{{ facade.roomError() }}</p>
+      </mat-card-content>
+      <mat-card-actions align="end">
         @if (!facade.roomRemoved()) {
           <button
             matButton="tonal"
@@ -33,8 +35,8 @@
           <mat-icon aria-hidden="true">arrow_back</mat-icon>
           Back to rooms
         </button>
-      </div>
-    </div>
+      </mat-card-actions>
+    </mat-card>
   } @else {
     <div class="room-layout">
       <div class="room-head-col">

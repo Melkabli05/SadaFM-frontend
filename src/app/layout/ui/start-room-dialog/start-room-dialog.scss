@@ -2,6 +2,11 @@
   display: block;
 }
 
+.sr-content {
+  max-height: min(65dvh, 38rem);
+  overscroll-behavior: contain;
+}
+
 .sr-lang-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -55,13 +60,6 @@
   gap: var(--sp-s);
   width: 100%;
   min-width: 0;
-}
-
-.sr-picker-flag {
-  width: var(--icon-m);
-  height: var(--icon-s);
-  border-radius: var(--r-xs);
-  flex: 0 0 auto;
 }
 
 .sr-picker-fallback {
@@ -122,15 +120,50 @@
   font-size: 0.875rem;
 }
 
+.sr-actions button {
+  min-height: var(--touch-min);
+}
+
 @media (max-width: 520px) {
   .sr-lang-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--sp-xs);
+    position: relative;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-s);
   }
 
   .sr-swap-btn {
-    justify-self: center;
-    transform: rotate(90deg);
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    z-index: 1;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: var(--r-full);
+    background: var(--mat-sys-surface-container);
+    transform: translate(-50%, -50%) rotate(90deg);
+  }
+
+  .sr-picker-btn {
+    min-height: 66px;
+    padding-inline: var(--sp-s);
+  }
+
+  .sr-picker-value-row {
+    gap: var(--sp-xs);
+  }
+
+  .sr-picker-native {
+    display: none;
+  }
+
+  .sr-actions {
+    padding-block-end: calc(var(--sp-m) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .sr-actions button {
+    width: 100%;
   }
 }
 

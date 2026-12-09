@@ -1,6 +1,7 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, computed, inject, signal } from '@angular/core';
 import { form, FormField, FormRoot, maxLength } from '@angular/forms/signals';
+import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -56,10 +57,21 @@ export function defaultRoomTitleForLanguage(code: string): string {
 export class StartRoomDialog {
   private readonly dialog = inject(MatDialog);
   private readonly breakpoints = inject(BreakpointObserver);
-  private readonly dialogRef = inject(MatDialogRef<StartRoomDialog, CreateVoiceRoomPayload>);
-  private readonly data = inject<StartRoomDialogData | null>(MAT_DIALOG_DATA, { optional: true });
+  private readonly dialogRef = inject(MatDialogRef<StartRoomDialog, CreateVoiceRoomPayload>, {
+    optional: true,
+  });
+  private readonly bottomSheetRef = inject(
+    MatBottomSheetRef<StartRoomDialog, CreateVoiceRoomPayload>,
+    { optional: true },
+  );
+  private readonly data =
+    inject<StartRoomDialogData | null>(MAT_DIALOG_DATA, { optional: true }) ??
+    inject<StartRoomDialogData | null>(MAT_BOTTOM_SHEET_DATA, { optional: true });
 
-  private readonly indexedLanguages = getIndexedLanguageOptions();
+  private readonly indexedLanguages = getIndexedLanguageOptions().map((option) => ({
+    ...option,
+    item: { ...option.item, flagCode: null },
+  }));
   private readonly languageByCode = new Map(
     this.indexedLanguages.map((entry) => [entry.item.value, entry.item]),
   );
@@ -120,10 +132,10 @@ export class StartRoomDialog {
               this.submitError.set(err);
               return;
             }
-            this.dialogRef.close();
+            this.close();
             return;
           }
-          this.dialogRef.close(payload);
+          this.close(payload);
         },
       },
     },
@@ -180,5 +192,13 @@ export class StartRoomDialog {
 
   toggleMoreOptions(): void {
     this.showMoreOptions.update((open) => !open);
+  }
+
+  close(result?: CreateVoiceRoomPayload): void {
+    if (this.dialogRef) {
+      this.dialogRef.close(result);
+    } else {
+      this.bottomSheetRef?.dismiss(result);
+    }
   }
 }

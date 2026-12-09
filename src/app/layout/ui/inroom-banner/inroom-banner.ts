@@ -28,12 +28,27 @@ export class InRoomBanner {
 
   readonly showMicControl = computed(() => this.canPublish() || this.mutedByHost());
   readonly hostInitial = computed(() => this.hostName().trim().charAt(0).toUpperCase() || 'H');
-  readonly micDisabled = computed(
-    () => this.mutedByHost() || this.audioStatus() !== 'connected',
-  );
+  readonly micDisabled = computed(() => this.mutedByHost() || this.audioStatus() !== 'connected');
   readonly micLabel = computed(() => {
     if (this.mutedByHost()) return 'Muted by host';
     if (this.audioStatus() !== 'connected') return 'Connecting mic…';
     return this.micOn() ? 'Mute mic' : 'Unmute mic';
+  });
+  readonly connectionSummary = computed(() => {
+    switch (this.audioStatus()) {
+      case 'connected':
+        if (this.mutedByHost()) return 'Connected · Mic muted by host';
+        return this.canPublish()
+          ? `Connected · Mic ${this.micOn() ? 'on' : 'off'}`
+          : 'Connected · Listening';
+      case 'connecting':
+        return 'Connecting…';
+      case 'reconnecting':
+        return 'Reconnecting…';
+      case 'failed':
+        return 'Audio connection lost';
+      default:
+        return 'Audio not connected';
+    }
   });
 }

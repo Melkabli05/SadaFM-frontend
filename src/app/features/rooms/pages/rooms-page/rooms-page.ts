@@ -16,6 +16,8 @@ import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
+import { getIndexedLanguageOptions } from '../../../../shared/ui/searchable-picker-dialog/picker-catalogs';
+import { openSearchablePicker } from '../../../../shared/ui/searchable-picker-dialog/searchable-picker-dialog';
 import { PreferencesStore } from '../../../../core/preferences/preferences.store';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
@@ -67,6 +69,13 @@ export class RoomsPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly languageOptions = getIndexedLanguageOptions().map((option) => ({
+    ...option,
+    item: { ...option.item, flagCode: null },
+  }));
+  private readonly languageLabelByCode = new Map(
+    this.languageOptions.map(({ item }) => [item.value, item.label]),
+  );
   private readonly heroClock = signal<Date | null>(null);
   private readonly heroOffset = signal(0);
 
@@ -78,7 +87,14 @@ export class RoomsPage {
     initialValue: this.route.snapshot.queryParamMap,
   });
 
-  readonly filterChips = LANGUAGE_FILTER_CHIPS;
+  private readonly preferredFilter = computed(() =>
+    parseRoomLangFilter(
+      this.preferences
+        .preferences()
+        ?.roomLanguages.find((language) => parseRoomLangFilter(language) !== 'all') ?? null,
+    ),
+  );
+
   readonly selectedFilter = linkedSignal<RoomLangFilter>(() => {
     const routeFilter = this.queryParams().get('lang');
     if (routeFilter !== null) return parseRoomLangFilter(routeFilter);
@@ -88,8 +104,46 @@ export class RoomsPage {
     return parseRoomLangFilter(preferred ?? null);
   });
 
+  readonly filterChips = computed(() => {
+    const preferred = this.preferredFilter();
+    const selected = this.selectedFilter();
+    const available = new Set(
+      this.facade.rooms().map((room) => parseRoomLangFilter(room.targetLanguage)),
+    );
+    const knownCodes = new Set<string>(LANGUAGE_FILTER_CHIPS.map((chip) => chip.value));
+    const showCommonLanguages =
+      !this.facade.hasLoaded() ||
+      this.facade.loading() ||
+      this.facade.error() !== null;
+    const common = LANGUAGE_FILTER_CHIPS.filter(
+      (chip) =>
+        chip.value === 'all' ||
+        chip.value === preferred ||
+        chip.value === selected ||
+        showCommonLanguages ||
+        available.has(chip.value),
+    ).map((chip) =>
+      chip.value === preferred && chip.value !== 'all'
+        ? { ...chip, label: `For you · ${chip.label}` }
+        : chip,
+    );
+    const extraCodes = new Set([...available, preferred, selected]);
+    return [
+      ...common,
+      ...this.languageOptions
+        .filter(({ item }) => extraCodes.has(item.value) && !knownCodes.has(item.value))
+        .map(({ item }) => ({
+          value: item.value,
+          label: item.value === preferred ? `For you · ${item.label}` : item.label,
+        })),
+    ];
+  });
+
   readonly activeFilterLabel = computed(
-    () => this.filterChips.find((c) => c.value === this.selectedFilter())?.label ?? 'All languages',
+    () =>
+      LANGUAGE_FILTER_CHIPS.find((c) => c.value === this.selectedFilter())?.label ??
+      this.languageLabelByCode.get(this.selectedFilter()) ??
+      'All languages',
   );
 
   readonly hero = computed(() => {
@@ -140,6 +194,20 @@ export class RoomsPage {
     this.selectedFilter.set(filter);
     this.preferences.update({ roomLanguages: filter === 'all' ? [] : [filter] });
     this.facade.setTargetLanguage(filter, this.route);
+  }
+
+  browseLanguages(): void {
+    openSearchablePicker(this.dialog, this.breakpoints, {
+      title: 'Browse languages',
+      searchLabel: 'Filter rooms by language',
+      searchPlaceholder: 'Search languages…',
+      allGroupLabel: 'All languages',
+      emptyNoun: 'languages',
+      options: this.languageOptions,
+      selectedValue: this.selectedFilter() === 'all' ? null : this.selectedFilter(),
+    }).subscribe((language) => {
+      if (language) this.onFilterChange(language);
+    });
   }
 
   cycleHeroScene(): void {
@@ -199,5 +267,9 @@ export class RoomsPage {
 
   dismissRecap(): void {
     this.recapService.dismissCompletedRecap();
+  }
+
+  startRoom(): void {
+    this.facade.startRoom(this.destroyRef);
   }
 }

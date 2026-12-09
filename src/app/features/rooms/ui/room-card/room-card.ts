@@ -48,7 +48,9 @@ export class RoomCard {
   readonly openProfile = output<string>();
 
   readonly isCurrentRoom = computed(() => this.room().id === this.currentRoomId());
-  readonly joinActionLabel = computed(() => (this.isCurrentRoom() ? 'Return to room' : 'Join room'));
+  readonly joinActionLabel = computed(() =>
+    this.isCurrentRoom() ? 'Return to room' : 'Join room',
+  );
 
   readonly langKey = computed(() => {
     const code = (this.room().targetLanguage.split('-')[0] ?? '').toLowerCase();
@@ -107,14 +109,29 @@ export class RoomCard {
   readonly meta = computed(() => {
     const r = this.room();
     const seatsOpen = Math.max(0, r.maxStageSeats - r.speakers.length);
+    const participants = `${r.participantCount} ${r.participantCount === 1 ? 'person' : 'people'} here`;
     return seatsOpen > 0
-      ? `${r.participantCount} here · ${seatsOpen} speaker seats open`
-      : `${r.participantCount} here · Stage full`;
+      ? `${participants} · ${seatsOpen} speaker ${seatsOpen === 1 ? 'seat' : 'seats'} open`
+      : `${participants} · Stage full`;
   });
 
   onAvatarClick(event: Event, userId: string): void {
     event.stopPropagation();
     if (!userId) return;
     this.openProfile.emit(userId);
+  }
+
+  onCardClick(event: MouseEvent): void {
+    const target = event.target;
+    if (target instanceof Element && target.closest('button, a, input, [role="button"]')) return;
+    this.join.emit(this.room());
+  }
+
+  onCardKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const target = event.target;
+    if (target instanceof Element && target.closest('button, a, input, [role="button"]')) return;
+    event.preventDefault();
+    this.join.emit(this.room());
   }
 }

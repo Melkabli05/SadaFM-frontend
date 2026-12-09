@@ -2,9 +2,13 @@
 <mat-card
   class="room-card"
   appearance="filled"
-  role="article"
+  role="group"
+  tabindex="0"
+  [attr.aria-label]="'Room: ' + item.title + '. ' + joinActionLabel()"
   [class.is-current-room]="isCurrentRoom()"
   [attr.data-lang]="langKey()"
+  (click)="onCardClick($event)"
+  (keydown)="onCardKeydown($event)"
 >
   <div class="room-top">
     <span class="lang-chip">
@@ -38,8 +42,8 @@
     </mat-menu>
   </div>
 
-  <h3>{{ item.title }}</h3>
-  <p class="desc">{{ description() }}</p>
+  <h3 dir="auto">{{ item.title }}</h3>
+  <p class="desc" dir="auto">{{ description() }}</p>
 
   <div class="room-foot">
     <div class="room-people-summary">

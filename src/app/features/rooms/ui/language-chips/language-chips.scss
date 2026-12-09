@@ -1,15 +1,20 @@
 :host {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  min-width: 0;
 }
 
 .chips-scroll {
-  display: block;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
   -ms-overflow-style: none;
   -webkit-overflow-scrolling: touch;
-  overscroll-behavior-x: contain;
+  overscroll-behavior-inline: contain;
   width: 100%;
   max-width: 100%;
   min-width: 0;
@@ -22,16 +27,14 @@
   height: 0;
 }
 
-.chips-scroll.can-scroll-right {
-  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 40px), transparent 100%);
-  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 40px), transparent 100%);
-}
-
-.chips-scroll.is-dragging {
-  cursor: grabbing;
-}
-
 .chips-listbox {
   display: block;
   width: max-content;
+}
+
+.more-languages {
+  flex: 0 0 auto;
+  min-height: var(--touch-min);
+  padding-inline: var(--sp-s);
+  color: var(--mat-sys-primary);
 }

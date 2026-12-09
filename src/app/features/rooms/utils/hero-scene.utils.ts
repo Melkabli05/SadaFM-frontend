@@ -83,9 +83,7 @@ export function formatHeroSubtitle(
   filterLabel: string,
 ): string {
   if (liveCount <= 0) {
-    return filter === 'all'
-      ? 'A good conversation starts with one hello.'
-      : `Find a conversation in ${filterLabel}.`;
+    return '';
   }
   return scene.subtitle ?? HERO_PERIOD_SUBTITLES[scene.period];
 }

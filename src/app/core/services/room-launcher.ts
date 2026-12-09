@@ -1,11 +1,11 @@
-import { DOCUMENT } from '@angular/common';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { DestroyRef, inject, Service } from '@angular/core';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { IdentityStore } from '../auth/identity';
 import { errorMessage } from '../http/http-error.interceptor';
-import { ensureFlagIconsStylesheet } from '../utils/flag-icons-loader';
 import { LANGUAGE_CATALOG } from '../utils/language-codes';
 import {
   LAST_ROOM_PREFS_STORAGE_KEY,
@@ -50,7 +50,8 @@ function normalizeCatalogCode(code: string | null | undefined): string | null {
 
 @Service()
 export class RoomLauncher {
-  private readonly document = inject(DOCUMENT);
+  private readonly breakpoints = inject(BreakpointObserver);
+  private readonly bottomSheet = inject(MatBottomSheet);
   private readonly dialog = inject(MatDialog);
   private readonly identity = inject(IdentityStore);
   private readonly roomsApi = inject(RoomsApi);
@@ -58,9 +59,10 @@ export class RoomLauncher {
   private readonly storage = inject(BrowserStorage);
   private readonly toast = inject(ToastNotifier);
   private creatingRoom = false;
+  private openingRoomForm = false;
 
   openStartRoom(destroyRef?: DestroyRef, preferredTargetLanguage?: string | null): void {
-    if (this.creatingRoom) return;
+    if (this.creatingRoom || this.openingRoomForm) return;
 
     if (!this.identity.isAuthenticated()) {
       this.identity.signIn('login', '/rooms');
@@ -72,15 +74,48 @@ export class RoomLauncher {
       return;
     }
 
-    ensureFlagIconsStylesheet(this.document);
     const dialogId = 'start-room';
+    this.openingRoomForm = true;
     void import('../../layout/ui/start-room-dialog/start-room-dialog').then(
       (dialogModule) => {
         if (destroyRef?.destroyed || this.creatingRoom || this.dialog.getDialogById(dialogId)) {
+          this.openingRoomForm = false;
           return;
         }
         const defaults = this.resolveDefaults(preferredTargetLanguage);
         let handledInDialog = false;
+        const data: StartRoomDialogData = {
+          defaults,
+          submit: async (config) => {
+            handledInDialog = true;
+            return this.submitRoom(config, destroyRef);
+          },
+        };
+        const onClosed = (config: CreateVoiceRoomPayload | undefined): void => {
+          this.openingRoomForm = false;
+          if (handledInDialog || !config || destroyRef?.destroyed || this.creatingRoom) return;
+          void this.submitRoom(config, destroyRef).then((err) => {
+            if (err && !destroyRef?.destroyed) {
+              this.toast.show(err);
+            }
+          });
+        };
+
+        if (this.breakpoints.isMatched('(max-width: 767px)')) {
+          const ref = this.bottomSheet.open<
+            InstanceType<typeof dialogModule.StartRoomDialog>,
+            StartRoomDialogData,
+            CreateVoiceRoomPayload
+          >(dialogModule.StartRoomDialog, {
+            ariaLabel: 'Start a room',
+            autoFocus: 'dialog',
+            data,
+            maxHeight: 'min(92dvh, 48rem)',
+          });
+          ref.afterDismissed().subscribe(onClosed);
+          return;
+        }
+
         const ref = this.dialog.open<
           InstanceType<typeof dialogModule.StartRoomDialog>,
           StartRoomDialogData,
@@ -90,25 +125,12 @@ export class RoomLauncher {
           width: '560px',
           maxWidth: 'calc(100vw - 24px)',
           autoFocus: 'first-tabbable',
-          data: {
-            defaults,
-            submit: async (config) => {
-              handledInDialog = true;
-              return this.submitRoom(config, destroyRef);
-            },
-          },
+          data,
         });
-
-        ref.afterClosed().subscribe((config) => {
-          if (handledInDialog || !config || destroyRef?.destroyed || this.creatingRoom) return;
-          void this.submitRoom(config, destroyRef).then((err) => {
-            if (err && !destroyRef?.destroyed) {
-              this.toast.show(err);
-            }
-          });
-        });
+        ref.afterClosed().subscribe(onClosed);
       },
       () => {
+        this.openingRoomForm = false;
         if (!destroyRef?.destroyed) {
           this.toast.show("Couldn't open the room form. Try again.");
         }
@@ -138,7 +160,11 @@ export class RoomLauncher {
       profileLearn ??
       (nativeCandidate === 'es' ? 'en' : 'es');
     const nativeLanguage =
-      nativeCandidate === targetLanguage ? (targetLanguage === 'en' ? 'es' : 'en') : nativeCandidate;
+      nativeCandidate === targetLanguage
+        ? targetLanguage === 'en'
+          ? 'es'
+          : 'en'
+        : nativeCandidate;
     return {
       ...(savedTitle ? { title: savedTitle } : {}),
       targetLanguage,

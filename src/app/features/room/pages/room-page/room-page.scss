@@ -2,11 +2,17 @@
   display: contents;
 }
 
-.room-error-actions {
-  display: flex;
+.room-error-state {
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
+.room-error-state p {
+  margin: 0;
+}
+
+.room-error-state mat-card-actions {
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
 }
 
 .room-joining-state {

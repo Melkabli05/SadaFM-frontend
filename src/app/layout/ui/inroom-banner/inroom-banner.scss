@@ -51,7 +51,8 @@
   background: var(--mat-sys-surface-container-lowest);
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: var(--r-l);
-  padding: 6px var(--sp-m);
+  min-block-size: var(--inroom-banner-height);
+  padding: var(--sp-xs) var(--sp-m);
   box-shadow: var(--elevation-1);
 }
 
@@ -64,36 +65,56 @@
   width: 100%;
 }
 
-.banner-live-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+.banner-audio-icon {
+  display: grid;
   flex: 0 0 auto;
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
-  border-radius: var(--r-s);
-  padding: 2px var(--sp-s);
-  font-size: 0.78rem;
-  line-height: 1.0625rem;
-  font-weight: 500;
+  inline-size: 36px;
+  block-size: 36px;
+  place-items: center;
+  border-radius: var(--r-m);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
 }
 
-.banner-live-pill .live-dot {
-  width: 7px;
-  height: 7px;
-  background: currentColor;
+.banner-audio-icon mat-icon {
+  inline-size: 22px;
+  block-size: 22px;
+  font-size: 22px;
+}
+
+.banner-room-copy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+}
+
+.banner-room-status {
+  overflow: hidden;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: var(--mat-sys-label-small-size);
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.banner-room-status.is-connected {
+  color: var(--mat-sys-tertiary);
 }
 
 .banner-room-name {
-  flex: 1 1 auto;
+  display: block;
+  flex: 0 0 auto;
   min-width: 0;
   padding: 0;
   border: 0;
   background: transparent;
   color: var(--mat-sys-on-surface);
   font: inherit;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
+  font-size: var(--mat-sys-title-small-size);
+  line-height: var(--mat-sys-title-small-line-height);
   font-weight: 500;
   text-align: start;
   white-space: nowrap;

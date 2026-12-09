@@ -19,11 +19,17 @@
   gap: var(--sp-s);
   min-width: 0;
   background: var(--mat-sys-surface-container-low);
+  cursor: pointer;
   transition: background-color var(--motion-effects) var(--motion-standard-easing);
 }
 
 .room-card:hover {
   background-color: var(--mat-sys-surface-container);
+}
+
+.room-card:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
 }
 
 .room-top {

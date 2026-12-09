@@ -1,3 +1,5 @@
+import { LANGUAGE_CATALOG } from '../../../core/utils/language-codes';
+
 export const LANGUAGE_FILTER_CHIPS = [
   { value: 'all', label: 'All languages' },
   { value: 'en', label: 'English' },
@@ -8,18 +10,19 @@ export const LANGUAGE_FILTER_CHIPS = [
   { value: 'de', label: 'German' },
 ] as const;
 
-export type RoomLangFilter = (typeof LANGUAGE_FILTER_CHIPS)[number]['value'];
+export type RoomLangFilter = string;
 
 export interface LanguageFilterChip {
   readonly value: RoomLangFilter;
   readonly label: string;
 }
 
+const LANGUAGE_CODES = new Set(LANGUAGE_CATALOG.map((language) => language.code));
+
 export function parseRoomLangFilter(raw: string | null): RoomLangFilter {
   if (!raw) return 'all';
-  const normalized = raw.trim().toLowerCase();
-  const match = LANGUAGE_FILTER_CHIPS.find((chip) => chip.value === normalized);
-  return match ? match.value : 'all';
+  const normalized = raw.trim().toLowerCase().split('-')[0] ?? '';
+  return LANGUAGE_CODES.has(normalized) ? normalized : 'all';
 }
 
 export const ROOM_CARD_AVATAR_LIMIT = 4;
