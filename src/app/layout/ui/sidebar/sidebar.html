@@ -50,7 +50,6 @@
   >
     <mat-icon matListItemIcon class="icon-20" aria-hidden="true">mic</mat-icon>
     <span matListItemTitle class="tab-label">Rooms</span>
-    <span matListItemMeta class="tab-count">{{ liveRoomsCount() }} live</span>
   </a>
 
   <a
@@ -100,67 +99,7 @@
 
 <div class="sidebar-spacer"></div>
 
-@if (showInRoomCard()) {
-  <mat-card class="inroom-card" appearance="filled" aria-labelledby="inroom-h">
-    <h2 id="inroom-h">In a room</h2>
-    <div class="inroom-live-row">
-      <span class="inroom-live-pill">
-        <span class="live-dot" aria-hidden="true"></span>
-        <span class="inroom-live-text">Live</span>
-      </span>
-      <span class="inroom-room-name">{{ activeRoomTitle() }}</span>
-    </div>
-    <p class="inroom-meta">{{ activeRoomLang() }} · {{ activeRoomSeats() }} seats</p>
-    <div class="inroom-host">
-      @if (activeRoomHostId()) {
-        <button
-          type="button"
-          class="inroom-host-avatar inroom-host-avatar-btn"
-          [attr.aria-label]="'View ' + resolvedHostName() + '\'s profile'"
-          [matTooltip]="'View ' + resolvedHostName() + '\'s profile'"
-          matTooltipPosition="right"
-          (click)="openHostProfile.emit()"
-        >
-          @if (resolvedHostAvatarUrl(); as hostUrl) {
-            <img [src]="hostUrl" [alt]="resolvedHostName()" referrerpolicy="no-referrer" />
-          } @else {
-            <span class="inroom-host-initial">{{ resolvedHostInitial() }}</span>
-          }
-        </button>
-      } @else {
-        <span class="inroom-host-avatar" aria-hidden="true">
-          @if (resolvedHostAvatarUrl(); as hostUrl) {
-            <img [src]="hostUrl" [alt]="resolvedHostName()" referrerpolicy="no-referrer" />
-          } @else {
-            <span class="inroom-host-initial">{{ resolvedHostInitial() }}</span>
-          }
-        </span>
-      }
-      <div>
-        <p class="inroom-host-name">{{ resolvedHostName() }}</p>
-        <p class="inroom-host-role">{{ activeRoomRoleLabel() }}</p>
-      </div>
-      @if (activeRoomRole() === 'host') {
-        <span class="inroom-crown" aria-hidden="true">
-          <mat-icon class="icon-20">workspace_premium</mat-icon>
-        </span>
-      }
-    </div>
-    <button
-      matButton="tonal"
-      class="btn-lg-pill inroom-back-btn"
-      type="button"
-      matTooltip="Back to room"
-      matTooltipPosition="right"
-      [matTooltipDisabled]="!collapsed()"
-      aria-label="Back to room"
-      (click)="closeNotifications.emit(); backToRoom.emit()"
-    >
-      <mat-icon class="inroom-back-icon" aria-hidden="true">graphic_eq</mat-icon>
-      <span class="inroom-back-label">Back to room</span>
-    </button>
-  </mat-card>
-} @else if (!inRoom()) {
+@if (!inRoom()) {
   <mat-card class="golive-card" appearance="filled" aria-labelledby="golive-h">
     <h2 id="golive-h">Go live</h2>
     <p>Open a room and start talking.</p>

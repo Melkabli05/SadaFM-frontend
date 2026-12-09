@@ -3,7 +3,7 @@
   position: relative;
   display: flex;
   align-items: flex-end;
-  min-height: clamp(160px, 26vw, 264px);
+  min-height: clamp(120px, 15vw, 200px);
   overflow: hidden;
   border-radius: var(--r-xl);
   background: var(--photo-bg);
@@ -57,7 +57,7 @@
   position: relative;
   z-index: 1;
   width: 100%;
-  padding: clamp(1.125rem, 3vw, 2rem);
+  padding: clamp(1rem, 2.4vw, 1.5rem);
   padding-inline-end: calc(var(--touch-min) + var(--sp-xxl));
   max-width: 44rem;
 }
@@ -113,13 +113,6 @@
   background: currentColor;
 }
 
-.hero-start-btn {
-  margin-top: var(--sp-l);
-  width: fit-content;
-  max-width: 100%;
-  white-space: nowrap;
-}
-
 @media (min-width: 64.0625rem) {
   :host {
     border-radius: var(--r-xl-inc);
@@ -127,5 +120,21 @@
 
   .hero-inner {
     padding-inline-end: clamp(2rem, 4vw, 3rem);
+  }
+}
+
+@media (max-width: 47.99rem) {
+  :host {
+    min-height: clamp(7.5rem, 34vw, 10rem);
+    border-radius: var(--r-l-max);
+  }
+
+  .hero-inner {
+    padding-block: 1rem;
+    padding-inline: 1rem;
+  }
+
+  :host h1 {
+    font-size: clamp(1.75rem, 7vw, 2.25rem);
   }
 }

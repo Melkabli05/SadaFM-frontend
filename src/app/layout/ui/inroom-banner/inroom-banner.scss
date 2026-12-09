@@ -8,7 +8,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--sp-xs);
-  margin-left: auto;
+  margin-inline-start: auto;
   flex: 0 0 auto;
 }
 
@@ -41,16 +41,18 @@
 
 .inroom-banner {
   position: fixed;
-  top: 0;
-  right: 0;
-  left: 0;
+  inset-inline-start: var(--inroom-player-inline-start);
+  inset-inline-end: var(--inroom-player-inline-end);
+  inset-block-end: var(--inroom-player-block-end);
   z-index: 85;
+  max-width: var(--inroom-player-max-width);
+  margin-inline: auto;
+  margin-block: 0;
   background: var(--mat-sys-surface-container-lowest);
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
-  margin: 0;
-  padding: calc(6px + env(safe-area-inset-top, 0px))
-    max(var(--sp-m), env(safe-area-inset-right, 0px)) 6px
-    max(var(--sp-m), env(safe-area-inset-left, 0px));
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--r-l);
+  padding: 6px var(--sp-m);
+  box-shadow: var(--elevation-1);
 }
 
 .inroom-banner-inner {
@@ -82,32 +84,59 @@
   background: currentColor;
 }
 
-// Fixed: flex 1 1 auto + ellipsis so long titles never push the return button off-screen
 .banner-room-name {
   flex: 1 1 auto;
   min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mat-sys-on-surface);
+  font: inherit;
   font-size: 0.875rem;
   line-height: 1.25rem;
   font-weight: 500;
-  color: var(--mat-sys-on-surface);
+  text-align: start;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 3px;
+  }
 }
 
-.banner-back-btn {
-  margin-inline-start: auto;
+.banner-host-btn {
+  display: grid;
   flex: 0 0 auto;
-  white-space: nowrap;
+  inline-size: 34px;
+  block-size: 34px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--r-full);
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  font: inherit;
+  font-size: var(--mat-sys-label-medium-size);
+  font-weight: var(--mat-sys-label-medium-weight);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 3px;
+  }
+
+  img {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
 }
 
 @media (min-width: 48rem) {
   .inroom-banner {
-    position: sticky;
-    top: var(--sp-s);
-    border: 1px solid var(--mat-sys-outline-variant);
-    border-radius: var(--r-l);
     padding: var(--sp-s) var(--sp-m);
-    box-shadow: var(--elevation-1);
   }
 }

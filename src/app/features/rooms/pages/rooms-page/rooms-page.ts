@@ -28,7 +28,6 @@ import type { RoomSessionRecap } from '../../../room/models/live-room.model';
 import { openRoomRecapDialog } from '../../../room/ui/room-recap-dialog/room-recap-dialog';
 import { DEFAULT_HERO_SCENE } from '../../constants/hero-scenes.constants';
 import {
-  HERO_CYCLE_INTERVAL_MS,
   LANGUAGE_FILTER_CHIPS,
   parseRoomLangFilter,
   type RoomLangFilter,
@@ -60,7 +59,6 @@ import {
 })
 export class RoomsPage {
   readonly facade = inject(RoomsFacade);
-  readonly isInRoom = this.facade.isInRoom;
   private readonly preferences = inject(PreferencesStore);
   private readonly recapService = inject(RoomRecapService);
   private readonly dialog = inject(MatDialog);
@@ -135,10 +133,6 @@ export class RoomsPage {
 
     afterNextRender(() => {
       this.heroClock.set(new Date());
-      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-
-      const timer = setInterval(() => this.cycleHeroScene(), HERO_CYCLE_INTERVAL_MS);
-      this.destroyRef.onDestroy(() => clearInterval(timer));
     });
   }
 
@@ -151,10 +145,6 @@ export class RoomsPage {
   cycleHeroScene(): void {
     this.heroClock.set(new Date());
     this.heroOffset.update((offset): number => offset + 1);
-  }
-
-  onStartRoom(): void {
-    this.facade.startRoom(this.destroyRef);
   }
 
   recapSummaryLine(recap: RoomSessionRecap): string {

@@ -30,23 +30,13 @@
   }
 }
 <div class="hero-inner">
-  <span class="live-pill" [class.is-empty]="isEmpty()">
-    <span class="live-dot" aria-hidden="true"></span>{{ statusPillText() }}
-  </span>
+  @if (!isEmpty()) {
+    <span class="live-pill">
+      <span class="live-dot" aria-hidden="true"></span>{{ statusPillText() }}
+    </span>
+  }
   <h1>{{ current.greeting }}</h1>
   <p>{{ heroSubtitle() }}</p>
-  @if (isEmpty() && !inRoom()) {
-    <button
-      matButton="tonal"
-      type="button"
-      class="hero-start-btn btn-lg-pill"
-      id="heroStartRoomBtn"
-      (click)="startRoom.emit()"
-    >
-      <mat-icon aria-hidden="true">add</mat-icon>
-      Start a room
-    </button>
-  }
 </div>
 <button
   matIconButton

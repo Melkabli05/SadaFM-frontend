@@ -746,7 +746,7 @@ export class RoomEngagementDialog implements OnInit {
       case 'mic':
         return '30s mic';
       default:
-        return 'Games';
+        return 'Activities';
     }
   });
 

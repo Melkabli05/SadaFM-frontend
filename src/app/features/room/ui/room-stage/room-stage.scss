@@ -200,6 +200,14 @@
   justify-items: center;
 }
 
+.stage-grid[data-speaker-count='1'] {
+  --stage-avatar-size: 64px;
+
+  width: 100%;
+  max-width: 32rem;
+  align-self: center;
+}
+
 @container room-stage (min-width: 28rem) {
   .stage-grid {
     gap: 12px 8px;

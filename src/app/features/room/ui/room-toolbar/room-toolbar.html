@@ -97,7 +97,7 @@
         />
       }
 
-      <div class="room-header-desktop-actions">
+      <div class="room-header-primary-actions">
         @if (canUseMiniPlayer()) {
           <button
             matIconButton
@@ -117,116 +117,49 @@
         <button
           matIconButton
           class="room-header-icon-btn"
-          id="roomRecapBtn"
-          type="button"
-          aria-label="Session notes"
-          matTooltip="Session notes"
-          (click)="openRecap.emit()"
-        >
-          <mat-icon>menu_book</mat-icon>
-          @if (recapCount() > 0) {
-            <span class="toolbar-recap-badge" aria-hidden="true">{{ recapCount() }}</span>
-          }
-        </button>
-
-        <button
-          matIconButton
-          class="room-header-icon-btn"
           id="shareRoomBtn"
           type="button"
           aria-label="Share room"
           matTooltip="Share room"
-          [matMenuTriggerFor]="shareMenu"
+          (click)="shareRoomLink.emit()"
         >
           <mat-icon>ios_share</mat-icon>
         </button>
-        <mat-menu #shareMenu="matMenu" class="SadaFM-menu" xPosition="before">
-          <button mat-menu-item type="button" (click)="copyRoomLink.emit()">
-            <mat-icon>link</mat-icon>
-            <span>Copy room link</span>
-          </button>
-          <button mat-menu-item type="button" (click)="shareRoomLink.emit()">
-            <mat-icon>share</mat-icon>
-            <span>Share room</span>
-          </button>
-          <button mat-menu-item type="button" (click)="findPeople.emit()">
-            <mat-icon>group</mat-icon>
-            <span>Find people</span>
-          </button>
-        </mat-menu>
-
-        @if (isHost()) {
-          <button
-            matIconButton
-            class="room-header-icon-btn"
-            id="editRoomBtn"
-            type="button"
-            aria-label="Edit room"
-            matTooltip="Edit room"
-            (click)="openEditRoom.emit()"
-          >
-            <mat-icon>tune</mat-icon>
-          </button>
-
-          <button
-            matIconButton
-            class="room-header-icon-btn room-header-end-btn"
-            id="endRoomBtn"
-            type="button"
-            aria-label="End room for everyone"
-            matTooltip="End room for everyone"
-            (click)="openEndRoom.emit()"
-          >
-            <mat-icon>power_settings_new</mat-icon>
-          </button>
-        }
       </div>
 
       <button
         matIconButton
-        class="room-header-icon-btn room-header-mobile-more"
+        class="room-header-icon-btn room-header-more"
         id="roomMoreBtn"
         type="button"
-        aria-label="Room options"
-        matTooltip="Room options"
-        [matMenuTriggerFor]="mobileMoreMenu"
+        aria-label="More room actions"
+        matTooltip="More room actions"
+        [matMenuTriggerFor]="roomMoreMenu"
       >
         <mat-icon>more_vert</mat-icon>
       </button>
-      <mat-menu #mobileMoreMenu="matMenu" class="SadaFM-menu" xPosition="before">
-        <button mat-menu-item type="button" id="mobileShareRoomMenuItem" (click)="shareRoomLink.emit()">
-          <mat-icon>share</mat-icon>
-          <span>Share room</span>
-        </button>
+      <mat-menu #roomMoreMenu="matMenu" class="SadaFM-menu" xPosition="before">
         <button mat-menu-item type="button" (click)="copyRoomLink.emit()">
           <mat-icon>link</mat-icon>
           <span>Copy room link</span>
-        </button>
-        <button mat-menu-item type="button" id="mobileRecapMenuItem" (click)="openRecap.emit()">
-          <mat-icon>menu_book</mat-icon>
-          <span>Session notes{{ recapCount() > 0 ? ' (' + recapCount() + ')' : '' }}</span>
-        </button>
-        <button
-          mat-menu-item
-          type="button"
-          id="mobileStandingsMenuItem"
-          (click)="openStandings.emit()"
-        >
-          <mat-icon>leaderboard</mat-icon>
-          <span>Standings</span>
         </button>
         <button mat-menu-item type="button" (click)="findPeople.emit()">
           <mat-icon>group</mat-icon>
           <span>Find people</span>
         </button>
+        <button mat-menu-item type="button" id="roomRecapMenuItem" (click)="openRecap.emit()">
+          <mat-icon>menu_book</mat-icon>
+          <span>Session notes{{ recapCount() > 0 ? ' (' + recapCount() + ')' : '' }}</span>
+        </button>
         @if (isHost()) {
-          <button mat-menu-item type="button" (click)="openEditRoom.emit()">
+          <button mat-menu-item type="button" id="editRoomMenuItem" (click)="openEditRoom.emit()">
             <mat-icon>tune</mat-icon>
             <span>Edit room</span>
           </button>
           <button
             mat-menu-item
             class="menu-item-danger"
+            id="roomEndMenuItem"
             type="button"
             (click)="openEndRoom.emit()"
           >

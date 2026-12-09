@@ -29,12 +29,6 @@ import { microMicIntentLabel } from '../../utils/room-engagement-suggestions';
           }
         </span>
 
-        @if (sp.role === 'host') {
-          <span class="speaker-badge speaker-badge-host" aria-hidden="true" title="Host">
-            <mat-icon>star</mat-icon>
-          </span>
-        }
-
         @if (reactionEmoji(); as speakerEmoji) {
           <span class="speaker-badge speaker-badge-reaction" aria-hidden="true">
             <app-animated-emoji [emoji]="speakerEmoji" [active]="true" [size]="18" />

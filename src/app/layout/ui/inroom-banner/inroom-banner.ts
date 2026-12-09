@@ -13,16 +13,21 @@ import type { LiveKitConnectionStatus } from '../../../features/room/models/live
 export class InRoomBanner {
   readonly visible = input.required<boolean>();
   readonly roomTitle = input.required<string>();
+  readonly hostUserId = input<string | null>(null);
+  readonly hostName = input('Host');
+  readonly hostAvatarUrl = input<string | null>(null);
   readonly micOn = input(false);
   readonly canPublish = input(false);
   readonly mutedByHost = input(false);
   readonly audioStatus = input<LiveKitConnectionStatus>('idle');
 
   readonly backToRoom = output<void>();
+  readonly openHostProfile = output<void>();
   readonly toggleMic = output<void>();
   readonly leaveRoom = output<void>();
 
   readonly showMicControl = computed(() => this.canPublish() || this.mutedByHost());
+  readonly hostInitial = computed(() => this.hostName().trim().charAt(0).toUpperCase() || 'H');
   readonly micDisabled = computed(
     () => this.mutedByHost() || this.audioStatus() !== 'connected',
   );

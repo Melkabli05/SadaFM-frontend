@@ -84,8 +84,8 @@ export function formatHeroSubtitle(
 ): string {
   if (liveCount <= 0) {
     return filter === 'all'
-      ? 'Nothing live right now — start one.'
-      : `No ${filterLabel} rooms right now — start one.`;
+      ? 'A good conversation starts with one hello.'
+      : `Find a conversation in ${filterLabel}.`;
   }
   return scene.subtitle ?? HERO_PERIOD_SUBTITLES[scene.period];
 }

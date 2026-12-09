@@ -1,5 +1,11 @@
 @let item = room();
-<mat-card class="room-card" appearance="filled" role="article" [attr.data-lang]="langKey()">
+<mat-card
+  class="room-card"
+  appearance="filled"
+  role="article"
+  [class.is-current-room]="isCurrentRoom()"
+  [attr.data-lang]="langKey()"
+>
   <div class="room-top">
     <span class="lang-chip">
       <span class="lang-dot" [class]="dotClass()"></span>{{ langLabel() }}
@@ -19,7 +25,7 @@
     <mat-menu #roomMenu="matMenu" class="SadaFM-menu" xPosition="before">
       <button mat-menu-item type="button" (click)="join.emit(item)">
         <mat-icon>mic</mat-icon>
-        <span>Join room</span>
+        <span>{{ joinActionLabel() }}</span>
       </button>
       <button mat-menu-item type="button" (click)="pin.emit(item)">
         <mat-icon>push_pin</mat-icon>
@@ -36,8 +42,25 @@
   <p class="desc">{{ description() }}</p>
 
   <div class="room-foot">
-    <div class="room-avatars-row">
+    <div class="room-people-summary">
       <div class="stack">
+        @if (hostAvatar(); as host) {
+          <button
+            type="button"
+            class="avatar room-host-avatar"
+            [class]="host.chipClass"
+            [attr.aria-label]="'View ' + host.displayName + '\'s profile (Host)'"
+            [matTooltip]="host.displayName + ' (Host)'"
+            matTooltipPosition="above"
+            (click)="onAvatarClick($event, host.userId)"
+          >
+            @if (host.avatarUrl; as url) {
+              <img [src]="url" [alt]="host.displayName" referrerpolicy="no-referrer" />
+            } @else {
+              {{ host.initial }}
+            }
+          </button>
+        }
         @for (av of avatars(); track av.userId) {
           <button
             type="button"
@@ -59,34 +82,16 @@
           <span class="avatar more">{{ more }}</span>
         }
       </div>
-
-      @if (hostAvatar(); as host) {
-        <button
-          type="button"
-          class="avatar room-host-avatar"
-          [class]="host.chipClass"
-          [attr.aria-label]="'View ' + host.displayName + '\'s profile (Host)'"
-          [matTooltip]="host.displayName + ' (Host)'"
-          matTooltipPosition="above"
-          (click)="onAvatarClick($event, host.userId)"
-        >
-          @if (host.avatarUrl; as url) {
-            <img [src]="url" [alt]="host.displayName" referrerpolicy="no-referrer" />
-          } @else {
-            {{ host.initial }}
-          }
-        </button>
-      }
+      <p class="room-meta">{{ meta() }}</p>
     </div>
-    <p class="room-meta">{{ meta() }}</p>
     <button
       matButton="tonal"
       class="join-btn"
       type="button"
-      [attr.aria-label]="'Join room: ' + item.title"
+      [attr.aria-label]="joinActionLabel() + ': ' + item.title"
       (click)="join.emit(item)"
     >
-      Join room
+      {{ joinActionLabel() }}
     </button>
   </div>
 </mat-card>

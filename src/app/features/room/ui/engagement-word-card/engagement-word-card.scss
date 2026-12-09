@@ -5,9 +5,9 @@
   flex-direction: column;
   gap: 6px;
   padding: 11px 12px;
-  border: 1px solid var(--mat-sys-outline-variant);
+  border: 0;
   border-radius: var(--r-m);
-  background: var(--mat-sys-surface-container-low);
+  background: var(--mat-sys-surface-container);
 }
 
 .engage-clue-box.is-revealed {

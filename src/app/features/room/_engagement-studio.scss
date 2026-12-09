@@ -177,12 +177,12 @@
   flex-direction: row;
   align-items: center;
   gap: var(--sp-s);
-  min-block-size: 3.75rem;
+  min-block-size: 4.5rem;
   min-inline-size: 0;
   padding: var(--sp-s) var(--sp-m);
   border-radius: var(--r-m);
-  border: 1px solid var(--mat-sys-outline);
-  background: var(--mat-sys-surface-container-lowest);
+  border: 1px solid transparent;
+  background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
   font: inherit;
   text-align: start;
@@ -196,23 +196,40 @@
     transform var(--motion-fast) var(--motion-standard-easing);
 }
 
-.studio-mode-card[data-mode='HOT_SEAT'],
+.studio-mode-card[data-mode='HOT_SEAT'] {
+  --mode-accent: var(--activity-hot-seat-accent);
+  --mode-container: var(--activity-hot-seat-container);
+  --on-mode-container: var(--activity-hot-seat-on-container);
+}
+
+.studio-mode-card[data-mode='QUIZ_ROUND'] {
+  --mode-accent: var(--activity-quiz-accent);
+  --mode-container: var(--activity-quiz-container);
+  --on-mode-container: var(--activity-quiz-on-container);
+}
+
+.studio-mode-card[data-mode='POLL'] {
+  --mode-accent: var(--activity-poll-accent);
+  --mode-container: var(--activity-poll-container);
+  --on-mode-container: var(--activity-poll-on-container);
+}
+
 .studio-mode-card[data-mode='WORD_CHALLENGE'] {
-  --mode-accent: var(--accent-secondary);
-  --mode-container: var(--accent-secondary-container);
-  --on-mode-container: var(--on-accent-secondary-container);
+  --mode-accent: var(--activity-word-accent);
+  --mode-container: var(--activity-word-container);
+  --on-mode-container: var(--activity-word-on-container);
 }
 
 .studio-mode-card[data-mode='TWO_TRUTHS'] {
-  --mode-accent: var(--mat-sys-secondary);
-  --mode-container: var(--mat-sys-secondary-container);
-  --on-mode-container: var(--mat-sys-on-secondary-container);
+  --mode-accent: var(--activity-truths-accent);
+  --mode-container: var(--activity-truths-container);
+  --on-mode-container: var(--activity-truths-on-container);
 }
 
 .studio-mode-card[data-mode='FINISH_SENTENCE'] {
-  --mode-accent: var(--mat-sys-tertiary);
-  --mode-container: var(--mat-sys-tertiary-container);
-  --on-mode-container: var(--mat-sys-on-tertiary-container);
+  --mode-accent: var(--activity-story-accent);
+  --mode-container: var(--activity-story-container);
+  --on-mode-container: var(--activity-story-on-container);
 }
 
 .studio-mode-card.is-featured {
@@ -228,7 +245,7 @@
 }
 
 .studio-mode-card.is-selected {
-  border-color: var(--mode-accent);
+  border-color: color-mix(in srgb, var(--mode-accent) 72%, transparent);
   border-radius: var(--r-l);
   background: var(--mode-container);
   color: var(--on-mode-container);

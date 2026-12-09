@@ -106,7 +106,6 @@ export class RoomDiscussion {
   readonly searchGifs = output<string>();
   readonly sendGif = output<GifItem>();
   readonly retryChat = output<void>();
-  readonly refreshChat = output<void>();
   readonly replyCleared = output<void>();
   readonly sendMessage = output<string>();
   readonly toggleReaction = output<{

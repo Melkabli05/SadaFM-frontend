@@ -7,8 +7,6 @@
 
 .live-peek-strip {
   --peek-accent: var(--mat-sys-primary);
-  --peek-container: var(--mat-sys-primary-container);
-  --peek-on-container: var(--mat-sys-on-primary-container);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -21,24 +19,28 @@
   min-width: 0;
 }
 
-.live-peek-strip[data-kind='HOT_SEAT'],
-.live-peek-strip[data-kind='WORD_CHALLENGE'] {
-  --peek-accent: var(--accent-secondary);
-  --peek-container: var(--accent-secondary-container);
-  --peek-on-container: var(--on-accent-secondary-container);
+.live-peek-strip[data-kind='HOT_SEAT'] {
+  --peek-accent: var(--activity-hot-seat-accent);
 }
 
-.live-peek-strip[data-kind='TWO_TRUTHS'],
+.live-peek-strip[data-kind='QUIZ_ROUND'] {
+  --peek-accent: var(--activity-quiz-accent);
+}
+
 .live-peek-strip[data-kind='POLL'] {
-  --peek-accent: var(--mat-sys-secondary);
-  --peek-container: var(--mat-sys-secondary-container);
-  --peek-on-container: var(--mat-sys-on-secondary-container);
+  --peek-accent: var(--activity-poll-accent);
+}
+
+.live-peek-strip[data-kind='WORD_CHALLENGE'] {
+  --peek-accent: var(--activity-word-accent);
+}
+
+.live-peek-strip[data-kind='TWO_TRUTHS'] {
+  --peek-accent: var(--activity-truths-accent);
 }
 
 .live-peek-strip[data-kind='FINISH_SENTENCE'] {
-  --peek-accent: var(--mat-sys-tertiary);
-  --peek-container: var(--mat-sys-tertiary-container);
-  --peek-on-container: var(--mat-sys-on-tertiary-container);
+  --peek-accent: var(--activity-story-accent);
 }
 
 .live-peek-main {
@@ -76,17 +78,19 @@
 .live-peek-timer.is-ending {
   padding: 2px 7px;
   border-radius: var(--r-full);
-  background: var(--accent-secondary-container);
-  color: var(--on-accent-secondary-container);
+  background: color-mix(in srgb, var(--peek-accent) 18%, var(--mat-sys-surface-container-low));
+  color: var(--mat-sys-on-surface);
 }
 
 .live-peek-switch {
-  @include mat.button-overrides((
-    text-container-height: 36px,
-    text-container-shape: var(--r-s),
-    text-label-text-color: var(--peek-accent),
-    text-label-text-size: var(--mat-sys-label-small-size),
-  ));
+  @include mat.button-overrides(
+    (
+      text-container-height: 36px,
+      text-container-shape: var(--r-s),
+      text-label-text-color: var(--peek-accent),
+      text-label-text-size: var(--mat-sys-label-small-size),
+    )
+  );
 }
 
 .live-peek-prompt {
@@ -164,12 +168,14 @@
 }
 
 .live-peek-expand-btn {
-  @include mat.icon-button-overrides((
-    container-shape: var(--r-m),
-    icon-color: var(--mat-sys-on-surface-variant),
-    icon-size: 20px,
-    state-layer-size: 44px,
-  ));
+  @include mat.icon-button-overrides(
+    (
+      container-shape: var(--r-m),
+      icon-color: var(--mat-sys-on-surface-variant),
+      icon-size: 20px,
+      state-layer-size: 44px,
+    )
+  );
 }
 
 @media (forced-colors: active) {

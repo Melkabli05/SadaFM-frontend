@@ -61,7 +61,6 @@ export class RoomStage {
   readonly isCurrentUserOnStage = input(false);
 
   readonly speakerAction = output<{ action: SpeakerMenuAction; speaker: RoomSpeaker }>();
-  readonly endRoom = output<void>();
   readonly claimSeat = output<void>();
   readonly unpinMessage = output<void>();
   readonly practicePinned = output<string>();
@@ -87,8 +86,11 @@ export class RoomStage {
     this.pinnedExpanded.update((open) => !open);
   }
 
-  readonly stageColumns = computed<2 | 3 | 4>(() => {
-    const slots = this.speakers().length + (this.hasOpenSeat() ? 1 : 0);
+  readonly stageColumns = computed<1 | 2 | 3 | 4>(() => {
+    const speakerCount = this.speakers().length;
+    if (speakerCount <= 1) return 1;
+
+    const slots = speakerCount + (this.hasOpenSeat() ? 1 : 0);
     return slots <= 2 ? 2 : slots === 3 ? 3 : 4;
   });
 

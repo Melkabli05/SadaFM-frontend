@@ -11,30 +11,6 @@
   --mat-list-list-item-pressed-state-layer-opacity: 0;
 }
 
-.inroom-host-role {
-  margin: 0;
-  font-size: 0.8125rem;
-  line-height: 1.25rem;
-  font-weight: 370;
-  color: var(--muted);
-}
-
-.inroom-crown {
-  margin-left: auto;
-  flex: 0 0 auto;
-  color: var(--crown);
-  display: inline-flex;
-  align-items: center;
-}
-
-.inroom-back-btn {
-  width: 100%;
-}
-
-.inroom-back-icon {
-  display: none !important;
-}
-
 .brand {
   display: flex;
   align-items: center;

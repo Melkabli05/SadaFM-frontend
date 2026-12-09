@@ -51,13 +51,15 @@
     <span class="mobile-tab-label">Alerts</span>
   </a>
 </nav>
-<button
-  matMiniFab
-  class="mobile-golive-fab"
-  type="button"
-  [attr.aria-label]="inRoom() ? 'Back to room' : 'Start a room'"
-  [matTooltip]="inRoom() ? 'Back to room' : 'Start a room'"
-  (click)="inRoom() ? backToRoom.emit() : startRoom.emit()"
->
-  <mat-icon aria-hidden="true">{{ inRoom() ? 'graphic_eq' : 'add' }}</mat-icon>
-</button>
+@if (!inRoom()) {
+  <button
+    matMiniFab
+    class="mobile-golive-fab"
+    type="button"
+    aria-label="Start a room"
+    matTooltip="Start a room"
+    (click)="startRoom.emit()"
+  >
+    <mat-icon aria-hidden="true">add</mat-icon>
+  </button>
+}

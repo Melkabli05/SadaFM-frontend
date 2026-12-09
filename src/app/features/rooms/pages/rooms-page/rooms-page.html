@@ -8,9 +8,7 @@
     [activeFilterLabel]="activeFilterLabel()"
     [scenes]="currentHero.scenes"
     [activeScene]="currentHero.active"
-    [inRoom]="isInRoom()"
     (nextScene)="cycleHeroScene()"
-    (startRoom)="onStartRoom()"
   />
 
   @if (completedRecap(); as recap) {
@@ -55,20 +53,9 @@
   <section class="rooms-directory" aria-labelledby="live-h">
     <header class="section-head">
       <div class="rooms-title-group">
-        <h2 class="page-heading" id="live-h">Live rooms</h2>
+        <h2 class="page-heading" id="live-h">Happening now</h2>
         <span class="rooms-audio-only">Audio only</span>
       </div>
-      <button
-        matButton="text"
-        class="section-refresh-btn"
-        type="button"
-        id="refreshRoomsBtn"
-        [disabled]="isLoading"
-        (click)="facade.refresh()"
-      >
-        <mat-icon [class.is-spinning]="isLoading" aria-hidden="true">refresh</mat-icon>
-        Refresh
-      </button>
     </header>
 
     <app-language-chips
@@ -120,6 +107,7 @@
         @for (room of visibleRooms; track room.id) {
           <app-room-card
             [room]="room"
+            [currentRoomId]="facade.activeRoomId()"
             [pinned]="facade.pinnedIdsSet().has(room.id)"
             (join)="facade.joinRoom($event.id)"
             (pin)="facade.pinRoom($event.id)"
@@ -131,9 +119,9 @@
             <div class="rooms-empty-hint" id="roomsEmptyHint" role="status">
               <mat-icon aria-hidden="true">graphic_eq</mat-icon>
               @if (selectedFilter() === 'all') {
-                <p>No live rooms right now.</p>
+                <p>It's quiet for now. Start a room and welcome someone new.</p>
               } @else {
-                <p>No live {{ activeFilterLabel() }} rooms right now.</p>
+                <p>No {{ activeFilterLabel() }} rooms yet. Try another language.</p>
                 <button matButton="outlined" type="button" (click)="onFilterChange('all')">
                   Show all languages
                 </button>

@@ -18,28 +18,6 @@
   min-width: 0;
 }
 
-#roomRecapBtn {
-  position: relative;
-}
-
-.toolbar-recap-badge {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: var(--r-full);
-  background: var(--mat-sys-primary);
-  color: var(--mat-sys-on-primary);
-  font-size: 0.625rem;
-  font-weight: 650;
-  line-height: 16px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-}
-
 .room-header-info {
   flex: 1 1 auto;
   min-width: 0;
@@ -202,8 +180,11 @@
   flex: 0 0 auto;
 }
 
-.room-header-desktop-actions {
-  display: none;
+.room-header-primary-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
 }
 
 .room-toolbar .room-header-icon-btn {
@@ -219,19 +200,6 @@
   transition:
     background-color 0.16s ease,
     color 0.16s ease;
-}
-
-.room-toolbar .room-header-icon-btn.room-header-mobile-more {
-  display: inline-flex;
-}
-
-.room-header-end-btn {
-  color: var(--mat-sys-error) !important;
-}
-
-.room-header-end-btn:hover {
-  background: var(--mat-sys-error-container) !important;
-  color: var(--mat-sys-on-error-container) !important;
 }
 
 @keyframes room-pill-spin {
@@ -275,15 +243,6 @@
     gap: 4px;
   }
 
-  .room-header-desktop-actions {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-
-  .room-toolbar .room-header-icon-btn.room-header-mobile-more {
-    display: none;
-  }
 }
 
 @media (max-height: 500px) and (orientation: landscape) {

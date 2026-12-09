@@ -22,18 +22,6 @@
           <mat-icon>edit_note</mat-icon>
         </button>
       }
-      <button
-        matIconButton
-        class="disc-icon-btn"
-        type="button"
-        id="refreshChatBtn"
-        aria-label="Refresh chat"
-        matTooltip="Refresh chat"
-        [disabled]="isLoading"
-        (click)="refreshChat.emit()"
-      >
-        <mat-icon [class.is-spinning]="isLoading">refresh</mat-icon>
-      </button>
     </div>
   </div>
 

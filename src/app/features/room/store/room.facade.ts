@@ -1234,10 +1234,6 @@ export class RoomFacade {
     this.chatStore.reloadMessages(onDone);
   }
 
-  refreshChat(): void {
-    this.chatStore.reloadMessages();
-  }
-
   clearReplyTarget(): void {
     this.chatStore.setReplyTarget(null);
   }

@@ -17,27 +17,17 @@
 
   <app-sidebar
     [collapsed]="app.sidebarCollapsed()"
-    [liveRoomsCount]="roomsStore.liveCount()"
     [unreadNotificationsCount]="notificationsStore.unreadCount()"
     [profileName]="profileName"
     [avatarUrl]="profileAvatarUrl"
     [inRoom]="inRoom"
     [activeView]="activeView()"
-    [activeRoomTitle]="app.activeRoomTitle()"
-    [activeRoomLang]="app.activeRoomLang()"
-    [activeRoomSeats]="app.activeRoomSeats()"
-    [activeRoomRole]="app.activeRoomRole()"
-    [activeRoomHostId]="app.activeRoomHostId()"
-    [activeRoomHostName]="app.activeRoomHostName()"
-    [activeRoomHostAvatarUrl]="app.activeRoomHostAvatarUrl()"
     [colorScheme]="app.colorScheme()"
     [notificationsOpen]="showNotificationsDrawer()"
     (toggleCollapse)="toggleSidebar()"
     (toggleNotifications)="toggleNotificationsDrawer()"
     (closeNotifications)="closeNotificationsDrawer()"
     (startRoom)="onOpenStartRoom()"
-    (backToRoom)="onBackToRoom()"
-    (openHostProfile)="onOpenHostProfile()"
     (toggleTheme)="app.toggleTheme()"
   />
 
@@ -69,11 +59,15 @@
         <app-inroom-banner
           [visible]="bannerVisible"
           [roomTitle]="app.activeRoomTitle()"
+          [hostUserId]="app.activeRoomHostId()"
+          [hostName]="app.activeRoomHostName()"
+          [hostAvatarUrl]="app.activeRoomHostAvatarUrl()"
           [micOn]="app.activeRoomMicOn()"
           [canPublish]="app.activeRoomCanPublish()"
           [mutedByHost]="app.activeRoomMutedByHost()"
           [audioStatus]="app.activeRoomAudioStatus()"
           (backToRoom)="onBackToRoom()"
+          (openHostProfile)="onOpenHostProfile()"
           (toggleMic)="onToggleActiveMic()"
           (leaveRoom)="onLeaveActiveRoom()"
         />
@@ -104,6 +98,5 @@
     [inRoom]="inRoom"
     [unreadNotificationsCount]="notificationsStore.unreadCount()"
     (startRoom)="onOpenStartRoom()"
-    (backToRoom)="onBackToRoom()"
   />
 }

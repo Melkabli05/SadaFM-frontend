@@ -14,15 +14,28 @@
 }
 
 .smart-spark-bar[data-mode='HOT_SEAT'] {
-  --spark-accent: var(--accent-secondary);
+  --spark-accent: var(--activity-hot-seat-accent);
+}
+
+.smart-spark-bar[data-mode='QUIZ_ROUND'],
+.smart-spark-bar[data-mode='QUIZ_CHAIN'] {
+  --spark-accent: var(--activity-quiz-accent);
+}
+
+.smart-spark-bar[data-mode='WORD_CHALLENGE'] {
+  --spark-accent: var(--activity-word-accent);
 }
 
 .smart-spark-bar[data-mode='FINISH_SENTENCE'] {
-  --spark-accent: var(--mat-sys-tertiary);
+  --spark-accent: var(--activity-story-accent);
 }
 
 .smart-spark-bar[data-mode='POLL'] {
-  --spark-accent: var(--mat-sys-secondary);
+  --spark-accent: var(--activity-poll-accent);
+}
+
+.smart-spark-bar[data-mode='TWO_TRUTHS'] {
+  --spark-accent: var(--activity-truths-accent);
 }
 
 .smart-spark-copy {

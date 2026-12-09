@@ -18,8 +18,9 @@
 
 .cards {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp-l);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  align-items: stretch;
+  gap: var(--sp-m);
 }
 
 .room-skeleton {
@@ -41,24 +42,6 @@
 
 .room-skeleton-stack app-skeleton-loader + app-skeleton-loader {
   margin-inline-start: calc(-1 * var(--sp-s));
-}
-
-@media (min-width: 35rem) {
-  .cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 64.0625rem) {
-  .cards {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 105rem) {
-  .cards {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 }
 
 .rooms-recap-banner {
@@ -148,18 +131,4 @@
 .rooms-audio-only {
   color: var(--mat-sys-on-surface-variant);
   font-size: 1rem;
-}
-
-.section-refresh-btn {
-  min-width: 0;
-  white-space: nowrap;
-}
-
-.section-refresh-btn mat-icon.is-spinning {
-  animation: spin-refresh 0.75s linear infinite;
-}
-
-.view-rooms > section {
-  min-width: 0;
-  max-width: 100%;
 }

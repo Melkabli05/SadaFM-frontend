@@ -40,11 +40,15 @@ function toAvatarBadge(
 })
 export class RoomCard {
   readonly room = input.required<VoiceRoomDto>();
+  readonly currentRoomId = input<string | null>(null);
   readonly pinned = input(false);
   readonly join = output<VoiceRoomDto>();
   readonly pin = output<VoiceRoomDto>();
   readonly notInterested = output<VoiceRoomDto>();
   readonly openProfile = output<string>();
+
+  readonly isCurrentRoom = computed(() => this.room().id === this.currentRoomId());
+  readonly joinActionLabel = computed(() => (this.isCurrentRoom() ? 'Return to room' : 'Join room'));
 
   readonly langKey = computed(() => {
     const code = (this.room().targetLanguage.split('-')[0] ?? '').toLowerCase();
@@ -93,17 +97,19 @@ export class RoomCard {
 
   readonly moreCount = computed(() => {
     const r = this.room();
-    const hostOnStage = Boolean(r.hostId && r.speakers.includes(r.hostId));
     const overflow = Math.max(
       0,
-      r.participantCount - (this.avatars().length + (hostOnStage ? 1 : 0)),
+      r.participantCount - (this.avatars().length + (this.hostAvatar() ? 1 : 0)),
     );
     return overflow > 0 ? `+${overflow}` : '';
   });
 
   readonly meta = computed(() => {
     const r = this.room();
-    return `${r.speakers.length} speaking · ${r.participantCount} here · ${r.maxStageSeats} seats`;
+    const seatsOpen = Math.max(0, r.maxStageSeats - r.speakers.length);
+    return seatsOpen > 0
+      ? `${r.participantCount} here · ${seatsOpen} speaker seats open`
+      : `${r.participantCount} here · Stage full`;
   });
 
   onAvatarClick(event: Event, userId: string): void {

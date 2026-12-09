@@ -17,7 +17,6 @@ export class MobileTabbar {
   readonly unreadNotificationsCount = input(0);
 
   readonly startRoom = output<void>();
-  readonly backToRoom = output<void>();
 
   readonly avatarInitial = computed(() => {
     const trimmed = this.profileName().trim();

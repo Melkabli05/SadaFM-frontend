@@ -31,19 +31,11 @@ import type { AppView } from '../../models/layout.model';
 })
 export class Sidebar {
   readonly collapsed = input.required<boolean>();
-  readonly liveRoomsCount = input(4);
   readonly unreadNotificationsCount = input(0);
   readonly profileName = input('Jilali');
   readonly avatarUrl = input<string | null>(null);
   readonly inRoom = input(false);
   readonly activeView = input<AppView>('rooms');
-  readonly activeRoomTitle = input('Live room');
-  readonly activeRoomLang = input('English');
-  readonly activeRoomSeats = input(8);
-  readonly activeRoomRole = input<'host' | 'speaker' | 'listener'>('listener');
-  readonly activeRoomHostId = input<string | null>(null);
-  readonly activeRoomHostName = input<string | null>(null);
-  readonly activeRoomHostAvatarUrl = input<string | null>(null);
   readonly colorScheme = input<ColorScheme>('light');
   readonly notificationsOpen = input(false);
 
@@ -51,22 +43,7 @@ export class Sidebar {
   readonly toggleNotifications = output<void>();
   readonly closeNotifications = output<void>();
   readonly startRoom = output<void>();
-  readonly backToRoom = output<void>();
-  readonly openHostProfile = output<void>();
   readonly toggleTheme = output<void>();
-
-  readonly showInRoomCard = computed(() => this.inRoom() && this.activeView() !== 'room');
-
-  readonly activeRoomRoleLabel = computed(() => {
-    switch (this.activeRoomRole()) {
-      case 'host':
-        return 'Host · You';
-      case 'speaker':
-        return 'Speaker · You';
-      case 'listener':
-        return 'Listening';
-    }
-  });
 
   readonly toggleLabel = computed(() => (this.collapsed() ? 'Show sidebar' : 'Hide sidebar'));
 
@@ -81,18 +58,4 @@ export class Sidebar {
     return trimmed ? trimmed.charAt(0).toUpperCase() : 'J';
   });
 
-  readonly resolvedHostName = computed(
-    () => this.activeRoomHostName()?.trim() || this.profileName(),
-  );
-
-  readonly resolvedHostAvatarUrl = computed(
-    () =>
-      this.activeRoomHostAvatarUrl() ??
-      (this.activeRoomRole() === 'host' ? this.avatarUrl() : null),
-  );
-
-  readonly resolvedHostInitial = computed(() => {
-    const trimmed = this.resolvedHostName().trim();
-    return trimmed ? trimmed.charAt(0).toUpperCase() : 'H';
-  });
 }

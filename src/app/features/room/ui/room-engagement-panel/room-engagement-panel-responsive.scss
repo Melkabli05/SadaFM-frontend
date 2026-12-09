@@ -50,6 +50,8 @@
 
 .engagement-mobile-tab {
   --tab-accent: var(--mat-sys-primary);
+  --tab-container: var(--mat-sys-primary-container);
+  --tab-on-container: var(--mat-sys-on-primary-container);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -72,24 +74,46 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.engagement-mobile-tab[data-mode='HOT_SEAT'],
-.engagement-mobile-tab[data-mode='WORD_CHALLENGE'] {
-  --tab-accent: var(--accent-secondary);
+.engagement-mobile-tab[data-mode='HOT_SEAT'] {
+  --tab-accent: var(--activity-hot-seat-accent);
+  --tab-container: var(--activity-hot-seat-container);
+  --tab-on-container: var(--activity-hot-seat-on-container);
 }
 
-.engagement-mobile-tab[data-mode='TWO_TRUTHS'],
+.engagement-mobile-tab[data-mode='QUIZ_ROUND'] {
+  --tab-accent: var(--activity-quiz-accent);
+  --tab-container: var(--activity-quiz-container);
+  --tab-on-container: var(--activity-quiz-on-container);
+}
+
 .engagement-mobile-tab[data-mode='POLL'] {
-  --tab-accent: var(--mat-sys-secondary);
+  --tab-accent: var(--activity-poll-accent);
+  --tab-container: var(--activity-poll-container);
+  --tab-on-container: var(--activity-poll-on-container);
+}
+
+.engagement-mobile-tab[data-mode='WORD_CHALLENGE'] {
+  --tab-accent: var(--activity-word-accent);
+  --tab-container: var(--activity-word-container);
+  --tab-on-container: var(--activity-word-on-container);
+}
+
+.engagement-mobile-tab[data-mode='TWO_TRUTHS'] {
+  --tab-accent: var(--activity-truths-accent);
+  --tab-container: var(--activity-truths-container);
+  --tab-on-container: var(--activity-truths-on-container);
 }
 
 .engagement-mobile-tab[data-mode='FINISH_SENTENCE'] {
-  --tab-accent: var(--mat-sys-tertiary);
+  --tab-accent: var(--activity-story-accent);
+  --tab-container: var(--activity-story-container);
+  --tab-on-container: var(--activity-story-on-container);
 }
 
 .engagement-mobile-tab.is-active {
   border-color: var(--tab-accent);
-  background: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
+  background: var(--tab-container);
+  color: var(--tab-on-container);
   font-weight: 640;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }

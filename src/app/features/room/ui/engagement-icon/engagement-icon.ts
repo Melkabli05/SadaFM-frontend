@@ -20,7 +20,7 @@ export type EngagementIconKind =
   | 'PACK_FOOD'
   | 'PACK_SCIENCE';
 
-export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg';
+export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
 @Component({
   selector: 'app-engagement-icon',
@@ -623,6 +623,48 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg';
       transition: transform 0.16s ease, background-color 0.16s ease;
     }
 
+    .engage-svg-badge[data-kind='QUIZ_ROUND'] {
+      --badge-accent: var(--activity-quiz-accent);
+      --badge-secondary: var(--mat-sys-tertiary);
+      --badge-bg: var(--activity-quiz-container);
+      --badge-shape: 38% 38% 16px 38%;
+    }
+
+    .engage-svg-badge[data-kind='POLL'] {
+      --badge-accent: var(--activity-poll-accent);
+      --badge-secondary: var(--mat-sys-primary);
+      --badge-bg: var(--activity-poll-container);
+      --badge-shape: 16px 16px 38% 16px;
+    }
+
+    .engage-svg-badge[data-kind='HOT_SEAT'] {
+      --badge-accent: var(--activity-hot-seat-accent);
+      --badge-secondary: var(--mat-sys-primary);
+      --badge-bg: var(--activity-hot-seat-container);
+      --badge-shape: 38% 38% 14px 38%;
+    }
+
+    .engage-svg-badge[data-kind='WORD_CHALLENGE'] {
+      --badge-accent: var(--activity-word-accent);
+      --badge-secondary: var(--mat-sys-primary);
+      --badge-bg: var(--activity-word-container);
+      --badge-shape: 16px 38% 16px 38%;
+    }
+
+    .engage-svg-badge[data-kind='FINISH_SENTENCE'] {
+      --badge-accent: var(--activity-story-accent);
+      --badge-secondary: var(--mat-sys-primary);
+      --badge-bg: var(--activity-story-container);
+      --badge-shape: 38% 14px 38% 14px;
+    }
+
+    .engage-svg-badge[data-kind='TWO_TRUTHS'] {
+      --badge-accent: var(--activity-truths-accent);
+      --badge-secondary: var(--mat-sys-primary);
+      --badge-bg: var(--activity-truths-container);
+      --badge-shape: 50%;
+    }
+
     .engage-svg-badge.is-bare {
       background: transparent;
       border-color: transparent;
@@ -632,7 +674,7 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg';
     .engage-svg-badge[data-size='xs'] {
       width: 24px;
       height: 24px;
-      border-radius: 7px;
+      border-radius: var(--badge-shape, 7px);
     }
     .engage-svg-badge[data-size='xs'] svg {
       width: 15px;
@@ -642,7 +684,7 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg';
     .engage-svg-badge[data-size='sm'] {
       width: 28px;
       height: 28px;
-      border-radius: 8px;
+      border-radius: var(--badge-shape, 8px);
     }
     .engage-svg-badge[data-size='sm'] svg {
       width: 17px;
@@ -652,7 +694,7 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg';
     .engage-svg-badge[data-size='md'] {
       width: 34px;
       height: 34px;
-      border-radius: 10px;
+      border-radius: var(--badge-shape, 10px);
     }
     .engage-svg-badge[data-size='md'] svg {
       width: 20px;
@@ -662,16 +704,27 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg';
     .engage-svg-badge[data-size='lg'] {
       width: 40px;
       height: 40px;
-      border-radius: 12px;
+      border-radius: var(--badge-shape, 12px);
     }
     .engage-svg-badge[data-size='lg'] svg {
       width: 22px;
       height: 22px;
     }
 
+    .engage-svg-badge[data-size='xl'] {
+      width: 48px;
+      height: 48px;
+      border-radius: var(--badge-shape, 16px);
+    }
+    .engage-svg-badge[data-size='xl'] svg {
+      width: 27px;
+      height: 27px;
+    }
+
     .engage-svg-badge.is-bare[data-size='xs'] {
       width: 16px;
       height: 16px;
+      border-radius: 0;
     }
     .engage-svg-badge.is-bare[data-size='xs'] svg {
       width: 16px;
@@ -680,6 +733,7 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg';
     .engage-svg-badge.is-bare[data-size='sm'] {
       width: 18px;
       height: 18px;
+      border-radius: 0;
     }
     .engage-svg-badge.is-bare[data-size='sm'] svg {
       width: 18px;
@@ -688,6 +742,7 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg';
     .engage-svg-badge.is-bare[data-size='md'] {
       width: 22px;
       height: 22px;
+      border-radius: 0;
     }
     .engage-svg-badge.is-bare[data-size='md'] svg {
       width: 22px;

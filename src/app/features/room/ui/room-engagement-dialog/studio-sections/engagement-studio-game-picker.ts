@@ -60,7 +60,7 @@ export const STUDIO_GAME_OPTIONS: readonly StudioGameOption[] = [
           [attr.aria-pressed]="isSelected"
           (click)="modeSelect.emit(game.mode)"
         >
-          <app-engagement-icon [kind]="game.mode" size="md" />
+          <app-engagement-icon [kind]="game.mode" size="xl" />
           <span class="studio-mode-copy">
             <span class="studio-mode-title-row">
               <strong>{{ game.title }}</strong>

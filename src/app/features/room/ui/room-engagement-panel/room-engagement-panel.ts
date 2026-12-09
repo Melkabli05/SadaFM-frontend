@@ -264,6 +264,16 @@ export class RoomEngagementPanel {
   readonly hasActiveCards = computed(() => Boolean(this.activity() || this.visiblePoll()));
   readonly hasTwoActiveCards = computed(() => Boolean(this.activity() && this.visiblePoll()));
   readonly hasGamificationData = computed(() => this.snapshot()?.gamification != null);
+  readonly showStandingsButton = computed(() => {
+    const type = this.activity()?.type;
+    return (
+      this.hasGamificationData() ||
+      type === 'QUIZ_ROUND' ||
+      type === 'WORD_CHALLENGE' ||
+      type === 'TWO_TRUTHS' ||
+      type === 'FINISH_SENTENCE'
+    );
+  });
   readonly effectiveCardsCollapsed = computed(
     () => this.cardsCollapsed() || this.keyboardOpen() || this.chatScrolled(),
   );
@@ -823,7 +833,7 @@ export class RoomEngagementPanel {
   readonly showBarActions = computed(
     () =>
       this.canModerate() ||
-      (!this.hideBarStandings() && (this.hasGamificationData() || this.hasActiveCards())),
+      (!this.hideBarStandings() && this.showStandingsButton()),
   );
 
   readonly showLauncherBar = computed(() => {

@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { map } from 'rxjs';
@@ -49,6 +50,7 @@ import { RoomToolbar } from '../../ui/room-toolbar/room-toolbar';
   providers: [RoomDialogController, StageInviteDialogController],
   imports: [
     MatButtonModule,
+    MatCardModule,
     MatIconModule,
     AudioRecoveryBanner,
     RoomToolbar,
@@ -319,8 +321,8 @@ export class RoomPage {
     }
   }
 
-  openStandings(): void {
-    this.engagementPanel()?.openStandings();
+  startSuggestedActivity(): void {
+    this.engagementPanel()?.launchAutoPick();
   }
 
   onListenerAction(event: { action: ListenerMenuAction; listener: RoomListener }): void {

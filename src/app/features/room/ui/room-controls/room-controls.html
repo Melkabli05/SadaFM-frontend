@@ -1,20 +1,7 @@
 <div class="room-controls" role="group" aria-label="Voice room controls">
-  <div class="room-controls-left">
-    @if (canEndRoom()) {
-      <button
-        matButton="outlined"
-        type="button"
-        class="ctrl-leave-btn btn-danger-outlined"
-        id="endRoomControlBtn"
-        [attr.aria-label]="hasOtherParticipants() ? 'End room for everyone' : 'End room'"
-        [matTooltip]="hasOtherParticipants() ? 'End room for everyone' : 'End room'"
-        (click)="openEndRoom.emit()"
-      >
-        <mat-icon aria-hidden="true">power_settings_new</mat-icon>
-        <span>End room</span>
-      </button>
-
-      @if (canLeaveQuietly()) {
+  @if (isHost() ? canLeaveQuietly() : canLeaveStage() || canLeaveQuietly()) {
+    <div class="room-controls-left">
+      @if (isHost() || !canLeaveStage()) {
         <button
           matIconButton
           type="button"
@@ -26,46 +13,39 @@
         >
           <mat-icon aria-hidden="true">logout</mat-icon>
         </button>
-      }
-    } @else if (canLeaveStage()) {
-      <button
-        matButton="outlined"
-        type="button"
-        class="ctrl-leave-btn"
-        id="leaveMenuBtn"
-        aria-label="Leave room menu"
-        [matMenuTriggerFor]="leaveMenu"
-      >
-        <mat-icon aria-hidden="true">logout</mat-icon>
-        <span>Leave</span>
-      </button>
-
-      <mat-menu #leaveMenu="matMenu" class="SadaFM-menu" yPosition="above">
-        <button mat-menu-item type="button" id="leaveStageMenuItem" (click)="leaveStage.emit()">
-          <mat-icon>arrow_downward</mat-icon>
-          <span>Leave stage</span>
+      } @else {
+        <button
+          matButton="outlined"
+          type="button"
+          class="ctrl-leave-btn"
+          id="leaveMenuBtn"
+          aria-label="Leave room menu"
+          [matMenuTriggerFor]="leaveMenu"
+        >
+          <mat-icon aria-hidden="true">logout</mat-icon>
+          <span>Leave</span>
         </button>
-        @if (canLeaveQuietly()) {
-          <button mat-menu-item type="button" id="leaveQuietlyMenuItem" (click)="leaveQuietly.emit()">
-            <mat-icon>logout</mat-icon>
-            <span>Leave room</span>
+
+        <mat-menu #leaveMenu="matMenu" class="SadaFM-menu" yPosition="above">
+          <button mat-menu-item type="button" id="leaveStageMenuItem" (click)="leaveStage.emit()">
+            <mat-icon>arrow_downward</mat-icon>
+            <span>Leave stage</span>
           </button>
-        }
-      </mat-menu>
-    } @else if (canLeaveQuietly()) {
-      <button
-        matButton="outlined"
-        type="button"
-        class="ctrl-leave-btn"
-        id="leaveRoomBtn"
-        aria-label="Leave room"
-        (click)="leaveQuietly.emit()"
-      >
-        <mat-icon aria-hidden="true">logout</mat-icon>
-        <span>Leave</span>
-      </button>
-    }
-  </div>
+          @if (canLeaveQuietly()) {
+            <button
+              mat-menu-item
+              type="button"
+              id="leaveQuietlyMenuItem"
+              (click)="leaveQuietly.emit()"
+            >
+              <mat-icon>logout</mat-icon>
+              <span>Leave room</span>
+            </button>
+          }
+        </mat-menu>
+      }
+    </div>
+  }
 
   <div class="room-controls-group">
     @if (audioFailed()) {

@@ -13,10 +13,10 @@
           class="engagement-bar-actions"
           [class.has-active-game]="!!activity() || !!visiblePoll()"
           role="group"
-          aria-label="Room tools"
+          aria-label="Room activities and audio"
         >
           @if (canModerate()) {
-            @if (!activity() && !visiblePoll()) {
+            @if (!activity() && !visiblePoll() && totalPeopleInRoom() > 1) {
               @let pick = smartSuggestions().autoPick;
               <button
                 type="button"
@@ -36,10 +36,11 @@
               type="button"
               class="engage-pill-btn engage-tool-games"
               id="openActivitiesStudioBtn"
+              [attr.aria-label]="activity() ? 'Choose another activity' : 'Choose an activity'"
               (click)="openStudio('warmup')"
             >
               <app-engagement-icon [kind]="activity() ? activity()!.type : 'GAMES'" size="xs" />
-              <span>{{ activity() ? 'Switch game' : 'Customize' }}</span>
+              <span>Activities</span>
             </button>
 
             <button
@@ -54,7 +55,7 @@
             </button>
           }
 
-          @if (!hideBarStandings()) {
+          @if (!hideBarStandings() && showStandingsButton()) {
             <button
               type="button"
               class="engage-pill-btn engage-tool-leaderboard"
@@ -269,7 +270,7 @@
 
             <header class="engage-card-head">
               <div class="engage-card-title-group">
-                <app-engagement-icon [kind]="active.type" size="sm" />
+                <app-engagement-icon [kind]="active.type" size="md" />
                 <span class="engage-card-title" id="activityEngagementTitle">{{ activityLabel(active.type) }}</span>
                 @if (active.type === 'TWO_TRUTHS' && activityAuthorName(); as author) {
                   <span class="engage-card-meta">· {{ author }}</span>
@@ -324,56 +325,13 @@
 
               <div class="engage-card-head-right">
                 @if (canModerate()) {
-                  <div class="engage-head-inline-actions" role="group" aria-label="Game actions">
-                    @if (active.type === 'WORD_CHALLENGE' && wordChainProgress(); as wordChain) {
-                      @if (wordChain.remainingCount > 0) {
-                        <button
-                          matButton="text"
-                          type="button"
-                          class="engage-head-inline-btn is-danger"
-                          id="wordInlineCancelChainBtn"
-                          aria-label="Cancel remaining word chain"
-                          matTooltip="Cancel remaining word chain"
-                          (click)="endWordChain.emit()"
-                        >
-                          <mat-icon aria-hidden="true">playlist_remove</mat-icon>
-                          <span>Cancel chain</span>
-                        </button>
-                      }
-                    }
-                    <button
-                      matButton="text"
-                      type="button"
-                      class="engage-head-inline-btn"
-                      id="activityInlineSwitchBtn"
-                      (click)="openStudio('warmup')"
-                    >
-                      <mat-icon class="rtl-flip-icon" aria-hidden="true">swap_horiz</mat-icon>
-                      <span>Switch game</span>
-                    </button>
-                    <button
-                      matButton="text"
-                      type="button"
-                      class="engage-head-inline-btn is-danger"
-                      id="activityInlineEndBtn"
-                      [attr.aria-label]="
-                        isUnrevealedGuessGame() ? 'End without revealing' : 'End game'
-                      "
-                      [matTooltip]="isUnrevealedGuessGame() ? 'End without revealing' : 'End game'"
-                      (click)="clearActivity.emit()"
-                    >
-                      <mat-icon aria-hidden="true">stop_circle</mat-icon>
-                      <span>End game</span>
-                    </button>
-                  </div>
-
                   <button
                     matIconButton
                     type="button"
                     class="engage-collapse-btn engage-head-overflow-btn"
                     id="activityMoreMenuBtn"
-                    aria-label="Game options"
-                    matTooltip="Game options"
+                    aria-label="Activity options"
+                    matTooltip="Activity options"
                     [matMenuTriggerFor]="activityMoreMenu"
                   >
                     <mat-icon aria-hidden="true">more_vert</mat-icon>
@@ -391,10 +349,6 @@
                         </button>
                       }
                     }
-                    <button mat-menu-item type="button" (click)="openStudio('warmup')">
-                      <mat-icon class="rtl-flip-icon" aria-hidden="true">swap_horiz</mat-icon>
-                      <span>Switch game</span>
-                    </button>
                     @if (active.type !== 'QUIZ_ROUND') {
                       <button
                         mat-menu-item

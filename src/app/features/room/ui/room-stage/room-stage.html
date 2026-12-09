@@ -248,12 +248,6 @@
         </button>
       }
 
-      @if (speaker.role === 'host' && speaker.isYou && isHost()) {
-        <button mat-menu-item class="menu-item-danger" type="button" (click)="endRoom.emit()">
-          <mat-icon>power_settings_new</mat-icon>
-          <span>End room</span>
-        </button>
-      }
     </ng-template>
   </mat-menu>
 </section>

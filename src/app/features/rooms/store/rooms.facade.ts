@@ -35,7 +35,9 @@ export class RoomsFacade {
   readonly loading: Signal<boolean> = this.store.loading;
   readonly rooms: Signal<readonly VoiceRoomDto[]> = this.store.rooms;
   readonly liveCount: Signal<number> = this.store.liveCount;
-  readonly isInRoom: Signal<boolean> = computed(() => (this.liveRoomStore?.roomId() ?? null) !== null);
+  readonly activeRoomId: Signal<string | null> = computed(
+    () => this.liveRoomStore?.roomId() ?? null,
+  );
 
   ensureLoaded(): void {
     this.store.ensureLoaded();

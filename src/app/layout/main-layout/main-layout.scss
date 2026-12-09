@@ -32,6 +32,13 @@
 }
 
 .app {
+  --inroom-player-inline-start: max(var(--sp-s), env(safe-area-inset-left, 0px));
+  --inroom-player-inline-end: max(var(--sp-s), env(safe-area-inset-right, 0px));
+  --inroom-player-block-end: calc(
+    var(--mobile-tabbar-height) + var(--mobile-tabbar-offset) + var(--sp-s) +
+      env(safe-area-inset-bottom, 0px)
+  );
+  --inroom-player-max-width: 28rem;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -77,9 +84,8 @@
 }
 
 .app.banner-visible .main {
-  padding-top: calc(
-    var(--page-pad-y) + var(--inroom-banner-height) + env(safe-area-inset-top, 0px)
-  );
+  padding-top: var(--page-pad-y);
+  padding-bottom: calc(var(--mobile-tabbar-clearance) + var(--inroom-banner-height) + var(--sp-m));
 }
 
 .app.room-active {
@@ -112,6 +118,10 @@
 
 @media (min-width: 48rem) {
   .app {
+    --inroom-player-inline-start: calc(var(--sidebar-rail-width) + var(--page-pad-x));
+    --inroom-player-inline-end: var(--page-pad-x);
+    --inroom-player-block-end: var(--page-pad-y);
+    --inroom-player-max-width: 42rem;
     flex-direction: row;
     height: 100dvh;
     overflow: hidden;
@@ -138,9 +148,16 @@
 
   .app.banner-visible .main {
     padding-top: var(--page-pad-y);
+    padding-bottom: calc(var(--page-pad-y) + var(--inroom-banner-height) + var(--sp-m));
   }
 
   .app.room-active .main {
     padding: var(--sp-m) var(--sp-l);
+  }
+}
+
+@media (min-width: 64.0625rem) {
+  .app:not(.sidebar-collapsed) {
+    --inroom-player-inline-start: calc(var(--sidebar-full-width) + var(--page-pad-x));
   }
 }

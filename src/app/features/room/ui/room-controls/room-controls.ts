@@ -22,9 +22,8 @@ export class RoomControls {
   readonly muted = input.required<boolean>();
   readonly handRaised = input.required<boolean>();
 
-  readonly canEndRoom = input(false);
+  readonly isHost = input(false);
   readonly canLeaveQuietly = input(true);
-  readonly hasOtherParticipants = input(true);
   readonly canLeaveStage = input(false);
   readonly canUseMic = input(false);
   readonly mutedByHost = input(false);
@@ -44,7 +43,6 @@ export class RoomControls {
   readonly reconnectAudio = output<void>();
   readonly leaveQuietly = output<void>();
   readonly leaveStage = output<void>();
-  readonly openEndRoom = output<void>();
 
   readonly reactionEmojis = REACTION_CATALOG;
   readonly activePickerReaction = computed(() => this.reactionPicker()?.activeReaction() ?? null);

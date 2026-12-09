@@ -36,8 +36,8 @@
 
 .speaker-avatar-shell {
   position: relative;
-  width: 50px;
-  height: 50px;
+  width: var(--stage-avatar-size, 50px);
+  height: var(--stage-avatar-size, 50px);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -75,8 +75,8 @@
 }
 
 .speaker-avatar {
-  width: 46px;
-  height: 46px;
+  width: calc(var(--stage-avatar-size, 50px) - 4px);
+  height: calc(var(--stage-avatar-size, 50px) - 4px);
   border-radius: var(--r-full);
   display: inline-flex;
   align-items: center;
@@ -125,13 +125,6 @@
   line-height: 11px !important;
 }
 
-.speaker-badge-host {
-  top: -1px;
-  left: -1px;
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
-}
-
 .speaker-badge-reaction {
   top: -4px;
   right: -4px;
@@ -166,8 +159,8 @@
 }
 
 .speaker-badge-mic.is-muted {
-  background: var(--mat-sys-error-container);
-  color: var(--mat-sys-on-error-container);
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .speaker-badge-mic.is-host-muted {

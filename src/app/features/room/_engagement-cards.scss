@@ -62,32 +62,51 @@
   gap: var(--sp-s);
   padding: var(--sp-m);
   border-radius: var(--r-xl) var(--r-xl) var(--r-l) var(--r-l);
-  background: var(--mat-sys-surface-container-lowest);
-  border: 1px solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface-container-low);
+  border: 0;
   min-width: 0;
 }
 
-.engage-card[data-mode='HOT_SEAT'],
-.engage-card[data-mode='WORD_CHALLENGE'] {
-  --engage-accent: var(--accent-secondary);
-  --engage-on-accent: var(--on-accent-secondary);
-  --engage-selection: var(--accent-secondary-container);
-  --engage-on-selection: var(--on-accent-secondary-container);
+.engage-card[data-mode='HOT_SEAT'] {
+  --engage-accent: var(--activity-hot-seat-accent);
+  --engage-on-accent: var(--activity-hot-seat-on-accent);
+  --engage-selection: var(--activity-hot-seat-container);
+  --engage-on-selection: var(--activity-hot-seat-on-container);
 }
 
-.engage-card[data-mode='TWO_TRUTHS'],
+.engage-card[data-mode='QUIZ_ROUND'] {
+  --engage-accent: var(--activity-quiz-accent);
+  --engage-on-accent: var(--activity-quiz-on-accent);
+  --engage-selection: var(--activity-quiz-container);
+  --engage-on-selection: var(--activity-quiz-on-container);
+}
+
 .engage-card[data-mode='POLL'] {
-  --engage-accent: var(--mat-sys-secondary);
-  --engage-on-accent: var(--mat-sys-on-secondary);
-  --engage-selection: var(--mat-sys-secondary-container);
-  --engage-on-selection: var(--mat-sys-on-secondary-container);
+  --engage-accent: var(--activity-poll-accent);
+  --engage-on-accent: var(--activity-poll-on-accent);
+  --engage-selection: var(--activity-poll-container);
+  --engage-on-selection: var(--activity-poll-on-container);
+}
+
+.engage-card[data-mode='WORD_CHALLENGE'] {
+  --engage-accent: var(--activity-word-accent);
+  --engage-on-accent: var(--activity-word-on-accent);
+  --engage-selection: var(--activity-word-container);
+  --engage-on-selection: var(--activity-word-on-container);
+}
+
+.engage-card[data-mode='TWO_TRUTHS'] {
+  --engage-accent: var(--activity-truths-accent);
+  --engage-on-accent: var(--activity-truths-on-accent);
+  --engage-selection: var(--activity-truths-container);
+  --engage-on-selection: var(--activity-truths-on-container);
 }
 
 .engage-card[data-mode='FINISH_SENTENCE'] {
-  --engage-accent: var(--mat-sys-tertiary);
-  --engage-on-accent: var(--mat-sys-on-tertiary);
-  --engage-selection: var(--mat-sys-tertiary-container);
-  --engage-on-selection: var(--mat-sys-on-tertiary-container);
+  --engage-accent: var(--activity-story-accent);
+  --engage-on-accent: var(--activity-story-on-accent);
+  --engage-selection: var(--activity-story-container);
+  --engage-on-selection: var(--activity-story-on-container);
 }
 
 .engage-card > .engage-card-progress {
@@ -360,17 +379,12 @@
 // ---- Engagement v2, Stage Bridges, & Session Recap ----
 
 @media (min-width: 48rem) {
-  .engage-card-head-right .engage-head-overflow-btn,
   app-room-engagement-peek[discussionPeek] {
     display: none;
   }
 }
 
 @media (max-width: 47.99rem) {
-  .engage-head-inline-actions {
-    display: none;
-  }
-
   .engage-card.is-mobile-hidden {
     display: none;
   }

@@ -10,7 +10,31 @@
       <span class="live-dot" aria-hidden="true"></span>
       <span>Live</span>
     </span>
-    <span class="banner-room-name" dir="auto">{{ roomTitle() }}</span>
+    @if (hostUserId()) {
+      <button
+        type="button"
+        class="banner-host-btn"
+        [attr.aria-label]="'View ' + hostName() + '\'s profile'"
+        [matTooltip]="hostName()"
+        (click)="openHostProfile.emit()"
+      >
+        @if (hostAvatarUrl(); as url) {
+          <img [src]="url" alt="" aria-hidden="true" referrerpolicy="no-referrer" />
+        } @else {
+          {{ hostInitial() }}
+        }
+      </button>
+    }
+    <button
+      type="button"
+      class="banner-room-name"
+      dir="auto"
+      [attr.aria-label]="'Back to room: ' + roomTitle()"
+      matTooltip="Back to room"
+      (click)="backToRoom.emit()"
+    >
+      {{ roomTitle() }}
+    </button>
     <div class="banner-actions">
       @if (showMicControl()) {
         <button
@@ -37,14 +61,6 @@
         (click)="leaveRoom.emit()"
       >
         <mat-icon aria-hidden="true">call_end</mat-icon>
-      </button>
-      <button
-        matButton="tonal"
-        class="btn-banner-pill banner-back-btn"
-        type="button"
-        (click)="backToRoom.emit()"
-      >
-        Back to room
       </button>
     </div>
   </div>

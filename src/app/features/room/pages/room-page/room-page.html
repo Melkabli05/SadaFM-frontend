@@ -69,7 +69,6 @@
           (openEditRoom)="openEditRoomDialog()"
           (openEndRoom)="openEndRoomDialog()"
           (openRecap)="openSessionRecap()"
-          (openStandings)="openStandings()"
           (approveRequest)="facade.approveRequest(id(), $event)"
           (dismissRequest)="facade.dismissHandRaise(id(), $event)"
           (viewRequestProfile)="openProfilePreview($event, { kind: 'listener' })"
@@ -121,12 +120,44 @@
           [canJoinMicroMic]="facade.engagement()?.microMicEnabled ?? false"
           [isCurrentUserOnStage]="isCurrentUserOnStage()"
           (speakerAction)="onSpeakerAction($event)"
-          (endRoom)="openEndRoomDialog()"
           (claimSeat)="facade.claimStageSeat(id())"
           (unpinMessage)="facade.unpinMessage(id())"
           (practicePinned)="onPracticePinned($event)"
           (tryPinnedMicroMic)="onTryPinnedMicroMic()"
         />
+
+        @if (facade.isHost() && facade.participantCount() <= 1) {
+          <mat-card
+            class="room-waiting-card"
+            appearance="filled"
+            aria-labelledby="roomWaitingTitle"
+          >
+            <div class="room-waiting-copy">
+              <h2 id="roomWaitingTitle">Your room is open</h2>
+              <p>Invite someone or start a suggested activity while people join.</p>
+            </div>
+            <div class="room-waiting-actions">
+              <button
+                matButton="tonal"
+                type="button"
+                id="inviteRoomWaitingBtn"
+                (click)="facade.shareRoomLink()"
+              >
+                <mat-icon aria-hidden="true">person_add</mat-icon>
+                Invite people
+              </button>
+              <button
+                matButton="filled"
+                type="button"
+                id="startSuggestedRoomActivityBtn"
+                (click)="startSuggestedActivity()"
+              >
+                <mat-icon aria-hidden="true">auto_awesome</mat-icon>
+                Try a suggestion
+              </button>
+            </div>
+          </mat-card>
+        }
 
         <app-room-engagement-panel
           [contentSuggestions]="facade.engagementContentSuggestions()"
@@ -242,7 +273,6 @@
           (searchGifs)="facade.searchGifs($event)"
           (sendGif)="facade.sendGif(id(), $event)"
           (retryChat)="facade.retryChat()"
-          (refreshChat)="facade.refreshChat()"
           (replyCleared)="facade.clearReplyTarget()"
           (sendMessage)="onSendMessage($event)"
           (submitStoryLine)="onSubmitStoryLine($event)"
@@ -276,9 +306,8 @@
         <app-room-controls
           [muted]="facade.muted()"
           [handRaised]="facade.handRaised()"
-          [canEndRoom]="facade.isHost()"
+          [isHost]="facade.isHost()"
           [canLeaveQuietly]="!facade.isHost() || facade.hasOtherParticipants()"
-          [hasOtherParticipants]="facade.hasOtherParticipants()"
           [canLeaveStage]="facade.canLeaveStage()"
           [canUseMic]="facade.canUseMic()"
           [mutedByHost]="facade.mutedByHost()"
@@ -297,7 +326,6 @@
           (reconnectAudio)="facade.reconnectAudio(id())"
           (leaveQuietly)="facade.leaveQuietly(id())"
           (leaveStage)="facade.leaveStage(id())"
-          (openEndRoom)="openEndRoomDialog()"
         />
       </div>
     </div>
