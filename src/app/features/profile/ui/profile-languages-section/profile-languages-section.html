@@ -19,7 +19,7 @@
   }
 
   @if (items.length > 0) {
-    <ul class="pls-list" [attr.aria-busy]="isBusy || null">
+    <ul class="pls-list segmented-list" [attr.aria-busy]="isBusy || null">
       @for (row of items; track row.code) {
         <li class="pls-row" [attr.data-lang-code]="row.code">
           <div class="pls-main">

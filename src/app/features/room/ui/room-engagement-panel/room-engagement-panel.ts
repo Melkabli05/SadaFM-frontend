@@ -131,7 +131,11 @@ type PendingSuggestionStart =
     RoomEngagementPeek,
   ],
   templateUrl: './room-engagement-panel.html',
-  styleUrl: './room-engagement-panel.scss',
+  styleUrls: [
+    './room-engagement-panel.scss',
+    './room-engagement-panel-overlays.scss',
+    './room-engagement-panel-responsive.scss',
+  ],
 })
 export class RoomEngagementPanel {
   private readonly dialog = inject(MatDialog);

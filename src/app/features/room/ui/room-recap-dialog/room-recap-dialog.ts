@@ -50,13 +50,7 @@ export function openRoomRecapDialog(
 @Component({
   selector: 'app-room-recap-dialog',
   imports: [MatButtonModule, MatDialogModule, MatIconModule],
-  styles: `
-    :host {
-      display: flex;
-      flex-direction: column;
-      max-height: min(86dvh, 720px);
-    }
-  `,
+  styleUrl: './room-recap-dialog.scss',
   template: `
     @let r = recap();
     <div class="recap-head">

@@ -1,3 +1,4 @@
+import { LEFT_ARROW } from '@angular/cdk/keycodes';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
@@ -87,7 +88,9 @@ describe('ProfilePreferences', () => {
     });
 
     const nobodyRadio = host.querySelectorAll<HTMLButtonElement>('[role="radio"]')[2]!;
-    nobodyRadio.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    nobodyRadio.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowLeft', keyCode: LEFT_ARROW, bubbles: true }),
+    );
     expect(changes).toHaveBeenCalledWith({ privacy: { allowRoomInvites: 'FOLLOWING' } });
   });
 

@@ -4,8 +4,8 @@
 }
 
 .es-card {
-  background: var(--mat-sys-surface);
-  border: 1px solid var(--mat-sys-outline);
+  background: var(--mat-sys-surface-container-low);
+  border: 1px solid var(--mat-sys-outline-variant);
   border-radius: var(--r-l-inc);
   padding: var(--card-pad);
   display: flex;
@@ -36,7 +36,7 @@
   color: var(--mat-sys-on-surface);
   font-size: var(--mat-sys-title-medium-size);
   line-height: var(--mat-sys-title-medium-line-height);
-  font-weight: var(--mat-sys-title-small-weight);
+  font-weight: var(--type-title-emphasized);
 }
 
 .es-saved {

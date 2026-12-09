@@ -230,15 +230,18 @@ describe('ProfileAchievements', () => {
     expect(toggleBtn.textContent?.trim()).toBe('Show less');
     expect(root.querySelectorAll('.pach-row').length).toBe(10);
 
-    (root.querySelector('#badgeFilter-word_clues') as HTMLButtonElement).click();
+    (root.querySelector('#badgeFilter-word_clues button') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(root.querySelectorAll('.pach-row').length).toBe(4);
+    expect(root.querySelector('#badgeFilter-word_clues button')?.getAttribute('aria-checked')).toBe(
+      'true',
+    );
 
-    (root.querySelector('#badgeFilter-consistency') as HTMLButtonElement).click();
+    (root.querySelector('#badgeFilter-consistency button') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(root.querySelectorAll('.pach-row').length).toBe(6);
 
-    (root.querySelector('#badgeFilter-all') as HTMLButtonElement).click();
+    (root.querySelector('#badgeFilter-all button') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(root.querySelectorAll('.pach-row').length).toBe(10);
 

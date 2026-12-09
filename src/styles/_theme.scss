@@ -1,11 +1,12 @@
 @use '@angular/material' as mat;
 
-// ============================================================================
-// SadaFM — Material Design 3 Foundation & NotebookLM Design Tokens
-// Translates the SadaFM / NotebookLM visual language directly into Angular
-// Material 3's mat.theme() and --mat-sys-* system token architecture with
-// automatic light/dark adaptation via CSS color-scheme and light-dark().
-// ============================================================================
+$font-family: (
+  system-ui,
+  -apple-system,
+  'Segoe UI',
+  'Noto Sans Arabic',
+  sans-serif,
+);
 
 html {
   color-scheme: light dark;
@@ -18,242 +19,52 @@ html {
         theme-type: color-scheme,
       ),
       typography: (
-        brand-family: (
-          'Google Sans Flex',
-          system-ui,
-          -apple-system,
-          'Segoe UI',
-          sans-serif,
-        ),
-        plain-family: (
-          'Google Sans Flex',
-          system-ui,
-          -apple-system,
-          'Segoe UI',
-          sans-serif,
-        ),
-        bold-weight: 540,
-        medium-weight: 500,
+        brand-family: $font-family,
+        plain-family: $font-family,
+        bold-weight: 700,
+        medium-weight: 600,
         regular-weight: 400,
       ),
       density: 0,
     )
   );
 
-  // Override Material 3 system tokens with the verified SadaFM / NotebookLM palette
   @include mat.theme-overrides(
     (
-      // Surface & background hierarchy
-      background: light-dark(#f8f7f4, #131314),
-      surface: light-dark(#ffffff, #0f0f0f),
-      surface-dim: light-dark(#edebe6, #131314),
-      surface-bright: light-dark(#ffffff, #1f1f1f),
-      surface-container-lowest: light-dark(#ffffff, #0f0f0f),
-      surface-container-low: light-dark(#f5f4f0, #1b1b1b),
-      surface-container: light-dark(#f0eee9, #1e1f20),
-      surface-container-high: light-dark(#edebe6, #28292b),
-      surface-container-highest: light-dark(#e6e4df, #35373a),
-      surface-variant: light-dark(#f0eee9, #1e1f20),
-
-      // Text & icon roles
-      on-background: light-dark(#1f1f1f, #e6e6e6),
-      on-surface: light-dark(#1f1f1f, #e6e6e6),
-      on-surface-variant: light-dark(#444746, #c4c7c5),
-
-      // Outlines
-      outline: light-dark(#e5e3de, #444746),
-      outline-variant: light-dark(#dadce0, #444746),
-
-      // Primary / Secondary / Tertiary / Error semantic roles
-      primary: light-dark(#0b57d0, #a8c7fa),
-      on-primary: light-dark(#ffffff, #001d35),
-      primary-container: light-dark(#d3e3fd, #0842a0),
-      on-primary-container: light-dark(#041e49, #d3e3fd),
-
-      secondary: light-dark(#004a77, #c2e7ff),
-      on-secondary: light-dark(#ffffff, #001d35),
-      secondary-container: light-dark(#c2e7ff, #004a77),
-      on-secondary-container: light-dark(#001d35, #c2e7ff),
-
-      tertiary: light-dark(#0a7d3f, #6dd58c),
-      on-tertiary: light-dark(#ffffff, #072711),
-      tertiary-container: light-dark(#c4eed0, #0f5223),
-      on-tertiary-container: light-dark(#072711, #c4eed0),
-
-      error: light-dark(#8c1d18, #ff4c45),
-      on-error: light-dark(#f9dedc, #3c0202),
-      error-container: light-dark(#f9dedc, #3c0202),
-      on-error-container: light-dark(#601410, #ff4c45),
-
-      // Inverse roles (Snackbar / Tooltip)
-      inverse-surface: light-dark(#1f1f1f, #e6e6e6),
-      inverse-on-surface: light-dark(#f8f7f4, #131314),
-      inverse-primary: light-dark(#a8c7fa, #0b57d0),
-
-      // Shape corner scale
-      corner-extra-small: 4px,
-      corner-small: 8px,
-      corner-medium: 12px,
-      corner-large: 16px,
-      corner-extra-large: 28px,
-      corner-full: 9999px,
+      background: light-dark(#fff8f6, #181210),
+      surface: light-dark(#fff8f6, #181210),
+      surface-dim: light-dark(#e4d7d3, #181210),
+      surface-bright: light-dark(#fff8f6, #3f3835),
+      surface-container-lowest: light-dark(#ffffff, #120d0b),
+      surface-container-low: light-dark(#fef1ec, #201a18),
+      surface-container: light-dark(#f8ebe6, #241e1c),
+      surface-container-high: light-dark(#f2e6e1, #2f2926),
+      surface-container-highest: light-dark(#ede0db, #3a3330),
+      surface-variant: light-dark(#f4ded5, #52443d),
+      on-background: light-dark(#201a18, #ede0db),
+      on-surface: light-dark(#201a18, #ede0db),
+      on-surface-variant: light-dark(#52443d, #d7c2b9),
+      outline: light-dark(#796760, #b19d94),
+      outline-variant: light-dark(#8b786f, #907d75),
+      primary: light-dark(#0856cf, #b2c5ff),
+      on-primary: light-dark(#ffffff, #002b72),
+      primary-container: light-dark(#dae2ff, #0040a1),
+      on-primary-container: light-dark(#001847, #dae2ff),
+      secondary: light-dark(#296290, #98cbff),
+      on-secondary: light-dark(#ffffff, #003354),
+      secondary-container: light-dark(#cfe5ff, #004a77),
+      on-secondary-container: light-dark(#001d33, #cfe5ff),
+      tertiary: light-dark(#006d35, #78db92),
+      on-tertiary: light-dark(#ffffff, #003919),
+      tertiary-container: light-dark(#94f8ac, #005227),
+      on-tertiary-container: light-dark(#00210c, #94f8ac),
+      error: light-dark(#ba1a1a, #ffb4ab),
+      on-error: light-dark(#ffffff, #690004),
+      error-container: light-dark(#ffdad5, #930009),
+      on-error-container: light-dark(#410002, #ffdad5),
+      inverse-surface: light-dark(#362f2c, #ede0db),
+      inverse-on-surface: light-dark(#fbeee9, #362f2c),
+      inverse-primary: light-dark(#b2c5ff, #0856cf),
     )
   );
-}
-
-:root {
-  // Semantic aliases backed directly by Material 3 system tokens
-  --bg: var(--mat-sys-background);
-  --surface: var(--mat-sys-surface);
-  --surface-low: var(--mat-sys-surface-container-low);
-  --surface-container-low: var(--mat-sys-surface-container-low);
-  --surface-container: var(--mat-sys-surface-container);
-  --container: var(--mat-sys-surface-container);
-  --card: light-dark(#f3f1ec, #1b1b1b);
-  --card-hover: light-dark(#edebe6, #1f1f1f);
-
-  --on-surface: var(--mat-sys-on-surface);
-  --on-variant: var(--mat-sys-on-surface-variant);
-  --muted: light-dark(#5f6368, rgba(255, 255, 255, 0.55));
-  --placeholder: light-dark(#80868b, rgba(230, 230, 230, 0.38));
-
-  --outline: var(--mat-sys-outline);
-  --outline-2: var(--mat-sys-outline-variant);
-  --outline-variant: var(--mat-sys-outline-variant);
-
-  --primary: var(--mat-sys-primary);
-  --primary-container: var(--mat-sys-primary-container);
-  --on-primary-container: var(--mat-sys-on-primary-container);
-  --secondary-container: var(--mat-sys-secondary-container);
-  --on-secondary-container: var(--mat-sys-on-secondary-container);
-  --tertiary-container: var(--mat-sys-tertiary-container);
-  --on-tertiary-container: var(--mat-sys-on-tertiary-container);
-  --error: var(--mat-sys-error);
-  --error-solid: #8c1d18;
-  --on-error-solid: #f9dedc;
-  --error-container: var(--mat-sys-error-container);
-  --on-error-container: var(--mat-sys-on-error-container);
-  --focus-ring: var(--mat-sys-primary);
-
-  // Signature NotebookLM soft-sky pill CTA (consistent in both light & dark)
-  --primary-btn: #c2e7ff;
-  --on-primary-btn: #001d35;
-  --brand-blue: #3186ff;
-  --positive: light-dark(#0a7d3f, #6dd58c);
-  --on-positive: light-dark(#ffffff, #072711);
-  --positive-ink: light-dark(#0a3818, #6dd58c);
-  --host-ring: light-dark(#0f5223, #6dd58c);
-
-  // Floating menu, select, elevated surface & dialog tokens (unified light & dark Material 3 surfaces)
-  --dialog-surface: light-dark(#ffffff, #1e1f20);
-  --chip-on-card: light-dark(#ffffff, #1e1f20);
-  --surface-elevated: light-dark(#ffffff, #1b1b1b);
-  --menu-bg: light-dark(#ffffff, #28292b);
-  --menu-ink: var(--mat-sys-on-surface);
-  --menu-variant: var(--mat-sys-on-surface-variant);
-  --menu-hover: light-dark(#f0eee9, rgba(230, 230, 230, 0.08));
-  --menu-muted: var(--muted);
-  --menu-danger: var(--mat-sys-error);
-  --elevation-1: light-dark(0 4px 20px 0 rgba(0, 0, 0, 0.14), 0 6px 24px 0 rgba(0, 0, 0, 0.45));
-  --elevation-2: light-dark(0 8px 32px 0 rgba(0, 0, 0, 0.22), 0 10px 36px 0 rgba(0, 0, 0, 0.6));
-
-  // State layers
-  --state-hover: light-dark(rgba(31, 31, 31, 0.08), rgba(230, 230, 230, 0.08));
-  --state-focus: light-dark(rgba(31, 31, 31, 0.08), rgba(230, 230, 230, 0.08));
-  --state-pressed: light-dark(rgba(31, 31, 31, 0.12), rgba(230, 230, 230, 0.12));
-  --state-disabled: light-dark(rgba(31, 31, 31, 0.12), rgba(230, 230, 230, 0.12));
-  --state-disabled-label: light-dark(rgba(31, 31, 31, 0.38), rgba(230, 230, 230, 0.38));
-
-  // Spacing scale (4px grid)
-  --sp-xxs: 2px;
-  --sp-xs: 4px;
-  --sp-s: 8px;
-  --sp-m: 12px;
-  --sp-l: 16px;
-  --sp-xl: 20px;
-  --sp-xxl: 24px;
-  --sp-xxxl: 28px;
-  --sp-pad-l: 32px;
-  --sp-above: 28px;
-
-  // Mobile-first fluid layout, shell & touch-target tokens
-  --touch-min: 48px;
-  --sidebar-rail-width: 76px;
-  --sidebar-full-width: 300px;
-  --content-max-width: 92rem;
-  --reading-max-width: 64rem;
-  --studio-max-width: 100rem;
-  --page-pad-x: clamp(1rem, 2.5vw, 2rem);
-  --page-pad-y: clamp(1rem, 2.2vw, 2rem);
-  --section-gap: clamp(1.25rem, 2.2vw, 1.75rem);
-  --card-pad: clamp(1rem, 2vw, 1.5rem);
-  --dialog-pad: clamp(1rem, 3vw, 1.5rem);
-  --mobile-tabbar-height: 60px;
-  --mobile-tabbar-offset: 12px;
-  --mobile-tabbar-clearance: calc(
-    var(--mobile-tabbar-height) + var(--mobile-tabbar-offset) + 28px +
-      env(safe-area-inset-bottom, 0px)
-  );
-  --inroom-banner-height: 46px;
-
-  // Shape scale
-  --r-xs: 4px;
-  --r-s: 8px;
-  --r-m: 12px;
-  --r-l: 16px;
-  --r-l-inc: 20px;
-  --r-l-max: 24px;
-  --r-xl: 28px;
-  --r-xl-inc: 32px;
-  --r-xl-max: 40px;
-  --r-full: 9999px;
-
-  // Fluid typography & icon scale
-  --font: 'Google Sans Flex', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-brand: 'Plus Jakarta Sans', 'Google Sans Flex', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-code: 'Google Sans Flex', ui-monospace, monospace;
-  --type-hero: clamp(1.75rem, 3.4vw, 2.625rem);
-  --type-page-title: clamp(1.375rem, 2.2vw, 1.5rem);
-  --type-profile-name: clamp(1.625rem, 3vw, 2.25rem);
-  --type-dialog-title: clamp(1.25rem, 2.6vw, 1.5rem);
-  --icon-s: 1rem;
-  --icon-m: 1.25rem;
-  --icon-l: 1.5rem;
-  --icon-xl: 1.75rem;
-  --icon-xxl: 2rem;
-
-  // Brand, scrim, artwork, avatar chips, and skeleton accents
-  --scrim-grad: linear-gradient(
-    90deg,
-    rgba(10, 17, 40, 0.82) 0%,
-    rgba(10, 17, 40, 0.55) 46%,
-    rgba(10, 17, 40, 0.05) 78%
-  );
-  --ai-gradient: linear-gradient(135deg, #217bfe, #078efb, #ac87eb, #217bfe);
-  --logo-grad: linear-gradient(180deg, #4285f4, #a142f5, #ea4335);
-  --photo-bg: #16121f;
-  --photo-accent: #a142f5;
-  --crown: light-dark(#b58900, #e8c547);
-  --nb-white: #ffffff;
-  --nb-error: #ff4c45;
-
-  --chip-blue-bg: #c2e7ff;
-  --chip-blue-ink: #001d35;
-  --chip-green-bg: #c4eed0;
-  --chip-green-ink: #072711;
-  --chip-red-bg: #f9dedc;
-  --chip-red-ink: #601410;
-  --chip-lav-bg: #d3e3fd;
-  --chip-lav-ink: #041e49;
-  --chip-warm-bg: #ecdf77;
-  --chip-warm-ink: #1f1f1f;
-  --chip-purple-bg: #a9a8ff;
-  --chip-purple-ink: #1f1f1f;
-
-  --sage-cover: light-dark(#d3e3fd, #0842a0);
-  --tan-shape: light-dark(#c2e7ff, #004a77);
-  --profile-green: light-dark(#0b57d0, #6dd58c);
-  --chip-bg: var(--mat-sys-surface-container);
-  --skeleton-base: light-dark(#e6e4df, #28292b);
-  --skeleton-sheen: light-dark(#f5f4f0, #35373a);
 }

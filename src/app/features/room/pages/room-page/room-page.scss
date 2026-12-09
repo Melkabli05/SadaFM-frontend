@@ -8,3 +8,251 @@
   justify-content: center;
   gap: 8px;
 }
+
+.room-joining-state {
+  min-height: 50dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--page-pad-y) var(--page-pad-x);
+}
+
+.room-joining-card {
+  width: 100%;
+  max-width: 24rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-m);
+  padding: var(--sp-xxl);
+  border-radius: var(--r-xl);
+  background: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline);
+  text-align: center;
+}
+
+.room-joining-label {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.room-joining-avatars {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-m);
+}
+
+.view-room {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  // Sized by inset: 0 to the layout viewport, which is stable when the
+  // keyboard opens — deliberately NOT 100dvh. On iOS the dynamic viewport
+  // shrinks with the keyboard, which would double-compensate with the
+  // --room-kb-offset padding below. The JS keyboard offset is the single
+  // source of keyboard compensation (see RoomPage.bindVisualViewportKeyboard).
+  min-height: 0;
+  min-width: 0;
+  gap: 0;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: var(--room-kb-offset, 0px);
+  background: var(--mat-sys-background);
+  overflow: hidden;
+}
+
+.room-layout {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  gap: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--mat-sys-background);
+  overflow: hidden;
+}
+
+.room-head-col {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.room-banner-col {
+  flex: 0 0 auto;
+  min-width: 0;
+  background: var(--mat-sys-surface);
+}
+
+.room-inline-offline-banner {
+  margin: 6px 10px;
+}
+
+.room-top-col {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  gap: 0;
+  overflow: visible;
+}
+
+.room-chat-col {
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--mat-sys-background);
+  overflow: hidden;
+}
+
+.room-dock-col {
+  flex: 0 0 auto;
+  min-width: 0;
+  background: var(--mat-sys-surface);
+}
+
+@media (max-height: 32rem) and (max-width: 47.9375rem) {
+  .room-layout {
+    overflow-y: auto;
+  }
+
+  .room-chat-col {
+    flex: 1 0 220px;
+  }
+}
+
+@media (min-width: 48rem) {
+  .view-room {
+    position: static;
+    inset: auto;
+    z-index: auto;
+    flex: 1 1 0%;
+    height: auto;
+    max-height: none;
+    padding-top: 0;
+    padding-bottom: 0;
+    background: transparent;
+  }
+
+  .room-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(320px, 34vw, 392px);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'header header'
+      'banner banner'
+      'top chat'
+      'dock chat';
+    border-radius: var(--r-xl);
+    background: var(--mat-sys-surface);
+    border: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  .room-head-col {
+    grid-area: header;
+  }
+
+  .room-banner-col {
+    grid-area: banner;
+    background: transparent;
+  }
+
+  .room-inline-offline-banner {
+    margin: var(--sp-s) var(--sp-l) 0;
+  }
+
+  .room-top-col {
+    grid-area: top;
+    gap: var(--sp-m);
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--sp-m) var(--sp-xl);
+    scrollbar-width: thin;
+  }
+
+  .room-chat-col {
+    grid-area: chat;
+    border-inline-start: 1px solid var(--mat-sys-outline-variant);
+    background: var(--surface-elevated);
+  }
+
+  .room-dock-col {
+    grid-area: dock;
+    border-top: 1px solid var(--mat-sys-outline-variant);
+    background: var(--mat-sys-surface);
+  }
+}
+
+@media (min-width: 64.0625rem) {
+  .room-layout {
+    grid-template-columns: minmax(0, 1fr) clamp(356px, 28vw, 420px);
+  }
+}
+
+@media (min-width: 90rem) {
+  .room-layout {
+    max-width: var(--studio-max-width);
+    margin-inline: auto;
+    grid-template-columns: minmax(0, 1fr) clamp(380px, 26vw, 448px);
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .view-room {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+    background: var(--mat-sys-background);
+  }
+
+  .room-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(240px, 0.95fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'header header'
+      'banner banner'
+      'top chat'
+      'dock chat';
+    border-radius: 0;
+    border: 0;
+  }
+
+  .room-head-col {
+    grid-area: header;
+  }
+
+  .room-banner-col {
+    grid-area: banner;
+  }
+
+  .room-top-col {
+    grid-area: top;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0;
+    gap: 0;
+    scrollbar-width: thin;
+  }
+
+  .room-chat-col {
+    grid-area: chat;
+    border-left: 1px solid var(--mat-sys-outline-variant);
+    background: var(--surface-elevated);
+  }
+
+  .room-dock-col {
+    grid-area: dock;
+    border-top: 1px solid var(--mat-sys-outline-variant);
+  }
+}

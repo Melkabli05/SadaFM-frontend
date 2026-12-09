@@ -13,7 +13,7 @@ import {
 @Component({
   selector: 'app-room-hands-queue-menu',
   imports: [MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule],
-  styles: ':host { display: contents; }',
+  styleUrl: './room-hands-queue-menu.scss',
   template: `
     <button
       matIconButton
@@ -54,46 +54,43 @@ import {
         </div>
       } @else {
         @if (isStageFull()) {
-          <div class="mod-menu-stage-full" role="status">
+          <div class="mod-menu-stage-full is-warning" role="status">
             <mat-icon aria-hidden="true">info</mat-icon>
             <span>Stage is full — move someone down first.</span>
           </div>
         }
-        <div class="mod-req-list" role="list" aria-label="Raised hands queue">
+        <div class="mod-req-list segmented-list" role="group" aria-label="Raised hands queue">
           @for (req of pendingRequests(); track req.id) {
-            <div class="mod-req-row" role="listitem" [attr.data-request-id]="req.id">
+            <div class="mod-req-row" role="presentation" [attr.data-request-id]="req.id">
               <button
+                mat-menu-item
                 type="button"
                 class="mod-req-user"
                 [attr.aria-label]="profileAriaLabel(req)"
                 (click)="viewRequestProfile.emit(req.id)"
               >
-                <span class="mod-req-avatar" [class]="req.chipClass" aria-hidden="true">
-                  @if (req.avatarUrl; as url) {
-                    <img
-                      [src]="url"
-                      alt=""
-                      referrerpolicy="no-referrer"
-                      width="36"
-                      height="36"
-                    />
-                  } @else {
-                    {{ req.initial }}
-                  }
-                </span>
-                <span class="mod-req-meta">
-                  <span class="mod-req-name">
-                    {{ req.name }}
-                    @if (hasPendingInvite(req)) {
-                      <span class="mod-req-invited-chip">Invite pending</span>
+                <span class="mod-req-profile">
+                  <span class="mod-req-avatar" [class]="req.chipClass" aria-hidden="true">
+                    @if (req.avatarUrl; as url) {
+                      <img [src]="url" alt="" referrerpolicy="no-referrer" width="36" height="36" />
+                    } @else {
+                      {{ req.initial }}
                     }
                   </span>
-                  <span class="mod-req-sub">#{{ req.position }} in queue</span>
+                  <span class="mod-req-meta">
+                    <span class="mod-req-name">
+                      <bdi>{{ req.name }}</bdi>
+                      @if (hasPendingInvite(req)) {
+                        <span class="mod-req-invited-chip">Invite pending</span>
+                      }
+                    </span>
+                    <span class="mod-req-sub">#{{ req.position }} in queue</span>
+                  </span>
                 </span>
               </button>
               <div class="mod-req-actions">
                 <button
-                  matIconButton
+                  mat-menu-item
                   type="button"
                   class="mod-req-btn is-approve"
                   [disabled]="!canAcceptRequest(req)"
@@ -101,10 +98,10 @@ import {
                   [attr.aria-label]="'Accept ' + req.name + ' onto stage'"
                   (click)="$event.stopPropagation(); approveRequest.emit(req.id)"
                 >
-                  <mat-icon>check</mat-icon>
+                  <span class="mod-req-action-icon"><mat-icon>check</mat-icon></span>
                 </button>
                 <button
-                  matIconButton
+                  mat-menu-item
                   type="button"
                   class="mod-req-btn is-reject"
                   [disabled]="!canDeclineRequest(req)"
@@ -112,7 +109,7 @@ import {
                   [attr.aria-label]="declineAriaLabel(req)"
                   (click)="$event.stopPropagation(); dismissRequest.emit(req.id)"
                 >
-                  <mat-icon>close</mat-icon>
+                  <span class="mod-req-action-icon"><mat-icon>close</mat-icon></span>
                 </button>
               </div>
             </div>

@@ -42,24 +42,23 @@
   </p>
 
   @if (expanded()) {
-    <div class="pach-filter-row" role="group" aria-label="Filter badges">
+    <mat-button-toggle-group
+      class="pach-filter-row"
+      aria-label="Filter badges"
+      hideSingleSelectionIndicator
+      [value]="activeFilter()"
+      (change)="setFilter($event.value)"
+    >
       @for (opt of filterOptions; track opt.id) {
-        <button
-          type="button"
-          class="pach-filter-btn"
-          [id]="'badgeFilter-' + opt.id"
-          [class.is-active]="activeFilter() === opt.id"
-          [attr.aria-pressed]="activeFilter() === opt.id"
-          (click)="setFilter(opt.id)"
-        >
+        <mat-button-toggle [id]="'badgeFilter-' + opt.id" [value]="opt.id">
           {{ opt.label }}
-        </button>
+        </mat-button-toggle>
       }
-    </div>
+    </mat-button-toggle-group>
   }
 
   @if (visible.length > 0) {
-    <ul class="pach-list" aria-label="Badges">
+    <ul class="pach-list segmented-list" aria-label="Badges">
       @for (item of visible; track item.id) {
         <li
           class="pach-row"

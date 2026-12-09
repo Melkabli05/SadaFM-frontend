@@ -4,9 +4,9 @@
 }
 
 .pa-surface {
-  background: var(--mat-sys-surface);
-  border: 1px solid var(--mat-sys-outline);
-  border-radius: var(--r-l-inc);
+  background: var(--mat-sys-surface-container-low);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--r-l-max);
   padding: var(--card-pad);
   display: flex;
   flex-direction: column;
@@ -18,7 +18,7 @@
   margin: 0;
   font-size: var(--mat-sys-title-large-size);
   line-height: var(--mat-sys-title-large-line-height);
-  font-weight: var(--mat-sys-title-large-weight);
+  font-weight: var(--type-title-emphasized);
   color: var(--mat-sys-on-surface);
 }
 

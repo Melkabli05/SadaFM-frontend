@@ -5,10 +5,9 @@ import { type ColorScheme, isColorScheme, type ThemePreference } from '../models
 import { Subject } from 'rxjs';
 import { BrowserStorage } from './browser-storage';
 
-// Matches --mat-sys-background: light-dark(#F8F7F4, #131314) in src/styles/_theme.scss
 const THEME_COLOR_BY_SCHEME = {
-  light: '#F8F7F4',
-  dark: '#131314',
+  light: '#fff8f6',
+  dark: '#181210',
 } as const satisfies Record<ColorScheme, string>;
 
 @Service()

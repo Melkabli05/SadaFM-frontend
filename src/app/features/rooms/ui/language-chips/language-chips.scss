@@ -1,3 +1,37 @@
 :host {
   display: block;
 }
+
+.chips-scroll {
+  display: block;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 2px;
+}
+
+.chips-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.chips-scroll.can-scroll-right {
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 40px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 40px), transparent 100%);
+}
+
+.chips-scroll.is-dragging {
+  cursor: grabbing;
+}
+
+.chips-listbox {
+  display: block;
+  width: max-content;
+}

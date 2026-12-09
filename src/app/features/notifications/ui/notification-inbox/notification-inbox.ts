@@ -15,9 +15,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
-import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import type { NotificationDto, NotificationFilter } from '../../models/notification.model';
@@ -33,9 +32,8 @@ const FRESH_ARRIVAL_HIGHLIGHT_MS = 3_000;
   imports: [
     NgTemplateOutlet,
     MatButtonModule,
-    MatCardModule,
-    MatDividerModule,
     MatIconModule,
+    MatProgressBarModule,
     MatTooltipModule,
     SkeletonLoader,
     NotificationRow,

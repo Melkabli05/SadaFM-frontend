@@ -54,9 +54,6 @@ const DEFAULT_ERROR_MATCHER: ErrorStateMatcher = {
       min-width: 0;
     }
 
-    .full-width {
-      width: 100%;
-    }
   `,
 })
 export class ProfileAboutForm {

@@ -1,0 +1,230 @@
+@use '../../public-page-shared' as shared;
+
+:host {
+  display: block;
+}
+
+@include shared.styles;
+
+.public-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-l);
+  min-width: 0;
+}
+
+.public-section-kicker {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  font-weight: 540;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+.public-section-heading {
+  margin: 0;
+  font-size: clamp(1.375rem, 2.5vw, 1.75rem);
+  line-height: 1.22;
+  font-weight: var(--type-headline-emphasized);
+  letter-spacing: -0.02em;
+  color: var(--mat-sys-on-surface);
+}
+
+.public-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-xl);
+  padding-block: var(--sp-xl);
+  border-block: 1px solid var(--mat-sys-outline-variant);
+}
+
+.public-split-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-s);
+  min-width: 0;
+
+  h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    line-height: 1.3;
+    font-weight: 520;
+    letter-spacing: -0.01em;
+  }
+
+  p {
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.65;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+// ----------------------------------------------------------------------------
+// 3. About Page — How It Works Cards & FAQ Surface
+// ----------------------------------------------------------------------------
+
+.public-steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-m);
+}
+
+.public-step-card {
+  padding: var(--card-pad);
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--sp-m);
+  min-width: 0;
+
+  h3 {
+    margin: 0 0 var(--sp-xs);
+    font-size: 1.0625rem;
+    line-height: 1.35;
+    font-weight: var(--type-title-emphasized);
+    color: var(--mat-sys-on-surface);
+  }
+
+  p {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.public-step-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-m);
+}
+
+.public-step-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-m);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+
+  &.is-forum {
+    background: var(--primary-container);
+    color: var(--on-primary-container);
+  }
+
+  &.is-listen {
+    background: var(--secondary-container);
+    color: var(--on-secondary-container);
+  }
+
+  &.is-mic {
+    background: var(--tertiary-container);
+    color: var(--on-tertiary-container);
+  }
+}
+
+.public-faq-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.public-faq-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.public-faq-item {
+  padding: var(--card-pad);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-xs);
+  border-block-start: 1px solid var(--mat-sys-outline);
+
+  &:first-child {
+    border-block-start: 0;
+  }
+
+  h3 {
+    margin: 0;
+    font-size: 1.0625rem;
+    line-height: 1.35;
+    font-weight: 540;
+    color: var(--mat-sys-on-surface);
+  }
+
+  p {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.public-closing-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-m) var(--sp-xl);
+  padding: var(--card-pad);
+  border-radius: var(--r-xl);
+  background: var(--card);
+}
+
+.public-closing-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-xxs);
+  min-width: 0;
+
+  h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    line-height: 1.3;
+    font-weight: 520;
+  }
+
+  p {
+    margin: 0;
+    font-size: 0.9375rem;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+// ----------------------------------------------------------------------------
+
+@media (min-width: 48rem) {
+  .public-split {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-xxl);
+  }
+
+  .public-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--sp-l);
+  }
+
+  .public-faq-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .public-faq-item {
+    &:nth-child(2) {
+      border-block-start: 0;
+    }
+
+    &:nth-child(odd) {
+      border-inline-end: 1px solid var(--mat-sys-outline);
+    }
+  }
+}
+
+@media (min-width: 64rem) {
+  .public-step-card {
+    flex-direction: column;
+  }
+}

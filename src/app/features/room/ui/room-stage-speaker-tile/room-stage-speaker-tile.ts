@@ -10,15 +10,6 @@ import { microMicIntentLabel } from '../../utils/room-engagement-suggestions';
 @Component({
   selector: 'app-room-stage-speaker-tile',
   imports: [AnimatedEmoji, MatIconModule, MatMenuModule, MatRippleModule, NgTemplateOutlet],
-  styles: `
-    :host {
-      display: contents;
-    }
-
-    .speaker-tile.is-reconnecting .speaker-avatar {
-      opacity: 0.65;
-    }
-  `,
   template: `
     @let sp = speaker();
     <ng-template #tileContent>
@@ -146,6 +137,7 @@ import { microMicIntentLabel } from '../../utils/room-engagement-suggestions';
       </button>
     }
   `,
+  styleUrl: './room-stage-speaker-tile.scss',
 })
 export class RoomStageSpeakerTile {
   readonly speaker = input.required<RoomSpeaker>();

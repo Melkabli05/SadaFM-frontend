@@ -1,0 +1,208 @@
+// Document defaults and shared base behavior.
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  max-width: 100%;
+  overflow-x: clip;
+  overscroll-behavior-y: none;
+}
+
+body {
+  font-family: var(--font);
+  font-optical-sizing: auto;
+  font-feature-settings: 'kern' 1;
+  background: var(--mat-sys-background);
+  color: var(--mat-sys-on-surface);
+  font-size: 1rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
+}
+
+img,
+svg,
+video {
+  max-width: 100%;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button,
+a,
+input:not([type='range']),
+textarea,
+select,
+label,
+summary,
+[role='button'] {
+  touch-action: manipulation;
+}
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not(
+    [type='button']
+  ):not([type='submit']):not([type='reset']),
+textarea,
+select,
+[contenteditable]:not([contenteditable='false']) {
+  font-size: max(1rem, 16px);
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--r-s);
+}
+
+::placeholder {
+  color: var(--placeholder);
+}
+
+// Material icon sizing & centering alignment
+mat-icon {
+  font-variation-settings:
+    'FILL' 0,
+    'wght' 400,
+    'GRAD' 0,
+    'opsz' 24;
+  user-select: none;
+}
+
+button[matIconButton],
+a[matIconButton] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: 1;
+}
+
+button[matIconButton] mat-icon,
+a[matIconButton] mat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-size, var(--mat-icon-button-icon-size, 20px));
+  height: var(--icon-size, var(--mat-icon-button-icon-size, 20px));
+  font-size: var(--icon-size, var(--mat-icon-button-icon-size, 20px));
+  line-height: var(--icon-size, 1);
+}
+
+mat-icon.icon-18 {
+  --icon-size: 1.125rem;
+}
+
+mat-icon.icon-20 {
+  --icon-size: var(--icon-m);
+}
+
+mat-icon.icon-18,
+mat-icon.icon-20 {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  font-size: var(--icon-size);
+  line-height: var(--icon-size);
+}
+
+:where(h1) {
+  font: var(--type-headline-large);
+}
+
+:where(h2) {
+  font: var(--type-headline-small);
+}
+
+:where(h3) {
+  font: var(--type-title-large);
+}
+
+:where(h4) {
+  font: var(--type-title-medium);
+}
+
+:where(h5, h6) {
+  font: var(--type-title-small);
+}
+
+.page-heading {
+  margin: 0;
+  color: var(--mat-sys-on-surface);
+  font-size: var(--type-page-title);
+  font-weight: var(--type-headline-emphasized);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.segmented-list {
+  display: grid;
+  gap: var(--sp-xxs);
+  --segment-start: var(--r-s);
+  --segment-end: var(--r-s);
+}
+
+.segmented-list > :first-child {
+  --segment-start: var(--r-l-inc);
+}
+
+.segmented-list > :last-child {
+  --segment-end: var(--r-l-inc);
+}
+
+.dialog-notice {
+  margin: 0;
+  padding: var(--sp-m) var(--sp-l);
+  border-radius: var(--r-l);
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  overflow-wrap: anywhere;
+}
+
+.dialog-notice[data-tone='warning'] {
+  background: var(--accent-warm-container);
+  color: var(--on-accent-warm-container);
+}
+
+.dialog-notice[data-tone='danger'] {
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
+:is(button, a, [role='button'], [aria-pressed], [aria-selected]) {
+  transition:
+    color var(--motion-effects) var(--motion-standard-easing),
+    background-color var(--motion-effects) var(--motion-standard-easing),
+    border-color var(--motion-effects) var(--motion-standard-easing),
+    box-shadow var(--motion-effects) var(--motion-standard-easing),
+    border-radius var(--motion-effects) var(--motion-standard-easing),
+    transform var(--motion-fast) var(--motion-spring-easing);
+}
+
+:is(button, a, [role='button']):active {
+  transform: scale(0.975);
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 3px;
+  }
+}

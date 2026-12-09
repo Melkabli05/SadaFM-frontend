@@ -9,3 +9,198 @@
   min-width: 0;
   flex-shrink: 0;
 }
+
+// ---- D. Voice Action Dock (Mobile-First >= 44px Touch Targets) ----
+.room-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: var(--sp-xs) var(--sp-s) calc(var(--sp-xs) + env(safe-area-inset-bottom, 0px));
+  padding: var(--sp-xs) var(--sp-s);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--r-l-max);
+  background: var(--mat-sys-surface-container-low);
+  min-width: 0;
+  user-select: none;
+}
+
+.room-controls-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-inline-start: auto;
+  justify-content: flex-end;
+}
+
+.ctrl-leave-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: var(--touch-min);
+  padding: 0 clamp(10px, 3vw, 16px);
+  border: 0;
+  border-radius: var(--r-m);
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 540;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    transform 0.14s ease,
+    filter 0.14s ease;
+}
+
+.ctrl-leave-btn mat-icon {
+  width: 18px !important;
+  height: 18px !important;
+  font-size: 18px !important;
+  line-height: 18px !important;
+}
+
+.ctrl-leave-btn:active {
+  transform: scale(0.96);
+}
+
+.room-controls .ctrl-action-btn {
+  width: var(--touch-min) !important;
+  height: var(--touch-min) !important;
+  flex: 0 0 auto;
+  background: var(--mat-sys-surface) !important;
+  border: 1px solid var(--mat-sys-outline);
+  color: var(--mat-sys-on-surface-variant) !important;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.room-controls .ctrl-action-btn:is(.is-active, [aria-pressed='true']) {
+  background: var(--primary-btn) !important;
+  color: var(--on-primary-btn) !important;
+  border-color: transparent;
+}
+
+.ctrl-hand-btn,
+.ctrl-invite-accept-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: var(--touch-min);
+  padding: 0 clamp(10px, 3vw, 16px);
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: var(--r-m);
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 540;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.14s ease;
+}
+
+.ctrl-hand-btn.is-active {
+  background: var(--primary-btn);
+  color: var(--on-primary-btn);
+  border-color: transparent;
+}
+
+.ctrl-invite-accept-btn {
+  background: var(--positive);
+  color: var(--on-positive);
+  border-color: transparent;
+}
+
+.ctrl-hand-btn mat-icon,
+.ctrl-invite-accept-btn mat-icon {
+  width: 18px !important;
+  height: 18px !important;
+  font-size: 18px !important;
+  line-height: 18px !important;
+}
+
+.ctrl-mic-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: var(--touch-min);
+  min-width: var(--touch-min);
+  padding: 0 clamp(12px, 3.2vw, 18px);
+  border: 0;
+  border-radius: var(--r-m);
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 540;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.14s ease;
+}
+
+.ctrl-mic-btn mat-icon {
+  width: 20px !important;
+  height: 20px !important;
+  font-size: 20px !important;
+  line-height: 20px !important;
+}
+
+.ctrl-mic-btn.is-muted {
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
+.ctrl-mic-btn.is-locked {
+  opacity: 0.9;
+}
+
+.ctrl-mic-btn:active {
+  transform: scale(0.96);
+}
+
+@media (min-width: 30rem) {
+  .ctrl-leave-btn,
+  .ctrl-hand-btn,
+  .ctrl-invite-accept-btn,
+  .ctrl-mic-btn {
+    font-size: 0.875rem;
+  }
+
+  .room-controls {
+    padding-inline: 14px;
+    gap: var(--sp-m);
+  }
+
+  .room-controls-group {
+    gap: 8px;
+  }
+}
+
+@media (min-width: 48rem) {
+  .room-controls {
+    margin: var(--sp-s) var(--sp-xl) var(--sp-m);
+    padding: var(--sp-s) var(--sp-m);
+  }
+}
+
+@media (max-height: 32rem) and (max-width: 47.9375rem) {
+  .room-controls {
+    padding: var(--sp-xs) var(--sp-s);
+  }
+}

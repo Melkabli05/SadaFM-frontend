@@ -1,3 +1,152 @@
 :host {
   display: block;
 }
+
+.view-rooms {
+  gap: var(--sp-l);
+}
+
+.rooms-directory {
+  display: grid;
+  gap: var(--sp-m);
+}
+
+// Room grid and loading placeholders
+.cards > :not(.room-card):not(app-room-card) {
+  grid-column: 1 / -1;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-l);
+}
+
+.room-skeleton {
+  pointer-events: none;
+}
+
+.room-skeleton:hover {
+  background-color: var(--card) !important;
+}
+
+.room-skeleton-menu {
+  margin-left: auto;
+}
+
+.room-skeleton-stack {
+  display: flex;
+  align-items: center;
+}
+
+.room-skeleton-stack app-skeleton-loader + app-skeleton-loader {
+  margin-inline-start: calc(-1 * var(--sp-s));
+}
+
+@media (min-width: 35rem) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 64.0625rem) {
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 105rem) {
+  .cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.rooms-recap-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 18px;
+  border-radius: var(--r-xl);
+  border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 26%, var(--mat-sys-outline-variant));
+  background: var(--mat-sys-surface-container-low);
+}
+
+.rooms-recap-copy {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.rooms-recap-copy mat-icon {
+  color: var(--mat-sys-primary);
+  flex: 0 0 auto;
+}
+
+.rooms-recap-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rooms-recap-text strong {
+  font-size: 0.90625rem;
+  font-weight: 580;
+  color: var(--mat-sys-on-surface);
+  overflow-wrap: anywhere;
+}
+
+.rooms-recap-text span {
+  font-size: 0.78125rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rooms-recap-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.rooms-recap-actions button {
+  min-height: 44px;
+}
+
+.rooms-recap-dismiss-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.view-rooms > section {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-s);
+}
+
+.section-refresh-btn {
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.section-refresh-btn mat-icon.is-spinning {
+  animation: spin-refresh 0.75s linear infinite;
+}
+
+.view-rooms > section {
+  min-width: 0;
+  max-width: 100%;
+}

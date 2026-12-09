@@ -2,12 +2,14 @@
 
 <ng-template #inboxBody>
   @if (isDrawer && (store.refreshing() || store.clearing())) {
-    <div class="notifications-sync-bar" aria-hidden="true"></div>
+    <mat-progress-bar class="notifications-sync-bar" mode="indeterminate" aria-hidden="true" />
   }
 
   <header class="notifications-panel-head">
     <div class="notifications-title-row">
-      <h1 [id]="headingId()" [attr.tabindex]="isDrawer ? -1 : null">Notifications</h1>
+      <h1 class="page-heading" [id]="headingId()" [attr.tabindex]="isDrawer ? -1 : null">
+        Notifications
+      </h1>
       <div class="notifications-head-actions">
         @if (canClearActiveTab() && !store.loading()) {
           <button
@@ -169,16 +171,8 @@
               @if (showGroupLabels()) {
                 <h2 class="notifications-group-label">{{ group.label }}</h2>
               }
-              <div class="notifications-list" role="list">
-                @for (item of group.items; track item.id; let first = $first; let idx = $index) {
-                  @let prevItem = idx > 0 ? group.items[idx - 1] : null;
-                  @let skipLiveDivider =
-                    isDrawer &&
-                    (store.roomStatusFor(item) === 'live' ||
-                      (!!prevItem && store.roomStatusFor(prevItem) === 'live'));
-                  @if (!first && !skipLiveDivider) {
-                    <mat-divider class="notifications-divider" />
-                  }
+              <div class="notifications-list segmented-list" role="list">
+                @for (item of group.items; track item.id) {
                   <app-notification-row
                     [item]="item"
                     [roomStatus]="store.roomStatusFor(item)"
@@ -231,8 +225,8 @@
   </section>
 } @else {
   <div class="view view-notifications">
-    <mat-card class="notifications-panel-card" appearance="outlined" [attr.aria-labelledby]="headingId()">
+    <section class="notifications-page-panel" [attr.aria-labelledby]="headingId()">
       <ng-container *ngTemplateOutlet="inboxBody" />
-    </mat-card>
+    </section>
   </div>
 }

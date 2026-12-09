@@ -29,14 +29,11 @@ const PACK_ICON_KINDS: Readonly<Record<string, EngagementIconKind>> = {
         <span class="studio-mode-copy">
           <span class="studio-mode-title-row">
             <strong [attr.lang]="pack.languageCode" dir="auto">{{ pack.title }}</strong>
-            <span class="studio-rec-tag">
-              {{ suggestedPackId() === pack.id ? 'Suggested' : 'Selected' }}
-            </span>
           </span>
-          <small class="studio-quiz-pack-meta" [attr.lang]="pack.languageCode" dir="auto">
-            {{ pack.items.length }} questions · {{ pack.description }}
-          </small>
+          <small class="studio-pack-count" dir="ltr">{{ pack.items.length }} questions</small>
         </span>
+        <mat-icon class="studio-mode-check" aria-hidden="true">check</mat-icon>
+        <span class="sr-only" lang="en" dir="ltr">Selected pack</span>
       </div>
     }
 
@@ -72,16 +69,21 @@ const PACK_ICON_KINDS: Readonly<Record<string, EngagementIconKind>> = {
                 <span class="studio-mode-copy">
                   <span class="studio-mode-title-row">
                     <strong [attr.lang]="pack.languageCode" dir="auto">{{ pack.title }}</strong>
+                    @if (isSelected) {
+                      <mat-icon class="studio-mode-check" aria-hidden="true">check</mat-icon>
+                    }
                     @if (suggestedPackId() === pack.id) {
                       <span class="studio-rec-tag">Suggested</span>
                     }
                   </span>
-                  <small class="studio-quiz-pack-meta" [attr.lang]="pack.languageCode" dir="auto">
-                    {{ pack.items.length }} Q
-                    @if (pack.languageCode !== selectedLanguage()) {
-                      · {{ pack.languageCode.toUpperCase() }}
-                    }
-                    · {{ pack.description }}
+                  <small class="studio-quiz-pack-meta">
+                    <span [attr.lang]="pack.languageCode" dir="auto">{{ pack.description }}</span>
+                    <span class="studio-pack-count" dir="ltr">
+                      {{ pack.items.length }} questions
+                      @if (pack.languageCode !== selectedLanguage()) {
+                        · {{ pack.languageCode.toUpperCase() }}
+                      }
+                    </span>
                   </small>
                 </span>
               </button>

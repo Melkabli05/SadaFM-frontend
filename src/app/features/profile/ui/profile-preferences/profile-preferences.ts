@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { MatDividerModule } from '@angular/material/divider';
@@ -103,6 +104,7 @@ const INVITE_POLICY_OPTIONS: readonly InvitePolicyOption[] = [
   imports: [
     FormsModule,
     MatButtonModule,
+    MatButtonToggleModule,
     MatCheckboxModule,
     MatDividerModule,
     MatFormFieldModule,
@@ -339,29 +341,5 @@ export class ProfilePreferences {
   setInvitePolicy(allowRoomInvites: AllowRoomInvitesPolicy): void {
     if (!this.preferencesOnline()) return;
     this.preferencesChange.emit({ privacy: { allowRoomInvites } });
-  }
-
-  onInvitePolicyKeydown(event: KeyboardEvent, index: number): void {
-    const count = this.invitePolicyOptions.length;
-    let nextIndex = -1;
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-      nextIndex = (index + 1) % count;
-    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-      nextIndex = (index - 1 + count) % count;
-    } else if (event.key === 'Home') {
-      nextIndex = 0;
-    } else if (event.key === 'End') {
-      nextIndex = count - 1;
-    }
-    if (nextIndex === -1) return;
-
-    event.preventDefault();
-    const option = this.invitePolicyOptions[nextIndex];
-    if (!option) return;
-    this.setInvitePolicy(option.value);
-
-    const group = (event.currentTarget as HTMLElement | null)?.parentElement;
-    const radios = group?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
-    radios?.[nextIndex]?.focus();
   }
 }

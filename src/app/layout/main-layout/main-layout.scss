@@ -2,3 +2,145 @@
   display: block;
   min-height: 100dvh;
 }
+
+.skip-link {
+  position: fixed;
+  inset-block-start: var(--sp-m);
+  inset-inline-start: var(--sp-m);
+  z-index: 9999;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  padding-inline: var(--sp-l);
+  border-radius: var(--r-full);
+  background: var(--mat-sys-inverse-surface);
+  color: var(--mat-sys-inverse-on-surface);
+  font-size: var(--mat-sys-label-large-size);
+  font-weight: var(--mat-sys-label-large-weight);
+  text-decoration: none;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(calc(-100% - var(--sp-xxl)));
+  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 100dvh;
+}
+
+.app-drawer-container,
+.app-drawer-content {
+  flex-direction: column;
+  min-width: 0;
+}
+
+.app-drawer-container {
+  display: flex;
+  flex: 1 1 auto;
+  overflow: visible !important;
+  background: transparent !important;
+}
+
+.app-drawer-content {
+  display: flex !important;
+  flex: 1 1 auto;
+  overflow: visible !important;
+}
+
+.notifications-drawer app-notification-inbox {
+  display: block;
+  overflow: hidden;
+}
+
+.main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding: var(--page-pad-y) var(--page-pad-x) var(--mobile-tabbar-clearance);
+}
+
+.app.onboarding-active .main {
+  padding-bottom: var(--page-pad-y);
+}
+
+.app.banner-visible .main {
+  padding-top: calc(
+    var(--page-pad-y) + var(--inroom-banner-height) + env(safe-area-inset-top, 0px)
+  );
+}
+
+.app.room-active {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.app.room-active .main {
+  height: 100dvh;
+  min-height: 0;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.offline-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-s);
+  margin: var(--sp-s) var(--page-pad-x) 0;
+  padding: 10px var(--sp-l);
+  border-radius: var(--r-l);
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+  font-size: 0.875rem;
+  line-height: 1.35;
+  font-weight: 500;
+}
+
+@media (min-width: 48rem) {
+  .app {
+    flex-direction: row;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .app-drawer-container {
+    flex: 1 1 0%;
+    height: 100dvh;
+    overflow: hidden !important;
+  }
+
+  .app-drawer-content {
+    height: 100%;
+    overflow: hidden auto !important;
+  }
+
+  .app.room-active .app-drawer-content {
+    overflow: hidden !important;
+  }
+
+  .main {
+    padding: var(--page-pad-y) var(--page-pad-x);
+  }
+
+  .app.banner-visible .main {
+    padding-top: var(--page-pad-y);
+  }
+
+  .app.room-active .main {
+    padding: var(--sp-m) var(--sp-l);
+  }
+}

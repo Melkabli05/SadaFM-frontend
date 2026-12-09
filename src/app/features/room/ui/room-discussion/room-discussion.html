@@ -75,7 +75,7 @@
       }
       @if (isLoading && !hasMessages) {
         @for (slot of skeletonMessages; track slot.id) {
-          <div class="msg msg-skeleton" [class.msg-thread-reply]="slot.isReply" aria-hidden="true">
+          <div class="msg-skeleton" [class.msg-thread-reply]="slot.isReply" aria-hidden="true">
             <app-skeleton-loader variant="circle" width="34px" height="34px" />
             <div class="msg-body">
               <div class="msg-skeleton-head">

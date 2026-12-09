@@ -1,0 +1,34 @@
+.view-profile {
+  gap: var(--section-gap);
+}
+
+.profile-wrap {
+  container-type: inline-size;
+  container-name: profile-area;
+  max-width: var(--reading-max-width);
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-l);
+  min-width: 0;
+}
+
+.profile-card {
+  padding: var(--card-pad) !important;
+  min-width: 0;
+}
+
+.profile-card h3 {
+  margin: 0 0 var(--sp-s);
+  font-size: 1.25rem;
+  line-height: 1.35;
+  font-weight: 500;
+}
+
+.profile-card .card-sub {
+  margin: 0 0 var(--sp-l);
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}

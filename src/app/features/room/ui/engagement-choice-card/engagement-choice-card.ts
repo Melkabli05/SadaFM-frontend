@@ -9,6 +9,7 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
 @Component({
   selector: 'app-engagement-choice-card',
   imports: [MatButtonModule, MatIconModule],
+  styleUrl: './engagement-choice-card.scss',
   template: `
     @let active = activity();
 
@@ -21,7 +22,7 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
       }
       @if (active.options; as options) {
         <div
-          class="truth-options"
+          class="truth-options segmented-list"
           [attr.dir]="textDirection(active.prompt)"
           [attr.role]="revealed() ? 'list' : 'group'"
           [attr.aria-label]="revealed() ? 'Answers and results' : 'Choose an answer'"
@@ -43,6 +44,9 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
               >
                 <span class="truth-index">{{ $index + 1 }}</span>
                 <span class="truth-text" dir="auto">{{ option }}</span>
+                @if (isPicked) {
+                  <mat-icon class="truth-picked-mark" aria-hidden="true">check</mat-icon>
+                }
               </button>
             } @else {
               <div
@@ -59,6 +63,7 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
                   <span class="truth-outcome">
                     @if (isAnswer) {
                       <mat-icon aria-hidden="true">check_circle</mat-icon>
+                      <span class="sr-only">Correct answer</span>
                     }
                     @if (isPicked && !isAnswer) {
                       <span class="truth-outcome-you">You</span>
@@ -99,7 +104,7 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
           </p>
         }
         <div
-          class="truth-options"
+          class="truth-options segmented-list"
           [attr.role]="revealed() ? 'list' : 'group'"
           [attr.aria-label]="revealed() ? 'Statements and results' : 'Choose the lie'"
         >
@@ -120,6 +125,9 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
               >
                 <span class="truth-index">{{ $index + 1 }}</span>
                 <span class="truth-text" dir="auto">{{ statement }}</span>
+                @if (isPicked) {
+                  <mat-icon class="truth-picked-mark" aria-hidden="true">check</mat-icon>
+                }
               </button>
             } @else {
               <div

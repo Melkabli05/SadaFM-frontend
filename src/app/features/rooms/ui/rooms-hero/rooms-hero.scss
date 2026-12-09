@@ -1,4 +1,121 @@
-/* Hero banner elevation, scrim, and cross-fade styling live in src/styles/_app.scss. */
 :host {
   box-sizing: border-box;
+}
+
+.hero {
+  position: relative;
+  border-radius: var(--r-xl);
+  overflow: hidden;
+  min-height: clamp(160px, 26vw, 264px);
+  display: flex;
+  align-items: flex-end;
+  background: var(--photo-bg);
+}
+
+.hero[data-period='night'] {
+  background: linear-gradient(
+    135deg,
+    var(--photo-bg) 0%,
+    var(--chip-lav-ink) 52%,
+    var(--chip-blue-ink) 100%
+  );
+}
+
+.hero img.hero-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+
+.hero img.hero-bg.is-active {
+  opacity: 1;
+}
+
+.hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--scrim-grad);
+  pointer-events: none;
+}
+
+// Reserves right clearance at top-right so .hero-scene-btn never overlaps text on 320px screens
+.hero-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  padding: clamp(1.125rem, 3vw, 2rem);
+  padding-inline-end: calc(var(--touch-min) + var(--sp-xxl));
+  max-width: 44rem;
+}
+
+.hero-scene-btn {
+  position: absolute !important;
+  inset-block-start: clamp(0.75rem, 2vw, 1rem);
+  inset-inline-end: clamp(0.75rem, 2vw, 1rem);
+  z-index: 2;
+  background: rgba(255, 255, 255, 0.16) !important;
+  backdrop-filter: blur(4px);
+}
+
+.hero h1 {
+  margin: 0 0 var(--sp-s);
+  color: var(--nb-white);
+  font-size: var(--type-hero);
+  line-height: 1.15;
+  font-weight: var(--type-headline-emphasized);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.hero p {
+  margin: 0;
+  color: var(--nb-white);
+  font-size: clamp(0.9375rem, 1.4vw, 1.0625rem);
+  line-height: 1.45;
+  max-width: 52ch;
+}
+
+.live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-s);
+  margin-bottom: clamp(0.625rem, 1.8vw, 1rem);
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+  border-radius: var(--r-s);
+  padding: var(--sp-xs) var(--sp-m);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.live-pill.is-empty {
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface);
+}
+
+.live-pill .live-dot {
+  background: currentColor;
+}
+
+.hero-start-btn {
+  margin-top: var(--sp-l);
+  background: var(--primary-btn) !important;
+  color: var(--on-primary-btn) !important;
+}
+
+@media (min-width: 64.0625rem) {
+  .hero {
+    border-radius: var(--r-xl-inc);
+  }
+
+  .hero-inner {
+    padding-inline-end: clamp(2rem, 4vw, 3rem);
+  }
 }

@@ -27,6 +27,7 @@ export interface StudioMicPerson {
     MatInputModule,
     MatSlideToggleModule,
   ],
+  styleUrl: './engagement-studio-mic-section.scss',
   template: `
     <div class="studio-field-stack" data-mode="MIC">
       <div class="studio-toggle-card">

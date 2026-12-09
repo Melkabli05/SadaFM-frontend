@@ -20,6 +20,7 @@ const DIFFICULTY_OPTIONS: readonly DifficultyOption[] = [
 @Component({
   selector: 'app-engagement-studio-difficulty-bar',
   imports: [MatButtonToggleModule],
+  styleUrl: './engagement-studio-difficulty-bar.scss',
   template: `
     <div class="studio-difficulty-bar">
       <span class="studio-field-label" [attr.id]="labelId()">Difficulty</span>

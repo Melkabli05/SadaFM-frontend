@@ -1,0 +1,97 @@
+:host {
+  display: contents;
+}
+
+.msg-correction-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--positive-ink);
+}
+
+.msg-correction-label mat-icon {
+  width: 13px !important;
+  height: 13px !important;
+  font-size: 13px !important;
+  line-height: 13px !important;
+}
+
+.msg-correction-original {
+  margin: 4px 0 2px;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  color: var(--muted);
+  text-decoration: line-through;
+  word-break: break-word;
+}
+
+.msg-diff-removed {
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+  border-radius: 4px;
+  padding: 0 3px;
+  text-decoration: line-through;
+}
+
+.msg-correction-revised-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 4px 0 2px;
+}
+
+.msg-correction-arrow {
+  flex: 0 0 auto;
+  width: 16px !important;
+  height: 16px !important;
+  font-size: 16px !important;
+  line-height: 16px !important;
+  margin-top: 3px;
+  color: var(--positive-ink);
+}
+
+.msg-correction-revised {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--mat-sys-on-surface);
+  word-break: break-word;
+}
+
+.msg-diff-added {
+  display: inline-block;
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+  font-weight: 600;
+  border-radius: 6px;
+  padding: 0 6px;
+}
+
+.msg-correction-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 8px 0 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--mat-sys-on-surface-variant);
+  word-break: break-word;
+}
+
+.msg-correction-tip-icon {
+  flex: 0 0 auto;
+  width: 15px !important;
+  height: 15px !important;
+  font-size: 15px !important;
+  line-height: 15px !important;
+  margin-top: 1px;
+  color: var(--positive-ink);
+}

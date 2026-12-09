@@ -12,7 +12,6 @@ const DEFAULT_HEIGHTS: Record<SkeletonVariant, string> = {
 @Component({
   selector: 'app-skeleton-loader',
   host: {
-    class: 'skeleton-host',
     '[class.skeleton-stack]': 'lines() > 1',
     '[attr.role]': 'ariaLabel() ? "status" : null',
     '[attr.aria-label]': 'ariaLabel()',

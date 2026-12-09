@@ -26,6 +26,7 @@ export interface PrivacyTocSection {
     MatTooltipModule,
   ],
   templateUrl: './privacy-page.html',
+  styleUrl: './privacy-page.scss',
 })
 export class PrivacyPage {
   private readonly document = inject(DOCUMENT);

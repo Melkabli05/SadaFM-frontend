@@ -1,12 +1,67 @@
 :host {
   display: inline-flex;
   align-items: center;
-  max-width: 100%;
+  max-inline-size: 100%;
+  flex-shrink: 0;
 }
 
 :host(.skeleton-stack) {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
+  align-items: flex-start;
+  inline-size: 100%;
+  gap: var(--sp-s);
+}
+
+.skeleton-bone {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  max-width: 100%;
+  background: var(--skeleton-base);
+}
+
+.skeleton-bone::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, var(--skeleton-sheen) 50%, transparent 100%);
+  transform: translateX(-100%);
+  animation: skeleton-shimmer 1.35s var(--motion-standard-easing) infinite;
+}
+
+.skeleton-text {
+  border-radius: var(--r-xs);
+}
+
+.skeleton-circle {
+  border-radius: var(--r-full);
+  flex-shrink: 0;
+}
+
+.skeleton-pill {
+  border-radius: var(--r-full);
+}
+
+.skeleton-rect {
+  border-radius: var(--r-m);
+}
+
+@keyframes skeleton-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .skeleton-bone::after {
+    content: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .skeleton-bone {
+    outline: 1px solid GrayText;
+    outline-offset: -1px;
+  }
 }

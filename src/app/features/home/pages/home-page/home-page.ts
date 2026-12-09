@@ -31,7 +31,6 @@ import { HomeStore } from '../../store/home.store';
   selector: 'app-home-page',
   imports: [RouterLink, MatButtonModule, MatIconModule, MatTooltipModule],
   templateUrl: './home-page.html',
-  styleUrl: './home-page.scss',
 })
 export class HomePage {
   private readonly router = inject(Router);

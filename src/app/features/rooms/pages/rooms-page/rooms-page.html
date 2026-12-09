@@ -42,9 +42,9 @@
     </section>
   }
 
-  <section aria-labelledby="live-h">
-    <div class="section-head">
-      <h2 id="live-h">Live rooms <span class="sub">Audio only</span></h2>
+  <section class="rooms-directory" aria-labelledby="live-h">
+    <header class="section-head">
+      <h2 class="page-heading" id="live-h">Live rooms</h2>
       <button
         matButton="text"
         class="section-refresh-btn"
@@ -56,7 +56,7 @@
         <mat-icon [class.is-spinning]="isLoading" aria-hidden="true">refresh</mat-icon>
         Refresh
       </button>
-    </div>
+    </header>
 
     <app-language-chips
       [chips]="filterChips"
@@ -114,12 +114,17 @@
             (openProfile)="facade.openUserProfile($event)"
           />
         } @empty {
-          @if (!facade.error() && !isLoading && selectedFilter() !== 'all') {
-            <div class="rooms-empty-hint" id="roomsEmptyHint">
-              <p>No live {{ activeFilterLabel() }} rooms right now.</p>
-              <button matButton="outlined" type="button" (click)="onFilterChange('all')">
-                Show all languages
-              </button>
+          @if (!facade.error() && !isLoading) {
+            <div class="rooms-empty-hint" id="roomsEmptyHint" role="status">
+              <mat-icon aria-hidden="true">graphic_eq</mat-icon>
+              @if (selectedFilter() === 'all') {
+                <p>No live rooms right now.</p>
+              } @else {
+                <p>No live {{ activeFilterLabel() }} rooms right now.</p>
+                <button matButton="outlined" type="button" (click)="onFilterChange('all')">
+                  Show all languages
+                </button>
+              }
             </div>
           }
         }

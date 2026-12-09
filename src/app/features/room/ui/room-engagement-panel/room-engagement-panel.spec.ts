@@ -581,6 +581,9 @@ describe('RoomEngagementPanel', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelectorAll('.truth-option.is-interactive')).toHaveLength(4);
+    expect(
+      fixture.nativeElement.querySelector('.truth-option[aria-pressed="true"] .truth-picked-mark'),
+    ).not.toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('Correct answer');
     expect(fixture.nativeElement.textContent).not.toContain('Answer ·');
     expect(fixture.nativeElement.textContent).not.toContain('1 vote');
@@ -606,6 +609,9 @@ describe('RoomEngagementPanel', () => {
 
     expect(fixture.nativeElement.querySelectorAll('.truth-option.is-interactive')).toHaveLength(0);
     expect(fixture.nativeElement.querySelectorAll('.truth-option.is-revealed')).toHaveLength(4);
+    expect(fixture.nativeElement.querySelector('.truth-option.is-odd')?.textContent).toContain(
+      'Correct answer',
+    );
     expect(fixture.nativeElement.querySelector('.truth-feedback')).toBeNull();
     expect(
       fixture.nativeElement.querySelector('.sr-only[aria-live="polite"]')?.textContent,
@@ -1486,11 +1492,13 @@ describe('RoomEngagementPanel', () => {
       const fixture = createPanelFixture();
       const nextTurns: { activityId: string; speakerUserId?: string }[] = [];
       const cleared: boolean[] = [];
+      const revealRequests: string[] = [];
       const closedPolls: string[] = [];
       const dismissedPolls: string[] = [];
 
       fixture.componentInstance.nextTurn.subscribe((turn) => nextTurns.push(turn));
       fixture.componentInstance.clearActivity.subscribe(() => cleared.push(true));
+      fixture.componentInstance.revealActivity.subscribe((id) => revealRequests.push(id));
       fixture.componentInstance.closePoll.subscribe((id) => closedPolls.push(id));
       fixture.componentInstance.pollDismissed.subscribe((id) => dismissedPolls.push(id));
 
@@ -1675,7 +1683,7 @@ describe('RoomEngagementPanel', () => {
       expect(fixture.nativeElement.querySelector('#activityEngagementCard')).not.toBeNull();
       expect(fixture.nativeElement.querySelector('#pollEngagementCard')).toBeNull();
 
-      // Quiz reveal stays automatic even when other auto-pacing is paused.
+      // Quiz reveal remains server-owned when client auto-pacing is paused.
       fixture.componentRef.setInput('autopilotDefault', false);
       fixture.componentRef.setInput('snapshot', {
         revision: 6,
@@ -1701,7 +1709,7 @@ describe('RoomEngagementPanel', () => {
       expect(autoPacingToggle).toBeNull();
 
       vi.advanceTimersByTime(1_600);
-      expect(revealed).toEqual(['quiz-auto-1', 'quiz-paused-1']);
+      expect(revealRequests).toEqual([]);
     } finally {
       vi.useRealTimers();
     }
@@ -2759,6 +2767,7 @@ describe('RoomEngagementPanel', () => {
     englishCard?.click();
     fixture.detectChanges();
     expect(englishCard?.getAttribute('aria-pressed')).toBe('true');
+    expect(englishCard?.querySelector('.studio-mode-check')).not.toBeNull();
     expect(landmarksCard?.getAttribute('aria-pressed')).toBe('false');
 
     launchBtn.click();

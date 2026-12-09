@@ -1,74 +1,58 @@
 <nav class="mobile-tab-nav" aria-label="Primary">
-  <mat-toolbar class="mobile-tab-dock">
-    <a
-      matButton
-      class="mobile-tab"
-      routerLink="/rooms"
-      routerLinkActive="active"
-      ariaCurrentWhenActive="page"
-    >
-      <span class="mobile-tab-pill">
-        <mat-icon class="icon-24" aria-hidden="true">mic</mat-icon>
-      </span>
-      <span class="mobile-tab-label">Rooms</span>
-    </a>
-    <a
-      matButton
-      class="mobile-tab"
-      routerLink="/people"
-      routerLinkActive="active"
-      ariaCurrentWhenActive="page"
-    >
-      <span class="mobile-tab-pill">
-        <mat-icon class="icon-24" aria-hidden="true">group</mat-icon>
-      </span>
-      <span class="mobile-tab-label">People</span>
-    </a>
-    <a
-      matButton
-      class="mobile-tab"
-      routerLink="/profile"
-      routerLinkActive="active"
-      ariaCurrentWhenActive="page"
-      [attr.aria-label]="'Profile — ' + profileName()"
-    >
-      <span class="mobile-tab-pill">
-        <span class="avatar grad" aria-hidden="true">
-          @if (avatarUrl(); as url) {
-            <img [src]="url" alt="" referrerpolicy="no-referrer" />
-          } @else {
-            {{ avatarInitial() }}
-          }
-        </span>
-      </span>
-      <span class="mobile-tab-label">Profile</span>
-    </a>
-    <a
-      matButton
-      class="mobile-tab"
-      routerLink="/notifications"
-      routerLinkActive="active"
-      ariaCurrentWhenActive="page"
-      [attr.aria-label]="
-        unreadNotificationsCount() > 0
-          ? 'Alerts (' + unreadNotificationsCount() + ' unread)'
-          : 'Alerts'
-      "
-    >
-      <span class="mobile-tab-pill">
-        <mat-icon class="icon-24" aria-hidden="true">notifications</mat-icon>
-        @if (unreadNotificationsCount() > 0) {
-          <span class="mobile-tab-badge" aria-hidden="true">
-            {{ unreadNotificationsCount() > 99 ? '99+' : unreadNotificationsCount() }}
-          </span>
+  <a class="mobile-tab" routerLink="/rooms" routerLinkActive="active" ariaCurrentWhenActive="page">
+    <span class="mobile-tab-icon" aria-hidden="true">
+      <mat-icon>mic</mat-icon>
+    </span>
+    <span class="mobile-tab-label">Rooms</span>
+  </a>
+  <a class="mobile-tab" routerLink="/people" routerLinkActive="active" ariaCurrentWhenActive="page">
+    <span class="mobile-tab-icon" aria-hidden="true">
+      <mat-icon>group</mat-icon>
+    </span>
+    <span class="mobile-tab-label">People</span>
+  </a>
+  <a
+    class="mobile-tab"
+    routerLink="/profile"
+    routerLinkActive="active"
+    ariaCurrentWhenActive="page"
+    [attr.aria-label]="'Profile — ' + profileName()"
+  >
+    <span class="mobile-tab-icon" aria-hidden="true">
+      <span class="mobile-tab-avatar">
+        @if (avatarUrl(); as url) {
+          <img [src]="url" alt="" referrerpolicy="no-referrer" />
+        } @else {
+          {{ avatarInitial() }}
         }
       </span>
-      <span class="mobile-tab-label">Alerts</span>
-    </a>
-  </mat-toolbar>
+    </span>
+    <span class="mobile-tab-label">Profile</span>
+  </a>
+  <a
+    class="mobile-tab"
+    routerLink="/notifications"
+    routerLinkActive="active"
+    ariaCurrentWhenActive="page"
+    [attr.aria-label]="
+      unreadNotificationsCount() > 0
+        ? 'Alerts (' + unreadNotificationsCount() + ' unread)'
+        : 'Alerts'
+    "
+  >
+    <span class="mobile-tab-icon" aria-hidden="true">
+      <mat-icon>notifications</mat-icon>
+      @if (unreadNotificationsCount() > 0) {
+        <span class="mobile-tab-badge">
+          {{ unreadNotificationsCount() > 99 ? '99+' : unreadNotificationsCount() }}
+        </span>
+      }
+    </span>
+    <span class="mobile-tab-label">Alerts</span>
+  </a>
 </nav>
 <button
-  matFab
+  matMiniFab
   class="mobile-golive-fab"
   type="button"
   [attr.aria-label]="inRoom() ? 'Back to room' : 'Start a room'"

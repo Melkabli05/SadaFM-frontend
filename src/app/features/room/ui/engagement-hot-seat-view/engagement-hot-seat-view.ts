@@ -4,6 +4,7 @@ import type { RoomSpeaker } from '../../models/live-room.model';
 @Component({
   selector: 'app-engagement-hot-seat-view',
   imports: [],
+  styleUrl: './engagement-hot-seat-view.scss',
   template: `
     @if (prompt(); as promptText) {
       <h2 class="engage-prompt" dir="auto">{{ promptText }}</h2>
@@ -25,19 +26,19 @@ import type { RoomSpeaker } from '../../models/live-room.model';
               {{ spotSpeaker.initial }}
             }
           </span>
-          <span dir="auto">
+          <span>
             <strong>On mic:</strong>
-            {{ spotSpeaker.isYou ? 'You' : spotSpeaker.name }}
+            <bdi>{{ spotSpeaker.isYou ? 'You' : spotSpeaker.name }}</bdi>
           </span>
         </span>
         @if (queuePosition(); as pos) {
           <span class="engage-turn-next" id="hotSeatQueueStat">
-            · Speaker {{ pos.index }} of {{ pos.total }}
+            Speaker {{ pos.index }} of {{ pos.total }}
           </span>
         }
         @if (nextSpot && nextSpot.id !== spotSpeaker.id) {
-          <span class="engage-turn-next" dir="auto">
-            · Next: {{ nextSpot.isYou ? 'You' : nextSpot.name }}
+          <span class="engage-turn-next">
+            Next: <bdi>{{ nextSpot.isYou ? 'You' : nextSpot.name }}</bdi>
           </span>
         }
       </div>

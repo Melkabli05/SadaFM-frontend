@@ -1,0 +1,428 @@
+@use '@angular/material' as mat;
+
+// ---- C2. Room Engagement Hub, Interactive Warm-Ups, Polls & Mic Bridges ----
+
+.micro-mic-bridge {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--r-l);
+  border: 1px solid color-mix(in srgb, var(--mat-sys-tertiary) 30%, var(--mat-sys-outline-variant));
+  background: color-mix(in srgb, var(--mat-sys-tertiary-container) 48%, var(--mat-sys-surface));
+}
+
+.micro-mic-bridge-copy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.micro-mic-bridge-copy mat-icon {
+  width: 20px !important;
+  height: 20px !important;
+  font-size: 20px !important;
+  color: var(--mat-sys-primary);
+  flex: 0 0 auto;
+}
+
+.micro-mic-bridge-copy > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.micro-mic-bridge-copy strong {
+  font-size: 0.875rem;
+  font-weight: 620;
+  color: var(--mat-sys-on-surface);
+  line-height: 1.25;
+}
+
+.micro-mic-bridge-copy span {
+  font-size: 0.78125rem;
+  color: var(--mat-sys-on-surface-variant);
+  line-height: 1.3;
+}
+
+.engage-card {
+  --engage-accent: var(--mat-sys-primary);
+  --engage-on-accent: var(--mat-sys-on-primary);
+  --engage-selection: var(--mat-sys-primary-container);
+  --engage-on-selection: var(--mat-sys-on-primary-container);
+  --engage-ending-accent: var(--accent-warm);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-s);
+  padding: var(--sp-m);
+  border-radius: var(--r-xl) var(--r-xl) var(--r-l) var(--r-l);
+  background: var(--mat-sys-surface-container-lowest);
+  border: 1px solid var(--mat-sys-outline-variant);
+  min-width: 0;
+}
+
+.engage-card[data-mode='HOT_SEAT'],
+.engage-card[data-mode='WORD_CHALLENGE'] {
+  --engage-accent: var(--accent-warm);
+  --engage-on-accent: var(--on-accent-warm);
+  --engage-selection: var(--accent-warm-container);
+  --engage-on-selection: var(--on-accent-warm-container);
+}
+
+.engage-card[data-mode='TWO_TRUTHS'],
+.engage-card[data-mode='POLL'] {
+  --engage-accent: var(--mat-sys-secondary);
+  --engage-on-accent: var(--mat-sys-on-secondary);
+  --engage-selection: var(--mat-sys-secondary-container);
+  --engage-on-selection: var(--mat-sys-on-secondary-container);
+}
+
+.engage-card[data-mode='FINISH_SENTENCE'] {
+  --engage-accent: var(--mat-sys-tertiary);
+  --engage-on-accent: var(--mat-sys-on-tertiary);
+  --engage-selection: var(--mat-sys-tertiary-container);
+  --engage-on-selection: var(--mat-sys-on-tertiary-container);
+}
+
+.engage-card > .engage-card-progress {
+  @include mat.progress-bar-overrides((
+    track-height: 4px,
+    active-indicator-height: 4px,
+    track-color: var(--mat-sys-surface-container-high),
+    active-indicator-color: var(--engage-accent),
+  ));
+
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  pointer-events: none;
+
+  &.is-ending {
+    @include mat.progress-bar-overrides((
+      active-indicator-color: var(--engage-ending-accent),
+    ));
+  }
+
+  &.is-wrap {
+    @include mat.progress-bar-overrides((
+      active-indicator-color: var(--mat-sys-tertiary),
+    ));
+  }
+}
+
+.engage-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-xxs) var(--sp-xs);
+  padding: var(--sp-xs) var(--sp-s);
+  border-radius: var(--r-s);
+  background: var(--mat-sys-surface-container-low);
+  font-size: 0.78125rem;
+  line-height: 1.35;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.engage-status-bar[data-phase='picked'],
+.engage-status-bar[data-phase='advancing'] {
+  background: var(--engage-selection);
+  color: var(--engage-on-selection);
+}
+
+.engage-status-bar[data-phase='final'] {
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+}
+
+.engage-status-primary {
+  font-weight: var(--type-title-emphasized);
+}
+
+.engage-status-sep {
+  opacity: 0.55;
+}
+
+.engage-status-next {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+[dir='rtl'] .rtl-flip-icon {
+  transform: scaleX(-1);
+}
+
+.engage-card-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-xs) var(--sp-s);
+  min-inline-size: 0;
+}
+
+.engage-round-meta {
+  display: flex;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-xxs) var(--sp-xs);
+}
+
+.engage-round-meta:empty {
+  display: none;
+}
+
+.engage-card-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.engage-card-title {
+  color: var(--mat-sys-on-surface);
+  font-size: var(--mat-sys-title-small-size);
+  font-weight: var(--type-title-emphasized);
+  overflow-wrap: anywhere;
+}
+
+.engage-card-meta {
+  font-size: 0.75rem;
+  color: var(--mat-sys-on-surface-variant);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.engage-card-head-right {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 8px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.engage-head-inline-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
+.engage-head-inline-btn {
+  @include mat.button-overrides((
+    text-container-height: 40px,
+    text-container-shape: var(--r-m),
+    text-label-text-color: var(--mat-sys-on-surface-variant),
+  ));
+}
+
+.engage-head-inline-btn.is-danger {
+  @include mat.button-overrides((text-label-text-color: var(--mat-sys-error)));
+}
+
+.engage-head-inline-btn:focus-visible,
+.engage-collapse-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.engage-timer,
+.engage-turn-chip,
+.engage-chain-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--sp-xxs) var(--sp-s);
+  border-radius: var(--r-s);
+  background: var(--engage-selection);
+  color: var(--engage-on-selection);
+  font-size: var(--mat-sys-label-small-size);
+  font-weight: var(--type-title-emphasized);
+  font-variant-numeric: tabular-nums;
+}
+
+.engage-timer {
+  min-inline-size: 3.25rem;
+  justify-content: center;
+  margin-inline-start: auto;
+}
+
+.engage-timer.is-ending {
+  background: var(--accent-warm-container);
+  color: var(--on-accent-warm-container);
+}
+
+.engage-timer.is-wrap {
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+}
+
+.engage-collapse-btn {
+  @include mat.icon-button-overrides((
+    container-shape: var(--r-m),
+    icon-color: var(--mat-sys-on-surface-variant),
+    icon-size: 20px,
+    state-layer-size: 44px,
+  ));
+
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.engage-prompt {
+  margin: 0;
+  font-size: 0.96875rem;
+  line-height: 1.42;
+  font-weight: 560;
+  color: var(--mat-sys-on-surface);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.engage-prompt[dir='rtl'] {
+  direction: rtl;
+  text-align: start;
+}
+
+.engage-prompt[dir='ltr'] {
+  direction: ltr;
+  text-align: start;
+}
+
+.engage-participation-copy {
+  margin: -2px 0 0;
+  font-size: 0.78125rem;
+  color: var(--mat-sys-on-surface-variant);
+  font-weight: 500;
+}
+
+.engage-mini-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-full);
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.71875rem;
+  font-weight: 600;
+  flex: 0 0 auto;
+}
+
+.engage-mini-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  display: block;
+}
+
+.truth-feedback {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--positive-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.truth-feedback.is-miss {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.engage-round-summary {
+  margin: -2px 0 0;
+  font-size: 0.78125rem;
+  font-weight: 500;
+  color: var(--mat-sys-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.engage-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+// ---- Engagement v2, Stage Bridges, & Session Recap ----
+
+@media (min-width: 48rem) {
+  .engage-card-head-right .engage-head-overflow-btn,
+  app-room-engagement-peek[discussionPeek] {
+    display: none;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .engage-head-inline-actions {
+    display: none;
+  }
+
+  .engage-card.is-mobile-hidden {
+    display: none;
+  }
+
+  .engage-card-head {
+    order: 1;
+  }
+
+  .engage-status-bar {
+    order: 2;
+  }
+
+  .engage-prompt {
+    order: 3;
+  }
+
+  .engage-participation-copy {
+    order: 4;
+  }
+
+  .truth-feedback,
+  .engage-round-summary {
+    order: 7;
+  }
+
+  .engage-card-actions {
+    order: 8;
+    justify-content: flex-end;
+  }
+
+  .micro-mic-bridge {
+    flex-wrap: wrap;
+  }
+}
+
+.engage-hud-stat {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.78125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 48rem) {
+  .engage-card {
+    padding: 14px 16px;
+    border-radius: var(--r-l-max);
+  }
+}

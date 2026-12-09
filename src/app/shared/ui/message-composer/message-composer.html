@@ -20,13 +20,14 @@
 }
 
 <form
-  class="composer composer-enhanced"
+  class="composer"
   [attr.id]="formId()"
   [attr.aria-label]="formAriaLabel()"
   (submit)="onSubmit($event)"
 >
   <textarea
     #composerInput
+    dir="auto"
     rows="1"
     (input)="onInput($event)"
     (click)="onSyncCaret()"
@@ -48,25 +49,27 @@
     enterkeyhint="send"
   ></textarea>
 
-  @if (!disabled() && gifEnabled()) {
-    <app-gif-picker-menu
-      [results]="gifResults()"
-      [loading]="gifLoading()"
-      [error]="gifError()"
-      (queryChange)="gifSearch.emit($event)"
-      (selectGif)="gifSelect.emit($event)"
-    />
-  }
+  <div class="composer-actions">
+    @if (!disabled() && gifEnabled()) {
+      <app-gif-picker-menu
+        [results]="gifResults()"
+        [loading]="gifLoading()"
+        [error]="gifError()"
+        (queryChange)="gifSearch.emit($event)"
+        (selectGif)="gifSelect.emit($event)"
+      />
+    }
 
-  <button
-    matIconButton
-    class="send-btn"
-    type="submit"
-    [disabled]="!canSubmit()"
-    [attr.aria-label]="sendAriaLabel()"
-  >
-    <mat-icon>arrow_upward</mat-icon>
-  </button>
+    <button
+      matMiniFab
+      class="send-btn"
+      type="submit"
+      [disabled]="!canSubmit()"
+      [attr.aria-label]="sendAriaLabel()"
+    >
+      <mat-icon aria-hidden="true">arrow_upward</mat-icon>
+    </button>
+  </div>
 </form>
 
 <ng-content select="[composerExtra]" />

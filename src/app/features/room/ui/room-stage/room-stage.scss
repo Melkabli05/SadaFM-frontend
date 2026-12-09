@@ -1,3 +1,406 @@
 :host {
   display: contents;
 }
+
+.stage-wrap {
+  position: relative;
+  container-type: inline-size;
+  container-name: room-stage;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  margin-inline: var(--sp-s);
+  border-radius: var(--r-l-max);
+  background: var(--mat-sys-surface-container);
+}
+
+.stage-wrap:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.stage-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-s);
+}
+
+.stage-label {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  font-weight: var(--type-title-emphasized);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.stage-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  color: var(--mat-sys-on-surface-variant);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.stage-pinned-banner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--r-m);
+  background: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  color: var(--mat-sys-on-surface);
+}
+
+.stage-pinned-seal {
+  width: 28px;
+  height: 28px;
+  margin-top: 1px;
+  border-radius: 10px 16px 10px 16px;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.stage-pinned-seal mat-icon {
+  width: 15px !important;
+  height: 15px !important;
+  font-size: 15px !important;
+  line-height: 15px !important;
+  transform: rotate(20deg);
+}
+
+.stage-pinned-content {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stage-pinned-meta {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+}
+
+.stage-pinned-author {
+  font-weight: 540;
+  color: var(--mat-sys-on-surface);
+  max-width: 22ch;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stage-pinned-role {
+  font-weight: 500;
+  color: var(--positive-ink);
+}
+
+.stage-pinned-text {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  font-weight: 400;
+  color: var(--mat-sys-on-surface);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.stage-pinned-text.is-expanded {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+
+.stage-pinned-correction {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+}
+
+.stage-pinned-orig {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.25px;
+}
+
+.stage-pinned-corr-arrow {
+  color: var(--muted);
+}
+
+.stage-pinned-revised {
+  color: var(--positive-ink);
+  font-weight: 500;
+}
+
+.stage-pinned-tip {
+  margin: 2px 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.stage-pinned-more {
+  align-self: flex-start;
+  padding: 2px 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  border-radius: var(--r-xs);
+}
+
+.stage-pinned-more:hover {
+  color: var(--mat-sys-on-surface);
+}
+
+.stage-pinned-more:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.stage-pinned-close {
+  margin: -4px -6px -4px 0;
+  color: var(--muted) !important;
+  flex: 0 0 auto;
+}
+
+.stage-pinned-close:hover {
+  color: var(--mat-sys-on-surface) !important;
+}
+
+.stage-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--stage-cols, 4), minmax(0, 1fr));
+  gap: 6px 4px;
+  align-items: start;
+  justify-items: center;
+}
+
+@container room-stage (min-width: 28rem) {
+  .stage-grid {
+    gap: 12px 8px;
+  }
+}
+
+@media (min-width: 48rem) {
+  .stage-wrap {
+    margin-inline: 0;
+    gap: var(--sp-m);
+    padding: var(--sp-m) var(--sp-l) var(--sp-l);
+    border-radius: var(--r-l-max);
+    border: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  .stage-bar {
+    display: flex;
+  }
+
+  .stage-pinned-banner {
+    padding: 10px 14px;
+    border-radius: var(--r-l);
+    gap: 12px;
+  }
+
+  .stage-pinned-seal {
+    width: 30px;
+    height: 30px;
+  }
+
+  .stage-pinned-text {
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    -webkit-line-clamp: 3;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .stage-wrap {
+    margin-inline: 0;
+    padding: 6px 8px;
+    border-radius: 0;
+    border: 0;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+  }
+}
+
+.stage-pinned-tag {
+  font-size: 0.71875rem;
+  font-weight: 580;
+  color: var(--mat-sys-primary);
+  letter-spacing: 0.01em;
+}
+
+.stage-pinned-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.stage-pinned-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: var(--r-full);
+  border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 28%, var(--mat-sys-outline-variant));
+  background: color-mix(in srgb, var(--primary-btn) 22%, var(--mat-sys-surface));
+  color: var(--mat-sys-primary);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 560;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.stage-pinned-action-btn:hover {
+  background: color-mix(in srgb, var(--primary-btn) 38%, var(--mat-sys-surface));
+}
+
+.stage-pinned-action-btn mat-icon {
+  width: 14px !important;
+  height: 14px !important;
+  font-size: 14px !important;
+  line-height: 14px !important;
+}
+
+.speaker-tile-open {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 2px;
+  border: 0;
+  border-radius: var(--r-m);
+  background: transparent;
+  color: var(--mat-sys-on-surface);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    transform 0.16s ease;
+}
+
+.speaker-tile-open:hover {
+  background: var(--state-hover);
+}
+
+.speaker-tile-open:active {
+  transform: scale(0.96);
+}
+
+.speaker-tile-open:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.speaker-tile-open .speaker-avatar-shell {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-full);
+}
+
+.speaker-avatar-open {
+  width: 46px;
+  height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-full);
+  background: transparent;
+  border: 1.5px dashed var(--mat-sys-outline);
+  box-shadow: none;
+  color: var(--muted);
+}
+
+.speaker-tile-open:hover .speaker-avatar-open {
+  background: var(--mat-sys-surface-container);
+  border-color: var(--mat-sys-on-surface-variant);
+  color: var(--mat-sys-on-surface);
+}
+
+.speaker-tile-open .speaker-name-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.speaker-tile-open .speaker-name-muted {
+  font-size: 0.71875rem;
+  line-height: 0.9375rem;
+  font-weight: 450;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@container room-stage (min-width: 28rem) {
+  .speaker-tile-open {
+    max-width: 120px;
+    padding: 6px 4px;
+    gap: 6px;
+    border-radius: var(--r-l);
+  }
+
+  .speaker-tile-open .speaker-avatar-shell {
+    width: 60px;
+    height: 60px;
+  }
+
+  .speaker-avatar-open {
+    width: 56px;
+    height: 56px;
+  }
+
+  .speaker-tile-open .speaker-name-muted {
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+  }
+}
+
+@container room-stage (min-width: 36rem) {
+  .speaker-tile-open .speaker-avatar-shell {
+    width: 68px;
+    height: 68px;
+  }
+
+  .speaker-avatar-open {
+    width: 64px;
+    height: 64px;
+  }
+}

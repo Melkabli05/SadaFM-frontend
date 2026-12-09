@@ -5,7 +5,7 @@ import type { MessageCorrection } from '../../models/live-room.model';
 @Component({
   selector: 'app-room-comment-correction',
   imports: [MatIconModule],
-  styles: ':host { display: contents; }',
+  styleUrl: './room-comment-correction.scss',
   template: `
     @let corr = correction();
     <div class="msg-correction-label">

@@ -12,7 +12,7 @@ import type {
 @Component({
   selector: 'app-room-audio-settings-menu',
   imports: [MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule],
-  styles: ':host { display: contents; }',
+  styleUrl: './room-audio-settings-menu.scss',
   template: `
     <button
       matIconButton
@@ -56,7 +56,14 @@ import type {
       @if (audioInputDevices().length > 0) {
         <div class="mod-menu-section-label">Mic</div>
         @for (device of audioInputDevices(); track device.deviceId) {
-          <button mat-menu-item type="button" (click)="selectAudioDevice.emit(device.deviceId)">
+          <button
+            mat-menu-item
+            type="button"
+            role="menuitemradio"
+            class="audio-device-option"
+            [attr.aria-checked]="device.deviceId === selectedAudioInputId()"
+            (click)="selectAudioDevice.emit(device.deviceId)"
+          >
             <mat-icon>
               {{
                 device.deviceId === selectedAudioInputId()
@@ -64,7 +71,7 @@ import type {
                   : 'radio_button_unchecked'
               }}
             </mat-icon>
-            <span>{{ device.label }}</span>
+            <bdi>{{ device.label }}</bdi>
           </button>
         }
       }
@@ -75,6 +82,9 @@ import type {
           <button
             mat-menu-item
             type="button"
+            role="menuitemradio"
+            class="audio-device-option"
+            [attr.aria-checked]="device.deviceId === selectedAudioOutputId()"
             (click)="selectAudioOutputDevice.emit(device.deviceId)"
           >
             <mat-icon>
@@ -84,7 +94,7 @@ import type {
                   : 'radio_button_unchecked'
               }}
             </mat-icon>
-            <span>{{ device.label }}</span>
+            <bdi>{{ device.label }}</bdi>
           </button>
         }
       }

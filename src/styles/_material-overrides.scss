@@ -7,52 +7,52 @@
 // ============================================================================
 
 :root {
-  // Buttons: mobile-first 48px touch targets; refined to 40px on desktop pointer devices
+  // Filled and tonal actions carry the strongest hierarchy; outlined actions stay quiet.
   @include mat.button-overrides(
     (
-      tonal-container-color: var(--primary-btn),
-      tonal-label-text-color: var(--on-primary-btn),
-      tonal-container-shape: 9999px,
+      tonal-container-color: var(--mat-sys-primary-container),
+      tonal-label-text-color: var(--mat-sys-on-primary-container),
+      tonal-container-shape: 16px,
       tonal-container-height: 48px,
       tonal-horizontal-padding: 20px,
       tonal-label-text-font: var(--font),
       tonal-label-text-size: 0.9375rem,
-      tonal-label-text-weight: 450,
+      tonal-label-text-weight: 600,
       tonal-label-text-tracking: 0,
 
-      filled-container-shape: 9999px,
+      filled-container-shape: 16px,
       filled-container-height: 48px,
       filled-horizontal-padding: 20px,
       filled-label-text-font: var(--font),
       filled-label-text-size: 0.9375rem,
-      filled-label-text-weight: 450,
+      filled-label-text-weight: 600,
       filled-label-text-tracking: 0,
 
-      outlined-container-shape: 9999px,
+      outlined-container-shape: 16px,
       outlined-container-height: 48px,
       outlined-horizontal-padding: 16px,
-      outlined-outline-color: var(--mat-sys-outline-variant),
+      outlined-outline-color: var(--mat-sys-outline),
       outlined-label-text-color: var(--mat-sys-on-surface),
       outlined-label-text-font: var(--font),
       outlined-label-text-size: 0.9375rem,
-      outlined-label-text-weight: 500,
+      outlined-label-text-weight: 550,
       outlined-label-text-tracking: 0,
 
-      text-container-shape: 9999px,
+      text-container-shape: 14px,
       text-container-height: 48px,
       text-horizontal-padding: 14px,
       text-label-text-color: var(--mat-sys-primary),
       text-label-text-font: var(--font),
       text-label-text-size: 0.9375rem,
-      text-label-text-weight: 500,
+      text-label-text-weight: 600,
       text-label-text-tracking: 0,
     )
   );
 
-  // Icon buttons: mobile-first 48px circular touch targets
+  // Rounded-square icon actions align with the app's voice and social controls.
   @include mat.icon-button-overrides(
     (
-      container-shape: 9999px,
+      container-shape: 14px,
       icon-color: var(--mat-sys-on-surface-variant),
       icon-size: 20px,
       state-layer-size: 48px,
@@ -60,10 +60,10 @@
     )
   );
 
-  // Mini FAB (used for mobile bottom bar "Go live" + control)
+  // The compact room action remains distinct from ordinary buttons.
   @include mat.fab-overrides(
     (
-      small-container-shape: 9999px,
+      small-container-shape: 18px,
       small-container-color: var(--primary-btn),
       small-foreground-color: var(--on-primary-btn),
       small-container-elevation-shadow: none,
@@ -73,31 +73,31 @@
     )
   );
 
-  // Cards: flat NotebookLM cards (0 elevation, clean hairline border)
+  // Tonal cards establish hierarchy without stacking shadows.
   @include mat.card-overrides(
     (
-      filled-container-shape: 28px,
+      filled-container-shape: 24px,
       filled-container-color: var(--card),
       filled-container-elevation: none,
       outlined-container-shape: 20px,
-      outlined-container-color: var(--mat-sys-surface),
+      outlined-container-color: var(--mat-sys-surface-container-lowest),
       outlined-outline-color: var(--mat-sys-outline),
       outlined-outline-width: 1px,
       outlined-container-elevation: none,
     )
   );
 
-  // Filter chips: mobile-first 48px touch height, refined to 36px at tablet+
+  // Filter chips keep a generous hit area while using a smaller shape than cards.
   @include mat.chips-overrides(
     (
-      container-shape-radius: 9999px,
-      container-height: 48px,
+      container-shape-radius: 12px,
+      container-height: 44px,
       outline-width: 0px,
       flat-selected-outline-width: 0px,
       elevated-container-color: var(--mat-sys-surface-container),
-      elevated-selected-container-color: var(--primary-btn),
+      elevated-selected-container-color: var(--mat-sys-primary-container),
       label-text-color: var(--mat-sys-on-surface-variant),
-      selected-label-text-color: var(--on-primary-btn),
+      selected-label-text-color: var(--mat-sys-on-primary-container),
       label-text-font: var(--font),
       label-text-size: 0.875rem,
       label-text-weight: 500,
@@ -105,10 +105,10 @@
     )
   );
 
-  // Overflow menus: NotebookLM 24px white card surface with level-1 shadow
+  // Menus use a raised tonal surface and compact list rhythm.
   @include mat.menu-overrides(
     (
-      container-shape: 24px,
+      container-shape: 20px,
       container-color: var(--menu-bg),
       container-elevation-shadow: var(--elevation-1),
       item-label-text-color: var(--menu-ink),
@@ -129,10 +129,10 @@
     )
   );
 
-  // Dialogs: mobile-first compact 16px padding, expanding to 24px at tablet+
+  // Dialogs use a larger corner family than their controls.
   @include mat.dialog-overrides(
     (
-      container-shape: 24px,
+      container-shape: 28px,
       container-color: var(--dialog-surface),
       container-elevation-shadow: var(--elevation-2),
       subhead-color: var(--mat-sys-on-surface),
@@ -140,7 +140,7 @@
       subhead-font: var(--font),
       subhead-size: var(--type-dialog-title),
       subhead-line-height: 1.3,
-      subhead-weight: 380,
+      subhead-weight: 650,
       subhead-tracking: 0,
       supporting-text-font: var(--font),
       supporting-text-size: 0.9375rem,
@@ -153,11 +153,11 @@
     )
   );
 
-  // Outlined Form Fields: 12px-16px soft rounded NotebookLM inputs
+  // Inputs preserve clear focus boundaries and use the medium control shape.
   @include mat.form-field-overrides(
     (
-      outlined-container-shape: 12px,
-      outlined-outline-color: var(--mat-sys-outline-variant),
+      outlined-container-shape: 14px,
+      outlined-outline-color: var(--mat-sys-outline),
       outlined-hover-outline-color: var(--mat-sys-on-surface-variant),
       outlined-focus-outline-color: var(--mat-sys-primary),
       outlined-input-text-color: var(--mat-sys-on-surface),
@@ -174,7 +174,7 @@
     )
   );
 
-  // Select dropdown panel: matches NotebookLM white card menu aesthetic
+  // Select panels match menus, while the trigger remains a form control.
   @include mat.select-overrides(
     (
       panel-background-color: var(--menu-bg),
@@ -202,7 +202,7 @@
     )
   );
 
-  // Tabs (Profile view): crisp Google Sans Flex tabs
+  // Tabs use a strong selected indicator and the shared type system.
   @include mat.tabs-overrides(
     (
       active-indicator-height: 3px,
@@ -221,10 +221,10 @@
     )
   );
 
-  // Snackbar / Toast: NotebookLM pill toast using inverse-surface roles
+  // Feedback stays readable without adding another pill surface.
   @include mat.snack-bar-overrides(
     (
-      container-shape: 9999px,
+      container-shape: 16px,
       container-color: var(--mat-sys-inverse-surface),
       supporting-text-color: var(--mat-sys-inverse-on-surface),
       supporting-text-font: var(--font),
@@ -279,7 +279,7 @@
       shape: 9999px,
       height: 44px,
       background-color: transparent,
-      divider-color: var(--mat-sys-outline-variant),
+      divider-color: var(--mat-sys-outline),
       text-color: var(--mat-sys-on-surface-variant),
       selected-state-background-color: var(--primary-btn),
       selected-state-text-color: var(--on-primary-btn),
@@ -298,360 +298,79 @@
       container-elevation-shadow: var(--elevation-1),
     )
   );
-}
 
-// ---- Scoped Material 3 semantic variants (zero ::ng-deep, pure override mixins) ----
-
-// Room card surface: warm-grey 32px flat NotebookLM recent card
-.room-card {
-  @include mat.card-overrides(
+  @include mat.checkbox-overrides(
     (
-      filled-container-shape: 32px,
-      filled-container-color: var(--card),
+      label-text-color: var(--mat-sys-on-surface),
+      label-text-font: var(--font),
+      label-text-size: 0.9375rem,
+      label-text-weight: 500,
+      label-text-tracking: 0,
     )
   );
-}
 
-// Sidebar "Go live" card: warm card in light mode, elevated obsidian card in dark mode
-.golive-card {
-  @include mat.card-overrides(
+  @include mat.radio-overrides(
     (
-      filled-container-shape: 28px,
-      filled-container-color: var(--card),
+      label-text-color: var(--mat-sys-on-surface),
+      label-text-font: var(--font),
+      label-text-size: 0.9375rem,
+      label-text-weight: 500,
+      label-text-tracking: 0,
     )
   );
-}
 
-// Sidebar "You are in a room" card
-.inroom-card {
-  @include mat.card-overrides(
+  @include mat.slide-toggle-overrides(
     (
-      filled-container-shape: 20px,
-      filled-container-color: var(--mat-sys-surface-container-low),
+      label-text-color: var(--mat-sys-on-surface),
+      label-text-font: var(--font),
+      label-text-size: 0.9375rem,
+      label-text-weight: 500,
+      label-text-tracking: 0,
+      track-shape: 12px,
+      selected-track-color: var(--mat-sys-primary),
     )
   );
-}
 
-// Discussion panel card
-.discussion-card {
-  @include mat.card-overrides(
+  @include mat.slider-overrides(
     (
-      outlined-container-shape: 24px,
-      outlined-container-color: var(--mat-sys-surface-container-low),
-      outlined-outline-color: var(--mat-sys-outline-variant),
+      active-track-shape: 9999px,
+      inactive-track-shape: 9999px,
+      handle-shape: 10px,
+      active-track-color: var(--mat-sys-primary),
+      inactive-track-color: var(--mat-sys-surface-container-highest),
+      label-label-text-font: var(--font),
     )
   );
-}
 
-// People & Notifications panel cards
-.people-panel-card,
-.notifications-panel-card {
-  @include mat.card-overrides(
+  @include mat.progress-bar-overrides(
     (
-      outlined-container-shape: 28px,
-      outlined-container-color: var(--mat-sys-surface),
-      outlined-outline-color: var(--mat-sys-outline),
+      active-indicator-color: var(--mat-sys-primary),
+      active-indicator-height: 4px,
+      track-color: var(--mat-sys-surface-container-high),
+      track-height: 4px,
+      track-shape: 9999px,
     )
   );
-}
 
-// Large 48px primary pill button ("Start a room", "Back to the room")
-.btn-lg-pill {
-  @include mat.button-overrides(
+  @include mat.progress-spinner-overrides(
     (
-      tonal-container-height: 48px,
-      tonal-horizontal-padding: 24px,
-      tonal-label-text-size: 1.0625rem,
-      tonal-label-text-weight: 370,
+      active-indicator-color: var(--mat-sys-primary),
+      active-indicator-width: 4px,
     )
   );
-}
 
-// Compact banner button ("Back to the room" on mobile in-room bar)
-.btn-banner-pill {
-  @include mat.button-overrides(
+  @include mat.toolbar-overrides(
     (
-      tonal-container-height: 36px,
-      tonal-horizontal-padding: 14px,
-      tonal-label-text-size: 0.875rem,
-      tonal-label-text-weight: 500,
+      container-background-color: var(--mat-sys-surface),
+      container-text-color: var(--mat-sys-on-surface),
     )
   );
-}
 
-// Solid danger action button ("Leave" on stage controls, "End room", "Delete account")
-.btn-danger-filled {
-  @include mat.button-overrides(
+  @include mat.timepicker-overrides(
     (
-      filled-container-color: var(--error-solid),
-      filled-label-text-color: var(--on-error-solid),
-      filled-container-shape: 9999px,
-    )
-  );
-}
-
-.btn-leave-pill {
-  @include mat.button-overrides(
-    (
-      filled-container-color: var(--error-solid),
-      filled-label-text-color: var(--on-error-solid),
-      filled-container-shape: 9999px,
-      filled-container-height: 56px,
-      filled-horizontal-padding: 24px,
-      filled-label-text-size: 1.0625rem,
-      filled-label-text-weight: 370,
-    )
-  );
-}
-
-// Outlined danger button ("Delete your account")
-.btn-danger-outlined {
-  @include mat.button-overrides(
-    (
-      outlined-outline-color: var(--mat-sys-error),
-      outlined-label-text-color: var(--mat-sys-error),
-      outlined-state-layer-color: var(--mat-sys-error),
-    )
-  );
-}
-
-// Subtle tonal neutral button (e.g. Hide/Show audience, Refresh)
-.btn-neutral-tonal {
-  @include mat.button-overrides(
-    (
-      tonal-container-color: var(--mat-sys-surface-container),
-      tonal-label-text-color: var(--mat-sys-on-surface-variant),
-      tonal-horizontal-padding: 16px,
-      tonal-label-text-size: 0.875rem,
-      tonal-label-text-weight: 500,
-    )
-  );
-}
-
-// Outlined primary action button (e.g. "Invite people")
-.btn-primary-outlined {
-  @include mat.button-overrides(
-    (
-      outlined-outline-color: var(--mat-sys-outline-variant),
-      outlined-label-text-color: var(--mat-sys-primary),
-      outlined-horizontal-padding: 16px,
-      outlined-label-text-size: 0.875rem,
-      outlined-label-text-weight: 500,
-    )
-  );
-}
-
-// Room control 56px circular icon buttons (React, Hand, Mute) & semantic icon states
-.ctrl-icon-btn {
-  @include mat.icon-button-overrides(
-    (
-      state-layer-size: 56px,
-      touch-target-size: 56px,
-      icon-size: 24px,
-    )
-  );
-}
-
-.ctrl-icon-btn[aria-pressed='true'],
-.disc-icon-btn[aria-expanded='true'] {
-  @include mat.icon-button-overrides(
-    (
-      icon-color: var(--mat-sys-on-primary-container),
-    )
-  );
-}
-
-.ctrl-icon-btn.muted[aria-pressed='true'] {
-  @include mat.icon-button-overrides(
-    (
-      icon-color: var(--mat-sys-on-error-container),
-    )
-  );
-}
-
-.toolbar-icon-btn.end-btn {
-  @include mat.icon-button-overrides(
-    (
-      icon-color: var(--mat-sys-error),
-    )
-  );
-}
-
-.send-btn {
-  @include mat.icon-button-overrides(
-    (
-      icon-color: var(--on-primary-btn),
-    )
-  );
-}
-
-.hero-scene-btn {
-  @include mat.icon-button-overrides(
-    (
-      icon-color: var(--nb-white),
-    )
-  );
-}
-
-// Danger menu item (End room / Delete comment) via official Material 3 menu token overrides
-.menu-item-danger {
-  @include mat.menu-overrides(
-    (
-      item-label-text-color: var(--menu-danger),
-      item-icon-color: var(--menu-danger),
-    )
-  );
-}
-
-// Emoji reaction pill menu via official Material 3 menu token overrides (zero hover state layer)
-.SadaFM-emoji-menu {
-  @include mat.menu-overrides(
-    (
-      container-shape: var(--r-full),
-      container-color: var(--menu-bg),
+      container-shape: 16px,
+      container-background-color: var(--mat-sys-surface-container),
       container-elevation-shadow: var(--elevation-1),
-      item-hover-state-layer-color: transparent,
-      item-focus-state-layer-color: transparent,
-      item-leading-spacing: 0px,
-      item-trailing-spacing: 0px,
     )
   );
-}
-
-.stage-pinned-close {
-  @include mat.icon-button-overrides(
-    (
-      icon-color: var(--muted),
-      icon-size: 18px,
-      state-layer-size: 32px,
-      touch-target-size: 44px,
-    )
-  );
-}
-
-.topic-editor-submit {
-  @include mat.icon-button-overrides(
-    (
-      icon-color: var(--on-primary-btn),
-      icon-size: 18px,
-      state-layer-size: 34px,
-      touch-target-size: 34px,
-    )
-  );
-}
-
-// Sidebar Material Nav List (NotebookLM pill active rail items)
-.mainnav-list {
-  @include mat.list-overrides(
-    (
-      list-item-container-shape: 9999px,
-      list-item-one-line-container-height: 48px,
-      list-item-label-text-color: var(--mat-sys-on-surface-variant),
-      list-item-label-text-size: 0.9375rem,
-      list-item-label-text-weight: 500,
-      list-item-leading-icon-color: var(--mat-sys-on-surface-variant),
-      list-item-leading-icon-start-space: 16px,
-      list-item-leading-icon-end-space: 12px,
-      list-item-trailing-supporting-text-color: var(--mat-sys-on-surface-variant),
-      active-indicator-shape: 9999px,
-      active-indicator-color: var(--primary-btn),
-    )
-  );
-}
-
-// Directory & Listener Material Lists (People, Audience, Invite dialog)
-.directory-list {
-  @include mat.list-overrides(
-    (
-      list-item-container-shape: 12px,
-      list-item-two-line-container-height: 68px,
-      list-item-label-text-color: var(--mat-sys-on-surface),
-      list-item-label-text-size: 1rem,
-      list-item-label-text-weight: 540,
-      list-item-supporting-text-color: var(--muted),
-      list-item-supporting-text-font: var(--font),
-      list-item-supporting-text-size: 0.8125rem,
-      list-item-supporting-text-tracking: 0,
-    )
-  );
-}
-
-// Mobile-first progressive enhancement: tablet & desktop (>= 48rem / 768px)
-@media (min-width: 48rem) {
-  :root {
-    @include mat.dialog-overrides(
-      (
-        container-shape: 28px,
-        headline-padding: 24px 24px 8px,
-        content-padding: 16px 24px,
-        with-actions-content-padding: 16px 24px 8px,
-        actions-padding: 16px 24px 24px,
-      )
-    );
-
-    @include mat.chips-overrides(
-      (
-        container-height: 36px,
-      )
-    );
-  }
-}
-
-// Fine-pointer desktop density (>= 64rem / 1024px)
-@media (min-width: 64rem) and (pointer: fine) {
-  :root {
-    @include mat.button-overrides(
-      (
-        tonal-container-height: 40px,
-        filled-container-height: 40px,
-        outlined-container-height: 40px,
-        text-container-height: 40px,
-        text-horizontal-padding: 16px,
-      )
-    );
-
-    @include mat.icon-button-overrides(
-      (
-        state-layer-size: 40px,
-        touch-target-size: 40px,
-      )
-    );
-  }
-}
-
-// GIF picker as a bottom sheet on phones: pinned to the bottom of the
-// *dynamic* viewport, so it always sits above the virtual keyboard while
-// the user types (no scrolling the page to see results). The CDK overlay
-// positions the panel with inline top/left, hence !important here. Desktop
-// keeps the floating menu above the trigger.
-@media (max-width: 47.99rem) {
-  .spd-sheet-panel {
-    position: fixed !important;
-    top: auto !important;
-    bottom: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    margin: 0 !important;
-    max-height: 86dvh !important;
-
-    @include mat.dialog-overrides(
-      (
-        container-shape: 24px 24px 0 0,
-      )
-    );
-  }
-
-  .SadaFM-gif-menu {
-    position: fixed !important;
-    top: auto !important;
-    bottom: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    max-height: 72dvh !important;
-    border-radius: 24px 24px 0 0 !important;
-  }
 }

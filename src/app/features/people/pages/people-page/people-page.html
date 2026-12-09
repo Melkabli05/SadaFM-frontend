@@ -1,10 +1,7 @@
 <div class="view view-people">
-  <mat-card class="people-panel-card" appearance="outlined" aria-labelledby="people-h">
-    <div class="people-panel-head">
-      <div>
-        <h1 id="people-h">Find partners</h1>
-        <p class="sub">Language partners &amp; search</p>
-      </div>
+  <section class="people-directory" aria-labelledby="people-h">
+    <header class="people-panel-head">
+      <h1 class="page-heading" id="people-h">Find partners</h1>
       <button
         matButton="text"
         type="button"
@@ -14,7 +11,7 @@
         <mat-icon aria-hidden="true">refresh</mat-icon>
         Refresh
       </button>
-    </div>
+    </header>
 
     <mat-form-field class="full-width people-search-field">
       <mat-icon matPrefix aria-hidden="true">search</mat-icon>
@@ -67,12 +64,7 @@
         <div class="people-state-hint" role="alert">
           <p>{{ facade.error() }}</p>
           @if (facade.needsLearningLanguage()) {
-            <a
-              matButton="tonal"
-              id="addLearningLangCta"
-              routerLink="/profile"
-              fragment="languages"
-            >
+            <a matButton="tonal" id="addLearningLangCta" routerLink="/profile" fragment="languages">
               <mat-icon aria-hidden="true">translate</mat-icon>
               Add a language you're learning
             </a>
@@ -93,30 +85,29 @@
     }
 
     <ng-template #peopleList>
-      <mat-list class="directory-list">
-        @for (person of people; track person.id; let first = $first) {
-          @if (!first) {
-            <mat-divider />
+      @if (people.length > 0) {
+        <div class="segmented-list" role="list" aria-label="Language partners">
+          @for (person of people; track person.id) {
+            <app-person-row
+              [person]="person"
+              [busy]="facade.busyIds().has(person.id)"
+              (openProfile)="facade.openPersonProfile($event)"
+              (followToggle)="facade.toggleFollow($event)"
+              (blockUser)="facade.blockUser($event)"
+            />
           }
-          <app-person-row
-            [person]="person"
-            [busy]="facade.busyIds().has(person.id)"
-            (openProfile)="facade.openPersonProfile($event)"
-            (followToggle)="facade.toggleFollow($event)"
-            (blockUser)="facade.blockUser($event)"
-          />
-        } @empty {
-          <div class="people-state-hint">
-            <p>
-              {{
-                facade.searching()
-                  ? 'No one matched your search.'
-                  : 'No matches yet — try searching by name.'
-              }}
-            </p>
-          </div>
-        }
-      </mat-list>
+        </div>
+      } @else {
+        <div class="people-state-hint" role="status">
+          <p>
+            {{
+              facade.searching()
+                ? 'No one matched your search.'
+                : 'No matches yet — try searching by name.'
+            }}
+          </p>
+        </div>
+      }
 
       @if (facade.hasMore()) {
         <div class="people-load-more">
@@ -132,5 +123,5 @@
         </div>
       }
     </ng-template>
-  </mat-card>
+  </section>
 </div>

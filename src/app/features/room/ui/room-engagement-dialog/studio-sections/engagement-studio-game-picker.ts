@@ -1,4 +1,5 @@
 import { Component, input, output } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
 import type { EngagementMode } from '../../../../../shared/models/voice-room.model';
 import { EngagementIcon } from '../../engagement-icon/engagement-icon';
 
@@ -44,7 +45,7 @@ export const STUDIO_GAME_OPTIONS: readonly StudioGameOption[] = [
 
 @Component({
   selector: 'app-engagement-studio-game-picker',
-  imports: [EngagementIcon],
+  imports: [EngagementIcon, MatIconModule],
   template: `
     <div class="studio-mode-grid" role="group" aria-label="Choose a room game">
       @for (game of games(); track game.mode) {
@@ -63,7 +64,9 @@ export const STUDIO_GAME_OPTIONS: readonly StudioGameOption[] = [
           <span class="studio-mode-copy">
             <span class="studio-mode-title-row">
               <strong>{{ game.title }}</strong>
-              @if (isRecommended) {
+              @if (isSelected) {
+                <mat-icon class="studio-mode-check" aria-hidden="true">check</mat-icon>
+              } @else if (isRecommended) {
                 <span class="studio-rec-tag">Suggested</span>
               }
             </span>

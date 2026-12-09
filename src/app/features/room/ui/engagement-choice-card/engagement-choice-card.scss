@@ -1,0 +1,239 @@
+.truth-options {
+  gap: var(--sp-xs);
+}
+
+.truth-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 50px;
+  padding: var(--sp-s) var(--sp-m);
+  overflow: hidden;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--segment-start) var(--segment-start) var(--segment-end) var(--segment-end);
+  background: var(--mat-sys-surface-container-low);
+  color: var(--mat-sys-on-surface);
+  font: inherit;
+  font-size: var(--mat-sys-body-medium-size);
+  line-height: 1.38;
+  text-align: start;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    border-color 0.16s ease,
+    background-color 0.16s ease,
+    transform 0.12s ease;
+}
+
+.truth-option.is-interactive {
+  border-color: var(--mat-sys-outline);
+  cursor: pointer;
+}
+
+.truth-option.is-interactive:hover {
+  border-color: var(--mat-sys-outline);
+  background: var(--state-hover);
+}
+
+.truth-option.is-interactive:active {
+  transform: scale(0.99);
+}
+
+.truth-option.is-interactive:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.truth-option.is-selected,
+.truth-option.is-selected:hover {
+  border-color: var(--engage-accent);
+  background: var(--engage-selection);
+  color: var(--engage-on-selection);
+}
+
+.truth-option.is-revealed.is-odd {
+  border-color: var(--mat-sys-tertiary);
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+}
+
+.truth-picked-mark {
+  flex: 0 0 auto;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  font-size: 1.125rem;
+}
+
+.truth-fill-bar {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  background: color-mix(in srgb, var(--engage-accent, var(--primary-btn)) 15%, transparent);
+  transition: width 0.3s ease;
+  pointer-events: none;
+}
+
+.truth-option.is-revealed.is-odd .truth-fill-bar {
+  background: color-mix(in srgb, var(--positive) 20%, transparent);
+}
+
+.truth-index {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--r-full);
+  background: var(--mat-sys-surface);
+  font-size: 0.75rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.truth-option.is-selected .truth-index {
+  border-color: transparent;
+  background: var(--engage-accent);
+  color: var(--engage-on-accent);
+}
+
+.truth-text {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.truth-outcome {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.75rem;
+  font-weight: 640;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.truth-outcome-you {
+  color: var(--mat-sys-on-surface-variant);
+  font-weight: 600;
+}
+
+.truth-option.is-revealed.is-odd .truth-outcome {
+  color: inherit;
+  font-weight: var(--type-title-emphasized);
+}
+
+.truth-outcome mat-icon {
+  width: 16px !important;
+  height: 16px !important;
+  font-size: 16px !important;
+}
+
+.truth-explanation {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--r-m);
+  background: var(--mat-sys-surface-container-low);
+  color: var(--mat-sys-on-surface);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.truth-explanation mat-icon {
+  width: 16px !important;
+  height: 16px !important;
+  margin-top: 2px;
+  color: var(--mat-sys-primary);
+  font-size: 16px !important;
+  flex: 0 0 auto;
+}
+
+.truth-waiting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.84375rem;
+}
+
+:host([data-mode='QUIZ_ROUND']) .engage-prompt {
+  font-size: clamp(1rem, 2vw, 1.125rem);
+  font-weight: 600;
+}
+
+:host([data-mode='QUIZ_ROUND']) .truth-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+:host([data-mode='QUIZ_ROUND']) .truth-option {
+  min-height: 64px;
+  border-radius: var(--r-l);
+}
+
+:host([data-mode='QUIZ_ROUND']) .truth-option:not(.is-selected) .truth-index {
+  background: var(--engage-selection);
+  color: var(--engage-on-selection);
+}
+
+:host([data-mode='QUIZ_ROUND']) .truth-option.is-revealed.is-odd .truth-index {
+  border-color: transparent;
+  background: var(--mat-sys-tertiary);
+  color: var(--mat-sys-on-tertiary);
+}
+
+@media (max-width: 47.99rem) {
+  :host([data-mode='QUIZ_ROUND']) .truth-options {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-xs);
+  }
+
+  :host([data-mode='QUIZ_ROUND']) .truth-option {
+    min-height: var(--touch-min);
+  }
+
+  .truth-options,
+  .truth-waiting {
+    order: 5;
+  }
+
+  .truth-explanation {
+    order: 7;
+  }
+
+  .truth-options {
+    padding-top: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .truth-fill-bar {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .truth-option.is-selected,
+  .truth-option.is-selected:hover {
+    border-color: Highlight;
+  }
+}

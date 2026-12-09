@@ -9,6 +9,7 @@ import { ThemeService } from '../../core/services/theme';
   imports: [RouterLink, MatButtonModule, MatIconModule],
   template: `
     <div class="home-shell">
+      <a class="home-skip-link" href="#main-content">Skip to main content</a>
       <header class="home-header">
         <a class="home-brand" routerLink="/" aria-label="SadaFM home">
           <img
@@ -40,12 +41,6 @@ import { ThemeService } from '../../core/services/theme';
 
       <main id="main-content" class="home-main">
         <section class="home-hero" aria-labelledby="notFoundHeading">
-          <p class="home-status">
-            <span>404</span>
-            <span class="home-dot" aria-hidden="true">·</span>
-            <span class="home-status-count">Page not found</span>
-          </p>
-
           <h1 id="notFoundHeading" class="home-headline">
             <span class="home-title-light">Page</span>{{ ' '
             }}<span class="home-title-heavy">not found.</span>
@@ -56,7 +51,7 @@ import { ThemeService } from '../../core/services/theme';
           </p>
 
           <div class="home-actions">
-            <a matButton="tonal" routerLink="/" class="btn-lg-pill home-primary-btn">
+            <a matButton="filled" routerLink="/" class="btn-lg-pill home-primary-btn">
               <mat-icon aria-hidden="true">arrow_back</mat-icon>
               <span>Go home</span>
             </a>

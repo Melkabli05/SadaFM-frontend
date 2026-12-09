@@ -1,0 +1,75 @@
+.SadaFM-emoji-menu {
+  border: 1px solid var(--outline-variant);
+  min-width: 0;
+  max-width: calc(100vw - var(--sp-xxl));
+  overflow: visible;
+}
+
+.SadaFM-menu {
+  border: 1px solid var(--outline-variant);
+  min-width: min(240px, calc(100vw - 24px)) !important;
+  max-width: min(312px, calc(100vw - 24px)) !important;
+  max-height: min(440px, calc(100dvh - 32px)) !important;
+}
+
+.SadaFM-menu.mod-queue-menu {
+  min-width: min(288px, calc(100vw - 24px)) !important;
+  max-width: min(340px, calc(100vw - 24px)) !important;
+}
+
+.ca-chip-inline {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  background: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface-variant);
+  border-radius: var(--r-full);
+  padding: 2px 8px;
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.menu-item-danger .ca-chip-inline {
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
+.mod-menu-section-label {
+  padding: 6px 14px 4px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.mod-menu-stage-full {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  margin: 0 var(--sp-s) var(--sp-xs);
+  padding: var(--sp-xs) var(--sp-s);
+  border-radius: var(--r-s);
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.mod-menu-stage-full mat-icon {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 16px;
+}
+
+.room-header-icon-btn:hover {
+  background: var(--state-hover) !important;
+  color: var(--mat-sys-on-surface) !important;
+}
+
+.room-header-icon-btn.is-active {
+  background: var(--mat-sys-primary-container) !important;
+  color: var(--mat-sys-on-primary-container) !important;
+}

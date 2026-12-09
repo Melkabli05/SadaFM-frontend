@@ -100,8 +100,13 @@ export class AvatarCropDialog {
 
   onPointerMove(event: PointerEvent): void {
     if (this.dragPointerId !== event.pointerId || !this.sourceImage) return;
-    this.offsetX = this.dragOriginX + (event.clientX - this.dragStartX);
-    this.offsetY = this.dragOriginY + (event.clientY - this.dragStartY);
+    const bounds = this.canvasRef()?.nativeElement.getBoundingClientRect();
+    if (!bounds?.width || !bounds.height) return;
+
+    this.offsetX =
+      this.dragOriginX + ((event.clientX - this.dragStartX) * PREVIEW_CANVAS_PX) / bounds.width;
+    this.offsetY =
+      this.dragOriginY + ((event.clientY - this.dragStartY) * PREVIEW_CANVAS_PX) / bounds.height;
     this.clampOffsets();
     this.redraw();
   }

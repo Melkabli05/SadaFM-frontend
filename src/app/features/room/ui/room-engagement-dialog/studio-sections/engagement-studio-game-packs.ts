@@ -57,14 +57,13 @@ const GAME_PACK_LANGUAGES: readonly {
           <span class="studio-mode-copy">
             <span class="studio-mode-title-row">
               <strong [attr.lang]="pack.languageCode" dir="auto">{{ pack.title }}</strong>
-              <span class="studio-rec-tag">
-                {{ suggestedPackId() === pack.id ? 'Suggested' : 'Selected' }}
-              </span>
             </span>
-            <small class="studio-quiz-pack-meta" [attr.lang]="pack.languageCode" dir="auto">
-              {{ pack.items.length }} {{ itemUnit() }} · {{ pack.description }}
+            <small class="studio-pack-count" dir="ltr">
+              {{ pack.items.length }} {{ itemUnit() }}
             </small>
           </span>
+          <mat-icon class="studio-mode-check" aria-hidden="true">check</mat-icon>
+          <span class="sr-only" lang="en" dir="ltr">Selected pack</span>
         </div>
       }
 
@@ -101,12 +100,18 @@ const GAME_PACK_LANGUAGES: readonly {
                   <span class="studio-mode-copy">
                     <span class="studio-mode-title-row">
                       <strong [attr.lang]="pack.languageCode" dir="auto">{{ pack.title }}</strong>
+                      @if (isSelected) {
+                        <mat-icon class="studio-mode-check" aria-hidden="true">check</mat-icon>
+                      }
                       @if (suggestedPackId() === pack.id) {
                         <span class="studio-rec-tag">Suggested</span>
                       }
                     </span>
-                    <small class="studio-quiz-pack-meta" [attr.lang]="pack.languageCode" dir="auto">
-                      {{ pack.items.length }} {{ itemUnit() }} · {{ pack.description }}
+                    <small class="studio-quiz-pack-meta">
+                      <span [attr.lang]="pack.languageCode" dir="auto">{{ pack.description }}</span>
+                      <span class="studio-pack-count" dir="ltr">
+                        {{ pack.items.length }} {{ itemUnit() }}
+                      </span>
                     </small>
                   </span>
                 </button>

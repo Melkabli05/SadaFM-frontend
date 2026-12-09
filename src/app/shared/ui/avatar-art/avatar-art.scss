@@ -10,3 +10,50 @@ img {
   width: 100%;
   height: 100%;
 }
+
+.own-photo,
+.own-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  background: var(--photo-bg);
+  color: var(--nb-white);
+  text-align: center;
+}
+
+.own-photo {
+  padding: var(--sp-m);
+}
+
+.own-photo span {
+  font-size: clamp(0.6875rem, 1.5vw, 0.9375rem);
+  line-height: 1.3;
+  font-weight: 540;
+}
+
+.own-thumb {
+  padding: var(--sp-s);
+}
+
+.own-thumb span {
+  font-size: 0.5rem;
+  line-height: 1.25;
+  font-weight: 540;
+}
+
+.own-photo span em,
+.own-thumb span em {
+  border-radius: var(--r-xs);
+  background: var(--photo-accent);
+  font-style: normal;
+}
+
+.own-photo span em {
+  padding: 0 var(--sp-xs);
+}
+
+.own-thumb span em {
+  padding: 0 var(--sp-xxs);
+}

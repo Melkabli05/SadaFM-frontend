@@ -33,13 +33,6 @@ import { ProfilePreferences } from '../../ui/profile-preferences/profile-prefere
       margin-inline-start: calc(var(--sp-m) * -1);
     }
 
-    .pa-page-title {
-      margin: 0;
-      font-size: var(--type-page-title);
-      line-height: 1.25;
-      font-weight: 500;
-      color: var(--mat-sys-on-surface);
-    }
   `,
   template: `
     <div class="view view-profile">
@@ -49,7 +42,7 @@ import { ProfilePreferences } from '../../ui/profile-preferences/profile-prefere
             <mat-icon aria-hidden="true">arrow_back</mat-icon>
             <span>Back to profile</span>
           </a>
-          <h1 class="pa-page-title">Account settings</h1>
+          <h1 class="page-heading">Account settings</h1>
         </header>
 
         <app-profile-account

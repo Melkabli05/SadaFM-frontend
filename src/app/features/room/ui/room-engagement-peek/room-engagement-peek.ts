@@ -8,6 +8,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type {
@@ -29,7 +30,7 @@ import {
 
 @Component({
   selector: 'app-room-engagement-peek',
-  imports: [EngagementIcon, MatIconModule, MatTooltipModule],
+  imports: [EngagementIcon, MatButtonModule, MatIconModule, MatTooltipModule],
   templateUrl: './room-engagement-peek.html',
   styleUrl: './room-engagement-peek.scss',
 })

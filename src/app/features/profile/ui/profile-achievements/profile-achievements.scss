@@ -10,7 +10,7 @@
   min-width: 0;
   padding: var(--card-pad);
   background: var(--mat-sys-surface);
-  border: 1px solid var(--mat-sys-outline);
+  border: 1px solid var(--mat-sys-outline-variant);
   border-radius: var(--r-l-inc);
 }
 
@@ -34,7 +34,7 @@
   color: var(--mat-sys-on-surface);
   font-size: var(--mat-sys-title-medium-size);
   line-height: var(--mat-sys-title-medium-line-height);
-  font-weight: var(--mat-sys-title-small-weight);
+  font-weight: var(--type-headline-emphasized);
 }
 
 .pach-earned-count {
@@ -69,33 +69,9 @@
 }
 
 .pach-filter-row {
-  display: flex;
+  align-self: flex-start;
   flex-wrap: wrap;
-  gap: var(--sp-xs);
-}
-
-.pach-filter-btn {
-  min-height: var(--touch-min);
-  padding: 0 var(--sp-s);
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: transparent;
-  color: var(--mat-sys-on-surface-variant);
-  font: inherit;
-  font-size: var(--mat-sys-body-small-size);
-  font-weight: var(--mat-sys-label-large-weight);
-  cursor: pointer;
-}
-
-.pach-filter-btn.is-active {
-  border-bottom-color: var(--mat-sys-primary);
-  color: var(--mat-sys-on-surface);
-}
-
-.pach-filter-btn:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  max-inline-size: 100%;
 }
 
 .pach-list {
@@ -106,23 +82,31 @@
 
 .pach-row {
   display: grid;
-  grid-template-columns: 1.25rem minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--sp-s);
-  padding-block: var(--sp-s);
-  border-top: 1px solid var(--mat-sys-outline-variant);
+  padding: var(--sp-s) var(--sp-m);
+  border-start-start-radius: var(--segment-start);
+  border-start-end-radius: var(--segment-start);
+  border-end-start-radius: var(--segment-end);
+  border-end-end-radius: var(--segment-end);
+  background: var(--mat-sys-surface-container-low);
 }
 
 .pach-row-icon {
-  width: 1.125rem;
-  height: 1.125rem;
-  font-size: 1.125rem;
-  line-height: 1.125rem;
+  display: grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border-radius: var(--r-s);
+  background: var(--mat-sys-surface-container-high);
   color: var(--mat-sys-on-surface-variant);
+  font-size: 1.125rem;
 }
 
 .pach-row.is-unlocked .pach-row-icon {
-  color: var(--positive-ink);
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
 }
 
 .pach-row-copy {

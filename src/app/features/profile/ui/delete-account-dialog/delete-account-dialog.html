@@ -1,7 +1,7 @@
 <h2 mat-dialog-title id="deleteModalTitle">Delete your account?</h2>
 <form (submit)="$event.preventDefault(); onConfirm()">
   <mat-dialog-content class="da-content">
-    <p class="da-lead">
+    <p class="dialog-notice" data-tone="danger">
       This permanently deletes your profile, languages, photo, and connections, and signs you out.
     </p>
     <div class="da-confirm">

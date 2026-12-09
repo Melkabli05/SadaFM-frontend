@@ -4,9 +4,9 @@
   --_ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.notifications-panel-card {
-  width: 100%;
-  padding: var(--card-pad) !important;
+.notifications-page-panel {
+  inline-size: min(100%, var(--reading-max-width));
+  margin-inline: auto;
 }
 
 .notifications-drawer-panel {
@@ -106,38 +106,12 @@
   .notifications-list {
     gap: 3px;
   }
-
-  .notifications-divider {
-    margin-left: calc(var(--sp-s) + 40px + var(--sp-m)) !important;
-    border-top-color: var(--mat-sys-outline) !important;
-  }
 }
 
 .notifications-sync-bar {
   position: absolute;
   inset: 0 0 auto 0;
-  height: 2px;
-  overflow: hidden;
   pointer-events: none;
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 40%;
-    border-radius: var(--r-full);
-    background: var(--primary);
-    animation: notifSyncSlide 1.1s var(--_ease) infinite;
-  }
-}
-
-@keyframes notifSyncSlide {
-  from {
-    transform: translateX(-110%);
-  }
-  to {
-    transform: translateX(260%);
-  }
 }
 
 .notifications-scroll-region,
@@ -158,18 +132,11 @@
 
 .notifications-title-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-m);
   width: 100%;
-
-  h1 {
-    margin: 0;
-    min-width: 0;
-    font-size: var(--type-page-title);
-    line-height: 1.25;
-    font-weight: 420;
-  }
 }
 
 .notifications-sub {
@@ -181,6 +148,7 @@
 
 .notifications-head-actions {
   display: inline-flex;
+  margin-inline-start: auto;
   align-items: center;
   gap: var(--sp-xs);
   flex-shrink: 0;
@@ -219,9 +187,9 @@
   gap: var(--sp-xs);
   padding: var(--sp-xs);
   margin-bottom: var(--sp-m);
-  border-radius: var(--r-full);
-  background: var(--mat-sys-surface-container-low);
-  border: 1px solid var(--outline);
+  border-radius: var(--r-l);
+  background: var(--mat-sys-surface-container);
+  border: 1px solid var(--outline-variant);
   overflow-x: auto;
   scrollbar-width: none;
 
@@ -239,7 +207,7 @@
   min-height: 40px;
   padding: var(--sp-xs) var(--sp-m);
   border: 0;
-  border-radius: var(--r-full);
+  border-radius: var(--r-m);
   background: transparent;
   color: var(--on-variant);
   font: inherit;
@@ -261,16 +229,17 @@
   }
 
   &.active {
-    background: var(--primary-btn);
-    color: var(--on-primary-btn);
-    font-weight: 600;
+    background: var(--mat-sys-primary-container);
+    color: var(--mat-sys-on-primary-container);
+    box-shadow: inset 0 -2px 0 var(--mat-sys-primary);
+    font-weight: 700;
   }
 }
 
 .notifications-filter-count {
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
-  opacity: 0.86;
+  font-weight: 650;
 }
 
 .notifications-push-banner {
@@ -366,10 +335,6 @@
   gap: var(--sp-xxs);
 }
 
-.notifications-divider {
-  margin-left: calc(var(--sp-m) + 44px + var(--sp-s)) !important;
-}
-
 .notifications-state-hint {
   display: flex;
   flex-direction: column;
@@ -377,6 +342,8 @@
   gap: var(--sp-m);
   padding: var(--sp-pad-l) var(--sp-l);
   text-align: center;
+  border-radius: var(--r-l-max);
+  background: var(--mat-sys-surface-container-low);
   color: var(--muted);
 
   p {
@@ -389,7 +356,7 @@
   font-size: var(--icon-xxl);
   width: var(--icon-xxl);
   height: var(--icon-xxl);
-  opacity: 0.68;
+  color: var(--mat-sys-secondary);
 }
 
 .notifications-load-more {
@@ -399,10 +366,6 @@
 }
 
 @media (max-width: 36rem) {
-  .notifications-panel-card {
-    padding: var(--sp-m) var(--sp-s) !important;
-  }
-
   .notifications-panel-head {
     gap: var(--sp-xxs);
     margin-bottom: var(--sp-s);
@@ -452,10 +415,6 @@
     padding: var(--sp-xxs) var(--sp-s);
     font-size: 0.75rem;
   }
-
-  .notifications-divider {
-    margin-left: calc(var(--sp-s) + 36px + var(--sp-s)) !important;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -463,8 +422,14 @@
     transition: none;
   }
 
-  .notifications-refresh-btn mat-icon.is-spinning,
-  .notifications-sync-bar::after {
+  .notifications-refresh-btn mat-icon.is-spinning {
     animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .notifications-filter-tab.active:not(:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }

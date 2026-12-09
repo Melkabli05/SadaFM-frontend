@@ -26,6 +26,7 @@ export interface StorySummaryView {
 @Component({
   selector: 'app-engagement-story-card',
   imports: [EngagementIcon, MatProgressBarModule],
+  styleUrl: './engagement-story-card.scss',
   template: `
     <div class="engage-story-stem-box">
       <span class="engage-story-label">Story starter</span>
@@ -61,7 +62,7 @@ export interface StorySummaryView {
     </div>
 
     @if (entries().length > 0) {
-      <ol class="engage-story-chain" aria-label="Story continuations">
+      <ol class="engage-story-chain segmented-list" aria-label="Story continuations">
         @for (entry of entries(); track entry.id) {
           <li class="engage-story-line">
             <span class="engage-story-line-copy" dir="auto">

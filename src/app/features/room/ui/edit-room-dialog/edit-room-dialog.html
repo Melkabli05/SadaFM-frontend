@@ -8,6 +8,7 @@
           matInput
           id="roomTitleInput"
           type="text"
+          dir="auto"
           [formField]="roomForm.title"
           cdkFocusInitial
         />
@@ -18,7 +19,7 @@
 
       <mat-form-field class="full-width">
         <mat-label>Topic</mat-label>
-        <input matInput id="roomTopicInput" type="text" [formField]="roomForm.topic" />
+        <input matInput id="roomTopicInput" type="text" dir="auto" [formField]="roomForm.topic" />
         @for (error of roomForm.topic().errors(); track error.kind) {
           <mat-error>{{ error.message }}</mat-error>
         }
@@ -42,7 +43,7 @@
       Cancel
     </button>
     <button
-      matButton="tonal"
+      matButton="filled"
       type="submit"
       [disabled]="roomForm().invalid() || roomForm().submitting()"
     >

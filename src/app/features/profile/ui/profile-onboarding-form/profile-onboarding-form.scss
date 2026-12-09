@@ -4,9 +4,11 @@
 }
 
 .pof-card {
-  background: var(--mat-sys-surface);
-  border: 1px solid var(--mat-sys-outline);
-  border-radius: var(--r-l-inc);
+  inline-size: min(100%, 38rem);
+  margin-inline: auto;
+  background: var(--mat-sys-surface-container-lowest);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--r-xl);
   padding: var(--card-pad);
   display: flex;
   flex-direction: column;
@@ -17,6 +19,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--sp-s) var(--sp-m);
 }
 
@@ -25,7 +28,7 @@
   flex-direction: column;
   gap: var(--sp-xs);
   min-width: 0;
-  flex: 1 1 0;
+  flex: 1 1 14rem;
 }
 
 .pof-title,
@@ -38,7 +41,7 @@
   color: var(--mat-sys-on-surface);
   font-size: var(--type-page-title);
   line-height: 1.25;
-  font-weight: 540;
+  font-weight: var(--type-headline-emphasized);
   letter-spacing: -0.01em;
 }
 
@@ -83,6 +86,7 @@
   display: flex;
   width: fit-content;
   max-width: 100%;
+  flex-wrap: wrap;
   gap: var(--sp-s);
   border: 0;
 }
@@ -217,10 +221,6 @@
   p + p {
     margin-block-start: var(--sp-xxs);
   }
-}
-
-.full-width {
-  width: 100%;
 }
 
 .pof-submit-row {

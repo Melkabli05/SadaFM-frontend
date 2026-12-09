@@ -1,0 +1,117 @@
+@media (max-width: 47.99rem) {
+  .engagement-shell button:not(.live-peek-switch) {
+    min-height: 44px;
+  }
+
+  .engagement-bar-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    overflow: visible;
+    gap: 6px;
+  }
+
+  .engagement-bar-actions .engage-tool-autopick {
+    grid-column: 1 / -1;
+  }
+
+  .engage-pill-btn {
+    justify-content: center;
+    padding-inline: 10px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    gap: 6px;
+    min-height: 46px;
+  }
+
+  .engage-card-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .engage-primary-cta,
+  .micro-mic-join-cta {
+    width: 100%;
+    min-height: 46px;
+  }
+}
+
+.engagement-mobile-switcher {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--r-full);
+  background: var(--mat-sys-surface-container-low);
+}
+
+.engagement-mobile-tab {
+  --tab-accent: var(--mat-sys-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 10px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--mat-sys-on-surface-variant);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 560;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.engagement-mobile-tab[data-mode='HOT_SEAT'],
+.engagement-mobile-tab[data-mode='WORD_CHALLENGE'] {
+  --tab-accent: var(--accent-warm);
+}
+
+.engagement-mobile-tab[data-mode='TWO_TRUTHS'],
+.engagement-mobile-tab[data-mode='POLL'] {
+  --tab-accent: var(--mat-sys-secondary);
+}
+
+.engagement-mobile-tab[data-mode='FINISH_SENTENCE'] {
+  --tab-accent: var(--mat-sys-tertiary);
+}
+
+.engagement-mobile-tab.is-active {
+  border-color: var(--tab-accent);
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font-weight: 640;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.engagement-mobile-tab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.mobile-tab-cue {
+  color: var(--tab-accent);
+  font-weight: 660;
+}
+
+@media (min-width: 48rem) {
+  .engagement-mobile-switcher {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .engagement-mobile-tab.is-active {
+    border-color: Highlight;
+  }
+}

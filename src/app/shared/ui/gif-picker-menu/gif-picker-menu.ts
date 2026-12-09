@@ -1,21 +1,29 @@
 import { Component, type ElementRef, input, output, signal, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type { GifItem } from '../../models/voice-room.model';
 
 @Component({
   selector: 'app-gif-picker-menu',
-  imports: [MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule],
+  imports: [MatButtonModule, MatMenuModule, MatTooltipModule],
   styles: `
     :host {
       display: contents;
     }
 
     .gif-trigger-btn {
-      color: var(--mat-sys-on-surface-variant);
       flex-shrink: 0;
+      min-inline-size: var(--touch-min);
+      min-block-size: var(--touch-min);
+      padding-inline: var(--sp-s);
+      color: var(--mat-sys-on-surface-variant);
+      font-size: 0.75rem;
+    }
+
+    .gif-trigger-btn[aria-expanded='true'] {
+      background: var(--mat-sys-secondary-container);
+      color: var(--mat-sys-on-secondary-container);
     }
 
     .gif-picker {
@@ -102,7 +110,7 @@ import type { GifItem } from '../../models/voice-room.model';
   template: `
     <button
       #gifMenuTrigger="matMenuTrigger"
-      matIconButton
+      matButton="text"
       type="button"
       class="gif-trigger-btn"
       aria-label="Send a GIF"
@@ -110,7 +118,7 @@ import type { GifItem } from '../../models/voice-room.model';
       [matMenuTriggerFor]="gifPickerMenu"
       (menuOpened)="onOpen()"
     >
-      <mat-icon>gif_box</mat-icon>
+      GIF
     </button>
 
     <mat-menu #gifPickerMenu="matMenu" class="SadaFM-gif-menu" yPosition="above">

@@ -7,8 +7,8 @@
 }
 
 .crop-stage {
-  width: 224px;
-  height: 224px;
+  inline-size: min(100%, 14rem);
+  aspect-ratio: 1;
   border-radius: var(--r-full);
   overflow: hidden;
   border: 2px solid var(--mat-sys-outline-variant);
@@ -37,10 +37,14 @@
   display: flex;
   align-items: center;
   gap: var(--sp-s);
+  padding-inline: var(--sp-m);
+  border-radius: var(--r-l);
+  background: var(--mat-sys-surface-container);
 }
 
 .crop-slider {
   flex: 1 1 auto;
+  min-inline-size: 0;
 }
 
 .crop-error {

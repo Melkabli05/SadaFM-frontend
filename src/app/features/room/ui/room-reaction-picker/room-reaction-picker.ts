@@ -19,94 +19,7 @@ import { handleReactionRowKeydown } from '../../utils/comment-reaction.utils';
 @Component({
   selector: 'app-room-reaction-picker',
   imports: [AnimatedEmoji, MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule],
-  styles: `
-    :host {
-      display: contents;
-    }
-
-    .ctrl-react-shell {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .ctrl-react-burst {
-      position: absolute;
-      left: 50%;
-      bottom: calc(100% + var(--sp-xs));
-      z-index: 12;
-      pointer-events: none;
-      will-change: transform, opacity;
-      animation: teams-react-launch 1.3s cubic-bezier(0.2, 0, 0, 1) forwards;
-    }
-
-    .msg-react-trigger-shell {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-    }
-
-    .msg-react-floater {
-      position: absolute;
-      left: 50%;
-      bottom: calc(100% + var(--sp-xxs));
-      z-index: 6;
-      pointer-events: none;
-      will-change: transform, opacity;
-      animation: comment-react-float 1.2s cubic-bezier(0.2, 0, 0, 1) forwards;
-    }
-
-    @keyframes teams-react-launch {
-      0% {
-        opacity: 0;
-        transform: translate3d(-50%, 6px, 0) scale(0.65);
-      }
-      18% {
-        opacity: 1;
-        transform: translate3d(-50%, -8px, 0) scale(1.08);
-      }
-      58% {
-        opacity: 1;
-        transform: translate3d(-50%, -34px, 0) scale(1);
-      }
-      100% {
-        opacity: 0;
-        transform: translate3d(-50%, -56px, 0) scale(0.88);
-      }
-    }
-
-    @keyframes comment-react-float {
-      0% {
-        opacity: 0;
-        transform: translate3d(-50%, 4px, 0) scale(0.65);
-      }
-      20% {
-        opacity: 1;
-        transform: translate3d(-50%, -6px, 0) scale(1.08);
-      }
-      58% {
-        opacity: 1;
-        transform: translate3d(-50%, -24px, 0) scale(1);
-      }
-      100% {
-        opacity: 0;
-        transform: translate3d(-50%, -42px, 0) scale(0.88);
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .ctrl-react-burst {
-        animation: none;
-        transform: translate3d(-50%, -8px, 0);
-      }
-
-      .msg-react-floater {
-        animation: none;
-        transform: translate3d(-50%, -6px, 0);
-      }
-    }
-  `,
+  styleUrl: './room-reaction-picker.scss',
   template: `
     <span [class]="variant() === 'control' ? 'ctrl-react-shell' : 'msg-react-trigger-shell'">
       @if (variant() === 'control') {
@@ -176,14 +89,16 @@ import { handleReactionRowKeydown } from '../../utils/comment-reaction.utils';
               (blur)="clearActiveReaction(item.code)"
               (click)="pickReaction(item)"
             >
-              <span class="emoji-menu-label" aria-hidden="true">{{ item.label }}</span>
-              <app-animated-emoji
-                class="emoji-menu-glyph"
-                [code]="item.code"
-                [emoji]="item.emoji"
-                [active]="activeReaction() === item.code"
-                [size]="24"
-              />
+              <span class="emoji-menu-content">
+                <span class="emoji-menu-label" aria-hidden="true">{{ item.label }}</span>
+                <app-animated-emoji
+                  class="emoji-menu-glyph"
+                  [code]="item.code"
+                  [emoji]="item.emoji"
+                  [active]="activeReaction() === item.code"
+                  [size]="24"
+                />
+              </span>
             </button>
           }
         </div>

@@ -71,7 +71,7 @@
   background: transparent;
   color: var(--mat-sys-on-surface);
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   touch-action: manipulation;
   transition: background-color 140ms var(--_ease);
@@ -86,13 +86,13 @@
   }
 
   &.is-selected {
-    background: var(--primary-btn);
-    color: var(--on-primary-btn);
+    background: var(--mat-sys-primary-container);
+    color: var(--mat-sys-on-primary-container);
+    box-shadow: inset 0 -2px 0 var(--mat-sys-primary);
 
     .spd-option-sub,
     .spd-fallback-icon {
-      color: var(--on-primary-btn);
-      opacity: 0.85;
+      color: inherit;
     }
   }
 }
@@ -129,6 +129,7 @@
   font-size: var(--mat-sys-body-large-size);
   font-weight: 500;
   line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .spd-option-sub {
@@ -139,7 +140,7 @@
 
 .spd-check {
   flex: 0 0 auto;
-  color: var(--on-primary-btn);
+  color: inherit;
 }
 
 .spd-empty {

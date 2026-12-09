@@ -93,10 +93,6 @@ function equalIdentity(a: IdentityDraftValue, b: IdentityDraftValue): boolean {
       gap: var(--sp-m);
     }
 
-    .full-width {
-      width: 100%;
-    }
-
     .pif-at-prefix {
       color: var(--muted);
       padding-inline-end: var(--sp-xxs);

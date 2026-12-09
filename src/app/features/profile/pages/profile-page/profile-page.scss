@@ -4,10 +4,21 @@
 }
 
 .profile-stack {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sp-l);
   min-width: 0;
+}
+
+@container profile-area (min-width: 52rem) {
+  .profile-stack {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .profile-stack > :is(app-profile-header, app-profile-achievements) {
+    grid-column: 1 / -1;
+  }
 }
 
 .profile-skeleton-card {
@@ -73,6 +84,7 @@
 .profile-action-row {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--sp-s);
 }
 

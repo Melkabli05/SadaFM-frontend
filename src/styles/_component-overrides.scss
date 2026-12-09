@@ -1,0 +1,246 @@
+@use '@angular/material' as mat;
+
+// The notification drawer is a product variant of Angular Material's sidenav.
+.notifications-drawer {
+  @include mat.sidenav-overrides(
+    (
+      container-shape: var(--r-xl),
+      container-width: min(420px, calc(100vw - 88px)),
+      container-elevation-shadow: var(--elevation-2),
+      container-divider-color: var(--mat-sys-outline),
+      container-background-color: var(--mat-sys-surface),
+    )
+  );
+
+  overflow: hidden;
+}
+
+.audience-toggle-btn {
+  @include mat.button-overrides(
+    (
+      text-label-text-color: var(--mat-sys-on-surface-variant),
+    )
+  );
+}
+
+// Sidebar "You are in a room" card
+.inroom-card {
+  @include mat.card-overrides(
+    (
+      filled-container-shape: 20px,
+    )
+  );
+}
+
+// Large 48px primary pill button ("Start a room", "Back to the room")
+.btn-lg-pill {
+  @include mat.button-overrides(
+    (
+      tonal-container-height: 48px,
+      tonal-horizontal-padding: 24px,
+      tonal-label-text-size: 1.0625rem,
+      tonal-label-text-weight: 650,
+      filled-container-height: 48px,
+      filled-horizontal-padding: 24px,
+      filled-label-text-size: 1.0625rem,
+      filled-label-text-weight: 650,
+    )
+  );
+}
+
+// Compact banner button ("Back to the room" on mobile in-room bar)
+.btn-banner-pill {
+  @include mat.button-overrides(
+    (
+      tonal-container-height: 36px,
+      tonal-horizontal-padding: 14px,
+      tonal-label-text-size: 0.875rem,
+      tonal-label-text-weight: 500,
+    )
+  );
+}
+
+// Solid danger action button ("Leave" on stage controls, "End room", "Delete account")
+.btn-danger-filled {
+  @include mat.button-overrides(
+    (
+      filled-container-color: var(--error-solid),
+      filled-label-text-color: var(--on-error-solid),
+      filled-container-shape: 16px,
+    )
+  );
+}
+
+// Outlined danger button ("Delete your account")
+.btn-danger-outlined {
+  @include mat.button-overrides(
+    (
+      outlined-outline-color: var(--mat-sys-error),
+      outlined-label-text-color: var(--mat-sys-error),
+      outlined-state-layer-color: var(--mat-sys-error),
+    )
+  );
+}
+
+// Disc icon button semantic state
+.disc-icon-btn[aria-expanded='true'] {
+  @include mat.icon-button-overrides(
+    (
+      icon-color: var(--mat-sys-on-primary-container),
+    )
+  );
+}
+
+.hero-scene-btn {
+  @include mat.icon-button-overrides(
+    (
+      icon-color: var(--nb-white),
+    )
+  );
+}
+
+// Danger menu item (End room / Delete comment) via official Material 3 menu token overrides
+.menu-item-danger {
+  @include mat.menu-overrides(
+    (
+      item-label-text-color: var(--menu-danger),
+      item-icon-color: var(--menu-danger),
+    )
+  );
+}
+
+// Emoji reaction pill menu via official Material 3 menu token overrides (zero hover state layer)
+.SadaFM-emoji-menu {
+  @include mat.menu-overrides(
+    (
+      container-shape: var(--r-full),
+      container-color: var(--menu-bg),
+      container-elevation-shadow: var(--elevation-1),
+      item-hover-state-layer-color: transparent,
+      item-focus-state-layer-color: transparent,
+      item-leading-spacing: 0px,
+      item-trailing-spacing: 0px,
+    )
+  );
+}
+
+.stage-pinned-close {
+  @include mat.icon-button-overrides(
+    (
+      icon-color: var(--muted),
+      icon-size: 18px,
+      state-layer-size: 32px,
+      touch-target-size: 44px,
+    )
+  );
+}
+
+.topic-editor-submit {
+  @include mat.icon-button-overrides(
+    (
+      icon-color: var(--on-primary-btn),
+      icon-size: 18px,
+      state-layer-size: 34px,
+      touch-target-size: 34px,
+    )
+  );
+}
+
+// Sidebar selection uses a tonal rounded-square indicator.
+.mainnav-list {
+  @include mat.list-overrides(
+    (
+      list-item-container-shape: 16px,
+      list-item-one-line-container-height: 48px,
+      list-item-label-text-color: var(--mat-sys-on-surface-variant),
+      list-item-label-text-size: 0.9375rem,
+      list-item-label-text-weight: 500,
+      list-item-leading-icon-color: var(--mat-sys-on-surface-variant),
+      list-item-leading-icon-start-space: 16px,
+      list-item-leading-icon-end-space: 12px,
+      list-item-trailing-supporting-text-color: var(--mat-sys-on-surface-variant),
+      active-indicator-shape: 16px,
+      active-indicator-color: var(--mat-sys-primary-container),
+    )
+  );
+}
+
+// Mobile-first progressive enhancement: tablet & desktop (>= 48rem / 768px)
+@media (min-width: 48rem) {
+  :root {
+    @include mat.dialog-overrides(
+      (
+        container-shape: 28px,
+        headline-padding: 24px 24px 8px,
+        content-padding: 16px 24px,
+        with-actions-content-padding: 16px 24px 8px,
+        actions-padding: 16px 24px 24px,
+      )
+    );
+
+    @include mat.chips-overrides(
+      (
+        container-height: 36px,
+      )
+    );
+  }
+}
+
+// Fine-pointer desktop density (>= 64rem / 1024px)
+@media (min-width: 64rem) and (pointer: fine) {
+  :root {
+    @include mat.button-overrides(
+      (
+        tonal-container-height: 40px,
+        filled-container-height: 40px,
+        outlined-container-height: 40px,
+        text-container-height: 40px,
+        text-horizontal-padding: 16px,
+      )
+    );
+
+    @include mat.icon-button-overrides(
+      (
+        state-layer-size: 40px,
+        touch-target-size: 40px,
+      )
+    );
+  }
+}
+
+// GIF picker as a bottom sheet on phones: pinned to the bottom of the
+// *dynamic* viewport, so it always sits above the virtual keyboard while
+// the user types (no scrolling the page to see results). The CDK overlay
+// positions the panel with inline top/left, hence !important here. Desktop
+// keeps the floating menu above the trigger.
+@media (max-width: 47.99rem) {
+  .spd-sheet-panel {
+    position: fixed !important;
+    top: auto !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    max-height: 86dvh !important;
+
+    @include mat.dialog-overrides(
+      (
+        container-shape: 24px 24px 0 0,
+      )
+    );
+  }
+
+  .SadaFM-gif-menu {
+    position: fixed !important;
+    top: auto !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 72dvh !important;
+    border-radius: 24px 24px 0 0 !important;
+  }
+}

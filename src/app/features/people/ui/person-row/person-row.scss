@@ -1,45 +1,54 @@
 :host {
-  display: block;
-}
-
-.person-handle {
-  font-size: 0.85em;
-  color: var(--ink-muted, #64748b);
-  font-weight: 400;
-  margin-left: 4px;
-}
-
-img.avatar {
-  object-fit: cover;
-  border-radius: 50%;
-}
-
-.directory-list-meta {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
-}
-
-.person-clickable {
-  cursor: pointer;
+  gap: var(--sp-xs) var(--sp-s);
+  padding: var(--sp-xs) var(--sp-s);
+  background: var(--mat-sys-surface-container-low);
+  border-radius: var(--segment-start) var(--segment-start) var(--segment-end) var(--segment-end);
 }
 
 .person-profile-btn {
-  background: none;
+  display: flex;
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+  min-block-size: var(--touch-min);
+  align-items: center;
+  gap: var(--sp-m);
+  padding: var(--sp-xs);
   border: 0;
-  padding: 0;
+  border-radius: var(--r-s);
+  background: transparent;
+  color: var(--mat-sys-on-surface);
   font: inherit;
-  color: inherit;
-  cursor: pointer;
-  text-align: left;
+  text-align: start;
 }
 
-.person-profile-btn:hover {
+.person-profile-btn:hover strong {
   text-decoration: underline;
 }
 
-.person-profile-btn:focus-visible {
-  outline: 2px solid var(--mat-sys-primary);
-  outline-offset: 2px;
-  border-radius: 4px;
+.person-copy {
+  display: grid;
+  gap: var(--sp-xxs);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.person-copy strong {
+  font-size: var(--mat-sys-title-medium-size);
+  font-weight: var(--type-title-emphasized);
+}
+
+.person-handle,
+.person-language {
+  font-size: var(--mat-sys-body-small-size);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.directory-list-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  margin-inline-start: auto;
 }

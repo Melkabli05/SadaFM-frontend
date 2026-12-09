@@ -38,3 +38,76 @@
     )
   );
 }
+
+.inroom-banner {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 85;
+  background: var(--mat-sys-surface-container-lowest);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  margin: 0;
+  padding: calc(6px + env(safe-area-inset-top, 0px))
+    max(var(--sp-m), env(safe-area-inset-right, 0px)) 6px
+    max(var(--sp-m), env(safe-area-inset-left, 0px));
+}
+
+.inroom-banner-inner {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-s);
+  flex-wrap: nowrap;
+  min-width: 0;
+  width: 100%;
+}
+
+.banner-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+  border-radius: var(--r-s);
+  padding: 2px var(--sp-s);
+  font-size: 0.78rem;
+  line-height: 1.0625rem;
+  font-weight: 500;
+}
+
+.banner-live-pill .live-dot {
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+}
+
+// Fixed: flex 1 1 auto + ellipsis so long titles never push the return button off-screen
+.banner-room-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  color: var(--mat-sys-on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.banner-back-btn {
+  margin-inline-start: auto;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+@media (min-width: 48rem) {
+  .inroom-banner {
+    position: sticky;
+    top: var(--sp-s);
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: var(--r-l);
+    padding: var(--sp-s) var(--sp-m);
+    box-shadow: var(--elevation-1);
+  }
+}

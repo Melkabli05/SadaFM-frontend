@@ -10,21 +10,22 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
 @Component({
   selector: 'app-engagement-poll-card',
   imports: [EngagementIcon, MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule],
+  styleUrl: './engagement-poll-card.scss',
   template: `
     @let activePoll = poll();
     <article
       class="engage-card"
       id="pollEngagementCard"
+      aria-labelledby="pollEngagementTitle"
       data-mode="POLL"
       [class.is-mobile-hidden]="mobileHidden()"
     >
       <header class="engage-card-head">
         <div class="engage-card-title-group">
           <app-engagement-icon kind="POLL" size="sm" />
-          <span class="engage-card-title">Room poll</span>
+          <span class="engage-card-title" id="pollEngagementTitle">Room poll</span>
           <span class="engage-card-meta">
-            · {{ activePoll.status === 'CLOSED' ? 'Final' : 'Open' }} ·
-            {{ totalVotes() }} {{ totalVotes() === 1 ? 'vote' : 'votes' }}
+            · {{ totalVotes() }} {{ totalVotes() === 1 ? 'vote' : 'votes' }}
           </span>
         </div>
 
@@ -32,6 +33,7 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
           @if (canModerate() && activePoll.status === 'OPEN') {
             <div class="engage-head-inline-actions" role="group" aria-label="Poll actions">
               <button
+                matButton="text"
                 type="button"
                 class="engage-head-inline-btn is-danger"
                 id="pollInlineCloseBtn"
@@ -43,6 +45,7 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
             </div>
 
             <button
+              matIconButton
               type="button"
               class="engage-collapse-btn engage-head-overflow-btn"
               id="pollMoreMenuBtn"
@@ -75,6 +78,7 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
 
           @if (activePoll.status === 'CLOSED') {
             <button
+              matIconButton
               type="button"
               id="dismissClosedPollBtn"
               class="engage-collapse-btn"
@@ -86,6 +90,7 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
             </button>
           } @else if (!hasActivity()) {
             <button
+              matIconButton
               type="button"
               class="engage-collapse-btn"
               aria-label="Minimize poll card"
@@ -113,7 +118,7 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
         {{ activePoll.question }}
       </h2>
 
-      <div class="poll-choice-list" role="group" aria-labelledby="activePollQuestion">
+      <div class="poll-choice-list segmented-list" role="group" aria-labelledby="activePollQuestion">
         <button
           type="button"
           class="poll-choice-btn"

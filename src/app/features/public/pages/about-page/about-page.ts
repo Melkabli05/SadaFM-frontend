@@ -19,6 +19,7 @@ import { ThemeService } from '../../../../core/services/theme';
     MatTooltipModule,
   ],
   templateUrl: './about-page.html',
+  styleUrl: './about-page.scss',
 })
 export class AboutPage {
   readonly theme = inject(ThemeService);

@@ -75,6 +75,9 @@ describe('RoomToolbar', () => {
 
     const approveBtn = document.querySelector('.mod-req-btn.is-approve') as HTMLButtonElement;
     const dismissBtn = document.querySelector('.mod-req-btn.is-reject') as HTMLButtonElement;
+    expect(profileBtn?.getAttribute('role')).toBe('menuitem');
+    expect(approveBtn.getAttribute('role')).toBe('menuitem');
+    expect(dismissBtn.getAttribute('role')).toBe('menuitem');
     expect(approveBtn.getAttribute('aria-label')).toBe('Accept Amina onto stage');
     expect(dismissBtn.getAttribute('aria-label')).toBe("Decline Amina's raised hand");
     expect(approveBtn.textContent).not.toContain('mail');

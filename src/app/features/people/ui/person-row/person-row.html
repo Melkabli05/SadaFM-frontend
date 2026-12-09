@@ -1,67 +1,46 @@
 @let p = person();
-<mat-list-item>
-  @if (p.avatarUrl) {
-    <img
-      matListItemAvatar
-      class="avatar person-clickable"
-      [src]="p.avatarUrl"
-      [alt]="p.displayName"
-      referrerpolicy="no-referrer"
-      role="button"
-      tabindex="0"
-      (click)="openProfile.emit(p)"
-      (keydown.enter)="openProfile.emit(p)"
-      (keydown.space)="$event.preventDefault(); openProfile.emit(p)"
-    />
-  } @else {
-    <span
-      matListItemAvatar
-      class="avatar person-clickable"
-      [class]="chipClass()"
-      aria-hidden="true"
-      (click)="openProfile.emit(p)"
-    >
+<button type="button" class="person-profile-btn" (click)="openProfile.emit(p)">
+  <span class="avatar" [class]="chipClass()" aria-hidden="true">
+    @if (p.avatarUrl) {
+      <img [src]="p.avatarUrl" alt="" referrerpolicy="no-referrer" />
+    } @else {
       {{ initial() }}
-    </span>
-  }
-  <span matListItemTitle
-    ><button
-      type="button"
-      class="person-profile-btn"
-      [attr.aria-label]="'View ' + p.displayName + '\'s profile'"
-      (click)="openProfile.emit(p)"
-    >{{ p.displayName }} <span class="person-handle">&#64;{{ p.username }}</span></button></span
-  >
-  <span matListItemLine>{{ languages() }}</span>
-  <span matListItemMeta class="directory-list-meta">
-    <button
-      [matButton]="p.followedByMe ? 'outlined' : 'tonal'"
-      type="button"
-      [disabled]="busy()"
-      (click)="followToggle.emit(p)"
-    >
-      @if (!p.followedByMe) {
-        <mat-icon aria-hidden="true">person_add</mat-icon>
-      }
-      {{ p.followedByMe ? 'Following' : 'Follow' }}
-    </button>
-    <button
-      matIconButton
-      type="button"
-      [attr.aria-label]="'More options for ' + p.displayName"
-      [matMenuTriggerFor]="personMenu"
-    >
-      <mat-icon>more_vert</mat-icon>
-    </button>
-    <mat-menu #personMenu="matMenu" class="SadaFM-menu" xPosition="before">
-      <button mat-menu-item type="button" (click)="openProfile.emit(p)">
-        <mat-icon>person</mat-icon>
-        <span>View profile</span>
-      </button>
-      <button mat-menu-item class="menu-item-danger" type="button" (click)="blockUser.emit(p)">
-        <mat-icon>block</mat-icon>
-        <span>Block &#64;{{ p.username }}</span>
-      </button>
-    </mat-menu>
+    }
   </span>
-</mat-list-item>
+  <span class="person-copy">
+    <strong dir="auto">{{ p.displayName }}</strong>
+    <bdi class="person-handle" dir="ltr">&#64;{{ p.username }}</bdi>
+    <span class="person-language">{{ languages() }}</span>
+  </span>
+</button>
+<div class="directory-list-meta">
+  <button
+    [matButton]="p.followedByMe ? 'outlined' : 'tonal'"
+    type="button"
+    [disabled]="busy()"
+    (click)="followToggle.emit(p)"
+  >
+    @if (!p.followedByMe) {
+      <mat-icon aria-hidden="true">person_add</mat-icon>
+    }
+    {{ p.followedByMe ? 'Following' : 'Follow' }}
+  </button>
+  <button
+    matIconButton
+    type="button"
+    [attr.aria-label]="'More options for ' + p.displayName"
+    [matMenuTriggerFor]="personMenu"
+  >
+    <mat-icon>more_vert</mat-icon>
+  </button>
+  <mat-menu #personMenu="matMenu" class="SadaFM-menu" xPosition="before">
+    <button mat-menu-item type="button" (click)="openProfile.emit(p)">
+      <mat-icon>person</mat-icon>
+      <span>View profile</span>
+    </button>
+    <button mat-menu-item class="menu-item-danger" type="button" (click)="blockUser.emit(p)">
+      <mat-icon>block</mat-icon>
+      <span>Block &#64;{{ p.username }}</span>
+    </button>
+  </mat-menu>
+</div>

@@ -9,7 +9,9 @@ import type { ConfirmActionDialogData } from '../../models/live-room.model';
   template: `
     <h2 mat-dialog-title>{{ data.title }}</h2>
     <mat-dialog-content>
-      <p>{{ data.message }}</p>
+      <p class="dialog-notice" [attr.data-tone]="data.danger ? 'danger' : null">
+        {{ data.message }}
+      </p>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button matButton="text" type="button" [mat-dialog-close]="false">Cancel</button>

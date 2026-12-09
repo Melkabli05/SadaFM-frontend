@@ -23,6 +23,7 @@ import type { AppView } from '../../models/layout.model';
   ],
   host: {
     class: 'sidebar',
+    '[class.sidebar-collapsed]': 'collapsed()',
     role: 'complementary',
   },
   templateUrl: './sidebar.html',

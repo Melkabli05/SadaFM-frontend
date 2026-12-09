@@ -1,0 +1,214 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: contents;
+}
+
+.room-header-queue-btn {
+  position: relative;
+}
+
+.room-header-queue-btn.is-has-requests {
+  color: var(--mat-sys-primary);
+}
+
+.header-badge-count {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 var(--sp-xs);
+  border-radius: var(--r-full);
+  background: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.mod-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-s);
+  padding: var(--sp-s) var(--sp-l) var(--sp-xs);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.mod-menu-header .mod-menu-section-label {
+  padding: 0;
+}
+
+.mod-menu-count {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 var(--sp-s);
+  border-radius: var(--r-full);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 22px;
+  text-align: center;
+}
+
+.mod-menu-empty {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-s);
+  padding: var(--sp-m) var(--sp-l);
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.mod-menu-empty mat-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+  line-height: 18px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.mod-req-list {
+  padding: var(--sp-xs) var(--sp-s);
+  max-block-size: min(20rem, 45dvh);
+  overflow-y: auto;
+}
+
+.mod-req-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-xs);
+  padding: var(--sp-xs);
+  border-radius: var(--segment-start) var(--segment-start) var(--segment-end) var(--segment-end);
+  background: var(--mat-sys-surface-container-low);
+  min-inline-size: min(15.5rem, calc(100vw - 3rem));
+}
+
+.mod-req-row .mod-req-user {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  border-radius: var(--r-m);
+  text-align: start;
+
+  @include mat.menu-overrides((
+    item-leading-spacing: var(--sp-xs),
+    item-trailing-spacing: var(--sp-xs),
+  ));
+}
+
+.mod-req-profile {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  min-inline-size: 0;
+}
+
+.mod-req-row .mod-req-user:focus-visible,
+.mod-req-actions .mod-req-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.mod-req-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-full);
+  flex: 0 0 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow: hidden;
+}
+
+.mod-req-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mod-req-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-xxs);
+}
+
+.mod-req-name {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--sp-xxs) var(--sp-xs);
+  color: var(--mat-sys-on-surface);
+  font-size: var(--mat-sys-body-medium-size);
+  font-weight: var(--mat-sys-title-small-weight);
+  overflow-wrap: anywhere;
+}
+
+.mod-req-sub {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--mat-sys-on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mod-req-invited-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px var(--sp-xs);
+  border-radius: var(--r-s);
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1rem;
+}
+
+.mod-menu-stage-full.is-warning {
+  background: var(--accent-warm-container);
+  color: var(--on-accent-warm-container);
+}
+
+.mod-req-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: var(--sp-xs);
+}
+
+.mod-req-action-icon {
+  display: grid;
+  place-items: center;
+}
+
+.mod-req-actions .mod-req-btn {
+  inline-size: 2.75rem;
+  border-radius: var(--r-m);
+
+  @include mat.menu-overrides((
+    item-icon-size: 20px,
+    item-spacing: 0,
+    item-with-icon-leading-spacing: 0,
+    item-with-icon-trailing-spacing: 0,
+  ));
+
+  &.is-approve:not(:disabled) {
+    @include mat.menu-overrides((item-icon-color: var(--mat-sys-on-tertiary-container)));
+    background: var(--mat-sys-tertiary-container);
+  }
+
+  &.is-reject:not(:disabled) {
+    @include mat.menu-overrides((item-icon-color: var(--mat-sys-on-error-container)));
+    background: var(--mat-sys-error-container);
+  }
+}

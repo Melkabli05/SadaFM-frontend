@@ -277,7 +277,12 @@ export interface RoomLeaderboardDialogData {
 
       @if (standingsRows().length > 0) {
         <h3 class="leaderboard-section-heading">Standings</h3>
-        <ol class="leaderboard-list" role="list" aria-label="Player standings">
+        <ol
+          class="leaderboard-list segmented-list"
+          id="leaderboardPlayerStandings"
+          role="list"
+          aria-label="Player standings"
+        >
           @for (row of standingsRows(); track row.userId) {
             @if (row.separatorBefore) {
               <li class="leaderboard-separator" role="presentation">Your place</li>
@@ -334,6 +339,8 @@ export interface RoomLeaderboardDialogData {
               type="button"
               id="leaderboardShowAllBtn"
               class="leaderboard-show-all-btn"
+              aria-controls="leaderboardPlayerStandings"
+              [attr.aria-expanded]="showAllRows()"
               (click)="toggleShowAll()"
             >
               {{

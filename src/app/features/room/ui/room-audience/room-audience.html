@@ -8,9 +8,9 @@
 
       <div class="audience-bar-actions">
         <button
-          matButton
+          matButton="text"
           type="button"
-          class="audience-text-btn audience-toggle-btn"
+          class="audience-toggle-btn"
           id="audienceToggle"
           aria-controls="audienceList"
           [attr.aria-expanded]="audienceVisible()"
@@ -91,49 +91,49 @@
             }
           }
         </span>
-        <span class="listener-name">{{ listener.name }}</span>
+        <bdi class="listener-name">{{ listener.name }}</bdi>
       </ng-template>
 
       <div class="audience-rail" id="audienceList" role="list" aria-label="Listeners in the room">
         @for (listener of listeners(); track listener.id) {
-          @if (hasListenerMenuActions(listener)) {
-            <button
-              type="button"
-              role="listitem"
-              class="listener-tile"
-              [class.is-hand-raised]="hasRaisedHand(listener)"
-              [class.is-invited]="hasPendingInvite(listener)"
-              [class.is-reconnecting]="listener.reconnecting"
-              [attr.data-listener-id]="listener.id"
-              [attr.data-name]="listener.name"
-              [attr.aria-label]="listenerAriaLabel(listener)"
-              [matMenuTriggerFor]="listenerMenu"
-              [matMenuTriggerData]="{ listener }"
-            >
-              <ng-container
-                [ngTemplateOutlet]="listenerTileBody"
-                [ngTemplateOutletContext]="{ $implicit: listener }"
-              />
-            </button>
-          } @else {
-            <button
-              type="button"
-              role="listitem"
-              class="listener-tile"
-              [class.is-hand-raised]="hasRaisedHand(listener)"
-              [class.is-invited]="hasPendingInvite(listener)"
-              [class.is-reconnecting]="listener.reconnecting"
-              [attr.data-listener-id]="listener.id"
-              [attr.data-name]="listener.name"
-              [attr.aria-label]="listenerAriaLabel(listener)"
-              (click)="listenerAction.emit({ action: 'profile', listener })"
-            >
-              <ng-container
-                [ngTemplateOutlet]="listenerTileBody"
-                [ngTemplateOutletContext]="{ $implicit: listener }"
-              />
-            </button>
-          }
+          <div class="audience-list-item" role="listitem">
+            @if (hasListenerMenuActions(listener)) {
+              <button
+                type="button"
+                class="listener-tile"
+                [class.is-hand-raised]="hasRaisedHand(listener)"
+                [class.is-invited]="hasPendingInvite(listener)"
+                [class.is-reconnecting]="listener.reconnecting"
+                [attr.data-listener-id]="listener.id"
+                [attr.data-name]="listener.name"
+                [attr.aria-label]="listenerAriaLabel(listener)"
+                [matMenuTriggerFor]="listenerMenu"
+                [matMenuTriggerData]="{ listener }"
+              >
+                <ng-container
+                  [ngTemplateOutlet]="listenerTileBody"
+                  [ngTemplateOutletContext]="{ $implicit: listener }"
+                />
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="listener-tile"
+                [class.is-hand-raised]="hasRaisedHand(listener)"
+                [class.is-invited]="hasPendingInvite(listener)"
+                [class.is-reconnecting]="listener.reconnecting"
+                [attr.data-listener-id]="listener.id"
+                [attr.data-name]="listener.name"
+                [attr.aria-label]="listenerAriaLabel(listener)"
+                (click)="listenerAction.emit({ action: 'profile', listener })"
+              >
+                <ng-container
+                  [ngTemplateOutlet]="listenerTileBody"
+                  [ngTemplateOutletContext]="{ $implicit: listener }"
+                />
+              </button>
+            }
+          </div>
         }
       </div>
     }

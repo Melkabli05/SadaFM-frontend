@@ -15,6 +15,7 @@
   justify-content: space-between;
   gap: var(--sp-s);
   padding: var(--sp-l) var(--sp-s) var(--sp-s) var(--dialog-pad);
+  background: var(--mat-sys-surface-container);
 
   .cdlg-title[mat-dialog-title] {
     display: inline-flex;
@@ -38,6 +39,7 @@
   flex-direction: column;
   gap: var(--sp-s);
   padding: 0 var(--dialog-pad) var(--sp-m);
+  background: var(--mat-sys-surface-container);
 }
 
 .cdlg-toggle {
@@ -52,9 +54,9 @@
   gap: var(--sp-s);
   min-height: 44px;
   padding-inline: var(--sp-m) var(--sp-xs);
-  border-radius: var(--r-full);
-  background: var(--mat-sys-surface-container-low);
-  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--r-m);
+  background: var(--mat-sys-surface-container-lowest);
+  border: 1px solid var(--mat-sys-outline);
   transition:
     border-color 140ms ease,
     background-color 140ms ease;

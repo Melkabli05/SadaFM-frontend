@@ -8,7 +8,7 @@ import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
   template: `
     <h2 mat-dialog-title>Leave without saving?</h2>
     <mat-dialog-content>
-      <p>You have unsaved changes. If you leave now, you'll lose them.</p>
+      <p class="dialog-notice" data-tone="warning">Leaving discards your unsaved changes.</p>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button matButton="text" type="button" (click)="close(false)" cdkFocusInitial>

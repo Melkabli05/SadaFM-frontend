@@ -9,9 +9,9 @@
   gap: var(--sp-m);
   min-width: 0;
   padding: var(--card-pad);
-  background: var(--mat-sys-surface);
-  border: 1px solid var(--mat-sys-outline);
-  border-radius: var(--r-l-inc);
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  border-radius: var(--r-xl);
 }
 
 .phead-top {
@@ -122,10 +122,10 @@
 
 .phead-name {
   margin: 0;
-  color: var(--mat-sys-on-surface);
+  color: inherit;
   font-size: var(--type-page-title);
   line-height: 1.25;
-  font-weight: var(--mat-sys-headline-small-weight);
+  font-weight: var(--type-headline-emphasized);
   overflow-wrap: anywhere;
 }
 
@@ -155,17 +155,17 @@
 .phead-meta {
   margin: 0;
   gap: var(--sp-xs) var(--sp-s);
-  color: var(--muted);
+  color: inherit;
   overflow-wrap: anywhere;
 }
 
 .phead-handle {
   unicode-bidi: isolate;
-  color: var(--mat-sys-on-surface-variant);
+  color: inherit;
 }
 
 .phead-pair {
-  color: var(--mat-sys-on-surface);
+  color: inherit;
   font-weight: var(--mat-sys-label-large-weight);
 }
 
@@ -182,7 +182,7 @@
 }
 
 .phead-pair-learning {
-  color: var(--mat-sys-primary);
+  font-weight: var(--type-title-emphasized);
 }
 
 .phead-pair-more,
@@ -217,14 +217,14 @@
 .phead-counts {
   flex-wrap: wrap;
   gap: var(--sp-xs) var(--sp-l);
-  padding-block-start: var(--sp-s);
-  border-block-start: 1px solid var(--mat-sys-outline);
+  padding: var(--sp-xs) var(--sp-m);
+  border-radius: var(--r-l);
+  background: var(--mat-sys-surface-container-lowest);
   font-variant-numeric: tabular-nums;
 }
 
 .phead-count-btn {
   padding-inline: var(--sp-s);
-  margin-inline-start: calc(var(--sp-s) * -1);
   border: 0;
   border-radius: var(--r-s);
   background: transparent;

@@ -1,4 +1,5 @@
 import { Component, effect, input, output, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import type { WordChainProgress } from '../../../../shared/models/voice-room.model';
 import type { WordTileGroup } from '../../utils/word-clue-game.utils';
@@ -6,7 +7,8 @@ import { readTextInputValue } from '../../utils/input-event.utils';
 
 @Component({
   selector: 'app-engagement-word-card',
-  imports: [MatIconModule],
+  imports: [MatButtonModule, MatIconModule],
+  styleUrl: './engagement-word-card.scss',
   template: `
     <div class="engage-clue-box" [class.is-revealed]="revealed()" [class.is-solved]="hasSolved()">
       <h2 class="engage-prompt" dir="auto">{{ prompt() }}</h2>
@@ -69,6 +71,7 @@ import { readTextInputValue } from '../../utils/input-event.utils';
             autocomplete="off"
           />
           <button
+            matButton="filled"
             type="submit"
             id="submitWordGuessBtn"
             class="engage-word-guess-send"

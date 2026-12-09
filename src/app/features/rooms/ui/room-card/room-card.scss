@@ -1,3 +1,202 @@
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+}
+
+.room-card {
+  position: relative;
+  container-type: inline-size;
+  container-name: room-card;
+  flex: 1 1 auto;
+  height: 100%;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--r-xl);
+  padding: var(--card-pad) !important;
+  display: flex !important;
+  flex-direction: column;
+  gap: var(--sp-m);
+  min-width: 0;
+  transition: background-color 0.15s ease;
+}
+
+.room-card:hover {
+  background-color: var(--card-hover) !important;
+}
+
+.room-top {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-s);
+  min-width: 0;
+}
+
+.lang-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-s);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--mat-sys-on-surface-variant);
+  background: var(--chip-on-card);
+  border-radius: var(--r-full);
+  padding: var(--sp-xs) var(--sp-m) var(--sp-xs) var(--sp-s);
+  max-width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lang-dot {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 auto;
+  border-radius: var(--r-full);
+}
+
+.badge-live {
+  margin-inline-start: var(--sp-xxs);
+  padding: var(--sp-xxs) var(--sp-s);
+  border-radius: var(--r-s);
+  background: var(--mat-sys-tertiary-container);
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--mat-sys-on-tertiary-container);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  flex: 0 0 auto;
+}
+
+.badge-live::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: var(--r-full);
+  background: currentColor;
+}
+
+.room-menu-btn {
+  margin-inline-start: auto;
+  flex: 0 0 auto;
+}
+
+.room-card h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  font-weight: var(--type-title-emphasized);
+  overflow-wrap: anywhere;
+}
+
+.room-card .desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.room-foot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-m);
+}
+
+.room-avatars-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-m);
+  width: 100%;
+}
+
+.room-host-avatar {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  font-size: 0.8125rem;
+  border: 2px solid var(--mat-sys-primary);
+}
+
+.stack {
+  display: flex;
+  align-items: center;
+}
+
+.stack .avatar {
+  width: 36px;
+  height: 36px;
+  font-size: 0.8125rem;
+  border: 2px solid var(--card);
+  margin-left: calc(-1 * var(--sp-s));
+}
+
+.stack .avatar:first-child {
+  margin-left: 0;
+}
+
+.stack .more {
+  background: var(--chip-on-card);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+button.room-host-avatar,
+.stack button.avatar {
+  padding: 0;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  appearance: none;
+  transition: transform 150ms ease;
+
+  &:hover {
+    transform: translateY(-2px) scale(1.06);
+    z-index: 2;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+    z-index: 2;
+  }
+}
+
+.room-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-s);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  flex-wrap: wrap;
+}
+
+// Container-query responsive card action: full-width button when card is narrow, compact inline when roomy
+.join-btn {
+  width: 100%;
+}
+
+@container room-card (min-width: 18.5rem) {
+  .room-card h3 {
+    font-size: 1.375rem;
+  }
+
+  .join-btn {
+    width: auto;
+    align-self: flex-start;
+  }
+}
+
+@media (min-width: 48rem) {
+  .room-card {
+    min-height: 248px;
+    border-radius: var(--r-xl-inc);
+  }
 }

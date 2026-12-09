@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { EngagementAchievementsService } from '../../../../shared/services/engagement-achievements.service';
 import type {
@@ -17,7 +18,7 @@ const FILTER_OPTIONS: readonly { readonly id: AchievementFilter; readonly label:
 
 @Component({
   selector: 'app-profile-achievements',
-  imports: [MatButtonModule, MatIconModule],
+  imports: [MatButtonModule, MatButtonToggleModule, MatIconModule],
   templateUrl: './profile-achievements.html',
   styleUrl: './profile-achievements.scss',
 })

@@ -1,0 +1,189 @@
+@use '@angular/material' as mat;
+
+.engage-clue-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px 12px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--r-m);
+  background: var(--mat-sys-surface-container-low);
+}
+
+.engage-clue-box.is-revealed {
+  border-color: color-mix(in srgb, var(--positive) 45%, var(--mat-sys-outline-variant));
+  background: color-mix(in srgb, var(--positive) 9%, var(--mat-sys-surface));
+}
+
+.engage-word-answer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.engage-word-answer mat-icon {
+  width: 17px !important;
+  height: 17px !important;
+  font-size: 17px !important;
+}
+
+.engage-word-board {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 4px 0 2px;
+}
+
+.engage-word-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.engage-word-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.75rem;
+  min-block-size: 2.125rem;
+  padding-inline: var(--sp-xs);
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: var(--r-s);
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  transition:
+    transform var(--motion-fast) var(--motion-standard-easing),
+    background-color var(--motion-effects) var(--motion-standard-easing);
+}
+
+.engage-word-tile.is-revealed {
+  border-color: var(--engage-accent);
+  background: var(--engage-selection);
+  color: var(--engage-on-selection);
+  transform: translateY(-1px);
+}
+
+.engage-word-tile.is-solved {
+  border-color: var(--mat-sys-tertiary);
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+}
+
+.engage-word-tile.is-punct {
+  min-width: 14px;
+  padding-inline: 1px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.engage-word-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.78125rem;
+}
+
+.engage-word-stat {
+  font-weight: 500;
+}
+
+.engage-word-guess-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.engage-word-guess-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: var(--r-m);
+  background: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.engage-word-guess-input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.engage-word-guess-send {
+  flex: 0 0 auto;
+
+  @include mat.button-overrides(
+    (
+      filled-container-color: var(--engage-accent, var(--mat-sys-primary)),
+      filled-label-text-color: var(--engage-on-accent, var(--mat-sys-on-primary)),
+      filled-container-shape: var(--r-m),
+    )
+  );
+}
+
+.engage-word-feedback {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 2px 0 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.engage-word-feedback.is-exact {
+  color: var(--positive);
+}
+
+.engage-word-feedback.is-close {
+  color: light-dark(#b45309, #fbbf24);
+}
+
+.engage-word-feedback.is-miss {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.engage-auto-caption {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.engage-inline-icon {
+  flex: 0 0 auto;
+  width: 15px !important;
+  height: 15px !important;
+  font-size: 15px !important;
+  line-height: 15px !important;
+}
+
+@media (max-width: 47.99rem) {
+  .engage-clue-box {
+    order: 3;
+  }
+
+  .engage-clue-box > .engage-prompt {
+    order: 0;
+  }
+
+  .engage-auto-caption {
+    order: 7;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .engage-word-tile {
+    transition: none;
+  }
+}

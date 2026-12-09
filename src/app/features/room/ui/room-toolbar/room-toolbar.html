@@ -14,7 +14,7 @@
     <div class="room-header-info">
       <div class="room-header-title-row">
         <span class="room-live-dot" aria-label="Live"></span>
-        <h1 class="room-header-title" id="roomTitle">{{ roomTitle() }}</h1>
+        <h1 class="room-header-title" id="roomTitle" dir="auto">{{ roomTitle() }}</h1>
         @if (audioPill(); as pill) {
           @if (pill.action === 'none') {
             <span

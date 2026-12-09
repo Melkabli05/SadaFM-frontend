@@ -1,0 +1,21 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: contents;
+}
+
+.audio-device-option[aria-checked='true'] {
+  @include mat.menu-overrides((
+    item-label-text-color: var(--mat-sys-on-secondary-container),
+    item-icon-color: var(--mat-sys-on-secondary-container),
+  ));
+
+  background: var(--mat-sys-secondary-container);
+}
+
+.mod-menu-echo-tip {
+  max-inline-size: 15rem;
+  margin-block-start: var(--sp-xs);
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+}

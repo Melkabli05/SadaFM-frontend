@@ -1,7 +1,6 @@
 import { Component, computed, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatListModule } from '@angular/material/list';
 import { MatMenuModule } from '@angular/material/menu';
 import { DiscoveredUserResponse } from '../../../../core/auth/auth.models';
 import { languageNameFor } from '../../../../core/utils/language-codes';
@@ -9,9 +8,9 @@ import { avatarChipClassFor } from '../../../../shared/utils/avatar-chip.utils';
 
 @Component({
   selector: 'app-person-row',
-  imports: [MatButtonModule, MatIconModule, MatListModule, MatMenuModule],
+  imports: [MatButtonModule, MatIconModule, MatMenuModule],
   host: {
-    class: 'person',
+    role: 'listitem',
   },
   templateUrl: './person-row.html',
   styleUrl: './person-row.scss',

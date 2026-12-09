@@ -12,7 +12,7 @@ import { RoomReactionPicker } from '../room-reaction-picker/room-reaction-picker
 @Component({
   selector: 'app-room-comment-reactions',
   imports: [AnimatedEmoji, MatRippleModule, RoomReactionPicker],
-  styles: ':host { display: contents; }',
+  styleUrl: './room-comment-reactions.scss',
   template: `
     <div class="msg-reactions" aria-label="Message reactions">
       @for (rx of reactions(); track rx.code) {

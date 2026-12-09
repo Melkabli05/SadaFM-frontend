@@ -33,7 +33,7 @@
   font-weight: 500;
   text-decoration: none;
   transform: translateY(-180%);
-  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform var(--motion-effects) var(--motion-standard-easing);
 }
 
 .home-skip-link:focus-visible {
@@ -206,7 +206,7 @@
   flex-direction: column;
   align-items: center;
   gap: 0.04em;
-  font-size: clamp(2.125rem, 10.5vw, 3.125rem);
+  font-size: var(--type-hero);
   line-height: 1.03;
   letter-spacing: -0.04em;
   text-wrap: balance;
@@ -223,11 +223,12 @@
 }
 
 .home-title-light {
-  font-weight: 300;
+  font-weight: 420;
 }
 
 .home-title-heavy {
-  font-weight: 560;
+  color: var(--mat-sys-primary);
+  font-weight: 740;
 }
 
 .home-lead {
@@ -256,13 +257,12 @@
   width: 100%;
   min-width: 0;
   white-space: nowrap;
-  font-weight: 500 !important;
-  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-  will-change: transform;
+  font-weight: 650 !important;
+  transition: transform var(--motion-effects) var(--motion-spring-easing);
 }
 
 .home-primary-arrow {
-  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform var(--motion-effects) var(--motion-spring-easing);
 }
 
 .home-primary-btn:hover .home-primary-arrow {
@@ -270,7 +270,7 @@
 }
 
 .home-primary-btn:active {
-  transform: scale(0.975) !important;
+  transform: scale(0.975);
 }
 
 .home-secondary-btn {
@@ -290,13 +290,15 @@
   margin-top: clamp(1.5rem, 4.4dvh, 3.5rem);
   width: 100%;
   max-width: 35rem;
-  padding-top: 12px;
-  border-top: 1px solid var(--mat-sys-outline);
+  padding: var(--sp-xs) var(--sp-s);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--r-l-max);
+  background: var(--mat-sys-surface-container-lowest);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
-  text-align: left;
+  text-align: start;
 }
 
 .home-live-index {
@@ -306,7 +308,6 @@
   min-height: var(--touch-min);
   min-width: var(--touch-min);
   padding: 0 8px;
-  margin-inline-start: -8px;
   border-radius: var(--r-s);
   display: inline-flex;
   align-items: center;
@@ -320,8 +321,8 @@
   cursor: pointer;
   touch-action: manipulation;
   transition:
-    color 0.16s ease,
-    background-color 0.16s ease;
+    color var(--motion-effects) var(--motion-standard-easing),
+    background-color var(--motion-effects) var(--motion-standard-easing);
 }
 
 .home-live-index:hover {
@@ -373,7 +374,7 @@
   width: 16px !important;
   height: 16px !important;
   line-height: 16px !important;
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform var(--motion-effects) var(--motion-spring-easing);
 }
 
 .home-live-join:hover .home-live-join-icon {

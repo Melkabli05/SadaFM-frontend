@@ -243,28 +243,18 @@
         <span class="pa-setting-sub">{{ invitePolicyDescription() }}</span>
       </div>
 
-      <div
-        class="pp-segmented"
-        role="radiogroup"
+      <mat-button-toggle-group
+        class="pp-invite-choices"
         aria-labelledby="invites-policy-label"
+        hideSingleSelectionIndicator
+        [value]="prefs.privacy.allowRoomInvites"
+        [disabled]="!preferencesOnline()"
+        (change)="setInvitePolicy($event.value)"
       >
-        @for (option of invitePolicyOptions; track option.value; let i = $index) {
-          @let active = prefs.privacy.allowRoomInvites === option.value;
-          <button
-            type="button"
-            role="radio"
-            class="pp-segment-btn"
-            [class.is-active]="active"
-            [attr.aria-checked]="active"
-            [attr.tabindex]="active ? 0 : -1"
-            [disabled]="!preferencesOnline()"
-            (click)="setInvitePolicy(option.value)"
-            (keydown)="onInvitePolicyKeydown($event, i)"
-          >
-            {{ option.label }}
-          </button>
+        @for (option of invitePolicyOptions; track option.value) {
+          <mat-button-toggle [value]="option.value">{{ option.label }}</mat-button-toggle>
         }
-      </div>
+      </mat-button-toggle-group>
     </div>
 
     <mat-divider />

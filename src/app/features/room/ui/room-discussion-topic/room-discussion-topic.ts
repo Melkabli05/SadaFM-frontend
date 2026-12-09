@@ -31,7 +31,7 @@ import {
 @Component({
   selector: 'app-room-discussion-topic',
   imports: [MatButtonModule, MatIconModule, MatTooltipModule],
-  styles: ':host { display: contents; }',
+  styleUrl: './room-discussion-topic.scss',
   template: `
     @if (editing() && canModerate()) {
       <form
