@@ -132,7 +132,6 @@
   .inroom-back-icon {
     display: inline-flex !important;
   }
-
 }
 
 // ============================================================================
@@ -143,7 +142,7 @@
 // and full expandable rail at desktop (>= 64.0625rem).
 .sidebar {
   display: none;
-  background: var(--mat-sys-surface);
+  background: var(--mat-sys-surface-container-lowest);
   border-right: 1px solid var(--mat-sys-outline);
   padding: var(--sp-xxl) var(--sp-l) var(--sp-l);
   flex-direction: column;
@@ -498,7 +497,6 @@ body:has(.app.room-active) .SadaFM-snackbar {
 
 // ---- Tablet (>= 48rem / 768px): 76px icon rail, split voice studio ----
 @media (min-width: 48rem) {
-
   body {
     font-size: 1.0625rem;
   }
@@ -636,7 +634,6 @@ body:has(.app.room-active) .SadaFM-snackbar {
   .app.sidebar-collapsed {
     @include sidebar-icon-rail;
   }
-
 }
 
 // ---- Large Desktop (>= 90rem / 1440px): Balanced content containment ----
@@ -648,14 +645,11 @@ body:has(.app.room-active) .SadaFM-snackbar {
     max-width: var(--content-max-width);
     margin-inline: auto;
   }
-
 }
-
 
 @media (forced-colors: active) {
   .mainnav-list .nav-pill-item.active:not(:focus-visible) {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
-
 }

@@ -99,6 +99,14 @@
   );
 }
 
+.hero-start-btn {
+  @include mat.button-overrides(
+    (
+      tonal-container-shape: var(--r-full),
+    )
+  );
+}
+
 // Danger menu item (End room / Delete comment) via official Material 3 menu token overrides
 .menu-item-danger {
   @include mat.menu-overrides(

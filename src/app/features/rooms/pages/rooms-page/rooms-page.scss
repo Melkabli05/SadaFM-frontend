@@ -137,6 +137,19 @@
   gap: var(--sp-s);
 }
 
+.rooms-title-group {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--sp-s);
+  min-width: 0;
+}
+
+.rooms-audio-only {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 1rem;
+}
+
 .section-refresh-btn {
   min-width: 0;
   white-space: nowrap;

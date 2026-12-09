@@ -23,10 +23,20 @@
         </div>
       </div>
       <div class="rooms-recap-actions">
-        <button matButton="tonal" type="button" id="viewCompletedRecapBtn" (click)="openRecapDialog()">
+        <button
+          matButton="tonal"
+          type="button"
+          id="viewCompletedRecapBtn"
+          (click)="openRecapDialog()"
+        >
           View notes
         </button>
-        <button matButton="outlined" type="button" id="copyCompletedRecapBtn" (click)="copyRecapNotes()">
+        <button
+          matButton="outlined"
+          type="button"
+          id="copyCompletedRecapBtn"
+          (click)="copyRecapNotes()"
+        >
           {{ recapCopied() ? 'Copied' : 'Copy' }}
         </button>
         <button
@@ -44,7 +54,10 @@
 
   <section class="rooms-directory" aria-labelledby="live-h">
     <header class="section-head">
-      <h2 class="page-heading" id="live-h">Live rooms</h2>
+      <div class="rooms-title-group">
+        <h2 class="page-heading" id="live-h">Live rooms</h2>
+        <span class="rooms-audio-only">Audio only</span>
+      </div>
       <button
         matButton="text"
         class="section-refresh-btn"
