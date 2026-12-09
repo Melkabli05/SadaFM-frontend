@@ -732,8 +732,8 @@
 .studio-suggestion-item.studio-quiz-item.is-chosen {
   border-color: var(--mat-sys-primary);
   background: light-dark(
-    color-mix(in srgb, var(--mat-sys-primary) 7%, #ffffff),
-    color-mix(in srgb, var(--mat-sys-primary) 14%, #18191c)
+    color-mix(in srgb, var(--mat-sys-primary) 7%, var(--mat-sys-surface-container-lowest)),
+    color-mix(in srgb, var(--mat-sys-primary) 14%, var(--mat-sys-surface))
   );
 }
 
@@ -801,7 +801,10 @@
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
 }
 
 .studio-quiz-edit-btn:hover {
