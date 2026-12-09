@@ -14,9 +14,9 @@
 }
 
 .engage-tool-autopick[data-kind='HOT_SEAT'] {
-  --tool-accent: var(--accent-warm);
-  --tool-container: var(--accent-warm-container);
-  --tool-on-container: var(--on-accent-warm-container);
+  --tool-accent: var(--accent-secondary);
+  --tool-container: var(--accent-secondary-container);
+  --tool-on-container: var(--on-accent-secondary-container);
 }
 
 .engage-tool-autopick[data-kind='QUIZ_CHAIN'] {
@@ -40,9 +40,9 @@
 }
 
 .engage-pill-btn.engage-tool-leaderboard.has-standings {
-  border-color: var(--accent-warm);
-  background: var(--accent-warm-container);
-  color: var(--on-accent-warm-container);
+  border-color: var(--accent-secondary);
+  background: var(--accent-secondary-container);
+  color: var(--on-accent-secondary-container);
 }
 
 .engage-card {
@@ -110,7 +110,7 @@
   min-height: 44px;
   padding: 0 13px;
   border-radius: 14px;
-  border: 1px solid var(--mat-sys-outline-variant);
+  border: 1px solid var(--mat-sys-outline);
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
   font: inherit;
@@ -132,7 +132,7 @@
 }
 
 .engage-tool-leaderboard {
-  --tool-accent: var(--accent-warm);
+  --tool-accent: var(--accent-secondary);
 }
 
 .engage-pill-btn mat-icon {

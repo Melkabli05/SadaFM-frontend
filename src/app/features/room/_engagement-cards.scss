@@ -54,7 +54,7 @@
   --engage-on-accent: var(--mat-sys-on-primary);
   --engage-selection: var(--mat-sys-primary-container);
   --engage-on-selection: var(--mat-sys-on-primary-container);
-  --engage-ending-accent: var(--accent-warm);
+  --engage-ending-accent: var(--accent-secondary);
   position: relative;
   overflow: hidden;
   display: flex;
@@ -69,10 +69,10 @@
 
 .engage-card[data-mode='HOT_SEAT'],
 .engage-card[data-mode='WORD_CHALLENGE'] {
-  --engage-accent: var(--accent-warm);
-  --engage-on-accent: var(--on-accent-warm);
-  --engage-selection: var(--accent-warm-container);
-  --engage-on-selection: var(--on-accent-warm-container);
+  --engage-accent: var(--accent-secondary);
+  --engage-on-accent: var(--on-accent-secondary);
+  --engage-selection: var(--accent-secondary-container);
+  --engage-on-selection: var(--on-accent-secondary-container);
 }
 
 .engage-card[data-mode='TWO_TRUTHS'],
@@ -256,8 +256,8 @@
 }
 
 .engage-timer.is-ending {
-  background: var(--accent-warm-container);
-  color: var(--on-accent-warm-container);
+  background: var(--accent-secondary-container);
+  color: var(--on-accent-secondary-container);
 }
 
 .engage-timer.is-wrap {

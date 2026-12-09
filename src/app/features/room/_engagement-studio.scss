@@ -86,7 +86,7 @@
 }
 
 .studio-optional-disclosure {
-  border: 1px solid var(--mat-sys-outline-variant);
+  border: 1px solid var(--mat-sys-outline);
   border-radius: var(--r-m);
   background: var(--mat-sys-surface-container-low);
 }
@@ -198,9 +198,9 @@
 
 .studio-mode-card[data-mode='HOT_SEAT'],
 .studio-mode-card[data-mode='WORD_CHALLENGE'] {
-  --mode-accent: var(--accent-warm);
-  --mode-container: var(--accent-warm-container);
-  --on-mode-container: var(--on-accent-warm-container);
+  --mode-accent: var(--accent-secondary);
+  --mode-container: var(--accent-secondary-container);
+  --on-mode-container: var(--on-accent-secondary-container);
 }
 
 .studio-mode-card[data-mode='TWO_TRUTHS'] {
@@ -380,7 +380,7 @@
   min-width: 44px;
   min-height: 44px;
   padding: 0 11px;
-  border: 1px solid var(--mat-sys-outline-variant);
+  border: 1px solid var(--mat-sys-outline);
   border-radius: var(--r-full);
   background: transparent;
   color: var(--mat-sys-on-surface-variant);
@@ -451,7 +451,7 @@
 }
 
 .studio-choice-kicker[data-difficulty='medium'] {
-  color: var(--accent-warm);
+  color: var(--accent-secondary);
 }
 
 .studio-choice-kicker[data-difficulty='hard'] {
@@ -482,7 +482,7 @@
 }
 
 .studio-difficulty-dot[data-difficulty='medium'] {
-  background: var(--accent-warm);
+  background: var(--accent-secondary);
 }
 
 .studio-difficulty-dot[data-difficulty='hard'] {
@@ -525,7 +525,7 @@
 
 .studio-quiz-category {
   border-radius: var(--r-l);
-  border: 1px solid var(--mat-sys-outline-variant);
+  border: 1px solid var(--mat-sys-outline);
   background: var(--mat-sys-surface-container-low);
   overflow: hidden;
   transition: border-color 0.16s cubic-bezier(0.16, 1, 0.3, 1);
@@ -640,7 +640,7 @@
   min-height: 44px;
   padding: 8px 14px;
   border-radius: var(--r-full);
-  border: 1px solid var(--mat-sys-outline-variant);
+  border: 1px solid var(--mat-sys-outline);
   background: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface-variant);
   font: inherit;
@@ -810,7 +810,7 @@
 .studio-quiz-edit-btn:hover {
   background: var(--state-hover);
   color: var(--mat-sys-on-surface);
-  border-color: var(--mat-sys-outline-variant);
+  border-color: var(--mat-sys-outline);
 }
 
 .studio-quiz-edit-btn:focus-visible {

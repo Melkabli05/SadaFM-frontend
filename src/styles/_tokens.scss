@@ -9,7 +9,7 @@
   --on-surface: var(--mat-sys-on-surface);
   --on-variant: var(--mat-sys-on-surface-variant);
   --muted: var(--mat-sys-on-surface-variant);
-  --placeholder: light-dark(#66554d, #c0ada4);
+  --placeholder: var(--mat-sys-on-surface-variant);
 
   --outline: var(--mat-sys-outline);
   --outline-variant: var(--mat-sys-outline-variant);
@@ -30,12 +30,12 @@
   --brand-blue: var(--mat-sys-primary);
   --positive: var(--mat-sys-tertiary);
   --on-positive: var(--mat-sys-on-tertiary);
-  --positive-ink: light-dark(#005227, #94f8ac);
+  --positive-ink: var(--mat-sys-tertiary);
   --host-ring: var(--mat-sys-tertiary);
-  --accent-warm: light-dark(#994700, #ffb68b);
-  --on-accent-warm: light-dark(#ffffff, #522300);
-  --accent-warm-container: light-dark(#ffdbc8, #743400);
-  --on-accent-warm-container: light-dark(#321300, #ffdbc8);
+  --accent-secondary: var(--mat-sys-secondary);
+  --on-accent-secondary: var(--mat-sys-on-secondary);
+  --accent-secondary-container: var(--mat-sys-secondary-container);
+  --on-accent-secondary-container: var(--mat-sys-on-secondary-container);
 
   --dialog-surface: var(--mat-sys-surface-container-low);
   --chip-on-card: var(--mat-sys-surface-container-highest);
@@ -45,11 +45,11 @@
   --menu-variant: var(--mat-sys-on-surface-variant);
   --menu-hover: var(--mat-sys-surface-container-high);
   --menu-danger: var(--mat-sys-error);
-  --elevation-1: light-dark(0 6px 20px 0 rgb(53 39 33 / 12%), 0 8px 26px 0 rgb(0 0 0 / 36%));
-  --elevation-2: light-dark(0 14px 36px 0 rgb(53 39 33 / 18%), 0 16px 42px 0 rgb(0 0 0 / 48%));
+  --elevation-1: light-dark(0 6px 20px 0 rgb(0 0 0 / 12%), 0 8px 26px 0 rgb(0 0 0 / 36%));
+  --elevation-2: light-dark(0 14px 36px 0 rgb(0 0 0 / 18%), 0 16px 42px 0 rgb(0 0 0 / 48%));
 
-  --state-hover: light-dark(rgb(32 26 24 / 8%), rgb(237 224 219 / 8%));
-  --state-pressed: light-dark(rgb(32 26 24 / 12%), rgb(237 224 219 / 12%));
+  --state-hover: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+  --state-pressed: color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
 
   --sp-xxs: 2px;
   --sp-xs: 4px;
@@ -108,11 +108,15 @@
   --icon-l: 1.5rem;
   --icon-xxl: 2rem;
 
-  --scrim-grad: linear-gradient(to top, rgb(24 18 16 / 80%), rgb(24 18 16 / 62%));
-  --ai-gradient: linear-gradient(135deg, #0856cf, #006a63, #006d35);
-  --photo-bg: #181210;
-  --photo-accent: #296290;
-  --crown: light-dark(#805600, #ffda84);
+  --scrim-grad: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--mat-sys-scrim) 80%, transparent),
+    color-mix(in srgb, var(--mat-sys-scrim) 62%, transparent)
+  );
+  --photo-bg: var(--mat-sys-scrim);
+  --photo-accent: var(--mat-sys-secondary-container);
+  --photo-accent-ink: var(--mat-sys-on-secondary-container);
+  --crown: var(--mat-sys-tertiary);
   --nb-white: #ffffff;
   --nb-error: var(--mat-sys-error);
 
@@ -122,12 +126,8 @@
   --chip-green-ink: var(--mat-sys-on-tertiary-container);
   --chip-red-bg: var(--mat-sys-error-container);
   --chip-red-ink: var(--mat-sys-on-error-container);
-  --chip-lav-bg: var(--mat-sys-secondary-container);
-  --chip-lav-ink: var(--mat-sys-on-secondary-container);
-  --chip-warm-bg: light-dark(#ffdf9e, #694900);
-  --chip-warm-ink: light-dark(#2b1d00, #ffdf9e);
-  --chip-purple-bg: var(--mat-sys-secondary-container);
-  --chip-purple-ink: var(--mat-sys-on-secondary-container);
+  --chip-secondary-bg: var(--mat-sys-secondary-container);
+  --chip-secondary-ink: var(--mat-sys-on-secondary-container);
   --skeleton-base: var(--mat-sys-surface-container-high);
   --skeleton-sheen: var(--mat-sys-surface-container-lowest);
 
@@ -141,10 +141,9 @@
 
 @media (prefers-contrast: more) {
   :root {
-    --mat-sys-outline: light-dark(#51433d, #d7c2b9);
-    --mat-sys-outline-variant: light-dark(#74645d, #a08d85);
-    --placeholder: var(--mat-sys-on-surface-variant);
-    --focus-ring: light-dark(#003ea5, #d4dfff);
+    --mat-sys-outline: light-dark(#444746, #e6e6e6);
+    --mat-sys-outline-variant: light-dark(#747775, #c4c7c5);
+    --focus-ring: var(--mat-sys-primary);
   }
 }
 
@@ -157,6 +156,7 @@
     --mat-sys-surface-container: Canvas;
     --mat-sys-surface-container-high: Canvas;
     --mat-sys-surface-container-highest: Canvas;
+    --mat-sys-surface-variant: Canvas;
     --mat-sys-on-background: CanvasText;
     --mat-sys-on-surface: CanvasText;
     --mat-sys-on-surface-variant: CanvasText;
@@ -189,10 +189,23 @@
     --on-positive: Canvas;
     --positive-ink: LinkText;
     --host-ring: Highlight;
-    --accent-warm: LinkText;
-    --on-accent-warm: Canvas;
-    --accent-warm-container: Canvas;
-    --on-accent-warm-container: CanvasText;
+    --accent-secondary: LinkText;
+    --on-accent-secondary: Canvas;
+    --accent-secondary-container: Canvas;
+    --on-accent-secondary-container: CanvasText;
+    --photo-bg: Canvas;
+    --photo-accent: LinkText;
+    --photo-accent-ink: Canvas;
+    --nb-white: CanvasText;
+    --crown: Highlight;
+    --chip-blue-bg: Canvas;
+    --chip-blue-ink: CanvasText;
+    --chip-green-bg: Canvas;
+    --chip-green-ink: CanvasText;
+    --chip-red-bg: Canvas;
+    --chip-red-ink: CanvasText;
+    --chip-secondary-bg: Canvas;
+    --chip-secondary-ink: CanvasText;
     --card: Canvas;
     --card-hover: Canvas;
     --menu-bg: Canvas;

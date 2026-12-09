@@ -448,19 +448,11 @@ router-outlet {
   color: var(--chip-red-ink);
 }
 
-.avatar-chip-lav {
-  background: var(--chip-lav-bg);
-  color: var(--chip-lav-ink);
-}
-
-.avatar-chip-warm {
-  background: var(--chip-warm-bg);
-  color: var(--chip-warm-ink);
-}
-
+.avatar-chip-lav,
+.avatar-chip-warm,
 .avatar-chip-purple {
-  background: var(--chip-purple-bg);
-  color: var(--chip-purple-ink);
+  background: var(--chip-secondary-bg);
+  color: var(--chip-secondary-ink);
 }
 
 .sr-only {

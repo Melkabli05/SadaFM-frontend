@@ -6,8 +6,8 @@ import { Subject } from 'rxjs';
 import { BrowserStorage } from './browser-storage';
 
 const THEME_COLOR_BY_SCHEME = {
-  light: '#fff8f6',
-  dark: '#181210',
+  light: '#f8f7f4',
+  dark: '#131314',
 } as const satisfies Record<ColorScheme, string>;
 
 @Service()

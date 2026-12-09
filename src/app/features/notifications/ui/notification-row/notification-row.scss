@@ -179,13 +179,13 @@
   }
 
   &[data-type='COMMENT_REPLY'] {
-    background: var(--chip-purple-bg);
-    color: var(--chip-purple-ink);
+    background: var(--chip-secondary-bg);
+    color: var(--chip-secondary-ink);
   }
 
   &[data-type='NEW_FOLLOWER'] {
-    background: var(--chip-lav-bg);
-    color: var(--chip-lav-ink);
+    background: var(--chip-secondary-bg);
+    color: var(--chip-secondary-ink);
   }
 }
 

@@ -10,7 +10,48 @@ The app remains an Angular web application. Existing route behavior, audio and r
 
 ### Color
 
-`src/styles/_theme.scss` defines Angular Material's light/dark theme through `mat.theme()` and `mat.theme-overrides()`. The original SadaFM brand seeds remain the basis for the blue primary, blue secondary, and green tertiary roles. Tonal values were generated with Google's Material Color Utilities and mapped to Material system roles. Warm neutral surfaces keep the existing brand character.
+`src/styles/_theme.scss` defines Angular Material's light/dark theme through `mat.theme()` and `mat.theme-overrides()`. The ten approved SadaFM colors below are assigned directly to their Material system roles. Complementary foreground and container roles complete the palette. Material fixed roles are explicitly mapped so generated fallback colors do not leak into controls.
+
+| System role | Light | Dark |
+| --- | --- | --- |
+| Background | `#f8f7f4` | `#131314` |
+| Surface | `#ffffff` | `#0f0f0f` |
+| Surface container low | `#f5f4f0` | `#1b1b1b` |
+| Surface container | `#f0eee9` | `#1e1f20` |
+| On surface | `#1f1f1f` | `#e6e6e6` |
+| On surface variant | `#444746` | `#c4c7c5` |
+| Primary | `#0b57d0` | `#a8c7fa` |
+| Primary container | `#d3e3fd` | `#0842a0` |
+| Secondary | `#004a77` | `#c2e7ff` |
+| Tertiary | `#0a7d3f` | `#6dd58c` |
+
+Complementary roles complete the exact supplied palette:
+
+| System role | Light | Dark |
+| --- | --- | --- |
+| On primary | `#ffffff` | `#062e6f` |
+| On primary container | `#041e49` | `#d3e3fd` |
+| On secondary | `#ffffff` | `#00344f` |
+| Secondary container | `#c2e7ff` | `#004a77` |
+| On secondary container | `#001d35` | `#c2e7ff` |
+| On tertiary | `#ffffff` | `#003919` |
+| Tertiary container | `#c4eed0` | `#085c2d` |
+| On tertiary container | `#002110` | `#c4eed0` |
+| Error | `#ba1a1a` | `#ffb4ab` |
+| On error | `#ffffff` | `#690005` |
+| Error container | `#ffdad6` | `#93000a` |
+| On error container | `#410002` | `#ffdad6` |
+| Outline | `#747775` | `#8e918f` |
+| Outline variant | `#c4c7c5` | `#444746` |
+| Surface container lowest | `#ffffff` | `#0a0a0a` |
+| Surface container high | `#e9e7e2` | `#28292a` |
+| Surface container highest | `#e2e0db` | `#333435` |
+| Inverse surface | `#303030` | `#e6e6e6` |
+| Inverse on surface | `#f5f4f0` | `#303030` |
+| Inverse primary | `#a8c7fa` | `#0b57d0` |
+| Scrim | `#000000` | `#000000` |
+
+These roles are defined alongside the ten core colors in `_theme.scss`.
 
 Use Material system roles in component styles:
 
@@ -23,20 +64,23 @@ Use Material system roles in component styles:
 | Page and grouped surfaces    | `--mat-sys-background`, `--mat-sys-surface`, `--mat-sys-surface-container-*`                                 |
 | Boundaries and focus         | `--mat-sys-outline`, `--mat-sys-outline-variant`, `--focus-ring`                                             |
 
-Use `--accent-warm` with `--on-accent-warm` for filled Word Clue actions and the standings badge. Use `--accent-warm-container` with `--on-accent-warm-container` for countdown warnings, audio recovery notices, and first place in the standings.
+Use the primary, secondary, and tertiary roles for app emphasis. Word Clue accents, countdowns, recovery notices, and first place in standings use the secondary roles; success and live-speaking states use tertiary. Keep the error roles for destructive actions and error feedback.
 
-Use `--mat-sys-outline` for required control boundaries and `--mat-sys-outline-variant` for secondary boundaries and dividers. The outline-variant role clears 3:1 against the neutral surface-container colors in both themes. Pair fills with their matching foregrounds. Keep status text readable at full opacity, and give selected controls a border, a check, or a shape change. For system high contrast, selected controls use a visible `Highlight` border or outline. The speaking ring uses a scale pulse at full opacity.
+Pair tonal fills with their matching foreground roles. Use `--mat-sys-outline` for required control boundaries and `--mat-sys-outline-variant` only for low-emphasis dividers and decorative boundaries. The supplied outline-variant colors are intentionally subtle and do not reach 3:1 against the canvas. Selected and focused controls use the primary role or a visible system `Highlight` outline in forced-colors mode.
 
-Calculated source colors meet the applicable WCAG 2.2 contrast target for all 108 checked combinations across light and dark. These are the minimum measured ratios for selected groups:
+Calculated source colors meet WCAG AA for the core text pairs below. This source-color check does not replace rendered contrast testing:
 
-| Pair                                          |  Light |    Dark | Target |
-| --------------------------------------------- | -----: | ------: | -----: |
-| Placeholder text on neutral surfaces          | 5.48:1 |  5.75:1 |  4.5:1 |
-| Required control outlines on neutral surfaces | 4.15:1 |  4.79:1 |    3:1 |
-| Outline-variant on neutral surface containers   | 3.25:1 |  3.17:1 |    3:1 |
-| Filled action foreground and background       | 6.45:1 |  7.69:1 |  4.5:1 |
-| Speaking ring on the stage surface            | 5.87:1 | 10.10:1 |    3:1 |
-| Poll results text over the selected fill      | 5.77:1 |  5.43:1 |  4.5:1 |
+| Foreground and background pair | Light | Dark | Target |
+| --- | ---: | ---: | ---: |
+| Primary / on-primary | 6.39:1 | 7.50:1 | 4.5:1 |
+| Primary container / on-primary-container | 12.57:1 | 7.04:1 | 4.5:1 |
+| Secondary / on-secondary | 9.35:1 | 10.08:1 | 4.5:1 |
+| Secondary container / on-secondary-container | 13.18:1 | 7.20:1 | 4.5:1 |
+| Tertiary / on-tertiary | 5.23:1 | 7.22:1 | 4.5:1 |
+| Tertiary container / on-tertiary-container | 13.46:1 | 6.39:1 | 4.5:1 |
+| On-surface / surface | 16.48:1 | 15.36:1 | 4.5:1 |
+| Outline / background | 4.23:1 | 5.83:1 | 3:1 |
+| Outline variant / background | 1.59:1 | 1.98:1 | Decorative only |
 
 Light-theme About and Privacy pages were rendered at a 393px mobile viewport after the stylesheet extraction; neither page has horizontal overflow. Dark-theme, RTL, focus-order, and system high-contrast browser checks remain pending. See [WCAG contrast minimum](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum) and [non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast).
 
@@ -125,9 +169,9 @@ The mobile navigation uses one labelled landmark for its four links, with a sepa
 
 The game studio uses Material toggles and form fields. Game and pack choices use pressed buttons with a check mark and a tonal surface. Pack descriptions retain their own language and text direction, and the English question count stays left-to-right.
 
-Live cards give timing and round progress their own row. Quiz and Two Truths selections use a check mark, revealed answers are labelled, and Word Clue keeps its individual letter tiles. The game controls in chat use the same paired colors as the full card. Standings uses wrapping tabs, a warm first-place treatment, and grouped ranks that keep player names readable.
+Live cards give timing and round progress their own row. Quiz and Two Truths selections use a check mark, revealed answers are labelled, and Word Clue keeps its individual letter tiles. The game controls in chat use the same paired colors as the full card. Standings uses wrapping tabs, a secondary first-place treatment, and grouped ranks that keep player names readable.
 
-The source contrast check covers the four engagement color families in light and dark. Filled and tonal text pairs measure at least 6.45:1. Selected outlines against their tonal fills measure at least 4.98:1. Rendered contrast and mobile interaction checks remain pending.
+The source contrast check covers the primary, secondary, tertiary, and error color pairs in light and dark. The lowest tested text-pair ratio is 5.23:1. Rendered contrast and mobile interaction checks remain pending.
 
 ## Rollback and baseline review
 

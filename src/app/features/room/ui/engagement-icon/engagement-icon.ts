@@ -609,9 +609,9 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg';
     }
 
     .engage-svg-badge {
-      --badge-accent: light-dark(#2563eb, #60a5fa);
-      --badge-secondary: light-dark(#06b6d4, #67e8f9);
-      --badge-bg: light-dark(color-mix(in srgb, var(--badge-accent) 13%, #ffffff), color-mix(in srgb, var(--badge-accent) 22%, #18191c));
+      --badge-accent: var(--mat-sys-primary);
+      --badge-secondary: var(--mat-sys-tertiary);
+      --badge-bg: var(--mat-sys-primary-container);
       --badge-ring: color-mix(in srgb, var(--badge-accent) 28%, transparent);
       display: inline-flex;
       align-items: center;
@@ -694,147 +694,12 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg';
       height: 22px;
     }
 
-    /* Mode & tool vibrant duotone color identities */
-    .engage-svg-badge[data-kind='HOT_SEAT'] {
-      --badge-accent: light-dark(#ea580c, #fb923c);
-      --badge-secondary: light-dark(#f59e0b, #fcd34d);
-    }
-    .engage-svg-badge[data-kind='TWO_TRUTHS'] {
-      --badge-accent: light-dark(#7c3aed, #a78bfa);
-      --badge-secondary: light-dark(#ec4899, #f472b6);
-    }
-    .engage-svg-badge[data-kind='QUIZ_ROUND'] {
-      --badge-accent: light-dark(#2563eb, #60a5fa);
-      --badge-secondary: light-dark(#06b6d4, #22d3ee);
-    }
-    .engage-svg-badge[data-kind='WORD_CHALLENGE'] {
-      --badge-accent: light-dark(#d97706, #fbbf24);
-      --badge-secondary: light-dark(#059669, #34d399);
-    }
-    .engage-svg-badge[data-kind='FINISH_SENTENCE'],
-    .engage-svg-badge[data-kind='STORY'] {
-      --badge-accent: light-dark(#0d9488, #2dd4bf);
-      --badge-secondary: light-dark(#3b82f6, #93c5fd);
-    }
-    .engage-svg-badge[data-kind='POLL'] {
-      --badge-accent: light-dark(#4f46e5, #818cf8);
-      --badge-secondary: light-dark(#e11d48, #fb7185);
-    }
-    .engage-svg-badge[data-kind='MIC'],
-    .engage-svg-badge[data-kind='INVITE'] {
-      --badge-accent: light-dark(#059669, #34d399);
-      --badge-secondary: light-dark(#0284c7, #38bdf8);
-    }
-    .engage-svg-badge[data-kind='SPARK'],
-    .engage-svg-badge[data-kind='SHUFFLE'] {
-      --badge-accent: light-dark(#e11d48, #fb7185);
-      --badge-secondary: light-dark(#f59e0b, #fbbf24);
-    }
-    .engage-svg-badge[data-kind='GAMES'] {
-      --badge-accent: light-dark(#6d28d9, #a78bfa);
-      --badge-secondary: light-dark(#f97316, #fb923c);
-    }
-    .engage-svg-badge[data-kind='TROPHY'] {
-      --badge-accent: light-dark(#d97706, #fbbf24);
-      --badge-secondary: light-dark(#2563eb, #60a5fa);
-    }
-    .engage-svg-badge[data-kind='PACK_CAPITALS'] {
-      --badge-accent: light-dark(#2563eb, #60a5fa);
-      --badge-secondary: light-dark(#f59e0b, #fbbf24);
-    }
-    .engage-svg-badge[data-kind='PACK_FLAGS'] {
-      --badge-accent: light-dark(#e11d48, #fb7185);
-      --badge-secondary: light-dark(#f59e0b, #fcd34d);
-    }
-    .engage-svg-badge[data-kind='PACK_LANDMARKS'] {
-      --badge-accent: light-dark(#059669, #34d399);
-      --badge-secondary: light-dark(#0284c7, #38bdf8);
-    }
-    .engage-svg-badge[data-kind='PACK_ENGLISH'] {
-      --badge-accent: light-dark(#0d9488, #2dd4bf);
-      --badge-secondary: light-dark(#d97706, #fbbf24);
-    }
-    .engage-svg-badge[data-kind='PACK_FOOD'] {
-      --badge-accent: light-dark(#dc2626, #f87171);
-      --badge-secondary: light-dark(#f59e0b, #fbbf24);
-    }
-    .engage-svg-badge[data-kind='PACK_SCIENCE'] {
-      --badge-accent: light-dark(#0891b2, #22d3ee);
-      --badge-secondary: light-dark(#7c3aed, #a78bfa);
-    }
-
-    /* Category accents */
-    .engage-svg-badge[data-kind='all'] {
-      --badge-accent: light-dark(#2563eb, #60a5fa);
-      --badge-secondary: light-dark(#0d9488, #2dd4bf);
-    }
-    .engage-svg-badge[data-kind='science'] {
-      --badge-accent: light-dark(#0891b2, #22d3ee);
-      --badge-secondary: light-dark(#10b981, #34d399);
-    }
-    .engage-svg-badge[data-kind='geography'] {
-      --badge-accent: light-dark(#0284c7, #38bdf8);
-      --badge-secondary: light-dark(#16a34a, #4ade80);
-    }
-    .engage-svg-badge[data-kind='history'] {
-      --badge-accent: light-dark(#b45309, #fbbf24);
-      --badge-secondary: light-dark(#dc2626, #f87171);
-    }
-    .engage-svg-badge[data-kind='tech'] {
-      --badge-accent: light-dark(#4f46e5, #818cf8);
-      --badge-secondary: light-dark(#06b6d4, #22d3ee);
-    }
-    .engage-svg-badge[data-kind='film_tv'] {
-      --badge-accent: light-dark(#db2777, #f472b6);
-      --badge-secondary: light-dark(#8b5cf6, #a78bfa);
-    }
-    .engage-svg-badge[data-kind='music'] {
-      --badge-accent: light-dark(#9333ea, #c084fc);
-      --badge-secondary: light-dark(#f43f5e, #fb7185);
-    }
-    .engage-svg-badge[data-kind='books_language'] {
-      --badge-accent: light-dark(#0d9488, #2dd4bf);
-      --badge-secondary: light-dark(#d97706, #fbbf24);
-    }
-    .engage-svg-badge[data-kind='sports'] {
-      --badge-accent: light-dark(#16a34a, #4ade80);
-      --badge-secondary: light-dark(#eab308, #facc15);
-    }
-    .engage-svg-badge[data-kind='animals'] {
-      --badge-accent: light-dark(#ea580c, #fb923c);
-      --badge-secondary: light-dark(#65a30d, #a3e635);
-    }
-    .engage-svg-badge[data-kind='food'] {
-      --badge-accent: light-dark(#dc2626, #f87171);
-      --badge-secondary: light-dark(#f59e0b, #fbbf24);
-    }
-    .engage-svg-badge[data-kind='daily_life'] {
-      --badge-accent: light-dark(#d97706, #fbbf24);
-      --badge-secondary: light-dark(#0284c7, #38bdf8);
-    }
-    .engage-svg-badge[data-kind='work_study'] {
-      --badge-accent: light-dark(#4338ca, #818cf8);
-      --badge-secondary: light-dark(#0d9488, #2dd4bf);
-    }
-    .engage-svg-badge[data-kind='relationships'] {
-      --badge-accent: light-dark(#e11d48, #fb7185);
-      --badge-secondary: light-dark(#f59e0b, #fbbf24);
-    }
-    .engage-svg-badge[data-kind='hobbies'] {
-      --badge-accent: light-dark(#7c3aed, #a78bfa);
-      --badge-secondary: light-dark(#ec4899, #f472b6);
-    }
-    .engage-svg-badge[data-kind='wellness'] {
-      --badge-accent: light-dark(#059669, #34d399);
-      --badge-secondary: light-dark(#0d9488, #2dd4bf);
-    }
-
     .icon-fill-soft {
       fill: color-mix(in srgb, var(--badge-accent) 22%, transparent);
     }
 
     .icon-surface {
-      fill: var(--mat-sys-surface, #ffffff);
+      fill: var(--mat-sys-surface-container-lowest);
     }
 
     .icon-stroke {

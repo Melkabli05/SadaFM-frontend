@@ -14,7 +14,7 @@
 }
 
 .smart-spark-bar[data-mode='HOT_SEAT'] {
-  --spark-accent: var(--accent-warm);
+  --spark-accent: var(--accent-secondary);
 }
 
 .smart-spark-bar[data-mode='FINISH_SENTENCE'] {
@@ -144,7 +144,7 @@
   align-items: center;
   min-height: 44px;
   padding: 0 12px;
-  border: 1px solid var(--mat-sys-outline-variant);
+  border: 1px solid var(--mat-sys-outline);
   border-radius: var(--r-full);
   background: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface-variant);

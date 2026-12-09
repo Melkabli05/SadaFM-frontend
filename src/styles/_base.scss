@@ -177,8 +177,8 @@ mat-icon.icon-20 {
 }
 
 .dialog-notice[data-tone='warning'] {
-  background: var(--accent-warm-container);
-  color: var(--on-accent-warm-container);
+  background: var(--accent-secondary-container);
+  color: var(--on-accent-secondary-container);
 }
 
 .dialog-notice[data-tone='danger'] {

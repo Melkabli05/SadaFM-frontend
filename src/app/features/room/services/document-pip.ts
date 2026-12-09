@@ -246,54 +246,60 @@ export class DocumentPipService {
     style.textContent = `
       :root {
         color-scheme: light dark;
-        --pip-bg: #fff8f6;
+        --pip-bg: #f8f7f4;
         --pip-surface: #ffffff;
-        --pip-surface-low: #fef1ec;
-        --pip-border: #85736c;
-        --pip-text: #201a18;
-        --pip-muted: #52443d;
-        --pip-primary: #dae2ff;
-        --pip-on-primary: #001847;
-        --pip-danger: #ffdad5;
+        --pip-surface-low: #f5f4f0;
+        --pip-border: #747775;
+        --pip-text: #1f1f1f;
+        --pip-muted: #444746;
+        --pip-primary: #d3e3fd;
+        --pip-on-primary: #041e49;
+        --pip-danger: #ffdad6;
         --pip-on-danger: #410002;
         --pip-danger-outline: #ba1a1a;
-        --pip-live: #006d35;
-        --pip-live-soft: #94f8ac;
-        --pip-warn: #ffdbc8;
-        --pip-on-warn: #321300;
-        --pip-hand-bg: #ffdf9e;
-        --pip-hand-ink: #2b1d00;
-        --chip-blue-bg: #dae2ff;
-        --chip-blue-ink: #001847;
-        --chip-green-bg: #94f8ac;
-        --chip-green-ink: #00210c;
-        --chip-red-bg: #ffdad5;
+        --pip-live: #0a7d3f;
+        --pip-on-live: #ffffff;
+        --pip-live-soft: #c4eed0;
+        --pip-warn: #c2e7ff;
+        --pip-on-warn: #001d35;
+        --pip-hand-bg: #c2e7ff;
+        --pip-hand-ink: #001d35;
+        --chip-blue-bg: #d3e3fd;
+        --chip-blue-ink: #041e49;
+        --chip-green-bg: #c4eed0;
+        --chip-green-ink: #002110;
+        --chip-red-bg: #ffdad6;
         --chip-red-ink: #410002;
-        --chip-lav-bg: #cfe5ff;
-        --chip-lav-ink: #001d33;
-        --chip-warm-bg: #ffdf9e;
-        --chip-warm-ink: #2b1d00;
-        --chip-purple-bg: #cfe5ff;
-        --chip-purple-ink: #001d33;
+        --chip-secondary-bg: #c2e7ff;
+        --chip-secondary-ink: #001d35;
       }
       body.pip-dark {
-        --pip-bg: #181210;
-        --pip-surface: #241e1c;
-        --pip-surface-low: #2f2926;
-        --pip-border: #a08d85;
-        --pip-text: #ede0db;
-        --pip-muted: #d7c2b9;
-        --pip-primary: #0040a1;
-        --pip-on-primary: #dae2ff;
-        --pip-danger: #930009;
-        --pip-on-danger: #ffdad5;
+        --pip-bg: #131314;
+        --pip-surface: #0f0f0f;
+        --pip-surface-low: #1b1b1b;
+        --pip-border: #8e918f;
+        --pip-text: #e6e6e6;
+        --pip-muted: #c4c7c5;
+        --pip-primary: #0842a0;
+        --pip-on-primary: #d3e3fd;
+        --pip-danger: #93000a;
+        --pip-on-danger: #ffdad6;
         --pip-danger-outline: #ffb4ab;
-        --pip-live: #78db92;
-        --pip-live-soft: #005227;
-        --pip-warn: #743400;
-        --pip-on-warn: #ffdbc8;
-        --pip-hand-bg: #694900;
-        --pip-hand-ink: #ffdf9e;
+        --pip-live: #6dd58c;
+        --pip-on-live: #003919;
+        --pip-live-soft: #085c2d;
+        --pip-warn: #004a77;
+        --pip-on-warn: #c2e7ff;
+        --pip-hand-bg: #004a77;
+        --pip-hand-ink: #c2e7ff;
+        --chip-blue-bg: #0842a0;
+        --chip-blue-ink: #d3e3fd;
+        --chip-green-bg: #085c2d;
+        --chip-green-ink: #c4eed0;
+        --chip-red-bg: #93000a;
+        --chip-red-ink: #ffdad6;
+        --chip-secondary-bg: #004a77;
+        --chip-secondary-ink: #c2e7ff;
       }
       * { box-sizing: border-box; }
       html, body {
@@ -438,9 +444,9 @@ export class DocumentPipService {
       .pip-avatar.avatar-chip-blue { background: var(--chip-blue-bg); color: var(--chip-blue-ink); }
       .pip-avatar.avatar-chip-green { background: var(--chip-green-bg); color: var(--chip-green-ink); }
       .pip-avatar.avatar-chip-red { background: var(--chip-red-bg); color: var(--chip-red-ink); }
-      .pip-avatar.avatar-chip-lav { background: var(--chip-lav-bg); color: var(--chip-lav-ink); }
-      .pip-avatar.avatar-chip-warm { background: var(--chip-warm-bg); color: var(--chip-warm-ink); }
-      .pip-avatar.avatar-chip-purple { background: var(--chip-purple-bg); color: var(--chip-purple-ink); }
+      .pip-avatar.avatar-chip-lav,
+      .pip-avatar.avatar-chip-warm,
+      .pip-avatar.avatar-chip-purple { background: var(--chip-secondary-bg); color: var(--chip-secondary-ink); }
       .pip-avatar.is-host { border-color: var(--pip-border); }
       .pip-speaker.is-speaking .pip-avatar {
         border-color: var(--pip-live);
@@ -473,7 +479,7 @@ export class DocumentPipService {
         width: 2px;
         height: 6px;
         border-radius: 1px;
-        background: #ffffff;
+        background: var(--pip-on-live);
         animation: pip-eq 0.75s ease-in-out infinite;
       }
       .pip-eq i:nth-child(2) { animation-delay: 0.18s; }

@@ -13,8 +13,8 @@ Google's current Material 3 Expressive guidance covers richer color, shape, typo
 
 - Keep Angular Material and CDK as the component foundation.
 - Define color roles with the Angular Material public `mat.theme()` and `mat.theme-overrides()` APIs.
-- Preserve SadaFM's blue and green brand identity and use warm neutral surfaces.
-- Generate color tones with Material Color Utilities, then map them into Material system roles.
+- Preserve the approved SadaFM palette exactly: warm neutral surfaces, blue primary, deep-blue secondary, and green tertiary roles.
+- Assign the approved and complementary light/dark colors directly to Material system roles, including fixed roles, so no generated fallback accent leaks into components.
 - Customize supported Material components with their public override mixins.
 - Use a small set of CSS tokens for app layout, shape, typography, and motion; use native system fonts to avoid external font loading.
 - Use CSS for restrained press/selection feedback and honor reduced-motion preferences.
@@ -33,7 +33,7 @@ The engagement pass uses the same four tonal color families across the studio, l
 
 The component pass adopts Material menu items for the raise-hand queue, Material radios for host transfer, and Material segmented controls for invite preferences and badge filters. Invite preferences follow the Material radio group keyboard behavior. The crop preview scales pointer movement with its rendered canvas size. The profile preview and skeleton loader own their component styles.
 
-The source palette check for newly applied notice and selection roles found a minimum text contrast of 13.20:1 in light mode and 7.24:1 in dark mode. Checked selected boundaries and focus colors met 3:1. Auth0 Universal Login follows the hosted theme. Browser screenshots, viewport checks at 360, 393, 768, 1024, and 1440 pixels, rendered contrast, keyboard behavior, mixed direction text, and screen reader checks are pending.
+The current approved palette has been recalculated at source level: its listed primary, secondary, tertiary, and container foreground pairs range from 5.23:1 to 13.46:1. The supplied outline-variant colors are below 3:1 against the canvas, so the system reserves them for low-emphasis dividers and uses the outline role or primary for required boundaries. Auth0 Universal Login follows the hosted theme. Browser screenshots, viewport checks at 360, 393, 768, 1024, and 1440 pixels, rendered contrast, keyboard behavior, mixed direction text, and screen reader checks remain pending.
 
 ## References
 

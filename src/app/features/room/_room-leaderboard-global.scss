@@ -1,7 +1,7 @@
 app-room-leaderboard-dialog {
-  --lb-accent: var(--accent-warm);
-  --lb-container: var(--accent-warm-container);
-  --lb-on-container: var(--on-accent-warm-container);
+  --lb-accent: var(--accent-secondary);
+  --lb-container: var(--accent-secondary-container);
+  --lb-on-container: var(--on-accent-secondary-container);
 }
 
 app-room-leaderboard-dialog[data-mode='quiz'] {
@@ -185,7 +185,7 @@ app-room-leaderboard-dialog[data-mode='story'] {
   place-items: center;
   border-radius: var(--r-m);
   background: var(--lb-accent);
-  color: var(--lb-on-accent, var(--on-accent-warm));
+  color: var(--lb-on-accent, var(--on-accent-secondary));
   font-size: 0.875rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -316,9 +316,9 @@ app-room-leaderboard-dialog[data-mode='story'] {
 .leaderboard-podium-player.is-solo .leaderboard-podium-avatar {
   width: 54px;
   height: 54px;
-  border: 2px solid var(--accent-warm);
-  background: var(--accent-warm-container);
-  color: var(--on-accent-warm-container);
+  border: 2px solid var(--accent-secondary);
+  background: var(--accent-secondary-container);
+  color: var(--on-accent-secondary-container);
   font-size: 1.125rem;
 }
 
@@ -372,7 +372,7 @@ app-room-leaderboard-dialog[data-mode='story'] {
 }
 
 .leaderboard-solo-rank-label {
-  color: var(--accent-warm);
+  color: var(--accent-secondary);
   font-size: 0.71875rem;
   font-weight: 680;
   font-variant-numeric: tabular-nums;
@@ -421,9 +421,9 @@ app-room-leaderboard-dialog[data-mode='story'] {
 .leaderboard-podium-player.is-first:not(.is-solo) .leaderboard-podium-avatar {
   width: 50px;
   height: 50px;
-  border: 2px solid var(--accent-warm);
-  background: var(--accent-warm-container);
-  color: var(--on-accent-warm-container);
+  border: 2px solid var(--accent-secondary);
+  background: var(--accent-secondary-container);
+  color: var(--on-accent-secondary-container);
   font-size: 1rem;
 }
 
@@ -458,8 +458,8 @@ app-room-leaderboard-dialog[data-mode='story'] {
   place-items: center;
   border: 2px solid var(--mat-sys-surface-container-lowest);
   border-radius: 50%;
-  background: var(--accent-warm);
-  color: var(--on-accent-warm);
+  background: var(--accent-secondary);
+  color: var(--on-accent-secondary);
 }
 
 .leaderboard-avatar-crown mat-icon {
@@ -517,9 +517,9 @@ app-room-leaderboard-dialog[data-mode='story'] {
 
 .leaderboard-podium-player.is-first .leaderboard-podium-step {
   min-height: 68px;
-  border-color: var(--accent-warm);
-  background: var(--accent-warm-container);
-  color: var(--on-accent-warm-container);
+  border-color: var(--accent-secondary);
+  background: var(--accent-secondary-container);
+  color: var(--on-accent-secondary-container);
 }
 
 .leaderboard-podium-player.is-second .leaderboard-podium-step {
@@ -635,8 +635,8 @@ app-room-leaderboard-dialog[data-mode='story'] {
 }
 
 .leaderboard-rank.is-rank-1 {
-  background: var(--accent-warm-container);
-  color: var(--on-accent-warm-container);
+  background: var(--accent-secondary-container);
+  color: var(--on-accent-secondary-container);
 }
 
 .leaderboard-rank.is-rank-2 {

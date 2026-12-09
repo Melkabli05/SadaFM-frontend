@@ -23,9 +23,9 @@
 
 .live-peek-strip[data-kind='HOT_SEAT'],
 .live-peek-strip[data-kind='WORD_CHALLENGE'] {
-  --peek-accent: var(--accent-warm);
-  --peek-container: var(--accent-warm-container);
-  --peek-on-container: var(--on-accent-warm-container);
+  --peek-accent: var(--accent-secondary);
+  --peek-container: var(--accent-secondary-container);
+  --peek-on-container: var(--on-accent-secondary-container);
 }
 
 .live-peek-strip[data-kind='TWO_TRUTHS'],
@@ -76,8 +76,8 @@
 .live-peek-timer.is-ending {
   padding: 2px 7px;
   border-radius: var(--r-full);
-  background: var(--accent-warm-container);
-  color: var(--on-accent-warm-container);
+  background: var(--accent-secondary-container);
+  color: var(--on-accent-secondary-container);
 }
 
 .live-peek-switch {
