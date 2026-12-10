@@ -1,61 +1,25 @@
 @let preview = previewData();
-<div class="host-profile-dialog">
+<section class="host-profile-dialog" [class.is-room-preview]="data.target.kind !== 'member'">
   <div class="hp-top">
-    <p class="hp-status">
-      <span class="hp-dot" aria-hidden="true"></span>
-      <span id="hostProfileStatus">{{ preview.status }}</span>
-    </p>
-    @if (data.isYou) {
-      <button
-        matButton="tonal"
-        class="hp-view-btn"
-        type="button"
-        id="hostProfileView"
-        [mat-dialog-close]="'view-profile'"
-      >
-        <mat-icon aria-hidden="true">person</mat-icon>
-        View profile
-      </button>
-    } @else if (data.onToggleFollow) {
-      <button
-        [matButton]="following() ? 'outlined' : 'tonal'"
-        class="hp-view-btn"
-        type="button"
-        id="hostProfileFollowBtn"
-        [disabled]="followBusy() || alertsBusy()"
-        (click)="onToggleFollow()"
-      >
-        <mat-icon aria-hidden="true">{{ following() ? 'person_remove' : 'person_add' }}</mat-icon>
-        {{ following() ? 'Following' : 'Follow' }}
-      </button>
+    @if (preview.status) {
+      <p class="hp-status">
+        <span class="hp-dot" aria-hidden="true"></span>
+        <span id="hostProfileStatus">{{ preview.status }}</span>
+      </p>
     }
-    @if (following() && data.onLiveAlertsMutedChange && liveAlertsMuted.hasValue()) {
-      @let muted = liveAlertsMuted.value();
-      <button
-        matIconButton
-        type="button"
-        [attr.aria-label]="muted ? 'Unmute live alerts' : 'Mute live alerts'"
-        [matTooltip]="muted ? 'Unmute live alerts' : 'Mute live alerts'"
-        [disabled]="followBusy() || alertsBusy()"
-        (click)="onToggleLiveAlerts()"
-      >
-        <mat-icon aria-hidden="true">{{ muted ? 'notifications_off' : 'notifications' }}</mat-icon>
-      </button>
-    }
+    <span class="hp-top-spacer"></span>
     <button
       matIconButton
       class="dialog-close-btn"
       type="button"
       aria-label="Close profile preview"
-      mat-dialog-close
+      (click)="close()"
     >
-      <mat-icon>close</mat-icon>
+      <mat-icon aria-hidden="true">close</mat-icon>
     </button>
   </div>
 
-  <mat-divider class="hp-divider" />
-
-  <div class="hp-body">
+  <div class="hp-identity">
     <div class="hp-avatar-wrap">
       <div class="hp-avatar" id="hostProfileAvatar" [class.is-initial]="!preview.avatarUrl">
         @if (preview.avatarUrl; as url) {
@@ -64,65 +28,111 @@
           {{ preview.initial }}
         }
       </div>
-      <span
-        class="hp-mic"
-        id="hostProfileMic"
-        [hidden]="data.target.kind === 'listener' || data.target.kind === 'member'"
-        [class.is-muted]="data.target.muted"
-        aria-hidden="true"
-      >
-        <mat-icon class="icon-20">{{ data.target.muted ? 'mic_off' : 'mic' }}</mat-icon>
-      </span>
+      @if (data.target.kind !== 'listener' && data.target.kind !== 'member') {
+        <span class="hp-mic" [class.is-muted]="data.target.muted" aria-hidden="true">
+          <mat-icon class="icon-20">{{ data.target.muted ? 'mic_off' : 'mic' }}</mat-icon>
+        </span>
+      }
     </div>
 
-    <div class="hp-id">
-      <h2 class="hp-name" id="hostProfileName" dir="auto">{{ preview.name }}</h2>
-      <p class="hp-meta" id="hostProfileMeta">
-        <bdi dir="auto">@{{ preview.username }}</bdi>
-        @if (preview.location) {
-          <span aria-hidden="true"> · </span>
-          <span dir="auto">{{ preview.location }}</span>
-        }
+    <h2 class="hp-name" id="hostProfileName" dir="auto">{{ preview.name }}</h2>
+    <p class="hp-meta" id="hostProfileMeta">
+      <bdi dir="ltr">&#64;{{ preview.username }}</bdi>
+      @if (preview.location) {
+        <span aria-hidden="true">·</span>
+        <span dir="auto">{{ preview.location }}</span>
+      }
+    </p>
+    @if (preview.relationship) {
+      <p class="hp-relationship" aria-live="polite">
+        <mat-icon aria-hidden="true">{{ following() ? 'sync_alt' : 'person' }}</mat-icon>
+        {{ preview.relationship }}
       </p>
-    </div>
+    }
   </div>
+
+  @if (hasVisibleStats()) {
+    <div class="hp-stats" id="hostProfileStats">
+      @if (followerCount() > 0) {
+        <div class="hp-stat">
+          <b id="hostProfileFollowerCount">{{ followerCount() }}</b>
+          <span class="hp-stat-label">Followers</span>
+        </div>
+      }
+      @if (data.stats.followingCount > 0) {
+        <div class="hp-stat">
+          <b>{{ data.stats.followingCount }}</b>
+          <span class="hp-stat-label">Following</span>
+        </div>
+      }
+      @let badgeCount = earnedBadgesCount();
+      @if (badgeCount !== null) {
+        <div class="hp-stat" id="hostProfileBadgeStat">
+          <b>{{ badgeCount }}</b>
+          <span class="hp-stat-label">{{ badgeCount === 1 ? 'Badge' : 'Badges' }}</span>
+        </div>
+      }
+    </div>
+  }
 
   @if (preview.bio) {
     <p class="hp-bio" id="hostProfileBio" dir="auto">{{ preview.bio }}</p>
   }
 
-  @if (hasVisibleStats()) {
-    <mat-divider class="hp-divider" />
-    <div class="hp-stats" id="hostProfileStats">
-      @if (followerCount() > 0) {
-        <span class="hp-stat">
-          <b id="hostProfileFollowerCount">{{ followerCount() }}</b>
-          <span class="hp-stat-label">Followers</span>
-        </span>
+  @if (preview.langs.length > 0) {
+    <section class="hp-languages" aria-labelledby="hostProfileLanguagesTitle">
+      <h3 id="hostProfileLanguagesTitle">Languages</h3>
+      <div class="hp-language-list">
+        @for (lang of preview.langs; track lang.name) {
+          <div class="hp-language" [class.is-native]="lang.kind === 'native'">
+            <span class="hp-language-name" dir="auto">{{ lang.name }}</span>
+            <span class="hp-language-level">{{ lang.descriptor }}</span>
+          </div>
+        }
+      </div>
+    </section>
+  }
+
+  @if (data.isYou || data.onToggleFollow || (following() && data.onLiveAlertsMutedChange)) {
+    <div class="hp-actions">
+      @if (data.isYou) {
+        <button
+          matButton="tonal"
+          type="button"
+          id="hostProfileView"
+          (click)="close('view-profile')"
+        >
+          <mat-icon aria-hidden="true">person</mat-icon>
+          View profile
+        </button>
+      } @else if (data.onToggleFollow) {
+        <button
+          [matButton]="following() ? 'tonal' : 'filled'"
+          type="button"
+          id="hostProfileFollowBtn"
+          [disabled]="followBusy() || alertsBusy()"
+          (click)="onToggleFollow()"
+        >
+          <mat-icon aria-hidden="true">{{ following() ? 'check' : 'person_add' }}</mat-icon>
+          {{ following() ? 'Following' : data.stats.followsMe ? 'Follow back' : 'Follow' }}
+        </button>
       }
-      @if (data.stats.followingCount > 0) {
-        <span class="hp-stat">
-          <b>{{ data.stats.followingCount }}</b>
-          <span class="hp-stat-label">Following</span>
-        </span>
-      }
-      @let badgeCount = earnedBadgesCount();
-      @if (badgeCount !== null) {
-        <span class="hp-stat" id="hostProfileBadgeStat">
-          <b>{{ badgeCount }}</b>
-          <span class="hp-stat-label">{{ badgeCount === 1 ? 'Badge' : 'Badges' }}</span>
-        </span>
+      @if (following() && data.onLiveAlertsMutedChange && liveAlertsMuted.hasValue()) {
+        @let muted = liveAlertsMuted.value();
+        <button
+          matButton="tonal"
+          type="button"
+          id="hostProfileAlertsBtn"
+          [attr.aria-label]="muted ? 'Turn on live alerts' : 'Turn off live alerts'"
+          [disabled]="followBusy() || alertsBusy()"
+          (click)="onToggleLiveAlerts()"
+        >
+          <mat-icon aria-hidden="true">{{
+            muted ? 'notifications_off' : 'notifications'
+          }}</mat-icon>
+          {{ muted ? 'Live alerts off' : 'Live alerts on' }}
+        </button>
       }
     </div>
   }
-
-  <div class="hp-langs">
-    <mat-icon class="icon-20" aria-hidden="true">translate</mat-icon>
-    @for (lang of preview.langs; track lang.name) {
-      <span class="hp-lang">
-        {{ lang.name }}
-        <span class="hp-lang-level">{{ lang.descriptor }}</span>
-      </span>
-    }
-  </div>
-</div>
+</section>

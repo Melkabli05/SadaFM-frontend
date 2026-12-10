@@ -1,19 +1,38 @@
 import { Component, computed, inject, resource, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, type MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { MatDividerModule } from '@angular/material/divider';
-import { MatTooltipModule } from '@angular/material/tooltip';
+import {
+  MAT_BOTTOM_SHEET_DATA,
+  MatBottomSheet,
+  MatBottomSheetRef,
+} from '@angular/material/bottom-sheet';
+import { MAT_DIALOG_DATA, type MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { countryNameFor, languageNameFor } from '../../../core/utils/language-codes';
+import { countryNameFor } from '../../../core/utils/language-codes';
 import type { HostProfileDialogData } from '../../models/profile-preview.model';
 import { EngagementAchievementsService } from '../../services/engagement-achievements.service';
 import { AvatarArt } from '../avatar-art/avatar-art';
+import { profilePreviewLanguages, relationshipLabel } from '../../utils/profile-preview.utils';
+import { SocialRelationshipStore } from '../../../core/auth/social-relationship.store';
 
 export function openHostProfileDialog(
   dialog: MatDialog,
   data: HostProfileDialogData,
   onViewOwnProfile: () => void,
+  bottomSheet?: MatBottomSheet,
 ): void {
+  if (data.target.kind !== 'member' && bottomSheet) {
+    const ref = bottomSheet.open<HostProfileDialog, HostProfileDialogData, string>(
+      HostProfileDialog,
+      {
+        data,
+        panelClass: 'host-profile-bottom-sheet',
+      },
+    );
+    ref.afterDismissed().subscribe((action) => {
+      if (data.isYou && action === 'view-profile') onViewOwnProfile();
+    });
+    return;
+  }
   const ref = dialog.open<HostProfileDialog, HostProfileDialogData, string>(HostProfileDialog, {
     width: '560px',
     maxWidth: 'calc(100vw - 24px)',
@@ -28,24 +47,33 @@ export function openHostProfileDialog(
 
 @Component({
   selector: 'app-host-profile-dialog',
-  imports: [
-    MatDialogModule,
-    MatButtonModule,
-    MatIconModule,
-    MatDividerModule,
-    MatTooltipModule,
-    AvatarArt,
-  ],
+  imports: [MatButtonModule, MatIconModule, AvatarArt],
   templateUrl: './host-profile-dialog.html',
   styleUrl: './host-profile-dialog.scss',
 })
 export class HostProfileDialog {
-  readonly data = inject<HostProfileDialogData>(MAT_DIALOG_DATA);
+  readonly data =
+    inject<HostProfileDialogData | null>(MAT_BOTTOM_SHEET_DATA, { optional: true }) ??
+    inject<HostProfileDialogData>(MAT_DIALOG_DATA);
+  private readonly dialogRef = inject(MatDialogRef<HostProfileDialog, string>, { optional: true });
+  private readonly bottomSheetRef = inject(MatBottomSheetRef<HostProfileDialog, string>, {
+    optional: true,
+  });
+  private readonly relationships = inject(SocialRelationshipStore);
   private readonly achievements = inject(EngagementAchievementsService, { optional: true });
 
-  readonly following = signal(this.data.stats.followedByMe);
-  readonly followerCount = signal(this.data.stats.followerCount);
-  readonly followBusy = signal(false);
+  readonly following = computed(() =>
+    this.relationships.followedByMe(this.data.profile.id, this.data.stats.followedByMe),
+  );
+  readonly followerCount = computed(() =>
+    Math.max(
+      0,
+      this.data.stats.followerCount +
+        Number(this.following()) -
+        Number(this.data.stats.followedByMe),
+    ),
+  );
+  readonly followBusy = computed(() => this.relationships.busyIds().has(this.data.profile.id));
   readonly alertsBusy = signal(false);
   readonly earnedBadgesCount = computed<number | null>(() =>
     this.data.isYou && this.achievements?.progress()
@@ -66,33 +94,9 @@ export class HostProfileDialog {
 
   readonly previewData = computed(() => {
     const { target, profile, isYou } = this.data;
-    const nativeCodes = [profile.nativeLanguage, ...profile.nativeLanguages];
-    const seenLanguages = new Set<string>();
-    const languages = nativeCodes
-      .filter((code) => {
-        const key = code.trim().toLowerCase();
-        if (!key || seenLanguages.has(key)) return false;
-        seenLanguages.add(key);
-        return true;
-      })
-      .map((code) => ({ name: languageNameFor(code), descriptor: 'Native' }));
-    for (const entry of profile.learningLanguages) {
-      const key = entry.languageCode.trim().toLowerCase();
-      if (!key || seenLanguages.has(key)) continue;
-      seenLanguages.add(key);
-      const level = entry.proficiencyLevel
-        ? `${entry.proficiencyLevel.charAt(0)}${entry.proficiencyLevel.slice(1).toLowerCase()}`
-        : '';
-      languages.push({
-        name: languageNameFor(entry.languageCode),
-        descriptor: level ? `Learning · ${level}` : 'Learning',
-      });
-    }
     const status =
       target.kind === 'member'
-        ? isYou
-          ? 'Profile · You'
-          : 'Member'
+        ? ''
         : [
             target.kind === 'host' ? 'Host' : target.kind === 'speaker' ? 'Speaker' : 'Listener',
             target.kind === 'listener' ? 'In audience' : target.muted ? 'Muted' : 'On mic',
@@ -106,9 +110,15 @@ export class HostProfileDialog {
       bio: profile.bio?.trim() ?? '',
       avatarUrl: profile.avatarUrl ?? null,
       initial: profile.displayName.charAt(0).toUpperCase(),
-      langs: languages,
+      langs: profilePreviewLanguages(profile),
+      relationship: isYou ? '' : relationshipLabel(this.following(), this.data.stats.followsMe),
     };
   });
+
+  close(action?: string): void {
+    this.bottomSheetRef?.dismiss(action);
+    this.dialogRef?.close(action);
+  }
 
   async onToggleLiveAlerts(): Promise<void> {
     const update = this.data.onLiveAlertsMutedChange;
@@ -134,15 +144,6 @@ export class HostProfileDialog {
     const toggle = this.data.onToggleFollow;
     if (!toggle || this.followBusy() || this.alertsBusy()) return;
     const next = !this.following();
-    this.followBusy.set(true);
-    try {
-      const ok = await toggle(next);
-      if (ok) {
-        this.following.set(next);
-        this.followerCount.update((count) => Math.max(0, count + (next ? 1 : -1)));
-      }
-    } finally {
-      this.followBusy.set(false);
-    }
+    await toggle(next);
   }
 }

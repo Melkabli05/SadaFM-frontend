@@ -40,6 +40,15 @@ export const PROFILE_ROUTES: Routes = [
           ),
       },
       {
+        path: 'connections',
+        title: 'Connections',
+        data: { seo: PRIVATE_PROFILE_SEO },
+        loadComponent: () =>
+          import('./pages/profile-connections-page/profile-connections-page').then(
+            (m) => m.ProfileConnectionsPage,
+          ),
+      },
+      {
         path: 'account/:section',
         title: 'Settings',
         data: { seo: PRIVATE_PROFILE_SEO },

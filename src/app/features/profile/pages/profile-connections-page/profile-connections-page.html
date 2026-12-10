@@ -1,0 +1,341 @@
+<main class="connections-page" [class.has-selection]="selectedProfileId()">
+  <header class="connections-page-header">
+    <button matButton="text" type="button" class="connections-back" (click)="backToProfile()">
+      <mat-icon class="connections-back-icon" aria-hidden="true">arrow_back</mat-icon>
+      <span>Profile</span>
+    </button>
+    <h1>{{ pageTitle() }}</h1>
+  </header>
+
+  <div class="connections-workspace">
+    <section class="connections-list-panel" aria-labelledby="connectionsListTitle">
+      <div class="connections-list-heading">
+        @if (selectedProfileId()) {
+          <button
+            matIconButton
+            type="button"
+            class="connections-list-back"
+            aria-label="Back to connections list"
+            (click)="backToList()"
+          >
+            <mat-icon class="connections-back-icon" aria-hidden="true">arrow_back</mat-icon>
+          </button>
+        }
+        <h2 id="connectionsListTitle">{{ pageTitle() }}</h2>
+      </div>
+
+      @if (!isBlocks()) {
+        <mat-button-toggle-group
+          class="connections-tabs"
+          hideSingleSelectionIndicator
+          aria-label="Connection lists"
+          [value]="activeList()"
+          (valueChange)="setList($event)"
+        >
+          <mat-button-toggle value="followers">
+            Followers <span>{{ store.socialStats()?.followerCount ?? '—' }}</span>
+          </mat-button-toggle>
+          <mat-button-toggle value="following">
+            Following <span>{{ store.socialStats()?.followingCount ?? '—' }}</span>
+          </mat-button-toggle>
+        </mat-button-toggle-group>
+      }
+
+      <label class="connections-search">
+        <mat-icon aria-hidden="true">search</mat-icon>
+        <input
+          type="search"
+          [value]="searchQuery()"
+          (input)="setSearch($event)"
+          [placeholder]="isBlocks() ? 'Search blocked people' : 'Search people'"
+          [attr.aria-label]="
+            isBlocks()
+              ? 'Search blocked people by name, username, or language'
+              : 'Search connections by name, username, or language'
+          "
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+        />
+        @if (searchQuery()) {
+          <button matIconButton type="button" aria-label="Clear search" (click)="clearSearch()">
+            <mat-icon aria-hidden="true">close</mat-icon>
+          </button>
+        }
+      </label>
+
+      <div class="connections-list-scroll">
+        @switch (connectionStatus()) {
+          @case ('loading')
+          @case ('reloading') {
+            @if (connections().length > 0) {
+              <ng-container [ngTemplateOutlet]="rows" />
+            } @else {
+              <ul class="connection-list" role="status" aria-label="Loading connections">
+                @for (row of skeletonRows; track row) {
+                  <li class="connection-skeleton">
+                    <app-skeleton-loader variant="circle" width="48px" height="48px" />
+                    <div class="connection-skeleton-copy">
+                      <app-skeleton-loader variant="text" width="55%" height="16px" />
+                      <app-skeleton-loader variant="text" width="75%" height="13px" />
+                    </div>
+                  </li>
+                }
+              </ul>
+            }
+          }
+          @case ('error') {
+            <div class="connections-state" role="alert">
+              <mat-icon aria-hidden="true">cloud_off</mat-icon>
+              <p>{{ connectionError() }}</p>
+              <button matButton="tonal" type="button" (click)="retryConnections()">
+                <mat-icon aria-hidden="true">refresh</mat-icon>
+                Retry
+              </button>
+            </div>
+          }
+          @case ('idle')
+          @case ('resolved')
+          @case ('local') {
+            <ng-container [ngTemplateOutlet]="rows" />
+          }
+          @default {
+            <ng-container [ngTemplateOutlet]="rows" />
+          }
+        }
+      </div>
+    </section>
+
+    <ng-template #rows>
+      <ul class="connection-list" aria-live="polite">
+        @for (account of filteredConnections(); track account.id) {
+          @let following = isFollowing(account);
+          @let followsMe = isFollowedBy(account);
+          <li class="connection-row" [class.is-selected]="selectedProfileId() === account.id">
+            <button
+              type="button"
+              class="connection-person"
+              [attr.aria-current]="selectedProfileId() === account.id ? 'true' : null"
+              [attr.aria-label]="
+                isBlocks() ? account.displayName : 'View ' + account.displayName + ' profile'
+              "
+              (click)="openAccount(account)"
+            >
+              <app-user-avatar
+                class="connection-avatar"
+                [avatarUrl]="account.avatarUrl"
+                [fallbackText]="initials(account.displayName)"
+              />
+              <span class="connection-identity">
+                <span class="connection-name-line">
+                  <span class="connection-name" dir="auto">{{ account.displayName }}</span>
+                  @if (!isSelf(account) && isNewFollower(account)) {
+                    <span class="connection-new-badge">New</span>
+                  }
+                </span>
+                <span class="connection-meta">
+                  <bdi dir="ltr">&#64;{{ account.username }}</bdi>
+                  @if (languageLabel(account.nativeLanguage); as language) {
+                    <span aria-hidden="true">·</span>
+                    <span dir="auto">{{ language }}</span>
+                  }
+                </span>
+                @if (!isBlocks() && !isSelf(account) && relationshipFor(account); as relationship) {
+                  <span class="connection-relationship">
+                    <mat-icon aria-hidden="true">{{
+                      following && followsMe ? 'sync_alt' : 'person'
+                    }}</mat-icon>
+                    {{ relationship }}
+                  </span>
+                }
+              </span>
+            </button>
+
+            @if (isBlocks()) {
+              <button
+                matButton="tonal"
+                type="button"
+                class="connection-action"
+                [disabled]="store.unblockingIds().has(account.id)"
+                (click)="unblock(account)"
+              >
+                {{ store.unblockingIds().has(account.id) ? 'Unblocking…' : 'Unblock' }}
+              </button>
+            } @else if (!isSelf(account)) {
+              <button
+                [matButton]="following ? 'tonal' : 'filled'"
+                type="button"
+                class="connection-action"
+                [disabled]="relationships.busyIds().has(account.id)"
+                [attr.aria-label]="
+                  (following ? 'Unfollow ' : followsMe ? 'Follow back ' : 'Follow ') +
+                  account.displayName
+                "
+                (click)="toggleFollowFor(account)"
+              >
+                @if (following) {
+                  <mat-icon aria-hidden="true">check</mat-icon>
+                } @else {
+                  <mat-icon aria-hidden="true">person_add</mat-icon>
+                }
+                {{ following ? 'Following' : followsMe ? 'Follow back' : 'Follow' }}
+              </button>
+            }
+          </li>
+        } @empty {
+          <li class="connections-empty">
+            @if (searchQuery()) {
+              <mat-icon aria-hidden="true">search_off</mat-icon>
+              <p>No matching people for “{{ searchQuery() }}”.</p>
+              <button matButton="text" type="button" (click)="clearSearch()">Clear search</button>
+            } @else if (isBlocks()) {
+              <mat-icon aria-hidden="true">block</mat-icon>
+              <p>No blocked people.</p>
+            } @else if (activeList() === 'followers') {
+              <mat-icon aria-hidden="true">group</mat-icon>
+              <p>No followers yet.</p>
+            } @else {
+              <mat-icon aria-hidden="true">group</mat-icon>
+              <p>You are not following anyone yet.</p>
+            }
+          </li>
+        }
+      </ul>
+
+      @if (store.moreConnections()) {
+        <div class="connections-load-more">
+          <button
+            matButton="tonal"
+            type="button"
+            [disabled]="store.connectionsBusy()"
+            (click)="loadMore()"
+          >
+            {{ store.connectionsBusy() ? 'Loading…' : 'Load more' }}
+          </button>
+        </div>
+      }
+    </ng-template>
+
+    @if (selectedProfileId() && !isBlocks()) {
+      <section class="connection-detail-panel" aria-label="Member profile">
+        <div class="detail-heading">
+          <button
+            matIconButton
+            type="button"
+            class="detail-back-button"
+            aria-label="Back to connections"
+            (click)="backToList()"
+          >
+            <mat-icon class="connections-back-icon" aria-hidden="true">arrow_back</mat-icon>
+          </button>
+          <h2>Profile</h2>
+        </div>
+
+        @if (profile(); as member) {
+          <div class="member-detail">
+            <app-user-avatar
+              class="member-detail-avatar"
+              [avatarUrl]="member.avatarUrl"
+              [fallbackText]="initials(member.displayName)"
+            />
+            <h3 dir="auto">{{ member.displayName }}</h3>
+            <p class="member-detail-meta">
+              <bdi dir="ltr">&#64;{{ member.username }}</bdi>
+              @if (profileCountry()) {
+                <span aria-hidden="true">·</span>
+                <span dir="auto">{{ profileCountry() }}</span>
+              }
+            </p>
+            @if (profileRelationship()) {
+              <p class="member-detail-relationship" aria-live="polite">
+                <mat-icon aria-hidden="true">{{
+                  profileFollowing() ? 'sync_alt' : 'person'
+                }}</mat-icon>
+                {{ profileRelationship() }}
+              </p>
+            }
+
+            @if (displayedFollowerCount() > 0 || profileData()?.stats?.followingCount) {
+              <div class="member-detail-stats" role="group" aria-label="Social statistics">
+                <div>
+                  <strong>{{ displayedFollowerCount() }}</strong>
+                  <span>Followers</span>
+                </div>
+                <div>
+                  <strong>{{ profileData()?.stats?.followingCount ?? 0 }}</strong>
+                  <span>Following</span>
+                </div>
+              </div>
+            }
+
+            @if (member.bio?.trim(); as bio) {
+              <p class="member-detail-bio" dir="auto">{{ bio }}</p>
+            }
+
+            @if (profileLanguages().length > 0) {
+              <section class="member-languages" aria-labelledby="memberLanguagesTitle">
+                <h4 id="memberLanguagesTitle">Languages</h4>
+                <div class="member-language-list">
+                  @for (language of profileLanguages(); track language.name) {
+                    <div class="member-language" [class.is-native]="language.kind === 'native'">
+                      <span class="member-language-name" dir="auto">{{ language.name }}</span>
+                      <span>{{ language.descriptor }}</span>
+                    </div>
+                  }
+                </div>
+              </section>
+            }
+
+            @if (!profileData()?.isYou && profileData()?.onToggleFollow) {
+              <button
+                [matButton]="profileFollowing() ? 'tonal' : 'filled'"
+                type="button"
+                class="member-follow-button"
+                [disabled]="profileFollowBusy()"
+                [attr.aria-label]="
+                  profileFollowing()
+                    ? 'Unfollow ' + member.displayName
+                    : 'Follow ' + member.displayName
+                "
+                (click)="toggleFollow()"
+              >
+                <mat-icon aria-hidden="true">{{
+                  profileFollowing() ? 'check' : 'person_add'
+                }}</mat-icon>
+                {{
+                  profileFollowing()
+                    ? 'Following'
+                    : profileData()?.stats?.followsMe
+                      ? 'Follow back'
+                      : 'Follow'
+                }}
+              </button>
+            }
+          </div>
+        } @else if (profileError(); as error) {
+          <div class="connections-state" role="alert">
+            <mat-icon aria-hidden="true">person_off</mat-icon>
+            <p>{{ error }}</p>
+            <button matButton="tonal" type="button" (click)="retryProfile()">
+              <mat-icon aria-hidden="true">refresh</mat-icon>
+              Retry
+            </button>
+          </div>
+        } @else {
+          <div class="member-detail-loading" role="status" aria-label="Loading profile">
+            <app-skeleton-loader variant="circle" width="96px" height="96px" />
+            <app-skeleton-loader variant="text" width="48%" height="24px" />
+            <app-skeleton-loader variant="text" width="64%" height="16px" />
+            <app-skeleton-loader variant="pill" width="100%" height="48px" />
+          </div>
+        }
+      </section>
+    } @else if (!isBlocks()) {
+      <aside class="connection-detail-empty">
+        <mat-icon aria-hidden="true">person_search</mat-icon>
+        <h2>Choose someone</h2>
+        <p>Select a person to see their profile and languages.</p>
+      </aside>
+    }
+  </div>
+</main>

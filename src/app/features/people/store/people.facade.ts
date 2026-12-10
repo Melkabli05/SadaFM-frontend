@@ -3,10 +3,10 @@ import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
 import type { DiscoveredUserResponse } from '../../../core/auth/auth.models';
 import { IdentityStore } from '../../../core/auth/identity';
+import { SocialRelationshipStore } from '../../../core/auth/social-relationship.store';
 import { UsersApi } from '../../../core/auth/users-api';
 import { errorMessage } from '../../../core/http/http-error.interceptor';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
-import { PushNotificationsService } from '../../notifications/data-access/push-notifications.service';
 import type { HostProfileDialogData } from '../../../shared/models/profile-preview.model';
 import { ProfilePreviewService } from '../../../shared/services/profile-preview';
 import { openHostProfileDialog } from '../../../shared/ui/host-profile-dialog/host-profile-dialog';
@@ -23,9 +23,9 @@ export class PeopleFacade {
   private readonly destroyRef = inject(DestroyRef);
   private readonly usersApi = inject(UsersApi);
   private readonly identity = inject(IdentityStore);
+  private readonly relationships = inject(SocialRelationshipStore);
   private readonly profilePreviews = inject(ProfilePreviewService);
   private readonly toast = inject(ToastNotifier, { optional: true });
-  private readonly pushNotifications = inject(PushNotificationsService, { optional: true });
   private readonly dialog = inject(MatDialog, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly router = inject(Router, { optional: true });
@@ -63,38 +63,19 @@ export class PeopleFacade {
 
   toggleFollow(person: DiscoveredUserResponse): void {
     if (this.store.busyIds().has(person.id)) return;
-    this.store.setPending(person.id, true);
-    const followed = !person.followedByMe;
-    (followed ? this.usersApi.follow(person.id) : this.usersApi.unfollow(person.id)).subscribe({
-      next: () => {
-        this.store.setPending(person.id, false);
-        this.store.setFollowOverride(person.id, followed);
-        this.identity.adjustFollowingCount?.(followed ? 1 : -1);
-        this.identity.refreshSocialStats();
-        if (followed) {
-          this.pushNotifications?.recordHighIntent();
-        }
-      },
-      error: (err: unknown) => {
-        this.store.setPending(person.id, false);
-        if (!this.destroyRef.destroyed) {
-          this.toast?.show(errorMessage(err, "Couldn't update follow."));
-        }
-      },
-    });
+    const current = this.relationships.followedByMe(person.id, person.followedByMe);
+    void this.relationships.setFollowing(person.id, current, !current);
   }
 
   blockUser(person: DiscoveredUserResponse): void {
     if (this.store.busyIds().has(person.id)) return;
+    const wasFollowing = this.relationships.followedByMe(person.id, person.followedByMe);
     this.store.setPending(person.id, true);
     this.usersApi.block(person.id).subscribe({
       next: () => {
         this.store.setPending(person.id, false);
         this.store.markBlocked(person.id);
-        if (person.followedByMe) {
-          this.identity.adjustFollowingCount?.(-1);
-        }
-        this.identity.refreshSocialStats();
+        this.relationships.clearAfterBlock(person.id, wasFollowing);
         if (!this.destroyRef.destroyed) {
           this.toast?.show(`Blocked ${person.displayName}.`);
         }
@@ -128,7 +109,6 @@ export class PeopleFacade {
       currentUserId: this.identity.userId(),
       destroyRef: this.destroyRef,
       onReady,
-      onFollowChanged: (profileId, followed) => this.store.setFollowOverride(profileId, followed),
     });
   }
 }

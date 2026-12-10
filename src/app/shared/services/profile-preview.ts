@@ -1,8 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { type DestroyRef, inject, Service } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import type { UserProfileResponse } from '../../core/auth/auth.models';
-import { IdentityStore } from '../../core/auth/identity';
+import { SocialRelationshipStore } from '../../core/auth/social-relationship.store';
 import { UsersApi } from '../../core/auth/users-api';
 import { errorMessage } from '../../core/http/http-error.interceptor';
 import { ToastNotifier } from '../../core/services/toast-notifier';
@@ -14,7 +13,7 @@ export interface LoadProfilePreviewOptions {
   readonly currentUserId: string | null | undefined;
   readonly destroyRef: DestroyRef;
   readonly onReady: (data: HostProfileDialogData) => void;
-  readonly onFollowChanged?: (profileId: string, followed: boolean) => void;
+  readonly onError?: (error: unknown) => void;
   readonly notFoundMessage?: string;
   readonly fallbackErrorMessage?: string;
 }
@@ -22,7 +21,7 @@ export interface LoadProfilePreviewOptions {
 @Service()
 export class ProfilePreviewService {
   private readonly usersApi = inject(UsersApi);
-  private readonly identity = inject(IdentityStore, { optional: true });
+  private readonly relationships = inject(SocialRelationshipStore);
   private readonly toast = inject(ToastNotifier, { optional: true });
 
   private requestSeq = 0;
@@ -66,11 +65,16 @@ export class ProfilePreviewService {
           onToggleFollow: isYou
             ? undefined
             : (follow) =>
-                this.toggleFollowUser(profile, follow, options.destroyRef, options.onFollowChanged),
+                this.relationships.setFollowing(
+                  profile.id,
+                  this.relationships.followedByMe(profile.id, stats.followedByMe),
+                  follow,
+                ),
         });
       },
       error: (err: unknown) => {
         if (options.destroyRef.destroyed || seq !== this.requestSeq) return;
+        options.onError?.(err);
         const notFoundMessage = options.notFoundMessage;
         const isUnavailable =
           notFoundMessage !== undefined &&
@@ -83,27 +87,5 @@ export class ProfilePreviewService {
         );
       },
     });
-  }
-
-  private async toggleFollowUser(
-    profile: UserProfileResponse,
-    follow: boolean,
-    destroyRef: DestroyRef,
-    onFollowChanged?: (profileId: string, followed: boolean) => void,
-  ): Promise<boolean> {
-    try {
-      await firstValueFrom(
-        follow ? this.usersApi.follow(profile.id) : this.usersApi.unfollow(profile.id),
-      );
-      onFollowChanged?.(profile.id, follow);
-      this.identity?.adjustFollowingCount?.(follow ? 1 : -1);
-      this.identity?.refreshSocialStats();
-      return true;
-    } catch (err: unknown) {
-      if (!destroyRef.destroyed) {
-        this.toast?.show(errorMessage(err, "Couldn't update follow."));
-      }
-      return false;
-    }
   }
 }

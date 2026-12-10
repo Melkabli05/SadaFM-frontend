@@ -1,11 +1,9 @@
 import { DestroyRef, effect, inject, Injectable, type Signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import type { UpdateVoiceRoomPayload } from '../../../shared/models/voice-room.model';
 import { openHostProfileDialog } from '../../../shared/ui/host-profile-dialog/host-profile-dialog';
-import type {
-  ConfirmActionDialogData,
-  ProfilePreviewTarget,
-} from '../models/live-room.model';
+import type { ConfirmActionDialogData, ProfilePreviewTarget } from '../models/live-room.model';
 import { RoomFacade } from '../store/room.facade';
 import {
   ChooseSuccessorDialog,
@@ -25,6 +23,7 @@ const STANDARD_DIALOG_CONFIG = {
 export class RoomDialogController {
   private readonly facade = inject(RoomFacade);
   private readonly dialog = inject(MatDialog);
+  private readonly bottomSheet = inject(MatBottomSheet);
   private readonly destroyRef = inject(DestroyRef);
 
   private idleDialogOpen = false;
@@ -122,11 +121,16 @@ export class RoomDialogController {
   openProfilePreview(id: string, target: ProfilePreviewTarget): void {
     this.facade.loadProfilePreview(id, target, (data) => {
       if (this.destroyRef.destroyed) return;
-      openHostProfileDialog(this.dialog, data, () => {
-        if (!this.destroyRef.destroyed) {
-          this.facade.navigateTo('/profile');
-        }
-      });
+      openHostProfileDialog(
+        this.dialog,
+        data,
+        () => {
+          if (!this.destroyRef.destroyed) {
+            this.facade.navigateTo('/profile');
+          }
+        },
+        this.bottomSheet,
+      );
     });
   }
 

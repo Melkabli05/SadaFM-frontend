@@ -1,12 +1,13 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideZonelessChangeDetection } from '@angular/core';
+import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { vi } from 'vitest';
 import { provideNoopAuthForTests } from '../../../core/auth/auth.providers';
 import { IdentityStore } from '../../../core/auth/identity';
 import type { HostProfileDialogData } from '../../models/profile-preview.model';
+import { SocialRelationshipStore } from '../../../core/auth/social-relationship.store';
 import { HostProfileDialog } from './host-profile-dialog';
 
 describe('HostProfileDialog', () => {
@@ -117,13 +118,13 @@ describe('HostProfileDialog', () => {
     expect(fixture.nativeElement.querySelector('#hostProfileBio')?.textContent).toContain(
       'practising together',
     );
-    expect(fixture.nativeElement.querySelector('.hp-langs')?.textContent).toContain('Arabic');
-    expect(fixture.nativeElement.querySelector('.hp-langs')?.textContent).toContain('Native');
-    expect(fixture.nativeElement.querySelector('.hp-langs')?.textContent).toContain('English');
-    expect(fixture.nativeElement.querySelector('.hp-langs')?.textContent).toContain(
+    expect(fixture.nativeElement.querySelector('.hp-languages')?.textContent).toContain('Arabic');
+    expect(fixture.nativeElement.querySelector('.hp-languages')?.textContent).toContain('Native');
+    expect(fixture.nativeElement.querySelector('.hp-languages')?.textContent).toContain('English');
+    expect(fixture.nativeElement.querySelector('.hp-languages')?.textContent).toContain(
       'Learning · Intermediate',
     );
-    expect(fixture.nativeElement.querySelector('.hp-langs')?.textContent).not.toMatch(/🇸🇦|🇬🇧/u);
+    expect(fixture.nativeElement.querySelector('.hp-languages')?.textContent).not.toMatch(/🇸🇦|🇬🇧/u);
     expect(fixture.nativeElement.querySelector('#hostProfileBadgeStat')?.textContent).toContain(
       '1Badge',
     );
@@ -158,7 +159,11 @@ describe('HostProfileDialog', () => {
   });
 
   it('toggles follow state and updates follower count for another participant', async () => {
-    const onToggleFollow = vi.fn().mockResolvedValue(true);
+    const isFollowing = signal(false);
+    const onToggleFollow = vi.fn(async (follow: boolean) => {
+      isFollowing.set(follow);
+      return true;
+    });
     const loadLiveAlertsMuted = vi.fn().mockResolvedValue(false);
     const onLiveAlertsMutedChange = vi
       .fn()
@@ -182,6 +187,13 @@ describe('HostProfileDialog', () => {
             onLiveAlertsMutedChange,
           },
         },
+        {
+          provide: SocialRelationshipStore,
+          useValue: {
+            followedByMe: vi.fn((_id: string, fallback: boolean) => isFollowing() || fallback),
+            busyIds: signal<ReadonlySet<string>>(new Set()).asReadonly(),
+          },
+        },
         { provide: MatDialogRef, useValue: { close: vi.fn() } },
       ],
     }).compileComponents();
@@ -195,7 +207,7 @@ describe('HostProfileDialog', () => {
     ) as HTMLButtonElement;
     expect(followBtn).toBeTruthy();
     expect(followBtn.textContent).toContain('Follow');
-    expect(fixture.nativeElement.querySelector('[aria-label="Mute live alerts"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[aria-label="Turn off live alerts"]')).toBeNull();
     expect(loadLiveAlertsMuted).not.toHaveBeenCalled();
 
     await fixture.componentInstance.onToggleFollow();
@@ -209,18 +221,18 @@ describe('HostProfileDialog', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const alerts = fixture.nativeElement.querySelector(
-      '[aria-label="Mute live alerts"]',
+      '[aria-label="Turn off live alerts"]',
     ) as HTMLButtonElement;
     expect(alerts).toBeTruthy();
     await fixture.componentInstance.onToggleLiveAlerts();
     fixture.detectChanges();
-    expect(alerts.getAttribute('aria-label')).toBe('Mute live alerts');
+    expect(alerts.getAttribute('aria-label')).toBe('Turn off live alerts');
     await fixture.componentInstance.onToggleLiveAlerts();
     fixture.detectChanges();
-    expect(alerts.getAttribute('aria-label')).toBe('Unmute live alerts');
+    expect(alerts.getAttribute('aria-label')).toBe('Turn on live alerts');
 
     await fixture.componentInstance.onToggleFollow();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[aria-label="Unmute live alerts"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[aria-label="Turn on live alerts"]')).toBeNull();
   });
 });

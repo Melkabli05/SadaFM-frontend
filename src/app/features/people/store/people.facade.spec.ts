@@ -26,7 +26,7 @@ describe('PeopleFacade', () => {
   const toastSpy = { show: vi.fn() };
   const identityMock = {
     isAuthenticated: signedIn,
-    userId: signal(null),
+    userId: signal('current-user'),
     userDirectory: signal(new Map()),
     mergeUserSummaries: vi.fn(),
     refreshSocialStats: vi.fn(),
@@ -143,7 +143,7 @@ describe('PeopleFacade', () => {
     http.verify();
   });
 
-  it('tracks pending state, updates follow overrides, and handles blockUser', async () => {
+  it('shares follow state, tracks pending actions, and handles blockUser', async () => {
     const facade = TestBed.inject(PeopleFacade);
     const http = TestBed.inject(HttpTestingController);
     const alice = makeUser({ id: 'alice', displayName: 'Alice', followedByMe: false });
@@ -161,6 +161,7 @@ describe('PeopleFacade', () => {
     facade.toggleFollow(alice);
     expect(facade.busyIds().has('alice')).toBe(true);
     http.expectOne({ method: 'POST', url: '/api/v1/users/alice/follow' }).flush(null);
+    await vi.waitFor(() => expect(facade.busyIds().has('alice')).toBe(false));
     expect(facade.busyIds().has('alice')).toBe(false);
     expect(facade.people().find((p) => p.id === 'alice')?.followedByMe).toBe(true);
     expect(identityMock.refreshSocialStats).toHaveBeenCalledTimes(1);

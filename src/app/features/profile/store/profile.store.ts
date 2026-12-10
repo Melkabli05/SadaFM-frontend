@@ -38,6 +38,7 @@ import type {
   UserSummaryResponse,
 } from '../../../core/auth/auth.models';
 import { IdentityStore } from '../../../core/auth/identity';
+import { SocialRelationshipStore } from '../../../core/auth/social-relationship.store';
 import { UsersApi } from '../../../core/auth/users-api';
 import { ApiError, errorMessage } from '../../../core/http/http-error.interceptor';
 import {
@@ -68,10 +69,6 @@ import type {
   AvatarCropDialogData,
   AvatarCropDialogResult,
 } from '../ui/avatar-crop-dialog/avatar-crop-dialog';
-import {
-  ProfileConnectionsDialog,
-  type ProfileConnectionsDialogData,
-} from '../ui/profile-connections-dialog/profile-connections-dialog';
 import {
   buildOrderedLanguageRows,
   languageBaseCode,
@@ -112,6 +109,7 @@ export class ProfileStore {
   private readonly document = inject(DOCUMENT);
   private readonly app = inject(AppStore);
   private readonly identity = inject(IdentityStore);
+  private readonly relationships = inject(SocialRelationshipStore);
   private readonly usersApi = inject(UsersApi);
   private readonly profilePreviews = inject(ProfilePreviewService);
   private readonly theme = inject(ThemeService);
@@ -139,10 +137,7 @@ export class ProfileStore {
   private readonly unblockingIdsState = signal<ReadonlySet<string>>(new Set());
   readonly unblockingIds: Signal<ReadonlySet<string>> = this.unblockingIdsState.asReadonly();
 
-  private readonly followBusyIdsState = signal<ReadonlySet<string>>(new Set());
-  readonly followBusyIds: Signal<ReadonlySet<string>> = this.followBusyIdsState.asReadonly();
-
-  private readonly followOverridesState = signal<ReadonlyMap<string, boolean>>(new Map());
+  readonly followBusyIds = this.relationships.busyIds;
   private readonly profilePageActiveState = signal(false);
   private readonly pageVisibleState = signal(
     isPlatformBrowser(this.platformId) ? this.document.visibilityState !== 'hidden' : true,
@@ -251,7 +246,12 @@ export class ProfileStore {
         if (!page) return request.page > 0 ? (previous?.value ?? []) : [];
         if (previous && page === previous.source.page) return previous.value;
         if (Array.isArray(page)) return page;
-        return request.page > 0 ? [...(previous?.value ?? []), ...page.content] : page.content;
+        if (request.page === 0) return page.content;
+        return [
+          ...new Map(
+            [...(previous?.value ?? []), ...page.content].map((account) => [account.id, account]),
+          ).values(),
+        ];
       },
     });
 
@@ -444,8 +444,6 @@ export class ProfileStore {
 
   closeConnections(): void {
     this.connectionsRequest.set(null);
-    this.followOverridesState.set(new Map());
-    this.followBusyIdsState.set(new Set());
     this.sessionNewFollowerIdsState.set(new Set());
     this.openFollowersDialogCount = null;
   }
@@ -460,9 +458,6 @@ export class ProfileStore {
     }
     const previousPage = this.connectionsRes.hasValue() ? this.connectionsRes.value() : undefined;
     const page = append && previousPage && !Array.isArray(previousPage) ? previousPage.page + 1 : 0;
-    if (!append && current?.list !== list) {
-      this.followOverridesState.set(new Map());
-    }
     if (!append && list === 'followers') {
       this.openFollowersDialogCount = this.socialStats()?.followerCount ?? null;
       const unreadIds = this.unreadFollowerNotices().map((notice) => notice.id);
@@ -489,12 +484,11 @@ export class ProfileStore {
     account: UserSummaryResponse | ConnectionUserResponse,
     list: ProfileConnectionList,
   ): boolean {
-    const override = this.followOverridesState().get(account.id);
-    if (override !== undefined) return override;
-    if ('followedByMe' in account && typeof account.followedByMe === 'boolean') {
-      return account.followedByMe;
-    }
-    return list === 'following' || this.knownFollowingIdsState().has(account.id);
+    const serverValue =
+      'followedByMe' in account && typeof account.followedByMe === 'boolean'
+        ? account.followedByMe
+        : list === 'following' || this.knownFollowingIdsState().has(account.id);
+    return this.relationships.followedByMe(account.id, serverValue);
   }
 
   isFollowsMeConnection(
@@ -507,52 +501,24 @@ export class ProfileStore {
     return list === 'followers';
   }
 
-  isPartnerConnection(
+  isMutualFollowConnection(
     account: UserSummaryResponse | ConnectionUserResponse,
     list: ProfileConnectionList,
   ): boolean {
     return this.isFollowingConnection(account, list) && this.isFollowsMeConnection(account, list);
   }
 
-  setConnectionFollowOverride(userId: string, followed: boolean): void {
-    this.followOverridesState.update((prev): ReadonlyMap<string, boolean> => {
-      const next = new Map(prev);
-      next.set(userId, followed);
-      return next;
-    });
-  }
-
   toggleConnectionFollow(account: UserSummaryResponse, nextFollow: boolean): void {
-    if (this.followBusyIdsState().has(account.id) || account.id === this.me()?.id) return;
-    this.setFollowBusy(account.id, true);
-    const req$ = nextFollow ? this.usersApi.follow(account.id) : this.usersApi.unfollow(account.id);
-    req$.pipe(finalize(() => this.setFollowBusy(account.id, false))).subscribe({
-      next: () => {
-        this.setConnectionFollowOverride(account.id, nextFollow);
-        this.identity.adjustFollowingCount?.(nextFollow ? 1 : -1);
-        this.identity.refreshSocialStats();
-      },
-      error: (err: unknown) => {
-        if (!this.destroyRef.destroyed) {
-          this.toast?.show(errorMessage(err, "Couldn't update follow."));
-        }
-      },
-    });
+    if (account.id === this.me()?.id) return;
+    const current = this.isFollowingConnection(account, this.connectionList() ?? 'followers');
+    void this.relationships.setFollowing(account.id, current, nextFollow);
   }
 
   openConnectionProfile(account: UserSummaryResponse): void {
-    this.profilePreviews.loadPreview({
-      userId: account.id,
-      target: { kind: 'member' },
-      currentUserId: this.me()?.id,
-      destroyRef: this.destroyRef,
-      onFollowChanged: (profileId, followed) =>
-        this.setConnectionFollowOverride(profileId, followed),
-      onReady: (data) => {
-        openHostProfileDialog(this.dialog, data, () => {
-          void this.router?.navigate(['/profile']);
-        });
-      },
+    const list = this.connectionList();
+    if (!list) return;
+    void this.router?.navigate(['/profile/connections'], {
+      queryParams: { list, profile: account.id },
     });
   }
 
@@ -822,39 +788,11 @@ export class ProfileStore {
   }
 
   openConnectionsDialog(list: ProfileConnectionList): void {
-    this.syncSocialStats(false);
-    this.loadConnections(list);
-    if (this.destroyRef.destroyed) return;
-    const ref = this.dialog.open<ProfileConnectionsDialog, ProfileConnectionsDialogData, void>(
-      ProfileConnectionsDialog,
-      {
-        data: {
-          store: this,
-          mode: list === 'blocks' ? 'blocks' : 'social',
-        },
-        width: '460px',
-        maxWidth: 'calc(100vw - 24px)',
-        maxHeight: '88dvh',
-      },
-    );
-    ref.afterClosed().subscribe(() => {
-      if (!this.destroyRef.destroyed) {
-        this.closeConnections();
-      }
-    });
+    void this.router?.navigate(['/profile/connections'], { queryParams: { list } });
   }
 
   private setUnblocking(id: string, busy: boolean): void {
     this.unblockingIdsState.update((prev): ReadonlySet<string> => {
-      const next = new Set(prev);
-      if (busy) next.add(id);
-      else next.delete(id);
-      return next;
-    });
-  }
-
-  private setFollowBusy(id: string, busy: boolean): void {
-    this.followBusyIdsState.update((prev): ReadonlySet<string> => {
       const next = new Set(prev);
       if (busy) next.add(id);
       else next.delete(id);

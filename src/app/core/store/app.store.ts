@@ -1,5 +1,6 @@
 import { computed, DestroyRef, effect, inject, Service, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { Router } from '@angular/router';
 import type { ColorScheme, ThemePreference } from '../models/theme.model';
 import { IdentityStore } from '../auth/identity';
@@ -35,6 +36,7 @@ export class AppStore {
   private readonly pwa = inject(PwaService);
   private readonly roomLauncher = inject(RoomLauncher);
   private readonly dialog = inject(MatDialog);
+  private readonly bottomSheet = inject(MatBottomSheet);
   private readonly profilePreviews = inject(ProfilePreviewService, { optional: true });
   private readonly toast = inject(ToastNotifier);
   private readonly router = inject(Router);
@@ -103,9 +105,7 @@ export class AppStore {
 
   // ---- Background Audio & Controls ---------------------------------------
   readonly audioSessionState = computed<AudioSessionState>(() =>
-    this.roomStore.audioSessionState
-      ? this.roomStore.audioSessionState()
-      : { status: 'idle' },
+    this.roomStore.audioSessionState ? this.roomStore.audioSessionState() : { status: 'idle' },
   );
   readonly activeRoomMicOn = computed(() =>
     this.roomStore.audio?.micOn ? this.roomStore.audio.micOn() : false,
@@ -122,9 +122,7 @@ export class AppStore {
       : false;
     return (
       this.roomStore.stage.isCurrentUserOnStage() &&
-      (isMuted ||
-        (this.activeRoomAudioStatus() === 'connected' &&
-          !this.activeRoomCanPublish()))
+      (isMuted || (this.activeRoomAudioStatus() === 'connected' && !this.activeRoomCanPublish()))
     );
   });
 
@@ -180,11 +178,16 @@ export class AppStore {
       notFoundMessage: "That profile isn't available anymore.",
       onReady: (data) => {
         if (destroyRef.destroyed) return;
-        openHostProfileDialog(this.dialog, data, () => {
-          if (!destroyRef.destroyed) {
-            void this.router.navigate(['/profile']);
-          }
-        });
+        openHostProfileDialog(
+          this.dialog,
+          data,
+          () => {
+            if (!destroyRef.destroyed) {
+              void this.router.navigate(['/profile']);
+            }
+          },
+          this.bottomSheet,
+        );
       },
     });
   }

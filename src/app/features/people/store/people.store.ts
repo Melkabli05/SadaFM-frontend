@@ -16,6 +16,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import type { DiscoveredUserResponse, UserPageResponse } from '../../../core/auth/auth.models';
 import { IdentityStore } from '../../../core/auth/identity';
+import { SocialRelationshipStore } from '../../../core/auth/social-relationship.store';
 import { UsersApi } from '../../../core/auth/users-api';
 import { ApiError, errorMessage } from '../../../core/http/http-error.interceptor';
 import { overlayUserSummary } from '../../../shared/utils/user-summary.utils';
@@ -34,6 +35,7 @@ export class PeopleStore {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly usersApi = inject(UsersApi);
   private readonly identity = inject(IdentityStore);
+  private readonly relationships = inject(SocialRelationshipStore);
   private readonly route = inject(ActivatedRoute, { optional: true });
 
   private readonly queryParamMap = this.route
@@ -75,10 +77,6 @@ export class PeopleStore {
     },
   });
 
-  private readonly followOverrides = linkedSignal<boolean, ReadonlyMap<string, boolean>>({
-    source: () => this.identity.isAuthenticated(),
-    computation: () => new Map(),
-  });
   private readonly blockedIds = linkedSignal<boolean, ReadonlySet<string>>({
     source: () => this.identity.isAuthenticated(),
     computation: () => new Set(),
@@ -134,11 +132,12 @@ export class PeopleStore {
   readonly hasMore: Signal<boolean> = computed(
     (): boolean => !this.searching() && this.matches.hasValue() && this.matches.value().hasNext,
   );
-  readonly busyIds: Signal<ReadonlySet<string>> = this.pendingIds.asReadonly();
+  readonly busyIds: Signal<ReadonlySet<string>> = computed(
+    () => new Set([...this.pendingIds(), ...this.relationships.busyIds()]),
+  );
 
   readonly people: Signal<readonly DiscoveredUserResponse[]> = computed(
     (): readonly DiscoveredUserResponse[] => {
-      const overrides = this.followOverrides();
       const blocked = this.blockedIds();
       const directory = this.identity.userDirectory();
       const users = this.searching()
@@ -151,10 +150,8 @@ export class PeopleStore {
         .filter((u) => !blocked.has(u.id))
         .map((u) => {
           const synced = overlayUserSummary(u, directory);
-          const override = overrides.get(u.id);
-          return override === undefined || override === synced.followedByMe
-            ? synced
-            : { ...synced, followedByMe: override };
+          const followedByMe = this.relationships.followedByMe(u.id, synced.followedByMe);
+          return followedByMe === synced.followedByMe ? synced : { ...synced, followedByMe };
         });
     },
   );
@@ -180,7 +177,6 @@ export class PeopleStore {
   }
 
   refresh(): void {
-    this.followOverrides.set(new Map());
     if (this.searching()) this.search.reload();
     else if (this.cursor()) this.cursor.set(null);
     else this.matches.reload();
@@ -194,20 +190,8 @@ export class PeopleStore {
     }
   }
 
-  setFollowOverride(userId: string, followed: boolean): void {
-    this.followOverrides.update((prev): ReadonlyMap<string, boolean> =>
-      new Map(prev).set(userId, followed),
-    );
-  }
-
   markBlocked(userId: string): void {
     this.blockedIds.update((prev): ReadonlySet<string> => new Set(prev).add(userId));
-    this.followOverrides.update((prev): ReadonlyMap<string, boolean> => {
-      if (!prev.has(userId)) return prev;
-      const next = new Map(prev);
-      next.delete(userId);
-      return next;
-    });
   }
 
   setPending(userId: string, busy: boolean): void {

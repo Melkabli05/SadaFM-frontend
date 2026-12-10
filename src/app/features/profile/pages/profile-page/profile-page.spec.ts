@@ -281,7 +281,7 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
     http.verify();
   });
 
-  it('opens connections dialog from follower count click, handles errors, recovers via Retry, and closes cleanly', async () => {
+  it('navigates to connections from follower count, handles errors, retries, and returns to profile', async () => {
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
       imports: [ProfilePage],
@@ -318,17 +318,17 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
     });
 
     const harness = await RouterTestingHarness.create();
+    const router = TestBed.inject(Router);
     const http = TestBed.inject(HttpTestingController);
     await harness.navigateByUrl('/profile');
     harness.detectChanges();
-
-    expect(harness.routeNativeElement?.querySelector('#profileConnectionsPanel')).toBeNull();
 
     const followersBtn = harness.routeNativeElement?.querySelector(
       '#followersCountBtn',
     ) as HTMLButtonElement;
     followersBtn.click();
     harness.detectChanges();
+    await vi.waitFor(() => expect(router.url).toBe('/profile/connections?list=followers'));
     TestBed.tick();
 
     http
@@ -337,12 +337,12 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
 
     await vi.waitFor(() => {
       harness.detectChanges();
-      const alert = document.querySelector('#profileConnectionsPanel [role="alert"]');
+      const alert = harness.routeNativeElement?.querySelector('.connections-state[role="alert"]');
       expect(alert?.textContent).toContain("Couldn't load accounts.");
     });
 
-    const retryBtn = document.querySelector(
-      '#profileConnectionsPanel [role="alert"] button',
+    const retryBtn = harness.routeNativeElement?.querySelector(
+      '.connections-state[role="alert"] button',
     ) as HTMLButtonElement;
     retryBtn.click();
     TestBed.tick();
@@ -364,13 +364,45 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
 
     await vi.waitFor(() => {
       harness.detectChanges();
-      expect(document.querySelector('#profileConnectionsPanel')?.textContent).toContain('Amira');
+      expect(harness.routeNativeElement?.textContent).toContain('Amira');
     });
 
-    (document.querySelector('#connectionsDialogCloseBtn') as HTMLButtonElement).click();
+    (harness.routeNativeElement?.querySelector('.connection-person') as HTMLButtonElement).click();
+    await vi.waitFor(() =>
+      expect(router.url).toBe('/profile/connections?list=followers&profile=u-2'),
+    );
+    TestBed.tick();
+    http.expectOne('/api/v1/users/u-2?expand=socialStats').flush({
+      id: 'u-2',
+      displayName: 'Amira',
+      username: 'amira',
+      avatarUrl: null,
+      nativeLanguage: 'ar',
+      nativeLanguages: ['ar'],
+      learningLanguages: [{ languageCode: 'fr', proficiencyLevel: 'BEGINNER' }],
+      countryCode: 'MA',
+      bio: 'Practising languages.',
+      createdAt: '2026-01-01T00:00:00Z',
+      socialStats: { followerCount: 2, followingCount: 2, followedByMe: false, followsMe: true },
+    });
+
     await vi.waitFor(() => {
       harness.detectChanges();
-      expect(document.querySelector('#profileConnectionsPanel')).toBeNull();
+      expect(harness.routeNativeElement?.querySelector('.member-detail h3')?.textContent).toContain(
+        'Amira',
+      );
+      expect(harness.routeNativeElement?.querySelector('.member-languages')?.textContent).toContain(
+        'French',
+      );
+    });
+
+    (harness.routeNativeElement?.querySelector('.detail-back-button') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(router.url).toBe('/profile/connections?list=followers'));
+
+    (harness.routeNativeElement?.querySelector('.connections-back') as HTMLButtonElement).click();
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(router.url).toBe('/profile');
     });
     http.verify();
   });
@@ -537,7 +569,7 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
     http.verify();
   });
 
-  it('reflects real-time follower/following updates, displays new follower callout, and marks New in Followers dialog', async () => {
+  it('reflects real-time follower updates and marks new followers in the routed connections list', async () => {
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
       imports: [ProfilePage],
@@ -578,6 +610,7 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
     });
 
     const harness = await RouterTestingHarness.create();
+    const router = TestBed.inject(Router);
     await harness.navigateByUrl('/profile');
     harness.detectChanges();
 
@@ -611,9 +644,10 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
       harness.routeNativeElement?.querySelector('#newFollowersCallout')?.textContent,
     ).toContain('+1 · Amira');
 
-    // Opening Followers marks notices acknowledged and highlights Amira with "New" inside dialog
+    // Opening Followers acknowledges the notice and keeps its session-level New marker visible.
     followersBtn.click();
     harness.detectChanges();
+    await vi.waitFor(() => expect(router.url).toBe('/profile/connections?list=followers'));
     TestBed.tick();
     expect(ackSpy).toHaveBeenCalledTimes(1);
 
@@ -636,16 +670,11 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
 
     await vi.waitFor(() => {
       harness.detectChanges();
-      expect(document.querySelector('#profileConnectionsPanel .cdlg-new-badge')?.textContent).toBe(
+      expect(harness.routeNativeElement?.querySelector('.connection-new-badge')?.textContent).toBe(
         'New',
       );
     });
 
-    (document.querySelector('#connectionsDialogCloseBtn') as HTMLButtonElement).click();
-    await vi.waitFor(() => {
-      harness.detectChanges();
-      expect(document.querySelector('#profileConnectionsPanel')).toBeNull();
-    });
     http.verify();
   });
 });

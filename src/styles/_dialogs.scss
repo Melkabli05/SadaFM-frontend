@@ -36,3 +36,23 @@
   gap: var(--sp-m);
   padding-top: var(--sp-s);
 }
+
+.mat-mdc-bottom-sheet-container.host-profile-bottom-sheet {
+  width: min(40rem, 100vw);
+  max-width: 100vw;
+  max-height: min(88dvh, 52rem);
+  padding: 0;
+  overflow: hidden;
+  border-start-start-radius: var(--r-xl-inc);
+  border-start-end-radius: var(--r-xl-inc);
+  background: var(--mat-sys-surface-container-low);
+  color: var(--mat-sys-on-surface);
+}
+
+@media (min-width: 40rem) {
+  .mat-mdc-bottom-sheet-container.host-profile-bottom-sheet {
+    margin-inline: auto;
+    border-end-start-radius: var(--r-xl-inc);
+    border-end-end-radius: var(--r-xl-inc);
+  }
+}

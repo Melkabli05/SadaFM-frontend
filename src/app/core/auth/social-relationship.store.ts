@@ -1,0 +1,95 @@
+import { effect, inject, Service, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { IdentityStore } from './identity';
+import { UsersApi } from './users-api';
+import { errorMessage } from '../http/http-error.interceptor';
+import { ToastNotifier } from '../services/toast-notifier';
+import { PushNotificationsService } from '../../features/notifications/data-access/push-notifications.service';
+
+@Service()
+export class SocialRelationshipStore {
+  private readonly usersApi = inject(UsersApi);
+  private readonly identity = inject(IdentityStore);
+  private readonly toast = inject(ToastNotifier, { optional: true });
+  private readonly pushNotifications = inject(PushNotificationsService, { optional: true });
+
+  private readonly followedOverrides = signal<ReadonlyMap<string, boolean>>(new Map());
+  private readonly busyIdsState = signal<ReadonlySet<string>>(new Set());
+  private activeAccountId: string | null;
+  private sessionVersion = 0;
+  readonly busyIds = this.busyIdsState.asReadonly();
+
+  constructor() {
+    this.activeAccountId = this.currentAccountId();
+    effect(() => {
+      const accountId = this.currentAccountId();
+      if (this.activeAccountId === accountId) return;
+      this.activeAccountId = accountId;
+      this.sessionVersion += 1;
+      this.followedOverrides.set(new Map());
+      this.busyIdsState.set(new Set());
+    });
+  }
+
+  followedByMe(userId: string, serverValue: boolean): boolean {
+    return this.followedOverrides().get(userId) ?? serverValue;
+  }
+
+  async setFollowing(userId: string, current: boolean, next: boolean): Promise<boolean> {
+    if (current === next) return true;
+    const accountId = this.currentAccountId();
+    const sessionVersion = this.sessionVersion;
+    if (!accountId) return false;
+    if (this.busyIdsState().has(userId)) return false;
+
+    this.setBusy(userId, true);
+    this.setOverride(userId, next);
+    try {
+      await firstValueFrom(next ? this.usersApi.follow(userId) : this.usersApi.unfollow(userId));
+      if (!this.isCurrentSession(accountId, sessionVersion)) return false;
+      this.identity.adjustFollowingCount?.(next ? 1 : -1);
+      this.identity.refreshSocialStats?.();
+      if (next) this.pushNotifications?.recordHighIntent();
+      return true;
+    } catch (error: unknown) {
+      if (!this.isCurrentSession(accountId, sessionVersion)) return false;
+      this.setOverride(userId, current);
+      this.toast?.show(errorMessage(error, "Couldn't update follow."));
+      return false;
+    } finally {
+      if (this.isCurrentSession(accountId, sessionVersion)) this.setBusy(userId, false);
+    }
+  }
+
+  clearAfterBlock(userId: string, wasFollowing: boolean): void {
+    this.followedOverrides.update((current) => {
+      if (!current.has(userId)) return current;
+      const next = new Map(current);
+      next.delete(userId);
+      return next;
+    });
+    if (wasFollowing) this.identity.adjustFollowingCount?.(-1);
+    this.identity.refreshSocialStats?.();
+  }
+
+  private setOverride(userId: string, followed: boolean): void {
+    this.followedOverrides.update((current) => new Map(current).set(userId, followed));
+  }
+
+  private setBusy(userId: string, busy: boolean): void {
+    this.busyIdsState.update((current) => {
+      const next = new Set(current);
+      if (busy) next.add(userId);
+      else next.delete(userId);
+      return next;
+    });
+  }
+
+  private currentAccountId(): string | null {
+    return this.identity.isAuthenticated() ? this.identity.userId() : null;
+  }
+
+  private isCurrentSession(accountId: string, sessionVersion: number): boolean {
+    return sessionVersion === this.sessionVersion && this.currentAccountId() === accountId;
+  }
+}
