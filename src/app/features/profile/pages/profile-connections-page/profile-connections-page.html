@@ -1,26 +1,20 @@
 <main class="connections-page" [class.has-selection]="selectedProfileId()">
   <header class="connections-page-header">
-    <button matButton="text" type="button" class="connections-back" (click)="backToProfile()">
+    <button
+      matButton="text"
+      type="button"
+      class="connections-back"
+      (click)="selectedProfileId() ? backToList() : backToProfile()"
+    >
       <mat-icon class="connections-back-icon" aria-hidden="true">arrow_back</mat-icon>
-      <span>Profile</span>
+      <span>{{ backLabel() }}</span>
     </button>
-    <h1>{{ pageTitle() }}</h1>
+    <h1>{{ detailTitle() }}</h1>
   </header>
 
   <div class="connections-workspace">
     <section class="connections-list-panel" aria-labelledby="connectionsListTitle">
       <div class="connections-list-heading">
-        @if (selectedProfileId()) {
-          <button
-            matIconButton
-            type="button"
-            class="connections-list-back"
-            aria-label="Back to connections list"
-            (click)="backToList()"
-          >
-            <mat-icon class="connections-back-icon" aria-hidden="true">arrow_back</mat-icon>
-          </button>
-        }
         <h2 id="connectionsListTitle">{{ pageTitle() }}</h2>
       </div>
 
@@ -216,22 +210,72 @@
       }
     </ng-template>
 
-    @if (selectedProfileId() && !isBlocks()) {
+    @if (selectedProfileId()) {
       <section class="connection-detail-panel" aria-label="Member profile">
-        <div class="detail-heading">
-          <button
-            matIconButton
-            type="button"
-            class="detail-back-button"
-            aria-label="Back to connections"
-            (click)="backToList()"
-          >
-            <mat-icon class="connections-back-icon" aria-hidden="true">arrow_back</mat-icon>
-          </button>
-          <h2>Profile</h2>
-        </div>
+        @if (isBlocks()) {
+          @if (selectedBlockedAccount(); as blocked) {
+            <div class="member-detail">
+              <app-user-avatar
+                class="member-detail-avatar"
+                [avatarUrl]="blocked.avatarUrl"
+                [fallbackText]="initials(blocked.displayName)"
+              />
+              <h3 dir="auto">{{ blocked.displayName }}</h3>
+              <p class="member-detail-meta">
+                <bdi dir="ltr">&#64;{{ blocked.username }}</bdi>
+                @if (blocked.countryCode; as countryCode) {
+                  <span aria-hidden="true">·</span>
+                  <span dir="auto">{{ countryLabel(countryCode) }}</span>
+                }
+              </p>
+              <p class="member-detail-relationship">
+                <mat-icon aria-hidden="true">block</mat-icon>
+                Blocked
+              </p>
 
-        @if (profile(); as member) {
+              @if (blocked.nativeLanguage; as nativeLanguage) {
+                <section class="member-languages" aria-labelledby="memberLanguagesTitle">
+                  <h4 id="memberLanguagesTitle">Languages</h4>
+                  <div class="member-language-list">
+                    <div class="member-language is-native">
+                      <span class="member-language-name" dir="auto">
+                        {{ languageLabel(nativeLanguage) }}
+                      </span>
+                      <span>Native</span>
+                    </div>
+                  </div>
+                </section>
+              }
+
+              <button
+                matButton="tonal"
+                type="button"
+                class="member-follow-button"
+                [disabled]="store.unblockingIds().has(blocked.id)"
+                [attr.aria-label]="'Unblock ' + blocked.displayName"
+                (click)="unblock(blocked)"
+              >
+                <mat-icon aria-hidden="true">person_remove</mat-icon>
+                {{ store.unblockingIds().has(blocked.id) ? 'Unblocking…' : 'Unblock' }}
+              </button>
+            </div>
+          } @else if (connectionStatus() === 'loading' || connectionStatus() === 'reloading') {
+            <div class="member-detail-loading" role="status" aria-label="Loading blocked person">
+              <app-skeleton-loader variant="circle" width="96px" height="96px" />
+              <app-skeleton-loader variant="text" width="48%" height="24px" />
+              <app-skeleton-loader variant="text" width="64%" height="16px" />
+              <app-skeleton-loader variant="pill" width="100%" height="48px" />
+            </div>
+          } @else {
+            <div class="connections-state" role="status">
+              <mat-icon aria-hidden="true">person_off</mat-icon>
+              <p>This person is no longer in your blocked list.</p>
+              <button matButton="tonal" type="button" (click)="backToList()">
+                Back to blocked people
+              </button>
+            </div>
+          }
+        } @else if (profile(); as member) {
           <div class="member-detail">
             <app-user-avatar
               class="member-detail-avatar"

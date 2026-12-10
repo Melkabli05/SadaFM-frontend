@@ -58,7 +58,15 @@ export class ProfileConnectionsPage {
   readonly searchQuery = computed(() => this.queryParams().get('q') ?? '');
   readonly isBlocks = computed(() => this.activeList() === 'blocks');
   readonly pageTitle = computed(() => (this.isBlocks() ? 'Blocked people' : 'Connections'));
+  readonly detailTitle = computed(() => (this.selectedProfileId() ? 'Profile' : this.pageTitle()));
+  readonly backLabel = computed(() => (this.selectedProfileId() ? this.pageTitle() : 'Profile'));
   readonly connections = this.store.connections;
+  readonly selectedBlockedAccount = computed(() => {
+    const id = this.selectedProfileId();
+    return this.isBlocks() && id
+      ? (this.connections().find((account) => account.id === id) ?? null)
+      : null;
+  });
   readonly connectionStatus = this.store.connectionsStatus;
   readonly connectionError = this.store.connectionsError;
   readonly skeletonRows = [0, 1, 2, 3, 4] as const;
@@ -125,7 +133,7 @@ export class ProfileConnectionsPage {
       untracked(() => {
         this.profileData.set(null);
         this.profileError.set(null);
-        if (id) this.loadProfile(id);
+        if (id && !this.isBlocks()) this.loadProfile(id);
       });
     });
     this.destroyRef.onDestroy(() => this.store.closeConnections());
@@ -159,7 +167,6 @@ export class ProfileConnectionsPage {
   }
 
   openAccount(account: UserSummaryResponse | ConnectionUserResponse): void {
-    if (this.isBlocks()) return;
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { profile: account.id },
@@ -233,6 +240,10 @@ export class ProfileConnectionsPage {
     return code ? displayLanguageName(code) : '';
   }
 
+  countryLabel(code: string): string {
+    return countryNameFor(code);
+  }
+
   initials(name: string): string {
     return profileInitials(name);
   }
@@ -242,7 +253,8 @@ export class ProfileConnectionsPage {
   }
 
   async unblock(account: UserSummaryResponse | ConnectionUserResponse): Promise<void> {
-    await this.store.unblock(account.id);
+    const unblocked = await this.store.unblock(account.id);
+    if (unblocked && this.selectedProfileId() === account.id) this.backToList();
   }
 
   private loadProfile(id: string): void {

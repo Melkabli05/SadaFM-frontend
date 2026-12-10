@@ -396,13 +396,67 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
       );
     });
 
-    (harness.routeNativeElement?.querySelector('.detail-back-button') as HTMLButtonElement).click();
+    expect(harness.routeNativeElement?.querySelector('.detail-heading')).toBeNull();
+    expect(
+      harness.routeNativeElement?.querySelector('.connections-page-header h1')?.textContent,
+    ).toContain('Profile');
+    (harness.routeNativeElement?.querySelector('.connections-back') as HTMLButtonElement).click();
     await vi.waitFor(() => expect(router.url).toBe('/profile/connections?list=followers'));
 
     (harness.routeNativeElement?.querySelector('.connections-back') as HTMLButtonElement).click();
     await vi.waitFor(() => {
       harness.detectChanges();
       expect(router.url).toBe('/profile');
+    });
+
+    await harness.navigateByUrl('/profile/connections?list=blocks');
+    harness.detectChanges();
+    TestBed.tick();
+    http.expectOne('/api/v1/users/me/blocks').flush([
+      {
+        id: 'blocked-1',
+        displayName: 'Blocked member',
+        username: 'blocked_member',
+        avatarUrl: null,
+        countryCode: 'MA',
+        nativeLanguage: 'ar',
+      },
+    ]);
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(harness.routeNativeElement?.textContent).toContain('Blocked member');
+    });
+
+    (harness.routeNativeElement?.querySelector('.connection-person') as HTMLButtonElement).click();
+    await vi.waitFor(() =>
+      expect(router.url).toBe('/profile/connections?list=blocks&profile=blocked-1'),
+    );
+    TestBed.tick();
+    http.expectNone('/api/v1/users/blocked-1?expand=socialStats');
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(harness.routeNativeElement?.querySelector('.member-detail h3')?.textContent).toContain(
+        'Blocked member',
+      );
+      expect(harness.routeNativeElement?.querySelector('.member-languages')?.textContent).toContain(
+        'Arabic',
+      );
+      expect(harness.routeNativeElement?.textContent).toContain('Unblock');
+    });
+
+    (
+      harness.routeNativeElement?.querySelector('.member-follow-button') as HTMLButtonElement
+    ).click();
+    const unblockRequest = http.expectOne({
+      method: 'DELETE',
+      url: '/api/v1/users/blocked-1/block',
+    });
+    unblockRequest.flush(null);
+    await vi.waitFor(() => expect(router.url).toBe('/profile/connections?list=blocks'));
+    http.expectOne('/api/v1/users/me/blocks').flush([]);
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(harness.routeNativeElement?.textContent).toContain('No blocked people.');
     });
     http.verify();
   });

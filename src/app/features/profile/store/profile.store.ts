@@ -18,6 +18,7 @@ import {
   catchError,
   concat,
   finalize,
+  firstValueFrom,
   last,
   map,
   type Observable,
@@ -538,21 +539,21 @@ export class ProfileStore {
     });
   }
 
-  unblock(id: string): void {
-    if (this.unblockingIdsState().has(id)) return;
+  async unblock(id: string): Promise<boolean> {
+    if (this.unblockingIdsState().has(id)) return false;
     this.setUnblocking(id, true);
-    this.usersApi.unblock(id).subscribe({
-      next: () => {
-        this.setUnblocking(id, false);
-        if (this.connectionList() === 'blocks') this.loadConnections('blocks');
-      },
-      error: (err: unknown) => {
-        this.setUnblocking(id, false);
-        if (!this.destroyRef.destroyed) {
-          this.toast?.show(errorMessage(err, "Couldn't unblock."));
-        }
-      },
-    });
+    try {
+      await firstValueFrom(this.usersApi.unblock(id));
+      if (!this.destroyRef.destroyed && this.connectionList() === 'blocks') {
+        this.loadConnections('blocks');
+      }
+      return true;
+    } catch (err: unknown) {
+      if (!this.destroyRef.destroyed) this.toast?.show(errorMessage(err, "Couldn't unblock."));
+      return false;
+    } finally {
+      if (!this.destroyRef.destroyed) this.setUnblocking(id, false);
+    }
   }
 
   patchSection(patch: UpdateProfileRequest): Observable<ProfileSaveResult> {
