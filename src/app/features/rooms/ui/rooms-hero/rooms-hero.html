@@ -44,15 +44,9 @@
   matIconButton
   class="hero-scene-btn"
   type="button"
-  aria-label="Room page options"
-  matTooltip="Room page options"
-  [matMenuTriggerFor]="heroMenu"
+  aria-label="Change background"
+  matTooltip="Change background"
+  (click)="nextScene.emit()"
 >
-  <mat-icon>more_vert</mat-icon>
+  <mat-icon>wallpaper</mat-icon>
 </button>
-<mat-menu #heroMenu="matMenu">
-  <button mat-menu-item type="button" (click)="nextScene.emit()">
-    <mat-icon aria-hidden="true">wallpaper</mat-icon>
-    <span>Change background</span>
-  </button>
-</mat-menu>
