@@ -70,6 +70,13 @@
   flex: 0 0 auto;
 }
 
+.sr-picker-flag {
+  width: var(--icon-l);
+  height: var(--icon-m);
+  border-radius: var(--r-xs);
+  flex: 0 0 auto;
+}
+
 .sr-picker-value {
   font-size: var(--mat-sys-body-large-size);
   font-weight: 500;

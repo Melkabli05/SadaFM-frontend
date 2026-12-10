@@ -42,7 +42,11 @@
         >
           <span class="sr-picker-kicker">I want to practice</span>
           <span class="sr-picker-value-row">
-            <mat-icon class="sr-picker-fallback" aria-hidden="true">translate</mat-icon>
+            @if (targetOpt?.flagCode; as cc) {
+              <span class="sr-picker-flag fi fi-{{ cc }}" aria-hidden="true"></span>
+            } @else {
+              <mat-icon class="sr-picker-fallback" aria-hidden="true">translate</mat-icon>
+            }
             <span class="sr-picker-value">{{ targetOpt?.label ?? model().targetLanguage }}</span>
             @if (targetOpt?.sublabel; as sub) {
               <span class="sr-picker-native" [attr.dir]="targetOpt?.rtlSublabel ? 'rtl' : 'auto'">
@@ -77,7 +81,11 @@
         >
           <span class="sr-picker-kicker">For speakers of</span>
           <span class="sr-picker-value-row">
-            <mat-icon class="sr-picker-fallback" aria-hidden="true">translate</mat-icon>
+            @if (nativeOpt?.flagCode; as cc) {
+              <span class="sr-picker-flag fi fi-{{ cc }}" aria-hidden="true"></span>
+            } @else {
+              <mat-icon class="sr-picker-fallback" aria-hidden="true">translate</mat-icon>
+            }
             <span class="sr-picker-value">{{ nativeOpt?.label ?? model().nativeLanguage }}</span>
             @if (nativeOpt?.sublabel; as sub) {
               <span class="sr-picker-native" [attr.dir]="nativeOpt?.rtlSublabel ? 'rtl' : 'auto'">

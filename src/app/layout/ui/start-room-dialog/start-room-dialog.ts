@@ -68,10 +68,7 @@ export class StartRoomDialog {
     inject<StartRoomDialogData | null>(MAT_DIALOG_DATA, { optional: true }) ??
     inject<StartRoomDialogData | null>(MAT_BOTTOM_SHEET_DATA, { optional: true });
 
-  private readonly indexedLanguages = getIndexedLanguageOptions().map((option) => ({
-    ...option,
-    item: { ...option.item, flagCode: null },
-  }));
+  private readonly indexedLanguages = getIndexedLanguageOptions();
   private readonly languageByCode = new Map(
     this.indexedLanguages.map((entry) => [entry.item.value, entry.item]),
   );
