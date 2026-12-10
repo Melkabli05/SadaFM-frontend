@@ -86,6 +86,12 @@ describe('RoomCommentItem', () => {
     fixture.componentRef.setInput('segments', plainSegments(baseMessage.text));
     fixture.detectChanges();
 
+    const reactionTrigger = fixture.nativeElement.querySelector(
+      '.msg-react-trigger',
+    ) as HTMLButtonElement;
+    expect(reactionTrigger.classList.contains('mat-mdc-icon-button')).toBe(true);
+    expect(reactionTrigger.querySelector('mat-icon')?.classList.contains('icon-18')).toBe(true);
+
     const chip = fixture.nativeElement.querySelector('.reaction-chip') as HTMLButtonElement;
     const emojiEl = chip.querySelector('app-animated-emoji') as HTMLElement;
     expect(emojiEl.getAttribute('data-animated')).toBe('false');

@@ -37,13 +37,14 @@ import { handleReactionRowKeydown } from '../../utils/comment-reaction.utils';
         </button>
       } @else {
         <button
+          matIconButton
           type="button"
-          class="msg-inline-action"
+          class="msg-react-trigger"
           aria-label="Add a reaction"
           [matMenuTriggerFor]="reactionMenu"
           (menuOpened)="onMenuOpened()"
         >
-          <mat-icon aria-hidden="true">add_reaction</mat-icon>
+          <mat-icon class="icon-18" aria-hidden="true">add_reaction</mat-icon>
         </button>
       }
 

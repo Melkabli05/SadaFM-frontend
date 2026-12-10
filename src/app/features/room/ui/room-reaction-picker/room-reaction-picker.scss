@@ -39,6 +39,14 @@
   align-items: center;
 }
 
+.msg-react-trigger {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.msg-react-trigger:hover {
+  color: var(--mat-sys-on-surface);
+}
+
 .msg-react-floater {
   position: absolute;
   inset-inline-start: 50%;
