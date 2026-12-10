@@ -162,6 +162,10 @@
     margin-inline-start: 0;
   }
 
+  :host(.sidebar-collapsed) .sidebar-toggle {
+    display: inline-flex !important;
+  }
+
   .account {
     align-self: center;
     justify-content: center;

@@ -21,6 +21,7 @@ describe('Sidebar', () => {
   it('should omit Room from navigation tabs and render Go live card by default', () => {
     const fixture = TestBed.createComponent(Sidebar);
     fixture.componentRef.setInput('collapsed', false);
+    fixture.componentRef.setInput('activeView', 'people');
     const spy = vi.fn();
     fixture.componentInstance.startRoom.subscribe(spy);
     fixture.detectChanges();
@@ -54,8 +55,7 @@ describe('Sidebar', () => {
     fixture.componentRef.setInput('avatarUrl', '/avatars/avatar-03.svg');
     fixture.detectChanges();
 
-    const accountLink: HTMLAnchorElement | null =
-      fixture.nativeElement.querySelector('a.account');
+    const accountLink: HTMLAnchorElement | null = fixture.nativeElement.querySelector('a.account');
     expect(accountLink?.getAttribute('href')).toBe('/profile');
     const img: HTMLImageElement | null =
       fixture.nativeElement.querySelector('.account .avatar img');
@@ -78,6 +78,19 @@ describe('Sidebar', () => {
     expect(btn?.textContent).toContain('Dark mode');
     btn?.click();
     expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the collapsed sidebar control available to reopen the sidebar', () => {
+    const fixture = TestBed.createComponent(Sidebar);
+    fixture.componentRef.setInput('collapsed', true);
+    const spy = vi.fn();
+    fixture.componentInstance.toggleCollapse.subscribe(spy);
+    fixture.detectChanges();
+
+    const toggle = fixture.nativeElement.querySelector('.sidebar-toggle') as HTMLButtonElement;
+    expect(toggle.getAttribute('aria-label')).toBe('Show sidebar');
+    toggle.click();
+    expect(spy).toHaveBeenCalledOnce();
   });
 
   it('keeps room role details out of the navigation sidebar', () => {
