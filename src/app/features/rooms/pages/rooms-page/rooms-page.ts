@@ -18,6 +18,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
 import { getIndexedLanguageOptions } from '../../../../shared/ui/searchable-picker-dialog/picker-catalogs';
 import { openSearchablePicker } from '../../../../shared/ui/searchable-picker-dialog/searchable-picker-dialog';
+import { POPULAR_LANGUAGE_CODES } from '../../../../core/utils/language-codes';
 import { PreferencesStore } from '../../../../core/preferences/preferences.store';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
@@ -32,6 +33,7 @@ import { DEFAULT_HERO_SCENE } from '../../constants/hero-scenes.constants';
 import {
   LANGUAGE_FILTER_CHIPS,
   parseRoomLangFilter,
+  type LanguageFilterChip,
   type RoomLangFilter,
 } from '../../constants/rooms.constants';
 import { RoomsFacade } from '../../store/rooms.facade';
@@ -110,33 +112,24 @@ export class RoomsPage {
     const available = new Set(
       this.facade.rooms().map((room) => parseRoomLangFilter(room.targetLanguage)),
     );
-    const knownCodes = new Set<string>(LANGUAGE_FILTER_CHIPS.map((chip) => chip.value));
-    const showCommonLanguages =
-      !this.facade.hasLoaded() ||
-      this.facade.loading() ||
-      this.facade.error() !== null;
-    const common = LANGUAGE_FILTER_CHIPS.filter(
-      (chip) =>
-        chip.value === 'all' ||
-        chip.value === preferred ||
-        chip.value === selected ||
-        showCommonLanguages ||
-        available.has(chip.value),
-    ).map((chip) =>
-      chip.value === preferred && chip.value !== 'all'
-        ? { ...chip, label: `For you · ${chip.label}` }
-        : chip,
-    );
-    const extraCodes = new Set([...available, preferred, selected]);
-    return [
-      ...common,
-      ...this.languageOptions
-        .filter(({ item }) => extraCodes.has(item.value) && !knownCodes.has(item.value))
-        .map(({ item }) => ({
-          value: item.value,
-          label: item.value === preferred ? `For you · ${item.label}` : item.label,
-        })),
+    const chips: LanguageFilterChip[] = [{ value: 'all', label: 'All languages' }];
+    const included = new Set<string>(['all']);
+    const visibleCodes = [
+      preferred,
+      selected,
+      ...POPULAR_LANGUAGE_CODES,
+      ...[...available].sort((a, b) => a.localeCompare(b)),
     ];
+
+    for (const code of visibleCodes) {
+      if (code === 'all' || included.has(code)) continue;
+      const label = this.languageLabelByCode.get(code);
+      if (!label) continue;
+      included.add(code);
+      chips.push({ value: code, label: code === preferred ? `For you · ${label}` : label });
+    }
+
+    return chips;
   });
 
   readonly activeFilterLabel = computed(
