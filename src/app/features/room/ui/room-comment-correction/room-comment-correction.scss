@@ -26,11 +26,11 @@
   font-size: 0.875rem;
   line-height: 1.35;
   color: var(--muted);
-  text-decoration: line-through;
   word-break: break-word;
 }
 
 .msg-diff-removed {
+  text-decoration: line-through;
   background: var(--mat-sys-error-container);
   color: var(--mat-sys-on-error-container);
   border-radius: 4px;
@@ -66,6 +66,7 @@
 
 .msg-diff-added {
   display: inline-block;
+  text-decoration: none;
   background: var(--mat-sys-tertiary-container);
   color: var(--mat-sys-on-tertiary-container);
   font-weight: 600;

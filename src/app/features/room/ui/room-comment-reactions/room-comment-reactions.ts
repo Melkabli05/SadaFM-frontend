@@ -14,7 +14,7 @@ import { RoomReactionPicker } from '../room-reaction-picker/room-reaction-picker
   imports: [AnimatedEmoji, MatRippleModule, RoomReactionPicker],
   styleUrl: './room-comment-reactions.scss',
   template: `
-    <div class="msg-reactions" aria-label="Message reactions">
+    <div class="msg-reactions" role="group" aria-label="Message reactions">
       @for (rx of reactions(); track rx.code) {
         @let chipBursting = isChipBursting(rx.code);
         <span class="reaction-chip-wrap">
@@ -27,6 +27,7 @@ import { RoomReactionPicker } from '../room-reaction-picker/room-reaction-picker
             [class.is-bursting]="chipBursting"
             [disabled]="!canSend()"
             [attr.aria-label]="rx.label + ', ' + rx.count + ' reactions'"
+            [attr.aria-pressed]="rx.active"
             (pointerenter)="setHoveredChip(rx.code)"
             (pointerleave)="clearHoveredChip(rx.code)"
             (focus)="setHoveredChip(rx.code)"
@@ -44,12 +45,7 @@ import { RoomReactionPicker } from '../room-reaction-picker/room-reaction-picker
           </button>
           @if (chipBursting) {
             <span class="reaction-chip-floater" aria-hidden="true">
-              <app-animated-emoji
-                [code]="rx.code"
-                [emoji]="rx.emoji"
-                [active]="true"
-                [size]="24"
-              />
+              <app-animated-emoji [code]="rx.code" [emoji]="rx.emoji" [active]="true" [size]="24" />
             </span>
           }
         </span>
@@ -78,7 +74,12 @@ export class RoomCommentReactions {
   readonly burstingChipCodes = signal<ReadonlySet<BackendReaction>>(new Set());
 
   readonly activeEmojis = computed<ReadonlySet<string>>(
-    () => new Set(this.reactions().filter((r) => r.active).map((r) => r.emoji)),
+    () =>
+      new Set(
+        this.reactions()
+          .filter((r) => r.active)
+          .map((r) => r.emoji),
+      ),
   );
 
   constructor() {

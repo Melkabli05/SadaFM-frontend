@@ -70,6 +70,7 @@ describe('RoomCommentItem', () => {
     const authorBtn = article.querySelector('.msg-author-btn') as HTMLButtonElement;
     authorBtn.click();
     expect(openProfileSpy).toHaveBeenCalledWith(msg);
+    expect(article.querySelector('.msg-avatar-btn')).toBeNull();
 
     const mentionBtn = article.querySelector('.msg-mention-token') as HTMLButtonElement;
     expect(mentionBtn.classList.contains('is-self')).toBe(true);
@@ -101,7 +102,9 @@ describe('RoomCommentItem', () => {
     fixture.detectChanges();
     expect(toggleSpy).toHaveBeenCalledWith({ messageId: 'm1', reaction: 'CLAP' });
     expect(chip.classList.contains('is-bursting')).toBe(true);
-    expect(fixture.nativeElement.querySelector('.reaction-chip-floater app-animated-emoji')).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelector('.reaction-chip-floater app-animated-emoji'),
+    ).toBeTruthy();
   });
 
   it('enforces GIF action restrictions and moderator mute rules', () => {
@@ -127,8 +130,18 @@ describe('RoomCommentItem', () => {
     expect(fixture.nativeElement.querySelector('.msg-more-btn')).toBeNull();
 
     // Moderator can mute regular member, but not host or another moderator
-    const memberMsg: DiscussionMessage = { ...baseMessage, id: 'm-user', authorId: 'user-3', isHost: false };
-    const modMsg: DiscussionMessage = { ...baseMessage, id: 'm-mod', authorId: 'mod-2', isHost: false };
+    const memberMsg: DiscussionMessage = {
+      ...baseMessage,
+      id: 'm-user',
+      authorId: 'user-3',
+      isHost: false,
+    };
+    const modMsg: DiscussionMessage = {
+      ...baseMessage,
+      id: 'm-mod',
+      authorId: 'mod-2',
+      isHost: false,
+    };
     fixture.componentRef.setInput('canModerate', true);
     fixture.componentRef.setInput('moderatorIds', new Set(['mod-1', 'mod-2']));
     fixture.componentRef.setInput('message', memberMsg);
@@ -166,7 +179,7 @@ describe('RoomCommentItem', () => {
     fixture.componentRef.setInput('isCorrecting', true);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Suggestion');
+    expect(fixture.nativeElement.textContent).toContain('Correction');
     expect(fixture.nativeElement.textContent).toContain('I went');
     expect(fixture.nativeElement.textContent).toContain('Past tense of go is irregular.');
     expect(fixture.nativeElement.querySelector('.msg-correcting-pill')).toBeTruthy();

@@ -16,24 +16,12 @@
   class="msg"
   [class.msg-system]="msg.isSystem"
   [class.msg-thread-reply]="isReply() || msg.isThreadReply"
-  [class.msg-is-you]="msg.isYou"
   [class.msg-directed-to-you]="msg.isDirectedToYou"
   [class.msg-correction]="!!msg.correction"
   [attr.data-author]="msg.author"
   [attr.data-comment-id]="msg.id"
 >
-  @if (msg.authorId) {
-    <button
-      type="button"
-      class="msg-avatar-btn"
-      [attr.aria-label]="'View ' + msg.author + '\'s profile'"
-      (click)="openProfile.emit(msg)"
-    >
-      <ng-container *ngTemplateOutlet="authorAvatar" />
-    </button>
-  } @else {
-    <ng-container *ngTemplateOutlet="authorAvatar" />
-  }
+  <ng-container *ngTemplateOutlet="authorAvatar" />
 
   <div class="msg-body">
     <div class="msg-head">
@@ -55,9 +43,6 @@
         } @else {
           @if (msg.isHost) {
             <span class="msg-role-label is-host">Host</span>
-          }
-          @if (msg.isYou) {
-            <span class="msg-role-label">You</span>
           }
           @if (msg.isDirectedToYou) {
             <span class="msg-directed-badge">
@@ -99,7 +84,26 @@
     } @else if (msg.correction; as corr) {
       <app-room-comment-correction [correction]="corr" />
     } @else {
-      <p class="msg-text" dir="auto">@for (seg of segments(); track $index) {@switch (seg.kind) {@case ('mention') {<button type="button" class="msg-mention-token" [class.is-self]="seg.mention.userId === currentUserId()" dir="auto" [attr.aria-label]="'View profile for ' + seg.text" (click)="openMentionProfile.emit(seg.mention.userId)">{{ seg.text }}</button>} @case ('text') {{{ seg.text }}}}}</p>
+      <p class="msg-text" dir="auto">
+        @for (seg of segments(); track $index) {
+          @switch (seg.kind) {
+            @case ('mention') {
+              <button
+                type="button"
+                class="msg-mention-token"
+                [class.is-self]="seg.mention.userId === currentUserId()"
+                dir="auto"
+                [attr.aria-label]="'View profile for ' + seg.text"
+                [textContent]="seg.text"
+                (click)="openMentionProfile.emit(seg.mention.userId)"
+              ></button>
+            }
+            @case ('text') {
+              {{ seg.text }}
+            }
+          }
+        }
+      </p>
     }
 
     @if (!msg.isSystem) {
@@ -133,15 +137,9 @@
 
 <mat-menu #commentActionsMenu="matMenu" class="SadaFM-menu" xPosition="before">
   <ng-template matMenuContent>
-    @if (canReply()) {
-      @if (canCorrect()) {
-        <button mat-menu-item type="button" (click)="emitAction('correct')">
-          <mat-icon>edit</mat-icon><span>Correct</span>
-        </button>
-      }
-      <button mat-menu-item type="button" (click)="emitAction('reply')">
-        <mat-icon>reply</mat-icon>
-        <span>Reply</span>
+    @if (canCorrect() && canSend()) {
+      <button mat-menu-item type="button" (click)="emitAction('correct')">
+        <mat-icon>edit</mat-icon><span>Suggest a correction</span>
       </button>
     }
     @if (effectiveCanModerate() && canPin()) {

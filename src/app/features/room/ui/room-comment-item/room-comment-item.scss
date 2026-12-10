@@ -2,7 +2,6 @@
   display: contents;
 }
 
-.msg-avatar-btn,
 .msg-author-btn {
   background: none;
   border: 0;
@@ -12,11 +11,6 @@
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-}
-
-.msg-avatar-btn {
-  flex: 0 0 auto;
-  border-radius: 50%;
 }
 
 .msg-author-btn {
@@ -35,7 +29,6 @@
   text-decoration: underline;
 }
 
-.msg-avatar-btn:focus-visible,
 .msg-author-btn:focus-visible {
   outline: 2px solid var(--mat-sys-primary);
   outline-offset: 2px;
@@ -177,14 +170,10 @@
   background: var(--mat-sys-surface-container-low);
 }
 
-.msg-is-you {
-  background: color-mix(in srgb, var(--mat-sys-primary-container) 28%, transparent);
-}
-
 .msg-avatar {
-  width: 30px !important;
-  height: 30px !important;
-  flex: 0 0 30px;
+  width: 32px !important;
+  height: 32px !important;
+  flex: 0 0 32px;
   font-size: 0.75rem !important;
   font-weight: 540;
   margin-top: 2px;
@@ -293,10 +282,10 @@
 }
 
 .msg-thread-reply {
-  margin-inline-start: 20px;
+  margin-inline-start: 16px;
   padding-inline-start: 10px;
-  border-inline-start: 2px solid var(--mat-sys-outline-variant);
-  border-radius: 0 var(--r-m) var(--r-m) 0;
+  border-inline-start: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0;
 }
 
 .msg-actions {
@@ -311,8 +300,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 28px;
-  padding: 0 8px;
+  min-height: 36px;
+  padding: 0 6px;
   border: 0;
   border-radius: var(--r-full);
   background: transparent;
@@ -339,9 +328,7 @@
 }
 
 .msg-correction {
-  border-left: 3px solid var(--positive-ink);
-  background: var(--mat-sys-surface-container-low);
-  padding: 10px 12px;
+  padding-block: 4px;
 }
 
 .msg-correcting-pill {
@@ -391,8 +378,8 @@
   }
 
   .msg-thread-reply {
-    margin-inline-start: 26px;
+    margin-inline-start: 20px;
     padding-inline-start: 12px;
-    border-radius: 0 var(--r-l) var(--r-l) 0;
+    border-radius: 0;
   }
 }

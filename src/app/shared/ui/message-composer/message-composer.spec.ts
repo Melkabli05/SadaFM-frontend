@@ -23,7 +23,9 @@ describe('MessageComposer', () => {
     fixture.componentInstance.value.set('  Hello friend!  ');
     fixture.detectChanges();
 
-    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, cancelable: true }));
+    textarea.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, cancelable: true }),
+    );
     expect(submitSpy).not.toHaveBeenCalled();
 
     textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
@@ -52,6 +54,22 @@ describe('MessageComposer', () => {
 
     expect(submitSpy).not.toHaveBeenCalled();
     expect(emptySpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('disables submission and ignores Enter while the draft is unchanged', () => {
+    const fixture = TestBed.createComponent(MessageComposer);
+    const submitSpy = vi.fn();
+    fixture.componentInstance.submitMessage.subscribe(submitSpy);
+    fixture.componentRef.setInput('submitDisabled', true);
+    fixture.componentInstance.value.set('Original wording');
+    fixture.detectChanges();
+
+    const sendBtn = fixture.nativeElement.querySelector('.send-btn') as HTMLButtonElement;
+    const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    expect(sendBtn.disabled).toBe(true);
+
+    textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    expect(submitSpy).not.toHaveBeenCalled();
   });
 
   it('enforces readonly disabled state, maxLength validation, and character counter threshold', () => {

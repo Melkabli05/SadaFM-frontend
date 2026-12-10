@@ -210,8 +210,10 @@
       appearance="tonal"
       [disabled]="!canSend()"
       [sending]="sending()"
+      [submitDisabled]="correctionIsUnchanged()"
       [contextLabel]="activeComposerContextLabel()"
       [contextTarget]="activeComposerContextTarget()"
+      [contextDescription]="activeComposerContextDescription()"
       [contextIcon]="activeComposerContextIcon()"
       [contextDismissAriaLabel]="activeComposerDismissLabel()"
       [gifEnabled]="!correcting()"
@@ -230,22 +232,42 @@
       (gifSelect)="onSelectGif($event)"
     >
       @if (correcting()) {
-        <div class="composer-tip-row" composerExtra>
-          <mat-icon class="composer-tip-icon" aria-hidden="true">lightbulb</mat-icon>
-          <input
-            type="text"
-            class="composer-tip-input"
-            maxlength="200"
-            [value]="draftTip()"
-            (input)="onTipInput($event)"
-            (paste)="onTipPaste($event)"
-            (drop)="onTipDrop($event)"
-            (dragover)="$event.preventDefault()"
-            placeholder="Optional tip (grammar or phrasing)"
-            aria-label="Optional correction tip"
-            autocomplete="off"
-          />
-        </div>
+        <ng-container ngProjectAs="[composerExtra]">
+          @if (correctionIsUnchanged()) {
+            <p class="correction-submit-hint" role="status">
+              Change the original wording to send a correction.
+            </p>
+          }
+          <button
+            type="button"
+            class="correction-tip-toggle"
+            [attr.aria-expanded]="showCorrectionTip()"
+            (click)="toggleCorrectionTip()"
+          >
+            <mat-icon aria-hidden="true">lightbulb</mat-icon>
+            <span>{{
+              showCorrectionTip() ? 'Hide explanation' : 'Add an explanation (optional)'
+            }}</span>
+          </button>
+          @if (showCorrectionTip()) {
+            <div class="composer-tip-row">
+              <input
+                type="text"
+                dir="auto"
+                class="composer-tip-input"
+                maxlength="200"
+                [value]="draftTip()"
+                (input)="onTipInput($event)"
+                (paste)="onTipPaste($event)"
+                (drop)="onTipDrop($event)"
+                (dragover)="$event.preventDefault()"
+                placeholder="Add a short explanation"
+                aria-label="Optional correction explanation"
+                autocomplete="off"
+              />
+            </div>
+          }
+        </ng-container>
       } @else if (canToggleStoryComposer()) {
         <div class="composer-story-row" composerExtra>
           <button

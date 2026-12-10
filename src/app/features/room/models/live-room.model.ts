@@ -1,4 +1,7 @@
-import type { BackendReaction, ReactionPresentation } from '../../../shared/models/voice-room.model';
+import type {
+  BackendReaction,
+  ReactionPresentation,
+} from '../../../shared/models/voice-room.model';
 import type { StageRequestState } from './stage-request.model';
 
 export type {
@@ -59,14 +62,7 @@ export type SpeakerMenuAction =
   | 'transfer-host';
 
 export type CommentMenuAction =
-  | 'reply'
-  | 'pin'
-  | 'copy'
-  | 'save-note'
-  | 'correct'
-  | 'invite-mic'
-  | 'mute'
-  | 'delete';
+  'reply' | 'pin' | 'copy' | 'save-note' | 'correct' | 'invite-mic' | 'mute' | 'delete';
 
 export type MicroMicIntent = 'question' | 'pronunciation' | 'one-liner';
 
@@ -237,6 +233,7 @@ export interface DiscussionMessage {
   replyToAuthorName?: string | null;
   isDirectedToYou?: boolean;
   directedToYouReason?: 'reply' | 'mention' | null;
+  correctionSourceText?: string;
   mentions?: readonly CommentMention[];
   timeLabel: string;
   createdAtMs?: number;

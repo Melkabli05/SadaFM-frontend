@@ -8,6 +8,7 @@ import {
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -35,6 +36,7 @@ import {
 import { preloadNotoReactionAnimations } from '../../../../shared/utils/noto-emoji.utils';
 import type {
   CommentActionEvent,
+  CommentMention,
   CommentTextSegment,
   DiscussionMessage,
   DiscussionThreadGroup,
@@ -50,6 +52,10 @@ import { buildDiscussionTopicPresentation } from '../../utils/discussion-topic.u
 import { RoomCommentItem } from '../room-comment-item/room-comment-item';
 import { RoomDiscussionTopic } from '../room-discussion-topic/room-discussion-topic';
 import { RoomMentionMenu } from '../room-mention-menu/room-mention-menu';
+
+function normalizedCorrectionText(text: string): string {
+  return text.trim().replace(/\s+/g, ' ');
+}
 
 @Component({
   selector: 'app-room-discussion',
@@ -123,6 +129,7 @@ export class RoomDiscussion {
   readonly latestMessagesLabel = this.scroller.latestMessagesLabel;
   readonly draftMessage = signal('');
   readonly draftTip = signal('');
+  readonly showCorrectionTip = signal(false);
   readonly editingTopic = signal(false);
   readonly replyingToTopic = signal(false);
   readonly storyComposerMode = signal(false);
@@ -152,6 +159,10 @@ export class RoomDiscussion {
   readonly filteredMentionCandidates = this.mentionHelper.filteredCandidates;
   readonly mentionMenuOpen = this.mentionHelper.isMenuOpen;
   private readonly mentionSelectionAnnouncement = signal('');
+  private readonly draftsByContext = new Map<string, string>();
+  private readonly tipsByContext = new Map<string, string>();
+  private readonly mentionsByContext = new Map<string, readonly CommentMention[]>();
+  private activeDraftContext = 'normal';
 
   readonly activeMentionOptionId = computed<string | null>(() => {
     if (!this.mentionMenuOpen()) return null;
@@ -193,9 +204,27 @@ export class RoomDiscussion {
     return null;
   });
 
-  readonly activeComposerContextTarget = computed<string | null>(
-    () => this.replyTarget() ?? this.topicReplyPreview(),
-  );
+  readonly activeComposerContextTarget = computed<string | null>(() => {
+    if (this.replyTarget()) return this.replyTarget();
+    if (this.correcting()) {
+      const commentId = this.correctingCommentId();
+      return this.messages().find((item) => item.id === commentId)?.author ?? null;
+    }
+    return this.topicReplyPreview();
+  });
+
+  readonly activeComposerContextDescription = computed<string | null>(() => {
+    if (this.correcting()) return this.correctionSourceText() || null;
+    const commentId = this.replyTargetCommentId();
+    if (!commentId) return null;
+    const message = this.messages().find((item) => item.id === commentId);
+    if (!message) return null;
+    if (message.gifUrl) return 'GIF';
+    if (message.correction) {
+      return message.correction.correctedParts.map((part) => part.text).join('');
+    }
+    return message.text || null;
+  });
 
   readonly activeComposerContextIcon = computed<string>(() => {
     if (this.correcting()) return 'edit_note';
@@ -204,8 +233,35 @@ export class RoomDiscussion {
   });
 
   readonly activeComposerDismissLabel = computed<string>(() =>
-    this.topicReplyPreview() ? 'Cancel topic reply' : 'Cancel reply',
+    this.correcting()
+      ? 'Cancel correction'
+      : this.topicReplyPreview()
+        ? 'Cancel topic reply'
+        : 'Cancel reply',
   );
+
+  readonly correctionSourceText = computed(() => {
+    const commentId = this.correctingCommentId();
+    if (!commentId) return '';
+    const message = this.messages().find((item) => item.id === commentId);
+    return message?.correctionSourceText ?? message?.text ?? '';
+  });
+
+  readonly correctionIsUnchanged = computed(
+    () =>
+      this.correcting() &&
+      normalizedCorrectionText(this.draftMessage()) ===
+        normalizedCorrectionText(this.correctionSourceText()),
+  );
+
+  readonly draftContextKey = computed(() => {
+    if (this.correcting()) return `correction:${this.correctingCommentId() ?? ''}`;
+    if (this.replyTarget()) {
+      return `reply:${this.replyTargetCommentId() ?? this.replyTarget()}`;
+    }
+    if (this.topicReplyPreview()) return `topic:${this.pinnedTopic()?.trim() ?? ''}`;
+    return 'normal';
+  });
 
   readonly canToggleStoryComposer = computed(
     () =>
@@ -257,6 +313,13 @@ export class RoomDiscussion {
     effect(() => {
       this.mentionHelper.setEnabled(this.canSend() && !this.correcting());
     });
+
+    effect(() =>
+      this.restoreComposerContext(
+        this.draftContextKey(),
+        this.correcting() ? this.correctionSourceText() : '',
+      ),
+    );
 
     effect(() => {
       const activeMode = this.activeActivityMode();
@@ -370,6 +433,7 @@ export class RoomDiscussion {
 
   onReplyTo(message: DiscussionMessage): void {
     const selection = resolveReplySelection(message, this.messages());
+    this.restoreComposerContext(`reply:${selection.parentCommentId}`);
     this.commentAction.emit({ action: 'reply', message });
 
     if (selection.autoMentionAuthor && selection.replyToUserId) {
@@ -391,6 +455,7 @@ export class RoomDiscussion {
 
   onEngageTopic(): void {
     if (!this.canSend() || !this.pinnedTopic()?.trim()) return;
+    this.restoreComposerContext(`topic:${this.pinnedTopic()?.trim() ?? ''}`);
     if (this.replyTarget()) {
       this.replyCleared.emit();
     }
@@ -402,11 +467,14 @@ export class RoomDiscussion {
   onCorrectMessage(message: DiscussionMessage): void {
     if (!canPinOrCorrectMessage(message)) return;
     this.commentAction.emit({ action: 'correct', message });
+    this.restoreComposerContext(
+      `correction:${message.id}`,
+      message.correctionSourceText ?? message.text,
+    );
     this.composerRef()?.focus();
   }
 
   clearReplyTarget(): void {
-    this.draftTip.set('');
     this.replyingToTopic.set(false);
     if (this.replyTarget()) {
       this.replyCleared.emit();
@@ -440,20 +508,33 @@ export class RoomDiscussion {
     this.composerRef()?.focus();
   }
 
-  clearSentDraft(sent: string): void {
-    const current = sanitizeUserText(this.draftMessage(), { allowNewlines: true });
+  clearSentDraft(sent: string, context = this.activeDraftContext): void {
+    const storedDraft =
+      context === this.activeDraftContext
+        ? untracked(() => this.draftMessage())
+        : (this.draftsByContext.get(context) ?? '');
+    const current = sanitizeUserText(storedDraft, { allowNewlines: true });
     if (current === sent) {
+      this.draftsByContext.set(context, '');
+      this.tipsByContext.set(context, '');
+      this.mentionsByContext.set(context, []);
+      if (context !== this.activeDraftContext) return;
       this.draftMessage.set('');
       this.draftTip.set('');
+      this.showCorrectionTip.set(false);
       this.replyingToTopic.set(false);
       this.mentionSelectionAnnouncement.set('');
-      this.mentionHelper.resetComposer();
+      this.mentionHelper.restoreDraft('', []);
     }
   }
 
   onTipInput(event: Event): void {
     const value = event.target instanceof HTMLInputElement ? event.target.value : '';
     this.draftTip.set(containsBlockedImage(value) ? '' : value);
+  }
+
+  toggleCorrectionTip(): void {
+    this.showCorrectionTip.update((showing) => !showing);
   }
 
   onTipPaste(event: ClipboardEvent): void {
@@ -510,6 +591,7 @@ export class RoomDiscussion {
   }
 
   onSubmitMessage(text: string): void {
+    if (this.correctionIsUnchanged()) return;
     this.expandActiveReplyThread();
     this.scroller.markForceScrollBottom();
     if (this.effectiveStoryComposerMode()) {
@@ -549,6 +631,32 @@ export class RoomDiscussion {
       if (prev.has(rootId)) return prev;
       return new Set(prev).add(rootId);
     });
+  }
+
+  private restoreComposerContext(nextContext: string, initialDraft = ''): void {
+    if (nextContext === this.activeDraftContext) return;
+
+    this.draftsByContext.set(
+      this.activeDraftContext,
+      untracked(() => this.draftMessage()),
+    );
+    this.tipsByContext.set(
+      this.activeDraftContext,
+      untracked(() => this.draftTip()),
+    );
+    this.mentionsByContext.set(
+      this.activeDraftContext,
+      untracked(() => this.draftMentions()),
+    );
+    this.activeDraftContext = nextContext;
+
+    const savedTip = this.tipsByContext.get(nextContext) ?? '';
+    const savedDraft = this.draftsByContext.get(nextContext) ?? initialDraft;
+    const savedMentions = this.mentionsByContext.get(nextContext) ?? [];
+    this.draftMessage.set(savedDraft);
+    this.draftTip.set(savedTip);
+    this.mentionHelper.restoreDraft(savedDraft, savedMentions);
+    this.showCorrectionTip.set(Boolean(savedTip));
   }
 
   private fallbackParticipantsFromMessages(): readonly RoomMentionCandidate[] {

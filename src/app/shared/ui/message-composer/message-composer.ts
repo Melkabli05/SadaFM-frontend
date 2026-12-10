@@ -35,12 +35,14 @@ export class MessageComposer {
   readonly inputId = input<string | null>(null);
   readonly disabled = input(false);
   readonly sending = input(false);
+  readonly submitDisabled = input(false);
   readonly maxLength = input(500);
   readonly charCountThreshold = input(400);
   readonly blockImages = input(true);
 
   readonly contextLabel = input<string | null>(null);
   readonly contextTarget = input<string | null>(null);
+  readonly contextDescription = input<string | null>(null);
   readonly contextIcon = input('reply');
   readonly contextDismissAriaLabel = input('Cancel reply');
 
@@ -73,6 +75,7 @@ export class MessageComposer {
     () =>
       !this.disabled() &&
       !this.sending() &&
+      !this.submitDisabled() &&
       this.value().trim().length > 0 &&
       !this.messageField().invalid(),
   );
@@ -132,7 +135,14 @@ export class MessageComposer {
 
   onSubmit(event: Event): void {
     event.preventDefault();
-    if (this.disabled() || this.sending() || this.messageField().invalid()) return;
+    if (
+      this.disabled() ||
+      this.sending() ||
+      this.submitDisabled() ||
+      this.messageField().invalid()
+    ) {
+      return;
+    }
     const text = sanitizeUserText(this.value(), { allowNewlines: true });
     if (!text || (this.blockImages() && containsBlockedImage(text))) {
       this.emptySubmit.emit();

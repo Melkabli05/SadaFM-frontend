@@ -46,6 +46,99 @@ describe('RoomDiscussion', () => {
     fixture.componentInstance.clearSentDraft('Hola!');
     expect(fixture.componentInstance.draftMessage()).toBe('');
   });
+
+  it('prefills corrections and preserves separate drafts across normal, reply, and correction modes', () => {
+    const fixture = TestBed.createComponent(RoomDiscussion);
+    fixture.componentRef.setInput('messages', [
+      { ...sampleMessages[0], correctionSourceText: 'Welcome everyone!' },
+    ]);
+    fixture.componentRef.setInput('chatError', false);
+    fixture.componentInstance.draftMessage.set('Normal draft');
+    fixture.detectChanges();
+
+    fixture.componentRef.setInput('replyTarget', 'Jilali');
+    fixture.componentRef.setInput('replyTargetCommentId', 'm1');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.draftMessage()).toBe('');
+    expect(fixture.nativeElement.querySelector('.reply-banner-description')?.textContent).toContain(
+      'Welcome everyone!',
+    );
+
+    fixture.componentInstance.draftMessage.set('Reply draft');
+    fixture.detectChanges();
+    fixture.componentRef.setInput('replyTarget', null);
+    fixture.componentRef.setInput('replyTargetCommentId', null);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.draftMessage()).toBe('Normal draft');
+
+    fixture.componentRef.setInput('correcting', true);
+    fixture.componentRef.setInput('correctingCommentId', 'm1');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.draftMessage()).toBe('Welcome everyone!');
+    expect(fixture.componentInstance.correctionIsUnchanged()).toBe(true);
+    expect(fixture.nativeElement.querySelector('.reply-banner-description')?.textContent).toContain(
+      'Welcome everyone!',
+    );
+    expect((fixture.nativeElement.querySelector('.send-btn') as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+
+    fixture.componentInstance.draftMessage.set('Welcome, everyone!');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.correctionIsUnchanged()).toBe(false);
+    expect((fixture.nativeElement.querySelector('.send-btn') as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+
+    fixture.componentRef.setInput('correcting', false);
+    fixture.componentRef.setInput('correctingCommentId', null);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.draftMessage()).toBe('Normal draft');
+
+    fixture.componentRef.setInput('correcting', true);
+    fixture.componentRef.setInput('correctingCommentId', 'm1');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.draftMessage()).toBe('Welcome, everyone!');
+    expect(fixture.componentInstance.draftMessage()).not.toBe('Reply draft');
+  });
+
+  it('preserves structured mention identity when restoring a draft after switching modes', () => {
+    const candidate = {
+      userId: 'u-mateo',
+      displayName: 'Mateo',
+      username: 'mateo',
+      handle: 'mateo',
+      avatarUrl: null,
+      avatarText: 'M',
+      avatarClass: 'avatar-blue',
+      roleLabel: 'Listener',
+    };
+    const fixture = TestBed.createComponent(RoomDiscussion);
+    fixture.componentRef.setInput('messages', sampleMessages);
+    fixture.componentRef.setInput('chatError', false);
+    fixture.componentRef.setInput('mentionCandidates', [candidate]);
+    fixture.componentRef.setInput('roomParticipants', [candidate]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.onComposerTyping({ value: '@Mat', caretIndex: 4 });
+    fixture.componentInstance.selectMentionCandidate(candidate);
+    expect(fixture.componentInstance.draftMentions()[0]?.userId).toBe('u-mateo');
+
+    fixture.componentRef.setInput('replyTarget', 'Jilali');
+    fixture.componentRef.setInput('replyTargetCommentId', 'm1');
+    fixture.detectChanges();
+    fixture.componentInstance.draftMessage.set('Reply draft');
+    fixture.detectChanges();
+
+    fixture.componentRef.setInput('replyTarget', null);
+    fixture.componentRef.setInput('replyTargetCommentId', null);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.draftMessage()).toBe('@Mateo ');
+    expect(fixture.componentInstance.draftMentions()).toEqual([
+      { userId: 'u-mateo', offset: 0, length: 6, displayText: '@Mateo' },
+    ]);
+  });
+
   it('preserves the scroll position when a reader is away from the latest messages', () => {
     const fixture = TestBed.createComponent(RoomDiscussion);
     fixture.componentRef.setInput('messages', sampleMessages);
@@ -352,7 +445,7 @@ describe('RoomDiscussion', () => {
     expect(menuItems.some((label) => label.includes('Copy'))).toBe(false);
     expect(menuItems.some((label) => label.includes('Pin to stage'))).toBe(false);
     expect(menuItems.some((label) => label.includes('Correct'))).toBe(false);
-    expect(menuItems.some((label) => label.includes('Reply'))).toBe(true);
+    expect(menuItems.some((label) => label.includes('Reply'))).toBe(false);
 
     // Non-host with chat disabled has no actions for a GIF message, so the overflow button hides
     fixture.componentRef.setInput('isHost', false);

@@ -242,6 +242,10 @@ export class RoomChatStore {
         replyToAuthorName,
         isDirectedToYou,
         directedToYouReason,
+        correctionSourceText:
+          comment.type === 'CORRECTION'
+            ? (comment.correctedContent ?? resolved.text)
+            : resolved.text,
         ...(mentions.length > 0 ? { mentions } : {}),
         timeLabel: formatTimeLabel(comment.createdAt),
         ...(Number.isFinite(parsedCreatedAtMs) ? { createdAtMs: parsedCreatedAtMs } : {}),

@@ -242,13 +242,14 @@ export class RoomPage {
 
   onSendMessage(text: string): void {
     const discussion = this.discussion();
+    const draftContext = discussion?.draftContextKey();
     const tip = discussion?.consumeTip();
     const mentions = discussion?.consumeMentions(text);
     this.facade.sendMessage(
       this.id(),
       text,
       () => {
-        discussion?.clearSentDraft(text);
+        discussion?.clearSentDraft(text, draftContext);
       },
       tip,
       mentions,
@@ -256,7 +257,11 @@ export class RoomPage {
   }
 
   onSubmitStoryLine(text: string): void {
-    this.facade.appendStoryLine(this.id(), text, () => this.discussion()?.clearSentDraft(text));
+    const discussion = this.discussion();
+    const draftContext = discussion?.draftContextKey();
+    this.facade.appendStoryLine(this.id(), text, () =>
+      discussion?.clearSentDraft(text, draftContext),
+    );
   }
 
   onSuggestStoryTwist(twist: string): void {

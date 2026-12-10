@@ -12,7 +12,7 @@ function mergeAdjacentParts(tokens: readonly CorrectionDiffPart[]): readonly Cor
   for (const token of tokens) {
     const prev = merged.at(-1);
     if (prev && prev.changed === token.changed) {
-      merged[merged.length - 1] = { text: `${prev.text} ${token.text}`, changed: prev.changed };
+      merged[merged.length - 1] = { text: `${prev.text}${token.text}`, changed: prev.changed };
     } else {
       merged.push(token);
     }
@@ -20,15 +20,15 @@ function mergeAdjacentParts(tokens: readonly CorrectionDiffPart[]): readonly Cor
   return merged;
 }
 
-/**
- * Computes a word-level LCS diff between the original message and its corrected form,
- * grouping contiguous changed words into single highlight spans.
- */
+const correctionSegmenter = new Intl.Segmenter(undefined, { granularity: 'word' });
+
 export function computeCorrectionDiff(original: string, corrected: string): CorrectionDiffResult {
-  const origWords = original.trim().split(/\s+/).filter(Boolean);
-  const corrWords = corrected.trim().split(/\s+/).filter(Boolean);
-  const m = origWords.length;
-  const n = corrWords.length;
+  const originalSegments = [...correctionSegmenter.segment(original)].map(({ segment }) => segment);
+  const correctedSegments = [...correctionSegmenter.segment(corrected)].map(
+    ({ segment }) => segment,
+  );
+  const m = originalSegments.length;
+  const n = correctedSegments.length;
 
   const dp: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
   for (let i = m - 1; i >= 0; i--) {
@@ -36,7 +36,7 @@ export function computeCorrectionDiff(original: string, corrected: string): Corr
     if (!row) continue;
     for (let j = n - 1; j >= 0; j--) {
       row[j] =
-        origWords[i] === corrWords[j]
+        originalSegments[i] === correctedSegments[j]
           ? (dp[i + 1]?.[j + 1] ?? 0) + 1
           : Math.max(dp[i + 1]?.[j] ?? 0, row[j + 1] ?? 0);
     }
@@ -48,29 +48,29 @@ export function computeCorrectionDiff(original: string, corrected: string): Corr
   let j = 0;
 
   while (i < m && j < n) {
-    const origWord = origWords[i];
-    const corrWord = corrWords[j];
-    if (origWord === undefined || corrWord === undefined) break;
-    if (origWord === corrWord) {
-      origTokens.push({ text: origWord, changed: false });
-      corrTokens.push({ text: corrWord, changed: false });
+    const originalSegment = originalSegments[i];
+    const correctedSegment = correctedSegments[j];
+    if (originalSegment === undefined || correctedSegment === undefined) break;
+    if (originalSegment === correctedSegment) {
+      origTokens.push({ text: originalSegment, changed: false });
+      corrTokens.push({ text: correctedSegment, changed: false });
       i++;
       j++;
     } else if ((dp[i + 1]?.[j] ?? 0) >= (dp[i]?.[j + 1] ?? 0)) {
-      origTokens.push({ text: origWord, changed: true });
+      origTokens.push({ text: originalSegment, changed: true });
       i++;
     } else {
-      corrTokens.push({ text: corrWord, changed: true });
+      corrTokens.push({ text: correctedSegment, changed: true });
       j++;
     }
   }
   while (i < m) {
-    const word = origWords[i++];
-    if (word !== undefined) origTokens.push({ text: word, changed: true });
+    const segment = originalSegments[i++];
+    if (segment !== undefined) origTokens.push({ text: segment, changed: true });
   }
   while (j < n) {
-    const word = corrWords[j++];
-    if (word !== undefined) corrTokens.push({ text: word, changed: true });
+    const segment = correctedSegments[j++];
+    if (segment !== undefined) corrTokens.push({ text: segment, changed: true });
   }
 
   return {

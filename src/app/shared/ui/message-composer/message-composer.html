@@ -1,11 +1,16 @@
 @if (contextTarget(); as target) {
   <div class="reply-banner">
     <mat-icon aria-hidden="true">{{ contextIcon() }}</mat-icon>
-    <span>
-      @if (contextLabel(); as label) {
-        {{ label }}
+    <span class="reply-banner-copy">
+      <span class="reply-banner-label">
+        @if (contextLabel(); as label) {
+          {{ label }}
+        }
+        <strong>{{ target }}</strong>
+      </span>
+      @if (contextDescription(); as description) {
+        <span class="reply-banner-description" dir="auto">{{ description }}</span>
       }
-      <strong>{{ target }}</strong>
     </span>
     <button
       matIconButton
@@ -66,9 +71,10 @@
       class="send-btn"
       type="submit"
       [disabled]="!canSubmit()"
-      [attr.aria-label]="sendAriaLabel()"
+      [attr.aria-label]="sending() ? 'Sending message' : sendAriaLabel()"
+      [attr.aria-busy]="sending()"
     >
-      <mat-icon aria-hidden="true">arrow_upward</mat-icon>
+      <mat-icon aria-hidden="true">{{ sending() ? 'progress_activity' : 'arrow_upward' }}</mat-icon>
     </button>
   </div>
 </form>

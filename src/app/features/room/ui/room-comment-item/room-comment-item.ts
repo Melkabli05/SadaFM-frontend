@@ -10,10 +10,7 @@ import type {
   CommentTextSegment,
   DiscussionMessage,
 } from '../../models/live-room.model';
-import {
-  canCopyMessage,
-  canPinOrCorrectMessage,
-} from '../../utils/chat-scroll.utils';
+import { canCopyMessage, canPinOrCorrectMessage } from '../../utils/chat-scroll.utils';
 import { canModerateTargetUser } from '../../utils/room-moderation.utils';
 import { RoomCommentCorrection } from '../room-comment-correction/room-comment-correction';
 import { RoomCommentReactions } from '../room-comment-reactions/room-comment-reactions';
@@ -93,7 +90,7 @@ export class RoomCommentItem {
 
   readonly hasActions = computed(
     () =>
-      this.canReply() ||
+      (this.canCorrect() && this.canSend()) ||
       this.canCopy() ||
       (this.effectiveCanModerate() && this.canPin()) ||
       this.canInviteAuthorToMic() ||

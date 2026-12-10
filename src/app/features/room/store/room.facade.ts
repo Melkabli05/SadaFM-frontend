@@ -1281,7 +1281,7 @@ export class RoomFacade {
           this.chatStore.setReplyTarget(
             message.author,
             original.id,
-            message.text || original.content,
+            message.correctionSourceText || message.text || original.content,
           );
         }
         return;

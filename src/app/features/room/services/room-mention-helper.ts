@@ -293,6 +293,14 @@ export class RoomMentionHelper {
     }
   }
 
+  restoreDraft(text: string, mentions: readonly CommentMention[]): void {
+    this.draftTextState.set(text);
+    this.mentionsState.set(mentions);
+    this.caretIndexState.set(text.length);
+    this.highlightedIndexState.set(0);
+    this.dismissedTriggerStartState.set(null);
+  }
+
   moveHighlight(delta: 1 | -1): void {
     const count = this.filteredCandidates().length;
     if (count === 0) return;
@@ -426,9 +434,7 @@ export class RoomMentionHelper {
         summary?.username?.trim() || (isSelf ? myProfile?.username?.trim() : undefined) || '';
       const handle = formatMentionHandle(username, displayName);
       const avatarUrl =
-        summary?.avatarUrl ??
-        avatarUrlOverride ??
-        (isSelf ? (myProfile?.avatarUrl ?? null) : null);
+        summary?.avatarUrl ?? avatarUrlOverride ?? (isSelf ? (myProfile?.avatarUrl ?? null) : null);
 
       list.push({
         userId,
