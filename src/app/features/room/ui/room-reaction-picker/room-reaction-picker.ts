@@ -83,6 +83,8 @@ import { handleReactionRowKeydown } from '../../utils/comment-reaction.utils';
               [class.is-hovered]="activeReaction() === item.code"
               [attr.aria-pressed]="variant() === 'comment' ? isEmojiActive(item.emoji) : null"
               [attr.aria-label]="'React with ' + item.label.toLowerCase()"
+              [matTooltip]="item.label"
+              [matTooltipShowDelay]="400"
               (pointerenter)="setActiveReaction(item.code)"
               (pointerleave)="clearActiveReaction(item.code)"
               (pointerdown)="setActiveReaction(item.code)"
@@ -91,7 +93,6 @@ import { handleReactionRowKeydown } from '../../utils/comment-reaction.utils';
               (click)="pickReaction(item)"
             >
               <span class="emoji-menu-content">
-                <span class="emoji-menu-label" aria-hidden="true">{{ item.label }}</span>
                 <app-animated-emoji
                   class="emoji-menu-glyph"
                   [code]="item.code"

@@ -98,10 +98,15 @@
 .emoji-menu-row {
   display: flex;
   align-items: center;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
   gap: var(--sp-xxs);
   padding: var(--sp-xs) var(--sp-s);
-  overflow: visible;
+  overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
 
 .emoji-menu-row::-webkit-scrollbar {
@@ -110,14 +115,17 @@
 
 .emoji-menu-btn {
   position: relative;
+  flex: 0 0 44px;
   display: grid;
   align-items: stretch;
   justify-items: stretch;
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  min-height: 44px;
-  padding: 0;
+  width: 44px !important;
+  min-width: 44px !important;
+  max-width: 44px;
+  height: 44px !important;
+  min-height: 44px !important;
+  max-height: 44px;
+  padding: 0 !important;
   border: 0;
   border-radius: var(--r-full);
   background: transparent;
@@ -172,59 +180,6 @@
   transform: translate3d(0, 0, 0) scale(1.06);
 }
 
-.emoji-menu-label {
-  position: absolute;
-  inset-inline-start: 50%;
-  bottom: calc(100% + var(--sp-s));
-  padding: var(--sp-xs) var(--sp-s);
-  border-radius: var(--r-s);
-  background: var(--mat-sys-inverse-surface);
-  color: var(--mat-sys-inverse-on-surface);
-  font-family: var(--font);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  line-height: 1.25;
-  letter-spacing: 0;
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  transform: translate3d(-50%, 4px, 0) scale(0.96);
-  transition:
-    opacity 0.15s cubic-bezier(0.2, 0, 0, 1),
-    transform 0.18s cubic-bezier(0.2, 0, 0, 1);
-  z-index: 5;
-}
-
-.emoji-menu-btn:hover .emoji-menu-label,
-.emoji-menu-btn.is-hovered .emoji-menu-label,
-.emoji-menu-btn:focus-visible .emoji-menu-label {
-  opacity: 1;
-  transform: translate3d(-50%, 0, 0) scale(1);
-}
-
-.emoji-menu-btn:first-child .emoji-menu-label {
-  inset-inline-start: 0;
-  transform: translate3d(0, 4px, 0) scale(0.96);
-}
-
-.emoji-menu-btn:first-child:hover .emoji-menu-label,
-.emoji-menu-btn:first-child.is-hovered .emoji-menu-label,
-.emoji-menu-btn:first-child:focus-visible .emoji-menu-label {
-  transform: translate3d(0, 0, 0) scale(1);
-}
-
-.emoji-menu-btn:last-child .emoji-menu-label {
-  inset-inline-start: auto;
-  inset-inline-end: 0;
-  transform: translate3d(0, 4px, 0) scale(0.96);
-}
-
-.emoji-menu-btn:last-child:hover .emoji-menu-label,
-.emoji-menu-btn:last-child.is-hovered .emoji-menu-label,
-.emoji-menu-btn:last-child:focus-visible .emoji-menu-label {
-  transform: translate3d(0, 0, 0) scale(1);
-}
-
 .emoji-menu-btn.is-active .emoji-menu-content::after {
   content: '';
   position: absolute;
@@ -239,11 +194,8 @@
 
 @media (max-width: 560px) {
   .emoji-menu-row {
-    overflow-x: auto;
-    overflow-y: hidden;
     border-radius: var(--r-full);
     padding: var(--sp-xs) var(--sp-m);
-    -webkit-overflow-scrolling: touch;
     mask-image: linear-gradient(
       to right,
       transparent 0,
@@ -261,10 +213,6 @@
       #000 calc(100% - 14px),
       transparent 100%
     );
-  }
-
-  .emoji-menu-label {
-    display: none;
   }
 
   .emoji-menu-btn:hover .emoji-menu-glyph,
@@ -289,8 +237,7 @@
   .emoji-menu-btn:hover .emoji-menu-glyph,
   .emoji-menu-btn.is-hovered .emoji-menu-glyph,
   .emoji-menu-btn:has(+ .emoji-menu-btn.is-hovered) .emoji-menu-glyph,
-  .emoji-menu-btn.is-hovered + .emoji-menu-btn .emoji-menu-glyph,
-  .emoji-menu-label {
+  .emoji-menu-btn.is-hovered + .emoji-menu-btn .emoji-menu-glyph {
     transition: none;
     transform: none;
   }

@@ -1,8 +1,16 @@
 .SadaFM-emoji-menu {
   border: 1px solid var(--outline-variant);
+  width: max-content !important;
+  min-width: 0 !important;
+  max-width: calc(100vw - 24px) !important;
+  overflow: hidden;
+}
+
+.SadaFM-emoji-menu .mat-mdc-menu-content {
+  width: max-content;
   min-width: 0;
-  max-width: calc(100vw - var(--sp-xxl));
-  overflow: visible;
+  max-width: 100%;
+  padding: 0;
 }
 
 .SadaFM-menu {
