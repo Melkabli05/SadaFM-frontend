@@ -72,10 +72,7 @@ export class RoomsPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly languageOptions = getIndexedLanguageOptions().map((option) => ({
-    ...option,
-    item: { ...option.item, flagCode: null },
-  }));
+  private readonly languageOptions = getIndexedLanguageOptions();
   private readonly languageLabelByCode = new Map(
     this.languageOptions.map(({ item }) => [item.value, item.label]),
   );
