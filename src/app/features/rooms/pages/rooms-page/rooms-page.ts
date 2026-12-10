@@ -18,7 +18,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
 import { getIndexedLanguageOptions } from '../../../../shared/ui/searchable-picker-dialog/picker-catalogs';
 import { openSearchablePicker } from '../../../../shared/ui/searchable-picker-dialog/searchable-picker-dialog';
-import { POPULAR_LANGUAGE_CODES } from '../../../../core/utils/language-codes';
 import { PreferencesStore } from '../../../../core/preferences/preferences.store';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
@@ -46,6 +45,8 @@ import {
   resolveHeroSeason,
   selectHeroScene,
 } from '../../utils/hero-scene.utils';
+
+const MAX_DIRECT_LANGUAGE_FILTERS = 6;
 
 @Component({
   selector: 'app-rooms-page',
@@ -117,11 +118,12 @@ export class RoomsPage {
     const visibleCodes = [
       preferred,
       selected,
-      ...POPULAR_LANGUAGE_CODES,
+      ...LANGUAGE_FILTER_CHIPS.slice(1).map((chip) => chip.value),
       ...[...available].sort((a, b) => a.localeCompare(b)),
     ];
 
     for (const code of visibleCodes) {
+      if (chips.length - 1 >= MAX_DIRECT_LANGUAGE_FILTERS) break;
       if (code === 'all' || included.has(code)) continue;
       const label = this.languageLabelByCode.get(code);
       if (!label) continue;
