@@ -260,8 +260,9 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
       }
 
       .settings-mobile-index a {
-        gap: var(--sp-l);
-        min-block-size: 5.75rem;
+        grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+        gap: var(--sp-s);
+        min-block-size: 4.5rem;
       }
 
       .settings-icon {

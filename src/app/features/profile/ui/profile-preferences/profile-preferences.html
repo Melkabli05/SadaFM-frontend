@@ -318,9 +318,11 @@
         id="blockedPeopleBtn"
         (click)="blockedAccountsClicked.emit()"
       >
-        <mat-icon aria-hidden="true">block</mat-icon>
-        <span>Blocked people</span>
-        <mat-icon aria-hidden="true">chevron_right</mat-icon>
+        <span class="pp-blocked-people-content">
+          <mat-icon aria-hidden="true">block</mat-icon>
+          <span>Blocked people</span>
+          <mat-icon aria-hidden="true">chevron_right</mat-icon>
+        </span>
       </button>
     </section>
   }

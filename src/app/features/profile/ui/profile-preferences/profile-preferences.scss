@@ -192,16 +192,23 @@
 }
 
 .pp-blocked-people {
+  display: flex;
+  justify-content: flex-start;
+  inline-size: 100%;
+  min-block-size: var(--touch-min);
+}
+
+.pp-blocked-people-content {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--sp-m);
+  gap: var(--sp-s);
   inline-size: 100%;
-  min-block-size: var(--touch-min);
-  justify-content: start;
+  min-width: 0;
+  text-align: start;
 }
 
-.pp-blocked-people mat-icon:last-child {
+.pp-blocked-people-content mat-icon:last-child {
   justify-self: end;
 }
 
