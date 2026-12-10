@@ -4,29 +4,11 @@
       matIconButton
       class="room-header-icon-btn"
       type="button"
-      [attr.aria-label]="
-        canUseMiniPlayer()
-          ? miniPlayerOpen()
-            ? 'Close mini controls'
-            : 'Minimize room'
-          : 'Back to rooms'
-      "
-      [matTooltip]="
-        canUseMiniPlayer()
-          ? miniPlayerOpen()
-            ? 'Close mini controls'
-            : 'Minimize room'
-          : 'Back to rooms'
-      "
-      (click)="canUseMiniPlayer() ? toggleMiniPlayer.emit() : backToRooms.emit()"
+      aria-label="Back to rooms"
+      matTooltip="Back to rooms"
+      (click)="backToRooms.emit()"
     >
-      <mat-icon>{{
-        canUseMiniPlayer()
-          ? miniPlayerOpen()
-            ? 'close_fullscreen'
-            : 'keyboard_arrow_down'
-          : 'chevron_left'
-      }}</mat-icon>
+      <mat-icon>chevron_left</mat-icon>
     </button>
 
     <div class="room-header-info">
@@ -146,6 +128,18 @@
         <mat-icon>more_vert</mat-icon>
       </button>
       <mat-menu #roomMoreMenu="matMenu" class="SadaFM-menu" xPosition="before">
+        @if (canUseMiniPlayer()) {
+          <button
+            mat-menu-item
+            type="button"
+            id="miniPlayerMenuItem"
+            (click)="toggleMiniPlayer.emit()"
+          >
+            <mat-icon>{{ miniPlayerOpen() ? 'close_fullscreen' : 'picture_in_picture_alt' }}</mat-icon>
+            <span>{{ miniPlayerOpen() ? 'Close mini controls' : 'Pop out mini controls' }}</span>
+          </button>
+          <mat-divider />
+        }
         <button mat-menu-item type="button" (click)="copyRoomLink.emit()">
           <mat-icon>link</mat-icon>
           <span>Copy room link</span>

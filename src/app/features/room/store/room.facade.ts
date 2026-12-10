@@ -561,6 +561,9 @@ export class RoomFacade {
       };
     });
     void this.documentPip.open(viewState, {
+      onOpenRoom: () => {
+        void this.router.navigate(['/room', roomId]);
+      },
       onToggleMute: () => this.toggleMute(roomId),
       onToggleHand: () => this.toggleHand(roomId),
       onToggleDeafened: () => this.toggleDeafened(),

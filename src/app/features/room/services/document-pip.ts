@@ -51,6 +51,7 @@ export interface MiniPlayerViewState {
 }
 
 export interface MiniPlayerActions {
+  readonly onOpenRoom?: () => void;
   readonly onToggleMute: () => void;
   readonly onToggleHand: () => void;
   readonly onToggleDeafened: () => void;
@@ -76,6 +77,29 @@ const QUICK_REACTIONS: readonly QuickReactionOption[] = [
 
 const MAX_STAGE_AVATARS = 5;
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const MATERIAL_THEME_TOKENS = [
+  '--mat-sys-surface',
+  '--mat-sys-surface-container-low',
+  '--mat-sys-surface-container-high',
+  '--mat-sys-outline',
+  '--mat-sys-outline-variant',
+  '--mat-sys-on-surface',
+  '--mat-sys-on-surface-variant',
+  '--mat-sys-primary-container',
+  '--mat-sys-on-primary-container',
+  '--mat-sys-secondary-container',
+  '--mat-sys-on-secondary-container',
+  '--mat-sys-tertiary',
+  '--mat-sys-on-tertiary',
+  '--mat-sys-tertiary-container',
+  '--mat-sys-on-tertiary-container',
+  '--mat-sys-error',
+  '--mat-sys-error-container',
+  '--mat-sys-on-error-container',
+  '--mat-sys-body-medium-size',
+  '--mat-sys-label-large-size',
+  '--mat-sys-title-medium-size',
+] as const;
 
 function createSvgIcon(doc: Document, paths: readonly string[], size = 18): SVGSVGElement {
   const svg = doc.createElementNS(SVG_NS, 'svg');
@@ -195,7 +219,7 @@ export class DocumentPipService {
       this.isOpenState.set(true);
 
       const refs = this.buildMiniPlayerDom(pipWin, hostWin, actions);
-      this.bindSyncEffect(pipWin, state, refs);
+      this.bindSyncEffect(pipWin, hostWin, state, refs);
 
       pipWin.addEventListener(
         'pagehide',
@@ -245,68 +269,53 @@ export class DocumentPipService {
     const style = doc.createElement('style');
     style.textContent = `
       :root {
-        color-scheme: light dark;
-        --pip-bg: #f8f7f4;
-        --pip-surface: #ffffff;
-        --pip-surface-low: #f5f4f0;
-        --pip-border: #747775;
-        --pip-text: #1f1f1f;
-        --pip-muted: #444746;
-        --pip-primary: #d3e3fd;
-        --pip-on-primary: #041e49;
-        --pip-danger: #ffdad6;
-        --pip-on-danger: #410002;
-        --pip-danger-outline: #ba1a1a;
-        --pip-live: #0a7d3f;
-        --pip-on-live: #ffffff;
-        --pip-live-soft: #c4eed0;
-        --pip-warn: #c2e7ff;
-        --pip-on-warn: #001d35;
-        --pip-hand-bg: #c2e7ff;
-        --pip-hand-ink: #001d35;
-        --chip-blue-bg: #d3e3fd;
-        --chip-blue-ink: #041e49;
-        --chip-green-bg: #c4eed0;
-        --chip-green-ink: #002110;
-        --chip-red-bg: #ffdad6;
-        --chip-red-ink: #410002;
-        --chip-secondary-bg: #c2e7ff;
-        --chip-secondary-ink: #001d35;
-      }
-      body.pip-dark {
-        --pip-bg: #131314;
-        --pip-surface: #0f0f0f;
-        --pip-surface-low: #1b1b1b;
-        --pip-border: #8e918f;
-        --pip-text: #e6e6e6;
-        --pip-muted: #c4c7c5;
-        --pip-primary: #0842a0;
-        --pip-on-primary: #d3e3fd;
-        --pip-danger: #93000a;
-        --pip-on-danger: #ffdad6;
-        --pip-danger-outline: #ffb4ab;
-        --pip-live: #6dd58c;
-        --pip-on-live: #003919;
-        --pip-live-soft: #085c2d;
-        --pip-warn: #004a77;
-        --pip-on-warn: #c2e7ff;
-        --pip-hand-bg: #004a77;
-        --pip-hand-ink: #c2e7ff;
-        --chip-blue-bg: #0842a0;
-        --chip-blue-ink: #d3e3fd;
-        --chip-green-bg: #085c2d;
-        --chip-green-ink: #c4eed0;
-        --chip-red-bg: #93000a;
-        --chip-red-ink: #ffdad6;
-        --chip-secondary-bg: #004a77;
-        --chip-secondary-ink: #c2e7ff;
+        color-scheme: light;
+        --pip-bg: var(--mat-sys-surface, #f8f7f4);
+        --pip-surface: var(--mat-sys-surface-container-low, #f5f4f0);
+        --pip-surface-high: var(--mat-sys-surface-container-high, #e9e7e2);
+        --pip-outline: var(--mat-sys-outline, #747775);
+        --pip-outline-variant: var(--mat-sys-outline-variant, #c4c7c5);
+        --pip-border: var(--pip-outline);
+        --pip-surface-low: var(--pip-surface-high);
+        --pip-text: var(--mat-sys-on-surface, #1f1f1f);
+        --pip-muted: var(--mat-sys-on-surface-variant, #444746);
+        --pip-primary: var(--mat-sys-primary-container, #d3e3fd);
+        --pip-on-primary: var(--mat-sys-on-primary-container, #041e49);
+        --pip-danger: var(--mat-sys-error-container, #ffdad6);
+        --pip-on-danger: var(--mat-sys-on-error-container, #410002);
+        --pip-error: var(--mat-sys-error, #ba1a1a);
+        --pip-live: var(--mat-sys-tertiary, #0a7d3f);
+        --pip-on-live: var(--mat-sys-on-tertiary, #ffffff);
+        --pip-live-soft: var(--mat-sys-tertiary-container, #c4eed0);
+        --pip-on-live-soft: var(--mat-sys-on-tertiary-container, #002110);
+        --pip-secondary: var(--mat-sys-secondary-container, #c2e7ff);
+        --pip-on-secondary: var(--mat-sys-on-secondary-container, #001d35);
+        --pip-hand-bg: var(--pip-secondary);
+        --pip-hand-ink: var(--pip-on-secondary);
+        --pip-warn: var(--pip-secondary);
+        --pip-on-warn: var(--pip-on-secondary);
+        --pip-danger-outline: var(--pip-error);
+        --chip-blue-bg: var(--mat-sys-primary-container, #d3e3fd);
+        --chip-blue-ink: var(--mat-sys-on-primary-container, #041e49);
+        --chip-green-bg: var(--mat-sys-tertiary-container, #c4eed0);
+        --chip-green-ink: var(--mat-sys-on-tertiary-container, #002110);
+        --chip-red-bg: var(--mat-sys-error-container, #ffdad6);
+        --chip-red-ink: var(--mat-sys-on-error-container, #410002);
+        --chip-secondary-bg: var(--mat-sys-secondary-container, #c2e7ff);
+        --chip-secondary-ink: var(--mat-sys-on-secondary-container, #001d35);
+        --pip-font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Arabic", sans-serif;
+        --pip-font-label: var(--mat-sys-label-large-size, 12px);
+        --pip-font-body: var(--mat-sys-body-medium-size, 14px);
+        --pip-font-title: var(--mat-sys-title-medium-size, 20px);
+        --pip-radius-card: 26px;
+        --pip-radius-control: 16px;
       }
       * { box-sizing: border-box; }
       html, body {
         margin: 0;
         padding: 0;
         height: 100%;
-        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Arabic", sans-serif;
+        font-family: var(--pip-font-family);
         background: var(--pip-bg);
         color: var(--pip-text);
         overflow: hidden;
@@ -317,20 +326,20 @@ export class DocumentPipService {
         flex-direction: column;
         justify-content: space-between;
         height: 100%;
-        padding: 10px 12px 12px;
+        padding: 8px 10px 10px;
         gap: 8px;
       }
       .pip-card {
         flex: 1 1 auto;
         min-height: 0;
         background: var(--pip-surface);
-        border: 1px solid var(--pip-border);
-        border-radius: 18px;
-        padding: 10px 12px;
+        border: 1px solid color-mix(in srgb, var(--pip-outline-variant) 52%, transparent);
+        border-radius: var(--pip-radius-card);
+        padding: 12px 14px;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
-        gap: 7px;
+        gap: 8px;
       }
       .pip-head {
         display: flex;
@@ -350,10 +359,13 @@ export class DocumentPipService {
         display: inline-flex;
         align-items: center;
         gap: 5px;
-        font-size: 11px;
-        font-weight: 600;
-        color: var(--pip-live);
+        font-size: var(--pip-font-label);
+        font-weight: 650;
+        color: var(--pip-on-live-soft);
         letter-spacing: 0.02em;
+        background: var(--pip-live-soft);
+        border-radius: 999px;
+        padding: 5px 9px;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -373,8 +385,8 @@ export class DocumentPipService {
         border: 0;
         border-radius: 999px;
         padding: 2px 8px;
-        background: var(--pip-hand-bg);
-        color: var(--pip-hand-ink);
+        background: var(--pip-secondary);
+        color: var(--pip-on-secondary);
         font: inherit;
         font-size: 11px;
         font-weight: 600;
@@ -386,22 +398,23 @@ export class DocumentPipService {
         display: inline-flex;
         align-items: center;
         gap: 4px;
-        border: 1px solid var(--pip-border);
-        background: var(--pip-surface-low);
-        color: var(--pip-text);
-        border-radius: 999px;
-        padding: 4px 10px;
+        border: 0;
+        background: var(--pip-primary);
+        color: var(--pip-on-primary);
+        border-radius: var(--pip-radius-control);
+        min-height: 40px;
+        padding: 0 12px;
         font: inherit;
-        font-size: 11px;
-        font-weight: 600;
+        font-size: var(--pip-font-label);
+        font-weight: 650;
         cursor: pointer;
         flex: 0 0 auto;
       }
       .pip-focus-btn:hover { filter: brightness(0.96); }
       .pip-title {
         margin: 0;
-        font-size: 15px;
-        font-weight: 600;
+        font-size: var(--pip-font-title);
+        font-weight: 700;
         line-height: 1.25;
         white-space: nowrap;
         overflow: hidden;
@@ -447,10 +460,10 @@ export class DocumentPipService {
       .pip-avatar.avatar-chip-lav,
       .pip-avatar.avatar-chip-warm,
       .pip-avatar.avatar-chip-purple { background: var(--chip-secondary-bg); color: var(--chip-secondary-ink); }
-      .pip-avatar.is-host { border-color: var(--pip-border); }
+      .pip-avatar.is-host { border-color: var(--pip-outline); }
       .pip-speaker.is-speaking .pip-avatar {
         border-color: var(--pip-live);
-        box-shadow: 0 0 0 3px var(--pip-live-soft);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--pip-live) 24%, transparent);
       }
       .pip-avatar img {
         width: 100%;
@@ -494,9 +507,9 @@ export class DocumentPipService {
         width: 15px;
         height: 15px;
         border-radius: 999px;
-        background: var(--pip-surface-low);
+        background: var(--pip-surface-high);
         color: var(--pip-muted);
-        border: 1px solid var(--pip-border);
+        border: 1px solid var(--pip-outline-variant);
       }
       .pip-speaker.is-muted:not(.is-speaking) .pip-mute-badge { display: flex; }
       .pip-overflow {
@@ -504,8 +517,8 @@ export class DocumentPipService {
         height: 26px;
         padding: 0 6px;
         border-radius: 999px;
-        background: var(--pip-surface-low);
-        border: 1px solid var(--pip-border);
+        background: var(--pip-surface-high);
+        border: 0;
         color: var(--pip-muted);
         font-size: 11px;
         font-weight: 600;
@@ -550,8 +563,8 @@ export class DocumentPipService {
         gap: 8px;
         padding: 5px 9px;
         border-radius: 10px;
-        background: var(--pip-warn);
-        color: var(--pip-on-warn);
+        background: var(--pip-secondary);
+        color: var(--pip-on-secondary);
         font-size: 11.5px;
         font-weight: 500;
       }
@@ -563,7 +576,7 @@ export class DocumentPipService {
         font: inherit;
         font-size: 11px;
         font-weight: 600;
-        background: var(--pip-surface);
+        background: color-mix(in srgb, var(--pip-bg) 80%, transparent);
         color: var(--pip-text);
         cursor: pointer;
       }
@@ -620,23 +633,25 @@ export class DocumentPipService {
         align-items: center;
         justify-content: center;
         gap: 6px;
-        min-height: 38px;
+        min-height: 44px;
         padding: 0 13px;
-        border-radius: 999px;
-        border: 1px solid var(--pip-border);
-        background: var(--pip-surface);
+        border-radius: var(--pip-radius-control);
+        border: 0;
+        background: var(--pip-surface-high);
         color: var(--pip-text);
         font: inherit;
-        font-size: 12.5px;
-        font-weight: 600;
+        font-size: var(--pip-font-label);
+        font-weight: 650;
         cursor: pointer;
         white-space: nowrap;
         transition: transform 120ms ease, background-color 140ms ease, border-color 140ms ease;
       }
       .pip-btn:active { transform: scale(0.96); }
       .pip-btn.is-icon {
-        width: 38px;
+        width: 44px;
+        height: 44px;
         padding: 0;
+        border-radius: 50%;
         flex: 0 0 auto;
       }
       .pip-btn.is-primary {
@@ -650,9 +665,9 @@ export class DocumentPipService {
         border-color: transparent;
       }
       .pip-btn.is-danger-outline {
-        background: var(--pip-surface);
-        color: var(--pip-danger-outline);
-        border-color: var(--pip-danger-outline);
+        background: color-mix(in srgb, var(--pip-danger) 62%, var(--pip-bg));
+        color: var(--pip-error);
+        border-color: transparent;
       }
       .pip-btn[hidden] { display: none; }
       .pip-btn:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -708,9 +723,14 @@ export class DocumentPipService {
     focusBtn.className = 'pip-focus-btn';
     const focusLabel = doc.createElement('span');
     focusLabel.textContent = 'Open';
-    focusBtn.title = 'Return to room';
-    focusBtn.append(createSvgIcon(doc, ICONS.openRoom, 13), focusLabel);
-    focusBtn.addEventListener('click', () => hostWin.focus());
+    focusBtn.title = 'Open room';
+    focusBtn.setAttribute('aria-label', 'Open room');
+    focusBtn.append(createSvgIcon(doc, ICONS.openRoom, 16), focusLabel);
+    focusBtn.addEventListener('click', () => {
+      hostWin.focus();
+      this.close();
+      actions.onOpenRoom?.();
+    });
     head.append(metaLeft, focusBtn);
 
     const title = doc.createElement('h1');
@@ -972,6 +992,7 @@ export class DocumentPipService {
 
   private bindSyncEffect(
     pipWin: Window,
+    hostWin: Window,
     state: Signal<MiniPlayerViewState>,
     refs: ReturnType<DocumentPipService['buildMiniPlayerDom']>,
   ): void {
@@ -980,7 +1001,7 @@ export class DocumentPipService {
       () => {
         if (pipWin.closed) return;
         const view = state();
-        refs.doc.body.classList.toggle('pip-dark', view.isDark);
+        this.syncThemeTokens(pipWin, hostWin, view.isDark);
         refs.langText.textContent = `Live · ${view.language} · ${view.participantCount} in room`;
         refs.title.textContent = view.roomTitle;
 
@@ -1097,5 +1118,19 @@ export class DocumentPipService {
       { injector: this.injector },
     );
     this.stopSyncEffect = () => ref.destroy();
+  }
+
+  private syncThemeTokens(pipWin: Window, hostWin: Window, isDark: boolean): void {
+    const hostRoot = hostWin.document.documentElement;
+    const pipRoot = pipWin.document.documentElement;
+    const computed = hostWin.getComputedStyle(hostRoot);
+    pipRoot.style.colorScheme = isDark ? 'dark' : 'light';
+    const fontFamily = hostWin.getComputedStyle(hostWin.document.body).fontFamily;
+    pipRoot.style.setProperty('--pip-font-family', fontFamily);
+
+    for (const token of MATERIAL_THEME_TOKENS) {
+      const value = computed.getPropertyValue(token).trim();
+      if (value) pipRoot.style.setProperty(token, value);
+    }
   }
 }
