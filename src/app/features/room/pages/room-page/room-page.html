@@ -41,6 +41,7 @@
     <div class="room-layout">
       <div class="room-head-col">
         <app-room-toolbar
+          [compact]="isCompactMobile()"
           [roomTitle]="facade.effectiveRoomTitle()"
           [roomTopic]="facade.effectiveRoomTopic()"
           [practiseLang]="facade.practiseLangLabel()"
@@ -63,6 +64,7 @@
           [selectedAudioOutputId]="facade.selectedAudioOutputId()"
           [canUseMiniPlayer]="facade.canUseMiniPlayer"
           [miniPlayerOpen]="facade.miniPlayerOpen()"
+          [microMicEnabled]="facade.engagement()?.microMicEnabled ?? false"
           [recapCount]="facade.liveRecapHighlightCount()"
           (backToRooms)="facade.navigateTo('/rooms')"
           (copyRoomLink)="facade.copyRoomLink()"
@@ -82,6 +84,7 @@
           (reconnectAudio)="facade.reconnectAudio(id())"
           (resumeAudio)="facade.resumeAudioRecovery()"
           (toggleMiniPlayer)="toggleMiniPlayer()"
+          (openMicroMicSettings)="openMicroMicSettings()"
         />
       </div>
 
@@ -104,6 +107,7 @@
       <div class="room-top-col">
         <app-room-stage
           #roomStage
+          [compact]="compactMobileStage()"
           [speakers]="facade.speakers()"
           [maxSeats]="facade.effectiveMaxSeats()"
           [stageReactions]="facade.stageReactions()"
@@ -128,40 +132,40 @@
           (tryPinnedMicroMic)="onTryPinnedMicroMic()"
         />
 
-        @if (facade.isHost() && facade.participantCount() <= 1) {
+        @if (
+          facade.isHost() &&
+          facade.participantCount() === 1 &&
+          keyboardOffset() === 0 &&
+          !facade.engagement()?.activity &&
+          !facade.engagement()?.poll
+        ) {
           <mat-card
             class="room-waiting-card"
             appearance="filled"
             aria-labelledby="roomWaitingTitle"
           >
+            <span class="room-waiting-icon" aria-hidden="true"><mat-icon>group_add</mat-icon></span>
             <div class="room-waiting-copy">
-              <h2 id="roomWaitingTitle">Your room is open</h2>
-              <p>Invite someone or start a suggested activity while people join.</p>
+              <h2 id="roomWaitingTitle">Your room is ready</h2>
+              <p>Invite someone to join.</p>
             </div>
             <div class="room-waiting-actions">
               <button
-                matButton="tonal"
+                matButton="filled"
                 type="button"
                 id="inviteRoomWaitingBtn"
+                aria-label="Invite people"
                 (click)="facade.shareRoomLink()"
               >
                 <mat-icon aria-hidden="true">person_add</mat-icon>
-                Invite people
-              </button>
-              <button
-                matButton="filled"
-                type="button"
-                id="startSuggestedRoomActivityBtn"
-                (click)="startSuggestedActivity()"
-              >
-                <mat-icon aria-hidden="true">auto_awesome</mat-icon>
-                Try a suggestion
+                Invite
               </button>
             </div>
           </mat-card>
         }
 
         <app-room-engagement-panel
+          [showActivityLauncher]="false"
           [contentSuggestions]="facade.engagementContentSuggestions()"
           [contentLoading]="facade.engagementContentLoading()"
           [quizChainProgress]="facade.quizChainProgress()"
@@ -247,7 +251,6 @@
         <app-room-discussion
           [messages]="facade.messages()"
           [sending]="facade.sendingComment()"
-          [commentCountLabel]="facade.commentCountLabel()"
           [loading]="facade.messagesLoading()"
           [chatError]="facade.chatError()"
           [replyTarget]="facade.replyTarget()"
@@ -309,6 +312,7 @@
           [muted]="facade.muted()"
           [handRaised]="facade.handRaised()"
           [isHost]="facade.isHost()"
+          [canModerate]="facade.canModerate()"
           [canLeaveQuietly]="!facade.isHost() || facade.hasOtherParticipants()"
           [canLeaveStage]="facade.canLeaveStage()"
           [canUseMic]="facade.canUseMic()"
@@ -322,6 +326,7 @@
           [reconnectingAudio]="facade.reconnectingAudio()"
           [micError]="facade.micError()"
           (reactionPicked)="onStageReaction($event)"
+          (openActivities)="prepareRoomActivity()"
           (toggleHand)="facade.toggleHand(id())"
           (claimStageSeat)="facade.claimStageSeat(id())"
           (toggleMute)="facade.toggleMute(id())"

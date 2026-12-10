@@ -18,6 +18,7 @@ import { LANGUAGE_CATALOG } from '../../../core/utils/language-codes';
 import { CreateVoiceRoomPayload } from '../../../shared/models/voice-room.model';
 import { getIndexedLanguageOptions } from '../../../shared/ui/searchable-picker-dialog/picker-catalogs';
 import { openSearchablePicker } from '../../../shared/ui/searchable-picker-dialog/searchable-picker-dialog';
+import { LanguagePickerTrigger } from '../../../shared/ui/language-picker-trigger/language-picker-trigger';
 import {
   noBlankOnlyText,
   sanitizeUserText,
@@ -50,6 +51,7 @@ export function defaultRoomTitleForLanguage(code: string): string {
     MatButtonModule,
     MatIconModule,
     MatTooltipModule,
+    LanguagePickerTrigger,
   ],
   templateUrl: './start-room-dialog.html',
   styleUrl: './start-room-dialog.scss',

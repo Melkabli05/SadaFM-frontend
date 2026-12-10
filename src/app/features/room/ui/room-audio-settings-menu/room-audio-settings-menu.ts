@@ -46,6 +46,19 @@ import type {
         <span>{{ deafened() ? 'Unmute room audio' : 'Mute room audio' }}</span>
       </button>
 
+      @if (canModerate()) {
+        <div class="mod-menu-section-label">Speaking</div>
+        <button
+          mat-menu-item
+          type="button"
+          id="openMicroMicSettingsMenuItem"
+          (click)="openMicroMicSettings.emit()"
+        >
+          <mat-icon>timer</mat-icon>
+          <span>30-second mic · {{ microMicEnabled() ? 'On' : 'Off' }}</span>
+        </button>
+      }
+
       @if (audioStatus() === 'failed') {
         <button mat-menu-item type="button" (click)="reconnectAudio.emit()">
           <mat-icon>refresh</mat-icon>
@@ -118,6 +131,7 @@ export class RoomAudioSettingsMenu {
   readonly audioOutputDevices = input<readonly AudioDeviceOption[]>([]);
   readonly selectedAudioOutputId = input<string | null>(null);
   readonly canModerate = input(false);
+  readonly microMicEnabled = input(false);
 
   readonly toggleNoiseIsolation = output<void>();
   readonly toggleDeafened = output<void>();
@@ -125,6 +139,7 @@ export class RoomAudioSettingsMenu {
   readonly selectAudioOutputDevice = output<string>();
   readonly refreshAudioDevices = output<void>();
   readonly reconnectAudio = output<void>();
+  readonly openMicroMicSettings = output<void>();
 
   readonly audioStatusLabel = computed(() => {
     if (this.deafened()) {

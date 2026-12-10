@@ -16,7 +16,6 @@ export interface ProfileLanguageRow {
   readonly code: string;
   readonly displayName: string;
   readonly nativeName: string | null;
-  readonly flagCountryCode: string | null;
   readonly role: 'NATIVE' | 'LEARNING';
   readonly isPrimaryNative: boolean;
   readonly level: ProficiencyLevel | null;
@@ -28,17 +27,11 @@ export interface ProfileCountLabel {
   readonly fullText: string;
 }
 
-const FLAG_BY_LANG = new Map(
-  LANGUAGE_CATALOG.map((entry) => [entry.code.toLowerCase(), entry.flagCountryCode]),
-);
 const FLAG_BY_COUNTRY = new Map(COUNTRY_CATALOG.map((entry) => [entry.code, entry.flagCode]));
 
 const displayNamesCache = new Map<string, Intl.DisplayNames | null>();
 
-function getDisplayNames(
-  locale: string,
-  type: 'language' | 'region',
-): Intl.DisplayNames | null {
+function getDisplayNames(locale: string, type: 'language' | 'region'): Intl.DisplayNames | null {
   const key = `${locale}|${type}`;
   if (displayNamesCache.has(key)) {
     return displayNamesCache.get(key) ?? null;
@@ -66,6 +59,44 @@ export function normalizeUsername(raw: string): string {
 
 export function languageBaseCode(code: string | null | undefined): string {
   return code?.trim().split('-')[0]?.toLowerCase() ?? '';
+}
+
+const LANGUAGE_GLYPHS: Readonly<Record<string, string>> = {
+  ar: 'ع',
+  en: 'En',
+  es: 'Es',
+  fr: 'Fr',
+  ja: 'あ',
+  ko: '한',
+  de: 'De',
+  pt: 'Pt',
+  it: 'It',
+  zh: '中',
+  tr: 'Tr',
+  ru: 'Я',
+  hi: 'अ',
+  nl: 'Nl',
+  id: 'Id',
+  pl: 'Pl',
+  fa: 'ف',
+  he: 'א',
+  el: 'Ε',
+  th: 'ก',
+  bn: 'অ',
+};
+
+export function languageGlyphFor(
+  code: string | null | undefined,
+  nativeName: string | null | undefined,
+  displayName: string | null | undefined,
+): string {
+  const configured = LANGUAGE_GLYPHS[languageBaseCode(code)];
+  if (configured) return configured;
+  const name = nativeName?.trim() || displayName?.trim() || code?.trim() || '?';
+  const firstCharacter = Array.from(name)[0] ?? '?';
+  return /\p{Script=Latin}/u.test(firstCharacter)
+    ? Array.from(name).slice(0, 2).join('').toLocaleUpperCase(resolveUiLocale())
+    : firstCharacter;
 }
 
 export function displayLanguageName(
@@ -108,11 +139,6 @@ export function nativeLanguageName(
   }
 }
 
-export function languageFlagCodeFor(code: string | null | undefined): string | null {
-  const base = languageBaseCode(code);
-  return base ? (FLAG_BY_LANG.get(base) ?? null) : null;
-}
-
 export function displayCountryName(
   code: string | null | undefined,
   locale = resolveUiLocale(),
@@ -151,10 +177,7 @@ export function formatJoinedMonth(
   return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(parsed);
 }
 
-export function formatFollowerLabel(
-  count: number,
-  locale = resolveUiLocale(),
-): ProfileCountLabel {
+export function formatFollowerLabel(count: number, locale = resolveUiLocale()): ProfileCountLabel {
   const safe = Math.max(0, Math.floor(count));
   const formattedCount = new Intl.NumberFormat(locale).format(safe);
   const category = new Intl.PluralRules(locale).select(safe);
@@ -166,10 +189,7 @@ export function formatFollowerLabel(
   };
 }
 
-export function formatFollowingLabel(
-  count: number,
-  locale = resolveUiLocale(),
-): ProfileCountLabel {
+export function formatFollowingLabel(count: number, locale = resolveUiLocale()): ProfileCountLabel {
   const safe = Math.max(0, Math.floor(count));
   const formattedCount = new Intl.NumberFormat(locale).format(safe);
   const unit = 'following';
@@ -226,7 +246,6 @@ export function buildOrderedLanguageRows(
       code: trimmed,
       displayName: name,
       nativeName: nativeLanguageName(trimmed, name),
-      flagCountryCode: languageFlagCodeFor(trimmed),
       role: 'NATIVE',
       isPrimaryNative: isPrimary,
       level: null,
@@ -248,7 +267,6 @@ export function buildOrderedLanguageRows(
       code: trimmed,
       displayName: name,
       nativeName: nativeLanguageName(trimmed, name),
-      flagCountryCode: languageFlagCodeFor(trimmed),
       role: 'LEARNING',
       isPrimaryNative: false,
       level: entry.proficiencyLevel ?? 'BEGINNER',
@@ -273,7 +291,11 @@ export function profileInitials(name: string | null | undefined): string {
 export function suggestBrowserNativeLanguage(
   browserLocale?: string,
   uiLocale = resolveUiLocale(),
-): { readonly code: string; readonly displayName: string; readonly nativeName: string | null } | null {
+): {
+  readonly code: string;
+  readonly displayName: string;
+  readonly nativeName: string | null;
+} | null {
   const raw =
     browserLocale?.trim() ||
     (typeof navigator !== 'undefined' ? navigator.language?.trim() : '') ||
@@ -314,4 +336,3 @@ export function mapProfileSaveErrors(res: ProfileSaveResult): ProfileServerField
   }
   return null;
 }
-

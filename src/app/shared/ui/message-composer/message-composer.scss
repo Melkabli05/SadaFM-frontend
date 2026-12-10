@@ -18,10 +18,23 @@
   background: var(--mat-sys-surface-container-lowest);
 }
 
+.composer.is-tonal {
+  border-color: transparent;
+  background: var(--mat-sys-surface-container-low);
+}
+
+.composer.is-tonal textarea {
+  max-block-size: 5.5rem;
+}
+
 .composer:has(textarea:focus) {
   border-color: var(--focus-ring);
   outline: 1px solid var(--focus-ring);
   outline-offset: -2px;
+}
+
+.composer.is-tonal:has(textarea:focus) {
+  background: var(--mat-sys-surface-container-lowest);
 }
 
 .composer textarea {

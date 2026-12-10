@@ -14,7 +14,23 @@
     <div class="room-header-info">
       <div class="room-header-title-row">
         <span class="room-live-dot" aria-label="Live"></span>
-        <h1 class="room-header-title" id="roomTitle" dir="auto">{{ roomTitle() }}</h1>
+        @if (compact()) {
+          <h1 class="room-header-title" id="roomTitle" dir="auto">
+            <button
+              class="room-title-disclosure-trigger"
+              type="button"
+              [attr.aria-label]="'Room details for ' + roomTitle()"
+              [attr.aria-expanded]="roomDetailsExpanded()"
+              aria-controls="roomDetailsDisclosure"
+              (click)="toggleRoomDetails()"
+            >
+              <span>{{ roomTitle() }}</span>
+              <mat-icon aria-hidden="true">expand_more</mat-icon>
+            </button>
+          </h1>
+        } @else {
+          <h1 class="room-header-title" id="roomTitle" dir="auto">{{ roomTitle() }}</h1>
+        }
         @if (audioPill(); as pill) {
           @if (pill.action === 'none') {
             <span
@@ -26,7 +42,9 @@
               [matTooltip]="pill.tooltip"
               role="status"
             >
-              <mat-icon [class.spinning]="pill.spinning" aria-hidden="true">{{ pill.icon }}</mat-icon>
+              <mat-icon [class.spinning]="pill.spinning" aria-hidden="true">{{
+                pill.icon
+              }}</mat-icon>
               <span>{{ pill.label }}</span>
             </span>
           } @else {
@@ -41,31 +59,35 @@
               [attr.aria-label]="pill.tooltip"
               (click)="onAudioPillClick(pill.action)"
             >
-              <mat-icon [class.spinning]="pill.spinning" aria-hidden="true">{{ pill.icon }}</mat-icon>
+              <mat-icon [class.spinning]="pill.spinning" aria-hidden="true">{{
+                pill.icon
+              }}</mat-icon>
               <span>{{ pill.label }}</span>
             </button>
           }
         }
       </div>
-      <p class="room-header-meta" aria-label="Room details">
-        <span>{{ practiseLang() }}</span>
+      <div class="room-header-meta" role="group" aria-label="Room details">
+        <span><span class="sr-only">Language: </span>{{ practiseLang() }}</span>
         <span class="meta-sep meta-host" aria-hidden="true">·</span>
         <span class="meta-host">Host {{ hostName() }}</span>
         <span class="meta-sep" aria-hidden="true">·</span>
         <span class="meta-count">
           <mat-icon class="meta-inline-icon" aria-hidden="true">group</mat-icon>
+          <span class="sr-only">People: </span>
           <span id="peopleStat">{{ peopleCount() }}</span>
         </span>
         @if (handCount() > 0) {
           <span class="meta-sep" aria-hidden="true">·</span>
           <span class="meta-count meta-count-hand">
             <mat-icon class="meta-inline-icon" aria-hidden="true">front_hand</mat-icon>
+            <span class="sr-only">Raised hands: </span>
             <span id="handStat">{{ handCount() }}</span>
           </span>
         } @else {
-          <span id="handStat" class="sr-only">0</span>
+          <span id="handStat" class="sr-only">0 raised hands</span>
         }
-      </p>
+      </div>
     </div>
 
     <div class="room-header-actions">
@@ -79,15 +101,17 @@
         [audioOutputDevices]="audioOutputDevices()"
         [selectedAudioOutputId]="selectedAudioOutputId()"
         [canModerate]="canModerate()"
+        [microMicEnabled]="microMicEnabled()"
         (toggleNoiseIsolation)="toggleNoiseIsolation.emit()"
         (toggleDeafened)="toggleDeafened.emit()"
         (selectAudioDevice)="selectAudioDevice.emit($event)"
         (selectAudioOutputDevice)="selectAudioOutputDevice.emit($event)"
         (refreshAudioDevices)="refreshAudioDevices.emit()"
         (reconnectAudio)="reconnectAudio.emit()"
+        (openMicroMicSettings)="openMicroMicSettings.emit()"
       />
 
-      @if (canModerate()) {
+      @if (canModerate() && pendingRequests().length > 0) {
         <app-room-hands-queue-menu
           [pendingRequests]="pendingRequests()"
           [isStageFull]="isStageFull()"
@@ -98,22 +122,6 @@
       }
 
       <div class="room-header-primary-actions">
-        @if (canUseMiniPlayer()) {
-          <button
-            matIconButton
-            class="room-header-icon-btn"
-            [class.is-active]="miniPlayerOpen()"
-            id="roomMiniPlayerBtn"
-            type="button"
-            [attr.aria-pressed]="miniPlayerOpen()"
-            [attr.aria-label]="miniPlayerOpen() ? 'Close mini controls' : 'Pop out mini controls'"
-            [matTooltip]="miniPlayerOpen() ? 'Close mini controls' : 'Pop out mini controls'"
-            (click)="toggleMiniPlayer.emit()"
-          >
-            <mat-icon>picture_in_picture_alt</mat-icon>
-          </button>
-        }
-
         <button
           matIconButton
           class="room-header-icon-btn"
@@ -139,6 +147,17 @@
         <mat-icon>more_vert</mat-icon>
       </button>
       <mat-menu #roomMoreMenu="matMenu" class="SadaFM-menu" xPosition="before">
+        @if (canUseMiniPlayer()) {
+          <button
+            mat-menu-item
+            type="button"
+            id="roomMiniPlayerBtn"
+            (click)="toggleMiniPlayer.emit()"
+          >
+            <mat-icon>picture_in_picture_alt</mat-icon>
+            <span>{{ miniPlayerOpen() ? 'Close mini controls' : 'Pop out mini controls' }}</span>
+          </button>
+        }
         <button mat-menu-item type="button" (click)="copyRoomLink.emit()">
           <mat-icon>link</mat-icon>
           <span>Copy room link</span>
@@ -169,6 +188,19 @@
         }
       </mat-menu>
     </div>
+  </div>
+
+  <div
+    class="room-details-disclosure"
+    id="roomDetailsDisclosure"
+    [hidden]="!compact() || !roomDetailsExpanded()"
+  >
+    @if (roomTopic()) {
+      <p class="room-details-topic" dir="auto">{{ roomTopic() }}</p>
+    }
+    <p class="room-details-host">
+      Hosted by <strong dir="auto">{{ hostName() }}</strong>
+    </p>
   </div>
 
   @if (roomTopic()) {

@@ -18,13 +18,13 @@ describe('DeleteAccountDialog', () => {
     }).compileComponents();
   });
 
-  it('lists exact deletion consequences and only enables confirmation when DELETE is typed', () => {
+  it('uses accurate deletion copy and only enables confirmation when DELETE is typed', () => {
     const fixture = TestBed.createComponent(DeleteAccountDialog);
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('profile, languages, photo, and connections');
-    expect(text).toContain('signs you out');
+    expect(text).toContain('This deletes your account and signs you out.');
+    expect(text).not.toContain('profile, languages, photo, and connections');
 
     expect(fixture.componentInstance.canDelete()).toBe(false);
     fixture.componentInstance.onConfirm();

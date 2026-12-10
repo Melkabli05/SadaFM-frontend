@@ -101,10 +101,30 @@
 
 .room-waiting-card {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--sp-m);
-  margin: 0 var(--sp-s);
+  gap: var(--sp-s);
+  margin: 0 var(--sp-s) var(--sp-s);
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--mat-sys-surface-container);
+}
+
+.room-waiting-icon {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px 12px 12px 4px;
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.room-waiting-icon mat-icon {
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
 }
 
 .room-waiting-copy {
@@ -113,20 +133,29 @@
 
 .room-waiting-copy h2 {
   margin: 0;
-  font-size: var(--mat-sys-title-medium-size);
+  font-size: var(--mat-sys-body-medium-size);
   font-weight: var(--type-title-emphasized);
+  line-height: 1.25;
 }
 
 .room-waiting-copy p {
-  margin: var(--sp-xs) 0 0;
+  margin: 2px 0 0;
   color: var(--mat-sys-on-surface-variant);
   font-size: var(--mat-sys-body-small-size);
+  line-height: 1.25;
 }
 
 .room-waiting-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-xs);
+  flex-wrap: nowrap;
+  gap: 0;
+  justify-content: flex-end;
+}
+
+.room-waiting-actions button {
+  min-height: 40px;
+  border-radius: var(--r-full);
+  white-space: nowrap;
 }
 
 .room-top-col {
@@ -229,12 +258,8 @@
 
 @media (max-width: 47.99rem) {
   .room-waiting-card {
-    align-items: flex-start;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .room-waiting-actions {
-    width: 100%;
+    margin-bottom: 8px;
+    padding: 6px 8px;
   }
 }
 

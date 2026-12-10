@@ -19,38 +19,65 @@
   }
 
   @if (items.length > 0) {
-    <ul class="pls-list segmented-list" [attr.aria-busy]="isBusy || null">
+    <ul
+      class="pls-list segmented-list"
+      [class.is-view-mode]="!isEditing"
+      [attr.aria-busy]="isBusy || null"
+    >
       @for (row of items; track row.code) {
-        <li class="pls-row" [attr.data-lang-code]="row.code">
-          <div class="pls-main">
-            @if (row.flagCountryCode; as cc) {
-              <span class="pls-flag" [class]="'fi fi-' + cc" aria-hidden="true"></span>
-            } @else {
-              <mat-icon class="pls-fallback-icon" aria-hidden="true">translate</mat-icon>
+        <li
+          class="pls-row"
+          [class.pls-view-card]="!isEditing"
+          [class.is-native]="!isEditing && row.role === 'NATIVE'"
+          [class.is-learning]="!isEditing && row.role === 'LEARNING'"
+          [attr.data-lang-code]="row.code"
+        >
+          @if (!isEditing) {
+            <span class="pls-view-glyph" [attr.lang]="row.code" dir="auto" aria-hidden="true">
+              {{ languageGlyph(row.code, row.nativeName, row.displayName) }}
+            </span>
+            <span class="pls-view-role">
+              @if (row.role === 'NATIVE') {
+                I speak
+              } @else {
+                I'm learning
+              }
+            </span>
+            <span class="pls-view-name" [attr.lang]="row.code" dir="auto">{{
+              row.displayName
+            }}</span>
+            @if (row.role === 'NATIVE') {
+              <span class="pls-view-level">Native</span>
+            } @else if (row.level) {
+              <app-level-meter [level]="row.level" />
             }
+          } @else {
+            <div class="pls-main">
+              <span class="pls-glyph" [attr.lang]="row.code" dir="auto" aria-hidden="true">
+                {{ languageGlyph(row.code, row.nativeName, row.displayName) }}
+              </span>
 
-            <div class="pls-names">
-              <span class="pls-title">
-                <span class="pls-display">{{ row.displayName }}</span>
-                @if (row.nativeName; as native) {
-                  <span class="pls-native" [attr.lang]="row.code" dir="auto">{{ native }}</span>
-                }
-              </span>
-              <span class="pls-role-label">
-                @if (row.role === 'NATIVE') {
-                  {{ row.isPrimaryNative ? 'Native · Primary' : 'Native' }}
-                } @else {
-                  Learning
-                }
-              </span>
+              <div class="pls-names">
+                <span class="pls-title">
+                  <span class="pls-display">{{ row.displayName }}</span>
+                  @if (row.nativeName; as native) {
+                    <span class="pls-native" [attr.lang]="row.code" dir="auto">{{ native }}</span>
+                  }
+                </span>
+                <span class="pls-role-label">
+                  @if (row.role === 'NATIVE') {
+                    I speak
+                  } @else {
+                    I'm learning
+                  }
+                </span>
+              </div>
             </div>
-          </div>
 
-          @if (isEditing) {
             <div class="pls-edit-controls">
               @if (!row.isPrimaryNative) {
                 <mat-form-field class="pls-select-field" subscriptSizing="dynamic">
-                  <mat-label>Role</mat-label>
+                  <mat-label>How do you use this language?</mat-label>
                   <mat-select
                     hideSingleSelectionIndicator
                     [value]="row.role"
@@ -58,8 +85,8 @@
                     [attr.aria-label]="'Role for ' + row.displayName"
                     (valueChange)="changeRowRole(row.code, $event)"
                   >
-                    <mat-option value="NATIVE">Native</mat-option>
-                    <mat-option value="LEARNING">Learning</mat-option>
+                    <mat-option value="NATIVE">I speak it</mat-option>
+                    <mat-option value="LEARNING">I'm learning it</mat-option>
                   </mat-select>
                 </mat-form-field>
               }
@@ -89,7 +116,7 @@
                   [disabled]="isBusy"
                   (click)="makePrimary(row.code)"
                 >
-                  Make primary
+                  Set as main language
                 </button>
               }
 
@@ -107,10 +134,6 @@
                 </button>
               }
             </div>
-          } @else if (row.role === 'LEARNING' && row.level) {
-            <div class="pls-trail">
-              <app-level-meter [level]="row.level" />
-            </div>
           }
         </li>
       }
@@ -122,206 +145,187 @@
   @if (isEditing && !atLimit()) {
     @if (isMobilePicker()) {
       <div class="pls-mobile-shell" id="addLanguageRow">
-        <button
-          type="button"
-          id="addLanguagePickerBtn"
+        <app-language-picker-trigger
+          [buttonId]="'addLanguagePickerBtn'"
           class="pls-mobile-btn"
-          [class.is-invalid]="selectionInvalid()"
+          [label]="hasNative() ? 'Add another language' : 'My native language'"
+          [value]="hasNative() ? 'Choose a language' : 'Choose my native language'"
+          [ariaLabel]="mobilePickerAriaLabel()"
           [disabled]="isBusy"
-          aria-haspopup="dialog"
-          [attr.aria-required]="primaryNativeRequired() && !hasPrimaryNative() ? 'true' : null"
-          [attr.aria-invalid]="selectionInvalid() ? 'true' : null"
-          [attr.aria-describedby]="selectionDescriptionIds()"
-          [attr.aria-label]="mobilePickerAriaLabel()"
-          (click)="openBrowseLanguages($event)"
-        >
-          <span class="pls-mobile-kicker">
-            {{ hasNative() ? 'Add another language' : 'Native language' }}@if (
-              primaryNativeRequired() && !hasNative()
-            ) {
-              <span aria-hidden="true"> *</span>
-            }
-          </span>
-          <span class="pls-mobile-value-row">
-            <mat-icon class="pls-mobile-fallback" aria-hidden="true">translate</mat-icon>
-            <span class="pls-mobile-value is-placeholder">
-              {{ hasNative() ? 'Choose a language' : 'Choose your native language' }}
-            </span>
-            <mat-icon class="pls-mobile-chevron" aria-hidden="true">expand_more</mat-icon>
-          </span>
-        </button>
+          [required]="primaryNativeRequired() && !hasPrimaryNative()"
+          [invalid]="selectionInvalid()"
+          [describedBy]="selectionDescriptionIds()"
+          [placeholder]="true"
+          (activate)="openBrowseLanguages($event)"
+        />
       </div>
     } @else {
       @let langPart = partition();
       <div class="pls-add-bar" id="addLanguageRow">
-      <mat-form-field class="pls-add-search" subscriptSizing="dynamic">
-        <mat-label>Add language</mat-label>
-        <input
-          #addLanguageInput
-          matInput
-          id="addLanguageInput"
-          type="text"
-          inputmode="search"
-          enterkeyhint="search"
-          autocomplete="off"
-          autocapitalize="words"
-          autocorrect="off"
-          spellcheck="false"
-          aria-autocomplete="list"
-          [required]="primaryNativeRequired() && !hasPrimaryNative()"
-          [attr.aria-invalid]="selectionInvalid() ? 'true' : null"
-          [attr.aria-describedby]="selectionDescriptionIds()"
-          [value]="addQuery()"
-          [matAutocomplete]="langAuto"
-          [disabled]="isBusy"
-          placeholder="Search language…"
-          (input)="onAddInput($event)"
-          (keydown.enter)="onAddEnter($event)"
-        />
-        <div matSuffix class="pls-suffix">
-          @if (addQuery()) {
+        <mat-form-field class="pls-add-search" subscriptSizing="dynamic">
+          <mat-label>Add language</mat-label>
+          <input
+            #addLanguageInput
+            matInput
+            id="addLanguageInput"
+            type="text"
+            inputmode="search"
+            enterkeyhint="search"
+            autocomplete="off"
+            autocapitalize="words"
+            autocorrect="off"
+            spellcheck="false"
+            aria-autocomplete="list"
+            [required]="primaryNativeRequired() && !hasPrimaryNative()"
+            [attr.aria-invalid]="selectionInvalid() ? 'true' : null"
+            [attr.aria-describedby]="selectionDescriptionIds()"
+            [value]="addQuery()"
+            [matAutocomplete]="langAuto"
+            [disabled]="isBusy"
+            placeholder="Search language…"
+            (input)="onAddInput($event)"
+            (keydown.enter)="onAddEnter($event)"
+          />
+          <div matSuffix class="pls-suffix">
+            @if (addQuery()) {
+              <button
+                matIconButton
+                type="button"
+                id="clearAddLanguageBtn"
+                aria-label="Clear language search"
+                matTooltip="Clear"
+                [disabled]="isBusy"
+                (mousedown)="$event.preventDefault(); $event.stopPropagation()"
+                (click)="clearAddSearch(true, $event)"
+              >
+                <mat-icon aria-hidden="true">close</mat-icon>
+              </button>
+            }
             <button
               matIconButton
               type="button"
-              id="clearAddLanguageBtn"
-              aria-label="Clear language search"
-              matTooltip="Clear"
+              id="browseLanguagesBtn"
+              aria-label="Browse all languages"
+              matTooltip="Browse languages"
               [disabled]="isBusy"
               (mousedown)="$event.preventDefault(); $event.stopPropagation()"
-              (click)="clearAddSearch(true, $event)"
+              (click)="openBrowseLanguages($event)"
             >
-              <mat-icon aria-hidden="true">close</mat-icon>
+              <mat-icon aria-hidden="true">expand_more</mat-icon>
             </button>
-          }
-          <button
-            matIconButton
-            type="button"
-            id="browseLanguagesBtn"
-            aria-label="Browse all languages"
-            matTooltip="Browse languages"
-            [disabled]="isBusy"
-            (mousedown)="$event.preventDefault(); $event.stopPropagation()"
-            (click)="openBrowseLanguages($event)"
-          >
-            <mat-icon aria-hidden="true">expand_more</mat-icon>
-          </button>
-        </div>
-        <mat-autocomplete
-          hideSingleSelectionIndicator
-          #langAuto="matAutocomplete"
-          (optionSelected)="onAddOptionSelected($event.option.value, true)"
-        >
-          @if (langPart.mode === 'browse') {
-            @if (langPart.popular.length > 0) {
-              <mat-optgroup label="Popular">
-                @for (opt of langPart.popular; track opt.value) {
-                  <mat-option [value]="opt.value">
-                    <span class="pls-opt">
-                      @if (opt.flagCode; as cc) {
-                        <span [class]="'fi fi-' + cc" aria-hidden="true"></span>
-                      }
-                      <span>{{ opt.label }}</span>
-                      @if (opt.sublabel; as nat) {
-                        <span class="pls-opt-native" dir="auto">{{ nat }}</span>
-                      }
-                    </span>
-                  </mat-option>
-                }
-              </mat-optgroup>
-            }
-            @if (langPart.rest.length > 0) {
-              <mat-optgroup label="All languages">
-                @for (opt of langPart.rest; track opt.value) {
-                  <mat-option [value]="opt.value">
-                    <span class="pls-opt">
-                      @if (opt.flagCode; as cc) {
-                        <span [class]="'fi fi-' + cc" aria-hidden="true"></span>
-                      }
-                      <span>{{ opt.label }}</span>
-                      @if (opt.sublabel; as nat) {
-                        <span class="pls-opt-native" dir="auto">{{ nat }}</span>
-                      }
-                    </span>
-                  </mat-option>
-                }
-              </mat-optgroup>
-            }
-          } @else {
-            @for (opt of langPart.results; track opt.value) {
-              <mat-option [value]="opt.value">
-                <span class="pls-opt">
-                  @if (opt.flagCode; as cc) {
-                    <span [class]="'fi fi-' + cc" aria-hidden="true"></span>
-                  }
-                  <span>{{ opt.label }}</span>
-                  @if (opt.sublabel; as nat) {
-                    <span class="pls-opt-native" dir="auto">{{ nat }}</span>
-                  }
-                </span>
-              </mat-option>
-            } @empty {
-              <mat-option disabled value="">No matching languages</mat-option>
-            }
-          }
-        </mat-autocomplete>
-      </mat-form-field>
-      <span class="pls-sr-only" role="status" aria-live="polite">{{ searchStatus() }}</span>
-
-      @if (hasNative()) {
-        <mat-form-field class="pls-select-field" subscriptSizing="dynamic">
-          <mat-label>Role</mat-label>
-          <mat-select
+          </div>
+          <mat-autocomplete
             hideSingleSelectionIndicator
-            id="addLanguageRoleSelect"
-            [value]="addRole()"
-            [disabled]="isBusy"
-            aria-label="New language role"
-            (valueChange)="onAddRoleChange($event)"
+            #langAuto="matAutocomplete"
+            (optionSelected)="onAddOptionSelected($event.option.value, true)"
           >
-            <mat-option value="LEARNING">Learning</mat-option>
-            <mat-option value="NATIVE">Native</mat-option>
-          </mat-select>
+            @if (langPart.mode === 'browse') {
+              @if (langPart.popular.length > 0) {
+                <mat-optgroup label="Popular">
+                  @for (opt of langPart.popular; track opt.value) {
+                    <mat-option [value]="opt.value">
+                      <span class="pls-opt">
+                        <mat-icon aria-hidden="true">translate</mat-icon>
+                        <span>{{ opt.label }}</span>
+                        @if (opt.sublabel; as nat) {
+                          <span class="pls-opt-native" dir="auto">{{ nat }}</span>
+                        }
+                      </span>
+                    </mat-option>
+                  }
+                </mat-optgroup>
+              }
+              @if (langPart.rest.length > 0) {
+                <mat-optgroup label="All languages">
+                  @for (opt of langPart.rest; track opt.value) {
+                    <mat-option [value]="opt.value">
+                      <span class="pls-opt">
+                        <mat-icon aria-hidden="true">translate</mat-icon>
+                        <span>{{ opt.label }}</span>
+                        @if (opt.sublabel; as nat) {
+                          <span class="pls-opt-native" dir="auto">{{ nat }}</span>
+                        }
+                      </span>
+                    </mat-option>
+                  }
+                </mat-optgroup>
+              }
+            } @else {
+              @for (opt of langPart.results; track opt.value) {
+                <mat-option [value]="opt.value">
+                  <span class="pls-opt">
+                    <mat-icon aria-hidden="true">translate</mat-icon>
+                    <span>{{ opt.label }}</span>
+                    @if (opt.sublabel; as nat) {
+                      <span class="pls-opt-native" dir="auto">{{ nat }}</span>
+                    }
+                  </span>
+                </mat-option>
+              } @empty {
+                <mat-option disabled value="">No matching languages</mat-option>
+              }
+            }
+          </mat-autocomplete>
         </mat-form-field>
-      }
+        <span class="pls-sr-only" role="status" aria-live="polite">{{ searchStatus() }}</span>
 
-      @if (!hasNative() || addRole() === 'LEARNING') {
         @if (hasNative()) {
           <mat-form-field class="pls-select-field" subscriptSizing="dynamic">
-            <mat-label>Level</mat-label>
+            <mat-label>How do you use this language?</mat-label>
             <mat-select
               hideSingleSelectionIndicator
-              id="addLanguageLevelSelect"
-              [value]="addLevel()"
+              id="addLanguageRoleSelect"
+              [value]="addRole()"
               [disabled]="isBusy"
-              aria-label="New language proficiency"
-              (valueChange)="addLevel.set($event)"
+              aria-label="New language role"
+              (valueChange)="onAddRoleChange($event)"
             >
-              @for (lvl of proficiencyLevels; track lvl) {
-                <mat-option [value]="lvl">{{ formatLevel(lvl) }}</mat-option>
-              }
+              <mat-option value="LEARNING">I'm learning it</mat-option>
+              <mat-option value="NATIVE">I speak it</mat-option>
             </mat-select>
           </mat-form-field>
         }
-      }
 
-      <button
-        matButton="outlined"
-        type="button"
-        id="addLanguageBtn"
-        class="pls-add-btn"
-        [disabled]="!canAdd()"
-        (click)="addSelectedLanguage()"
-      >
-        <mat-icon aria-hidden="true">add</mat-icon>
-        <span>Add</span>
-      </button>
-    </div>
+        @if (!hasNative() || addRole() === 'LEARNING') {
+          @if (hasNative()) {
+            <mat-form-field class="pls-select-field" subscriptSizing="dynamic">
+              <mat-label>Level</mat-label>
+              <mat-select
+                hideSingleSelectionIndicator
+                id="addLanguageLevelSelect"
+                [value]="addLevel()"
+                [disabled]="isBusy"
+                aria-label="New language proficiency"
+                (valueChange)="addLevel.set($event)"
+              >
+                @for (lvl of proficiencyLevels; track lvl) {
+                  <mat-option [value]="lvl">{{ formatLevel(lvl) }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          }
+        }
+
+        <button
+          matButton="tonal"
+          type="button"
+          id="addLanguageBtn"
+          class="pls-add-btn"
+          [disabled]="!canAdd()"
+          (click)="addSelectedLanguage()"
+        >
+          <mat-icon aria-hidden="true">add</mat-icon>
+          <span>Add</span>
+        </button>
+      </div>
     }
   }
 
   @if (isEditing && items.length > 0) {
-    <div class="pls-footer">
-      <span class="pls-counter" aria-live="polite">{{ countText() }} languages</span>
-    </div>
+    @if (limitNotice(); as notice) {
+      <div class="pls-footer">
+        <span class="pls-counter" aria-live="polite">{{ notice }}</span>
+      </div>
+    }
   }
 </div>

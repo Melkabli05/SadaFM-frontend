@@ -1,5 +1,4 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
+import { expect, test } from 'vitest';
 import {
   computeQuietWindowInfo,
   countEnabledNotificationTypes,
@@ -12,10 +11,10 @@ import {
 
 test('formats and parses 24h time strings cleanly', () => {
   const parsed = parseTimeOfDay('22:30');
-  assert.ok(parsed instanceof Date);
-  assert.equal(formatTimeOfDay(parsed), '22:30');
-  assert.equal(parseTimeOfDay('99:00'), null);
-  assert.equal(formatTimeOfDay(null), '');
+  expect(parsed).toBeInstanceOf(Date);
+  expect(formatTimeOfDay(parsed)).toBe('22:30');
+  expect(parseTimeOfDay('99:00')).toBeNull();
+  expect(formatTimeOfDay(null)).toBe('');
 });
 
 test('computes overnight and same-day quiet windows with active status', () => {
@@ -23,35 +22,35 @@ test('computes overnight and same-day quiet windows with active status', () => {
   const daytime = new Date('2026-12-03T12:00:00Z');
 
   const overnight = computeQuietWindowInfo('22:00', '07:00', lateNight, 'UTC');
-  assert.equal(overnight.valid, true);
-  assert.equal(overnight.overnight, true);
-  assert.equal(overnight.durationMinutes, 540);
-  assert.equal(overnight.durationLabel, '9h');
-  assert.equal(overnight.activeNow, true);
+  expect(overnight.valid).toBe(true);
+  expect(overnight.overnight).toBe(true);
+  expect(overnight.durationMinutes).toBe(540);
+  expect(overnight.durationLabel).toBe('9h');
+  expect(overnight.activeNow).toBe(true);
 
   const inactiveOvernight = computeQuietWindowInfo('22:00', '07:00', daytime, 'UTC');
-  assert.equal(inactiveOvernight.activeNow, false);
+  expect(inactiveOvernight.activeNow).toBe(false);
 
   const workday = computeQuietWindowInfo('09:00', '17:30', daytime, 'UTC');
-  assert.equal(workday.valid, true);
-  assert.equal(workday.overnight, false);
-  assert.equal(workday.durationLabel, '8h 30m');
-  assert.equal(workday.activeNow, true);
+  expect(workday.valid).toBe(true);
+  expect(workday.overnight).toBe(false);
+  expect(workday.durationLabel).toBe('8h 30m');
+  expect(workday.activeNow).toBe(true);
 
   const equal = computeQuietWindowInfo('22:00', '22:00', daytime, 'UTC');
-  assert.equal(equal.valid, false);
+  expect(equal.valid).toBe(false);
 });
 
 test('matches quiet presets, formats timezone cities, counts alerts, and describes invite policies', () => {
-  assert.equal(matchQuietPreset('22:00:00', '07:00:00'), 'night');
-  assert.equal(matchQuietPreset('09:00', '17:00'), 'focus');
-  assert.equal(matchQuietPreset('21:00', '06:00'), 'custom');
+  expect(matchQuietPreset('22:00:00', '07:00:00')).toBe('night');
+  expect(matchQuietPreset('09:00', '17:00')).toBe('focus');
+  expect(matchQuietPreset('21:00', '06:00')).toBe('custom');
 
-  assert.equal(formatTimezoneCity('Africa/Casablanca'), 'Casablanca');
-  assert.equal(formatTimezoneCity('America/Argentina/Buenos_Aires'), 'Buenos Aires');
-  assert.equal(formatTimezoneCity(''), 'Local time');
+  expect(formatTimezoneCity('Africa/Casablanca')).toBe('Casablanca');
+  expect(formatTimezoneCity('America/Argentina/Buenos_Aires')).toBe('Buenos Aires');
+  expect(formatTimezoneCity('')).toBe('Local time');
 
-  assert.equal(
+  expect(
     countEnabledNotificationTypes({
       hostWentLive: true,
       roomDirectInvite: false,
@@ -60,15 +59,10 @@ test('matches quiet presets, formats timezone cities, counts alerts, and describ
       stageHandRaiseSound: false,
       stageHandRaiseVibration: false,
     }),
-    2,
-  );
+  ).toBe(2);
 
-  assert.equal(
-    describeInvitePolicy('FOLLOWING'),
+  expect(describeInvitePolicy('FOLLOWING')).toBe(
     'Only people you follow can send you room invites.',
   );
-  assert.equal(
-    describeInvitePolicy('NOBODY'),
-    'Room invites are turned off for everyone.',
-  );
+  expect(describeInvitePolicy('NOBODY')).toBe('Room invites are turned off for everyone.');
 });

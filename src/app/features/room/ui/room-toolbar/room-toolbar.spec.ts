@@ -296,10 +296,8 @@ describe('RoomToolbar', () => {
     expect(editSpy).toHaveBeenCalledTimes(2);
   });
 
-  it('should emit openStandings from the mobile room options menu without adding an extra toolbar button', () => {
+  it('keeps standings out of the room header overflow menu', () => {
     const fixture = TestBed.createComponent(RoomToolbar);
-    const standingsSpy = vi.fn();
-    fixture.componentInstance.openStandings.subscribe(standingsSpy);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('#openRoomLeaderboardBtn')).toBeNull();
@@ -308,12 +306,6 @@ describe('RoomToolbar', () => {
     moreBtn.click();
     fixture.detectChanges();
 
-    const standingsItem = document.querySelector(
-      '#mobileStandingsMenuItem',
-    ) as HTMLButtonElement | null;
-    expect(standingsItem).not.toBeNull();
-    expect(standingsItem?.textContent).toContain('Standings');
-    standingsItem?.click();
-    expect(standingsSpy).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('#mobileStandingsMenuItem')).toBeNull();
   });
 });

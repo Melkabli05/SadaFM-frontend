@@ -30,7 +30,6 @@ describe('RoomDiscussion', () => {
   it('should render messages and emit sendMessage on non-empty submit', () => {
     const fixture = TestBed.createComponent(RoomDiscussion);
     fixture.componentRef.setInput('messages', sampleMessages);
-    fixture.componentRef.setInput('commentCountLabel', '1 comment');
     fixture.componentRef.setInput('chatError', false);
     const sendSpy = vi.fn();
     fixture.componentInstance.sendMessage.subscribe(sendSpy);
@@ -50,7 +49,6 @@ describe('RoomDiscussion', () => {
   it('preserves the scroll position when a reader is away from the latest messages', () => {
     const fixture = TestBed.createComponent(RoomDiscussion);
     fixture.componentRef.setInput('messages', sampleMessages);
-    fixture.componentRef.setInput('commentCountLabel', '1 comment');
     fixture.componentRef.setInput('chatError', false);
     fixture.detectChanges();
 
@@ -79,7 +77,6 @@ describe('RoomDiscussion', () => {
   it('keeps existing messages mounted while refresh runs and after it fails', () => {
     const fixture = TestBed.createComponent(RoomDiscussion);
     fixture.componentRef.setInput('messages', sampleMessages);
-    fixture.componentRef.setInput('commentCountLabel', '1 comment');
     fixture.componentRef.setInput('chatError', false);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
@@ -100,7 +97,6 @@ describe('RoomDiscussion', () => {
   it('disables reactions when chat-muted and shows character count near the 500-char limit', () => {
     const fixture = TestBed.createComponent(RoomDiscussion);
     fixture.componentRef.setInput('messages', sampleMessages);
-    fixture.componentRef.setInput('commentCountLabel', '1 comment');
     fixture.componentRef.setInput('chatError', false);
     fixture.componentRef.setInput('canSend', false);
     fixture.detectChanges();
@@ -122,7 +118,6 @@ describe('RoomDiscussion', () => {
   it('animates comment reaction chips with Noto Emoji on hover and click/tap', () => {
     const fixture = TestBed.createComponent(RoomDiscussion);
     fixture.componentRef.setInput('messages', sampleMessages);
-    fixture.componentRef.setInput('commentCountLabel', '1 comment');
     fixture.componentRef.setInput('chatError', false);
     const toggleSpy = vi.fn();
     fixture.componentInstance.toggleReaction.subscribe(toggleSpy);
@@ -146,13 +141,14 @@ describe('RoomDiscussion', () => {
     expect(toggleSpy).toHaveBeenCalledWith({ messageId: 'm1', reaction: 'CLAP' });
     expect(chip.classList.contains('is-bursting')).toBe(true);
     expect(emojiEl.getAttribute('data-animated')).toBe('true');
-    expect(fixture.nativeElement.querySelector('.reaction-chip-floater app-animated-emoji')).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelector('.reaction-chip-floater app-animated-emoji'),
+    ).toBeTruthy();
   });
 
   it('supports expandable pinned topics, full Reply in chat context banner lifecycle, and mobile-friendly inline topic editing', () => {
     const fixture = TestBed.createComponent(RoomDiscussion);
     fixture.componentRef.setInput('messages', sampleMessages);
-    fixture.componentRef.setInput('commentCountLabel', '1 comment');
     fixture.componentRef.setInput('chatError', false);
     fixture.componentRef.setInput('isHost', true);
     fixture.componentRef.setInput('canSend', true);
@@ -179,7 +175,9 @@ describe('RoomDiscussion', () => {
     expect(textEl?.classList.contains('is-expanded')).toBe(true);
     expect(moreBtn?.textContent?.trim()).toBe('Show less');
 
-    const composerInput = fixture.nativeElement.querySelector('#composerInput') as HTMLTextAreaElement;
+    const composerInput = fixture.nativeElement.querySelector(
+      '#composerInput',
+    ) as HTMLTextAreaElement;
     const focusSpy = vi.spyOn(composerInput, 'focus');
     const replyCta = banner?.querySelector('.disc-pinned-topic-cta') as HTMLButtonElement | null;
     expect(replyCta?.textContent).toContain('Reply in chat');
@@ -194,7 +192,9 @@ describe('RoomDiscussion', () => {
     expect(composerInput.getAttribute('placeholder')).toBe('Reply to pinned topic…');
 
     // Dismissing composer banner exits topic reply mode
-    (fixture.nativeElement.querySelector('.reply-banner-close') as HTMLButtonElement | null)?.click();
+    (
+      fixture.nativeElement.querySelector('.reply-banner-close') as HTMLButtonElement | null
+    )?.click();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.reply-banner')).toBeNull();
     expect(replyCta?.getAttribute('aria-pressed')).toBe('false');
@@ -217,11 +217,15 @@ describe('RoomDiscussion', () => {
     expect(fixture.nativeElement.querySelector('.reply-banner')).toBeNull();
 
     // Editing inline topic uses mini pill input: validates unchanged/image input, supports clear button & cancel, and saves cleaned text
-    const editBtn = banner?.querySelector('[aria-label="Edit pinned topic"]') as HTMLButtonElement | null;
+    const editBtn = banner?.querySelector(
+      '[aria-label="Edit pinned topic"]',
+    ) as HTMLButtonElement | null;
     editBtn?.click();
     fixture.detectChanges();
 
-    const topicInput = fixture.nativeElement.querySelector('.topic-editor-input') as HTMLInputElement;
+    const topicInput = fixture.nativeElement.querySelector(
+      '.topic-editor-input',
+    ) as HTMLInputElement;
     const saveBtn = fixture.nativeElement.querySelector(
       '.topic-editor-actions button[type="submit"]',
     ) as HTMLButtonElement;
@@ -262,7 +266,9 @@ describe('RoomDiscussion', () => {
 
     // Cancel button closes editor cleanly without changing topic
     (
-      fixture.nativeElement.querySelector('[aria-label="Edit pinned topic"]') as HTMLButtonElement | null
+      fixture.nativeElement.querySelector(
+        '[aria-label="Edit pinned topic"]',
+      ) as HTMLButtonElement | null
     )?.click();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.topic-editor-form')).toBeTruthy();
@@ -284,7 +290,6 @@ describe('RoomDiscussion', () => {
     const fixture = TestBed.createComponent(RoomDiscussion);
     const base = sampleMessages[0]!;
     fixture.componentRef.setInput('messages', sampleMessages);
-    fixture.componentRef.setInput('commentCountLabel', '1 comment');
     fixture.componentRef.setInput('chatError', false);
     fixture.detectChanges();
 
@@ -329,13 +334,14 @@ describe('RoomDiscussion', () => {
       gifUrl: 'https://media.tenor.com/demo.gif',
     };
     fixture.componentRef.setInput('messages', [base, gifMessage]);
-    fixture.componentRef.setInput('commentCountLabel', '2 comments');
     fixture.componentRef.setInput('chatError', false);
     fixture.componentRef.setInput('isHost', true);
     fixture.detectChanges();
 
     // Open GIF comment overflow menu and confirm View profile, Copy, Pin, and Correct are absent
-    const moreButtons = fixture.nativeElement.querySelectorAll('.msg-more-btn') as NodeListOf<HTMLButtonElement>;
+    const moreButtons = fixture.nativeElement.querySelectorAll(
+      '.msg-more-btn',
+    ) as NodeListOf<HTMLButtonElement>;
     expect(moreButtons.length).toBe(2);
     moreButtons[1]!.click();
     fixture.detectChanges();
@@ -384,7 +390,6 @@ describe('RoomDiscussion', () => {
       isYou: false,
     };
     fixture.componentRef.setInput('messages', [hostMsg, modMsg, userMsg]);
-    fixture.componentRef.setInput('commentCountLabel', '3 comments');
     fixture.componentRef.setInput('chatError', false);
     fixture.componentRef.setInput('isHost', false);
     fixture.componentRef.setInput('canModerate', true);
@@ -407,18 +412,24 @@ describe('RoomDiscussion', () => {
     };
 
     const userMenuLabels = readMenuLabels(
-      fixture.nativeElement.querySelector('[data-comment-id="m-user"] .msg-more-btn') as HTMLButtonElement,
+      fixture.nativeElement.querySelector(
+        '[data-comment-id="m-user"] .msg-more-btn',
+      ) as HTMLButtonElement,
     );
     expect(userMenuLabels.some((label) => label.includes('Unmute in chat'))).toBe(true);
 
     const modMenuLabels = readMenuLabels(
-      fixture.nativeElement.querySelector('[data-comment-id="m-mod"] .msg-more-btn') as HTMLButtonElement,
+      fixture.nativeElement.querySelector(
+        '[data-comment-id="m-mod"] .msg-more-btn',
+      ) as HTMLButtonElement,
     );
     expect(modMenuLabels.some((label) => label.includes('Mute in chat'))).toBe(false);
     expect(modMenuLabels.some((label) => label.includes('Unmute in chat'))).toBe(false);
 
     const hostMenuLabels = readMenuLabels(
-      fixture.nativeElement.querySelector('[data-comment-id="m-host"] .msg-more-btn') as HTMLButtonElement,
+      fixture.nativeElement.querySelector(
+        '[data-comment-id="m-host"] .msg-more-btn',
+      ) as HTMLButtonElement,
     );
     expect(hostMenuLabels.some((label) => label.includes('Mute in chat'))).toBe(false);
     expect(hostMenuLabels.some((label) => label.includes('Unmute in chat'))).toBe(false);
@@ -467,7 +478,6 @@ describe('RoomDiscussion', () => {
     };
 
     fixture.componentRef.setInput('messages', [parent, reply1, reply2]);
-    fixture.componentRef.setInput('commentCountLabel', '3 messages');
     fixture.componentRef.setInput('chatError', false);
     fixture.detectChanges();
 
@@ -493,7 +503,9 @@ describe('RoomDiscussion', () => {
     expect(scroll.scrollTo).not.toHaveBeenCalled();
     expect(scroll.scrollTop).toBe(120);
 
-    const directedCard = fixture.nativeElement.querySelector('[data-comment-id="r1"]') as HTMLElement;
+    const directedCard = fixture.nativeElement.querySelector(
+      '[data-comment-id="r1"]',
+    ) as HTMLElement;
     expect(directedCard.classList.contains('msg-directed-to-you')).toBe(true);
     expect(directedCard.textContent).toContain('Replied to you');
 
@@ -563,7 +575,6 @@ describe('RoomDiscussion', () => {
       ],
     };
     fixture.componentRef.setInput('messages', [msgWithMention]);
-    fixture.componentRef.setInput('commentCountLabel', '1 message');
     fixture.componentRef.setInput('chatError', false);
     fixture.componentRef.setInput('roomParticipants', [saraSpeaker, saraListener, mohammed]);
     fixture.componentRef.setInput('mentionCandidates', [saraSpeaker, saraListener, mohammed]);
@@ -592,7 +603,9 @@ describe('RoomDiscussion', () => {
     fixture.detectChanges();
 
     const options = Array.from(
-      fixture.nativeElement.querySelectorAll('.mention-option-btn') as NodeListOf<HTMLButtonElement>,
+      fixture.nativeElement.querySelectorAll(
+        '.mention-option-btn',
+      ) as NodeListOf<HTMLButtonElement>,
     );
     expect(options.length).toBe(2);
     expect(options[0]?.textContent).toContain('@sara_k');
@@ -669,7 +682,6 @@ describe('RoomDiscussion', () => {
     };
 
     fixture.componentRef.setInput('messages', [msg]);
-    fixture.componentRef.setInput('commentCountLabel', '1 message');
     fixture.componentRef.setInput('chatError', false);
     fixture.componentRef.setInput('currentUserId', 'u-me');
     fixture.componentRef.setInput('roomParticipants', [me, sofia, mateo]);
@@ -683,9 +695,7 @@ describe('RoomDiscussion', () => {
     expect(msgEl.textContent).toContain('<script>alert(1)</script>');
     expect(msgEl.textContent).toContain('<img src=x onerror=alert(1)>');
 
-    const mentionBtns = Array.from(
-      msgEl.querySelectorAll<HTMLButtonElement>('.msg-mention-token'),
-    );
+    const mentionBtns = Array.from(msgEl.querySelectorAll<HTMLButtonElement>('.msg-mention-token'));
     expect(mentionBtns.map((b) => b.textContent)).toEqual(['@Me User', '@Sofia Ruiz']);
     expect(mentionBtns[0]?.classList.contains('is-self')).toBe(true);
     expect(mentionBtns[1]?.classList.contains('is-self')).toBe(false);
@@ -725,7 +735,6 @@ describe('RoomDiscussion', () => {
     const states: boolean[] = [];
     fixture.componentInstance.chatScrolledAwayChange.subscribe((away) => states.push(away));
     fixture.componentRef.setInput('messages', sampleMessages);
-    fixture.componentRef.setInput('commentCountLabel', '1 comment');
     fixture.componentRef.setInput('chatError', false);
     fixture.detectChanges();
 
@@ -751,7 +760,6 @@ describe('RoomDiscussion', () => {
     const storyLineSpy = vi.fn();
     fixture.componentInstance.submitStoryLine.subscribe(storyLineSpy);
     fixture.componentRef.setInput('messages', sampleMessages);
-    fixture.componentRef.setInput('commentCountLabel', '1 message');
     fixture.componentRef.setInput('chatError', false);
     fixture.componentRef.setInput('canSend', true);
     fixture.componentRef.setInput('activeActivityMode', 'FINISH_SENTENCE');

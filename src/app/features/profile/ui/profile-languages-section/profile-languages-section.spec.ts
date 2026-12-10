@@ -14,7 +14,6 @@ describe('ProfileLanguagesSection', () => {
       code: 'ar',
       displayName: 'Arabic',
       nativeName: 'العربية',
-      flagCountryCode: 'sa',
       role: 'NATIVE',
       isPrimaryNative: true,
       level: null,
@@ -23,7 +22,6 @@ describe('ProfileLanguagesSection', () => {
       code: 'en',
       displayName: 'English',
       nativeName: null,
-      flagCountryCode: 'gb',
       role: 'LEARNING',
       isPrimaryNative: false,
       level: 'INTERMEDIATE',
@@ -58,10 +56,21 @@ describe('ProfileLanguagesSection', () => {
     expect(host.querySelector('#addLanguageRow')).toBeNull();
     expect(host.textContent).toContain('Arabic');
     expect(host.textContent).toContain('English');
+    expect(host.querySelector('.pls-view-glyph')?.textContent?.trim()).toBe('ع');
+    expect(host.querySelector('.pls-flag')).toBeNull();
+    expect(host.textContent).toContain('I speak');
+    expect(host.textContent).toContain("I'm learning");
+    expect(host.querySelector('[data-lang-code="ar"]')?.classList.contains('is-native')).toBe(true);
+    expect(host.querySelector('[data-lang-code="en"]')?.classList.contains('is-learning')).toBe(
+      true,
+    );
+    expect(host.querySelector('[data-lang-code="en"]')?.textContent).toContain('Intermediate');
+    expect(host.querySelector('.pls-list.is-view-mode')).toBeTruthy();
 
     fixture.componentRef.setInput('editing', true);
     fixture.detectChanges();
     expect(host.querySelector('#addLanguageRow')).toBeTruthy();
+    expect(host.querySelector('.pls-list.is-view-mode')).toBeNull();
 
     // Add Japanese as learning
     comp.onAddOptionSelected('ja');
@@ -124,13 +133,17 @@ describe('ProfileLanguagesSection', () => {
     fixture.detectChanges();
     expect(comp.partition().results[0]?.value).toBe('es');
 
-    const clearBtn = fixture.nativeElement.querySelector('#clearAddLanguageBtn') as HTMLButtonElement;
+    const clearBtn = fixture.nativeElement.querySelector(
+      '#clearAddLanguageBtn',
+    ) as HTMLButtonElement;
     expect(clearBtn).toBeTruthy();
     clearBtn.click();
     fixture.detectChanges();
     expect(comp.addQuery()).toBe('');
 
-    const browseBtn = fixture.nativeElement.querySelector('#browseLanguagesBtn') as HTMLButtonElement;
+    const browseBtn = fixture.nativeElement.querySelector(
+      '#browseLanguagesBtn',
+    ) as HTMLButtonElement;
     browseBtn.click();
     fixture.detectChanges();
     await new Promise((r) => setTimeout(r, 30));
@@ -138,6 +151,7 @@ describe('ProfileLanguagesSection', () => {
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     const koOption = overlay.querySelector('button[data-picker-value="ko"]') as HTMLButtonElement;
     expect(koOption).toBeTruthy();
+    expect(overlay.querySelector('.spd-flag')).toBeNull();
     koOption.click();
     fixture.detectChanges();
     await new Promise((r) => setTimeout(r, 50));
@@ -164,7 +178,7 @@ describe('ProfileLanguagesSection', () => {
     const host = fixture.nativeElement as HTMLElement;
     const pickerBtn = host.querySelector('#addLanguagePickerBtn') as HTMLButtonElement;
     expect(pickerBtn).toBeTruthy();
-    expect(pickerBtn.textContent).toContain('Choose your native language');
+    expect(pickerBtn.textContent).toContain('Choose my native language');
     expect(host.querySelector('#addLanguageInput')).toBeNull();
 
     pickerBtn.click();

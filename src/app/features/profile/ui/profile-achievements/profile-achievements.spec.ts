@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { provideNoopAuthForTests } from '../../../../core/auth/auth.providers';
 import { IdentityStore } from '../../../../core/auth/identity';
 import type {
@@ -9,92 +10,19 @@ import type {
   EngagementProgressResponse,
 } from '../../../../shared/models/engagement-gamification.model';
 import { EngagementAchievementsService } from '../../../../shared/services/engagement-achievements.service';
+import { ENGAGEMENT_BADGE_CATALOG } from '../../../../shared/utils/engagement-badges.utils';
 import { ProfileAchievements } from './profile-achievements';
 
 function buildBadges(unlockedIds: readonly string[]): readonly EngagementProgressBadge[] {
   const unlocked = new Set(unlockedIds);
-  const defs: readonly {
-    id: string;
-    title: string;
-    description: string;
-    category: 'word_clues' | 'consistency';
-  }[] = [
-    {
-      id: 'first_word_solve',
-      title: 'First Word',
-      description: 'Solve your first word clue in a room',
-      category: 'word_clues',
-    },
-    {
-      id: 'speed_solver',
-      title: 'Quick Mind',
-      description: 'Solve a word clue in under 5 seconds',
-      category: 'word_clues',
-    },
-    {
-      id: 'word_streak_3',
-      title: 'On a Roll',
-      description: 'Reach a 3-word solve streak',
-      category: 'word_clues',
-    },
-    {
-      id: 'word_master',
-      title: 'Word Collector',
-      description: 'Solve 10 word clues across rooms',
-      category: 'word_clues',
-    },
-    {
-      id: 'first_poll_vote',
-      title: 'Voice Heard',
-      description: 'Vote in your first room poll',
-      category: 'consistency',
-    },
-    {
-      id: 'story_builder',
-      title: 'Storyteller',
-      description: 'Contribute a line to a room story',
-      category: 'consistency',
-    },
-    {
-      id: 'quiz_starter',
-      title: 'Quiz Challenger',
-      description: 'Answer a quiz question correctly',
-      category: 'consistency',
-    },
-    {
-      id: 'truth_spotter',
-      title: 'Lie Detector',
-      description: 'Spot a fib in Two Truths',
-      category: 'consistency',
-    },
-    {
-      id: 'hot_seat_guest',
-      title: 'Hot Seat',
-      description: 'Take a turn in the Hot Seat',
-      category: 'consistency',
-    },
-    {
-      id: 'three_day_streak',
-      title: 'Regular',
-      description: 'Practice in rooms on 3 separate days',
-      category: 'consistency',
-    },
-  ];
-
-  return defs.map((def) => {
+  return ENGAGEMENT_BADGE_CATALOG.map((def) => {
     const isUnlocked = unlocked.has(def.id);
     return {
-      id: def.id,
-      title: def.title,
-      description: def.description,
-      category: def.category,
-      categoryLabel: def.category === 'word_clues' ? 'Words' : 'Room',
-      icon: 'stars',
+      ...def,
       unlocked: isUnlocked,
-      current: isUnlocked ? 1 : 0,
-      target: 1,
+      current: isUnlocked ? def.target : 0,
       progressPercent: isUnlocked ? 100 : 0,
-      progressLabel: isUnlocked ? '1/1' : '0/1',
+      progressLabel: isUnlocked ? 'Earned' : '0/' + def.target,
     };
   });
 }
@@ -161,6 +89,7 @@ describe('ProfileAchievements', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideNoopAuthForTests(),
+        provideRouter([]),
       ],
     }).compileComponents();
 
@@ -183,7 +112,7 @@ describe('ProfileAchievements', () => {
     window.localStorage.clear();
   });
 
-  it('stays compact when empty, shows earned badges live, and expands all milestones with filters', () => {
+  it('keeps the profile preview focused and limits it to three server-backed badges', () => {
     const achievements = TestBed.inject(EngagementAchievementsService);
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(ProfileAchievements);
@@ -193,11 +122,16 @@ describe('ProfileAchievements', () => {
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelector('#engagementBadgesHeading')?.textContent?.trim()).toBe('Badges');
-    expect(root.querySelector('#profileEarnedBadgesCount')?.textContent?.trim()).toBe('0 of 10');
-    expect(root.querySelector('#statWordsSolved')?.textContent?.trim()).toBe('0');
-    expect(root.querySelector('#profileBadgesEmpty')).toBeTruthy();
-    expect(root.querySelectorAll('.pach-row').length).toBe(0);
+    expect(root.querySelector('#engagementBadgesHeading')?.textContent?.trim()).toBe(
+      'Achievements',
+    );
+    expect(root.querySelector('#profileEarnedBadgesCount')).toBeNull();
+    expect(root.querySelectorAll('.pach-item')).toHaveLength(0);
+    expect(root.querySelector('#viewAllAchievementsBtn')?.textContent).toContain('View all');
+    expect(root.querySelector('#profileBadgesEmpty')?.textContent).toContain(
+      'Your achievements will appear here',
+    );
+    expect(root.querySelector('#statWordsSolved')).toBeNull();
 
     achievements.refresh();
     TestBed.tick();
@@ -211,45 +145,70 @@ describe('ProfileAchievements', () => {
     );
     fixture.detectChanges();
 
-    expect(root.querySelector('#profileEarnedBadgesCount')?.textContent?.trim()).toBe('2 of 10');
-    expect(root.querySelector('#statWordsSolved')?.textContent?.trim()).toBe('1');
-    expect(root.querySelector('#statBestWordStreak')?.textContent?.trim()).toBe('1');
-    expect(root.querySelector('#statActiveDays')?.textContent?.trim()).toBe('1');
+    expect(root.querySelector('#profileEarnedBadgesCount')).toBeNull();
     expect(root.querySelector('#profileBadgesEmpty')).toBeNull();
-    expect(root.querySelectorAll('.pach-row').length).toBe(2);
+    expect(root.querySelectorAll('.pach-item')).toHaveLength(2);
 
-    const firstWordRow = root.querySelector('[data-badge-id="first_word_solve"]') as HTMLElement;
-    const speedRow = root.querySelector('[data-badge-id="speed_solver"]') as HTMLElement;
-    expect(firstWordRow.classList.contains('is-unlocked')).toBe(true);
-    expect(speedRow.classList.contains('is-unlocked')).toBe(true);
+    const featuredIds = Array.from(root.querySelectorAll<HTMLElement>('.pach-item')).map((item) =>
+      item.getAttribute('data-badge-id'),
+    );
+    expect(featuredIds.slice(0, 2)).toEqual(['first_word_solve', 'speed_solver']);
+    expect(
+      root.querySelector('[data-badge-id="first_word_solve"]')?.classList.contains('is-earned'),
+    ).toBe(true);
+  });
 
-    const toggleBtn = root.querySelector('#toggleAllBadgesBtn') as HTMLButtonElement;
-    expect(toggleBtn.textContent?.trim()).toBe('Show all');
-    toggleBtn.click();
+  it('shows the server badge gallery and filters the existing earned and category groups', () => {
+    const fixture = TestBed.createComponent(ProfileAchievements);
+    fixture.componentRef.setInput('gallery', true);
     fixture.detectChanges();
-    expect(toggleBtn.textContent?.trim()).toBe('Show less');
-    expect(root.querySelectorAll('.pach-row').length).toBe(10);
 
-    (root.querySelector('#badgeFilter-word_clues button') as HTMLButtonElement).click();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/engagement-gamification/me').flush(
+      buildProgressResponse({
+        unlockedIds: ['first_word_solve', 'speed_solver'],
+        wordSolvesCount: 1,
+        wordBestStreak: 1,
+        activeDaysCount: 1,
+      }),
+    );
     fixture.detectChanges();
-    expect(root.querySelectorAll('.pach-row').length).toBe(4);
-    expect(root.querySelector('#badgeFilter-word_clues button')?.getAttribute('aria-checked')).toBe(
-      'true',
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('#viewAllAchievementsBtn')).toBeNull();
+    expect(root.querySelectorAll('.pach-item')).toHaveLength(10);
+    expect(root.querySelectorAll('.pach-item.is-earned')).toHaveLength(2);
+    expect(root.querySelector('.pach-summary')?.textContent).toContain(
+      "You've unlocked 2 of 10 achievements",
+    );
+    expect(root.querySelector('.pach-progress-ring')?.getAttribute('aria-label')).toBe(
+      '2 of 10 achievements earned',
     );
 
-    (root.querySelector('#badgeFilter-consistency button') as HTMLButtonElement).click();
+    const firstBadge = root.querySelector<HTMLButtonElement>(
+      '[data-badge-id="first_word_solve"] .pach-item-button',
+    );
+    expect(firstBadge?.getAttribute('aria-expanded')).toBe('false');
+    firstBadge?.click();
     fixture.detectChanges();
-    expect(root.querySelectorAll('.pach-row').length).toBe(6);
+    expect(firstBadge?.getAttribute('aria-expanded')).toBe('true');
+    expect(root.querySelector('#selectedAchievementDetails')?.textContent).toContain(
+      'Solve 1 word clue.',
+    );
 
-    (root.querySelector('#badgeFilter-all button') as HTMLButtonElement).click();
+    root.querySelector<HTMLButtonElement>('#achievementFilter-word_clues button')!.click();
     fixture.detectChanges();
-    expect(root.querySelectorAll('.pach-row').length).toBe(10);
+    expect(root.querySelectorAll('.pach-item')).toHaveLength(4);
+
+    root.querySelector<HTMLButtonElement>('#achievementFilter-consistency button')!.click();
+    fixture.detectChanges();
+    expect(root.querySelectorAll('.pach-item')).toHaveLength(6);
+
+    root.querySelector<HTMLButtonElement>('#achievementFilter-earned button')!.click();
+    fixture.detectChanges();
+    expect(root.querySelectorAll('.pach-item')).toHaveLength(2);
 
     const renderedCopy = root.textContent ?? '';
     expect(/\p{Extended_Pictographic}/u.test(renderedCopy)).toBe(false);
-
-    toggleBtn.click();
-    fixture.detectChanges();
-    expect(root.querySelectorAll('.pach-row').length).toBe(2);
   });
 });

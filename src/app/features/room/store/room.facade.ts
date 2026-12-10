@@ -289,7 +289,6 @@ export class RoomFacade {
   readonly audienceLoading: Signal<boolean> = this.stageStore.audienceLoading;
 
   readonly messages: Signal<readonly DiscussionMessage[]> = this.chatStore.messages;
-  readonly commentCountLabel: Signal<string> = this.chatStore.commentCountLabel;
   readonly messagesLoading: Signal<boolean> = this.roomStore.messagesLoading;
   readonly chatError: Signal<boolean> = this.chatStore.chatError;
   readonly replyTarget: Signal<string | null> = this.chatStore.replyTarget;
@@ -815,12 +814,16 @@ export class RoomFacade {
       this.voiceRoomApi
         .startActivity(roomId, {
           type: 'QUIZ_ROUND',
-          quizPackSelection: { packId: payload.packId, questionIds: payload.items.map(({ id }) => id) },
+          quizPackSelection: {
+            packId: payload.packId,
+            questionIds: payload.items.map(({ id }) => id),
+          },
           ...(payload.durationSeconds ? { durationSeconds: payload.durationSeconds } : {}),
         })
         .subscribe({
           next: (update) => this.stageStore.applyEngagementUpdate(update),
-          error: (error: unknown) => this.toast.show(errorMessage(error, 'Could not start quiz chain.')),
+          error: (error: unknown) =>
+            this.toast.show(errorMessage(error, 'Could not start quiz chain.')),
         });
       return;
     }
@@ -1031,14 +1034,12 @@ export class RoomFacade {
     if (snapshot?.activity?.id !== activityId) return;
 
     const transactionKey = `${roomId}:${activityId}`;
-    const transaction =
-      this.activityGuessTransactions.get(transactionKey) ??
-      {
-        latestRequestId: 0,
-        committedRequestId: 0,
-        committedGuess: snapshot.myGuess ?? null,
-        pendingGuesses: new Map<number, number>(),
-      };
+    const transaction = this.activityGuessTransactions.get(transactionKey) ?? {
+      latestRequestId: 0,
+      committedRequestId: 0,
+      committedGuess: snapshot.myGuess ?? null,
+      pendingGuesses: new Map<number, number>(),
+    };
     const requestId = ++this.activityGuessRequestId;
     transaction.latestRequestId = requestId;
     transaction.pendingGuesses.set(requestId, choice);

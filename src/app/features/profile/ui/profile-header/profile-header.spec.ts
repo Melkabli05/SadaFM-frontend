@@ -33,7 +33,7 @@ describe('ProfileHeader', () => {
     }).compileComponents();
   });
 
-  it('renders identity, focal language pair, pluralized counts, Settings link, and tappable avatar', () => {
+  it('renders identity, profile actions, pluralized counts, and tappable avatar', () => {
     const fixture = TestBed.createComponent(ProfileHeader);
     fixture.componentRef.setInput('profile', sampleProfile);
     fixture.componentRef.setInput('stats', sampleStats);
@@ -44,16 +44,32 @@ describe('ProfileHeader', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('#profileName')?.textContent).toContain('Jilali');
     expect(host.querySelector('#profileHandle')?.textContent).toContain('@jilali_dev');
-    expect(host.querySelector('.phead-pair')?.textContent).toContain('Arabic');
-    expect(host.querySelector('.phead-pair')?.textContent).toContain('English');
+    expect(host.querySelector('.phead-pair')).toBeNull();
+    expect(host.querySelector('.phead-country mat-icon')?.textContent?.trim()).toBe('location_on');
+    expect(host.querySelector('.phead-country .fi')).toBeNull();
     expect(host.querySelector('#followersCountBtn')?.textContent).toContain('1 follower');
-    expect(host.querySelector('#profileSettingsLink')?.getAttribute('href')).toBe('/profile/account');
+    expect(host.querySelector('#profileSettingsLink')).toBeNull();
+    expect(host.querySelector('#editProfileLink')?.getAttribute('href')).toBe('/profile/edit');
+    expect(host.querySelector('#previewProfileBtn')?.getAttribute('aria-label')).toBe(
+      'Preview public profile',
+    );
     expect(host.querySelector('#headerEditProfileBtn')).toBeNull();
     expect(host.querySelector('#profileHeaderAvatar')?.tagName).toBe('BUTTON');
     expect(host.querySelector('.phead-camera-badge')).toBeTruthy();
 
     (host.querySelector('#followersCountBtn') as HTMLButtonElement).click();
     expect(connSpy).toHaveBeenCalledWith('followers');
+  });
+
+  it('emits a public profile preview request from its accessible owner action', () => {
+    const fixture = TestBed.createComponent(ProfileHeader);
+    fixture.componentRef.setInput('profile', sampleProfile);
+    const previewSpy = vi.fn();
+    fixture.componentInstance.previewProfile.subscribe(previewSpy);
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('#previewProfileBtn') as HTMLButtonElement).click();
+    expect(previewSpy).toHaveBeenCalledTimes(1);
   });
 
   it('shows pending avatar Save/Cancel bar and emits avatarSaved/avatarCancelled', () => {
@@ -84,8 +100,13 @@ describe('ProfileHeader', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('.phead-avatar-live')).toBeTruthy();
-    expect(host.querySelector('.phead-live-dot')?.getAttribute('aria-label')).toContain('live room');
+    expect(host.querySelector('.phead-live-dot')?.getAttribute('aria-label')).toContain(
+      'live room',
+    );
     expect(host.querySelector('#profileSettingsLink')).toBeNull();
+    expect(host.querySelector('#previewProfileBtn')).toBeNull();
+    expect(host.querySelector('.phead-pair')?.textContent).toContain('Arabic');
+    expect(host.querySelector('.phead-pair')?.textContent).toContain('English');
     expect(host.querySelector('.phead-camera-badge')).toBeNull();
     expect(host.querySelector('#profileHeaderAvatar')?.tagName).toBe('DIV');
   });
@@ -97,6 +118,21 @@ describe('ProfileHeader', () => {
 
     expect(fixture.nativeElement.querySelector('#profileSpeakChip')).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('Speaks English');
+  });
+
+  it('preserves bidirectional identity handling when the profile is rendered in RTL', () => {
+    const fixture = TestBed.createComponent(ProfileHeader);
+    fixture.componentRef.setInput('profile', { ...sampleProfile, displayName: 'جلالي' });
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    host.setAttribute('dir', 'rtl');
+    fixture.detectChanges();
+
+    expect(host.getAttribute('dir')).toBe('rtl');
+    expect(host.querySelector('#profileName')?.getAttribute('dir')).toBe('auto');
+    expect(host.querySelector('#profileHandle')?.getAttribute('dir')).toBe('ltr');
+    expect(host.querySelector('#profileName')?.textContent).toContain('جلالي');
   });
 
   it('renders creative new-follower callout with mini avatar, name, and live count bump animations', () => {

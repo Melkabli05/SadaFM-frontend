@@ -31,6 +31,7 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
       [attr.data-kind]="kind()"
       [attr.data-size]="size()"
       [class.is-bare]="bare()"
+      [class.is-selected]="selected()"
       aria-hidden="true"
     >
       @switch (resolvedKind()) {
@@ -55,10 +56,7 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
         }
         @case ('PACK_CAPITALS') {
           <svg viewBox="0 0 24 24" fill="none">
-            <path
-              class="icon-fill-soft"
-              d="M5 19.5h14v-3l-2-1.2V11a5 5 0 0 0-10 0v4.3l-2 1.2v3Z"
-            />
+            <path class="icon-fill-soft" d="M5 19.5h14v-3l-2-1.2V11a5 5 0 0 0-10 0v4.3l-2 1.2v3Z" />
             <path
               class="icon-stroke"
               d="M4 19.5h16M6.5 19.5V15m11 4.5V15M7 11a5 5 0 0 1 10 0v4H7v-4Z"
@@ -168,12 +166,7 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
               stroke-linecap="round"
               stroke-linejoin="round"
             />
-            <path
-              class="icon-accent"
-              d="M7.6 15.2h8.8"
-              stroke-width="1.6"
-              stroke-linecap="round"
-            />
+            <path class="icon-accent" d="M7.6 15.2h8.8" stroke-width="1.6" stroke-linecap="round" />
             <circle class="icon-accent-dot" cx="10.5" cy="17.2" r="1.15" />
             <circle class="icon-accent-dot" cx="14.2" cy="16.8" r="1" />
             <circle class="icon-accent-dot" cx="18.2" cy="6.2" r="1.5" />
@@ -221,10 +214,7 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
         }
         @case ('QUIZ_ROUND') {
           <svg viewBox="0 0 24 24" fill="none">
-            <path
-              class="icon-fill-soft"
-              d="M13.5 2.5 5.5 13h6l-1 8.5 8-10.5h-6l1-8.5Z"
-            />
+            <path class="icon-fill-soft" d="M13.5 2.5 5.5 13h6l-1 8.5 8-10.5h-6l1-8.5Z" />
             <path
               class="icon-stroke"
               d="M13.5 2.5 5.5 13h6l-1 8.5 8-10.5h-6l1-8.5Z"
@@ -238,7 +228,15 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
         @case ('WORD_CHALLENGE') {
           <svg viewBox="0 0 24 24" fill="none">
             <rect class="icon-fill-soft" x="3.5" y="4.5" width="17" height="15" rx="3.5" />
-            <rect class="icon-stroke" x="3.5" y="4.5" width="17" height="15" rx="3.5" stroke-width="1.8" />
+            <rect
+              class="icon-stroke"
+              x="3.5"
+              y="4.5"
+              width="17"
+              height="15"
+              rx="3.5"
+              stroke-width="1.8"
+            />
             <path
               class="icon-accent"
               d="M8 15.5 10.6 8.5h1.2l2.6 7m-5.2-2.1h4"
@@ -256,10 +254,7 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
         }
         @case ('FINISH_SENTENCE') {
           <svg viewBox="0 0 24 24" fill="none">
-            <path
-              class="icon-fill-soft"
-              d="M4 17.5V20h2.5L17.9 8.6l-2.5-2.5L4 17.5Z"
-            />
+            <path class="icon-fill-soft" d="M4 17.5V20h2.5L17.9 8.6l-2.5-2.5L4 17.5Z" />
             <path
               class="icon-stroke"
               d="M4 17.5V20h2.5L18.4 8.1a1.77 1.77 0 0 0 0-2.5l-.5-.5a1.77 1.77 0 0 0-2.5 0L4 17.5Z"
@@ -280,15 +275,47 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
             <rect class="icon-fill-soft" x="4" y="10" width="4.5" height="9.5" rx="1.5" />
             <rect class="icon-accent" x="9.75" y="4.5" width="4.5" height="15" rx="1.5" />
             <rect class="icon-fill-soft" x="15.5" y="13" width="4.5" height="6.5" rx="1.5" />
-            <rect class="icon-stroke" x="4" y="10" width="4.5" height="9.5" rx="1.5" stroke-width="1.7" />
-            <rect class="icon-accent-stroke" x="9.75" y="4.5" width="4.5" height="15" rx="1.7" stroke-width="1.7" />
-            <rect class="icon-stroke" x="15.5" y="13" width="4.5" height="6.5" rx="1.7" stroke-width="1.7" />
+            <rect
+              class="icon-stroke"
+              x="4"
+              y="10"
+              width="4.5"
+              height="9.5"
+              rx="1.5"
+              stroke-width="1.7"
+            />
+            <rect
+              class="icon-accent-stroke"
+              x="9.75"
+              y="4.5"
+              width="4.5"
+              height="15"
+              rx="1.7"
+              stroke-width="1.7"
+            />
+            <rect
+              class="icon-stroke"
+              x="15.5"
+              y="13"
+              width="4.5"
+              height="6.5"
+              rx="1.7"
+              stroke-width="1.7"
+            />
           </svg>
         }
         @case ('MIC') {
           <svg viewBox="0 0 24 24" fill="none">
             <rect class="icon-fill-soft" x="8.75" y="3.5" width="6.5" height="10.5" rx="3.25" />
-            <rect class="icon-stroke" x="8.75" y="3.5" width="6.5" height="10.5" rx="3.25" stroke-width="1.8" />
+            <rect
+              class="icon-stroke"
+              x="8.75"
+              y="3.5"
+              width="6.5"
+              height="10.5"
+              rx="3.25"
+              stroke-width="1.8"
+            />
             <path
               class="icon-accent"
               d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-3 0h6"
@@ -325,7 +352,12 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
               stroke-width="1.75"
               stroke-linejoin="round"
             />
-            <path class="icon-accent" d="M8.5 10.2v3m-1.5-1.5h3" stroke-width="1.8" stroke-linecap="round" />
+            <path
+              class="icon-accent"
+              d="M8.5 10.2v3m-1.5-1.5h3"
+              stroke-width="1.8"
+              stroke-linecap="round"
+            />
             <circle class="icon-accent-dot" cx="15.4" cy="10.7" r="1.05" />
             <circle class="icon-accent-dot" cx="17.2" cy="12.7" r="1.05" />
           </svg>
@@ -333,7 +365,15 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
         @case ('SHUFFLE') {
           <svg viewBox="0 0 24 24" fill="none">
             <rect class="icon-fill-soft" x="4" y="4" width="16" height="16" rx="4" />
-            <rect class="icon-stroke" x="4" y="4" width="16" height="16" rx="4" stroke-width="1.8" />
+            <rect
+              class="icon-stroke"
+              x="4"
+              y="4"
+              width="16"
+              height="16"
+              rx="4"
+              stroke-width="1.8"
+            />
             <circle class="icon-accent-dot" cx="8.5" cy="8.5" r="1.35" />
             <circle class="icon-accent-dot" cx="15.5" cy="8.5" r="1.35" />
             <circle class="icon-accent-dot" cx="12" cy="12" r="1.35" />
@@ -402,7 +442,15 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
         @case ('tech') {
           <svg viewBox="0 0 24 24" fill="none">
             <rect class="icon-fill-soft" x="6.5" y="6.5" width="11" height="11" rx="2.5" />
-            <rect class="icon-stroke" x="6.5" y="6.5" width="11" height="11" rx="2.5" stroke-width="1.8" />
+            <rect
+              class="icon-stroke"
+              x="6.5"
+              y="6.5"
+              width="11"
+              height="11"
+              rx="2.5"
+              stroke-width="1.8"
+            />
             <path
               class="icon-accent"
               d="M9.5 3.5v3m5-3v3m-5 11v3m5-3v3M3.5 9.5h3m-3 5h3m11-5h3m-3 5h3"
@@ -414,16 +462,21 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
         @case ('film_tv') {
           <svg viewBox="0 0 24 24" fill="none">
             <rect class="icon-fill-soft" x="3.5" y="5.5" width="17" height="13" rx="3" />
-            <rect class="icon-stroke" x="3.5" y="5.5" width="17" height="13" rx="3" stroke-width="1.8" />
+            <rect
+              class="icon-stroke"
+              x="3.5"
+              y="5.5"
+              width="17"
+              height="13"
+              rx="3"
+              stroke-width="1.8"
+            />
             <path class="icon-accent" d="m10 9.5 5.5 2.5-5.5 2.5v-5Z" />
           </svg>
         }
         @case ('music') {
           <svg viewBox="0 0 24 24" fill="none">
-            <path
-              class="icon-fill-soft"
-              d="M9.5 16.5V6.2l9-1.7v10.3"
-            />
+            <path class="icon-fill-soft" d="M9.5 16.5V6.2l9-1.7v10.3" />
             <path
               class="icon-stroke"
               d="M9.5 16.5V6.2l9-1.7v10.3"
@@ -448,7 +501,12 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
               stroke-linecap="round"
               stroke-linejoin="round"
             />
-            <path class="icon-accent" d="M9 7.5h6.5M9 11h4.5" stroke-width="1.75" stroke-linecap="round" />
+            <path
+              class="icon-accent"
+              d="M9 7.5h6.5M9 11h4.5"
+              stroke-width="1.75"
+              stroke-linecap="round"
+            />
           </svg>
         }
         @case ('sports') {
@@ -482,10 +540,7 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
         }
         @case ('food') {
           <svg viewBox="0 0 24 24" fill="none">
-            <path
-              class="icon-fill-soft"
-              d="M5 10.5h11v4.2a5.5 5.5 0 0 1-11 0v-4.2Z"
-            />
+            <path class="icon-fill-soft" d="M5 10.5h11v4.2a5.5 5.5 0 0 1-11 0v-4.2Z" />
             <path
               class="icon-stroke"
               d="M5 10.5h11v4.2a5.5 5.5 0 0 1-11 0v-4.2ZM16 11.5h1.8a2.2 2.2 0 0 1 0 4.4H15.8M4 20h13"
@@ -517,7 +572,15 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
         @case ('work_study') {
           <svg viewBox="0 0 24 24" fill="none">
             <rect class="icon-fill-soft" x="3.5" y="7.5" width="17" height="12" rx="3" />
-            <rect class="icon-stroke" x="3.5" y="7.5" width="17" height="12" rx="3" stroke-width="1.8" />
+            <rect
+              class="icon-stroke"
+              x="3.5"
+              y="7.5"
+              width="17"
+              height="12"
+              rx="3"
+              stroke-width="1.8"
+            />
             <path
               class="icon-stroke"
               d="M9 7.5V5.8A1.8 1.8 0 0 1 10.8 4h2.4A1.8 1.8 0 0 1 15 5.8v1.7"
@@ -620,7 +683,9 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
       background: var(--badge-bg);
       border: 1px solid var(--badge-ring);
       flex: 0 0 auto;
-      transition: transform 0.16s ease, background-color 0.16s ease;
+      transition:
+        transform 0.16s ease,
+        background-color 0.16s ease;
     }
 
     .engage-svg-badge[data-kind='QUIZ_ROUND'] {
@@ -663,6 +728,21 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
       --badge-secondary: var(--mat-sys-primary);
       --badge-bg: var(--activity-truths-container);
       --badge-shape: 50%;
+    }
+
+    .engage-svg-badge.is-selected {
+      --badge-accent: var(--on-mode-container, var(--mat-sys-on-primary-container));
+      --badge-secondary: var(--on-mode-container, var(--mat-sys-on-primary-container));
+      --badge-bg: color-mix(
+        in srgb,
+        var(--on-mode-container, var(--mat-sys-on-primary-container)) 10%,
+        transparent
+      );
+      --badge-ring: color-mix(
+        in srgb,
+        var(--on-mode-container, var(--mat-sys-on-primary-container)) 24%,
+        transparent
+      );
     }
 
     .engage-svg-badge.is-bare {
@@ -778,6 +858,7 @@ export class EngagementIcon {
   readonly kind = input.required<EngagementIconKind | string>();
   readonly size = input<EngagementIconSize>('md');
   readonly bare = input(false);
+  readonly selected = input(false);
 
   readonly resolvedKind = computed(() => this.kind() || 'all');
 }

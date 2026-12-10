@@ -1,32 +1,16 @@
-import { Component, computed, input, output, type OutputEmitterRef } from '@angular/core';
+import { Component, input, output, type OutputEmitterRef } from '@angular/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import {
-  countGamePackItemsByDifficulty,
-  groupGamePackItemsByDifficulty,
-  type PollGamePack,
-  type PollPackItem,
-} from '../../../data-access/game-packs';
+import type { PollGamePack } from '../../../data-access/game-packs';
 import type { QuizPackLanguageCode } from '../../../data-access/quiz-packs';
-import type { DifficultyFilter } from '../../../models/engagement-suggestion.model';
-import { filterItemsByDifficulty } from '../../../utils/engagement-categories';
 import type { SmartPollPreset } from '../../../models/room-engagement-suggestions.model';
 import { EngagementIcon } from '../../engagement-icon/engagement-icon';
-import { EngagementStudioDifficultyBar } from './engagement-studio-difficulty-bar';
 import { EngagementStudioGamePacks } from './engagement-studio-game-packs';
 import { readTextInputValue } from '../../../utils/input-event.utils';
 
 @Component({
   selector: 'app-engagement-studio-poll-section',
-  imports: [
-    EngagementIcon,
-    EngagementStudioDifficultyBar,
-    EngagementStudioGamePacks,
-    MatFormFieldModule,
-    MatIconModule,
-    MatInputModule,
-  ],
+  imports: [EngagementIcon, EngagementStudioGamePacks, MatFormFieldModule, MatInputModule],
   template: `
     <div class="studio-field-stack" data-mode="POLL">
       @if (packs().length > 0) {
@@ -38,97 +22,26 @@ import { readTextInputValue } from '../../../utils/input-event.utils';
           [selectedLanguage]="selectedLanguage()"
           [selectedPackId]="selectedPackId()"
           [suggestedPackId]="suggestedPackId()"
+          [selectedOnly]="selectedOnly()"
           (languageChange)="languageChange.emit($event)"
           (packSelect)="packSelect.emit($event)"
+          (browseRequested)="browseRequested.emit()"
         />
       }
 
       <div class="studio-quick-bar">
-        <span class="studio-step-label">Poll ideas</span>
+        <span class="studio-step-label">Poll question</span>
         <button
           type="button"
           class="studio-inline-btn"
           aria-label="Choose a different poll"
-          [disabled]="!canShuffle()"
+          [disabled]="presets().length < 2"
           (click)="shuffle.emit()"
         >
           <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
           <span>New poll</span>
         </button>
       </div>
-
-      @if (groupedPackItems().length > 0 || presets().length > 0) {
-        <details class="studio-optional-disclosure">
-          <summary class="studio-optional-summary">
-            <span class="studio-optional-title">Browse poll ideas</span>
-            <span class="studio-optional-meta">{{ availableIdeaCount() }} available</span>
-            <mat-icon class="studio-disclosure-icon" aria-hidden="true">expand_more</mat-icon>
-          </summary>
-          <div class="studio-optional-body">
-            @if (packs().length > 0) {
-              <app-engagement-studio-difficulty-bar
-                labelId="pollDifficultyLabel"
-                [selected]="selectedDifficulty()"
-                [counts]="difficultyCounts()"
-                (difficultyChange)="difficultyChange.emit($event)"
-              />
-            }
-
-            @if (groupedPackItems().length > 0) {
-              <div
-                class="studio-difficulty-sections"
-                [attr.dir]="selectedLanguage() === 'ar' ? 'rtl' : 'ltr'"
-                role="group"
-                aria-label="Poll presets by difficulty"
-              >
-                @for (bucket of groupedPackItems(); track bucket.difficulty) {
-                  <div class="studio-difficulty-group">
-                    @if (bucket.label) {
-                      <div class="studio-difficulty-group-head">
-                        <span
-                          class="studio-difficulty-dot"
-                          [attr.data-difficulty]="bucket.difficulty"
-                          aria-hidden="true"
-                        ></span>
-                        <span>{{ bucket.label }}</span>
-                      </div>
-                    }
-                    <div class="studio-chip-row">
-                      @for (item of bucket.items; track item.id) {
-                        <button
-                          type="button"
-                          class="studio-preset-chip"
-                          dir="auto"
-                          [class.is-chosen]="question() === item.question"
-                          [attr.aria-pressed]="question() === item.question"
-                          (click)="choosePackItem(item)"
-                        >
-                          {{ item.label }}
-                        </button>
-                      }
-                    </div>
-                  </div>
-                }
-              </div>
-            } @else {
-              <div class="studio-chip-row" role="group" aria-label="Poll presets">
-                @for (preset of filteredPresets(); track preset.label) {
-                  <button
-                    type="button"
-                    class="studio-preset-chip"
-                    dir="auto"
-                    [class.is-chosen]="question() === preset.question"
-                    [attr.aria-pressed]="question() === preset.question"
-                    (click)="choosePreset.emit(preset)"
-                  >
-                    {{ preset.label }}
-                  </button>
-                }
-              </div>
-            }
-          </div>
-        </details>
-      }
 
       <mat-form-field class="full-width">
         <mat-label>Ask the room</mat-label>
@@ -183,8 +96,7 @@ export class EngagementStudioPollSection {
   readonly selectedLanguage = input<QuizPackLanguageCode>('en');
   readonly selectedPackId = input<string | null>(null);
   readonly suggestedPackId = input<string | null>(null);
-  readonly selectedDifficulty = input<DifficultyFilter>('all');
-
+  readonly selectedOnly = input(false);
   readonly presets = input<readonly SmartPollPreset[]>([]);
   readonly question = input('');
   readonly optionA = input('');
@@ -193,9 +105,8 @@ export class EngagementStudioPollSection {
 
   readonly languageChange = output<QuizPackLanguageCode>();
   readonly packSelect = output<string>();
-  readonly difficultyChange = output<DifficultyFilter>();
+  readonly browseRequested = output<void>();
   readonly shuffle = output<void>();
-  readonly choosePreset = output<SmartPollPreset>();
   readonly questionChange = output<string>();
   readonly optionAChange = output<string>();
   readonly optionBChange = output<string>();
@@ -203,42 +114,5 @@ export class EngagementStudioPollSection {
   onTextInput(event: Event, output: OutputEmitterRef<string>): void {
     const value = readTextInputValue(event);
     if (value !== null) output.emit(value);
-  }
-
-  readonly activePack = computed(() => {
-    const id = this.selectedPackId();
-    const list = this.packs();
-    return list.find((pack) => pack.id === id) ?? list[0] ?? null;
-  });
-
-  readonly difficultyCounts = computed(() => {
-    const pack = this.activePack();
-    return pack ? countGamePackItemsByDifficulty(pack.items) : null;
-  });
-
-  readonly groupedPackItems = computed(() => {
-    const pack = this.activePack();
-    if (!pack) return [];
-    return groupGamePackItemsByDifficulty(pack.items, this.selectedDifficulty());
-  });
-  readonly itemCount = computed(() =>
-    this.groupedPackItems().reduce((count, group) => count + group.items.length, 0),
-  );
-  readonly filteredPresets = computed(() =>
-    filterItemsByDifficulty(this.presets(), this.selectedDifficulty()),
-  );
-  readonly availableIdeaCount = computed(() =>
-    this.itemCount() > 0 ? this.itemCount() : this.filteredPresets().length,
-  );
-  readonly canShuffle = computed(() => this.availableIdeaCount() > 1);
-
-  choosePackItem(item: PollPackItem): void {
-    this.choosePreset.emit({
-      label: item.label,
-      question: item.question,
-      optionA: item.optionA,
-      optionB: item.optionB,
-      difficulty: item.difficulty,
-    });
   }
 }

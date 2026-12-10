@@ -28,34 +28,20 @@
       @let nativeOpt = nativeLanguageOption();
 
       <div class="sr-lang-row">
-        <button
-          type="button"
-          id="srTargetLanguageBtn"
-          class="sr-picker-btn"
-          aria-haspopup="dialog"
-          [attr.aria-label]="
+        <app-language-picker-trigger
+          [buttonId]="'srTargetLanguageBtn'"
+          label="I want to practice"
+          [value]="targetOpt?.label ?? model().targetLanguage"
+          [nativeName]="targetOpt?.sublabel ?? null"
+          [rtlNativeName]="targetOpt?.rtlSublabel ?? false"
+          [flagCode]="targetOpt?.flagCode ?? null"
+          [ariaLabel]="
             'I want to practice: ' +
             (targetOpt?.label ?? model().targetLanguage) +
             '. Choose language'
           "
-          (click)="pickLanguage('targetLanguage')"
-        >
-          <span class="sr-picker-kicker">I want to practice</span>
-          <span class="sr-picker-value-row">
-            @if (targetOpt?.flagCode; as cc) {
-              <span class="sr-picker-flag fi fi-{{ cc }}" aria-hidden="true"></span>
-            } @else {
-              <mat-icon class="sr-picker-fallback" aria-hidden="true">translate</mat-icon>
-            }
-            <span class="sr-picker-value">{{ targetOpt?.label ?? model().targetLanguage }}</span>
-            @if (targetOpt?.sublabel; as sub) {
-              <span class="sr-picker-native" [attr.dir]="targetOpt?.rtlSublabel ? 'rtl' : 'auto'">
-                {{ sub }}
-              </span>
-            }
-            <mat-icon class="sr-picker-chevron" aria-hidden="true">expand_more</mat-icon>
-          </span>
-        </button>
+          (activate)="pickLanguage('targetLanguage')"
+        />
 
         <button
           matIconButton
@@ -69,32 +55,18 @@
           <mat-icon aria-hidden="true">swap_horiz</mat-icon>
         </button>
 
-        <button
-          type="button"
-          id="srNativeLanguageBtn"
-          class="sr-picker-btn"
-          aria-haspopup="dialog"
-          [attr.aria-label]="
+        <app-language-picker-trigger
+          [buttonId]="'srNativeLanguageBtn'"
+          label="For speakers of"
+          [value]="nativeOpt?.label ?? model().nativeLanguage"
+          [nativeName]="nativeOpt?.sublabel ?? null"
+          [rtlNativeName]="nativeOpt?.rtlSublabel ?? false"
+          [flagCode]="nativeOpt?.flagCode ?? null"
+          [ariaLabel]="
             'For speakers of: ' + (nativeOpt?.label ?? model().nativeLanguage) + '. Choose language'
           "
-          (click)="pickLanguage('nativeLanguage')"
-        >
-          <span class="sr-picker-kicker">For speakers of</span>
-          <span class="sr-picker-value-row">
-            @if (nativeOpt?.flagCode; as cc) {
-              <span class="sr-picker-flag fi fi-{{ cc }}" aria-hidden="true"></span>
-            } @else {
-              <mat-icon class="sr-picker-fallback" aria-hidden="true">translate</mat-icon>
-            }
-            <span class="sr-picker-value">{{ nativeOpt?.label ?? model().nativeLanguage }}</span>
-            @if (nativeOpt?.sublabel; as sub) {
-              <span class="sr-picker-native" [attr.dir]="nativeOpt?.rtlSublabel ? 'rtl' : 'auto'">
-                {{ sub }}
-              </span>
-            }
-            <mat-icon class="sr-picker-chevron" aria-hidden="true">expand_more</mat-icon>
-          </span>
-        </button>
+          (activate)="pickLanguage('nativeLanguage')"
+        />
       </div>
 
       <button

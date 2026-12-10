@@ -19,9 +19,9 @@ describe('HostProfileDialog', () => {
       createdAt: '2024-05-01T00:00:00Z',
       nativeLanguage: 'ar',
       nativeLanguages: ['ar'],
-      learningLanguages: [],
+      learningLanguages: [{ languageCode: 'en', proficiencyLevel: 'INTERMEDIATE' }],
       countryCode: 'MA',
-      bio: null,
+      bio: 'Looking forward to practising together.',
       avatarUrl: null,
     },
     stats: { followerCount: 15, followingCount: 10, followedByMe: false, followsMe: false },
@@ -111,9 +111,50 @@ describe('HostProfileDialog', () => {
     expect(fixture.nativeElement.querySelector('#hostProfileStatus')?.textContent).toContain(
       'Host · On mic · You',
     );
+    expect(fixture.nativeElement.querySelector('#hostProfileMeta')?.textContent).toContain(
+      'Morocco',
+    );
+    expect(fixture.nativeElement.querySelector('#hostProfileBio')?.textContent).toContain(
+      'practising together',
+    );
+    expect(fixture.nativeElement.querySelector('.hp-langs')?.textContent).toContain('Arabic');
+    expect(fixture.nativeElement.querySelector('.hp-langs')?.textContent).toContain('Native');
+    expect(fixture.nativeElement.querySelector('.hp-langs')?.textContent).toContain('English');
+    expect(fixture.nativeElement.querySelector('.hp-langs')?.textContent).toContain(
+      'Learning · Intermediate',
+    );
+    expect(fixture.nativeElement.querySelector('.hp-langs')?.textContent).not.toMatch(/🇸🇦|🇬🇧/u);
     expect(fixture.nativeElement.querySelector('#hostProfileBadgeStat')?.textContent).toContain(
       '1Badge',
     );
+  });
+
+  it('omits empty social counts from a public profile preview', async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [HostProfileDialog],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAuthForTests(),
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: {
+            ...data,
+            isYou: false,
+            stats: { followerCount: 0, followingCount: 0, followedByMe: false, followsMe: false },
+          },
+        },
+        { provide: MatDialogRef, useValue: { close: vi.fn() } },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(HostProfileDialog);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#hostProfileStats')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('0 Followers');
+    expect(fixture.nativeElement.textContent).not.toContain('0 Following');
   });
 
   it('toggles follow state and updates follower count for another participant', async () => {

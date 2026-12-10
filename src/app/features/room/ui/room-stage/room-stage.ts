@@ -43,6 +43,7 @@ export class RoomStage {
 
   readonly speakers = input.required<readonly RoomSpeaker[]>();
   readonly maxSeats = input.required<number>();
+  readonly compact = input(false);
   readonly stageReactions = input<readonly StageReaction[]>([]);
   readonly speakerReactions = input<ReadonlyMap<string, string>>(new Map());
 
@@ -87,10 +88,8 @@ export class RoomStage {
   }
 
   readonly stageColumns = computed<1 | 2 | 3 | 4>(() => {
-    const speakerCount = this.speakers().length;
-    if (speakerCount <= 1) return 1;
-
-    const slots = speakerCount + (this.hasOpenSeat() ? 1 : 0);
+    const slots = this.speakers().length + (this.hasOpenSeat() ? 1 : 0);
+    if (slots <= 1) return 1;
     return slots <= 2 ? 2 : slots === 3 ? 3 : 4;
   });
 
@@ -98,7 +97,12 @@ export class RoomStage {
     if (!this.effectiveCanModerate()) return new Set();
     const list = this.speakers();
     const localSpeaker = list.find((speaker) => speaker.isYou);
-    if (!localSpeaker || localSpeaker.muted || localSpeaker.reconnecting || !localSpeaker.speaking) {
+    if (
+      !localSpeaker ||
+      localSpeaker.muted ||
+      localSpeaker.reconnecting ||
+      !localSpeaker.speaking
+    ) {
       return new Set();
     }
     const suspects = new Set<string>();

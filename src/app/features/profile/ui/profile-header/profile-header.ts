@@ -27,10 +27,10 @@ import {
 import type { ProfileConnectionList } from '../../models/profile.model';
 import { validateAvatarFileSignature } from '../../utils/avatar-file.utils';
 import {
+  displayCountryName,
   displayLanguageName,
   formatFollowerLabel,
   formatFollowingLabel,
-  formatJoinedMonth,
   profileInitials,
 } from '../../utils/profile-format.utils';
 
@@ -47,6 +47,8 @@ export class ProfileHeader {
   readonly profile = input<UserProfileResponse | null>(null);
   readonly stats = input<SocialStatsResponse | null>(null);
   readonly isOwner = input(true);
+  readonly compactEditor = input(false);
+  readonly canChangeAvatar = input(true);
   readonly isLive = input(false);
   readonly newFollowersCount = input(0);
   readonly recentFollowers = input<readonly NewFollowerNotice[]>([]);
@@ -59,6 +61,7 @@ export class ProfileHeader {
   readonly avatarValidationError = output<string>();
   readonly avatarSaved = output<void>();
   readonly avatarCancelled = output<void>();
+  readonly previewProfile = output<void>();
   readonly openConnections = output<Extract<ProfileConnectionList, 'followers' | 'following'>>();
 
   private readonly imageFailedUrl = signal<string | null>(null);
@@ -77,7 +80,10 @@ export class ProfileHeader {
   readonly name = computed(() => this.profile()?.displayName?.trim() || 'Speaker');
   readonly initials = computed(() => profileInitials(this.name()));
   readonly username = computed(() => this.profile()?.username?.trim() ?? '');
-  readonly joined = computed(() => formatJoinedMonth(this.profile()?.createdAt));
+  readonly country = computed(() => {
+    const code = this.profile()?.countryCode?.toUpperCase() ?? '';
+    return code ? { name: displayCountryName(code) } : null;
+  });
 
   readonly avatarSrc = computed(() => {
     const pending = this.pendingAvatarPreviewUrl();
@@ -157,7 +163,7 @@ export class ProfileHeader {
   });
 
   readonly avatarAriaLabel = computed(() =>
-    this.isOwner()
+    this.isOwner() && this.canChangeAvatar()
       ? `Change ${this.name()}'s profile photo`
       : `${this.name()}'s profile picture`,
   );

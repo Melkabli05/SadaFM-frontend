@@ -1,45 +1,50 @@
-<div class="pa-stack">
+@if (category() === 'appearance') {
   <section class="pa-surface" aria-labelledby="appearance-h">
-    <div class="pa-head">
+    <header class="pa-head">
       <h2 class="pa-title" id="appearance-h">Appearance</h2>
-    </div>
+      <p class="pa-sub">Choose how SadaFM looks on this device.</p>
+    </header>
 
-    <mat-button-toggle-group
-      class="pa-theme-group"
-      hideSingleSelectionIndicator
-      [value]="themePreference()"
-      aria-label="Theme preference"
-      (change)="themePreferenceChange.emit($event.value)"
-    >
-      <mat-button-toggle value="system" id="themeSystemBtn">
-        <mat-icon class="pa-toggle-icon" aria-hidden="true">brightness_auto</mat-icon>
-        <span>System</span>
-      </mat-button-toggle>
-      <mat-button-toggle value="light" id="themeLightBtn">
-        <mat-icon class="pa-toggle-icon" aria-hidden="true">light_mode</mat-icon>
-        <span>Light</span>
-      </mat-button-toggle>
-      <mat-button-toggle value="dark" id="themeDarkBtn">
-        <mat-icon class="pa-toggle-icon" aria-hidden="true">dark_mode</mat-icon>
-        <span>Dark</span>
-      </mat-button-toggle>
-    </mat-button-toggle-group>
+    <div class="pa-theme-grid" role="group" aria-label="Theme preference">
+      @for (option of themeOptions; track option.value) {
+        <button
+          class="pa-theme-card"
+          type="button"
+          [class.is-selected]="themePreference() === option.value"
+          [attr.aria-pressed]="themePreference() === option.value"
+          [attr.aria-label]="option.label + ' theme'"
+          (click)="themePreferenceChange.emit(option.value)"
+        >
+          <span
+            class="pa-theme-preview"
+            [class]="'pa-theme-preview theme-' + option.value"
+            aria-hidden="true"
+          >
+            <span class="pa-theme-preview-banner"></span>
+            <span class="pa-theme-preview-row"></span>
+            <span class="pa-theme-preview-row"></span>
+            <span class="pa-theme-preview-row"></span>
+            <span class="pa-theme-preview-action"></span>
+          </span>
+          <span class="pa-theme-label">
+            <mat-icon aria-hidden="true">{{ option.icon }}</mat-icon>
+            {{ option.label }}
+          </span>
+          @if (themePreference() === option.value) {
+            <mat-icon class="pa-theme-selected" aria-hidden="true">check_circle</mat-icon>
+          }
+        </button>
+      }
+    </div>
   </section>
+}
 
-  <ng-content select="app-profile-preferences" />
-
-  <section class="pa-surface" aria-labelledby="account-h">
-    <div class="pa-head">
-      <h2 class="pa-title" id="account-h">Account &amp; rooms</h2>
-    </div>
-
-    @if (authEmail(); as email) {
-      <div class="pa-info-row" id="accountEmailRow">
-        <span class="pa-info-label">Email</span>
-        <span class="pa-email" dir="ltr">{{ email }}</span>
-      </div>
-      <mat-divider />
-    }
+@if (category() === 'voice') {
+  <section class="pa-surface" aria-labelledby="voiceRooms-h">
+    <header class="pa-head">
+      <h2 class="pa-title" id="voiceRooms-h">Voice rooms</h2>
+      <p class="pa-sub">Audio and screen behavior while you’re in a room.</p>
+    </header>
 
     <div class="pa-setting-row">
       <div class="pa-setting-copy">
@@ -60,63 +65,71 @@
         (change)="keepScreenOnChange.emit($event.checked)"
       />
     </div>
-    <mat-divider />
-
-    <mat-action-list class="pa-list">
-      <button
-        mat-list-item
-        type="button"
-        id="blockedAccountsBtn"
-        (click)="blockedAccountsClicked.emit()"
-      >
-        <mat-icon matListItemIcon aria-hidden="true">block</mat-icon>
-        <span matListItemTitle>Blocked accounts</span>
-      </button>
-      <mat-divider />
-      <button mat-list-item type="button" id="signOutBtn" (click)="signOutClicked.emit()">
-        <mat-icon matListItemIcon aria-hidden="true">logout</mat-icon>
-        <span matListItemTitle>Sign out</span>
-      </button>
-    </mat-action-list>
   </section>
+}
 
-  @if (canInstall() || showIosInstallHint()) {
-    <section class="pa-surface" id="accountAppSection" aria-labelledby="app-h">
-      <div class="pa-head">
-        <h2 class="pa-title" id="app-h">App</h2>
-      </div>
+@if (category() === 'account') {
+  <div class="pa-stack">
+    <section class="pa-surface" aria-labelledby="account-h">
+      <header class="pa-head">
+        <h2 class="pa-title" id="account-h">Account</h2>
+      </header>
 
-      @if (canInstall()) {
-        <mat-action-list class="pa-list">
-          <button mat-list-item type="button" id="installAppBtn" (click)="installClicked.emit()">
-            <mat-icon matListItemIcon aria-hidden="true">download</mat-icon>
-            <span matListItemTitle>Install SadaFM app</span>
-          </button>
-        </mat-action-list>
+      @if (authEmail(); as email) {
+        <div class="pa-info-row" id="accountEmailRow">
+          <span class="pa-info-label">Email address</span>
+          <span class="pa-email" dir="ltr">{{ email }}</span>
+        </div>
+        <mat-divider />
       }
 
-      @if (showIosInstallHint()) {
-        <p class="pa-ios-hint" id="iosInstallHint">
-          <mat-icon class="icon-18" aria-hidden="true">ios_share</mat-icon>
-          <span>In Safari, tap Share then Add to Home Screen.</span>
-        </p>
-      }
+      <mat-action-list class="pa-list">
+        <button mat-list-item type="button" id="signOutBtn" (click)="signOutClicked.emit()">
+          <mat-icon matListItemIcon aria-hidden="true">logout</mat-icon>
+          <span matListItemTitle>Sign out</span>
+        </button>
+      </mat-action-list>
     </section>
-  }
 
-  <footer class="pa-footer" aria-labelledby="delete-h">
-    <p class="pa-footer-note" id="delete-h">
-      Permanently removes your profile, languages, and connections.
-    </p>
-    <button
-      matButton="text"
-      class="pa-delete-btn"
-      type="button"
-      id="deleteAccountBtn"
-      [disabled]="deleting()"
-      (click)="deleteClicked.emit()"
-    >
-      {{ deleting() ? 'Deleting account…' : 'Delete account' }}
-    </button>
-  </footer>
-</div>
+    @if (canInstall() || showIosInstallHint()) {
+      <section class="pa-surface" id="accountAppSection" aria-labelledby="app-h">
+        <header class="pa-head">
+          <h2 class="pa-title" id="app-h">App</h2>
+        </header>
+
+        @if (canInstall()) {
+          <mat-action-list class="pa-list">
+            <button mat-list-item type="button" id="installAppBtn" (click)="installClicked.emit()">
+              <mat-icon matListItemIcon aria-hidden="true">download</mat-icon>
+              <span matListItemTitle>Install SadaFM app</span>
+            </button>
+          </mat-action-list>
+        }
+
+        @if (showIosInstallHint()) {
+          <p class="pa-ios-hint" id="iosInstallHint">
+            <mat-icon class="icon-18" aria-hidden="true">ios_share</mat-icon>
+            <span>In Safari, tap Share then Add to Home Screen.</span>
+          </p>
+        }
+      </section>
+    }
+
+    <section class="pa-surface pa-danger-section" aria-labelledby="delete-h">
+      <div class="pa-danger-copy">
+        <h2 class="pa-title" id="delete-h">Delete account</h2>
+        <p class="pa-sub">This action can’t be undone.</p>
+      </div>
+      <button
+        matButton="text"
+        class="pa-delete-btn"
+        type="button"
+        id="deleteAccountBtn"
+        [disabled]="deleting()"
+        (click)="deleteClicked.emit()"
+      >
+        {{ deleting() ? 'Deleting account…' : 'Delete account' }}
+      </button>
+    </section>
+  </div>
+}

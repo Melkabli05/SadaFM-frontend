@@ -1,12 +1,17 @@
 @let img = avatarSrc();
 @let nativeLang = primaryNative();
 @let learnLang = primaryLearning();
+@let countryInfo = country();
 @let hasPendingAvatar = !!pendingAvatarPreviewUrl();
 
-<section class="phead-surface" aria-labelledby="profileName">
+<section
+  class="phead-surface"
+  [class.is-compact-editor]="compactEditor()"
+  aria-labelledby="profileName"
+>
   <div class="phead-top">
     <div class="phead-avatar-wrap">
-      @if (isOwner()) {
+      @if (isOwner() && canChangeAvatar()) {
         <input
           #avatarFileInput
           type="file"
@@ -62,57 +67,53 @@
       }
     </div>
 
-    <div class="phead-identity">
-      <div class="phead-name-row">
-        <h1 class="phead-name" id="profileName" dir="auto">{{ name() }}</h1>
+    @if (compactEditor()) {
+      <div class="phead-identity phead-editor-identity">
+        <h2 class="phead-name" id="profileName" dir="auto">{{ name() }}</h2>
+        <span>{{ hasPendingAvatar ? 'Photo ready to save' : 'Profile photo' }}</span>
+      </div>
+    } @else {
+      <div class="phead-identity">
+        <h2 class="phead-name" id="profileName" dir="auto">{{ name() }}</h2>
 
-        @if (isOwner()) {
-          <a
-            matButton="outlined"
-            routerLink="/profile/account"
-            class="phead-settings-btn"
-            id="profileSettingsLink"
-          >
-            <mat-icon aria-hidden="true">settings</mat-icon>
-            <span>Settings</span>
-          </a>
+        <p class="phead-meta">
+          @if (username(); as handle) {
+            <span class="phead-handle" id="profileHandle" dir="ltr">&#64;{{ handle }}</span>
+          }
+          @if (countryInfo; as location) {
+            @if (username()) {
+              <span class="phead-sep" aria-hidden="true">·</span>
+            }
+            <span class="phead-meta-item phead-country">
+              <mat-icon aria-hidden="true">location_on</mat-icon>
+              {{ location.name }}
+            </span>
+          }
+        </p>
+
+        @if (!isOwner() && (nativeLang || learnLang)) {
+          <div class="phead-pair" aria-label="Focal language pair">
+            @if (nativeLang) {
+              <span class="phead-pair-lang" id="profileSpeakChip">{{ nativeLang }}</span>
+            }
+            @if (nativeLang && learnLang) {
+              <mat-icon class="phead-pair-arrow" aria-hidden="true">arrow_forward</mat-icon>
+            }
+            @if (learnLang) {
+              <span class="phead-pair-lang phead-pair-learning" id="profileLearnChip">{{
+                learnLang
+              }}</span>
+            }
+            @if (extraLanguageCount(); as extra) {
+              <span class="phead-pair-more">+{{ extra }}</span>
+            }
+          </div>
         }
       </div>
-
-      <p class="phead-meta">
-        @if (username(); as handle) {
-          <span class="phead-handle" id="profileHandle" dir="ltr">&#64;{{ handle }}</span>
-        }
-        @if (joined(); as joinedMonth) {
-          @if (username()) {
-            <span class="phead-sep" aria-hidden="true">·</span>
-          }
-          <span class="phead-meta-item">Joined {{ joinedMonth }}</span>
-        }
-      </p>
-
-      @if (nativeLang || learnLang) {
-        <div class="phead-pair" aria-label="Focal language pair">
-          @if (nativeLang) {
-            <span class="phead-pair-lang" id="profileSpeakChip">{{ nativeLang }}</span>
-          }
-          @if (nativeLang && learnLang) {
-            <mat-icon class="phead-pair-arrow" aria-hidden="true">arrow_forward</mat-icon>
-          }
-          @if (learnLang) {
-            <span class="phead-pair-lang phead-pair-learning" id="profileLearnChip">{{
-              learnLang
-            }}</span>
-          }
-          @if (extraLanguageCount(); as extra) {
-            <span class="phead-pair-more">+{{ extra }}</span>
-          }
-        </div>
-      }
-    </div>
+    }
   </div>
 
-  @if (hasPendingAvatar || avatarError() || avatarSavedMessage()) {
+  @if (!compactEditor() && (hasPendingAvatar || avatarError() || avatarSavedMessage())) {
     <div class="phead-avatar-bar">
       @if (hasPendingAvatar) {
         <div class="phead-avatar-actions" id="avatarPendingBar">
@@ -164,60 +165,92 @@
     </div>
   }
 
-  <div class="phead-counts">
-    <button
-      type="button"
-      class="phead-count-btn"
-      id="followersCountBtn"
-      [class.has-new-followers]="showNewFollowers()"
-      [class.is-bumping-up]="followerMotion() === 'up'"
-      [class.is-bumping-down]="followerMotion() === 'down'"
-      [attr.aria-label]="followersAriaLabel()"
-      [attr.title]="newFollowersTooltip()"
-      (click)="openConnections.emit('followers')"
-    >
-      <span class="phead-count-value">
-        <strong>{{ followers().formattedCount }}</strong><span>{{ ' ' + followers().unit }}</span>
-      </span>
-      @if (showNewFollowers()) {
-        <span class="phead-new-followers" id="newFollowersCallout" aria-hidden="true">
-          @if (recentFollowerStack().length > 0) {
-            <span class="phead-new-avatars">
-              @for (person of recentFollowerStack(); track person.id) {
-                <span class="phead-new-avatar">
-                  @if (person.avatarUrl && !failedMiniAvatars().has(person.avatarUrl)) {
-                    <img
-                      [src]="person.avatarUrl"
-                      alt=""
-                      referrerpolicy="no-referrer"
-                      (error)="onMiniAvatarError(person.avatarUrl)"
-                    />
-                  } @else {
-                    <span>{{ initialFor(person.displayName) }}</span>
+  @if (
+    !compactEditor() && ((stats()?.followerCount ?? 0) > 0 || (stats()?.followingCount ?? 0) > 0)
+  ) {
+    <div class="phead-counts">
+      @if ((stats()?.followerCount ?? 0) > 0) {
+        <button
+          type="button"
+          class="phead-count-btn"
+          id="followersCountBtn"
+          [class.has-new-followers]="showNewFollowers()"
+          [class.is-bumping-up]="followerMotion() === 'up'"
+          [class.is-bumping-down]="followerMotion() === 'down'"
+          [attr.aria-label]="followersAriaLabel()"
+          [attr.title]="newFollowersTooltip()"
+          (click)="openConnections.emit('followers')"
+        >
+          <span class="phead-count-value">
+            <strong>{{ followers().formattedCount }}</strong><span>{{
+              ' ' + followers().unit
+            }}</span>
+          </span>
+          @if (showNewFollowers()) {
+            <span class="phead-new-followers" id="newFollowersCallout" aria-hidden="true">
+              @if (recentFollowerStack().length > 0) {
+                <span class="phead-new-avatars">
+                  @for (person of recentFollowerStack(); track person.id) {
+                    <span class="phead-new-avatar">
+                      @if (person.avatarUrl && !failedMiniAvatars().has(person.avatarUrl)) {
+                        <img
+                          [src]="person.avatarUrl"
+                          alt=""
+                          referrerpolicy="no-referrer"
+                          (error)="onMiniAvatarError(person.avatarUrl)"
+                        />
+                      } @else {
+                        <span>{{ initialFor(person.displayName) }}</span>
+                      }
+                    </span>
                   }
                 </span>
               }
+              <span class="phead-new-tag">
+                <mat-icon class="phead-new-icon" aria-hidden="true">north_east</mat-icon>
+                <span class="phead-new-text">{{ newFollowersLabel() }}</span>
+              </span>
             </span>
           }
-          <span class="phead-new-tag">
-            <mat-icon class="phead-new-icon" aria-hidden="true">north_east</mat-icon>
-            <span class="phead-new-text">{{ newFollowersLabel() }}</span>
-          </span>
-        </span>
+        </button>
       }
-    </button>
-    <button
-      type="button"
-      class="phead-count-btn"
-      id="followingCountBtn"
-      [class.is-bumping-up]="followingMotion() === 'up'"
-      [class.is-bumping-down]="followingMotion() === 'down'"
-      [attr.aria-label]="following().fullText"
-      (click)="openConnections.emit('following')"
-    >
-      <span class="phead-count-value">
-        <strong>{{ following().formattedCount }}</strong><span>{{ ' ' + following().unit }}</span>
-      </span>
-    </button>
-  </div>
+      @if ((stats()?.followingCount ?? 0) > 0) {
+        <button
+          type="button"
+          class="phead-count-btn"
+          id="followingCountBtn"
+          [class.is-bumping-up]="followingMotion() === 'up'"
+          [class.is-bumping-down]="followingMotion() === 'down'"
+          [attr.aria-label]="following().fullText"
+          (click)="openConnections.emit('following')"
+        >
+          <span class="phead-count-value">
+            <strong>{{ following().formattedCount }}</strong><span>{{
+              ' ' + following().unit
+            }}</span>
+          </span>
+        </button>
+      }
+    </div>
+  }
+
+  @if (!compactEditor() && isOwner()) {
+    <div class="phead-owner-actions">
+      <a matButton="tonal" routerLink="/profile/edit" class="phead-edit-btn" id="editProfileLink">
+        <mat-icon aria-hidden="true">edit</mat-icon>
+        <span>Edit profile</span>
+      </a>
+      <button
+        matIconButton
+        type="button"
+        class="phead-preview-btn"
+        id="previewProfileBtn"
+        aria-label="Preview public profile"
+        title="Preview public profile"
+        (click)="previewProfile.emit()"
+      >
+        <mat-icon aria-hidden="true">visibility</mat-icon>
+      </button>
+    </div>
+  }
 </section>

@@ -4,7 +4,8 @@
 
 .speaker-tile {
   position: relative;
-  width: 100%;
+  width: var(--stage-tile-width, 100%);
+  flex: 0 0 var(--stage-tile-width, auto);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -61,17 +62,6 @@
 .speaker-tile.is-speaking .speaker-avatar-shell::before {
   opacity: 1;
   transform: scale(1);
-  animation: speaker-ring-breathe 1.8s ease-in-out infinite;
-}
-
-@keyframes speaker-ring-breathe {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.06);
-  }
 }
 
 .speaker-avatar {
@@ -269,8 +259,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .speaker-badge-reaction {
+  .speaker-badge-reaction,
+  .speaker-tile.is-speaking .speaker-avatar-shell::before,
+  .wave-bar {
     animation: none;
+  }
+
+  .speaker-avatar-shell::before {
+    transition: none;
   }
 }
 
@@ -353,6 +349,12 @@
   }
 }
 
+@media (max-width: 47.99rem) {
+  .speaker-role-tag.is-host {
+    display: inline;
+  }
+}
+
 @media (max-height: 500px) and (orientation: landscape) {
   .speaker-avatar-shell {
     width: 40px;
@@ -371,11 +373,47 @@
   border-color: var(--mat-sys-primary);
 }
 
-.speaker-tile.is-turn-next .speaker-avatar-shell::before {
-  opacity: 0.55;
-  transform: scale(0.98);
-  border-style: dashed;
-  border-color: var(--mat-sys-secondary);
+.speaker-tile.is-compact .speaker-avatar-shell {
+  width: var(--stage-avatar-size, 40px);
+  height: var(--stage-avatar-size, 40px);
+}
+
+.speaker-tile.is-compact .speaker-avatar {
+  width: calc(var(--stage-avatar-size, 40px) - 4px);
+  height: calc(var(--stage-avatar-size, 40px) - 4px);
+  font-size: 0.875rem;
+}
+
+.speaker-tile.is-compact .speaker-badge {
+  width: 16px;
+  height: 16px;
+}
+
+.speaker-tile.is-featured .speaker-avatar-shell {
+  width: 76px;
+  height: 76px;
+}
+
+.speaker-tile.is-featured .speaker-avatar {
+  width: 72px;
+  height: 72px;
+}
+
+.speaker-tile.is-compact .speaker-badge mat-icon {
+  width: 10px !important;
+  height: 10px !important;
+  font-size: 10px !important;
+  line-height: 10px !important;
+}
+
+.speaker-tile.is-compact .speaker-name {
+  font-size: 0.625rem;
+  line-height: 0.8125rem;
+}
+
+.speaker-tile.is-compact .speaker-role-tag,
+.speaker-tile.is-compact .speaker-turn-cue {
+  display: none;
 }
 
 .speaker-turn-cue {

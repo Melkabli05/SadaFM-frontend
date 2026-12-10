@@ -7,6 +7,16 @@ import { MatListModule } from '@angular/material/list';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import type { ThemePreference } from '../../../../core/models/theme.model';
 
+const THEME_OPTIONS: readonly {
+  readonly value: ThemePreference;
+  readonly label: string;
+  readonly icon: string;
+}[] = [
+  { value: 'system', label: 'System', icon: 'brightness_auto' },
+  { value: 'light', label: 'Light', icon: 'light_mode' },
+  { value: 'dark', label: 'Dark', icon: 'dark_mode' },
+];
+
 @Component({
   selector: 'app-profile-account',
   imports: [
@@ -21,6 +31,8 @@ import type { ThemePreference } from '../../../../core/models/theme.model';
   styleUrl: './profile-account.scss',
 })
 export class ProfileAccount {
+  readonly themeOptions = THEME_OPTIONS;
+  readonly category = input<'appearance' | 'voice' | 'account'>('account');
   readonly authEmail = input<string | null>(null);
   readonly themePreference = input<ThemePreference>('system');
   readonly canInstall = input(false);
@@ -31,7 +43,6 @@ export class ProfileAccount {
 
   readonly themePreferenceChange = output<ThemePreference>();
   readonly keepScreenOnChange = output<boolean>();
-  readonly blockedAccountsClicked = output<void>();
   readonly installClicked = output<void>();
   readonly signOutClicked = output<void>();
   readonly deleteClicked = output<void>();

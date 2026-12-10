@@ -6,6 +6,7 @@ import {
   formatFollowingLabel,
   formatJoinedMonth,
   formatProficiencyLevel,
+  languageGlyphFor,
   mapProfileSaveErrors,
   nativeLanguageName,
   normalizeUsername,
@@ -33,6 +34,12 @@ describe('profile-format.utils', () => {
     expect(displayCountryName(null, 'en')).toBe('');
   });
 
+  it('uses language glyphs rather than national flags for profile language identity', () => {
+    expect(languageGlyphFor('ar', 'العربية', 'Arabic')).toBe('ع');
+    expect(languageGlyphFor('en', 'English', 'English')).toBe('En');
+    expect(languageGlyphFor('xx', 'ქართული', 'Georgian')).toBe('ქ');
+  });
+
   it('orders languages with primary native first, secondary native next, then learning with level bars', () => {
     const rows = buildOrderedLanguageRows(
       {
@@ -45,14 +52,14 @@ describe('profile-format.utils', () => {
       },
       'en',
     );
-    expect(rows.map((r) => `${r.code}:${r.role}:${r.isPrimaryNative}:${r.level ?? 'none'}`)).toEqual(
-      [
-        'ar:NATIVE:true:none',
-        'fr:NATIVE:false:none',
-        'ja:LEARNING:false:INTERMEDIATE',
-        'en:LEARNING:false:ADVANCED',
-      ],
-    );
+    expect(
+      rows.map((r) => `${r.code}:${r.role}:${r.isPrimaryNative}:${r.level ?? 'none'}`),
+    ).toEqual([
+      'ar:NATIVE:true:none',
+      'fr:NATIVE:false:none',
+      'ja:LEARNING:false:INTERMEDIATE',
+      'en:LEARNING:false:ADVANCED',
+    ]);
     expect(rows[0]?.nativeName).toBe('العربية');
     expect(rows[2]?.nativeName).toBe('日本語');
   });
@@ -96,4 +103,3 @@ describe('profile-format.utils', () => {
     ).toEqual({ languages: 'Too many languages' });
   });
 });
-

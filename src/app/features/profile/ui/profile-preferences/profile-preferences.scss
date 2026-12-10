@@ -191,6 +191,20 @@
   max-inline-size: 100%;
 }
 
+.pp-blocked-people {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-m);
+  inline-size: 100%;
+  min-block-size: var(--touch-min);
+  justify-content: start;
+}
+
+.pp-blocked-people mat-icon:last-child {
+  justify-self: end;
+}
+
 .pp-skeleton-row {
   display: flex;
   align-items: center;
@@ -218,7 +232,6 @@
     justify-content: space-between;
     gap: var(--sp-s);
   }
-
 }
 
 @media (prefers-reduced-motion: reduce) {

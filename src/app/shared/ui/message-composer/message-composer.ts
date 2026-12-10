@@ -27,6 +27,7 @@ export class MessageComposer {
 
   readonly value = model('');
   readonly placeholder = input('Write a message…');
+  readonly appearance = input<'outlined' | 'tonal'>('outlined');
   readonly ariaLabel = input('Write a message');
   readonly formAriaLabel = input('Message composer');
   readonly sendAriaLabel = input('Send message');

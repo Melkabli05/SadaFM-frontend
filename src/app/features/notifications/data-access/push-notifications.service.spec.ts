@@ -14,13 +14,14 @@ import {
 } from './push-notifications.service';
 
 const getToken = vi.fn<FirebaseMessagingSdk['getToken']>();
+const getMessaging = vi.fn(() => ({}));
 const deleteToken = vi.fn<FirebaseMessagingSdk['deleteToken']>().mockResolvedValue(true);
 const onMessage = vi.fn<FirebaseMessagingSdk['onMessage']>(() => () => undefined);
 const mockSdk = {
   getApps: vi.fn(() => []),
   getApp: vi.fn(),
   initializeApp: vi.fn(() => ({ name: '[DEFAULT]' })),
-  getMessaging: vi.fn(() => ({})),
+  getMessaging,
   getToken,
   deleteToken,
   onMessage,
@@ -74,9 +75,7 @@ describe('PushNotificationsService', () => {
   let onMessageCb: ((payload: MessagePayload) => void) | null = null;
   let restoreServiceWorker: (() => void) | null = null;
   const emitSwMessage = (data: unknown) => {
-    swListeners
-      .get('message')
-      ?.forEach((cb) => cb({ data } as MessageEvent<unknown>));
+    swListeners.get('message')?.forEach((cb) => cb({ data } as MessageEvent<unknown>));
   };
 
   beforeEach(() => {
@@ -98,6 +97,7 @@ describe('PushNotificationsService', () => {
     Reflect.set(globalThis, 'Notification', mockNotification);
 
     getToken.mockReset().mockResolvedValue('fcm-test-token-1');
+    getMessaging.mockClear();
     deleteToken.mockReset().mockResolvedValue(true);
     onMessage.mockReset().mockImplementation((_msg, cb) => {
       onMessageCb = cb as (payload: MessagePayload) => void;
@@ -173,6 +173,16 @@ describe('PushNotificationsService', () => {
     const push = TestBed.inject(PushNotificationsService);
     expect(push.capability()).toBe('unsupported');
     expect(push.shouldShowSoftAsk()).toBe(false);
+  });
+
+  it('does not initialize Firebase Messaging when browser push APIs are unavailable', () => {
+    Reflect.deleteProperty(navigator, 'serviceWorker');
+    Reflect.deleteProperty(window, 'PushManager');
+
+    const push = TestBed.inject(PushNotificationsService);
+
+    expect(push.capability()).toBe('unsupported');
+    expect(getMessaging).not.toHaveBeenCalled();
   });
 
   it('subscribes via FCM getToken, auto-heals granted tokens once, and cleans up on logout', async () => {

@@ -272,11 +272,6 @@ export class RoomChatStore {
     return message && !message.gifUrl ? message : null;
   });
 
-  readonly commentCountLabel = computed(() => {
-    const count = this.messages().length;
-    return count === 1 ? '1 message' : `${count} messages`;
-  });
-
   constructor() {
     this.mentionHelper.bindRoomSnapshot(() => ({
       speakers: this.stageStore.speakers(),

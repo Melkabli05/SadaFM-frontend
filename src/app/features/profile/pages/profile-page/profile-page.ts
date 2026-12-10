@@ -12,9 +12,13 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
-import { ActivatedRoute, Router } from '@angular/router';
-import { finalize } from 'rxjs';
-import type { ProfileGender, ProfileSaveResult } from '../../../../core/auth/auth.models';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { concatMap, finalize, from, takeWhile, toArray, type Observable } from 'rxjs';
+import type {
+  ProfileGender,
+  ProfileSaveResult,
+  UpdateProfileRequest,
+} from '../../../../core/auth/auth.models';
 import { IdentityStore } from '../../../../core/auth/identity';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { parseProfileTab } from '../../constants/profile.constants';
@@ -27,7 +31,6 @@ import type {
   ProfileServerFieldErrors,
 } from '../../models/profile.model';
 import { ProfileStore } from '../../store/profile.store';
-import { EditableSection } from '../../ui/editable-section/editable-section';
 import { ProfileAboutForm } from '../../ui/profile-about-form/profile-about-form';
 import { ProfileAchievements } from '../../ui/profile-achievements/profile-achievements';
 import { ProfileCountryField } from '../../ui/profile-country-field/profile-country-field';
@@ -36,11 +39,7 @@ import { ProfileGenderSetup } from '../../ui/profile-gender-setup/profile-gender
 import { ProfileIdentityForm } from '../../ui/profile-identity-form/profile-identity-form';
 import { ProfileLanguagesSection } from '../../ui/profile-languages-section/profile-languages-section';
 import { ProfileOnboardingForm } from '../../ui/profile-onboarding-form/profile-onboarding-form';
-import {
-  countryFlagCodeFor,
-  displayCountryName,
-  mapProfileSaveErrors,
-} from '../../utils/profile-format.utils';
+import { formatJoinedMonth, mapProfileSaveErrors } from '../../utils/profile-format.utils';
 
 function fragmentToSectionId(fragment: string | null): ProfileSectionId | null {
   switch (fragment) {
@@ -65,7 +64,7 @@ function fragmentToSectionId(fragment: string | null): ProfileSectionId | null {
     MatCardModule,
     MatIconModule,
     SkeletonLoader,
-    EditableSection,
+    RouterLink,
     ProfileAboutForm,
     ProfileAchievements,
     ProfileCountryField,
@@ -108,6 +107,8 @@ export class ProfilePage implements HasUnsavedProfileChanges {
   private readonly countryField = viewChild(ProfileCountryField);
   private readonly aboutForm = viewChild(ProfileAboutForm);
 
+  private readonly routeUrl = toSignal(this.route.url, { initialValue: this.route.snapshot.url });
+
   readonly onboardingErrors = signal<ProfileServerFieldErrors>({});
   /** Generic (unmapped) save failure for the onboarding form's retry alert. */
   readonly onboardingSaveError = signal<string | null>(null);
@@ -138,14 +139,14 @@ export class ProfilePage implements HasUnsavedProfileChanges {
 
   // Location section state
   readonly locationDraft = signal<string>('');
+  private readonly locationDraftInitialized = signal(false);
   readonly locationSaving = signal(false);
   readonly locationError = signal<string | null>(null);
   readonly savedCountryCode = computed(() => this.store.me()?.countryCode?.toUpperCase() ?? '');
-  readonly savedCountryName = computed(() => displayCountryName(this.savedCountryCode()));
-  readonly savedCountryFlag = computed(() => countryFlagCodeFor(this.savedCountryCode()));
+  readonly memberSince = computed(() => formatJoinedMonth(this.store.me()?.createdAt));
   readonly locationDirty = computed(
     () =>
-      this.editingSections().has('location') &&
+      (this.editMode() || this.editingSections().has('location')) &&
       this.locationDraft().toUpperCase() !== this.savedCountryCode(),
   );
 
@@ -155,6 +156,24 @@ export class ProfilePage implements HasUnsavedProfileChanges {
   readonly aboutSaving = signal(false);
   readonly aboutError = signal<string | null>(null);
   readonly trimmedBio = computed(() => this.store.me()?.bio?.trim() ?? '');
+  readonly editMode = computed(() => this.routeUrl().some((segment) => segment.path === 'edit'));
+  readonly editorSaving = signal(false);
+  readonly editorError = signal<string | null>(null);
+  readonly editorDirty = computed(
+    () =>
+      this.identityDirty() ||
+      this.languagesDirty() ||
+      this.locationDirty() ||
+      this.aboutDirty() ||
+      this.pendingAvatarBlob() !== null,
+  );
+  readonly editorCanSave = computed(() => {
+    const invalidDirtySection =
+      (this.identityDirty() && !this.identityCanSave()) ||
+      (this.languagesDirty() && !this.languagesCanSave()) ||
+      (this.aboutDirty() && !this.aboutCanSave());
+    return this.editorDirty() && !invalidDirtySection && !this.editorSaving();
+  });
 
   private readonly queryParams = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
@@ -176,6 +195,17 @@ export class ProfilePage implements HasUnsavedProfileChanges {
         clearTimeout(timer);
       }
       this.savedTimers.clear();
+    });
+
+    effect(() => {
+      const profile = this.store.me();
+      if (!profile) return;
+      if (!this.locationDraftInitialized()) {
+        this.locationDraft.set(profile.countryCode ?? '');
+        this.locationDraftInitialized.set(true);
+      } else if (!this.locationDirty()) {
+        this.locationDraft.set(profile.countryCode ?? '');
+      }
     });
 
     effect(() => {
@@ -211,6 +241,7 @@ export class ProfilePage implements HasUnsavedProfileChanges {
   }
 
   hasUnsavedChanges(): boolean {
+    if (this.editMode()) return this.editorDirty();
     if (this.pendingAvatarBlob() !== null) return true;
     return (
       (this.isSectionEditing('identity') && this.identityDirty()) ||
@@ -218,6 +249,65 @@ export class ProfilePage implements HasUnsavedProfileChanges {
       this.locationDirty() ||
       (this.isSectionEditing('about') && this.aboutDirty())
     );
+  }
+
+  saveProfileChanges(): void {
+    if (!this.editorCanSave() || this.editorSaving()) return;
+    const patch: UpdateProfileRequest = {
+      ...(this.identityForm()?.buildPatch() ?? {}),
+      ...(this.aboutDirty() ? { bio: this.aboutForm()?.sanitizedBio() ?? '' } : {}),
+      ...(this.locationDirty() ? { countryCode: this.locationDraft().trim().toUpperCase() } : {}),
+    };
+    const operations: {
+      readonly type: 'profile' | 'languages' | 'avatar';
+      readonly request: Observable<ProfileSaveResult>;
+    }[] = [];
+    if (Object.keys(patch).length > 0) {
+      operations.push({ type: 'profile', request: this.store.patchSection(patch) });
+    }
+    if (this.languagesDirty()) {
+      operations.push({
+        type: 'languages',
+        request: this.store.syncLanguages(this.languagesDraft()),
+      });
+    }
+    const avatar = this.pendingAvatarBlob();
+    if (avatar) operations.push({ type: 'avatar', request: this.store.uploadAvatar$(avatar) });
+    if (operations.length === 0) return;
+
+    this.editorSaving.set(true);
+    this.editorError.set(null);
+    this.identityError.set(null);
+    this.languagesError.set(null);
+    this.aboutError.set(null);
+    this.locationError.set(null);
+    from(operations)
+      .pipe(
+        concatMap((operation) => operation.request),
+        takeWhile((result) => result.ok, true),
+        toArray(),
+      )
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.editorSaving.set(false)),
+      )
+      .subscribe((results) => {
+        results.forEach((result, index) => {
+          if (result.ok && operations[index]?.type === 'avatar') this.clearPendingAvatar();
+        });
+        const failure = results.find((result) => !result.ok);
+        if (failure) {
+          const mapped = mapProfileSaveErrors(failure);
+          if (mapped?.username) this.identityServerUsernameError.set(mapped.username);
+          this.editorError.set(failure.error ?? "Couldn't save your profile changes.");
+          return;
+        }
+        this.identityDirty.set(false);
+        this.languagesDirty.set(false);
+        this.aboutDirty.set(false);
+        this.locationDraft.set(this.savedCountryCode());
+        void this.router.navigate(['/profile']);
+      });
   }
 
   onBeforeUnload(event: BeforeUnloadEvent): void {

@@ -23,7 +23,11 @@ import {
   PUSH_OPT_OUT_STORAGE_KEY,
   PUSH_PROMPT_DISMISSED_STORAGE_KEY,
 } from '../../../shared/constants/storage-keys.constants';
-import type { NotificationDto, NotificationType, PushCapability } from '../models/notification.model';
+import type {
+  NotificationDto,
+  NotificationType,
+  PushCapability,
+} from '../models/notification.model';
 import {
   isNotificationType,
   parseNotificationFromPushData,
@@ -175,7 +179,11 @@ export class PushNotificationsService {
     if (isIosDevice() && !this.pwa.isStandalone()) {
       return 'ios-browser-tab';
     }
-    if (!resolvedFirebaseConfig() || !this.hasPushSupport() || typeof Notification === 'undefined') {
+    if (
+      !resolvedFirebaseConfig() ||
+      !this.hasPushSupport() ||
+      typeof Notification === 'undefined'
+    ) {
       return 'unsupported';
     }
     switch (Notification.permission) {
@@ -237,7 +245,11 @@ export class PushNotificationsService {
             const notificationId = readPushDataString(msg, 'notificationId');
             const mergedData =
               nestedData && typeof nestedData === 'object'
-                ? { ...nestedData, ...(url ? { url } : {}), ...(notificationId ? { notificationId } : {}) }
+                ? {
+                    ...nestedData,
+                    ...(url ? { url } : {}),
+                    ...(notificationId ? { notificationId } : {}),
+                  }
                 : { ...(url ? { url } : {}), ...(notificationId ? { notificationId } : {}) };
             this.handlePushClick(mergedData);
           } else if (msgType === 'SADA_PUSH_MESSAGE') {
@@ -277,7 +289,7 @@ export class PushNotificationsService {
     this.messaging = null;
     try {
       const cfg = resolvedFirebaseConfig();
-      if (!cfg || !isPlatformBrowser(this.platformId)) return null;
+      if (!cfg || !isPlatformBrowser(this.platformId) || !this.hasPushSupport()) return null;
       const app: FirebaseApp =
         this.sdk.getApps().length > 0
           ? this.sdk.getApp()

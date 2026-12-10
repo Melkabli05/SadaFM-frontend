@@ -1,6 +1,8 @@
 @if (!preferencesOnline() || preferencesError()) {
   <div class="pp-status-bar" role="status">
-    <mat-icon aria-hidden="true">{{ !preferencesOnline() ? 'cloud_off' : 'error_outline' }}</mat-icon>
+    <mat-icon aria-hidden="true">{{
+      !preferencesOnline() ? 'cloud_off' : 'error_outline'
+    }}</mat-icon>
     <span>
       {{
         !preferencesOnline()
@@ -20,34 +22,201 @@
   @let quietInfo = activeQuietInfo();
   @let draftInfo = draftQuietInfo();
 
-  <section class="pa-surface" aria-labelledby="preferences-h">
-    <header class="pp-card-head">
-      <div class="pp-card-head-copy">
-        <h2 class="pa-title" id="preferences-h">Notifications</h2>
-        <p class="pa-sub pp-summary">{{ alertsSummaryText() }}</p>
-      </div>
-      <button
-        matButton="text"
-        type="button"
-        id="prefToggleAllBtn"
-        class="pp-head-action"
-        [disabled]="!preferencesOnline()"
-        (click)="toggleAllNotifications()"
-      >
-        {{ enabledAlertCount() > 0 ? 'Pause all' : 'Turn all on' }}
-      </button>
-    </header>
+  @if (category() === 'notifications') {
+    <section class="pa-surface" aria-labelledby="preferences-h">
+      <header class="pp-card-head">
+        <div class="pp-card-head-copy">
+          <h2 class="pa-title" id="preferences-h">Notifications</h2>
+          <p class="pa-sub pp-summary">{{ alertsSummaryText() }}</p>
+        </div>
+        <button
+          matButton="text"
+          type="button"
+          id="prefToggleAllBtn"
+          class="pp-head-action"
+          [disabled]="!preferencesOnline()"
+          (click)="toggleAllNotifications()"
+        >
+          {{ enabledAlertCount() > 0 ? 'Pause all' : 'Turn all on' }}
+        </button>
+      </header>
 
-    <div class="pp-rows">
-      @for (option of notificationOptions; track option.key; let last = $last) {
-        @let dimmedInvite =
-          option.key === 'roomDirectInvite' && prefs.privacy.allowRoomInvites === 'NOBODY';
-        <div class="pa-setting-row" [class.pp-row-muted]="dimmedInvite">
+      <div class="pp-rows">
+        @for (option of socialNotificationOptions; track option.key; let last = $last) {
+          @let dimmedInvite =
+            option.key === 'roomDirectInvite' && prefs.privacy.allowRoomInvites === 'NOBODY';
+          <div class="pa-setting-row" [class.pp-row-muted]="dimmedInvite">
+            <div class="pa-setting-copy">
+              <span class="pa-setting-title" [id]="option.key + '-label'">{{ option.title }}</span>
+              <span class="pa-setting-sub" [id]="option.key + '-description'">
+                {{ notificationDescription(option) }}
+              </span>
+            </div>
+            <mat-slide-toggle
+              [aria-labelledby]="option.key + '-label'"
+              [aria-describedby]="option.key + '-description'"
+              [checked]="prefs.notifications[option.key]"
+              [disabled]="!preferencesOnline()"
+              (change)="setNotificationPreference(option.key, $event.checked)"
+            />
+          </div>
+          @if (!last) {
+            <mat-divider />
+          }
+        }
+      </div>
+
+      <mat-divider />
+
+      <div class="pa-setting-row" [class.pp-row-muted]="pushToggleDisabled()">
+        <div class="pa-setting-copy">
+          <span class="pa-setting-title" id="browser-push-label">
+            Browser push alerts
+            @if (pushEnabled()) {
+              <span class="pp-inline-active">· Enabled</span>
+            }
+          </span>
+          <span class="pa-setting-sub">{{ pushStatusText() }}</span>
+        </div>
+        @if (pushActionVisible()) {
+          <button
+            matButton="tonal"
+            type="button"
+            id="browserPushAction"
+            [disabled]="pushBusy() || !preferencesOnline()"
+            (click)="onPushAction()"
+          >
+            {{ pushActionLabel() }}
+          </button>
+        }
+      </div>
+
+      <mat-divider />
+
+      <div class="pa-setting-row pp-quiet-head">
+        <div class="pa-setting-copy">
+          <span class="pa-setting-title" id="quiet-hours-label">
+            Quiet hours
+            @if (quiet && quietInfo.activeNow) {
+              <span class="pp-inline-active">· Active now</span>
+            }
+          </span>
+          <span class="pa-setting-sub pp-tabular">
+            @if (quiet) {
+              {{ quiet.start.slice(0, 5) }}–{{ quiet.end.slice(0, 5) }} ·
+              {{ quietInfo.durationLabel }} · {{ timezoneCity() }}
+            } @else {
+              Mute alerts automatically during set hours
+            }
+          </span>
+        </div>
+        <mat-slide-toggle
+          id="quietHoursToggle"
+          aria-labelledby="quiet-hours-label"
+          [checked]="!!quiet"
+          [disabled]="!preferencesOnline()"
+          (change)="toggleQuietHours($event.checked, timezone)"
+        />
+      </div>
+
+      @if (quiet) {
+        <div class="pp-quiet-editor">
+          <div class="pp-presets" role="group" aria-label="Quiet schedule presets">
+            @for (preset of quietPresets; track preset.id) {
+              @let selected = activeQuietPreset() === preset.id;
+              <button
+                type="button"
+                class="pp-preset-btn"
+                [class.is-active]="selected"
+                [attr.aria-pressed]="selected"
+                [disabled]="!preferencesOnline()"
+                (click)="applyQuietPreset(preset, timezone)"
+              >
+                <span class="pp-preset-name">{{ preset.label }}</span>
+                <span class="pp-preset-range pp-tabular">{{ preset.rangeLabel }}</span>
+              </button>
+            }
+          </div>
+
+          <div class="pp-time-fields">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" hideRequiredMarker>
+              <mat-label>Start</mat-label>
+              <input
+                matInput
+                [matTimepicker]="startPicker"
+                [(ngModel)]="startTime"
+                #startModel="ngModel"
+                required
+                [disabled]="!preferencesOnline()"
+              />
+              <mat-timepicker-toggle
+                matIconSuffix
+                [for]="startPicker"
+                aria-label="Choose start time"
+              />
+              <mat-timepicker #startPicker interval="30m" />
+              <mat-error>Enter a valid start time</mat-error>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" hideRequiredMarker>
+              <mat-label>End</mat-label>
+              <input
+                matInput
+                [matTimepicker]="endPicker"
+                [(ngModel)]="endTime"
+                #endModel="ngModel"
+                required
+                [disabled]="!preferencesOnline()"
+              />
+              <mat-timepicker-toggle matIconSuffix [for]="endPicker" aria-label="Choose end time" />
+              <mat-timepicker #endPicker interval="30m" />
+              <mat-error>Enter a valid end time</mat-error>
+            </mat-form-field>
+          </div>
+
+          <div class="pp-quiet-foot">
+            @if (startValue() && startValue() === endValue()) {
+              <p class="pp-validation" role="status">Start and end times must differ.</p>
+            } @else if (draftInfo.valid) {
+              <p class="pa-setting-sub pp-tabular">
+                {{ draftInfo.overnight ? 'Ends next morning' : 'Same-day schedule' }} ·
+                {{ draftInfo.durationLabel }} · {{ timezoneCity() }}
+              </p>
+            }
+            @if (quietHasPendingChanges()) {
+              <button
+                matButton="tonal"
+                type="button"
+                id="saveQuietHoursBtn"
+                [disabled]="
+                  !preferencesOnline() || startModel.invalid || endModel.invalid || !draftInfo.valid
+                "
+                (click)="saveQuietHours(timezone)"
+              >
+                Save schedule
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </section>
+  }
+
+  @if (category() === 'voice') {
+    <section class="pa-surface" aria-labelledby="voicePreferences-h">
+      <header class="pp-card-head">
+        <div class="pp-card-head-copy">
+          <h2 class="pa-title" id="voicePreferences-h">Voice rooms</h2>
+          <p class="pa-sub">Feedback for speaking requests and room audio.</p>
+        </div>
+      </header>
+      @for (option of notificationOptions.slice(4); track option.key; let last = $last) {
+        <div class="pa-setting-row">
           <div class="pa-setting-copy">
             <span class="pa-setting-title" [id]="option.key + '-label'">{{ option.title }}</span>
-            <span class="pa-setting-sub" [id]="option.key + '-description'">
-              {{ notificationDescription(option) }}
-            </span>
+            <span class="pa-setting-sub" [id]="option.key + '-description'">{{
+              option.description
+            }}</span>
           </div>
           <mat-slide-toggle
             [aria-labelledby]="option.key + '-label'"
@@ -61,220 +230,100 @@
           <mat-divider />
         }
       }
-    </div>
+    </section>
+  }
 
-    <mat-divider />
+  @if (category() === 'activities') {
+    <section class="pa-surface" aria-labelledby="pref-engagement-h">
+      <header class="pp-card-head">
+        <div class="pp-card-head-copy">
+          <h2 class="pa-title" id="pref-engagement-h">Game suggestions</h2>
+          <p class="pa-sub">Use favorite topics when you shuffle suggestions.</p>
+        </div>
+        <mat-slide-toggle
+          id="engagementPersonalizationToggle"
+          aria-label="Personalize game suggestions"
+          [checked]="prefs.engagement?.personalizationEnabled ?? false"
+          [disabled]="!preferencesOnline()"
+          (change)="setEngagementPersonalization($event.checked)"
+        />
+      </header>
 
-    <div class="pa-setting-row" [class.pp-row-muted]="pushToggleDisabled()">
-      <div class="pa-setting-copy">
-        <span class="pa-setting-title" id="browser-push-label">
-          Browser push alerts
-          @if (pushEnabled()) {
-            <span class="pp-inline-active">· Enabled</span>
-          }
-        </span>
-        <span class="pa-setting-sub">{{ pushStatusText() }}</span>
-      </div>
-      <mat-slide-toggle
-        #browserPushSwitch
-        id="browserPushToggle"
-        aria-labelledby="browser-push-label"
-        [checked]="pushEnabled()"
-        [disabled]="pushToggleDisabled()"
-        (change)="onBrowserPushToggle($event)"
-      />
-    </div>
-
-    <mat-divider />
-
-    <div class="pa-setting-row pp-quiet-head">
-      <div class="pa-setting-copy">
-        <span class="pa-setting-title" id="quiet-hours-label">
-          Quiet hours
-          @if (quiet && quietInfo.activeNow) {
-            <span class="pp-inline-active">· Active now</span>
-          }
-        </span>
-        <span class="pa-setting-sub pp-tabular">
-          @if (quiet) {
-            {{ quiet.start.slice(0, 5) }}–{{ quiet.end.slice(0, 5) }} · {{ quietInfo.durationLabel }}
-            · {{ timezoneCity() }}
-          } @else {
-            Mute alerts automatically during set hours
-          }
-        </span>
-      </div>
-      <mat-slide-toggle
-        id="quietHoursToggle"
-        aria-labelledby="quiet-hours-label"
-        [checked]="!!quiet"
-        [disabled]="!preferencesOnline()"
-        (change)="toggleQuietHours($event.checked, timezone)"
-      />
-    </div>
-
-    @if (quiet) {
-      <div class="pp-quiet-editor">
-        <div class="pp-presets" role="group" aria-label="Quiet schedule presets">
-          @for (preset of quietPresets; track preset.id) {
-            @let selected = activeQuietPreset() === preset.id;
-            <button
-              type="button"
-              class="pp-preset-btn"
-              [class.is-active]="selected"
-              [attr.aria-pressed]="selected"
+      @if (prefs.engagement?.personalizationEnabled) {
+        <div class="pp-engagement-categories" role="group" aria-label="Favorite game topics">
+          @for (category of engagementCategories; track category.id) {
+            <mat-checkbox
+              [checked]="isEngagementCategorySelected(category.id)"
               [disabled]="!preferencesOnline()"
-              (click)="applyQuietPreset(preset, timezone)"
+              (change)="setEngagementCategory(category.id, $event.checked)"
             >
-              <span class="pp-preset-name">{{ preset.label }}</span>
-              <span class="pp-preset-range pp-tabular">{{ preset.rangeLabel }}</span>
-            </button>
+              {{ category.label }}
+            </mat-checkbox>
           }
         </div>
+      }
+    </section>
+  }
 
-        <div class="pp-time-fields">
-          <mat-form-field appearance="outline" subscriptSizing="dynamic" hideRequiredMarker>
-            <mat-label>Start</mat-label>
-            <input
-              matInput
-              [matTimepicker]="startPicker"
-              [(ngModel)]="startTime"
-              #startModel="ngModel"
-              required
-              [disabled]="!preferencesOnline()"
-            />
-            <mat-timepicker-toggle
-              matIconSuffix
-              [for]="startPicker"
-              aria-label="Choose start time"
-            />
-            <mat-timepicker #startPicker interval="30m" />
-            <mat-error>Enter a valid start time</mat-error>
-          </mat-form-field>
+  @if (category() === 'privacy') {
+    <section class="pa-surface" aria-labelledby="pref-privacy-h">
+      <header class="pp-card-head">
+        <h2 class="pa-title" id="pref-privacy-h">Privacy &amp; safety</h2>
+      </header>
 
-          <mat-form-field appearance="outline" subscriptSizing="dynamic" hideRequiredMarker>
-            <mat-label>End</mat-label>
-            <input
-              matInput
-              [matTimepicker]="endPicker"
-              [(ngModel)]="endTime"
-              #endModel="ngModel"
-              required
-              [disabled]="!preferencesOnline()"
-            />
-            <mat-timepicker-toggle
-              matIconSuffix
-              [for]="endPicker"
-              aria-label="Choose end time"
-            />
-            <mat-timepicker #endPicker interval="30m" />
-            <mat-error>Enter a valid end time</mat-error>
-          </mat-form-field>
-        </div>
-
-        <div class="pp-quiet-foot">
-          @if (startValue() && startValue() === endValue()) {
-            <p class="pp-validation" role="status">Start and end times must differ.</p>
-          } @else if (draftInfo.valid) {
-            <p class="pa-setting-sub pp-tabular">
-              {{ draftInfo.overnight ? 'Ends next morning' : 'Same-day schedule' }} ·
-              {{ draftInfo.durationLabel }} · {{ timezoneCity() }}
-            </p>
-          }
-          @if (quietHasPendingChanges()) {
-            <button
-              matButton="tonal"
-              type="button"
-              id="saveQuietHoursBtn"
-              [disabled]="
-                !preferencesOnline() ||
-                startModel.invalid ||
-                endModel.invalid ||
-                !draftInfo.valid
-              "
-              (click)="saveQuietHours(timezone)"
-            >
-              Save schedule
-            </button>
-          }
-        </div>
-      </div>
-    }
-  </section>
-
-  <section class="pa-surface" aria-labelledby="pref-engagement-h">
-    <header class="pp-card-head">
-      <div class="pp-card-head-copy">
-        <h2 class="pa-title" id="pref-engagement-h">Game suggestions</h2>
-        <p class="pa-sub">Use favorite topics when you shuffle suggestions.</p>
-      </div>
-      <mat-slide-toggle
-        id="engagementPersonalizationToggle"
-        aria-label="Personalize game suggestions"
-        [checked]="prefs.engagement?.personalizationEnabled ?? false"
-        [disabled]="!preferencesOnline()"
-        (change)="setEngagementPersonalization($event.checked)"
-      />
-    </header>
-
-    @if (prefs.engagement?.personalizationEnabled) {
-      <div class="pp-engagement-categories" role="group" aria-label="Favorite game topics">
-        @for (category of engagementCategories; track category.id) {
-          <mat-checkbox
-            [checked]="isEngagementCategorySelected(category.id)"
-            [disabled]="!preferencesOnline()"
-            (change)="setEngagementCategory(category.id, $event.checked)"
+      <div class="pp-invite-block">
+        <div class="pa-setting-copy">
+          <span class="pa-setting-title" id="invites-policy-label"
+            >Who can invite you to rooms?</span
           >
-            {{ category.label }}
-          </mat-checkbox>
-        }
+          <span class="pa-setting-sub">{{ invitePolicyDescription() }}</span>
+        </div>
+
+        <mat-button-toggle-group
+          class="pp-invite-choices"
+          aria-labelledby="invites-policy-label"
+          hideSingleSelectionIndicator
+          [value]="prefs.privacy.allowRoomInvites"
+          [disabled]="!preferencesOnline()"
+          (change)="setInvitePolicy($event.value)"
+        >
+          @for (option of invitePolicyOptions; track option.value) {
+            <mat-button-toggle [value]="option.value">{{ option.label }}</mat-button-toggle>
+          }
+        </mat-button-toggle-group>
       </div>
-    }
-  </section>
 
-  <section class="pa-surface" aria-labelledby="pref-privacy-h">
-    <header class="pp-card-head">
-      <h2 class="pa-title" id="pref-privacy-h">Privacy</h2>
-    </header>
+      <mat-divider />
 
-    <div class="pp-invite-block">
-      <div class="pa-setting-copy">
-        <span class="pa-setting-title" id="invites-policy-label">Who can invite you</span>
-        <span class="pa-setting-sub">{{ invitePolicyDescription() }}</span>
+      <div class="pa-setting-row">
+        <div class="pa-setting-copy">
+          <span class="pa-setting-title" id="online-status-label">Show when I’m in a room</span>
+          <span class="pa-setting-sub">
+            Room hosts and listeners can still see you inside rooms.
+          </span>
+        </div>
+        <mat-slide-toggle
+          id="showOnlineStatusToggle"
+          aria-labelledby="online-status-label"
+          [checked]="prefs.privacy.showOnlineStatus"
+          [disabled]="!preferencesOnline()"
+          (change)="preferencesChange.emit({ privacy: { showOnlineStatus: $event.checked } })"
+        />
       </div>
-
-      <mat-button-toggle-group
-        class="pp-invite-choices"
-        aria-labelledby="invites-policy-label"
-        hideSingleSelectionIndicator
-        [value]="prefs.privacy.allowRoomInvites"
-        [disabled]="!preferencesOnline()"
-        (change)="setInvitePolicy($event.value)"
+      <mat-divider />
+      <button
+        matButton="text"
+        type="button"
+        class="pp-blocked-people"
+        id="blockedPeopleBtn"
+        (click)="blockedAccountsClicked.emit()"
       >
-        @for (option of invitePolicyOptions; track option.value) {
-          <mat-button-toggle [value]="option.value">{{ option.label }}</mat-button-toggle>
-        }
-      </mat-button-toggle-group>
-    </div>
-
-    <mat-divider />
-
-    <div class="pa-setting-row">
-      <div class="pa-setting-copy">
-        <span class="pa-setting-title" id="online-status-label">Show live status on profile</span>
-        <span class="pa-setting-sub">
-          Room hosts and listeners can still see you inside rooms.
-        </span>
-      </div>
-      <mat-slide-toggle
-        id="showOnlineStatusToggle"
-        aria-labelledby="online-status-label"
-        [checked]="prefs.privacy.showOnlineStatus"
-        [disabled]="!preferencesOnline()"
-        (change)="preferencesChange.emit({ privacy: { showOnlineStatus: $event.checked } })"
-      />
-    </div>
-  </section>
+        <mat-icon aria-hidden="true">block</mat-icon>
+        <span>Blocked people</span>
+        <mat-icon aria-hidden="true">chevron_right</mat-icon>
+      </button>
+    </section>
+  }
 } @else if (!preferencesError() && preferencesOnline()) {
   <section class="pa-surface" aria-busy="true" aria-labelledby="preferences-h">
     <h2 class="pa-title" id="preferences-h">Notifications</h2>

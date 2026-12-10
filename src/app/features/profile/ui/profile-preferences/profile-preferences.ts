@@ -2,11 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   input,
   linkedSignal,
   output,
-  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -17,11 +15,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import {
-  type MatSlideToggle,
-  type MatSlideToggleChange,
-  MatSlideToggleModule,
-} from '@angular/material/slide-toggle';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTimepickerModule } from '@angular/material/timepicker';
 import type {
   PreferencesPatch,
@@ -36,7 +30,6 @@ import type { PushCapability } from '../../../notifications/models/notification.
 import {
   type AllowRoomInvitesPolicy,
   computeQuietWindowInfo,
-  countEnabledNotificationTypes,
   DEFAULT_QUIET_END,
   DEFAULT_QUIET_START,
   describeInvitePolicy,
@@ -95,7 +88,7 @@ const NOTIFICATION_OPTIONS: readonly NotificationPreferenceOption[] = [
 
 const INVITE_POLICY_OPTIONS: readonly InvitePolicyOption[] = [
   { value: 'EVERYONE', label: 'Everyone' },
-  { value: 'FOLLOWING', label: 'Following' },
+  { value: 'FOLLOWING', label: 'People I follow' },
   { value: 'NOBODY', label: 'Nobody' },
 ] as const;
 
@@ -120,6 +113,7 @@ const INVITE_POLICY_OPTIONS: readonly InvitePolicyOption[] = [
   styleUrl: './profile-preferences.scss',
 })
 export class ProfilePreferences {
+  readonly category = input<'notifications' | 'voice' | 'privacy' | 'activities'>('notifications');
   readonly preferences = input<UserPreferences>();
   readonly preferencesOnline = input(true);
   readonly preferencesError = input(false);
@@ -129,10 +123,12 @@ export class ProfilePreferences {
   readonly preferencesChange = output<PreferencesPatch>();
   readonly preferencesRetry = output<void>();
   readonly pushToggle = output<boolean>();
-
-  private readonly browserPushToggleRef = viewChild<MatSlideToggle>('browserPushSwitch');
+  readonly blockedAccountsClicked = output<void>();
 
   readonly notificationOptions = NOTIFICATION_OPTIONS;
+  readonly socialNotificationOptions = NOTIFICATION_OPTIONS.filter(
+    ({ key }) => key !== 'stageHandRaiseSound' && key !== 'stageHandRaiseVibration',
+  );
   readonly engagementCategories = ENGAGEMENT_PREFERENCE_CATEGORIES;
   readonly invitePolicyOptions = INVITE_POLICY_OPTIONS;
   readonly quietPresets = QUIET_HOURS_PRESETS;
@@ -152,7 +148,11 @@ export class ProfilePreferences {
 
   readonly enabledAlertCount = computed(() => {
     const prefs = this.preferences();
-    return prefs ? countEnabledNotificationTypes(prefs.notifications) : 0;
+    if (!prefs) return 0;
+    return this.socialNotificationOptions.reduce(
+      (count, option) => count + Number(prefs.notifications[option.key]),
+      0,
+    );
   });
 
   readonly resolvedTimezone = computed(
@@ -191,12 +191,12 @@ export class ProfilePreferences {
     const prefs = this.preferences();
     if (!prefs) return '';
     const count = this.enabledAlertCount();
-    const total = this.notificationOptions.length;
+    const total = this.socialNotificationOptions.length;
     if (this.activeQuietInfo().activeNow && prefs.notifications.quietHours) {
       return `Quiet until ${prefs.notifications.quietHours.end.slice(0, 5)}`;
     }
-    if (count === 0) return 'All alerts paused';
-    return `${count} of ${total} active`;
+    if (count === 0) return 'No social alert preferences enabled';
+    return `${count} of ${total} alert preferences enabled`;
   });
 
   readonly invitePolicyDescription = computed(() => {
@@ -226,34 +226,27 @@ export class ProfilePreferences {
       return 'Add SadaFM to your Home Screen to receive push alerts on iOS.';
     }
     if (cap === 'unsupported') {
-      return 'Browser push alerts are unavailable in this browser session.';
+      return 'Unsupported — this browser cannot receive background push alerts.';
     }
     if (this.pushEnabled()) {
-      return 'Active — receive alerts even when SadaFM is in the background.';
+      return 'Enabled on this browser. Alert preferences still control what you receive.';
     }
     if (cap === 'granted') {
-      return 'Paused on this browser — turn on to resume desktop and background alerts.';
+      return 'Not enabled on this browser. Enable to receive background alerts.';
     }
-    return 'Receive instant alerts even when this tab is closed or in the background.';
+    return 'Not enabled. Enable to receive alerts when SadaFM is in the background.';
   });
 
-  constructor() {
-    effect(() => {
-      const enabled = this.pushEnabled();
-      const busy = this.pushBusy();
-      const toggle = this.browserPushToggleRef();
-      if (toggle && !busy && toggle.checked !== enabled) {
-        toggle.checked = enabled;
-      }
-    });
-  }
+  readonly pushActionVisible = computed(
+    () =>
+      !this.pushBusy() &&
+      (this.pushCapability() === 'promptable' || this.pushCapability() === 'granted'),
+  );
 
-  onBrowserPushToggle(event: MatSlideToggleChange): void {
-    if (this.pushToggleDisabled()) {
-      event.source.checked = this.pushEnabled();
-      return;
-    }
-    this.pushToggle.emit(event.checked);
+  readonly pushActionLabel = computed(() => (this.pushEnabled() ? 'Turn off' : 'Enable'));
+
+  onPushAction(): void {
+    if (this.pushActionVisible()) this.pushToggle.emit(!this.pushEnabled());
   }
 
   setEngagementPersonalization(enabled: boolean): void {
@@ -302,8 +295,6 @@ export class ProfilePreferences {
         roomDirectInvite: enableAll,
         commentMentions: enableAll,
         newFollower: enableAll,
-        stageHandRaiseSound: enableAll,
-        stageHandRaiseVibration: enableAll,
       },
     });
   }

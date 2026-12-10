@@ -2,23 +2,21 @@ import type { RoomTheme } from '../../models/room-engagement-suggestions.model';
 
 interface HotSeatPromptContext {
   readonly lang: string;
-  readonly langSuffix: string;
-  readonly focusPhrase: string;
 }
 
 type HotSeatPrompt = string | ((context: HotSeatPromptContext) => string);
 
 const hotSeatByTheme: Partial<Record<RoomTheme, readonly HotSeatPrompt[]>> = {
   coffee_food: [
-    (context) => `What is your non-negotiable breakfast back home${context.langSuffix}?`,
+    'What is your non-negotiable breakfast back home?',
     'What weird food combo do you swear actually works?',
-    (context) => `Order your favorite street snack${context.langSuffix} like you are starving`,
+    'Order your favorite street snack like you are starving',
     'Does a meal taste better because of the food or the people at the table?',
     'Which food opinion would you defend even if the whole room disagreed?',
     'What dish would you save if one recipe from home had to survive forever?',
   ],
   travel: [
-    (context) => `Tell us about a travel moment that went completely sideways${context.langSuffix}`,
+    'Tell us about a travel moment that went completely sideways',
     'Two hours free in a new city before dark — where are you heading first?',
     'What local habit surprised you most the first time you visited somewhere new?',
     'Would you rather know one place deeply or see ten places briefly?',
@@ -37,7 +35,7 @@ const hotSeatByTheme: Partial<Record<RoomTheme, readonly HotSeatPrompt[]>> = {
     'When should people follow language rules, and when should they bend them?',
   ],
   career_study: [
-    (context) => `Describe what you do or study${context.langSuffix} in plain words — no jargon`,
+    'Describe what you do or study in plain words — no jargon',
     'What outside-the-classroom habit helped your speaking click?',
     'What small win made your week better?',
     'Would you choose work you love or work that leaves you energy for life?',
@@ -111,7 +109,7 @@ const hotSeatByTheme: Partial<Record<RoomTheme, readonly HotSeatPrompt[]>> = {
     'What does a genuinely good day feel like in your body?',
   ],
   daily_life: [
-    (context) => `Walk us through your morning${context.langSuffix} — honest version`,
+    'Walk us through your morning — honest version',
     'What tiny everyday inconvenience annoys you way more than it should?',
     'Surprise free afternoon with zero plans — what are you doing?',
     'What small ritual makes a regular day feel like your own?',
@@ -119,10 +117,7 @@ const hotSeatByTheme: Partial<Record<RoomTheme, readonly HotSeatPrompt[]>> = {
     'What ordinary thing do you wish people appreciated more?',
   ],
   general: [
-    (context) =>
-      context.focusPhrase
-        ? `Quick 20-second take on “${context.focusPhrase}”${context.langSuffix}`
-        : `How is your week going so far${context.langSuffix}? Give us the 20-second version`,
+    'What small moment can turn an ordinary day around?',
     'What harmless food opinion will you defend every single time?',
     'Tell us about a small misunderstanding that turned into a good laugh',
     'What belief have you changed your mind about, even a little?',
@@ -131,13 +126,8 @@ const hotSeatByTheme: Partial<Record<RoomTheme, readonly HotSeatPrompt[]>> = {
   ],
 };
 
-export function getHotSeatPrompts(
-  theme: RoomTheme,
-  lang: string,
-  focusPhrase: string,
-): readonly string[] {
-  const langSuffix = lang ? ` in ${lang}` : '';
-  const context = { lang, langSuffix, focusPhrase };
+export function getHotSeatPrompts(theme: RoomTheme, lang: string): readonly string[] {
+  const context = { lang };
 
   const baseHotSeat = (hotSeatByTheme[theme] ?? hotSeatByTheme.general ?? []).map((prompt) =>
     typeof prompt === 'string' ? prompt : prompt(context),
@@ -146,8 +136,8 @@ export function getHotSeatPrompts(
   const hotSeatPrompts = Array.from(
     new Set([
       ...baseHotSeat,
-      `One new phrase you heard or used this week${langSuffix}`,
-      `Sell us on something totally ordinary from your day${langSuffix}`,
+      'One new phrase you heard or used this week',
+      'Sell us on something totally ordinary from your day',
     ]),
   ).slice(0, 8);
 

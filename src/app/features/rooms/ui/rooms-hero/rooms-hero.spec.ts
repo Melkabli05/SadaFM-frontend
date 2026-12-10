@@ -74,22 +74,16 @@ describe('RoomsHero', () => {
     );
   });
 
-  it('should turn into an invite with Start a room button when no rooms are live', () => {
+  it('shows the empty-room invitation without duplicating the page create-room action', () => {
     const fixture = TestBed.createComponent(RoomsHero);
     fixture.componentRef.setInput('liveCount', 0);
     fixture.componentRef.setInput('scenes', scenes);
     fixture.componentRef.setInput('activeScene', scenes[0]);
-    const startSpy = vi.fn();
-    fixture.componentInstance.startRoom.subscribe(startSpy);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.hero-inner p')?.textContent).toContain(
       'Nothing live right now — start one.',
     );
-    const startBtn: HTMLButtonElement | null =
-      fixture.nativeElement.querySelector('#heroStartRoomBtn');
-    expect(startBtn).toBeTruthy();
-    startBtn?.click();
-    expect(startSpy).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.querySelector('#heroStartRoomBtn')).toBeNull();
   });
 });

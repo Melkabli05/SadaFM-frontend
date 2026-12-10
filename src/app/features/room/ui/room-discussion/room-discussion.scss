@@ -156,22 +156,6 @@
   letter-spacing: 0.02em;
 }
 
-.disc-live-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: var(--r-full);
-  background: var(--positive);
-  flex: 0 0 auto;
-}
-
-.disc-count {
-  font-size: 0.75rem;
-  line-height: 1.125rem;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 .disc-head-actions {
   display: inline-flex;
   align-items: center;
@@ -211,10 +195,32 @@
 }
 
 .chat-empty {
-  padding: var(--sp-xxl) var(--sp-l);
-  text-align: center;
-  color: var(--muted);
-  font-size: 0.875rem;
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 8px 12px 12px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  text-align: start;
+}
+
+.chat-empty strong {
+  color: var(--mat-sys-on-surface);
+  font-weight: var(--type-title-emphasized);
+}
+
+.chat-starter-btn {
+  min-height: 40px;
+  max-width: 100%;
+  border-radius: var(--r-l);
+  color: var(--mat-sys-on-surface-variant);
+  text-align: start;
+  white-space: normal;
+}
+
+.chat-starter-btn mat-icon {
+  flex: 0 0 auto;
 }
 
 .disc-messages-scroll {
@@ -436,10 +442,6 @@
     color: var(--mat-sys-on-surface);
     text-transform: none;
     letter-spacing: 0;
-  }
-
-  .disc-count {
-    font-size: 0.8125rem;
   }
 
   .disc-messages-scroll {

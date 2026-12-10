@@ -21,6 +21,7 @@
 
 <form
   class="composer"
+  [class.is-tonal]="appearance() === 'tonal'"
   [attr.id]="formId()"
   [attr.aria-label]="formAriaLabel()"
   (submit)="onSubmit($event)"

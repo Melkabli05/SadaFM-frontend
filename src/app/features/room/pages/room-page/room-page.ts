@@ -98,6 +98,12 @@ export class RoomPage {
   readonly peekStoryMeta = computed(() => this.engagementPanel()?.storyPeekMeta() ?? null);
   readonly peekHotSeatMeta = computed(() => this.engagementPanel()?.hotSeatPeekMeta() ?? null);
   readonly activeActivityMode = computed(() => this.facade.engagement()?.activity?.type ?? null);
+  readonly compactMobileStage = computed(
+    () =>
+      this.isCompactMobile() &&
+      (this.keyboardOffset() > 0 ||
+        (Boolean(this.facade.engagement()?.activity) && !this.engagementCardsCollapsed())),
+  );
   readonly isMyStoryTurn = computed(() => {
     const act = this.facade.engagement()?.activity;
     const uid = this.facade.currentUserId();
@@ -321,8 +327,12 @@ export class RoomPage {
     }
   }
 
-  startSuggestedActivity(): void {
-    this.engagementPanel()?.launchAutoPick();
+  prepareRoomActivity(): void {
+    this.engagementPanel()?.openStudio('warmup');
+  }
+
+  openMicroMicSettings(): void {
+    this.engagementPanel()?.openStudio('mic');
   }
 
   onListenerAction(event: { action: ListenerMenuAction; listener: RoomListener }): void {

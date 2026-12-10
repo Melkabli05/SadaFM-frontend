@@ -81,177 +81,186 @@
       }
 
       @case ('ready') {
-        <div class="profile-stack">
-          <app-profile-header
-            [profile]="me"
-            [stats]="stats"
-            [isOwner]="true"
-            [isLive]="store.isInLiveRoom()"
-            [newFollowersCount]="store.newFollowersCount()"
-            [recentFollowers]="store.recentNewFollowers()"
-            [pendingAvatarPreviewUrl]="pendingAvatarPreviewUrl()"
-            [avatarUploading]="avatarUploading()"
-            [avatarError]="avatarError()"
-            [avatarSavedMessage]="avatarSavedMessage()"
-            (avatarFileSelected)="onAvatarFileSelected($event)"
-            (avatarValidationError)="onAvatarValidationError($event)"
-            (avatarSaved)="onAvatarSave()"
-            (avatarCancelled)="onAvatarCancel()"
-            (openConnections)="openConnections($event)"
-          />
-
-          <app-editable-section
-            sectionTitle="About"
-            sectionId="aboutSection"
-            [editing]="isSectionEditing('about')"
-            [dirty]="aboutDirty()"
-            [saving]="aboutSaving()"
-            [canSave]="aboutCanSave()"
-            [errorMessage]="aboutError()"
-            [savedMessage]="savedMessages().about ?? null"
-            (editingChange)="onSectionEditingChange('about', $event)"
-            (saved)="onAboutSave()"
-            (cancelled)="onAboutCancel()"
-            (retried)="onAboutSave()"
+        @if (editMode()) {
+          <form
+            class="profile-editor"
+            id="profileEditorForm"
+            (submit)="$event.preventDefault(); saveProfileChanges()"
           >
-            <div sectionView>
-              @if (trimmedBio(); as bioText) {
-                <p class="profile-bio-text" id="aboutBioText" dir="auto">{{ bioText }}</p>
-              } @else {
-                <button
-                  type="button"
-                  class="profile-empty-prompt"
-                  id="addBioPromptBtn"
-                  (click)="openSection('about')"
-                >
-                  <mat-icon aria-hidden="true">edit_note</mat-icon>
-                  <span>Add a short bio so people know what you like to talk about</span>
+            <header class="profile-editor-head">
+              <a matButton="text" routerLink="/profile" id="profileEditorBack">
+                <mat-icon aria-hidden="true">arrow_back</mat-icon>
+                <span>Profile</span>
+              </a>
+              <h1 class="page-heading">Edit profile</h1>
+              <button
+                matButton="tonal"
+                type="submit"
+                id="saveProfileChangesBtn"
+                [disabled]="!editorCanSave()"
+              >
+                {{ editorSaving() ? 'Saving…' : 'Save changes' }}
+              </button>
+            </header>
+
+            <fieldset [disabled]="editorSaving()">
+              <app-profile-header
+                [profile]="me"
+                [compactEditor]="true"
+                [canChangeAvatar]="true"
+                [pendingAvatarPreviewUrl]="pendingAvatarPreviewUrl()"
+                [avatarUploading]="avatarUploading()"
+                (avatarFileSelected)="onAvatarFileSelected($event)"
+                (avatarValidationError)="onAvatarValidationError($event)"
+              />
+
+              @if (pendingAvatarPreviewUrl()) {
+                <button matButton="text" type="button" (click)="onAvatarCancel()">
+                  Discard selected photo
                 </button>
               }
-            </div>
-            <div sectionEdit>
-              <app-profile-about-form
-                [savedBio]="me?.bio ?? ''"
-                (dirtyChange)="aboutDirty.set($event)"
-                (canSaveChange)="aboutCanSave.set($event)"
-              />
-            </div>
-          </app-editable-section>
-
-          <app-editable-section
-            sectionTitle="Languages"
-            sectionId="languagesSection"
-            [editing]="isSectionEditing('languages')"
-            [dirty]="languagesDirty()"
-            [saving]="store.languageBusy()"
-            [canSave]="languagesCanSave()"
-            [errorMessage]="languagesError()"
-            [savedMessage]="savedMessages().languages ?? null"
-            (editingChange)="onSectionEditingChange('languages', $event)"
-            (saved)="onLanguagesSave()"
-            (cancelled)="onLanguagesCancel()"
-            (retried)="onLanguagesSave()"
-          >
-            <div sectionView>
-              <app-profile-languages-section [rows]="store.languageRows()" [editing]="false" />
-            </div>
-            <div sectionEdit>
-              <app-profile-languages-section
-                [rows]="store.languageRows()"
-                [editing]="true"
-                [busy]="store.languageBusy()"
-                [maxLanguages]="store.maxLanguages"
-                (draftChange)="languagesDraft.set($event)"
-                (dirtyChange)="languagesDirty.set($event)"
-                (canSaveChange)="languagesCanSave.set($event)"
-              />
-            </div>
-          </app-editable-section>
-
-          <app-editable-section
-            sectionTitle="Location"
-            sectionId="locationSection"
-            [editing]="isSectionEditing('location')"
-            [dirty]="locationDirty()"
-            [saving]="locationSaving()"
-            [errorMessage]="locationError()"
-            [savedMessage]="savedMessages().location ?? null"
-            (editingChange)="onSectionEditingChange('location', $event)"
-            (saved)="onLocationSave()"
-            (cancelled)="onLocationCancel()"
-            (retried)="onLocationSave()"
-          >
-            <div sectionView>
-              @if (savedCountryName(); as countryName) {
-                <p class="profile-location-value" id="profileLocationValue">
-                  @if (savedCountryFlag(); as flagCode) {
-                    <span [class]="'fi fi-' + flagCode" aria-hidden="true"></span>
-                  }
-                  <span>{{ countryName }}</span>
-                </p>
-              } @else {
-                <button
-                  type="button"
-                  class="profile-empty-prompt"
-                  id="addLocationPromptBtn"
-                  (click)="openSection('location')"
-                >
-                  <mat-icon aria-hidden="true">public</mat-icon>
-                  <span>Add your country</span>
-                </button>
+              @if (avatarError(); as error) {
+                <p class="profile-editor-error" role="alert">{{ error }}</p>
               }
-            </div>
-            <div sectionEdit>
-              <app-profile-country-field
-                [countryCode]="locationDraft()"
-                (countryCodeChange)="locationDraft.set($event)"
-              />
-            </div>
-          </app-editable-section>
 
-          <app-editable-section
-            sectionTitle="Identity"
-            sectionId="identitySection"
-            [editing]="isSectionEditing('identity')"
-            [dirty]="identityDirty()"
-            [saving]="identitySaving()"
-            [canSave]="identityCanSave()"
-            [errorMessage]="identityError()"
-            [savedMessage]="savedMessages().identity ?? null"
-            (editingChange)="onSectionEditingChange('identity', $event)"
-            (saved)="onIdentitySave()"
-            (cancelled)="onIdentityCancel()"
-            (retried)="onIdentitySave()"
-          >
-            <div sectionView class="profile-identity-grid">
-              <div class="profile-identity-row">
-                <span class="profile-field-label">Display name</span>
-                <span class="profile-field-val" dir="auto">{{ me?.displayName }}</span>
-              </div>
-              <div class="profile-identity-row">
-                <span class="profile-field-label">Username</span>
-                <span class="profile-field-val profile-handle" dir="ltr"
-                  >&#64;{{ me?.username }}</span
+              <section
+                class="profile-editor-section"
+                id="identitySection"
+                aria-labelledby="profileIdentityHeading"
+              >
+                <h2 id="profileIdentityHeading">Identity</h2>
+                <app-profile-identity-form
+                  [savedDisplayName]="me?.displayName ?? ''"
+                  [savedUsername]="me?.username ?? ''"
+                  [serverUsernameError]="identityServerUsernameError()"
+                  [usernameChecking]="store.usernameChecking()"
+                  [usernameAvailability]="store.usernameAvailability()"
+                  (usernameChanged)="store.checkUsernameAvailability($event)"
+                  (serverErrorCleared)="identityServerUsernameError.set(null)"
+                  (dirtyChange)="identityDirty.set($event)"
+                  (canSaveChange)="identityCanSave.set($event)"
+                />
+              </section>
+
+              <section
+                class="profile-editor-section"
+                id="aboutSection"
+                aria-labelledby="profileAboutHeading"
+              >
+                <h2 id="profileAboutHeading">About me</h2>
+                <app-profile-about-form
+                  [savedBio]="me?.bio ?? ''"
+                  (dirtyChange)="aboutDirty.set($event)"
+                  (canSaveChange)="aboutCanSave.set($event)"
+                />
+              </section>
+
+              <section
+                class="profile-editor-section"
+                id="locationSection"
+                aria-labelledby="profileLocationHeading"
+              >
+                <h2 id="profileLocationHeading">Country</h2>
+                <app-profile-country-field
+                  [countryCode]="locationDraft()"
+                  (countryCodeChange)="locationDraft.set($event)"
+                />
+              </section>
+
+              <section
+                class="profile-editor-section"
+                id="languagesSection"
+                aria-labelledby="profileLanguagesHeading"
+              >
+                <h2 id="profileLanguagesHeading">Languages</h2>
+                <app-profile-languages-section
+                  [rows]="store.languageRows()"
+                  [editing]="true"
+                  [busy]="store.languageBusy()"
+                  [maxLanguages]="store.maxLanguages"
+                  [primaryNativeRequired]="true"
+                  (draftChange)="languagesDraft.set($event)"
+                  (dirtyChange)="languagesDirty.set($event)"
+                  (canSaveChange)="languagesCanSave.set($event)"
+                />
+              </section>
+            </fieldset>
+
+            @if (editorError(); as error) {
+              <p class="profile-editor-error" role="alert">{{ error }}</p>
+            }
+          </form>
+        } @else {
+          <section class="profile-page-shell" aria-labelledby="myProfileHeading">
+            <header class="profile-page-top">
+              <h1 id="myProfileHeading">My profile</h1>
+              <a
+                matIconButton
+                routerLink="/profile/account"
+                id="profileSettingsLink"
+                aria-label="Settings"
+                title="Settings"
+              >
+                <mat-icon aria-hidden="true">settings</mat-icon>
+              </a>
+            </header>
+
+            <div class="profile-stack">
+              <app-profile-header
+                [profile]="me"
+                [stats]="stats"
+                [isOwner]="true"
+                [canChangeAvatar]="false"
+                [isLive]="store.isInLiveRoom()"
+                [newFollowersCount]="store.newFollowersCount()"
+                [recentFollowers]="store.recentNewFollowers()"
+                (openConnections)="openConnections($event)"
+                (previewProfile)="store.openMyProfilePreview()"
+              />
+
+              <section class="profile-summary-section" aria-labelledby="profileAboutSummaryHeading">
+                <header class="profile-summary-title-row">
+                  <h2 id="profileAboutSummaryHeading">About me</h2>
+                  <a
+                    matIconButton
+                    [routerLink]="['/profile', 'edit']"
+                    fragment="about"
+                    aria-label="Edit about me"
+                  >
+                    <mat-icon aria-hidden="true">edit</mat-icon>
+                  </a>
+                </header>
+                @if (trimmedBio(); as bioText) {
+                  <p class="profile-bio-text" id="aboutBioText" dir="auto">{{ bioText }}</p>
+                } @else {
+                  <p class="profile-about-helper">
+                    Help people get to know you before joining a conversation.
+                  </p>
+                  <a matButton="text" [routerLink]="['/profile', 'edit']" fragment="about">
+                    <mat-icon aria-hidden="true">add</mat-icon>
+                    Add a bio
+                  </a>
+                }
+              </section>
+
+              @if (store.languageRows().length > 0) {
+                <section
+                  class="profile-summary-section"
+                  aria-labelledby="profileLanguagesSummaryHeading"
                 >
-              </div>
-            </div>
-            <div sectionEdit>
-              <app-profile-identity-form
-                [savedDisplayName]="me?.displayName ?? ''"
-                [savedUsername]="me?.username ?? ''"
-                [serverUsernameError]="identityServerUsernameError()"
-                [usernameChecking]="store.usernameChecking()"
-                [usernameAvailability]="store.usernameAvailability()"
-                (usernameChanged)="store.checkUsernameAvailability($event)"
-                (serverErrorCleared)="identityServerUsernameError.set(null)"
-                (dirtyChange)="identityDirty.set($event)"
-                (canSaveChange)="identityCanSave.set($event)"
-              />
-            </div>
-          </app-editable-section>
+                  <h2 id="profileLanguagesSummaryHeading">Languages</h2>
+                  <app-profile-languages-section [rows]="store.languageRows()" />
+                </section>
+              }
 
-          <app-profile-achievements />
-        </div>
+              <app-profile-achievements />
+            </div>
+
+            @if (memberSince(); as joinedMonth) {
+              <footer class="profile-member-since">Member since {{ joinedMonth }}</footer>
+            }
+          </section>
+        }
       }
 
       @default never;

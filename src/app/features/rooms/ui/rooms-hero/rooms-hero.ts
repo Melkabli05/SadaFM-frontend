@@ -61,12 +61,5 @@ export class RoomsHero {
     formatHeroStatusPill(this.liveCount(), this.activeFilter(), this.activeFilterLabel()),
   );
 
-  readonly heroSubtitle = computed(() =>
-    formatHeroSubtitle(
-      this.activeScene(),
-      this.liveCount(),
-      this.activeFilter(),
-      this.activeFilterLabel(),
-    ),
-  );
+  readonly heroSubtitle = computed(() => formatHeroSubtitle(this.activeScene(), this.liveCount()));
 }

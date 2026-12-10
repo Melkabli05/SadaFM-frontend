@@ -4,7 +4,7 @@ import { MAT_DIALOG_DATA, type MatDialog, MatDialogModule } from '@angular/mater
 import { MatDividerModule } from '@angular/material/divider';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatIconModule } from '@angular/material/icon';
-import { languageFlagFor, languageNameFor } from '../../../core/utils/language-codes';
+import { countryNameFor, languageNameFor } from '../../../core/utils/language-codes';
 import type { HostProfileDialogData } from '../../models/profile-preview.model';
 import { EngagementAchievementsService } from '../../services/engagement-achievements.service';
 import { AvatarArt } from '../avatar-art/avatar-art';
@@ -48,7 +48,15 @@ export class HostProfileDialog {
   readonly followBusy = signal(false);
   readonly alertsBusy = signal(false);
   readonly earnedBadgesCount = computed<number | null>(() =>
-    this.data.isYou ? (this.achievements?.unlockedCount() ?? 0) : null,
+    this.data.isYou && this.achievements?.progress()
+      ? (this.achievements.progress()?.summary.unlockedCount ?? null)
+      : null,
+  );
+  readonly hasVisibleStats = computed(
+    () =>
+      this.followerCount() > 0 ||
+      this.data.stats.followingCount > 0 ||
+      this.earnedBadgesCount() !== null,
   );
   readonly liveAlertsMuted = resource({
     params: () =>
@@ -58,14 +66,26 @@ export class HostProfileDialog {
 
   readonly previewData = computed(() => {
     const { target, profile, isYou } = this.data;
-    const languages = profile.nativeLanguages.map((code) => ({
-      name: languageNameFor(code),
-      level: '(Native)',
-    }));
+    const nativeCodes = [profile.nativeLanguage, ...profile.nativeLanguages];
+    const seenLanguages = new Set<string>();
+    const languages = nativeCodes
+      .filter((code) => {
+        const key = code.trim().toLowerCase();
+        if (!key || seenLanguages.has(key)) return false;
+        seenLanguages.add(key);
+        return true;
+      })
+      .map((code) => ({ name: languageNameFor(code), descriptor: 'Native' }));
     for (const entry of profile.learningLanguages) {
+      const key = entry.languageCode.trim().toLowerCase();
+      if (!key || seenLanguages.has(key)) continue;
+      seenLanguages.add(key);
+      const level = entry.proficiencyLevel
+        ? `${entry.proficiencyLevel.charAt(0)}${entry.proficiencyLevel.slice(1).toLowerCase()}`
+        : '';
       languages.push({
         name: languageNameFor(entry.languageCode),
-        level: entry.proficiencyLevel?.toLowerCase() ?? '',
+        descriptor: level ? `Learning · ${level}` : 'Learning',
       });
     }
     const status =
@@ -81,10 +101,12 @@ export class HostProfileDialog {
     return {
       status,
       name: profile.displayName,
-      meta: '@' + profile.username,
+      username: profile.username,
+      location: countryNameFor(profile.countryCode),
+      bio: profile.bio?.trim() ?? '',
       avatarUrl: profile.avatarUrl ?? null,
       initial: profile.displayName.charAt(0).toUpperCase(),
-      langs: languages.map((lang) => ({ ...lang, flag: languageFlagFor(lang.name) })),
+      langs: languages,
     };
   });
 

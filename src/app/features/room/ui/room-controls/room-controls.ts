@@ -23,6 +23,7 @@ export class RoomControls {
   readonly handRaised = input.required<boolean>();
 
   readonly isHost = input(false);
+  readonly canModerate = input(false);
   readonly canLeaveQuietly = input(true);
   readonly canLeaveStage = input(false);
   readonly canUseMic = input(false);
@@ -37,6 +38,7 @@ export class RoomControls {
   readonly micError = input<string | null>(null);
 
   readonly reactionPicked = output<BackendReaction>();
+  readonly openActivities = output<void>();
   readonly toggleHand = output<void>();
   readonly claimStageSeat = output<void>();
   readonly toggleMute = output<void>();

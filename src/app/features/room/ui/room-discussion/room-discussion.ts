@@ -76,7 +76,6 @@ export class RoomDiscussion {
   private readonly topicRef = viewChild(RoomDiscussionTopic);
 
   readonly messages = input.required<readonly DiscussionMessage[]>();
-  readonly commentCountLabel = input.required<string>();
   readonly loading = input(false);
   readonly chatError = input.required<boolean>();
   readonly replyTarget = input<string | null>(null);
@@ -240,6 +239,12 @@ export class RoomDiscussion {
     if (this.effectiveStoryComposerMode()) return 'Add a line to the story';
     return 'Message the room';
   });
+
+  useConversationStarter(): void {
+    const starter = 'Hello everyone! 👋 Where are you from?';
+    this.draftMessage.set(starter);
+    this.composerRef()?.focus(starter.length);
+  }
 
   readonly mentionOptionId = mentionOptionId;
 

@@ -1,92 +1,153 @@
 @let stats = summary();
 @let visible = visibleBadges();
+@let selected = selectedBadge();
 
-<section class="pach-card" id="engagementBadgesSection" aria-labelledby="engagementBadgesHeading">
+<section
+  class="pach-card"
+  [class.is-preview]="!gallery()"
+  [class.is-gallery]="gallery()"
+  id="engagementBadgesSection"
+  aria-labelledby="engagementBadgesHeading"
+>
   <header class="pach-head">
-    <div class="pach-title-wrap">
-      <h2 class="pach-title" id="engagementBadgesHeading">Badges</h2>
-      <span
-        class="pach-earned-count"
-        id="profileEarnedBadgesCount"
-        [attr.aria-label]="stats.unlockedCount + ' of ' + stats.totalCount + ' badges earned'"
-      >
-        {{ stats.unlockedCount }} of {{ stats.totalCount }}
-      </span>
-    </div>
-
-    <button
-      matButton="text"
-      type="button"
-      class="pach-toggle-btn"
-      id="toggleAllBadgesBtn"
-      [attr.aria-expanded]="expanded()"
-      (click)="toggleExpanded()"
-    >
-      {{ expanded() ? 'Show less' : 'Show all' }}
-    </button>
+    <h2 class="pach-title" id="engagementBadgesHeading">Achievements</h2>
+    @if (!gallery()) {
+      <a matButton="text" routerLink="/profile/achievements" id="viewAllAchievementsBtn">
+        View all
+      </a>
+    }
   </header>
 
-  <p class="pach-stats-line" role="group" aria-label="Room activity stats">
-    <span class="pach-stat">
-      <strong id="statWordsSolved">{{ stats.wordSolvesCount }}</strong>
-      {{ stats.wordSolvesCount === 1 ? 'word solved' : 'words solved' }}
-    </span>
-    <span class="pach-stat">
-      <strong id="statBestWordStreak">{{ stats.wordBestStreak }}</strong>
-      best streak
-    </span>
-    <span class="pach-stat">
-      <strong id="statActiveDays">{{ stats.activeDaysCount }}</strong>
-      {{ stats.activeDaysCount === 1 ? 'active day' : 'active days' }}
-    </span>
-  </p>
-
-  @if (expanded()) {
+  @if (gallery()) {
+    <div class="pach-summary">
+      <p>You've unlocked {{ stats.unlockedCount }} of {{ stats.totalCount }} achievements</p>
+      <div
+        class="pach-progress-ring"
+        role="img"
+        [attr.aria-label]="stats.unlockedCount + ' of ' + stats.totalCount + ' achievements earned'"
+        [style.--progress]="
+          stats.totalCount > 0 ? (stats.unlockedCount / stats.totalCount) * 100 + '%' : '0%'
+        "
+      >
+        <span>{{ stats.unlockedCount }}/{{ stats.totalCount }}</span>
+      </div>
+    </div>
     <mat-button-toggle-group
       class="pach-filter-row"
-      aria-label="Filter badges"
+      aria-label="Filter achievements"
       hideSingleSelectionIndicator
       [value]="activeFilter()"
       (change)="setFilter($event.value)"
     >
-      @for (opt of filterOptions; track opt.id) {
-        <mat-button-toggle [id]="'badgeFilter-' + opt.id" [value]="opt.id">
-          {{ opt.label }}
+      @for (option of filterOptions; track option.id) {
+        <mat-button-toggle [id]="'achievementFilter-' + option.id" [value]="option.id">
+          {{ option.label }}
         </mat-button-toggle>
       }
     </mat-button-toggle-group>
   }
 
   @if (visible.length > 0) {
-    <ul class="pach-list segmented-list" aria-label="Badges">
+    <ul
+      class="pach-grid"
+      [attr.aria-label]="gallery() ? 'Achievement gallery' : 'Featured achievements'"
+    >
       @for (item of visible; track item.id) {
         <li
-          class="pach-row"
-          [class.is-unlocked]="item.unlocked"
+          class="pach-item"
+          [class.is-earned]="item.unlocked"
+          [class.is-words]="item.category === 'word_clues'"
+          [class.is-room]="item.category === 'consistency'"
+          [class.is-selected]="selected?.id === item.id"
           [attr.data-badge-id]="item.id"
         >
-          <mat-icon class="pach-row-icon" aria-hidden="true">{{ item.icon }}</mat-icon>
-          <div class="pach-row-copy">
-            <span class="pach-row-title">{{ item.title }}</span>
-            <span class="pach-row-desc">{{ item.description }}</span>
-          </div>
-          <span class="pach-row-status" [class.is-earned]="item.unlocked">
-            @if (item.unlocked) {
-              Earned
-            } @else {
-              {{ item.progressLabel }}
-            }
-          </span>
+          @if (gallery()) {
+            <button
+              type="button"
+              class="pach-item-button"
+              [attr.aria-expanded]="selected?.id === item.id"
+              [attr.aria-controls]="selected?.id === item.id ? 'selectedAchievementDetails' : null"
+              (click)="selectBadge(item)"
+            >
+              <span class="pach-icon" aria-hidden="true">
+                <mat-icon>{{ item.icon }}</mat-icon>
+              </span>
+              <span class="pach-item-title">{{ item.title }}</span>
+              <span class="pach-item-description">{{ item.description }}</span>
+              @if (item.unlocked) {
+                <span class="pach-item-status is-earned">
+                  <mat-icon aria-hidden="true">check_circle</mat-icon>
+                  Earned
+                </span>
+              } @else {
+                <span
+                  class="pach-progress"
+                  role="progressbar"
+                  [attr.aria-label]="item.title + ' progress'"
+                  [attr.aria-valuenow]="item.progressPercent"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  [attr.aria-valuetext]="item.progressLabel"
+                >
+                  <span [style.width.%]="item.progressPercent"></span>
+                </span>
+                <span class="pach-item-status">{{ item.progressLabel }}</span>
+              }
+            </button>
+          } @else {
+            <div class="pach-item-preview">
+              <span class="pach-icon" aria-hidden="true">
+                <mat-icon>{{ item.icon }}</mat-icon>
+              </span>
+              <h3 class="pach-item-title">{{ item.title }}</h3>
+            </div>
+          }
         </li>
       }
     </ul>
   } @else if (loading()) {
-    <p class="pach-empty" aria-live="polite">Loading badges…</p>
+    <p class="pach-empty" aria-live="polite">Loading achievements…</p>
   } @else if (hasError()) {
-    <p class="pach-empty" role="status">Badges are unavailable right now.</p>
+    <p class="pach-empty" role="status">Achievements are unavailable right now.</p>
   } @else {
     <p class="pach-empty" id="profileBadgesEmpty">
-      Solve word clues or vote in room polls to earn badges.
+      Your achievements will appear here as you take part in room activities.
     </p>
+  }
+
+  @if (gallery() && selected; as detail) {
+    <section
+      class="pach-detail"
+      id="selectedAchievementDetails"
+      aria-labelledby="selectedAchievementTitle"
+      aria-live="polite"
+    >
+      <div class="pach-detail-copy">
+        <span class="pach-detail-category">{{ detail.categoryLabel }}</span>
+        <h3 id="selectedAchievementTitle">{{ detail.title }}</h3>
+        <p>{{ detail.description }}</p>
+      </div>
+      @if (detail.unlocked) {
+        <span class="pach-item-status is-earned">
+          <mat-icon aria-hidden="true">check_circle</mat-icon>
+          Earned
+        </span>
+      } @else {
+        <div class="pach-detail-progress">
+          <div
+            class="pach-progress"
+            role="progressbar"
+            [attr.aria-label]="detail.title + ' progress'"
+            [attr.aria-valuenow]="detail.progressPercent"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            [attr.aria-valuetext]="detail.progressLabel"
+          >
+            <span [style.width.%]="detail.progressPercent"></span>
+          </div>
+          <span class="pach-item-status">{{ detail.progressLabel }}</span>
+        </div>
+      }
+    </section>
   }
 </section>

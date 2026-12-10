@@ -32,27 +32,18 @@
               </button>
             }
 
-            <button
-              type="button"
-              class="engage-pill-btn engage-tool-games"
-              id="openActivitiesStudioBtn"
-              [attr.aria-label]="activity() ? 'Choose another activity' : 'Choose an activity'"
-              (click)="openStudio('warmup')"
-            >
-              <app-engagement-icon [kind]="activity() ? activity()!.type : 'GAMES'" size="xs" />
-              <span>Activities</span>
-            </button>
-
-            <button
-              type="button"
-              class="engage-pill-btn engage-tool-mic"
-              [class.is-active]="microMicEnabled()"
-              id="openMicroMicStudioBtn"
-              (click)="openStudio('mic')"
-            >
-              <app-engagement-icon kind="MIC" size="xs" />
-              <span>{{ microMicEnabled() ? '30s Mic on' : '30s Mic' }}</span>
-            </button>
+            @if (showActivityLauncher()) {
+              <button
+                type="button"
+                class="engage-pill-btn engage-tool-games"
+                id="openActivitiesStudioBtn"
+                [attr.aria-label]="activity() ? 'Choose another activity' : 'Choose an activity'"
+                (click)="openStudio('warmup')"
+              >
+                <app-engagement-icon [kind]="activity() ? activity()!.type : 'GAMES'" size="xs" />
+                <span>Activities</span>
+              </button>
+            }
           }
 
           @if (!hideBarStandings() && showStandingsButton()) {
@@ -271,7 +262,9 @@
             <header class="engage-card-head">
               <div class="engage-card-title-group">
                 <app-engagement-icon [kind]="active.type" size="md" />
-                <span class="engage-card-title" id="activityEngagementTitle">{{ activityLabel(active.type) }}</span>
+                <span class="engage-card-title" id="activityEngagementTitle">{{
+                  activityLabel(active.type)
+                }}</span>
                 @if (active.type === 'TWO_TRUTHS' && activityAuthorName(); as author) {
                   <span class="engage-card-meta">· {{ author }}</span>
                 }
@@ -504,11 +497,7 @@
                     Hint letter
                   </button>
                 }
-                @if (
-                  canModerate() &&
-                  active.type !== 'QUIZ_ROUND' &&
-                  isUnrevealedGuessGame()
-                ) {
+                @if (canModerate() && active.type !== 'QUIZ_ROUND' && isUnrevealedGuessGame()) {
                   <button
                     matButton="filled"
                     type="button"

@@ -76,14 +76,9 @@ export function formatHeroStatusPill(
   return `${liveCount} ${liveCount === 1 ? 'room' : 'rooms'} ${scope}`;
 }
 
-export function formatHeroSubtitle(
-  scene: HeroScene,
-  liveCount: number,
-  filter: RoomLangFilter,
-  filterLabel: string,
-): string {
+export function formatHeroSubtitle(scene: HeroScene, liveCount: number): string {
   if (liveCount <= 0) {
-    return '';
+    return 'Nothing live right now — start one.';
   }
   return scene.subtitle ?? HERO_PERIOD_SUBTITLES[scene.period];
 }

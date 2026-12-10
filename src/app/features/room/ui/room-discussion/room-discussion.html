@@ -5,9 +5,7 @@
 <section class="discussion-panel" role="complementary" aria-labelledby="disc-h">
   <div class="disc-head">
     <div class="disc-head-main">
-      <span class="disc-live-dot" aria-hidden="true"></span>
       <h2 id="disc-h">Chat</h2>
-      <span class="disc-count" id="msgCount">{{ commentCountLabel() }}</span>
     </div>
 
     <div class="disc-head-actions">
@@ -38,11 +36,7 @@
   <div class="chat-error" id="chatError" role="alert" [hidden]="!hasError || isLoading">
     <mat-icon aria-hidden="true">cloud_off</mat-icon>
     <p>
-      {{
-        hasMessages
-          ? "Couldn't refresh chat."
-          : "Couldn't connect — check your connection."
-      }}
+      {{ hasMessages ? "Couldn't refresh chat." : "Couldn't connect — check your connection." }}
     </p>
     <button matButton="outlined" type="button" id="chatRetry" (click)="retryChat.emit()">
       Retry
@@ -161,9 +155,23 @@
         }
       }
 
-      <div class="chat-empty" id="chatEmpty" [hidden]="isLoading || hasMessages">
-        No messages yet. Say hi!
-      </div>
+      @if (!isLoading && !hasMessages) {
+        <div class="chat-empty" id="chatEmpty">
+          <strong>No messages yet</strong>
+          @if (canSend()) {
+            <button
+              matButton="tonal"
+              type="button"
+              class="chat-starter-btn"
+              id="useConversationStarterBtn"
+              (click)="useConversationStarter()"
+            >
+              <mat-icon aria-hidden="true">edit</mat-icon>
+              Hello everyone! 👋 Where are you from?
+            </button>
+          }
+        </div>
+      }
     </div>
   </div>
 
@@ -199,6 +207,7 @@
       formAriaLabel="Message the room"
       [placeholder]="composerPlaceholder()"
       [ariaLabel]="composerAriaLabel()"
+      appearance="tonal"
       [disabled]="!canSend()"
       [sending]="sending()"
       [contextLabel]="activeComposerContextLabel()"

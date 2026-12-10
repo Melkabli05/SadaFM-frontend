@@ -20,13 +20,33 @@ export const PROFILE_ROUTES: Routes = [
         title: 'Profile',
         data: { seo: PRIVATE_PROFILE_SEO },
         canDeactivate: [unsavedProfileGuard],
-        loadComponent: () =>
-          import('./pages/profile-page/profile-page').then((m) => m.ProfilePage),
+        loadComponent: () => import('./pages/profile-page/profile-page').then((m) => m.ProfilePage),
       },
       {
         path: 'edit',
         pathMatch: 'full',
-        redirectTo: '',
+        title: 'Edit profile',
+        data: { seo: PRIVATE_PROFILE_SEO },
+        canDeactivate: [unsavedProfileGuard],
+        loadComponent: () => import('./pages/profile-page/profile-page').then((m) => m.ProfilePage),
+      },
+      {
+        path: 'achievements',
+        title: 'Achievements',
+        data: { seo: PRIVATE_PROFILE_SEO },
+        loadComponent: () =>
+          import('./pages/profile-achievements-page/profile-achievements-page').then(
+            (m) => m.ProfileAchievementsPage,
+          ),
+      },
+      {
+        path: 'account/:section',
+        title: 'Settings',
+        data: { seo: PRIVATE_PROFILE_SEO },
+        loadComponent: () =>
+          import('./pages/profile-account-page/profile-account-page').then(
+            (m) => m.ProfileAccountPage,
+          ),
       },
       {
         path: 'account',

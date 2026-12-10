@@ -154,6 +154,7 @@ export class RoomEngagementPanel {
   readonly canSendChat = input(true);
   readonly canModerate = input(false);
   readonly isHost = input(false);
+  readonly showActivityLauncher = input(true);
   readonly currentUserId = input('');
   readonly isStageFull = input(false);
   readonly canJoinMicroMic = input(false);
@@ -247,6 +248,7 @@ export class RoomEngagementPanel {
   private readonly pendingSuggestionStart = signal<PendingSuggestionStart | null>(null);
   private readonly failedAvatarKeys = signal<ReadonlySet<string>>(new Set());
   private lastResultsActivityId: string | null = null;
+  private hasSeenActiveCards = false;
 
   readonly microMicIntents = MICRO_MIC_INTENTS;
   readonly rawActivity = computed(() => this.snapshot()?.activity ?? null);
@@ -430,12 +432,14 @@ export class RoomEngagementPanel {
     );
   });
 
-  readonly nextChainSpeaker = computed(() =>
-    pickNextChainSpeaker(
+  readonly nextChainSpeaker = computed(() => {
+    const active = this.activity();
+    if (!active || (active.type !== 'HOT_SEAT' && active.type !== 'FINISH_SENTENCE')) return null;
+    return pickNextChainSpeaker(
       this.speakers(),
-      this.activeTurnSpeaker()?.id ?? this.activity()?.speakerUserId,
-    ),
-  );
+      this.activeTurnSpeaker()?.id ?? active.speakerUserId,
+    );
+  });
 
   readonly storyEntries = computed(() => {
     const active = this.activity();
@@ -831,9 +835,7 @@ export class RoomEngagementPanel {
   });
 
   readonly showBarActions = computed(
-    () =>
-      this.canModerate() ||
-      (!this.hideBarStandings() && this.showStandingsButton()),
+    () => this.canModerate() || (!this.hideBarStandings() && this.showStandingsButton()),
   );
 
   readonly showLauncherBar = computed(() => {
@@ -853,6 +855,20 @@ export class RoomEngagementPanel {
   );
 
   constructor() {
+    effect(() => {
+      const hasActiveCards = this.hasActiveCards();
+      if (!hasActiveCards) {
+        this.hasSeenActiveCards = false;
+        return;
+      }
+
+      if (this.externalPeekHost() && !this.hasSeenActiveCards) {
+        this.cardsCollapsed.set(true);
+        this.cardsCollapsedChange.emit(true);
+      }
+      this.hasSeenActiveCards = true;
+    });
+
     let synchronizedTimerKey: string | null | undefined;
     let previousActivity: RoomActivity | null | undefined;
     let previousSoundState: {

@@ -28,7 +28,9 @@
 }
 
 .chips-listbox {
-  display: block;
+  display: flex;
+  flex: 0 0 max-content;
+  flex-wrap: nowrap;
   width: max-content;
 }
 

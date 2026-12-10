@@ -95,7 +95,7 @@ import { countryFlagCodeFor, displayCountryName } from '../../utils/profile-form
       background: var(--mat-sys-surface);
       color: var(--mat-sys-on-surface);
       font: inherit;
-      text-align: left;
+      text-align: start;
       cursor: pointer;
       touch-action: manipulation;
       transition:
@@ -428,16 +428,15 @@ export class ProfileCountryField {
 
   readonly mobilePickerAriaLabel = computed(() => {
     const opt = this.selectedCountryOption();
-    return opt
-      ? `Country: ${opt.label}. Choose country`
-      : 'Country: Not set. Choose country';
+    return opt ? `Country: ${opt.label}. Choose country` : 'Country: Not set. Choose country';
   });
 
   readonly partition = computed(() => {
     const q = this.countryQuery();
     const currentName = this.countryCode() ? displayCountryName(this.countryCode()) : '';
     const browseAll =
-      !q.trim() || (!this.editedSinceFocus() && normalizeSearchText(q) === normalizeSearchText(currentName));
+      !q.trim() ||
+      (!this.editedSinceFocus() && normalizeSearchText(q) === normalizeSearchText(currentName));
     return partitionPickerOptions(this.indexedCountries, q, {
       browseAll,
       maxSearchResults: 60,

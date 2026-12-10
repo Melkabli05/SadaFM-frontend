@@ -19,7 +19,7 @@
 .level-bar {
   width: var(--sp-xs);
   border-radius: var(--r-full);
-  background: var(--mat-sys-surface-container-highest);
+  background: var(--level-meter-empty, var(--mat-sys-surface-container-highest));
   transform-origin: bottom center;
 }
 
@@ -40,7 +40,7 @@
 }
 
 .level-bar.filled {
-  background: var(--mat-sys-primary);
+  background: var(--level-meter-filled, var(--mat-sys-primary));
   animation: level-bar-rise var(--motion-standard) var(--motion-standard-easing) both;
 }
 
@@ -57,7 +57,7 @@
 }
 
 .level-label {
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--level-meter-label, var(--mat-sys-on-surface-variant));
   font-size: var(--mat-sys-body-small-size);
   line-height: var(--mat-sys-body-small-line-height);
   font-weight: var(--mat-sys-label-large-weight);

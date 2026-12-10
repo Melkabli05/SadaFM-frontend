@@ -1,6 +1,15 @@
 @let activeSpeakers = speakers();
 
-<section #stageSection tabindex="-1" class="stage-wrap" aria-labelledby="stage-h">
+<section
+  #stageSection
+  tabindex="-1"
+  class="stage-wrap"
+  [class.is-compact]="compact()"
+  [class.is-single-speaker]="
+    activeSpeakers.length === 1 && !hasOpenSeat() && !compact() && !pinnedMessage()
+  "
+  aria-labelledby="stage-h"
+>
   <div class="stage-bar">
     <h2 id="stage-h" class="stage-label">
       Stage
@@ -107,16 +116,20 @@
   <div
     class="stage-grid"
     [style.--stage-cols]="stageColumns()"
-    [attr.data-speaker-count]="activeSpeakers.length"
+    [attr.data-speaker-count]="activeSpeakers.length + (hasOpenSeat() ? 1 : 0)"
   >
     @for (speaker of activeSpeakers; track speaker.id) {
       <app-room-stage-speaker-tile
         [speaker]="speaker"
+        [compact]="compact()"
+        [featured]="activeSpeakers.length === 1 && !hasOpenSeat() && !compact()"
         [reactionEmoji]="speakerReactions().get(speaker.id)"
         [possibleEcho]="isPossibleEcho(speaker)"
         [isTurnActive]="activeTurnSpeakerId() === speaker.id"
         [isTurnNext]="nextTurnSpeakerId() === speaker.id"
-        [microMicIntent]="speaker.isYou && speaker.seatMode === 'MICRO_MIC' ? selfMicroMicIntent() : null"
+        [microMicIntent]="
+          speaker.isYou && speaker.seatMode === 'MICRO_MIC' ? selfMicroMicIntent() : null
+        "
         [menu]="hasSpeakerMenuActions(speaker) ? speakerMenu : null"
         (selectProfile)="speakerAction.emit({ action: 'profile', speaker: $event })"
       />
@@ -126,6 +139,7 @@
       <button
         type="button"
         class="speaker-tile speaker-tile-open"
+        [class.is-compact]="compact()"
         id="openSeatButton"
         aria-label="Join stage"
         (click)="claimSeat.emit()"
@@ -247,7 +261,6 @@
           <span>Remove from room</span>
         </button>
       }
-
     </ng-template>
   </mat-menu>
 </section>

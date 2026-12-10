@@ -151,8 +151,7 @@ describe('hero-scene.utils', () => {
     expect(formatHeroStatusPill(1, 'en', 'English')).toBe('1 room in English');
     expect(formatHeroStatusPill(0, 'ja', 'Japanese')).toBe('No rooms in Japanese');
 
-    expect(formatHeroSubtitle(morningScene, 4, 'all', 'All')).toBe('Start the day with a chat.');
-    expect(formatHeroSubtitle(morningScene, 0, 'all', 'All')).toBe('');
-    expect(formatHeroSubtitle(morningScene, 0, 'fr', 'French')).toBe('');
+    expect(formatHeroSubtitle(morningScene, 4)).toBe('Start the day with a chat.');
+    expect(formatHeroSubtitle(morningScene, 0)).toBe('Nothing live right now — start one.');
   });
 });

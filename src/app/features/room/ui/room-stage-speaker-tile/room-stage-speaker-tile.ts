@@ -85,7 +85,9 @@ import { microMicIntentLabel } from '../../utils/room-engagement-suggestions';
           </span>
         }
         @if (isTurnActive() && !sp.reconnecting) {
-          <span class="speaker-turn-cue is-active">Spotlight</span>
+          <span class="speaker-turn-cue is-active">
+            {{ sp.isYou ? 'Your turn' : 'Current turn' }}
+          </span>
         } @else if (isTurnNext() && !sp.reconnecting) {
           <span class="speaker-turn-cue is-next">Next up</span>
         }
@@ -100,6 +102,8 @@ import { microMicIntentLabel } from '../../utils/room-engagement-suggestions';
         [class.is-muted]="sp.muted"
         [class.is-reconnecting]="sp.reconnecting"
         [class.is-host]="sp.role === 'host'"
+        [class.is-compact]="compact()"
+        [class.is-featured]="featured()"
         [class.is-possible-echo]="possibleEcho()"
         [class.is-turn-active]="isTurnActive() && !sp.reconnecting"
         [class.is-turn-next]="isTurnNext() && !isTurnActive() && !sp.reconnecting"
@@ -119,6 +123,8 @@ import { microMicIntentLabel } from '../../utils/room-engagement-suggestions';
         [class.is-muted]="sp.muted"
         [class.is-reconnecting]="sp.reconnecting"
         [class.is-host]="sp.role === 'host'"
+        [class.is-compact]="compact()"
+        [class.is-featured]="featured()"
         [class.is-possible-echo]="possibleEcho()"
         [class.is-turn-active]="isTurnActive() && !sp.reconnecting"
         [class.is-turn-next]="isTurnNext() && !isTurnActive() && !sp.reconnecting"
@@ -135,6 +141,8 @@ import { microMicIntentLabel } from '../../utils/room-engagement-suggestions';
 })
 export class RoomStageSpeakerTile {
   readonly speaker = input.required<RoomSpeaker>();
+  readonly compact = input(false);
+  readonly featured = input(false);
   readonly reactionEmoji = input<string | undefined>(undefined);
   readonly possibleEcho = input(false);
   readonly isTurnActive = input(false);

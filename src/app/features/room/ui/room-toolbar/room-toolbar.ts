@@ -1,4 +1,4 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, input, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -61,7 +61,10 @@ export class RoomToolbar {
   readonly selectedAudioOutputId = input<string | null>(null);
   readonly canUseMiniPlayer = input(false);
   readonly miniPlayerOpen = input(false);
+  readonly microMicEnabled = input(false);
   readonly recapCount = input(0);
+  readonly compact = input(false);
+  readonly roomDetailsExpanded = signal(false);
 
   readonly backToRooms = output<void>();
   readonly copyRoomLink = output<void>();
@@ -81,6 +84,7 @@ export class RoomToolbar {
   readonly reconnectAudio = output<void>();
   readonly resumeAudio = output<void>();
   readonly toggleMiniPlayer = output<void>();
+  readonly openMicroMicSettings = output<void>();
 
   readonly audioPill = computed<RoomAudioPillConfig | null>(() => {
     if (this.deafened()) {
@@ -165,5 +169,9 @@ export class RoomToolbar {
       default:
         return;
     }
+  }
+
+  toggleRoomDetails(): void {
+    this.roomDetailsExpanded.update((expanded) => !expanded);
   }
 }

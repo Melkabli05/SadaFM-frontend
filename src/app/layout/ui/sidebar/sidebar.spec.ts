@@ -36,16 +36,15 @@ describe('Sidebar', () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
-  it('should render in-room card when user is in a room on another view', () => {
+  it('hides the create-room prompt while the user is in a room', () => {
     const fixture = TestBed.createComponent(Sidebar);
     fixture.componentRef.setInput('collapsed', false);
     fixture.componentRef.setInput('inRoom', true);
     fixture.componentRef.setInput('activeView', 'rooms');
-    fixture.componentRef.setInput('activeRoomTitle', 'Spanish Café');
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.inroom-card')).toBeTruthy();
-    expect(fixture.nativeElement.textContent).toContain('Spanish Café');
+    expect(fixture.nativeElement.querySelector('.golive-card')).toBeNull();
+    expect(fixture.nativeElement.querySelector('a.account[href="/profile"]')).toBeTruthy();
   });
 
   it('should render profile picture in bottom account button when avatarUrl is provided', () => {
@@ -81,50 +80,24 @@ describe('Sidebar', () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
-  it('should display the user role accurately and show crown only for host', () => {
+  it('keeps room role details out of the navigation sidebar', () => {
     const fixture = TestBed.createComponent(Sidebar);
     fixture.componentRef.setInput('collapsed', false);
     fixture.componentRef.setInput('inRoom', true);
     fixture.componentRef.setInput('activeView', 'rooms');
-    fixture.componentRef.setInput('activeRoomRole', 'listener');
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.inroom-host-role')?.textContent).toContain(
-      'Listening',
-    );
+    expect(fixture.nativeElement.querySelector('.inroom-host-role')).toBeNull();
     expect(fixture.nativeElement.querySelector('.inroom-crown')).toBeNull();
-
-    fixture.componentRef.setInput('activeRoomRole', 'speaker');
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.inroom-host-role')?.textContent).toContain(
-      'Speaker · You',
-    );
-    expect(fixture.nativeElement.querySelector('.inroom-crown')).toBeNull();
-
-    fixture.componentRef.setInput('activeRoomRole', 'host');
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.inroom-host-role')?.textContent).toContain(
-      'Host · You',
-    );
-    expect(fixture.nativeElement.querySelector('.inroom-crown')).toBeTruthy();
   });
 
-  it('should emit openHostProfile when clicking the in-room host avatar button', () => {
+  it('does not duplicate the active room host profile action in the sidebar', () => {
     const fixture = TestBed.createComponent(Sidebar);
     fixture.componentRef.setInput('collapsed', false);
     fixture.componentRef.setInput('inRoom', true);
-    fixture.componentRef.setInput('activeView', 'rooms');
-    fixture.componentRef.setInput('activeRoomHostId', 'host-1');
-    fixture.componentRef.setInput('activeRoomHostName', 'Nadia');
-    const spy = vi.fn();
-    fixture.componentInstance.openHostProfile.subscribe(spy);
     fixture.detectChanges();
 
-    const btn: HTMLButtonElement | null =
-      fixture.nativeElement.querySelector('.inroom-host-avatar-btn');
-    expect(btn).toBeTruthy();
-    btn?.click();
-    expect(spy).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.querySelector('.inroom-host-avatar-btn')).toBeNull();
   });
 
   it('should emit toggleNotifications when clicking Alerts and closeNotifications on other nav items', async () => {

@@ -4,7 +4,7 @@ import type { EngagementMode } from '../../../../../shared/models/voice-room.mod
 import { EngagementIcon } from '../../engagement-icon/engagement-icon';
 
 export interface StudioGameOption {
-  readonly mode: EngagementMode;
+  readonly mode: EngagementMode | 'POLL';
   readonly icon: string;
   readonly title: string;
   readonly tagline: string;
@@ -41,13 +41,19 @@ export const STUDIO_GAME_OPTIONS: readonly StudioGameOption[] = [
     title: 'Story chain',
     tagline: 'One line at a time',
   },
+  {
+    mode: 'POLL',
+    icon: 'bar_chart',
+    title: 'Poll',
+    tagline: "Hear everyone's opinion",
+  },
 ];
 
 @Component({
   selector: 'app-engagement-studio-game-picker',
   imports: [EngagementIcon, MatIconModule],
   template: `
-    <div class="studio-mode-grid" role="group" aria-label="Choose a room game">
+    <div class="studio-mode-grid" role="group" aria-label="Choose an activity">
       @for (game of games(); track game.mode) {
         @let isRecommended = recommendedMode() === game.mode;
         @let isSelected = selectedMode() === game.mode;
@@ -56,11 +62,10 @@ export const STUDIO_GAME_OPTIONS: readonly StudioGameOption[] = [
           class="studio-mode-card"
           [attr.data-mode]="game.mode"
           [class.is-selected]="isSelected"
-          [class.is-featured]="isRecommended"
           [attr.aria-pressed]="isSelected"
           (click)="modeSelect.emit(game.mode)"
         >
-          <app-engagement-icon [kind]="game.mode" size="xl" />
+          <app-engagement-icon [kind]="game.mode" size="lg" [selected]="isSelected" />
           <span class="studio-mode-copy">
             <span class="studio-mode-title-row">
               <strong>{{ game.title }}</strong>
@@ -79,7 +84,7 @@ export const STUDIO_GAME_OPTIONS: readonly StudioGameOption[] = [
 })
 export class EngagementStudioGamePicker {
   readonly games = input.required<readonly StudioGameOption[]>();
-  readonly selectedMode = input.required<EngagementMode>();
+  readonly selectedMode = input.required<EngagementMode | 'POLL'>();
   readonly recommendedMode = input.required<EngagementMode>();
-  readonly modeSelect = output<EngagementMode>();
+  readonly modeSelect = output<EngagementMode | 'POLL'>();
 }

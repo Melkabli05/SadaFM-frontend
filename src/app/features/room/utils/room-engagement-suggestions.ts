@@ -202,7 +202,7 @@ export function getSmartEngagementSuggestions(
   const recommendedTab: 'warmup' | 'poll' =
     listenerCount >= 4 && listenerCount > speakerCount * 1.5 ? 'poll' : 'warmup';
 
-  const hotSeatPrompts = getHotSeatPrompts(theme, lang, focusPhrase);
+  const hotSeatPrompts = getHotSeatPrompts(theme, lang);
 
   const finishSentenceStems = getFinishSentenceStems(theme);
 

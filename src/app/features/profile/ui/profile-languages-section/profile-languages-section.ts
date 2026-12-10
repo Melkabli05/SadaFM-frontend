@@ -30,13 +30,14 @@ import {
 } from '../../../../core/utils/picker-search.utils';
 import { getIndexedLanguageOptions } from '../../../../shared/ui/searchable-picker-dialog/picker-catalogs';
 import { openSearchablePicker } from '../../../../shared/ui/searchable-picker-dialog/searchable-picker-dialog';
+import { LanguagePickerTrigger } from '../../../../shared/ui/language-picker-trigger/language-picker-trigger';
 import { PROFICIENCY_LEVELS, PROFILE_MAX_LANGUAGES } from '../../constants/profile.constants';
 import type { ProfileLanguageDraft } from '../../models/profile.model';
 import {
   displayLanguageName,
   formatProficiencyLevel,
   languageBaseCode,
-  languageFlagCodeFor,
+  languageGlyphFor,
   nativeLanguageName,
   type ProfileLanguageRow,
   suggestBrowserNativeLanguage,
@@ -80,6 +81,7 @@ function draftsEqual(
     MatSelectModule,
     MatTooltipModule,
     LevelMeter,
+    LanguagePickerTrigger,
   ],
   templateUrl: './profile-languages-section.html',
   styleUrl: './profile-languages-section.scss',
@@ -89,8 +91,12 @@ export class ProfileLanguagesSection {
   private readonly dialog = inject(MatDialog);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly autocompleteTrigger = viewChild(MatAutocompleteTrigger);
-  private readonly addLanguageInputRef = viewChild<ElementRef<HTMLInputElement>>('addLanguageInput');
-  private readonly indexedLanguages = getIndexedLanguageOptions();
+  private readonly addLanguageInputRef =
+    viewChild<ElementRef<HTMLInputElement>>('addLanguageInput');
+  private readonly indexedLanguages = getIndexedLanguageOptions().map((option) => ({
+    ...option,
+    item: { ...option.item, flagCode: null },
+  }));
 
   readonly isMobilePicker = toSignal(
     this.breakpoints
@@ -115,6 +121,7 @@ export class ProfileLanguagesSection {
 
   readonly proficiencyLevels = PROFICIENCY_LEVELS;
   readonly formatLevel = formatProficiencyLevel;
+  readonly languageGlyph = languageGlyphFor;
 
   private readonly savedDrafts = computed<readonly ProfileLanguageDraft[]>(
     () => toDrafts(this.rows()),
@@ -151,7 +158,6 @@ export class ProfileLanguagesSection {
         code: draft.code,
         displayName,
         nativeName: nativeLanguageName(draft.code, displayName),
-        flagCountryCode: languageFlagCodeFor(draft.code),
         role: draft.role,
         isPrimaryNative: draft.isPrimaryNative,
         level: draft.role === 'LEARNING' ? (draft.level ?? 'BEGINNER') : null,
@@ -164,7 +170,10 @@ export class ProfileLanguagesSection {
     this.draftRows().some((row) => row.role === 'NATIVE' && row.isPrimaryNative),
   );
   readonly atLimit = computed(() => this.draftRows().length >= this.maxLanguages());
-  readonly countText = computed(() => `${this.draftRows().length} / ${this.maxLanguages()}`);
+  readonly limitNotice = computed(() => {
+    const remaining = Math.max(0, this.maxLanguages() - this.draftRows().length);
+    return remaining <= 3 ? `${remaining} language slots left` : null;
+  });
   readonly mobilePickerAriaLabel = computed(() =>
     this.hasNative()
       ? 'Add another language'
@@ -201,9 +210,7 @@ export class ProfileLanguagesSection {
     const part = this.partition();
     if (part.mode !== 'search') return '';
     if (part.totalCount === 0) return 'No matching languages';
-    return part.totalCount === 1
-      ? '1 matching language'
-      : `${part.totalCount} matching languages`;
+    return part.totalCount === 1 ? '1 matching language' : `${part.totalCount} matching languages`;
   });
 
   readonly canAdd = computed(

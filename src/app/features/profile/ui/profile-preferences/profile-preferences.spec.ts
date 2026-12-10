@@ -41,7 +41,7 @@ describe('ProfilePreferences', () => {
     }).compileComponents();
   });
 
-  it('renders notification and privacy controls with smart summary and segmented invite radiogroup', async () => {
+  it('renders social notification controls separately from privacy with an accurate summary', async () => {
     const fixture = TestBed.createComponent(ProfilePreferences);
     fixture.componentRef.setInput('preferences', makePrefs());
     fixture.detectChanges();
@@ -50,30 +50,27 @@ describe('ProfilePreferences', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     const radios = Array.from(host.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
-    expect(radios.map((radio) => radio.textContent?.trim())).toEqual([
-      'Everyone',
-      'Following',
-      'Nobody',
-    ]);
-    expect(radios[0]?.getAttribute('aria-checked')).toBe('true');
-    expect(host.textContent).toContain('5 of 6 active');
-    expect(host.querySelectorAll('[role="switch"][aria-checked="true"]')).toHaveLength(6);
-    expect(host.querySelector('#quietHoursToggle button[role="switch"]')?.getAttribute('aria-checked')).toBe('false');
+    expect(radios).toHaveLength(0);
+    expect(host.textContent).toContain('4 of 4 alert preferences enabled');
+    expect(host.querySelectorAll('[role="switch"][aria-checked="true"]')).toHaveLength(4);
+    expect(
+      host.querySelector('#quietHoursToggle button[role="switch"]')?.getAttribute('aria-checked'),
+    ).toBe('false');
   });
 
-  it('reflects cross-setting invite privacy context and supports pause-all and keyboard segmented nav', () => {
+  it('reflects invite privacy context and supports pausing social alerts', () => {
     const fixture = TestBed.createComponent(ProfilePreferences);
     fixture.componentRef.setInput(
       'preferences',
       makePrefs({ privacy: { allowRoomInvites: 'NOBODY', showOnlineStatus: true } }),
     );
+    fixture.componentRef.setInput('category', 'notifications');
     const changes = vi.fn();
     fixture.componentInstance.preferencesChange.subscribe(changes);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain('Paused while room invites are turned off');
-    expect(host.textContent).toContain('Room invites are turned off for everyone.');
 
     host.querySelector<HTMLButtonElement>('#prefToggleAllBtn')!.click();
     expect(changes).toHaveBeenCalledWith({
@@ -82,16 +79,44 @@ describe('ProfilePreferences', () => {
         roomDirectInvite: false,
         commentMentions: false,
         newFollower: false,
-        stageHandRaiseSound: false,
-        stageHandRaiseVibration: false,
       },
     });
 
-    const nobodyRadio = host.querySelectorAll<HTMLButtonElement>('[role="radio"]')[2]!;
-    nobodyRadio.dispatchEvent(
+    expect(host.querySelectorAll('[role="radio"]')).toHaveLength(0);
+  });
+
+  it('keeps invite visibility, online presence and blocked people in Privacy & safety', () => {
+    const fixture = TestBed.createComponent(ProfilePreferences);
+    fixture.componentRef.setInput('category', 'privacy');
+    fixture.componentRef.setInput(
+      'preferences',
+      makePrefs({ privacy: { allowRoomInvites: 'NOBODY', showOnlineStatus: true } }),
+    );
+    const changes = vi.fn();
+    const blockedSpy = vi.fn();
+    fixture.componentInstance.preferencesChange.subscribe(changes);
+    fixture.componentInstance.blockedAccountsClicked.subscribe(blockedSpy);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const radios = Array.from(host.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+    expect(radios.map((radio) => radio.textContent?.trim())).toEqual([
+      'Everyone',
+      'People I follow',
+      'Nobody',
+    ]);
+    expect(radios[2]?.getAttribute('aria-checked')).toBe('true');
+    expect(host.textContent).toContain('Show when I’m in a room');
+    expect(host.querySelector('[aria-labelledby="notifications-h"]')).toBeNull();
+
+    radios[2]!.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'ArrowLeft', keyCode: LEFT_ARROW, bubbles: true }),
     );
     expect(changes).toHaveBeenCalledWith({ privacy: { allowRoomInvites: 'FOLLOWING' } });
+
+    const blockedButton = host.querySelector<HTMLButtonElement>('#blockedPeopleBtn')!;
+    blockedButton.click();
+    expect(blockedSpy).toHaveBeenCalledTimes(1);
   });
 
   it('toggles quiet hours in one tap, applies presets directly, and validates custom hours', async () => {
@@ -191,29 +216,29 @@ describe('ProfilePreferences', () => {
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    const browserSwitch = (): HTMLButtonElement =>
-      host.querySelector<HTMLButtonElement>('#browserPushToggle button[role="switch"]')!;
+    const browserAction = (): HTMLButtonElement =>
+      host.querySelector<HTMLButtonElement>('#browserPushAction')!;
 
-    expect(browserSwitch().disabled).toBe(false);
-    expect(browserSwitch().getAttribute('aria-checked')).toBe('false');
-    browserSwitch().click();
+    expect(browserAction().disabled).toBe(false);
+    expect(browserAction().textContent?.trim()).toBe('Enable');
+    browserAction().click();
     expect(pushToggles).toHaveBeenCalledWith(true);
 
     fixture.componentRef.setInput('pushCapability', 'granted');
     fixture.componentRef.setInput('pushEnabled', true);
     fixture.detectChanges();
     expect(host.textContent).toContain('Enabled');
-    expect(browserSwitch().getAttribute('aria-checked')).toBe('true');
-    browserSwitch().click();
+    expect(browserAction().textContent?.trim()).toBe('Turn off');
+    browserAction().click();
     expect(pushToggles).toHaveBeenCalledWith(false);
 
     fixture.componentRef.setInput('pushEnabled', false);
     fixture.detectChanges();
-    expect(host.textContent).toContain('Paused on this browser');
+    expect(host.textContent).toContain('Not enabled on this browser');
 
     fixture.componentRef.setInput('pushCapability', 'denied');
     fixture.detectChanges();
-    expect(browserSwitch().disabled).toBe(true);
+    expect(browserAction()).toBeNull();
     expect(host.textContent).toContain('Blocked in browser settings');
   });
 });

@@ -3,22 +3,167 @@
   min-width: 0;
 }
 
-.profile-stack {
+.profile-page-shell {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp-l);
+  gap: var(--sp-m);
   min-width: 0;
 }
 
-@container profile-area (min-width: 52rem) {
+.profile-page-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-m);
+}
+
+.profile-page-top h1 {
+  margin: 0;
+  font-size: var(--mat-sys-title-large-size);
+  line-height: var(--mat-sys-title-large-line-height);
+  font-weight: var(--type-headline-emphasized);
+}
+
+.profile-page-top a {
+  min-inline-size: var(--touch-min);
+  min-block-size: var(--touch-min);
+}
+
+.profile-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-m);
+  min-width: 0;
+}
+
+@container profile-area (min-width: 56rem) {
   .profile-stack {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
   }
 
-  .profile-stack > :is(app-profile-header, app-profile-achievements) {
+  .profile-stack > app-profile-header,
+  .profile-stack > app-profile-achievements {
     grid-column: 1 / -1;
   }
+}
+
+.profile-summary-section {
+  display: grid;
+  gap: var(--sp-s);
+  min-width: 0;
+  padding: var(--card-pad);
+  border-radius: var(--r-xl);
+  background: var(--mat-sys-surface);
+}
+
+.profile-summary-section h2 {
+  margin: 0;
+  color: var(--mat-sys-on-surface);
+  font-size: var(--mat-sys-title-medium-size);
+  line-height: var(--mat-sys-title-medium-line-height);
+  font-weight: var(--type-headline-emphasized);
+}
+
+.profile-summary-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-s);
+}
+
+.profile-summary-title-row a {
+  min-block-size: var(--touch-min);
+  min-inline-size: var(--touch-min);
+  margin-block: calc(var(--sp-xs) * -1);
+  margin-inline-end: calc(var(--sp-xs) * -1);
+}
+
+.profile-about-helper {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: var(--mat-sys-body-medium-size);
+  line-height: var(--mat-sys-body-medium-line-height);
+}
+
+.profile-summary-section > a[matButton='text'] {
+  justify-self: start;
+  min-block-size: var(--touch-min);
+  margin-inline-start: calc(var(--sp-s) * -1);
+}
+
+.profile-member-since {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: var(--mat-sys-body-medium-size);
+  line-height: var(--mat-sys-body-medium-line-height);
+  text-align: center;
+}
+
+.profile-editor {
+  display: grid;
+  gap: var(--sp-m);
+  max-inline-size: 58rem;
+  margin-inline: auto;
+  min-width: 0;
+  padding: var(--card-pad);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--r-xl-inc);
+  background: var(--mat-sys-surface-container-low);
+}
+
+.profile-editor-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-m);
+}
+
+.profile-editor-head a {
+  min-block-size: var(--touch-min);
+}
+
+:host-context([dir='rtl']) .profile-editor-head a mat-icon {
+  transform: scaleX(-1);
+}
+
+.profile-editor-head h1 {
+  margin: 0;
+  min-width: 0;
+}
+
+.profile-editor fieldset {
+  display: grid;
+  gap: var(--sp-m);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.profile-editor-section {
+  display: grid;
+  gap: var(--sp-s);
+  min-width: 0;
+  padding-block-start: var(--sp-m);
+  border-block-start: 1px solid var(--mat-sys-outline-variant);
+  scroll-margin-block: var(--sp-l);
+}
+
+.profile-editor fieldset > .profile-editor-section:first-of-type {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
+.profile-editor-section h2 {
+  margin: 0;
+  font-size: var(--mat-sys-title-medium-size);
+  line-height: var(--mat-sys-title-medium-line-height);
+}
+
+.profile-editor-error {
+  margin: 0;
+  padding: var(--sp-s) var(--sp-m);
+  border-radius: var(--r-m);
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
 }
 
 .profile-skeleton-card {
@@ -174,4 +319,26 @@
   margin: 0;
   color: var(--muted);
   font-size: var(--mat-sys-body-medium-size);
+}
+
+@media (max-width: 36rem) {
+  .profile-editor-head {
+    gap: var(--sp-xs);
+  }
+
+  .profile-editor-head h1 {
+    font-size: var(--mat-sys-title-large-size);
+    line-height: var(--mat-sys-title-large-line-height);
+  }
+}
+
+@media (max-width: 24rem) {
+  .profile-editor-head {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .profile-editor-head button[type='submit'] {
+    grid-column: 2;
+    justify-self: end;
+  }
 }

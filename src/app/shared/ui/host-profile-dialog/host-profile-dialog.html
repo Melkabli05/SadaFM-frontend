@@ -77,41 +77,51 @@
 
     <div class="hp-id">
       <h2 class="hp-name" id="hostProfileName" dir="auto">{{ preview.name }}</h2>
-      <p class="hp-meta" id="hostProfileMeta" dir="auto">{{ preview.meta }}</p>
+      <p class="hp-meta" id="hostProfileMeta">
+        <bdi dir="auto">@{{ preview.username }}</bdi>
+        @if (preview.location) {
+          <span aria-hidden="true"> · </span>
+          <span dir="auto">{{ preview.location }}</span>
+        }
+      </p>
     </div>
   </div>
 
-  <mat-divider class="hp-divider" />
+  @if (preview.bio) {
+    <p class="hp-bio" id="hostProfileBio" dir="auto">{{ preview.bio }}</p>
+  }
 
-  <div class="hp-stats" id="hostProfileStats">
-    <span class="hp-stat">
-      <b id="hostProfileFollowerCount">{{ followerCount() }}</b>
-      <span class="hp-stat-label">Followers</span>
-    </span>
-    <span class="hp-stat">
-      <b>{{ data.stats.followingCount }}</b>
-      <span class="hp-stat-label">Following</span>
-    </span>
-    @let badgeCount = earnedBadgesCount();
-    @if (badgeCount !== null) {
-      <span class="hp-stat" id="hostProfileBadgeStat">
-        <b>{{ badgeCount }}</b>
-        <span class="hp-stat-label">{{ badgeCount === 1 ? 'Badge' : 'Badges' }}</span>
-      </span>
-    }
-  </div>
+  @if (hasVisibleStats()) {
+    <mat-divider class="hp-divider" />
+    <div class="hp-stats" id="hostProfileStats">
+      @if (followerCount() > 0) {
+        <span class="hp-stat">
+          <b id="hostProfileFollowerCount">{{ followerCount() }}</b>
+          <span class="hp-stat-label">Followers</span>
+        </span>
+      }
+      @if (data.stats.followingCount > 0) {
+        <span class="hp-stat">
+          <b>{{ data.stats.followingCount }}</b>
+          <span class="hp-stat-label">Following</span>
+        </span>
+      }
+      @let badgeCount = earnedBadgesCount();
+      @if (badgeCount !== null) {
+        <span class="hp-stat" id="hostProfileBadgeStat">
+          <b>{{ badgeCount }}</b>
+          <span class="hp-stat-label">{{ badgeCount === 1 ? 'Badge' : 'Badges' }}</span>
+        </span>
+      }
+    </div>
+  }
 
   <div class="hp-langs">
     <mat-icon class="icon-20" aria-hidden="true">translate</mat-icon>
     @for (lang of preview.langs; track lang.name) {
       <span class="hp-lang">
-        @if (lang.flag) {
-          <span aria-hidden="true">{{ lang.flag }}</span>
-        }
         {{ lang.name }}
-        @if (lang.level) {
-          <span class="hp-lang-level">{{ lang.level }}</span>
-        }
+        <span class="hp-lang-level">{{ lang.descriptor }}</span>
       </span>
     }
   </div>

@@ -11,13 +11,11 @@ describe('ProfileAccount', () => {
     }).compileComponents();
   });
 
-  it('shows private email without repeating public profile identity, hides App section when not installable, and renders quiet Delete account action', () => {
+  it('shows private account details without repeating public profile identity or overstating deletion', () => {
     const fixture = TestBed.createComponent(ProfileAccount);
     fixture.componentRef.setInput('authEmail', 'jilali@example.com');
     const deleteSpy = vi.fn();
-    const blockedSpy = vi.fn();
     fixture.componentInstance.deleteClicked.subscribe(deleteSpy);
-    fixture.componentInstance.blockedAccountsClicked.subscribe(blockedSpy);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
@@ -27,10 +25,7 @@ describe('ProfileAccount', () => {
     expect(host.querySelector('#accountAppSection')).toBeNull();
     expect(host.querySelector('#installAppBtn')).toBeNull();
 
-    const blockedBtn = host.querySelector('#blockedAccountsBtn') as HTMLButtonElement;
-    expect(blockedBtn).toBeTruthy();
-    blockedBtn.click();
-    expect(blockedSpy).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('#blockedAccountsBtn')).toBeNull();
 
     const btn = host.querySelector('#deleteAccountBtn') as HTMLButtonElement;
     btn.click();
@@ -39,17 +34,33 @@ describe('ProfileAccount', () => {
 
   it('emits themePreferenceChange when choosing System, Light, or Dark', () => {
     const fixture = TestBed.createComponent(ProfileAccount);
+    fixture.componentRef.setInput('category', 'appearance');
     fixture.componentRef.setInput('themePreference', 'system');
     const prefSpy = vi.fn();
     fixture.componentInstance.themePreferenceChange.subscribe(prefSpy);
     fixture.detectChanges();
 
     const darkBtn = fixture.nativeElement.querySelector(
-      '#themeDarkBtn button',
+      'button[aria-label="Dark theme"]',
     ) as HTMLButtonElement;
     darkBtn.click();
     fixture.detectChanges();
     expect(prefSpy).toHaveBeenCalledWith('dark');
+  });
+
+  it('marks the active dark theme preview as selected', () => {
+    const fixture = TestBed.createComponent(ProfileAccount);
+    fixture.componentRef.setInput('category', 'appearance');
+    fixture.componentRef.setInput('themePreference', 'dark');
+    fixture.detectChanges();
+
+    const darkCard = fixture.nativeElement.querySelector(
+      'button[aria-label="Dark theme"]',
+    ) as HTMLButtonElement;
+    expect(darkCard.getAttribute('aria-pressed')).toBe('true');
+    expect(darkCard.querySelector('.pa-theme-preview')?.classList.contains('theme-dark')).toBe(
+      true,
+    );
   });
 
   it('shows App section and Install SadaFM app only when canInstall or iOS hint applies, and emits signOutClicked', () => {
@@ -74,6 +85,7 @@ describe('ProfileAccount', () => {
 
   it('emits keepScreenOnChange when toggling Keep screen on in rooms', () => {
     const fixture = TestBed.createComponent(ProfileAccount);
+    fixture.componentRef.setInput('category', 'voice');
     fixture.componentRef.setInput('keepScreenOn', true);
     fixture.componentRef.setInput('wakeLockSupported', true);
     const toggleSpy = vi.fn();
@@ -94,6 +106,7 @@ describe('ProfileAccount', () => {
 
   it('disables Keep screen on toggle and shows fallback notice when Wake Lock is unsupported', () => {
     const fixture = TestBed.createComponent(ProfileAccount);
+    fixture.componentRef.setInput('category', 'voice');
     fixture.componentRef.setInput('wakeLockSupported', false);
     fixture.detectChanges();
 

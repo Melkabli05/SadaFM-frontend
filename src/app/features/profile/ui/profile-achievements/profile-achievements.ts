@@ -1,24 +1,26 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
+import { RouterLink } from '@angular/router';
 import { EngagementAchievementsService } from '../../../../shared/services/engagement-achievements.service';
 import type {
   EngagementBadgeCategory,
   EngagementProgressBadge,
 } from '../../../../shared/models/engagement-gamification.model';
 
-export type AchievementFilter = 'all' | EngagementBadgeCategory;
+export type AchievementFilter = 'all' | 'earned' | EngagementBadgeCategory;
 
 const FILTER_OPTIONS: readonly { readonly id: AchievementFilter; readonly label: string }[] = [
   { id: 'all', label: 'All' },
+  { id: 'earned', label: 'Earned' },
   { id: 'word_clues', label: 'Words' },
   { id: 'consistency', label: 'Room' },
 ];
 
 @Component({
   selector: 'app-profile-achievements',
-  imports: [MatButtonModule, MatButtonToggleModule, MatIconModule],
+  imports: [MatButtonModule, MatButtonToggleModule, MatIconModule, RouterLink],
   templateUrl: './profile-achievements.html',
   styleUrl: './profile-achievements.scss',
 })
@@ -27,7 +29,8 @@ export class ProfileAchievements {
 
   readonly filterOptions = FILTER_OPTIONS;
   readonly activeFilter = signal<AchievementFilter>('all');
-  readonly expanded = signal(false);
+  readonly selectedBadge = signal<EngagementProgressBadge | null>(null);
+  readonly gallery = input(false);
 
   readonly loading = this.achievements.loading;
   readonly hasError = this.achievements.hasError;
@@ -38,20 +41,33 @@ export class ProfileAchievements {
     this.badges().filter((item) => item.unlocked),
   );
 
-  readonly visibleBadges = computed<readonly EngagementProgressBadge[]>(() => {
-    if (!this.expanded()) {
-      return this.earnedBadges();
-    }
-    const filter = this.activeFilter();
-    const list = this.badges();
-    return filter === 'all' ? list : list.filter((item) => item.category === filter);
+  readonly orderedBadges = computed<readonly EngagementProgressBadge[]>(() =>
+    [...this.badges()].sort(
+      (first, second) =>
+        Number(second.unlocked) - Number(first.unlocked) ||
+        second.progressPercent - first.progressPercent,
+    ),
+  );
+
+  readonly previewBadges = computed<readonly EngagementProgressBadge[]>(() => {
+    return this.earnedBadges().slice(0, 3);
   });
 
-  toggleExpanded(): void {
-    this.expanded.update((open) => !open);
-  }
+  readonly visibleBadges = computed<readonly EngagementProgressBadge[]>(() => {
+    if (!this.gallery()) return this.previewBadges();
+    const filter = this.activeFilter();
+    const list = this.orderedBadges();
+    if (filter === 'all') return list;
+    if (filter === 'earned') return list.filter((item) => item.unlocked);
+    return list.filter((item) => item.category === filter);
+  });
 
   setFilter(filter: AchievementFilter): void {
     this.activeFilter.set(filter);
+    this.selectedBadge.set(null);
+  }
+
+  selectBadge(badge: EngagementProgressBadge): void {
+    this.selectedBadge.update((selected) => (selected?.id === badge.id ? null : badge));
   }
 }

@@ -7,6 +7,21 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: 0 0 48px;
+  order: 3;
+}
+
+.ctrl-react-shell .ctrl-action-btn {
+  width: 48px !important;
+  height: 48px !important;
+  border: 0 !important;
+  border-radius: var(--r-full) !important;
+  background: transparent !important;
+  color: var(--mat-sys-on-surface-variant) !important;
+}
+
+.ctrl-react-shell .ctrl-action-btn:hover {
+  background: var(--mat-sys-surface-container-high) !important;
 }
 
 .ctrl-react-burst {

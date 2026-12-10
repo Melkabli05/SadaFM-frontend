@@ -14,7 +14,16 @@ import {
 } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
-import { catchError, concat, finalize, last, map, type Observable, of, type Subscription } from 'rxjs';
+import {
+  catchError,
+  concat,
+  finalize,
+  last,
+  map,
+  type Observable,
+  of,
+  type Subscription,
+} from 'rxjs';
 import type {
   ConnectionUserResponse,
   FollowListResponse,
@@ -233,18 +242,18 @@ export class ProfileStore {
       },
       readonly (UserSummaryResponse | ConnectionUserResponse)[]
     >({
-    source: () => ({
-      request: this.connectionsRequest(),
-      page: this.connectionsRes.hasValue() ? this.connectionsRes.value() : undefined,
-    }),
-    computation: ({ request, page }, previous) => {
-      if (!request) return [];
-      if (!page) return request.page > 0 ? (previous?.value ?? []) : [];
-      if (previous && page === previous.source.page) return previous.value;
-      if (Array.isArray(page)) return page;
-      return request.page > 0 ? [...(previous?.value ?? []), ...page.content] : page.content;
-    },
-  });
+      source: () => ({
+        request: this.connectionsRequest(),
+        page: this.connectionsRes.hasValue() ? this.connectionsRes.value() : undefined,
+      }),
+      computation: ({ request, page }, previous) => {
+        if (!request) return [];
+        if (!page) return request.page > 0 ? (previous?.value ?? []) : [];
+        if (previous && page === previous.source.page) return previous.value;
+        if (Array.isArray(page)) return page;
+        return request.page > 0 ? [...(previous?.value ?? []), ...page.content] : page.content;
+      },
+    });
 
   readonly moreConnections: Signal<boolean> = computed((): boolean => {
     if (!this.connectionsRes.hasValue()) return false;
@@ -516,9 +525,7 @@ export class ProfileStore {
   toggleConnectionFollow(account: UserSummaryResponse, nextFollow: boolean): void {
     if (this.followBusyIdsState().has(account.id) || account.id === this.me()?.id) return;
     this.setFollowBusy(account.id, true);
-    const req$ = nextFollow
-      ? this.usersApi.follow(account.id)
-      : this.usersApi.unfollow(account.id);
+    const req$ = nextFollow ? this.usersApi.follow(account.id) : this.usersApi.unfollow(account.id);
     req$.pipe(finalize(() => this.setFollowBusy(account.id, false))).subscribe({
       next: () => {
         this.setConnectionFollowOverride(account.id, nextFollow);
@@ -541,6 +548,22 @@ export class ProfileStore {
       destroyRef: this.destroyRef,
       onFollowChanged: (profileId, followed) =>
         this.setConnectionFollowOverride(profileId, followed),
+      onReady: (data) => {
+        openHostProfileDialog(this.dialog, data, () => {
+          void this.router?.navigate(['/profile']);
+        });
+      },
+    });
+  }
+
+  openMyProfilePreview(): void {
+    const userId = this.me()?.id;
+    if (!userId) return;
+    this.profilePreviews.loadPreview({
+      userId,
+      target: { kind: 'member' },
+      currentUserId: userId,
+      destroyRef: this.destroyRef,
       onReady: (data) => {
         openHostProfileDialog(this.dialog, data, () => {
           void this.router?.navigate(['/profile']);
@@ -618,7 +641,9 @@ export class ProfileStore {
         operations.push(
           this.usersApi
             .removeMyLanguage(entry.languageCode)
-            .pipe(map((matrix: LanguageMatrixResponse) => this.identity.applyLanguageMatrix(matrix))),
+            .pipe(
+              map((matrix: LanguageMatrixResponse) => this.identity.applyLanguageMatrix(matrix)),
+            ),
         );
       }
     }
@@ -631,7 +656,9 @@ export class ProfileStore {
         operations.push(
           this.usersApi
             .removeMyLanguage(code)
-            .pipe(map((matrix: LanguageMatrixResponse) => this.identity.applyLanguageMatrix(matrix))),
+            .pipe(
+              map((matrix: LanguageMatrixResponse) => this.identity.applyLanguageMatrix(matrix)),
+            ),
         );
       }
     }
@@ -644,7 +671,9 @@ export class ProfileStore {
         operations.push(
           this.usersApi
             .removeMyLanguage(current.nativeLanguage)
-            .pipe(map((matrix: LanguageMatrixResponse) => this.identity.applyLanguageMatrix(matrix))),
+            .pipe(
+              map((matrix: LanguageMatrixResponse) => this.identity.applyLanguageMatrix(matrix)),
+            ),
         );
       }
     }
@@ -705,7 +734,11 @@ export class ProfileStore {
     );
   }
 
-  createProfile(input: ProfileSaveInput, avatarBlob: Blob | null, onResult?: (res: ProfileSaveResult) => void): void {
+  createProfile(
+    input: ProfileSaveInput,
+    avatarBlob: Blob | null,
+    onResult?: (res: ProfileSaveResult) => void,
+  ): void {
     this.identity.saveProfile(input, avatarBlob, (res) => {
       if (this.destroyRef.destroyed) return;
       onResult?.(res);

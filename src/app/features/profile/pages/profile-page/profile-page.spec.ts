@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
@@ -17,7 +18,7 @@ import { PROFILE_ROUTES } from '../../profile.routes';
 import { ProfileLanguagesSection } from '../../ui/profile-languages-section/profile-languages-section';
 import { ProfilePage } from './profile-page';
 
-describe('ProfilePage (routed profile, per-section editing & redirects)', () => {
+describe('ProfilePage (profile summary, unified editing & settings routes)', () => {
   const toastSpy = { show: vi.fn() };
   const dialogSpy = {
     open: vi.fn<() => { afterClosed: () => Observable<unknown> }>(() => ({
@@ -44,7 +45,7 @@ describe('ProfilePage (routed profile, per-section editing & redirects)', () => 
     }).compileComponents();
   });
 
-  it('renders single-destination profile without tab bar and redirects legacy URLs', async () => {
+  it('renders the social profile, opens its unified editor, and routes settings categories', async () => {
     const identity = TestBed.inject(IdentityStore);
     identity.setProfile({
       id: 'me-1',
@@ -74,25 +75,113 @@ describe('ProfilePage (routed profile, per-section editing & redirects)', () => 
     expect(harness.routeNativeElement?.querySelector('nav[mat-tab-nav-bar]')).toBeNull();
     expect(harness.routeNativeElement?.querySelector('app-profile-header')).toBeTruthy();
     expect(harness.routeNativeElement?.querySelector('app-profile-achievements')).toBeTruthy();
+    expect(harness.routeNativeElement?.querySelector('#myProfileHeading')?.textContent).toContain(
+      'My profile',
+    );
+    expect(harness.routeNativeElement?.querySelector('#profileSettingsLink')).toBeTruthy();
+    expect(harness.routeNativeElement?.querySelector('.profile-page-shell')).toBeTruthy();
+    expect(harness.routeNativeElement?.textContent).toContain('Member since January 2026');
+    expect(harness.routeNativeElement?.querySelector('#previewProfileBtn')).toBeTruthy();
     expect(harness.routeNativeElement?.textContent).toContain('1 follower');
     expect(harness.routeNativeElement?.textContent).not.toContain('1 Followers');
-    expect(harness.routeNativeElement?.querySelector('#addBioPromptBtn')).toBeTruthy();
+    expect(harness.routeNativeElement?.textContent).toContain('About me');
+    expect(harness.routeNativeElement?.textContent).toContain('Help people get to know you');
+    expect(harness.routeNativeElement?.textContent).toContain('Add a bio');
 
     await harness.navigateByUrl('/profile/edit');
-    await vi.waitFor(() => expect(router.url).toBe('/profile'));
     harness.detectChanges();
-    expect(harness.routeNativeElement?.querySelector('app-profile-header')).toBeTruthy();
+    expect(router.url).toBe('/profile/edit');
+    expect(harness.routeNativeElement?.querySelector('#profileEditorForm')).toBeTruthy();
+    expect(harness.routeNativeElement?.querySelector('#identityDisplayNameInput')).toBeTruthy();
+    expect(harness.routeNativeElement?.querySelector('#profileAbout')).toBeTruthy();
 
     await harness.navigateByUrl('/profile?tab=account');
     await vi.waitFor(() => expect(router.url).toBe('/profile/account'));
     harness.detectChanges();
     expect(harness.routeNativeElement?.querySelector('app-profile-header')).toBeNull();
     expect(
+      harness.routeNativeElement?.querySelector('#settingsCategoryTitle')?.textContent,
+    ).toContain('Appearance');
+    expect(harness.routeNativeElement?.querySelectorAll('.settings-nav a')).toHaveLength(6);
+    expect(
+      harness.routeNativeElement?.querySelector('.settings-nav .category-notifications'),
+    ).toBeTruthy();
+
+    await harness.navigateByUrl('/profile/account/notifications');
+    harness.detectChanges();
+    expect(
       harness.routeNativeElement?.querySelector('app-profile-preferences #preferences-h'),
     ).toBeTruthy();
   });
 
-  it('edits About, Identity, Languages, and Location independently with partial PATCH payloads, Saved status, and error retention', async () => {
+  it('uses a mobile settings index and a focused category detail route', async () => {
+    TestBed.overrideProvider(BreakpointObserver, {
+      useValue: {
+        observe: () => of({ matches: true, breakpoints: { '(max-width: 55.99rem)': true } }),
+      },
+    });
+    const identity = TestBed.inject(IdentityStore);
+    identity.setProfile({
+      id: 'me-1',
+      displayName: 'Yuki',
+      username: 'yuki',
+      gender: 'FEMALE',
+      avatarUrl: null,
+      nativeLanguage: 'ja',
+      nativeLanguages: ['ja'],
+      learningLanguages: [],
+      countryCode: 'JP',
+      bio: '',
+      createdAt: '2026-01-01T00:00:00Z',
+    });
+
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/profile/account');
+    harness.detectChanges();
+    const host = harness.routeNativeElement as HTMLElement;
+    expect(host.querySelector('.settings-page')?.classList.contains('is-mobile-index')).toBe(true);
+    expect(host.querySelectorAll('.settings-mobile-index a')).toHaveLength(6);
+    expect(host.querySelector('.settings-mobile-index .category-appearance')).toBeTruthy();
+    expect((host.querySelector('.settings-content') as HTMLElement).hidden).toBe(true);
+
+    await harness.navigateByUrl('/profile/account/appearance');
+    harness.detectChanges();
+    const detailHost = harness.routeNativeElement as HTMLElement;
+    expect(detailHost.querySelector('.settings-page')?.classList.contains('is-mobile-detail')).toBe(
+      true,
+    );
+    expect((detailHost.querySelector('.settings-content') as HTMLElement).hidden).toBe(false);
+    expect(detailHost.querySelector('#settingsCategoryTitle')?.textContent).toContain('Appearance');
+    expect(detailHost.querySelector('[aria-label="Back to settings categories"]')).toBeTruthy();
+  });
+
+  it('preserves a country draft when the profile refreshes in the unified editor', async () => {
+    const identity = TestBed.inject(IdentityStore);
+    identity.setProfile({
+      id: 'me-1',
+      displayName: 'Yuki',
+      username: 'yuki',
+      gender: 'FEMALE',
+      avatarUrl: null,
+      nativeLanguage: 'ja',
+      nativeLanguages: ['ja'],
+      learningLanguages: [],
+      countryCode: 'JP',
+      bio: '',
+      createdAt: '2026-01-01T00:00:00Z',
+    });
+
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/profile/edit');
+    const page = harness.routeDebugElement?.componentInstance as ProfilePage;
+    page.locationDraft.set('FR');
+    identity.setProfile({ ...identity.me()!, countryCode: 'US' });
+    harness.detectChanges();
+
+    expect(page.locationDraft()).toBe('FR');
+  });
+
+  it('saves consolidated profile changes in one request and preserves values after failure', async () => {
     TestBed.resetTestingModule();
     const { withInterceptors } = await import('@angular/common/http');
     await TestBed.configureTestingModule({
@@ -127,203 +216,68 @@ describe('ProfilePage (routed profile, per-section editing & redirects)', () => 
 
     const harness = await RouterTestingHarness.create();
     const router = TestBed.inject(Router);
-    await harness.navigateByUrl('/profile');
+    await harness.navigateByUrl('/profile/edit');
     harness.detectChanges();
 
-    // 1. About section via empty prompt -> sends ONLY { bio }
-    const bioPrompt = harness.routeNativeElement?.querySelector('#addBioPromptBtn') as HTMLButtonElement;
-    bioPrompt.click();
-    harness.detectChanges();
-
-    const bioArea = harness.routeNativeElement?.querySelector('#profileAbout') as HTMLTextAreaElement;
+    const bioArea = harness.routeNativeElement?.querySelector(
+      '#profileAbout',
+    ) as HTMLTextAreaElement;
     bioArea.value = 'Practising Spanish';
     bioArea.dispatchEvent(new Event('input'));
     harness.detectChanges();
 
-    const bioSave = Array.from(
-      harness.routeNativeElement?.querySelectorAll('#aboutSection button') ?? [],
-    ).find((b) => b.textContent?.includes('Save')) as HTMLButtonElement;
-    bioSave.click();
-
-    const bioReq = http.expectOne('/api/v1/users/me');
-    expect(bioReq.request.method).toBe('PATCH');
-    expect(bioReq.request.body).toEqual({ bio: 'Practising Spanish' });
-    bioReq.flush({
-      ...identity.me()!,
-      bio: 'Practising Spanish',
-    });
-
-    await vi.waitFor(() => {
-      harness.detectChanges();
-      expect(
-        harness.routeNativeElement?.querySelector('#aboutSection [role="status"]')?.textContent,
-      ).toContain('Saved');
-    });
-
-    // 2. Identity section: edit display name -> error keeps edit open & input intact, Retry succeeds
-    const editIdBtn = harness.routeNativeElement?.querySelector(
-      '#identitySection button[aria-label="Edit Identity"]',
+    const saveButton = harness.routeNativeElement?.querySelector(
+      '#saveProfileChangesBtn',
     ) as HTMLButtonElement;
-    editIdBtn.click();
-    harness.detectChanges();
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(saveButton.disabled).toBe(false);
+    });
+    dialogSpy.open.mockClear();
+    saveButton.click();
 
-    const nameInput = harness.routeNativeElement?.querySelector(
-      '#identityDisplayNameInput',
-    ) as HTMLInputElement;
-    nameInput.value = 'Yuki Tanaka';
-    nameInput.dispatchEvent(new Event('input'));
-    harness.detectChanges();
-
-    // Verify unsavedProfileGuard prompts when dirty
-    dialogSpy.open.mockReturnValueOnce({ afterClosed: () => of(false) });
-    await harness.navigateByUrl('/profile/account');
-    expect(dialogSpy.open).toHaveBeenCalledTimes(1);
-    expect(router.url).toBe('/profile');
-
-    const idSave = Array.from(
-      harness.routeNativeElement?.querySelectorAll('#identitySection button') ?? [],
-    ).find((b) => b.textContent?.includes('Save')) as HTMLButtonElement;
-    idSave.click();
-
-    const idErrReq = http.expectOne('/api/v1/users/me');
-    expect(idErrReq.request.body).toEqual({ displayName: 'Yuki Tanaka' });
-    idErrReq.flush(
-      { detail: 'Temporary issue' },
-      { status: 500, statusText: 'Server Error' },
-    );
+    const saveRequest = http.expectOne('/api/v1/users/me');
+    expect(saveRequest.request.method).toBe('PATCH');
+    expect(saveRequest.request.body).toEqual({ bio: 'Practising Spanish' });
+    saveRequest.flush({ ...identity.me()!, bio: 'Practising Spanish' });
 
     await vi.waitFor(() => {
       harness.detectChanges();
+      expect(router.url).toBe('/profile');
+    });
+    expect(dialogSpy.open).not.toHaveBeenCalled();
+    expect(harness.routeNativeElement?.textContent).toContain('Practising Spanish');
+
+    await harness.navigateByUrl('/profile/edit');
+    harness.detectChanges();
+    const retryBio = harness.routeNativeElement?.querySelector(
+      '#profileAbout',
+    ) as HTMLTextAreaElement;
+    retryBio.value = 'Keep this draft if saving fails';
+    retryBio.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+
+    const retryButton = harness.routeNativeElement?.querySelector(
+      '#saveProfileChangesBtn',
+    ) as HTMLButtonElement;
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(retryButton.disabled).toBe(false);
+    });
+    retryButton.click();
+
+    const failedRequest = http.expectOne('/api/v1/users/me');
+    failedRequest.flush({ detail: 'Temporary issue' }, { status: 500, statusText: 'Server Error' });
+    await vi.waitFor(() => {
+      harness.detectChanges();
       expect(
-        harness.routeNativeElement?.querySelector('#identitySection [role="alert"]')?.textContent,
+        harness.routeNativeElement?.querySelector('#profileEditorForm [role="alert"]')?.textContent,
       ).toContain("Can't reach SadaFM right now");
     });
     expect(
-      (harness.routeNativeElement?.querySelector('#identityDisplayNameInput') as HTMLInputElement)
-        .value,
-    ).toBe('Yuki Tanaka');
-
-    const idRetry = Array.from(
-      harness.routeNativeElement?.querySelectorAll('#identitySection [role="alert"] button') ?? [],
-    ).find((b) => b.textContent?.includes('Retry')) as HTMLButtonElement;
-    idRetry.click();
-
-    const idConflictReq = http.expectOne('/api/v1/users/me');
-    idConflictReq.flush(
-      {
-        type: 'urn:SadaFM:user:problem:username-taken',
-        detail: 'Username is taken',
-      },
-      { status: 409, statusText: 'Conflict' },
-    );
-
-    await vi.waitFor(() => {
-      harness.detectChanges();
-      expect(
-        harness.routeNativeElement?.querySelector('#identitySection [role="alert"]')?.textContent,
-      ).toContain('Username is taken');
-    });
-    expect(idRetry.disabled).toBe(true);
-
-    const handleInput = harness.routeNativeElement?.querySelector(
-      '#identityUsernameInput',
-    ) as HTMLInputElement;
-    handleInput.value = 'yuki_t';
-    handleInput.dispatchEvent(new Event('input'));
-    harness.detectChanges();
-
-    const idSaveAfterFix = Array.from(
-      harness.routeNativeElement?.querySelectorAll('#identitySection button') ?? [],
-    ).find((b) => b.textContent?.includes('Save')) as HTMLButtonElement;
-    expect(idSaveAfterFix.disabled).toBe(false);
-    idSaveAfterFix.click();
-
-    const idOkReq = http.expectOne('/api/v1/users/me');
-    expect(idOkReq.request.body).toEqual({ displayName: 'Yuki Tanaka', username: 'yuki_t' });
-    idOkReq.flush({ ...identity.me()!, displayName: 'Yuki Tanaka', username: 'yuki_t' });
-    await vi.waitFor(() => {
-      harness.detectChanges();
-      expect(
-        harness.routeNativeElement?.querySelector('#identitySection [role="status"]')?.textContent,
-      ).toContain('Saved');
-    });
-
-    // 3. Languages section: inline add learning language -> POST /me/languages
-    const editLangBtn = harness.routeNativeElement?.querySelector(
-      '#languagesSection button[aria-label="Edit Languages"]',
-    ) as HTMLButtonElement;
-    editLangBtn.click();
-    harness.detectChanges();
-
-    const addLangInput = harness.routeNativeElement?.querySelector(
-      '#addLanguageInput',
-    ) as HTMLInputElement;
-    addLangInput.value = 'es';
-    addLangInput.dispatchEvent(new Event('input'));
-    harness.detectChanges();
-
-    const addLangBtn = harness.routeNativeElement?.querySelector('#addLanguageBtn') as HTMLButtonElement;
-    addLangBtn.click();
-    harness.detectChanges();
-
-    const langSave = Array.from(
-      harness.routeNativeElement?.querySelectorAll('#languagesSection button') ?? [],
-    ).find((b) => b.textContent?.includes('Save')) as HTMLButtonElement;
-    langSave.click();
-
-    const addLangReq = http.expectOne('/api/v1/users/me/languages');
-    expect(addLangReq.request.method).toBe('POST');
-    expect(addLangReq.request.body).toEqual({
-      languageCode: 'es',
-      languageType: 'LEARNING',
-      proficiencyLevel: 'BEGINNER',
-    });
-    addLangReq.flush({
-      userId: 'me-1',
-      nativeLanguages: ['ja'],
-      learningLanguages: [{ languageCode: 'es', proficiencyLevel: 'BEGINNER' }],
-    });
-
-    await vi.waitFor(() => {
-      harness.detectChanges();
-      expect(
-        harness.routeNativeElement?.querySelector('#languagesSection [role="status"]')?.textContent,
-      ).toContain('Saved');
-    });
-    expect(harness.routeNativeElement?.querySelector('#languagesSection')?.textContent).toContain(
-      'Spanish',
-    );
-
-    // 4. Location section: PATCH { countryCode }
-    const editLocationBtn = harness.routeNativeElement?.querySelector(
-      '#locationSection button[aria-label="Edit Location"]',
-    ) as HTMLButtonElement;
-    editLocationBtn.click();
-    harness.detectChanges();
-
-    const countryInput = harness.routeNativeElement?.querySelector(
-      '#profileCountryInput',
-    ) as HTMLInputElement;
-    countryInput.value = 'Morocco';
-    countryInput.dispatchEvent(new Event('input'));
-    harness.detectChanges();
-
-    const locSave = Array.from(
-      harness.routeNativeElement?.querySelectorAll('#locationSection button') ?? [],
-    ).find((b) => b.textContent?.includes('Save')) as HTMLButtonElement;
-    locSave.click();
-
-    const locReq = http.expectOne('/api/v1/users/me');
-    expect(locReq.request.method).toBe('PATCH');
-    expect(locReq.request.body).toEqual({ countryCode: 'MA' });
-    locReq.flush({ ...identity.me()!, countryCode: 'MA' });
-
-    await vi.waitFor(() => {
-      harness.detectChanges();
-      expect(
-        harness.routeNativeElement?.querySelector('#locationSection [role="status"]')?.textContent,
-      ).toContain('Saved');
-    });
+      (harness.routeNativeElement?.querySelector('#profileAbout') as HTMLTextAreaElement).value,
+    ).toBe('Keep this draft if saving fails');
+    expect(router.url).toBe('/profile/edit');
     http.verify();
   });
 
@@ -486,7 +440,7 @@ describe('ProfilePage (routed profile, per-section editing & redirects)', () => 
     http.verify();
   });
 
-  it('deep-links /profile/edit#bio to open About, uploads cropped avatar, and syncs primary language swap', async () => {
+  it('saves a cropped avatar and native-language changes through the unified editor', async () => {
     const identity = TestBed.inject(IdentityStore);
     const http = TestBed.inject(HttpTestingController);
     identity.setProfile({
@@ -510,13 +464,12 @@ describe('ProfilePage (routed profile, per-section editing & redirects)', () => 
 
     const harness = await RouterTestingHarness.create();
     const router = TestBed.inject(Router);
-    await harness.navigateByUrl('/profile/edit#bio');
-    await vi.waitFor(() => expect(router.url).toBe('/profile#bio'));
+    await harness.navigateByUrl('/profile/edit#about');
     harness.detectChanges();
 
+    expect(router.url).toBe('/profile/edit#about');
     expect(harness.routeNativeElement?.querySelector('#profileAbout')).toBeTruthy();
 
-    // Trigger avatar selection -> crop -> Save photo
     const fileInput = harness.routeNativeElement?.querySelector(
       'app-profile-header input[type="file"]',
     ) as HTMLInputElement;
@@ -528,77 +481,59 @@ describe('ProfilePage (routed profile, per-section editing & redirects)', () => 
 
     await vi.waitFor(() => {
       harness.detectChanges();
-      expect(harness.routeNativeElement?.querySelector('#avatarSaveBtn')).toBeTruthy();
-    });
-    (harness.routeNativeElement?.querySelector('#avatarSaveBtn') as HTMLButtonElement).click();
-
-    const avatarReq = http.expectOne('/api/v1/users/me/avatar');
-    expect(avatarReq.request.method).toBe('PUT');
-    expect(avatarReq.request.body instanceof Blob).toBe(true);
-    expect(avatarReq.request.headers.get('Content-Type')).toBe('image/jpeg');
-    avatarReq.flush({ ...identity.me()!, avatarUrl: '/avatars/new.jpg' });
-
-    await vi.waitFor(() => {
-      harness.detectChanges();
       expect(
-        harness.routeNativeElement?.querySelector('app-profile-header .phead-avatar-saved')
-          ?.textContent,
-      ).toContain('Saved');
+        harness.routeNativeElement?.querySelector(
+          'app-profile-header img[src="blob:cropped-avatar"]',
+        ),
+      ).toBeTruthy();
     });
 
-    // Primary language switch + removal via Languages section store sync
-    const editLangBtn = harness.routeNativeElement?.querySelector(
-      '#languagesSection button[aria-label="Edit Languages"]',
-    ) as HTMLButtonElement;
-    editLangBtn.click();
-    harness.detectChanges();
-
-    const langEditDe = harness.fixture.debugElement
+    const langDebugElement = harness.fixture.debugElement
       .queryAll(By.directive(ProfileLanguagesSection))
       .find((de) => (de.componentInstance as ProfileLanguagesSection).editing());
-    const langComp = langEditDe?.componentInstance as ProfileLanguagesSection;
-    langComp.changeRowRole('en', 'NATIVE');
-    langComp.makePrimary('en');
-    langComp.removeRow('ja');
+    const langSection = langDebugElement?.componentInstance as ProfileLanguagesSection;
+    expect(langSection).toBeTruthy();
+    langSection.changeRowRole('en', 'NATIVE');
+    langSection.makePrimary('en');
+    langSection.removeRow('ja');
     harness.detectChanges();
 
-    const langSaveBtn = Array.from(
-      harness.routeNativeElement?.querySelectorAll('#languagesSection button') ?? [],
-    ).find((b) => b.textContent?.includes('Save')) as HTMLButtonElement;
-    langSaveBtn.click();
-
-    const delEnReq = http.expectOne('/api/v1/users/me/languages/en');
-    expect(delEnReq.request.method).toBe('DELETE');
-    delEnReq.flush({
-      userId: 'me-1',
-      nativeLanguages: ['ja'],
-      learningLanguages: [],
+    const saveButton = harness.routeNativeElement?.querySelector(
+      '#saveProfileChangesBtn',
+    ) as HTMLButtonElement;
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(saveButton.disabled).toBe(false);
     });
+    dialogSpy.open.mockClear();
+    saveButton.click();
 
-    const patchPrimaryReq = http.expectOne('/api/v1/users/me');
-    expect(patchPrimaryReq.request.method).toBe('PATCH');
-    expect(patchPrimaryReq.request.body).toEqual({ nativeLanguage: 'en' });
-    patchPrimaryReq.flush({
-      ...identity.me()!,
-      nativeLanguage: 'en',
-      nativeLanguages: ['en'],
-      learningLanguages: [],
-    });
+    const removeLearning = http.expectOne('/api/v1/users/me/languages/en');
+    expect(removeLearning.request.method).toBe('DELETE');
+    removeLearning.flush({ userId: 'me-1', nativeLanguages: ['ja'], learningLanguages: [] });
 
-    const delOldPrimaryReq = http.expectOne('/api/v1/users/me/languages/ja');
-    expect(delOldPrimaryReq.request.method).toBe('DELETE');
-    delOldPrimaryReq.flush({
-      userId: 'me-1',
-      nativeLanguages: ['en'],
-      learningLanguages: [],
-    });
+    const updatePrimary = http.expectOne('/api/v1/users/me');
+    expect(updatePrimary.request.method).toBe('PATCH');
+    expect(updatePrimary.request.body).toEqual({ nativeLanguage: 'en' });
+    updatePrimary.flush({ ...identity.me()!, nativeLanguage: 'en' });
+
+    const removeOldPrimary = http.expectOne('/api/v1/users/me/languages/ja');
+    expect(removeOldPrimary.request.method).toBe('DELETE');
+    removeOldPrimary.flush({ userId: 'me-1', nativeLanguages: ['en'], learningLanguages: [] });
+
+    const avatarRequest = http.expectOne('/api/v1/users/me/avatar');
+    expect(avatarRequest.request.method).toBe('PUT');
+    expect(avatarRequest.request.body instanceof Blob).toBe(true);
+    expect(avatarRequest.request.headers.get('Content-Type')).toBe('image/jpeg');
+    avatarRequest.flush({ ...identity.me()!, avatarUrl: '/avatars/new.jpg' });
 
     await vi.waitFor(() => {
       harness.detectChanges();
-      expect(
-        harness.routeNativeElement?.querySelector('#languagesSection [role="status"]')?.textContent,
-      ).toContain('Saved');
+      expect(router.url).toBe('/profile');
     });
+    expect(dialogSpy.open).not.toHaveBeenCalled();
+    expect(identity.me()?.nativeLanguage).toBe('en');
+    expect(identity.me()?.avatarUrl).toBe('/avatars/new.jpg');
     http.verify();
   });
 
@@ -649,9 +584,9 @@ describe('ProfilePage (routed profile, per-section editing & redirects)', () => 
     // Real-time following increment updates #followingCountBtn without refresh
     identity.adjustFollowingCount(1);
     harness.detectChanges();
-    expect(
-      harness.routeNativeElement?.querySelector('#followingCountBtn')?.textContent,
-    ).toContain('3 following');
+    expect(harness.routeNativeElement?.querySelector('#followingCountBtn')?.textContent).toContain(
+      '3 following',
+    );
 
     // New unread follower notice + stat increment reflects in #followersCountBtn
     identity.syncNewFollowerNotices([

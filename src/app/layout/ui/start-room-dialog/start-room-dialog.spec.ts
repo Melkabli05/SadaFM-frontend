@@ -2,7 +2,11 @@ import { OverlayContainer } from '@angular/cdk/overlay';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
-import { MAT_DIALOG_DATA, MAT_DIALOG_DEFAULT_OPTIONS, MatDialogRef } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  MAT_DIALOG_DEFAULT_OPTIONS,
+  MatDialogRef,
+} from '@angular/material/dialog';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
@@ -35,7 +39,9 @@ describe('StartRoomDialog', () => {
     await (
       await loader.getHarness(MatInputHarness.with({ selector: '#srTitleInput' }))
     ).setValue('  Evening Spanish  ');
-    await (await loader.getHarness(MatButtonHarness.with({ selector: '#srMoreOptionsBtn' }))).click();
+    await (
+      await loader.getHarness(MatButtonHarness.with({ selector: '#srMoreOptionsBtn' }))
+    ).click();
     await (
       await loader.getHarness(MatInputHarness.with({ selector: '#srTopicInput' }))
     ).setValue('  Travel stories  ');
@@ -100,8 +106,11 @@ describe('StartRoomDialog', () => {
 
   it('opens a popular-first searchable picker for room languages and searches aliases', async () => {
     const fixture = TestBed.createComponent(StartRoomDialog);
+    fixture.detectChanges();
     const loader = TestbedHarnessEnvironment.loader(fixture);
-    const targetBtn = fixture.nativeElement.querySelector('#srTargetLanguageBtn') as HTMLButtonElement;
+    const targetBtn = fixture.nativeElement.querySelector(
+      '#srTargetLanguageBtn',
+    ) as HTMLButtonElement;
     targetBtn.click();
     fixture.detectChanges();
     await new Promise((r) => setTimeout(r, 30));
@@ -120,9 +129,7 @@ describe('StartRoomDialog', () => {
     searchInput.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    const jpOption = overlay.querySelector(
-      'button[data-picker-value="ja"]',
-    ) as HTMLButtonElement;
+    const jpOption = overlay.querySelector('button[data-picker-value="ja"]') as HTMLButtonElement;
     expect(jpOption).toBeTruthy();
     jpOption.click();
     fixture.detectChanges();
@@ -131,9 +138,9 @@ describe('StartRoomDialog', () => {
 
     const title = await loader.getHarness(MatInputHarness.with({ selector: '#srTitleInput' }));
     expect(await title.getValue()).toBe('Japanese practice');
-    expect(
-      fixture.nativeElement.querySelector('#srTargetLanguageBtn')?.textContent,
-    ).toContain('Japanese');
+    expect(fixture.nativeElement.querySelector('#srTargetLanguageBtn')?.textContent).toContain(
+      'Japanese',
+    );
   });
 
   it('shows which text field exceeds the limit and blocks submission', async () => {
@@ -152,7 +159,9 @@ describe('StartRoomDialog', () => {
     ).toContain('Max 80 characters.');
 
     await title.setValue('Practice');
-    await (await loader.getHarness(MatButtonHarness.with({ selector: '#srMoreOptionsBtn' }))).click();
+    await (
+      await loader.getHarness(MatButtonHarness.with({ selector: '#srMoreOptionsBtn' }))
+    ).click();
     const topic = await loader.getHarness(MatInputHarness.with({ selector: '#srTopicInput' }));
     await topic.focus();
     await topic.setValue('x'.repeat(256));

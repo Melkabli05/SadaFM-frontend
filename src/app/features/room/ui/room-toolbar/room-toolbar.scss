@@ -43,15 +43,88 @@
 }
 
 .room-header-title {
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
   font-size: 0.96875rem;
   line-height: 1.25rem;
   font-weight: var(--type-title-emphasized);
   letter-spacing: -0.015em;
   color: var(--mat-sys-on-surface);
-  white-space: nowrap;
+  white-space: normal;
+}
+
+.room-title-disclosure-trigger {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.room-title-disclosure-trigger span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.room-title-disclosure-trigger mat-icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  font-size: 18px;
+  margin-block-start: 1px;
+  transition: transform 160ms ease;
+}
+
+.room-title-disclosure-trigger[aria-expanded='true'] mat-icon {
+  transform: rotate(180deg);
+}
+
+.room-title-disclosure-trigger:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+  border-radius: var(--r-xs);
+}
+
+.room-details-disclosure {
+  display: grid;
+  gap: 4px;
+  margin-block: 4px 6px;
+  margin-inline-start: 48px;
+  padding: 8px 12px;
+  border-radius: var(--r-m);
+  background: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.room-details-disclosure[hidden] {
+  display: none;
+}
+
+.room-details-topic,
+.room-details-host {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.room-details-host strong {
+  color: var(--mat-sys-on-surface);
+  font-weight: var(--type-title-emphasized);
 }
 
 .room-audio-pill {
@@ -208,12 +281,6 @@
   }
 }
 
-@media (min-width: 30rem) {
-  .meta-host {
-    display: inline;
-  }
-}
-
 @media (min-width: 48rem) {
   .room-header {
     gap: 4px;
@@ -235,6 +302,10 @@
     gap: 6px;
   }
 
+  .meta-host {
+    display: inline;
+  }
+
   .room-header-topic {
     display: -webkit-box;
   }
@@ -242,7 +313,6 @@
   .room-header-actions {
     gap: 4px;
   }
-
 }
 
 @media (max-height: 500px) and (orientation: landscape) {
@@ -252,5 +322,11 @@
 
   .room-header-topic {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-title-disclosure-trigger mat-icon {
+    transition: none;
   }
 }
