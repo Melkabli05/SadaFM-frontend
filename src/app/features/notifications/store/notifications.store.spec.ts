@@ -8,6 +8,8 @@ import { of } from 'rxjs';
 import { vi } from 'vitest';
 import type { UserSummaryResponse } from '../../../core/auth/auth.models';
 import { IdentityStore } from '../../../core/auth/identity';
+import { SocialRelationshipStore } from '../../../core/auth/social-relationship.store';
+import { UsersApi } from '../../../core/auth/users-api';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
 import { ProfilePreviewService } from '../../../shared/services/profile-preview';
 import {
@@ -59,6 +61,7 @@ describe('NotificationsStore', () => {
   const clickedNotificationSig = signal<ClickedPushNotification | null>(null);
   const incomingPushSig = signal<IncomingPushMessage | null>(null);
   const streamHealthySig = signal(true);
+  const relationshipBusyIds = signal<ReadonlySet<string>>(new Set());
 
   beforeEach(() => {
     handlers = null;
@@ -78,6 +81,7 @@ describe('NotificationsStore', () => {
     clickedNotificationSig.set(null);
     incomingPushSig.set(null);
     streamHealthySig.set(true);
+    relationshipBusyIds.set(new Set());
 
     TestBed.configureTestingModule({
       providers: [
@@ -92,6 +96,22 @@ describe('NotificationsStore', () => {
             userDirectory: userDirectorySig.asReadonly(),
             refreshSocialStats: refreshSocialStatsSpy,
             resolveUsers: resolveUsersSpy,
+          },
+        },
+        {
+          provide: UsersApi,
+          useValue: {
+            getSocialStats: vi.fn(() =>
+              of({ followerCount: 0, followingCount: 0, followedByMe: false, followsMe: true }),
+            ),
+          },
+        },
+        {
+          provide: SocialRelationshipStore,
+          useValue: {
+            busyIds: relationshipBusyIds.asReadonly(),
+            followedByMe: (_userId: string, serverValue: boolean) => serverValue,
+            setFollowing: vi.fn().mockResolvedValue(true),
           },
         },
         {
@@ -220,7 +240,7 @@ describe('NotificationsStore', () => {
 
     await vi.waitFor(() => expect(store.items()).toHaveLength(4));
 
-    store.syncLiveRooms([{ id: 'room-live' }], true);
+    store.syncLiveRooms([{ id: 'room-live' }], new Set(['room-closed']));
     expect(store.roomStatusFor(liveItem)).toBe('live');
     expect(store.roomStatusFor(endedItem)).toBe('ended');
     expect(store.roomStatusFor(endedMention)).toBe('ended');
@@ -357,7 +377,7 @@ describe('NotificationsStore', () => {
     await vi.waitFor(() => expect(store.items()).toHaveLength(1));
 
     // Fresh live room arrives via SSE before hallway snapshot updates
-    store.syncLiveRooms([], true);
+    store.syncLiveRooms([], new Set(['room-1', 'room-dead']));
     const freshLive = {
       ...makeNotification('n-fresh', 'HOST_WENT_LIVE', false),
       referenceId: 'room-fresh',

@@ -1,9 +1,5 @@
 export type NotificationType =
-  | 'HOST_WENT_LIVE'
-  | 'ROOM_DIRECT_INVITE'
-  | 'COMMENT_MENTION'
-  | 'COMMENT_REPLY'
-  | 'NEW_FOLLOWER';
+  'HOST_WENT_LIVE' | 'ROOM_DIRECT_INVITE' | 'COMMENT_MENTION' | 'COMMENT_REPLY' | 'NEW_FOLLOWER';
 
 export interface NotificationDto {
   readonly id: string;
@@ -34,21 +30,26 @@ export interface PushDeviceTokenPayload {
 }
 
 export type PushCapability =
-  | 'ios-browser-tab'
-  | 'promptable'
-  | 'granted'
-  | 'denied'
-  | 'unsupported';
+  'ios-browser-tab' | 'promptable' | 'granted' | 'denied' | 'unsupported';
 
 export type NotificationFilter = 'all' | 'unread' | 'live' | 'social';
 
 export type NotificationRoomStatus = 'live' | 'ended' | 'unknown';
 
 export interface NotificationGroup {
-  readonly key: 'today' | 'earlier';
+  readonly key: 'today' | 'yesterday' | 'earlier';
   readonly label: string;
   readonly items: readonly NotificationDto[];
+  readonly entries: readonly NotificationFeedEntry[];
 }
+
+export type NotificationFeedEntry =
+  | { readonly kind: 'notification'; readonly key: string; readonly item: NotificationDto }
+  | {
+      readonly kind: 'followers';
+      readonly key: string;
+      readonly items: readonly NotificationDto[];
+    };
 
 export type NotificationBroadcastMessage =
   | {

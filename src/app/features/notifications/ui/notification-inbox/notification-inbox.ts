@@ -16,13 +16,23 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatDialog } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { Router } from '@angular/router';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import type { NotificationDto, NotificationFilter } from '../../models/notification.model';
 import { NotificationsStore } from '../../store/notifications.store';
-import { formatNotificationTitle, groupNotificationsByDay, isNotificationClickable } from '../../utils/notification.utils';
+import {
+  formatFollowerGroupTitle,
+  formatNotificationTitle,
+  groupNotificationsByDay,
+  isNotificationClickable,
+  isRoomNotification,
+} from '../../utils/notification.utils';
 import { NotificationRow } from '../notification-row/notification-row';
+import { ClearNotificationsDialog } from './clear-notifications-dialog';
 
 const RELATIVE_TIME_TICK_MS = 30_000;
 const FRESH_ARRIVAL_HIGHLIGHT_MS = 3_000;
@@ -33,6 +43,7 @@ const FRESH_ARRIVAL_HIGHLIGHT_MS = 3_000;
     NgTemplateOutlet,
     MatButtonModule,
     MatIconModule,
+    MatMenuModule,
     MatProgressBarModule,
     MatTooltipModule,
     SkeletonLoader,
@@ -44,6 +55,8 @@ const FRESH_ARRIVAL_HIGHLIGHT_MS = 3_000;
 })
 export class NotificationInbox {
   readonly store = inject(NotificationsStore);
+  private readonly dialog = inject(MatDialog, { optional: true });
+  private readonly router = inject(Router);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
@@ -72,19 +85,26 @@ export class NotificationInbox {
     return [
       { id: 'all' as const, label: 'All', count: counts.all },
       { id: 'unread' as const, label: 'Unread', count: counts.unread },
-      { id: 'live' as const, label: 'Rooms', count: counts.live },
-      { id: 'social' as const, label: 'Social', count: counts.social },
+      { id: 'live' as const, label: 'Rooms', count: 0 },
+      { id: 'social' as const, label: 'Social', count: 0 },
     ];
   });
 
-  readonly groups = computed(() =>
-    groupNotificationsByDay(this.store.filteredItems(), this.nowMs()),
+  readonly happeningNowItems = computed(() =>
+    this.store
+      .filteredItems()
+      .filter((item) => isRoomNotification(item.type) && this.store.roomStatusFor(item) === 'live'),
   );
 
-  readonly showGroupLabels = computed(() => {
-    const current = this.groups();
-    return current.length > 1 || (current.length === 1 && current[0]?.key === 'earlier');
+  readonly groups = computed(() => {
+    const happeningNowIds = new Set(this.happeningNowItems().map((item) => item.id));
+    return groupNotificationsByDay(
+      this.store.filteredItems().filter((item) => !happeningNowIds.has(item.id)),
+      this.nowMs(),
+    );
   });
+
+  readonly showGroupLabels = computed(() => this.groups().length > 0);
 
   readonly subtitleText = computed(() => {
     const unread = this.store.unreadCount();
@@ -96,54 +116,51 @@ export class NotificationInbox {
       : 'See when hosts you follow go live, invite you, or reply.';
   });
 
-  readonly clearTabLabel = computed(() => {
-    switch (this.store.filter()) {
-      case 'unread':
-        return 'Clear unread';
-      case 'live':
-        return 'Clear rooms';
-      case 'social':
-        return 'Clear social';
-      default:
-        return 'Clear all';
+  readonly emptyState = computed(() => {
+    const filter = this.store.filter();
+    if (filter === 'unread' && this.store.items().length > 0) {
+      return {
+        icon: 'done_all',
+        title: "You're all caught up",
+        message: 'You have no unread notifications.',
+        action: 'Explore rooms',
+        route: '/rooms',
+      };
     }
-  });
-
-  readonly clearTabAriaLabel = computed(() => {
-    switch (this.store.filter()) {
-      case 'unread':
-        return 'Clear all unread notifications';
-      case 'live':
-        return 'Clear all room notifications';
-      case 'social':
-        return 'Clear all social notifications';
-      default:
-        return 'Clear all notifications';
+    if (filter === 'live') {
+      return {
+        icon: 'headphones',
+        title: 'No room notifications',
+        message: 'Room invitations and live alerts will appear here.',
+        action: 'Browse rooms',
+        route: '/rooms',
+      };
     }
-  });
-
-  readonly canClearActiveTab = computed(() => {
-    switch (this.store.filter()) {
-      case 'all':
-        return this.store.items().length > 0 || this.store.unreadCount() > 0;
-      case 'unread':
-        return this.store.filteredItems().length > 0 || this.store.unreadCount() > 0;
-      default:
-        return this.store.filteredItems().length > 0;
+    if (filter === 'social') {
+      return {
+        icon: 'group',
+        title: 'No social notifications yet',
+        message: 'Replies, mentions and new followers will appear here.',
+        action: 'Discover people',
+        route: '/people',
+      };
     }
-  });
-
-  readonly emptyMessage = computed(() => {
-    switch (this.store.filter()) {
-      case 'unread':
-        return 'No unread notifications right now.';
-      case 'live':
-        return 'No live rooms or invites yet.';
-      case 'social':
-        return 'No replies, mentions, or new followers yet.';
-      default:
-        return "You're all caught up.";
+    if (this.store.items().length === 0) {
+      return {
+        icon: 'notifications_none',
+        title: 'No notifications yet',
+        message: 'Activity from people you follow will appear here.',
+        action: 'Discover people',
+        route: '/people',
+      };
     }
+    return {
+      icon: 'done_all',
+      title: "You're all caught up",
+      message: 'You have no unread notifications.',
+      action: 'Explore rooms',
+      route: '/rooms',
+    };
   });
 
   constructor() {
@@ -220,28 +237,47 @@ export class NotificationInbox {
     }
   }
 
-  onRefresh(): void {
-    this.nowMs.set(Date.now());
-    this.store.refresh();
+  confirmClearHistory(): void {
+    if (!this.dialog) return;
+    this.dialog
+      .open<ClearNotificationsDialog, void, boolean>(ClearNotificationsDialog, {
+        width: '420px',
+        maxWidth: 'calc(100vw - 32px)',
+        ariaLabelledBy: 'clearNotificationsTitle',
+      })
+      .afterClosed()
+      .subscribe((confirmed) => {
+        if (!confirmed) return;
+        this.store.clearNotifications('all');
+        this.liveAnnouncement.set('Notification history cleared');
+      });
   }
 
-  onClearTab(): void {
-    const active = this.store.filter();
-    this.store.clearNotifications(active);
-    switch (active) {
-      case 'unread':
-        this.liveAnnouncement.set('Cleared unread notifications');
-        break;
-      case 'live':
-        this.liveAnnouncement.set('Cleared room notifications');
-        break;
-      case 'social':
-        this.liveAnnouncement.set('Cleared social notifications');
-        break;
-      default:
-        this.liveAnnouncement.set('Cleared all notifications');
-        break;
-    }
+  openNotificationSettings(): void {
+    void this.router.navigate(['/profile/account/notifications']);
+  }
+
+  openEmptyStateAction(): void {
+    void this.router.navigate([this.emptyState().route]);
+  }
+
+  openFollowerGroup(items: readonly NotificationDto[]): void {
+    for (const item of items) this.store.markRead(item.id);
+    void this.router.navigate(['/profile/connections'], { queryParams: { list: 'followers' } });
+  }
+
+  followerGroupTitle(items: readonly NotificationDto[]): string {
+    return formatFollowerGroupTitle(items);
+  }
+
+  followerGroupTime(items: readonly NotificationDto[]): string {
+    const oldest = items.reduce((value, item) => {
+      const timestamp = Date.parse(item.createdAt);
+      return Number.isNaN(timestamp) ? value : Math.min(value, timestamp);
+    }, Number.POSITIVE_INFINITY);
+    if (!Number.isFinite(oldest)) return 'In the last few minutes';
+    const minutes = Math.max(1, Math.ceil((this.nowMs() - oldest) / 60_000));
+    return `In the last ${minutes} minute${minutes === 1 ? '' : 's'}`;
   }
 
   setFilter(filter: NotificationFilter): void {
@@ -294,6 +330,7 @@ export class NotificationInbox {
   }
 
   onOpenActorProfile(item: NotificationDto): void {
+    this.store.markRead(item.id);
     this.store.openActorProfile(item);
     this.itemActivated.emit();
   }

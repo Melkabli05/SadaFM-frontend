@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { avatarChipClassFor } from '../../../../shared/utils/avatar-chip.utils';
 import type { NotificationDto, NotificationRoomStatus } from '../../models/notification.model';
@@ -17,14 +18,12 @@ import {
   formatNotificationTime,
   formatNotificationTitle,
   isNotificationClickable,
-  isRoomNotification,
   notificationTypeIcon,
-  notificationTypeLabel,
 } from '../../utils/notification.utils';
 
 @Component({
   selector: 'app-notification-row',
-  imports: [NgTemplateOutlet, MatButtonModule, MatIconModule, MatTooltipModule],
+  imports: [NgTemplateOutlet, MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule],
   templateUrl: './notification-row.html',
   styleUrl: './notification-row.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,9 +34,13 @@ export class NotificationRow {
   readonly nowMs = input(Date.now());
   readonly isNew = input(false);
   readonly compact = input(false);
+  readonly following = input(false);
+  readonly followBusy = input(false);
+  readonly followBackAvailable = input(true);
 
   readonly open = output<NotificationDto>();
   readonly openProfile = output<NotificationDto>();
+  readonly followBack = output<NotificationDto>();
   readonly markRead = output<string>();
   readonly remove = output<string>();
 
@@ -46,26 +49,25 @@ export class NotificationRow {
     computation: () => false,
   });
 
-  readonly typeLabel = computed(() => notificationTypeLabel(this.item().type));
   readonly typeIcon = computed(() => notificationTypeIcon(this.item().type));
   readonly displayTitle = computed(() => formatNotificationTitle(this.item()));
   readonly displayBody = computed(() => formatNotificationBody(this.item()));
-  readonly clickable = computed(() =>
-    isNotificationClickable(this.item(), this.roomStatus()),
-  );
+  readonly clickable = computed(() => isNotificationClickable(this.item(), this.roomStatus()));
   readonly isLiveRoomAction = computed(
-    () => this.roomStatus() === 'live' && isRoomNotification(this.item().type),
+    () => this.roomStatus() === 'live' && this.item().type === 'HOST_WENT_LIVE',
+  );
+  readonly isInviteAction = computed(
+    () => this.item().type === 'ROOM_DIRECT_INVITE' && this.roomStatus() !== 'ended',
+  );
+  readonly isFollowerAction = computed(
+    () => this.item().type === 'NEW_FOLLOWER' && Boolean(this.item().actorId?.trim()),
   );
   readonly isCommentType = computed(() => {
     const type = this.item().type;
     return type === 'COMMENT_MENTION' || type === 'COMMENT_REPLY';
   });
-  readonly timeLabel = computed(() =>
-    formatNotificationTime(this.item().createdAt, this.nowMs()),
-  );
-  readonly chipClass = computed(() =>
-    avatarChipClassFor(this.item().actorId || this.item().id),
-  );
+  readonly timeLabel = computed(() => formatNotificationTime(this.item().createdAt, this.nowMs()));
+  readonly chipClass = computed(() => avatarChipClassFor(this.item().actorId || this.item().id));
   readonly avatarInitial = computed(() => {
     const trimmed = this.item().actorName?.trim();
     if (trimmed) return trimmed.charAt(0).toUpperCase();
@@ -87,5 +89,10 @@ export class NotificationRow {
   onRemoveClick(event: Event): void {
     event.stopPropagation();
     this.remove.emit(this.item().id);
+  }
+
+  onFollowBackClick(event: Event): void {
+    event.stopPropagation();
+    this.followBack.emit(this.item());
   }
 }

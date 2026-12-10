@@ -31,12 +31,16 @@
     (toggleTheme)="app.toggleTheme()"
   />
 
-  <mat-sidenav-container class="app-drawer-container" [hasBackdrop]="true">
+  <mat-sidenav-container
+    class="app-drawer-container"
+    [hasBackdrop]="notificationsDrawerHasBackdrop()"
+  >
     <mat-sidenav
-      position="start"
-      mode="over"
+      position="end"
+      [mode]="notificationsDrawerMode()"
       class="notifications-drawer"
-      role="dialog"
+      [attr.role]="isWideDesktopViewport() ? 'complementary' : 'dialog'"
+      [attr.aria-modal]="isWideDesktopViewport() ? null : 'true'"
       aria-label="Notifications"
       [opened]="showNotificationsDrawer()"
       [autoFocus]="'first-heading'"

@@ -54,6 +54,10 @@ export class MainLayout {
     this.breakpointObserver.observe('(max-width: 767px)').pipe(map((state) => state.matches)),
     { initialValue: false },
   );
+  readonly isWideDesktopViewport = toSignal(
+    this.breakpointObserver.observe('(min-width: 80rem)').pipe(map((state) => state.matches)),
+    { initialValue: false },
+  );
 
   private readonly notificationsDrawerOpenState = signal(false);
   private readonly notificationsDrawerMountedState = signal(false);
@@ -63,6 +67,10 @@ export class MainLayout {
   readonly renderNotificationsDrawer = computed(
     () => !this.isPhoneViewport() && this.notificationsDrawerMountedState(),
   );
+  readonly notificationsDrawerMode = computed<'side' | 'over'>(() =>
+    this.isWideDesktopViewport() ? 'side' : 'over',
+  );
+  readonly notificationsDrawerHasBackdrop = computed(() => !this.isWideDesktopViewport());
 
   readonly activeView = computed<AppView>(() => {
     const finalUrl = this.router.lastSuccessfulNavigation()?.finalUrl;
@@ -105,7 +113,7 @@ export class MainLayout {
     effect(() => {
       this.notificationsStore.syncLiveRooms(
         this.roomsStore.rooms(),
-        this.roomsStore.hasLoaded(),
+        this.roomsStore.closedRoomIds(),
       );
     });
     effect(() => {

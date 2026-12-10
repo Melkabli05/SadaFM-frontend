@@ -23,7 +23,6 @@
   --_pad-y: var(--sp-m);
   --_pad-l: var(--sp-s);
   --_btn: 36px;
-  --_dot-btn: 40px;
 
   display: flex;
   align-items: center;
@@ -80,7 +79,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   border-radius: inherit;
 
@@ -145,7 +144,7 @@
 
 .notif-type-badge {
   position: absolute;
-  right: -3px;
+  inset-inline-end: -3px;
   bottom: -3px;
   display: inline-flex;
   align-items: center;
@@ -216,30 +215,6 @@
   }
 }
 
-.notif-type-label {
-  font-weight: 540;
-
-  &[data-type='HOST_WENT_LIVE'] {
-    color: var(--positive-ink);
-  }
-
-  &[data-type='ROOM_DIRECT_INVITE'] {
-    color: var(--primary);
-  }
-
-  &[data-type='COMMENT_MENTION'] {
-    color: var(--mat-sys-secondary);
-  }
-
-  &[data-type='COMMENT_REPLY'] {
-    color: var(--mat-sys-secondary);
-  }
-
-  &[data-type='NEW_FOLLOWER'] {
-    color: color-mix(in srgb, var(--brand-blue) 68%, var(--on-surface));
-  }
-}
-
 .notif-time {
   font-variant-numeric: tabular-nums;
 }
@@ -300,7 +275,7 @@
   margin-top: var(--sp-xxs);
   padding: 5px var(--sp-s);
   border-radius: var(--r-s);
-  border-left: 2px solid var(--outline-variant);
+  border-inline-start: 2px solid var(--outline-variant);
   background: var(--mat-sys-surface-container-low);
   font-size: 0.8125rem;
   line-height: 1.4;
@@ -315,39 +290,24 @@
 .notif-row-aside {
   display: inline-flex;
   align-items: center;
-  gap: var(--sp-xs);
+  gap: var(--sp-xxs);
   flex-shrink: 0;
-  padding-right: var(--sp-xs);
+  padding-inline-end: var(--sp-xs);
 
   .is-compact & {
-    gap: 0;
+    gap: var(--sp-xxs);
   }
 }
 
 .notif-quick-action-btn {
-  display: none !important;
-  min-height: 36px;
-
-  @media (min-width: 36rem) {
-    display: inline-flex !important;
-  }
-}
-
-.notif-mark-read-btn,
-.notif-clear-btn {
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
-  padding: 0 !important;
-  --mat-icon-button-state-layer-size: var(--_btn);
-  --mat-icon-button-touch-target-size: var(--_btn);
-}
-
-.notif-mark-read-btn {
-  width: var(--_dot-btn) !important;
-  height: var(--_dot-btn) !important;
-  --mat-icon-button-state-layer-size: var(--_dot-btn);
-  --mat-icon-button-touch-target-size: var(--_dot-btn);
+  min-height: var(--touch-min);
+  flex-shrink: 0;
+  --mat-button-tonal-container-height: var(--touch-min);
+  --mat-button-tonal-horizontal-padding: 12px;
+  --mat-button-tonal-label-text-size: 0.8125rem;
 }
 
 .notif-unread-dot {
@@ -355,36 +315,17 @@
   height: 8px;
   border-radius: var(--r-full);
   background: var(--primary);
-  transition: transform 160ms var(--_ease);
-
-  .notif-row[data-type='HOST_WENT_LIVE'] & {
-    background: var(--positive);
-  }
-
-  .notif-row[data-type='COMMENT_MENTION'] & {
-    background: var(--mat-sys-secondary);
-  }
-
-  .notif-row[data-type='COMMENT_REPLY'] & {
-    background: color-mix(in srgb, var(--photo-accent) 76%, var(--on-surface));
-  }
-
-  .notif-row[data-type='NEW_FOLLOWER'] & {
-    background: var(--brand-blue);
-  }
-
-  .notif-mark-read-btn:hover & {
-    transform: scale(1.25);
-  }
+  flex-shrink: 0;
 }
 
-.notif-clear-btn {
+.notif-more-btn {
   width: var(--_btn) !important;
   height: var(--_btn) !important;
+  --mat-icon-button-state-layer-size: var(--_btn);
+  --mat-icon-button-touch-target-size: var(--touch-min);
   color: var(--muted);
-  transition:
-    color 160ms var(--_ease),
-    opacity 160ms var(--_ease);
+  flex-shrink: 0;
+  transition: color 160ms var(--_ease);
 
   mat-icon {
     font-size: var(--icon-s);
@@ -395,29 +336,19 @@
   &:hover,
   &:focus-visible {
     color: var(--on-surface);
-    opacity: 1;
   }
+}
+
+.notif-following-state {
+  color: var(--on-variant);
+  font-size: 0.8125rem;
+  font-weight: 550;
+  white-space: nowrap;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .notif-row.is-compact .notif-row-aside {
-    padding-right: var(--sp-s);
-  }
-
-  .notif-row.is-compact .notif-clear-btn {
-    width: 0 !important;
-    min-width: 0 !important;
-    overflow: hidden;
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  .notif-row.is-compact:hover .notif-clear-btn,
-  .notif-row.is-compact:focus-within .notif-clear-btn,
-  .notif-row.is-compact .notif-clear-btn:focus-visible {
-    width: var(--_btn) !important;
-    opacity: 1;
-    pointer-events: auto;
+    padding-inline-end: var(--sp-s);
   }
 }
 
@@ -431,7 +362,6 @@
     --_pad-y: var(--sp-s);
     --_pad-l: var(--sp-s);
     --_btn: 34px;
-    --_dot-btn: 36px;
     gap: var(--sp-xxs);
     border-radius: var(--r-m);
   }
@@ -464,8 +394,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .notif-row,
-  .notif-unread-dot,
-  .notif-clear-btn,
+  .notif-more-btn,
   .notif-avatar-btn,
   .notif-avatar-img,
   .notif-avatar-fallback {

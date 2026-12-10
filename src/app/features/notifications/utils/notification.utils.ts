@@ -1,5 +1,6 @@
 import type {
   NotificationDto,
+  NotificationFeedEntry,
   NotificationFilter,
   NotificationGroup,
   NotificationRoomStatus,
@@ -180,7 +181,10 @@ export function normalizeSameOriginUrl(
   }
   try {
     const parsed = new URL(trimmed, currentOrigin);
-    if (parsed.origin === currentOrigin && (parsed.protocol === 'http:' || parsed.protocol === 'https:')) {
+    if (
+      parsed.origin === currentOrigin &&
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:')
+    ) {
       return `${parsed.pathname}${parsed.search}${parsed.hash}`;
     }
   } catch {
@@ -205,11 +209,17 @@ export function resolvePushClickUrl(
     if (onActionClick && typeof onActionClick === 'object') {
       if (action) {
         const actionEntry: unknown = Reflect.get(onActionClick, action);
-        const actionUrl = normalizeSameOriginUrl(readStringField(actionEntry, 'url'), currentOrigin);
+        const actionUrl = normalizeSameOriginUrl(
+          readStringField(actionEntry, 'url'),
+          currentOrigin,
+        );
         if (actionUrl) return actionUrl;
       }
       const defaultEntry: unknown = Reflect.get(onActionClick, 'default');
-      const defaultUrl = normalizeSameOriginUrl(readStringField(defaultEntry, 'url'), currentOrigin);
+      const defaultUrl = normalizeSameOriginUrl(
+        readStringField(defaultEntry, 'url'),
+        currentOrigin,
+      );
       if (defaultUrl) return defaultUrl;
     }
     const directUrl =
@@ -235,9 +245,7 @@ export function parseNotificationFromPushData(payload: unknown): NotificationDto
   const fcmData: unknown = Reflect.get(payload, 'data') ?? null;
 
   const read = (key: string): string | null =>
-    readStringField(dataObj, key) ??
-    readStringField(fcmData, key) ??
-    readStringField(payload, key);
+    readStringField(dataObj, key) ?? readStringField(fcmData, key) ?? readStringField(payload, key);
 
   const id = read('notificationId') ?? read('id');
   const rawType = read('type');
@@ -255,12 +263,8 @@ export function parseNotificationFromPushData(payload: unknown): NotificationDto
     actorAvatar: read('actorAvatar'),
     type: rawType,
     referenceId: read('referenceId'),
-    title:
-      readStringField(envelope, 'title') ??
-      read('title'),
-    body:
-      readStringField(envelope, 'body') ??
-      read('body'),
+    title: readStringField(envelope, 'title') ?? read('title'),
+    body: readStringField(envelope, 'body') ?? read('body'),
     read: false,
     createdAt,
   };
@@ -289,14 +293,20 @@ export function groupNotificationsByDay(
   const startOfToday = new Date(nowMs);
   startOfToday.setHours(0, 0, 0, 0);
   const todayStartMs = startOfToday.getTime();
+  const startOfYesterday = new Date(todayStartMs);
+  startOfYesterday.setDate(startOfYesterday.getDate() - 1);
+  const yesterdayStartMs = startOfYesterday.getTime();
 
   const today: NotificationDto[] = [];
+  const yesterday: NotificationDto[] = [];
   const earlier: NotificationDto[] = [];
 
   for (const item of items) {
     const ts = Date.parse(item.createdAt);
     if (!Number.isNaN(ts) && ts >= todayStartMs) {
       today.push(item);
+    } else if (!Number.isNaN(ts) && ts >= yesterdayStartMs) {
+      yesterday.push(item);
     } else {
       earlier.push(item);
     }
@@ -304,11 +314,94 @@ export function groupNotificationsByDay(
 
   const groups: NotificationGroup[] = [];
   if (today.length > 0) {
-    groups.push({ key: 'today', label: 'Today', items: today });
+    groups.push({
+      key: 'today',
+      label: 'Today',
+      items: today,
+      entries: groupRecentFollowers(today, nowMs),
+    });
+  }
+  if (yesterday.length > 0) {
+    groups.push({
+      key: 'yesterday',
+      label: 'Yesterday',
+      items: yesterday,
+      entries: groupRecentFollowers(yesterday, nowMs),
+    });
   }
   if (earlier.length > 0) {
-    groups.push({ key: 'earlier', label: 'Earlier', items: earlier });
+    groups.push({
+      key: 'earlier',
+      label: 'Earlier',
+      items: earlier,
+      entries: groupRecentFollowers(earlier, nowMs),
+    });
   }
   return groups;
 }
 
+function groupRecentFollowers(
+  items: readonly NotificationDto[],
+  nowMs: number,
+): readonly NotificationFeedEntry[] {
+  const entries: NotificationFeedEntry[] = [];
+  for (let index = 0; index < items.length;) {
+    const item = items[index];
+    if (!item) {
+      index++;
+      continue;
+    }
+    const timestamp = Date.parse(item.createdAt);
+    const canStartGroup =
+      item.type === 'NEW_FOLLOWER' &&
+      !item.read &&
+      !Number.isNaN(timestamp) &&
+      nowMs - timestamp <= 60 * 60 * 1000;
+    if (!canStartGroup) {
+      entries.push({ kind: 'notification', key: item.id, item });
+      index++;
+      continue;
+    }
+
+    const followers = [item];
+    const actorIds = new Set([item.actorId || item.id]);
+    let cursor = index + 1;
+    while (cursor < items.length) {
+      const candidate = items[cursor];
+      if (!candidate || candidate.type !== 'NEW_FOLLOWER' || candidate.read) break;
+      const candidateTimestamp = Date.parse(candidate.createdAt);
+      const firstTimestamp = Date.parse(item.createdAt);
+      const actorId = candidate.actorId || candidate.id;
+      if (
+        Number.isNaN(candidateTimestamp) ||
+        firstTimestamp - candidateTimestamp > 5 * 60 * 1000 ||
+        actorIds.has(actorId)
+      ) {
+        break;
+      }
+      actorIds.add(actorId);
+      followers.push(candidate);
+      cursor++;
+    }
+
+    if (followers.length > 1) {
+      entries.push({
+        kind: 'followers',
+        key: `followers:${followers.map((follower) => follower.id).join(':')}`,
+        items: followers,
+      });
+      index = cursor;
+    } else {
+      entries.push({ kind: 'notification', key: item.id, item });
+      index++;
+    }
+  }
+  return entries;
+}
+
+export function formatFollowerGroupTitle(items: readonly NotificationDto[]): string {
+  const names = items.map((item) => item.actorName?.trim() || 'Someone');
+  if (names.length === 2) return `${names[0]} and ${names[1]} followed you`;
+  if (names.length === 3) return `${names[0]}, ${names[1]} and ${names[2]} followed you`;
+  return `${names[0]}, ${names[1]} and ${names.length - 2} others followed you`;
+}

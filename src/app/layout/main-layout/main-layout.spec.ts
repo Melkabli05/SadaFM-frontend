@@ -21,6 +21,7 @@ describe('MainLayout', () => {
   const phoneBreakpoint$ = new BehaviorSubject({ matches: false, breakpoints: {} });
   const breakpointStub = {
     observe: () => phoneBreakpoint$.asObservable(),
+    isMatched: () => false,
   };
   const dialogSpy = {
     getDialogById: vi.fn(() => undefined),
@@ -123,7 +124,34 @@ describe('MainLayout', () => {
     expect(fixture.componentInstance.roomsStore.liveCount()).toBe(1);
   });
 
-  it('shows the current room title and seat count from the room state', () => {
+  it('preserves ended room state across feed snapshots and clears it when a room reopens', () => {
+    const fixture = TestBed.createComponent(MainLayout);
+    const rooms = fixture.componentInstance.roomsStore;
+    rooms.applyFeedEvent({ type: 'ROOM_CLOSED', roomId: 'r-closed' });
+    rooms.applyFeedEvent({ type: 'SNAPSHOT', rooms: [] });
+
+    expect(rooms.closedRoomIds().has('r-closed')).toBe(true);
+
+    rooms.applyFeedEvent({
+      type: 'ROOM_OPENED',
+      room: {
+        id: 'r-closed',
+        title: 'Reopened room',
+        topic: '',
+        hostId: 'u-1',
+        targetLanguage: 'en',
+        nativeLanguage: 'es',
+        maxStageSeats: 6,
+        speakers: ['u-1'],
+        participantCount: 1,
+        handRaiseCount: 0,
+      },
+    });
+
+    expect(rooms.closedRoomIds().has('r-closed')).toBe(false);
+  });
+
+  it('shows the current room title from the room state', () => {
     const fixture = TestBed.createComponent(MainLayout);
     room.set({
       id: 'room',
@@ -138,20 +166,23 @@ describe('MainLayout', () => {
       handRaiseCount: 0,
     });
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.inroom-meta')?.textContent).toContain('6 seats');
+    expect(fixture.nativeElement.querySelector('.banner-room-name')?.textContent).toContain(
+      'Practice',
+    );
 
     room.update((current) =>
       current ? { ...current, title: 'Renamed room', maxStageSeats: 9 } : null,
     );
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.inroom-room-name')?.textContent).toContain(
+    expect(fixture.nativeElement.querySelector('.banner-room-name')?.textContent).toContain(
       'Renamed room',
     );
-    expect(fixture.nativeElement.querySelector('.inroom-meta')?.textContent).toContain('9 seats');
 
     room.set(null);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.inroom-meta')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.inroom-banner')?.hasAttribute('hidden')).toBe(
+      true,
+    );
   });
 
   it('should open StartRoomDialog when requested by an authenticated user', async () => {

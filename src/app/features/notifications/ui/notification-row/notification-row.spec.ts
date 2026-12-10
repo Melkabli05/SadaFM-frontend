@@ -25,7 +25,7 @@ describe('NotificationRow', () => {
     }).compileComponents();
   });
 
-  it('renders live status cue, triggers open on row tap, and emits markRead from separate dot button', () => {
+  it('renders a consistent unread dot, live status cue and contextual row actions', () => {
     const fixture = TestBed.createComponent(NotificationRow);
     fixture.componentRef.setInput('item', SAMPLE);
     fixture.componentRef.setInput('roomStatus', 'live');
@@ -36,14 +36,10 @@ describe('NotificationRow', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Live now');
-    expect(fixture.nativeElement.textContent).toContain('Went live');
-
-    const markBtn: HTMLButtonElement | null =
-      fixture.nativeElement.querySelector('.notif-mark-read-btn');
-    expect(markBtn).toBeTruthy();
-    markBtn?.click();
-    expect(markReadSpy).toHaveBeenCalledWith('n-1');
-    expect(openSpy).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).not.toContain('Went live');
+    expect(fixture.nativeElement.querySelector('.notif-unread-dot')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.notif-more-btn')).toBeTruthy();
+    expect(markReadSpy).not.toHaveBeenCalled();
 
     const trigger: HTMLButtonElement | null =
       fixture.nativeElement.querySelector('.notif-row-trigger');
@@ -60,42 +56,42 @@ describe('NotificationRow', () => {
   it('renders distinct semantic type badges and comment snippets while stripping generic tap-to prompts', () => {
     const cases: readonly {
       type: NotificationDto['type'];
-      label: string;
+      icon: string;
       body: string | null;
       expectedBody: string | null;
       expectsQuote: boolean;
     }[] = [
       {
         type: 'HOST_WENT_LIVE',
-        label: 'Went live',
+        icon: 'podcasts',
         body: 'Morning Arabic Café',
         expectedBody: 'Morning Arabic Café',
         expectsQuote: false,
       },
       {
         type: 'ROOM_DIRECT_INVITE',
-        label: 'Room invite',
+        icon: 'mail',
         body: 'Evening Tea Lounge',
         expectedBody: 'Evening Tea Lounge',
         expectsQuote: false,
       },
       {
         type: 'COMMENT_MENTION',
-        label: 'Mention',
+        icon: 'alternate_email',
         body: 'Sample preview body',
         expectedBody: 'Sample preview body',
         expectsQuote: true,
       },
       {
         type: 'COMMENT_REPLY',
-        label: 'Reply',
+        icon: 'reply',
         body: 'Great tip!',
         expectedBody: 'Great tip!',
         expectsQuote: true,
       },
       {
         type: 'NEW_FOLLOWER',
-        label: 'New follower',
+        icon: 'person_add',
         body: 'Tap to see people on SadaFM.',
         expectedBody: null,
         expectsQuote: false,
@@ -117,7 +113,9 @@ describe('NotificationRow', () => {
       const row: HTMLElement | null = fixture.nativeElement.querySelector('.notif-row');
       expect(row?.getAttribute('data-type')).toBe(c.type);
       expect(row?.classList.contains('is-new')).toBe(true);
-      expect(fixture.nativeElement.textContent).toContain(c.label);
+      expect(
+        fixture.nativeElement.querySelector('.notif-type-badge mat-icon')?.textContent?.trim(),
+      ).toBe(c.icon);
       expect(fixture.nativeElement.querySelector('.notif-action-cue')).toBeNull();
       expect(Boolean(fixture.nativeElement.querySelector('.notif-comment-quote'))).toBe(
         c.expectsQuote,
@@ -154,7 +152,12 @@ describe('NotificationRow', () => {
   });
 
   it('disables clicking when a room notification has ended while keeping mark-read available', () => {
-    for (const type of ['HOST_WENT_LIVE', 'ROOM_DIRECT_INVITE', 'COMMENT_MENTION', 'COMMENT_REPLY'] as const) {
+    for (const type of [
+      'HOST_WENT_LIVE',
+      'ROOM_DIRECT_INVITE',
+      'COMMENT_MENTION',
+      'COMMENT_REPLY',
+    ] as const) {
       const fixture = TestBed.createComponent(NotificationRow);
       fixture.componentRef.setInput('item', { ...SAMPLE, type });
       fixture.componentRef.setInput('roomStatus', 'ended');
@@ -182,14 +185,13 @@ describe('NotificationRow', () => {
         'Ended',
       );
 
-      const markBtn: HTMLButtonElement | null =
-        fixture.nativeElement.querySelector('.notif-mark-read-btn');
-      markBtn?.click();
-      expect(markReadSpy).toHaveBeenCalledWith('n-1');
+      expect(fixture.nativeElement.querySelector('.notif-unread-dot')).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('.notif-more-btn')).toBeTruthy();
+      expect(markReadSpy).not.toHaveBeenCalled();
     }
   });
 
-  it('renders clear button on both unread live and read ended notifications and emits remove without triggering open', () => {
+  it('renders overflow actions on read and unread notifications', () => {
     for (const cfg of [
       { read: false, roomStatus: 'live' as const },
       { read: true, roomStatus: 'ended' as const },
@@ -203,17 +205,16 @@ describe('NotificationRow', () => {
       fixture.componentInstance.remove.subscribe(removeSpy);
       fixture.detectChanges();
 
-      const clearBtn: HTMLButtonElement | null =
-        fixture.nativeElement.querySelector('.notif-clear-btn');
-      expect(clearBtn).toBeTruthy();
-      clearBtn?.click();
-
-      expect(removeSpy).toHaveBeenCalledWith('n-1');
+      const moreBtn: HTMLButtonElement | null =
+        fixture.nativeElement.querySelector('.notif-more-btn');
+      expect(moreBtn).toBeTruthy();
+      expect(fixture.nativeElement.querySelector('.notif-clear-btn')).toBeNull();
       expect(openSpy).not.toHaveBeenCalled();
+      expect(removeSpy).not.toHaveBeenCalled();
     }
   });
 
-  it('omits redundant quick-join button in compact drawer mode while preserving live dot and interactions', () => {
+  it('keeps actionable live-room controls in compact drawer mode', () => {
     const fixture = TestBed.createComponent(NotificationRow);
     fixture.componentRef.setInput('item', SAMPLE);
     fixture.componentRef.setInput('roomStatus', 'live');
@@ -224,7 +225,9 @@ describe('NotificationRow', () => {
 
     const row: HTMLElement | null = fixture.nativeElement.querySelector('.notif-row');
     expect(row?.classList.contains('is-compact')).toBe(true);
-    expect(fixture.nativeElement.querySelector('.notif-quick-action-btn')).toBeNull();
+    const joinBtn: HTMLButtonElement | null =
+      fixture.nativeElement.querySelector('.notif-quick-action-btn');
+    expect(joinBtn?.textContent).toContain('Join room');
     expect(fixture.nativeElement.querySelector('.notif-live-dot')).toBeTruthy();
     expect(fixture.nativeElement.textContent).toContain('Live now');
 
@@ -232,5 +235,21 @@ describe('NotificationRow', () => {
       fixture.nativeElement.querySelector('.notif-row-trigger');
     trigger?.click();
     expect(openSpy).toHaveBeenCalledWith(SAMPLE);
+  });
+
+  it('shows follow-back only for new follower events and emits the social action', () => {
+    const fixture = TestBed.createComponent(NotificationRow);
+    const follower = { ...SAMPLE, type: 'NEW_FOLLOWER' as const, referenceId: null };
+    fixture.componentRef.setInput('item', follower);
+    fixture.componentRef.setInput('followBackAvailable', true);
+    const followSpy = vi.fn();
+    fixture.componentInstance.followBack.subscribe(followSpy);
+    fixture.detectChanges();
+
+    const button: HTMLButtonElement | null =
+      fixture.nativeElement.querySelector('.notif-quick-action-btn');
+    expect(button?.textContent).toContain('Follow back');
+    button?.click();
+    expect(followSpy).toHaveBeenCalledWith(follower);
   });
 });

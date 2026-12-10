@@ -1,5 +1,8 @@
 import { computed, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { Router } from '@angular/router';
+import { of } from 'rxjs';
 import { vi } from 'vitest';
 import type { NotificationDto, NotificationFilter } from '../../models/notification.model';
 import { NotificationsStore } from '../../store/notifications.store';
@@ -30,7 +33,12 @@ describe('NotificationInbox', () => {
   const showPushSoftAsk = signal(false);
   const openNotification = vi.fn();
   const openActorProfile = vi.fn();
+  const markRead = vi.fn();
   const setNotificationsPageActive = vi.fn();
+  const markAllRead = vi.fn();
+  const clearNotifications = vi.fn();
+  const dialogOpen = vi.fn(() => ({ afterClosed: () => of(true) }));
+  const routerNavigate = vi.fn().mockResolvedValue(true);
 
   beforeEach(async () => {
     filter.set('all');
@@ -41,12 +49,19 @@ describe('NotificationInbox', () => {
     showPushSoftAsk.set(false);
     openNotification.mockClear();
     openActorProfile.mockClear();
+    markRead.mockClear();
     setNotificationsPageActive.mockClear();
+    markAllRead.mockClear();
+    clearNotifications.mockClear();
+    dialogOpen.mockClear().mockImplementation(() => ({ afterClosed: () => of(true) }));
+    routerNavigate.mockClear().mockResolvedValue(true);
 
     await TestBed.configureTestingModule({
       imports: [NotificationInbox],
       providers: [
         provideZonelessChangeDetection(),
+        { provide: MatDialog, useValue: { open: dialogOpen } },
+        { provide: Router, useValue: { navigate: routerNavigate } },
         {
           provide: NotificationsStore,
           useValue: {
@@ -74,13 +89,17 @@ describe('NotificationInbox', () => {
             showPushSoftAsk: showPushSoftAsk.asReadonly(),
             setFilter: (f: NotificationFilter) => filter.set(f),
             roomStatusFor: () => 'live' as const,
+            canFollowActorBack: () => true,
+            isFollowingActor: () => false,
+            isFollowingActorBusy: () => false,
             refresh: vi.fn(),
             syncOnFocus: vi.fn(),
             setNotificationsPageActive,
             loadMore: vi.fn(),
-            markRead: vi.fn(),
+            markRead,
+            markAllRead,
             deleteNotification: vi.fn(),
-            clearNotifications: vi.fn(),
+            clearNotifications,
             openNotification,
             openActorProfile,
             enablePushWithFeedback: vi.fn(),
@@ -91,7 +110,7 @@ describe('NotificationInbox', () => {
     }).compileComponents();
   });
 
-  it('renders close button, declutters drawer header/rows, and emits closeRequested and itemActivated in drawer mode', () => {
+  it('renders a unified drawer header and actionable live rows', () => {
     const fixture = TestBed.createComponent(NotificationInbox);
     fixture.componentRef.setInput('variant', 'drawer');
     fixture.componentRef.setInput('headingId', 'notifications-drawer-h');
@@ -102,13 +121,16 @@ describe('NotificationInbox', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.notifications-drawer-panel')).toBeTruthy();
-    const heading: HTMLElement | null = fixture.nativeElement.querySelector('#notifications-drawer-h');
+    const heading: HTMLElement | null =
+      fixture.nativeElement.querySelector('#notifications-drawer-h');
     expect(heading?.textContent).toContain('Notifications');
     expect(heading?.getAttribute('tabindex')).toBe('-1');
     expect(fixture.nativeElement.querySelector('.notifications-refresh-btn')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.notifications-sub')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.notifications-sub')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.notif-row.is-compact')).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('.notif-quick-action-btn')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.notif-quick-action-btn')?.textContent).toContain(
+      'Join room',
+    );
 
     const closeBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector(
       '.notifications-drawer-close-btn',
@@ -122,6 +144,44 @@ describe('NotificationInbox', () => {
     trigger?.click();
     expect(openNotification).toHaveBeenCalledWith(SAMPLE_ITEMS[0]);
     expect(activatedSpy).toHaveBeenCalledTimes(1);
+
+    const avatar: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+      '.notif-avatar-btn:not(.is-static)',
+    );
+    avatar?.click();
+    expect(markRead).toHaveBeenCalledWith(SAMPLE_ITEMS[0]?.id);
+    expect(openActorProfile).toHaveBeenCalledWith(SAMPLE_ITEMS[0]);
+    expect(activatedSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('confirms clearing history and routes to notification settings', () => {
+    const fixture = TestBed.createComponent(NotificationInbox);
+    fixture.detectChanges();
+
+    fixture.componentInstance.confirmClearHistory();
+    expect(dialogOpen).toHaveBeenCalled();
+    expect(clearNotifications).toHaveBeenCalledWith('all');
+
+    fixture.componentInstance.openNotificationSettings();
+    expect(routerNavigate).toHaveBeenCalledWith(['/profile/account/notifications']);
+  });
+
+  it('exposes mark-all-read from the notification actions menu', async () => {
+    const fixture = TestBed.createComponent(NotificationInbox);
+    fixture.detectChanges();
+
+    const menuButton: HTMLButtonElement | null =
+      fixture.nativeElement.querySelector('.notifications-menu-btn');
+    menuButton?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const markAllItem = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]'),
+    ).find((button) => button.textContent?.includes('Mark all as read'));
+    expect(markAllItem).toBeTruthy();
+    markAllItem?.click();
+    expect(markAllRead).toHaveBeenCalledOnce();
   });
 
   it('shows desktop push opt-in banner via showInboxPushBanner, top sync bar, and keyboard tablist navigation in drawer mode', () => {

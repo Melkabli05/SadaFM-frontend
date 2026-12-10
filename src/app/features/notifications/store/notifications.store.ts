@@ -14,6 +14,8 @@ import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import type { NewFollowerNotice, UserSummaryResponse } from '../../../core/auth/auth.models';
 import { IdentityStore } from '../../../core/auth/identity';
+import { SocialRelationshipStore } from '../../../core/auth/social-relationship.store';
+import { UsersApi } from '../../../core/auth/users-api';
 import { errorMessage } from '../../../core/http/http-error.interceptor';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
 import { ProfilePreviewService } from '../../../shared/services/profile-preview';
@@ -21,6 +23,7 @@ import { openHostProfileDialog } from '../../../shared/ui/host-profile-dialog/ho
 import { NotificationStreamService } from '../data-access/notification-stream.service';
 import { NOTIFICATIONS_PAGE_SIZE, NotificationsApi } from '../data-access/notifications-api';
 import { PushNotificationsService } from '../data-access/push-notifications.service';
+import { firstValueFrom } from 'rxjs';
 import type {
   NotificationDto,
   NotificationFilter,
@@ -73,8 +76,8 @@ function mergeIncomingNotification(
   const title =
     existing.title?.trim() && existing.title.trim().toLowerCase() !== 'notification'
       ? existing.title
-      : (incoming.title?.trim() || existing.title);
-  const body = existing.body?.trim() ? existing.body : (incoming.body?.trim() || existing.body);
+      : incoming.title?.trim() || existing.title;
+  const body = existing.body?.trim() ? existing.body : incoming.body?.trim() || existing.body;
   const read = existing.read || incoming.read;
   if (
     actorId === existing.actorId &&
@@ -126,6 +129,8 @@ export class NotificationsStore {
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private readonly identity = inject(IdentityStore);
+  private readonly usersApi = inject(UsersApi);
+  private readonly relationships = inject(SocialRelationshipStore);
   private readonly api = inject(NotificationsApi);
   private readonly stream = inject(NotificationStreamService);
   private readonly push = inject(PushNotificationsService);
@@ -143,6 +148,10 @@ export class NotificationsStore {
 
   private readonly pendingReadIds = new Set<string>();
   private readonly pendingDeleteIds = new Set<string>();
+  private readonly followerRelationshipState = signal<
+    ReadonlyMap<string, { followsMe: boolean; following: boolean }>
+  >(new Map());
+  private readonly followBackPendingIds = signal<ReadonlySet<string>>(new Set());
   private markAllReadInFlight = false;
   private pendingClearFilter: NotificationFilter | null = null;
 
@@ -199,7 +208,7 @@ export class NotificationsStore {
   private readonly loadingMoreState = signal(false);
   private readonly hasMoreState = signal(true);
   private readonly liveRoomIdsState = signal<ReadonlySet<string>>(new Set());
-  private readonly roomsLoadedState = signal(false);
+  private readonly closedRoomIdsState = signal<ReadonlySet<string>>(new Set());
   private readonly recentlyLiveRoomsState = signal<ReadonlyMap<string, number>>(new Map());
   private readonly activeRoomIdState = signal<string | null>(null);
   private readonly notificationsPageActiveState = signal(false);
@@ -357,8 +366,7 @@ export class NotificationsStore {
       const items = this.itemsState();
       if (!enabled || !activeRoomId) return;
       const unreadInActiveRoom = items.filter(
-        (item) =>
-          !item.read && item.type !== 'NEW_FOLLOWER' && item.referenceId === activeRoomId,
+        (item) => !item.read && item.type !== 'NEW_FOLLOWER' && item.referenceId === activeRoomId,
       );
       if (unreadInActiveRoom.length === 0) return;
       untracked(() => {
@@ -380,11 +388,7 @@ export class NotificationsStore {
           clicked.referenceId &&
           clicked.type &&
           clicked.type !== 'NEW_FOLLOWER' &&
-          this.roomsLoadedState() &&
-          !this.liveRoomIdsState().has(clicked.referenceId) &&
-          !(
-            (this.recentlyLiveRoomsState().get(clicked.referenceId) ?? 0) > Date.now()
-          )
+          this.closedRoomIdsState().has(clicked.referenceId)
         ) {
           this.toast?.show('That room has ended.');
           void this.router.navigate(['/rooms']);
@@ -497,10 +501,13 @@ export class NotificationsStore {
     this.activeRoomIdState.set(roomId);
   }
 
-  syncLiveRooms(rooms: readonly { readonly id: string }[], loaded: boolean): void {
+  syncLiveRooms(
+    rooms: readonly { readonly id: string }[],
+    closedRoomIds: ReadonlySet<string> = new Set(),
+  ): void {
     const liveIds = new Set(rooms.map((room) => room.id));
-    this.roomsLoadedState.set(loaded);
     this.liveRoomIdsState.set(liveIds);
+    this.closedRoomIdsState.set(new Set(closedRoomIds));
 
     const recent = this.recentlyLiveRoomsState();
     if (recent.size > 0) {
@@ -527,11 +534,14 @@ export class NotificationsStore {
     if (this.liveRoomIdsState().has(item.referenceId)) {
       return 'live';
     }
+    if (this.closedRoomIdsState().has(item.referenceId)) {
+      return 'ended';
+    }
     const recentExpiry = this.recentlyLiveRoomsState().get(item.referenceId);
     if (recentExpiry !== undefined && recentExpiry > Date.now()) {
       return 'live';
     }
-    return this.roomsLoadedState() ? 'ended' : 'unknown';
+    return 'unknown';
   }
 
   refresh(): void {
@@ -631,6 +641,62 @@ export class NotificationsStore {
     }
   }
 
+  isFollowingActor(actorId: string): boolean {
+    if (!actorId) return false;
+    const known = this.followerRelationshipState().get(actorId);
+    return this.relationships.followedByMe(actorId, known?.following ?? false);
+  }
+
+  isFollowingActorBusy(actorId: string): boolean {
+    return Boolean(actorId && this.followBackPendingIds().has(actorId));
+  }
+
+  canFollowActorBack(actorId: string): boolean {
+    const known = this.followerRelationshipState().get(actorId);
+    return !known || known.followsMe;
+  }
+
+  async followBack(item: NotificationDto): Promise<void> {
+    const actorId = item.actorId?.trim();
+    if (
+      !actorId ||
+      actorId === this.identity.userId() ||
+      this.isFollowingActorBusy(actorId) ||
+      this.relationships.busyIds().has(actorId)
+    ) {
+      return;
+    }
+
+    this.followBackPendingIds.update((current) => new Set(current).add(actorId));
+    try {
+      const stats = await firstValueFrom(this.usersApi.getSocialStats(actorId));
+      const following = this.relationships.followedByMe(actorId, stats.followedByMe);
+      this.followerRelationshipState.update((current) =>
+        new Map(current).set(actorId, { followsMe: stats.followsMe, following }),
+      );
+      if (!stats.followsMe) {
+        this.toast?.show('This person no longer follows you.');
+        return;
+      }
+      if (following) return;
+
+      const updated = await this.relationships.setFollowing(actorId, false, true);
+      if (updated) {
+        this.followerRelationshipState.update((current) =>
+          new Map(current).set(actorId, { followsMe: true, following: true }),
+        );
+      }
+    } catch (error: unknown) {
+      this.toast?.show(errorMessage(error, "Couldn't follow this person back."));
+    } finally {
+      this.followBackPendingIds.update((current) => {
+        const next = new Set(current);
+        next.delete(actorId);
+        return next;
+      });
+    }
+  }
+
   deleteNotification(id: string): void {
     const target = this.itemsState().find((item) => item.id === id);
     if (!target || this.pendingDeleteIds.has(id)) {
@@ -662,11 +728,8 @@ export class NotificationsStore {
     }
     const items = this.itemsState();
     const removed =
-      filter === 'all'
-        ? items
-        : items.filter((item) => matchesNotificationFilter(item, filter));
-    const hasUnreadRemaining =
-      (filter === 'all' || filter === 'unread') && this.unreadState() > 0;
+      filter === 'all' ? items : items.filter((item) => matchesNotificationFilter(item, filter));
+    const hasUnreadRemaining = (filter === 'all' || filter === 'unread') && this.unreadState() > 0;
     if (removed.length === 0 && !hasUnreadRemaining) {
       return;
     }
@@ -705,9 +768,7 @@ export class NotificationsStore {
 
   openActorProfile(item: NotificationDto): void {
     const targetUserId =
-      item.actorId?.trim() ||
-      (item.type === 'NEW_FOLLOWER' ? item.referenceId?.trim() : '') ||
-      '';
+      item.actorId?.trim() || (item.type === 'NEW_FOLLOWER' ? item.referenceId?.trim() : '') || '';
     if (targetUserId && this.dialog && this.profilePreviews) {
       const dialog = this.dialog;
       this.profilePreviews.loadPreview({
@@ -1003,11 +1064,13 @@ export class NotificationsStore {
     this.loadingMoreState.set(false);
     this.hasMoreState.set(true);
     this.liveRoomIdsState.set(new Set());
-    this.roomsLoadedState.set(false);
+    this.closedRoomIdsState.set(new Set());
     this.recentlyLiveRoomsState.set(new Map());
     this.activeRoomIdState.set(null);
     this.pendingReadIds.clear();
     this.pendingDeleteIds.clear();
+    this.followerRelationshipState.set(new Map());
+    this.followBackPendingIds.set(new Set());
     this.pendingClearFilter = null;
     this.attemptedAvatarLookupIds.clear();
     this.seenFollowerIds.clear();

@@ -71,6 +71,7 @@ export class RoomsStore {
   private readonly switchingFilterState = signal(false);
   private readonly feedActive = signal(false);
   private readonly feedRequested = signal(false);
+  private readonly closedRoomIdsState = signal<ReadonlySet<string>>(new Set());
 
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -159,13 +160,17 @@ export class RoomsStore {
     }
     return ordered.length === 0 ? visible : [...ordered, ...byId.values()];
   });
+  readonly closedRoomIds: Signal<ReadonlySet<string>> = this.closedRoomIdsState.asReadonly();
 
   readonly liveCount: Signal<number> = computed((): number => this.rooms().length);
 
   constructor() {
     effect(() => {
       if (isPlatformBrowser(this.platformId) && !this.identity.isAuthenticated()) {
-        untracked(() => this.stopLiveFeed());
+        untracked(() => {
+          this.closedRoomIdsState.set(new Set());
+          this.stopLiveFeed();
+        });
       }
     });
 
@@ -272,16 +277,33 @@ export class RoomsStore {
     switch (event.type) {
       case 'SNAPSHOT':
         this.rawRooms.set(event.rooms);
+        this.closedRoomIdsState.update((closedIds) => {
+          const liveIds = new Set(event.rooms.map((room) => room.id));
+          const remaining = new Set([...closedIds].filter((id) => !liveIds.has(id)));
+          return remaining.size === closedIds.size ? closedIds : remaining;
+        });
         this.switchingFilterState.set(false);
         this.errorState.set(null);
         return;
       case 'ROOM_OPENED':
+        this.closedRoomIdsState.update((ids) => {
+          if (!ids.has(event.room.id)) return ids;
+          const next = new Set(ids);
+          next.delete(event.room.id);
+          return next;
+        });
         this.rawRooms.update((list): readonly VoiceRoomDto[] => [
           event.room,
           ...(list ?? []).filter((room) => room.id !== event.room.id),
         ]);
         return;
       case 'ROOM_UPDATED':
+        this.closedRoomIdsState.update((ids) => {
+          if (!ids.has(event.room.id)) return ids;
+          const next = new Set(ids);
+          next.delete(event.room.id);
+          return next;
+        });
         this.rawRooms.update((list): readonly VoiceRoomDto[] => {
           const current = list ?? [];
           return current.some((room) => room.id === event.room.id)
@@ -290,6 +312,7 @@ export class RoomsStore {
         });
         return;
       case 'ROOM_CLOSED':
+        this.closedRoomIdsState.update((ids) => new Set(ids).add(event.roomId));
         this.rawRooms.update((list): readonly VoiceRoomDto[] =>
           (list ?? []).filter((room) => room.id !== event.roomId),
         );

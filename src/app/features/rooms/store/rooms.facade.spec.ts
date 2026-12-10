@@ -48,6 +48,7 @@ describe('RoomsFacade', () => {
           provide: IdentityStore,
           useValue: {
             isAuthenticated: signedIn,
+            userId: signal<string | null>(null),
             userDirectory: signal(new Map()),
             me: signal(null),
           },
@@ -360,6 +361,7 @@ describe('RoomsFacade', () => {
           provide: IdentityStore,
           useValue: {
             isAuthenticated: signedIn,
+            userId: signal<string | null>(null),
             userDirectory: signal(new Map()),
             me: signal(null),
           },
@@ -397,7 +399,11 @@ describe('RoomsFacade', () => {
 
     const allFeed = http.expectOne(feedUrl);
     const initial = `data: ${JSON.stringify({ type: 'SNAPSHOT', rooms: [room] })}\n\n`;
-    allFeed.event({ type: HttpEventType.DownloadProgress, loaded: initial.length, partialText: initial });
+    allFeed.event({
+      type: HttpEventType.DownloadProgress,
+      loaded: initial.length,
+      partialText: initial,
+    });
     await flushResources();
     expect(store.hasLoaded()).toBe(true);
     expect(store.rooms().map((r) => r.id)).toEqual(['room']);
@@ -410,7 +416,11 @@ describe('RoomsFacade', () => {
 
     const jaFeed = http.expectOne(`${feedUrl}?targetLanguage=ja`);
     const jaSnap = `data: ${JSON.stringify({ type: 'SNAPSHOT', rooms: [{ ...room, id: 'ja-1', targetLanguage: 'ja' }] })}\n\n`;
-    jaFeed.event({ type: HttpEventType.DownloadProgress, loaded: jaSnap.length, partialText: jaSnap });
+    jaFeed.event({
+      type: HttpEventType.DownloadProgress,
+      loaded: jaSnap.length,
+      partialText: jaSnap,
+    });
     await flushResources();
     expect(store.loading()).toBe(false);
     expect(store.rooms().map((r) => r.id)).toEqual(['ja-1']);
@@ -431,6 +441,7 @@ describe('RoomsFacade', () => {
           provide: IdentityStore,
           useValue: {
             isAuthenticated: signedIn,
+            userId: signal<string | null>(null),
             userDirectory: signal(new Map()),
             me: signal(null),
           },

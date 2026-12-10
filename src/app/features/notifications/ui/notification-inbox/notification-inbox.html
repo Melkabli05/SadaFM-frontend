@@ -11,35 +11,7 @@
         Notifications
       </h1>
       <div class="notifications-head-actions">
-        @if (canClearActiveTab() && !store.loading()) {
-          <button
-            matButton="text"
-            type="button"
-            id="notificationsClearTabBtn"
-            class="notifications-clear-all-btn"
-            [attr.aria-label]="clearTabAriaLabel()"
-            [disabled]="store.clearing() || store.loading()"
-            (click)="onClearTab()"
-          >
-            @if (!isDrawer) {
-              <mat-icon aria-hidden="true">clear_all</mat-icon>
-            }
-            <span>{{ clearTabLabel() }}</span>
-          </button>
-        }
-        @if (!isDrawer) {
-          <button
-            matIconButton
-            type="button"
-            class="notifications-refresh-btn"
-            aria-label="Refresh notifications"
-            matTooltip="Refresh"
-            [disabled]="store.loading() || store.refreshing()"
-            (click)="onRefresh()"
-          >
-            <mat-icon [class.is-spinning]="store.refreshing()" aria-hidden="true">refresh</mat-icon>
-          </button>
-        } @else {
+        @if (isDrawer) {
           <button
             matIconButton
             type="button"
@@ -51,12 +23,37 @@
             <mat-icon aria-hidden="true">close</mat-icon>
           </button>
         }
+        <button
+          matIconButton
+          type="button"
+          class="notifications-menu-btn"
+          aria-label="Notification actions"
+          [matMenuTriggerFor]="notificationActionsMenu"
+        >
+          <mat-icon aria-hidden="true">more_vert</mat-icon>
+        </button>
+        <mat-menu #notificationActionsMenu="matMenu">
+          @if (store.unreadCount() > 0) {
+            <button mat-menu-item type="button" (click)="store.markAllRead()">
+              <mat-icon aria-hidden="true">done_all</mat-icon>
+              <span>Mark all as read</span>
+            </button>
+          }
+          <button mat-menu-item type="button" (click)="openNotificationSettings()">
+            <mat-icon aria-hidden="true">settings</mat-icon>
+            <span>Notification settings</span>
+          </button>
+          @if (store.items().length > 0 || store.unreadCount() > 0) {
+            <button mat-menu-item type="button" (click)="confirmClearHistory()">
+              <mat-icon aria-hidden="true">delete_outline</mat-icon>
+              <span>Clear notification history</span>
+            </button>
+          }
+        </mat-menu>
       </div>
     </div>
 
-    @if (!isDrawer) {
-      <p class="sub notifications-sub">{{ subtitleText() }}</p>
-    }
+    <p class="sub notifications-sub">{{ subtitleText() }}</p>
 
     <div class="sr-only" aria-live="polite" aria-atomic="true">{{ liveAnnouncement() }}</div>
   </header>
@@ -75,7 +72,7 @@
         (keydown)="onFilterTabKeydown($event, i)"
       >
         <span>{{ tab.label }}</span>
-        @if (tab.count > 0 && tab.id !== 'all') {
+        @if (tab.id === 'unread' && tab.count > 0) {
           <span class="notifications-filter-count">{{ tab.count > 99 ? '99+' : tab.count }}</span>
         }
       </button>
@@ -155,14 +152,46 @@
       </div>
     } @else if (err && items.length === 0) {
       <div class="notifications-state-hint" role="alert">
+        <h2>Couldn't load notifications</h2>
         <mat-icon class="notifications-empty-icon" aria-hidden="true">cloud_off</mat-icon>
-        <p>{{ err }}</p>
+        <p>Check your connection and try again.</p>
         <button matButton="outlined" type="button" (click)="store.refresh()">
           <mat-icon aria-hidden="true">refresh</mat-icon>
           Retry
         </button>
       </div>
     } @else {
+      @if (err) {
+        <div class="notifications-stale-error" role="status">
+          <span>{{ err }}</span>
+          <button matButton="text" type="button" (click)="store.refresh()">Retry</button>
+        </div>
+      }
+      @let liveItems = happeningNowItems();
+      @if (liveItems.length > 0) {
+        <section class="notifications-group notifications-happening-now" aria-label="Happening now">
+          <h2 class="notifications-group-label">Happening now</h2>
+          <div class="notifications-list segmented-list" role="list">
+            @for (item of liveItems; track item.id) {
+              <app-notification-row
+                [item]="item"
+                [roomStatus]="store.roomStatusFor(item)"
+                [nowMs]="nowMs()"
+                [isNew]="freshArrivalIds().has(item.id)"
+                [compact]="isDrawer"
+                [following]="store.isFollowingActor(item.actorId)"
+                [followBusy]="store.isFollowingActorBusy(item.actorId)"
+                [followBackAvailable]="store.canFollowActorBack(item.actorId)"
+                (open)="onOpenNotification($event)"
+                (openProfile)="onOpenActorProfile($event)"
+                (followBack)="store.followBack($event)"
+                (markRead)="store.markRead($event)"
+                (remove)="store.deleteNotification($event)"
+              />
+            }
+          </div>
+        </section>
+      }
       @let activeGroups = groups();
       @if (activeGroups.length > 0) {
         <div class="notifications-groups">
@@ -172,34 +201,66 @@
                 <h2 class="notifications-group-label">{{ group.label }}</h2>
               }
               <div class="notifications-list segmented-list" role="list">
-                @for (item of group.items; track item.id) {
-                  <app-notification-row
-                    [item]="item"
-                    [roomStatus]="store.roomStatusFor(item)"
-                    [nowMs]="nowMs()"
-                    [isNew]="freshArrivalIds().has(item.id)"
-                    [compact]="isDrawer"
-                    (open)="onOpenNotification($event)"
-                    (openProfile)="onOpenActorProfile($event)"
-                    (markRead)="store.markRead($event)"
-                    (remove)="store.deleteNotification($event)"
-                  />
+                @for (entry of group.entries; track entry.key) {
+                  @if (entry.kind === 'followers') {
+                    <article class="notifications-follower-group" role="listitem">
+                      <div class="notifications-follower-avatars" aria-hidden="true">
+                        @for (follower of entry.items.slice(0, 3); track follower.id) {
+                          @if (follower.actorAvatar) {
+                            <img [src]="follower.actorAvatar" alt="" referrerpolicy="no-referrer" />
+                          } @else {
+                            <span>{{
+                              follower.actorName?.trim()?.charAt(0)?.toUpperCase() || 'S'
+                            }}</span>
+                          }
+                        }
+                      </div>
+                      <div class="notifications-follower-copy">
+                        <p>{{ followerGroupTitle(entry.items) }}</p>
+                        <span>{{ followerGroupTime(entry.items) }}</span>
+                        <button
+                          matButton="text"
+                          type="button"
+                          (click)="openFollowerGroup(entry.items)"
+                        >
+                          View new followers
+                        </button>
+                      </div>
+                      <span class="notifications-unread-indicator" aria-label="Unread"></span>
+                    </article>
+                  } @else {
+                    @let item = entry.item;
+                    <app-notification-row
+                      [item]="item"
+                      [roomStatus]="store.roomStatusFor(item)"
+                      [nowMs]="nowMs()"
+                      [isNew]="freshArrivalIds().has(item.id)"
+                      [compact]="isDrawer"
+                      [following]="store.isFollowingActor(item.actorId)"
+                      [followBusy]="store.isFollowingActorBusy(item.actorId)"
+                      [followBackAvailable]="store.canFollowActorBack(item.actorId)"
+                      (open)="onOpenNotification($event)"
+                      (openProfile)="onOpenActorProfile($event)"
+                      (followBack)="store.followBack($event)"
+                      (markRead)="store.markRead($event)"
+                      (remove)="store.deleteNotification($event)"
+                    />
+                  }
                 }
               </div>
             </section>
           }
         </div>
-      } @else {
+      } @else if (liveItems.length === 0) {
         <div class="notifications-state-hint">
-          <mat-icon class="notifications-empty-icon" aria-hidden="true">
-            {{ store.filter() === 'unread' ? 'done_all' : 'notifications_none' }}
-          </mat-icon>
-          <p>{{ emptyMessage() }}</p>
-          @if (store.filter() !== 'all') {
-            <button matButton="outlined" type="button" (click)="setFilter('all')">
-              Show all notifications
-            </button>
-          }
+          <mat-icon class="notifications-empty-icon" aria-hidden="true">{{
+            emptyState().icon
+          }}</mat-icon>
+          <h2>{{ emptyState().title }}</h2>
+          <p>{{ emptyState().message }}</p>
+          <button matButton="tonal" type="button" (click)="openEmptyStateAction()">
+            {{ emptyState().action }}
+          </button>
         </div>
       }
 

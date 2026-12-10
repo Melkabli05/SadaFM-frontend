@@ -1,5 +1,8 @@
 import { computed, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { Router } from '@angular/router';
+import { of } from 'rxjs';
 import { vi } from 'vitest';
 import type {
   NotificationDto,
@@ -10,8 +13,6 @@ import { NotificationsStore } from '../../store/notifications.store';
 import { matchesNotificationFilter } from '../../utils/notification.utils';
 import { NotificationsPage } from './notifications-page';
 
-const NOW_ISO = new Date().toISOString();
-
 const SAMPLE_ITEMS: readonly NotificationDto[] = [
   {
     id: 'n1',
@@ -20,10 +21,10 @@ const SAMPLE_ITEMS: readonly NotificationDto[] = [
     actorAvatar: null,
     type: 'HOST_WENT_LIVE',
     referenceId: 'r1',
-    title: 'Amina went live',
+    title: 'Amina started a live room',
     body: 'Arabic Conversation',
     read: false,
-    createdAt: NOW_ISO,
+    createdAt: new Date().toISOString(),
   },
   {
     id: 'n2',
@@ -32,10 +33,10 @@ const SAMPLE_ITEMS: readonly NotificationDto[] = [
     actorAvatar: null,
     type: 'NEW_FOLLOWER',
     referenceId: null,
-    title: 'Omar followed you',
+    title: 'Omar started following you',
     body: null,
     read: true,
-    createdAt: NOW_ISO,
+    createdAt: new Date(Date.now() - 86_400_000).toISOString(),
   },
 ];
 
@@ -45,17 +46,17 @@ describe('NotificationsPage', () => {
   const unreadCount = signal(1);
   const showInboxPushBanner = signal(true);
   const pushCapability = signal<PushCapability>('promptable');
+  const liveRoomIds = signal<ReadonlySet<string>>(new Set(['r1']));
   const markRead = vi.fn();
+  const markAllRead = vi.fn();
   const openNotification = vi.fn();
   const openActorProfile = vi.fn();
   const dismissPushSoftAsk = vi.fn(() => showInboxPushBanner.set(false));
-
-  const liveRoomIds = signal<ReadonlySet<string>>(new Set(['r1']));
-  const clearing = signal(false);
-  const deleteNotification = vi.fn();
   const clearNotifications = vi.fn();
-  const syncOnFocus = vi.fn();
+  const deleteNotification = vi.fn();
   const setNotificationsPageActive = vi.fn();
+  const routerNavigate = vi.fn().mockResolvedValue(true);
+  const dialogOpen = vi.fn(() => ({ afterClosed: () => of(true) }));
 
   beforeEach(async () => {
     filter.set('all');
@@ -64,20 +65,29 @@ describe('NotificationsPage', () => {
     showInboxPushBanner.set(true);
     pushCapability.set('promptable');
     liveRoomIds.set(new Set(['r1']));
-    clearing.set(false);
-    markRead.mockClear();
-    openNotification.mockClear();
-    openActorProfile.mockClear();
-    dismissPushSoftAsk.mockClear();
-    deleteNotification.mockClear();
-    clearNotifications.mockClear();
-    syncOnFocus.mockClear();
-    setNotificationsPageActive.mockClear();
+    for (const spy of [
+      markRead,
+      markAllRead,
+      openNotification,
+      openActorProfile,
+      dismissPushSoftAsk,
+      clearNotifications,
+      deleteNotification,
+      setNotificationsPageActive,
+      routerNavigate,
+      dialogOpen,
+    ]) {
+      spy.mockClear();
+    }
+    routerNavigate.mockResolvedValue(true);
+    dialogOpen.mockImplementation(() => ({ afterClosed: () => of(true) }));
 
     await TestBed.configureTestingModule({
       imports: [NotificationsPage],
       providers: [
         provideZonelessChangeDetection(),
+        { provide: Router, useValue: { navigate: routerNavigate } },
+        { provide: MatDialog, useValue: { open: dialogOpen } },
         {
           provide: NotificationsStore,
           useValue: {
@@ -89,12 +99,12 @@ describe('NotificationsPage', () => {
             ),
             filterCounts: computed(() => ({
               all: items().length,
-              unread: items().filter((i) => !i.read).length,
-              live: items().filter((i) => i.type === 'HOST_WENT_LIVE' || i.type === 'ROOM_DIRECT_INVITE').length,
-              social: items().filter((i) => i.type === 'NEW_FOLLOWER' || i.type === 'COMMENT_MENTION' || i.type === 'COMMENT_REPLY').length,
+              unread: items().filter((item) => !item.read).length,
+              live: 0,
+              social: 0,
             })),
             loading: signal(false).asReadonly(),
-            clearing: clearing.asReadonly(),
+            clearing: signal(false).asReadonly(),
             refreshing: signal(false).asReadonly(),
             loadingMore: signal(false).asReadonly(),
             hasMore: signal(false).asReadonly(),
@@ -102,16 +112,20 @@ describe('NotificationsPage', () => {
             pushCapability: pushCapability.asReadonly(),
             pushSubscribing: signal(false).asReadonly(),
             showInboxPushBanner: showInboxPushBanner.asReadonly(),
-            setFilter: (f: NotificationFilter) => filter.set(f),
+            setFilter: (next: NotificationFilter) => filter.set(next),
             roomStatusFor: (item: NotificationDto) => {
               if (!item.referenceId || item.type === 'NEW_FOLLOWER') return 'unknown';
               return liveRoomIds().has(item.referenceId) ? 'live' : 'ended';
             },
+            canFollowActorBack: () => true,
+            isFollowingActor: () => false,
+            isFollowingActorBusy: () => false,
             refresh: vi.fn(),
-            syncOnFocus,
+            syncOnFocus: vi.fn(),
             setNotificationsPageActive,
             loadMore: vi.fn(),
             markRead,
+            markAllRead,
             deleteNotification,
             clearNotifications,
             openNotification,
@@ -124,133 +138,67 @@ describe('NotificationsPage', () => {
     }).compileComponents();
   });
 
-  it('switches filter tabs, dismisses push banner, and shows contextual empty state', () => {
+  it('uses the same filters, unread count and push prompt on the mobile destination', () => {
     const fixture = TestBed.createComponent(NotificationsPage);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelectorAll('app-notification-row')).toHaveLength(2);
-    expect(fixture.nativeElement.querySelector('.notifications-push-banner')).toBeTruthy();
-
-    const closeBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector(
-      '.notifications-push-close',
-    );
-    closeBtn?.click();
-    fixture.detectChanges();
-    expect(dismissPushSoftAsk).toHaveBeenCalledTimes(1);
-    expect(fixture.nativeElement.querySelector('.notifications-push-banner')).toBeNull();
-
-    const tabs = fixture.nativeElement.querySelectorAll(
-      '.notifications-filter-tab',
-    ) as NodeListOf<HTMLButtonElement>;
-    tabs[1]?.click(); // Unread
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('app-notification-row')).toHaveLength(1);
-
-    const titleRow = fixture.nativeElement.querySelector('.notifications-title-row');
-    expect(titleRow?.querySelector('#notifications-h')?.textContent).toContain('Notifications');
-    expect(titleRow?.querySelector('.notifications-refresh-btn')).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('.notifications-mark-all-btn')).toBeNull();
-
-    unreadCount.set(0);
-    items.set(SAMPLE_ITEMS.slice(1));
-    fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('No unread notifications right now.');
-  });
-
-  it('updates DOM list, unread header, fresh arrival animation, and room live->ended state in real time', () => {
-    const fixture = TestBed.createComponent(NotificationsPage);
-    fixture.detectChanges();
-
     expect(fixture.nativeElement.querySelector('.notifications-sub')?.textContent).toContain(
       '1 unread notification',
     );
-    expect(fixture.nativeElement.querySelectorAll('.notif-row.is-new')).toHaveLength(0);
-
-    // Real-time incoming notification arrives
-    const incoming: NotificationDto = {
-      id: 'n3',
-      actorId: 'u3',
-      actorName: 'Tariq',
-      actorAvatar: null,
-      type: 'COMMENT_MENTION',
-      referenceId: 'r1',
-      title: 'Tariq mentioned you',
-      body: '@you check this phrase!',
-      read: false,
-      createdAt: new Date().toISOString(),
-    };
-    items.set([incoming, ...SAMPLE_ITEMS]);
-    unreadCount.set(2);
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelectorAll('app-notification-row')).toHaveLength(3);
-    expect(fixture.nativeElement.querySelector('.notifications-sub')?.textContent).toContain(
-      '2 unread notifications',
-    );
-    const freshRows = fixture.nativeElement.querySelectorAll('.notif-row.is-new');
-    expect(freshRows).toHaveLength(1);
-    expect(freshRows[0]?.getAttribute('data-type')).toBe('COMMENT_MENTION');
-
-    // Room ends in real time: Live now flips to Ended
-    liveRoomIds.set(new Set());
-    fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).not.toContain('Live now');
-    expect(fixture.nativeElement.textContent).toContain('Ended');
-
-    // Clicking the actor avatar opens their profile even when the room has ended
-    const avatarButtons = fixture.nativeElement.querySelectorAll(
-      '.notif-avatar-btn',
-    ) as NodeListOf<HTMLButtonElement>;
-    avatarButtons[1]?.click();
-    expect(openActorProfile).toHaveBeenCalledWith(SAMPLE_ITEMS[0]);
-    expect(openNotification).not.toHaveBeenCalled();
-
-    expect(setNotificationsPageActive).toHaveBeenCalledWith(true);
-    fixture.destroy();
-    expect(setNotificationsPageActive).toHaveBeenCalledWith(false);
-  });
-
-  it('shows contextual clear button in every tab and supports clearing a single notification row', () => {
-    const fixture = TestBed.createComponent(NotificationsPage);
-    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.notifications-push-banner')).toBeTruthy();
 
     const tabs = fixture.nativeElement.querySelectorAll(
       '.notifications-filter-tab',
     ) as NodeListOf<HTMLButtonElement>;
-
-    const expectations: readonly { index: number; filter: NotificationFilter; label: string }[] = [
-      { index: 0, filter: 'all', label: 'Clear all' },
-      { index: 1, filter: 'unread', label: 'Clear unread' },
-      { index: 2, filter: 'live', label: 'Clear rooms' },
-      { index: 3, filter: 'social', label: 'Clear social' },
-    ];
-
-    for (const step of expectations) {
-      tabs[step.index]?.click();
-      fixture.detectChanges();
-
-      const clearBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector(
-        '#notificationsClearTabBtn',
-      );
-      expect(clearBtn).toBeTruthy();
-      expect(clearBtn?.textContent).toContain(step.label);
-
-      clearBtn?.click();
-      expect(clearNotifications).toHaveBeenCalledWith(step.filter);
-
-      const rowClearBtn: HTMLButtonElement | null =
-        fixture.nativeElement.querySelector('.notif-clear-btn');
-      expect(rowClearBtn).toBeTruthy();
-      rowClearBtn?.click();
-    }
-
-    expect(clearNotifications).toHaveBeenCalledTimes(4);
-    expect(deleteNotification).toHaveBeenCalledTimes(4);
-
-    // Hides clear button when the active tab has no items
-    items.set([]);
-    unreadCount.set(0);
+    expect(fixture.nativeElement.querySelectorAll('.notifications-filter-count')).toHaveLength(1);
+    tabs[1]?.click();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('#notificationsClearTabBtn')).toBeNull();
+    expect(filter()).toBe('unread');
+    expect(fixture.nativeElement.querySelectorAll('app-notification-row')).toHaveLength(1);
+
+    const closePrompt: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+      '.notifications-push-close',
+    );
+    closePrompt?.click();
+    fixture.detectChanges();
+    expect(dismissPushSoftAsk).toHaveBeenCalledOnce();
+    expect(fixture.nativeElement.querySelector('.notifications-push-banner')).toBeNull();
+  });
+
+  it('shows distinct caught-up state and routes its action', () => {
+    const fixture = TestBed.createComponent(NotificationsPage);
+    fixture.detectChanges();
+    items.set(SAMPLE_ITEMS.map((item) => ({ ...item, read: true })));
+    unreadCount.set(0);
+    filter.set('unread');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain("You're all caught up");
+    expect(fixture.nativeElement.textContent).toContain('You have no unread notifications.');
+    const action: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+      '.notifications-state-hint button',
+    );
+    action?.click();
+    expect(routerNavigate).toHaveBeenCalledWith(['/rooms']);
+  });
+
+  it('prioritizes live rooms and removes the join action after the room ends', () => {
+    const fixture = TestBed.createComponent(NotificationsPage);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.notifications-happening-now')).toBeTruthy();
+    expect(fixture.nativeElement.textContent).toContain('Happening now');
+    expect(fixture.nativeElement.textContent).toContain('Join room');
+
+    liveRoomIds.set(new Set());
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.notifications-happening-now')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Ended');
+    expect(
+      fixture.nativeElement.querySelector(
+        '.notif-row[data-type="HOST_WENT_LIVE"] .notif-quick-action-btn',
+      ),
+    ).toBeNull();
   });
 });

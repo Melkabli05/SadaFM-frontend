@@ -57,9 +57,7 @@
   >
     <span class="notif-copy">
       <span class="notif-meta">
-        <span class="notif-type-label" [attr.data-type]="n.type">{{ typeLabel() }}</span>
         @if (timeLabel(); as time) {
-          <span aria-hidden="true">·</span>
           <span class="notif-time">{{ time }}</span>
         }
         @if (status === 'live') {
@@ -87,38 +85,55 @@
   </button>
 
   <div class="notif-row-aside">
-    @if (isLiveRoomAction() && !compact()) {
-      <button
-        matButton="tonal"
-        type="button"
-        class="notif-quick-action-btn"
-        (click)="onRowClick()"
-      >
-        <mat-icon aria-hidden="true">podcasts</mat-icon>
-        <span>Join</span>
+    @if (isLiveRoomAction()) {
+      <button matButton="tonal" type="button" class="notif-quick-action-btn" (click)="onRowClick()">
+        <mat-icon aria-hidden="true">headphones</mat-icon>
+        <span>Join room</span>
       </button>
     }
-    @if (!n.read) {
-      <button
-        matIconButton
-        type="button"
-        class="notif-mark-read-btn"
-        aria-label="Mark notification as read"
-        matTooltip="Mark as read"
-        (click)="markRead.emit(n.id)"
-      >
-        <span class="notif-unread-dot" aria-hidden="true"></span>
+    @if (isInviteAction()) {
+      <button matButton="tonal" type="button" class="notif-quick-action-btn" (click)="onRowClick()">
+        <span>Open invite</span>
       </button>
+    }
+    @if (isFollowerAction()) {
+      @if (following()) {
+        <span class="notif-following-state">Following</span>
+      } @else if (followBackAvailable()) {
+        <button
+          matButton="tonal"
+          type="button"
+          class="notif-quick-action-btn"
+          [disabled]="followBusy()"
+          (click)="onFollowBackClick($event)"
+        >
+          {{ followBusy() ? 'Following…' : 'Follow back' }}
+        </button>
+      }
+    }
+    @if (!n.read) {
+      <span class="notif-unread-dot" role="img" aria-label="Unread notification"></span>
     }
     <button
       matIconButton
       type="button"
-      class="notif-clear-btn"
-      [attr.aria-label]="'Clear notification: ' + displayTitle()"
-      matTooltip="Clear"
-      (click)="onRemoveClick($event)"
+      class="notif-more-btn"
+      [attr.aria-label]="'More actions for notification: ' + displayTitle()"
+      [matMenuTriggerFor]="notificationMenu"
     >
-      <mat-icon aria-hidden="true">close</mat-icon>
+      <mat-icon aria-hidden="true">more_horiz</mat-icon>
     </button>
+    <mat-menu #notificationMenu="matMenu">
+      @if (!n.read) {
+        <button mat-menu-item type="button" (click)="markRead.emit(n.id)">
+          <mat-icon aria-hidden="true">done</mat-icon>
+          <span>Mark as read</span>
+        </button>
+      }
+      <button mat-menu-item type="button" (click)="onRemoveClick($event)">
+        <mat-icon aria-hidden="true">delete_outline</mat-icon>
+        <span>Remove notification</span>
+      </button>
+    </mat-menu>
   </div>
 </div>

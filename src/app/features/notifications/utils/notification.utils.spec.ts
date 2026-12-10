@@ -2,6 +2,7 @@ import {
   formatNotificationBody,
   formatNotificationTime,
   formatNotificationTitle,
+  formatFollowerGroupTitle,
   groupNotificationsByDay,
   isNotificationClickable,
   matchesNotificationFilter,
@@ -44,22 +45,55 @@ describe('notification utils', () => {
     expect(formatNotificationTime('2026-11-29T12:00:00Z', now)).toBe('3d ago');
   });
 
-  it('groups items into Today and Earlier buckets', () => {
+  it('groups notifications into Today, Yesterday and Earlier buckets', () => {
     const now = new Date(2026, 11, 2, 14, 0, 0).getTime();
     const todayIso = new Date(2026, 11, 2, 9, 30, 0).toISOString();
-    const earlierIso = new Date(2026, 11, 1, 21, 0, 0).toISOString();
+    const yesterdayIso = new Date(2026, 11, 1, 21, 0, 0).toISOString();
+    const earlierIso = new Date(2026, 10, 30, 21, 0, 0).toISOString();
 
     const groups = groupNotificationsByDay(
       [
         makeItem('n1', 'HOST_WENT_LIVE', false, todayIso),
-        makeItem('n2', 'NEW_FOLLOWER', true, earlierIso),
+        makeItem('n2', 'NEW_FOLLOWER', true, yesterdayIso),
+        makeItem('n3', 'COMMENT_REPLY', true, earlierIso),
       ],
       now,
     );
 
-    expect(groups.map((g) => g.key)).toEqual(['today', 'earlier']);
+    expect(groups.map((g) => g.key)).toEqual(['today', 'yesterday', 'earlier']);
     expect(groups[0]?.items.map((i) => i.id)).toEqual(['n1']);
     expect(groups[1]?.items.map((i) => i.id)).toEqual(['n2']);
+    expect(groups[2]?.items.map((i) => i.id)).toEqual(['n3']);
+  });
+
+  it('groups adjacent recent unread followers while preserving individual event types', () => {
+    const now = new Date(2026, 11, 2, 14, 0, 0).getTime();
+    const followers = [
+      {
+        ...makeItem('n1', 'NEW_FOLLOWER', false, '2026-12-02T13:59:00Z'),
+        actorId: 'u-1',
+        actorName: 'Chadia',
+      },
+      {
+        ...makeItem('n2', 'NEW_FOLLOWER', false, '2026-12-02T13:58:00Z'),
+        actorId: 'u-2',
+        actorName: 'Negan',
+      },
+      {
+        ...makeItem('n3', 'NEW_FOLLOWER', false, '2026-12-02T13:57:00Z'),
+        actorId: 'u-3',
+        actorName: 'Imane',
+      },
+    ];
+    const invitation = makeItem('n4', 'ROOM_DIRECT_INVITE', false, '2026-12-02T13:56:00Z');
+
+    const entries = groupNotificationsByDay([...followers, invitation], now)[0]?.entries;
+
+    expect(entries?.map((entry) => entry.kind)).toEqual(['followers', 'notification']);
+    expect(
+      entries?.[0]?.kind === 'followers' ? entries[0].items.map((item) => item.id) : [],
+    ).toEqual(['n1', 'n2', 'n3']);
+    expect(formatFollowerGroupTitle(followers)).toBe('Chadia, Negan and Imane followed you');
   });
 
   it('filters by unread, live room, and social categories and maps labels/icons/actions', () => {
@@ -111,22 +145,25 @@ describe('notification utils', () => {
   });
 
   it('resolves push click targets safely across direct URLs, semantic types, and origin checks', () => {
-    expect(normalizeSameOriginUrl('https://sadafm.com/room/r1?tab=chat', 'https://sadafm.com')).toBe(
-      '/room/r1?tab=chat',
-    );
+    expect(
+      normalizeSameOriginUrl('https://sadafm.com/room/r1?tab=chat', 'https://sadafm.com'),
+    ).toBe('/room/r1?tab=chat');
     expect(normalizeSameOriginUrl('https://evil.example/phish', 'https://sadafm.com')).toBeNull();
     expect(normalizeSameOriginUrl('//evil.example/phish', 'https://sadafm.com')).toBeNull();
 
+    expect(resolvePushClickUrl({ type: 'NEW_FOLLOWER', actorName: 'Nadia' })).toBe(
+      '/people?q=Nadia',
+    );
+    expect(resolvePushClickUrl({ type: 'COMMENT_MENTION', referenceId: 'room-42' })).toBe(
+      '/room/room-42',
+    );
     expect(
-      resolvePushClickUrl({ type: 'NEW_FOLLOWER', actorName: 'Nadia' }),
-    ).toBe('/people?q=Nadia');
-    expect(
-      resolvePushClickUrl({ type: 'COMMENT_MENTION', referenceId: 'room-42' }),
-    ).toBe('/room/room-42');
-    expect(
-      resolvePushClickUrl({
-        onActionClick: { default: { url: '/room/r-1' }, join: { url: '/room/r-2' } },
-      }, 'join'),
+      resolvePushClickUrl(
+        {
+          onActionClick: { default: { url: '/room/r-1' }, join: { url: '/room/r-2' } },
+        },
+        'join',
+      ),
     ).toBe('/room/r-2');
     expect(resolvePushClickUrl({})).toBe('/notifications');
   });
