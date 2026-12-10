@@ -36,9 +36,11 @@ export class RoomControls {
   readonly audioFailed = input(false);
   readonly reconnectingAudio = input(false);
   readonly micError = input<string | null>(null);
+  readonly recapCount = input(0);
 
   readonly reactionPicked = output<BackendReaction>();
   readonly openActivities = output<void>();
+  readonly openGameHistory = output<void>();
   readonly toggleHand = output<void>();
   readonly claimStageSeat = output<void>();
   readonly toggleMute = output<void>();

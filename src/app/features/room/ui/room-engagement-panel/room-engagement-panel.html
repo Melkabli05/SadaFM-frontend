@@ -13,7 +13,7 @@
           class="engagement-bar-actions"
           [class.has-active-game]="!!activity() || !!visiblePoll()"
           role="group"
-          aria-label="Room activities and audio"
+          aria-label="Activity actions"
         >
           @if (canModerate()) {
             @if (!activity() && !visiblePoll() && totalPeopleInRoom() > 1) {
@@ -44,20 +44,6 @@
                 <span>Activities</span>
               </button>
             }
-          }
-
-          @if (!hideBarStandings() && showStandingsButton()) {
-            <button
-              type="button"
-              class="engage-pill-btn engage-tool-leaderboard"
-              [class.has-standings]="hasGamificationData()"
-              id="openRoomLeaderboardBtn"
-              aria-label="Open room standings"
-              (click)="openStandings()"
-            >
-              <mat-icon aria-hidden="true">leaderboard</mat-icon>
-              <span>Standings</span>
-            </button>
           }
         </div>
       } @else if (isCurrentUserOnStage() && !activity()) {
@@ -317,52 +303,78 @@
               </div>
 
               <div class="engage-card-head-right">
-                @if (canModerate()) {
+                @if (showStandingsButton() && !hideBarStandings()) {
+                  <button
+                    matIconButton
+                    type="button"
+                    class="engage-collapse-btn"
+                    id="openRoomLeaderboardBtn"
+                    aria-label="Open activity standings"
+                    matTooltip="Standings"
+                    (click)="openStandings()"
+                  >
+                    <mat-icon aria-hidden="true">leaderboard</mat-icon>
+                  </button>
+                }
+                @if (canModerate() || (hideBarStandings() && showStandingsButton())) {
                   <button
                     matIconButton
                     type="button"
                     class="engage-collapse-btn engage-head-overflow-btn"
                     id="activityMoreMenuBtn"
-                    aria-label="Activity options"
-                    matTooltip="Activity options"
+                    [attr.aria-label]="canModerate() ? 'Activity options' : 'Activity standings'"
+                    [matTooltip]="canModerate() ? 'Activity options' : 'Standings'"
                     [matMenuTriggerFor]="activityMoreMenu"
                   >
                     <mat-icon aria-hidden="true">more_vert</mat-icon>
                   </button>
                   <mat-menu #activityMoreMenu="matMenu">
-                    @if (active.type === 'WORD_CHALLENGE' && wordChainProgress(); as wordChain) {
-                      @if (wordChain.remainingCount > 0) {
-                        <button mat-menu-item type="button" (click)="advanceWordChain.emit()">
-                          <mat-icon class="rtl-flip-icon" aria-hidden="true">skip_next</mat-icon>
-                          <span>Next word ({{ wordChain.remainingCount }} left)</span>
-                        </button>
-                        <button mat-menu-item type="button" (click)="endWordChain.emit()">
-                          <mat-icon aria-hidden="true">playlist_remove</mat-icon>
-                          <span>Cancel remaining chain</span>
-                        </button>
-                      }
-                    }
-                    @if (active.type !== 'QUIZ_ROUND') {
+                    @if (hideBarStandings() && showStandingsButton()) {
                       <button
                         mat-menu-item
                         type="button"
-                        id="toggleActivityAutopilotBtn"
-                        (click)="toggleAutopilot()"
+                        id="openActivityStandingsMenuItem"
+                        (click)="openStandings()"
                       >
-                        <mat-icon aria-hidden="true">{{
-                          autopilotActive() ? 'pause_circle' : 'play_circle'
-                        }}</mat-icon>
-                        <span>
-                          {{ autopilotActive() ? 'Pause auto-pacing' : 'Resume auto-pacing' }}
-                        </span>
+                        <mat-icon aria-hidden="true">leaderboard</mat-icon>
+                        <span>Standings</span>
                       </button>
                     }
-                    <button mat-menu-item type="button" (click)="clearActivity.emit()">
-                      <mat-icon aria-hidden="true">stop_circle</mat-icon>
-                      <span>{{
-                        isUnrevealedGuessGame() ? 'End without revealing' : 'End game'
-                      }}</span>
-                    </button>
+                    @if (canModerate()) {
+                      @if (active.type === 'WORD_CHALLENGE' && wordChainProgress(); as wordChain) {
+                        @if (wordChain.remainingCount > 0) {
+                          <button mat-menu-item type="button" (click)="advanceWordChain.emit()">
+                            <mat-icon class="rtl-flip-icon" aria-hidden="true">skip_next</mat-icon>
+                            <span>Next word ({{ wordChain.remainingCount }} left)</span>
+                          </button>
+                          <button mat-menu-item type="button" (click)="endWordChain.emit()">
+                            <mat-icon aria-hidden="true">playlist_remove</mat-icon>
+                            <span>Cancel remaining chain</span>
+                          </button>
+                        }
+                      }
+                      @if (active.type !== 'QUIZ_ROUND') {
+                        <button
+                          mat-menu-item
+                          type="button"
+                          id="toggleActivityAutopilotBtn"
+                          (click)="toggleAutopilot()"
+                        >
+                          <mat-icon aria-hidden="true">{{
+                            autopilotActive() ? 'pause_circle' : 'play_circle'
+                          }}</mat-icon>
+                          <span>
+                            {{ autopilotActive() ? 'Pause auto-pacing' : 'Resume auto-pacing' }}
+                          </span>
+                        </button>
+                      }
+                      <button mat-menu-item type="button" (click)="clearActivity.emit()">
+                        <mat-icon aria-hidden="true">stop_circle</mat-icon>
+                        <span>{{
+                          isUnrevealedGuessGame() ? 'End without revealing' : 'End game'
+                        }}</span>
+                      </button>
+                    }
                   </mat-menu>
                 }
 

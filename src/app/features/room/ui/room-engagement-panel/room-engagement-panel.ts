@@ -834,9 +834,7 @@ export class RoomEngagementPanel {
     });
   });
 
-  readonly showBarActions = computed(
-    () => this.canModerate() || (!this.hideBarStandings() && this.showStandingsButton()),
-  );
+  readonly showBarActions = computed(() => this.canModerate());
 
   readonly showLauncherBar = computed(() => {
     if (this.showBarActions()) {

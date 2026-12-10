@@ -1,5 +1,6 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -27,6 +28,7 @@ export interface RoomAudioPillConfig {
   selector: 'app-room-toolbar',
   imports: [
     MatButtonModule,
+    MatDividerModule,
     MatIconModule,
     MatMenuModule,
     MatTooltipModule,
@@ -38,9 +40,7 @@ export interface RoomAudioPillConfig {
 })
 export class RoomToolbar {
   readonly roomTitle = input('Live room');
-  readonly roomTopic = input('');
   readonly practiseLang = input('English');
-  readonly hostName = input('Host');
   readonly peopleCount = input(1);
   readonly handCount = input(0);
 
@@ -62,9 +62,6 @@ export class RoomToolbar {
   readonly canUseMiniPlayer = input(false);
   readonly miniPlayerOpen = input(false);
   readonly microMicEnabled = input(false);
-  readonly recapCount = input(0);
-  readonly compact = input(false);
-  readonly roomDetailsExpanded = signal(false);
 
   readonly backToRooms = output<void>();
   readonly copyRoomLink = output<void>();
@@ -72,7 +69,6 @@ export class RoomToolbar {
   readonly findPeople = output<void>();
   readonly openEditRoom = output<void>();
   readonly openEndRoom = output<void>();
-  readonly openRecap = output<void>();
   readonly approveRequest = output<string>();
   readonly dismissRequest = output<string>();
   readonly viewRequestProfile = output<string>();
@@ -169,9 +165,5 @@ export class RoomToolbar {
       default:
         return;
     }
-  }
-
-  toggleRoomDetails(): void {
-    this.roomDetailsExpanded.update((expanded) => !expanded);
   }
 }

@@ -4,33 +4,35 @@
       matIconButton
       class="room-header-icon-btn"
       type="button"
-      aria-label="Back to rooms"
-      matTooltip="Back to rooms"
-      (click)="backToRooms.emit()"
+      [attr.aria-label]="
+        canUseMiniPlayer()
+          ? miniPlayerOpen()
+            ? 'Close mini controls'
+            : 'Minimize room'
+          : 'Back to rooms'
+      "
+      [matTooltip]="
+        canUseMiniPlayer()
+          ? miniPlayerOpen()
+            ? 'Close mini controls'
+            : 'Minimize room'
+          : 'Back to rooms'
+      "
+      (click)="canUseMiniPlayer() ? toggleMiniPlayer.emit() : backToRooms.emit()"
     >
-      <mat-icon>chevron_left</mat-icon>
+      <mat-icon>{{
+        canUseMiniPlayer()
+          ? miniPlayerOpen()
+            ? 'close_fullscreen'
+            : 'keyboard_arrow_down'
+          : 'chevron_left'
+      }}</mat-icon>
     </button>
 
     <div class="room-header-info">
       <div class="room-header-title-row">
         <span class="room-live-dot" aria-label="Live"></span>
-        @if (compact()) {
-          <h1 class="room-header-title" id="roomTitle" dir="auto">
-            <button
-              class="room-title-disclosure-trigger"
-              type="button"
-              [attr.aria-label]="'Room details for ' + roomTitle()"
-              [attr.aria-expanded]="roomDetailsExpanded()"
-              aria-controls="roomDetailsDisclosure"
-              (click)="toggleRoomDetails()"
-            >
-              <span>{{ roomTitle() }}</span>
-              <mat-icon aria-hidden="true">expand_more</mat-icon>
-            </button>
-          </h1>
-        } @else {
-          <h1 class="room-header-title" id="roomTitle" dir="auto">{{ roomTitle() }}</h1>
-        }
+        <h1 class="room-header-title" id="roomTitle" dir="auto">{{ roomTitle() }}</h1>
         @if (audioPill(); as pill) {
           @if (pill.action === 'none') {
             <span
@@ -67,15 +69,12 @@
           }
         }
       </div>
-      <div class="room-header-meta" role="group" aria-label="Room details">
+      <div class="room-header-meta" role="group" aria-label="Room summary">
         <span><span class="sr-only">Language: </span>{{ practiseLang() }}</span>
-        <span class="meta-sep meta-host" aria-hidden="true">·</span>
-        <span class="meta-host">Host {{ hostName() }}</span>
         <span class="meta-sep" aria-hidden="true">·</span>
         <span class="meta-count">
           <mat-icon class="meta-inline-icon" aria-hidden="true">group</mat-icon>
-          <span class="sr-only">People: </span>
-          <span id="peopleStat">{{ peopleCount() }}</span>
+          <span id="peopleStat">{{ peopleCount() }} people</span>
         </span>
         @if (handCount() > 0) {
           <span class="meta-sep" aria-hidden="true">·</span>
@@ -147,17 +146,6 @@
         <mat-icon>more_vert</mat-icon>
       </button>
       <mat-menu #roomMoreMenu="matMenu" class="SadaFM-menu" xPosition="before">
-        @if (canUseMiniPlayer()) {
-          <button
-            mat-menu-item
-            type="button"
-            id="roomMiniPlayerBtn"
-            (click)="toggleMiniPlayer.emit()"
-          >
-            <mat-icon>picture_in_picture_alt</mat-icon>
-            <span>{{ miniPlayerOpen() ? 'Close mini controls' : 'Pop out mini controls' }}</span>
-          </button>
-        }
         <button mat-menu-item type="button" (click)="copyRoomLink.emit()">
           <mat-icon>link</mat-icon>
           <span>Copy room link</span>
@@ -166,15 +154,12 @@
           <mat-icon>group</mat-icon>
           <span>Find people</span>
         </button>
-        <button mat-menu-item type="button" id="roomRecapMenuItem" (click)="openRecap.emit()">
-          <mat-icon>menu_book</mat-icon>
-          <span>Session notes{{ recapCount() > 0 ? ' (' + recapCount() + ')' : '' }}</span>
-        </button>
         @if (isHost()) {
           <button mat-menu-item type="button" id="editRoomMenuItem" (click)="openEditRoom.emit()">
             <mat-icon>tune</mat-icon>
-            <span>Edit room</span>
+            <span>Room settings</span>
           </button>
+          <mat-divider />
           <button
             mat-menu-item
             class="menu-item-danger"
@@ -189,21 +174,4 @@
       </mat-menu>
     </div>
   </div>
-
-  <div
-    class="room-details-disclosure"
-    id="roomDetailsDisclosure"
-    [hidden]="!compact() || !roomDetailsExpanded()"
-  >
-    @if (roomTopic()) {
-      <p class="room-details-topic" dir="auto">{{ roomTopic() }}</p>
-    }
-    <p class="room-details-host">
-      Hosted by <strong dir="auto">{{ hostName() }}</strong>
-    </p>
-  </div>
-
-  @if (roomTopic()) {
-    <p class="room-header-topic" id="roomTopic" dir="auto">{{ roomTopic() }}</p>
-  }
 </header>
