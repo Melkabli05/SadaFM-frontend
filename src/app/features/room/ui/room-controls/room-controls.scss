@@ -34,7 +34,7 @@
   min-width: 0;
   margin-inline-start: 0;
   padding: 4px;
-  border-radius: var(--r-full);
+  border-radius: var(--r-l-inc);
   background: var(--mat-sys-surface-container-low);
   justify-content: space-between;
 }
@@ -43,7 +43,6 @@
   flex: 1 1 0;
   min-width: 48px;
   min-height: 48px;
-  border-radius: var(--r-full);
   white-space: nowrap;
   order: 2;
 }
@@ -51,7 +50,6 @@
 .ctrl-retry-audio-btn,
 .ctrl-join-stage-btn {
   min-height: 48px;
-  border-radius: var(--r-full);
   white-space: nowrap;
 }
 
@@ -72,7 +70,7 @@
   min-height: 48px;
   padding: 0 clamp(10px, 3vw, 16px);
   border: 0;
-  border-radius: var(--r-full);
+  border-radius: var(--r-l);
   background: var(--mat-sys-error-container);
   color: var(--mat-sys-on-error-container);
   font: inherit;
@@ -104,7 +102,6 @@
   background: var(--mat-sys-error-container) !important;
   border: 0;
   color: var(--mat-sys-on-error-container) !important;
-  border-radius: var(--r-full) !important;
   transition:
     background-color 0.16s ease,
     color 0.16s ease,
@@ -119,7 +116,6 @@
 
 .ctrl-hand-btn {
   min-height: 48px;
-  border-radius: var(--r-full);
   order: 5;
 }
 
@@ -148,7 +144,7 @@
   min-width: 48px;
   padding: 0 clamp(12px, 3.2vw, 18px);
   border: 0;
-  border-radius: var(--r-full);
+  border-radius: var(--r-l);
   background: var(--primary-btn);
   color: var(--on-primary-btn);
   font: inherit;

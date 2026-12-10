@@ -2,13 +2,15 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { provideNoopAuthForTests } from '../../../core/auth/auth.providers';
 import { IdentityStore } from '../../../core/auth/identity';
 import type { HostProfileDialogData } from '../../models/profile-preview.model';
 import { SocialRelationshipStore } from '../../../core/auth/social-relationship.store';
-import { HostProfileDialog } from './host-profile-dialog';
+import { HostProfileDialog, openHostProfileDialog } from './host-profile-dialog';
 
 describe('HostProfileDialog', () => {
   const data: HostProfileDialogData = {
@@ -47,6 +49,49 @@ describe('HostProfileDialog', () => {
   afterEach(() => {
     TestBed.inject(HttpTestingController).verify();
     window.localStorage.clear();
+  });
+
+  it('uses a centered dialog on desktop and a bottom sheet on compact screens', () => {
+    const dialogOpen = vi.fn(() => ({ afterClosed: () => of(undefined) }));
+    const bottomSheetOpen = vi.fn(() => ({ afterDismissed: () => of(undefined) }));
+    const dialog = { open: dialogOpen } as unknown as MatDialog;
+    const bottomSheet = { open: bottomSheetOpen } as unknown as MatBottomSheet;
+    const mediaQuery = vi.fn().mockReturnValue({ matches: false });
+    const originalMatchMedia = window.matchMedia;
+    Object.defineProperty(window, 'matchMedia', { configurable: true, value: mediaQuery });
+
+    try {
+      openHostProfileDialog(
+        dialog,
+        { ...data, target: { kind: 'speaker', muted: true } },
+        vi.fn(),
+        bottomSheet,
+      );
+
+      expect(dialogOpen).toHaveBeenCalledWith(
+        HostProfileDialog,
+        expect.objectContaining({
+          width: 'min(760px, calc(100vw - 48px))',
+          maxHeight: 'calc(100dvh - 48px)',
+          panelClass: ['SadaFM-dialog', 'host-profile-dialog-panel'],
+        }),
+      );
+      expect(bottomSheetOpen).not.toHaveBeenCalled();
+
+      mediaQuery.mockReturnValue({ matches: true });
+      openHostProfileDialog(
+        dialog,
+        { ...data, target: { kind: 'speaker', muted: true } },
+        vi.fn(),
+        bottomSheet,
+      );
+      expect(bottomSheetOpen).toHaveBeenCalledOnce();
+    } finally {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        value: originalMatchMedia,
+      });
+    }
   });
 
   it('should render host profile preview details', () => {

@@ -50,6 +50,51 @@
 }
 
 @media (min-width: 40rem) {
+  app-host-profile-dialog .host-profile-dialog.host-profile-dialog {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    grid-template-areas:
+      'top top'
+      'identity stats'
+      'identity bio'
+      'identity languages'
+      'actions actions';
+    align-content: start;
+    align-items: start;
+    gap: var(--sp-m) var(--sp-xl);
+    padding: var(--sp-xl);
+  }
+
+  app-host-profile-dialog .hp-top {
+    grid-area: top;
+  }
+
+  app-host-profile-dialog .hp-identity {
+    grid-area: identity;
+    align-self: center;
+    padding-inline: var(--sp-m);
+  }
+
+  app-host-profile-dialog .hp-stats {
+    grid-area: stats;
+  }
+
+  app-host-profile-dialog .hp-bio {
+    grid-area: bio;
+  }
+
+  app-host-profile-dialog .hp-languages {
+    grid-area: languages;
+    padding: var(--sp-m);
+  }
+
+  app-host-profile-dialog .hp-actions {
+    grid-area: actions;
+    width: 100%;
+  }
+}
+
+@media (min-width: 40rem) {
   .mat-mdc-bottom-sheet-container.host-profile-bottom-sheet {
     margin-inline: auto;
     border-end-start-radius: var(--r-xl-inc);

@@ -20,7 +20,10 @@ export function openHostProfileDialog(
   onViewOwnProfile: () => void,
   bottomSheet?: MatBottomSheet,
 ): void {
-  if (data.target.kind !== 'member' && bottomSheet) {
+  const isCompactViewport =
+    typeof window !== 'undefined' &&
+    (window.matchMedia?.('(max-width: 39.99rem)').matches ?? window.innerWidth < 640);
+  if (data.target.kind !== 'member' && bottomSheet && isCompactViewport) {
     const ref = bottomSheet.open<HostProfileDialog, HostProfileDialogData, string>(
       HostProfileDialog,
       {
@@ -34,8 +37,10 @@ export function openHostProfileDialog(
     return;
   }
   const ref = dialog.open<HostProfileDialog, HostProfileDialogData, string>(HostProfileDialog, {
-    width: '560px',
-    maxWidth: 'calc(100vw - 24px)',
+    width: 'min(760px, calc(100vw - 48px))',
+    maxWidth: 'calc(100vw - 32px)',
+    maxHeight: 'calc(100dvh - 48px)',
+    panelClass: ['SadaFM-dialog', 'host-profile-dialog-panel'],
     data,
   });
   ref.afterClosed().subscribe((action) => {
