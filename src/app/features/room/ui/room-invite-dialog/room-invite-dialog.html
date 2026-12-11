@@ -1,0 +1,130 @@
+<div class="room-invite-header">
+  <div class="room-invite-heading">
+    <h2 mat-dialog-title>Invite people</h2>
+    <p>Bring someone into {{ data.roomTitle }}.</p>
+  </div>
+  <button
+    matIconButton
+    type="button"
+    class="room-invite-close"
+    mat-dialog-close
+    aria-label="Close invite dialog"
+  >
+    <mat-icon aria-hidden="true">close</mat-icon>
+  </button>
+</div>
+
+<mat-dialog-content class="room-invite-content">
+  <section class="room-invite-link-section" aria-labelledby="roomInviteLinkTitle">
+    <div class="room-invite-section-heading">
+      <div>
+        <h3 id="roomInviteLinkTitle">Share a room link</h3>
+        <p>{{ data.practiseLang }} · share the link with people you want to join</p>
+      </div>
+      <mat-icon aria-hidden="true">link</mat-icon>
+    </div>
+    <div class="room-invite-link-actions">
+      <button matButton="tonal" type="button" id="copyRoomInviteLinkBtn" (click)="copyLink()">
+        <mat-icon aria-hidden="true">content_copy</mat-icon>
+        Copy link
+      </button>
+      <button matButton="filled" type="button" id="shareRoomInviteLinkBtn" (click)="shareLink()">
+        <mat-icon aria-hidden="true">ios_share</mat-icon>
+        Share
+      </button>
+    </div>
+  </section>
+
+  <section class="room-invite-people-section" aria-labelledby="roomInvitePeopleTitle">
+    <div class="room-invite-section-heading">
+      <div>
+        <h3 id="roomInvitePeopleTitle">Invite on SadaFM</h3>
+        <p>Send a direct room invitation.</p>
+      </div>
+      <mat-icon aria-hidden="true">group_add</mat-icon>
+    </div>
+
+    <mat-form-field appearance="outline" class="room-invite-search-field">
+      <mat-label>Search by name or username</mat-label>
+      <input
+        matInput
+        type="search"
+        dir="auto"
+        autocomplete="off"
+        [value]="query()"
+        (input)="onQueryInput($event)"
+      />
+      @if (query()) {
+        <button
+          matIconButton
+          matSuffix
+          type="button"
+          aria-label="Clear search"
+          (click)="clearSearch()"
+        >
+          <mat-icon aria-hidden="true">close</mat-icon>
+        </button>
+      }
+    </mat-form-field>
+
+    @if (invitationError(); as error) {
+      <p class="room-invite-error" role="alert">{{ error }}</p>
+    }
+
+    <div class="room-invite-results" aria-live="polite" [attr.aria-busy]="searchLoading()">
+      @if (queryLength() < 2) {
+        <p class="room-invite-state">Search by name or username to find people.</p>
+      } @else if (searchLoading()) {
+        <div class="room-invite-loading" role="status">
+          <mat-spinner diameter="24" aria-label="Searching people" />
+          <span>Searching people…</span>
+        </div>
+      } @else if (searchError(); as error) {
+        <p class="room-invite-state room-invite-state-error" role="alert">{{ error }}</p>
+      } @else if (people().length === 0) {
+        <p class="room-invite-state">No available people match that search.</p>
+      } @else {
+        <ul class="room-invite-people" aria-label="People matching your search">
+          @for (person of people(); track person.id) {
+            <li class="room-invite-person">
+              <app-user-avatar
+                class="room-invite-avatar"
+                [avatarUrl]="person.avatarUrl"
+                [fallbackText]="personInitial(person)"
+              />
+              <div class="room-invite-person-copy">
+                <span class="room-invite-person-name" dir="auto">{{ person.displayName }}</span>
+                <span class="room-invite-person-username" dir="auto">@{{ person.username }}</span>
+              </div>
+              <button
+                matButton="tonal"
+                type="button"
+                class="room-invite-send-btn"
+                [disabled]="isSending(person.id) || isInvited(person.id)"
+                [attr.aria-label]="
+                  isInvited(person.id)
+                    ? `Invite sent to ${person.displayName}`
+                    : `Invite ${person.displayName} to the room`
+                "
+                (click)="invite(person)"
+              >
+                <mat-icon matButtonIcon aria-hidden="true">
+                  {{
+                    isSending(person.id)
+                      ? 'hourglass_top'
+                      : isInvited(person.id)
+                        ? 'check'
+                        : 'person_add'
+                  }}
+                </mat-icon>
+                <span>{{
+                  isSending(person.id) ? 'Sending' : isInvited(person.id) ? 'Sent' : 'Invite'
+                }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </section>
+</mat-dialog-content>

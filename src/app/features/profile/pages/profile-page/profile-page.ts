@@ -12,6 +12,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { concatMap, finalize, from, takeWhile, toArray, type Observable } from 'rxjs';
 import type {
@@ -20,6 +21,7 @@ import type {
   UpdateProfileRequest,
 } from '../../../../core/auth/auth.models';
 import { IdentityStore } from '../../../../core/auth/identity';
+import { ToastNotifier } from '../../../../core/services/toast-notifier';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { parseProfileTab } from '../../constants/profile.constants';
 import type { HasUnsavedProfileChanges } from '../../guards/unsaved-profile.guard';
@@ -68,6 +70,7 @@ function fragmentToSectionId(fragment: string | null): ProfileSectionId | null {
     MatButtonModule,
     MatCardModule,
     MatIconModule,
+    MatProgressSpinnerModule,
     SkeletonLoader,
     RouterLink,
     ProfileAboutForm,
@@ -90,6 +93,7 @@ function fragmentToSectionId(fragment: string | null): ProfileSectionId | null {
 export class ProfilePage implements HasUnsavedProfileChanges {
   readonly store = inject(ProfileStore);
   private readonly identity = inject(IdentityStore);
+  private readonly toast = inject(ToastNotifier, { optional: true });
   readonly auth0Gender = computed<ProfileGender | null>(() => {
     const user = this.identity.authUser();
     if (!user || typeof user !== 'object') return null;
@@ -185,6 +189,30 @@ export class ProfilePage implements HasUnsavedProfileChanges {
       saved.learningObjectives.length === 0 &&
       saved.availability.length === 0
     );
+  });
+  readonly profileCompletionItems = computed(() => {
+    const items: string[] = [];
+    if (!this.trimmedBio()) items.push('a short bio');
+    if (this.store.languageRows().length === 0) items.push('your languages');
+    const details = this.savedDetails();
+    if (details.interests.length === 0) items.push('conversation interests');
+    if (details.learningObjectives.length === 0) items.push('learning goals');
+    if (details.availability.length === 0) items.push('availability');
+    return items;
+  });
+  readonly profileCompletionSuggestion = computed(() => {
+    const items = this.profileCompletionItems();
+    if (items.length === 0) return null;
+    const list =
+      items.length < 2
+        ? items[0]
+        : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+    return `Add ${list} to make it easier to start a conversation.`;
+  });
+  readonly profileCompletionTarget = computed<ProfileSectionId>(() => {
+    if (!this.trimmedBio()) return 'about';
+    if (this.store.languageRows().length === 0) return 'languages';
+    return 'details';
   });
   readonly editMode = computed(() => this.routeUrl().some((segment) => segment.path === 'edit'));
   readonly editorSaving = signal(false);
@@ -340,6 +368,7 @@ export class ProfilePage implements HasUnsavedProfileChanges {
         this.aboutDirty.set(false);
         this.detailsDirty.set(false);
         this.locationDraft.set(this.savedCountryCode());
+        this.toast?.show('Profile updated.');
         void this.router.navigate(['/profile']);
       });
   }

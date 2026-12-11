@@ -17,6 +17,7 @@ export interface LoadProfilePreviewOptions {
   readonly onError?: (error: unknown) => void;
   readonly notFoundMessage?: string;
   readonly fallbackErrorMessage?: string;
+  readonly showErrorToast?: boolean;
 }
 
 @Service()
@@ -26,13 +27,15 @@ export class ProfilePreviewService {
   private readonly toast = inject(ToastNotifier, { optional: true });
   private readonly analytics = inject(GoogleAnalyticsService);
 
-  private requestSeq = 0;
+  private readonly requestSequences = new WeakMap<DestroyRef, number>();
 
   loadPreview(options: LoadProfilePreviewOptions): void {
-    const seq = ++this.requestSeq;
+    const seq = (this.requestSequences.get(options.destroyRef) ?? 0) + 1;
+    this.requestSequences.set(options.destroyRef, seq);
     this.usersApi.getUser(options.userId, 'socialStats').subscribe({
       next: (profile) => {
-        if (options.destroyRef.destroyed || seq !== this.requestSeq) return;
+        if (options.destroyRef.destroyed || seq !== this.requestSequences.get(options.destroyRef))
+          return;
         const isYou = options.userId === options.currentUserId;
         // Single choke point for every other-profile view (rooms, people,
         // connections, notifications): the dialog only opens from onReady.
@@ -80,18 +83,21 @@ export class ProfilePreviewService {
         });
       },
       error: (err: unknown) => {
-        if (options.destroyRef.destroyed || seq !== this.requestSeq) return;
+        if (options.destroyRef.destroyed || seq !== this.requestSequences.get(options.destroyRef))
+          return;
         options.onError?.(err);
         const notFoundMessage = options.notFoundMessage;
         const isUnavailable =
           notFoundMessage !== undefined &&
           err instanceof HttpErrorResponse &&
           (err.status === 404 || err.status === 410);
-        this.toast?.show(
-          isUnavailable
-            ? notFoundMessage
-            : errorMessage(err, options.fallbackErrorMessage ?? "Couldn't load profile."),
-        );
+        if (options.showErrorToast !== false) {
+          this.toast?.show(
+            isUnavailable
+              ? notFoundMessage
+              : errorMessage(err, options.fallbackErrorMessage ?? "Couldn't load profile."),
+          );
+        }
       },
     });
   }

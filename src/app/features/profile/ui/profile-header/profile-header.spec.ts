@@ -44,7 +44,8 @@ describe('ProfileHeader', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('#profileName')?.textContent).toContain('Jilali');
     expect(host.querySelector('#profileHandle')?.textContent).toContain('@jilali_dev');
-    expect(host.querySelector('.phead-pair')).toBeNull();
+    expect(host.querySelector('#profileSpeakChip')?.textContent).toContain('Arabic');
+    expect(host.querySelector('#profileLearnChip')?.textContent).toContain('English');
     expect(host.querySelector('.phead-country mat-icon')?.textContent?.trim()).toBe('location_on');
     expect(host.querySelector('.phead-country .fi')).toBeNull();
     expect(host.querySelector('#followersCountBtn')?.textContent).toContain('1 follower');

@@ -1,4 +1,5 @@
 import { DestroyRef, inject, type ResourceStatus, Service, type Signal } from '@angular/core';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
 import type { DiscoveredUserResponse } from '../../../core/auth/auth.models';
@@ -29,6 +30,7 @@ export class PeopleFacade {
   private readonly toast = inject(ToastNotifier, { optional: true });
   private readonly analytics = inject(GoogleAnalyticsService);
   private readonly dialog = inject(MatDialog, { optional: true });
+  private readonly bottomSheet = inject(MatBottomSheet, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly router = inject(Router, { optional: true });
 
@@ -100,11 +102,16 @@ export class PeopleFacade {
     this.analytics.sendEvent('select_content', { content_type: 'profile' });
     this.loadProfilePreview(person.id, (data) => {
       if (this.destroyRef.destroyed) return;
-      openHostProfileDialog(dialog, data, () => {
-        if (!this.destroyRef.destroyed) {
-          void this.router?.navigate(['/profile']);
-        }
-      });
+      openHostProfileDialog(
+        dialog,
+        data,
+        (profileId?: string) => {
+          if (!this.destroyRef.destroyed) {
+            void this.router?.navigate(profileId ? ['/people', profileId] : ['/profile']);
+          }
+        },
+        this.bottomSheet ?? undefined,
+      );
     });
   }
 

@@ -47,6 +47,7 @@ export class ProfileHeader {
   readonly profile = input<UserProfileResponse | null>(null);
   readonly stats = input<SocialStatsResponse | null>(null);
   readonly isOwner = input(true);
+  readonly interactiveConnections = input(true);
   readonly compactEditor = input(false);
   readonly canChangeAvatar = input(true);
   readonly isLive = input(false);

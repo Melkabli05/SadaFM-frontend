@@ -7,8 +7,12 @@ import {
 } from '@angular/material/bottom-sheet';
 import { MAT_DIALOG_DATA, type MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { countryNameFor } from '../../../core/utils/language-codes';
+import { RoomsApi } from '../../../features/rooms/data-access/rooms-api';
 import type { HostProfileDialogData } from '../../models/profile-preview.model';
+import type { VoiceRoomDto } from '../../models/voice-room.model';
 import { EngagementAchievementsService } from '../../services/engagement-achievements.service';
 import { ProfileDetailsView } from '../../../features/profile/ui/profile-details-view/profile-details-view';
 import { AvatarArt } from '../avatar-art/avatar-art';
@@ -19,13 +23,13 @@ import { SocialRelationshipStore } from '../../../core/auth/social-relationship.
 export function openHostProfileDialog(
   dialog: MatDialog,
   data: HostProfileDialogData,
-  onViewOwnProfile: () => void,
+  onViewProfile: (userId?: string) => void,
   bottomSheet?: MatBottomSheet,
 ): void {
   const isCompactViewport =
     typeof window !== 'undefined' &&
     (window.matchMedia?.('(max-width: 39.99rem)').matches ?? window.innerWidth < 640);
-  if (data.target.kind !== 'member' && bottomSheet && isCompactViewport) {
+  if (bottomSheet && isCompactViewport) {
     const ref = bottomSheet.open<HostProfileDialog, HostProfileDialogData, string>(
       HostProfileDialog,
       {
@@ -34,7 +38,7 @@ export function openHostProfileDialog(
       },
     );
     ref.afterDismissed().subscribe((action) => {
-      if (data.isYou && action === 'view-profile') onViewOwnProfile();
+      if (action === 'view-profile') onViewProfile(data.isYou ? undefined : data.profile.id);
     });
     return;
   }
@@ -46,8 +50,8 @@ export function openHostProfileDialog(
     data,
   });
   ref.afterClosed().subscribe((action) => {
-    if (data.isYou && action === 'view-profile') {
-      onViewOwnProfile();
+    if (action === 'view-profile') {
+      onViewProfile(data.isYou ? undefined : data.profile.id);
     }
   });
 }
@@ -68,6 +72,8 @@ export class HostProfileDialog {
   });
   private readonly relationships = inject(SocialRelationshipStore);
   private readonly achievements = inject(EngagementAchievementsService, { optional: true });
+  private readonly roomsApi = inject(RoomsApi);
+  private readonly router = inject(Router);
 
   readonly following = computed(() =>
     this.relationships.followedByMe(this.data.profile.id, this.data.stats.followedByMe),
@@ -97,6 +103,21 @@ export class HostProfileDialog {
     params: () =>
       !this.data.isYou && this.following() ? this.data.loadLiveAlertsMuted : undefined,
     loader: ({ params }) => params(),
+  });
+  readonly activeRoom = resource<VoiceRoomDto | null, string | undefined>({
+    params: () =>
+      !this.data.isYou && this.data.target.kind === 'member' ? this.data.profile.id : undefined,
+    loader: async ({ params }) => {
+      if (!params) return null;
+      try {
+        const presence = await firstValueFrom(this.roomsApi.getUserPresence(params));
+        if (!presence.live || !presence.roomId) return null;
+        const rooms = await firstValueFrom(this.roomsApi.listRooms());
+        return rooms.find((room) => room.id === presence.roomId) ?? null;
+      } catch {
+        return null;
+      }
+    },
   });
 
   readonly previewData = computed(() => {
@@ -152,5 +173,10 @@ export class HostProfileDialog {
     if (!toggle || this.followBusy() || this.alertsBusy()) return;
     const next = !this.following();
     await toggle(next);
+  }
+
+  joinActiveRoom(room: VoiceRoomDto): void {
+    this.close();
+    void this.router.navigate(['/room', room.id]);
   }
 }

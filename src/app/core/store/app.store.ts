@@ -181,9 +181,9 @@ export class AppStore {
         openHostProfileDialog(
           this.dialog,
           data,
-          () => {
+          (profileId?: string) => {
             if (!destroyRef.destroyed) {
-              void this.router.navigate(['/profile']);
+              void this.router.navigate(profileId ? ['/people', profileId] : ['/profile']);
             }
           },
           this.bottomSheet,

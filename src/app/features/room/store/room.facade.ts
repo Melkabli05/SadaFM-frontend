@@ -524,8 +524,6 @@ export class RoomFacade {
     void shareFn
       .call(navigator, { title, text, url: window.location.href })
       .then(() => {
-        // Native share only: the clipboard fallback is a copy, not a share,
-        // and copyRoomLink is also wired to its own toolbar button.
         const roomId = this.roomId();
         this.analytics.sendEvent('share', {
           method: 'native',
@@ -535,6 +533,7 @@ export class RoomFacade {
       })
       .catch((err: unknown) => {
         if (err instanceof Error && err.name === 'AbortError') return;
+        // Keep link sharing available when the browser share sheet is unavailable or fails.
         this.copyRoomLink();
       });
   }
@@ -1069,8 +1068,8 @@ export class RoomFacade {
           userId: speaker.id,
           offset: 0,
           length: handle.length,
-        displayName: speaker.name,
-      },
+          displayName: speaker.name,
+        },
       ],
       // System message, not user chat activity — do not count as message_sent.
       false,

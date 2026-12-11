@@ -64,9 +64,7 @@ export class RoomToolbar {
   readonly microMicEnabled = input(false);
 
   readonly backToRooms = output<void>();
-  readonly copyRoomLink = output<void>();
-  readonly shareRoomLink = output<void>();
-  readonly findPeople = output<void>();
+  readonly invitePeople = output<void>();
   readonly openEditRoom = output<void>();
   readonly openEndRoom = output<void>();
   readonly approveRequest = output<string>();

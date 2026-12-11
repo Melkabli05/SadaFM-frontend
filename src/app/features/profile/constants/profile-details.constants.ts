@@ -45,12 +45,25 @@ export const OBJECTIVE_OPTIONS: readonly { code: LearningObjectiveCode; label: s
   { code: 'JUST_FOR_FUN', label: 'Just for fun' },
 ];
 
-export const AVAILABILITY_SLOTS: readonly { code: AvailabilitySlot; label: string; hours: string }[] = [
+export const AVAILABILITY_SLOTS: readonly {
+  code: AvailabilitySlot;
+  label: string;
+  hours: string;
+}[] = [
   { code: 'MORNING', label: 'Morning', hours: '7–12' },
   { code: 'AFTERNOON', label: 'Afternoon', hours: '12–18' },
   { code: 'EVENING', label: 'Evening', hours: '18–23' },
   { code: 'NIGHT', label: 'Night', hours: '23–7' },
 ];
+
+export const AVAILABILITY_PRESETS = [
+  { id: 'WEEKDAY_EVENINGS', label: 'Weekday evenings', icon: 'bedtime' },
+  { id: 'WEEKENDS', label: 'Weekends', icon: 'calendar_month' },
+  { id: 'EVERY_EVENING', label: 'Every evening', icon: 'wb_twilight' },
+  { id: 'ANYTIME', label: 'Anytime', icon: 'schedule' },
+] as const;
+
+export type AvailabilityPresetId = (typeof AVAILABILITY_PRESETS)[number]['id'];
 
 /** ISO-8601 order, matching the backend dayOfWeek. */
 export const WEEK_DAYS: readonly { dayOfWeek: number; short: string; long: string }[] = [

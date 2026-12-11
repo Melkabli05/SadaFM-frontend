@@ -162,11 +162,14 @@
   flex: 0 0 auto;
 }
 
-.room-header-primary-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.room-header-invite-btn {
+  min-height: var(--touch-min);
   flex: 0 0 auto;
+  border-radius: var(--r-full) !important;
+}
+
+.room-header-invite-label {
+  display: inline;
 }
 
 .room-toolbar .room-header-icon-btn {
@@ -213,6 +216,18 @@
 
   .room-header-actions {
     gap: 4px;
+  }
+}
+
+@media (max-width: 23rem) {
+  .room-header-invite-btn {
+    width: var(--touch-min);
+    min-width: var(--touch-min) !important;
+    padding-inline: 0 !important;
+  }
+
+  .room-header-invite-label {
+    display: none;
   }
 }
 

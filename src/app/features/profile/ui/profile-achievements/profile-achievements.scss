@@ -150,7 +150,7 @@
   place-items: center;
   inline-size: 4.5rem;
   block-size: 4.5rem;
-  border-radius: var(--r-l);
+  border-radius: 38% 46% 32% 48% / 48% 36% 54% 42%;
   background: var(--mat-sys-surface-container-high);
   color: var(--mat-sys-on-surface-variant);
 }
@@ -164,6 +164,11 @@
 .pach-item.is-earned .pach-icon {
   background: var(--activity-quiz-container);
   color: var(--activity-quiz-on-container);
+}
+
+.pach-item.is-earned[data-badge-id='word_streak_3'] .pach-icon,
+.pach-item.is-earned[data-badge-id='story_builder'] .pach-icon {
+  border-radius: 50% 38% 50% 38%;
 }
 
 .pach-item.is-earned[data-badge-id='first_word_solve'] .pach-icon,

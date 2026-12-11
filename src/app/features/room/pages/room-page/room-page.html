@@ -63,9 +63,7 @@
           [miniPlayerOpen]="facade.miniPlayerOpen()"
           [microMicEnabled]="facade.engagement()?.microMicEnabled ?? false"
           (backToRooms)="facade.navigateTo('/rooms')"
-          (copyRoomLink)="facade.copyRoomLink()"
-          (shareRoomLink)="facade.shareRoomLink()"
-          (findPeople)="facade.navigateTo('/people')"
+          (invitePeople)="openRoomInviteDialog()"
           (openEditRoom)="openEditRoomDialog()"
           (openEndRoom)="openEndRoomDialog()"
           (approveRequest)="facade.approveRequest(id(), $event)"
@@ -150,7 +148,7 @@
                 type="button"
                 id="inviteRoomWaitingBtn"
                 aria-label="Invite people"
-                (click)="facade.shareRoomLink()"
+                (click)="openRoomInviteDialog()"
               >
                 <mat-icon aria-hidden="true">person_add</mat-icon>
                 Invite
@@ -206,7 +204,9 @@
           "
           (guess)="facade.guessActivity(id(), $event.activityId, $event.choice)"
           (clearActivity)="facade.clearActivity(id())"
-          (openPoll)="facade.openPoll(id(), $event.question, $event.optionA, $event.optionB, $event)"
+          (openPoll)="
+            facade.openPoll(id(), $event.question, $event.optionA, $event.optionB, $event)
+          "
           (votePoll)="facade.votePoll(id(), $event.pollId, $event.choice)"
           (closePoll)="facade.closePoll(id(), $event)"
           (toggleMicroMic)="facade.toggleMicroMic(id(), $event)"

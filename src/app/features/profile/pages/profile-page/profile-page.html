@@ -98,8 +98,19 @@
                 type="submit"
                 id="saveProfileChangesBtn"
                 [disabled]="!editorCanSave()"
+                [attr.aria-busy]="editorSaving()"
               >
-                {{ editorSaving() ? 'Saving…' : 'Save changes' }}
+                @if (editorSaving()) {
+                  <mat-progress-spinner
+                    mode="indeterminate"
+                    diameter="18"
+                    strokeWidth="2"
+                    aria-hidden="true"
+                  />
+                  <span>Saving…</span>
+                } @else {
+                  <span>Save changes</span>
+                }
               </button>
             </header>
 
@@ -126,9 +137,9 @@
               <section
                 class="profile-editor-section"
                 id="identitySection"
-                aria-labelledby="profileIdentityHeading"
+                aria-labelledby="profilePersonalHeading"
               >
-                <h2 id="profileIdentityHeading">Identity</h2>
+                <h2 id="profilePersonalHeading">Personal information</h2>
                 <app-profile-identity-form
                   [savedDisplayName]="me?.displayName ?? ''"
                   [savedUsername]="me?.username ?? ''"
@@ -140,44 +151,31 @@
                   (dirtyChange)="identityDirty.set($event)"
                   (canSaveChange)="identityCanSave.set($event)"
                 />
-              </section>
 
-              <section
-                class="profile-editor-section"
-                id="aboutSection"
-                aria-labelledby="profileAboutHeading"
-              >
-                <h2 id="profileAboutHeading">About me</h2>
-                <app-profile-about-form
-                  [savedBio]="me?.bio ?? ''"
-                  (dirtyChange)="aboutDirty.set($event)"
-                  (canSaveChange)="aboutCanSave.set($event)"
-                />
-              </section>
+                <div
+                  class="profile-editor-subsection"
+                  id="aboutSection"
+                  aria-labelledby="profileAboutHeading"
+                >
+                  <h3 id="profileAboutHeading">About me</h3>
+                  <app-profile-about-form
+                    [savedBio]="me?.bio ?? ''"
+                    (dirtyChange)="aboutDirty.set($event)"
+                    (canSaveChange)="aboutCanSave.set($event)"
+                  />
+                </div>
 
-              <section
-                class="profile-editor-section"
-                id="detailsSection"
-                aria-labelledby="profileDetailsHeading"
-              >
-                <h2 id="profileDetailsHeading">Conversation</h2>
-                <app-profile-details-form
-                  [saved]="savedDetails()"
-                  (dirtyChange)="detailsDirty.set($event)"
-                  (canSaveChange)="detailsCanSave.set($event)"
-                />
-              </section>
-
-              <section
-                class="profile-editor-section"
-                id="locationSection"
-                aria-labelledby="profileLocationHeading"
-              >
-                <h2 id="profileLocationHeading">Country</h2>
-                <app-profile-country-field
-                  [countryCode]="locationDraft()"
-                  (countryCodeChange)="locationDraft.set($event)"
-                />
+                <div
+                  class="profile-editor-subsection"
+                  id="locationSection"
+                  aria-labelledby="profileLocationHeading"
+                >
+                  <h3 id="profileLocationHeading">Location</h3>
+                  <app-profile-country-field
+                    [countryCode]="locationDraft()"
+                    (countryCodeChange)="locationDraft.set($event)"
+                  />
+                </div>
               </section>
 
               <section
@@ -195,6 +193,19 @@
                   (draftChange)="languagesDraft.set($event)"
                   (dirtyChange)="languagesDirty.set($event)"
                   (canSaveChange)="languagesCanSave.set($event)"
+                />
+              </section>
+
+              <section
+                class="profile-editor-section"
+                id="detailsSection"
+                aria-labelledby="profileDetailsHeading"
+              >
+                <h2 id="profileDetailsHeading">Conversation</h2>
+                <app-profile-details-form
+                  [saved]="savedDetails()"
+                  (dirtyChange)="detailsDirty.set($event)"
+                  (canSaveChange)="detailsCanSave.set($event)"
                 />
               </section>
             </fieldset>
@@ -231,66 +242,71 @@
                 (previewProfile)="store.openMyProfilePreview()"
               />
 
-              <section class="profile-summary-section" aria-labelledby="profileAboutSummaryHeading">
-                <header class="profile-summary-title-row">
-                  <h2 id="profileAboutSummaryHeading">About me</h2>
-                  <a
-                    matIconButton
-                    [routerLink]="['/profile', 'edit']"
-                    fragment="about"
-                    aria-label="Edit about me"
-                  >
-                    <mat-icon aria-hidden="true">edit</mat-icon>
+              @if (store.activeRoom(); as activeRoom) {
+                <aside class="profile-active-room" aria-labelledby="profileActiveRoomTitle">
+                  <div class="profile-active-room-copy">
+                    <p class="profile-active-room-label">
+                      <span aria-hidden="true"></span> You're live
+                    </p>
+                    <h2 id="profileActiveRoomTitle" dir="auto">{{ activeRoom.title }}</h2>
+                    <p>
+                      {{ activeRoom.participantCount }}
+                      {{ activeRoom.participantCount === 1 ? 'person' : 'people' }} in the room
+                    </p>
+                  </div>
+                  <a matButton="tonal" [routerLink]="['/room', activeRoom.id]">
+                    <mat-icon aria-hidden="true">headphones</mat-icon>
+                    Return to room
                   </a>
-                </header>
-                @if (trimmedBio(); as bioText) {
-                  <p class="profile-bio-text" id="aboutBioText" dir="auto">{{ bioText }}</p>
-                } @else {
-                  <p class="profile-about-helper">
-                    Help people get to know you before joining a conversation.
-                  </p>
-                  <a matButton="text" [routerLink]="['/profile', 'edit']" fragment="about">
-                    <mat-icon aria-hidden="true">add</mat-icon>
-                    Add a bio
-                  </a>
-                }
-              </section>
-
-              <section
-                class="profile-summary-section"
-                aria-labelledby="profileDetailsSummaryHeading"
-              >
-                <header class="profile-summary-title-row">
-                  <h2 id="profileDetailsSummaryHeading">Conversation</h2>
-                  <a
-                    matIconButton
-                    [routerLink]="['/profile', 'edit']"
-                    fragment="details"
-                    aria-label="Edit conversation details"
-                  >
-                    <mat-icon aria-hidden="true">edit</mat-icon>
-                  </a>
-                </header>
-                @if (detailsEmpty()) {
-                  <p class="profile-about-helper">
-                    Add interests and when you're free to talk, so the right people find you.
-                  </p>
-                  <a matButton="text" [routerLink]="['/profile', 'edit']" fragment="details">
-                    <mat-icon aria-hidden="true">add</mat-icon>
-                    Add interests and when you're free to talk
-                  </a>
-                } @else if (me; as profile) {
-                  <app-profile-details-view [profile]="profile" />
-                }
-              </section>
+                </aside>
+              }
 
               @if (store.languageRows().length > 0) {
                 <section
-                  class="profile-summary-section"
+                  class="profile-summary-section profile-languages-summary"
                   aria-labelledby="profileLanguagesSummaryHeading"
                 >
                   <h2 id="profileLanguagesSummaryHeading">Languages</h2>
                   <app-profile-languages-section [rows]="store.languageRows()" />
+                </section>
+              }
+
+              @if (profileCompletionSuggestion(); as suggestion) {
+                <aside class="profile-completion" aria-labelledby="profileCompletionTitle">
+                  <mat-icon aria-hidden="true">auto_awesome</mat-icon>
+                  <div class="profile-completion-copy">
+                    <h2 id="profileCompletionTitle">Help people get to know you</h2>
+                    <p>{{ suggestion }}</p>
+                  </div>
+                  <a
+                    matButton="tonal"
+                    [routerLink]="['/profile', 'edit']"
+                    [fragment]="profileCompletionTarget()"
+                  >
+                    Complete profile
+                  </a>
+                </aside>
+              }
+
+              @if (trimmedBio(); as bioText) {
+                <section
+                  class="profile-summary-section"
+                  aria-labelledby="profileAboutSummaryHeading"
+                >
+                  <h2 id="profileAboutSummaryHeading">About me</h2>
+                  <p class="profile-bio-text" id="aboutBioText" dir="auto">{{ bioText }}</p>
+                </section>
+              }
+
+              @if (!detailsEmpty()) {
+                <section
+                  class="profile-summary-section"
+                  aria-labelledby="profileDetailsSummaryHeading"
+                >
+                  <h2 id="profileDetailsSummaryHeading">Conversation</h2>
+                  @if (me; as profile) {
+                    <app-profile-details-view [profile]="profile" />
+                  }
                 </section>
               }
 

@@ -4,6 +4,7 @@ import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { Router } from '@angular/router';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { provideNoopAuthForTests } from '../../../core/auth/auth.providers';
@@ -86,6 +87,65 @@ describe('HostProfileDialog', () => {
         bottomSheet,
       );
       expect(bottomSheetOpen).toHaveBeenCalledOnce();
+    } finally {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        value: originalMatchMedia,
+      });
+    }
+  });
+
+  it('uses a mobile bottom sheet for a public member profile preview', () => {
+    const dialogOpen = vi.fn(() => ({ afterClosed: () => of(undefined) }));
+    const bottomSheetOpen = vi.fn(() => ({ afterDismissed: () => of(undefined) }));
+    const dialog = { open: dialogOpen } as unknown as MatDialog;
+    const bottomSheet = { open: bottomSheetOpen } as unknown as MatBottomSheet;
+    const originalMatchMedia = window.matchMedia;
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: vi.fn().mockReturnValue({ matches: true }),
+    });
+
+    try {
+      openHostProfileDialog(
+        dialog,
+        { ...data, target: { kind: 'member' }, isYou: false },
+        vi.fn(),
+        bottomSheet,
+      );
+
+      expect(bottomSheetOpen).toHaveBeenCalledWith(
+        HostProfileDialog,
+        expect.objectContaining({ panelClass: 'host-profile-bottom-sheet' }),
+      );
+      expect(dialogOpen).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        value: originalMatchMedia,
+      });
+    }
+  });
+
+  it('passes the public profile id when the full-profile action is selected', () => {
+    const onViewProfile = vi.fn();
+    const dialog = {
+      open: vi.fn(() => ({ afterClosed: () => of('view-profile') })),
+    } as unknown as MatDialog;
+    const originalMatchMedia = window.matchMedia;
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: vi.fn().mockReturnValue({ matches: false }),
+    });
+
+    try {
+      openHostProfileDialog(
+        dialog,
+        { ...data, target: { kind: 'member' }, isYou: false },
+        onViewProfile,
+      );
+
+      expect(onViewProfile).toHaveBeenCalledWith('u1');
     } finally {
       Object.defineProperty(window, 'matchMedia', {
         configurable: true,
@@ -201,6 +261,61 @@ describe('HostProfileDialog', () => {
     expect(fixture.nativeElement.querySelector('#hostProfileStats')).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('0 Followers');
     expect(fixture.nativeElement.textContent).not.toContain('0 Following');
+  });
+
+  it('offers a join action only for a live room present in the public room list', async () => {
+    TestBed.resetTestingModule();
+    const close = vi.fn();
+    const navigate = vi.fn().mockResolvedValue(true);
+    await TestBed.configureTestingModule({
+      imports: [HostProfileDialog],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAuthForTests(),
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: { ...data, target: { kind: 'member' }, isYou: false },
+        },
+        { provide: MatDialogRef, useValue: { close } },
+        { provide: Router, useValue: { navigate } },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(HostProfileDialog);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/voice-rooms/presence/u1').flush({
+      userId: 'u1',
+      live: true,
+      roomId: 'room-1',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    http
+      .expectOne(
+        (request) => request.urlWithParams === '/api/v1/voice-rooms?size=100&expand=speakers',
+      )
+      .flush({
+        content: [
+          {
+            id: 'room-1',
+            title: 'English practice',
+            targetLanguage: 'en',
+            participantCount: 7,
+          },
+        ],
+      });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#hostProfileLiveRoomTitle')?.textContent).toContain(
+      'English practice',
+    );
+    (fixture.nativeElement.querySelector('#hostProfileJoinRoomBtn') as HTMLButtonElement).click();
+    expect(close).toHaveBeenCalledOnce();
+    expect(navigate).toHaveBeenCalledWith(['/room', 'room-1']);
+    http.verify();
   });
 
   it('toggles follow state and updates follower count for another participant', async () => {

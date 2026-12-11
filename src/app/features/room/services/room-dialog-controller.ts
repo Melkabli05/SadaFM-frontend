@@ -124,9 +124,11 @@ export class RoomDialogController {
       openHostProfileDialog(
         this.dialog,
         data,
-        () => {
+        (profileId?: string) => {
           if (!this.destroyRef.destroyed) {
-            this.facade.navigateTo('/profile');
+            this.facade.navigateTo(
+              profileId ? '/people/' + encodeURIComponent(profileId) : '/profile',
+            );
           }
         },
         this.bottomSheet,

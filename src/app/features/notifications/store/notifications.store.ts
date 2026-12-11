@@ -1,4 +1,5 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import {
   computed,
   DestroyRef,
@@ -137,6 +138,7 @@ export class NotificationsStore {
   private readonly push = inject(PushNotificationsService);
   private readonly toast = inject(ToastNotifier, { optional: true });
   private readonly dialog = inject(MatDialog, { optional: true });
+  private readonly bottomSheet = inject(MatBottomSheet, { optional: true });
   private readonly profilePreviews = inject(ProfilePreviewService, { optional: true });
   private readonly router = inject(Router);
   private readonly analytics = inject(GoogleAnalyticsService);
@@ -937,11 +939,16 @@ export class NotificationsStore {
         notFoundMessage: "That profile isn't available anymore.",
         onReady: (data) => {
           if (this.destroyRef.destroyed) return;
-          openHostProfileDialog(dialog, data, () => {
-            if (!this.destroyRef.destroyed) {
-              void this.router.navigate(['/profile']);
-            }
-          });
+          openHostProfileDialog(
+            dialog,
+            data,
+            (profileId?: string) => {
+              if (!this.destroyRef.destroyed) {
+                void this.router.navigate(profileId ? ['/people', profileId] : ['/profile']);
+              }
+            },
+            this.bottomSheet ?? undefined,
+          );
         },
       });
       return;

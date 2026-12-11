@@ -5,7 +5,7 @@
 
 .profile-page-shell {
   display: grid;
-  gap: var(--sp-m);
+  gap: var(--sp-l);
   min-width: 0;
 }
 
@@ -31,7 +31,7 @@
 .profile-stack {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp-m);
+  gap: var(--sp-l);
   min-width: 0;
 }
 
@@ -41,6 +41,9 @@
   }
 
   .profile-stack > app-profile-header,
+  .profile-stack > .profile-active-room,
+  .profile-stack > .profile-completion,
+  .profile-stack > .profile-languages-summary,
   .profile-stack > app-profile-achievements {
     grid-column: 1 / -1;
   }
@@ -48,11 +51,9 @@
 
 .profile-summary-section {
   display: grid;
-  gap: var(--sp-s);
+  align-content: start;
+  gap: var(--sp-m);
   min-width: 0;
-  padding: var(--card-pad);
-  border-radius: var(--r-xl);
-  background: var(--mat-sys-surface);
 }
 
 .profile-summary-section h2 {
@@ -63,31 +64,109 @@
   font-weight: var(--type-headline-emphasized);
 }
 
-.profile-summary-title-row {
+.profile-completion {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-m);
+  min-width: 0;
+  padding: var(--sp-m) var(--sp-l);
+  border-radius: var(--r-l-max);
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+}
+
+.profile-active-room {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--sp-s);
+  gap: var(--sp-m);
+  min-width: 0;
+  padding: var(--sp-m) var(--sp-l);
+  border-radius: var(--r-l-max);
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
 }
 
-.profile-summary-title-row a {
-  min-block-size: var(--touch-min);
-  min-inline-size: var(--touch-min);
-  margin-block: calc(var(--sp-xs) * -1);
-  margin-inline-end: calc(var(--sp-xs) * -1);
+.profile-active-room-copy {
+  display: grid;
+  gap: var(--sp-xxs);
+  min-width: 0;
 }
 
-.profile-about-helper {
+.profile-active-room-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-xs);
   margin: 0;
+  color: var(--positive-ink);
+  font-size: var(--mat-sys-label-large-size);
+  font-weight: var(--mat-sys-title-small-weight);
+}
+
+.profile-active-room-label span {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: var(--r-full);
+  background: var(--positive);
+}
+
+.profile-active-room h2,
+.profile-active-room-copy > p:last-child {
+  margin: 0;
+}
+
+.profile-active-room h2 {
+  color: var(--mat-sys-on-surface);
+  font-size: var(--mat-sys-title-medium-size);
+  line-height: var(--mat-sys-title-medium-line-height);
+  font-weight: var(--type-title-emphasized);
+  overflow-wrap: anywhere;
+}
+
+.profile-active-room-copy > p:last-child {
   color: var(--mat-sys-on-surface-variant);
+  font-size: var(--mat-sys-body-small-size);
+}
+
+.profile-active-room a {
+  flex: 0 0 auto;
+  min-block-size: var(--touch-min);
+}
+
+.profile-completion > mat-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border-radius: 38% 62% 55% 45% / 48% 42% 58% 52%;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-size: 1.5rem;
+}
+
+.profile-completion-copy {
+  display: grid;
+  gap: var(--sp-xxs);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.profile-completion h2 {
+  margin: 0;
+  font-size: var(--mat-sys-title-small-size);
+  line-height: var(--mat-sys-title-small-line-height);
+  font-weight: var(--type-title-emphasized);
+}
+
+.profile-completion p {
+  margin: 0;
   font-size: var(--mat-sys-body-medium-size);
   line-height: var(--mat-sys-body-medium-line-height);
 }
 
-.profile-summary-section > a[matButton='text'] {
-  justify-self: start;
+.profile-completion a {
+  flex: 0 0 auto;
   min-block-size: var(--touch-min);
-  margin-inline-start: calc(var(--sp-s) * -1);
 }
 
 .profile-member-since {
@@ -104,16 +183,23 @@
   margin-inline: auto;
   min-width: 0;
   padding: var(--card-pad);
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: var(--r-xl-inc);
-  background: var(--mat-sys-surface-container-low);
+  border: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 72%, transparent);
+  border-radius: var(--r-xl);
+  background: var(--mat-sys-surface);
 }
 
 .profile-editor-head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 4;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--sp-m);
+  margin-block-start: calc(var(--card-pad) * -1);
+  padding-block: var(--sp-s);
+  border-block-end: 1px solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface);
 }
 
 .profile-editor-head a {
@@ -142,20 +228,33 @@
   display: grid;
   gap: var(--sp-s);
   min-width: 0;
-  padding-block-start: var(--sp-m);
-  border-block-start: 1px solid var(--mat-sys-outline-variant);
+  padding-block-start: var(--sp-l);
   scroll-margin-block: var(--sp-l);
 }
 
 .profile-editor fieldset > .profile-editor-section:first-of-type {
   padding-block-start: 0;
-  border-block-start: 0;
 }
 
 .profile-editor-section h2 {
   margin: 0;
   font-size: var(--mat-sys-title-medium-size);
   line-height: var(--mat-sys-title-medium-line-height);
+}
+
+.profile-editor-subsection {
+  display: grid;
+  gap: var(--sp-s);
+  min-width: 0;
+  scroll-margin-block: var(--sp-l);
+}
+
+.profile-editor-subsection h3 {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: var(--mat-sys-title-small-size);
+  line-height: var(--mat-sys-title-small-line-height);
+  font-weight: var(--type-title-emphasized);
 }
 
 .profile-editor-error {
@@ -241,6 +340,22 @@
   max-width: 65ch;
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+
+@media (max-width: 39.99rem) {
+  .profile-editor {
+    gap: var(--sp-s);
+    padding: var(--sp-m);
+  }
+
+  .profile-editor-head {
+    gap: var(--sp-xs);
+    margin-block-start: calc(var(--sp-m) * -1);
+  }
+
+  .profile-editor-head a {
+    padding-inline: var(--sp-xs);
+  }
 }
 
 .profile-empty-prompt {
@@ -329,6 +444,28 @@
   .profile-editor-head h1 {
     font-size: var(--mat-sys-title-large-size);
     line-height: var(--mat-sys-title-large-line-height);
+  }
+
+  .profile-completion {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .profile-active-room {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .profile-active-room a {
+    align-self: stretch;
+  }
+
+  .profile-completion-copy {
+    flex-basis: calc(100% - 4rem);
+  }
+
+  .profile-completion a {
+    margin-inline-start: 3.75rem;
   }
 }
 

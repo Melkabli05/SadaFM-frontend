@@ -91,7 +91,7 @@
           }
         </p>
 
-        @if (!isOwner() && (nativeLang || learnLang)) {
+        @if (nativeLang || learnLang) {
           <div class="phead-pair" aria-label="Focal language pair">
             @if (nativeLang) {
               <span class="phead-pair-lang" id="profileSpeakChip">{{ nativeLang }}</span>
@@ -170,66 +170,86 @@
   ) {
     <div class="phead-counts">
       @if ((stats()?.followerCount ?? 0) > 0) {
-        <button
-          type="button"
-          class="phead-count-btn"
-          id="followersCountBtn"
-          [class.has-new-followers]="showNewFollowers()"
-          [class.is-bumping-up]="followerMotion() === 'up'"
-          [class.is-bumping-down]="followerMotion() === 'down'"
-          [attr.aria-label]="followersAriaLabel()"
-          [attr.title]="newFollowersTooltip()"
-          (click)="openConnections.emit('followers')"
-        >
-          <span class="phead-count-value">
-            <strong>{{ followers().formattedCount }}</strong><span>{{
-              ' ' + followers().unit
-            }}</span>
-          </span>
-          @if (showNewFollowers()) {
-            <span class="phead-new-followers" id="newFollowersCallout" aria-hidden="true">
-              @if (recentFollowerStack().length > 0) {
-                <span class="phead-new-avatars">
-                  @for (person of recentFollowerStack(); track person.id) {
-                    <span class="phead-new-avatar">
-                      @if (person.avatarUrl && !failedMiniAvatars().has(person.avatarUrl)) {
-                        <img
-                          [src]="person.avatarUrl"
-                          alt=""
-                          referrerpolicy="no-referrer"
-                          (error)="onMiniAvatarError(person.avatarUrl)"
-                        />
-                      } @else {
-                        <span>{{ initialFor(person.displayName) }}</span>
-                      }
-                    </span>
-                  }
-                </span>
-              }
-              <span class="phead-new-tag">
-                <mat-icon class="phead-new-icon" aria-hidden="true">north_east</mat-icon>
-                <span class="phead-new-text">{{ newFollowersLabel() }}</span>
-              </span>
+        @if (interactiveConnections()) {
+          <button
+            type="button"
+            class="phead-count-btn"
+            id="followersCountBtn"
+            [class.has-new-followers]="showNewFollowers()"
+            [class.is-bumping-up]="followerMotion() === 'up'"
+            [class.is-bumping-down]="followerMotion() === 'down'"
+            [attr.aria-label]="followersAriaLabel()"
+            [attr.title]="newFollowersTooltip()"
+            (click)="openConnections.emit('followers')"
+          >
+            <span class="phead-count-value">
+              <strong>{{ followers().formattedCount }}</strong><span>{{
+                ' ' + followers().unit
+              }}</span>
             </span>
-          }
-        </button>
+            @if (showNewFollowers()) {
+              <span class="phead-new-followers" id="newFollowersCallout" aria-hidden="true">
+                @if (recentFollowerStack().length > 0) {
+                  <span class="phead-new-avatars">
+                    @for (person of recentFollowerStack(); track person.id) {
+                      <span class="phead-new-avatar">
+                        @if (person.avatarUrl && !failedMiniAvatars().has(person.avatarUrl)) {
+                          <img
+                            [src]="person.avatarUrl"
+                            alt=""
+                            referrerpolicy="no-referrer"
+                            (error)="onMiniAvatarError(person.avatarUrl)"
+                          />
+                        } @else {
+                          <span>{{ initialFor(person.displayName) }}</span>
+                        }
+                      </span>
+                    }
+                  </span>
+                }
+                <span class="phead-new-tag">
+                  <mat-icon class="phead-new-icon" aria-hidden="true">north_east</mat-icon>
+                  <span class="phead-new-text">{{ newFollowersLabel() }}</span>
+                </span>
+              </span>
+            }
+          </button>
+        } @else {
+          <span class="phead-count-static" [attr.aria-label]="followers().fullText">
+            <span class="phead-count-value">
+              <strong>{{ followers().formattedCount }}</strong><span>{{
+                ' ' + followers().unit
+              }}</span>
+            </span>
+          </span>
+        }
       }
       @if ((stats()?.followingCount ?? 0) > 0) {
-        <button
-          type="button"
-          class="phead-count-btn"
-          id="followingCountBtn"
-          [class.is-bumping-up]="followingMotion() === 'up'"
-          [class.is-bumping-down]="followingMotion() === 'down'"
-          [attr.aria-label]="following().fullText"
-          (click)="openConnections.emit('following')"
-        >
-          <span class="phead-count-value">
-            <strong>{{ following().formattedCount }}</strong><span>{{
-              ' ' + following().unit
-            }}</span>
+        @if (interactiveConnections()) {
+          <button
+            type="button"
+            class="phead-count-btn"
+            id="followingCountBtn"
+            [class.is-bumping-up]="followingMotion() === 'up'"
+            [class.is-bumping-down]="followingMotion() === 'down'"
+            [attr.aria-label]="following().fullText"
+            (click)="openConnections.emit('following')"
+          >
+            <span class="phead-count-value">
+              <strong>{{ following().formattedCount }}</strong><span>{{
+                ' ' + following().unit
+              }}</span>
+            </span>
+          </button>
+        } @else {
+          <span class="phead-count-static" [attr.aria-label]="following().fullText">
+            <span class="phead-count-value">
+              <strong>{{ following().formattedCount }}</strong><span>{{
+                ' ' + following().unit
+              }}</span>
+            </span>
           </span>
-        </button>
+        }
       }
     </div>
   }
@@ -241,15 +261,15 @@
         <span>Edit profile</span>
       </a>
       <button
-        matIconButton
+        matButton="text"
         type="button"
         class="phead-preview-btn"
         id="previewProfileBtn"
         aria-label="Preview public profile"
-        title="Preview public profile"
         (click)="previewProfile.emit()"
       >
         <mat-icon aria-hidden="true">visibility</mat-icon>
+        <span>Preview profile</span>
       </button>
     </div>
   }

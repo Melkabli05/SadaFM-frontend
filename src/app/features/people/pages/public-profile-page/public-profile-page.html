@@ -1,0 +1,112 @@
+@switch (loadState()) {
+  @case ('loading') {
+    <section class="public-profile-state" role="status" aria-live="polite" aria-busy="true">
+      <mat-progress-spinner mode="indeterminate" diameter="28" aria-hidden="true" />
+      <span>Loading profile…</span>
+    </section>
+  }
+
+  @case ('error') {
+    <section class="public-profile-state public-profile-error" role="alert">
+      <mat-icon aria-hidden="true">person_search</mat-icon>
+      <h1>Profile unavailable</h1>
+      <p>This profile may have been removed or is temporarily unavailable.</p>
+      <button matButton="tonal" type="button" (click)="retry()">
+        <mat-icon aria-hidden="true">refresh</mat-icon>
+        Try again
+      </button>
+    </section>
+  }
+
+  @case ('ready') {
+    @if (profileData(); as view) {
+      <main class="public-profile-page">
+        <header class="public-profile-top">
+          <a matButton="text" routerLink="/people">
+            <mat-icon aria-hidden="true">arrow_back</mat-icon>
+            Back to people
+          </a>
+          <h1>Profile</h1>
+        </header>
+
+        <div class="public-profile-content">
+          <app-profile-header
+            class="public-profile-identity"
+            [profile]="view.profile"
+            [stats]="view.stats"
+            [isOwner]="false"
+            [canChangeAvatar]="false"
+            [isLive]="!!activeRoom.value()"
+            [interactiveConnections]="false"
+          />
+
+          @if (view.onToggleFollow) {
+            <div class="public-profile-actions">
+              <button
+                [matButton]="following() ? 'tonal' : 'filled'"
+                type="button"
+                id="publicProfileFollowBtn"
+                [disabled]="followBusy()"
+                [attr.aria-busy]="followBusy()"
+                (click)="toggleFollow()"
+              >
+                <mat-icon aria-hidden="true">{{ following() ? 'check' : 'person_add' }}</mat-icon>
+                {{ following() ? 'Following' : view.stats.followsMe ? 'Follow back' : 'Follow' }}
+              </button>
+            </div>
+          }
+
+          @if (activeRoom.value(); as room) {
+            <aside class="public-profile-room" aria-labelledby="publicProfileRoomTitle">
+              <div class="public-profile-room-copy">
+                <p><span aria-hidden="true"></span> Currently speaking</p>
+                <h2 id="publicProfileRoomTitle" dir="auto">{{ room.title }}</h2>
+                <span>
+                  {{ room.participantCount }}
+                  {{ room.participantCount === 1 ? 'person' : 'people' }}
+                </span>
+              </div>
+              <button matButton="filled" type="button" (click)="joinRoom(room)">
+                <mat-icon aria-hidden="true">headphones</mat-icon>
+                Join room
+              </button>
+            </aside>
+          }
+
+          @if (languageRows().length > 0) {
+            <section
+              class="public-profile-section public-profile-languages"
+              aria-labelledby="publicProfileLanguagesTitle"
+            >
+              <h2 id="publicProfileLanguagesTitle">Languages</h2>
+              <app-profile-languages-section [rows]="languageRows()" />
+            </section>
+          }
+
+          @if (bio()) {
+            <section class="public-profile-section" aria-labelledby="publicProfileAboutTitle">
+              <h2 id="publicProfileAboutTitle">About</h2>
+              <p class="public-profile-bio" dir="auto">{{ bio() }}</p>
+            </section>
+          }
+
+          @if (hasConversationDetails()) {
+            <section
+              class="public-profile-section"
+              aria-labelledby="publicProfileConversationTitle"
+            >
+              <h2 id="publicProfileConversationTitle">Conversation</h2>
+              <app-profile-details-view [profile]="view.profile" />
+            </section>
+          }
+
+          <app-match-reasons [explanation]="view.profile.matchExplanation" />
+        </div>
+
+        @if (memberSince(); as joinedMonth) {
+          <footer class="public-profile-member-since">Member since {{ joinedMonth }}</footer>
+        }
+      </main>
+    }
+  }
+}

@@ -35,21 +35,59 @@
       }
     </div>
 
-    <h2 class="hp-name" id="hostProfileName" dir="auto">{{ preview.name }}</h2>
-    <p class="hp-meta" id="hostProfileMeta">
-      <bdi dir="ltr">&#64;{{ preview.username }}</bdi>
-      @if (preview.location) {
-        <span aria-hidden="true">·</span>
-        <span dir="auto">{{ preview.location }}</span>
-      }
-    </p>
-    @if (preview.relationship) {
-      <p class="hp-relationship" aria-live="polite">
-        <mat-icon aria-hidden="true">{{ following() ? 'sync_alt' : 'person' }}</mat-icon>
-        {{ preview.relationship }}
+    <div class="hp-identity-copy">
+      <h2 class="hp-name" id="hostProfileName" dir="auto">{{ preview.name }}</h2>
+      <p class="hp-meta" id="hostProfileMeta">
+        <bdi dir="ltr">&#64;{{ preview.username }}</bdi>
+        @if (preview.location) {
+          <span aria-hidden="true">·</span>
+          <span dir="auto">{{ preview.location }}</span>
+        }
       </p>
-    }
+      @if (preview.relationship) {
+        <p class="hp-relationship" aria-live="polite">
+          <mat-icon aria-hidden="true">{{ following() ? 'sync_alt' : 'person' }}</mat-icon>
+          {{ preview.relationship }}
+        </p>
+      }
+    </div>
   </div>
+
+  @if (activeRoom.value(); as room) {
+    <section class="hp-live-room" aria-labelledby="hostProfileLiveRoomTitle">
+      <div class="hp-live-room-copy">
+        <p class="hp-live-room-label"><span aria-hidden="true"></span> In a live room</p>
+        <h3 id="hostProfileLiveRoomTitle" dir="auto">{{ room.title }}</h3>
+        <p>
+          {{ room.participantCount }} {{ room.participantCount === 1 ? 'person' : 'people' }} in the
+          room
+        </p>
+      </div>
+      <button
+        matButton="filled"
+        type="button"
+        id="hostProfileJoinRoomBtn"
+        (click)="joinActiveRoom(room)"
+      >
+        <mat-icon aria-hidden="true">headphones</mat-icon>
+        Join room
+      </button>
+    </section>
+  }
+
+  @if (preview.langs.length > 0) {
+    <section class="hp-languages" aria-labelledby="hostProfileLanguagesTitle">
+      <h3 id="hostProfileLanguagesTitle">Languages</h3>
+      <div class="hp-language-list">
+        @for (lang of preview.langs; track lang.name) {
+          <div class="hp-language" [class.is-native]="lang.kind === 'native'">
+            <span class="hp-language-name" dir="auto">{{ lang.name }}</span>
+            <span class="hp-language-level">{{ lang.descriptor }}</span>
+          </div>
+        }
+      </div>
+    </section>
+  }
 
   @if (hasVisibleStats()) {
     <div class="hp-stats" id="hostProfileStats">
@@ -76,20 +114,9 @@
   }
 
   @if (preview.bio) {
-    <p class="hp-bio" id="hostProfileBio" dir="auto">{{ preview.bio }}</p>
-  }
-
-  @if (preview.langs.length > 0) {
-    <section class="hp-languages" aria-labelledby="hostProfileLanguagesTitle">
-      <h3 id="hostProfileLanguagesTitle">Languages</h3>
-      <div class="hp-language-list">
-        @for (lang of preview.langs; track lang.name) {
-          <div class="hp-language" [class.is-native]="lang.kind === 'native'">
-            <span class="hp-language-name" dir="auto">{{ lang.name }}</span>
-            <span class="hp-language-level">{{ lang.descriptor }}</span>
-          </div>
-        }
-      </div>
+    <section class="hp-about" aria-labelledby="hostProfileAboutTitle">
+      <h3 id="hostProfileAboutTitle">About</h3>
+      <p class="hp-bio" id="hostProfileBio" dir="auto">{{ preview.bio }}</p>
     </section>
   }
 
@@ -118,6 +145,14 @@
         >
           <mat-icon aria-hidden="true">{{ following() ? 'check' : 'person_add' }}</mat-icon>
           {{ following() ? 'Following' : data.stats.followsMe ? 'Follow back' : 'Follow' }}
+        </button>
+        <button
+          matButton="text"
+          type="button"
+          id="hostProfileFullProfileBtn"
+          (click)="close('view-profile')"
+        >
+          View full profile
         </button>
       }
       @if (following() && data.onLiveAlertsMutedChange && liveAlertsMuted.hasValue()) {

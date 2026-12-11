@@ -1,4 +1,5 @@
 import { computed, DestroyRef, inject, Service, type Signal } from '@angular/core';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
 import { IdentityStore } from '../../../core/auth/identity';
@@ -23,6 +24,7 @@ export class RoomsFacade {
   private readonly destroyRef = inject(DestroyRef);
   private readonly identity = inject(IdentityStore, { optional: true });
   private readonly dialog = inject(MatDialog, { optional: true });
+  private readonly bottomSheet = inject(MatBottomSheet, { optional: true });
   private readonly profilePreviews = inject(ProfilePreviewService, { optional: true });
   private readonly toast = inject(ToastNotifier, { optional: true });
   private readonly analytics = inject(GoogleAnalyticsService);
@@ -108,11 +110,16 @@ export class RoomsFacade {
       notFoundMessage: "That profile isn't available anymore.",
       onReady: (data) => {
         if (this.destroyRef.destroyed) return;
-        openHostProfileDialog(dialog, data, () => {
-          if (!this.destroyRef.destroyed) {
-            void this.router?.navigate(['/profile']);
-          }
-        });
+        openHostProfileDialog(
+          dialog,
+          data,
+          (profileId?: string) => {
+            if (!this.destroyRef.destroyed) {
+              void this.router?.navigate(profileId ? ['/people', profileId] : ['/profile']);
+            }
+          },
+          this.bottomSheet ?? undefined,
+        );
       },
     });
   }

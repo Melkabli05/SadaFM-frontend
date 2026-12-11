@@ -44,6 +44,10 @@ import { RoomEngagementPeek } from '../../ui/room-engagement-peek/room-engagemen
 import { openRoomRecapDialog } from '../../ui/room-recap-dialog/room-recap-dialog';
 import { RoomStage } from '../../ui/room-stage/room-stage';
 import { RoomToolbar } from '../../ui/room-toolbar/room-toolbar';
+import {
+  RoomInviteDialog,
+  type RoomInviteDialogData,
+} from '../../ui/room-invite-dialog/room-invite-dialog';
 
 @Component({
   selector: 'app-room-page',
@@ -205,6 +209,32 @@ export class RoomPage {
     this.dialogs.openEditRoom(roomId, () => this.isStillInRoom(roomId));
   }
 
+  openRoomInviteDialog(): void {
+    const compact = this.isCompactMobile();
+    const activeParticipantIds = new Set([
+      this.facade.currentUserId(),
+      ...this.facade.speakers().map((speaker) => speaker.id),
+      ...this.facade.listeners().map((listener) => listener.id),
+    ]);
+    const data: RoomInviteDialogData = {
+      roomId: this.id(),
+      roomTitle: this.facade.effectiveRoomTitle(),
+      practiseLang: this.facade.practiseLangLabel(),
+      excludedUserIds: activeParticipantIds,
+      onCopyLink: () => this.facade.copyRoomLink(),
+      onShareLink: () => this.facade.shareRoomLink(),
+    };
+
+    this.dialog.open<RoomInviteDialog, RoomInviteDialogData, void>(RoomInviteDialog, {
+      data,
+      autoFocus: 'dialog',
+      width: compact ? '100%' : 'min(520px, 92vw)',
+      maxWidth: compact ? '100vw' : '92vw',
+      maxHeight: compact ? '90dvh' : '84dvh',
+      ...(compact ? { panelClass: 'spd-sheet-panel', position: { bottom: '0px' } } : {}),
+    });
+  }
+
   openEndRoomDialog(): void {
     const roomId = this.id();
     this.dialogs.openEndRoom(roomId, () => this.isStillInRoom(roomId));
@@ -293,7 +323,11 @@ export class RoomPage {
     if (!this.selfMicroMicIntent()) {
       this.selfMicroMicIntent.set('pronunciation');
     }
-    this.facade.joinMicroMic(this.id(), { intent: this.selfMicroMicIntent(), requestedMode: 'MICRO_MIC', shareIntent: false });
+    this.facade.joinMicroMic(this.id(), {
+      intent: this.selfMicroMicIntent(),
+      requestedMode: 'MICRO_MIC',
+      shareIntent: false,
+    });
   }
 
   onTurnSpotlightChange(turn: {

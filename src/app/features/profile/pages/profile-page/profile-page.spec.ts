@@ -82,11 +82,30 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
     expect(harness.routeNativeElement?.querySelector('.profile-page-shell')).toBeTruthy();
     expect(harness.routeNativeElement?.textContent).toContain('Member since January 2026');
     expect(harness.routeNativeElement?.querySelector('#previewProfileBtn')).toBeTruthy();
+    expect(harness.routeNativeElement?.querySelector('#previewProfileBtn')?.textContent).toContain(
+      'Preview profile',
+    );
     expect(harness.routeNativeElement?.textContent).toContain('1 follower');
     expect(harness.routeNativeElement?.textContent).not.toContain('1 Followers');
-    expect(harness.routeNativeElement?.textContent).toContain('About me');
-    expect(harness.routeNativeElement?.textContent).toContain('Help people get to know you');
-    expect(harness.routeNativeElement?.textContent).toContain('Add a bio');
+    expect(
+      harness.routeNativeElement?.querySelector('#profileCompletionTitle')?.textContent,
+    ).toContain('Help people get to know you');
+    expect(harness.routeNativeElement?.querySelector('.profile-completion')?.textContent).toContain(
+      'a short bio',
+    );
+    expect(harness.routeNativeElement?.querySelector('.profile-completion')?.textContent).toContain(
+      'conversation interests',
+    );
+    expect(harness.routeNativeElement?.querySelector('.profile-completion')?.textContent).toContain(
+      'availability',
+    );
+    expect(harness.routeNativeElement?.textContent).not.toContain('Add a bio');
+    expect(harness.routeNativeElement?.querySelector('#profileSpeakChip')?.textContent).toContain(
+      'Japanese',
+    );
+    expect(harness.routeNativeElement?.querySelector('#profileLearnChip')?.textContent).toContain(
+      'English',
+    );
 
     await harness.navigateByUrl('/profile/edit');
     harness.detectChanges();
@@ -94,6 +113,13 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
     expect(harness.routeNativeElement?.querySelector('#profileEditorForm')).toBeTruthy();
     expect(harness.routeNativeElement?.querySelector('#identityDisplayNameInput')).toBeTruthy();
     expect(harness.routeNativeElement?.querySelector('#profileAbout')).toBeTruthy();
+    expect(
+      (harness.routeNativeElement?.querySelector('#saveProfileChangesBtn') as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(harness.routeNativeElement?.querySelector('#profilePersonalHeading')?.textContent).toBe(
+      'Personal information',
+    );
 
     await harness.navigateByUrl('/profile?tab=account');
     await vi.waitFor(() => expect(router.url).toBe('/profile/account'));
