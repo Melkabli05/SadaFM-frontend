@@ -15,7 +15,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { LANGUAGE_CATALOG } from '../../../core/utils/language-codes';
-import { GoogleAnalyticsService } from '../../../../core/services/google-analytics';
+import { GoogleAnalyticsService } from '../../../core/services/google-analytics';
 import { CreateVoiceRoomPayload } from '../../../shared/models/voice-room.model';
 import { getIndexedLanguageOptions } from '../../../shared/ui/searchable-picker-dialog/picker-catalogs';
 import { openSearchablePicker } from '../../../shared/ui/searchable-picker-dialog/searchable-picker-dialog';

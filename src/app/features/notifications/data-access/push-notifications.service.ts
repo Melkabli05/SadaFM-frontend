@@ -442,7 +442,7 @@ export class PushNotificationsService {
       item,
       seq: this.pushSeq,
     });
-    if (item.type) {
+    if (item?.type) {
       this.analytics.sendEvent('notification_received', { notification_type: item.type });
     }
   }
