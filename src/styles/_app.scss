@@ -174,8 +174,8 @@ img.brand-mark,
 }
 
 .brand-fm {
-  font-weight: 500;
-  color: var(--mat-sys-on-surface);
+  font-weight: 700;
+  color: var(--mat-sys-secondary);
   margin-inline-start: 0.02em;
 }
 
@@ -185,7 +185,10 @@ img.brand-mark,
 
 // Go live card (mat-card.golive-card)
 .golive-card {
-  border: 1px solid var(--mat-sys-outline);
+  border: 0;
+  border-radius: var(--r-xl);
+  background: var(--container-warm);
+  color: var(--on-container-warm);
   padding: var(--sp-xxl);
   gap: var(--sp-s);
 }
@@ -210,7 +213,10 @@ img.brand-mark,
 
 // "You are in a room" sidebar card (mat-card.inroom-card)
 .inroom-card {
-  border: 1px solid var(--mat-sys-outline-variant);
+  border: 0;
+  border-radius: var(--r-xl);
+  background: var(--container-fresh);
+  color: var(--on-container-fresh);
   padding: var(--sp-xl);
   gap: var(--sp-l);
 }

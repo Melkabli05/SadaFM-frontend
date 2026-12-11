@@ -73,7 +73,8 @@
       list-item-label-text-weight: 650,
     )
   );
-  background: var(--mat-sys-primary-container);
+  background: var(--container-warm);
+  color: var(--on-container-warm);
   box-shadow: none;
 }
 

@@ -113,6 +113,9 @@
   --r-l-max: 24px;
   --r-xl: 28px;
   --r-xl-inc: 32px;
+  --r-xl-max: 40px;
+  --shape-pressed: 12px;
+  --shape-rest: 20px;
   --r-full: 9999px;
 
   --font: #{theme.$font-family};
@@ -162,6 +165,15 @@
   --motion-effects: 180ms;
   --motion-standard-easing: cubic-bezier(0.2, 0, 0, 1);
   --motion-spring-easing: cubic-bezier(0.34, 1.28, 0.64, 1);
+  --motion-emphasized-easing: cubic-bezier(0.2, 0, 0, 1);
+  --motion-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --motion-stagger: 45ms;
+  --container-warm: var(--mat-sys-secondary-container);
+  --on-container-warm: var(--mat-sys-on-secondary-container);
+  --container-calm: var(--mat-sys-primary-container);
+  --on-container-calm: var(--mat-sys-on-primary-container);
+  --container-fresh: var(--mat-sys-tertiary-container);
+  --on-container-fresh: var(--mat-sys-on-tertiary-container);
 }
 
 @media (prefers-contrast: more) {

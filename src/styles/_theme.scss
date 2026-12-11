@@ -35,14 +35,14 @@ html {
 
   @include mat.theme-overrides(
     (
-      background: light-dark(#f8f7f4, #131314),
+      background: light-dark(#fff9f2, #161210),
       surface: light-dark(#ffffff, #0f0f0f),
       surface-dim: light-dark(#e2e0db, #131314),
       surface-bright: light-dark(#ffffff, #333435),
       surface-container-lowest: light-dark(#ffffff, #0a0a0a),
-      surface-container-low: light-dark(#f5f4f0, #1b1b1b),
-      surface-container: light-dark(#f0eee9, #1e1f20),
-      surface-container-high: light-dark(#e9e7e2, #28292a),
+      surface-container-low: light-dark(#fbf3e8, #211a16),
+      surface-container: light-dark(#f6ead9, #2a201a),
+      surface-container-high: light-dark(#efe0cb, #352922),
       surface-container-highest: light-dark(#e2e0db, #333435),
       surface-variant: light-dark(#e9e7e2, #333435),
       surface-tint: light-dark(#0b57d0, #a8c7fa),
@@ -59,14 +59,14 @@ html {
       primary-fixed-dim: #a8c7fa,
       on-primary-fixed: #041e49,
       on-primary-fixed-variant: #0842a0,
-      secondary: light-dark(#004a77, #c2e7ff),
-      on-secondary: light-dark(#ffffff, #00344f),
-      secondary-container: light-dark(#c2e7ff, #004a77),
-      on-secondary-container: light-dark(#001d35, #c2e7ff),
-      secondary-fixed: #c2e7ff,
-      secondary-fixed-dim: #c2e7ff,
-      on-secondary-fixed: #001d35,
-      on-secondary-fixed-variant: #004a77,
+      secondary: light-dark(#8a4b00, #ffb877),
+      on-secondary: light-dark(#ffffff, #4a2400),
+      secondary-container: light-dark(#ffdcbe, #6b3a00),
+      on-secondary-container: light-dark(#2f1500, #ffdcbe),
+      secondary-fixed: #ffdcbe,
+      secondary-fixed-dim: #ffb877,
+      on-secondary-fixed: #2f1500,
+      on-secondary-fixed-variant: #6b3a00,
       tertiary: light-dark(#0a7d3f, #6dd58c),
       on-tertiary: light-dark(#ffffff, #003919),
       tertiary-container: light-dark(#c4eed0, #085c2d),
@@ -84,6 +84,28 @@ html {
       inverse-primary: light-dark(#a8c7fa, #0b57d0),
       scrim: #000000,
       shadow: #000000,
+    )
+  );
+}
+
+// Material 3 Expressive emphasized type: headlines/titles/labels carry
+// more weight and tighter tracking; body stays calm for reading/chat.
+html {
+  @include mat.theme-overrides(
+    (
+      display-large-weight: 650,
+      display-large-tracking: -0.02em,
+      display-medium-weight: 650,
+      display-medium-tracking: -0.015em,
+      headline-large-weight: 700,
+      headline-large-tracking: -0.01em,
+      headline-medium-weight: 680,
+      headline-small-weight: 660,
+      title-large-weight: 650,
+      title-medium-weight: 620,
+      title-small-weight: 600,
+      label-large-weight: 620,
+      label-medium-weight: 600,
     )
   );
 }

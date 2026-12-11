@@ -12,7 +12,7 @@
     (
       tonal-container-color: var(--mat-sys-primary-container),
       tonal-label-text-color: var(--mat-sys-on-primary-container),
-      tonal-container-shape: 16px,
+      tonal-container-shape: 20px,
       tonal-container-height: 48px,
       tonal-horizontal-padding: 20px,
       tonal-label-text-font: var(--font),
@@ -20,7 +20,7 @@
       tonal-label-text-weight: 600,
       tonal-label-text-tracking: 0,
 
-      filled-container-shape: 16px,
+      filled-container-shape: 20px,
       filled-container-height: 48px,
       filled-horizontal-padding: 20px,
       filled-label-text-font: var(--font),
@@ -28,7 +28,7 @@
       filled-label-text-weight: 600,
       filled-label-text-tracking: 0,
 
-      outlined-container-shape: 16px,
+      outlined-container-shape: 24px,
       outlined-container-height: 48px,
       outlined-horizontal-padding: 16px,
       outlined-outline-color: var(--mat-sys-outline),
@@ -38,7 +38,7 @@
       outlined-label-text-weight: 550,
       outlined-label-text-tracking: 0,
 
-      text-container-shape: 14px,
+      text-container-shape: 16px,
       text-container-height: 48px,
       text-horizontal-padding: 14px,
       text-label-text-color: var(--mat-sys-primary),
@@ -52,7 +52,7 @@
   // Rounded-square icon actions align with the app's voice and social controls.
   @include mat.icon-button-overrides(
     (
-      container-shape: 14px,
+      container-shape: 16px,
       icon-color: var(--mat-sys-on-surface-variant),
       icon-size: 20px,
       state-layer-size: 48px,
@@ -63,7 +63,7 @@
   // The compact room action remains distinct from ordinary buttons.
   @include mat.fab-overrides(
     (
-      small-container-shape: 18px,
+      small-container-shape: 20px,
       small-container-color: var(--primary-btn),
       small-foreground-color: var(--on-primary-btn),
       small-container-elevation-shadow: none,
@@ -76,7 +76,7 @@
   // Tonal cards establish hierarchy without stacking shadows.
   @include mat.card-overrides(
     (
-      filled-container-shape: 24px,
+      filled-container-shape: 32px,
       filled-container-color: var(--card),
       filled-container-elevation: none,
       outlined-container-shape: 20px,
@@ -90,7 +90,7 @@
   // Filter chips keep a generous hit area while using a smaller shape than cards.
   @include mat.chips-overrides(
     (
-      container-shape-radius: 12px,
+      container-shape-radius: 14px,
       container-height: 44px,
       outline-width: 0px,
       flat-selected-outline-width: 0px,
@@ -108,7 +108,7 @@
   // Menus use a raised tonal surface and compact list rhythm.
   @include mat.menu-overrides(
     (
-      container-shape: 20px,
+      container-shape: 24px,
       container-color: var(--menu-bg),
       container-elevation-shadow: var(--elevation-1),
       item-label-text-color: var(--menu-ink),
@@ -156,7 +156,7 @@
   // Inputs preserve clear focus boundaries and use the medium control shape.
   @include mat.form-field-overrides(
     (
-      outlined-container-shape: 14px,
+      outlined-container-shape: 16px,
       outlined-outline-color: var(--mat-sys-outline),
       outlined-hover-outline-color: var(--mat-sys-on-surface-variant),
       outlined-focus-outline-color: var(--mat-sys-primary),
@@ -205,7 +205,7 @@
   // Tabs use a strong selected indicator and the shared type system.
   @include mat.tabs-overrides(
     (
-      active-indicator-height: 3px,
+      active-indicator-height: 4px,
       active-indicator-color: var(--mat-sys-primary),
       active-label-text-color: var(--mat-sys-primary),
       active-hover-label-text-color: var(--mat-sys-primary),
@@ -224,7 +224,7 @@
   // Feedback stays readable without adding another pill surface.
   @include mat.snack-bar-overrides(
     (
-      container-shape: 16px,
+      container-shape: 20px,
       container-color: var(--mat-sys-inverse-surface),
       supporting-text-color: var(--mat-sys-inverse-on-surface),
       supporting-text-font: var(--font),
@@ -255,7 +255,7 @@
 
   @include mat.list-overrides(
     (
-      list-item-container-shape: 12px,
+      list-item-container-shape: 16px,
       list-item-container-color: transparent,
       list-item-label-text-color: var(--mat-sys-on-surface),
       list-item-supporting-text-color: var(--muted),
@@ -345,9 +345,9 @@
   @include mat.progress-bar-overrides(
     (
       active-indicator-color: var(--mat-sys-primary),
-      active-indicator-height: 4px,
+      active-indicator-height: 6px,
       track-color: var(--mat-sys-surface-container-high),
-      track-height: 4px,
+      track-height: 6px,
       track-shape: 9999px,
     )
   );
@@ -355,7 +355,7 @@
   @include mat.progress-spinner-overrides(
     (
       active-indicator-color: var(--mat-sys-primary),
-      active-indicator-width: 4px,
+      active-indicator-width: 5px,
     )
   );
 
