@@ -22,10 +22,11 @@ import { environment } from '../../../environments/environment';
  * views, 0 users, 0 sessions). The Measurement Protocol needs a session id
  * (sid), session count (sct), engagement flag (seg) and engagement time (_et)
  * to build sessions, plus the document referrer (dr) for traffic-source
- * attribution. Those are sent now: one session id per browser session (a new
- * id after 30 minutes of inactivity, the GA4 standard), persisted in
- * localStorage so tabs share it, with in-memory fields as a fallback when
- * storage is unavailable.
+ * attribution — and GA4 only counts a session when a session_start event
+ * arrives for it, so a session_start is sent first whenever a new session
+ * begins. Session ids are one per browser session (a new id after 30 minutes
+ * of inactivity, the GA4 standard), persisted in localStorage so tabs share
+ * it, with in-memory fields as a fallback when storage is unavailable.
  *
  * No-ops entirely when the ID is missing or empty — local dev without the var
  * and SSR never break, and no request ever goes to Google.
@@ -122,6 +123,7 @@ export class GoogleAnalyticsService {
     sessionCount: number;
     engaged: boolean;
     engagementMs: number;
+    isNewSession: boolean;
   } {
     const now = Date.now();
     const keys = {
@@ -148,6 +150,7 @@ export class GoogleAnalyticsService {
     }
 
     let engagementMs = 0;
+    let isNewSession = false;
     if (!sid || now - last > GoogleAnalyticsService.SESSION_TIMEOUT_MS) {
       // New session: the id is the start time in seconds (what gtag sends),
       // the count increments, engagement starts at zero.
@@ -155,6 +158,7 @@ export class GoogleAnalyticsService {
       sct += 1;
       pvc = 0;
       engagementMs = 0;
+      isNewSession = true;
     } else {
       engagementMs = Math.max(now - last, 0);
     }
@@ -177,7 +181,21 @@ export class GoogleAnalyticsService {
       // ignore — the in-memory fields carry the session for this tab
     }
 
-    return { sessionId: sid, sessionCount: sct, engaged, engagementMs };
+    return { sessionId: sid, sessionCount: sct, engaged, engagementMs, isNewSession };
+  }
+
+  /**
+   * Fire-and-forget POST to /g/collect, exactly the shape the 2026-12-07
+   * probe used: no-cors so the opaque response never throws, keepalive so
+   * the hit still goes out if the user navigates away immediately. Failures
+   * are silent by design — analytics must never break the app.
+   */
+  private postCollect(params: string): void {
+    fetch('https://www.google-analytics.com/g/collect?' + params, {
+      method: 'POST',
+      mode: 'no-cors',
+      keepalive: true,
+    }).catch(() => undefined);
   }
 
   private sendPageView(path: string): void {
@@ -188,6 +206,22 @@ export class GoogleAnalyticsService {
 
     const session = this.resolveSession(win);
     const referrer = this.document.referrer?.trim();
+
+    // GA4 only counts a session when a session_start event arrives for it,
+    // so start the session explicitly before its first page view.
+    if (session.isNewSession) {
+      this.postCollect(
+        'v=2&tid=' +
+          encodeURIComponent(measurementId) +
+          '&cid=' +
+          encodeURIComponent(this.clientId) +
+          '&sid=' +
+          encodeURIComponent(session.sessionId) +
+          '&sct=' +
+          encodeURIComponent(String(session.sessionCount)) +
+          '&en=session_start',
+      );
+    }
 
     const params =
       'v=2&tid=' +
@@ -208,14 +242,6 @@ export class GoogleAnalyticsService {
       (referrer ? '&dr=' + encodeURIComponent(referrer) : '') +
       '&dt=' +
       encodeURIComponent(this.document.title || path);
-    // Fire and forget, exactly the shape the 2026-12-07 probe used: no-cors
-    // so the opaque response never throws, keepalive so the hit still goes
-    // out if the user navigates away immediately. Failures are silent by
-    // design — analytics must never break the app.
-    fetch('https://www.google-analytics.com/g/collect?' + params, {
-      method: 'POST',
-      mode: 'no-cors',
-      keepalive: true,
-    }).catch(() => undefined);
+    this.postCollect(params);
   }
 }
