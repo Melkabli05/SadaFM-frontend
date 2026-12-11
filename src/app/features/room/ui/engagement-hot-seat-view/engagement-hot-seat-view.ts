@@ -85,7 +85,7 @@ export class EngagementHotSeatView {
     return [
       ...(this.packLabel() ? [this.packLabel() as string] : []),
       ...(this.categoryLabel() ? [this.categoryLabel() as string] : []),
-      ...(difficulty ? [difficulty[0].toUpperCase() + difficulty.slice(1)] : []),
+      ...(difficulty ? [difficulty.charAt(0).toUpperCase() + difficulty.slice(1)] : []),
     ];
   });
   readonly activeTurnSpeaker = input<RoomSpeaker | null>(null);

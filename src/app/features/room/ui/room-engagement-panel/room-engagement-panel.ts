@@ -590,6 +590,14 @@ export class RoomEngagementPanel {
       goalReached: source?.goalReached ?? false,
       contributorCount: source?.contributorCount ?? 0,
       totalPoints: source?.totalPoints ?? 0,
+      contributors: (source?.contributors ?? []).map((person) => ({
+        key: person.userId,
+        author: this.participantName(person.userId),
+        lineCount: person.lineCount,
+        twistCount: person.twistCount,
+        points: person.points,
+        isYou: person.userId === this.currentUserId(),
+      })),
     };
   });
 

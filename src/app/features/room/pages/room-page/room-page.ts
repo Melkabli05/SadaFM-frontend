@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { map } from 'rxjs';
@@ -49,6 +50,7 @@ import { RoomToolbar } from '../../ui/room-toolbar/room-toolbar';
   providers: [RoomDialogController, StageInviteDialogController],
   imports: [
     MatButtonModule,
+    MatCardModule,
     MatIconModule,
     AudioRecoveryBanner,
     RoomToolbar,
@@ -96,15 +98,21 @@ export class RoomPage {
   readonly peekStoryMeta = computed(() => this.engagementPanel()?.storyPeekMeta() ?? null);
   readonly peekHotSeatMeta = computed(() => this.engagementPanel()?.hotSeatPeekMeta() ?? null);
   readonly activeActivityMode = computed(() => this.facade.engagement()?.activity?.type ?? null);
+  readonly compactMobileStage = computed(
+    () =>
+      this.isCompactMobile() &&
+      (this.keyboardOffset() > 0 ||
+        (Boolean(this.facade.engagement()?.activity) && !this.engagementCardsCollapsed())),
+  );
   readonly isMyStoryTurn = computed(() => {
     const act = this.facade.engagement()?.activity;
     const uid = this.facade.currentUserId();
     return Boolean(
       act?.type === 'FINISH_SENTENCE' &&
-        uid &&
-        act.speakerUserId === uid &&
-        !act.storyLineSubmitted &&
-        this.isCurrentUserOnStage(),
+      uid &&
+      act.speakerUserId === uid &&
+      !act.storyLineSubmitted &&
+      this.isCurrentUserOnStage(),
     );
   });
   readonly peekVisiblePoll = computed(() => {
@@ -130,6 +138,24 @@ export class RoomPage {
 
   constructor() {
     this.dialogs.bindReactivePrompts(this.id);
+
+    effect(() => {
+      const status = this.facade.connectionState().status;
+      if (status === 'ended' || status === 'kicked') {
+        untracked(() => this.dialog.closeAll());
+      }
+    });
+
+    let previousRoomId: string | null = null;
+    effect(() => {
+      const roomId = this.id();
+      if (previousRoomId && previousRoomId !== roomId) {
+        untracked(() => this.dialog.closeAll());
+      }
+      previousRoomId = roomId;
+    });
+
+    this.destroyRef.onDestroy(() => this.dialog.closeAll());
 
     effect(() => {
       const currentRoom = this.isCurrentRoom();
@@ -216,13 +242,14 @@ export class RoomPage {
 
   onSendMessage(text: string): void {
     const discussion = this.discussion();
+    const draftContext = discussion?.draftContextKey();
     const tip = discussion?.consumeTip();
     const mentions = discussion?.consumeMentions(text);
     this.facade.sendMessage(
       this.id(),
       text,
       () => {
-        discussion?.clearSentDraft(text);
+        discussion?.clearSentDraft(text, draftContext);
       },
       tip,
       mentions,
@@ -230,7 +257,15 @@ export class RoomPage {
   }
 
   onSubmitStoryLine(text: string): void {
-    this.facade.appendStoryLine(this.id(), text, () => this.discussion()?.clearSentDraft(text));
+    const discussion = this.discussion();
+    const draftContext = discussion?.draftContextKey();
+    this.facade.appendStoryLine(this.id(), text, () =>
+      discussion?.clearSentDraft(text, draftContext),
+    );
+  }
+
+  onSuggestStoryTwist(twist: string): void {
+    this.discussion()?.suggestStoryTwist(twist);
   }
 
   onCommentAction(event: CommentActionEvent): void {
@@ -295,6 +330,14 @@ export class RoomPage {
         activeEl.blur();
       }
     }
+  }
+
+  prepareRoomActivity(): void {
+    this.engagementPanel()?.openStudio('warmup');
+  }
+
+  openMicroMicSettings(): void {
+    this.engagementPanel()?.openStudio('mic');
   }
 
   onListenerAction(event: { action: ListenerMenuAction; listener: RoomListener }): void {

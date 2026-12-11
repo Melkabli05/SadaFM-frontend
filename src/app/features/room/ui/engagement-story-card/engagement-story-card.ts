@@ -280,6 +280,7 @@ export class EngagementStoryCard {
   readonly appendLine = output<string>();
   readonly finishStory = output<void>();
   readonly consentChange = output<StoryConsent>();
+  readonly suggestTwist = output<string>();
 
   readonly copiedShared = signal(false);
 
@@ -330,6 +331,7 @@ export class EngagementStoryCard {
   useTwist(twist: string): void {
     if (!this.canContribute()) return;
     this.draft.set(applyStoryTwist(this.draft(), twist));
+    this.suggestTwist.emit(twist);
     const inputEl = this.hostElement.nativeElement.querySelector(
       '#storyChainInput',
     ) as HTMLInputElement | null;
