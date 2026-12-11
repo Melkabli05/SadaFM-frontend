@@ -28,6 +28,11 @@ import { environment } from '../../../environments/environment';
  * of inactivity, the GA4 standard), persisted in localStorage so tabs share
  * it, with in-memory fields as a fallback when storage is unavailable.
  *
+ * Custom events (added 2026-12-11): sendEvent() sends any app action —
+ * sign_up, login, room_created, room_joined, room_left, message_sent,
+ * gif_sent, profile_completed, push_enabled — through the same mechanism,
+ * with the same client id and session, plus the event's own parameters.
+ *
  * No-ops entirely when the ID is missing or empty — local dev without the var
  * and SSR never break, and no request ever goes to Google.
  *
@@ -83,6 +88,41 @@ export class GoogleAnalyticsService {
       .subscribe((event) => {
         this.sendPageView(event.urlAfterRedirects);
       });
+  }
+
+  /**
+   * Send any custom event through the same direct Measurement Protocol
+   * mechanism as page views: same client id, session id and session count,
+   * plus en=<eventName> and the given parameters as ep.<name> values.
+   * Never sends a session_start — only page views start sessions. No-op
+   * when the measurement id is missing or outside a browser, and never
+   * throws, so it is safe to call from any user-action handler.
+   */
+  sendEvent(eventName: string, params?: Record<string, string | number>): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    const measurementId = environment.gaMeasurementId?.trim();
+    const win = this.document.defaultView;
+    if (!measurementId || !win) return;
+    if (!this.clientId) this.clientId = this.getOrCreateClientId(win);
+
+    const session = this.resolveSession(win);
+    let query =
+      'v=2&tid=' +
+      encodeURIComponent(measurementId) +
+      '&cid=' +
+      encodeURIComponent(this.clientId) +
+      '&sid=' +
+      encodeURIComponent(session.sessionId) +
+      '&sct=' +
+      encodeURIComponent(String(session.sessionCount)) +
+      '&en=' +
+      encodeURIComponent(eventName);
+    if (params) {
+      for (const [key, value] of Object.entries(params)) {
+        query += '&ep.' + encodeURIComponent(key) + '=' + encodeURIComponent(String(value));
+      }
+    }
+    this.postCollect(query);
   }
 
   /**

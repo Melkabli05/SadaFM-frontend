@@ -13,6 +13,7 @@ import { finalize } from 'rxjs';
 import { IdentityStore } from '../../../core/auth/identity';
 import { ApiError, errorMessage } from '../../../core/http/http-error.interceptor';
 import { AudioSessionService } from '../../../core/services/audio-session';
+import { GoogleAnalyticsService } from '../../../core/services/google-analytics';
 import { MediaSessionService } from '../../../core/services/media-session';
 import { WakeLockService } from '../../../core/services/wake-lock';
 import { PushNotificationsService } from '../../notifications/data-access/push-notifications.service';
@@ -41,6 +42,7 @@ export class LiveRoomStore {
   private readonly audioSession = inject(AudioSessionService);
   private readonly mediaSession = inject(MediaSessionService);
   private readonly recovery = inject(VoiceRecoveryService);
+  private readonly analytics = inject(GoogleAnalyticsService);
   private readonly pushNotifications = inject(PushNotificationsService, { optional: true });
 
   readonly stage = inject(RoomStageStore);
@@ -55,6 +57,8 @@ export class LiveRoomStore {
   private signingOut = false;
   private endingRoom = false;
   private transitioning = false;
+  /** Wall-clock ms when the current room was joined; null when not in a room. */
+  private joinedAtMs: number | null = null;
   private readonly pendingTransitions: (() => void)[] = [];
   private readonly snapshotLoading = signal(false);
   private checkedPresenceForUserId: string | null = null;
@@ -154,14 +158,38 @@ export class LiveRoomStore {
 
   leaveRoom(onDone?: (res: ActionFeedback) => void, successorUserId?: string | null): void {
     this.runSerialized((release) => {
+      // Capture before exitRoom tears the room state down.
+      const wasInRoom = this.roomId() !== null;
+      const joinedAtMs = this.joinedAtMs;
       this.exitRoom((res) => {
         if (res.ok && !this.signingOut) {
           this.pushNotifications?.recordHighIntent();
+        }
+        if (res.ok && wasInRoom) {
+          this.trackRoomLeft(joinedAtMs);
         }
         release();
         onDone?.(res);
       }, successorUserId);
     });
+  }
+
+  /**
+   * Report leaving a room. joinedAtMs is the value captured before the exit
+   * tore the room state down; null means the join was never recorded (e.g.
+   * the user joined before this code deployed), in which case the leave is
+   * still reported but without a duration.
+   */
+  private trackRoomLeft(joinedAtMs: number | null): void {
+    if (this.joinedAtMs === joinedAtMs) {
+      this.joinedAtMs = null;
+    }
+    this.analytics.sendEvent(
+      'room_left',
+      joinedAtMs === null
+        ? undefined
+        : { duration_seconds: Math.max(0, Math.round((Date.now() - joinedAtMs) / 1000)) },
+    );
   }
 
   signOut(): void {
@@ -366,6 +394,9 @@ export class LiveRoomStore {
                 message: "You're in the room, but audio didn't start. Tap Retry audio.",
               });
             }
+            const language = session.room.targetLanguage?.trim() ?? '';
+            this.joinedAtMs = Date.now();
+            this.analytics.sendEvent('room_joined', language ? { language } : undefined);
             onDone(true);
           });
         },
@@ -398,6 +429,8 @@ export class LiveRoomStore {
     };
 
     if (this.roomId() && this.roomId() !== roomId) {
+      // Switching rooms: leaving the previous one is a real leave.
+      const joinedAtMs = this.joinedAtMs;
       this.exitRoom((left) => {
         if (!left.ok) {
           this.connectionStateSignal.set({
@@ -407,6 +440,7 @@ export class LiveRoomStore {
           onDone(false);
           return;
         }
+        this.trackRoomLeft(joinedAtMs);
         proceedJoin();
       });
       return;

@@ -16,6 +16,7 @@ import type { MessagePayload, Messaging } from 'firebase/messaging';
 import { catchError, firstValueFrom, of } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { BrowserStorage } from '../../../core/services/browser-storage';
+import { GoogleAnalyticsService } from '../../../core/services/google-analytics';
 import { PwaService } from '../../../core/services/pwa';
 import {
   PUSH_DEVICE_TOKEN_STORAGE_KEY,
@@ -137,6 +138,7 @@ export class PushNotificationsService {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly destroyRef = inject(DestroyRef);
   private readonly pwa = inject(PwaService);
+  private readonly analytics = inject(GoogleAnalyticsService);
   private readonly api = inject(NotificationsApi);
   private readonly storage = inject(BrowserStorage);
   private readonly router = inject(Router);
@@ -545,6 +547,8 @@ export class PushNotificationsService {
             this.storeToken(registeredToken);
           }
           this.subscribedState.set(true);
+          // Explicit user opt-in (not the silent syncIfGranted self-heal).
+          this.analytics.sendEvent('push_enabled');
           this.permissionTick.update((n) => n + 1);
           this.subscribingState.set(false);
           onDone?.(true);

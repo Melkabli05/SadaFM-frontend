@@ -49,6 +49,7 @@ import {
   type ThemePreference,
 } from '../../../core/models/theme.model';
 import { PwaService } from '../../../core/services/pwa';
+import { GoogleAnalyticsService } from '../../../core/services/google-analytics';
 import { ThemeService } from '../../../core/services/theme';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
 import { WakeLockService } from '../../../core/services/wake-lock';
@@ -114,6 +115,7 @@ export class ProfileStore {
   private readonly usersApi = inject(UsersApi);
   private readonly profilePreviews = inject(ProfilePreviewService);
   private readonly theme = inject(ThemeService);
+  private readonly analytics = inject(GoogleAnalyticsService);
   private readonly pwa = inject(PwaService);
   private readonly wakeLock = inject(WakeLockService);
   private readonly roomStore = inject(LiveRoomStore);
@@ -710,6 +712,9 @@ export class ProfileStore {
       if (this.destroyRef.destroyed) return;
       onResult?.(res);
       if (res.ok) {
+        // createProfile is only used for the first-time onboarding flow, so
+        // a success here is the user finishing setting up their profile.
+        this.analytics.sendEvent('profile_completed');
         this.toast?.show('Profile created.');
         void this.router?.navigate(['/rooms']);
       }

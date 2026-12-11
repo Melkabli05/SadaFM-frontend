@@ -13,6 +13,7 @@ import {
 } from '../../shared/constants/storage-keys.constants';
 import { CreateVoiceRoomPayload } from '../../shared/models/voice-room.model';
 import { BrowserStorage } from './browser-storage';
+import { GoogleAnalyticsService } from './google-analytics';
 import { ToastNotifier } from './toast-notifier';
 import { RoomsApi } from '../../features/rooms/data-access/rooms-api';
 import type { StartRoomDialogData } from '../../layout/ui/start-room-dialog/start-room-dialog';
@@ -57,6 +58,7 @@ export class RoomLauncher {
   private readonly roomsApi = inject(RoomsApi);
   private readonly router = inject(Router);
   private readonly storage = inject(BrowserStorage);
+  private readonly analytics = inject(GoogleAnalyticsService);
   private readonly toast = inject(ToastNotifier);
   private creatingRoom = false;
   private openingRoomForm = false;
@@ -190,6 +192,11 @@ export class RoomLauncher {
         maxStageSeats: config.maxStageSeats ?? 8,
       } satisfies SavedRoomPrefs);
       const reusedExisting = session.room.title !== config.title;
+      // A reused room is not a new creation: the backend returned the room
+      // the user already had open instead of creating one.
+      if (!reusedExisting) {
+        this.analytics.sendEvent('room_created', { language: config.targetLanguage });
+      }
       const navigated = await this.router.navigate(['/room', session.room.id]);
       if (navigated && reusedExisting && !destroyRef?.destroyed) {
         this.toast.show('You already have a room open — taking you there.');

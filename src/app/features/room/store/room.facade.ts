@@ -12,6 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { errorMessage } from '../../../core/http/http-error.interceptor';
 import { AppTitleStrategy } from '../../../core/routing/app-title-strategy';
+import { GoogleAnalyticsService } from '../../../core/services/google-analytics';
 import { PwaService } from '../../../core/services/pwa';
 import { ThemeService } from '../../../core/services/theme';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
@@ -103,6 +104,7 @@ export class RoomFacade {
   private readonly roomStore = inject(LiveRoomStore);
   private readonly stageStore = inject(RoomStageStore);
   private readonly chatStore = inject(RoomChatStore);
+  private readonly analytics = inject(GoogleAnalyticsService);
   private readonly klipy = inject(KlipyGifSearch);
   private readonly voiceRoomApi = inject(VoiceRoomApi);
   private readonly engagementContentCatalog = inject(EngagementContentCatalog);
@@ -993,14 +995,22 @@ export class RoomFacade {
 
   nominateNextSpeaker(roomId: string, speaker: RoomSpeaker): void {
     const handle = `@${speaker.name}`;
-    this.sendMessage(roomId, `${handle} you're up next!`, undefined, undefined, [
-      {
-        userId: speaker.id,
-        offset: 0,
-        length: handle.length,
+    this.sendMessage(
+      roomId,
+      `${handle} you're up next!`,
+      undefined,
+      undefined,
+      [
+        {
+          userId: speaker.id,
+          offset: 0,
+          length: handle.length,
         displayName: speaker.name,
       },
-    ]);
+      ],
+      // System message, not user chat activity — do not count as message_sent.
+      false,
+    );
   }
 
   revealActivity(roomId: string, activityId: string): void {
@@ -1248,6 +1258,9 @@ export class RoomFacade {
     onSent?: () => void,
     tip?: string,
     mentions?: readonly CommentMentionDto[],
+    // False for system messages posted on the user's behalf (e.g. the
+    // "you're up next" nomination), which are not user chat activity.
+    track = true,
   ): void {
     if (this.sendingCommentState()) return;
     this.sendingCommentState.set(true);
@@ -1256,6 +1269,7 @@ export class RoomFacade {
       (res) => {
         this.sendingCommentState.set(false);
         if (this.handleFeedback(roomId, res)) {
+          if (track) this.analytics.sendEvent('message_sent');
           onSent?.();
         }
       },
@@ -1350,7 +1364,9 @@ export class RoomFacade {
       if (!this.destroyRef.destroyed && this.roomStore.roomId() === roomId) {
         this.sendingCommentState.set(false);
       }
-      this.handleFeedback(roomId, res);
+      if (this.handleFeedback(roomId, res)) {
+        this.analytics.sendEvent('gif_sent');
+      }
     });
   }
 

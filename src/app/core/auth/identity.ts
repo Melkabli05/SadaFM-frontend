@@ -31,9 +31,20 @@ import type {
 import { isTransientProfileError, sanitizeReturnUrl } from './auth.utils';
 import { UsersApi } from './users-api';
 import { SessionExpiryHandler } from '../http/session-expiry';
+import { GoogleAnalyticsService } from '../services/google-analytics';
 import { PushNotificationsService } from '../../features/notifications/data-access/push-notifications.service';
 
 const ME_RETRY_DELAYS_MS: readonly number[] = [2000, 4000];
+
+/**
+ * sessionStorage key for the sign-in intent, set just before the Auth0
+ * redirect and consumed once when the sign-in completes. It is what lets a
+ * real sign-in be told apart from a session restored on page load (refresh
+ * tokens flip isAuthenticated() true with no redirect and no intent).
+ * Value is "<mode>:<Date.now()>" where mode is 'login' or 'signup'.
+ */
+const AUTH_INTENT_STORAGE_KEY = 'sadafm_auth_intent';
+const AUTH_INTENT_MAX_AGE_MS = 15 * 60 * 1000;
 
 function readAuthUserString(user: unknown, key: string): string | null {
   if (!user || typeof user !== 'object') return null;
@@ -106,6 +117,7 @@ export class IdentityStore {
   private readonly auth = inject(AuthService, { optional: true });
   private readonly usersApi = inject(UsersApi);
   private readonly sessionExpiry = inject(SessionExpiryHandler);
+  private readonly analytics = inject(GoogleAnalyticsService);
   private readonly pushNotifications = inject(PushNotificationsService, { optional: true });
 
   readonly isLoading = this.auth
@@ -227,6 +239,9 @@ export class IdentityStore {
     let wasAuthenticated = false;
     effect(() => {
       const signedIn = this.isAuthenticated();
+      if (!wasAuthenticated && signedIn) {
+        this.trackSignIn();
+      }
       if (wasAuthenticated && !signedIn) {
         this.clearCachedState();
       }
@@ -274,6 +289,41 @@ export class IdentityStore {
       });
     });
     this.destroyRef.onDestroy(() => this.cancelMeRetryTimer());
+  }
+
+  /**
+   * Report a completed sign-in to GA4. Only fires when a sign-in intent was
+   * recorded just before the Auth0 redirect (see signIn), so a session
+   * restored from refresh tokens on page load is not counted as a sign-in.
+   * New vs returning is best-effort: Auth0 sets created_at and updated_at
+   * together at registration, so an account whose two timestamps are within
+   * 10 minutes is treated as a fresh sign_up; when the claims are not
+   * available yet, the mode the user clicked ('signup' vs 'login') decides.
+   */
+  private trackSignIn(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    let intent: string | null = null;
+    try {
+      intent = window.sessionStorage.getItem(AUTH_INTENT_STORAGE_KEY);
+      window.sessionStorage.removeItem(AUTH_INTENT_STORAGE_KEY);
+    } catch {
+      return;
+    }
+    if (!intent) return;
+    const [mode, atRaw] = intent.split(':');
+    const ageMs = Date.now() - Number(atRaw ?? 0);
+    if (!Number.isFinite(ageMs) || ageMs < 0 || ageMs > AUTH_INTENT_MAX_AGE_MS) return;
+
+    const user = this.authUser();
+    const createdMs = Date.parse(readAuthUserString(user, 'created_at') ?? '');
+    const updatedMs = Date.parse(readAuthUserString(user, 'updated_at') ?? '');
+    let eventName: string;
+    if (Number.isFinite(createdMs) && Number.isFinite(updatedMs)) {
+      eventName = updatedMs - createdMs <= 10 * 60 * 1000 ? 'sign_up' : 'login';
+    } else {
+      eventName = mode === 'signup' ? 'sign_up' : 'login';
+    }
+    this.analytics.sendEvent(eventName);
   }
 
   loadMe(): void {
@@ -503,6 +553,13 @@ export class IdentityStore {
   signIn(mode: 'login' | 'signup' = 'login', targetPath = '/rooms'): void {
     if (!this.auth || !isPlatformBrowser(this.platformId) || this.isLoading()) return;
     this.sessionExpiry.clear();
+    // Record the intent so the sign-in can be reported once the redirect
+    // returns (see trackSignIn). Session restores on page load set no intent.
+    try {
+      window.sessionStorage.setItem(AUTH_INTENT_STORAGE_KEY, `${mode}:${Date.now()}`);
+    } catch {
+      // storage unavailable — the sign-in simply goes untracked
+    }
     const safeTarget = sanitizeReturnUrl(targetPath, '/rooms');
     const redirect$ = this.auth.loginWithRedirect({
       appState: { target: safeTarget },
