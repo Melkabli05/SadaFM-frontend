@@ -62,6 +62,10 @@ describe('NotificationsStore', () => {
   const incomingPushSig = signal<IncomingPushMessage | null>(null);
   const streamHealthySig = signal(true);
   const relationshipBusyIds = signal<ReadonlySet<string>>(new Set());
+  const relationshipState = new Map<string, { following: boolean; followsMe?: boolean }>();
+  const getSocialStatsSpy = vi.fn(() =>
+    of({ followerCount: 0, followingCount: 0, followedByMe: false, followsMe: true }),
+  );
 
   beforeEach(() => {
     handlers = null;
@@ -82,6 +86,10 @@ describe('NotificationsStore', () => {
     incomingPushSig.set(null);
     streamHealthySig.set(true);
     relationshipBusyIds.set(new Set());
+    relationshipState.clear();
+    getSocialStatsSpy.mockReset().mockImplementation(() =>
+      of({ followerCount: 0, followingCount: 0, followedByMe: false, followsMe: true }),
+    );
 
     TestBed.configureTestingModule({
       providers: [
@@ -101,16 +109,20 @@ describe('NotificationsStore', () => {
         {
           provide: UsersApi,
           useValue: {
-            getSocialStats: vi.fn(() =>
-              of({ followerCount: 0, followingCount: 0, followedByMe: false, followsMe: true }),
-            ),
+            getSocialStats: getSocialStatsSpy,
           },
         },
         {
           provide: SocialRelationshipStore,
           useValue: {
             busyIds: relationshipBusyIds.asReadonly(),
-            followedByMe: (_userId: string, serverValue: boolean) => serverValue,
+            followedByMe: (_userId: string, serverValue: boolean) =>
+              relationshipState.get(_userId)?.following ?? serverValue,
+            relationship: (userId: string) => relationshipState.get(userId),
+            remember: (userId: string, state: { following: boolean; followsMe?: boolean }) =>
+              relationshipState.set(userId, state),
+            applyRemote: (userId: string, state: { following: boolean; followsMe?: boolean }) =>
+              relationshipState.set(userId, state),
             setFollowing: vi.fn().mockResolvedValue(true),
           },
         },
@@ -712,5 +724,26 @@ describe('NotificationsStore', () => {
     TestBed.tick();
     http.expectOne('/api/v1/notifications/unread-count').flush({ count: 0 });
     http.expectOne('/api/v1/notifications?size=20').flush({ content: [] });
+  });
+
+  it('hydrates follow relationship on load so already-followed actors show Following, once per actor', async () => {
+    getSocialStatsSpy.mockImplementation(() =>
+      of({ followerCount: 1, followingCount: 1, followedByMe: true, followsMe: true }),
+    );
+    const store = TestBed.inject(NotificationsStore);
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.tick();
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 2 });
+    http.expectOne('/api/v1/notifications?size=20').flush({
+      content: [
+        makeNotification('n-fol-1', 'NEW_FOLLOWER', true),
+        makeNotification('n-fol-2', 'NEW_FOLLOWER', true),
+      ],
+    });
+    // Unknown until hydrated: no wrong "Follow back" flash.
+    expect(store.canFollowActorBack('actor-1')).toBe(false);
+    await vi.waitFor(() => expect(store.isFollowingActor('actor-1')).toBe(true));
+    expect(getSocialStatsSpy).toHaveBeenCalledTimes(1);
+    expect(getSocialStatsSpy).toHaveBeenCalledWith('actor-1');
   });
 });

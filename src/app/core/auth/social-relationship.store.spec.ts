@@ -89,4 +89,16 @@ describe('SocialRelationshipStore', () => {
     expect(identity.adjustFollowingCount).not.toHaveBeenCalled();
     expect(identity.refreshSocialStats).not.toHaveBeenCalled();
   });
+
+  it('remember/applyRemote are the shared truth across surfaces', () => {
+    const store = TestBed.inject(SocialRelationshipStore);
+    expect(store.relationship('alice')).toBeUndefined();
+    store.remember('alice', { following: true, followsMe: true });
+    expect(store.followedByMe('alice', false)).toBe(true);
+    expect(store.relationship('alice')).toEqual({ following: true, followsMe: true });
+    // Another device unfollows: realtime event wins everywhere.
+    store.applyRemote('alice', { following: false, followsMe: true });
+    expect(store.followedByMe('alice', true)).toBe(false);
+    expect(identity.refreshSocialStats).toHaveBeenCalled();
+  });
 });

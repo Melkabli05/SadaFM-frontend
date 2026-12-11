@@ -150,10 +150,8 @@ export class NotificationsStore {
 
   private readonly pendingReadIds = new Set<string>();
   private readonly pendingDeleteIds = new Set<string>();
-  private readonly followerRelationshipState = signal<
-    ReadonlyMap<string, { followsMe: boolean; following: boolean }>
-  >(new Map());
   private readonly followBackPendingIds = signal<ReadonlySet<string>>(new Set());
+  private readonly followerRelationshipInFlight = new Set<string>();
   private markAllReadInFlight = false;
   private pendingClearFilter: NotificationFilter | null = null;
 
@@ -307,6 +305,13 @@ export class NotificationsStore {
       const stop = this.stream.start({
         onNotification: (item, fromSiblingTab) =>
           untracked(() => this.handleIncoming(item, fromSiblingTab)),
+        onRelationshipChanged: (rel) =>
+          untracked(() =>
+            this.relationships.applyRemote(rel.userId, {
+              following: rel.following,
+              followsMe: rel.followsMe,
+            }),
+          ),
         onMarkOneRead: (id) => untracked(() => this.applyLocalMarkRead(id)),
         onRollbackOneRead: (id) => untracked(() => this.applyLocalMarkUnread(id)),
         onMarkAllRead: () => untracked(() => this.applyLocalMarkAllRead()),
@@ -485,6 +490,36 @@ export class NotificationsStore {
       });
     });
 
+    // Hydrate the real follow relationship for NEW_FOLLOWER actors. The
+    // notification payload carries no following flag, so without this the
+    // row defaulted to "Follow back" even when already following (state
+    // was only set after clicking the button). Runs on inbox load, SSE
+    // arrivals and load-more; one request per distinct unknown actor.
+    // Follow/unfollow elsewhere still wins instantly via
+    // SocialRelationshipStore overrides in isFollowingActor().
+    effect(() => {
+      if (!this.enabled()) return;
+      const items = this.itemsState();
+      const me = this.identity.userId();
+      const unknown = new Set<string>();
+      for (const item of items) {
+        const actorId = item.actorId?.trim();
+        if (
+          item.type === 'NEW_FOLLOWER' &&
+          actorId &&
+          actorId !== me &&
+          !this.relationships.relationship(actorId) &&
+          !this.followerRelationshipInFlight.has(actorId)
+        ) {
+          unknown.add(actorId);
+        }
+      }
+      if (unknown.size === 0) return;
+      untracked(() => {
+        for (const actorId of unknown) void this.hydrateFollowerRelationship(actorId, me);
+      });
+    });
+
     const unregisterFollowerAck = this.identity.registerFollowerNoticeAckHandler?.(() =>
       this.markFollowerNotificationsRead(),
     );
@@ -644,9 +679,7 @@ export class NotificationsStore {
   }
 
   isFollowingActor(actorId: string): boolean {
-    if (!actorId) return false;
-    const known = this.followerRelationshipState().get(actorId);
-    return this.relationships.followedByMe(actorId, known?.following ?? false);
+    return Boolean(actorId) && this.relationships.followedByMe(actorId, false);
   }
 
   isFollowingActorBusy(actorId: string): boolean {
@@ -654,8 +687,34 @@ export class NotificationsStore {
   }
 
   canFollowActorBack(actorId: string): boolean {
-    const known = this.followerRelationshipState().get(actorId);
-    return !known || known.followsMe;
+    // Unknown until hydrated: hide the button rather than flash a wrong
+    // "Follow back" for someone already followed. A follow override from
+    // elsewhere still shows "Following" via isFollowingActor().
+    return this.relationships.relationship(actorId)?.followsMe ?? false;
+  }
+
+  private async hydrateFollowerRelationship(
+    actorId: string,
+    accountId: string | null,
+  ): Promise<void> {
+    if (this.followerRelationshipInFlight.has(actorId)) return;
+    this.followerRelationshipInFlight.add(actorId);
+    try {
+      const stats = await firstValueFrom(this.usersApi.getSocialStats(actorId));
+      if (!this.enabled() || this.identity.userId() !== accountId) return;
+      this.relationships.remember(actorId, {
+        followsMe: stats.followsMe,
+        following: stats.followedByMe,
+      });
+    } catch {
+      // Stats unavailable: fall back to showing "Follow back" (the
+      // notification itself says they followed you); followBack()
+      // re-checks before acting.
+      if (!this.enabled() || this.identity.userId() !== accountId) return;
+      this.relationships.remember(actorId, { followsMe: true, following: false });
+    } finally {
+      this.followerRelationshipInFlight.delete(actorId);
+    }
   }
 
   async followBack(item: NotificationDto): Promise<void> {
@@ -673,9 +732,7 @@ export class NotificationsStore {
     try {
       const stats = await firstValueFrom(this.usersApi.getSocialStats(actorId));
       const following = this.relationships.followedByMe(actorId, stats.followedByMe);
-      this.followerRelationshipState.update((current) =>
-        new Map(current).set(actorId, { followsMe: stats.followsMe, following }),
-      );
+      this.relationships.remember(actorId, { followsMe: stats.followsMe, following });
       if (!stats.followsMe) {
         this.toast?.show('This person no longer follows you.');
         return;
@@ -684,9 +741,7 @@ export class NotificationsStore {
 
       const updated = await this.relationships.setFollowing(actorId, false, true);
       if (updated) {
-        this.followerRelationshipState.update((current) =>
-          new Map(current).set(actorId, { followsMe: true, following: true }),
-        );
+        this.relationships.remember(actorId, { followsMe: true, following: true });
       }
     } catch (error: unknown) {
       this.toast?.show(errorMessage(error, "Couldn't follow this person back."));
@@ -1075,7 +1130,7 @@ export class NotificationsStore {
     this.activeRoomIdState.set(null);
     this.pendingReadIds.clear();
     this.pendingDeleteIds.clear();
-    this.followerRelationshipState.set(new Map());
+    this.followerRelationshipInFlight.clear();
     this.followBackPendingIds.set(new Set());
     this.pendingClearFilter = null;
     this.attemptedAvatarLookupIds.clear();

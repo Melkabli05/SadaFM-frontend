@@ -8,6 +8,7 @@ import type {
   NotificationBroadcastMessage,
   NotificationDto,
   NotificationFilter,
+  RelationshipChangedDto,
 } from '../models/notification.model';
 
 const LOCK_NAME = 'sadafm-notifications-sse';
@@ -99,6 +100,7 @@ export function parseRetryAfterMs(header: string | null, nowMs = Date.now()): nu
 
 export interface StreamHandlers {
   readonly onNotification: (item: NotificationDto, fromSiblingTab: boolean) => void;
+  readonly onRelationshipChanged?: (item: RelationshipChangedDto) => void;
   readonly onMarkOneRead: (id: string) => void;
   readonly onMarkAllRead: () => void;
   readonly onRollbackOneRead?: (id: string) => void;
@@ -177,6 +179,8 @@ export class NotificationStreamService {
           handlers.onDeleteOne?.(msg.id);
         } else if (msg.type === 'CLEAR_FILTER') {
           handlers.onClearFilter?.(msg.filter);
+        } else if (msg.type === 'RELATIONSHIP_CHANGED') {
+          handlers.onRelationshipChanged?.(msg.item);
         } else if (msg.type === 'SYNC_INBOX') {
           handlers.onSyncInbox?.();
         }
@@ -490,6 +494,14 @@ export class NotificationStreamService {
             this.lastEventId = frame.id;
           }
           try {
+            if (frame.event === 'relationship') {
+              const rel = JSON.parse(frame.data) as RelationshipChangedDto;
+              if (rel && typeof rel.userId === 'string') {
+                handlers.onRelationshipChanged?.(rel);
+                this.broadcast({ type: 'RELATIONSHIP_CHANGED', item: rel });
+              }
+              continue;
+            }
             const payload = JSON.parse(frame.data) as NotificationDto;
             if (payload && typeof payload.id === 'string') {
               handlers.onNotification(payload, false);

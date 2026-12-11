@@ -51,6 +51,13 @@ export type NotificationFeedEntry =
       readonly items: readonly NotificationDto[];
     };
 
+/** Realtime follow-state sync (SSE `relationship`): perspective of the receiving user. */
+export interface RelationshipChangedDto {
+  readonly userId: string;
+  readonly following: boolean;
+  readonly followsMe: boolean;
+}
+
 export type NotificationBroadcastMessage =
   | {
       readonly type: 'NEW_NOTIFICATION';
@@ -62,5 +69,6 @@ export type NotificationBroadcastMessage =
   | { readonly type: 'MARK_ALL_READ' }
   | { readonly type: 'DELETE_ONE'; readonly id: string }
   | { readonly type: 'CLEAR_FILTER'; readonly filter: NotificationFilter }
+  | { readonly type: 'RELATIONSHIP_CHANGED'; readonly item: RelationshipChangedDto }
   | { readonly type: 'SYNC_INBOX' }
   | { readonly type: 'LEADER_HEARTBEAT' };
