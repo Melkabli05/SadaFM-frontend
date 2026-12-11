@@ -446,3 +446,24 @@
     display: none;
   }
 }
+
+.studio-icebreaker-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.studio-hot-seat-guidance {
+  margin-top: 8px;
+}
+
+.studio-follow-up-list {
+  margin: 4px 0 0;
+  padding-inline-start: 18px;
+}
+
+.studio-vocab-hint {
+  margin: 6px 0 0;
+  opacity: 0.85;
+}

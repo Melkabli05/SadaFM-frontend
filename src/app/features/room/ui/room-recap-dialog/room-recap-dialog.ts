@@ -204,20 +204,31 @@ export function openRoomRecapDialog(
             @for (poll of closedPolls(); track poll.id) {
               @let total = poll.countA + poll.countB;
               @let pctA = total > 0 ? Math.round((poll.countA / total) * 100) : 0;
-              @let pctB = total > 0 ? 100 - pctA : 0;
+              @let pctB = total > 0 ? Math.round((poll.countB / total) * 100) : 0;
               <li class="recap-clean-row recap-highlight-row">
                 <span class="recap-highlight-kicker">Poll · {{ total }} {{ total === 1 ? 'vote' : 'votes' }}</span>
                 <p class="recap-highlight-title">{{ poll.question }}</p>
                 <div class="recap-poll-bars">
-                  <div class="recap-poll-option" [class.is-winner]="total > 0 && poll.countA >= poll.countB">
+                  <div class="recap-poll-option" [class.is-winner]="total > 0 && poll.countA > poll.countB">
                     <span>{{ poll.optionA }}</span>
                     <span class="recap-poll-stat">{{ poll.countA }} ({{ pctA }}%)</span>
                   </div>
-                  <div class="recap-poll-option" [class.is-winner]="total > 0 && poll.countB >= poll.countA">
+                  <div class="recap-poll-option" [class.is-winner]="total > 0 && poll.countB > poll.countA">
                     <span>{{ poll.optionB }}</span>
                     <span class="recap-poll-stat">{{ poll.countB }} ({{ pctB }}%)</span>
                   </div>
                 </div>
+                <p class="recap-note-tip">
+                  @if (total === 0) {
+                    No votes were cast.
+                  } @else if (poll.countA === poll.countB) {
+                    Tie — {{ poll.countA }} {{ poll.countA === 1 ? 'vote' : 'votes' }} each.
+                  } @else {
+                    Winner: {{ poll.countA > poll.countB ? poll.optionA : poll.optionB }} by
+                    {{ Math.abs(poll.countA - poll.countB) }}
+                    {{ Math.abs(poll.countA - poll.countB) === 1 ? 'vote' : 'votes' }}.
+                  }
+                </p>
               </li>
             }
 

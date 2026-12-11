@@ -402,6 +402,43 @@ export class RoomEngagementPanel {
   );
   readonly microMicSeconds = computed(() => this.remaining(this.myMicroMic()?.softExpiresAt));
 
+  /** My place in the hand-raise queue, if I am waiting for a turn. */
+  readonly myQueuePosition = computed<number | null>(() => {
+    const myId = this.currentUserId();
+    if (!myId || this.isCurrentUserOnStage()) return null;
+    const me = this.listeners().find((listener) => listener.id === myId);
+    const request = me?.stageRequest;
+    return request?.kind === 'handRaised' || request?.kind === 'handRaisedAndInvited'
+      ? request.queuePosition
+      : null;
+  });
+
+  /** Who is on a 30s mic right now (not me), with their countdown. */
+  readonly nowSpeakingMicroMic = computed(() => {
+    const speaker =
+      this.speakers().find((s) => s.seatMode === 'MICRO_MIC' && !s.isYou) ?? null;
+    return speaker ? { speaker, secondsLeft: this.remaining(speaker.softExpiresAt) } : null;
+  });
+
+  /** First person waiting in the hand-raise queue (not me). */
+  readonly upNextInQueue = computed(() => {
+    const myId = this.currentUserId();
+    let best: { name: string; position: number } | null = null;
+    for (const listener of this.listeners()) {
+      if (listener.id === myId) continue;
+      const request = listener.stageRequest;
+      if (request?.kind !== 'handRaised' && request?.kind !== 'handRaisedAndInvited') continue;
+      if (!best || request.queuePosition < best.position) {
+        best = { name: listener.name, position: request.queuePosition };
+      }
+    }
+    return best;
+  });
+
+  readonly showTurnStatusStrip = computed(
+    () => this.myQueuePosition() !== null || this.nowSpeakingMicroMic() !== null,
+  );
+
   readonly activityAuthorName = computed(() => this.resolvePersonName(this.activity()?.authorId));
 
   readonly activeTurnSpeaker = computed<RoomSpeaker | null>(() => {

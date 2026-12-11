@@ -45,11 +45,13 @@ import {
   selectGamePacks,
   STORY_CHAIN_PACKS,
   TWO_TRUTHS_PACKS,
+  twoTruthsIcebreakersForLanguage,
   WORD_CLUE_PACKS,
   wordChainItemsFromGamePack,
   type AnyGamePack,
   type HotSeatPackItem,
   type StoryChainPackItem,
+  type TwoTruthsIcebreaker,
   type TwoTruthsPackItem,
   type WordCluePackItem,
 } from '../../data-access/game-packs';
@@ -333,6 +335,14 @@ export class RoomEngagementDialog implements OnInit {
     this.selectedDifficulty,
   );
   readonly hotSeatFilteredPackItems = this.hotSeatPackView.filteredItems;
+  /** Pack item matching the current prompt, for follow-up/vocab guidance. */
+  readonly selectedHotSeatPackItem = computed<HotSeatPackItem | null>(() => {
+    const current = this.prompt().trim();
+    if (!current) return null;
+    return (
+      this.selectedHotSeatPack()?.items.find((item) => item.prompt === current) ?? null
+    );
+  });
   readonly canShuffleHotSeatPrompt = computed(
     () =>
       (this.gameSource() === 'packs'
@@ -1806,6 +1816,18 @@ export class RoomEngagementDialog implements OnInit {
     this.randomizedQuizPackItems.set(null);
     this.quizPackPreviewIds.set(new Set());
     this.shuffleAnnouncement.set('');
+  }
+
+  readonly twoTruthsIcebreakers = computed(() =>
+    twoTruthsIcebreakersForLanguage(this.quizPackLanguageCode()),
+  );
+
+  /** Drop an icebreaker starter into the first empty statement field. */
+  applyTwoTruthsIcebreaker(icebreaker: TwoTruthsIcebreaker): void {
+    const fields = [this.statementOne, this.statementTwo, this.statementThree];
+    const target = fields.find((field) => !field().trim()) ?? fields[0]!;
+    target.set(icebreaker.starter);
+    this.announceShuffle('Icebreaker added', icebreaker.prompt);
   }
 
   clearTruths(): void {

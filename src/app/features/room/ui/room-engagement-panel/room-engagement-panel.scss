@@ -299,3 +299,18 @@ app-engagement-poll-card {
     transition: none;
   }
 }
+
+.micro-mic-turn-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--mat-sys-outline-variant, var(--mat-sys-outline));
+  border-radius: 12px;
+  font-size: 0.8125rem;
+}
+
+.micro-mic-turn-own {
+  font-weight: 700;
+}

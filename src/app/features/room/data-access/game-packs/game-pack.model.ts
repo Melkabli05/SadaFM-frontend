@@ -16,6 +16,10 @@ export interface GamePackItemBase {
 
 export interface HotSeatPackItem extends GamePackItemBase {
   readonly prompt: string;
+  /** Short follow-up questions the host can ask after the first answer. */
+  readonly followUps?: readonly string[];
+  /** One useful word/phrase for answering, with a plain-English gloss. */
+  readonly vocabHint?: string;
 }
 
 export interface WordCluePackItem extends GamePackItemBase {

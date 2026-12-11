@@ -119,3 +119,14 @@
     border-color: Highlight;
   }
 }
+
+.poll-choice-btn.is-leading:not(.is-picked) {
+  border-color: color-mix(in srgb, var(--engage-accent, var(--primary-btn)) 55%, transparent);
+}
+
+.poll-result-line {
+  margin: var(--sp-xs) 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}

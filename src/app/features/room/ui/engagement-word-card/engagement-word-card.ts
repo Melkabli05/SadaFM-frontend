@@ -1,9 +1,10 @@
-import { Component, effect, input, output, signal } from '@angular/core';
+import { Component, effect, inject, input, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import type { WordChainProgress } from '../../../../shared/models/voice-room.model';
 import type { WordTileGroup } from '../../utils/word-clue-game.utils';
 import { readTextInputValue } from '../../utils/input-event.utils';
+import { WordNotebookStorage } from '../../data-access/word-notebook-storage';
 
 @Component({
   selector: 'app-engagement-word-card',
@@ -103,6 +104,17 @@ import { readTextInputValue } from '../../utils/input-event.utils';
           <mat-icon aria-hidden="true">check_circle</mat-icon>
           <span dir="auto">Answer: {{ answerText() }}</span>
         </p>
+        <button
+          matButton="tonal"
+          type="button"
+          class="engage-word-save-btn"
+          id="saveWordToNotebookBtn"
+          [attr.aria-pressed]="savedToNotebook()"
+          (click)="toggleNotebookSave()"
+        >
+          <mat-icon aria-hidden="true">{{ savedToNotebook() ? 'bookmark' : 'bookmark_add' }}</mat-icon>
+          <span>{{ savedToNotebook() ? 'Saved to notebook' : 'Save word' }}</span>
+        </button>
         @if (chainCompletionMessage(); as message) {
           <p class="engage-round-summary" role="status">{{ message }}</p>
         }
@@ -131,16 +143,36 @@ export class EngagementWordCard {
   readonly chainProgress = input<WordChainProgress | null>(null);
   readonly chainCompletionMessage = input<string | null>(null);
   readonly autopilotActive = input(false);
+  readonly currentUserId = input('');
 
   readonly submitGuess = output<string>();
 
   readonly draft = signal('');
+  readonly savedToNotebook = signal(false);
+  private readonly wordNotebook = inject(WordNotebookStorage);
 
   constructor() {
     effect(() => {
       this.activityId();
       this.draft.set('');
     });
+    effect(() => {
+      const answer = this.answerText();
+      this.savedToNotebook.set(
+        Boolean(this.revealed() && answer && this.wordNotebook.has(this.currentUserId(), answer)),
+      );
+    });
+  }
+
+  toggleNotebookSave(): void {
+    const answer = this.answerText()?.trim();
+    if (!this.revealed() || !answer || !this.currentUserId()) return;
+    if (this.savedToNotebook()) {
+      this.wordNotebook.remove(this.currentUserId(), answer);
+      this.savedToNotebook.set(false);
+    } else if (this.wordNotebook.save(this.currentUserId(), answer, this.prompt())) {
+      this.savedToNotebook.set(true);
+    }
   }
 
   onDraftInput(event: Event): void {

@@ -451,6 +451,7 @@
                 [chainProgress]="wordChainProgress()"
                 [chainCompletionMessage]="wordChainCompletionMessage()"
                 [autopilotActive]="autopilotActive()"
+                [currentUserId]="currentUserId()"
                 (submitGuess)="onSubmitWordGuess($event)"
               />
             } @else if (active.type === 'QUIZ_ROUND' || active.type === 'TWO_TRUTHS') {
@@ -623,6 +624,27 @@
     }
   }
 
+  @if (showTurnStatusStrip() && !myMicroMic()) {
+    <div class="micro-mic-turn-strip" role="status" aria-label="Turn status">
+      @if (myQueuePosition(); as position) {
+        <span class="micro-mic-turn-own">
+          {{ position <= 1 ? "You're up next" : "You're #" + position + ' in line' }}
+        </span>
+      }
+      @if (nowSpeakingMicroMic(); as nowSpeaking) {
+        <span>
+          Now speaking: <bdi>{{ nowSpeaking.speaker.name }}</bdi>
+          @if (nowSpeaking.secondsLeft !== null) {
+            · {{ nowSpeaking.secondsLeft }}s left
+          }
+        </span>
+      }
+      @if (upNextInQueue(); as upNext) {
+        <span>Up next: <bdi>{{ upNext.name }}</bdi></span>
+      }
+    </div>
+  }
+
   @if (myMicroMic(); as microSpeaker) {
     <div
       class="engagement-floating-banner micro-mic-banner"
@@ -638,6 +660,9 @@
             <span>Wrap up now, or grab 30 more seconds.</span>
           } @else {
             <strong>30s mic · {{ microMicSeconds() }}s left</strong>
+            @if (upNextInQueue(); as upNext) {
+              <span>Up next: <bdi>{{ upNext.name }}</bdi></span>
+            }
             <span>Tag what you want to share</span>
             <div class="micro-mic-intent-row" role="group" aria-label="Mic goal">
               @for (item of microMicIntents; track item.id) {

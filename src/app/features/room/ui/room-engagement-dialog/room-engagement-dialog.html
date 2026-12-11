@@ -1046,6 +1046,26 @@
                 <mat-hint align="end">{{ prompt().length }}/200</mat-hint>
               </mat-form-field>
 
+              @if (selectedHotSeatPackItem(); as hotSeatItem) {
+                @if (hotSeatItem.followUps?.length || hotSeatItem.vocabHint) {
+                  <div class="studio-hot-seat-guidance" [attr.dir]="quizPackDirection()">
+                    @if (hotSeatItem.followUps?.length) {
+                      <span class="studio-field-label">Follow-ups you can ask next:</span>
+                      <ul class="studio-follow-up-list">
+                        @for (followUp of hotSeatItem.followUps; track followUp) {
+                          <li dir="auto">{{ followUp }}</li>
+                        }
+                      </ul>
+                    }
+                    @if (hotSeatItem.vocabHint) {
+                      <p class="studio-vocab-hint" dir="auto">
+                        Useful words: {{ hotSeatItem.vocabHint }}
+                      </p>
+                    }
+                  </div>
+                }
+              }
+
               @if (gameSource() === 'packs') {
                 <app-engagement-studio-game-packs
                   heading="Ready-made prompt packs"
@@ -1200,6 +1220,22 @@
                 (languageChange)="selectStudioLanguage($event)"
                 (packSelect)="selectTwoTruthsPack($event)"
               />
+
+              <div class="studio-icebreaker-row" role="group" aria-label="Ideas for your own lines">
+                <span class="studio-field-label">Need an idea? Tap one, then finish the line:</span>
+                <div class="studio-icebreaker-chips" [attr.dir]="quizPackDirection()">
+                  @for (icebreaker of twoTruthsIcebreakers(); track icebreaker.id) {
+                    <button
+                      type="button"
+                      class="studio-inline-btn studio-icebreaker-chip"
+                      [title]="icebreaker.starter"
+                      (click)="applyTwoTruthsIcebreaker(icebreaker)"
+                    >
+                      {{ icebreaker.prompt }}
+                    </button>
+                  }
+                </div>
+              </div>
 
               <div class="studio-truths-stack">
                 <mat-form-field class="full-width">

@@ -26,4 +26,9 @@ export { HOT_SEAT_PACKS } from './hot-seat-packs';
 export { WORD_CLUE_PACKS } from './word-clue-packs';
 export { STORY_CHAIN_PACKS } from './story-chain-packs';
 export { TWO_TRUTHS_PACKS } from './two-truths-packs';
+export {
+  TWO_TRUTHS_ICEBREAKERS,
+  twoTruthsIcebreakersForLanguage,
+  type TwoTruthsIcebreaker,
+} from './two-truths-icebreakers';
 export { POLL_PACKS } from './poll-packs';

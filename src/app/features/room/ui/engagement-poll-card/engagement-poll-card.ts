@@ -123,6 +123,7 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
           type="button"
           class="poll-choice-btn"
           [class.is-picked]="myPollVote() === 'A'"
+          [class.is-leading]="leadingChoice() === 'A'"
           [disabled]="activePoll.status !== 'OPEN'"
           [attr.aria-pressed]="myPollVote() === 'A'"
           (click)="castVote('A')"
@@ -141,6 +142,7 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
           type="button"
           class="poll-choice-btn"
           [class.is-picked]="myPollVote() === 'B'"
+          [class.is-leading]="leadingChoice() === 'B'"
           [disabled]="activePoll.status !== 'OPEN'"
           [attr.aria-pressed]="myPollVote() === 'B'"
           (click)="castVote('B')"
@@ -155,6 +157,8 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
           <span class="poll-choice-stat">{{ percentB() }}% · {{ activePoll.countB }}</span>
         </button>
       </div>
+
+      <p class="poll-result-line" role="status">{{ resultLine() }}</p>
 
       @if (canModerate() && activePoll.status !== 'OPEN') {
         <footer class="engage-card-actions">
@@ -191,9 +195,30 @@ export class EngagementPollCard {
     const total = this.totalVotes();
     return total === 0 ? 0 : Math.round((this.poll().countA / total) * 100);
   });
+  // Independent rounding: percentA + percentB may be 99 or 101, which is
+  // honest for small counts (e.g. 1 of 3 = 33% vs 2 of 3 = 67%).
   readonly percentB = computed(() => {
     const total = this.totalVotes();
-    return total === 0 ? 0 : Math.max(0, 100 - this.percentA());
+    return total === 0 ? 0 : Math.round((this.poll().countB / total) * 100);
+  });
+  readonly leadingChoice = computed<PollChoice | null>(() => {
+    const { countA, countB } = this.poll();
+    if (countA === countB) return null;
+    return countA > countB ? 'A' : 'B';
+  });
+  readonly resultLine = computed(() => {
+    const poll = this.poll();
+    const total = this.totalVotes();
+    const anonymous = 'Votes are anonymous — nobody sees who picked what.';
+    if (total === 0) return `No votes yet. ${anonymous}`;
+    if (poll.countA === poll.countB) {
+      return `It's a tie — ${poll.countA} ${poll.countA === 1 ? 'vote' : 'votes'} each. ${anonymous}`;
+    }
+    const leader = this.leadingChoice();
+    const label = leader === 'A' ? poll.optionA : poll.optionB;
+    const margin = Math.abs(poll.countA - poll.countB);
+    const verb = poll.status === 'OPEN' ? 'Leading' : 'Winner';
+    return `${verb}: ${label} by ${margin} ${margin === 1 ? 'vote' : 'votes'} (${this.percentA()}%–${this.percentB()}%). ${anonymous}`;
   });
   readonly pollStatusCue = computed(() =>
     derivePollStatusCue({
