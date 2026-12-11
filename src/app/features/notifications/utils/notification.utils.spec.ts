@@ -2,7 +2,10 @@ import {
   formatNotificationBody,
   formatNotificationTime,
   formatNotificationTitle,
+  formatCommentGroupTitle,
   formatFollowerGroupTitle,
+  formatHostLiveGroupTitle,
+  formatUnreadDigest,
   groupNotificationsByDay,
   isNotificationClickable,
   matchesNotificationFilter,
@@ -196,5 +199,65 @@ describe('notification utils', () => {
       createdAt: '2026-12-02T11:00:00Z',
     });
     expect(parseNotificationFromPushData({ title: 'Ping' })).toBeNull();
+  });
+  it('collapses consecutive host-live and comment repeats into digest entries', () => {
+    const now = new Date(2026, 11, 2, 14, 0, 0).getTime();
+    const at = (hour: number, minute = 0): string =>
+      new Date(2026, 11, 2, hour, minute, 0).toISOString();
+    const groups = groupNotificationsByDay(
+      [
+        makeItem('live-3', 'HOST_WENT_LIVE', false, at(13, 30)),
+        makeItem('live-2', 'HOST_WENT_LIVE', false, at(12, 0)),
+        makeItem('live-1', 'HOST_WENT_LIVE', true, at(9, 0)),
+        makeItem('reply-2', 'COMMENT_REPLY', false, at(8, 30)),
+        makeItem('mention-1', 'COMMENT_MENTION', false, at(8, 0)),
+        { ...makeItem('other', 'HOST_WENT_LIVE', false, at(7, 0)), actorId: 'u-2' },
+      ],
+      now,
+    );
+    const entries = groups[0]?.entries ?? [];
+    expect(entries.map((entry) => entry.kind)).toEqual(['host-live', 'comments', 'notification']);
+    const hostLive = entries[0];
+    if (hostLive?.kind !== 'host-live') throw new Error('expected host-live entry');
+    expect(hostLive.items.map((item) => item.id)).toEqual(['live-3', 'live-2', 'live-1']);
+    expect(formatHostLiveGroupTitle(hostLive.items)).toBe('Amina went live 3 times');
+    const comments = entries[1];
+    if (comments?.kind !== 'comments') throw new Error('expected comments entry');
+    expect(formatCommentGroupTitle(comments.items)).toBe(
+      'Amina mentioned and replied to you 2 times',
+    );
+  });
+
+  it('does not collapse comment repeats across rooms or stale host-live repeats', () => {
+    const now = new Date(2026, 11, 2, 23, 0, 0).getTime();
+    const at = (hour: number): string => new Date(2026, 11, 2, hour, 0, 0).toISOString();
+    const groups = groupNotificationsByDay(
+      [
+        { ...makeItem('r1', 'COMMENT_REPLY', false, at(22)), referenceId: 'room-1' },
+        { ...makeItem('r2', 'COMMENT_REPLY', false, at(21)), referenceId: 'room-2' },
+        makeItem('live-new', 'HOST_WENT_LIVE', false, at(20)),
+        makeItem('live-old', 'HOST_WENT_LIVE', false, at(1)),
+      ],
+      now,
+    );
+    expect(groups[0]?.entries.map((entry) => entry.kind)).toEqual([
+      'notification',
+      'notification',
+      'notification',
+      'notification',
+    ]);
+  });
+
+  it('summarises unread notifications as a one-line digest', () => {
+    const at = '2026-12-02T12:00:00Z';
+    expect(
+      formatUnreadDigest([
+        makeItem('a', 'HOST_WENT_LIVE', false, at),
+        makeItem('b', 'HOST_WENT_LIVE', false, at),
+        makeItem('c', 'COMMENT_REPLY', false, at),
+        makeItem('d', 'NEW_FOLLOWER', true, at),
+      ]),
+    ).toBe('2 live rooms · 1 mention & replies');
+    expect(formatUnreadDigest([makeItem('a', 'HOST_WENT_LIVE', false, at)])).toBeNull();
   });
 });

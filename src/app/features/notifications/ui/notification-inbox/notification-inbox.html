@@ -54,6 +54,9 @@
     </div>
 
     <p class="sub notifications-sub">{{ subtitleText() }}</p>
+    @if (unreadDigest(); as digest) {
+      <p class="notifications-digest">{{ digest }}</p>
+    }
 
     <div class="sr-only" aria-live="polite" aria-atomic="true">{{ liveAnnouncement() }}</div>
   </header>
@@ -182,9 +185,12 @@
                 [following]="store.isFollowingActor(item.actorId)"
                 [followBusy]="store.isFollowingActorBusy(item.actorId)"
                 [followBackAvailable]="store.canFollowActorBack(item.actorId)"
+                [liveMuted]="store.liveMutedFor(item.actorId)"
+                [liveMuteBusy]="store.isLiveMuteBusy(item.actorId)"
                 (open)="onOpenNotification($event)"
                 (openProfile)="onOpenActorProfile($event)"
                 (followBack)="store.followBack($event)"
+                (toggleLiveMute)="store.toggleLiveMute($event)"
                 (markRead)="store.markRead($event)"
                 (remove)="store.deleteNotification($event)"
               />
@@ -228,6 +234,57 @@
                       </div>
                       <span class="notifications-unread-indicator" aria-label="Unread"></span>
                     </article>
+                  } @else if (entry.kind === 'host-live' || entry.kind === 'comments') {
+                    <article class="notifications-follower-group notifications-collapsed-group" role="listitem">
+                      <div class="notifications-follower-copy">
+                        <p>{{ collapsedGroupTitle(entry) }}</p>
+                        <span>{{ collapsedGroupTime(entry.items) }}</span>
+                        <div class="notifications-collapsed-actions">
+                          <button
+                            matButton="text"
+                            type="button"
+                            [attr.aria-expanded]="isGroupExpanded(entry.key)"
+                            (click)="toggleGroupExpanded(entry.key)"
+                          >
+                            {{ isGroupExpanded(entry.key) ? 'Show less' : 'Show all ' + entry.items.length }}
+                          </button>
+                          @if (collapsedGroupUnread(entry.items) > 0) {
+                            <button
+                              matButton="text"
+                              type="button"
+                              (click)="store.markGroupRead(entry.items)"
+                            >
+                              Mark all read
+                            </button>
+                          }
+                        </div>
+                      </div>
+                      @if (collapsedGroupUnread(entry.items) > 0) {
+                        <span class="notifications-unread-indicator" aria-label="Unread"></span>
+                      }
+                    </article>
+                    @if (isGroupExpanded(entry.key)) {
+                      @for (item of entry.items; track item.id) {
+                        <app-notification-row
+                          [item]="item"
+                          [roomStatus]="store.roomStatusFor(item)"
+                          [nowMs]="nowMs()"
+                          [isNew]="freshArrivalIds().has(item.id)"
+                          [compact]="isDrawer"
+                          [following]="store.isFollowingActor(item.actorId)"
+                          [followBusy]="store.isFollowingActorBusy(item.actorId)"
+                          [followBackAvailable]="store.canFollowActorBack(item.actorId)"
+                          [liveMuted]="store.liveMutedFor(item.actorId)"
+                          [liveMuteBusy]="store.isLiveMuteBusy(item.actorId)"
+                          (open)="onOpenNotification($event)"
+                          (openProfile)="onOpenActorProfile($event)"
+                          (followBack)="store.followBack($event)"
+                          (toggleLiveMute)="store.toggleLiveMute($event)"
+                          (markRead)="store.markRead($event)"
+                          (remove)="store.deleteNotification($event)"
+                        />
+                      }
+                    }
                   } @else {
                     @let item = entry.item;
                     <app-notification-row
@@ -239,9 +296,12 @@
                       [following]="store.isFollowingActor(item.actorId)"
                       [followBusy]="store.isFollowingActorBusy(item.actorId)"
                       [followBackAvailable]="store.canFollowActorBack(item.actorId)"
+                      [liveMuted]="store.liveMutedFor(item.actorId)"
+                      [liveMuteBusy]="store.isLiveMuteBusy(item.actorId)"
                       (open)="onOpenNotification($event)"
                       (openProfile)="onOpenActorProfile($event)"
                       (followBack)="store.followBack($event)"
+                      (toggleLiveMute)="store.toggleLiveMute($event)"
                       (markRead)="store.markRead($event)"
                       (remove)="store.deleteNotification($event)"
                     />

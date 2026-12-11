@@ -25,8 +25,12 @@ import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-l
 import type { NotificationDto, NotificationFilter } from '../../models/notification.model';
 import { NotificationsStore } from '../../store/notifications.store';
 import {
+  formatCommentGroupTitle,
   formatFollowerGroupTitle,
+  formatHostLiveGroupTitle,
+  formatNotificationTime,
   formatNotificationTitle,
+  formatUnreadDigest,
   groupNotificationsByDay,
   isNotificationClickable,
   isRoomNotification,
@@ -76,6 +80,7 @@ export class NotificationInbox {
 
   readonly nowMs = signal(Date.now());
   readonly freshArrivalIds = signal<ReadonlySet<string>>(new Set());
+  readonly expandedGroupKeys = signal<ReadonlySet<string>>(new Set());
   readonly liveAnnouncement = signal('');
 
   readonly showPushPrompt = computed(() => this.store.showInboxPushBanner());
@@ -105,6 +110,8 @@ export class NotificationInbox {
   });
 
   readonly showGroupLabels = computed(() => this.groups().length > 0);
+
+  readonly unreadDigest = computed(() => formatUnreadDigest(this.store.items()));
 
   readonly subtitleText = computed(() => {
     const unread = this.store.unreadCount();
@@ -268,6 +275,37 @@ export class NotificationInbox {
 
   followerGroupTitle(items: readonly NotificationDto[]): string {
     return formatFollowerGroupTitle(items);
+  }
+
+  collapsedGroupTitle(entry: {
+    readonly kind: 'host-live' | 'comments';
+    readonly items: readonly NotificationDto[];
+  }): string {
+    return entry.kind === 'host-live'
+      ? formatHostLiveGroupTitle(entry.items)
+      : formatCommentGroupTitle(entry.items);
+  }
+
+  collapsedGroupTime(items: readonly NotificationDto[]): string {
+    const newest = items[0];
+    return newest ? formatNotificationTime(newest.createdAt, this.nowMs()) : '';
+  }
+
+  collapsedGroupUnread(items: readonly NotificationDto[]): number {
+    return items.filter((item) => !item.read).length;
+  }
+
+  isGroupExpanded(key: string): boolean {
+    return this.expandedGroupKeys().has(key);
+  }
+
+  toggleGroupExpanded(key: string): void {
+    this.expandedGroupKeys.update((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
   }
 
   followerGroupTime(items: readonly NotificationDto[]): string {

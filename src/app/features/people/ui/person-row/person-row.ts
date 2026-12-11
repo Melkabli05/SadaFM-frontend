@@ -5,11 +5,12 @@ import { MatMenuModule } from '@angular/material/menu';
 import { DiscoveredUserResponse } from '../../../../core/auth/auth.models';
 import { languageNameFor } from '../../../../core/utils/language-codes';
 import { avatarChipClassFor } from '../../../../shared/utils/avatar-chip.utils';
+import { MatchReasons } from '../../../../shared/ui/match-reasons/match-reasons';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 
 @Component({
   selector: 'app-person-row',
-  imports: [MatButtonModule, MatIconModule, MatMenuModule, UserAvatar],
+  imports: [MatButtonModule, MatIconModule, MatMenuModule, UserAvatar, MatchReasons],
   host: {
     role: 'listitem',
   },

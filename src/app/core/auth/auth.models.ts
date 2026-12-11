@@ -13,6 +13,44 @@ export interface LanguageMatrixResponse {
   readonly learningLanguages: readonly LearningLanguageEntry[];
 }
 
+export type InterestCode =
+  | 'MUSIC' | 'FILM_TV' | 'BOOKS' | 'SPORT' | 'FOOTBALL' | 'RUNNING' | 'COOKING' | 'TRAVEL'
+  | 'TECHNOLOGY' | 'SCIENCE' | 'HISTORY' | 'ART' | 'PHOTOGRAPHY' | 'GAMING' | 'BUSINESS'
+  | 'CAREER' | 'EDUCATION' | 'FAMILY' | 'NATURE' | 'FASHION' | 'COMEDY' | 'NEWS_POLITICS'
+  | 'RELIGION_CULTURE' | 'HEALTH_FITNESS';
+
+export type LearningObjectiveCode =
+  | 'TRAVEL' | 'WORK' | 'STUDY_EXAMS' | 'MOVING_ABROAD' | 'FAMILY_FRIENDS'
+  | 'CULTURE_MEDIA' | 'CONFIDENCE_SPEAKING' | 'JUST_FOR_FUN';
+
+export type AvailabilitySlot = 'MORNING' | 'AFTERNOON' | 'EVENING' | 'NIGHT';
+
+export interface AvailabilityEntry {
+  /** ISO-8601 day of week: 1 = Monday .. 7 = Sunday, in the user's own timezone. */
+  readonly dayOfWeek: number;
+  readonly slot: AvailabilitySlot;
+}
+
+export type MatchReasonCode =
+  | 'NATIVE_TARGET_MATCH'
+  | 'TARGET_NATIVE_MATCH'
+  | 'SIMILAR_LEVEL'
+  | 'SHARED_INTERESTS'
+  | 'SHARED_OBJECTIVES'
+  | 'AVAILABILITY_OVERLAP';
+
+export interface MatchReason {
+  readonly code: MatchReasonCode;
+  /** Language codes, interest/objective codes, or overlap hours, depending on the code. */
+  readonly values: readonly string[];
+}
+
+export interface MatchExplanation {
+  /** Deterministic 0-100 fit for the signed-in viewer; only compares candidates for that viewer. */
+  readonly score: number;
+  readonly reasons: readonly MatchReason[];
+}
+
 export interface UserProfileResponse {
   readonly id: string;
   readonly username: string;
@@ -26,6 +64,12 @@ export interface UserProfileResponse {
   readonly nativeLanguages: readonly string[];
   readonly createdAt: string;
   readonly socialStats?: SocialStatsResponse | null;
+  readonly interests?: readonly InterestCode[];
+  readonly learningObjectives?: readonly LearningObjectiveCode[];
+  readonly availability?: readonly AvailabilityEntry[];
+  readonly timezone?: string | null;
+  /** Present only when viewing someone else's profile while signed in. */
+  readonly matchExplanation?: MatchExplanation | null;
 }
 
 export interface UserSummaryResponse {
@@ -44,6 +88,8 @@ export interface ConnectionUserResponse extends UserSummaryResponse {
 
 export interface DiscoveredUserResponse extends UserSummaryResponse {
   readonly followedByMe: boolean;
+  /** Present on matchmaking results; absent on plain search results. */
+  readonly matchExplanation?: MatchExplanation | null;
 }
 
 export interface UserPageResponse {
@@ -84,6 +130,10 @@ export interface CreateProfileRequest {
   readonly nativeLanguage: string;
   readonly gender: ProfileGender;
   readonly learningLanguages?: readonly LearningLanguageEntry[];
+  readonly interests?: readonly InterestCode[];
+  readonly learningObjectives?: readonly LearningObjectiveCode[];
+  readonly availability?: readonly AvailabilityEntry[];
+  readonly timezone?: string | null;
 }
 
 export interface UpdateProfileRequest {
@@ -95,6 +145,12 @@ export interface UpdateProfileRequest {
   readonly nativeLanguage?: string;
   readonly gender?: ProfileGender;
   readonly learningLanguages?: readonly LearningLanguageEntry[];
+  /** Present replaces the whole list (empty clears it); absent leaves it alone. */
+  readonly interests?: readonly InterestCode[];
+  readonly learningObjectives?: readonly LearningObjectiveCode[];
+  readonly availability?: readonly AvailabilityEntry[];
+  /** Null keeps the stored zone; an empty string clears it. */
+  readonly timezone?: string | null;
 }
 
 export interface AddLanguageRequest {

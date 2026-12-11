@@ -11,6 +11,11 @@
     <strong dir="auto">{{ p.displayName }}</strong>
     <bdi class="person-handle" dir="ltr">&#64;{{ p.username }}</bdi>
     <span class="person-language">{{ languages() }}</span>
+    @if (p.matchExplanation) {
+      <span class="person-match">
+        <app-match-reasons [explanation]="p.matchExplanation" [limit]="2" />
+      </span>
+    }
   </span>
 </button>
 <div class="directory-list-meta">

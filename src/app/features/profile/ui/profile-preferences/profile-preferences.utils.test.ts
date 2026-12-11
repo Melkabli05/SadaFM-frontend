@@ -55,6 +55,7 @@ test('matches quiet presets, formats timezone cities, counts alerts, and describ
       hostWentLive: true,
       roomDirectInvite: false,
       commentMentions: true,
+      commentReply: false,
       newFollower: false,
       stageHandRaiseSound: false,
       stageHandRaiseVibration: false,

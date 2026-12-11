@@ -10,6 +10,8 @@ import type {
   PollOpenOptions,
   BackendReaction,
   ChatStateDto,
+  CommentTranslationDto,
+  CorrectionStatus,
   NetworkMode,
   PostCommentPayload,
   RoomCommentDto,
@@ -353,6 +355,31 @@ export class VoiceRoomApi {
 
   unpinComment(roomId: string, commentId: string): Observable<void> {
     return this.mutate('DELETE', roomId, `comments/${encodeURIComponent(commentId)}/pin`);
+  }
+
+  /** The corrected person's answer to a suggestion; the server refuses anyone else. */
+  resolveCorrection(
+    roomId: string,
+    commentId: string,
+    status: Exclude<CorrectionStatus, 'PENDING'>,
+  ): Observable<void> {
+    return this.mutate(
+      'PUT',
+      roomId,
+      `comments/${encodeURIComponent(commentId)}/correction-resolution`,
+      { status },
+    );
+  }
+
+  /** This comment in the caller's language; status UNAVAILABLE while no provider is configured. */
+  translateComment(
+    roomId: string,
+    commentId: string,
+    targetLanguage: string,
+  ): Observable<CommentTranslationDto> {
+    return this.mutate('POST', roomId, `comments/${encodeURIComponent(commentId)}/translation`, {
+      targetLanguage,
+    });
   }
 
   transferHost(roomId: string, toUserId: string): Observable<void> {

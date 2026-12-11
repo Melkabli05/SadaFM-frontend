@@ -318,7 +318,7 @@ export function groupNotificationsByDay(
       key: 'today',
       label: 'Today',
       items: today,
-      entries: groupRecentFollowers(today, nowMs),
+      entries: groupFeedEntries(today, nowMs),
     });
   }
   if (yesterday.length > 0) {
@@ -326,7 +326,7 @@ export function groupNotificationsByDay(
       key: 'yesterday',
       label: 'Yesterday',
       items: yesterday,
-      entries: groupRecentFollowers(yesterday, nowMs),
+      entries: groupFeedEntries(yesterday, nowMs),
     });
   }
   if (earlier.length > 0) {
@@ -334,13 +334,26 @@ export function groupNotificationsByDay(
       key: 'earlier',
       label: 'Earlier',
       items: earlier,
-      entries: groupRecentFollowers(earlier, nowMs),
+      entries: groupFeedEntries(earlier, nowMs),
     });
   }
   return groups;
 }
 
-function groupRecentFollowers(
+const HOST_LIVE_COLLAPSE_WINDOW_MS = 12 * 60 * 60 * 1000;
+const COMMENT_COLLAPSE_WINDOW_MS = 6 * 60 * 60 * 1000;
+
+function isCommentNotification(type: NotificationType): boolean {
+  return type === 'COMMENT_MENTION' || type === 'COMMENT_REPLY';
+}
+
+/**
+ * Digest grouping for one day bucket (items newest-first): collapses
+ * consecutive repeats — recent unread followers, one host going live over
+ * and over, one actor mentioning/replying repeatedly in the same room —
+ * into single expandable entries. Order is otherwise preserved.
+ */
+function groupFeedEntries(
   items: readonly NotificationDto[],
   nowMs: number,
 ): readonly NotificationFeedEntry[] {
@@ -351,52 +364,123 @@ function groupRecentFollowers(
       index++;
       continue;
     }
-    const timestamp = Date.parse(item.createdAt);
-    const canStartGroup =
-      item.type === 'NEW_FOLLOWER' &&
-      !item.read &&
-      !Number.isNaN(timestamp) &&
-      nowMs - timestamp <= 60 * 60 * 1000;
-    if (!canStartGroup) {
-      entries.push({ kind: 'notification', key: item.id, item });
-      index++;
-      continue;
-    }
-
-    const followers = [item];
-    const actorIds = new Set([item.actorId || item.id]);
-    let cursor = index + 1;
-    while (cursor < items.length) {
-      const candidate = items[cursor];
-      if (!candidate || candidate.type !== 'NEW_FOLLOWER' || candidate.read) break;
-      const candidateTimestamp = Date.parse(candidate.createdAt);
-      const firstTimestamp = Date.parse(item.createdAt);
-      const actorId = candidate.actorId || candidate.id;
-      if (
-        Number.isNaN(candidateTimestamp) ||
-        firstTimestamp - candidateTimestamp > 5 * 60 * 1000 ||
-        actorIds.has(actorId)
-      ) {
-        break;
-      }
-      actorIds.add(actorId);
-      followers.push(candidate);
-      cursor++;
-    }
-
-    if (followers.length > 1) {
+    const followerRun = recentFollowerRun(items, index, nowMs);
+    if (followerRun.length > 1) {
       entries.push({
         kind: 'followers',
-        key: `followers:${followers.map((follower) => follower.id).join(':')}`,
-        items: followers,
+        key: `followers:${followerRun.map((follower) => follower.id).join(':')}`,
+        items: followerRun,
       });
-      index = cursor;
-    } else {
-      entries.push({ kind: 'notification', key: item.id, item });
-      index++;
+      index += followerRun.length;
+      continue;
     }
+    const repeatRun = repeatRunFor(items, index);
+    if (repeatRun.length > 1) {
+      entries.push({
+        kind: item.type === 'HOST_WENT_LIVE' ? 'host-live' : 'comments',
+        key: `${item.type === 'HOST_WENT_LIVE' ? 'host-live' : 'comments'}:${repeatRun
+          .map((entry) => entry.id)
+          .join(':')}`,
+        items: repeatRun,
+      });
+      index += repeatRun.length;
+      continue;
+    }
+    entries.push({ kind: 'notification', key: item.id, item });
+    index++;
   }
   return entries;
+}
+
+function recentFollowerRun(
+  items: readonly NotificationDto[],
+  start: number,
+  nowMs: number,
+): readonly NotificationDto[] {
+  const item = items[start];
+  if (!item || item.type !== 'NEW_FOLLOWER' || item.read) return [];
+  const timestamp = Date.parse(item.createdAt);
+  if (Number.isNaN(timestamp) || nowMs - timestamp > 60 * 60 * 1000) return [];
+  const followers = [item];
+  const actorIds = new Set([item.actorId || item.id]);
+  for (let cursor = start + 1; cursor < items.length; cursor++) {
+    const candidate = items[cursor];
+    if (!candidate || candidate.type !== 'NEW_FOLLOWER' || candidate.read) break;
+    const candidateTimestamp = Date.parse(candidate.createdAt);
+    const actorId = candidate.actorId || candidate.id;
+    if (
+      Number.isNaN(candidateTimestamp) ||
+      timestamp - candidateTimestamp > 5 * 60 * 1000 ||
+      actorIds.has(actorId)
+    ) {
+      break;
+    }
+    actorIds.add(actorId);
+    followers.push(candidate);
+  }
+  return followers;
+}
+
+/** Consecutive same-actor repeats worth one digest row instead of N rows. */
+function repeatRunFor(
+  items: readonly NotificationDto[],
+  start: number,
+): readonly NotificationDto[] {
+  const item = items[start];
+  if (!item || !item.actorId?.trim()) return [];
+  const hostLive = item.type === 'HOST_WENT_LIVE';
+  if (!hostLive && !isCommentNotification(item.type)) return [];
+  const firstTimestamp = Date.parse(item.createdAt);
+  if (Number.isNaN(firstTimestamp)) return [];
+  const windowMs = hostLive ? HOST_LIVE_COLLAPSE_WINDOW_MS : COMMENT_COLLAPSE_WINDOW_MS;
+  const run = [item];
+  for (let cursor = start + 1; cursor < items.length; cursor++) {
+    const candidate = items[cursor];
+    if (!candidate || candidate.actorId !== item.actorId) break;
+    const sameKind = hostLive
+      ? candidate.type === 'HOST_WENT_LIVE'
+      : isCommentNotification(candidate.type) &&
+        candidate.referenceId !== null &&
+        candidate.referenceId === item.referenceId;
+    if (!sameKind) break;
+    const candidateTimestamp = Date.parse(candidate.createdAt);
+    if (Number.isNaN(candidateTimestamp) || firstTimestamp - candidateTimestamp > windowMs) {
+      break;
+    }
+    run.push(candidate);
+  }
+  return run;
+}
+
+export function formatHostLiveGroupTitle(items: readonly NotificationDto[]): string {
+  const actor = items[0]?.actorName?.trim() || 'Someone';
+  return `${actor} went live ${items.length} times`;
+}
+
+export function formatCommentGroupTitle(items: readonly NotificationDto[]): string {
+  const actor = items[0]?.actorName?.trim() || 'Someone';
+  const mentions = items.filter((item) => item.type === 'COMMENT_MENTION').length;
+  if (mentions === items.length) return `${actor} mentioned you ${items.length} times`;
+  if (mentions === 0) return `${actor} replied ${items.length} times`;
+  return `${actor} mentioned and replied to you ${items.length} times`;
+}
+
+/** One-line unread digest, e.g. "3 live rooms · 2 replies · 1 new follower". */
+export function formatUnreadDigest(items: readonly NotificationDto[]): string | null {
+  const unread = items.filter((item) => !item.read);
+  if (unread.length < 2) return null;
+  const count = (types: readonly NotificationType[]): number =>
+    unread.filter((item) => types.includes(item.type)).length;
+  const parts: string[] = [];
+  const live = count(['HOST_WENT_LIVE']);
+  if (live > 0) parts.push(`${live} live room${live === 1 ? '' : 's'}`);
+  const invites = count(['ROOM_DIRECT_INVITE']);
+  if (invites > 0) parts.push(`${invites} invite${invites === 1 ? '' : 's'}`);
+  const comments = count(['COMMENT_MENTION', 'COMMENT_REPLY']);
+  if (comments > 0) parts.push(`${comments} mention${comments === 1 ? '' : 's'} & replies`);
+  const followers = count(['NEW_FOLLOWER']);
+  if (followers > 0) parts.push(`${followers} new follower${followers === 1 ? '' : 's'}`);
+  return parts.length > 1 ? parts.join(' · ') : null;
 }
 
 export function formatFollowerGroupTitle(items: readonly NotificationDto[]): string {

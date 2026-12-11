@@ -383,3 +383,36 @@
     border-radius: 0;
   }
 }
+
+.msg-translation {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-inline-start: 2px solid var(--mat-sys-tertiary);
+  background: var(--mat-sys-surface-container-low);
+  border-radius: 0 var(--r-s, 8px) var(--r-s, 8px) 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.msg-translation mat-icon {
+  flex: 0 0 auto;
+  width: 15px !important;
+  height: 15px !important;
+  font-size: 15px !important;
+  line-height: 15px !important;
+  margin-top: 2px;
+  color: var(--positive-ink);
+}
+
+.msg-translation-text {
+  margin: 0;
+  word-break: break-word;
+}
+
+.msg-translation-muted {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}

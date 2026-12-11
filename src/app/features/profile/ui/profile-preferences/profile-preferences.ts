@@ -66,8 +66,13 @@ const NOTIFICATION_OPTIONS: readonly NotificationPreferenceOption[] = [
   },
   {
     key: 'commentMentions',
-    title: 'Mentions & replies',
-    description: 'When someone tags or replies to you',
+    title: 'Mentions',
+    description: 'When someone tags you in a room',
+  },
+  {
+    key: 'commentReply',
+    title: 'Replies',
+    description: 'When someone replies to your comment',
   },
   {
     key: 'newFollower',
@@ -294,6 +299,7 @@ export class ProfilePreferences {
         hostWentLive: enableAll,
         roomDirectInvite: enableAll,
         commentMentions: enableAll,
+        commentReply: enableAll,
         newFollower: enableAll,
       },
     });

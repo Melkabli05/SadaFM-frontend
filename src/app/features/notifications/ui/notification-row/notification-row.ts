@@ -37,10 +37,14 @@ export class NotificationRow {
   readonly following = input(false);
   readonly followBusy = input(false);
   readonly followBackAvailable = input(true);
+  /** Per-host live-alert mute; null while unknown/not applicable. */
+  readonly liveMuted = input<boolean | null>(null);
+  readonly liveMuteBusy = input(false);
 
   readonly open = output<NotificationDto>();
   readonly openProfile = output<NotificationDto>();
   readonly followBack = output<NotificationDto>();
+  readonly toggleLiveMute = output<NotificationDto>();
   readonly markRead = output<string>();
   readonly remove = output<string>();
 
@@ -66,6 +70,13 @@ export class NotificationRow {
     const type = this.item().type;
     return type === 'COMMENT_MENTION' || type === 'COMMENT_REPLY';
   });
+  /** Inline reply: jumps into the room (comment thread lives there). */
+  readonly isReplyAction = computed(
+    () => this.isCommentType() && this.roomStatus() !== 'ended' && Boolean(this.item().referenceId),
+  );
+  readonly canToggleLiveMute = computed(
+    () => this.item().type === 'HOST_WENT_LIVE' && Boolean(this.item().actorId?.trim()),
+  );
   readonly timeLabel = computed(() => formatNotificationTime(this.item().createdAt, this.nowMs()));
   readonly chipClass = computed(() => avatarChipClassFor(this.item().actorId || this.item().id));
   readonly avatarInitial = computed(() => {
@@ -94,5 +105,10 @@ export class NotificationRow {
   onFollowBackClick(event: Event): void {
     event.stopPropagation();
     this.followBack.emit(this.item());
+  }
+
+  onToggleLiveMuteClick(): void {
+    if (this.liveMuteBusy()) return;
+    this.toggleLiveMute.emit(this.item());
   }
 }

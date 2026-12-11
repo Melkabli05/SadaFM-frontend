@@ -4,6 +4,9 @@ export type NetworkMode = 'OPTIMAL' | 'LOW_BANDWIDTH';
 
 export type CommentType = 'TEXT' | 'CORRECTION' | 'GIF';
 
+/** Where a suggested correction stands with the person it corrects; absent on older corrections means PENDING. */
+export type CorrectionStatus = 'PENDING' | 'ACCEPTED' | 'DISMISSED';
+
 export interface GifItem {
   readonly id: string;
   readonly previewUrl: string;
@@ -428,6 +431,7 @@ export interface RoomCommentDto {
   readonly type: CommentType;
   readonly content: string;
   readonly correctedContent?: string;
+  readonly correctionStatus?: CorrectionStatus;
   readonly tip?: string;
   readonly pinnedAt?: string;
   readonly replyTo?: string;
@@ -549,6 +553,15 @@ export interface RoomRealtimeEvent {
   readonly engagement?: EngagementUpdate | null;
 }
 
+export interface CommentTranslationDto {
+  readonly commentId: string;
+  /** UNAVAILABLE while no translation provider is configured server-side; not an error. */
+  readonly status: 'TRANSLATED' | 'UNAVAILABLE';
+  readonly targetLanguage: string;
+  readonly translatedText?: string;
+  readonly detectedSourceLanguage?: string;
+}
+
 export interface ChatRealtimeEvent {
   readonly type:
     | 'COMMENT_POSTED'
@@ -556,6 +569,7 @@ export interface ChatRealtimeEvent {
     | 'COMMENT_REACTED'
     | 'COMMENT_PINNED'
     | 'COMMENT_UNPINNED'
+    | 'CORRECTION_RESOLVED'
     | 'CHAT_MUTED'
     | 'CHAT_UNMUTED'
     | 'TOPIC_CHANGED';
@@ -567,4 +581,6 @@ export interface ChatRealtimeEvent {
   readonly topic?: string | null;
   readonly reaction?: BackendReaction | null;
   readonly previous?: BackendReaction | null;
+  /** For CORRECTION_RESOLVED: the correction's new status (commentId is the correction). */
+  readonly correctionStatus?: CorrectionStatus | null;
 }

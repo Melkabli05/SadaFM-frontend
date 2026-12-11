@@ -1,16 +1,27 @@
-import { Component, input } from '@angular/core';
+import { Component, input, output } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import type { MessageCorrection } from '../../models/live-room.model';
 
 @Component({
   selector: 'app-room-comment-correction',
-  imports: [MatIconModule],
+  imports: [MatButtonModule, MatIconModule],
   styleUrl: './room-comment-correction.scss',
   template: `
     @let corr = correction();
     <div class="msg-correction-label">
       <mat-icon aria-hidden="true">edit</mat-icon>
       <span>Correction</span>
+      @switch (corr.status) {
+        @case ('ACCEPTED') {
+          <span class="msg-correction-status is-accepted">
+            <mat-icon aria-hidden="true">check</mat-icon>Accepted
+          </span>
+        }
+        @case ('DISMISSED') {
+          <span class="msg-correction-status is-dismissed">Dismissed</span>
+        }
+      }
     </div>
     <p class="msg-correction-original" dir="auto">
       @for (part of corr.originalParts; track $index) {
@@ -37,6 +48,20 @@ import type { MessageCorrection } from '../../models/live-room.model';
         }
       </p>
     </div>
+    @if (corr.canResolve) {
+      <div class="msg-correction-actions">
+        <button
+          matButton="filled"
+          type="button"
+          class="msg-correction-accept"
+          (click)="resolve.emit('ACCEPTED')"
+        >
+          <mat-icon aria-hidden="true">check</mat-icon>
+          Accept
+        </button>
+        <button matButton type="button" (click)="resolve.emit('DISMISSED')">Dismiss</button>
+      </div>
+    }
     @if (corr.tip) {
       <p class="msg-correction-tip" dir="auto">
         <mat-icon class="msg-correction-tip-icon" aria-hidden="true">lightbulb</mat-icon>
@@ -47,4 +72,6 @@ import type { MessageCorrection } from '../../models/live-room.model';
 })
 export class RoomCommentCorrection {
   readonly correction = input.required<MessageCorrection>();
+  /** The corrected author's answer; only rendered when correction().canResolve. */
+  readonly resolve = output<'ACCEPTED' | 'DISMISSED'>();
 }

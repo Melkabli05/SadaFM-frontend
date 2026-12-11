@@ -10,7 +10,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { countryNameFor } from '../../../core/utils/language-codes';
 import type { HostProfileDialogData } from '../../models/profile-preview.model';
 import { EngagementAchievementsService } from '../../services/engagement-achievements.service';
+import { ProfileDetailsView } from '../../../features/profile/ui/profile-details-view/profile-details-view';
 import { AvatarArt } from '../avatar-art/avatar-art';
+import { MatchReasons } from '../match-reasons/match-reasons';
 import { profilePreviewLanguages, relationshipLabel } from '../../utils/profile-preview.utils';
 import { SocialRelationshipStore } from '../../../core/auth/social-relationship.store';
 
@@ -52,7 +54,7 @@ export function openHostProfileDialog(
 
 @Component({
   selector: 'app-host-profile-dialog',
-  imports: [MatButtonModule, MatIconModule, AvatarArt],
+  imports: [MatButtonModule, MatIconModule, AvatarArt, MatchReasons, ProfileDetailsView],
   templateUrl: './host-profile-dialog.html',
   styleUrl: './host-profile-dialog.scss',
 })

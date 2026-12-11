@@ -8,6 +8,7 @@ import {
   type BackendReaction,
   type ChatRealtimeEvent,
   type ChatStateDto,
+  type CorrectionStatus,
   type CommentMentionDto,
   type CommentReactionTallyDto,
   type GifItem,
@@ -16,11 +17,13 @@ import {
 import { avatarChipClassFor } from '../../../shared/utils/avatar-chip.utils';
 import { sanitizeUserText } from '../../../shared/utils/form-validators';
 import { VoiceRoomApi } from '../data-access/voice-room-api';
+import { WordNotebookStorage } from '../data-access/word-notebook-storage';
 import type {
   ActionFeedback,
   CommentMention,
   DiscussionMessage,
   MessageReaction,
+  MessageTranslation,
   RoomChatNotification,
 } from '../models/live-room.model';
 import { RoomMentionHelper } from '../services/room-mention-helper';
@@ -33,6 +36,7 @@ import {
 } from '../utils/comment-mention.utils';
 import { applyReactionDelta, normalizeReactionTally } from '../utils/comment-reaction.utils';
 import { resolveRootParentId } from '../utils/comment-thread.utils';
+import { notebookPhraseForMessage } from '../utils/chat-learning.utils';
 import { computeCorrectionDiff } from '../utils/correction-diff.utils';
 import {
   getRoomSystemMessageKind,
@@ -75,6 +79,7 @@ export class RoomChatStore {
   private readonly stageStore = inject(RoomStageStore);
   private readonly identity = inject(IdentityStore);
   private readonly mentionHelper = inject(RoomMentionHelper);
+  private readonly wordNotebook = inject(WordNotebookStorage);
   private readonly destroyRef = inject(DestroyRef);
 
   private chatRevision = 0;
@@ -84,6 +89,7 @@ export class RoomChatStore {
   private readonly lastReactionEventByCommentUser = new Map<string, ReactionEventWatermark>();
   private readonly pendingDeleteCommentIds = new Set<string>();
   private readonly pendingMuteUserIds = new Set<string>();
+  private readonly pendingCorrectionResolutions = new Set<string>();
   private readonly localCommentMentions = new Map<string, readonly CommentMentionDto[]>();
   private readonly emittedCommentNotificationIds = new Set<string>();
   private readonly reactionListCache = new Map<
@@ -110,6 +116,8 @@ export class RoomChatStore {
   private readonly isChatMutedState = signal(false);
   private readonly chatErrorState = signal(false);
   private readonly latestNotificationState = signal<RoomChatNotification | null>(null);
+  private readonly translationsState = signal<ReadonlyMap<string, MessageTranslation>>(new Map());
+  private readonly notebookRevisionState = signal(0);
 
   readonly loading = this.loadingState.asReadonly();
   readonly rawComments = this.rawCommentsState.asReadonly();
@@ -120,6 +128,8 @@ export class RoomChatStore {
   readonly isChatMuted = this.isChatMutedState.asReadonly();
   readonly chatError = this.chatErrorState.asReadonly();
   readonly latestNotification = this.latestNotificationState.asReadonly();
+  /** Private per-reader translations by comment id; cleared with the room, never broadcast. */
+  readonly translations = this.translationsState.asReadonly();
 
   private readonly reply = signal<{
     author: string;
@@ -262,6 +272,12 @@ export class RoomChatStore {
               correction: {
                 ...diff,
                 ...(comment.tip ? { tip: comment.tip } : {}),
+                status: comment.correctionStatus ?? 'PENDING',
+                canResolve:
+                  (comment.correctionStatus ?? 'PENDING') === 'PENDING' &&
+                  Boolean(myId) &&
+                  replyToAuthorId === myId &&
+                  comment.authorId !== myId,
               },
             }
           : {}),
@@ -274,6 +290,25 @@ export class RoomChatStore {
     const id = this.pinnedCommentId();
     const message = id ? (this.messages().find((m) => m.id === id) ?? null) : null;
     return message && !message.gifUrl ? message : null;
+  });
+
+  /** Messages whose phrase is already in the local word notebook, for the menu label. */
+  readonly savedNotebookMessageIds = computed<ReadonlySet<string>>(() => {
+    this.notebookRevisionState();
+    const userId = this.stageStore.currentUserId();
+    if (!userId) return new Set();
+    const saved = new Set(
+      this.wordNotebook.read(userId).map((entry) => entry.word.trim().toLowerCase()),
+    );
+    if (saved.size === 0) return new Set();
+    return new Set(
+      this.messages()
+        .filter((message) => {
+          const entry = notebookPhraseForMessage(message);
+          return entry !== null && saved.has(entry.phrase.trim().toLowerCase());
+        })
+        .map((message) => message.id),
+    );
   });
 
   constructor() {
@@ -633,6 +668,110 @@ export class RoomChatStore {
     );
   }
 
+  /** The corrected person's answer to a suggestion; the room hears it back as CORRECTION_RESOLVED. */
+  resolveCorrection(
+    commentId: string,
+    status: Exclude<CorrectionStatus, 'PENDING'>,
+    onDone?: (res: ActionFeedback) => void,
+  ): void {
+    if (this.pendingCorrectionResolutions.has(commentId)) return;
+    this.pendingCorrectionResolutions.add(commentId);
+    const generation = this.stageStore.generation();
+    this.stageStore.runRoomCommand(
+      (id) => this.voiceRoomApi.resolveCorrection(id, commentId, status),
+      status === 'ACCEPTED' ? "Couldn't accept the correction." : "Couldn't dismiss the correction.",
+      () => {
+        if (generation === this.stageStore.generation()) {
+          this.applyChatRealtimeEvent({
+            type: 'CORRECTION_RESOLVED',
+            commentId,
+            correctionStatus: status,
+          });
+        }
+      },
+      (res) => {
+        this.pendingCorrectionResolutions.delete(commentId);
+        onDone?.(res);
+      },
+    );
+  }
+
+  /**
+   * Translate one message into the reader's native language, or hide it again if it is already showing. The result
+   * is private to this reader; UNAVAILABLE (no provider configured) is a quiet state on the message, not an error.
+   */
+  toggleTranslation(message: DiscussionMessage, onDone?: (res: ActionFeedback) => void): void {
+    const existing = this.translationsState().get(message.id);
+    if (existing?.status === 'loading') return;
+    if (existing && existing.status !== 'error') {
+      this.setTranslation(message.id, null);
+      return;
+    }
+    const roomId = this.stageStore.roomId();
+    if (!roomId) {
+      onDone?.({ ok: false, message: 'No active room.' });
+      return;
+    }
+    const targetLanguage = this.identity.me()?.nativeLanguage?.trim() ?? '';
+    if (!targetLanguage) {
+      onDone?.({ ok: false, message: 'Set your native language in your profile to translate.' });
+      return;
+    }
+    const generation = this.stageStore.generation();
+    this.setTranslation(message.id, { status: 'loading', targetLanguage });
+    this.voiceRoomApi.translateComment(roomId, message.id, targetLanguage).subscribe({
+      next: (result) => {
+        if (generation !== this.stageStore.generation()) return;
+        this.setTranslation(
+          message.id,
+          result.status === 'TRANSLATED' && result.translatedText
+            ? { status: 'translated', text: result.translatedText, targetLanguage }
+            : { status: 'unavailable', targetLanguage },
+        );
+      },
+      error: (err: unknown) => {
+        if (generation !== this.stageStore.generation()) return;
+        this.setTranslation(message.id, { status: 'error', targetLanguage });
+        onDone?.({ ok: false, message: errorMessage(err, "Couldn't translate that message.") });
+      },
+    });
+  }
+
+  private setTranslation(commentId: string, translation: MessageTranslation | null): void {
+    this.translationsState.update((prev) => {
+      const next = new Map(prev);
+      if (translation) {
+        next.set(commentId, translation);
+      } else {
+        next.delete(commentId);
+      }
+      return next;
+    });
+  }
+
+  /** Save (or remove) this message's word/phrase in the same local notebook Word Clue uses. */
+  toggleNotebookPhrase(
+    message: DiscussionMessage,
+  ): 'saved' | 'removed' | 'too-long' | 'full' | 'unavailable' {
+    const userId = this.stageStore.currentUserId();
+    if (!userId) return 'unavailable';
+    const translation = this.translationsState().get(message.id);
+    const entry = notebookPhraseForMessage(
+      message,
+      translation?.status === 'translated' ? translation.text : undefined,
+    );
+    if (!entry) return 'too-long';
+    if (this.wordNotebook.has(userId, entry.phrase)) {
+      this.wordNotebook.remove(userId, entry.phrase);
+      this.notebookRevisionState.update((revision) => revision + 1);
+      return 'removed';
+    }
+    const saved = this.wordNotebook.save(userId, entry.phrase, entry.clue, 'Room chat');
+    if (!saved) return 'full';
+    this.notebookRevisionState.update((revision) => revision + 1);
+    return 'saved';
+  }
+
   setReplyTarget(
     author: string | null,
     commentId: string | null = null,
@@ -744,6 +883,17 @@ export class RoomChatStore {
         }
         return;
       }
+      case 'CORRECTION_RESOLVED': {
+        const commentId = event.commentId;
+        const status = event.correctionStatus;
+        if (!commentId || !status) return;
+        this.rawCommentsState.update((comments) =>
+          comments.map((comment) =>
+            comment.id === commentId ? { ...comment, correctionStatus: status } : comment,
+          ),
+        );
+        return;
+      }
       case 'COMMENT_PINNED':
         if (event.commentId) this.updatePin(event.commentId, true);
         return;
@@ -782,6 +932,8 @@ export class RoomChatStore {
     this.lastReactionEventByCommentUser.clear();
     this.pendingDeleteCommentIds.clear();
     this.pendingMuteUserIds.clear();
+    this.pendingCorrectionResolutions.clear();
+    this.translationsState.set(new Map());
     this.localCommentMentions.clear();
     this.emittedCommentNotificationIds.clear();
     this.reactionListCache.clear();

@@ -9,8 +9,10 @@ import type {
   CommentMenuAction,
   CommentTextSegment,
   DiscussionMessage,
+  MessageTranslation,
 } from '../../models/live-room.model';
 import { canCopyMessage, canPinOrCorrectMessage } from '../../utils/chat-scroll.utils';
+import { notebookPhraseForMessage } from '../../utils/chat-learning.utils';
 import { canModerateTargetUser } from '../../utils/room-moderation.utils';
 import { RoomCommentCorrection } from '../room-comment-correction/room-comment-correction';
 import { RoomCommentReactions } from '../room-comment-reactions/room-comment-reactions';
@@ -42,6 +44,8 @@ export class RoomCommentItem {
   readonly pinnedMessageId = input<string | null>(null);
   readonly isCorrecting = input(false);
   readonly savedInNotes = input(false);
+  readonly savedInNotebook = input(false);
+  readonly translation = input<MessageTranslation | null>(null);
 
   readonly openProfile = output<DiscussionMessage>();
   readonly openMentionProfile = output<string>();
@@ -88,9 +92,17 @@ export class RoomCommentItem {
 
   readonly canSaveToNotes = computed(() => this.canCopy() && !this.isSystemMessage());
 
+  readonly canTranslate = computed(() => this.canCopy() && !this.isSystemMessage());
+
+  readonly canSaveWord = computed(
+    () => !this.isSystemMessage() && notebookPhraseForMessage(this.message()) !== null,
+  );
+
   readonly hasActions = computed(
     () =>
       (this.canCorrect() && this.canSend()) ||
+      this.canTranslate() ||
+      this.canSaveWord() ||
       this.canCopy() ||
       (this.effectiveCanModerate() && this.canPin()) ||
       this.canInviteAuthorToMic() ||
@@ -144,6 +156,8 @@ export class RoomCommentItem {
     if (action === 'correct' && !this.canCorrect()) return;
     if (action === 'reply' && !this.canReply()) return;
     if (action === 'save-note' && !this.canSaveToNotes()) return;
+    if (action === 'save-word' && !this.canSaveWord()) return;
+    if (action === 'translate' && !this.canTranslate()) return;
     this.commentAction.emit({ action, message: this.message() });
   }
 }

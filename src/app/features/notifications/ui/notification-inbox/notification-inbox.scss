@@ -468,3 +468,16 @@
     outline-offset: -2px;
   }
 }
+
+.notifications-digest {
+  margin: var(--sp-xxs) 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.notifications-collapsed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-xxs);
+}

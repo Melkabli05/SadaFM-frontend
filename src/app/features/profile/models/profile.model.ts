@@ -36,7 +36,7 @@ export interface ProfileServerFieldErrors {
   readonly languages?: string | null;
 }
 
-export type ProfileSectionId = 'identity' | 'languages' | 'location' | 'about';
+export type ProfileSectionId = 'identity' | 'languages' | 'location' | 'about' | 'details';
 
 export interface ProfileLanguageDraft {
   readonly code: string;

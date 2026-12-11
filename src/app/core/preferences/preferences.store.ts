@@ -44,6 +44,7 @@ export interface UserPreferences {
     readonly hostWentLive: boolean;
     readonly roomDirectInvite: boolean;
     readonly commentMentions: boolean;
+    readonly commentReply: boolean;
     readonly newFollower: boolean;
     readonly stageHandRaiseSound: boolean;
     readonly stageHandRaiseVibration: boolean;
@@ -74,8 +75,11 @@ type PreferencesResponse = Omit<
   readonly roomLanguages?: readonly string[] | null;
   readonly notifications: Omit<
     UserPreferences['notifications'],
-    'stageHandRaiseSound' | 'stageHandRaiseVibration'
+    'commentReply' | 'stageHandRaiseSound' | 'stageHandRaiseVibration'
   > & {
+    // Absent on preferences saved before the Mentions/Replies split:
+    // inherit the old combined Mentions & replies value.
+    readonly commentReply?: boolean | null;
     readonly stageHandRaiseSound?: boolean | null;
     readonly stageHandRaiseVibration?: boolean | null;
   };
@@ -92,6 +96,7 @@ function normalizePreferences(response: PreferencesResponse): UserPreferences {
     },
     notifications: {
       ...response.notifications,
+      commentReply: response.notifications.commentReply ?? response.notifications.commentMentions,
       stageHandRaiseSound: response.notifications.stageHandRaiseSound ?? true,
       stageHandRaiseVibration: response.notifications.stageHandRaiseVibration ?? false,
     },

@@ -252,4 +252,27 @@ describe('NotificationRow', () => {
     button?.click();
     expect(followSpy).toHaveBeenCalledWith(follower);
   });
+  it('shows an inline Reply action for comment notifications in open rooms', () => {
+    const fixture = TestBed.createComponent(NotificationRow);
+    const reply = { ...SAMPLE, type: 'COMMENT_REPLY' as const, title: 'Nadia replied' };
+    fixture.componentRef.setInput('item', reply);
+    fixture.componentRef.setInput('roomStatus', 'live');
+    const openSpy = vi.fn();
+    fixture.componentInstance.open.subscribe(openSpy);
+    fixture.detectChanges();
+
+    const button: HTMLButtonElement | null =
+      fixture.nativeElement.querySelector('.notif-quick-action-btn');
+    expect(button?.textContent).toContain('Reply');
+    button?.click();
+    expect(openSpy).toHaveBeenCalledWith(reply);
+  });
+
+  it('hides Reply once the room has ended', () => {
+    const fixture = TestBed.createComponent(NotificationRow);
+    fixture.componentRef.setInput('item', { ...SAMPLE, type: 'COMMENT_MENTION' as const });
+    fixture.componentRef.setInput('roomStatus', 'ended');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.notif-quick-action-btn')).toBeNull();
+  });
 });

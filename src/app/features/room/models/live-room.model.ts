@@ -62,7 +62,18 @@ export type SpeakerMenuAction =
   | 'transfer-host';
 
 export type CommentMenuAction =
-  'reply' | 'pin' | 'copy' | 'save-note' | 'correct' | 'invite-mic' | 'mute' | 'delete';
+  | 'reply'
+  | 'pin'
+  | 'copy'
+  | 'save-note'
+  | 'save-word'
+  | 'translate'
+  | 'correct'
+  | 'accept-correction'
+  | 'dismiss-correction'
+  | 'invite-mic'
+  | 'mute'
+  | 'delete';
 
 export type MicroMicIntent = 'question' | 'pronunciation' | 'one-liner';
 
@@ -203,6 +214,16 @@ export interface MessageCorrection {
   readonly originalParts: readonly CorrectionDiffPart[];
   readonly correctedParts: readonly CorrectionDiffPart[];
   readonly tip?: string;
+  readonly status: 'PENDING' | 'ACCEPTED' | 'DISMISSED';
+  /** True only for the author of the corrected message while the suggestion is still pending. */
+  readonly canResolve: boolean;
+}
+
+/** A private, per-reader translation of one message; never shared with the room. */
+export interface MessageTranslation {
+  readonly status: 'loading' | 'translated' | 'unavailable' | 'error';
+  readonly text?: string;
+  readonly targetLanguage: string;
 }
 
 export interface CommentMention {

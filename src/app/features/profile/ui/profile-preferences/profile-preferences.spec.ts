@@ -14,6 +14,7 @@ function makePrefs(overrides?: Partial<UserPreferences>): UserPreferences {
       hostWentLive: true,
       roomDirectInvite: true,
       commentMentions: true,
+      commentReply: true,
       newFollower: true,
       stageHandRaiseSound: true,
       stageHandRaiseVibration: false,
@@ -51,7 +52,7 @@ describe('ProfilePreferences', () => {
     const host = fixture.nativeElement as HTMLElement;
     const radios = Array.from(host.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
     expect(radios).toHaveLength(0);
-    expect(host.textContent).toContain('4 of 4 alert preferences enabled');
+    expect(host.textContent).toContain('5 of 5 alert preferences enabled');
     expect(host.querySelectorAll('[role="switch"][aria-checked="true"]')).toHaveLength(4);
     expect(
       host.querySelector('#quietHoursToggle button[role="switch"]')?.getAttribute('aria-checked'),
@@ -78,6 +79,7 @@ describe('ProfilePreferences', () => {
         hostWentLive: false,
         roomDirectInvite: false,
         commentMentions: false,
+        commentReply: false,
         newFollower: false,
       },
     });
@@ -148,6 +150,7 @@ describe('ProfilePreferences', () => {
           hostWentLive: true,
           roomDirectInvite: true,
           commentMentions: true,
+          commentReply: true,
           newFollower: true,
           stageHandRaiseSound: true,
           stageHandRaiseVibration: false,

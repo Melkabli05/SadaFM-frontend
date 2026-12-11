@@ -157,6 +157,19 @@
 
               <section
                 class="profile-editor-section"
+                id="detailsSection"
+                aria-labelledby="profileDetailsHeading"
+              >
+                <h2 id="profileDetailsHeading">Conversation</h2>
+                <app-profile-details-form
+                  [saved]="savedDetails()"
+                  (dirtyChange)="detailsDirty.set($event)"
+                  (canSaveChange)="detailsCanSave.set($event)"
+                />
+              </section>
+
+              <section
+                class="profile-editor-section"
                 id="locationSection"
                 aria-labelledby="profileLocationHeading"
               >
@@ -240,6 +253,34 @@
                     <mat-icon aria-hidden="true">add</mat-icon>
                     Add a bio
                   </a>
+                }
+              </section>
+
+              <section
+                class="profile-summary-section"
+                aria-labelledby="profileDetailsSummaryHeading"
+              >
+                <header class="profile-summary-title-row">
+                  <h2 id="profileDetailsSummaryHeading">Conversation</h2>
+                  <a
+                    matIconButton
+                    [routerLink]="['/profile', 'edit']"
+                    fragment="details"
+                    aria-label="Edit conversation details"
+                  >
+                    <mat-icon aria-hidden="true">edit</mat-icon>
+                  </a>
+                </header>
+                @if (detailsEmpty()) {
+                  <p class="profile-about-helper">
+                    Add interests and when you're free to talk, so the right people find you.
+                  </p>
+                  <a matButton="text" [routerLink]="['/profile', 'edit']" fragment="details">
+                    <mat-icon aria-hidden="true">add</mat-icon>
+                    Add interests and when you're free to talk
+                  </a>
+                } @else if (me; as profile) {
+                  <app-profile-details-view [profile]="profile" />
                 }
               </section>
 

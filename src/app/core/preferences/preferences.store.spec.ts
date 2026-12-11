@@ -18,6 +18,7 @@ const defaults: UserPreferences = {
     hostWentLive: true,
     roomDirectInvite: true,
     commentMentions: true,
+    commentReply: true,
     newFollower: true,
     stageHandRaiseSound: true,
     stageHandRaiseVibration: false,

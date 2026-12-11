@@ -5,6 +5,7 @@ export type NotificationToggleKey =
   | 'hostWentLive'
   | 'roomDirectInvite'
   | 'commentMentions'
+  | 'commentReply'
   | 'newFollower'
   | 'stageHandRaiseSound'
   | 'stageHandRaiseVibration';
@@ -146,6 +147,7 @@ export function countEnabledNotificationTypes(
     | 'hostWentLive'
     | 'roomDirectInvite'
     | 'commentMentions'
+    | 'commentReply'
     | 'newFollower'
     | 'stageHandRaiseSound'
     | 'stageHandRaiseVibration'
@@ -155,6 +157,7 @@ export function countEnabledNotificationTypes(
   if (notifications.hostWentLive) count += 1;
   if (notifications.roomDirectInvite) count += 1;
   if (notifications.commentMentions) count += 1;
+  if (notifications.commentReply) count += 1;
   if (notifications.newFollower) count += 1;
   if (notifications.stageHandRaiseSound) count += 1;
   if (notifications.stageHandRaiseVibration) count += 1;

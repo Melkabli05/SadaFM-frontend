@@ -49,6 +49,19 @@ export type NotificationFeedEntry =
       readonly kind: 'followers';
       readonly key: string;
       readonly items: readonly NotificationDto[];
+    }
+  | {
+      // Consecutive HOST_WENT_LIVE repeats from one host, collapsed into one
+      // digest row (newest first). Expandable in the inbox.
+      readonly kind: 'host-live';
+      readonly key: string;
+      readonly items: readonly NotificationDto[];
+    }
+  | {
+      // Consecutive mention/reply repeats from one actor in one room.
+      readonly kind: 'comments';
+      readonly key: string;
+      readonly items: readonly NotificationDto[];
     };
 
 /** Realtime follow-state sync (SSE `relationship`): perspective of the receiving user. */

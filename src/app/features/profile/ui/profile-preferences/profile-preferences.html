@@ -210,7 +210,7 @@
           <p class="pa-sub">Feedback for speaking requests and room audio.</p>
         </div>
       </header>
-      @for (option of notificationOptions.slice(4); track option.key; let last = $last) {
+      @for (option of notificationOptions.slice(5); track option.key; let last = $last) {
         <div class="pa-setting-row">
           <div class="pa-setting-copy">
             <span class="pa-setting-title" [id]="option.key + '-label'">{{ option.title }}</span>

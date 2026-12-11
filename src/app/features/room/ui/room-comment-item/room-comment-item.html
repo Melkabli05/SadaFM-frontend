@@ -82,7 +82,10 @@
         (load)="mediaLoad.emit()"
       />
     } @else if (msg.correction; as corr) {
-      <app-room-comment-correction [correction]="corr" />
+      <app-room-comment-correction
+        [correction]="corr"
+        (resolve)="emitAction($event === 'ACCEPTED' ? 'accept-correction' : 'dismiss-correction')"
+      />
     } @else {
       <p class="msg-text" dir="auto">
         @for (seg of segments(); track $index) {
@@ -104,6 +107,26 @@
           }
         }
       </p>
+    }
+
+    @if (translation(); as tr) {
+      <div class="msg-translation" [attr.lang]="tr.targetLanguage">
+        <mat-icon aria-hidden="true">translate</mat-icon>
+        @switch (tr.status) {
+          @case ('loading') {
+            <span class="msg-translation-muted">Translating…</span>
+          }
+          @case ('translated') {
+            <p class="msg-translation-text" dir="auto">{{ tr.text }}</p>
+          }
+          @case ('unavailable') {
+            <span class="msg-translation-muted">Translation isn't available yet.</span>
+          }
+          @case ('error') {
+            <span class="msg-translation-muted">Couldn't translate. Try again from the menu.</span>
+          }
+        }
+      </div>
     }
 
     @if (!msg.isSystem) {
@@ -153,6 +176,18 @@
       <button mat-menu-item type="button" (click)="emitAction('invite-mic')">
         <mat-icon>record_voice_over</mat-icon>
         <span>Invite to mic</span>
+      </button>
+    }
+    @if (canTranslate()) {
+      <button mat-menu-item type="button" (click)="emitAction('translate')">
+        <mat-icon>translate</mat-icon>
+        <span>{{ translation() && translation()?.status !== 'error' ? 'Hide translation' : 'Translate' }}</span>
+      </button>
+    }
+    @if (canSaveWord()) {
+      <button mat-menu-item type="button" (click)="emitAction('save-word')">
+        <mat-icon>{{ savedInNotebook() ? 'bookmark' : 'bookmark_add' }}</mat-icon>
+        <span>{{ savedInNotebook() ? 'Saved to notebook' : 'Save to notebook' }}</span>
       </button>
     }
     @if (canSaveToNotes()) {

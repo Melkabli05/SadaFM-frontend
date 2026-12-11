@@ -96,6 +96,12 @@
         <span>Open invite</span>
       </button>
     }
+    @if (isReplyAction()) {
+      <button matButton="tonal" type="button" class="notif-quick-action-btn" (click)="onRowClick()">
+        <mat-icon aria-hidden="true">reply</mat-icon>
+        <span>Reply</span>
+      </button>
+    }
     @if (isFollowerAction()) {
       @if (following()) {
         <span class="notif-following-state">Following</span>
@@ -128,6 +134,21 @@
         <button mat-menu-item type="button" (click)="markRead.emit(n.id)">
           <mat-icon aria-hidden="true">done</mat-icon>
           <span>Mark as read</span>
+        </button>
+      }
+      @if (canToggleLiveMute()) {
+        <button
+          mat-menu-item
+          type="button"
+          [disabled]="liveMuteBusy()"
+          (click)="onToggleLiveMuteClick()"
+        >
+          <mat-icon aria-hidden="true">{{ liveMuted() ? 'notifications_active' : 'notifications_off' }}</mat-icon>
+          <span>{{
+            liveMuted()
+              ? 'Unmute live alerts from ' + actorLabel
+              : 'Mute live alerts from ' + actorLabel
+          }}</span>
         </button>
       }
       <button mat-menu-item type="button" (click)="onRemoveClick($event)">

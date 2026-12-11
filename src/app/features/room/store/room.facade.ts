@@ -39,6 +39,7 @@ import type {
   DiscussionMessage,
   HostProfileDialogData,
   ListenerMenuAction,
+  MessageTranslation,
   ProfilePreviewTarget,
   RoomListener,
   RoomMentionCandidate,
@@ -304,6 +305,10 @@ export class RoomFacade {
   readonly pinnedMessage: Signal<DiscussionMessage | null> = this.chatStore.pinnedMessage;
   readonly pinnedMessageId: Signal<string | null> = this.chatStore.pinnedCommentId;
   readonly chatMutedUsers: Signal<ReadonlySet<string>> = this.chatStore.chatMutedUsers;
+  readonly messageTranslations: Signal<ReadonlyMap<string, MessageTranslation>> =
+    this.chatStore.translations;
+  readonly savedNotebookMessageIds: Signal<ReadonlySet<string>> =
+    this.chatStore.savedNotebookMessageIds;
   readonly canSendMessage: Signal<boolean> = computed((): boolean => !this.chatStore.isChatMuted());
   readonly currentUserId: Signal<string> = this.stageStore.currentUserId;
   readonly mentionCandidates: Signal<readonly RoomMentionCandidate[]> =
@@ -1390,7 +1395,18 @@ export class RoomFacade {
   commentAction(
     roomId: string,
     event: {
-      action: 'reply' | 'pin' | 'copy' | 'save-note' | 'correct' | 'mute' | 'delete';
+      action:
+        | 'reply'
+        | 'pin'
+        | 'copy'
+        | 'save-note'
+        | 'save-word'
+        | 'translate'
+        | 'correct'
+        | 'accept-correction'
+        | 'dismiss-correction'
+        | 'mute'
+        | 'delete';
       message: DiscussionMessage;
     },
   ): void {
@@ -1433,6 +1449,42 @@ export class RoomFacade {
           () => this.toast.show("Couldn't copy message."),
         );
         return;
+      }
+      case 'accept-correction':
+      case 'dismiss-correction': {
+        const status = action === 'accept-correction' ? 'ACCEPTED' : 'DISMISSED';
+        this.chatStore.resolveCorrection(message.id, status, (res) => {
+          if (res.ok) {
+            this.toast.show(
+              status === 'ACCEPTED' ? 'Correction accepted.' : 'Correction dismissed.',
+            );
+          } else {
+            this.handleFeedback(roomId, res);
+          }
+        });
+        return;
+      }
+      case 'translate':
+        this.chatStore.toggleTranslation(message, (res) => this.handleFeedback(roomId, res));
+        return;
+      case 'save-word': {
+        switch (this.chatStore.toggleNotebookPhrase(message)) {
+          case 'saved':
+            this.toast.show('Saved to notebook.');
+            return;
+          case 'removed':
+            this.toast.show('Removed from notebook.');
+            return;
+          case 'too-long':
+            this.toast.show('That message is too long to save as a phrase.');
+            return;
+          case 'full':
+            this.toast.show('Your notebook is full.');
+            return;
+          default:
+            this.toast.show("Couldn't save to notebook.");
+            return;
+        }
       }
       case 'save-note': {
         if (message.gifUrl || message.isSystem || !message.text) return;

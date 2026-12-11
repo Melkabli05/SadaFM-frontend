@@ -152,6 +152,11 @@ export class NotificationsStore {
   private readonly pendingDeleteIds = new Set<string>();
   private readonly followBackPendingIds = signal<ReadonlySet<string>>(new Set());
   private readonly followerRelationshipInFlight = new Set<string>();
+  /** Per-host live-alert mute (server: follows.live_notifications_muted). */
+  private readonly liveMutedHostIds = signal<ReadonlySet<string>>(new Set());
+  private readonly liveMuteKnownHostIds = signal<ReadonlySet<string>>(new Set());
+  private readonly liveMutePendingIds = signal<ReadonlySet<string>>(new Set());
+  private readonly liveMuteHydrationInFlight = new Set<string>();
   private markAllReadInFlight = false;
   private pendingClearFilter: NotificationFilter | null = null;
 
@@ -520,6 +525,32 @@ export class NotificationsStore {
       });
     });
 
+    // Hydrate per-host live-alert mute for HOST_WENT_LIVE actors so the row
+    // menu can say Mute/Unmute correctly. One request per distinct host.
+    effect(() => {
+      if (!this.enabled()) return;
+      const items = this.itemsState();
+      const me = this.identity.userId();
+      const known = this.liveMuteKnownHostIds();
+      const unknown = new Set<string>();
+      for (const item of items) {
+        const actorId = item.actorId?.trim();
+        if (
+          item.type === 'HOST_WENT_LIVE' &&
+          actorId &&
+          actorId !== me &&
+          !known.has(actorId) &&
+          !this.liveMuteHydrationInFlight.has(actorId)
+        ) {
+          unknown.add(actorId);
+        }
+      }
+      if (unknown.size === 0) return;
+      untracked(() => {
+        for (const actorId of unknown) void this.hydrateLiveMute(actorId, me);
+      });
+    });
+
     const unregisterFollowerAck = this.identity.registerFollowerNoticeAckHandler?.(() =>
       this.markFollowerNotificationsRead(),
     );
@@ -752,6 +783,76 @@ export class NotificationsStore {
         return next;
       });
     }
+  }
+
+  /** null while the mute state for this host has not loaded yet. */
+  liveMutedFor(actorId: string): boolean | null {
+    if (!actorId || !this.liveMuteKnownHostIds().has(actorId)) return null;
+    return this.liveMutedHostIds().has(actorId);
+  }
+
+  isLiveMuteBusy(actorId: string): boolean {
+    return Boolean(actorId && this.liveMutePendingIds().has(actorId));
+  }
+
+  async toggleLiveMute(item: NotificationDto): Promise<void> {
+    const actorId = item.actorId?.trim();
+    if (!actorId || actorId === this.identity.userId() || this.isLiveMuteBusy(actorId)) {
+      return;
+    }
+    this.liveMutePendingIds.update((current) => new Set(current).add(actorId));
+    try {
+      // Re-read server truth first: mute may have been set from the profile.
+      const current = await firstValueFrom(this.usersApi.getFollowLiveNotifications(actorId));
+      const next = !current.muted;
+      await firstValueFrom(this.usersApi.updateFollowLiveNotifications(actorId, next));
+      this.rememberLiveMute(actorId, next);
+      const actor = item.actorName?.trim() || 'this host';
+      this.toast?.show(
+        next ? `Live alerts from ${actor} muted.` : `Live alerts from ${actor} unmuted.`,
+      );
+    } catch (error: unknown) {
+      this.toast?.show(errorMessage(error, "Couldn't update live alerts for this host."));
+    } finally {
+      this.liveMutePendingIds.update((current) => {
+        const next = new Set(current);
+        next.delete(actorId);
+        return next;
+      });
+    }
+  }
+
+  markGroupRead(items: readonly NotificationDto[]): void {
+    for (const item of items) {
+      if (!item.read) this.markRead(item.id);
+    }
+  }
+
+  private async hydrateLiveMute(actorId: string, accountId: string | null): Promise<void> {
+    if (this.liveMuteHydrationInFlight.has(actorId)) return;
+    this.liveMuteHydrationInFlight.add(actorId);
+    try {
+      const state = await firstValueFrom(this.usersApi.getFollowLiveNotifications(actorId));
+      if (!this.enabled() || this.identity.userId() !== accountId) return;
+      this.rememberLiveMute(actorId, state.muted);
+    } catch {
+      // Leave unknown: the menu still offers Mute and toggle re-reads first.
+    } finally {
+      this.liveMuteHydrationInFlight.delete(actorId);
+    }
+  }
+
+  private rememberLiveMute(actorId: string, muted: boolean): void {
+    this.liveMuteKnownHostIds.update((current) =>
+      current.has(actorId) ? current : new Set(current).add(actorId),
+    );
+    this.liveMutedHostIds.update((current) => {
+      if (muted === current.has(actorId)) return current;
+      const next = new Set(current);
+      if (muted) next.add(actorId);
+      else next.delete(actorId);
+      return next;
+    });
   }
 
   deleteNotification(id: string): void {
@@ -1001,9 +1102,45 @@ export class NotificationsStore {
       return;
     }
 
-    if (!fromSiblingTab) {
+    if (!fromSiblingTab && !this.isRepeatForBanner(item)) {
       this.maybeShowInAppBanner(item);
     }
+  }
+
+  /**
+   * Noise control for in-app banners: a host going live again within
+   * 30 minutes, or the same actor mentioning/replying again in the same
+   * room within 10 minutes, still lands in the inbox (collapsed there)
+   * but does not banner again. Mirrors the server dispatch dedup.
+   */
+  private isRepeatForBanner(item: NotificationDto): boolean {
+    const actorId = item.actorId?.trim();
+    if (!actorId) return false;
+    const windowMs =
+      item.type === 'HOST_WENT_LIVE'
+        ? 30 * 60 * 1000
+        : item.type === 'COMMENT_MENTION' || item.type === 'COMMENT_REPLY'
+          ? 10 * 60 * 1000
+          : 0;
+    if (windowMs === 0) return false;
+    const itemTs = Date.parse(item.createdAt);
+    return this.itemsState().some((existing) => {
+      if (existing.id === item.id || existing.actorId !== actorId) return false;
+      const sameKind =
+        item.type === 'HOST_WENT_LIVE'
+          ? existing.type === 'HOST_WENT_LIVE'
+          : (existing.type === 'COMMENT_MENTION' || existing.type === 'COMMENT_REPLY') &&
+            existing.referenceId !== null &&
+            existing.referenceId === item.referenceId;
+      if (!sameKind) return false;
+      const existingTs = Date.parse(existing.createdAt);
+      return (
+        !Number.isNaN(existingTs) &&
+        !Number.isNaN(itemTs) &&
+        itemTs - existingTs >= 0 &&
+        itemTs - existingTs <= windowMs
+      );
+    });
   }
 
   private maybeShowInAppBanner(item: NotificationDto): void {
@@ -1132,6 +1269,10 @@ export class NotificationsStore {
     this.pendingDeleteIds.clear();
     this.followerRelationshipInFlight.clear();
     this.followBackPendingIds.set(new Set());
+    this.liveMutedHostIds.set(new Set());
+    this.liveMuteKnownHostIds.set(new Set());
+    this.liveMutePendingIds.set(new Set());
+    this.liveMuteHydrationInFlight.clear();
     this.pendingClearFilter = null;
     this.attemptedAvatarLookupIds.clear();
     this.seenFollowerIds.clear();

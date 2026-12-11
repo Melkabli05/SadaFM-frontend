@@ -34,6 +34,8 @@ import { ProfileStore } from '../../store/profile.store';
 import { ProfileAboutForm } from '../../ui/profile-about-form/profile-about-form';
 import { ProfileAchievements } from '../../ui/profile-achievements/profile-achievements';
 import { ProfileCountryField } from '../../ui/profile-country-field/profile-country-field';
+import { ProfileDetailsForm } from '../../ui/profile-details-form/profile-details-form';
+import { ProfileDetailsView } from '../../ui/profile-details-view/profile-details-view';
 import { ProfileHeader } from '../../ui/profile-header/profile-header';
 import { ProfileGenderSetup } from '../../ui/profile-gender-setup/profile-gender-setup';
 import { ProfileIdentityForm } from '../../ui/profile-identity-form/profile-identity-form';
@@ -52,6 +54,9 @@ function fragmentToSectionId(fragment: string | null): ProfileSectionId | null {
     case 'bio':
     case 'about':
       return 'about';
+    case 'details':
+    case 'conversation':
+      return 'details';
     default:
       return null;
   }
@@ -68,6 +73,8 @@ function fragmentToSectionId(fragment: string | null): ProfileSectionId | null {
     ProfileAboutForm,
     ProfileAchievements,
     ProfileCountryField,
+    ProfileDetailsForm,
+    ProfileDetailsView,
     ProfileGenderSetup,
     ProfileHeader,
     ProfileIdentityForm,
@@ -106,6 +113,7 @@ export class ProfilePage implements HasUnsavedProfileChanges {
   private readonly languagesSection = viewChild(ProfileLanguagesSection);
   private readonly countryField = viewChild(ProfileCountryField);
   private readonly aboutForm = viewChild(ProfileAboutForm);
+  private readonly detailsForm = viewChild(ProfileDetailsForm);
 
   private readonly routeUrl = toSignal(this.route.url, { initialValue: this.route.snapshot.url });
 
@@ -156,6 +164,28 @@ export class ProfilePage implements HasUnsavedProfileChanges {
   readonly aboutSaving = signal(false);
   readonly aboutError = signal<string | null>(null);
   readonly trimmedBio = computed(() => this.store.me()?.bio?.trim() ?? '');
+
+  // Conversation (interests / objectives / availability) section state. The editor's
+  // single Save carries it, like About; there is no per-section save on this page.
+  readonly detailsDirty = signal(false);
+  readonly detailsCanSave = signal(false);
+  readonly savedDetails = computed(() => {
+    const me = this.store.me();
+    return {
+      interests: me?.interests ?? [],
+      learningObjectives: me?.learningObjectives ?? [],
+      availability: me?.availability ?? [],
+      timezone: me?.timezone ?? '',
+    };
+  });
+  readonly detailsEmpty = computed(() => {
+    const saved = this.savedDetails();
+    return (
+      saved.interests.length === 0 &&
+      saved.learningObjectives.length === 0 &&
+      saved.availability.length === 0
+    );
+  });
   readonly editMode = computed(() => this.routeUrl().some((segment) => segment.path === 'edit'));
   readonly editorSaving = signal(false);
   readonly editorError = signal<string | null>(null);
@@ -165,13 +195,15 @@ export class ProfilePage implements HasUnsavedProfileChanges {
       this.languagesDirty() ||
       this.locationDirty() ||
       this.aboutDirty() ||
+      this.detailsDirty() ||
       this.pendingAvatarBlob() !== null,
   );
   readonly editorCanSave = computed(() => {
     const invalidDirtySection =
       (this.identityDirty() && !this.identityCanSave()) ||
       (this.languagesDirty() && !this.languagesCanSave()) ||
-      (this.aboutDirty() && !this.aboutCanSave());
+      (this.aboutDirty() && !this.aboutCanSave()) ||
+      (this.detailsDirty() && !this.detailsCanSave());
     return this.editorDirty() && !invalidDirtySection && !this.editorSaving();
   });
 
@@ -257,6 +289,7 @@ export class ProfilePage implements HasUnsavedProfileChanges {
       ...(this.identityForm()?.buildPatch() ?? {}),
       ...(this.aboutDirty() ? { bio: this.aboutForm()?.sanitizedBio() ?? '' } : {}),
       ...(this.locationDirty() ? { countryCode: this.locationDraft().trim().toUpperCase() } : {}),
+      ...(this.detailsDirty() ? (this.detailsForm()?.patch() ?? {}) : {}),
     };
     const operations: {
       readonly type: 'profile' | 'languages' | 'avatar';
@@ -305,6 +338,7 @@ export class ProfilePage implements HasUnsavedProfileChanges {
         this.identityDirty.set(false);
         this.languagesDirty.set(false);
         this.aboutDirty.set(false);
+        this.detailsDirty.set(false);
         this.locationDraft.set(this.savedCountryCode());
         void this.router.navigate(['/profile']);
       });
@@ -331,6 +365,8 @@ export class ProfilePage implements HasUnsavedProfileChanges {
       this.languagesError.set(null);
     } else if (id === 'about') {
       this.aboutError.set(null);
+    } else if (id === 'details') {
+      this.editorError.set(null);
     }
     this.clearSectionSavedMessage(id);
     this.editingSections.update((prev) => new Set(prev).add(id));

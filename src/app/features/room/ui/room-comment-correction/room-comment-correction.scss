@@ -96,3 +96,42 @@
   margin-top: 1px;
   color: var(--positive-ink);
 }
+
+.msg-correction-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 8px;
+  border-radius: var(--r-full, 999px);
+  font-size: 0.625rem;
+  letter-spacing: 0.04em;
+}
+
+.msg-correction-status mat-icon {
+  width: 11px !important;
+  height: 11px !important;
+  font-size: 11px !important;
+  line-height: 11px !important;
+}
+
+.msg-correction-status.is-accepted {
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+}
+
+.msg-correction-status.is-dismissed {
+  background: var(--mat-sys-surface-variant);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.msg-correction-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.msg-correction-actions button {
+  min-height: 32px;
+  font-size: 0.8125rem;
+}

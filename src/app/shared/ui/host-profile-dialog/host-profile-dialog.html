@@ -93,6 +93,9 @@
     </section>
   }
 
+  <app-match-reasons [explanation]="data.profile.matchExplanation" />
+  <app-profile-details-view [profile]="data.profile" />
+
   @if (data.isYou || data.onToggleFollow || (following() && data.onLiveAlertsMutedChange)) {
     <div class="hp-actions">
       @if (data.isYou) {
