@@ -426,7 +426,9 @@ export class NotificationStreamService {
     const signal = attemptController.signal;
     const refresh = this.forceTokenRefresh;
     this.forceTokenRefresh = false;
-    const headersMap = await firstValueFrom(buildAuthHeaders$(this.auth, refresh));
+    const headersMap = await firstValueFrom(
+      buildAuthHeaders$(this.auth, refresh, { method: 'GET', url: streamUrl }),
+    );
     if (!headersMap.Authorization) {
       this.forceTokenRefresh = true;
       throw new Error('Missing access token for notification stream');
@@ -435,6 +437,7 @@ export class NotificationStreamService {
     const headers: Record<string, string> = {
       Accept: 'text/event-stream',
       Authorization: headersMap.Authorization,
+      ...(headersMap.DPoP ? { DPoP: headersMap.DPoP } : {}),
       ...(this.lastEventId ? { 'Last-Event-ID': this.lastEventId } : {}),
     };
 

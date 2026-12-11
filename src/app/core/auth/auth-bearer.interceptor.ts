@@ -40,11 +40,14 @@ export const authBearerInterceptor: HttpInterceptorFn = (req, next) => {
       if (!authenticated) {
         return next(req);
       }
-      return buildAuthHeaders$(auth).pipe(
+      return buildAuthHeaders$(auth, false, { method: req.method, url: req.url }).pipe(
         switchMap((headers) => {
           const setHeaders: Record<string, string> = {};
           if (headers.Authorization) {
             setHeaders['Authorization'] = headers.Authorization;
+          }
+          if (headers.DPoP) {
+            setHeaders['DPoP'] = headers.DPoP;
           }
           return next(req.clone({ setHeaders })).pipe(
             catchError((error: unknown) => {
