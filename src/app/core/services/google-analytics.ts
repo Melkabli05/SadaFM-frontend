@@ -253,7 +253,10 @@ export class GoogleAnalyticsService {
       encodeURIComponent(eventName);
     if (params) {
       for (const [key, value] of Object.entries(params)) {
-        query += '&ep.' + encodeURIComponent(key) + '=' + encodeURIComponent(String(value));
+        // Numeric parameters use epn. so GA4 can register them as custom
+        // metrics (duration, rooms available, score); strings use ep.
+        const prefix = typeof value === 'number' ? '&epn.' : '&ep.';
+        query += prefix + encodeURIComponent(key) + '=' + encodeURIComponent(String(value));
       }
     }
     const win = this.document.defaultView;

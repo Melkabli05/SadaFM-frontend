@@ -195,11 +195,17 @@ export class LiveRoomStore {
     if (this.joinedAtMs === joinedAtMs) {
       this.joinedAtMs = null;
     }
+    const durationSeconds =
+      joinedAtMs === null ? null : Math.max(0, Math.round((Date.now() - joinedAtMs) / 1000));
     this.analytics.sendEvent(
       'room_left',
-      joinedAtMs === null
+      durationSeconds === null
         ? undefined
-        : { duration_seconds: Math.max(0, Math.round((Date.now() - joinedAtMs) / 1000)) },
+        : // room_duration_seconds duplicates duration_seconds under a second
+          // name so GA4 can register it as a custom metric; the original
+          // parameter is already registered as a dimension and GA4 will not
+          // register the same parameter as both.
+          { duration_seconds: durationSeconds, room_duration_seconds: durationSeconds },
     );
   }
 
@@ -286,11 +292,13 @@ export class LiveRoomStore {
         }
         // The host ending the room is not a room_left (leaveRoom never runs
         // here), so report it as its own event with the same duration.
+        const durationSeconds =
+          joinedAtMs === null ? null : Math.max(0, Math.round((Date.now() - joinedAtMs) / 1000));
         this.analytics.sendEvent(
           'room_ended',
-          joinedAtMs === null
+          durationSeconds === null
             ? undefined
-            : { duration_seconds: Math.max(0, Math.round((Date.now() - joinedAtMs) / 1000)) },
+            : { duration_seconds: durationSeconds, room_duration_seconds: durationSeconds },
         );
         if (this.joinedAtMs === joinedAtMs) {
           this.joinedAtMs = null;
