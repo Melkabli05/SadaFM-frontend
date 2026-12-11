@@ -17,6 +17,7 @@ export interface QuizRoundOutcome {
   readonly basePoints: number;
   readonly streakBonus: number;
   readonly points: number;
+  readonly streak: number;
 }
 
 export interface TwoTruthsOutcome {

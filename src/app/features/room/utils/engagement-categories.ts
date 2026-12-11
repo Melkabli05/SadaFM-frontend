@@ -405,6 +405,7 @@ export interface QuizChainItem {
   readonly prompt: string;
   readonly options: readonly string[];
   readonly answerIndex: number;
+  readonly explanation?: string;
   readonly flagAssetId?: string;
   readonly categoryId?: EngagementCategoryId;
   readonly categoryLabel?: string;

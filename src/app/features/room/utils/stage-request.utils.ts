@@ -2,6 +2,7 @@ import type {
   StageRequestError,
   StageRequestErrorCode,
   StageRequestPendingAction,
+  QueueTurnInfo,
   StageRequestState,
 } from '../models/stage-request.model';
 
@@ -13,6 +14,7 @@ export interface DeriveStageRequestInput {
   readonly onStage: boolean;
   readonly queuePosition: number;
   readonly inviteId: string | null;
+  readonly queue?: QueueTurnInfo;
   readonly pending?: StageRequestPendingAction;
   readonly error?: StageRequestError;
 }
@@ -34,6 +36,7 @@ export function deriveStageRequestState(input: DeriveStageRequestInput): StageRe
     return {
       kind: 'handRaisedAndInvited',
       queuePosition: input.queuePosition,
+      ...(input.queue ? { queue: input.queue } : {}),
       inviteId,
       ...meta,
     };
@@ -43,6 +46,7 @@ export function deriveStageRequestState(input: DeriveStageRequestInput): StageRe
     return {
       kind: 'handRaised',
       queuePosition: input.queuePosition,
+      ...(input.queue ? { queue: input.queue } : {}),
       ...meta,
     };
   }

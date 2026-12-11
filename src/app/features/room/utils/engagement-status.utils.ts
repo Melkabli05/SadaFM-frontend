@@ -261,19 +261,29 @@ export function derivePollStatusCue(params: {
     };
   }
 
+  // Hidden results: counts arrive masked to zero, so never quote a total.
+  const hidden = poll.resultsHidden === true;
   if (myVote === 'A' || myVote === 'B') {
     return {
       phase: 'picked',
-      statusText: `Vote saved (${total} ${total === 1 ? 'total' : 'total votes'})`,
-      nextActionText: autopilotActive
-        ? 'Closes automatically once room votes'
-        : 'Results update live',
+      statusText: hidden
+        ? 'Vote saved · results hidden until close'
+        : `Vote saved (${total} ${total === 1 ? 'total' : 'total votes'})`,
+      nextActionText: hidden
+        ? 'Results are revealed when the poll closes'
+        : autopilotActive
+          ? 'Closes automatically once room votes'
+          : 'Results update live',
     };
   }
 
   return {
     phase: 'waiting',
-    statusText: total > 0 ? `${total} voted — tap to vote` : 'Tap an option to vote',
+    statusText: hidden
+      ? 'Tap an option to vote · results hidden until close'
+      : total > 0
+        ? `${total} voted — tap to vote`
+        : 'Tap an option to vote',
     nextActionText: autopilotActive ? 'Closes automatically when room finishes' : 'Open for votes',
   };
 }

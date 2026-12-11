@@ -1,7 +1,11 @@
-import { Component, input, output, signal } from '@angular/core';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { Component, effect, ElementRef, inject, input, output, signal } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
-import { STORY_TWIST_STARTERS } from '../../data-access/engagement-suggestion-packs/story-chain-prompts';
+import type { StoryConsent, StoryStatus } from '../../../../shared/models/voice-room.model';
+import {
+  applyStoryTwist,
+  STORY_TWIST_STARTERS,
+} from '../../utils/room-engagement-suggestions';
 import { EngagementIcon } from '../engagement-icon/engagement-icon';
 
 export interface StoryLineView {
@@ -14,6 +18,15 @@ export interface StoryLineView {
   readonly usedTwist: boolean;
 }
 
+export interface StoryContributorView {
+  readonly key: string;
+  readonly author: string;
+  readonly lineCount: number;
+  readonly twistCount: number;
+  readonly points: number;
+  readonly isYou: boolean;
+}
+
 export interface StorySummaryView {
   readonly lineCount: number;
   readonly targetBeats: number;
@@ -21,16 +34,16 @@ export interface StorySummaryView {
   readonly goalReached: boolean;
   readonly contributorCount: number;
   readonly totalPoints: number;
+  readonly contributors: readonly StoryContributorView[];
 }
 
 @Component({
   selector: 'app-engagement-story-card',
-  imports: [EngagementIcon, MatProgressBarModule],
-  styleUrl: './engagement-story-card.scss',
+  imports: [EngagementIcon, MatIconModule],
   template: `
     <div class="engage-story-stem-box">
       <span class="engage-story-label">Story starter</span>
-      <p class="engage-story-stem" dir="auto">“{{ prompt() }}”</p>
+      <p class="engage-story-stem">“{{ prompt() }}”</p>
     </div>
 
     @let sum = summary();
@@ -49,34 +62,78 @@ export interface StorySummaryView {
           }
         </span>
         @if (sum.totalPoints > 0) {
-          <span class="engage-hud-stat" id="storyTotalPointsStat"> {{ sum.totalPoints }} pts </span>
+          <span class="engage-hud-stat" id="storyTotalPointsStat">
+            {{ sum.totalPoints }} pts
+          </span>
         }
       </div>
-      <mat-progress-bar
+      <div
         class="engage-story-meter"
-        mode="determinate"
-        [value]="sum.progressPercent"
+        role="progressbar"
         aria-label="Story chain progress"
+        [attr.aria-valuemin]="0"
+        [attr.aria-valuemax]="sum.targetBeats"
+        [attr.aria-valuenow]="sum.lineCount"
         [class.is-complete]="sum.goalReached"
-      />
+      >
+        <span [style.width.%]="sum.progressPercent"></span>
+      </div>
     </div>
 
     @if (entries().length > 0) {
-      <ol class="engage-story-chain segmented-list" aria-label="Story continuations">
+      <ol class="engage-story-chain" aria-label="Story continuations">
         @for (entry of entries(); track entry.id) {
           <li class="engage-story-line">
-            <span class="engage-story-line-copy" dir="auto">
+            <span class="engage-story-line-copy">
               <strong>{{ entry.author }}: </strong><span>{{ entry.text }}</span>
             </span>
             <span class="engage-story-line-pts" [class.is-twist]="entry.usedTwist">
-              @if (entry.usedTwist) {
-                Twist ·
-              }
-              {{ entry.points }} pts
+              {{ entry.usedTwist ? 'Twist +' : '+' }}{{ entry.points }}
             </span>
           </li>
         }
       </ol>
+    }
+
+    @if (sum.contributors.length > 0) {
+      <div class="engage-word-leaderboard">
+        <button
+          type="button"
+          id="toggleStoryContributorsBtn"
+          class="engage-word-lb-toggle"
+          [attr.aria-expanded]="showContributors()"
+          (click)="toggleContributors()"
+        >
+          <span class="engage-word-lb-summary">
+            <mat-icon class="engage-inline-icon" aria-hidden="true">leaderboard</mat-icon>
+            <span>
+              Contributors · {{ sum.contributors[0]!.isYou ? 'You' : sum.contributors[0]!.author }} ({{
+                sum.contributors[0]!.points
+              }}
+              pts)
+            </span>
+          </span>
+          <mat-icon aria-hidden="true">{{
+            showContributors() ? 'expand_less' : 'expand_more'
+          }}</mat-icon>
+        </button>
+        @if (showContributors()) {
+          <ol class="engage-word-lb-list" aria-label="Story contributors">
+            @for (person of sum.contributors; track person.key) {
+              <li class="engage-word-lb-row" [class.is-you]="person.isYou">
+                <span class="engage-word-lb-rank">#{{ $index + 1 }}</span>
+                <span class="engage-word-lb-name">{{
+                  person.isYou ? 'You' : person.author
+                }}</span>
+                <span class="engage-word-lb-meta">
+                  <span>{{ person.lineCount }} {{ person.lineCount === 1 ? 'line' : 'lines' }}</span>
+                  <strong>{{ person.points }} pts</strong>
+                </span>
+              </li>
+            }
+          </ol>
+        }
+      </div>
     }
 
     <div class="engage-chain-turn">
@@ -107,11 +164,47 @@ export interface StorySummaryView {
         </span>
       } @else {
         <app-engagement-icon kind="MIC" size="xs" [bare]="true" />
-        <span>Continue out loud or add a line in chat.</span>
+        <span>Continue out loud or drop a line below.</span>
       }
     </div>
 
-    @if (canContribute()) {
+    @if (status() === 'COMPLETED') {
+      <div class="engage-story-completed" role="status">
+        <p><strong>Story finished.</strong> This is the full story, saved to your recap.</p>
+        @if (isContributor()) {
+          <p id="storyConsentLabel">
+            Share your lines outside this room?
+            @if (!myConsent()) {
+              Until you choose, your lines stay out of any shared copy.
+            }
+          </p>
+          <div class="engage-story-consent-row" role="group" aria-labelledby="storyConsentLabel">
+            <button type="button" id="storyConsentIncludeBtn"
+              [attr.aria-pressed]="myConsent() === 'INCLUDE_NAME'"
+              (click)="consentChange.emit('INCLUDE_NAME')">Include my name</button>
+            <button type="button" id="storyConsentAnonymousBtn"
+              [attr.aria-pressed]="myConsent() === 'ANONYMOUS'"
+              (click)="consentChange.emit('ANONYMOUS')">Anonymous</button>
+            <button type="button" id="storyConsentExcludeBtn"
+              [attr.aria-pressed]="(myConsent() ?? 'EXCLUDE') === 'EXCLUDE'"
+              (click)="consentChange.emit('EXCLUDE')">Leave mine out</button>
+          </div>
+        }
+        <button type="button" id="copySharedStoryBtn" (click)="copySharedStory()">
+          {{ copiedShared() ? 'Copied shared story' : 'Copy shared story' }}
+        </button>
+        <p class="engage-participation-copy">
+          The shared copy only includes lines from people who said yes above.
+        </p>
+      </div>
+    } @else if (canFinish()) {
+      <button type="button" id="finishStoryBtn" class="engage-story-finish"
+        (click)="finishStory.emit()">
+        Finish &amp; save story
+      </button>
+    }
+
+    @if (status() !== 'COMPLETED' && canContribute()) {
       @if (continuations().length > 0) {
         <div class="engage-story-quick-lines" role="group" aria-label="1-tap story lines">
           <span class="engage-story-quick-label">Tap to continue</span>
@@ -120,7 +213,6 @@ export interface StorySummaryView {
               <button
                 type="button"
                 class="engage-story-quick-btn"
-                dir="auto"
                 (click)="sendQuickLine(line)"
               >
                 {{ line }}
@@ -131,22 +223,41 @@ export interface StorySummaryView {
       }
       <div class="engage-twist-row" role="group" aria-label="Quick story starters">
         @for (twist of twistStarters(); track twist) {
-          <button
-            type="button"
-            class="engage-twist-chip"
-            dir="auto"
-            (click)="suggestTwist.emit(twist)"
-          >
+          <button type="button" class="engage-twist-chip" (click)="useTwist(twist)">
             {{ twist }}
           </button>
         }
       </div>
+      <form class="engage-story-form" (submit)="submitLine($event)">
+        <input
+          type="text"
+          id="storyChainInput"
+          class="engage-story-input"
+          maxlength="140"
+          enterkeyhint="send"
+          [value]="draft()"
+          (input)="draft.set($any($event.target).value)"
+          placeholder="What happens next…"
+          aria-label="Add a sentence to the story"
+          autocomplete="off"
+        />
+        <button
+          type="submit"
+          id="submitStoryLineBtn"
+          class="engage-story-send"
+          [disabled]="!draft().trim()"
+        >
+          Add
+        </button>
+      </form>
     } @else if (storyLineSubmitted()) {
       <p class="engage-participation-copy" role="status">Line added. Waiting for the next turn.</p>
     }
   `,
 })
 export class EngagementStoryCard {
+  private readonly hostElement = inject(ElementRef<HTMLElement>);
+
   readonly prompt = input<string | null>(null);
   readonly entries = input<readonly StoryLineView[]>([]);
   readonly summary = input.required<StorySummaryView>();
@@ -155,17 +266,81 @@ export class EngagementStoryCard {
   readonly currentUserId = input('');
   readonly canContribute = input(false);
   readonly storyLineSubmitted = input(false);
+  readonly status = input<StoryStatus>('ACTIVE');
+  /** Host only, and only once at least one line exists. */
+  readonly canFinish = input(false);
+  readonly isContributor = input(false);
+  readonly myConsent = input<StoryConsent | null>(null);
+  /** userId -> consent, for building the shared/export copy. */
+  readonly consents = input<Readonly<Record<string, StoryConsent>>>({});
+  readonly authorId = input('');
   readonly continuations = input<readonly string[]>([]);
   readonly twistStarters = input<readonly string[]>(STORY_TWIST_STARTERS);
 
   readonly appendLine = output<string>();
-  readonly suggestTwist = output<string>();
+  readonly finishStory = output<void>();
+  readonly consentChange = output<StoryConsent>();
+
+  readonly copiedShared = signal(false);
+
+  readonly draft = signal('');
+  readonly showContributors = signal(false);
   private readonly failedAvatarKeys = signal<ReadonlySet<string>>(new Set());
+
+  constructor() {
+    effect(() => {
+      if (!this.canContribute()) this.draft.set('');
+    });
+  }
+
+  /** Shared/export copy: drops EXCLUDE and never-asked lines, hides ANONYMOUS names. */
+  sharedStoryText(): string {
+    const lines: string[] = [];
+    const starterConsent = this.consents()[this.authorId()];
+    if (this.prompt() && (starterConsent === 'INCLUDE_NAME' || starterConsent === 'ANONYMOUS')) {
+      lines.push(this.prompt()!);
+    }
+    for (const entry of this.entries()) {
+      const consent = this.consents()[entry.authorId];
+      if (consent === 'INCLUDE_NAME') lines.push(`${entry.author}: ${entry.text}`);
+      else if (consent === 'ANONYMOUS') lines.push(entry.text);
+    }
+    return lines.join('\n');
+  }
+
+  copySharedStory(): void {
+    const text = this.sharedStoryText();
+    if (!text || typeof navigator === 'undefined' || !navigator.clipboard) return;
+    void navigator.clipboard.writeText(text).then(() => {
+      this.copiedShared.set(true);
+      setTimeout(() => this.copiedShared.set(false), 2000);
+    });
+  }
+
+  toggleContributors(): void {
+    this.showContributors.update((v) => !v);
+  }
 
   sendQuickLine(line: string): void {
     const clean = line.trim();
     if (!clean || !this.canContribute()) return;
     this.appendLine.emit(clean);
+  }
+
+  useTwist(twist: string): void {
+    if (!this.canContribute()) return;
+    this.draft.set(applyStoryTwist(this.draft(), twist));
+    const inputEl = this.hostElement.nativeElement.querySelector(
+      '#storyChainInput',
+    ) as HTMLInputElement | null;
+    inputEl?.focus();
+  }
+
+  submitLine(event?: Event): void {
+    event?.preventDefault();
+    const cleaned = this.draft().trim();
+    if (!cleaned || !this.canContribute()) return;
+    this.appendLine.emit(cleaned);
   }
 
   avatarSrc(person: { readonly id: string; readonly avatarUrl?: string | null }): string | null {

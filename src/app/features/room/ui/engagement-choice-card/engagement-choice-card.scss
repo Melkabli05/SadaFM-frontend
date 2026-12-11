@@ -140,6 +140,18 @@
   font-size: 16px !important;
 }
 
+.quiz-feedback {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.quiz-feedback.is-miss {
+  color: var(--mat-sys-on-surface-variant);
+  font-weight: 500;
+}
+
 .truth-explanation {
   display: flex;
   align-items: flex-start;

@@ -30,6 +30,7 @@ import { VoiceRoomApi } from '../data-access/voice-room-api';
 import type {
   ActionFeedback,
   RoomListener,
+  QueueJoinPayload,
   RoomSpeaker,
   StageInviteNotification,
   StageReaction,
@@ -75,10 +76,6 @@ export class RoomStageStore {
 
   // Quiz activity ids already reported, so a re-delivered engagement update
   // (reveal, timer tick) never double-counts an answer or a completion.
-  // Room id stage_promoted already fired for in the current stage stint;
-  // cleared on demotion/reset so a later promotion counts again, and so the
-  // stage-event and LiveKit-metadata paths never double-count one promotion.
-  private stagePromotedRoomId: string | null = null;
   private readonly reportedQuizAnswerIds = new Set<string>();
   private readonly reportedQuizCompletedIds = new Set<string>();
 
@@ -192,6 +189,18 @@ export class RoomStageStore {
     const speakerSet = new Set(partition.stageIds);
     const queuePosByUser = new Map<string, number>();
     partition.effectiveHandRaiseQueue.forEach((uid, index) => queuePosByUser.set(uid, index + 1));
+    const queueByUser = new Map(
+      (this.stageState().queue ?? []).map((entry) => [
+        entry.userId,
+        {
+          intent: entry.intent
+            ? (entry.intent.toLowerCase().replace('_', '-') as 'question' | 'pronunciation' | 'one-liner')
+            : null,
+          requestedMode: entry.requestedMode,
+          shareIntent: entry.shareIntent,
+        },
+      ]),
+    );
     const inviteIds = this.inviteIdByUserState();
     const pendingInvites = this.pendingInviteIdsState();
     const pendingActions = this.pendingActionByUserState();
@@ -216,6 +225,7 @@ export class RoomStageStore {
         deriveStageRequestState({
           onStage: speakerSet.has(userId),
           queuePosition: queuePosByUser.get(userId) ?? 0,
+          queue: queueByUser.get(userId),
           inviteId,
           pending: pendingActions.get(userId),
           error: errors.get(userId),
@@ -538,6 +548,7 @@ export class RoomStageStore {
     this.stageState.set({
       speakers: speakerIds,
       handRaiseQueue: prunedQueue,
+      queue: (snapshot.queue ?? []).filter((e) => prunedQueue.includes(e.userId)),
       ...(pendingInvites.length > 0 ? { pendingInvites } : {}),
       ...(pendingInviteDetails && pendingInviteDetails.length > 0 ? { pendingInviteDetails } : {}),
     });
@@ -604,6 +615,7 @@ export class RoomStageStore {
       this.stageState.set({
         speakers: speakerIds,
         handRaiseQueue: prunedQueue,
+        queue: (res.snapshot.queue ?? []).filter((e) => prunedQueue.includes(e.userId)),
         ...(pendingInvites.length > 0 ? { pendingInvites } : {}),
         ...(pendingInviteDetails && pendingInviteDetails.length > 0
           ? { pendingInviteDetails }
@@ -773,14 +785,14 @@ export class RoomStageStore {
     );
   }
 
-  toggleHandRaised(onDone?: (res: ActionFeedback) => void): void {
+  toggleHandRaised(onDone?: (res: ActionFeedback) => void, payload?: QueueJoinPayload): void {
     if (this.togglingHandState()) return;
     const generation = this.sessionGeneration;
     const wasRaised = this.handRaised();
     const myId = this.currentUserId();
     this.togglingHandState.set(true);
     this.runRoomCommand(
-      (id) => (wasRaised ? this.voiceRoomApi.lowerHand(id) : this.voiceRoomApi.raiseHand(id)),
+      (id) => (wasRaised ? this.voiceRoomApi.lowerHand(id) : this.voiceRoomApi.raiseHand(id, payload)),
       "Couldn't update your hand.",
       () => {
         if (generation !== this.sessionGeneration || !myId) return;
@@ -790,7 +802,24 @@ export class RoomStageStore {
             : curr.handRaiseQueue.includes(myId)
               ? curr.handRaiseQueue
               : [...curr.handRaiseQueue, myId];
-          return { ...curr, handRaiseQueue: nextQueue };
+          const queue = wasRaised
+            ? (curr.queue ?? []).filter((e) => e.userId !== myId)
+            : [
+                ...(curr.queue ?? []).filter((e) => e.userId !== myId),
+                {
+                  userId: myId,
+                  position: nextQueue.indexOf(myId) + 1,
+                  intent: payload?.intent
+                    ? (payload.intent.toUpperCase().replace('-', '_') as
+                        | 'QUESTION'
+                        | 'PRONUNCIATION'
+                        | 'ONE_LINER')
+                    : null,
+                  requestedMode: payload?.requestedMode ?? 'STANDARD',
+                  shareIntent: payload?.shareIntent ?? false,
+                },
+              ];
+          return { ...curr, handRaiseQueue: nextQueue, queue };
         });
         this.syncRoomHandCount();
         // Only the raise is an event: lowering the hand ends the request.
@@ -1225,18 +1254,6 @@ export class RoomStageStore {
   private roomLanguageParam(): { language: string } | undefined {
     const language = this.room()?.targetLanguage?.trim();
     return language ? { language } : undefined;
-  }
-
-  private trackStagePromoted(via: string): void {
-    const roomId = this.roomId();
-    if (!roomId || this.stagePromotedRoomId === roomId) return;
-    this.stagePromotedRoomId = roomId;
-    const language = this.room()?.targetLanguage?.trim();
-    this.analytics.sendEvent('stage_promoted', {
-      role: this.isModerator() ? 'moderator' : 'speaker',
-      via,
-      ...(language ? { language } : {}),
-    });
   }
 
   /**
@@ -1700,7 +1717,6 @@ export class RoomStageStore {
     this.hostMutedIdsState.set(new Set());
     this.pendingInviteIdsState.set(new Set());
     this.roleState.set('LISTENER');
-    this.stagePromotedRoomId = null;
     this.roomState.set(null);
     this.audienceIdsState.set([]);
     this.audienceCountState.set(0);
@@ -1744,6 +1760,9 @@ export class RoomStageStore {
     const normalizedStage: StageDto = {
       ...nextStage,
       handRaiseQueue: prunedQueue,
+      queue: (nextStage.queue ?? [])
+        .filter((e) => prunedQueue.includes(e.userId))
+        .map((e) => ({ ...e, position: prunedQueue.indexOf(e.userId) + 1 })),
       ...(pendingInvites.length > 0 ? { pendingInvites } : {}),
       ...(pendingInviteDetails && pendingInviteDetails.length > 0 ? { pendingInviteDetails } : {}),
     };
@@ -1791,12 +1810,6 @@ export class RoomStageStore {
     }
     if (!this.isHost()) {
       const onStage = nextSpeakerSet.has(this.currentUserId());
-      if (onStage && myId && !prevSpeakerSet.has(myId)) {
-        this.trackStagePromoted(
-          wasMyHandRaised ? 'hand_raised' : wasMyInvitePending ? 'invite' : 'direct',
-        );
-      }
-      if (!onStage) this.stagePromotedRoomId = null;
       this.roleState.set(onStage ? 'SPEAKER' : 'LISTENER');
       if (!onStage) {
         void this.audio.setMicrophone(false, false);
@@ -2154,7 +2167,6 @@ export class RoomStageStore {
   private syncLiveKitParticipantMetadata(participant: LiveKitParticipantPresence): void {
     const uid = participant.identity;
     const myId = this.currentUserId();
-    const wasListener = uid === myId && this.roleState() === 'LISTENER';
 
     if (participant.authority === 'HOST') {
       if (this.room()?.hostId !== uid) {
@@ -2188,10 +2200,6 @@ export class RoomStageStore {
     }
 
     if (participant.position === 'ON_STAGE') {
-      // Hosts start on stage; promotion is listener -> speaker only.
-      if (wasListener && participant.authority !== 'HOST') {
-        this.trackStagePromoted('direct');
-      }
       const wasPendingInvite = Boolean(
         uid === myId && this.pendingInviteIdsState().has(uid) && !this.acceptingInviteState(),
       );
@@ -2208,7 +2216,6 @@ export class RoomStageStore {
         );
       }
     } else if (participant.position === 'AUDIENCE' || participant.position === 'QUEUED') {
-      if (uid === myId) this.stagePromotedRoomId = null;
       this.updateHostMutedId(uid, false);
       if (uid === myId && participant.authority !== 'HOST') {
         this.roleState.set('LISTENER');

@@ -13,11 +13,21 @@ export function computePollCloseDelayMs(params: {
   readonly nowMs: number;
   readonly pollAutoCloseMs: number;
   readonly isHost: boolean;
+  /** Server deadline; when set it replaces the fixed auto-close pacing. */
+  readonly endsAtMs?: number | null;
+  readonly serverOffsetMs?: number;
 }): number {
   const { peopleCount, totalVotes, observedAtMs, nowMs, pollAutoCloseMs, isHost } = params;
+  // With hidden results totalVotes is masked to zero, so allVoted simply
+  // never triggers and the deadline/pacing below decides.
   const allVoted = peopleCount >= 2 && totalVotes >= peopleCount;
   const elapsed = Math.max(0, nowMs - observedAtMs);
-  const baseDelay = allVoted ? 1_500 : Math.max(1_000, pollAutoCloseMs - elapsed);
+  const pacingDelay = Math.max(1_000, pollAutoCloseMs - elapsed);
+  const deadlineDelay =
+    params.endsAtMs != null
+      ? Math.max(1_000, params.endsAtMs - (nowMs + (params.serverOffsetMs ?? 0)))
+      : null;
+  const baseDelay = allVoted ? 1_500 : (deadlineDelay ?? pacingDelay);
   return baseDelay + moderatorStaggerMs(isHost);
 }
 

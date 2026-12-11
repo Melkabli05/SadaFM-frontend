@@ -25,6 +25,7 @@ export function defineQuizPack(definition: QuizPackDefinition): PrebuiltQuizPack
       prompt: question.prompt,
       options: question.options,
       answerIndex: question.answerIndex,
+      ...(question.explanation ? { explanation: question.explanation } : {}),
       ...(question.flagAssetId ? { flagAssetId: question.flagAssetId } : {}),
       categoryId: definition.categoryId,
       categoryLabel: definition.categoryLabel,
@@ -91,6 +92,7 @@ export function questionsFromFacts(facts: readonly QuizPackFact[]): readonly Qui
       prompt: fact.prompt,
       options,
       answerIndex,
+      ...(fact.explanation ? { explanation: fact.explanation } : {}),
       ...(fact.flagAssetId ? { flagAssetId: fact.flagAssetId } : {}),
       ...(fact.difficulty ? { difficulty: fact.difficulty } : {}),
     };

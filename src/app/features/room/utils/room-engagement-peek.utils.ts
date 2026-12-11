@@ -186,9 +186,11 @@ export function buildEngagementPeekModel(
       metaLabel:
         visiblePoll.status === 'CLOSED'
           ? `Final · ${total} ${total === 1 ? 'vote' : 'votes'}`
-          : total === 0
-            ? 'Vote now'
-            : `${total} ${total === 1 ? 'vote' : 'votes'}`,
+          : visiblePoll.resultsHidden
+            ? 'Results hidden until close'
+            : total === 0
+              ? 'Vote now'
+              : `${total} ${total === 1 ? 'vote' : 'votes'}`,
       timerLabel: null,
       endingSoon: false,
       buttons,

@@ -25,7 +25,17 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
           <app-engagement-icon kind="POLL" size="sm" />
           <span class="engage-card-title" id="pollEngagementTitle">Room poll</span>
           <span class="engage-card-meta">
-            · {{ totalVotes() }} {{ totalVotes() === 1 ? 'vote' : 'votes' }}
+            @if (resultsHidden()) {
+              · results hidden until close
+            } @else {
+              · {{ totalVotes() }} {{ totalVotes() === 1 ? 'vote' : 'votes' }}
+            }
+            @if (!anonymous()) {
+              · names shown
+            }
+            @if (secondsLeft() !== null && activePoll.status === 'OPEN') {
+              · closes in {{ secondsLeft() }}s
+            }
           </span>
         </div>
 
@@ -118,13 +128,17 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
         {{ activePoll.question }}
       </h2>
 
+      @if (privacyLine()) {
+        <p class="poll-privacy-line" role="note">{{ privacyLine() }}</p>
+      }
+
       <div class="poll-choice-list segmented-list" role="group" aria-labelledby="activePollQuestion">
         <button
           type="button"
           class="poll-choice-btn"
           [class.is-picked]="myPollVote() === 'A'"
           [class.is-leading]="leadingChoice() === 'A'"
-          [disabled]="activePoll.status !== 'OPEN'"
+          [disabled]="activePoll.status !== 'OPEN' || deadlinePassed()"
           [attr.aria-pressed]="myPollVote() === 'A'"
           (click)="castVote('A')"
         >
@@ -135,7 +149,13 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
             }
             <span dir="auto">{{ activePoll.optionA }}</span>
           </span>
-          <span class="poll-choice-stat">{{ percentA() }}% · {{ activePoll.countA }}</span>
+          <span class="poll-choice-stat">
+            @if (resultsHidden()) {
+              hidden
+            } @else {
+              {{ percentA() }}% · {{ activePoll.countA }}
+            }
+          </span>
         </button>
 
         <button
@@ -143,7 +163,7 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
           class="poll-choice-btn"
           [class.is-picked]="myPollVote() === 'B'"
           [class.is-leading]="leadingChoice() === 'B'"
-          [disabled]="activePoll.status !== 'OPEN'"
+          [disabled]="activePoll.status !== 'OPEN' || deadlinePassed()"
           [attr.aria-pressed]="myPollVote() === 'B'"
           (click)="castVote('B')"
         >
@@ -154,9 +174,28 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
             }
             <span dir="auto">{{ activePoll.optionB }}</span>
           </span>
-          <span class="poll-choice-stat">{{ percentB() }}% · {{ activePoll.countB }}</span>
+          <span class="poll-choice-stat">
+            @if (resultsHidden()) {
+              hidden
+            } @else {
+              {{ percentB() }}% · {{ activePoll.countB }}
+            }
+          </span>
         </button>
       </div>
+
+      @if (!anonymous() && !resultsHidden()) {
+        <div class="poll-voters">
+          <p>
+            <span dir="auto">{{ activePoll.optionA }}</span>:
+            {{ voterNamesFor('A') || 'no votes yet' }}
+          </p>
+          <p>
+            <span dir="auto">{{ activePoll.optionB }}</span>:
+            {{ voterNamesFor('B') || 'no votes yet' }}
+          </p>
+        </div>
+      }
 
       <p class="poll-result-line" role="status">{{ resultLine() }}</p>
 
@@ -178,6 +217,10 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
 export class EngagementPollCard {
   readonly poll = input.required<RoomPoll>();
   readonly myPollVote = input<PollChoice | null | undefined>(null);
+  /** Display names by user id, for named polls. */
+  readonly voterNames = input<ReadonlyMap<string, string>>(new Map());
+  /** Ticking server clock (epoch millis) for the deadline countdown. */
+  readonly serverNowMs = input(0);
   readonly canModerate = input(false);
   readonly autopilotActive = input(false);
   readonly hasActivity = input(false);
@@ -190,18 +233,44 @@ export class EngagementPollCard {
   readonly toggleCollapse = output<void>();
   readonly openNewPoll = output<void>();
 
+  readonly anonymous = computed(() => this.poll().anonymous !== false);
+  readonly resultsHidden = computed(
+    () => this.poll().resultsHidden === true && this.poll().status === 'OPEN',
+  );
+  readonly secondsLeft = computed<number | null>(() => {
+    const endsAt = this.poll().endsAt;
+    if (endsAt == null) return null;
+    const now = this.serverNowMs() || Date.now();
+    return Math.max(0, Math.ceil((endsAt - now) / 1000));
+  });
+  readonly deadlinePassed = computed(
+    () => this.poll().status === 'OPEN' && this.secondsLeft() === 0,
+  );
+  readonly privacyLine = computed<string | null>(() => {
+    if (!this.anonymous()) {
+      return this.resultsHidden()
+        ? 'Names are shown when this poll closes — everyone will see who picked what. Results are hidden until then.'
+        : 'Names are shown — everyone in the room sees who picked what.';
+    }
+    return this.resultsHidden()
+      ? 'Votes are anonymous, and results stay hidden until the poll closes.'
+      : null;
+  });
   readonly totalVotes = computed(() => this.poll().countA + this.poll().countB);
   readonly percentA = computed(() => {
+    if (this.resultsHidden()) return 0;
     const total = this.totalVotes();
     return total === 0 ? 0 : Math.round((this.poll().countA / total) * 100);
   });
   // Independent rounding: percentA + percentB may be 99 or 101, which is
   // honest for small counts (e.g. 1 of 3 = 33% vs 2 of 3 = 67%).
   readonly percentB = computed(() => {
+    if (this.resultsHidden()) return 0;
     const total = this.totalVotes();
     return total === 0 ? 0 : Math.round((this.poll().countB / total) * 100);
   });
   readonly leadingChoice = computed<PollChoice | null>(() => {
+    if (this.resultsHidden()) return null;
     const { countA, countB } = this.poll();
     if (countA === countB) return null;
     return countA > countB ? 'A' : 'B';
@@ -209,7 +278,17 @@ export class EngagementPollCard {
   readonly resultLine = computed(() => {
     const poll = this.poll();
     const total = this.totalVotes();
-    const anonymous = 'Votes are anonymous — nobody sees who picked what.';
+    const anonymous = this.anonymous()
+      ? 'Votes are anonymous — nobody sees who picked what.'
+      : 'Names are shown — everyone sees who picked what.';
+    if (this.resultsHidden()) {
+      return this.myPollVote()
+        ? `Vote saved. Results are revealed when the poll closes. ${anonymous}`
+        : `Results are revealed when the poll closes. ${anonymous}`;
+    }
+    if (this.deadlinePassed()) {
+      return `Voting has ended — final results appear when the poll closes. ${anonymous}`;
+    }
     if (total === 0) return `No votes yet. ${anonymous}`;
     if (poll.countA === poll.countB) {
       return `It's a tie — ${poll.countA} ${poll.countA === 1 ? 'vote' : 'votes'} each. ${anonymous}`;
@@ -228,8 +307,14 @@ export class EngagementPollCard {
     }),
   );
 
+  voterNamesFor(choice: PollChoice): string {
+    const ids = (choice === 'A' ? this.poll().votersA : this.poll().votersB) ?? [];
+    const names = this.voterNames();
+    return ids.map((id) => names.get(id) ?? 'Someone who left').join(', ');
+  }
+
   castVote(choice: PollChoice): void {
-    if (this.poll().status === 'OPEN') {
+    if (this.poll().status === 'OPEN' && !this.deadlinePassed()) {
       this.vote.emit(choice);
     }
   }

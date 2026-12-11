@@ -29,6 +29,14 @@ export interface StageRequestError {
  * Mirrors backend Redis truth (StageState.java:12-17, claim_stage_seat.lua,
  * accept_stage_invite.lua, invite_to_stage.lua, raise_hand.lua).
  */
+import type { MicroMicIntent } from './live-room.model';
+
+export interface QueueTurnInfo {
+  readonly intent?: MicroMicIntent | null;
+  readonly requestedMode: 'STANDARD' | 'MICRO_MIC';
+  readonly shareIntent: boolean;
+}
+
 export type StageRequestState =
   | {
       readonly kind: 'none';
@@ -38,6 +46,7 @@ export type StageRequestState =
   | {
       readonly kind: 'handRaised';
       readonly queuePosition: number;
+      readonly queue?: QueueTurnInfo;
       readonly pending?: StageRequestPendingAction;
       readonly error?: StageRequestError;
     }
@@ -50,6 +59,7 @@ export type StageRequestState =
   | {
       readonly kind: 'handRaisedAndInvited';
       readonly queuePosition: number;
+      readonly queue?: QueueTurnInfo;
       readonly inviteId: string;
       readonly pending?: StageRequestPendingAction;
       readonly error?: StageRequestError;

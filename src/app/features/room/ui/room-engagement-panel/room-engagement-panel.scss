@@ -314,3 +314,11 @@ app-engagement-poll-card {
 .micro-mic-turn-own {
   font-weight: 700;
 }
+
+.micro-mic-share-intent {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}

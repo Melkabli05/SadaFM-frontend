@@ -7,6 +7,7 @@ import type {
   EngagementMode,
   EngagementUpdate,
   PollChoice,
+  PollOpenOptions,
   BackendReaction,
   ChatStateDto,
   NetworkMode,
@@ -14,7 +15,18 @@ import type {
   RoomCommentDto,
   RoomSessionDto,
   RoomSnapshotDto,
+  StoryConsent,
 } from '../../../shared/models/voice-room.model';
+import type { QueueJoinPayload } from '../models/live-room.model';
+
+function queueJoinBody(payload?: QueueJoinPayload): Record<string, unknown> | undefined {
+  if (!payload) return undefined;
+  return {
+    ...(payload.intent ? { intent: payload.intent.toUpperCase().replace('-', '_') } : {}),
+    ...(payload.requestedMode ? { requestedMode: payload.requestedMode } : {}),
+    shareIntent: payload.shareIntent ?? false,
+  };
+}
 
 @Service()
 export class VoiceRoomApi {
@@ -81,8 +93,8 @@ export class VoiceRoomApi {
     return this.mutate('POST', roomId, 'stage/leave');
   }
 
-  raiseHand(roomId: string): Observable<void> {
-    return this.mutate('POST', roomId, 'stage/raise-hand');
+  raiseHand(roomId: string, payload?: QueueJoinPayload): Observable<void> {
+    return this.mutate('POST', roomId, 'stage/raise-hand', queueJoinBody(payload));
   }
 
   lowerHand(roomId: string): Observable<void> {
@@ -134,8 +146,14 @@ export class VoiceRoomApi {
       readonly oddExplanation?: string;
       readonly options?: readonly string[];
       readonly answerIndex?: number;
+      readonly explanation?: string;
       readonly answerText?: string;
       readonly flagAssetId?: string;
+      readonly difficulty?: 'easy' | 'medium' | 'hard';
+      readonly categoryLabel?: string;
+      readonly packLabel?: string;
+      readonly followUps?: readonly string[];
+      readonly vocabHint?: string;
       readonly quizPackSelection?: {
         readonly packId: string;
         readonly questionIds: readonly string[];
@@ -146,6 +164,7 @@ export class VoiceRoomApi {
           readonly prompt: string;
           readonly options: readonly string[];
           readonly answerIndex: number;
+          readonly explanation?: string;
           readonly flagAssetId?: string;
         }[];
       };
@@ -167,6 +186,18 @@ export class VoiceRoomApi {
 
   submitStoryLine(roomId: string, text: string): Observable<EngagementUpdate> {
     return this.mutate('POST', roomId, 'activity/story-line', { text });
+  }
+
+  completeStory(roomId: string, id: string): Observable<EngagementUpdate> {
+    return this.mutate('POST', roomId, 'activity/complete', { id });
+  }
+
+  submitStoryConsent(
+    roomId: string,
+    id: string,
+    consent: StoryConsent,
+  ): Observable<EngagementUpdate> {
+    return this.mutate('POST', roomId, 'activity/story-consent', { id, consent });
   }
 
   submitWordGuess(roomId: string, guess: string): Observable<EngagementUpdate> {
@@ -221,8 +252,9 @@ export class VoiceRoomApi {
     question: string,
     optionA: string,
     optionB: string,
+    options?: PollOpenOptions,
   ): Observable<EngagementUpdate> {
-    return this.mutate('POST', roomId, 'activity/poll', { question, optionA, optionB });
+    return this.mutate('POST', roomId, 'activity/poll', { question, optionA, optionB, ...options });
   }
 
   votePoll(roomId: string, id: string, choice: PollChoice): Observable<EngagementUpdate> {
@@ -237,8 +269,11 @@ export class VoiceRoomApi {
     return this.mutate('POST', roomId, 'stage/micro-mic', { enabled });
   }
 
-  joinMicroMic(roomId: string): Observable<void> {
-    return this.mutate('POST', roomId, 'stage/micro-mic/join');
+  joinMicroMic(roomId: string, payload?: QueueJoinPayload): Observable<void> {
+    return this.mutate('POST', roomId, 'stage/micro-mic/join', queueJoinBody({
+      ...payload,
+      requestedMode: 'MICRO_MIC',
+    }));
   }
 
   promoteMicroMic(roomId: string, targetUserId: string): Observable<void> {

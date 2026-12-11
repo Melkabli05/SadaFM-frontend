@@ -19,6 +19,7 @@ export interface QuizPackQuestion {
   readonly prompt: string;
   readonly options: readonly [string, string, string, string];
   readonly answerIndex: number;
+  readonly explanation?: string;
   readonly flagAssetId?: string;
   readonly difficulty?: EngagementDifficulty;
 }
@@ -26,6 +27,7 @@ export interface QuizPackQuestion {
 export interface QuizPackFact {
   readonly prompt: string;
   readonly answer: string;
+  readonly explanation?: string;
   readonly group?: string;
   readonly distractorExclusions?: readonly string[];
   readonly flagAssetId?: string;

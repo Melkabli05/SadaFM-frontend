@@ -22,6 +22,8 @@ import type {
   EngagementSnapshot,
   EngagementUpdate,
   PollChoice,
+  PollOpenOptions,
+  StoryConsent,
   RoomMicInvite,
   CommentMentionDto,
   GifItem,
@@ -44,6 +46,7 @@ import type {
   StageReaction,
   RoomSpeaker,
   SpeakerMenuAction,
+  QueueJoinPayload,
 } from '../models/live-room.model';
 import type { ActiveStageInvite, StageRequestState } from '../models/stage-request.model';
 import { resolveReplySelection } from '../utils/comment-thread.utils';
@@ -807,8 +810,14 @@ export class RoomFacade {
       readonly oddExplanation?: string;
       readonly options?: readonly string[];
       readonly answerIndex?: number;
+      readonly explanation?: string;
       readonly answerText?: string;
       readonly flagAssetId?: string;
+      readonly difficulty?: 'easy' | 'medium' | 'hard';
+      readonly categoryLabel?: string;
+      readonly packLabel?: string;
+      readonly followUps?: readonly string[];
+      readonly vocabHint?: string;
     },
   ): void {
     this.runEngagement(this.voiceRoomApi.startActivity(roomId, payload));
@@ -851,18 +860,22 @@ export class RoomFacade {
         prompt: firstItem.prompt,
         options: firstItem.options,
         answerIndex: firstItem.answerIndex,
+        ...(firstItem.explanation ? { explanation: firstItem.explanation } : {}),
         ...(firstItem.flagAssetId ? { flagAssetId: firstItem.flagAssetId } : {}),
         ...(payload.durationSeconds ? { durationSeconds: payload.durationSeconds } : {}),
         ...(remainingItems.length > 0
           ? {
               quizChain: {
                 categoryLabel: payload.categoryLabel,
-                items: remainingItems.map(({ prompt, options, answerIndex, flagAssetId }) => ({
-                  prompt,
-                  options,
-                  answerIndex,
-                  ...(flagAssetId ? { flagAssetId } : {}),
-                })),
+                items: remainingItems.map(
+                  ({ prompt, options, answerIndex, explanation, flagAssetId }) => ({
+                    prompt,
+                    options,
+                    answerIndex,
+                    ...(explanation ? { explanation } : {}),
+                    ...(flagAssetId ? { flagAssetId } : {}),
+                  }),
+                ),
               },
             }
           : {}),
@@ -1003,6 +1016,14 @@ export class RoomFacade {
     });
   }
 
+  completeStory(roomId: string, activityId: string): void {
+    this.runEngagement(this.voiceRoomApi.completeStory(roomId, activityId));
+  }
+
+  submitStoryConsent(roomId: string, activityId: string, consent: StoryConsent): void {
+    this.runEngagement(this.voiceRoomApi.submitStoryConsent(roomId, activityId, consent));
+  }
+
   submitWordGuess(roomId: string, guess: string): void {
     const cleaned = guess.trim().replace(/\s+/g, ' ').slice(0, 120);
     if (!cleaned) return;
@@ -1141,8 +1162,14 @@ export class RoomFacade {
     this.runRoomAction(this.voiceRoomApi.clearActivity(roomId), 'Could not clear the activity.');
   }
 
-  openPoll(roomId: string, question: string, optionA: string, optionB: string): void {
-    this.runEngagement(this.voiceRoomApi.openPoll(roomId, question, optionA, optionB));
+  openPoll(
+    roomId: string,
+    question: string,
+    optionA: string,
+    optionB: string,
+    options?: PollOpenOptions,
+  ): void {
+    this.runEngagement(this.voiceRoomApi.openPoll(roomId, question, optionA, optionB, options));
   }
 
   votePoll(roomId: string, pollId: string, choice: PollChoice): void {
@@ -1167,8 +1194,8 @@ export class RoomFacade {
     );
   }
 
-  joinMicroMic(roomId: string): void {
-    this.runRoomAction(this.voiceRoomApi.joinMicroMic(roomId), 'Micro-Mic is unavailable.');
+  joinMicroMic(roomId: string, payload?: QueueJoinPayload): void {
+    this.runRoomAction(this.voiceRoomApi.joinMicroMic(roomId, payload), 'Micro-Mic is unavailable.');
   }
 
   inviteToMic(roomId: string, targetUserId: string, note: string): void {
@@ -1226,8 +1253,8 @@ export class RoomFacade {
     this.roomStore.toggleSelfMic((res) => this.handleFeedback(roomId, res));
   }
 
-  toggleHand(roomId: string): void {
-    this.stageStore.toggleHandRaised((res) => this.handleFeedback(roomId, res));
+  toggleHand(roomId: string, payload?: QueueJoinPayload): void {
+    this.stageStore.toggleHandRaised((res) => this.handleFeedback(roomId, res), payload);
   }
 
   claimStageSeat(roomId: string): void {

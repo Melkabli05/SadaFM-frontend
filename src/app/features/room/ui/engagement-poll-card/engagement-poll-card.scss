@@ -130,3 +130,22 @@
   font-size: 0.8125rem;
   line-height: 1.4;
 }
+
+.poll-privacy-line {
+  margin: 0 0 var(--sp-xs);
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.poll-voters {
+  margin-top: var(--sp-xs);
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.poll-voters p {
+  margin: 0;
+}

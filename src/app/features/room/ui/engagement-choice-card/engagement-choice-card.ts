@@ -78,6 +78,21 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
           }
         </div>
         @if (revealed() && quizOutcome(); as outcome) {
+          @let elapsed = formatElapsed(outcome.elapsedSec);
+          <p class="quiz-feedback" [class.is-miss]="outcome.isCorrect === false" role="status">
+            @if (outcome.isCorrect) {
+              Correct — nice work!@if (outcome.points > 0) {
+                (+{{ outcome.points }} pts{{ elapsed ? ' · ' + elapsed : '' }})
+              }
+              @if (outcome.streak >= 2) {
+                · {{ outcome.streak }} in a row
+              }
+            } @else if (outcome.isCorrect === false) {
+              Not this time — the answer was {{ outcome.answerText }}.
+            } @else {
+              The answer was {{ outcome.answerText }}.
+            }
+          </p>
           @if (outcome.stats.totalVotes > 1) {
             <p class="engage-round-summary" id="quizRoundSummary">
               {{ outcome.stats.correctCount }} of {{ outcome.stats.totalVotes }} right ({{
@@ -85,6 +100,12 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
               }}%)
             </p>
           }
+        }
+        @if (revealed() && active.explanation; as why) {
+          <p class="truth-explanation" dir="auto">
+            <mat-icon aria-hidden="true">lightbulb</mat-icon>
+            <span>{{ why }}</span>
+          </p>
         }
         @if (quizChainCompletionMessage(); as completionMessage) {
           <p class="engage-round-summary" role="status">{{ completionMessage }}</p>

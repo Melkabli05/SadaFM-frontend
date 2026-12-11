@@ -21,8 +21,14 @@ export interface StartActivityRequest {
   readonly oddIndex?: number;
   readonly options?: readonly string[];
   readonly answerIndex?: number;
+  readonly explanation?: string;
   readonly answerText?: string;
   readonly oddExplanation?: string;
+  readonly difficulty?: 'easy' | 'medium' | 'hard';
+  readonly categoryLabel?: string;
+  readonly packLabel?: string;
+  readonly followUps?: readonly string[];
+  readonly vocabHint?: string;
 }
 
 export interface StartQuizChainRequest {
@@ -49,6 +55,9 @@ export interface OpenPollRequest {
   readonly question: string;
   readonly optionA: string;
   readonly optionB: string;
+  readonly anonymous?: boolean;
+  readonly hideResultsUntilClose?: boolean;
+  readonly durationSeconds?: number;
 }
 
 export interface InviteToMicRequest {

@@ -96,6 +96,8 @@ export class EngagementAutopilot {
         nowMs: Date.now(),
         pollAutoCloseMs: ctx.pollAutoCloseMs(),
         isHost: ctx.isHost(),
+        endsAtMs: activePoll.endsAt ?? null,
+        serverOffsetMs: ctx.activityServerOffset(),
       });
 
       const timer = setTimeout(() => {

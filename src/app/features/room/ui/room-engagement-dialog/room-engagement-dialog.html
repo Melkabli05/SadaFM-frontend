@@ -1340,6 +1340,42 @@
             (optionAChange)="pollOptionA.set($event)"
             (optionBChange)="pollOptionB.set($event)"
           />
+          <div class="studio-field-stack" aria-label="Poll privacy and timing">
+            <mat-slide-toggle
+              [checked]="pollAnonymous()"
+              (change)="pollAnonymous.set($event.checked)"
+            >
+              Anonymous votes
+            </mat-slide-toggle>
+            <p class="studio-hint-note">
+              @if (pollAnonymous()) {
+                Nobody sees who picked what.
+              } @else {
+                Names are shown — everyone sees who picked what, and voters are told before
+                voting.
+              }
+            </p>
+            <mat-slide-toggle
+              [checked]="pollHideResults()"
+              (change)="pollHideResults.set($event.checked)"
+            >
+              Hide results until the poll closes
+            </mat-slide-toggle>
+            <div class="studio-duration-row">
+              <span class="studio-field-label" id="pollDurationLabel">Close automatically</span>
+              <mat-button-toggle-group
+                [value]="pollDurationSeconds()"
+                (change)="pollDurationSeconds.set($event.value)"
+                aria-labelledby="pollDurationLabel"
+                hideSingleSelectionIndicator
+              >
+                <mat-button-toggle [value]="null">Manual</mat-button-toggle>
+                @for (seconds of pollDurationChoices; track seconds) {
+                  <mat-button-toggle [value]="seconds">{{ seconds }}s</mat-button-toggle>
+                }
+              </mat-button-toggle-group>
+            </div>
+          </div>
         }
 
         @if (activeTab() === 'mic' && canModerate()) {

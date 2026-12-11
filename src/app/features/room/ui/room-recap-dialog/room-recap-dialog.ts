@@ -247,14 +247,22 @@ export function openRoomRecapDialog(
 
             @if (r.storyLines.length > 0) {
               <li class="recap-clean-row recap-highlight-row">
-                <span class="recap-highlight-kicker">Story chain</span>
+                <span class="recap-highlight-kicker">Story chain · your personal copy</span>
                 <ol class="recap-story-list">
                   @for (line of r.storyLines; track line.id) {
                     <li>
                       <strong>{{ line.author }}:</strong> {{ line.text }}
+                      @if (line.consent === 'ANONYMOUS') {
+                        <span class="recap-note-tip">(shared anonymously)</span>
+                      } @else if (line.consent !== 'INCLUDE_NAME') {
+                        <span class="recap-note-tip">(not in shared copy)</span>
+                      }
                     </li>
                   }
                 </ol>
+                <p class="recap-note-tip">
+                  Copy notes only includes story lines whose authors agreed to share them.
+                </p>
               </li>
             }
           </ul>

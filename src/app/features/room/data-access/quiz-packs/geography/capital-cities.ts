@@ -37,9 +37,14 @@ export const CAPITAL_CITIES_PACK = defineQuizPack({
         capitalPromptOverrides[code] ??
         promptTemplate(country.name);
 
+      const capital = capitalOverrides[code] ?? country.capital;
       return {
         prompt,
-        answer: capitalOverrides[code] ?? country.capital,
+        answer: capital,
+        explanation:
+          code === 'ZA'
+            ? 'Pretoria is South Africa’s administrative capital.'
+            : `${capital} is the capital of ${country.name}.`,
         group: 'capitals',
       };
     }),

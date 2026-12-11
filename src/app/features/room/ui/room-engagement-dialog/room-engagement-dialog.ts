@@ -229,6 +229,7 @@ export class RoomEngagementDialog implements OnInit {
   readonly maxSavedQuizDecks = MAX_SAVED_QUIZ_DECKS;
   readonly durationChoices = [1, 2, 3, 5] as const;
   readonly quizDurationChoices = [15, 30, 45, 60] as const;
+  readonly pollDurationChoices = [30, 60, 120] as const;
   readonly wordDurationChoices = [15, 30, 45, 60] as const;
 
   readonly orderedGameOptions = computed(() => {
@@ -270,6 +271,8 @@ export class RoomEngagementDialog implements OnInit {
   private readonly autoSuggestedHotSeatPrompt = signal('');
   private readonly hasEditedHotSeatPrompt = signal(false);
   readonly prompt = signal('');
+  /** Pack item chosen by id; cleared when the host edits or uses a suggestion. */
+  private readonly selectedHotSeatPackItemId = signal<string | null>(null);
   readonly stem = signal('');
 
   // Shared category + search across browse-based game modes
@@ -337,11 +340,15 @@ export class RoomEngagementDialog implements OnInit {
   readonly hotSeatFilteredPackItems = this.hotSeatPackView.filteredItems;
   /** Pack item matching the current prompt, for follow-up/vocab guidance. */
   readonly selectedHotSeatPackItem = computed<HotSeatPackItem | null>(() => {
+    const pack = this.selectedHotSeatPack();
+    if (!pack) return null;
+    const itemId = this.selectedHotSeatPackItemId();
+    if (itemId) return pack.items.find((item) => item.id === itemId) ?? null;
+    // Seeded prompt (not yet edited): match the pack item it came from.
+    if (this.hasEditedHotSeatPrompt() || this.gameSource() !== 'packs') return null;
     const current = this.prompt().trim();
     if (!current) return null;
-    return (
-      this.selectedHotSeatPack()?.items.find((item) => item.prompt === current) ?? null
-    );
+    return pack.items.find((item) => item.prompt === current) ?? null;
   });
   readonly canShuffleHotSeatPrompt = computed(
     () =>
@@ -495,6 +502,9 @@ export class RoomEngagementDialog implements OnInit {
         this.selectedPollPack()?.items[0]?.optionA ?? this.smart().pollPresets[0]?.optionA ?? '',
     ),
   );
+  readonly pollAnonymous = signal(true);
+  readonly pollHideResults = signal(false);
+  readonly pollDurationSeconds = signal<number | null>(null);
   readonly pollOptionB = signal(
     untracked(
       () =>
@@ -1386,6 +1396,7 @@ export class RoomEngagementDialog implements OnInit {
   }
 
   applyHotSeatPackPrompt(item: HotSeatPackItem): void {
+    this.selectedHotSeatPackItemId.set(item.id);
     this.hasEditedHotSeatPrompt.set(true);
     this.autoSuggestedHotSeatPrompt.set('');
     this.prompt.set(item.prompt);
@@ -1453,6 +1464,7 @@ export class RoomEngagementDialog implements OnInit {
   }
 
   editHotSeatPrompt(text: string): void {
+    this.selectedHotSeatPackItemId.set(null);
     this.hasEditedHotSeatPrompt.set(true);
     this.autoSuggestedHotSeatPrompt.set('');
     this.prompt.set(text);
@@ -1469,6 +1481,7 @@ export class RoomEngagementDialog implements OnInit {
   }
 
   applyHotSeatSuggestion(suggestion: EngagementSuggestion): void {
+    this.selectedHotSeatPackItemId.set(null);
     this.hasEditedHotSeatPrompt.set(true);
     this.autoSuggestedHotSeatPrompt.set('');
     this.prompt.set(suggestion.text);
@@ -1972,9 +1985,19 @@ export class RoomEngagementDialog implements OnInit {
     }
 
     if (this.mode() === 'HOT_SEAT') {
+      const pack = this.selectedHotSeatPack();
+      const item = this.selectedHotSeatPackItem();
       this.data.onStartActivity({
         type: 'HOT_SEAT',
         prompt: this.prompt().trim(),
+        ...(item
+          ? {
+              difficulty: item.difficulty,
+              ...(pack ? { categoryLabel: pack.categoryLabel, packLabel: pack.title } : {}),
+              ...(item.followUps?.length ? { followUps: item.followUps } : {}),
+              ...(item.vocabHint ? { vocabHint: item.vocabHint } : {}),
+            }
+          : {}),
         ...(this.isHost() ? { durationSeconds: this.durationMinutes() * 60 } : {}),
       });
       this.dialogRef.close();
@@ -2150,6 +2173,11 @@ export class RoomEngagementDialog implements OnInit {
       question: this.pollQuestion().trim(),
       optionA: this.pollOptionA().trim(),
       optionB: this.pollOptionB().trim(),
+      anonymous: this.pollAnonymous(),
+      hideResultsUntilClose: this.pollHideResults(),
+      ...(this.pollDurationSeconds() !== null
+        ? { durationSeconds: this.pollDurationSeconds() ?? undefined }
+        : {}),
     });
     this.dialogRef.close();
   }

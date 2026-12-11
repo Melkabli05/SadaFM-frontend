@@ -213,6 +213,9 @@ export interface EngagementStoryContributor {
   readonly points: number;
 }
 
+export type StoryConsent = 'INCLUDE_NAME' | 'ANONYMOUS' | 'EXCLUDE';
+export type StoryStatus = 'ACTIVE' | 'COMPLETED';
+
 export interface EngagementStoryLine {
   readonly id: string;
   readonly userId: string;
@@ -263,6 +266,7 @@ export interface RoomActivity {
   readonly counts?: readonly number[] | null;
   readonly options?: readonly string[] | null;
   readonly answerIndex?: number | null;
+  readonly explanation?: string | null;
   readonly flagAssetId?: string | null;
   readonly answerText?: string | null;
   readonly outcomes?: readonly EngagementPlayerOutcome[] | null;
@@ -274,6 +278,17 @@ export interface RoomActivity {
   readonly roundSummary?: EngagementRoundSummary | null;
   readonly storySummary?: EngagementStorySummary | null;
   readonly storyLineSubmitted?: boolean | null;
+  /** Hot Seat pack metadata, visible to every participant. */
+  readonly difficulty?: 'easy' | 'medium' | 'hard' | null;
+  readonly categoryLabel?: string | null;
+  readonly packLabel?: string | null;
+  readonly followUps?: readonly string[] | null;
+  readonly vocabHint?: string | null;
+  /** Story Chain only; absent on older payloads = ACTIVE. */
+  readonly status?: StoryStatus | null;
+  readonly completedAt?: number | null;
+  /** userId -> consent; a missing entry means EXCLUDE for shared/export copies. */
+  readonly storyConsents?: Readonly<Record<string, StoryConsent>> | null;
   readonly quizChain?: QuizChainProgress | null;
   readonly wordChain?: WordChainProgress | null;
 }
@@ -300,6 +315,25 @@ export interface RoomPoll {
   readonly status: 'OPEN' | 'CLOSED';
   readonly countA: number;
   readonly countB: number;
+  /** Absent on polls opened before the flag existed; treat as true. */
+  readonly anonymous?: boolean | null;
+  readonly hideResultsUntilClose?: boolean | null;
+  /**
+   * Server-masked live results: while true, countA/countB are sent as zero
+   * and voter lists are withheld, so the running split is not readable.
+   */
+  readonly resultsHidden?: boolean | null;
+  /** Optional server deadline (epoch millis); votes after it do not count. */
+  readonly endsAt?: number | null;
+  /** Named mode only (anonymous === false); omitted when empty or hidden. */
+  readonly votersA?: readonly string[] | null;
+  readonly votersB?: readonly string[] | null;
+}
+
+export interface PollOpenOptions {
+  readonly anonymous?: boolean;
+  readonly hideResultsUntilClose?: boolean;
+  readonly durationSeconds?: number;
 }
 
 export interface RoomMicInvite {
@@ -332,11 +366,28 @@ export interface EngagementUpdate {
   readonly progressEvents?: readonly EngagementProgressEvent[] | null;
 }
 
+export type QueueIntent = 'QUESTION' | 'PRONUNCIATION' | 'ONE_LINER';
+export type QueueSeatMode = 'STANDARD' | 'MICRO_MIC';
+
+/**
+ * One hand-raise queue entry as broadcast to every participant.
+ * `intent` is present only when the queued user opted in (`shareIntent`),
+ * or for the queued user / moderators; position and requested mode are public.
+ */
+export interface QueueEntryDto {
+  readonly userId: string;
+  readonly position: number;
+  readonly intent?: QueueIntent | null;
+  readonly requestedMode: QueueSeatMode;
+  readonly shareIntent: boolean;
+}
+
 export interface RoomJoinSnapshot {
   readonly speakers: readonly ParticipantPreview[];
   readonly audienceCount: number;
   readonly audience: AudiencePage;
   readonly handRaiseQueue: readonly string[];
+  readonly queue?: readonly QueueEntryDto[];
   readonly handRaiseProfiles?: readonly ParticipantPreview[];
   readonly hostMuted?: readonly string[];
   readonly moderators?: readonly string[];
@@ -356,6 +407,7 @@ export interface RoomSnapshotDto {
 export interface StageDto {
   readonly speakers: readonly string[];
   readonly handRaiseQueue: readonly string[];
+  readonly queue?: readonly QueueEntryDto[];
   readonly moderators?: readonly string[];
   readonly hostMuted?: readonly string[];
   readonly pendingInvites?: readonly string[];

@@ -378,6 +378,10 @@ export class RoomRecapService {
     const existing = draft.pollHighlights.get(poll.id);
     const closed = poll.status === 'CLOSED';
     if (!closed && !existing && myVote == null) return;
+    // Hidden-results polls send masked zero counts while open; recording
+    // them would persist a fake 0-0 split. The closed snapshot carries the
+    // real counts.
+    if (poll.resultsHidden && !closed) return;
 
     const nextHighlight: SessionPollHighlight = {
       id: poll.id,
@@ -424,8 +428,14 @@ export class RoomRecapService {
   }
 
   recordActivitySnapshot(activity: RoomActivity, explanation?: string | null): void {
-    const draft = this.activeDraft();
+    let draft = this.activeDraft();
     if (!draft) return;
+    if (activity.type === 'FINISH_SENTENCE') {
+      this.captureStoryLines(draft, activity);
+      // capture may have replaced the draft; highlight logic must use the fresh one
+      draft = this.activeDraft();
+      if (!draft) return;
+    }
 
     const highlight = this.activityToHighlight(activity, explanation);
     if (!highlight) return;
@@ -443,6 +453,64 @@ export class RoomRecapService {
     const nextHighlights = new Map(draft.gameHighlights);
     nextHighlights.set(highlight.id, highlight);
     const updated = { ...draft, gameHighlights: nextHighlights };
+    this.activeDraft.set(updated);
+    this.persistActiveDraft(updated);
+  }
+
+  /**
+   * Personal-copy capture of the full story: starter + every activity line seen,
+   * deduped by line id, consent refreshed from the latest snapshot. The live
+   * payload only carries a recent window while ACTIVE (full list is inlined on
+   * completion), so capturing on every snapshot is what preserves long stories.
+   * This is a personal copy of in-room-visible text, not consent to share:
+   * export drops lines whose consent is EXCLUDE or unset.
+   */
+  private captureStoryLines(draft: ActiveSessionDraft, activity: RoomActivity): void {
+    const consents = activity.storyConsents ?? {};
+    const next = new Map(draft.storyLines);
+    let changed = false;
+    const upsert = (line: SessionStoryLine): void => {
+      const existing = next.get(line.id);
+      if (
+        !existing ||
+        existing.text !== line.text ||
+        existing.consent !== line.consent ||
+        existing.author !== line.author
+      ) {
+        next.set(line.id, line);
+        changed = true;
+      }
+    };
+    if (activity.prompt) {
+      upsert({
+        id: `${activity.id}:starter`,
+        author: 'Story starter',
+        text: activity.prompt,
+        authorId: activity.authorId,
+        activityId: activity.id,
+        createdAt: activity.startedAt,
+        isStarter: true,
+        consent: consents[activity.authorId],
+      });
+    }
+    for (const line of activity.storyLines ?? []) {
+      upsert({
+        id: line.id,
+        author: line.author,
+        text: line.text,
+        authorId: line.userId,
+        activityId: activity.id,
+        createdAt: line.createdAt,
+        consent: consents[line.userId],
+      });
+    }
+    if (!changed) return;
+    const ordered = new Map(
+      [...next.entries()].sort(
+        (a, b) => (a[1].createdAt ?? 0) - (b[1].createdAt ?? 0),
+      ),
+    );
+    const updated = { ...draft, storyLines: ordered };
     this.activeDraft.set(updated);
     this.persistActiveDraft(updated);
   }
@@ -740,11 +808,17 @@ export function buildRecapCopyText(recap: RoomSessionRecap): string {
     }
   }
 
-  const storyLines = recap.storyLines ?? [];
+  // Shared/export copy: only consented lines leave the room. EXCLUDE and
+  // never-asked (unset) lines are dropped; ANONYMOUS keeps text, hides name.
+  const storyLines = (recap.storyLines ?? []).filter(
+    (line) => line.consent === 'INCLUDE_NAME' || line.consent === 'ANONYMOUS',
+  );
   if (storyLines.length > 0) {
-    lines.push('', 'Story chain:');
+    lines.push('', 'Story chain (shared with contributors’ consent):');
     for (const line of storyLines) {
-      lines.push(`- ${line.author}: ${line.text}`);
+      lines.push(
+        line.consent === 'INCLUDE_NAME' ? `- ${line.author}: ${line.text}` : `- ${line.text}`,
+      );
     }
   }
 

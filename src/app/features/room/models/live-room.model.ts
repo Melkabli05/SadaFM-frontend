@@ -66,6 +66,13 @@ export type CommentMenuAction =
 
 export type MicroMicIntent = 'question' | 'pronunciation' | 'one-liner';
 
+/** Payload sent when joining the queue / Micro-Mic. Intent is shared only on opt-in. */
+export interface QueueJoinPayload {
+  readonly intent?: MicroMicIntent | null;
+  readonly requestedMode?: 'STANDARD' | 'MICRO_MIC';
+  readonly shareIntent?: boolean;
+}
+
 export interface SessionCorrectionNote {
   readonly id: string;
   readonly author: string;
@@ -104,6 +111,13 @@ export interface SessionStoryLine {
   readonly id: string;
   readonly author: string;
   readonly text: string;
+  /** Activity-captured lines only; absent for legacy chat "story:" lines. */
+  readonly authorId?: string;
+  readonly activityId?: string;
+  readonly createdAt?: number;
+  readonly isStarter?: boolean;
+  /** Absent = EXCLUDE from any shared/export copy (personal recap still shows it). */
+  readonly consent?: 'INCLUDE_NAME' | 'ANONYMOUS' | 'EXCLUDE';
 }
 
 export interface RoomSessionRecap {

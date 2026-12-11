@@ -25,11 +25,13 @@ import type {
   PollChoice,
   RoomActivity,
   RoomMicInvite,
+  StoryConsent,
   WordChainProgress,
 } from '../../../../shared/models/voice-room.model';
 import type {
   DiscussionMessage,
   MicroMicIntent,
+  QueueJoinPayload,
   RoomListener,
   RoomSpeaker,
 } from '../../models/live-room.model';
@@ -206,11 +208,14 @@ export class RoomEngagementPanel {
     readonly question: string;
     readonly optionA: string;
     readonly optionB: string;
+    readonly anonymous?: boolean;
+    readonly hideResultsUntilClose?: boolean;
+    readonly durationSeconds?: number;
   }>();
   readonly votePoll = output<{ readonly pollId: string; readonly choice: PollChoice }>();
   readonly closePoll = output<string>();
   readonly toggleMicroMic = output<boolean>();
-  readonly joinMicroMic = output<void>();
+  readonly joinMicroMic = output<QueueJoinPayload>();
   readonly microMicIntentChange = output<MicroMicIntent | null>();
   readonly inviteToMic = output<{ readonly userId: string; readonly note: string }>();
   readonly respondToMicInvite = output<{ readonly inviteId: string; readonly accept: boolean }>();
@@ -218,6 +223,11 @@ export class RoomEngagementPanel {
   readonly extendMicroMic = output<string>();
   readonly leaveStage = output<void>();
   readonly appendStoryLine = output<string>();
+  readonly completeStory = output<string>();
+  readonly storyConsent = output<{
+    readonly activityId: string;
+    readonly consent: StoryConsent;
+  }>();
   readonly suggestStoryTwist = output<string>();
   readonly submitWordGuess = output<string>();
   readonly revealWordHint = output<string>();
@@ -251,6 +261,20 @@ export class RoomEngagementPanel {
   private hasSeenActiveCards = false;
 
   readonly microMicIntents = MICRO_MIC_INTENTS;
+  /** Opt-in: only then is my intent broadcast to the room. Default off. */
+  readonly shareQueueIntent = signal(false);
+
+  intentLabel(intent: MicroMicIntent | null | undefined): string | null {
+    return MICRO_MIC_INTENTS.find((item) => item.id === intent)?.label ?? null;
+  }
+
+  joinQueue(): void {
+    this.joinMicroMic.emit({
+      intent: this.selfMicroMicIntent(),
+      requestedMode: 'MICRO_MIC',
+      shareIntent: this.shareQueueIntent(),
+    });
+  }
   readonly rawActivity = computed(() => this.snapshot()?.activity ?? null);
   readonly activity = this.rawActivity;
   readonly poll = computed(() => this.snapshot()?.poll ?? null);
@@ -261,6 +285,16 @@ export class RoomEngagementPanel {
       : activePoll;
   });
   readonly peekSnapshot = this.snapshot;
+  /** Display names for named-poll voter lists (speakers + listeners). */
+  readonly pollVoterNames = computed<ReadonlyMap<string, string>>(() => {
+    const names = new Map<string, string>();
+    for (const person of [...this.speakers(), ...this.listeners()]) {
+      names.set(person.id, person.name);
+    }
+    return names;
+  });
+  /** Ticking server clock for the poll deadline countdown. */
+  readonly pollServerNowMs = computed(() => this.now() + this.activityServerOffset());
 
   readonly microMicEnabled = computed(() => this.snapshot()?.microMicEnabled ?? false);
   readonly hasActiveCards = computed(() => Boolean(this.activity() || this.visiblePoll()));
@@ -317,7 +351,41 @@ export class RoomEngagementPanel {
       this.isCurrentUserOnStage(),
     );
   });
-  readonly canContributeStory = computed(() => this.canSendChat() && this.isCurrentUserStoryTurn());
+  readonly canContributeStory = computed(
+    () =>
+      this.canSendChat() &&
+      this.isCurrentUserStoryTurn() &&
+      this.activity()?.status !== 'COMPLETED',
+  );
+  readonly storyStatus = computed(() =>
+    this.activity()?.type === 'FINISH_SENTENCE'
+      ? (this.activity()?.status ?? 'ACTIVE')
+      : 'ACTIVE',
+  );
+  readonly canFinishStory = computed(() => {
+    const active = this.activity();
+    return Boolean(
+      this.isHost() &&
+        active?.type === 'FINISH_SENTENCE' &&
+        active.status !== 'COMPLETED' &&
+        (active.storyLines?.length ?? 0) > 0,
+    );
+  });
+  readonly isStoryContributor = computed(() => {
+    const active = this.activity();
+    const myId = this.currentUserId();
+    return Boolean(
+      active?.type === 'FINISH_SENTENCE' &&
+        myId &&
+        (active.authorId === myId ||
+          (active.storyLines ?? []).some((line) => line.userId === myId)),
+    );
+  });
+  readonly myStoryConsent = computed<StoryConsent | null>(() => {
+    const active = this.activity();
+    if (active?.type !== 'FINISH_SENTENCE') return null;
+    return active.storyConsents?.[this.currentUserId()] ?? null;
+  });
 
   readonly someoneSpeaking = computed(() => this.speakers().some((speaker) => speaker.speaking));
   readonly totalPeopleInRoom = computed(() => this.speakers().length + this.listeners().length);
@@ -420,16 +488,36 @@ export class RoomEngagementPanel {
     return speaker ? { speaker, secondsLeft: this.remaining(speaker.softExpiresAt) } : null;
   });
 
-  /** First person waiting in the hand-raise queue (not me). */
+  /** My server-side queue entry (intent/mode), if I am waiting. */
+  readonly myQueueInfo = computed(() => {
+    const myId = this.currentUserId();
+    const request = this.listeners().find((l) => l.id === myId)?.stageRequest;
+    return request?.kind === 'handRaised' || request?.kind === 'handRaisedAndInvited'
+      ? (request.queue ?? null)
+      : null;
+  });
+
+  /** First person waiting in the hand-raise queue (not me), with shared intent/mode. */
   readonly upNextInQueue = computed(() => {
     const myId = this.currentUserId();
-    let best: { name: string; position: number } | null = null;
+    let best: {
+      name: string;
+      position: number;
+      intentLabel: string | null;
+      requestedMode: 'STANDARD' | 'MICRO_MIC' | null;
+    } | null = null;
     for (const listener of this.listeners()) {
       if (listener.id === myId) continue;
       const request = listener.stageRequest;
       if (request?.kind !== 'handRaised' && request?.kind !== 'handRaisedAndInvited') continue;
       if (!best || request.queuePosition < best.position) {
-        best = { name: listener.name, position: request.queuePosition };
+        best = {
+          name: listener.name,
+          position: request.queuePosition,
+          // Server only sends intent when that user opted in (or to moderators).
+          intentLabel: this.intentLabel(request.queue?.intent),
+          requestedMode: request.queue?.requestedMode ?? null,
+        };
       }
     }
     return best;
@@ -579,6 +667,7 @@ export class RoomEngagementPanel {
       basePoints: outcome?.basePoints ?? 0,
       streakBonus: outcome?.streakBonus ?? 0,
       points: outcome?.points ?? 0,
+      streak: outcome?.streak ?? 0,
     };
   });
 

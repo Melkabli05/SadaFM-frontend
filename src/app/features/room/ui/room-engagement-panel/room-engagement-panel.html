@@ -138,15 +138,22 @@
               }
             </div>
           </div>
+          <label class="micro-mic-share-intent">
+            <input
+              type="checkbox"
+              [checked]="shareQueueIntent()"
+              (change)="shareQueueIntent.set($any($event.target).checked)"
+            />
+            Share my goal with the room
+          </label>
           <button
             matButton="filled"
             type="button"
             class="btn-banner-pill micro-mic-join-cta"
             id="joinMicroMicBtn"
-            [disabled]="isStageFull()"
-            (click)="joinMicroMic.emit()"
+            (click)="joinQueue()"
           >
-            {{ isStageFull() ? 'Stage full' : 'Join stage' }}
+            {{ isStageFull() ? 'Queue for 30s mic' : 'Join stage' }}
           </button>
         </div>
       }
@@ -208,7 +215,11 @@
               (click)="selectMobileCard('poll')"
             >
               <app-engagement-icon kind="POLL" size="xs" [bare]="true" />
-              <span>Poll · {{ visiblePollCard.countA + visiblePollCard.countB }}</span>
+              @if (visiblePollCard.resultsHidden) {
+                <span>Poll · results hidden</span>
+              } @else {
+                <span>Poll · {{ visiblePollCard.countA + visiblePollCard.countB }}</span>
+              }
               @if (visiblePollCard.status === 'OPEN' && !snapshot()?.myPollVote) {
                 <span class="mobile-tab-cue">· Vote</span>
               }
@@ -417,6 +428,11 @@
             @if (active.type === 'HOT_SEAT') {
               <app-engagement-hot-seat-view
                 [prompt]="active.prompt ?? null"
+                [difficulty]="active.difficulty ?? null"
+                [categoryLabel]="active.categoryLabel ?? null"
+                [packLabel]="active.packLabel ?? null"
+                [followUps]="active.followUps ?? null"
+                [vocabHint]="active.vocabHint ?? null"
                 [activeTurnSpeaker]="activeTurnSpeaker()"
                 [nextChainSpeaker]="nextChainSpeaker()"
                 [queuePosition]="hotSeatQueuePosition()"
@@ -432,7 +448,15 @@
                 [canContribute]="canContributeStory()"
                 [storyLineSubmitted]="!!active.storyLineSubmitted"
                 [continuations]="storyContinuations()"
+                [status]="storyStatus()"
+                [canFinish]="canFinishStory()"
+                [isContributor]="isStoryContributor()"
+                [myConsent]="myStoryConsent()"
+                [consents]="active.storyConsents ?? {}"
+                [authorId]="active.authorId"
                 (appendLine)="appendStoryLine.emit($event)"
+                (finishStory)="completeStory.emit(active.id)"
+                (consentChange)="storyConsent.emit({ activityId: active.id, consent: $event })"
                 (suggestTwist)="suggestStoryTwist.emit($event)"
               />
             } @else if (active.type === 'WORD_CHALLENGE' && active.prompt) {
@@ -608,6 +632,8 @@
           <app-engagement-poll-card
             [poll]="activePoll"
             [myPollVote]="snapshot()?.myPollVote"
+            [voterNames]="pollVoterNames()"
+            [serverNowMs]="pollServerNowMs()"
             [canModerate]="canModerate()"
             [autopilotActive]="autopilotActive()"
             [hasActivity]="!!activity()"
@@ -639,8 +665,24 @@
           }
         </span>
       }
+      @if (myQueueInfo(); as mine) {
+        <span>
+          {{ mine.requestedMode === 'MICRO_MIC' ? '30s mic' : 'Stage seat' }}
+          @if (intentLabel(mine.intent); as label) {
+            · {{ label }}
+          }
+        </span>
+      }
       @if (upNextInQueue(); as upNext) {
-        <span>Up next: <bdi>{{ upNext.name }}</bdi></span>
+        <span>
+          Up next: <bdi>{{ upNext.name }}</bdi>
+          @if (upNext.requestedMode === 'MICRO_MIC') {
+            · 30s mic
+          }
+          @if (upNext.intentLabel; as label) {
+            · {{ label }}
+          }
+        </span>
       }
     </div>
   }
