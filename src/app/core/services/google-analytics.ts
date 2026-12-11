@@ -15,6 +15,18 @@ import { environment } from '../../../environments/environment';
  * https://www.google-analytics.com/g/collect, with the same parameters the
  * probe used plus a per-browser client id persisted in localStorage.
  *
+ * Session attribution (added 2026-12-11): the first direct-send version sent
+ * only v/tid/cid/en/dl/dt, so GA4 recorded the page views but counted 0 users
+ * and 0 sessions and left every session "Unassigned" with no source or
+ * country (compared 2026-12-11: Vercel 77 visitors / 535 views vs GA4 407
+ * views, 0 users, 0 sessions). The Measurement Protocol needs a session id
+ * (sid), session count (sct), engagement flag (seg) and engagement time (_et)
+ * to build sessions, plus the document referrer (dr) for traffic-source
+ * attribution. Those are sent now: one session id per browser session (a new
+ * id after 30 minutes of inactivity, the GA4 standard), persisted in
+ * localStorage so tabs share it, with in-memory fields as a fallback when
+ * storage is unavailable.
+ *
  * No-ops entirely when the ID is missing or empty — local dev without the var
  * and SSR never break, and no request ever goes to Google.
  *
@@ -35,6 +47,16 @@ export class GoogleAnalyticsService {
   private initialized = false;
   private lastSentPath: string | null = null;
   private clientId: string | null = null;
+
+  // In-memory mirror of the session state, used only when localStorage is
+  // unavailable. When storage works, the stored values are the source of
+  // truth and these fields just mirror them.
+  private sessionId: string | null = null;
+  private sessionCount = 0;
+  private lastActivityAt = 0;
+  private pageViewsInSession = 0;
+
+  private static readonly SESSION_TIMEOUT_MS = 30 * 60 * 1000;
 
   init(): void {
     if (this.initialized || !isPlatformBrowser(this.platformId)) return;
@@ -87,20 +109,103 @@ export class GoogleAnalyticsService {
     return `sadafm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
   }
 
+  /**
+   * Resolve the current GA4 session, mirroring what gtag does: one session id
+   * per browser session, a new id after 30 minutes of inactivity, a session
+   * count that increments per session, and an engagement time measured since
+   * the previous page view. State lives in localStorage so tabs share a
+   * session; the in-memory fields are only a fallback when storage is
+   * unavailable.
+   */
+  private resolveSession(win: Window): {
+    sessionId: string;
+    sessionCount: number;
+    engaged: boolean;
+    engagementMs: number;
+  } {
+    const now = Date.now();
+    const keys = {
+      sid: 'sadafm_ga_sid',
+      sct: 'sadafm_ga_sct',
+      last: 'sadafm_ga_last',
+      pvc: 'sadafm_ga_pvc',
+    };
+
+    let sid = this.sessionId;
+    let sct = this.sessionCount;
+    let last = this.lastActivityAt;
+    let pvc = this.pageViewsInSession;
+    try {
+      const storedSid = win.localStorage.getItem(keys.sid);
+      if (storedSid !== null) {
+        sid = storedSid;
+        sct = Number(win.localStorage.getItem(keys.sct)) || 0;
+        last = Number(win.localStorage.getItem(keys.last)) || 0;
+        pvc = Number(win.localStorage.getItem(keys.pvc)) || 0;
+      }
+    } catch {
+      // storage unavailable — keep the in-memory fields
+    }
+
+    let engagementMs = 0;
+    if (!sid || now - last > GoogleAnalyticsService.SESSION_TIMEOUT_MS) {
+      // New session: the id is the start time in seconds (what gtag sends),
+      // the count increments, engagement starts at zero.
+      sid = String(Math.floor(now / 1000));
+      sct += 1;
+      pvc = 0;
+      engagementMs = 0;
+    } else {
+      engagementMs = Math.max(now - last, 0);
+    }
+    pvc += 1;
+
+    // A session counts as engaged once it has a second page view or the user
+    // spent 10+ seconds on a page — the same thresholds GA4 uses.
+    const engaged = pvc >= 2 || engagementMs >= 10_000;
+
+    this.sessionId = sid;
+    this.sessionCount = sct;
+    this.lastActivityAt = now;
+    this.pageViewsInSession = pvc;
+    try {
+      win.localStorage.setItem(keys.sid, sid);
+      win.localStorage.setItem(keys.sct, String(sct));
+      win.localStorage.setItem(keys.last, String(now));
+      win.localStorage.setItem(keys.pvc, String(pvc));
+    } catch {
+      // ignore — the in-memory fields carry the session for this tab
+    }
+
+    return { sessionId: sid, sessionCount: sct, engaged, engagementMs };
+  }
+
   private sendPageView(path: string): void {
     const measurementId = environment.gaMeasurementId?.trim();
     const win = this.document.defaultView;
     if (!measurementId || !win || !this.clientId || this.lastSentPath === path) return;
     this.lastSentPath = path;
 
+    const session = this.resolveSession(win);
+    const referrer = this.document.referrer?.trim();
+
     const params =
       'v=2&tid=' +
       encodeURIComponent(measurementId) +
       '&cid=' +
       encodeURIComponent(this.clientId) +
+      '&sid=' +
+      encodeURIComponent(session.sessionId) +
+      '&sct=' +
+      encodeURIComponent(String(session.sessionCount)) +
+      '&seg=' +
+      (session.engaged ? '1' : '0') +
+      '&_et=' +
+      encodeURIComponent(String(session.engagementMs)) +
       '&en=page_view' +
       '&dl=' +
       encodeURIComponent(win.location.origin + path) +
+      (referrer ? '&dr=' + encodeURIComponent(referrer) : '') +
       '&dt=' +
       encodeURIComponent(this.document.title || path);
     // Fire and forget, exactly the shape the 2026-12-07 probe used: no-cors
