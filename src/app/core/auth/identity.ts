@@ -247,12 +247,38 @@ export class IdentityStore {
       }
       wasAuthenticated = signedIn;
     });
+    let lastAuthError: unknown = null;
     effect(() => {
       const err = this.authErrorSignal();
+      if (err && err !== lastAuthError) {
+        lastAuthError = err;
+        // Category only, never the Auth0 message text (may contain PII).
+        const rawCode: unknown =
+          typeof err === 'object' ? Reflect.get(err, 'error') : null;
+        const code =
+          typeof rawCode === 'string' && /^[a-z0-9_-]{1,40}$/.test(rawCode)
+            ? rawCode
+            : isAuthSessionError(err)
+              ? 'session_expired'
+              : 'auth_error';
+        this.analytics.sendEvent('sign_in_failed', { reason: code });
+      }
       if (err && isAuthSessionError(err)) {
         this.clearCachedState();
         this.sessionExpiry.handle();
       }
+    });
+    effect(() => {
+      const profile = this.me();
+      if (!profile) return;
+      const learning = profile.learningLanguages[0];
+      const props: Record<string, string> = {};
+      if (profile.nativeLanguage) props['native_language'] = profile.nativeLanguage;
+      if (learning?.languageCode) props['target_language'] = learning.languageCode;
+      if (learning?.proficiencyLevel) {
+        props['level'] = learning.proficiencyLevel.toLowerCase();
+      }
+      if (Object.keys(props).length > 0) this.analytics.setUserProperties(props);
     });
     effect(() => {
       const enabled = this.meEnabled();
@@ -592,6 +618,7 @@ export class IdentityStore {
   }
 
   private clearCachedState(): void {
+    this.analytics.clearUserProperties();
     this.resetMeRetry();
     this.meState.set(null);
     this.newFollowerNoticesState.set([]);

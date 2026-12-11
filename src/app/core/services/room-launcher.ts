@@ -195,7 +195,18 @@ export class RoomLauncher {
       // A reused room is not a new creation: the backend returned the room
       // the user already had open instead of creating one.
       if (!reusedExisting) {
-        this.analytics.sendEvent('room_created', { language: config.targetLanguage });
+        const learning = this.identity.me()?.learningLanguages ?? [];
+        const base = (code: string): string => code.split('-')[0]?.toLowerCase() ?? '';
+        this.analytics.sendEvent('room_created', {
+          language: config.targetLanguage,
+          native_language: config.nativeLanguage,
+          target_language: config.targetLanguage,
+          matches_target: learning.some(
+            (entry) => base(entry.languageCode) === base(config.targetLanguage),
+          )
+            ? 'true'
+            : 'false',
+        });
       }
       const navigated = await this.router.navigate(['/room', session.room.id]);
       if (navigated && reusedExisting && !destroyRef?.destroyed) {

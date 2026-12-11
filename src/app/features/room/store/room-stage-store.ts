@@ -75,6 +75,10 @@ export class RoomStageStore {
 
   // Quiz activity ids already reported, so a re-delivered engagement update
   // (reveal, timer tick) never double-counts an answer or a completion.
+  // Room id stage_promoted already fired for in the current stage stint;
+  // cleared on demotion/reset so a later promotion counts again, and so the
+  // stage-event and LiveKit-metadata paths never double-count one promotion.
+  private stagePromotedRoomId: string | null = null;
   private readonly reportedQuizAnswerIds = new Set<string>();
   private readonly reportedQuizCompletedIds = new Set<string>();
 
@@ -1223,6 +1227,18 @@ export class RoomStageStore {
     return language ? { language } : undefined;
   }
 
+  private trackStagePromoted(via: string): void {
+    const roomId = this.roomId();
+    if (!roomId || this.stagePromotedRoomId === roomId) return;
+    this.stagePromotedRoomId = roomId;
+    const language = this.room()?.targetLanguage?.trim();
+    this.analytics.sendEvent('stage_promoted', {
+      role: this.isModerator() ? 'moderator' : 'speaker',
+      via,
+      ...(language ? { language } : {}),
+    });
+  }
+
   /**
    * Quiz answers and completions are only knowable at reveal time: the
    * activity carries answerIndex and per-user outcomes once the round is
@@ -1684,6 +1700,7 @@ export class RoomStageStore {
     this.hostMutedIdsState.set(new Set());
     this.pendingInviteIdsState.set(new Set());
     this.roleState.set('LISTENER');
+    this.stagePromotedRoomId = null;
     this.roomState.set(null);
     this.audienceIdsState.set([]);
     this.audienceCountState.set(0);
@@ -1774,6 +1791,12 @@ export class RoomStageStore {
     }
     if (!this.isHost()) {
       const onStage = nextSpeakerSet.has(this.currentUserId());
+      if (onStage && myId && !prevSpeakerSet.has(myId)) {
+        this.trackStagePromoted(
+          wasMyHandRaised ? 'hand_raised' : wasMyInvitePending ? 'invite' : 'direct',
+        );
+      }
+      if (!onStage) this.stagePromotedRoomId = null;
       this.roleState.set(onStage ? 'SPEAKER' : 'LISTENER');
       if (!onStage) {
         void this.audio.setMicrophone(false, false);
@@ -2131,6 +2154,7 @@ export class RoomStageStore {
   private syncLiveKitParticipantMetadata(participant: LiveKitParticipantPresence): void {
     const uid = participant.identity;
     const myId = this.currentUserId();
+    const wasListener = uid === myId && this.roleState() === 'LISTENER';
 
     if (participant.authority === 'HOST') {
       if (this.room()?.hostId !== uid) {
@@ -2164,6 +2188,10 @@ export class RoomStageStore {
     }
 
     if (participant.position === 'ON_STAGE') {
+      // Hosts start on stage; promotion is listener -> speaker only.
+      if (wasListener && participant.authority !== 'HOST') {
+        this.trackStagePromoted('direct');
+      }
       const wasPendingInvite = Boolean(
         uid === myId && this.pendingInviteIdsState().has(uid) && !this.acceptingInviteState(),
       );
@@ -2180,6 +2208,7 @@ export class RoomStageStore {
         );
       }
     } else if (participant.position === 'AUDIENCE' || participant.position === 'QUEUED') {
+      if (uid === myId) this.stagePromotedRoomId = null;
       this.updateHostMutedId(uid, false);
       if (uid === myId && participant.authority !== 'HOST') {
         this.roleState.set('LISTENER');

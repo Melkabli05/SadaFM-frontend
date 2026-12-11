@@ -726,6 +726,12 @@ export class ProfileStore {
     this.identity.saveProfile(input, avatarBlob, (res) => {
       if (this.destroyRef.destroyed) return;
       onResult?.(res);
+      if (!res.ok) {
+        this.analytics.sendEvent('profile_save_failed', {
+          stage: 'create',
+          error_type: (res.errorType ?? 'unknown').split(':').pop() ?? 'unknown',
+        });
+      }
       if (res.ok) {
         // createProfile is only used for the first-time onboarding flow, so
         // a success here is the user finishing setting up their profile.
@@ -749,6 +755,10 @@ export class ProfileStore {
           void this.router?.navigate(['/rooms']);
         }
       } else {
+        this.analytics.sendEvent('profile_save_failed', {
+          stage: wasOnboarding ? 'create' : 'edit',
+          error_type: (res.errorType ?? 'unknown').split(':').pop() ?? 'unknown',
+        });
         this.toast?.show(res.error ?? "Couldn't save profile.");
       }
     });

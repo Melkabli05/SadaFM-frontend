@@ -60,6 +60,9 @@ export class GoogleAnalyticsService {
   private readonly destroyRef = inject(DestroyRef);
 
   private initialized = false;
+  // User properties (native/target language, level) persisted so they ride
+  // on every hit as up.<name> until cleared on sign-out. No PII is stored.
+  private userProperties: Record<string, string> | null = null;
   private lastSentPath: string | null = null;
   private clientId: string | null = null;
 
@@ -157,6 +160,74 @@ export class GoogleAnalyticsService {
   }
 
   /**
+   * Set GA4 user properties: persisted in localStorage and appended as
+   * up.<name> to every subsequent hit (page views and events), which is how
+   * the collect endpoint receives them without gtag.js. Keys must be
+   * lowercase snake_case, values are truncated to GA4's 36-char limit.
+   * Callers must never pass PII (name, email, user id).
+   */
+  setUserProperties(props: Record<string, string>): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    const win = this.document.defaultView;
+    if (!win) return;
+    const current = this.loadUserProperties(win);
+    let changed = false;
+    for (const [key, value] of Object.entries(props)) {
+      if (!/^[a-z][a-z0-9_]{0,23}$/.test(key)) continue;
+      const clean = value.trim().slice(0, 36);
+      if (!clean || current[key] === clean) continue;
+      current[key] = clean;
+      changed = true;
+    }
+    if (!changed) return;
+    this.userProperties = current;
+    try {
+      win.localStorage.setItem('sadafm_ga_up', JSON.stringify(current));
+    } catch {
+      // in-memory copy still rides on hits for this tab
+    }
+  }
+
+  /** Drop stored user properties, e.g. on sign-out, so the next user on
+   *  this browser is not attributed with the previous user's languages. */
+  clearUserProperties(): void {
+    this.userProperties = {};
+    const win = this.document.defaultView;
+    if (!win) return;
+    try {
+      win.localStorage.removeItem('sadafm_ga_up');
+    } catch {
+      // ignore
+    }
+  }
+
+  private loadUserProperties(win: Window): Record<string, string> {
+    if (this.userProperties) return this.userProperties;
+    let parsed: Record<string, string> = {};
+    try {
+      const raw = win.localStorage.getItem('sadafm_ga_up');
+      const value: unknown = raw ? JSON.parse(raw) : null;
+      if (value && typeof value === 'object') {
+        for (const [key, entry] of Object.entries(value)) {
+          if (typeof entry === 'string' && entry) parsed[key] = entry.slice(0, 36);
+        }
+      }
+    } catch {
+      parsed = {};
+    }
+    this.userProperties = parsed;
+    return parsed;
+  }
+
+  private userPropertyQuery(win: Window): string {
+    let query = '';
+    for (const [key, value] of Object.entries(this.loadUserProperties(win))) {
+      query += '&up.' + encodeURIComponent(key) + '=' + encodeURIComponent(value);
+    }
+    return query;
+  }
+
+  /**
    * Build one Measurement Protocol event hit from the resolved session and
    * post it. Shared by sendEvent and by sendPageView for session_start and
    * first_visit, so every event carries the same client id, session id and
@@ -185,6 +256,8 @@ export class GoogleAnalyticsService {
         query += '&ep.' + encodeURIComponent(key) + '=' + encodeURIComponent(String(value));
       }
     }
+    const win = this.document.defaultView;
+    if (win) query += this.userPropertyQuery(win);
     this.postCollect(query);
   }
 
@@ -451,7 +524,8 @@ export class GoogleAnalyticsService {
       encodeURIComponent(win.location.origin + path) +
       (referrer ? '&dr=' + encodeURIComponent(referrer) : '') +
       '&dt=' +
-      encodeURIComponent(this.document.title || path);
+      encodeURIComponent(this.document.title || path) +
+      this.userPropertyQuery(win);
     this.postCollect(params);
 
     // Short pages can already be at 90% depth without any scrolling; check

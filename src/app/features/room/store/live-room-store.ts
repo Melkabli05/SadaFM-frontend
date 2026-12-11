@@ -59,6 +59,9 @@ export class LiveRoomStore {
   private transitioning = false;
   /** Wall-clock ms when the current room was joined; null when not in a room. */
   private joinedAtMs: number | null = null;
+  /** Room id speak_started already fired for; reset on each join. */
+  private speakStartedRoomId: string | null = null;
+  private lastMicDeniedAtMs = 0;
   private readonly pendingTransitions: (() => void)[] = [];
   private readonly snapshotLoading = signal(false);
   private checkedPresenceForUserId: string | null = null;
@@ -180,7 +183,15 @@ export class LiveRoomStore {
    * the user joined before this code deployed), in which case the leave is
    * still reported but without a duration.
    */
+  private trackMicPermissionDenied(source: string): void {
+    const now = Date.now();
+    if (now - this.lastMicDeniedAtMs < 10_000) return;
+    this.lastMicDeniedAtMs = now;
+    this.analytics.sendEvent('mic_permission_denied', { source });
+  }
+
   private trackRoomLeft(joinedAtMs: number | null): void {
+    this.speakStartedRoomId = null;
     if (this.joinedAtMs === joinedAtMs) {
       this.joinedAtMs = null;
     }
@@ -343,6 +354,13 @@ export class LiveRoomStore {
         this.analytics.sendEvent('mic_toggled', {
           mic_state: this.audio.micOn() ? 'on' : 'off',
         });
+        const roomId = this.roomId();
+        if (this.audio.micOn() && roomId && this.speakStartedRoomId !== roomId) {
+          this.speakStartedRoomId = roomId;
+          this.analytics.sendEvent('speak_started');
+        }
+      } else if ((this.audio.micError() ?? '').toLowerCase().includes('blocked')) {
+        this.trackMicPermissionDenied('mic_toggle');
       }
       onDone?.(
         ok ? { ok: true } : { ok: false, message: this.audio.micError() ?? 'Mic error.' },
@@ -413,7 +431,31 @@ export class LiveRoomStore {
             }
             const language = session.room.targetLanguage?.trim() ?? '';
             this.joinedAtMs = Date.now();
-            this.analytics.sendEvent('room_joined', language ? { language } : undefined);
+            this.speakStartedRoomId = null;
+            if (!connected) {
+              this.analytics.sendEvent('room_join_failed', { reason: 'audio_connect' });
+            }
+            const profile = this.identity.me();
+            const learning = profile?.learningLanguages ?? [];
+            const base = (code: string): string =>
+              code.split('-')[0]?.toLowerCase() ?? '';
+            const params: Record<string, string> = {};
+            if (language) {
+              params['language'] = language;
+              params['target_language'] = language;
+              params['matches_target'] = learning.some(
+                (entry) => base(entry.languageCode) === base(language),
+              )
+                ? 'true'
+                : 'false';
+            }
+            if (profile?.nativeLanguage) {
+              params['native_language'] = profile.nativeLanguage;
+            }
+            this.analytics.sendEvent(
+              'room_joined',
+              Object.keys(params).length > 0 ? params : undefined,
+            );
             onDone(true);
           });
         },
@@ -430,6 +472,17 @@ export class LiveRoomStore {
               err instanceof ApiError &&
               (err.status === 404 ||
                 err.type === 'urn:SadaFM:live-communication:problem:voice-room-not-found');
+            this.analytics.sendEvent('room_join_failed', {
+              reason: kicked
+                ? 'kicked'
+                : missing
+                  ? 'not_found'
+                  : err instanceof ApiError && err.status === 0
+                    ? 'network'
+                    : err instanceof ApiError && (err.status === 401 || err.status === 403)
+                      ? 'auth'
+                      : 'api_error',
+            });
             this.connectionStateSignal.set({
               // A removed user joins again: reuse the 'kicked' flow (toast + back to /rooms)
               // instead of stranding them on the room page's dead-end error screen.
@@ -576,7 +629,19 @@ export class LiveRoomStore {
         const status = message.toLowerCase().includes('removed') ? 'kicked' : 'ended';
         this.connectionStateSignal.set({ status, message });
       },
-      onReconnected: () => this.resyncRoomSnapshot(roomId),
+      onReconnected: () => {
+        this.analytics.sendEvent('connection_reconnected');
+        this.resyncRoomSnapshot(roomId);
+      },
+      onUnexpectedDisconnect: () => {
+        this.analytics.sendEvent('connection_dropped');
+      },
+      onMediaDeviceError: (message) => {
+        if (message.toLowerCase().includes('blocked') ||
+            message.toLowerCase().includes('permission')) {
+          this.trackMicPermissionDenied('media_device');
+        }
+      },
       onRoomEvent: (event) => {
         if (event.type === 'ROOM_CLOSED_HOST_ABSENT') {
           this.teardownAudioEvents();

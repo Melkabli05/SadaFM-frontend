@@ -155,10 +155,33 @@ export class RoomsPage {
     };
   });
 
+  private readonly reportedListFilters = new Set<string>();
+
   constructor() {
     effect(() => {
       const filter = this.selectedFilter();
       untracked(() => this.facade.setTargetLanguage(filter));
+    });
+
+    // Demand vs supply, once per filter per page visit once the list has
+    // settled (loaded and not switching), never on every feed update.
+    effect(() => {
+      const filter = this.selectedFilter();
+      const loaded = this.facade.hasLoaded();
+      const loading = this.facade.loading();
+      const count = this.facade.rooms().length;
+      if (!loaded || loading || this.reportedListFilters.has(filter)) return;
+      this.reportedListFilters.add(filter);
+      this.analytics.sendEvent('rooms_list_viewed', {
+        language: filter,
+        rooms_available: count,
+      });
+      if (filter !== 'all' && count === 0) {
+        this.analytics.sendEvent('no_rooms_for_language', {
+          language: filter,
+          rooms_available: 0,
+        });
+      }
     });
 
     effect(() => {
