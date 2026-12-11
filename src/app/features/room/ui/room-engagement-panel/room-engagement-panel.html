@@ -120,11 +120,11 @@
             <div class="micro-mic-bridge-copy">
               <app-engagement-icon kind="MIC" size="md" />
               <div>
-                <strong>30s mic is open</strong>
-                <span>Pick a topic and hop on.</span>
+                <strong>30-second mic is open</strong>
+                <span>Choose what you want to share, then hop on.</span>
               </div>
             </div>
-            <div class="micro-mic-intent-row" role="group" aria-label="Choose a turn goal">
+            <div class="micro-mic-intent-row" role="group" aria-label="What do you want to share?">
               @for (item of microMicIntents; track item.id) {
                 <button
                   type="button"
@@ -144,7 +144,7 @@
               [checked]="shareQueueIntent()"
               (change)="shareQueueIntent.set($any($event.target).checked)"
             />
-            Share my goal with the room
+            Show this choice to the room
           </label>
           <button
             matButton="filled"
@@ -153,7 +153,7 @@
             id="joinMicroMicBtn"
             (click)="joinQueue()"
           >
-            {{ isStageFull() ? 'Queue for 30s mic' : 'Join stage' }}
+            {{ isStageFull() ? 'Join the 30-second mic queue' : 'Take a 30-second mic turn' }}
           </button>
         </div>
       }
@@ -216,9 +216,10 @@
             >
               <app-engagement-icon kind="POLL" size="xs" [bare]="true" />
               @if (visiblePollCard.resultsHidden) {
-                <span>Poll · results hidden</span>
+                <span>Poll · hidden results</span>
               } @else {
-                <span>Poll · {{ visiblePollCard.countA + visiblePollCard.countB }}</span>
+                <span>Poll · {{ visiblePollCard.countA + visiblePollCard.countB }}
+                  {{ visiblePollCard.countA + visiblePollCard.countB === 1 ? 'vote' : 'votes' }}</span>
               }
               @if (visiblePollCard.status === 'OPEN' && !snapshot()?.myPollVote) {
                 <span class="mobile-tab-cue">· Vote</span>
@@ -309,7 +310,7 @@
                     {{ formatTimer(secondsLeft) }}
                   </span>
                 } @else if (active.type === 'FINISH_SENTENCE' && active.turn) {
-                  <span class="engage-turn-chip">Line {{ active.turn }}</span>
+                  <span class="engage-turn-chip">Turn {{ active.turn }}</span>
                 }
               </div>
 
@@ -661,13 +662,14 @@
         <span>
           Now speaking: <bdi>{{ nowSpeaking.speaker.name }}</bdi>
           @if (nowSpeaking.secondsLeft !== null) {
-            · {{ nowSpeaking.secondsLeft }}s left
+            · {{ nowSpeaking.secondsLeft }}
+            {{ nowSpeaking.secondsLeft === 1 ? 'second' : 'seconds' }} left
           }
         </span>
       }
       @if (myQueueInfo(); as mine) {
         <span>
-          {{ mine.requestedMode === 'MICRO_MIC' ? '30s mic' : 'Stage seat' }}
+          {{ mine.requestedMode === 'MICRO_MIC' ? '30-second mic' : 'Stage turn' }}
           @if (intentLabel(mine.intent); as label) {
             · {{ label }}
           }
@@ -675,9 +677,10 @@
       }
       @if (upNextInQueue(); as upNext) {
         <span>
-          Up next: <bdi>{{ upNext.name }}</bdi>
+          {{ (myQueuePosition() ?? 0) === 1 ? 'After you' : 'Up next' }}:
+          <bdi>{{ upNext.name }}</bdi>
           @if (upNext.requestedMode === 'MICRO_MIC') {
-            · 30s mic
+            · 30-second mic
           }
           @if (upNext.intentLabel; as label) {
             · {{ label }}
@@ -698,15 +701,16 @@
         <app-engagement-icon kind="MIC" size="md" />
         <div class="floating-banner-text">
           @if (microMicSeconds() === 0) {
-            <strong>Your turn is up</strong>
-            <span>Wrap up now, or grab 30 more seconds.</span>
+            <strong>Time's up</strong>
+            <span>Finish your thought, or add 30 seconds.</span>
           } @else {
-            <strong>30s mic · {{ microMicSeconds() }}s left</strong>
+            <strong>Your 30-second turn · {{ microMicSeconds() }}
+              {{ microMicSeconds() === 1 ? 'second' : 'seconds' }} left</strong>
             @if (upNextInQueue(); as upNext) {
               <span>Up next: <bdi>{{ upNext.name }}</bdi></span>
             }
-            <span>Tag what you want to share</span>
-            <div class="micro-mic-intent-row" role="group" aria-label="Mic goal">
+            <span>Turn type</span>
+            <div class="micro-mic-intent-row" role="group" aria-label="Turn type">
               @for (item of microMicIntents; track item.id) {
                 <button
                   type="button"
@@ -727,7 +731,7 @@
         <button matButton="outlined" type="button" (click)="leaveStage.emit()">Leave stage</button>
         @if (microMicSeconds() === 0) {
           <button matButton="filled" type="button" (click)="extendMicroMic.emit(microSpeaker.id)">
-            Add 30s
+            Add 30 seconds
           </button>
         }
       </div>
@@ -750,12 +754,13 @@
           @if (invite.note) {
             <span dir="auto">{{ invite.note }}</span>
           }
-          <span class="invite-timer-copy">Expires in {{ inviteSeconds() }}s</span>
+          <span class="invite-timer-copy">Answer within {{ inviteSeconds() }}
+            {{ inviteSeconds() === 1 ? 'second' : 'seconds' }}</span>
         </div>
       </div>
       <div class="floating-banner-actions">
         <button matButton="outlined" type="button" (click)="respond(false)">Not now</button>
-        <button matButton="filled" type="button" (click)="respond(true)">Hop on mic</button>
+        <button matButton="filled" type="button" (click)="respond(true)">Join the mic</button>
       </div>
     </div>
   }

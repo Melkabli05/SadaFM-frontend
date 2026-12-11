@@ -222,7 +222,7 @@ export function openRoomRecapDialog(
                   @if (total === 0) {
                     No votes were cast.
                   } @else if (poll.countA === poll.countB) {
-                    Tie — {{ poll.countA }} {{ poll.countA === 1 ? 'vote' : 'votes' }} each.
+                    It's a tie — {{ poll.countA }} {{ poll.countA === 1 ? 'vote' : 'votes' }} each.
                   } @else {
                     Winner: {{ poll.countA > poll.countB ? poll.optionA : poll.optionB }} by
                     {{ Math.abs(poll.countA - poll.countB) }}
@@ -255,13 +255,13 @@ export function openRoomRecapDialog(
                       @if (line.consent === 'ANONYMOUS') {
                         <span class="recap-note-tip">(shared anonymously)</span>
                       } @else if (line.consent !== 'INCLUDE_NAME') {
-                        <span class="recap-note-tip">(not in shared copy)</span>
+                        <span class="recap-note-tip">(not shared)</span>
                       }
                     </li>
                   }
                 </ol>
                 <p class="recap-note-tip">
-                  Copy notes only includes story lines whose authors agreed to share them.
+                  Copied notes include only story lines whose authors agreed to share them.
                 </p>
               </li>
             }

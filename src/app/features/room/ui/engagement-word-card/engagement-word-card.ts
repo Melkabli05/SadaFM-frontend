@@ -22,7 +22,7 @@ import { WordNotebookStorage } from '../../data-access/word-notebook-storage';
           [attr.aria-label]="
             revealed()
               ? 'Answer letters: ' + (answerText() ?? '')
-              : (letterCount() ?? 0) + ' letter word puzzle'
+              : (letterCount() ?? 0) + '-letter word puzzle'
           "
         >
           @for (group of tileGroups(); track group.wordIndex) {

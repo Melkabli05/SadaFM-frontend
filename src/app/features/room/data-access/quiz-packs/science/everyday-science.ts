@@ -5,7 +5,7 @@ const additionalScienceFacts = [
   { prompt: 'Which planet is second from the Sun?', answer: 'Venus', group: 'space', explanation: 'Venus, second from the Sun, is the hottest planet because of its thick atmosphere.' },
   { prompt: 'Which planet is the largest in our solar system?', answer: 'Jupiter', group: 'space', explanation: 'Jupiter is so large that all the other planets could fit inside it.' },
   { prompt: 'Which planet is often called the red planet?', answer: 'Mars', group: 'space', explanation: 'Mars looks red because its surface is rich in iron oxide — rust.' },
-  { prompt: 'Which planet is known for its bright ring system?', answer: 'Saturn', group: 'space', explanation: 'Saturn\'s rings are made mostly of ice particles, from grains to house-sized chunks.' },
+  { prompt: 'Which planet is known for its bright ring system?', answer: 'Saturn', group: 'space', explanation: 'Saturn’s rings are made mostly of ice particles, from grains to house-sized chunks.' },
   {
     prompt: 'Which planet spins with its axis tilted almost sideways?',
     answer: 'Uranus',
@@ -21,7 +21,7 @@ const additionalScienceFacts = [
     group: 'body',
     explanation: 'The kidneys filter blood and remove waste as urine.',
   },
-  { prompt: 'What is the body’s largest organ?', answer: 'Skin', group: 'body', explanation: 'Skin is the body\'s largest organ, protecting everything beneath it.' },
+  { prompt: 'What is the body’s largest organ?', answer: 'Skin', group: 'body', explanation: 'Skin is the body’s largest organ, protecting everything beneath it.' },
   {
     prompt: 'Which organs take oxygen into the blood when you breathe?',
     answer: 'Lungs',
@@ -60,7 +60,7 @@ const additionalScienceFacts = [
     group: 'animals',
     explanation: 'Cheetahs are built for short, very fast sprints, not long chases.',
   },
-  { prompt: 'Which lizard can change its skin color?', answer: 'Chameleon', group: 'animals', explanation: 'Chameleons change colour to communicate and regulate temperature, not just to hide.' },
+  { prompt: 'Which lizard can change its skin colour?', answer: 'Chameleon', group: 'animals', explanation: 'Chameleons change colour to communicate and regulate temperature, not just to hide.' },
   {
     prompt: 'What do we call a young frog before it grows legs?',
     answer: 'Tadpole',
@@ -111,7 +111,7 @@ const additionalScienceFacts = [
     explanation: 'Thunder is the sound of air expanding rapidly after a lightning strike heats it.',
   },
   {
-    prompt: 'What colored arc can appear when sunlight meets rain?',
+    prompt: 'What coloured arc can appear when sunlight meets rain?',
     answer: 'Rainbow',
     group: 'weather',
     explanation: 'A rainbow forms when sunlight is bent and split inside raindrops.',
@@ -161,10 +161,10 @@ const additionalScienceFacts = [
     explanation: 'Xylem vessels carry water from the roots up through the plant.',
   },
   {
-    prompt: 'Which flower parts often attract pollinators with color and scent?',
+    prompt: 'Which flower parts often attract pollinators with colour and scent?',
     answer: 'Petals',
     group: 'plants',
-    explanation: 'Petals\' colour and scent help attract pollinators to the flower.',
+    explanation: 'Petals’ colour and scent help attract pollinators to the flower.',
   },
   {
     prompt: 'Which element makes up much of the air we breathe?',
@@ -180,10 +180,10 @@ const additionalScienceFacts = [
     explanation: 'Carbon is the backbone of organic molecules, the chemistry of living things.',
   },
   {
-    prompt: 'Which light gas is used in party balloons because it is nonflammable?',
+    prompt: 'Which light gas is used in party balloons because it is non-flammable?',
     answer: 'Helium',
     group: 'chemistry',
-    explanation: 'Helium is lighter than air and nonflammable, so balloons filled with it float safely.',
+    explanation: 'Helium is lighter than air and non-flammable, so balloons filled with it float safely.',
   },
   {
     prompt: 'Which element is the lightest on the periodic table?',
@@ -240,13 +240,13 @@ const additionalScienceFacts = [
     prompt: 'What property makes an object resist changes to its motion?',
     answer: 'Inertia',
     group: 'physics',
-    explanation: 'Inertia is an object\'s resistance to changes in its motion.',
+    explanation: 'Inertia is an object’s resistance to changes in its motion.',
   },
   {
     prompt: 'What is molten rock called after it reaches Earth’s surface?',
     answer: 'Lava',
     group: 'earth',
-    explanation: 'Lava is molten rock that has reached Earth\'s surface.',
+    explanation: 'Lava is molten rock that has reached Earth’s surface.',
   },
   {
     prompt: 'What is molten rock called while it is still underground?',
@@ -255,7 +255,7 @@ const additionalScienceFacts = [
     explanation: 'Magma is molten rock still underground.',
   },
   {
-    prompt: 'What is the breaking down of rock by wind or water called?',
+    prompt: 'What is the breaking down of rock by water, ice, or temperature change called?',
     answer: 'Weathering',
     group: 'earth',
     explanation: 'Weathering breaks rock down by wind, water, ice, and temperature change.',
@@ -288,7 +288,7 @@ const additionalScienceFacts = [
     prompt: 'What is the thick layer between Earth’s crust and core called?',
     answer: 'Mantle',
     group: 'earth',
-    explanation: 'The mantle is the thick, hot layer between Earth\'s crust and its core.',
+    explanation: 'The mantle is the thick, hot layer between Earth’s crust and its core.',
   },
   {
     prompt: 'What household device moves heat from inside to outside?',
@@ -339,10 +339,10 @@ const additionalScienceFacts = [
     explanation: 'A smoke detector senses smoke and sounds an alarm to warn of fire.',
   },
   {
-    prompt: 'Which part controls how much light enters by changing the pupil’s size?',
+    prompt: 'Which part of the eye controls how much light enters by changing the pupil’s size?',
     answer: 'Iris',
     group: 'senses',
-    explanation: 'The iris adjusts the pupil\'s size to control how much light enters the eye.',
+    explanation: 'The iris adjusts the pupil’s size to control how much light enters the eye.',
   },
   {
     prompt: 'Which part of the eye contains light-sensitive cells?',
@@ -369,12 +369,12 @@ const additionalScienceFacts = [
     explanation: 'The optic nerve carries visual signals from the eye to the brain.',
   },
   {
-    prompt: 'What tiny structures on the tongue help detect flavors?',
+    prompt: 'What tiny structures on the tongue help detect flavours?',
     answer: 'Taste buds',
     group: 'senses',
     explanation: 'Taste buds on the tongue detect sweet, salty, sour, bitter, and umami flavours.',
   },
-  { prompt: 'Which organ detects airborne molecules as odors?', answer: 'Nose', group: 'senses', explanation: 'The nose detects odour molecules in the air you breathe in.' },
+  { prompt: 'Which organ detects airborne molecules as odours?', answer: 'Nose', group: 'senses', explanation: 'The nose detects odour molecules in the air you breathe in.' },
   {
     prompt: 'Which body organ detects touch, warmth, and pressure?',
     answer: 'Skin',
@@ -399,7 +399,7 @@ export const EVERYDAY_SCIENCE_PACK = defineQuizPack({
         'It lowers water’s freezing point.',
         'It gives the ice extra heat.',
         'It makes the ice absorb sunlight.',
-        'It turns ice into water vapor.',
+        'It turns ice into water vapour.',
       ],
       answerIndex: 0,
       explanation: 'Salt lowers the freezing point of water, so ice melts at a lower temperature.',
@@ -412,7 +412,7 @@ export const EVERYDAY_SCIENCE_PACK = defineQuizPack({
     },
     {
       prompt: 'Which pigment helps most plant leaves look green?',
-      options: ['Melanin', 'Keratin', 'Chlorophyll', 'Hemoglobin'],
+      options: ['Melanin', 'Keratin', 'Chlorophyll', 'Haemoglobin'],
       answerIndex: 2,
       explanation: 'Chlorophyll, the green pigment in leaves, captures light for photosynthesis.',
     },
@@ -443,7 +443,7 @@ export const EVERYDAY_SCIENCE_PACK = defineQuizPack({
       prompt: 'Sound travels faster through water than through which familiar medium?',
       options: ['Steel', 'Air', 'Glass', 'Wood'],
       answerIndex: 1,
-      explanation: 'Sound travels faster in water than in air because water is denser and stiffer.',
+      explanation: 'Sound travels faster in water than in air because water is far stiffer and less compressible.',
     },
     {
       prompt: 'The bubbles in sparkling water are mostly made of which gas?',
@@ -482,7 +482,7 @@ export const EVERYDAY_SCIENCE_PACK = defineQuizPack({
         'Evaporation, shadow, and sound',
       ],
       answerIndex: 1,
-      explanation: 'Raindrops refract, reflect, and disperse sunlight into a rainbow\'s colours.',
+      explanation: 'Raindrops refract, reflect, and disperse sunlight into a rainbow’s colours.',
     },
     {
       prompt: 'A car stops suddenly, but your body keeps moving forward. Which idea explains why?',
@@ -522,7 +522,7 @@ export const EVERYDAY_SCIENCE_PACK = defineQuizPack({
         'The Sun changes its size each season.',
       ],
       answerIndex: 2,
-      explanation: 'Seasons come from Earth\'s tilted axis, not from its distance to the Sun.',
+      explanation: 'Seasons come from Earth’s tilted axis, not from its distance to the Sun.',
     },
     {
       prompt:
@@ -533,7 +533,7 @@ export const EVERYDAY_SCIENCE_PACK = defineQuizPack({
     },
     {
       prompt: 'Which metal is attracted to an ordinary fridge magnet?',
-      options: ['Iron', 'Copper', 'Aluminum', 'Gold'],
+      options: ['Iron', 'Copper', 'Aluminium', 'Gold'],
       answerIndex: 0,
       explanation: 'Iron is ferromagnetic, so ordinary magnets attract it.',
     },

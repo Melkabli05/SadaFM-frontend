@@ -461,7 +461,7 @@ export class RoomEngagementPanel {
   });
   readonly micInviteSender = computed(() => {
     const inviterId = this.visibleMicInvite()?.inviterId;
-    return this.resolvePersonName(inviterId) ?? 'A host or moderator';
+    return this.resolvePersonName(inviterId) ?? 'A moderator';
   });
 
   readonly myMicroMic = computed(
@@ -589,7 +589,6 @@ export class RoomEngagementPanel {
       progressPercent: source?.progressPercent ?? 0,
       goalReached: source?.goalReached ?? false,
       contributorCount: source?.contributorCount ?? 0,
-      totalPoints: source?.totalPoints ?? 0,
       contributors: (source?.contributors ?? []).map((person) => ({
         key: person.userId,
         author: this.participantName(person.userId),
@@ -598,6 +597,7 @@ export class RoomEngagementPanel {
         points: person.points,
         isYou: person.userId === this.currentUserId(),
       })),
+      totalPoints: source?.totalPoints ?? 0,
     };
   });
 
@@ -1339,7 +1339,7 @@ export class RoomEngagementPanel {
         announcements.push(
           activePoll.status === 'CLOSED'
             ? `Poll closed: ${activePoll.question}`
-            : `New poll: ${activePoll.question}`,
+            : `New poll: ${activePoll.question} Tap an option to vote.`,
         );
       } else if (!pollKey) {
         prevPollKey = '';
@@ -1355,7 +1355,7 @@ export class RoomEngagementPanel {
 
       const microExpired = Boolean(this.myMicroMic() && this.microMicSeconds() === 0);
       if (microExpired && !prevMicroExpired) {
-        announcements.push('Your Micro-Mic turn is up.');
+        announcements.push('Your 30-second turn is up. Finish your thought, or add 30 seconds.');
       }
       prevMicroExpired = microExpired;
 

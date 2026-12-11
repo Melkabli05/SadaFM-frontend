@@ -17,7 +17,9 @@
           <mat-icon aria-hidden="true">arrow_back</mat-icon>
           <span>{{
             studioView() === 'packs' && packBrowserReturnView() === 'prompts'
-              ? 'Back to questions'
+              ? activeTab() === 'poll'
+                ? 'Back to poll ideas'
+                : 'Back to questions'
               : studioView() === 'packs' || studioView() === 'prompts'
                 ? 'Back to setup'
                 : 'Activities'
@@ -96,7 +98,7 @@
         <app-engagement-icon kind="MIC" size="md" />
         <div class="studio-mic-launcher-copy">
           <h3 id="studioMicHeading">30-second mic</h3>
-          <p>Give listeners a turn to speak.</p>
+          <p>Let listeners take a 30-second speaking turn.</p>
         </div>
         <button
           matButton="text"
@@ -104,7 +106,7 @@
           class="studio-mic-manage"
           (click)="openMicSettings()"
         >
-          Manage
+          Invite listeners
         </button>
         <mat-slide-toggle
           [checked]="microMicEnabled()"
@@ -119,7 +121,7 @@
         <div>
           <span class="studio-step-label">For this room</span>
           <h3 id="studioPromptBrowserHeading">
-            {{ activeTab() === 'poll' ? 'Find a poll' : 'Find a question' }}
+            {{ activeTab() === 'poll' ? 'Poll ideas' : 'Find a question' }}
           </h3>
         </div>
         <button matButton="tonal" type="button" (click)="openPackBrowser()">
@@ -343,7 +345,7 @@
               Word Clue packs
             }
             @case ('FINISH_SENTENCE') {
-              Story Chain packs
+              Story chain packs
             }
             @case ('TWO_TRUTHS') {
               Two Truths packs
@@ -356,7 +358,7 @@
       </h3>
       @if (activeTab() === 'poll') {
         <app-engagement-studio-game-packs
-          heading="Ready-made poll packs"
+          heading="Poll packs"
           itemUnit="polls"
           languageLabelId="pollPackBrowserLanguageLabel"
           [packs]="pollPacks()"
@@ -401,7 +403,7 @@
         />
       } @else if (mode() === 'FINISH_SENTENCE') {
         <app-engagement-studio-game-packs
-          heading="Ready-made story packs"
+          heading="Story packs"
           itemUnit="starters"
           languageLabelId="storyPackBrowserLanguageLabel"
           [packs]="storyChainPacks()"
@@ -1119,7 +1121,7 @@
           @if (canModerate() && activeTab() !== 'submit-truths' && mode() === 'FINISH_SENTENCE') {
             <div class="studio-field-stack" data-mode="FINISH_SENTENCE">
               <div class="studio-quick-bar">
-                <span class="studio-step-label">First line</span>
+                <span class="studio-step-label">Opening line</span>
                 <div class="studio-quick-tools">
                   <button
                     type="button"
@@ -1154,14 +1156,14 @@
                   enterkeyhint="done"
                   [value]="stem()"
                   (input)="onTextInput($event, stem)"
-                  placeholder="Standing by the rain-streaked window at dusk, I asked myself what freedom really costs…"
+                  placeholder="One rainy evening, Maya found a key under the door…"
                 />
                 <mat-hint align="end">{{ stem().length }}/160</mat-hint>
               </mat-form-field>
 
               @if (gameSource() === 'packs') {
                 <app-engagement-studio-game-packs
-                  heading="Ready-made story packs"
+                  heading="Story packs"
                   itemUnit="starters"
                   languageLabelId="storyPackLanguageLabel"
                   [packs]="storyChainPacks()"
@@ -1317,7 +1319,7 @@
             <div class="studio-quick-bar" role="group" aria-label="Choose poll content">
               <button matButton="tonal" type="button" (click)="openPromptBrowser()">
                 <mat-icon aria-hidden="true">search</mat-icon>
-                Find a poll
+                Browse poll ideas
               </button>
             </div>
           }
@@ -1351,8 +1353,8 @@
               @if (pollAnonymous()) {
                 Nobody sees who picked what.
               } @else {
-                Names are shown — everyone sees who picked what, and voters are told before
-                voting.
+                Names are shown — everyone sees who picked what. Voters see this before
+                they vote.
               }
             </p>
             <mat-slide-toggle
@@ -1362,19 +1364,25 @@
               Hide results until the poll closes
             </mat-slide-toggle>
             <div class="studio-duration-row">
-              <span class="studio-field-label" id="pollDurationLabel">Close automatically</span>
+              <span class="studio-field-label" id="pollDurationLabel">Time limit</span>
               <mat-button-toggle-group
                 [value]="pollDurationSeconds()"
                 (change)="pollDurationSeconds.set($event.value)"
                 aria-labelledby="pollDurationLabel"
                 hideSingleSelectionIndicator
               >
-                <mat-button-toggle [value]="null">Manual</mat-button-toggle>
+                <mat-button-toggle [value]="null">No limit</mat-button-toggle>
                 @for (seconds of pollDurationChoices; track seconds) {
-                  <mat-button-toggle [value]="seconds">{{ seconds }}s</mat-button-toggle>
+                  <mat-button-toggle [value]="seconds">
+                    {{ seconds === 60 ? '1 min' : seconds === 120 ? '2 min' : seconds + 's' }}
+                  </mat-button-toggle>
                 }
               </mat-button-toggle-group>
             </div>
+            <p class="studio-hint-note">
+              Auto-pacing can still close the poll automatically, even with no time limit.
+              Pause auto-pacing from the poll menu to keep it open longer.
+            </p>
           </div>
         }
 

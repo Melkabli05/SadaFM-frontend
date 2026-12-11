@@ -222,7 +222,7 @@ export function deriveActivityStatusCue(params: DeriveActivityStatusParams): Act
         return {
           phase: 'waiting',
           statusText: 'Your turn to continue the story',
-          nextActionText: 'Tap a starter line or reply in chat',
+          nextActionText: 'Add the next line below',
         };
       }
       if (storyLineSubmitted) {
@@ -230,16 +230,20 @@ export function deriveActivityStatusCue(params: DeriveActivityStatusParams): Act
           phase: 'picked',
           statusText: 'Line added to the story',
           nextActionText: autopilotActive
-            ? 'Advancing to next speaker…'
-            : 'Host passes turn when ready',
+            ? 'Moving to the next speaker…'
+            : 'The host will pass the turn when ready',
         };
       }
       return {
         phase: 'waiting',
         statusText: activeSpeakerName
           ? `Waiting for ${activeSpeakerName}’s line`
-          : `Story beat ${storyLineCount} of ${storyTargetBeats}`,
-        nextActionText: nextSpeakerName ? `Up next: ${nextSpeakerName}` : 'Auto-rotates speakers',
+          : storyTargetBeats > 0
+            ? `${storyLineCount} of ${storyTargetBeats} lines so far`
+            : `${storyLineCount} ${storyLineCount === 1 ? 'line' : 'lines'} so far`,
+        nextActionText: nextSpeakerName
+          ? `Up next: ${nextSpeakerName}`
+          : 'Turns rotate automatically',
       };
     }
   }
@@ -257,7 +261,7 @@ export function derivePollStatusCue(params: {
     return {
       phase: 'final',
       statusText: `Final result · ${total} ${total === 1 ? 'vote' : 'votes'}`,
-      nextActionText: autopilotActive ? 'Closes from view automatically' : 'Tap close to dismiss',
+      nextActionText: autopilotActive ? 'This card will hide automatically' : 'Dismiss it when you are done',
     };
   }
 
@@ -267,12 +271,12 @@ export function derivePollStatusCue(params: {
     return {
       phase: 'picked',
       statusText: hidden
-        ? 'Vote saved · results hidden until close'
-        : `Vote saved (${total} ${total === 1 ? 'total' : 'total votes'})`,
+        ? 'Vote saved · results hidden until it closes'
+        : `Vote saved · ${total} ${total === 1 ? 'vote' : 'votes'} so far`,
       nextActionText: hidden
-        ? 'Results are revealed when the poll closes'
+        ? 'You can change your vote until it closes'
         : autopilotActive
-          ? 'Closes automatically once room votes'
+          ? 'It may close automatically once everyone has voted'
           : 'Results update live',
     };
   }
@@ -280,10 +284,14 @@ export function derivePollStatusCue(params: {
   return {
     phase: 'waiting',
     statusText: hidden
-      ? 'Tap an option to vote · results hidden until close'
+      ? 'Tap an option to vote · results hidden until it closes'
       : total > 0
-        ? `${total} voted — tap to vote`
+        ? `${total} ${total === 1 ? 'vote' : 'votes'} so far — tap an option to vote`
         : 'Tap an option to vote',
-    nextActionText: autopilotActive ? 'Closes automatically when room finishes' : 'Open for votes',
+    nextActionText: hidden
+      ? 'Results will show when the poll closes'
+      : autopilotActive
+        ? 'It may close automatically once everyone has voted'
+        : 'Results update live',
   };
 }

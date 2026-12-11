@@ -51,19 +51,22 @@ export interface StorySummaryView {
       <div class="engage-story-progress-meta">
         <span class="engage-story-beat-label" id="storyProgressLabel">
           @if (sum.goalReached) {
-            Goal reached · {{ sum.lineCount }} lines · {{ sum.contributorCount }}
-            {{ sum.contributorCount === 1 ? 'speaker' : 'speakers' }}
-          } @else {
-            Beat {{ sum.lineCount }} of {{ sum.targetBeats }}
+            Goal reached · {{ sum.lineCount }}
+            {{ sum.lineCount === 1 ? 'line' : 'lines' }} · {{ sum.contributorCount }}
+            {{ sum.contributorCount === 1 ? 'contributor' : 'contributors' }}
+          } @else if (sum.targetBeats > 0) {
+            {{ sum.lineCount }} of {{ sum.targetBeats }} lines
             @if (sum.contributorCount > 0) {
               · {{ sum.contributorCount }}
-              {{ sum.contributorCount === 1 ? 'speaker' : 'speakers' }}
+              {{ sum.contributorCount === 1 ? 'contributor' : 'contributors' }}
             }
+          } @else {
+            {{ sum.lineCount }} {{ sum.lineCount === 1 ? 'line' : 'lines' }} so far
           }
         </span>
         @if (sum.totalPoints > 0) {
           <span class="engage-hud-stat" id="storyTotalPointsStat">
-            {{ sum.totalPoints }} pts
+            {{ sum.totalPoints }} points
           </span>
         }
       </div>
@@ -88,7 +91,7 @@ export interface StorySummaryView {
               <strong>{{ entry.author }}: </strong><span>{{ entry.text }}</span>
             </span>
             <span class="engage-story-line-pts" [class.is-twist]="entry.usedTwist">
-              {{ entry.usedTwist ? 'Twist +' : '+' }}{{ entry.points }}
+              {{ entry.usedTwist ? 'Twist +' : '+' }}{{ entry.points }} pts
             </span>
           </li>
         }
@@ -110,7 +113,7 @@ export interface StorySummaryView {
               Contributors · {{ sum.contributors[0]!.isYou ? 'You' : sum.contributors[0]!.author }} ({{
                 sum.contributors[0]!.points
               }}
-              pts)
+              points)
             </span>
           </span>
           <mat-icon aria-hidden="true">{{
@@ -127,7 +130,7 @@ export interface StorySummaryView {
                 }}</span>
                 <span class="engage-word-lb-meta">
                   <span>{{ person.lineCount }} {{ person.lineCount === 1 ? 'line' : 'lines' }}</span>
-                  <strong>{{ person.points }} pts</strong>
+                  <strong>{{ person.points }} points</strong>
                 </span>
               </li>
             }
@@ -158,22 +161,26 @@ export interface StorySummaryView {
           }}
           @if (nextChainSpeaker(); as nextChain) {
             @if (nextChain.id !== turnSpeaker.id) {
-              · Next: {{ nextChain.name }}
+              · Next: {{ nextChain.id === currentUserId() ? 'you' : nextChain.name }}
             }
           }
         </span>
       } @else {
         <app-engagement-icon kind="MIC" size="xs" [bare]="true" />
-        <span>Continue out loud or drop a line below.</span>
+        <span>{{
+          canContribute()
+            ? 'Your turn — add the next line below.'
+            : 'Waiting for the next turn.'
+        }}</span>
       }
     </div>
 
     @if (status() === 'COMPLETED') {
       <div class="engage-story-completed" role="status">
-        <p><strong>Story finished.</strong> This is the full story, saved to your recap.</p>
+        <p><strong>Story finished.</strong> The full story is in your session notes.</p>
         @if (isContributor()) {
           <p id="storyConsentLabel">
-            Share your lines outside this room?
+            Can we share your lines outside this room?
             @if (!myConsent()) {
               Until you choose, your lines stay out of any shared copy.
             }
@@ -181,32 +188,41 @@ export interface StorySummaryView {
           <div class="engage-story-consent-row" role="group" aria-labelledby="storyConsentLabel">
             <button type="button" id="storyConsentIncludeBtn"
               [attr.aria-pressed]="myConsent() === 'INCLUDE_NAME'"
-              (click)="consentChange.emit('INCLUDE_NAME')">Include my name</button>
+              (click)="consentChange.emit('INCLUDE_NAME')">Share with my name</button>
             <button type="button" id="storyConsentAnonymousBtn"
               [attr.aria-pressed]="myConsent() === 'ANONYMOUS'"
-              (click)="consentChange.emit('ANONYMOUS')">Anonymous</button>
+              (click)="consentChange.emit('ANONYMOUS')">Share anonymously</button>
             <button type="button" id="storyConsentExcludeBtn"
-              [attr.aria-pressed]="(myConsent() ?? 'EXCLUDE') === 'EXCLUDE'"
-              (click)="consentChange.emit('EXCLUDE')">Leave mine out</button>
+              [attr.aria-pressed]="myConsent() === 'EXCLUDE'"
+              (click)="consentChange.emit('EXCLUDE')">Don't share my lines</button>
           </div>
         }
-        <button type="button" id="copySharedStoryBtn" (click)="copySharedStory()">
-          {{ copiedShared() ? 'Copied shared story' : 'Copy shared story' }}
+        <button
+          type="button"
+          id="copySharedStoryBtn"
+          [disabled]="!sharedStoryText()"
+          (click)="copySharedStory()"
+        >
+          {{ copiedShared() ? 'Copied' : 'Copy shared story' }}
         </button>
         <p class="engage-participation-copy">
-          The shared copy only includes lines from people who said yes above.
+          @if (sharedStoryText()) {
+            A shared copy includes only lines people agreed to share.
+          } @else {
+            Nothing to copy yet — no one has agreed to share their lines.
+          }
         </p>
       </div>
     } @else if (canFinish()) {
       <button type="button" id="finishStoryBtn" class="engage-story-finish"
         (click)="finishStory.emit()">
-        Finish &amp; save story
+        Finish story
       </button>
     }
 
     @if (status() !== 'COMPLETED' && canContribute()) {
       @if (continuations().length > 0) {
-        <div class="engage-story-quick-lines" role="group" aria-label="1-tap story lines">
+        <div class="engage-story-quick-lines" role="group" aria-label="Suggested next lines">
           <span class="engage-story-quick-label">Tap to continue</span>
           <div class="engage-story-quick-list">
             @for (line of continuations(); track line) {
@@ -221,7 +237,7 @@ export interface StorySummaryView {
           </div>
         </div>
       }
-      <div class="engage-twist-row" role="group" aria-label="Quick story starters">
+      <div class="engage-twist-row" role="group" aria-label="Story twist starters">
         @for (twist of twistStarters(); track twist) {
           <button type="button" class="engage-twist-chip" (click)="useTwist(twist)">
             {{ twist }}
@@ -237,7 +253,7 @@ export interface StorySummaryView {
           enterkeyhint="send"
           [value]="draft()"
           (input)="draft.set($any($event.target).value)"
-          placeholder="What happens next…"
+          placeholder="What happens next?"
           aria-label="Add a sentence to the story"
           autocomplete="off"
         />
@@ -247,11 +263,11 @@ export interface StorySummaryView {
           class="engage-story-send"
           [disabled]="!draft().trim()"
         >
-          Add
+          Add line
         </button>
       </form>
     } @else if (storyLineSubmitted()) {
-      <p class="engage-participation-copy" role="status">Line added. Waiting for the next turn.</p>
+      <p class="engage-participation-copy" role="status">Line added. Waiting for the next speaker.</p>
     }
   `,
 })

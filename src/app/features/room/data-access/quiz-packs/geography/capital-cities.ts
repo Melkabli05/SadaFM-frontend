@@ -11,7 +11,23 @@ const capitalQuestionTemplates = [
 
 export const capitalOverrides: Partial<Record<(typeof QUIZ_COUNTRY_CODES)[number], string>> = {
   LK: 'Sri Jayawardenepura Kotte',
+  MN: 'Ulaanbaatar',
   ZA: 'Pretoria',
+};
+
+// Country names that take the definite article in running text.
+const countryDisplayNames: Partial<Record<(typeof QUIZ_COUNTRY_CODES)[number], string>> = {
+  US: 'the United States',
+  GB: 'the United Kingdom',
+  NL: 'the Netherlands',
+  AE: 'the United Arab Emirates',
+  PH: 'the Philippines',
+};
+
+const capitalExplanationOverrides: Partial<Record<(typeof QUIZ_COUNTRY_CODES)[number], string>> = {
+  CH: 'Bern is Switzerland’s de facto capital; the country has no official capital.',
+  LK: 'Sri Jayawardenepura Kotte is Sri Lanka’s legislative capital.',
+  ZA: 'Pretoria is South Africa’s administrative capital.',
 };
 
 const capitalPromptOverrides: Partial<Record<(typeof QUIZ_COUNTRY_CODES)[number], string>> = {
@@ -33,18 +49,18 @@ export const CAPITAL_CITIES_PACK = defineQuizPack({
       const promptTemplate =
         capitalQuestionTemplates[index % capitalQuestionTemplates.length] ??
         capitalQuestionTemplates[0];
+      const displayName = countryDisplayNames[code] ?? country.name;
       const prompt =
         capitalPromptOverrides[code] ??
-        promptTemplate(country.name);
+        promptTemplate(displayName);
 
       const capital = capitalOverrides[code] ?? country.capital;
       return {
         prompt,
         answer: capital,
         explanation:
-          code === 'ZA'
-            ? 'Pretoria is South Africa’s administrative capital.'
-            : `${capital} is the capital of ${country.name}.`,
+          capitalExplanationOverrides[code] ??
+          `${capital} is the capital of ${displayName}.`,
         group: 'capitals',
       };
     }),

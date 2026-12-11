@@ -27,14 +27,14 @@ const EN: readonly TwoTruthsIcebreaker[] = [
   {
     id: 'tt-ice-trip',
     prompt: 'A place you have actually been',
-    starter: 'I once travelled to ___ and stayed for ___.',
+    starter: 'I once traveled to ___ and stayed for ___.',
   },
   {
     id: 'tt-ice-childhood',
     prompt: 'Something from your childhood',
     starter: 'When I was a child, I used to ___.',
   },
-  { id: 'tt-ice-fear', prompt: 'A small fear or dislike', starter: 'I am a little afraid of ___.' },
+  { id: 'tt-ice-fear', prompt: 'A small fear', starter: 'I am a little afraid of ___.' },
   { id: 'tt-ice-meeting', prompt: 'Someone you have met', starter: 'I once met ___ in person.' },
   {
     id: 'tt-ice-habit',
@@ -53,10 +53,10 @@ const EN: readonly TwoTruthsIcebreaker[] = [
   },
   {
     id: 'tt-ice-luck',
-    prompt: 'A lucky (or unlucky) moment',
-    starter: 'I once won / found ___ by pure luck.',
+    prompt: 'A lucky moment',
+    starter: 'I once found ___ by pure luck.',
   },
-  { id: 'tt-ice-pet', prompt: 'An animal in your life', starter: 'I have / had a ___ called ___.' },
+  { id: 'tt-ice-pet', prompt: 'An animal in your life', starter: 'I once had a ___ called ___.' },
   {
     id: 'tt-ice-never',
     prompt: 'Something you have never done',
@@ -72,24 +72,24 @@ const FR: readonly TwoTruthsIcebreaker[] = [
   },
   {
     id: 'tt-ice-skill',
-    prompt: 'Un talent qu’on ne te soupçonne pas',
+    prompt: 'Un talent que les gens ne devinent pas chez toi',
     starter: 'Je sais ___ étonnamment bien.',
   },
   {
     id: 'tt-ice-trip',
-    prompt: 'Un lieu où tu es vraiment allé',
-    starter: 'Je suis déjà allé à ___ et j’y suis resté ___.',
+    prompt: 'Un lieu que tu as vraiment visité',
+    starter: 'Ma visite de ___ a duré ___.',
   },
   {
     id: 'tt-ice-childhood',
     prompt: 'Un souvenir d’enfance',
-    starter: 'Quand j’étais enfant, je ___ souvent.',
+    starter: 'Quand j’étais enfant, je faisais souvent ___.',
   },
   { id: 'tt-ice-fear', prompt: 'Une petite peur', starter: 'J’ai un peu peur de ___.' },
   {
     id: 'tt-ice-meeting',
     prompt: 'Une personne que tu as rencontrée',
-    starter: 'J’ai déjà rencontré ___ en vrai.',
+    starter: 'J’ai déjà rencontré ___ en personne.',
   },
   {
     id: 'tt-ice-habit',
@@ -98,7 +98,7 @@ const FR: readonly TwoTruthsIcebreaker[] = [
   },
   {
     id: 'tt-ice-language',
-    prompt: 'Un moment de langue',
+    prompt: 'Un moment lié aux langues',
     starter: 'Je sais dire « bonjour » en ___ langues.',
   },
   {
@@ -109,12 +109,12 @@ const FR: readonly TwoTruthsIcebreaker[] = [
   {
     id: 'tt-ice-luck',
     prompt: 'Un moment de chance',
-    starter: 'J’ai déjà gagné / trouvé ___ par pur hasard.',
+    starter: 'J’ai déjà trouvé ___ par pur hasard.',
   },
   {
     id: 'tt-ice-pet',
     prompt: 'Un animal dans ta vie',
-    starter: 'J’ai / j’avais un ___ qui s’appelait ___.',
+    starter: 'Mon ___ s’appelait ___.',
   },
   {
     id: 'tt-ice-never',
@@ -129,21 +129,21 @@ const AR: readonly TwoTruthsIcebreaker[] = [
     prompt: 'طعام يمكنك أكله كل يوم',
     starter: 'يمكنني أن آكل ___ كل يوم دون أن أملّ.',
   },
-  { id: 'tt-ice-skill', prompt: 'مهارة لا يتوقعها أحد منك', starter: 'أستطيع أن ___ بشكل مفاجئ.' },
-  { id: 'tt-ice-trip', prompt: 'مكان زرته فعلاً', starter: 'سافرت مرة إلى ___ وبقيت هناك ___.' },
-  { id: 'tt-ice-childhood', prompt: 'شيء من طفولتك', starter: 'عندما كنت طفلاً، كنت ___ دائماً.' },
-  { id: 'tt-ice-fear', prompt: 'خوف صغير', starter: 'أخاف قليلاً من ___.' },
-  { id: 'tt-ice-meeting', prompt: 'شخص قابلته', starter: 'قابلت مرة ___ وجهاً لوجه.' },
-  { id: 'tt-ice-habit', prompt: 'عادة تشبهك كثيراً', starter: 'كل صباح، أول شيء أفعله هو ___.' },
+  { id: 'tt-ice-skill', prompt: 'مهارة لا يتوقعها أحد منك', starter: 'أجيد ___ بشكل يفاجئ الناس.' },
+  { id: 'tt-ice-trip', prompt: 'مكان زرته فعلًا', starter: 'سافرت مرة إلى ___ وبقيت هناك ___.' },
+  { id: 'tt-ice-childhood', prompt: 'شيء من طفولتك', starter: 'عندما كنت طفلًا، كنت ___ دائمًا.' },
+  { id: 'tt-ice-fear', prompt: 'خوف صغير', starter: 'أخاف قليلًا من ___.' },
+  { id: 'tt-ice-meeting', prompt: 'شخص قابلته', starter: 'قابلت مرة ___ وجهًا لوجه.' },
+  { id: 'tt-ice-habit', prompt: 'عادة تميّزك عن غيرك', starter: 'كل صباح، أول شيء أفعله هو ___.' },
   {
     id: 'tt-ice-language',
     prompt: 'لحظة مع اللغات',
-    starter: 'أستطيع أن أقول «مرحباً» بـ ___ لغات.',
+    starter: 'أعرف كيف أقول «مرحبًا» بـ___ لغات.',
   },
-  { id: 'tt-ice-job', prompt: 'عمل قمت به', starter: 'عملت مرة كـ ___ لمدة ___.' },
-  { id: 'tt-ice-luck', prompt: 'لحظة حظ', starter: 'ربحت / وجدت مرة ___ بالصدفة تماماً.' },
-  { id: 'tt-ice-pet', prompt: 'حيوان في حياتك', starter: 'عندي / كان عندي ___ اسمه ___.' },
-  { id: 'tt-ice-never', prompt: 'شيء لم تفعله أبداً', starter: 'لم ___ أبداً في حياتي.' },
+  { id: 'tt-ice-job', prompt: 'عمل قمت به', starter: 'عملت مرة كـ___ لمدة ___.' },
+  { id: 'tt-ice-luck', prompt: 'لحظة حظ', starter: 'وجدت مرة ___ بالصدفة تمامًا.' },
+  { id: 'tt-ice-pet', prompt: 'حيوان في حياتك', starter: 'كان عندي ___ اسمه ___.' },
+  { id: 'tt-ice-never', prompt: 'شيء لم تفعله أبدًا', starter: 'لم ___ أبدًا في حياتي.' },
 ];
 
 export const TWO_TRUTHS_ICEBREAKERS: Readonly<

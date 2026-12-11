@@ -18,11 +18,11 @@ const additionalPhrases = [
   ['You want someone to know there is no hurry. What can you say?', 'No rush.', '“No rush” tells someone there is no hurry.'],
   ['Someone is taking time to decide. What can you reassure them with?', 'Take your time.', '“Take your time” reassures someone they need not hurry.'],
   ['You want to hear about a change before it happens. What can you ask?', 'Give me a heads-up.', 'A “heads-up” is advance warning before something happens.'],
-  ['A friend helped you and you want to return the favor. What can you say?', 'I owe you one.', '“I owe you one” promises to return a favour.'],
+  ['A friend helped you and you want to return the favour. What can you say?', 'I owe you one.', '“I owe you one” promises to return a favour.'],
   ['You admit that a small mistake was yours. What can you say?', 'My bad.', '“My bad” is an informal way to admit a small mistake.'],
   ['Someone apologizes for a tiny mistake. How can you reassure them?', 'No big deal.', '“No big deal” reassures someone that a mistake does not matter.'],
   ['You accept someone’s explanation. Which phrase sounds natural?', 'Fair enough.', '“Fair enough” accepts a point as reasonable.'],
-  ['You understand someone’s point of view. What can you say?', 'I see what you mean.', '“I see what you mean” shows you understand someone\'s view.'],
+  ['You understand someone’s point of view. What can you say?', 'I see what you mean.', '“I see what you mean” shows you understand someone’s view.'],
   ['You agree that someone has made a good argument. What can you say?', 'You have a point.', '“You have a point” agrees that an argument is valid.'],
   ['The workday is over and you want to stop. What can you suggest?', 'Let’s call it a day.', '“Call it a day” means stop working for the day.'],
   [
@@ -67,7 +67,7 @@ const additionalPhrases = [
   ['You want someone to monitor a situation. What can you ask?', 'Keep an eye on it.', '“Keep an eye on it” means watch or monitor something.'],
   ['A plan might work, so you are willing to try it. What can you say?', 'It’s worth a shot.', '“Worth a shot” means worth trying, even if success is uncertain.'],
   ['You need help carrying something. What can you say?', 'I could use a hand.', '“I could use a hand” is a gentle way to ask for help.'],
-  ['You want to ask for a small favor. How can you begin?', 'Could you do me a favor?', '“Could you do me a favor?” politely introduces a small request.'],
+  ['You want to ask for a small favour. How can you begin?', 'Could you do me a favour?', '“Could you do me a favour?” politely introduces a small request.'],
   ['You want to know whether someone is available later. What can you ask?', 'Are you free later?', '“Are you free later?” asks whether someone is available.'],
   [
     'You have not seen a friend for a while and want to ask about their life. What can you say?',
@@ -113,6 +113,12 @@ const additionalPhrases = [
   ['You have plenty of extra time. What can you say?', 'We have time to spare.', '“Time to spare” means extra time beyond what you need.'],
 ] as const;
 
+const ambiguousPhraseDistractors: Readonly<Record<string, readonly string[]>> = {
+  'Could you say that again?': ['I didn’t catch that.'],
+  'We’re on the same page.': ['I see what you mean.'],
+  'That’s not what I meant.': ['I didn’t mean it that way.'],
+};
+
 export const EVERYDAY_ENGLISH_PACK = defineQuizPack({
   id: 'everyday-english',
   seriesId: 'everyday-english',
@@ -152,7 +158,7 @@ export const EVERYDAY_ENGLISH_PACK = defineQuizPack({
       explanation: 'Use “since” with a starting point (2020) and the present perfect for something still true.',
     },
     {
-      prompt: 'You need a small favor. What’s a natural way to ask?',
+      prompt: 'You need a small favour. What’s a natural way to ask?',
       options: [
         'Could you borrow me a hand?',
         'Could you carry me a hand?',
@@ -294,6 +300,8 @@ export const EVERYDAY_ENGLISH_PACK = defineQuizPack({
         answer,
         explanation,
         group: 'everyday-phrases',
+        // Phrases that would also be a correct reply to the prompt.
+        distractorExclusions: ambiguousPhraseDistractors[answer],
       })),
     ),
   ],

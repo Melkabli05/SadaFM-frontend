@@ -1,7 +1,7 @@
 import { defineQuizPack, questionsFromFacts } from '../quiz-pack.factory';
 
 const additionalFoods = [
-  ['Pupusas', 'El Salvador'],
+  ['Pupusa', 'El Salvador'],
   ['Casado', 'Costa Rica'],
   ['Poutine', 'Canada'],
   ['Feijoada', 'Brazil'],
@@ -83,6 +83,12 @@ const additionalFoods = [
   ['Bobotie', 'South Africa'],
 ] as const;
 
+// Country names that take the definite article in running text.
+const countryDisplayNames: Readonly<Record<string, string>> = {
+  'United Kingdom': 'the United Kingdom',
+  Philippines: 'the Philippines',
+};
+
 const sharedFoodAssociations: Readonly<Record<string, readonly string[]>> = {
   Asado: ['Uruguay'],
   Goulash: ['Germany', 'Austria'],
@@ -100,7 +106,7 @@ export const FOOD_AROUND_WORLD_PACK = defineQuizPack({
   categoryLabel: 'Food & Everyday',
   questions: [
     {
-      prompt: 'Miso soup gets its savory base from a paste usually made with what?',
+      prompt: 'Miso soup gets its savoury base from a paste usually made with what?',
       options: ['Fermented soybeans', 'Roasted sesame seeds', 'Dried chickpeas', 'Mashed potatoes'],
       answerIndex: 0,
       explanation: 'Miso paste is made by fermenting soybeans, often with rice or barley.',
@@ -132,7 +138,7 @@ export const FOOD_AROUND_WORLD_PACK = defineQuizPack({
         'A stone mortar',
       ],
       answerIndex: 0,
-      explanation: 'A tagine pot\'s cone-shaped lid returns steam to the slow-cooking dish.',
+      explanation: 'A tagine pot’s cone-shaped lid returns steam to the slow-cooking dish.',
     },
     {
       prompt: 'Poutine pairs fries with gravy and what kind of cheese?',
@@ -228,7 +234,7 @@ export const FOOD_AROUND_WORLD_PACK = defineQuizPack({
       additionalFoods.map(([dish, country]) => ({
         prompt: `Which country is ${dish} associated with?`,
         answer: country,
-        explanation: `${dish} is associated with ${country}.`,
+        explanation: `${dish} is associated with ${countryDisplayNames[country] ?? country}.`,
         group: 'food-countries',
         distractorExclusions: sharedFoodAssociations[dish],
       })),

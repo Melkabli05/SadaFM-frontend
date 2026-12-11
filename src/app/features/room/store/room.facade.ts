@@ -401,7 +401,11 @@ export class RoomFacade {
       if (chatMuted !== lastObservedChatMuted) {
         lastObservedChatMuted = chatMuted;
         untracked(() =>
-          this.toast.show(chatMuted ? 'You were muted in chat.' : 'You were unmuted in chat.'),
+          this.toast.show(
+            chatMuted
+              ? "You can't send chat messages right now."
+              : 'You can send chat messages again.',
+          ),
         );
       }
       if (hostMuted !== lastObservedHostMuted) {
@@ -409,7 +413,7 @@ export class RoomFacade {
         if (hostMuted) {
           untracked(() => this.toast.show('The host muted your mic.'));
         } else if (onStage) {
-          untracked(() => this.toast.show('The host unmuted your mic.'));
+          untracked(() => this.toast.show('The host removed your mic mute.'));
         }
       }
     });
@@ -1010,18 +1014,30 @@ export class RoomFacade {
   appendStoryLine(roomId: string, line: string, onSent?: () => void): void {
     const cleaned = line.trim();
     if (!cleaned) return;
-    this.runEngagement(this.voiceRoomApi.submitStoryLine(roomId, cleaned), () => {
-      this.recap.recordStoryLine();
-      onSent?.();
-    });
+    this.runEngagement(
+      this.voiceRoomApi.submitStoryLine(roomId, cleaned),
+      () => {
+        this.recap.recordStoryLine();
+        onSent?.();
+      },
+      "Couldn't add your story line. Try again.",
+    );
   }
 
   completeStory(roomId: string, activityId: string): void {
-    this.runEngagement(this.voiceRoomApi.completeStory(roomId, activityId));
+    this.runEngagement(
+      this.voiceRoomApi.completeStory(roomId, activityId),
+      undefined,
+      "Couldn't finish the story. Try again.",
+    );
   }
 
   submitStoryConsent(roomId: string, activityId: string, consent: StoryConsent): void {
-    this.runEngagement(this.voiceRoomApi.submitStoryConsent(roomId, activityId, consent));
+    this.runEngagement(
+      this.voiceRoomApi.submitStoryConsent(roomId, activityId, consent),
+      undefined,
+      "Couldn't save your sharing choice. Try again.",
+    );
   }
 
   submitWordGuess(roomId: string, guess: string): void {
@@ -1040,7 +1056,7 @@ export class RoomFacade {
     const handle = `@${speaker.name}`;
     this.sendMessage(
       roomId,
-      `${handle} you're up next!`,
+      `${handle}, you're up next.`,
       undefined,
       undefined,
       [
@@ -1169,7 +1185,11 @@ export class RoomFacade {
     optionB: string,
     options?: PollOpenOptions,
   ): void {
-    this.runEngagement(this.voiceRoomApi.openPoll(roomId, question, optionA, optionB, options));
+    this.runEngagement(
+      this.voiceRoomApi.openPoll(roomId, question, optionA, optionB, options),
+      undefined,
+      "Couldn't start the poll. Try again.",
+    );
   }
 
   votePoll(roomId: string, pollId: string, choice: PollChoice): void {
@@ -1179,23 +1199,31 @@ export class RoomFacade {
         this.stageStore.setMyPollVote(choice);
         this.recap.recordPollVote(pollId);
       },
-      error: (error: unknown) => this.toast.show(errorMessage(error, 'Could not save your vote.')),
+      error: (error: unknown) =>
+        this.toast.show(errorMessage(error, "Couldn't save your vote. Try again.")),
     });
   }
 
   closePoll(roomId: string, pollId: string): void {
-    this.runEngagement(this.voiceRoomApi.closePoll(roomId, pollId));
+    this.runEngagement(
+      this.voiceRoomApi.closePoll(roomId, pollId),
+      undefined,
+      "Couldn't close the poll. Try again.",
+    );
   }
 
   toggleMicroMic(roomId: string, enabled: boolean): void {
     this.runRoomAction(
       this.voiceRoomApi.toggleMicroMic(roomId, enabled),
-      'Could not update Micro-Mic.',
+      "Couldn't update the 30-second mic.",
     );
   }
 
   joinMicroMic(roomId: string, payload?: QueueJoinPayload): void {
-    this.runRoomAction(this.voiceRoomApi.joinMicroMic(roomId, payload), 'Micro-Mic is unavailable.');
+    this.runRoomAction(
+      this.voiceRoomApi.joinMicroMic(roomId, payload),
+      "Couldn't join the 30-second mic queue. Try again.",
+    );
   }
 
   inviteToMic(roomId: string, targetUserId: string, note: string): void {
@@ -1207,39 +1235,45 @@ export class RoomFacade {
         this.analytics.sendEvent('room_invite_sent', language ? { language } : undefined);
       },
       error: (error: unknown) =>
-        this.toast.show(errorMessage(error, 'Could not send the mic invite.')),
+        this.toast.show(errorMessage(error, "Couldn't send the mic invitation.")),
     });
   }
 
   respondToMicInvite(roomId: string, inviteId: string, accept: boolean): void {
     this.voiceRoomApi.respondToMicInvite(roomId, inviteId, accept).subscribe({
       next: () => this.stageStore.clearMicInvite(),
-      error: (error: unknown) => this.toast.show(errorMessage(error, 'The mic invite expired.')),
+      error: (error: unknown) =>
+        this.toast.show(
+          errorMessage(error, "Couldn't answer the mic invitation. It may have expired."),
+        ),
     });
   }
 
   promoteMicroMic(roomId: string, targetUserId: string): void {
     this.runRoomAction(
       this.voiceRoomApi.promoteMicroMic(roomId, targetUserId),
-      'Could not start the Micro-Mic pass.',
+      "Couldn't start their 30-second turn.",
     );
   }
 
   extendMicroMic(roomId: string, targetUserId: string): void {
     this.runRoomAction(
       this.voiceRoomApi.extendMicroMic(roomId, targetUserId),
-      'Could not extend the Micro-Mic pass.',
+      "Couldn't add 30 seconds to their turn.",
     );
   }
 
-  private runEngagement(request: Observable<EngagementUpdate>, onSuccess?: () => void): void {
+  private runEngagement(
+    request: Observable<EngagementUpdate>,
+    onSuccess?: () => void,
+    failureMessage = "Couldn't update the activity. Try again.",
+  ): void {
     request.subscribe({
       next: (update) => {
         this.stageStore.applyEngagementUpdate(update);
         onSuccess?.();
       },
-      error: (error: unknown) =>
-        this.toast.show(errorMessage(error, 'Could not update room activity.')),
+      error: (error: unknown) => this.toast.show(errorMessage(error, failureMessage)),
     });
   }
 

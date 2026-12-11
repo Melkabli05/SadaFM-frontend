@@ -771,7 +771,7 @@ export class RoomEngagementDialog implements OnInit {
     if (!this.canModerate()) return 'Two truths';
     if (this.studioView() === 'activities') return 'Activities';
     if (this.studioView() === 'prompts') {
-      return this.activeTab() === 'poll' ? 'Find a poll' : 'Find a question';
+      return this.activeTab() === 'poll' ? 'Poll ideas' : 'Find a question';
     }
     if (this.studioView() === 'packs') return 'Choose a pack';
     switch (this.activeTab()) {

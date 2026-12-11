@@ -187,7 +187,7 @@ export function buildEngagementPeekModel(
         visiblePoll.status === 'CLOSED'
           ? `Final · ${total} ${total === 1 ? 'vote' : 'votes'}`
           : visiblePoll.resultsHidden
-            ? 'Results hidden until close'
+            ? 'Results hidden until it closes'
             : total === 0
               ? 'Vote now'
               : `${total} ${total === 1 ? 'vote' : 'votes'}`,
@@ -215,13 +215,9 @@ export function buildEngagementPeekModel(
     !isRevealed && activity.endsAt != null
       ? Math.max(0, Math.ceil((activity.endsAt - (nowMs + serverOffsetMs)) / 1000))
       : null;
-  const timerLabel =
-    formatPeekTimer(remainingSeconds) ??
-    (activity.type === 'FINISH_SENTENCE' && storyMeta
-      ? `${storyMeta.lineCount}/${storyMeta.targetBeats} lines`
-      : activity.type === 'FINISH_SENTENCE' && activity.turn
-        ? `Beat ${activity.turn}`
-        : null);
+  // Story progress is already in metaLabel; repeating it as the timer
+  // showed the same count twice in the peek bar.
+  const timerLabel = formatPeekTimer(remainingSeconds);
   const endingSoon = remainingSeconds !== null && remainingSeconds > 0 && remainingSeconds <= 10;
 
   let prompt = activity.prompt?.trim() ?? '';
@@ -235,19 +231,23 @@ export function buildEngagementPeekModel(
 
   if (activity.type === 'HOT_SEAT') {
     if (hotSeatMeta?.speakerName) {
-      hint = `On mic: ${hotSeatMeta.speakerName}`;
+      hint = `Speaking now: ${hotSeatMeta.speakerName}`;
     }
   } else if (activity.type === 'FINISH_SENTENCE') {
     if (storyMeta?.latestLine) {
       hint = storyMeta.latestLine;
     }
     if (storyMeta) {
+      const progress =
+        storyMeta.targetBeats > 0
+          ? `${storyMeta.lineCount} of ${storyMeta.targetBeats} lines`
+          : `${storyMeta.lineCount} ${storyMeta.lineCount === 1 ? 'line' : 'lines'}`;
       metaLabel =
         storyMeta.contributorCount > 0
-          ? `${storyMeta.lineCount}/${storyMeta.targetBeats} lines · ${storyMeta.contributorCount} ${
-              storyMeta.contributorCount === 1 ? 'speaker' : 'speakers'
+          ? `${progress} · ${storyMeta.contributorCount} ${
+              storyMeta.contributorCount === 1 ? 'contributor' : 'contributors'
             }`
-          : `${storyMeta.lineCount}/${storyMeta.targetBeats} lines`;
+          : progress;
     }
   } else if (activity.type === 'TWO_TRUTHS') {
     const statements = activity.statements ?? [];
