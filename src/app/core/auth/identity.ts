@@ -323,7 +323,7 @@ export class IdentityStore {
     } else {
       eventName = mode === 'signup' ? 'sign_up' : 'login';
     }
-    this.analytics.sendEvent(eventName);
+    this.analytics.sendEvent(eventName, { method: 'Google' });
   }
 
   loadMe(): void {

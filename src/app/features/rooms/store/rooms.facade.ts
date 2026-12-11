@@ -3,6 +3,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
 import { IdentityStore } from '../../../core/auth/identity';
 import { RoomLauncher } from '../../../core/services/room-launcher';
+import { GoogleAnalyticsService } from '../../../core/services/google-analytics';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
 import type { VoiceRoomDto } from '../../../shared/models/voice-room.model';
 import { ProfilePreviewService } from '../../../shared/services/profile-preview';
@@ -24,6 +25,7 @@ export class RoomsFacade {
   private readonly dialog = inject(MatDialog, { optional: true });
   private readonly profilePreviews = inject(ProfilePreviewService, { optional: true });
   private readonly toast = inject(ToastNotifier, { optional: true });
+  private readonly analytics = inject(GoogleAnalyticsService);
   private readonly router = inject(Router, { optional: true });
   private readonly roomLauncher = inject(RoomLauncher, { optional: true });
   private readonly liveRoomStore = inject(LiveRoomStore, { optional: true });
@@ -68,6 +70,7 @@ export class RoomsFacade {
   }
 
   joinRoom(roomId: string): void {
+    this.analytics.sendEvent('select_content', { content_type: 'room', content_id: roomId });
     void this.router?.navigate(['/room', roomId]);
   }
 
@@ -91,6 +94,10 @@ export class RoomsFacade {
   openUserProfile(userId: string): void {
     const trimmed = userId.trim();
     if (!trimmed || !this.dialog || !this.profilePreviews) return;
+    // A profile id is a user identifier, not a content id: content_type
+    // alone distinguishes the click. The view itself is profile_viewed,
+    // fired once in ProfilePreviewService.loadPreview.
+    this.analytics.sendEvent('select_content', { content_type: 'profile' });
     const dialog = this.dialog;
     const currentUserId = this.identity?.userId?.() ?? this.identity?.me?.()?.id ?? null;
     this.profilePreviews.loadPreview({

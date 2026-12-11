@@ -417,6 +417,10 @@ export class PushNotificationsService {
       url,
       seq: this.clickSeq,
     });
+    this.analytics.sendEvent(
+      'notification_opened',
+      type ? { notification_type: type, source: 'push' } : { source: 'push' },
+    );
 
     if (
       isPlatformBrowser(this.platformId) &&
@@ -433,10 +437,14 @@ export class PushNotificationsService {
 
   private handlePushMessage(payload: unknown): void {
     this.pushSeq += 1;
+    const item = parseNotificationFromPushData(payload);
     this.incomingPushState.set({
-      item: parseNotificationFromPushData(payload),
+      item,
       seq: this.pushSeq,
     });
+    if (item.type) {
+      this.analytics.sendEvent('notification_received', { notification_type: item.type });
+    }
   }
 
   recordHighIntent(): void {
@@ -579,6 +587,7 @@ export class PushNotificationsService {
       }
       await this.deleteFcmToken();
       this.permissionTick.update((n) => n + 1);
+      this.analytics.sendEvent('push_disabled');
       return true;
     } catch {
       this.permissionTick.update((n) => n + 1);

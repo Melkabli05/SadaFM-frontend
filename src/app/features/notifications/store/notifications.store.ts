@@ -18,6 +18,7 @@ import { SocialRelationshipStore } from '../../../core/auth/social-relationship.
 import { UsersApi } from '../../../core/auth/users-api';
 import { errorMessage } from '../../../core/http/http-error.interceptor';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
+import { GoogleAnalyticsService } from '../../../core/services/google-analytics';
 import { ProfilePreviewService } from '../../../shared/services/profile-preview';
 import { openHostProfileDialog } from '../../../shared/ui/host-profile-dialog/host-profile-dialog';
 import { NotificationStreamService } from '../data-access/notification-stream.service';
@@ -138,6 +139,7 @@ export class NotificationsStore {
   private readonly dialog = inject(MatDialog, { optional: true });
   private readonly profilePreviews = inject(ProfilePreviewService, { optional: true });
   private readonly router = inject(Router);
+  private readonly analytics = inject(GoogleAnalyticsService);
 
   private readonly enabled = computed(
     () => isPlatformBrowser(this.platformId) && this.identity.hasProfile(),
@@ -802,6 +804,10 @@ export class NotificationsStore {
     if (!isNotificationClickable(item, roomStatus)) {
       return;
     }
+    this.analytics.sendEvent('notification_opened', {
+      notification_type: item.type,
+      source: 'inbox',
+    });
     this.markRead(item.id);
     if (item.type === 'NEW_FOLLOWER') {
       this.openActorProfile(item);

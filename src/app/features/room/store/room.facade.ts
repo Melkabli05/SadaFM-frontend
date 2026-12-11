@@ -511,6 +511,16 @@ export class RoomFacade {
     const text = `Join "${title}" (${this.practiseLangLabel()}) on SadaFM`;
     void shareFn
       .call(navigator, { title, text, url: window.location.href })
+      .then(() => {
+        // Native share only: the clipboard fallback is a copy, not a share,
+        // and copyRoomLink is also wired to its own toolbar button.
+        const roomId = this.roomId();
+        this.analytics.sendEvent('share', {
+          method: 'native',
+          content_type: 'room',
+          ...(roomId ? { item_id: roomId } : {}),
+        });
+      })
       .catch((err: unknown) => {
         if (err instanceof Error && err.name === 'AbortError') return;
         this.copyRoomLink();
@@ -826,7 +836,10 @@ export class RoomFacade {
           ...(payload.durationSeconds ? { durationSeconds: payload.durationSeconds } : {}),
         })
         .subscribe({
-          next: (update) => this.stageStore.applyEngagementUpdate(update),
+          next: (update) => {
+            this.stageStore.applyEngagementUpdate(update);
+            this.trackQuizChainStarted(payload.categoryLabel);
+          },
           error: (error: unknown) =>
             this.toast.show(errorMessage(error, 'Could not start quiz chain.')),
         });
@@ -855,10 +868,19 @@ export class RoomFacade {
           : {}),
       })
       .subscribe({
-        next: (update) => this.stageStore.applyEngagementUpdate(update),
+        next: (update) => {
+          this.stageStore.applyEngagementUpdate(update);
+          this.trackQuizChainStarted(payload.categoryLabel);
+        },
         error: (error: unknown) =>
           this.toast.show(errorMessage(error, 'Could not start quiz chain.')),
       });
+  }
+
+  /** A quiz chain starting is also a level starting: one chain, one level. */
+  private trackQuizChainStarted(categoryLabel: string): void {
+    this.analytics.sendEvent('quiz_started', { quiz_category: categoryLabel });
+    this.analytics.sendEvent('level_start', { level_name: categoryLabel });
   }
 
   startWordChain(
@@ -1150,10 +1172,16 @@ export class RoomFacade {
   }
 
   inviteToMic(roomId: string, targetUserId: string, note: string): void {
-    this.runRoomAction(
-      this.voiceRoomApi.inviteToMic(roomId, targetUserId, note),
-      'Could not send the mic invite.',
-    );
+    // Not runRoomAction: it has no success hook, and only a delivered
+    // invite counts as room_invite_sent.
+    this.voiceRoomApi.inviteToMic(roomId, targetUserId, note).subscribe({
+      next: () => {
+        const language = this.targetLanguageCode();
+        this.analytics.sendEvent('room_invite_sent', language ? { language } : undefined);
+      },
+      error: (error: unknown) =>
+        this.toast.show(errorMessage(error, 'Could not send the mic invite.')),
+    });
   }
 
   respondToMicInvite(roomId: string, inviteId: string, accept: boolean): void {
@@ -1232,7 +1260,15 @@ export class RoomFacade {
       (id) => this.voiceRoomApi.sendReaction(id, reaction),
       "Couldn't send reaction.",
       undefined,
-      (res) => this.handleFeedback(roomId, res),
+      (res) => {
+        if (res.ok) {
+          this.analytics.sendEvent('reaction_sent', {
+            reaction_type: reaction,
+            reaction_target: 'stage',
+          });
+        }
+        this.handleFeedback(roomId, res);
+      },
     );
   }
 
@@ -1279,7 +1315,15 @@ export class RoomFacade {
   }
 
   toggleMessageReaction(roomId: string, messageId: string, reaction: BackendReaction): void {
-    this.chatStore.toggleReaction(messageId, reaction, (res) => this.handleFeedback(roomId, res));
+    this.chatStore.toggleReaction(messageId, reaction, (res) => {
+      if (res.ok) {
+        this.analytics.sendEvent('reaction_sent', {
+          reaction_type: reaction,
+          reaction_target: 'comment',
+        });
+      }
+      this.handleFeedback(roomId, res);
+    });
   }
 
   commentAction(

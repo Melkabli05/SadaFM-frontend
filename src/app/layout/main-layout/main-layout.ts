@@ -16,6 +16,7 @@ import { MatSidenavModule } from '@angular/material/sidenav';
 import { Router, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 import { AppStore } from '../../core/store/app.store';
+import { GoogleAnalyticsService } from '../../core/services/google-analytics';
 import { ensureFlagIconsStylesheet } from '../../core/utils/flag-icons-loader';
 import { NotificationsStore } from '../../features/notifications/store/notifications.store';
 import { NotificationInbox } from '../../features/notifications/ui/notification-inbox/notification-inbox';
@@ -49,6 +50,8 @@ export class MainLayout {
   private readonly breakpointObserver = inject(BreakpointObserver);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly analytics = inject(GoogleAnalyticsService);
+  private tutorialBeginReported = false;
 
   readonly isPhoneViewport = toSignal(
     this.breakpointObserver.observe('(max-width: 767px)').pipe(map((state) => state.matches)),
@@ -93,6 +96,13 @@ export class MainLayout {
         this.activeView() !== 'profile' &&
         this.activeView() !== 'room'
       ) {
+        // The redirect effect can re-run while onboarding is still open
+        // (e.g. the user navigates away from /profile); the tutorial only
+        // begins once per app session.
+        if (!this.tutorialBeginReported) {
+          this.tutorialBeginReported = true;
+          this.analytics.sendEvent('tutorial_begin');
+        }
         void this.router.navigate(['/profile']);
       }
     });

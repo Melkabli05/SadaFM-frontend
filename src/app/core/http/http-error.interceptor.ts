@@ -1,6 +1,7 @@
 import { HttpErrorResponse, type HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError } from 'rxjs';
+import { GoogleAnalyticsService } from '../services/google-analytics';
 import { SessionExpiryHandler } from './session-expiry';
 
 const problemMessages = new Map<string, string>([
@@ -137,6 +138,7 @@ export class ApiError extends Error {
 
 export const httpErrorInterceptor: HttpInterceptorFn = (request, next) => {
   const sessionExpiry = inject(SessionExpiryHandler);
+  const analytics = inject(GoogleAnalyticsService);
 
   return next(request).pipe(
     catchError((error: unknown) => {
@@ -147,6 +149,22 @@ export const httpErrorInterceptor: HttpInterceptorFn = (request, next) => {
           request.headers.has('Authorization'))
       ) {
         sessionExpiry.handle();
+      }
+      // Only server-side and network failures count: 4xx responses
+      // (validation, expired sessions, missing resources) are expected app
+      // behaviour, not errors. No Router here on purpose — injecting it
+      // into an interceptor risks a Router/HttpClient cycle — so the page
+      // path comes from location instead. Never the error detail/message:
+      // those can contain user text.
+      if (error instanceof HttpErrorResponse && (error.status === 0 || error.status >= 500)) {
+        const apiError = new ApiError(error);
+        const pagePath = typeof window !== 'undefined' ? window.location.pathname : '';
+        analytics.sendEvent('app_error', {
+          error_type: apiError.type,
+          error_status: apiError.status,
+          ...(pagePath ? { page_path: pagePath } : {}),
+        });
+        throw apiError;
       }
       throw error instanceof HttpErrorResponse ? new ApiError(error) : error;
     }),

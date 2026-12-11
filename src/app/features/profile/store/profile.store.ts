@@ -404,6 +404,9 @@ export class ProfileStore {
 
   setProfilePageActive(active: boolean): void {
     this.profilePageActiveState.set(active);
+    if (active) {
+      this.analytics.sendEvent('profile_viewed', { profile_type: 'own' });
+    }
     if (active && this.hasProfile()) {
       this.syncSocialStats(false);
     }
@@ -599,6 +602,9 @@ export class ProfileStore {
     }
 
     const operations: Observable<unknown>[] = [];
+    // Languages the user newly picked in this save; reported on success so
+    // a failed save never counts as a selection.
+    const addedLanguageCodes: string[] = [];
     const draftByKey = new Map(draftRows.map((row) => [row.code.toLowerCase(), row]));
     const currentPrimaryKey = current.nativeLanguage.toLowerCase();
     const nextPrimaryKey = primaryDraft.code.toLowerCase();
@@ -635,6 +641,7 @@ export class ProfileStore {
     const primaryChanged = nextPrimaryKey !== currentPrimaryKey;
     if (primaryChanged) {
       operations.push(this.identity.patchMe({ nativeLanguage: primaryDraft.code }));
+      addedLanguageCodes.push(primaryDraft.code);
       const oldPrimaryTarget = draftByKey.get(currentPrimaryKey);
       if (!oldPrimaryTarget || oldPrimaryTarget.role !== 'NATIVE') {
         operations.push(
@@ -660,6 +667,7 @@ export class ProfileStore {
       const key = row.code.toLowerCase();
       if (row.role === 'NATIVE') {
         if (!row.isPrimaryNative && !existingNativeKeys.has(key)) {
+          addedLanguageCodes.push(row.code);
           operations.push(
             this.usersApi
               .addMyLanguage({ languageCode: row.code, languageType: 'NATIVE' })
@@ -676,6 +684,8 @@ export class ProfileStore {
       const wasPrimaryDemotedToLearning =
         primaryChanged && languageBaseCode(row.code) === languageBaseCode(current.nativeLanguage);
       if (!prev || wasPrimaryDemotedToLearning || prev.proficiencyLevel !== nextLevel) {
+        // A level change on a language already learned is not a new pick.
+        if (!prev || wasPrimaryDemotedToLearning) addedLanguageCodes.push(row.code);
         operations.push(
           this.usersApi
             .addMyLanguage({
@@ -697,7 +707,12 @@ export class ProfileStore {
     this.languageBusyState.set(true);
     return concat(...operations).pipe(
       last(),
-      map((): ProfileSaveResult => ({ ok: true, profile: this.me() ?? undefined })),
+      map((): ProfileSaveResult => {
+        for (const code of [...new Set(addedLanguageCodes)].slice(0, 5)) {
+          this.analytics.sendEvent('language_selected', { language: code });
+        }
+        return { ok: true, profile: this.me() ?? undefined };
+      }),
       catchError((err: unknown) => of(toSaveError(err, "Couldn't update languages."))),
       finalize(() => this.languageBusyState.set(false)),
     );
@@ -715,6 +730,7 @@ export class ProfileStore {
         // createProfile is only used for the first-time onboarding flow, so
         // a success here is the user finishing setting up their profile.
         this.analytics.sendEvent('profile_completed');
+        this.analytics.sendEvent('tutorial_complete');
         this.toast?.show('Profile created.');
         void this.router?.navigate(['/rooms']);
       }
@@ -728,6 +744,7 @@ export class ProfileStore {
       onResult?.(res);
       if (res.ok) {
         if (wasOnboarding) {
+          this.analytics.sendEvent('tutorial_complete');
           this.toast?.show('Profile created.');
           void this.router?.navigate(['/rooms']);
         }

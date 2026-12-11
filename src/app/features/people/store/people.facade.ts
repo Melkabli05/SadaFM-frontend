@@ -7,6 +7,7 @@ import { SocialRelationshipStore } from '../../../core/auth/social-relationship.
 import { UsersApi } from '../../../core/auth/users-api';
 import { errorMessage } from '../../../core/http/http-error.interceptor';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
+import { GoogleAnalyticsService } from '../../../core/services/google-analytics';
 import type { HostProfileDialogData } from '../../../shared/models/profile-preview.model';
 import { ProfilePreviewService } from '../../../shared/services/profile-preview';
 import { openHostProfileDialog } from '../../../shared/ui/host-profile-dialog/host-profile-dialog';
@@ -26,6 +27,7 @@ export class PeopleFacade {
   private readonly relationships = inject(SocialRelationshipStore);
   private readonly profilePreviews = inject(ProfilePreviewService);
   private readonly toast = inject(ToastNotifier, { optional: true });
+  private readonly analytics = inject(GoogleAnalyticsService);
   private readonly dialog = inject(MatDialog, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly router = inject(Router, { optional: true });
@@ -75,6 +77,7 @@ export class PeopleFacade {
       next: () => {
         this.store.setPending(person.id, false);
         this.store.markBlocked(person.id);
+        this.analytics.sendEvent('user_blocked');
         this.relationships.clearAfterBlock(person.id, wasFollowing);
         if (!this.destroyRef.destroyed) {
           this.toast?.show(`Blocked ${person.displayName}.`);
@@ -92,6 +95,9 @@ export class PeopleFacade {
   openPersonProfile(person: DiscoveredUserResponse): void {
     const dialog = this.dialog;
     if (!dialog) return;
+    // Same no-user-id rule as RoomsFacade.openUserProfile: the view itself
+    // is profile_viewed, fired once in ProfilePreviewService.loadPreview.
+    this.analytics.sendEvent('select_content', { content_type: 'profile' });
     this.loadProfilePreview(person.id, (data) => {
       if (this.destroyRef.destroyed) return;
       openHostProfileDialog(dialog, data, () => {

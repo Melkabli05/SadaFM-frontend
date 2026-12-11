@@ -20,6 +20,7 @@ import { getIndexedLanguageOptions } from '../../../../shared/ui/searchable-pick
 import { openSearchablePicker } from '../../../../shared/ui/searchable-picker-dialog/searchable-picker-dialog';
 import { PreferencesStore } from '../../../../core/preferences/preferences.store';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
+import { GoogleAnalyticsService } from '../../../../core/services/google-analytics';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import {
   buildRecapCopyText,
@@ -69,6 +70,7 @@ export class RoomsPage {
   private readonly dialog = inject(MatDialog);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly toast = inject(ToastNotifier);
+  private readonly analytics = inject(GoogleAnalyticsService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -186,6 +188,9 @@ export class RoomsPage {
     this.selectedFilter.set(filter);
     this.preferences.update({ roomLanguages: filter === 'all' ? [] : [filter] });
     this.facade.setTargetLanguage(filter, this.route);
+    if (filter !== 'all') {
+      this.analytics.sendEvent('language_selected', { language: filter });
+    }
   }
 
   browseLanguages(): void {

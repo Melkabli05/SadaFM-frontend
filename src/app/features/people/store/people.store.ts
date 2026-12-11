@@ -19,6 +19,7 @@ import { IdentityStore } from '../../../core/auth/identity';
 import { SocialRelationshipStore } from '../../../core/auth/social-relationship.store';
 import { UsersApi } from '../../../core/auth/users-api';
 import { ApiError, errorMessage } from '../../../core/http/http-error.interceptor';
+import { GoogleAnalyticsService } from '../../../core/services/google-analytics';
 import { overlayUserSummary } from '../../../shared/utils/user-summary.utils';
 import {
   PEOPLE_MATCHMAKING_PAGE_SIZE,
@@ -37,6 +38,9 @@ export class PeopleStore {
   private readonly identity = inject(IdentityStore);
   private readonly relationships = inject(SocialRelationshipStore);
   private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly analytics = inject(GoogleAnalyticsService);
+
+  private lastReportedSearchTerm = '';
 
   private readonly queryParamMap = this.route
     ? toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap })
@@ -169,6 +173,16 @@ export class PeopleStore {
         const results = this.search.value();
         untracked(() => this.identity.mergeUserSummaries(results));
       }
+    });
+
+    // The settled (debounced) query is the search the user actually ran —
+    // setQuery itself fires per keystroke and must never be counted.
+    effect(() => {
+      const settled = this.settledQuery();
+      if (!this.searching() || this.normalizedQuery() !== settled || settled.length === 0) return;
+      if (settled === this.lastReportedSearchTerm) return;
+      this.lastReportedSearchTerm = settled;
+      this.analytics.sendEvent('search', { search_term: settled.slice(0, 100) });
     });
   }
 

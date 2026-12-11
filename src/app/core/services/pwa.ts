@@ -21,6 +21,7 @@ import { SwUpdate, type VersionReadyEvent } from '@angular/service-worker';
 import { filter } from 'rxjs';
 import { PWA_PROMPTED_VERSION_KEY } from '../../shared/constants/storage-keys.constants';
 import { BrowserStorage } from './browser-storage';
+import { GoogleAnalyticsService } from './google-analytics';
 
 interface InstallPromptOutcome {
   readonly outcome: 'accepted' | 'dismissed';
@@ -84,6 +85,7 @@ export class PwaService {
   private readonly snackBar = inject(MatSnackBar);
   private readonly swUpdate = inject(SwUpdate, { optional: true });
   private readonly storage = inject(BrowserStorage, { optional: true });
+  private readonly analytics = inject(GoogleAnalyticsService);
 
   private readonly deferredPrompt = signal<BeforeInstallPromptEvent | null>(null);
   private readonly isOnlineState = signal(true);
@@ -207,6 +209,10 @@ export class PwaService {
       adoptPrompt(event);
     };
     const onAppInstalled = (): void => {
+      // The browser fires this once, at install time. Installs that
+      // happened before this service initialized are not counted: there is
+      // no event for them, only the standalone display-mode state.
+      this.analytics.sendEvent('pwa_installed');
       if (earlyCapture) {
         earlyCapture.prompt = null;
         earlyCapture.installed = true;

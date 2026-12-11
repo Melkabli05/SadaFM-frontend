@@ -1,5 +1,6 @@
 import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { IdentityStore } from '../../core/auth/identity';
+import { GoogleAnalyticsService } from '../../core/services/google-analytics';
 import { EngagementGamificationApi } from '../data-access/engagement-gamification-api';
 import { finalize } from 'rxjs';
 import type {
@@ -27,6 +28,7 @@ const EMPTY_SUMMARY: EngagementProgressSummary = {
 @Injectable({ providedIn: 'root' })
 export class EngagementAchievementsService {
   private readonly api = inject(EngagementGamificationApi);
+  private readonly analytics = inject(GoogleAnalyticsService);
   private readonly identity = inject(IdentityStore, { optional: true });
   private readonly userId = computed(() => this.identity?.me()?.id ?? null);
   private readonly refreshVersion = signal(0);
@@ -56,7 +58,23 @@ export class EngagementAchievementsService {
       this.loadingState.set(true);
       this.errorState.set(false);
       const request = this.api.getMyProgress().pipe(finalize(() => this.loadingState.set(false))).subscribe({
-        next: (progress) => this.progressState.set(progress),
+        next: (progress) => {
+          // Newly unlocked badges are the diff against the previous fetch.
+          // The very first load only establishes the baseline: badges the
+          // user earned before this code existed are not "newly" unlocked.
+          const previous = this.progressState();
+          if (previous !== null) {
+            const previouslyUnlocked = new Set(
+              previous.badges.filter((badge) => badge.unlocked).map((badge) => badge.id),
+            );
+            for (const badge of progress.badges) {
+              if (badge.unlocked && !previouslyUnlocked.has(badge.id)) {
+                this.analytics.sendEvent('unlock_achievement', { achievement_id: badge.id });
+              }
+            }
+          }
+          this.progressState.set(progress);
+        },
         error: () => {
           this.errorState.set(true);
           this.progressState.set(null);

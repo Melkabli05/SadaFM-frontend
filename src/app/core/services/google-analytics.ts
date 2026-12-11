@@ -33,6 +33,15 @@ import { environment } from '../../../environments/environment';
  * gif_sent, profile_completed, push_enabled — through the same mechanism,
  * with the same client id and session, plus the event's own parameters.
  *
+ * Full event set (added 2026-12-11): first_visit fires once per browser
+ * when no client id existed before; user_engagement fires when the page is
+ * hidden or unloaded with the accumulated foreground time; scroll fires once
+ * per page at 90% depth; click fires for outbound links only; form_start and
+ * form_submit fire for every form through delegated document listeners; all
+ * other app actions are wired at their call sites and call sendEvent().
+ * None of these is automatic the way gtag.js enhanced measurement would be
+ * — gtag.js never sent from this browser, so every one is wired by hand.
+ *
  * No-ops entirely when the ID is missing or empty — local dev without the var
  * and SSR never break, and no request ever goes to Google.
  *
@@ -54,6 +63,25 @@ export class GoogleAnalyticsService {
   private lastSentPath: string | null = null;
   private clientId: string | null = null;
 
+  // True when the client id was created fresh for this browser: the next new
+  // session is a first visit. Set by getOrCreateClientId, consumed by
+  // sendPageView once the session_start for that session has gone out.
+  private firstVisitPending = false;
+
+  // Foreground engagement clock for user_engagement: started in init, the
+  // accumulated milliseconds are reported when the page is hidden or
+  // unloaded, then the clock restarts if the page is visible again.
+  private engagementStartMs = 0;
+  private engagementAccumulatedMs = 0;
+
+  // Path the 90% scroll event already fired for; re-arms on navigation
+  // because sendPageView changes lastSentPath.
+  private scrollReportedForPath: string | null = null;
+
+  // Forms that already fired form_start, so the first interaction per form
+  // is counted once. WeakSet: a form element is dropped with its page.
+  private readonly seenForms = new WeakSet<HTMLFormElement>();
+
   // In-memory mirror of the session state, used only when localStorage is
   // unavailable. When storage works, the stored values are the source of
   // truth and these fields just mirror them.
@@ -74,6 +102,25 @@ export class GoogleAnalyticsService {
     if (!win) return;
 
     this.clientId = this.getOrCreateClientId(win);
+
+    // Engagement and enhanced-measurement listeners live here, not in a
+    // component: they are global (scroll depth, outbound clicks, any form,
+    // tab visibility) and this service is the one file that owns GA4.
+    this.startEngagementClock();
+    win.addEventListener('scroll', this.onScroll, { passive: true });
+    win.addEventListener('pagehide', this.onPageHide);
+    this.document.addEventListener('visibilitychange', this.onVisibilityChange);
+    this.document.addEventListener('click', this.onDocumentClick);
+    this.document.addEventListener('focusin', this.onFormFocusIn);
+    this.document.addEventListener('submit', this.onFormSubmit, true);
+    this.destroyRef.onDestroy(() => {
+      win.removeEventListener('scroll', this.onScroll);
+      win.removeEventListener('pagehide', this.onPageHide);
+      this.document.removeEventListener('visibilitychange', this.onVisibilityChange);
+      this.document.removeEventListener('click', this.onDocumentClick);
+      this.document.removeEventListener('focusin', this.onFormFocusIn);
+      this.document.removeEventListener('submit', this.onFormSubmit, true);
+    });
 
     // The initial navigation already completed before this initializer ran,
     // so report the current page directly instead of waiting for a
@@ -106,6 +153,22 @@ export class GoogleAnalyticsService {
     if (!this.clientId) this.clientId = this.getOrCreateClientId(win);
 
     const session = this.resolveSession(win);
+    this.postEvent(eventName, session, params);
+  }
+
+  /**
+   * Build one Measurement Protocol event hit from the resolved session and
+   * post it. Shared by sendEvent and by sendPageView for session_start and
+   * first_visit, so every event carries the same client id, session id and
+   * session count.
+   */
+  private postEvent(
+    eventName: string,
+    session: { sessionId: string; sessionCount: number },
+    params?: Record<string, string | number>,
+  ): void {
+    const measurementId = environment.gaMeasurementId?.trim();
+    if (!measurementId || !this.clientId) return;
     let query =
       'v=2&tid=' +
       encodeURIComponent(measurementId) +
@@ -125,6 +188,116 @@ export class GoogleAnalyticsService {
     this.postCollect(query);
   }
 
+  // --- Engagement (user_engagement) ---------------------------------------
+
+  private startEngagementClock(): void {
+    if (this.engagementStartMs === 0) this.engagementStartMs = Date.now();
+  }
+
+  private stopEngagementClock(): number {
+    if (this.engagementStartMs === 0) return 0;
+    const ms = Date.now() - this.engagementStartMs;
+    this.engagementStartMs = 0;
+    return Math.max(ms, 0);
+  }
+
+  /**
+   * Report the foreground time accumulated since the last report as a
+   * user_engagement event. Short bursts under a second are skipped: they are
+   * tab switches, not engagement. The clock restarts afterwards if the page
+   * is still visible.
+   */
+  private flushEngagement(): void {
+    const totalMs = this.engagementAccumulatedMs + this.stopEngagementClock();
+    this.engagementAccumulatedMs = 0;
+    if (totalMs >= 1000) {
+      this.sendEvent('user_engagement', { engagement_time_msec: totalMs });
+    }
+    if (!this.document.hidden) this.startEngagementClock();
+  }
+
+  private onVisibilityChange = (): void => {
+    if (this.document.hidden) {
+      this.engagementAccumulatedMs += this.stopEngagementClock();
+      this.flushEngagement();
+    } else {
+      this.startEngagementClock();
+    }
+  };
+
+  private onPageHide = (): void => {
+    this.flushEngagement();
+  };
+
+  // --- Enhanced measurement: scroll, outbound clicks, forms ---------------
+
+  private onScroll = (): void => {
+    this.checkScrollDepth();
+  };
+
+  /**
+   * Once per page, when the user reaches 90% depth — the GA4 scroll
+   * definition. Short pages can already be at 90% without scrolling, so
+   * sendPageView also schedules a delayed check after each navigation.
+   */
+  private checkScrollDepth(): void {
+    const win = this.document.defaultView;
+    if (!win) return;
+    if (this.scrollReportedForPath === this.lastSentPath) return;
+    const total = this.document.documentElement?.scrollHeight ?? 0;
+    if (total <= 0) return;
+    const depth = ((win.scrollY + win.innerHeight) / total) * 100;
+    if (depth >= 90) {
+      this.scrollReportedForPath = this.lastSentPath;
+      this.sendEvent('scroll', { percent_scrolled: 90 });
+    }
+  }
+
+  private onDocumentClick = (event: Event): void => {
+    const target = event.target as Element | null;
+    const anchor = target?.closest?.('a[href]') as HTMLAnchorElement | null;
+    if (!anchor) return;
+    const href = anchor.getAttribute('href') ?? '';
+    if (!href.startsWith('http://') && !href.startsWith('https://')) return;
+    const win = this.document.defaultView;
+    if (!win) return;
+    let url: URL;
+    try {
+      url = new URL(href, win.location.href);
+    } catch {
+      return;
+    }
+    if (url.origin === win.location.origin) return;
+    const params: Record<string, string> = {
+      link_url: url.href.slice(0, 100),
+      link_domain: url.hostname.slice(0, 100),
+      outbound: 'true',
+    };
+    const id = anchor.id?.trim();
+    if (id) params['link_id'] = id.slice(0, 100);
+    this.sendEvent('click', params);
+  };
+
+  private formLabel(form: HTMLFormElement): { form_id: string; form_name: string } {
+    const id = form.id?.trim() || form.getAttribute('name')?.trim() || 'unknown';
+    const name = form.getAttribute('name')?.trim() || form.id?.trim() || 'unknown';
+    return { form_id: id.slice(0, 100), form_name: name.slice(0, 100) };
+  }
+
+  private onFormFocusIn = (event: Event): void => {
+    const target = event.target as HTMLElement | null;
+    const form = target?.closest?.('form') as HTMLFormElement | null;
+    if (!form || this.seenForms.has(form)) return;
+    this.seenForms.add(form);
+    this.sendEvent('form_start', this.formLabel(form));
+  };
+
+  private onFormSubmit = (event: Event): void => {
+    const form = event.target as HTMLFormElement | null;
+    if (!form || form.tagName !== 'FORM') return;
+    this.sendEvent('form_submit', this.formLabel(form));
+  };
+
   /**
    * One stable client id per browser, so repeat visits count as the same
    * user. Stored in localStorage; a fresh id when nothing is stored yet (or
@@ -137,6 +310,8 @@ export class GoogleAnalyticsService {
       if (stored) return stored;
       const fresh = this.newClientId();
       win.localStorage.setItem(key, fresh);
+      // No id was stored: this browser has never been seen before.
+      this.firstVisitPending = true;
       return fresh;
     } catch {
       return this.newClientId();
@@ -248,19 +423,14 @@ export class GoogleAnalyticsService {
     const referrer = this.document.referrer?.trim();
 
     // GA4 only counts a session when a session_start event arrives for it,
-    // so start the session explicitly before its first page view.
+    // so start the session explicitly before its first page view. A fresh
+    // browser reports first_visit right after it, before the page view.
     if (session.isNewSession) {
-      this.postCollect(
-        'v=2&tid=' +
-          encodeURIComponent(measurementId) +
-          '&cid=' +
-          encodeURIComponent(this.clientId) +
-          '&sid=' +
-          encodeURIComponent(session.sessionId) +
-          '&sct=' +
-          encodeURIComponent(String(session.sessionCount)) +
-          '&en=session_start',
-      );
+      this.postEvent('session_start', session);
+      if (this.firstVisitPending) {
+        this.firstVisitPending = false;
+        this.postEvent('first_visit', session);
+      }
     }
 
     const params =
@@ -283,5 +453,12 @@ export class GoogleAnalyticsService {
       '&dt=' +
       encodeURIComponent(this.document.title || path);
     this.postCollect(params);
+
+    // Short pages can already be at 90% depth without any scrolling; check
+    // once the layout has settled. The path guard makes a late check a
+    // no-op after the user has already navigated on.
+    win.setTimeout(() => {
+      if (this.lastSentPath === path) this.checkScrollDepth();
+    }, 800);
   }
 }

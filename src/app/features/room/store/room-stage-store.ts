@@ -2,6 +2,7 @@ import { computed, DestroyRef, inject, Service, signal } from '@angular/core';
 import { finalize, type Observable } from 'rxjs';
 import { IdentityStore } from '../../../core/auth/identity';
 import { ApiError, errorMessage } from '../../../core/http/http-error.interceptor';
+import { GoogleAnalyticsService } from '../../../core/services/google-analytics';
 import { languageNameFor } from '../../../core/utils/language-codes';
 import { StageHandRaiseAlert } from '../services/stage-hand-raise-alert.service';
 import {
@@ -70,6 +71,12 @@ export class RoomStageStore {
   private readonly identity = inject(IdentityStore);
   private readonly audio = inject(LiveKitAudioEngine);
   private readonly handRaiseAlert = inject(StageHandRaiseAlert);
+  private readonly analytics = inject(GoogleAnalyticsService);
+
+  // Quiz activity ids already reported, so a re-delivered engagement update
+  // (reveal, timer tick) never double-counts an answer or a completion.
+  private readonly reportedQuizAnswerIds = new Set<string>();
+  private readonly reportedQuizCompletedIds = new Set<string>();
 
   private sessionGeneration = 0;
   private lastStageEventAt = 0;
@@ -782,6 +789,10 @@ export class RoomStageStore {
           return { ...curr, handRaiseQueue: nextQueue };
         });
         this.syncRoomHandCount();
+        // Only the raise is an event: lowering the hand ends the request.
+        if (!wasRaised) {
+          this.analytics.sendEvent('hand_raised', this.roomLanguageParam());
+        }
       },
       (res) => {
         if (generation === this.sessionGeneration) this.togglingHandState.set(false);
@@ -958,6 +969,7 @@ export class RoomStageStore {
             return;
           }
           this.updatePendingInviteId(targetUserId, true);
+          this.analytics.sendEvent('room_invite_sent', this.roomLanguageParam());
           onDone?.({ ok: true });
         },
         error: (err: unknown) => {
@@ -1205,6 +1217,66 @@ export class RoomStageStore {
     );
   }
 
+  /** { language } for the current room, or no params when unknown. */
+  private roomLanguageParam(): { language: string } | undefined {
+    const language = this.room()?.targetLanguage?.trim();
+    return language ? { language } : undefined;
+  }
+
+  /**
+   * Quiz answers and completions are only knowable at reveal time: the
+   * activity carries answerIndex and per-user outcomes once the round is
+   * revealed, and the chain completes when the revealed last question has
+   * no questions left. Called after every engagement update; each activity
+   * id is reported once, so re-delivered updates never double-count, and a
+   * reveal that arrives before its outcomes simply waits for the next one.
+   */
+  private trackQuizReveal(): void {
+    const snapshot = this.engagementState();
+    const activity = snapshot?.activity;
+    if (!activity || activity.type !== 'QUIZ_ROUND' || activity.answerIndex == null) return;
+    const myId = this.currentUserId();
+    if (!myId) return;
+    const myGuess = snapshot.myGuess;
+    const outcome = activity.outcomes?.find((item) => item.userId === myId);
+    const chain = activity.quizChain;
+    const questionNumber = chain?.currentNumber ?? null;
+
+    if (
+      myGuess !== null &&
+      myGuess !== undefined &&
+      outcome &&
+      !this.reportedQuizAnswerIds.has(activity.id)
+    ) {
+      this.reportedQuizAnswerIds.add(activity.id);
+      if (this.reportedQuizAnswerIds.size > 200) {
+        const oldest = this.reportedQuizAnswerIds.values().next().value;
+        if (oldest !== undefined) this.reportedQuizAnswerIds.delete(oldest);
+      }
+      this.analytics.sendEvent('quiz_answered', {
+        ...(questionNumber !== null ? { question_number: questionNumber } : {}),
+        correct: outcome.correct ? 1 : 0,
+      });
+    }
+
+    if (chain && chain.remainingCount === 0 && !this.reportedQuizCompletedIds.has(activity.id)) {
+      this.reportedQuizCompletedIds.add(activity.id);
+      if (this.reportedQuizCompletedIds.size > 200) {
+        const oldest = this.reportedQuizCompletedIds.values().next().value;
+        if (oldest !== undefined) this.reportedQuizCompletedIds.delete(oldest);
+      }
+      const category = chain.categoryLabel;
+      const player = snapshot.gamification?.players?.find((item) => item.userId === myId);
+      const score = player?.quizPoints ?? 0;
+      this.analytics.sendEvent('quiz_completed', { score, quiz_category: category });
+      this.analytics.sendEvent('post_score', { score, level: category });
+      this.analytics.sendEvent('level_end', {
+        level_name: category,
+        success: outcome?.correct ? 1 : 0,
+      });
+    }
+  }
+
   applyEngagementUpdate(update: EngagementUpdate): void {
     this.engagementState.update((previous) => {
       const current: EngagementSnapshot = previous ?? {
@@ -1234,6 +1306,7 @@ export class RoomStageStore {
           : {}),
       };
     });
+    this.trackQuizReveal();
   }
 
   setMyActivityGuess(guess: number | null): void {

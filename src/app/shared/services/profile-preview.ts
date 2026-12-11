@@ -5,6 +5,7 @@ import { SocialRelationshipStore } from '../../core/auth/social-relationship.sto
 import { UsersApi } from '../../core/auth/users-api';
 import { errorMessage } from '../../core/http/http-error.interceptor';
 import { ToastNotifier } from '../../core/services/toast-notifier';
+import { GoogleAnalyticsService } from '../../core/services/google-analytics';
 import type { HostProfileDialogData, ProfilePreviewTarget } from '../models/profile-preview.model';
 
 export interface LoadProfilePreviewOptions {
@@ -23,6 +24,7 @@ export class ProfilePreviewService {
   private readonly usersApi = inject(UsersApi);
   private readonly relationships = inject(SocialRelationshipStore);
   private readonly toast = inject(ToastNotifier, { optional: true });
+  private readonly analytics = inject(GoogleAnalyticsService);
 
   private requestSeq = 0;
 
@@ -32,6 +34,11 @@ export class ProfilePreviewService {
       next: (profile) => {
         if (options.destroyRef.destroyed || seq !== this.requestSeq) return;
         const isYou = options.userId === options.currentUserId;
+        // Single choke point for every other-profile view (rooms, people,
+        // connections, notifications): the dialog only opens from onReady.
+        this.analytics.sendEvent('profile_viewed', {
+          profile_type: isYou ? 'own' : 'other',
+        });
         const stats = profile.socialStats ?? {
           followerCount: 0,
           followingCount: 0,

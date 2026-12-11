@@ -265,12 +265,24 @@ export class LiveRoomStore {
     if (this.endingRoom) return;
     this.endingRoom = true;
     const generation = this.stage.generation();
+    const joinedAtMs = this.joinedAtMs;
     this.roomsApi.closeRoom(id).subscribe({
       next: () => {
         this.endingRoom = false;
         if (generation !== this.stage.generation()) {
           onDone?.({ ok: true });
           return;
+        }
+        // The host ending the room is not a room_left (leaveRoom never runs
+        // here), so report it as its own event with the same duration.
+        this.analytics.sendEvent(
+          'room_ended',
+          joinedAtMs === null
+            ? undefined
+            : { duration_seconds: Math.max(0, Math.round((Date.now() - joinedAtMs) / 1000)) },
+        );
+        if (this.joinedAtMs === joinedAtMs) {
+          this.joinedAtMs = null;
         }
         this.teardownAudioEvents();
         this.deactivateBackgroundAudio();
@@ -327,6 +339,11 @@ export class LiveRoomStore {
       return;
     }
     this.audio.toggleMic((ok) => {
+      if (ok) {
+        this.analytics.sendEvent('mic_toggled', {
+          mic_state: this.audio.micOn() ? 'on' : 'off',
+        });
+      }
       onDone?.(
         ok ? { ok: true } : { ok: false, message: this.audio.micError() ?? 'Mic error.' },
       );

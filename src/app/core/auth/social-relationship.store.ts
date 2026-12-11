@@ -4,6 +4,7 @@ import { IdentityStore } from './identity';
 import { UsersApi } from './users-api';
 import { errorMessage } from '../http/http-error.interceptor';
 import { ToastNotifier } from '../services/toast-notifier';
+import { GoogleAnalyticsService } from '../services/google-analytics';
 import { PushNotificationsService } from '../../features/notifications/data-access/push-notifications.service';
 
 @Service()
@@ -12,6 +13,7 @@ export class SocialRelationshipStore {
   private readonly identity = inject(IdentityStore);
   private readonly toast = inject(ToastNotifier, { optional: true });
   private readonly pushNotifications = inject(PushNotificationsService, { optional: true });
+  private readonly analytics = inject(GoogleAnalyticsService);
 
   private readonly followedOverrides = signal<ReadonlyMap<string, boolean>>(new Map());
   private readonly busyIdsState = signal<ReadonlySet<string>>(new Set());
@@ -47,6 +49,7 @@ export class SocialRelationshipStore {
     try {
       await firstValueFrom(next ? this.usersApi.follow(userId) : this.usersApi.unfollow(userId));
       if (!this.isCurrentSession(accountId, sessionVersion)) return false;
+      this.analytics.sendEvent(next ? 'follow' : 'unfollow');
       this.identity.adjustFollowingCount?.(next ? 1 : -1);
       this.identity.refreshSocialStats?.();
       if (next) this.pushNotifications?.recordHighIntent();
