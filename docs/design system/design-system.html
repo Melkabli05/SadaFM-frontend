@@ -1,0 +1,918 @@
+<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SadaFM Design System v1.0</title><style>/* Reference CSS for visual prototypes; map standard roles through public Angular Material APIs in production. */
+:root {
+  --sada-ref-primary: #0b57d0;
+  --sada-ref-on-primary: #ffffff;
+  --sada-ref-primary-container: #d3e3fd;
+  --sada-ref-on-primary-container: #041e49;
+  --sada-ref-secondary: #00639b;
+  --sada-ref-on-secondary: #ffffff;
+  --sada-ref-secondary-container: #c2e7ff;
+  --sada-ref-on-secondary-container: #004a77;
+  --sada-ref-tertiary: #146c43;
+  --sada-ref-on-tertiary: #ffffff;
+  --sada-ref-tertiary-container: #c4eed0;
+  --sada-ref-on-tertiary-container: #002113;
+  --sada-ref-error: #ba1a1a;
+  --sada-ref-on-error: #ffffff;
+  --sada-ref-error-container: #ffdad6;
+  --sada-ref-on-error-container: #410002;
+  --sada-ref-background: #f8f7f4;
+  --sada-ref-surface: #ffffff;
+  --sada-ref-surface-container-lowest: #ffffff;
+  --sada-ref-surface-container-low: #f5f4f0;
+  --sada-ref-surface-container: #f0eee9;
+  --sada-ref-surface-container-high: #e9e7e2;
+  --sada-ref-surface-container-highest: #e2e0db;
+  --sada-ref-on-surface: #1f1f1f;
+  --sada-ref-on-surface-variant: #444746;
+  --sada-ref-outline: #747775;
+  --sada-ref-outline-variant: #c4c7c5;
+  --sada-ref-inverse-surface: #303030;
+  --sada-ref-inverse-on-surface: #f1f1ef;
+  --sada-ref-live: #137333;
+  --sada-ref-success: #137333;
+  --sada-ref-warning: #8a5100;
+  --sada-ref-information: #0b57d0;
+  --sada-ref-inactive: #5f6361;
+  --sada-activity-hot-seat-container: #fce8d9;
+  --sada-activity-hot-seat-foreground: #a84413;
+  --sada-activity-quick-quiz-container: #d3e3fd;
+  --sada-activity-quick-quiz-foreground: #0b57d0;
+  --sada-activity-word-clue-container: #c4eed0;
+  --sada-activity-word-clue-foreground: #146c43;
+  --sada-activity-two-truths-container: #eadffc;
+  --sada-activity-two-truths-foreground: #6742a0;
+  --sada-activity-story-chain-container: #f6dce7;
+  --sada-activity-story-chain-foreground: #94365f;
+  --sada-activity-poll-container: #c2e7ff;
+  --sada-activity-poll-foreground: #004a77;
+  --sada-activity-30s-mic-container: #ffedcb;
+  --sada-activity-30s-mic-foreground: #785500;
+  --sada-space-1: 0.25rem;
+  --sada-space-2: 0.5rem;
+  --sada-space-3: 0.75rem;
+  --sada-space-4: 1rem;
+  --sada-space-5: 1.25rem;
+  --sada-space-6: 1.5rem;
+  --sada-space-8: 2rem;
+  --sada-space-10: 2.5rem;
+  --sada-space-12: 3rem;
+  --sada-space-16: 4rem;
+  --sada-space-20: 5rem;
+  --sada-space-24: 6rem;
+  --sada-radius-none: 0px;
+  --sada-radius-extra-small: 4px;
+  --sada-radius-small: 8px;
+  --sada-radius-medium: 12px;
+  --sada-radius-large: 16px;
+  --sada-radius-card: 20px;
+  --sada-radius-extra-large: 28px;
+  --sada-radius-expressive: 32px;
+  --sada-radius-full: 9999px;
+  --sada-motion-instant: 80ms;
+  --sada-motion-fast: 100ms;
+  --sada-motion-selection: 150ms;
+  --sada-motion-standard: 200ms;
+  --sada-motion-emphasized: 250ms;
+  --sada-motion-container: 300ms;
+  --sada-motion-complex: 400ms;
+  --sada-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --sada-easing-enter: cubic-bezier(0, 0, 0, 1);
+  --sada-easing-exit: cubic-bezier(0.3, 0, 1, 1);
+  --sada-easing-expressive: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --sada-easing-linear: linear;
+  --sada-speaking: var(--sada-ref-live);
+}
+[data-theme="dark"] {
+  --sada-ref-primary: #a8c7fa;
+  --sada-ref-on-primary: #062e6f;
+  --sada-ref-primary-container: #284777;
+  --sada-ref-on-primary-container: #d3e3fd;
+  --sada-ref-secondary: #9bcaff;
+  --sada-ref-on-secondary: #003353;
+  --sada-ref-secondary-container: #164b70;
+  --sada-ref-on-secondary-container: #c2e7ff;
+  --sada-ref-tertiary: #8fd5ac;
+  --sada-ref-on-tertiary: #00391e;
+  --sada-ref-tertiary-container: #145233;
+  --sada-ref-on-tertiary-container: #c4eed0;
+  --sada-ref-error: #ffb4ab;
+  --sada-ref-on-error: #690005;
+  --sada-ref-error-container: #93000a;
+  --sada-ref-on-error-container: #ffdad6;
+  --sada-ref-background: #131314;
+  --sada-ref-surface: #0f0f0f;
+  --sada-ref-surface-container-lowest: #0b0b0c;
+  --sada-ref-surface-container-low: #1b1b1b;
+  --sada-ref-surface-container: #1e1f20;
+  --sada-ref-surface-container-high: #28292b;
+  --sada-ref-surface-container-highest: #333537;
+  --sada-ref-on-surface: #e3e3e3;
+  --sada-ref-on-surface-variant: #c4c7c5;
+  --sada-ref-outline: #91948f;
+  --sada-ref-outline-variant: #444746;
+  --sada-ref-inverse-surface: #e3e3e3;
+  --sada-ref-inverse-on-surface: #303030;
+  --sada-ref-live: #81c995;
+  --sada-ref-success: #81c995;
+  --sada-ref-warning: #ffb95c;
+  --sada-ref-information: #a8c7fa;
+  --sada-ref-inactive: #a8aca9;
+  --sada-activity-hot-seat-container: #69301a;
+  --sada-activity-hot-seat-foreground: #ffc29d;
+  --sada-activity-quick-quiz-container: #284777;
+  --sada-activity-quick-quiz-foreground: #d3e3fd;
+  --sada-activity-word-clue-container: #145233;
+  --sada-activity-word-clue-foreground: #c4eed0;
+  --sada-activity-two-truths-container: #493568;
+  --sada-activity-two-truths-foreground: #eadffc;
+  --sada-activity-story-chain-container: #61334d;
+  --sada-activity-story-chain-foreground: #f6dce7;
+  --sada-activity-poll-container: #164b70;
+  --sada-activity-poll-foreground: #c2e7ff;
+  --sada-activity-30s-mic-container: #59441c;
+  --sada-activity-30s-mic-foreground: #ffda86;
+}
+
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--sada-ref-background);color:var(--sada-ref-on-surface);font-family:Roboto,Arial,sans-serif;line-height:1.55;font-size:15px}header{background:var(--sada-ref-surface);padding:16px 28px;border-bottom:1px solid var(--sada-ref-outline-variant);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5;gap:12px}button,a{color:inherit}button{font:inherit;cursor:pointer;border:0;border-radius:999px;background:var(--sada-ref-primary-container);color:var(--sada-ref-on-primary-container);padding:10px 18px;font-weight:600}button:focus-visible,a:focus-visible{outline:3px solid var(--sada-ref-primary);outline-offset:3px}.shell{display:grid;grid-template-columns:260px minmax(0,1fr);max-width:1450px;margin:auto}nav{padding:24px 18px;position:sticky;top:76px;max-height:calc(100vh - 76px);overflow:auto;align-self:start}nav a{display:block;text-decoration:none;padding:5px 8px;font-size:13px;border-radius:8px}nav a:hover{background:var(--sada-ref-surface-container)}nav a.part{font-weight:bold;margin-top:12px;color:var(--sada-ref-primary)}main{padding:30px 36px 80px;min-width:0}h1,h2,h3{line-height:1.25;scroll-margin-top:100px}h1{font-size:32px;margin:48px 0 16px}h2{font-size:23px;margin:36px 0 12px;color:var(--sada-ref-primary)}h3{font-size:18px}p,li{max-width:95ch}table{width:100%;border-collapse:collapse;font-size:14px;margin:18px 0 24px}th,td{text-align:start;padding:9px 12px;border-bottom:1px solid var(--sada-ref-outline-variant);vertical-align:top}th{background:var(--sada-ref-surface-container);font-weight:600}code{font-family:ui-monospace,monospace;font-size:.88em}pre{overflow:auto;background:var(--sada-ref-surface-container);border-radius:16px;padding:20px}a{overflow-wrap:anywhere}.hero{padding:32px;background:var(--sada-ref-surface);border-radius:28px}.hero h1{margin:12px 0}.eyebrow{font-size:12px;letter-spacing:1.3px;font-weight:bold;color:var(--sada-ref-primary)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}.swatch{background:var(--sada-ref-surface);border-radius:14px;padding:10px;font-size:12px;overflow:hidden}.paint{height:56px;border-radius:9px;border:1px solid var(--sada-ref-outline-variant);margin-bottom:6px}.paint code{display:none}.swatch strong{display:block}.preview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.sample{background:var(--sada-ref-surface);border-radius:22px;padding:18px;min-width:0}.sample h3{margin:0 0 10px}.muted{color:var(--sada-ref-on-surface-variant);font-size:13px}.live{color:var(--sada-ref-live);font-size:13px;font-weight:600}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.avatar{display:inline-grid;place-items:center;background:var(--sada-ref-tertiary-container);color:var(--sada-ref-on-tertiary-container);border-radius:50%;width:44px;height:44px;font-weight:600;flex:none}.primary{background:var(--sada-ref-primary);color:var(--sada-ref-on-primary)}.pill{display:inline-block;border-radius:999px;background:var(--sada-ref-primary-container);color:var(--sada-ref-on-primary-container);padding:5px 10px;font-size:12px}.surface{background:var(--sada-ref-surface-container-low);border-radius:14px;padding:12px;margin:8px 0}.line{height:5px;background:var(--sada-ref-primary-container);border-radius:999px;overflow:hidden}.line:before{content:'';display:block;width:40%;height:100%;background:var(--sada-ref-primary)}.stage{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center;margin:15px 0}.stage .avatar{margin:auto}.stage div small{display:block}.stack{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.type{border-bottom:1px solid var(--sada-ref-outline-variant);padding:10px 0}.type span{display:block}.type small{color:var(--sada-ref-on-surface-variant)}.bar{height:12px;border-radius:4px;background:var(--sada-ref-primary)}.logo{display:flex;align-items:center;gap:4px}.logo i{display:block;width:8px;border-radius:9px;background:#477c64;height:21px}.logo i:nth-child(2){height:30px;background:#d5c294}.logo i:nth-child(3){height:24px;background:var(--sada-ref-on-surface)}.logo b{margin-left:8px;font-size:23px} @media(max-width:800px){.shell{display:block}nav{position:static;max-height:200px;border-bottom:1px solid var(--sada-ref-outline-variant)}main{padding:18px}.preview-grid{grid-template-columns:1fr}table{display:block;overflow:auto}header{padding:12px 16px}.hero{padding:22px}}@media print{header,nav,.controls{display:none}.shell{display:block}main{padding:0}body{font-size:10pt;background:white;color:#1f1f1f}h1,h2,h3{break-after:avoid}tr,.sample,.swatch{break-inside:avoid}table{font-size:9pt}h1{font-size:22pt}h2{font-size:16pt}.hero{padding:15px}.grid{grid-template-columns:repeat(4,1fr)}.paint{height:32px} @page{size:A4;margin:16mm}}
+</style></head><body><header><div class="logo"><i></i><i></i><i></i><b>SadaFM</b></div><div class="controls"><button id="theme" aria-pressed="false">Dark theme</button> <button onclick="window.print()">Print / PDF</button></div></header><div class="shell"><nav aria-label="Contents"><a class="part" href="#visual">Visual reference</a><a class="part" href="#section-sadafm-design-system">SadaFM Design System</a><a class="part" href="#section-part-i-design-foundations">Part I — Design foundations</a><a class="" href="#section-01-vision">01. Vision</a><a class="" href="#section-02-principles">02. Principles</a><a class="" href="#section-03-brand-identity">03. Brand identity</a><a class="" href="#section-04-token-architecture">04. Token architecture</a><a class="" href="#section-05-color-system">05. Color system</a><a class="" href="#section-06-typography">06. Typography</a><a class="" href="#section-07-spacing">07. Spacing</a><a class="" href="#section-08-shape">08. Shape</a><a class="" href="#section-09-elevation">09. Elevation</a><a class="" href="#section-10-iconography">10. Iconography</a><a class="" href="#section-11-motion">11. Motion</a><a class="part" href="#section-part-ii-layout-and-responsive-architecture">Part II — Layout and responsive architecture</a><a class="" href="#section-12-responsive-window-classes">12. Responsive window classes</a><a class="" href="#section-13-layout-grid">13. Layout grid</a><a class="" href="#section-14-application-shell">14. Application shell</a><a class="part" href="#section-part-iii-component-library">Part III — Component library</a><a class="" href="#section-15-buttons-and-actions">15. Buttons and actions</a><a class="" href="#section-16-icon-buttons-and-connected-controls">16. Icon buttons and connected controls</a><a class="" href="#section-17-chips-filters-and-statuses">17. Chips, filters and statuses</a><a class="" href="#section-18-forms-and-inputs">18. Forms and inputs</a><a class="" href="#section-19-avatars-and-identity">19. Avatars and identity</a><a class="" href="#section-20-cards">20. Cards</a><a class="" href="#section-21-lists-and-rows">21. Lists and rows</a><a class="" href="#section-22-dialogs-sheets-and-overlays">22. Dialogs, sheets and overlays</a><a class="" href="#section-23-feedback">23. Feedback</a><a class="part" href="#section-part-iv-product-specific-patterns">Part IV — Product-specific patterns</a><a class="" href="#section-24-room-discovery">24. Room discovery</a><a class="" href="#section-25-voice-room-architecture">25. Voice room architecture</a><a class="" href="#section-26-audio-controls-and-participant-permissions">26. Audio controls and participant permissions</a><a class="" href="#section-27-engagement-system">27. Engagement system</a><a class="" href="#section-28-individual-activities">28. Individual activities</a><a class="" href="#section-29-chat-comments-and-gifs">29. Chat, comments and GIFs</a><a class="" href="#section-30-profiles-and-language-identity">30. Profiles and language identity</a><a class="" href="#section-31-connections">31. Connections</a><a class="" href="#section-32-achievements">32. Achievements</a><a class="" href="#section-33-notifications">33. Notifications</a><a class="" href="#section-34-settings">34. Settings</a><a class="" href="#section-35-authentication-and-onboarding">35. Authentication and onboarding</a><a class="part" href="#section-part-v-system-states-and-accessibility">Part V — System states and accessibility</a><a class="" href="#section-36-standard-states">36. Standard states</a><a class="" href="#section-37-accessibility">37. Accessibility</a><a class="" href="#section-38-internationalization-and-rtl">38. Internationalization and RTL</a><a class="part" href="#section-part-vi-content-and-communication">Part VI — Content and communication</a><a class="" href="#section-39-voice-and-tone">39. Voice and tone</a><a class="" href="#section-40-date-time-and-numbers">40. Date, time and numbers</a><a class="part" href="#section-part-vii-engineering-architecture">Part VII — Engineering architecture</a><a class="" href="#section-41-angular-first-implementation">41. Angular-first implementation</a><a class="" href="#section-42-folder-structure">42. Folder structure</a><a class="" href="#section-43-theming-contract">43. Theming contract</a><a class="" href="#section-44-custom-component-policy">44. Custom component policy</a><a class="" href="#section-45-component-contract">45. Component contract</a><a class="" href="#section-46-state-ownership">46. State ownership</a><a class="" href="#section-47-performance">47. Performance</a><a class="part" href="#section-part-viii-governance-and-quality">Part VIII — Governance and quality</a><a class="" href="#section-48-documentation">48. Documentation</a><a class="" href="#section-49-responsive-testing">49. Responsive testing</a><a class="" href="#section-50-definition-of-done">50. Definition of done</a><a class="" href="#section-51-anti-patterns">51. Anti-patterns</a><a class="part" href="#section-part-ix-migration-strategy">Part IX — Migration strategy</a><a class="" href="#section-52-roadmap">52. Roadmap</a><a class="" href="#section-53-success-metrics">53. Success metrics</a><a class="part" href="#section-part-x-reference-and-decisions">Part X — Reference and decisions</a><a class="" href="#section-54-final-design-decisions">54. Final design decisions</a><a class="" href="#section-55-references-and-status">55. References and status</a></nav><main><div id="visual"><div class="hero"><div class="eyebrow">VISUAL REFERENCE • PROPOSED V1.0</div><h1>Talk. Listen. Connect.</h1><p>Material 3 Expressive-inspired foundations for social audio and language exchange. Switch the theme to inspect semantic colors. Examples below are static visual references, not production components.</p></div><h2>Semantic palette</h2><div class="grid"><div class="swatch"><div class="paint" style="background:var(--sada-ref-primary)"></div><strong>primary</strong><span data-light="#0b57d0" data-dark="#a8c7fa" class="hex">#0b57d0</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-on-primary)"></div><strong>on-primary</strong><span data-light="#ffffff" data-dark="#062e6f" class="hex">#ffffff</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-primary-container)"></div><strong>primary-container</strong><span data-light="#d3e3fd" data-dark="#284777" class="hex">#d3e3fd</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-on-primary-container)"></div><strong>on-primary-container</strong><span data-light="#041e49" data-dark="#d3e3fd" class="hex">#041e49</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-secondary)"></div><strong>secondary</strong><span data-light="#00639b" data-dark="#9bcaff" class="hex">#00639b</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-on-secondary)"></div><strong>on-secondary</strong><span data-light="#ffffff" data-dark="#003353" class="hex">#ffffff</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-secondary-container)"></div><strong>secondary-container</strong><span data-light="#c2e7ff" data-dark="#164b70" class="hex">#c2e7ff</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-on-secondary-container)"></div><strong>on-secondary-container</strong><span data-light="#004a77" data-dark="#c2e7ff" class="hex">#004a77</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-tertiary)"></div><strong>tertiary</strong><span data-light="#146c43" data-dark="#8fd5ac" class="hex">#146c43</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-on-tertiary)"></div><strong>on-tertiary</strong><span data-light="#ffffff" data-dark="#00391e" class="hex">#ffffff</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-tertiary-container)"></div><strong>tertiary-container</strong><span data-light="#c4eed0" data-dark="#145233" class="hex">#c4eed0</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-on-tertiary-container)"></div><strong>on-tertiary-container</strong><span data-light="#002113" data-dark="#c4eed0" class="hex">#002113</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-error)"></div><strong>error</strong><span data-light="#ba1a1a" data-dark="#ffb4ab" class="hex">#ba1a1a</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-on-error)"></div><strong>on-error</strong><span data-light="#ffffff" data-dark="#690005" class="hex">#ffffff</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-error-container)"></div><strong>error-container</strong><span data-light="#ffdad6" data-dark="#93000a" class="hex">#ffdad6</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-on-error-container)"></div><strong>on-error-container</strong><span data-light="#410002" data-dark="#ffdad6" class="hex">#410002</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-background)"></div><strong>background</strong><span data-light="#f8f7f4" data-dark="#131314" class="hex">#f8f7f4</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-surface)"></div><strong>surface</strong><span data-light="#ffffff" data-dark="#0f0f0f" class="hex">#ffffff</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-surface-container-lowest)"></div><strong>surface-container-lowest</strong><span data-light="#ffffff" data-dark="#0b0b0c" class="hex">#ffffff</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-surface-container-low)"></div><strong>surface-container-low</strong><span data-light="#f5f4f0" data-dark="#1b1b1b" class="hex">#f5f4f0</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-surface-container)"></div><strong>surface-container</strong><span data-light="#f0eee9" data-dark="#1e1f20" class="hex">#f0eee9</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-surface-container-high)"></div><strong>surface-container-high</strong><span data-light="#e9e7e2" data-dark="#28292b" class="hex">#e9e7e2</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-surface-container-highest)"></div><strong>surface-container-highest</strong><span data-light="#e2e0db" data-dark="#333537" class="hex">#e2e0db</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-on-surface)"></div><strong>on-surface</strong><span data-light="#1f1f1f" data-dark="#e3e3e3" class="hex">#1f1f1f</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-on-surface-variant)"></div><strong>on-surface-variant</strong><span data-light="#444746" data-dark="#c4c7c5" class="hex">#444746</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-outline)"></div><strong>outline</strong><span data-light="#747775" data-dark="#91948f" class="hex">#747775</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-outline-variant)"></div><strong>outline-variant</strong><span data-light="#c4c7c5" data-dark="#444746" class="hex">#c4c7c5</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-inverse-surface)"></div><strong>inverse-surface</strong><span data-light="#303030" data-dark="#e3e3e3" class="hex">#303030</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-inverse-on-surface)"></div><strong>inverse-on-surface</strong><span data-light="#f1f1ef" data-dark="#303030" class="hex">#f1f1ef</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-live)"></div><strong>live</strong><span data-light="#137333" data-dark="#81c995" class="hex">#137333</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-success)"></div><strong>success</strong><span data-light="#137333" data-dark="#81c995" class="hex">#137333</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-warning)"></div><strong>warning</strong><span data-light="#8a5100" data-dark="#ffb95c" class="hex">#8a5100</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-information)"></div><strong>information</strong><span data-light="#0b57d0" data-dark="#a8c7fa" class="hex">#0b57d0</span></div><div class="swatch"><div class="paint" style="background:var(--sada-ref-inactive)"></div><strong>inactive</strong><span data-light="#5f6361" data-dark="#a8aca9" class="hex">#5f6361</span></div></div><h2>Activity accents</h2><div class="grid"><div class="swatch" style="background:var(--sada-activity-hot-seat-container);color:var(--sada-activity-hot-seat-foreground)"><strong style="font-size:17px">Hot Seat</strong><span>#fce8d9 / #69301a</span></div><div class="swatch" style="background:var(--sada-activity-quick-quiz-container);color:var(--sada-activity-quick-quiz-foreground)"><strong style="font-size:17px">Quick Quiz</strong><span>#d3e3fd / #284777</span></div><div class="swatch" style="background:var(--sada-activity-word-clue-container);color:var(--sada-activity-word-clue-foreground)"><strong style="font-size:17px">Word Clue</strong><span>#c4eed0 / #145233</span></div><div class="swatch" style="background:var(--sada-activity-two-truths-container);color:var(--sada-activity-two-truths-foreground)"><strong style="font-size:17px">Two Truths</strong><span>#eadffc / #493568</span></div><div class="swatch" style="background:var(--sada-activity-story-chain-container);color:var(--sada-activity-story-chain-foreground)"><strong style="font-size:17px">Story Chain</strong><span>#f6dce7 / #61334d</span></div><div class="swatch" style="background:var(--sada-activity-poll-container);color:var(--sada-activity-poll-foreground)"><strong style="font-size:17px">Poll</strong><span>#c2e7ff / #164b70</span></div><div class="swatch" style="background:var(--sada-activity-30s-mic-container);color:var(--sada-activity-30s-mic-foreground)"><strong style="font-size:17px">30S Mic</strong><span>#ffedcb / #59441c</span></div></div><h2>Typography</h2><div class="type"><small>display-large · 57/64 · 400</small><span style="font-size:45px;line-height:64px;font-weight:400">Talk. Listen. Connect.</span></div><div class="type"><small>display-medium · 45/52 · 400</small><span style="font-size:45px;line-height:52px;font-weight:400">Talk. Listen. Connect.</span></div><div class="type"><small>display-small · 36/44 · 400</small><span style="font-size:36px;line-height:44px;font-weight:400">Talk. Listen. Connect.</span></div><div class="type"><small>headline-large · 32/40 · 500</small><span style="font-size:32px;line-height:40px;font-weight:500">Talk. Listen. Connect.</span></div><div class="type"><small>headline-medium · 28/36 · 500</small><span style="font-size:28px;line-height:36px;font-weight:500">Talk. Listen. Connect.</span></div><div class="type"><small>headline-small · 24/32 · 500</small><span style="font-size:24px;line-height:32px;font-weight:500">Talk. Listen. Connect.</span></div><div class="type"><small>title-large · 22/28 · 500</small><span style="font-size:22px;line-height:28px;font-weight:500">Talk. Listen. Connect.</span></div><div class="type"><small>title-medium · 16/24 · 600</small><span style="font-size:16px;line-height:24px;font-weight:600">Talk. Listen. Connect.</span></div><div class="type"><small>title-small · 14/20 · 600</small><span style="font-size:14px;line-height:20px;font-weight:600">Talk. Listen. Connect.</span></div><div class="type"><small>body-large · 16/24 · 400</small><span style="font-size:16px;line-height:24px;font-weight:400">Talk. Listen. Connect.</span></div><div class="type"><small>body-medium · 14/20 · 400</small><span style="font-size:14px;line-height:20px;font-weight:400">Talk. Listen. Connect.</span></div><div class="type"><small>body-small · 12/16 · 400</small><span style="font-size:12px;line-height:16px;font-weight:400">Talk. Listen. Connect.</span></div><div class="type"><small>label-large · 14/20 · 500</small><span style="font-size:14px;line-height:20px;font-weight:500">Talk. Listen. Connect.</span></div><div class="type"><small>label-medium · 12/16 · 500</small><span style="font-size:12px;line-height:16px;font-weight:500">Talk. Listen. Connect.</span></div><div class="type"><small>label-small · 11/16 · 500</small><span style="font-size:11px;line-height:16px;font-weight:500">Talk. Listen. Connect.</span></div><h2>Component and screen patterns</h2><div class="preview-grid">
+<section class="sample"><h3>Room discovery</h3><div class="row"><span class="pill">For you</span> English · Arabic</div><div class="surface"><div class="live">● Live now</div><h3>English practice</h3><div class="muted">Language exchange · 12 people</div><div class="row"><span class="avatar">J</span><span class="avatar">S</span><button disabled tabindex="-1" class="primary">Join room</button></div></div></section>
+<section class="sample"><h3>Voice room</h3><div class="muted">English · 12 people</div><div class="stage"><div><span class="avatar" >J</span><small>Jilali</small></div><div><span class="avatar" style="outline:3px solid var(--sada-ref-live)">S</span><small>Sarah</small></div><div><span class="avatar" >A</span><small>Adam</small></div><div><span class="avatar" >N</span><small>Nora</small></div><div><span class="avatar" >L</span><small>Lina</small></div><div><span class="avatar" >M</span><small>Maya</small></div><div><span class="avatar" >O</span><small>Omar</small></div><div><span class="avatar" >Y</span><small>You</small></div></div><div class="muted">Listening · 4</div><div class="surface">Chat · Happy to see everyone!</div><div class="surface">Say something… <span class="pill">GIF</span></div><div class="row"><button disabled tabindex="-1" class="primary">Mic on</button><button disabled tabindex="-1">React</button><button disabled tabindex="-1">Activities</button></div></section>
+<section class="sample"><h3>Quick Quiz</h3><div class="muted">Question 2 of 5 · 18s</div><div class="line"></div><h3>Which word means the same as “happy”?</h3><div class="surface">Curious</div><div class="surface">Joyful</div><div class="surface">Quiet</div><div class="surface">Careful</div></section>
+<section class="sample"><h3>Word Clue</h3><div class="muted">Round 2 · 9s</div><div class="line"></div><p>An expression whose real meaning differs from its literal words.</p><div class="row"><span class="surface">_</span><span class="surface">_</span><span class="surface">_</span><span class="surface">_</span><span class="surface">_</span></div><div class="row"><button disabled tabindex="-1">Hint letter</button><button disabled tabindex="-1" class="primary">Reveal answer</button></div></section>
+<section class="sample"><h3>Profile</h3><div class="row"><span class="avatar" style="width:84px;height:84px;font-size:28px">J</span><div><h3>Jilali</h3><div class="muted">Morocco</div>6 followers · 7 following</div></div><button disabled tabindex="-1">Edit profile</button><div class="surface">About me · Add a bio</div><div class="row"><span class="pill">Arabic · Native</span><span class="pill">English · Intermediate</span></div><p>Achievements · 3 of 10</p></section>
+<section class="sample"><h3>Connections</h3><div class="row"><span class="pill">Followers 6</span> Following 7</div><div class="surface">Search people</div><div class="row" style="margin:12px 0"><span class="avatar">C</span><div style="flex:1"><b>Chadia</b><div class="muted">French · Mutual follow</div></div><button disabled tabindex="-1">Following</button></div><div class="row" style="margin:12px 0"><span class="avatar">N</span><div style="flex:1"><b>Negan</b><div class="muted">Arabic · Mutual follow</div></div><button disabled tabindex="-1">Following</button></div><div class="row" style="margin:12px 0"><span class="avatar">I</span><div style="flex:1"><b>Imane</b><div class="muted">Arabic · Mutual follow</div></div><button disabled tabindex="-1">Following</button></div></section>
+<section class="sample"><h3>Notifications</h3><div class="row"><span class="pill">All</span> Unread 2 · Rooms · Social</div><div class="surface"><div class="live">● Live now · 2m</div><b>Jilali started a room</b><div>Spanish practice</div><button disabled tabindex="-1" class="primary">Join room</button></div><div class="surface"><b>Chadia followed you</b><div class="muted">11m ago</div><button disabled tabindex="-1">Follow back</button></div><div class="muted">Adam hosted a room · Room ended</div></section>
+<section class="sample"><h3>Settings</h3><div class="surface"><b>Appearance</b><div class="muted">Theme and display</div></div><div class="surface"><b>Notifications</b><div class="muted">Alerts and quiet hours</div></div><div class="surface"><b>Voice rooms</b><div class="muted">Sounds, vibration and screen</div></div><div class="surface"><b>Privacy & safety</b><div class="muted">Visibility and blocking</div></div><div class="surface"><b>Activities</b><div class="muted">Personalized suggestions</div></div><div class="surface"><b>Account</b><div class="muted">Account management</div></div></section>
+<section class="sample"><h3>Achievements</h3><div class="muted">3 of 10 unlocked</div><div class="line"></div><div class="grid"><div class="surface"><b>Quiz streak</b><div class="muted">Earned</div></div><div class="surface"><b>Room regular</b><div class="muted">Earned</div></div><div class="surface"><b>3 active days</b><div class="muted">Earned</div></div><div class="surface"><b>First word</b><div class="muted">0/1</div></div><div class="surface"><b>Lie detector</b><div class="muted">1/3</div></div><div class="surface"><b>Story contributor</b><div class="muted">0/5</div></div></div></section>
+<section class="sample"><h3>Onboarding</h3><div class="muted">Step 2 of 3</div><div class="line"></div><h3>What languages do you speak?</h3><div class="surface">✓ Arabic</div><div class="surface">English</div><div class="surface">French</div><button disabled tabindex="-1" class="primary">Continue</button></section></div><p class="muted">All displayed people, rooms and actions are illustrative. No live operations are connected.</p></div><hr><h1 id="section-sadafm-design-system">SadaFM Design System</h1>
+<p>Version 1.0 • Proposed standard • Material 3 Expressive • Responsive Angular web</p>
+<p><strong>Talk. Listen. Connect.</strong> Good conversations bring us closer.</p>
+<p>This specification consolidates the preceding design review. It preserves the established palette and product direction, with proposed supplementary tokens and interaction standards. It is not a repository audit, compiled Angular theme, or accessibility certification. Examples use illustrative data. Existing API contracts and permissions take precedence over proposed behavior.</p>
+<h1 id="section-part-i-design-foundations">Part I — Design foundations</h1>
+<h2 id="section-01-vision">01. Vision</h2>
+<p>SadaFM is a social audio and language-exchange platform, not an administrative dashboard or a generic SaaS interface. Own the brand, semantic tokens, domain components and interaction patterns; let Angular Material own standard control behavior. Scope: room discovery, voice rooms, engagement, people discovery, connections, own/public profiles, achievements, notifications, settings, onboarding, app shell and system feedback. No Ionic or additional component library is required.</p>
+<h2 id="section-02-principles">02. Principles</h2>
+<ul>
+<li>Human before technical: people, conversations and languages dominate.</li>
+<li>Expressive, not decorative: color, typography, shape and motion communicate meaning.</li>
+<li>Effortless by default: inherit context, suggest defaults, keep control with users.</li>
+<li>Conversation first: games and chat support audio rather than compete with it.</li>
+<li>Mobile first, not mobile only: adapt to available space.</li>
+<li>Inclusive by construction: RTL, keyboard, reduced motion and multilingual content.</li>
+<li>Framework first: use Angular Material and browser primitives before custom code.</li>
+<li>Trust and control: explicit mic, privacy, permissions and destructive actions.</li>
+</ul>
+<p>Warm, social, calm, playful when appropriate, modern, predictable and consistent. Avoid generic AI-style dashboards, gratuitous decoration, mechanical repetition and overengineering. Native Android expressive components may not have Angular equivalents; adopt the principles without recreating the library.</p>
+<h2 id="section-03-brand-identity">03. Brand identity</h2>
+<p>Brand palette: Sada green #477C64 (connection), Sada sand #D5C294 (warmth), Sada ink #202820 (clarity). Functional interface primary remains blue. Dark symbol proposal: #83B49A, #D5C294, #E3E3E3. Use original logo asset; the three-bar reconstruction in the visual reference is illustrative. Navigation symbol 24–32px; standard wordmark about 120–144px; clear space at least one bar width. Use wordmark for authentication, symbol for compact rail, approved dark variant. No distortion or gratuitous gradients/shadows.</p>
+<h2 id="section-04-token-architecture">04. Token architecture</h2>
+<p>Reference palettes → Material semantic system tokens → minimal SadaFM domain tokens → components and patterns. Material system roles are authoritative for standard controls; domain tokens cover live/speaking, game accents, layout and other genuine gaps. Use public system/component override APIs, not private MDC selectors or variables. Do not duplicate every Material token in a parallel namespace. The JSON/CSS exports are reference values, not a compiled Material theme.</p>
+<h2 id="section-05-color-system">05. Color system</h2>
+<table>
+<thead>
+<tr>
+  <th>Semantic role</th>
+  <th>Light</th>
+  <th>Dark</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>primary</td>
+  <td><code>#0b57d0</code></td>
+  <td><code>#a8c7fa</code></td>
+</tr>
+<tr>
+  <td>on-primary</td>
+  <td><code>#ffffff</code></td>
+  <td><code>#062e6f</code></td>
+</tr>
+<tr>
+  <td>primary-container</td>
+  <td><code>#d3e3fd</code></td>
+  <td><code>#284777</code></td>
+</tr>
+<tr>
+  <td>on-primary-container</td>
+  <td><code>#041e49</code></td>
+  <td><code>#d3e3fd</code></td>
+</tr>
+<tr>
+  <td>secondary</td>
+  <td><code>#00639b</code></td>
+  <td><code>#9bcaff</code></td>
+</tr>
+<tr>
+  <td>on-secondary</td>
+  <td><code>#ffffff</code></td>
+  <td><code>#003353</code></td>
+</tr>
+<tr>
+  <td>secondary-container</td>
+  <td><code>#c2e7ff</code></td>
+  <td><code>#164b70</code></td>
+</tr>
+<tr>
+  <td>on-secondary-container</td>
+  <td><code>#004a77</code></td>
+  <td><code>#c2e7ff</code></td>
+</tr>
+<tr>
+  <td>tertiary</td>
+  <td><code>#146c43</code></td>
+  <td><code>#8fd5ac</code></td>
+</tr>
+<tr>
+  <td>on-tertiary</td>
+  <td><code>#ffffff</code></td>
+  <td><code>#00391e</code></td>
+</tr>
+<tr>
+  <td>tertiary-container</td>
+  <td><code>#c4eed0</code></td>
+  <td><code>#145233</code></td>
+</tr>
+<tr>
+  <td>on-tertiary-container</td>
+  <td><code>#002113</code></td>
+  <td><code>#c4eed0</code></td>
+</tr>
+<tr>
+  <td>error</td>
+  <td><code>#ba1a1a</code></td>
+  <td><code>#ffb4ab</code></td>
+</tr>
+<tr>
+  <td>on-error</td>
+  <td><code>#ffffff</code></td>
+  <td><code>#690005</code></td>
+</tr>
+<tr>
+  <td>error-container</td>
+  <td><code>#ffdad6</code></td>
+  <td><code>#93000a</code></td>
+</tr>
+<tr>
+  <td>on-error-container</td>
+  <td><code>#410002</code></td>
+  <td><code>#ffdad6</code></td>
+</tr>
+<tr>
+  <td>background</td>
+  <td><code>#f8f7f4</code></td>
+  <td><code>#131314</code></td>
+</tr>
+<tr>
+  <td>surface</td>
+  <td><code>#ffffff</code></td>
+  <td><code>#0f0f0f</code></td>
+</tr>
+<tr>
+  <td>surface-container-lowest</td>
+  <td><code>#ffffff</code></td>
+  <td><code>#0b0b0c</code></td>
+</tr>
+<tr>
+  <td>surface-container-low</td>
+  <td><code>#f5f4f0</code></td>
+  <td><code>#1b1b1b</code></td>
+</tr>
+<tr>
+  <td>surface-container</td>
+  <td><code>#f0eee9</code></td>
+  <td><code>#1e1f20</code></td>
+</tr>
+<tr>
+  <td>surface-container-high</td>
+  <td><code>#e9e7e2</code></td>
+  <td><code>#28292b</code></td>
+</tr>
+<tr>
+  <td>surface-container-highest</td>
+  <td><code>#e2e0db</code></td>
+  <td><code>#333537</code></td>
+</tr>
+<tr>
+  <td>on-surface</td>
+  <td><code>#1f1f1f</code></td>
+  <td><code>#e3e3e3</code></td>
+</tr>
+<tr>
+  <td>on-surface-variant</td>
+  <td><code>#444746</code></td>
+  <td><code>#c4c7c5</code></td>
+</tr>
+<tr>
+  <td>outline</td>
+  <td><code>#747775</code></td>
+  <td><code>#91948f</code></td>
+</tr>
+<tr>
+  <td>outline-variant</td>
+  <td><code>#c4c7c5</code></td>
+  <td><code>#444746</code></td>
+</tr>
+<tr>
+  <td>inverse-surface</td>
+  <td><code>#303030</code></td>
+  <td><code>#e3e3e3</code></td>
+</tr>
+<tr>
+  <td>inverse-on-surface</td>
+  <td><code>#f1f1ef</code></td>
+  <td><code>#303030</code></td>
+</tr>
+<tr>
+  <td>live</td>
+  <td><code>#137333</code></td>
+  <td><code>#81c995</code></td>
+</tr>
+<tr>
+  <td>success</td>
+  <td><code>#137333</code></td>
+  <td><code>#81c995</code></td>
+</tr>
+<tr>
+  <td>warning</td>
+  <td><code>#8a5100</code></td>
+  <td><code>#ffb95c</code></td>
+</tr>
+<tr>
+  <td>information</td>
+  <td><code>#0b57d0</code></td>
+  <td><code>#a8c7fa</code></td>
+</tr>
+<tr>
+  <td>inactive</td>
+  <td><code>#5f6361</code></td>
+  <td><code>#a8aca9</code></td>
+</tr>
+</tbody>
+</table>
+<p>Activity accents (container/foreground pairs):</p>
+<table>
+<thead>
+<tr>
+  <th>Activity</th>
+  <th>Light container</th>
+  <th>Light foreground</th>
+  <th>Dark container</th>
+  <th>Dark foreground</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>hot-seat</td>
+  <td>#fce8d9</td>
+  <td>#a84413</td>
+  <td>#69301a</td>
+  <td>#ffc29d</td>
+</tr>
+<tr>
+  <td>quick-quiz</td>
+  <td>#d3e3fd</td>
+  <td>#0b57d0</td>
+  <td>#284777</td>
+  <td>#d3e3fd</td>
+</tr>
+<tr>
+  <td>word-clue</td>
+  <td>#c4eed0</td>
+  <td>#146c43</td>
+  <td>#145233</td>
+  <td>#c4eed0</td>
+</tr>
+<tr>
+  <td>two-truths</td>
+  <td>#eadffc</td>
+  <td>#6742a0</td>
+  <td>#493568</td>
+  <td>#eadffc</td>
+</tr>
+<tr>
+  <td>story-chain</td>
+  <td>#f6dce7</td>
+  <td>#94365f</td>
+  <td>#61334d</td>
+  <td>#f6dce7</td>
+</tr>
+<tr>
+  <td>poll</td>
+  <td>#c2e7ff</td>
+  <td>#004a77</td>
+  <td>#164b70</td>
+  <td>#c2e7ff</td>
+</tr>
+<tr>
+  <td>30s-mic</td>
+  <td>#ffedcb</td>
+  <td>#785500</td>
+  <td>#59441c</td>
+  <td>#ffda86</td>
+</tr>
+</tbody>
+</table>
+<p>Use neutral surfaces for most content; blue for actions/unread, green for actual live/speaking/success, gray for ended or inactive, red for errors/destructive operations. Use paired foreground/container roles. Warning light container #ffedd0; status information container #d3e3fd; success container #c4eed0; inactive container #e9e7e2. Do not rely on color alone. Activity accents identify categories; global primary stays blue. Avoid nested outlines and tinted cards everywhere.</p>
+<h2 id="section-06-typography">06. Typography</h2>
+<p>Roboto or approved existing Latin sans-serif; Noto Sans Arabic and script-aware fallback. Tabular numerals for timers. Use sentence case.</p>
+<table>
+<thead>
+<tr>
+  <th>Role</th>
+  <th>Size / line height (px)</th>
+  <th>Weight</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>display-large</td>
+  <td>57 / 64</td>
+  <td>400</td>
+</tr>
+<tr>
+  <td>display-medium</td>
+  <td>45 / 52</td>
+  <td>400</td>
+</tr>
+<tr>
+  <td>display-small</td>
+  <td>36 / 44</td>
+  <td>400</td>
+</tr>
+<tr>
+  <td>headline-large</td>
+  <td>32 / 40</td>
+  <td>500</td>
+</tr>
+<tr>
+  <td>headline-medium</td>
+  <td>28 / 36</td>
+  <td>500</td>
+</tr>
+<tr>
+  <td>headline-small</td>
+  <td>24 / 32</td>
+  <td>500</td>
+</tr>
+<tr>
+  <td>title-large</td>
+  <td>22 / 28</td>
+  <td>500</td>
+</tr>
+<tr>
+  <td>title-medium</td>
+  <td>16 / 24</td>
+  <td>600</td>
+</tr>
+<tr>
+  <td>title-small</td>
+  <td>14 / 20</td>
+  <td>600</td>
+</tr>
+<tr>
+  <td>body-large</td>
+  <td>16 / 24</td>
+  <td>400</td>
+</tr>
+<tr>
+  <td>body-medium</td>
+  <td>14 / 20</td>
+  <td>400</td>
+</tr>
+<tr>
+  <td>body-small</td>
+  <td>12 / 16</td>
+  <td>400</td>
+</tr>
+<tr>
+  <td>label-large</td>
+  <td>14 / 20</td>
+  <td>500</td>
+</tr>
+<tr>
+  <td>label-medium</td>
+  <td>12 / 16</td>
+  <td>500</td>
+</tr>
+<tr>
+  <td>label-small</td>
+  <td>11 / 16</td>
+  <td>500</td>
+</tr>
+</tbody>
+</table>
+<p>Application: desktop page headline large; mobile headline medium; room title title large; profile headline medium; dialog headline small; sections title medium/large; participant title small; chat body medium; timestamps body small; buttons label large; game question headline small/title large; timer title large tabular. Weight 400 reading, 500 controls, 600–700 selective headings. Support text scaling, Arabic line height and long translated strings.</p>
+<h2 id="section-07-spacing">07. Spacing</h2>
+<p>4px base, 8px common rhythm. Steps: 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96px. Icon/text 8; metadata 4–8; avatar/identity 12; fields 16; card elements 12–16; mobile padding 16; tablet 24; desktop 24–32; sections 24–32; major sections 32–48; list rows internal 8–12; dialogs 24; sheets 16–24. Related content closer together. No blank space solely for symmetry.</p>
+<h2 id="section-08-shape">08. Shape</h2>
+<p>Scale: 0, 4, 8, 12, 16, 28, 32px, full/pill. Status and avatars full; chips 8–12 or full; fields 8–12; list containers 12–16; room cards 20–24; standard cards 16–20; activity 24–28; primary/icon buttons full; FAB 16–28; dialog 28; bottom sheet top 28; floating panel 24–28. Meaningful shape transitions (mic on pill, muted rounded rectangle) accompany explicit state labels. No random asymmetric styling.</p>
+<h2 id="section-09-elevation">09. Elevation</h2>
+<p>Prefer tonal separation. Levels 0–5: page content none; raised surfaces 0 1px 3px; floating controls 0 2px 6px; menus 0 4px 12px; dialogs 0 6px 20px; exceptional overlays 0 8px 28px (illustrative shadow geometry, use Material elevation). Modal scrim and focus behavior as appropriate. No nested shadows or glossy glass effects.</p>
+<h2 id="section-10-iconography">10. Iconography</h2>
+<p>Use approved Material Symbols. Semantic icons: Rooms mic; People group; Alerts bell; Profile person; listening headphones; mute mic-off; raise hand; activities gamepad; languages translate; settings gear; follow person-add; share; privacy shield; reactions smile; invite; leave. Sizes 16 inline, 20 secondary, 24 standard, 28 emphasized, 32 activity, 40 illustration, 48 large empty state. Filled selected navigation where useful. Accessible names for icon-only controls. Language names/native scripts, not country flags as language identifiers; flags valid for country.</p>
+<h2 id="section-11-motion">11. Motion</h2>
+<table>
+<thead>
+<tr>
+  <th>Interaction</th>
+  <th style="text-align:right">Duration</th>
+  <th>Treatment</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Instant/press</td>
+  <td style="text-align:right">80–100ms</td>
+  <td>Immediate feedback</td>
+</tr>
+<tr>
+  <td>Filter/follow</td>
+  <td style="text-align:right">150ms</td>
+  <td>Tonal selection</td>
+</tr>
+<tr>
+  <td>Mic</td>
+  <td style="text-align:right">150–200ms</td>
+  <td>Shape and icon</td>
+</tr>
+<tr>
+  <td>Dismiss notification</td>
+  <td style="text-align:right">200ms</td>
+  <td>Collapse/fade</td>
+</tr>
+<tr>
+  <td>Activity expansion</td>
+  <td style="text-align:right">250ms</td>
+  <td>Container transition</td>
+</tr>
+<tr>
+  <td>Side panel</td>
+  <td style="text-align:right">250–300ms</td>
+  <td>Directional</td>
+</tr>
+<tr>
+  <td>Bottom sheet</td>
+  <td style="text-align:right">300ms</td>
+  <td>Enter easing</td>
+</tr>
+<tr>
+  <td>Achievement</td>
+  <td style="text-align:right">300–400ms</td>
+  <td>Brief celebration</td>
+</tr>
+<tr>
+  <td>Speaking</td>
+  <td style="text-align:right">Audio-driven</td>
+  <td>Smoothed</td>
+</tr>
+</tbody>
+</table>
+<p>Easing: standard cubic-bezier(0.2,0,0,1); enter (0,0,0,1); exit (0.3,0,1,1); expressive (0.2,0.8,0.2,1); linear. Proposed web values, not native spring physics. Reduced motion, interruptibility, transform/opacity where appropriate; no continuous decoration, speaker reorder, chat animation on every event, or delayed actions. Avoid confetti during calls.</p>
+<h1 id="section-part-ii-layout-and-responsive-architecture">Part II — Layout and responsive architecture</h1>
+<h2 id="section-12-responsive-window-classes">12. Responsive window classes</h2>
+<table>
+<thead>
+<tr>
+  <th>Class</th>
+  <th>Width</th>
+  <th>Layout</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Compact</td>
+  <td>&lt;600px</td>
+  <td>Single pane</td>
+</tr>
+<tr>
+  <td>Medium</td>
+  <td>600–839px</td>
+  <td>Adaptive pane</td>
+</tr>
+<tr>
+  <td>Expanded</td>
+  <td>840–1199px</td>
+  <td>Rail</td>
+</tr>
+<tr>
+  <td>Large</td>
+  <td>1200–1599px</td>
+  <td>Multiple panes</td>
+</tr>
+<tr>
+  <td>Extra large</td>
+  <td>&gt;=1600px</td>
+  <td>Constrained wide content</td>
+</tr>
+</tbody>
+</table>
+<p>Use viewport/container queries for visuals, CDK breakpoint observation only for behavior changes. No device detection.</p>
+<h2 id="section-13-layout-grid">13. Layout grid</h2>
+<p>Compact/medium/expanded: 4/8/12 columns; margins 16/24/24–32px; gutters 12–16/16–20/24px; discovery 1/2/2–4 columns. Navigation bottom bar/bar or rail/rail. Settings single/adaptive/list-detail. Notifications page/page or overlay/panel. Chat bottom/adaptive/side.</p>
+<p>Maximum content widths: auth 440px; profile editor 640; public profile 960; own profile 1100; settings content 720; room and people discovery 1440; room available width; notifications 360–420; chat 320–400. No stretched forms.</p>
+<h2 id="section-14-application-shell">14. Application shell</h2>
+<p>Primary destinations Rooms, People, Alerts, Profile. Create room distinct FAB; theme quick action uses shared appearance state. Compact rail 72–80px, expanded drawer 224–256px, mobile bar 64–80px plus safe area. Selected tonal icon and label, no redundant permanent outline (retain keyboard focus). Unread count on Alerts. Drawer expansion user-controlled; opening alerts must not expand it. Persistent minimized room session shows room title, connection, mic and return action, preserving audio/session where supported. No accidental disconnect when browsing.</p>
+<h1 id="section-part-iii-component-library">Part III — Component library</h1>
+<h2 id="section-15-buttons-and-actions">15. Buttons and actions</h2>
+<p>Filled primary (Join), tonal supporting (Edit profile), outlined secondary (Cancel), text low-emphasis (View all), destructive confirmed action, disabled neutral. Visual heights small 32–36, medium 40, large 48, XL 56px; aim for 48px hit areas. Default, hover, pressed, focus-visible, disabled, selected and loading states. Preserve button width while loading, prevent duplicate submissions, one dominant action per ordinary decision context.</p>
+<h2 id="section-16-icon-buttons-and-connected-controls">16. Icon buttons and connected controls</h2>
+<p>Standard neutral, tonal supporting, filled emphasized, selected state with clear icon and label. Room toolbar: mic/speak request primary, reactions, activities, hand/management or overflow, separate leave. Connected controls for related actions; selected shapes change only for meaning. Do not wrap existing Material controls solely to style them.</p>
+<h2 id="section-17-chips-filters-and-statuses">17. Chips, filters and statuses</h2>
+<p>Filter chips select condition; input chips removable selection; suggestion chips optional action; status label communicates state; count badge communicates meaningful count; segmented control small mutually exclusive set. Do not wrap every metadata value. Live uses green dot + text; private lock; muted mic-off; ended neutral history.</p>
+<h2 id="section-18-forms-and-inputs">18. Forms and inputs</h2>
+<p>Persistent descriptive labels, placeholder only guidance, 48–56px fields, clear required state, validation after interaction/submission, adjacent errors, understandable server feedback. Save disabled if unchanged/invalid/submitting; cancel discards, preserve draft on failure. Browser autocomplete, password manager/paste allowed. Long forms logical sections. Profile bio 300 characters from screenshot; display name 50; username editable every 30 days per current UI, verify backend. Searchable country/language selection. Do not invent validation regex as contract. Use native and Material controls, avoid custom dropdowns.</p>
+<h2 id="section-19-avatars-and-identity">19. Avatars and identity</h2>
+<p>24px stacks, 32 chat, 40 small member rows, 48 connections/alerts, 56–64 mobile stage, 72–88 desktop stage, 80–96 quick profile, 96–112 full. Actual photo → stable initial fallback → neutral icon. Speaking ring green, muted neutral and mic-off, host role label, raised hand icon, active turn blue, reconnecting warning. Role, mic state, speaking activity and turn state independent. No constantly shifting participants.</p>
+<h2 id="section-20-cards">20. Cards</h2>
+<p>Room card: title, language, host/topic, count and selected avatars, live/access status and join. Person card: identity, languages, follow. Activity card: distinctive icon, name and short description. Achievement card: collectible icon, title, earned/progress. Standard neutral surfaces; content-driven height, avoid unrelated equal-height cards and nested outlines.</p>
+<h2 id="section-21-lists-and-rows">21. Lists and rows</h2>
+<p>Leading visual, primary content, supporting content, optional trailing action. Connections: avatar/name/handle/language/relationship/follow; settings: icon/title/description/chevron; notifications: avatar/message/time/unread/context action. Subtle separators only where needed.</p>
+<h2 id="section-22-dialogs-sheets-and-overlays">22. Dialogs, sheets and overlays</h2>
+<table>
+<thead>
+<tr>
+  <th>Interaction</th>
+  <th>Mobile</th>
+  <th>Desktop</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Confirmation</td>
+  <td>Dialog</td>
+  <td>Dialog</td>
+</tr>
+<tr>
+  <td>Room member preview</td>
+  <td>Bottom sheet</td>
+  <td>Dialog/anchored preview</td>
+</tr>
+<tr>
+  <td>Activities</td>
+  <td>Sheet/full screen</td>
+  <td>Dialog</td>
+</tr>
+<tr>
+  <td>Connections</td>
+  <td>Route</td>
+  <td>Page/focused dialog</td>
+</tr>
+<tr>
+  <td>Profile editing</td>
+  <td>Route</td>
+  <td>Page/dialog</td>
+</tr>
+<tr>
+  <td>Notifications</td>
+  <td>Page</td>
+  <td>Independent panel</td>
+</tr>
+<tr>
+  <td>Country</td>
+  <td>Searchable picker</td>
+  <td>Autocomplete/dialog</td>
+</tr>
+<tr>
+  <td>Secondary actions</td>
+  <td>Menu/sheet</td>
+  <td>Menu</td>
+</tr>
+<tr>
+  <td>Long content</td>
+  <td>Route</td>
+  <td>Route</td>
+</tr>
+</tbody>
+</table>
+<p>No stacked dialog chains. Restore focus, keyboard dismissal, scroll lock, Escape, appropriate modal semantics through Material/CDK.</p>
+<h2 id="section-23-feedback">23. Feedback</h2>
+<p>Snackbar lightweight success (Profile updated), reversible removal with Undo; persistent inline errors with retry; ongoing reconnect banner with clear connection state. Avoid toast for every real-time event. Keep actual operation state explicit, no premature success.</p>
+<h1 id="section-part-iv-product-specific-patterns">Part IV — Product-specific patterns</h1>
+<h2 id="section-24-room-discovery">24. Room discovery</h2>
+<p>Room title and language primary; host/topic/count/avatar stack secondary; live/private/full/restricted contextual; join action; optional engagement indicator. No raw language codes, IDs, fake urgency or popularity. Relevant language/topic defaults, access to all rooms, preserve filters on return, avoid disruptive reorder. Server controls visibility and eligibility. Compact single-column cards, medium two columns, larger 2–4 based on width. Room content is voice-first; decorative room imagery is not required.</p>
+<h2 id="section-25-voice-room-architecture">25. Voice room architecture</h2>
+<p>Compact header (title/language/topic/count, share, overflow); stable adaptive stage; audience; collapsible activity; flexible chat; persistent composer and audio controls. Desktop chat 320–400px independent scroll; mobile up to eight visible speakers in a 4×2 grid when needed, audience horizontal strip, chat below and composer fixed above audio controls/keyboard. One speaker centered without giant blank stage, two balanced, four single row, eight two rows on mobile. Do not display empty slots unless actionable. Expanded activity may compact stage to participant strip. Keep audio controls accessible. Header room information, moderation, raised hands and game management contextual; no duplicate switch-game actions. Minimized session bar retains room state.</p>
+<h2 id="section-26-audio-controls-and-participant-permissions">26. Audio controls and participant permissions</h2>
+<p>Proposed matrix, verify actual authorization: host listens/speaks, manages stage and room, starts activity and ends room; moderator actions only as delegated; speaker speaks and may start activity if delegated; listener requests speak; all may listen/leave and react/chat if allowed. Leave separate from end room; confirm destructive room termination. Mic states: muted, permission requesting, unavailable, denied, connecting, active, forcibly muted. Never display active before media confirmation. Join muted by default as proposed safety goal. Maintain stable toolbar, request/cancel hand raise, role-aware moderation, explicit permission feedback.</p>
+<h2 id="section-27-engagement-system">27. Engagement system</h2>
+<p>Launcher: suggested ready-made activity, quick start, all activities with distinct category icon/color; inherit room language, choose suitable pack, optional customization and custom prompt, no unnecessary form. 30s Mic treated as room mode subject to actual behavior. Activity frame: icon/name/status, timer/round, main content, interaction, feedback, contextual host menu, collapse. Lifecycle available → preparing → active → result → next round → completed → closed. Standings only for scoring activities. No duplicate switch/end controls. Participation voluntary, no forced game involvement. Backend authoritative for game state, score, deadline, answer validity, progression. Display countdown from server deadline, not client-side round decisions.</p>
+<h2 id="section-28-individual-activities">28. Individual activities</h2>
+<table>
+<thead>
+<tr>
+  <th>Activity</th>
+  <th>Main content</th>
+  <th>User action</th>
+  <th>Host/context</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Quick Quiz</td>
+  <td>Question, choices, timer, round</td>
+  <td>Select answer once, submitted state, synchronized correct/incorrect result</td>
+  <td>Next/reveal per rules</td>
+</tr>
+<tr>
+  <td>Word Clue</td>
+  <td>Clue, letter slots, length, timer</td>
+  <td>Guess, permitted hints</td>
+  <td>Hint letter/reveal only authorized</td>
+</tr>
+<tr>
+  <td>Poll</td>
+  <td>Question, choices</td>
+  <td>One-tap vote, results with counts/percentages per rules</td>
+  <td>Close or next poll</td>
+</tr>
+<tr>
+  <td>Hot Seat</td>
+  <td>Prompt, highlighted speaker, timer</td>
+  <td>Speak or skip with consent</td>
+  <td>Rotate/next turn</td>
+</tr>
+<tr>
+  <td>Two Truths</td>
+  <td>Three statements</td>
+  <td>Select lie, synchronized reveal</td>
+  <td>Manage round</td>
+</tr>
+<tr>
+  <td>Story Chain</td>
+  <td>Existing story, turn</td>
+  <td>Add line</td>
+  <td>Manage turn</td>
+</tr>
+<tr>
+  <td>30s Mic</td>
+  <td>Timer, current/next/waiting queue</td>
+  <td>Speak/request turn</td>
+  <td>Turn management</td>
+</tr>
+</tbody>
+</table>
+<p>Never send hidden answer to unauthorized participants before reveal. Keep scoring server-side. Quiz example: Which word means the same as happy? Curious/Joyful/Quiet/Careful. Word clue example: expression whose meaning differs from literal words (IDIOM). Poll example: Travel/Culture/Technology/Movies. Hot Seat example: What have you always wanted to learn? All examples illustrative, no production scoring logic.</p>
+<h2 id="section-29-chat-comments-and-gifs">29. Chat, comments and GIFs</h2>
+<p>Flat conversational feed, avatar 32, name title small, body medium, timestamp body small. Group consecutive messages. Persistent multiline composer with GIF and send; contextual reply, reaction, report. Pending/sent/failed states; retry preserves content. GIF picker preserves text draft, recent/trending where supported, bounded media, reduced motion and offscreen playback control. No forced autoscroll while reading history; new messages action instead. Reconnect without resetting room UI where possible.</p>
+<h2 id="section-30-profiles-and-language-identity">30. Profiles and language identity</h2>
+<p>Own profile identity/photo/name/handle/location, follower counts inline, one edit action, settings, bio, languages, achievements; joined date secondary. Public profile same foundation, no private prompts or account fields; follow, invite if permitted, current room only if visibility allows. Quick profile focused context; room participant profile role/moderation. Consolidated editor full screen mobile, page/dialog desktop, explicit Save/Cancel, availability check for username, crop/preview photo, preserve drafts. Language groups native, speaking, learning; native needs no level when valid. Guided selection, searchable language picker, no unnecessary 20-language capacity counter unless near limit. Language names/native scripts, not national flags. Proposed levels beginner/elementary/intermediate/advanced/fluent; map to backend values; no inference from participation. Profile language cards or rows, labels for proficiency and optional bar display.</p>
+<h2 id="section-31-connections">31. Connections</h2>
+<p>Followers/following tabs; short search placeholder with accessible label; name/handle/language search, case-insensitive, Arabic normalization where appropriate; pagination and duplicate prevention. Compact rows 64–80px, avatars 44–48, horizontal padding 16–24, tonal follow controls. No repeated Partner badge unless explicit partnership exists. States: no relation → Follow; follows you → Follow back; you follow → Following/manage; mutual → You follow each other; blocked → Unblock if permitted. Full-screen route mobile, desktop dialog/page/list-detail when useful. Open profile within same navigation surface, restore tab/search/scroll on back. Contextual room profile actions, no stacked dialogs. Shared relationship state across discovery, rooms, profile and alerts. Server authoritative for counts, blocking, permissions and notification subscriptions.</p>
+<h2 id="section-32-achievements">32. Achievements</h2>
+<p>Earned colorful, locked muted, distinct icons/shapes, server progress, details/criteria/earned date if available. Up to three featured achievements; gallery 2–3 columns mobile, 4–5 desktop. Earned first, then nearest completion. Hide prominent zero-value metrics from main profile; no meaningless activity incentives. Existing examples from screenshots: First word (1 clue), First to solve (first in round), 3 in a row (3 consecutive clues), 10 words solved (10 clues), Quiz streak (3 correct rounds), Lie detector (3 lies), Room regular (3 activities), Poll voter (5 polls), Story contributor (5 lines), 3 active days (3 distinct days). Example 3/10 earned. New achievement categories only with meaningful verifiable server criteria.</p>
+<h2 id="section-33-notifications">33. Notifications</h2>
+<p>Mobile dedicated destination; desktop independent trailing panel 360–420px, sticky header/filters, independently scrolling, non-modal on wide screens where appropriate. Preserve nav state; close/Escape and RTL mirror. Natural text: “Jilali 2 followed you” not repeated type; “hosted Spanish practice · Room ended” neutral, no green active styling for ended. Consistent blue unread dot, event icon separate. Filters All/Unread/Rooms/Social; count only where useful. Chronological Today/Yesterday/Earlier; prioritize genuinely actionable live events, contextual Join/Accept/Decline/Follow back when eligible. Room ended/expired remove action, verify authorization. Mark all as read preserves history; remove one with Undo where possible; clear history separate confirmation/recovery. Automatic sync if supported, retry on failure; reconcile cross-device counts, deduplicate events, preserve scroll, group related followers where meaningful but not unrelated invitations. Empty states distinguish no history, caught up, empty filter and error. In-app inbox separate from push permission/delivery, toast, sound/vibration; quiet hours suppress relevant delivery rather than necessarily discarding history.</p>
+<h2 id="section-34-settings">34. Settings</h2>
+<p>Categorize: Appearance (system/light/dark), Notifications (live hosts, room invitations, mentions, followers, push delivery, quiet hours), Voice rooms (hand-raise sound/vibration, keep screen on), Privacy &amp; safety (invite permissions, live status, blocked people), Activities (personalized suggestions), Account (email, sign out, delete). Mobile index/subpages; desktop list-detail. Theme state shared with nav; system follows OS. Ordinary preferences save immediately with recovery; sensitive operations explicit confirmation. Browser push enabled/not enabled/permission blocked/unsupported states; device capabilities and subscription separate from preference. Quiet hours reveal start/end, handle overnight/timezone/DST. Invite wording Everyone/People I follow/Nobody, verify semantics. Privacy enforced server-side. Account delete discoverable but not giant red banner; confirm actual retention/deletion consequences and recent authentication as appropriate.</p>
+<h2 id="section-35-authentication-and-onboarding">35. Authentication and onboarding</h2>
+<p>Short progressive flow: auth → essential display name → native languages → learning languages → optional photo/bio/topics → first conversation. Collect only necessary fields; optional deferred. Use accessible autofill and validation, preserve input on errors. Existing backend constraints authoritative.</p>
+<h1 id="section-part-v-system-states-and-accessibility">Part V — System states and accessibility</h1>
+<h2 id="section-36-standard-states">36. Standard states</h2>
+<p>Initial loading skeleton matches content; background refresh preserves content; pagination small list-end progress; audio connecting explicit; submitting button-level feedback; temporary failure inline retry; offline cached data stale status; context-specific empty explanation. Examples: No rooms available → explore languages; No connections yet → discover people; You're all caught up → no unread; connection interrupted → retry; microphone permission → enable; first in room → invite. Do not fill blank space with irrelevant cards.</p>
+<h2 id="section-37-accessibility">37. Accessibility</h2>
+<p>Target WCAG 2.2 AA: normal text 4.5:1; large text 3:1; essential control boundaries and meaningful graphics 3:1; product touch target 48×48 CSS px (WCAG AA minimum 24×24 subject to exceptions); visible unobscured focus; reflow at 320 CSS px where applicable. Test foreground/background pairs in actual themes and states. Keyboard access, accessible names/landmarks, focus trap/restoration, selective live announcements, explicit mic/connectivity state, chat live region without flooding, no timer announcement every second, alternative to swipe-only action, zoom/text scaling, reduced motion, non-color status, media descriptions/playback controls. Voice accessibility needs evaluation beyond chat; captions/transcription require separate privacy and product review.</p>
+<h2 id="section-38-internationalization-and-rtl">38. Internationalization and RTL</h2>
+<p>Logical padding/margin/inset/text alignment; mirror directional icons when meaningful, not inherently directional media. Global direction and CDK directionality; mixed-language names/handles/email/chat/bio isolation with appropriate local direction. Centralized parameterized translations, locale plural/date/time/number formatting, native-script language labels, script-aware font fallback, flexible layouts. Avoid concatenating translated fragments. Test Arabic and long translations, both themes.</p>
+<h1 id="section-part-vi-content-and-communication">Part VI — Content and communication</h1>
+<h2 id="section-39-voice-and-tone">39. Voice and tone</h2>
+<p>Discovery inviting; rooms natural/concise; games playful; profile personal; settings neutral; moderation firm/respectful; errors specific/helpful; privacy transparent; deletion direct/factual. Sentence case, short action labels, no jargon or excessive exclamation marks.</p>
+<table>
+<thead>
+<tr>
+  <th>Avoid</th>
+  <th>Prefer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Initialize room session</td>
+  <td>Join room</td>
+</tr>
+<tr>
+  <td>Configure engagement</td>
+  <td>Choose an activity</td>
+</tr>
+<tr>
+  <td>Submit language proficiency</td>
+  <td>Select your level</td>
+</tr>
+<tr>
+  <td>No records found</td>
+  <td>No people found</td>
+</tr>
+<tr>
+  <td>Session terminated</td>
+  <td>Room ended</td>
+</tr>
+<tr>
+  <td>Execute game action</td>
+  <td>Start game</td>
+</tr>
+<tr>
+  <td>2/20 language entities</td>
+  <td>Your languages</td>
+</tr>
+<tr>
+  <td>Notification successfully dismissed</td>
+  <td>Notification removed</td>
+</tr>
+<tr>
+  <td>Failed to execute request</td>
+  <td>Couldn't connect. Try again.</td>
+</tr>
+<tr>
+  <td>Following relationship established</td>
+  <td>You're now following Chadia</td>
+</tr>
+<tr>
+  <td>User engagement statistics</td>
+  <td>Achievements</td>
+</tr>
+<tr>
+  <td>Spanish practice (es)</td>
+  <td>Spanish practice</td>
+</tr>
+</tbody>
+</table>
+<h2 id="section-40-date-time-and-numbers">40. Date, time and numbers</h2>
+<p>Just now/2m ago for recent alerts, Yesterday or localized date for older. Room 24 min; timer 00:18; 12 people/4 speakers/120 followers; locale compact numbers; Intermediate; 3 of 10; Member since November 2026. Backend authoritative timestamps/counts; frontend formats display.</p>
+<h1 id="section-part-vii-engineering-architecture">Part VII — Engineering architecture</h1>
+<h2 id="section-41-angular-first-implementation">41. Angular-first implementation</h2>
+<p>Angular/browser primitives → CDK accessibility/overlay/directionality → Material controls/theme → SadaFM foundations → domain components → features. Use Material buttons/FAB/icon buttons, slide toggle, form fields/input, native select or MatSelect, autocomplete, chips, tabs, menus, dialog, bottom sheet, sidenav/drawer, progress, tooltip, badge, snackbar, list primitives. Grid/Flexbox for layout; custom CDK overlay only where needed. Angular signals for local/shared/derived presentation state; existing async/streaming mechanisms where appropriate, RxJS not inherently an anti-pattern.</p>
+<h2 id="section-42-folder-structure">42. Folder structure</h2>
+<pre><code>src/
+  styles/
+    _theme.scss
+    _theme-light.scss
+    _theme-dark.scss
+    _tokens.scss
+    _typography.scss
+    _motion.scss
+    _material-overrides.scss
+    _base.scss
+  app/
+    core/ (theme, i18n, auth, notifications)
+    layout/ (shell, navigation, active-room-bar)
+    shared/ui/ (avatar, language-indicator, empty-state, connection-status)
+    features/ (discovery, room, engagement, people, profile, notifications, settings, auth)
+</code></pre>
+<p>Theme entry composes public Material APIs, light/dark define semantic values, tokens cover domain/spacing/shape, typography fonts/type, motion shared values, overrides supported component rules, base minimal document defaults, feature SCSS layout/domain only. Adapt existing boundaries; no needless renaming or one partial per tiny component.</p>
+<h2 id="section-43-theming-contract">43. Theming contract</h2>
+<p>Centralize Material color roles, typography, density, supported component overrides and minimal product tokens. Consume <code>--mat-sys-surface</code>, <code>--mat-sys-on-surface</code>, etc. where supported. Reference CSS included is NOT a production theme; map through installed version's public APIs. Avoid private selectors, repeated hex values, duplicated RTL, JS visual positioning, unnecessary fixed heights, global feature styles, rebuilt ripples/hover, custom animation engines, duplicated mobile/desktop views. Use logical CSS, Grid/Flexbox, content sizing, scoped styles, native transitions. Example product values: space 1=.25rem, 2=.5rem, 3=.75rem, 4=1rem, 6=1.5rem, 8=2rem; card radius 1.25rem, panel 1.75rem; motion fast 100, standard 200, emphasized container 300ms (earlier emphasized token 250ms; resolve naming before implementation); speaking aliases live; page background semantic light/dark.</p>
+<h2 id="section-44-custom-component-policy">44. Custom component policy</h2>
+<p>Shared: avatar, language indicator, connection status, empty state. Room/discovery: room card, participant avatar, stage, audience strip, toolbar, chat message/composer. Engagement: launcher, frame, game content. People/profile: person row, identity, quick profile, relationship action. Achievement item, notification item, settings row if repetition warrants. No SadaButton/Input/Select/Dialog wrappers unless a concrete cross-app need cannot be met through theming/composition. Keep feature ownership and avoid speculative abstraction.</p>
+<h2 id="section-45-component-contract">45. Component contract</h2>
+<p>For each reusable component document purpose, anatomy, variants, inputs, outputs, default/loading/selected/disabled/error states, responsive behavior, accessibility, theme tokens, RTL, approved examples, restrictions, tests. Avoid speculative configuration and excessive inputs.</p>
+<h2 id="section-46-state-ownership">46. State ownership</h2>
+<p>Theme shared appearance; locale global localization; auth infrastructure; room membership/session backend; microphone availability browser/media SDK; speaking audio SDK; permissions, follower counts, relationships, notifications/unread, scoring/deadline, achievements backend with appropriate local reconciliation. Active filter URL/local, menus local, drafts form state. Computed presentation values in signals; no independently mirrored stores. Backend business rules must not be duplicated in Angular.</p>
+<h2 id="section-47-performance">47. Performance</h2>
+<p>Audio independent of unrelated rendering; lazy-load appropriate routes/activity modules; correct avatar dimensions, lazy loading where appropriate; constrain GIF decoding/offscreen playback; stable identities and targeted participant updates; paginate chat/alerts; cancel stale search; timers don't rerender entire room; CSS theme changes no reload; prefer CSS resize; clean subscriptions. Proposed standard Core Web Vitals targets LCP ≤2.5s, INP ≤200ms, CLS ≤0.1 (not measured). Separate audio latency/reconnection/reliability measurements.</p>
+<h1 id="section-part-viii-governance-and-quality">Part VIII — Governance and quality</h1>
+<h2 id="section-48-documentation">48. Documentation</h2>
+<p>Living reference: foundations, tokens, standard/domain components, responsive patterns, accessibility, release notes. Lightweight showcase initially; Storybook only if isolation/testing benefit justifies maintenance. Cover light/dark/system, LTR/RTL, compact/medium/expanded, default/selected/disabled/loading/error, long/missing/multilingual content, touch/mouse/keyboard, standard/reduced motion.</p>
+<h2 id="section-49-responsive-testing">49. Responsive testing</h2>
+<p>Viewports: 320×568, 360×800, 390×844, 430×932, 768×1024, 1024×768, 1280×800, 1440×900, 1920×1080. Portrait/landscape, zoom, enlarged text, keyboard, safe areas, dynamic viewport. Real iOS Safari and Android Chrome for audio permission, wake lock and persistent controls.</p>
+<h2 id="section-50-definition-of-done">50. Definition of done</h2>
+<ul>
+<li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" disabled/>Approved semantic tokens and Material-first controls</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" disabled/>Mobile/tablet/desktop, light/dark, RTL/LTR</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" disabled/>Long and multilingual content, keyboard and visible focus, accessible names/roles</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" disabled/>Loading, empty, error, network retry and offline behavior</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" disabled/>Backend-authoritative rules and no redundant calculations/state</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" disabled/>Reduced motion, no unnecessary layout shifts</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" disabled/>Appropriate unit and interaction tests</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" disabled/>Design-system consistency review</li>
+</ul>
+<h2 id="section-51-anti-patterns">51. Anti-patterns</h2>
+<p>No global CSS god file, repeated hardcoded colors, private Material overrides, nested cards/outlines, primary emphasis everywhere, large blank cards, generic AI bento dashboards, gratuitous gradients, repeated edit buttons, stacked dialogs, technical labels, flags as languages, duplicate game actions, frontend scoring, per-feature follow state, unnecessary wrappers, forced animation or scaled-down desktop layouts. Use the corresponding standards above.</p>
+<h1 id="section-part-ix-migration-strategy">Part IX — Migration strategy</h1>
+<h2 id="section-52-roadmap">52. Roadmap</h2>
+<ol>
+<li>Audit tokens, overrides, duplicates and styles.</li>
+<li>Establish light/dark palette, typography, spacing, shape, elevation, motion.</li>
+<li>Standardize Material controls and feedback.</li>
+<li>Rebuild responsive shell, navigation, overlays, minimized room.</li>
+<li>Refine discovery cards, search, filters, grids.</li>
+<li>Refine stage, audience, controls, chat, moderation, connection.</li>
+<li>Refine activity frame, launcher, packs, interaction/progression.</li>
+<li>Refine people, profiles, connections, languages, achievements.</li>
+<li>Refine notifications and categorized settings.</li>
+<li>Validate accessibility, responsive, RTL, dark, regression; remove legacy CSS.</li>
+</ol>
+<p>P0 theme consolidation, duplicate styling removal, shell, room toolbar/stage, accessibility. P1 launcher, shared activity components, profile/language, alerts, settings. P2 achievement illustrations and advanced expressive animation.</p>
+<h2 id="section-53-success-metrics">53. Success metrics</h2>
+<p>Join available room 1–2 actions; mic, raise hand, answer, vote, GIF picker, follow, open profile each 1; suggested activity 1–2; notification settings 2–3 from alerts; one coherent profile edit flow; automatic reconnect where supported; zero duplicate visible actions, accidental mic activation (goal), unnecessary horizontal page scroll. Proposed targets not measured results.</p>
+<h1 id="section-part-x-reference-and-decisions">Part X — Reference and decisions</h1>
+<h2 id="section-54-final-design-decisions">54. Final design decisions</h2>
+<p>Material 3 Expressive-inspired responsive Angular web + Material/CDK; primary #0B57D0, dark #A8C7FA; background #F8F7F4/#131314; multilingual Material typography; 4px base and 8px rhythm; semantic shape; tonal elevation; Material Symbols; purposeful motion; adaptive mobile-first; WCAG 2.2 AA target; RTL/LTR; centralized public theming; signals where appropriate; backend-authoritative rules; minimal abstractions. Calm during conversation, playful during activities, social in discovery, predictable in settings.</p>
+<h2 id="section-55-references-and-status">55. References and status</h2>
+<ul>
+<li>Material Design 3: https://m3.material.io/</li>
+<li>Google Design: https://design.google/</li>
+<li>Angular Material theming: https://material.angular.dev/guide/theming</li>
+<li>Angular accessibility: https://angular.dev/best-practices/a11y</li>
+<li>WCAG 2.2: https://www.w3.org/TR/WCAG22/</li>
+</ul>
+<p>This export is a consolidated written rendition of the preceding chat specification, not a byte-for-byte export of interactive widgets. Visual examples are reconstructed in the companion HTML; no actual app actions occur. Proposed supplementary palette, typography, sizes, breakpoints, motion, component architecture and navigation require approval. Repository, compiled theme, API contracts and complete accessibility have not been audited. Existing logo asset and actual business rules take precedence. No original screenshots with private account information are included.</p>
+</main></div><script>document.getElementById('theme').onclick=function(){const d=document.documentElement;const dark=d.dataset.theme!=='dark';d.dataset.theme=dark?'dark':'light';this.textContent=dark?'Light theme':'Dark theme';this.setAttribute('aria-pressed',String(dark));document.querySelectorAll('.hex').forEach(e=>e.textContent=dark?e.dataset.dark:e.dataset.light);};</script></body></html>
