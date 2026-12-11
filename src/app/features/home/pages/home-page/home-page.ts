@@ -1,14 +1,4 @@
-import {
-  afterNextRender,
-  Component,
-  computed,
-  DestroyRef,
-  effect,
-  ElementRef,
-  inject,
-  untracked,
-  viewChild,
-} from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -20,17 +10,14 @@ import { SessionExpiryHandler } from '../../../../core/http/session-expiry';
 import { PwaService } from '../../../../core/services/pwa';
 import { ThemeService } from '../../../../core/services/theme';
 import { VoiceRoomDto } from '../../../../shared/models/voice-room.model';
-import {
-  EASE_EDITORIAL,
-  GREETING_INTERVAL_MS,
-  ROOM_CYCLE_INTERVAL_MS,
-} from '../../constants/home.constants';
+import { GREETING_INTERVAL_MS } from '../../constants/home.constants';
 import { HomeStore } from '../../store/home.store';
 
 @Component({
   selector: 'app-home-page',
   imports: [RouterLink, MatButtonModule, MatIconModule, MatTooltipModule],
   templateUrl: './home-page.html',
+  styleUrl: './home-page.scss',
 })
 export class HomePage {
   private readonly router = inject(Router);
@@ -41,36 +28,33 @@ export class HomePage {
   readonly theme = inject(ThemeService);
   readonly pwa = inject(PwaService);
   readonly sessionExpiry = inject(SessionExpiryHandler);
-  readonly activeRoomId = this.store.activeRoomId;
 
   private readonly queryParams = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
   });
+  private redirected = false;
 
   readonly isAuthCallback = computed(
     () => this.queryParams().has('code') && this.queryParams().has('state'),
   );
   readonly nextTarget = computed(() => sanitizeReturnUrl(this.queryParams().get('next'), '/rooms'));
   readonly authBusy = computed(() => this.identity.isLoading() || this.isAuthCallback());
-
   readonly themeToggleLabel = computed(() =>
     this.theme.isDark() ? 'Switch to light mode' : 'Switch to dark mode',
   );
 
-  private readonly liveStripRef = viewChild<ElementRef<HTMLElement>>('liveStrip');
-  private redirected = false;
-
-  readonly greetings = this.store.greetings;
-  readonly greetingIndex = this.store.greetingIndex;
-  readonly selectedRoomIndex = this.store.selectedRoomIndex;
-  readonly autoCyclePaused = this.store.autoCyclePaused;
-
+  readonly activeRoomId = this.store.activeRoomId;
   readonly rooms = this.store.rooms;
+  readonly greetings = this.store.greetings;
+  readonly motionPaused = signal(false);
+  readonly greetingHovered = signal(false);
+  readonly greetingFocused = signal(false);
   readonly activeGreeting = this.store.activeGreeting;
   readonly liveSummary = this.store.liveSummary;
   readonly selectedRoom = this.store.selectedRoom;
   readonly selectedRoomMeta = this.store.selectedRoomMeta;
   readonly activeCounterLabel = this.store.activeCounterLabel;
+  readonly showInstallCta = this.pwa.canInstall;
 
   constructor() {
     effect(() => {
@@ -82,71 +66,43 @@ export class HomePage {
         void this.router.navigateByUrl(target, { replaceUrl: true });
       });
     });
-
-    this.destroyRef.onDestroy(() => {
-      this.sessionExpiry.clear();
-    });
+    this.destroyRef.onDestroy(() => this.sessionExpiry.clear());
 
     afterNextRender(() => {
-      const reducedMotion = this.prefersReducedMotion();
-      if (reducedMotion) return;
-
-      const greetingTimer = window.setInterval(() => {
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const timer = window.setInterval(() => {
+        if (document.hidden || reducedMotion.matches || this.motionPaused() ||
+            this.greetingHovered() || this.greetingFocused()) return;
         this.cycleGreeting();
       }, GREETING_INTERVAL_MS);
-
-      const roomTimer = window.setInterval(() => {
-        if (this.autoCyclePaused()) return;
-        if (this.store.cycleRoom(false)) {
-          this.animateLiveStrip();
-        }
-      }, ROOM_CYCLE_INTERVAL_MS);
-
-      this.destroyRef.onDestroy(() => {
-        window.clearInterval(greetingTimer);
-        window.clearInterval(roomTimer);
-      });
+      this.destroyRef.onDestroy(() => window.clearInterval(timer));
     });
   }
 
+  toggleMotion(): void {
+    this.motionPaused.update(paused => !paused);
+  }
+
   cycleRoom(): void {
-    if (this.store.cycleRoom(true)) {
-      this.animateLiveStrip();
-    }
+    this.store.cycleRoom(true);
   }
 
   cycleGreeting(): void {
     this.store.cycleGreeting();
   }
 
-  onPrimaryMagnetMove(event: PointerEvent): void {
-    if (this.prefersReducedMotion() || event.pointerType !== 'mouse') return;
-    const target = event.currentTarget;
-    if (!(target instanceof HTMLElement)) return;
-    const rect = target.getBoundingClientRect();
-    const dx = ((event.clientX - (rect.left + rect.width / 2)) / (rect.width / 2)) * 3.5;
-    const dy = ((event.clientY - (rect.top + rect.height / 2)) / (rect.height / 2)) * 2.5;
-    target.style.transform = `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0)`;
-  }
-
-  onPrimaryMagnetLeave(event: PointerEvent): void {
-    const target = event.currentTarget;
-    if (!(target instanceof HTMLElement)) return;
-    target.style.transform = '';
-  }
-
   enterRooms(): void {
-    if (this.authBusy()) return;
+    if (this.authBusy() || !this.pwa.isOnline()) return;
     const target = this.nextTarget();
     if (this.identity.isAuthenticated()) {
       void this.router.navigateByUrl(target);
-      return;
+    } else {
+      this.identity.signIn('login', target);
     }
-    this.identity.signIn('login', target);
   }
 
   openStartRoom(): void {
-    if (this.authBusy()) return;
+    if (this.authBusy() || !this.pwa.isOnline()) return;
     if (!this.identity.isAuthenticated()) {
       this.identity.signIn('login', '/rooms?action=start');
       return;
@@ -155,7 +111,7 @@ export class HomePage {
   }
 
   joinRoom(room: VoiceRoomDto): void {
-    if (this.authBusy()) return;
+    if (this.authBusy() || !this.pwa.isOnline()) return;
     if (!this.identity.isAuthenticated()) {
       this.identity.signIn('login', `/room/${room.id}`);
       return;
@@ -163,31 +119,7 @@ export class HomePage {
     void this.router.navigate(['/room', room.id]);
   }
 
-  readonly showInstallCta = this.pwa.canInstall;
-
   onInstallApp(): void {
     this.pwa.promptInstall();
-  }
-
-  private prefersReducedMotion(): boolean {
-    return (
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    );
-  }
-
-  private supportsWebAnimations(): boolean {
-    return typeof Element !== 'undefined' && typeof Element.prototype.animate === 'function';
-  }
-
-  private animateLiveStrip(): void {
-    if (this.prefersReducedMotion() || !this.supportsWebAnimations()) return;
-    const strip = this.liveStripRef()?.nativeElement;
-    if (!strip) return;
-    strip.animate(
-      { opacity: [0.25, 1], transform: ['translateY(6px)', 'translateY(0)'] },
-      { duration: 280, easing: EASE_EDITORIAL },
-    );
   }
 }

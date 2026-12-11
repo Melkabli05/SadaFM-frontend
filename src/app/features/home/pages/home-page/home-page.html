@@ -1,211 +1,151 @@
 @let greeting = activeGreeting();
 @let currentRoom = selectedRoom();
 
-<div class="home-shell">
+<div class="home-shell" [class.motion-paused]="motionPaused()">
   <a class="home-skip-link" href="#main-content">Skip to main content</a>
 
   <header class="home-header">
     <a class="home-brand" routerLink="/" aria-label="SadaFM home">
-      <img
-        class="brand-mark"
-        [src]="theme.isDark() ? 'brand/SadaFM-mark-dark.svg' : 'brand/SadaFM-mark.svg'"
-        alt=""
-        width="24"
-        height="20"
-        aria-hidden="true"
-      />
+      <img class="brand-mark" [src]="theme.isDark() ? 'brand/SadaFM-mark-dark.svg' : 'brand/SadaFM-mark.svg'" alt=""
+        width="24" height="20" />
       <span class="home-brand-name"><span class="brand-sada">Sada</span><span class="brand-fm">FM</span></span>
     </a>
-
     <div class="home-header-actions">
       @if (showInstallCta()) {
-        <button
-          matButton="filled"
-          type="button"
-          class="home-header-install-btn"
-          aria-label="Install SadaFM app"
-          (click)="onInstallApp()"
-        >
-          <mat-icon aria-hidden="true">download</mat-icon>
-          <span>Install<span class="home-install-label-suffix"> app</span></span>
-        </button>
+      <button matButton="filled" type="button" class="home-install-btn" aria-label="Install SadaFM app"
+        (click)="onInstallApp()">
+        <mat-icon aria-hidden="true">download</mat-icon>
+        Install<span class="home-install-suffix"> app</span>
+      </button>
       }
-
-      <button
-        matIconButton
-        type="button"
-        class="home-theme-btn"
-        [attr.aria-label]="themeToggleLabel()"
-        [attr.aria-pressed]="theme.isDark()"
-        [matTooltip]="themeToggleLabel()"
-        (click)="theme.toggle()"
-      >
+      <button matIconButton type="button" [attr.aria-label]="themeToggleLabel()" [matTooltip]="themeToggleLabel()"
+        [attr.aria-pressed]="theme.isDark()" (click)="theme.toggle()">
         <mat-icon aria-hidden="true">{{ theme.isDark() ? 'light_mode' : 'dark_mode' }}</mat-icon>
       </button>
-
-      <button
-        matButton="outlined"
-        type="button"
-        class="home-signin-btn"
-        [disabled]="authBusy()"
-        (click)="enterRooms()"
-      >
+      <button matButton="outlined" type="button" [disabled]="authBusy() || !pwa.isOnline()" (click)="enterRooms()">
         {{ authBusy() ? 'Signing in…' : identity.isAuthenticated() ? 'Open rooms' : 'Sign in' }}
       </button>
     </div>
   </header>
 
   @if (!pwa.isOnline()) {
-    <div class="offline-banner home-offline-banner" role="status" aria-live="polite">
-      <mat-icon class="icon-18" aria-hidden="true">cloud_off</mat-icon>
-      <span>You're offline. Connect to join live rooms.</span>
-    </div>
+  <div class="offline-banner home-notice" role="status">
+    <mat-icon class="icon-18" aria-hidden="true">cloud_off</mat-icon>
+    <span>You're offline. Connect to join live rooms.</span>
+  </div>
   } @else if (sessionExpiry.sessionExpired()) {
-    <div class="offline-banner home-offline-banner" role="alert">
-      <mat-icon class="icon-18" aria-hidden="true">lock_clock</mat-icon>
-      <span>You were signed out. Sign in again.</span>
-      <button
-        matIconButton
-        type="button"
-        aria-label="Dismiss notice"
-        (click)="sessionExpiry.clear()"
-      >
-        <mat-icon class="icon-18" aria-hidden="true">close</mat-icon>
-      </button>
-    </div>
+  <div class="offline-banner home-notice" role="alert">
+    <mat-icon class="icon-18" aria-hidden="true">lock_clock</mat-icon>
+    <span>You were signed out. Sign in again.</span>
+    <button matIconButton type="button" aria-label="Dismiss notice" (click)="sessionExpiry.clear()">
+      <mat-icon aria-hidden="true">close</mat-icon>
+    </button>
+  </div>
   } @else if (identity.authError(); as authErr) {
-    <div class="offline-banner home-offline-banner" role="alert">
-      <mat-icon class="icon-18" aria-hidden="true">error_outline</mat-icon>
-      <span>{{ authErr }}</span>
-    </div>
+  <div class="home-notice home-notice--error" role="alert">
+    <mat-icon class="home-notice-icon" aria-hidden="true">
+      error_outline
+    </mat-icon>
+
+    <span class="home-notice-message">
+      Couldn't sign in.
+    </span>
+
+    <button matButton="text" type="button" class="home-notice-action" [disabled]="authBusy()" (click)="enterRooms()">
+      Try again
+    </button>
+  </div>
   }
 
-  <main id="main-content" class="home-main">
+  <main id="main-content" class="home-main" tabindex="-1">
     <section class="home-hero" aria-labelledby="homeHeroHeading">
-      <p class="home-status">
-        <span class="home-eq" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span>Live rooms</span>
-        <span class="home-dot" aria-hidden="true">·</span>
-        <span class="home-status-count">{{ liveSummary() }}</span>
-      </p>
-
-      <h1 id="homeHeroHeading" class="home-headline">
-        <span class="home-line-mask"
-          ><span class="home-title-light">Learn a language</span></span
-        >{{ ' '
-        }}<span class="home-line-mask"
-          ><span class="home-title-heavy">by talking.</span></span
-        >
-      </h1>
-
-      <p class="home-lead">
-        Listen in first, and talk when you're ready.
-      </p>
-
-      <div class="home-actions">
-        <button
-          matButton="tonal"
-          type="button"
-          class="btn-lg-pill home-primary-btn"
-          [disabled]="authBusy()"
-          (pointermove)="onPrimaryMagnetMove($event)"
-          (pointerleave)="onPrimaryMagnetLeave($event)"
-          (click)="enterRooms()"
-        >
-          <span>{{ isAuthCallback() ? 'Signing in…' : 'Browse rooms' }}</span>
-          <mat-icon class="home-primary-arrow" iconPositionEnd aria-hidden="true"
-            >arrow_forward</mat-icon
-          >
+      <div class="home-art-rail home-art-start">
+        <button matButton="text" type="button" class="home-greeting-btn home-float"
+          [attr.aria-label]="greeting.text + ' — next greeting'" (pointerenter)="greetingHovered.set(true)"
+          (pointerleave)="greetingHovered.set(false)" (focus)="greetingFocused.set(true)"
+          (blur)="greetingFocused.set(false)" (click)="cycleGreeting()">
+          <span class="home-greeting-window">
+            @for (item of greetings; track item.lang) {
+            <span class="home-greeting-word" [class.is-active]="item.lang === greeting.lang" [attr.lang]="item.lang"
+              [attr.dir]="item.dir ?? 'ltr'" [attr.aria-hidden]="item.lang !== greeting.lang">{{ item.text }}</span>
+            }
+          </span>
+          <mat-icon iconPositionEnd aria-hidden="true">arrow_forward</mat-icon>
         </button>
-
-        @if (activeRoomId(); as roomId) {
-          <a matButton="text" class="home-secondary-btn" [routerLink]="['/room', roomId]">
-            <mat-icon aria-hidden="true">graphic_eq</mat-icon>
-            <span>Back to room</span>
-          </a>
-        } @else {
-          <button
-            matButton="text"
-            type="button"
-            class="home-secondary-btn"
-            [disabled]="authBusy()"
-            (click)="openStartRoom()"
-          >
-            <mat-icon aria-hidden="true">add</mat-icon>
-            <span>Start a room</span>
-          </button>
-        }
+        <span class="home-art-shape home-art-french home-float" aria-hidden="true" lang="fr">Bonjour.</span>
       </div>
+      <div class="home-art-rail home-art-end" aria-hidden="true">
+        <span class="home-art-shape home-art-arabic home-float"><span lang="ar" dir="rtl">مرحبا</span></span>
+        <span class="home-art-shape home-art-wave home-float">
+          <svg viewBox="0 0 64 64" width="64" height="64" fill="currentColor" focusable="false">
+            <rect x="8" y="25" width="6" height="14" rx="3" />
+            <rect x="19" y="15" width="6" height="34" rx="3" />
+            <rect x="30" y="8" width="6" height="48" rx="3" />
+            <rect x="41" y="19" width="6" height="26" rx="3" />
+            <rect x="52" y="27" width="6" height="10" rx="3" />
+          </svg>
+        </span>
+      </div>
+      <div class="home-hero-content">
+        <p class="home-status">
+          <mat-icon aria-hidden="true">graphic_eq</mat-icon>
+          <span>Live rooms</span><span aria-hidden="true">·</span>
+          <span class="home-status-count">{{ liveSummary() }}</span>
+        </p>
+        <h1 id="homeHeroHeading" class="home-headline">
+          <span>Learn a language</span>{{ ' ' }}<strong>by talking.</strong>
+        </h1>
+        <p class="home-lead">Listen in first, and talk when you're ready.</p>
 
-      @if (currentRoom) {
-        <div
-          class="home-live-bar"
-          aria-label="Currently live room"
-          (pointerenter)="autoCyclePaused.set(true)"
-        >
-          <button
-            type="button"
-            class="home-live-index"
-            aria-label="Show next live room"
-            (click)="cycleRoom()"
-          >
-            {{ activeCounterLabel() }}
+        <div class="home-actions">
+          <button matButton="filled" type="button" class="home-primary-btn" [disabled]="authBusy() || !pwa.isOnline()"
+            (click)="enterRooms()">
+            {{ authBusy() ? 'Signing in…' : 'Browse rooms' }}
+            <mat-icon iconPositionEnd aria-hidden="true">arrow_forward</mat-icon>
           </button>
+          @if (activeRoomId(); as roomId) {
+          <a matButton="text" class="home-secondary-btn" [routerLink]="['/room', roomId]">
+            <mat-icon aria-hidden="true">graphic_eq</mat-icon>Back to room
+          </a>
+          } @else {
+          <button matButton="text" type="button" class="home-secondary-btn" [disabled]="authBusy() || !pwa.isOnline()"
+            (click)="openStartRoom()">
+            <mat-icon aria-hidden="true">add</mat-icon>Start a room
+          </button>
+          }
+        </div>
+        <p class="home-reassurance">Voice only · No camera · No pressure</p>
 
-          <div #liveStrip class="home-live-info">
-            <span class="home-live-title">{{ currentRoom.title }}</span>
-            <span class="home-live-meta">
-              {{ selectedRoomMeta() }}
-            </span>
+        @if (currentRoom) {
+        <div class="home-live-bar" role="group" aria-label="Currently live room">
+          <button matIconButton type="button" aria-label="Show next live room" [disabled]="rooms().length < 2"
+            (click)="cycleRoom()">
+            <mat-icon aria-hidden="true">skip_next</mat-icon>
+          </button>
+          <div class="home-live-info" aria-live="polite">
+            @for (room of [currentRoom]; track room.id) {
+            <div class="home-live-copy">
+              <span class="home-live-title">{{ room.title }}</span>
+              <span class="home-live-meta">{{ selectedRoomMeta() }} · {{ activeCounterLabel() }}</span>
+            </div>
+            }
           </div>
-
-          <button
-            matButton="text"
-            type="button"
-            class="home-live-join"
-            (click)="joinRoom(currentRoom)"
-          >
-            <span>Join</span>
-            <mat-icon class="home-live-join-icon" iconPositionEnd aria-hidden="true"
-              >arrow_outward</mat-icon
-            >
+          <button matButton="text" type="button" [disabled]="authBusy() || !pwa.isOnline()"
+            (click)="joinRoom(currentRoom)">
+            Join<mat-icon iconPositionEnd aria-hidden="true">arrow_outward</mat-icon>
           </button>
         </div>
-      }
+        }
+      </div>
     </section>
   </main>
 
   <footer class="home-footer">
-    <div class="home-footer-inner">
-      <div class="home-footer-left">
-        <span class="home-footer-note">Voice only · No camera</span>
-      </div>
+    <span>© SadaFM</span>
+    <nav class="home-footer-links" aria-label="About SadaFM">
+      <a routerLink="/about">About</a>
+      <a routerLink="/privacy">Privacy Policy</a>
+    </nav>
 
-      <nav class="home-footer-links" aria-label="About SadaFM">
-        <a routerLink="/about">About</a>
-        <a routerLink="/privacy">Privacy Policy</a>
-      </nav>
-
-      <button
-        type="button"
-        class="home-greeting-btn"
-        [attr.aria-label]="greeting.text + ' — next greeting'"
-        (click)="cycleGreeting()"
-      >
-        <span class="home-greeting-viewport">
-          @for (item of greetings; track item.lang) {
-            <span
-              class="home-greeting"
-              [class.is-active]="item.lang === greeting.lang"
-              [attr.lang]="item.lang"
-              [attr.dir]="item.dir ?? 'ltr'"
-              [attr.aria-hidden]="item.lang !== greeting.lang"
-            >
-              {{ item.text }}
-            </span>
-          }
-        </span>
-      </button>
-    </div>
   </footer>
 </div>
