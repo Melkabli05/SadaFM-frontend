@@ -22,8 +22,8 @@
   min-block-size: var(--mobile-tabbar-height);
   padding: var(--sp-xs) var(--sp-s);
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: var(--r-xl);
-  background: color-mix(in srgb, var(--mat-sys-surface-container-lowest) 88%, var(--container-warm));
+  border-radius: var(--r-l-max);
+  background: var(--mat-sys-surface-container-lowest);
   box-shadow: var(--elevation-1);
   pointer-events: auto;
 }
@@ -36,7 +36,7 @@
   gap: var(--sp-xxs);
   min-block-size: var(--touch-min);
   padding-block: 2px;
-  border-radius: var(--r-l-inc);
+  border-radius: var(--r-m);
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.75rem;
   font-weight: 550;
@@ -76,9 +76,7 @@
 
 .mobile-tab.active .mobile-tab-icon {
   border-radius: var(--r-full);
-  background: var(--container-warm);
-  color: var(--on-container-warm);
-  transform: scale(1.06);
+  background: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
 }
 
@@ -127,7 +125,7 @@
 .mobile-golive-fab {
   @include mat.fab-overrides(
     (
-      small-container-shape: var(--r-l-max),
+      small-container-shape: var(--r-l-inc),
       small-container-elevation-shadow: var(--elevation-1),
       small-state-layer-color: var(--on-primary-btn),
     )

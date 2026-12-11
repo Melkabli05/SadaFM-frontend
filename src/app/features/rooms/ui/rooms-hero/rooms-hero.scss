@@ -5,7 +5,7 @@
   align-items: flex-end;
   min-height: clamp(120px, 15vw, 200px);
   overflow: hidden;
-  border-radius: var(--r-xl-max);
+  border-radius: var(--r-xl);
   background: var(--photo-bg);
 }
 
@@ -76,8 +76,7 @@
   color: var(--nb-white);
   font-size: clamp(2rem, 3.2vw, 2.75rem);
   line-height: 1.15;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font-weight: 400;
   letter-spacing: -0.01em;
   text-wrap: balance;
   overflow-wrap: anywhere;
