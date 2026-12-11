@@ -2,6 +2,7 @@ import { EnvironmentProviders, makeEnvironmentProviders, Provider } from '@angul
 import { AuthService, provideAuth0 } from '@auth0/auth0-angular';
 import { EMPTY, from } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { applyDpopQueryParam, isDpopFlagEnabled } from './dpop-flag';
 
 /**
  * Browser-only Auth0 SPA provider matching SadaFM's deployed Auth0 tenant.
@@ -9,11 +10,14 @@ import { environment } from '../../../environments/environment';
  * page reloads and LiveKit room restoration.
  */
 export function provideBrowserAuth0(): EnvironmentProviders {
+  // ?dpop=1 / ?dpop=0 must apply before provideAuth0 reads the flag.
+  applyDpopQueryParam();
   const redirectUri = typeof window !== 'undefined' ? window.location.origin : '';
   return provideAuth0({
     domain: environment.auth0.domain,
     clientId: environment.auth0.clientId,
     useRefreshTokens: true,
+    useDpop: isDpopFlagEnabled(),
     useRefreshTokensFallback: true,
     cacheLocation: 'localstorage',
     authorizationParams: {

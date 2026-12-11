@@ -2,10 +2,12 @@ import { isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject, PLATFORM_ID } from '@angular/core';
 import { AuthService } from '@auth0/auth0-angular';
-import { catchError, switchMap, take, throwError } from 'rxjs';
+import { catchError, type Observable, switchMap, take, throwError } from 'rxjs';
+import type { HttpEvent } from '@angular/common/http';
 import { API_BASE_URL } from '../http/api-base-url.token';
 import { SessionExpiryHandler } from '../http/session-expiry';
 import { buildAuthHeaders$ } from './dpop-headers';
+import { isDpopFlagEnabled } from './dpop-flag';
 
 const PUBLIC_AVATAR_PATH_RE = /\/v1\/users\/[^/]+\/avatar\/[^/]+$/;
 
@@ -40,25 +42,36 @@ export const authBearerInterceptor: HttpInterceptorFn = (req, next) => {
       if (!authenticated) {
         return next(req);
       }
-      return buildAuthHeaders$(auth, false, { method: req.method, url: req.url }).pipe(
-        switchMap((headers) => {
-          const setHeaders: Record<string, string> = {};
-          if (headers.Authorization) {
-            setHeaders['Authorization'] = headers.Authorization;
-          }
-          if (headers.DPoP) {
-            setHeaders['DPoP'] = headers.DPoP;
-          }
-          return next(req.clone({ setHeaders })).pipe(
-            catchError((error: unknown) => {
-              if (error instanceof HttpErrorResponse && error.status === 401) {
-                sessionExpiry.handle();
-              }
-              return throwError(() => error);
-            }),
-          );
-        }),
-      );
+      const attempt = (retried: boolean): Observable<HttpEvent<unknown>> =>
+        buildAuthHeaders$(auth, retried, { method: req.method, url: req.url }).pipe(
+          switchMap((headers) => {
+            const setHeaders: Record<string, string> = {};
+            if (headers.Authorization) {
+              setHeaders['Authorization'] = headers.Authorization;
+            }
+            if (headers.DPoP) {
+              setHeaders['DPoP'] = headers.DPoP;
+            }
+            return next(req.clone({ setHeaders })).pipe(
+              catchError((error: unknown) => {
+                if (error instanceof HttpErrorResponse && error.status === 401) {
+                  if (isDpopFlagEnabled() && req.url.includes('/users/me')) {
+                    console.info('[dpop] /users/me status', { status: 401, retried });
+                  }
+                  if (!retried) {
+                    // One retry with a fresh token (cacheMode 'off') and a
+                    // fresh proof before treating this as session expiry:
+                    // a stale/bound first token must not log the user out.
+                    return attempt(true);
+                  }
+                  sessionExpiry.handle();
+                }
+                return throwError(() => error);
+              }),
+            );
+          }),
+        );
+      return attempt(false);
     }),
   );
 };
