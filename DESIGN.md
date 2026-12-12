@@ -30,49 +30,70 @@ SadaFM is a voice-first social language-exchange experience. People discover con
 
 ## 3. Brand and color
 
-The web palette remains blue-based with warm neutral surfaces, green learning/live accents and the existing forest/sand/charcoal logo. Do **not** substitute the proposed Flutter Forest & Sand palette. Preserve the existing logo artwork and proportions; use the actual asset rather than reconstructing it in CSS.
+Use the **Ocean & Coral** identity in the Angular Material theme at `src/styles/_theme.scss`. The existing theme is the only production palette source. Preserve the logo artwork and proportions; use the actual asset rather than reconstructing it in CSS.
 
-### 3.1 Known web semantic roles
+### 3.1 Material 3 color roles
 
-These values were supplied in the project design discussions. Map them to existing theme tokens; confirm actual Sass/CSS definitions and foreground pairs before rollout.
+The primary, secondary, tertiary and surface anchor roles below are the approved SadaFM palette. Remaining roles are completed centrally with accessible Material 3 pairings. `light-dark()` follows the app's existing `color-scheme` preference.
 
-| Role | Light | Dark | Intended use |
-| --- | --- | --- | --- |
-| Background | `#f8f7f4` | `#131314` | App canvas |
-| Surface | `#ffffff` | `#0f0f0f` | Distinct content/overlay surfaces |
-| Surface container low | `#f5f4f0` | `#1b1b1b` | Subtle grouped content |
-| Surface container | `#f0eee9` | `#1e1f20` | Stage, selected group, input surroundings |
-| On surface | `#1f1f1f` | `#e6e6e6` | Primary text |
-| On surface variant | `#444746` | `#c4c7c5` | Supporting text and secondary icons |
-| Primary | `#0b57d0` | `#a8c7fa` | Key actions, links, focus/selection as appropriate |
-| Primary container | `#d3e3fd` | `#0842a0` | Tonal selected navigation and secondary actions |
-| Secondary | `#004a77` | `#c2e7ff` | Secondary emphasis |
-| Tertiary | `#0a7d3f` | `#6dd58c` | Positive/live/learning emphasis where appropriate |
+| Role                                         | Light                             | Dark                              | Intended use                                           |
+| -------------------------------------------- | --------------------------------- | --------------------------------- | ------------------------------------------------------ |
+| Background / on-background                   | `#F5FAFA` / `#192324`             | `#101819` / `#E1EBEA`             | App canvas and its text                                |
+| Surface / on-surface                         | `#FFFFFF` / `#192324`             | `#101819` / `#E1EBEA`             | Content and overlay surfaces                           |
+| Surface dim                                  | `#DDE7E7`                         | `#101819`                         | Lowest lit surface / darkest dark surface              |
+| Surface bright                               | `#FFFFFF`                         | `#3A4546`                         | Brightest surface in each scheme                       |
+| Surface container lowest                     | `#FFFFFF`                         | `#0B1314`                         | Raised content on dark or light canvas                 |
+| Surface container low                        | `#EFF5F5`                         | `#162122`                         | Subtle grouped content                                 |
+| Surface container                            | `#E7F0F0`                         | `#202C2D`                         | Grouped panels and input surroundings                  |
+| Surface container high                       | `#DEE8E9`                         | `#293637`                         | Emphasized nested surface                              |
+| Surface container highest / surface variant  | `#D5E1E2` / `#DEE8E9`             | `#344243` / `#344243`             | Strongest neutral container / variant                  |
+| On-surface variant                           | `#465A5C`                         | `#BACBCD`                         | Supporting text and secondary icons                    |
+| Outline / outline variant                    | `#758688` / `#BCCBCB`             | `#8B9D9F` / `#405254`             | Functional boundaries / quiet dividers                 |
+| Primary / on-primary                         | `#006A70` / `#FFFFFF`             | `#78D5DA` / `#00363A`             | Communication, navigation, microphone, selected states |
+| Primary container / on-primary-container     | `#B9EFF0` / `#00363A`             | `#004F55` / `#B9EFF0`             | Spoken-language information and tonal selection        |
+| Primary fixed / fixed dim                    | `#B9EFF0` / `#78D5DA`             | Same                              | Fixed primary role pair across schemes                 |
+| On-primary-fixed / fixed variant             | `#00363A` / `#004F55`             | Same                              | Text on fixed primary roles                            |
+| Secondary / on-secondary                     | `#A14C38` / `#FFFFFF`             | `#FFB4A3` / `#5B2117`             | Social emphasis and conversation starters              |
+| Secondary container / on-secondary-container | `#FFDBD1` / `#612719`             | `#76382A` / `#FFDBD1`             | Tonal social activities                                |
+| Secondary fixed / fixed dim                  | `#FFDBD1` / `#FFB4A3`             | Same                              | Fixed secondary role pair across schemes               |
+| On-secondary-fixed / fixed variant           | `#612719` / `#76382A`             | Same                              | Text on fixed secondary roles                          |
+| Tertiary / on-tertiary                       | `#65558F` / `#FFFFFF`             | `#CDBDFA` / `#34255C`             | Creative activities and learning-language accents      |
+| Tertiary container / on-tertiary-container   | `#E8DDFF` / `#34255C`             | `#4D3D74` / `#E8DDFF`             | Learning-language information and tonal activity state |
+| Tertiary fixed / fixed dim                   | `#E8DDFF` / `#CDBDFA`             | Same                              | Fixed tertiary role pair across schemes                |
+| On-tertiary-fixed / fixed variant            | `#34255C` / `#4D3D74`             | Same                              | Text on fixed tertiary roles                           |
+| Error / on-error                             | `#BA1A1A` / `#FFFFFF`             | `#FFB4AB` / `#690005`             | Errors and destructive states                          |
+| Error container / on-error-container         | `#FFDAD6` / `#410002`             | `#93000A` / `#FFDAD6`             | Error messages and destructive tonal surfaces          |
+| Inverse surface / inverse on-surface         | `#293637` / `#ECF3F3`             | `#E1EBEA` / `#263233`             | Inverse transient surfaces                             |
+| Inverse primary                              | `#78D5DA`                         | `#006A70`                         | Inverse emphasis                                       |
+| Surface tint / scrim / shadow                | `#006A70` / `#000000` / `#000000` | `#78D5DA` / `#000000` / `#000000` | Elevation tint and overlays                            |
 
-Additional light reference colors used in prior concepts: secondary container `#c2e7ff`, tertiary container `#c4eed0`, on-primary-container `#041e49`. Treat these as reference values, not verified token declarations. Resolve missing dark counterparts, error/on-error, outline, inverse surface, disabled and state-layer roles from the actual Material theme. Do not mechanically invert light colors.
+`mat.theme` uses the installed Angular Material public Sass API; `mat.theme-overrides` supplies the exact brand and neutral roles. Do not add a second theme engine or feature-local palettes. The green positive/live indicator is a separate status semantic (`--positive*`), because live, connected and speaking states must remain recognizable and must not inherit the lavender learning color.
 
 ### 3.2 Color usage
 
-- Primary filled actions: one dominant action per interaction area; use tonal or text actions for secondary choices.
-- Spoken/native and learning languages: consistent distinct semantic treatment; labels always communicate meaning without relying on color.
-- Live/connected/speaking: use green with explicit text, icon or accessible state. Do not reuse red for normal microphone mute if it implies danger.
+- Primary teal: communication, navigation, microphone controls and selected states.
+- Aqua primary containers: spoken/native-language information. Lavender tertiary containers: learning-language information and creative activities. Coral secondary roles: social emphasis and conversation starters.
+- Neutral surfaces: messaging, profiles, settings and general content. Do not color every section or use arbitrary per-language colors.
+- Positive/live/connected/speaking: use the separate green status tokens with explicit text, icon or accessible state. Do not reuse red for normal microphone mute if it implies danger.
 - Errors/destructive operations: use Material error roles, with plain-language explanation and recovery.
-- Cards and surfaces: mostly neutral. Colorful activity identities are appropriate; avoid rainbow results lists and arbitrary language-specific colors.
+- Activity-specific tokens may alias the three brand families. Add a new activity color only when its meaning requires it and define light/dark foreground and container pairs centrally.
 - Verify contrast for actual rendered combinations, including disabled/focus states, light/dark overlays and text over imagery. WCAG AA: 4.5:1 for normal text, 3:1 for large text, and 3:1 for relevant non-text UI boundaries/state indicators (subject to applicable WCAG exceptions).
+
+Initial sRGB relative-luminance checks of the defined foreground/background pairs pass WCAG AA: the lowest primary/secondary/tertiary role pairing is 5.82:1; fixed-role pairs are at least 6.88:1; error pairs are at least 6.46:1; the light outline on the main surface container is 3.28:1. These token checks do not replace review of actual disabled, image-backed or state-layer combinations.
 
 ## 4. Typography, spacing and shape
 
 Use the existing application font stack and Material typography tokens. Do not bundle new fonts without checking script coverage, licensing, loading performance and actual need. Ensure Arabic glyph shaping and fallback are legible. The following are **proposed web starting targets**, not an assertion of existing token values; prefer existing compatible tokens and relative units.
 
-| Type role | Suggested size / line height | Weight |
-| --- | --- | --- |
-| Landing display | 36–48 / 1.15 | 650–700 |
-| Page heading | 28–36 / 1.2 | 600–700 |
-| Room/section heading | 20–24 / 1.3 | 600 |
-| Card/profile title | 16–20 / 1.35 | 500–600 |
-| Body / chat | 16 / 1.5 | 400 |
-| Supporting text | 14 / 1.4 | 400 |
-| Labels / metadata | 12–14 / 1.4 | 400–500 |
+| Type role            | Suggested size / line height | Weight  |
+| -------------------- | ---------------------------- | ------- |
+| Landing display      | 36–48 / 1.15                 | 650–700 |
+| Page heading         | 28–36 / 1.2                  | 600–700 |
+| Room/section heading | 20–24 / 1.3                  | 600     |
+| Card/profile title   | 16–20 / 1.35                 | 500–600 |
+| Body / chat          | 16 / 1.5                     | 400     |
+| Supporting text      | 14 / 1.4                     | 400     |
+| Labels / metadata    | 12–14 / 1.4                  | 400–500 |
 
 Use semantic headings in logical order. Do not shrink essential text to fit. Avoid uppercase paragraphs, unnecessary bold and fixed heights that clip long names or translated text.
 
@@ -84,17 +105,17 @@ Use semantic headings in logical order. Do not shrink essential text to fit. Avo
 
 ## 5. Component policy
 
-| Need | Prefer | Avoid |
-| --- | --- | --- |
-| Actions | Material filled, tonal, outlined, text and icon buttons as supported | Custom button system |
-| Inputs | Material form field/input, select, autocomplete | Custom controls without necessity |
-| Filters | Material chips or appropriate selection controls | A custom tab/chip hybrid |
-| Navigation | Existing responsive shell; Material sidenav/list/tabs as appropriate | New router or navigation engine |
-| Overlays | MatDialog, MatBottomSheet, MatMenu | Hand-built portals, stacked dialogs |
-| Feedback | MatSnackBar, progress bar/spinner, inline errors | Toast for every successful tap |
-| Lists | Native semantic lists, Material lists where suitable | Nested card per metadata row |
-| Tooltips | MatTooltip for supplementary help | Tooltip-only essential information |
-| Avatars/stage | Existing domain components; versioned image caching | New generic UI library |
+| Need          | Prefer                                                               | Avoid                               |
+| ------------- | -------------------------------------------------------------------- | ----------------------------------- |
+| Actions       | Material filled, tonal, outlined, text and icon buttons as supported | Custom button system                |
+| Inputs        | Material form field/input, select, autocomplete                      | Custom controls without necessity   |
+| Filters       | Material chips or appropriate selection controls                     | A custom tab/chip hybrid            |
+| Navigation    | Existing responsive shell; Material sidenav/list/tabs as appropriate | New router or navigation engine     |
+| Overlays      | MatDialog, MatBottomSheet, MatMenu                                   | Hand-built portals, stacked dialogs |
+| Feedback      | MatSnackBar, progress bar/spinner, inline errors                     | Toast for every successful tap      |
+| Lists         | Native semantic lists, Material lists where suitable                 | Nested card per metadata row        |
+| Tooltips      | MatTooltip for supplementary help                                    | Tooltip-only essential information  |
+| Avatars/stage | Existing domain components; versioned image caching                  | New generic UI library              |
 
 Use one primary action per logical surface. Separate destructive actions from frequent controls. For icon toggles expose actual state through an accessible label and `aria-pressed` or suitable native semantics. Use buttons for actions and anchors for navigation. Never nest interactive controls inside another interactive control.
 

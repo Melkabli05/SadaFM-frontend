@@ -13,3 +13,5 @@ Do not introduce a separate design system, duplicate theme definitions, unnecess
 Reuse before creating. Keep business logic server-authoritative.
 
 Every UI modification must satisfy the design acceptance criteria defined in `DESIGN.md`. Verify actual browser behavior in light mode, dark mode, mobile, desktop and RTL where applicable.
+
+Use the Ocean & Coral color roles documented in `DESIGN.md` section 3 and defined in `src/styles/_theme.scss`. Keep feature colors on centralized semantic tokens; preserve green only for positive/live status, aqua for spoken-language context, coral for social emphasis and lavender for learning/creative context.
