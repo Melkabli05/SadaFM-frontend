@@ -84,7 +84,11 @@
         [class.is-active]="handRaised()"
         [attr.aria-pressed]="handRaised()"
         [attr.aria-label]="handRaised() ? 'Lower hand' : 'Raise hand'"
-        [matTooltip]="handRaised() ? 'Lower hand' : 'Raise hand'"
+        [matTooltip]="
+          handRaised()
+            ? 'Your request is sent. You can keep listening until the host invites you.'
+            : 'Ask to speak when you are ready. You can keep listening first.'
+        "
         (click)="toggleHand.emit()"
       >
         <mat-icon aria-hidden="true">front_hand</mat-icon>

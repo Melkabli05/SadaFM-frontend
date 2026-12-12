@@ -121,7 +121,10 @@
               <app-engagement-icon kind="MIC" size="md" />
               <div>
                 <strong>30-second mic is open</strong>
-                <span>Choose what you want to share, then hop on.</span>
+                <span
+                  >Choose an idea if it helps. You can listen first and speak when you're
+                  ready.</span
+                >
               </div>
             </div>
             <div class="micro-mic-intent-row" role="group" aria-label="What do you want to share?">
@@ -153,7 +156,7 @@
             id="joinMicroMicBtn"
             (click)="joinQueue()"
           >
-            {{ isStageFull() ? 'Join the 30-second mic queue' : 'Take a 30-second mic turn' }}
+            {{ isStageFull() ? 'Join the 30-second mic queue' : 'Try a 30-second turn' }}
           </button>
         </div>
       }

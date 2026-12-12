@@ -1,5 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatTooltip } from '@angular/material/tooltip';
+import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
 import { RoomControls } from './room-controls';
 
@@ -30,6 +32,26 @@ describe('RoomControls', () => {
 
     expect(muteSpy).toHaveBeenCalledTimes(1);
     expect(handSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('explains that a listener can keep listening before and after asking to speak', () => {
+    const fixture = TestBed.createComponent(RoomControls);
+    fixture.componentRef.setInput('muted', true);
+    fixture.componentRef.setInput('handRaised', false);
+    fixture.componentRef.setInput('canRaiseHand', true);
+    fixture.detectChanges();
+
+    const handButton = fixture.debugElement.query(By.css('#raiseHandBtn'));
+    expect(handButton.injector.get(MatTooltip).message).toBe(
+      'Ask to speak when you are ready. You can keep listening first.',
+    );
+
+    fixture.componentRef.setInput('handRaised', true);
+    fixture.detectChanges();
+    expect(handButton.nativeElement.getAttribute('aria-pressed')).toBe('true');
+    expect(handButton.injector.get(MatTooltip).message).toBe(
+      'Your request is sent. You can keep listening until the host invites you.',
+    );
   });
 
   it('should display Join stage CTA when canClaimStageSeat is true and never render an Enable audio button', () => {

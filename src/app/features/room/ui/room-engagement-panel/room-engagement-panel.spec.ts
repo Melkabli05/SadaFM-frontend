@@ -151,6 +151,34 @@ describe('RoomEngagementPanel', () => {
     expect(fixture.nativeElement.querySelector('.engagement-floating-banner')).toBeNull();
   });
 
+  it('offers an optional, low-pressure 30-second speaking turn when the host enables Micro-Mic', () => {
+    const fixture = createPanelFixture();
+    const joins: unknown[] = [];
+    fixture.componentInstance.joinMicroMic.subscribe((payload) => joins.push(payload));
+    fixture.componentRef.setInput('canModerate', false);
+    fixture.componentRef.setInput('currentUserId', 'l-1');
+    fixture.componentRef.setInput('canJoinMicroMic', true);
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: Date.now(),
+      microMicEnabled: true,
+    });
+    fixture.detectChanges();
+
+    const bridge = fixture.nativeElement.querySelector('.micro-mic-bridge');
+    expect(bridge?.textContent).toContain(
+      "Choose an idea if it helps. You can listen first and speak when you're ready.",
+    );
+    const tryTurn = fixture.nativeElement.querySelector('#joinMicroMicBtn') as HTMLButtonElement;
+    expect(tryTurn.textContent).toContain('Try a 30-second turn');
+    tryTurn.click();
+    expect(joins).toEqual([{ intent: null, requestedMode: 'MICRO_MIC', shareIntent: false }]);
+
+    fixture.componentRef.setInput('isStageFull', true);
+    fixture.detectChanges();
+    expect(tryTurn.textContent).toContain('Join the 30-second mic queue');
+  });
+
   it('lets participants dismiss a closed poll locally and shows the next poll', () => {
     const fixture = createPanelFixture();
     const closedPoll = {
