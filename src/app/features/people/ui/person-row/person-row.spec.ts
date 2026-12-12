@@ -32,7 +32,7 @@ describe('PersonRow', () => {
     expect(fixture.nativeElement.textContent).toContain('Amira');
     expect(fixture.nativeElement.textContent).toContain('@amira_lang');
     expect(fixture.nativeElement.textContent).toContain('Morocco');
-    expect(fixture.nativeElement.textContent).toContain('They speak');
+    expect(fixture.nativeElement.textContent).toContain('Speaks');
     expect(fixture.nativeElement.textContent).toContain('Arabic');
     fixture.nativeElement.querySelector('.person-follow-button')?.click();
     expect(followSpy).toHaveBeenCalledWith(samplePerson);
@@ -53,7 +53,7 @@ describe('PersonRow', () => {
     });
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('They speak');
+    expect(fixture.nativeElement.textContent).toContain('Speaks');
     expect(fixture.nativeElement.textContent).toContain('English');
     expect(fixture.nativeElement.textContent).toContain('Arabic');
     expect(fixture.nativeElement.textContent).toContain('1 more');

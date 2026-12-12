@@ -92,7 +92,9 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
   align-items: stretch;
+  max-inline-size: 64rem;
   gap: var(--sp-m);
+  margin-inline: auto;
 }
 
 .people-card-skeleton {
