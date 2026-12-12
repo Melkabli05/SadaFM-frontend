@@ -1,11 +1,16 @@
 import type { AuthService } from '@auth0/auth0-angular';
-import { firstValueFrom, from, map, type Observable, switchMap } from 'rxjs';
+import { firstValueFrom, from, map, type Observable, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { isDpopFlagEnabled } from './dpop-flag';
+import { AUTH0_API_SCOPES } from './auth.constants';
 
 export interface AuthHeaderSet {
   readonly Authorization: string;
-  readonly DPoP?: string;
+  readonly DPoP: string;
+}
+
+interface DpopRequest {
+  readonly method: string;
+  readonly url: string;
 }
 
 /** Absolute URL for the proof `htu` claim: the public URL the browser calls. */
@@ -28,55 +33,60 @@ function hasCnfJkt(accessToken: string): boolean {
 }
 
 /**
- * Acquires the access token; when Auth0 issued it DPoP-bound and the caller
- * names the request, also mints the per-request proof (RFC 9449). Bound is
- * detected by `token_type: 'DPoP'` OR a `cnf.jkt` claim in the token itself,
- * so a bound token is never sent as plain Bearer (which backends reject and
- * which previously surfaced as a sign-in logout). Plain Bearer tokens keep
- * the previous behaviour, so old sessions survive rollout.
+ * Acquires a DPoP-bound API token and creates a new proof for this request.
+ * A cached pre-DPoP token is refreshed once and is never sent to the API.
  */
 export function buildAuthHeaders$(
   auth: AuthService,
   forceRefresh = false,
-  request?: { readonly method: string; readonly url: string },
+  request: DpopRequest,
 ): Observable<AuthHeaderSet> {
-  return auth
-    .getAccessTokenSilently({
-      ...(forceRefresh ? { cacheMode: 'off' as const } : {}),
-      authorizationParams: { audience: environment.auth0.audience },
+  const getToken = (refresh: boolean) =>
+    auth.getAccessTokenSilently({
+      ...(refresh ? { cacheMode: 'off' as const } : {}),
+      authorizationParams: {
+        audience: environment.auth0.audience,
+        scope: AUTH0_API_SCOPES,
+      },
       detailedResponse: true,
-    })
-    .pipe(
-      switchMap((tokenResponse) => {
-        const accessToken = tokenResponse?.access_token ?? '';
-        const cnf = hasCnfJkt(accessToken);
-        const bound = tokenResponse?.token_type?.toLowerCase() === 'dpop' || cnf;
-        if (isDpopFlagEnabled()) {
-          console.info('[dpop] token', {
-            token_type: tokenResponse?.token_type ?? null,
-            cnf,
-            htu: request ? toAbsoluteUrl(request.url) : null,
-          });
+    });
+
+  const makeHeaders = (
+    tokenResponse:
+      | {
+          readonly access_token?: string;
+          readonly token_type?: string;
         }
-        if (!bound) {
-          return from(Promise.resolve<AuthHeaderSet>({ Authorization: `Bearer ${accessToken}` }));
-        }
-        if (!request) {
-          // Bound token without a named request: DPoP scheme, no proof.
-          // Never downgrade to Bearer.
-          return from(Promise.resolve<AuthHeaderSet>({ Authorization: `DPoP ${accessToken}` }));
-        }
-        return from(
-          firstValueFrom(
-            auth.generateDpopProof({
-              accessToken,
-              method: request.method,
-              url: toAbsoluteUrl(request.url),
-            }),
-          ),
-        ).pipe(
-          map((proof): AuthHeaderSet => ({ Authorization: `DPoP ${accessToken}`, DPoP: proof })),
-        );
-      }),
-    );
+      | undefined,
+  ): Observable<AuthHeaderSet> => {
+    const accessToken = tokenResponse?.access_token ?? '';
+    const isBound = tokenResponse?.token_type?.toLowerCase() === 'dpop' || hasCnfJkt(accessToken);
+    if (!accessToken || !isBound) {
+      return throwError(
+        () => new Error('Auth0 did not provide a DPoP-bound API token. Sign in again and retry.'),
+      );
+    }
+
+    return from(
+      firstValueFrom(
+        auth.generateDpopProof({
+          accessToken,
+          method: request.method,
+          url: toAbsoluteUrl(request.url),
+        }),
+      ),
+    ).pipe(map((proof): AuthHeaderSet => ({ Authorization: `DPoP ${accessToken}`, DPoP: proof })));
+  };
+
+  return getToken(forceRefresh).pipe(
+    switchMap((tokenResponse) => {
+      const accessToken = tokenResponse?.access_token ?? '';
+      const isBound = tokenResponse?.token_type?.toLowerCase() === 'dpop' || hasCnfJkt(accessToken);
+      if (accessToken && isBound) return makeHeaders(tokenResponse);
+      if (forceRefresh) return makeHeaders(tokenResponse);
+      return getToken(true).pipe(
+        switchMap((freshTokenResponse) => makeHeaders(freshTokenResponse)),
+      );
+    }),
+  );
 }

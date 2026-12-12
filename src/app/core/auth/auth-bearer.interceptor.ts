@@ -7,13 +7,12 @@ import type { HttpEvent } from '@angular/common/http';
 import { API_BASE_URL } from '../http/api-base-url.token';
 import { SessionExpiryHandler } from '../http/session-expiry';
 import { buildAuthHeaders$ } from './dpop-headers';
-import { isDpopFlagEnabled } from './dpop-flag';
 
 const PUBLIC_AVATAR_PATH_RE = /\/v1\/users\/[^/]+\/avatar\/[^/]+$/;
 
 /**
- * Attaches the Auth0 Bearer access token strictly to SadaFM `/api/*` requests and skips
- * public avatar image GET requests and server-side rendering.
+ * Attaches a fresh DPoP proof and bound Auth0 token to SadaFM API requests.
+ * Public avatar image GET requests and server-side rendering stay anonymous.
  */
 export const authBearerInterceptor: HttpInterceptorFn = (req, next) => {
   const platformId = inject(PLATFORM_ID);
@@ -55,9 +54,6 @@ export const authBearerInterceptor: HttpInterceptorFn = (req, next) => {
             return next(req.clone({ setHeaders })).pipe(
               catchError((error: unknown) => {
                 if (error instanceof HttpErrorResponse && error.status === 401) {
-                  if (isDpopFlagEnabled() && req.url.includes('/users/me')) {
-                    console.info('[dpop] /users/me status', { status: 401, retried });
-                  }
                   if (!retried) {
                     // One retry with a fresh token (cacheMode 'off') and a
                     // fresh proof before treating this as session expiry:
