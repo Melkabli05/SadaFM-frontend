@@ -53,9 +53,7 @@
 
 .hp-profile-header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--sp-l);
+  gap: var(--sp-m);
 }
 
 .hp-identity {
@@ -315,15 +313,10 @@
 }
 
 .hp-bio {
-  font: var(--mat-sys-body-medium);
-  line-height: var(--mat-sys-body-medium-line-height);
-  overflow-wrap: anywhere;
-  unicode-bidi: plaintext;
-}
-
-.hp-bio {
   font: var(--mat-sys-body-large);
   line-height: var(--mat-sys-body-large-line-height);
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
 }
 
 @media (max-width: 39.99rem) {
@@ -332,7 +325,6 @@
     padding: var(--sp-l);
   }
 
-  .hp-profile-header,
   .hp-live-room,
   .hp-exchange-directions.is-reciprocal {
     grid-template-columns: minmax(0, 1fr);
