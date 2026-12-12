@@ -4,7 +4,6 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DEFAULT_OPTIONS } from '@angular/material/dialog';
 import { of } from 'rxjs';
-import { POPULAR_LANGUAGE_CODES } from '../../../../core/utils/language-codes';
 import type { ProfileLanguageRow } from '../../utils/profile-format.utils';
 import { ProfileLanguagesSection } from './profile-languages-section';
 
@@ -102,65 +101,60 @@ describe('ProfileLanguagesSection', () => {
     expect(comp.dirty()).toBe(false);
     expect(comp.draftRows().map((r) => r.code)).toEqual(['ar', 'en']);
 
-    // Selecting an option from autocomplete in UI mode auto-adds immediately
+    // Selecting an option in the compact picker auto-adds immediately
     comp.onAddOptionSelected('es', true);
     fixture.detectChanges();
     expect(comp.draftRows().map((r) => r.code)).toEqual(['ar', 'en', 'es']);
   });
 
-  it('orders popular languages first, excludes already-added languages, and matches aliases', async () => {
+  it('uses the shared flagged picker on desktop and stages a selection before adding it', async () => {
+    TestBed.overrideProvider(BreakpointObserver, {
+      useValue: {
+        observe: () => of({ matches: false, breakpoints: {} }),
+        isMatched: () => false,
+      },
+    });
+
     const fixture = TestBed.createComponent(ProfileLanguagesSection);
     fixture.componentRef.setInput('rows', sampleRows);
     fixture.componentRef.setInput('editing', true);
     fixture.detectChanges();
 
     const comp = fixture.componentInstance;
-    const browsePart = comp.partition();
-    expect(browsePart.mode).toBe('browse');
-    expect(browsePart.popular.map((l) => l.value)).toEqual(
-      POPULAR_LANGUAGE_CODES.filter((code) => code !== 'ar' && code !== 'en'),
-    );
-    expect(browsePart.rest.some((l) => l.value === 'zu')).toBe(true);
-
-    const input = fixture.nativeElement.querySelector('#addLanguageInput') as HTMLInputElement;
-    input.value = 'mandarin';
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    expect(comp.partition().results[0]?.value).toBe('zh');
-
-    input.value = 'espanol';
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    expect(comp.partition().results[0]?.value).toBe('es');
-
-    const clearBtn = fixture.nativeElement.querySelector(
-      '#clearAddLanguageBtn',
+    const pickerBtn = fixture.nativeElement.querySelector(
+      '#addLanguagePickerBtn',
     ) as HTMLButtonElement;
-    expect(clearBtn).toBeTruthy();
-    clearBtn.click();
-    fixture.detectChanges();
-    expect(comp.addQuery()).toBe('');
-
-    const browseBtn = fixture.nativeElement.querySelector(
-      '#browseLanguagesBtn',
-    ) as HTMLButtonElement;
-    browseBtn.click();
+    expect(pickerBtn).toBeTruthy();
+    pickerBtn.click();
     fixture.detectChanges();
     await new Promise((r) => setTimeout(r, 30));
 
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     const koOption = overlay.querySelector('button[data-picker-value="ko"]') as HTMLButtonElement;
     expect(koOption).toBeTruthy();
-    expect(overlay.querySelector('.spd-flag')).toBeNull();
+    expect(koOption.querySelector('.spd-flag')?.className).toContain('fi-');
+    expect(koOption.querySelector('.spd-option-label')?.textContent?.trim()).toBeTruthy();
+    expect(koOption.querySelector('.spd-option-sub')?.textContent?.trim()).toBeTruthy();
     koOption.click();
     fixture.detectChanges();
     await new Promise((r) => setTimeout(r, 50));
     fixture.detectChanges();
 
+    expect(comp.addCode()).toBe('ko');
+    expect(comp.draftRows().map((r) => r.code)).toEqual(['ar', 'en']);
+    expect(fixture.nativeElement.querySelector('#addLanguagePickerBtn')?.textContent).toContain(
+      comp.selectedLanguageOption()?.label,
+    );
+    expect(
+      fixture.nativeElement.querySelector('#addLanguagePickerBtn .lpt-flag')?.className,
+    ).toContain('fi-');
+
+    (fixture.nativeElement.querySelector('#addLanguageBtn') as HTMLButtonElement).click();
+    fixture.detectChanges();
     expect(comp.draftRows().map((r) => r.code)).toEqual(['ar', 'en', 'ko']);
   });
 
-  it('uses country-style mobile picker button on narrow/coarse screens and adds native language in one selection', async () => {
+  it('uses the shared flagged picker on mobile and adds the first native language in one selection', async () => {
     TestBed.overrideProvider(BreakpointObserver, {
       useValue: {
         observe: () => of({ matches: true, breakpoints: {} }),
@@ -178,8 +172,7 @@ describe('ProfileLanguagesSection', () => {
     const host = fixture.nativeElement as HTMLElement;
     const pickerBtn = host.querySelector('#addLanguagePickerBtn') as HTMLButtonElement;
     expect(pickerBtn).toBeTruthy();
-    expect(pickerBtn.textContent).toContain('Choose my native language');
-    expect(host.querySelector('#addLanguageInput')).toBeNull();
+    expect(pickerBtn.textContent).toContain('Choose your native language');
 
     pickerBtn.click();
     fixture.detectChanges();
@@ -188,6 +181,8 @@ describe('ProfileLanguagesSection', () => {
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     const arOption = overlay.querySelector('button[data-picker-value="ar"]') as HTMLButtonElement;
     expect(arOption).toBeTruthy();
+    expect(arOption.querySelector('.spd-flag')?.className).toContain('fi-');
+    expect(arOption.querySelector('.spd-option-sub')?.getAttribute('dir')).toBe('rtl');
     arOption.click();
     fixture.detectChanges();
     await new Promise((r) => setTimeout(r, 50));

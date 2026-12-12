@@ -1,0 +1,213 @@
+# SadaFM — Web Design System
+
+> Less effort. More connection.
+
+**Scope:** responsive Angular web application, mobile browsers, tablet and desktop. Not Flutter or Ionic.  
+**Status:** proposed repository design standard, based on the existing SadaFM web references and supplied palette. Reconcile with the checked-in theme before changing tokens; this document does not assert that every component or feature is already implemented.  
+**Audience:** designers, frontend engineers and coding agents (including Codex). Read alongside `AGENTS.md`, the actual theme source and feature/API specifications.
+
+## 1. Product and design intent
+
+SadaFM is a voice-first social language-exchange experience. People discover conversations, listen, speak when ready, play activities, meet language partners and retain what they learn. The interface should feel warm, human, social, calm and expressive—not like an enterprise dashboard or a language exam.
+
+- **People first:** avatars, conversation topics and useful language information are the content. Avoid decorative room covers, stock illustrations and unnecessary promotional banners in the signed-in experience.
+- **Intelligent simplicity:** reuse known information, select safe defaults, preserve input, synchronize automatically and show the next useful action. Do not equate intelligence with AI infrastructure.
+- **Expressive with purpose:** use contrast in color, size, shape, motion and containment to direct attention. Do not make every element large, saturated or pill-shaped.
+- **Listen first:** joining as a listener should be straightforward; speaking is voluntary. Never enable the microphone or start an activity without appropriate user intent and authorization.
+- **Progressive disclosure:** frequent actions are visible; advanced settings, explanations and infrequent actions appear on demand.
+- **Continuity:** navigation, profile previews and private conversations must not unintentionally terminate an active voice session.
+- **Truthful UI:** use verified server capabilities and data. Never invent users, activity results, presence, compatibility scores, delivery receipts or success states.
+
+## 2. Source of truth and implementation rules
+
+1. Inspect the installed Angular/Angular Material version, theme entry point, existing tokens, overlays and reusable components first.
+2. Angular Material is the default component library. Use supported Material 3 theming and public component override APIs. Material 3 Expressive is a design direction; verify actual component support before assuming parity with Android or Flutter.
+3. Centralize global color, typography, density, shape and component overrides in the existing theme system. A single logical theme may be split into cohesive Sass modules; do not create a giant stylesheet or parallel theme engine.
+4. Feature styles should mainly define layout, alignment, responsive behavior and genuine product-specific visuals. Consume semantic tokens instead of copying colors or restyling library internals.
+5. Prefer CSS Grid, Flexbox, logical properties, browser primitives and Angular CDK for demonstrated needs. No new UI framework, custom overlay system or utility library just for styling.
+6. Use existing Angular standalone components, signals/computed state and modern template control flow. RxJS remains appropriate for cancellable asynchronous search and realtime streams. Avoid duplicated state, unnecessary effects and generic wrapper components.
+7. Backend authorization, matchmaking, activity progression, scores, achievements and persistent state remain server-owned. Presentation logic may format, summarize and adapt verified state; it must not reproduce business calculations.
+
+## 3. Brand and color
+
+The web palette remains blue-based with warm neutral surfaces, green learning/live accents and the existing forest/sand/charcoal logo. Do **not** substitute the proposed Flutter Forest & Sand palette. Preserve the existing logo artwork and proportions; use the actual asset rather than reconstructing it in CSS.
+
+### 3.1 Known web semantic roles
+
+These values were supplied in the project design discussions. Map them to existing theme tokens; confirm actual Sass/CSS definitions and foreground pairs before rollout.
+
+| Role | Light | Dark | Intended use |
+| --- | --- | --- | --- |
+| Background | `#f8f7f4` | `#131314` | App canvas |
+| Surface | `#ffffff` | `#0f0f0f` | Distinct content/overlay surfaces |
+| Surface container low | `#f5f4f0` | `#1b1b1b` | Subtle grouped content |
+| Surface container | `#f0eee9` | `#1e1f20` | Stage, selected group, input surroundings |
+| On surface | `#1f1f1f` | `#e6e6e6` | Primary text |
+| On surface variant | `#444746` | `#c4c7c5` | Supporting text and secondary icons |
+| Primary | `#0b57d0` | `#a8c7fa` | Key actions, links, focus/selection as appropriate |
+| Primary container | `#d3e3fd` | `#0842a0` | Tonal selected navigation and secondary actions |
+| Secondary | `#004a77` | `#c2e7ff` | Secondary emphasis |
+| Tertiary | `#0a7d3f` | `#6dd58c` | Positive/live/learning emphasis where appropriate |
+
+Additional light reference colors used in prior concepts: secondary container `#c2e7ff`, tertiary container `#c4eed0`, on-primary-container `#041e49`. Treat these as reference values, not verified token declarations. Resolve missing dark counterparts, error/on-error, outline, inverse surface, disabled and state-layer roles from the actual Material theme. Do not mechanically invert light colors.
+
+### 3.2 Color usage
+
+- Primary filled actions: one dominant action per interaction area; use tonal or text actions for secondary choices.
+- Spoken/native and learning languages: consistent distinct semantic treatment; labels always communicate meaning without relying on color.
+- Live/connected/speaking: use green with explicit text, icon or accessible state. Do not reuse red for normal microphone mute if it implies danger.
+- Errors/destructive operations: use Material error roles, with plain-language explanation and recovery.
+- Cards and surfaces: mostly neutral. Colorful activity identities are appropriate; avoid rainbow results lists and arbitrary language-specific colors.
+- Verify contrast for actual rendered combinations, including disabled/focus states, light/dark overlays and text over imagery. WCAG AA: 4.5:1 for normal text, 3:1 for large text, and 3:1 for relevant non-text UI boundaries/state indicators (subject to applicable WCAG exceptions).
+
+## 4. Typography, spacing and shape
+
+Use the existing application font stack and Material typography tokens. Do not bundle new fonts without checking script coverage, licensing, loading performance and actual need. Ensure Arabic glyph shaping and fallback are legible. The following are **proposed web starting targets**, not an assertion of existing token values; prefer existing compatible tokens and relative units.
+
+| Type role | Suggested size / line height | Weight |
+| --- | --- | --- |
+| Landing display | 36–48 / 1.15 | 650–700 |
+| Page heading | 28–36 / 1.2 | 600–700 |
+| Room/section heading | 20–24 / 1.3 | 600 |
+| Card/profile title | 16–20 / 1.35 | 500–600 |
+| Body / chat | 16 / 1.5 | 400 |
+| Supporting text | 14 / 1.4 | 400 |
+| Labels / metadata | 12–14 / 1.4 | 400–500 |
+
+Use semantic headings in logical order. Do not shrink essential text to fit. Avoid uppercase paragraphs, unnecessary bold and fixed heights that clip long names or translated text.
+
+**Spacing:** proposed 4px base, common steps 4/8/12/16/20/24/32/40/48. Mobile content gutters 16–20px; desktop 24–32px as space permits. Internal groups typically 8–16px, section separation 20–32px. Prefer logical spacing and existing tokens.
+
+**Shape:** suggested small 8px, medium 12px, large 16–20px, extra large 24–28px, full for avatars and appropriate pill controls. Use contrasting shapes intentionally. Do not apply a single radius to every component. Keep elevation restrained; use surface contrast before heavy shadows and borders.
+
+**Icons:** use existing Material icon family and consistent optical size (typically 20–24px). Use filled/outlined selection variants only if consistent. Icon-only controls require accessible names and tooltips when helpful. Do not decorate every label with an icon.
+
+## 5. Component policy
+
+| Need | Prefer | Avoid |
+| --- | --- | --- |
+| Actions | Material filled, tonal, outlined, text and icon buttons as supported | Custom button system |
+| Inputs | Material form field/input, select, autocomplete | Custom controls without necessity |
+| Filters | Material chips or appropriate selection controls | A custom tab/chip hybrid |
+| Navigation | Existing responsive shell; Material sidenav/list/tabs as appropriate | New router or navigation engine |
+| Overlays | MatDialog, MatBottomSheet, MatMenu | Hand-built portals, stacked dialogs |
+| Feedback | MatSnackBar, progress bar/spinner, inline errors | Toast for every successful tap |
+| Lists | Native semantic lists, Material lists where suitable | Nested card per metadata row |
+| Tooltips | MatTooltip for supplementary help | Tooltip-only essential information |
+| Avatars/stage | Existing domain components; versioned image caching | New generic UI library |
+
+Use one primary action per logical surface. Separate destructive actions from frequent controls. For icon toggles expose actual state through an accessible label and `aria-pressed` or suitable native semantics. Use buttons for actions and anchors for navigation. Never nest interactive controls inside another interactive control.
+
+## 6. Layout, responsiveness and navigation
+
+- Mobile-first responsive web: support narrow phones, tablets, desktop and browser zoom. Adapt by available content width, not user-agent detection. Use existing breakpoints; proposed test widths: 320, 375, 390, 768, 1024 and 1440 CSS px.
+- Desktop shell: retain the existing collapsible navigation sidebar; constrain readable content rather than stretching one card over an empty viewport. Adaptive grids only when content benefits from them.
+- Mobile shell: preserve existing navigation destinations and active-room access. Do not add a destination for an unimplemented feature. Use full-screen focused room/chat routes or suitable sheets rather than squeezed desktop panels.
+- Use dynamic viewport units with appropriate fallback, safe-area insets, logical CSS, and flex/grid children with `min-width: 0` / `min-height: 0` where needed. Test keyboard opening and closing; sticky composers must not cover input, content or errors.
+- Prefer one primary scrolling region. Rooms and conversations may have independently scrolling message regions when necessary. Preserve scroll position and avoid nested scroll traps.
+- Dialogs: content-driven width/height with a sensible max-width and viewport max-height. Avoid forced two-column layouts, unnecessary empty space and multiple stacked overlays. Restore focus to the trigger.
+- Minimized room: visible title/status, restore action, permitted microphone action and explicit leave. Remains accessible on relevant routes. Distinguish minimize, leave and host close-room actions.
+
+## 7. Feature design patterns
+
+### 7.1 Landing and onboarding
+
+Maintain the existing voice-first promise: **Learn a language by talking. Listen in first, and talk when you're ready.** One prominent Browse rooms action; Start a room is secondary. Avoid duplicate competing calls to action and large dead areas on small screens. Preserve About/Privacy access. Authentication gates must reflect actual backend access; do not promise anonymous joining if authentication is required. Ask only required profile fields first, reuse verified data, generate a username where supported, preserve progress, and request microphone/notification permissions when relevant.
+
+### 7.2 Rooms discovery
+
+Show live state, room title, language, host/speaker avatars and verified participant information. The card's appropriate main area is a clear join/open target; secondary actions are separate. Use compact tonal surfaces, not images or repeated full-width join buttons. Prioritize active room and learning languages when supported. Separate search from recommendation mode; do not filter only one loaded page and imply complete search. Use supported pagination, room-feed SSE, contextual empty states, and preserve filter/scroll state. Only show factual recommendation reasons. Room creation: simple defaults from profile/room context, advanced options on demand, validate before submitting.
+
+### 7.3 Voice rooms
+
+Desktop: room identity header, stage/audience/activity area, chat panel, persistent control area. Mobile: focused room layout with compact header, adaptive stage, horizontally scrollable audience preview, collapsible engagement and accessible sticky composer/controls. Render actual stage occupancy, target up to eight visible speakers on typical phones subject to configuration; adapt avatar size rather than filling empty seats. Provide full participant list and pagination where supported. Display host/moderator/speaker/listener, active speaking and mute states clearly; do not communicate only via colored rings. Role/context determines available actions. Listeners see participation actions; speakers see mic controls. Stage invite acceptance starts muted when required. Hot Seat permissions remain server-owned. Host-only close, transfer, moderation and solo-room keepalive should be contextual. Reconnect transparently, reconcile snapshots and show accurate connection state. Do not promise browser background audio when unsupported.
+
+### 7.4 Room comments and reactions
+
+Keep text readable, avatars compact and author/timestamp secondary. Show contextual reply, correction, reaction, pin and moderation actions only when supported. Respect verified comment limit (500 characters) and mention limit (10). Support GIFs, TEXT/CORRECTION and server-provided state. Preserve draft on rejection; disable duplicate/empty submissions; show errors near composer. Scroll to latest only when appropriate; show new-message indicator while reading history. Avoid unsolicited auto-scroll. Reaction bursts are brief and nonblocking; respect reduced motion. Do not invent durable room-chat history beyond the API contract.
+
+### 7.5 Engagements
+
+Most expressive area: distinct icons, purposeful tonal colors, readable prompts and clear current turn. Native sheet/menu launcher with contextual quick-start and room-language defaults when verified. Show ready-made packs where supported; custom content is optional unless required by the mode. Provide clear selection, progress, answer reveal and recovery states. Quiz, Word Clue/chains, Hot Seat, Two Truths, Story Chain and polls use server lifecycle, revisions, timestamps and permissions. Never reveal hidden answers or compute winners locally. Micro-Mic is a participation mode, not a game. Standings should celebrate meaningful participation without overwhelming the room.
+
+### 7.6 People / Find partners
+
+The page should communicate “Here are people you can learn with,” not a technical results table. Compact heading, search, supported filters, responsive cards or list. Avatar and identity align at the top, then spoken/learning languages, useful compatibility reasons and one primary social action. Keep single results compact on desktop. Avoid repeating general algorithm explanation per card; provide one page-level explanation. Score is secondary, only if supplied and documented. Never fabricate percentages or treat them as personality ratings. Distinguish reciprocal and one-directional matches. Reuse backend matching and relationship state, preserve search/filter/scroll when opening profiles. Handle incomplete languages, missing avatar, no results and API failures.
+
+### 7.7 Quick profile and full profile
+
+Quick profile is a preview, not a duplicate page. Identity (avatar/name/handle/country if present), social counts, primary relationship action, compact reciprocal language section, optional bio and full-profile link. Live-alert preference uses a labeled accessible compact toggle/button when applicable; less frequent actions in a menu. Avoid redundant “You follow them” and “Following.” On mobile use a single-column dialog/sheet where appropriate; desktop compact content-driven dialog. Full profile adds language matrix, bio, achievements and connections; hide absent optional fields or provide useful owner editing affordance. Do not expose private profile fields. Keep active room audio unaffected.
+
+### 7.8 Connections
+
+Followers/following lists use shared relationship state and clear Follow / Following / Follow back semantics. Mutual following is not automatically a confirmed partnership. Block/unblock, live-alert settings and profile actions respect permissions. Use pagination, stable row keys, empty states and contextual recovery. Avoid stacked overlays and duplicated actions.
+
+### 7.9 Private messaging (when verified backend exists)
+
+Calm list/detail experience on desktop, full-screen conversation on mobile. Inbox search, requests, unread and muted state, clear composer, message replies/reactions and room sharing where supported. Preserve drafts independently per conversation, respect blocking/requests and privacy, avoid fabricated delivery/read receipts. Separate private messaging from room comments. Translation/correction/vocabulary saving should be contextual and optional if implemented. No fake production messaging or controls for unavailable contracts.
+
+### 7.10 Notifications and settings
+
+Notifications are a readable activity feed, not a card dashboard. Clear unread indicator and actionable live-room/follow events only when valid. Mark read differs from delete. Avoid duplicate push/toast/sound feedback; synchronize unread state. Keep filters aligned with supported API semantics. Settings use grouped native controls, concise labels, accessible switches and clear distinction between device and account preferences. Confirm irreversible deletion/reset. Do not show unsupported switches.
+
+### 7.11 Learning notebook, scheduled rooms, progress and circles (proposed)
+
+If implemented, use contextual Save actions, private saved items, compact vocabulary list/review, accurate timezone-aware event cards, and understandable personal progress. Do not claim proficiency from time spent in rooms. Circles should remain lightweight, not an administrative server/channel system. Use existing design tokens and components; these concepts do not authorize new backend endpoints or feature scope by themselves.
+
+## 8. Interaction, motion and feedback
+
+- Prefer immediate, truthful feedback. Show pending state only for the affected action; keep the rest of the page usable.
+- Preserve prior content during refresh; distinguish loading, empty, offline, error, permission denied, stale and reconnecting states. Empty states explain the next action without blame.
+- Retry safe reads when appropriate; never blindly retry non-idempotent mutations. Preserve input and use actual server responses for success/rollback.
+- Avoid confirmations for ordinary reversible actions when undo is supported and safe; confirm irreversible or sensitive operations. Do not silently auto-follow, publish, share, unmute or join.
+- Use CSS/Material motion for meaningful state transitions. Proposed short feedback 120–180ms, layout transitions 180–300ms; respect `prefers-reduced-motion`. No perpetual decorative animations, layout jumps or large motion for routine operations.
+- Use concise, localized, human copy. Prefer “Couldn’t join the room. Try again.” over internal error codes. Show helpful details without leaking implementation or private data.
+
+## 9. Accessibility and localization
+
+Target WCAG 2.2 AA. Use native controls, semantic landmarks, headings, labels, accessible error associations and meaningful focus order. Ensure focus is visible and not obscured, dialogs trap/restore focus appropriately, and keyboard navigation works without a mouse. Aim for 44–48 CSS px touch targets on touch layouts (product target, distinct from WCAG 2.2 minimum target-size criteria). Do not rely on hover, color or gesture alone. Provide accessible names for avatar actions, microphone/connection status and icon controls. Announce important state changes without flooding live regions; do not announce every comment by default. Support browser zoom/reflow, large text, reduced motion and high contrast where possible.
+
+Maintain English, French and Arabic through existing localization. Use CSS logical properties, correct document/overlay direction, `dir="auto"` for user-generated mixed-direction text where appropriate, localized pluralization/dates/times and language names instead of flags as the sole language identifier. Do not mirror non-directional icons or user content indiscriminately. Allow long localized labels to wrap.
+
+## 10. Theme implementation guidance
+
+A single theme entry point should apply the existing Material system theme, light/dark configuration, shared component overrides and small domain-specific tokens. If the code needs modularization, use cohesive modules (palette, component overrides, layout tokens), not a new theme framework. Example structure only: `styles/theme/` with an entry point and related Sass modules; use actual repository paths.
+
+Use the installed version's documented public APIs (`mat.theme`, component `*-overrides` mixins and supported system tokens where available). Consult each component's Styling documentation. Avoid `::ng-deep`, private `.mat-mdc-*`/MDC selectors, `!important` cascades and raw color overrides inside feature styles. Do not assume a token or Sass mixin exists without checking the installed version. Ensure overlays inherit theme and direction. Keep system/user appearance behavior consistent. Do not change global density to solve a local layout problem.
+
+Use feature-specific components only when they represent real product concepts (RoomCard, SpeakerStage, PartnerCard, QuickProfile, ActivityLauncher, MessageComposer). Do not wrap every Material button/input/list item in a new abstraction. Reuse existing components before extracting more. Keep styling changes scoped and avoid unrelated refactors.
+
+## 11. Design review and acceptance gate
+
+For each changed feature, verify actual browser rendering and behavior, not just compilation or a static mockup:
+
+- [ ] Existing theme and components reused; no unnecessary dependencies or duplicate tokens.
+- [ ] One clear primary action; no redundant labels or unsupported controls.
+- [ ] User journey minimizes steps while preserving consent and authorization.
+- [ ] Mobile/tablet/desktop, 320px reflow, long labels and browser zoom work.
+- [ ] Light and dark themes; contrast and visible focus checked.
+- [ ] English/French/Arabic, RTL and mixed-direction content tested.
+- [ ] Keyboard and screen-reader behavior; touch targets; reduced motion.
+- [ ] Loading, empty, errors, pending, retry and stale/reconnecting states tested as relevant.
+- [ ] Active voice session, scroll position and drafts preserved where intended.
+- [ ] Backend-derived states and permissions remain accurate; no fake data in production.
+- [ ] Relevant tests/builds executed; screenshots captured for meaningful visual changes when possible.
+- [ ] No regressions in unrelated features; unresolved issues and unexecuted tests recorded honestly.
+
+Suggested interaction targets: one tap to open an eligible room or restore an active session, mute or raise a hand; one or two steps to start a supported default activity; no needless re-entry of known information. These are design targets, not measured outcomes. Validate with actual user behavior and existing analytics without collecting conversation content.
+
+## 12. Instructions for Codex and contributors
+
+Read this file and repository instructions before any UI task. Inspect current source, theme tokens, relevant feature contracts and actual screenshots. Reuse first; implement the smallest complete change. Verify the installed Angular Material APIs rather than copying speculative examples. Prefer actual functional improvements over another layer of documentation. Keep UX, accessibility and performance changes tied to evidence. If a desired action requires an unsupported endpoint or payload, record the blocker instead of faking success. Update this document only for intentional, reviewed design-system decisions. Do not silently change the palette, introduce a UI framework or redesign unrelated features. Do not push or deploy without authorization.
+
+## 13. References
+
+- [Material Design 3](https://m3.material.io/)
+- [Google Design — Expressive design research](https://design.google/library/expressive-material-design-google-research)
+- [Angular Material — Theming](https://material.angular.dev/guide/theming)
+- [Angular Material — Theming your components](https://material.angular.dev/guide/theming-your-components)
+- [Angular Material component documentation](https://material.angular.dev/components/categories)
+- [Angular — Accessibility](https://angular.dev/best-practices/a11y)
+- [WCAG 2.2](https://www.w3.org/TR/WCAG22/)
+
+These references guide implementation; SadaFM-specific values, feature layouts and interaction targets above are project conventions or proposals, not universal Material requirements.
