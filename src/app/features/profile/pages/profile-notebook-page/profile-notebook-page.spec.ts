@@ -57,14 +57,16 @@ describe('ProfileNotebookPage', () => {
     expect(fixture.nativeElement.textContent).toContain('Arabic');
     fixture.componentInstance.selectedLanguage.set('fr');
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('.notebook-list-item')).toHaveLength(1);
-    expect(fixture.nativeElement.textContent).toContain('Bonjour');
-    expect(fixture.nativeElement.textContent).not.toContain('مرحبا');
+    const list = fixture.nativeElement.querySelector('.notebook-list') as HTMLElement;
+    expect(list.querySelectorAll('.notebook-list-item')).toHaveLength(1);
+    expect(list.textContent).toContain('Bonjour');
+    expect(list.textContent).not.toContain('مرحبا');
   });
 
   it('edits saved content and removes an item without a confirmation step', async () => {
     const storage = TestBed.inject(WordNotebookStorage);
     const saved = storage.save(userId, 'Eventually', 'After some time', 'Word Clue');
+    storage.markReviewed(userId, saved![0]!.id);
     const fixture = TestBed.createComponent(ProfileNotebookPage);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -91,10 +93,55 @@ describe('ProfileNotebookPage', () => {
       clue: 'After a long time',
       personalNote: 'Remember this for the next story.',
     });
+    expect(storage.read(userId)[0]?.reviewedAt).toBeUndefined();
 
     fixture.componentInstance.remove(storage.read(userId)[0]!);
     fixture.detectChanges();
     expect(storage.read(userId)).toEqual([]);
     expect(fixture.nativeElement.textContent).toContain('Save something worth remembering');
+  });
+
+  it('reviews saved context and keeps the daily review progress after rendering again', async () => {
+    const storage = TestBed.inject(WordNotebookStorage);
+    storage.save(userId, 'Eventually', 'After some time', 'Word Clue');
+    storage.save(userId, 'To break the ice', 'Help people feel comfortable', 'Word Clue');
+    const fixture = TestBed.createComponent(ProfileNotebookPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('0 of 2 reviewed');
+    const reviewId = fixture.componentInstance.activeReview()!.id;
+    const reviewWord = fixture.componentInstance.activeReview()!.word;
+    const reviewContext = fixture.componentInstance.activeReview()!.clue;
+    expect(fixture.nativeElement.querySelector('.notebook-review-prompt')?.textContent).toContain(
+      reviewWord,
+    );
+    const reveal = fixture.nativeElement.querySelector(
+      '.notebook-review-prompt button',
+    ) as HTMLButtonElement;
+    reveal.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(reviewContext);
+
+    const markReviewed = fixture.nativeElement.querySelector(
+      '.notebook-review-prompt button',
+    ) as HTMLButtonElement;
+    markReviewed.click();
+    fixture.detectChanges();
+    expect(storage.read(userId).find((entry) => entry.id === reviewId)?.reviewedAt).toEqual(
+      expect.any(Number),
+    );
+    expect(fixture.nativeElement.textContent).toContain('1 of 2 reviewed');
+    const nextReviewWord = fixture.componentInstance.activeReview()!.word;
+    expect(nextReviewWord).not.toBe(reviewWord);
+
+    fixture.destroy();
+    const reopened = TestBed.createComponent(ProfileNotebookPage);
+    reopened.detectChanges();
+    await reopened.whenStable();
+    reopened.detectChanges();
+    expect(reopened.nativeElement.textContent).toContain('1 of 2 reviewed');
+    expect(reopened.componentInstance.activeReview()?.word).toBe(nextReviewWord);
   });
 });

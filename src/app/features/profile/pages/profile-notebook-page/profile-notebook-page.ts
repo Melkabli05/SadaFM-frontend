@@ -5,6 +5,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
 import { languageNameFor } from '../../../../core/utils/language-codes';
 import {
@@ -23,6 +24,7 @@ import { ProfileStore } from '../../store/profile.store';
     MatIconModule,
     MatInputModule,
     MatMenuModule,
+    MatProgressBarModule,
   ],
   templateUrl: './profile-notebook-page.html',
   styleUrl: './profile-notebook-page.scss',
@@ -41,6 +43,37 @@ export class ProfileNotebookPage {
   readonly noteDraft = signal('');
   readonly editError = signal<string | null>(null);
   readonly statusMessage = signal('');
+  readonly showReviewContext = signal(false);
+
+  readonly reviewTarget = computed(() => Math.min(3, this.entries().length));
+
+  readonly reviewedCount = computed(() => {
+    const today = localDateKey(Date.now());
+    return Math.min(
+      this.reviewTarget(),
+      this.entries().filter((entry) => entry.reviewedAt && localDateKey(entry.reviewedAt) === today)
+        .length,
+    );
+  });
+
+  readonly reviewQueue = computed(() => {
+    const remaining = this.reviewTarget() - this.reviewedCount();
+    if (remaining <= 0) return [];
+    const today = localDateKey(Date.now());
+    return this.entries()
+      .filter((entry) => !entry.reviewedAt || localDateKey(entry.reviewedAt) !== today)
+      .sort(
+        (first, second) =>
+          (first.reviewedAt ?? first.savedAt) - (second.reviewedAt ?? second.savedAt),
+      )
+      .slice(0, remaining);
+  });
+
+  readonly activeReview = computed(() => this.reviewQueue()[0] ?? null);
+
+  readonly reviewProgress = computed(() =>
+    this.reviewTarget() > 0 ? (this.reviewedCount() / this.reviewTarget()) * 100 : 0,
+  );
 
   readonly categories = computed(() => [
     ...new Set(
@@ -120,6 +153,7 @@ export class ProfileNotebookPage {
     }
 
     this.entries.set(updated);
+    this.showReviewContext.set(false);
     this.cancelEdit();
     this.statusMessage.set('Notebook item updated.');
   }
@@ -128,8 +162,22 @@ export class ProfileNotebookPage {
     const userId = this.store.me()?.id;
     if (!userId) return;
     this.entries.set(this.notebook.remove(userId, entry.word));
+    this.showReviewContext.set(false);
     if (this.editingId() === entry.id) this.cancelEdit();
     this.statusMessage.set(`${entry.word} removed from your notebook.`);
+  }
+
+  markReviewed(entry: NotebookWord): void {
+    const userId = this.store.me()?.id;
+    if (!userId) return;
+    const updated = this.notebook.markReviewed(userId, entry.id);
+    if (!updated) {
+      this.statusMessage.set("Couldn't update your review progress.");
+      return;
+    }
+    this.entries.set(updated);
+    this.showReviewContext.set(false);
+    this.statusMessage.set(`${entry.word} marked as reviewed.`);
   }
 
   clearSearch(): void {
@@ -145,4 +193,9 @@ export class ProfileNotebookPage {
   languageLabel(code: string): string {
     return languageNameFor(code);
   }
+}
+
+function localDateKey(timestamp: number): string {
+  const date = new Date(timestamp);
+  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 }

@@ -16,6 +16,50 @@
   </p>
 
   @if (entries().length > 0) {
+    <section class="notebook-review" aria-labelledby="notebookReviewTitle">
+      <header class="notebook-review-heading">
+        <div>
+          <h2 id="notebookReviewTitle">Today's review</h2>
+          <p>{{ reviewedCount() }} of {{ reviewTarget() }} reviewed</p>
+        </div>
+      </header>
+      <mat-progress-bar
+        mode="determinate"
+        [value]="reviewProgress()"
+        aria-label="Today's vocabulary review progress"
+      />
+
+      @if (activeReview(); as review) {
+        <article class="notebook-review-prompt">
+          <span>Think of the meaning or context</span>
+          <h3 dir="auto">{{ review.word }}</h3>
+          @if (showReviewContext()) {
+            @if (review.clue || review.personalNote) {
+              @if (review.clue) {
+                <p class="notebook-review-context" dir="auto">{{ review.clue }}</p>
+              }
+              @if (review.personalNote) {
+                <p class="notebook-review-context" dir="auto">{{ review.personalNote }}</p>
+              }
+            } @else {
+              <p class="notebook-review-context">No extra context was saved for this phrase.</p>
+            }
+            <button matButton="filled" type="button" (click)="markReviewed(review)">
+              Mark reviewed
+            </button>
+          } @else {
+            <button matButton="tonal" type="button" (click)="showReviewContext.set(true)">
+              Show saved context
+            </button>
+          }
+        </article>
+      } @else {
+        <p class="notebook-review-complete" role="status">You're all caught up for today.</p>
+      }
+    </section>
+  }
+
+  @if (entries().length > 0) {
     <div class="notebook-tools">
       <mat-form-field class="notebook-search" appearance="outline" subscriptSizing="dynamic">
         <mat-label>Search your notebook</mat-label>

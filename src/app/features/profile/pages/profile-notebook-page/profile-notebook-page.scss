@@ -75,6 +75,48 @@
   font-size: 1rem;
 }
 
+.notebook-review {
+  display: grid;
+  gap: var(--sp-s);
+  padding: var(--sp-m);
+  border-radius: var(--r-l);
+  background: var(--mat-sys-surface-container-low);
+}
+
+.notebook-review-prompt {
+  display: grid;
+  gap: var(--sp-xs);
+}
+
+.notebook-review-heading h2,
+.notebook-review-heading p,
+.notebook-review-prompt h3,
+.notebook-review-context,
+.notebook-review-complete {
+  margin: 0;
+}
+
+.notebook-review-heading h2,
+.notebook-review-prompt h3 {
+  font-size: var(--mat-sys-title-medium-size);
+  font-weight: var(--type-title-emphasized);
+}
+
+.notebook-review-heading p,
+.notebook-review-context,
+.notebook-review-complete {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.notebook-review-context {
+  overflow-wrap: anywhere;
+}
+
+.notebook-review-prompt button {
+  justify-self: start;
+  min-block-size: var(--touch-min);
+}
+
 .notebook-tools {
   display: grid;
   gap: var(--sp-s);

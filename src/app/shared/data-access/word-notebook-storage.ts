@@ -13,6 +13,7 @@ export interface NotebookWord {
   readonly personalNote?: string;
   readonly languageCode?: string;
   readonly savedAt: number;
+  readonly reviewedAt?: number;
 }
 
 function normalizeWord(word: string): string {
@@ -35,7 +36,9 @@ function isNotebookWord(value: unknown): value is NotebookWord {
       (typeof value['personalNote'] === 'string' && value['personalNote'].length <= 500)) &&
     (value['languageCode'] === undefined ||
       (typeof value['languageCode'] === 'string' && value['languageCode'].length <= 40)) &&
-    typeof value['savedAt'] === 'number'
+    typeof value['savedAt'] === 'number' &&
+    (value['reviewedAt'] === undefined ||
+      (typeof value['reviewedAt'] === 'number' && Number.isFinite(value['reviewedAt'])))
   );
 }
 
@@ -97,6 +100,24 @@ export class WordNotebookStorage {
     return persisted.some((saved) => saved.id === entry.id) ? persisted : null;
   }
 
+  markReviewed(
+    userId: string,
+    id: string,
+    reviewedAt = Date.now(),
+  ): readonly NotebookWord[] | null {
+    const key = this.storageKey(userId);
+    if (!key || !id) return null;
+
+    const current = this.read(userId);
+    if (!current.some((entry) => entry.id === id)) return null;
+    const next = current.map((entry) => (entry.id === id ? { ...entry, reviewedAt } : entry));
+    this.storage.setJson('local', key, next);
+    const persisted = this.read(userId);
+    return persisted.some((entry) => entry.id === id && entry.reviewedAt === reviewedAt)
+      ? persisted
+      : null;
+  }
+
   remove(userId: string, word: string): readonly NotebookWord[] {
     const key = this.storageKey(userId);
     if (!key) return [];
@@ -135,6 +156,7 @@ export class WordNotebookStorage {
       word: cleanWord,
       clue: cleanClue,
       ...(cleanNote ? { personalNote: cleanNote } : { personalNote: undefined }),
+      reviewedAt: undefined,
     };
     const next = current.map((entry) => (entry.id === id ? updatedEntry : entry));
     this.storage.setJson('local', key, next);
