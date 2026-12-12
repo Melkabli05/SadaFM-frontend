@@ -77,20 +77,9 @@ export class MatchReasons {
   readonly explanation = input<MatchExplanation | null | undefined>(null);
   /** Cap the sentences shown, e.g. 2 in a people list; unset shows all of them. */
   readonly limit = input<number | undefined>(undefined);
-  readonly excludeLanguageReasons = input(false);
 
   readonly texts = computed(() => {
-    const explanation = this.explanation();
-    if (!explanation) return [];
-    const reasons = this.excludeLanguageReasons()
-      ? explanation.reasons.filter(
-          (reason) =>
-            reason.code !== 'NATIVE_TARGET_MATCH' &&
-            reason.code !== 'TARGET_NATIVE_MATCH' &&
-            reason.code !== 'SIMILAR_LEVEL',
-        )
-      : explanation.reasons;
-    const texts = reasons.map(matchReasonText);
+    const texts = this.explanation()?.reasons.map(matchReasonText) ?? [];
     const limit = this.limit();
     return limit === undefined ? texts : texts.slice(0, limit);
   });

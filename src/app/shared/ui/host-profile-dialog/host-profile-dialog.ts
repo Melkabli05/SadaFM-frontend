@@ -1,4 +1,5 @@
 import { Component, computed, inject, resource, signal } from '@angular/core';
+import { ClipboardModule } from '@angular/cdk/clipboard';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_BOTTOM_SHEET_DATA,
@@ -7,6 +8,7 @@ import {
 } from '@angular/material/bottom-sheet';
 import { MAT_DIALOG_DATA, type MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
@@ -16,7 +18,6 @@ import { RoomsApi } from '../../../features/rooms/data-access/rooms-api';
 import type { HostProfileDialogData } from '../../models/profile-preview.model';
 import type { VoiceRoomDto } from '../../models/voice-room.model';
 import { AvatarArt } from '../avatar-art/avatar-art';
-import { MatchReasons } from '../match-reasons/match-reasons';
 import {
   profileLanguageExchange,
   profilePreviewLanguages,
@@ -62,12 +63,13 @@ export function openHostProfileDialog(
 @Component({
   selector: 'app-host-profile-dialog',
   imports: [
+    ClipboardModule,
     MatButtonModule,
     MatChipsModule,
     MatIconModule,
+    MatMenuModule,
     MatTooltipModule,
     AvatarArt,
-    MatchReasons,
   ],
   templateUrl: './host-profile-dialog.html',
   styleUrl: './host-profile-dialog.scss',
@@ -97,6 +99,7 @@ export class HostProfileDialog {
   );
   readonly followBusy = computed(() => this.relationships.busyIds().has(this.data.profile.id));
   readonly alertsBusy = signal(false);
+  readonly copyStatus = signal('');
   readonly hasVisibleStats = computed(
     () => this.followerCount() > 0 || this.data.stats.followingCount > 0,
   );
@@ -148,6 +151,10 @@ export class HostProfileDialog {
       langs: profilePreviewLanguages(profile),
     };
   });
+  readonly profileLink = computed(() => {
+    const path = `/people/${encodeURIComponent(this.data.profile.id)}`;
+    return typeof window === 'undefined' ? path : new URL(path, window.location.origin).toString();
+  });
 
   readonly otherLanguages = computed(() => {
     const matchedCodes = new Set(
@@ -163,6 +170,10 @@ export class HostProfileDialog {
   close(action?: string): void {
     this.bottomSheetRef?.dismiss(action);
     this.dialogRef?.close(action);
+  }
+
+  onProfileLinkCopied(copied: boolean): void {
+    this.copyStatus.set(copied ? 'Profile link copied.' : '');
   }
 
   async onToggleLiveAlerts(): Promise<void> {

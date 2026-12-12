@@ -250,12 +250,15 @@ describe('HostProfileDialog', () => {
     expect(exchange?.textContent).toContain('You can help them with');
     expect(exchange?.textContent).toContain('Arabic');
     expect(exchange?.textContent).toContain('Beginner');
-    expect(exchange?.textContent).toContain('Similar learning levels');
+    expect(fixture.nativeElement.querySelector('.hp-match-note')?.textContent).toContain(
+      'You have complementary language goals.',
+    );
     expect(fixture.nativeElement.textContent).not.toContain('You follow them');
     expect(fixture.nativeElement.querySelector('.hp-exchange-arrow')).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('.match-score')?.textContent).toContain('55%');
-    expect(fixture.nativeElement.querySelector('.match-score')?.textContent).toContain(
-      'not a rating of this person',
+    expect(fixture.nativeElement.querySelector('.match-score')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#hostProfileMoreBtn')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.hp-footer')?.textContent).toContain(
+      'View full profile',
     );
   });
 
@@ -303,6 +306,7 @@ describe('HostProfileDialog', () => {
     expect(exchange?.textContent).toContain('One-way language match');
     expect(exchange?.textContent).toContain('They can help you with');
     expect(exchange?.textContent).not.toContain('You can help them with');
+    expect(fixture.nativeElement.querySelector('.hp-match-note')).toBeNull();
     expect(exchange?.querySelector('.hp-exchange-arrow')).toBeNull();
   });
 

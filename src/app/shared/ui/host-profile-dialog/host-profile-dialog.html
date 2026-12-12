@@ -67,19 +67,19 @@
       </div>
     </div>
 
-    @if (data.isYou || data.onToggleFollow || (following() && data.onLiveAlertsMutedChange)) {
-      <div class="hp-actions">
-        @if (data.isYou) {
-          <button
-            matButton="tonal"
-            type="button"
-            id="hostProfileView"
-            (click)="close('view-profile')"
-          >
-            <mat-icon aria-hidden="true">person</mat-icon>
-            View profile
-          </button>
-        } @else if (data.onToggleFollow) {
+    <div class="hp-actions">
+      @if (data.isYou) {
+        <button
+          matButton="tonal"
+          type="button"
+          id="hostProfileView"
+          (click)="close('view-profile')"
+        >
+          <mat-icon aria-hidden="true">person</mat-icon>
+          View profile
+        </button>
+      } @else {
+        @if (data.onToggleFollow) {
           <button
             class="hp-follow-action"
             [matButton]="following() ? 'tonal' : 'filled'"
@@ -90,14 +90,6 @@
           >
             <mat-icon aria-hidden="true">{{ following() ? 'check' : 'person_add' }}</mat-icon>
             {{ following() ? 'Following' : data.stats.followsMe ? 'Follow back' : 'Follow' }}
-          </button>
-          <button
-            matButton="text"
-            type="button"
-            id="hostProfileFullProfileBtn"
-            (click)="close('view-profile')"
-          >
-            View full profile
           </button>
         }
         @if (following() && data.onLiveAlertsMutedChange && liveAlertsMuted.hasValue()) {
@@ -110,6 +102,7 @@
             [attr.aria-pressed]="!muted"
             [matTooltip]="muted ? 'Turn on live alerts' : 'Turn off live alerts'"
             matTooltipPosition="above"
+            class="hp-icon-action"
             [disabled]="followBusy() || alertsBusy()"
             (click)="onToggleLiveAlerts()"
           >
@@ -118,8 +111,29 @@
             }}</mat-icon>
           </button>
         }
-      </div>
-    }
+        <button
+          matIconButton
+          class="hp-icon-action"
+          type="button"
+          id="hostProfileMoreBtn"
+          aria-label="More profile actions"
+          [matMenuTriggerFor]="profileActions"
+        >
+          <mat-icon aria-hidden="true">more_horiz</mat-icon>
+        </button>
+        <mat-menu #profileActions="matMenu">
+          <button
+            mat-menu-item
+            type="button"
+            [cdkCopyToClipboard]="profileLink()"
+            (cdkCopyToClipboardCopied)="onProfileLinkCopied($event)"
+          >
+            <mat-icon aria-hidden="true">link</mat-icon>
+            <span>Copy profile link</span>
+          </button>
+        </mat-menu>
+      }
+    </div>
   </div>
 
   @if (activeRoom.value(); as room) {
@@ -197,10 +211,10 @@
         }
       </div>
 
-      @if (exchange.similarLevels) {
+      @if (exchange.theyCanHelpWith.length && exchange.youCanHelpWith.length) {
         <p class="hp-match-note">
-          <mat-icon aria-hidden="true">check_circle</mat-icon>
-          Similar learning levels
+          <mat-icon aria-hidden="true">check_circle_outline</mat-icon>
+          You have complementary language goals.
         </p>
       }
 
@@ -238,15 +252,25 @@
     </section>
   }
 
-  <app-match-reasons
-    [explanation]="data.profile.matchExplanation"
-    [excludeLanguageReasons]="true"
-  />
-
   @if (preview.bio) {
     <section class="hp-about" aria-labelledby="hostProfileAboutTitle">
       <h3 id="hostProfileAboutTitle">About</h3>
       <p class="hp-bio" id="hostProfileBio" dir="auto">{{ preview.bio }}</p>
     </section>
   }
+
+  @if (!data.isYou) {
+    <footer class="hp-footer">
+      <button
+        matButton="text"
+        type="button"
+        id="hostProfileFullProfileBtn"
+        (click)="close('view-profile')"
+      >
+        View full profile
+        <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+      </button>
+    </footer>
+  }
+  <span class="hp-copy-status" role="status" aria-live="polite">{{ copyStatus() }}</span>
 </section>

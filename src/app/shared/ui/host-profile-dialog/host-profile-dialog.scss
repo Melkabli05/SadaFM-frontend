@@ -69,7 +69,7 @@
 
 .hp-avatar {
   display: grid;
-  width: clamp(68px, 14vw, 88px);
+  width: clamp(68px, 12vw, 80px);
   aspect-ratio: 1;
   overflow: hidden;
   place-items: center;
@@ -161,8 +161,9 @@
 }
 
 .hp-actions {
+  width: 100%;
   justify-content: flex-end;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--sp-s);
 }
 
@@ -172,7 +173,15 @@
 }
 
 .hp-follow-action {
-  flex: 1 1 8rem;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.hp-icon-action {
+  flex: 0 0 auto;
+  border-radius: var(--r-full);
+  background: var(--mat-sys-surface-container);
+  color: var(--on-variant);
 }
 
 .hp-live-room,
@@ -220,11 +229,28 @@
 }
 
 .hp-exchange {
-  background: var(--card);
+  background: var(--mat-sys-surface);
 }
 
 .hp-section-heading {
   gap: var(--sp-s);
+}
+
+.hp-section-icon {
+  display: grid;
+  width: 36px;
+  aspect-ratio: 1;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: var(--r-m);
+  background: var(--tertiary-container);
+  color: var(--on-tertiary-container);
+}
+
+.hp-section-icon mat-icon {
+  width: 22px;
+  height: 22px;
+  font-size: 22px;
 }
 
 .hp-section-heading h3 {
@@ -300,6 +326,23 @@
   color: var(--on-variant);
 }
 
+.hp-match-note {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-s);
+  margin: 0;
+  color: var(--on-variant);
+  font: var(--mat-sys-body-medium);
+}
+
+.hp-match-note mat-icon {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  color: var(--positive-ink);
+  font-size: 20px;
+}
+
 .hp-languages,
 .hp-about {
   display: grid;
@@ -317,6 +360,34 @@
   line-height: var(--mat-sys-body-large-line-height);
   overflow-wrap: anywhere;
   unicode-bidi: plaintext;
+}
+
+.hp-footer {
+  display: flex;
+  justify-content: center;
+  margin-block-start: var(--sp-s);
+  padding-block-start: var(--sp-s);
+  border-block-start: 1px solid var(--mat-sys-outline-variant);
+}
+
+.hp-footer button {
+  min-block-size: var(--touch-min);
+  color: var(--mat-sys-primary);
+  font: var(--mat-sys-title-medium);
+}
+
+.hp-footer button mat-icon {
+  margin-inline-start: var(--sp-xs);
+}
+
+.hp-copy-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
 }
 
 @media (max-width: 39.99rem) {
