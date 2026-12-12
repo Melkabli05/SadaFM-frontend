@@ -34,6 +34,7 @@ describe('PersonRow', () => {
     expect(fixture.nativeElement.textContent).toContain('Morocco');
     expect(fixture.nativeElement.textContent).toContain('Speaks');
     expect(fixture.nativeElement.textContent).toContain('Arabic');
+    expect(fixture.nativeElement.querySelector('.person-fit-badge')).toBeNull();
     fixture.nativeElement.querySelector('.person-follow-button')?.click();
     expect(followSpy).toHaveBeenCalledWith(samplePerson);
   });
@@ -61,6 +62,7 @@ describe('PersonRow', () => {
     expect(fixture.nativeElement.textContent).toContain('Similar learning levels');
     expect(fixture.nativeElement.textContent).not.toContain('You both like music');
     expect(fixture.nativeElement.textContent).toContain('82% fit');
+    expect(fixture.nativeElement.querySelector('.match-score')).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain(
       'Speaks English, which you are learning',
     );

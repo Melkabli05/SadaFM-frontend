@@ -20,10 +20,12 @@ import { matchReasonText } from './match-reason-text';
             }
           </ul>
         }
-        <span class="match-score" [attr.aria-label]="'Partner fit ' + match.score + ' percent'">
-          <mat-icon aria-hidden="true">insights</mat-icon>
-          {{ match.score }}% fit
-        </span>
+        @if (showScore()) {
+          <span class="match-score" [attr.aria-label]="'Partner fit ' + match.score + ' percent'">
+            <mat-icon aria-hidden="true">insights</mat-icon>
+            {{ match.score }}% fit
+          </span>
+        }
       </section>
     }
   `,
@@ -65,6 +67,7 @@ export class MatchReasons {
   /** Cap the sentences shown, e.g. 2 in a people list; unset shows all of them. */
   readonly limit = input<number | undefined>(undefined);
   readonly excludeLanguageReasons = input(false);
+  readonly showScore = input(true);
 
   readonly texts = computed(() => {
     const reasons = this.explanation()?.reasons ?? [];

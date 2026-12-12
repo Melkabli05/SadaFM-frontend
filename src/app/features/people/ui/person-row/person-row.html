@@ -1,29 +1,46 @@
 @let p = person();
 @let exchange = languages();
 <div class="person-card">
-  <button
-    type="button"
-    class="person-identity-button"
-    [attr.aria-label]="'Open quick profile for ' + p.displayName"
-    (click)="openProfile.emit(p)"
-  >
-    <app-user-avatar
-      class="person-avatar"
-      [class]="chipClass()"
-      [avatarUrl]="p.avatarUrl"
-      [fallbackText]="initial()"
-      aria-hidden="true"
-    />
-    <span class="person-copy">
-      <strong dir="auto">{{ p.displayName }}</strong>
-      <span class="person-meta">
-        <bdi class="person-handle" dir="ltr">&#64;{{ p.username }}</bdi>
-        @if (country(); as countryName) {
-          <span aria-hidden="true">·</span>
-          <bdi dir="auto">{{ countryName }}</bdi>
-        }
+  <div class="person-identity">
+    <button
+      type="button"
+      class="person-identity-button"
+      [attr.aria-label]="'Open quick profile for ' + p.displayName"
+      (click)="openProfile.emit(p)"
+    >
+      <app-user-avatar
+        class="person-avatar"
+        [class]="chipClass()"
+        [avatarUrl]="p.avatarUrl"
+        [fallbackText]="initial()"
+        aria-hidden="true"
+      />
+      <span class="person-copy">
+        <strong dir="auto">{{ p.displayName }}</strong>
+        <span class="person-meta">
+          <bdi class="person-handle" dir="ltr">&#64;{{ p.username }}</bdi>
+          @if (country(); as countryName) {
+            <span aria-hidden="true">·</span>
+            <bdi dir="auto">{{ countryName }}</bdi>
+          }
+        </span>
       </span>
-    </span>
+    </button>
+    @if (p.matchExplanation; as match) {
+      <span class="person-fit-badge" [attr.aria-label]="'Partner fit ' + match.score + ' percent'">
+        <bdi dir="ltr">{{ match.score }}% fit</bdi>
+      </span>
+    }
+  </div>
+
+  <button
+    matIconButton
+    type="button"
+    class="person-more-button"
+    [attr.aria-label]="'More options for ' + p.displayName"
+    [matMenuTriggerFor]="personMenu"
+  >
+    <mat-icon aria-hidden="true">more_horiz</mat-icon>
   </button>
 
   <section
@@ -71,6 +88,7 @@
       [explanation]="p.matchExplanation"
       [limit]="1"
       [excludeLanguageReasons]="true"
+      [showScore]="false"
     />
   }
 
@@ -87,25 +105,18 @@
       <mat-icon aria-hidden="true">{{ p.followedByMe ? 'check' : 'person_add' }}</mat-icon>
       {{ p.followedByMe ? 'Following' : 'Follow' }}
     </button>
-    <button
-      matIconButton
-      type="button"
-      [attr.aria-label]="'More options for ' + p.displayName"
-      [matMenuTriggerFor]="personMenu"
-    >
-      <mat-icon aria-hidden="true">more_horiz</mat-icon>
-    </button>
-    <mat-menu #personMenu="matMenu" class="SadaFM-menu" xPosition="before">
-      <button
-        mat-menu-item
-        class="menu-item-danger"
-        type="button"
-        [disabled]="busy()"
-        (click)="blockUser.emit(p)"
-      >
-        <mat-icon aria-hidden="true">block</mat-icon>
-        <span>Block &#64;{{ p.username }}</span>
-      </button>
-    </mat-menu>
   </div>
+
+  <mat-menu #personMenu="matMenu" class="SadaFM-menu" xPosition="before">
+    <button
+      mat-menu-item
+      class="menu-item-danger"
+      type="button"
+      [disabled]="busy()"
+      (click)="blockUser.emit(p)"
+    >
+      <mat-icon aria-hidden="true">block</mat-icon>
+      <span>Block &#64;{{ p.username }}</span>
+    </button>
+  </mat-menu>
 </div>
