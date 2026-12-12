@@ -7,17 +7,20 @@ import {
 } from '@angular/material/bottom-sheet';
 import { MAT_DIALOG_DATA, type MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { countryNameFor } from '../../../core/utils/language-codes';
 import { RoomsApi } from '../../../features/rooms/data-access/rooms-api';
 import type { HostProfileDialogData } from '../../models/profile-preview.model';
 import type { VoiceRoomDto } from '../../models/voice-room.model';
-import { EngagementAchievementsService } from '../../services/engagement-achievements.service';
-import { ProfileDetailsView } from '../../../features/profile/ui/profile-details-view/profile-details-view';
 import { AvatarArt } from '../avatar-art/avatar-art';
 import { MatchReasons } from '../match-reasons/match-reasons';
-import { profilePreviewLanguages, relationshipLabel } from '../../utils/profile-preview.utils';
+import {
+  profileLanguageExchange,
+  profilePreviewLanguages,
+} from '../../utils/profile-preview.utils';
 import { SocialRelationshipStore } from '../../../core/auth/social-relationship.store';
 
 export function openHostProfileDialog(
@@ -58,7 +61,14 @@ export function openHostProfileDialog(
 
 @Component({
   selector: 'app-host-profile-dialog',
-  imports: [MatButtonModule, MatIconModule, AvatarArt, MatchReasons, ProfileDetailsView],
+  imports: [
+    MatButtonModule,
+    MatChipsModule,
+    MatIconModule,
+    MatTooltipModule,
+    AvatarArt,
+    MatchReasons,
+  ],
   templateUrl: './host-profile-dialog.html',
   styleUrl: './host-profile-dialog.scss',
 })
@@ -71,7 +81,6 @@ export class HostProfileDialog {
     optional: true,
   });
   private readonly relationships = inject(SocialRelationshipStore);
-  private readonly achievements = inject(EngagementAchievementsService, { optional: true });
   private readonly roomsApi = inject(RoomsApi);
   private readonly router = inject(Router);
 
@@ -88,16 +97,14 @@ export class HostProfileDialog {
   );
   readonly followBusy = computed(() => this.relationships.busyIds().has(this.data.profile.id));
   readonly alertsBusy = signal(false);
-  readonly earnedBadgesCount = computed<number | null>(() =>
-    this.data.isYou && this.achievements?.progress()
-      ? (this.achievements.progress()?.summary.unlockedCount ?? null)
-      : null,
-  );
   readonly hasVisibleStats = computed(
+    () => this.followerCount() > 0 || this.data.stats.followingCount > 0,
+  );
+  readonly languageExchange = computed(() => profileLanguageExchange(this.data.profile));
+  readonly hasLanguageExchange = computed(
     () =>
-      this.followerCount() > 0 ||
-      this.data.stats.followingCount > 0 ||
-      this.earnedBadgesCount() !== null,
+      this.languageExchange().theyCanHelpWith.length > 0 ||
+      this.languageExchange().youCanHelpWith.length > 0,
   );
   readonly liveAlertsMuted = resource({
     params: () =>
@@ -139,8 +146,18 @@ export class HostProfileDialog {
       avatarUrl: profile.avatarUrl ?? null,
       initial: profile.displayName.charAt(0).toUpperCase(),
       langs: profilePreviewLanguages(profile),
-      relationship: isYou ? '' : relationshipLabel(this.following(), this.data.stats.followsMe),
     };
+  });
+
+  readonly otherLanguages = computed(() => {
+    const matchedCodes = new Set(
+      [...this.languageExchange().theyCanHelpWith, ...this.languageExchange().youCanHelpWith].map(
+        (language) => language.code.toLowerCase(),
+      ),
+    );
+    return this.previewData().langs.filter(
+      (language) => !matchedCodes.has(language.code.toLowerCase()),
+    );
   });
 
   close(action?: string): void {

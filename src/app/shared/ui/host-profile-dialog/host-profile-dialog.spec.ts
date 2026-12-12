@@ -171,46 +171,6 @@ describe('HostProfileDialog', () => {
     const fixture = TestBed.createComponent(HostProfileDialog);
     fixture.detectChanges();
 
-    http.expectOne('/api/v1/engagement-gamification/me').flush({
-      totalPoints: 75,
-      wordSolvesCount: 1,
-      wordFirstSolvesCount: 0,
-      wordCurrentStreak: 1,
-      wordBestStreak: 1,
-      wordPointsTotal: 75,
-      wordFastestSolveSec: 5,
-      quizCorrectCount: 0,
-      quizCurrentStreak: 0,
-      quizBestStreak: 0,
-      truthsSpottedCount: 0,
-      truthsBluffWinsCount: 0,
-      hotSeatTurnsCount: 0,
-      activitiesParticipatedCount: 1,
-      pollsVotedCount: 0,
-      storyLinesCount: 0,
-      activeDaysCount: 1,
-      currentDayStreak: 1,
-      longestDayStreak: 1,
-      updatedAt: 1_700_000_000_000,
-      badges: [],
-      summary: {
-        unlockedCount: 1,
-        totalCount: 10,
-        wordSolvesCount: 1,
-        wordBestStreak: 1,
-        wordCurrentStreak: 1,
-        wordPointsTotal: 75,
-        quizCorrectCount: 0,
-        quizBestStreak: 0,
-        truthsSpottedCount: 0,
-        hotSeatTurnsCount: 0,
-        activeDaysCount: 1,
-        currentDayStreak: 1,
-        totalActionsCount: 1,
-      },
-    });
-    fixture.detectChanges();
-
     expect(fixture.nativeElement.querySelector('#hostProfileName')?.textContent).toContain(
       'Jilali',
     );
@@ -226,13 +186,124 @@ describe('HostProfileDialog', () => {
     expect(fixture.nativeElement.querySelector('.hp-languages')?.textContent).toContain('Arabic');
     expect(fixture.nativeElement.querySelector('.hp-languages')?.textContent).toContain('Native');
     expect(fixture.nativeElement.querySelector('.hp-languages')?.textContent).toContain('English');
-    expect(fixture.nativeElement.querySelector('.hp-languages')?.textContent).toContain(
-      'Learning · Intermediate',
+    expect(fixture.nativeElement.querySelector('.hp-languages')?.textContent).toMatch(
+      /Learning\s+·\s+Intermediate/u,
     );
     expect(fixture.nativeElement.querySelector('.hp-languages')?.textContent).not.toMatch(/🇸🇦|🇬🇧/u);
-    expect(fixture.nativeElement.querySelector('#hostProfileBadgeStat')?.textContent).toContain(
-      '1Badge',
+    expect(fixture.nativeElement.querySelector('#hostProfileBadgeStat')).toBeNull();
+    http.expectNone('/api/v1/engagement-gamification/me');
+  });
+
+  it('presents reciprocal language goals as the primary compatibility information', async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [HostProfileDialog],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAuthForTests(),
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: {
+            ...data,
+            isYou: false,
+            profile: {
+              ...data.profile,
+              nativeLanguages: ['en', 'fr'],
+              learningLanguages: [
+                { languageCode: 'ar', proficiencyLevel: 'BEGINNER' },
+                { languageCode: 'es', proficiencyLevel: 'INTERMEDIATE' },
+              ],
+              matchExplanation: {
+                score: 55,
+                reasons: [
+                  { code: 'NATIVE_TARGET_MATCH', values: ['en', 'fr'] },
+                  { code: 'TARGET_NATIVE_MATCH', values: ['ar'] },
+                  { code: 'SIMILAR_LEVEL', values: [] },
+                  { code: 'SHARED_INTERESTS', values: ['MUSIC'] },
+                ],
+              },
+            },
+          },
+        },
+        {
+          provide: SocialRelationshipStore,
+          useValue: {
+            followedByMe: vi.fn(() => false),
+            busyIds: signal<ReadonlySet<string>>(new Set()).asReadonly(),
+          },
+        },
+        { provide: MatDialogRef, useValue: { close: vi.fn() } },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(HostProfileDialog);
+    fixture.detectChanges();
+    const exchange = fixture.nativeElement.querySelector('.hp-exchange');
+
+    expect(exchange?.textContent).toContain('Reciprocal language exchange');
+    expect(exchange?.textContent).toContain('They can help you with');
+    expect(exchange?.textContent).toContain('English');
+    expect(exchange?.textContent).toContain('French');
+    expect(exchange?.textContent).toContain('Native speaker');
+    expect(exchange?.textContent).toContain('You can help them with');
+    expect(exchange?.textContent).toContain('Arabic');
+    expect(exchange?.textContent).toContain('Beginner');
+    expect(exchange?.textContent).toContain('Similar learning levels');
+    expect(fixture.nativeElement.textContent).not.toContain('You follow them');
+    expect(fixture.nativeElement.querySelector('.hp-exchange-arrow')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.match-score')?.textContent).toContain('55%');
+    expect(fixture.nativeElement.querySelector('.match-score')?.textContent).toContain(
+      'not a rating of this person',
     );
+  });
+
+  it('shows a one-direction language match without implying reciprocity', async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [HostProfileDialog],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideNoopAuthForTests(),
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: {
+            ...data,
+            isYou: false,
+            profile: {
+              ...data.profile,
+              nativeLanguage: 'en',
+              nativeLanguages: ['en'],
+              learningLanguages: [],
+              matchExplanation: {
+                score: 20,
+                reasons: [{ code: 'NATIVE_TARGET_MATCH', values: ['en'] }],
+              },
+            },
+          },
+        },
+        {
+          provide: SocialRelationshipStore,
+          useValue: {
+            followedByMe: vi.fn(() => false),
+            busyIds: signal<ReadonlySet<string>>(new Set()).asReadonly(),
+          },
+        },
+        { provide: MatDialogRef, useValue: { close: vi.fn() } },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(HostProfileDialog);
+    fixture.detectChanges();
+    const exchange = fixture.nativeElement.querySelector('.hp-exchange');
+
+    expect(exchange?.textContent).toContain('One-way language match');
+    expect(exchange?.textContent).toContain('They can help you with');
+    expect(exchange?.textContent).not.toContain('You can help them with');
+    expect(exchange?.querySelector('.hp-exchange-arrow')).toBeNull();
   });
 
   it('omits empty social counts from a public profile preview', async () => {
