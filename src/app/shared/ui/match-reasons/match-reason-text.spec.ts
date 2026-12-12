@@ -12,9 +12,17 @@ describe('matchReasonText', () => {
     expect(text).toBe('You both like music and running');
   });
 
+  it('keeps the learning-level reason concise', () => {
+    expect(matchReasonText({ code: 'SIMILAR_LEVEL', values: [] })).toBe('Similar learning levels');
+  });
+
   it('pluralises overlap hours', () => {
-    expect(matchReasonText({ code: 'AVAILABILITY_OVERLAP', values: ['1'] })).toContain('1 hour a week');
-    expect(matchReasonText({ code: 'AVAILABILITY_OVERLAP', values: ['5'] })).toContain('5 hours a week');
+    expect(matchReasonText({ code: 'AVAILABILITY_OVERLAP', values: ['1'] })).toContain(
+      '1 hour a week',
+    );
+    expect(matchReasonText({ code: 'AVAILABILITY_OVERLAP', values: ['5'] })).toContain(
+      '5 hours a week',
+    );
   });
 
   it('returns nothing without an explanation and honours the limit', () => {

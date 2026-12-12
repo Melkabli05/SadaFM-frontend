@@ -1,19 +1,27 @@
 :host {
+  container-type: inline-size;
   display: block;
   min-inline-size: 0;
 }
 
 .person-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'identity'
+    'actions'
+    'exchange'
+    'match';
   align-content: start;
   gap: var(--sp-s);
   min-inline-size: 0;
-  padding: var(--sp-m);
-  border-radius: var(--r-l);
+  padding: var(--sp-s);
+  border-radius: var(--r-m);
   background: var(--mat-sys-surface-container-low);
 }
 
 .person-identity-button {
+  grid-area: identity;
   display: flex;
   align-items: center;
   gap: var(--sp-s);
@@ -73,15 +81,22 @@
 }
 
 .person-exchange {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-area: exchange;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--sp-xs);
+  inline-size: 100%;
+  max-inline-size: 100%;
   min-inline-size: 0;
 }
 
 .person-exchange.is-reciprocal {
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: stretch;
+  display: grid;
+  grid-template-columns: fit-content(40%) 1.5rem fit-content(40%);
+  column-gap: var(--sp-xs);
+  align-items: center;
+  justify-content: start;
 }
 
 .person-language-group {
@@ -91,6 +106,8 @@
   column-gap: var(--sp-s);
   row-gap: var(--sp-xxs);
   min-inline-size: 0;
+  inline-size: fit-content;
+  max-inline-size: 100%;
   padding: var(--sp-s) var(--sp-m);
   border-radius: var(--r-m);
 }
@@ -123,7 +140,7 @@
 .person-language-more summary {
   display: inline-flex;
   align-items: center;
-  min-block-size: 32px;
+  min-block-size: 44px;
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 0.14em;
@@ -141,16 +158,18 @@
 }
 
 .person-match {
+  grid-area: match;
   display: block;
   min-inline-size: 0;
 }
 
 .person-actions {
+  grid-area: actions;
   display: flex;
   align-items: center;
   gap: var(--sp-s);
   min-inline-size: 0;
-  margin-block-start: auto;
+  justify-self: start;
 }
 
 .person-follow-button {
@@ -159,13 +178,22 @@
   min-block-size: var(--touch-min);
 }
 
-@media (max-width: 39.99rem) {
+@container (min-width: 30rem) {
   .person-card {
-    gap: var(--sp-s);
-    padding: var(--sp-s) var(--sp-m);
+    grid-template-columns: minmax(0, 1fr) max-content;
+    grid-template-areas:
+      'identity actions'
+      'exchange match';
+    align-items: center;
+    column-gap: var(--sp-m);
   }
 
-  .person-language-group {
-    padding-inline: var(--sp-s);
+  .person-actions,
+  .person-match {
+    justify-self: end;
+  }
+
+  .person-match {
+    text-align: end;
   }
 }

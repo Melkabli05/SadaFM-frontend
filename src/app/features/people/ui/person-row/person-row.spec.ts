@@ -47,6 +47,7 @@ describe('PersonRow', () => {
         reasons: [
           { code: 'NATIVE_TARGET_MATCH', values: ['en', 'fr', 'es'] },
           { code: 'TARGET_NATIVE_MATCH', values: ['ar'] },
+          { code: 'SIMILAR_LEVEL', values: [] },
           { code: 'SHARED_INTERESTS', values: ['MUSIC'] },
         ],
       },
@@ -57,7 +58,8 @@ describe('PersonRow', () => {
     expect(fixture.nativeElement.textContent).toContain('English');
     expect(fixture.nativeElement.textContent).toContain('Arabic');
     expect(fixture.nativeElement.textContent).toContain('1 more');
-    expect(fixture.nativeElement.textContent).toContain('You both like music');
+    expect(fixture.nativeElement.textContent).toContain('Similar learning levels');
+    expect(fixture.nativeElement.textContent).not.toContain('You both like music');
     expect(fixture.nativeElement.textContent).toContain('82% fit');
     expect(fixture.nativeElement.textContent).not.toContain(
       'Speaks English, which you are learning',

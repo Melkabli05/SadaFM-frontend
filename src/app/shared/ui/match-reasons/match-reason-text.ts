@@ -18,7 +18,7 @@ export function matchReasonText(reason: MatchReason): string {
     case 'TARGET_NATIVE_MATCH':
       return `Learning ${joinList(reason.values.map((code) => languageNameFor(code)))}, which you speak`;
     case 'SIMILAR_LEVEL':
-      return 'You are at a similar level in each other\u2019s languages';
+      return 'Similar learning levels';
     case 'SHARED_INTERESTS':
       return `You both like ${joinList(reason.values.map(interestLabel).map((label) => label.toLowerCase()))}`;
     case 'SHARED_OBJECTIVES':
