@@ -109,9 +109,16 @@
             </button>
           </div>
         }
-        @for (room of visibleRooms; track room.id) {
+        @for (room of displayedRooms(); track room.id) {
+          @if (room.id === firstRecommendedRoomId()) {
+            <h3 class="rooms-list-label">For you</h3>
+          }
+          @if (room.id === firstOtherRoomId() && firstRecommendedRoomId()) {
+            <h3 class="rooms-list-label">More happening now</h3>
+          }
           <app-room-card
             [room]="room"
+            [recommendation]="recommendationByRoomId().get(room.id) ?? null"
             [currentRoomId]="facade.activeRoomId()"
             [pinned]="facade.pinnedIdsSet().has(room.id)"
             (join)="facade.joinRoom($event.id)"
@@ -119,28 +126,27 @@
             (notInterested)="facade.hideRoom($event.id)"
             (openProfile)="facade.openUserProfile($event)"
           />
-        } @empty {
-          @if (!facade.error() && !isLoading) {
-            <div class="rooms-empty-state" id="roomsEmptyHint" role="status">
-              <span class="rooms-empty-icon" aria-hidden="true">
-                <mat-icon>graphic_eq</mat-icon>
-              </span>
-              <div class="rooms-empty-copy">
-                @if (selectedFilter() === 'all') {
-                  <h3>It's quiet for now</h3>
-                  <p>Start a conversation and welcome someone new.</p>
-                } @else {
-                  <h3>No {{ activeFilterLabel() }} rooms yet</h3>
-                  <p>Explore conversations in other languages.</p>
-                }
-              </div>
-              @if (selectedFilter() !== 'all') {
-                <button matButton="tonal" type="button" (click)="onFilterChange('all')">
-                  Browse all rooms
-                </button>
+        }
+        @if (visibleRooms.length === 0 && !facade.error() && !isLoading) {
+          <div class="rooms-empty-state" id="roomsEmptyHint" role="status">
+            <span class="rooms-empty-icon" aria-hidden="true">
+              <mat-icon>graphic_eq</mat-icon>
+            </span>
+            <div class="rooms-empty-copy">
+              @if (selectedFilter() === 'all') {
+                <h3>It's quiet for now</h3>
+                <p>Start a conversation and welcome someone new.</p>
+              } @else {
+                <h3>No {{ activeFilterLabel() }} rooms yet</h3>
+                <p>Explore conversations in other languages.</p>
               }
             </div>
-          }
+            @if (selectedFilter() !== 'all') {
+              <button matButton="tonal" type="button" (click)="onFilterChange('all')">
+                Browse all rooms
+              </button>
+            }
+          </div>
         }
       }
     </div>

@@ -19,6 +19,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { getIndexedLanguageOptions } from '../../../../shared/ui/searchable-picker-dialog/picker-catalogs';
 import { openSearchablePicker } from '../../../../shared/ui/searchable-picker-dialog/searchable-picker-dialog';
 import { PreferencesStore } from '../../../../core/preferences/preferences.store';
+import { IdentityStore } from '../../../../core/auth/identity';
+import { SocialRelationshipStore } from '../../../../core/auth/social-relationship.store';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
 import { GoogleAnalyticsService } from '../../../../core/services/google-analytics';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
@@ -38,7 +40,7 @@ import {
 } from '../../constants/rooms.constants';
 import { RoomsFacade } from '../../store/rooms.facade';
 import { LanguageChips } from '../../ui/language-chips/language-chips';
-import { RoomCard } from '../../ui/room-card/room-card';
+import { RoomCard, type RoomRecommendation } from '../../ui/room-card/room-card';
 import { RoomsHero } from '../../ui/rooms-hero/rooms-hero';
 import {
   getScenesForContext,
@@ -65,6 +67,8 @@ const MAX_DIRECT_LANGUAGE_FILTERS = 6;
 })
 export class RoomsPage {
   readonly facade = inject(RoomsFacade);
+  private readonly identity = inject(IdentityStore);
+  private readonly relationships = inject(SocialRelationshipStore);
   private readonly preferences = inject(PreferencesStore);
   private readonly recapService = inject(RoomRecapService);
   private readonly dialog = inject(MatDialog);
@@ -77,6 +81,14 @@ export class RoomsPage {
   private readonly languageOptions = getIndexedLanguageOptions();
   private readonly languageLabelByCode = new Map(
     this.languageOptions.map(({ item }) => [item.value, item.label]),
+  );
+  private readonly learningLanguageCodes = computed(
+    () =>
+      new Set(
+        (this.identity.me()?.learningLanguages ?? [])
+          .map(({ languageCode }) => parseRoomLangFilter(languageCode))
+          .filter((language) => language !== 'all'),
+      ),
   );
   private readonly heroClock = signal<Date | null>(null);
   private readonly heroOffset = signal(0);
@@ -109,12 +121,14 @@ export class RoomsPage {
   readonly filterChips = computed(() => {
     const preferred = this.preferredFilter();
     const selected = this.selectedFilter();
+    const learningLanguages = [...this.learningLanguageCodes()];
     const available = new Set(
       this.facade.rooms().map((room) => parseRoomLangFilter(room.targetLanguage)),
     );
     const chips: LanguageFilterChip[] = [{ value: 'all', label: 'All languages' }];
     const included = new Set<string>(['all']);
     const visibleCodes = [
+      ...learningLanguages,
       preferred,
       selected,
       ...LANGUAGE_FILTER_CHIPS.slice(1).map((chip) => chip.value),
@@ -127,7 +141,11 @@ export class RoomsPage {
       const label = this.languageLabelByCode.get(code);
       if (!label) continue;
       included.add(code);
-      chips.push({ value: code, label: code === preferred ? `For you · ${label}` : label });
+      chips.push({
+        value: code,
+        label:
+          code === preferred || learningLanguages.includes(code) ? `For you · ${label}` : label,
+      });
     }
 
     return chips;
@@ -139,6 +157,46 @@ export class RoomsPage {
       this.languageLabelByCode.get(this.selectedFilter()) ??
       'All languages',
   );
+
+  readonly recommendationByRoomId = computed<ReadonlyMap<string, RoomRecommendation>>(() => {
+    const learningLanguages = this.learningLanguageCodes();
+    const recommendations = new Map<string, RoomRecommendation>();
+
+    for (const room of this.facade.rooms()) {
+      if (this.relationships.relationship(room.hostId)?.following) {
+        recommendations.set(room.id, {
+          kind: 'followed-host',
+          label: 'Someone you follow is hosting',
+        });
+        continue;
+      }
+
+      const targetLanguage = parseRoomLangFilter(room.targetLanguage);
+      if (learningLanguages.has(targetLanguage)) {
+        const label = this.languageLabelByCode.get(targetLanguage) ?? targetLanguage;
+        recommendations.set(room.id, {
+          kind: 'learning-language',
+          label: `Practise ${label}, a language you're learning`,
+        });
+      }
+    }
+
+    return recommendations;
+  });
+
+  readonly recommendedRooms = computed(() => {
+    const recommendations = this.recommendationByRoomId();
+    return this.facade.rooms().filter((room) => recommendations.has(room.id));
+  });
+
+  readonly otherRooms = computed(() => {
+    const recommendations = this.recommendationByRoomId();
+    return this.facade.rooms().filter((room) => !recommendations.has(room.id));
+  });
+
+  readonly displayedRooms = computed(() => [...this.recommendedRooms(), ...this.otherRooms()]);
+  readonly firstRecommendedRoomId = computed(() => this.recommendedRooms()[0]?.id ?? null);
+  readonly firstOtherRoomId = computed(() => this.otherRooms()[0]?.id ?? null);
 
   readonly hero = computed(() => {
     const now = this.heroClock();

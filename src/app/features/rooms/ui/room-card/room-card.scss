@@ -106,6 +106,23 @@
   overflow-wrap: anywhere;
 }
 
+.room-recommendation {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  margin: 0;
+  color: var(--mat-sys-primary);
+  font-size: var(--mat-sys-label-medium-size);
+  line-height: 1.3;
+}
+
+.room-recommendation mat-icon {
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  font-size: 1rem;
+}
+
 .room-foot {
   margin-top: auto;
   display: flex;

@@ -24,6 +24,15 @@
   gap: var(--sp-m);
 }
 
+.rooms-list-label {
+  grid-column: 1 / -1;
+  margin: var(--sp-s) 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: var(--mat-sys-title-small-size);
+  line-height: var(--mat-sys-title-small-line-height);
+  font-weight: var(--mat-sys-title-small-weight);
+}
+
 .room-skeleton {
   pointer-events: none;
 }

@@ -42,6 +42,15 @@
     </mat-menu>
   </div>
 
+  @if (recommendation(); as reason) {
+    <p class="room-recommendation">
+      <mat-icon aria-hidden="true">{{
+        reason.kind === 'followed-host' ? 'group' : 'translate'
+      }}</mat-icon>
+      <span>{{ reason.label }}</span>
+    </p>
+  }
+
   <h3 dir="auto">{{ item.title }}</h3>
   <p class="desc" dir="auto">{{ description() }}</p>
 

@@ -17,6 +17,11 @@ interface AvatarBadge {
   readonly chipClass: string;
 }
 
+export interface RoomRecommendation {
+  readonly kind: 'learning-language' | 'followed-host';
+  readonly label: string;
+}
+
 function toAvatarBadge(
   userId: string,
   profile: RoomSpeakerSummary | undefined,
@@ -42,6 +47,7 @@ export class RoomCard {
   readonly room = input.required<VoiceRoomDto>();
   readonly currentRoomId = input<string | null>(null);
   readonly pinned = input(false);
+  readonly recommendation = input<RoomRecommendation | null>(null);
   readonly join = output<VoiceRoomDto>();
   readonly pin = output<VoiceRoomDto>();
   readonly notInterested = output<VoiceRoomDto>();
