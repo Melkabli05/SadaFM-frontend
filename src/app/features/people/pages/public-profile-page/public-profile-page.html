@@ -92,7 +92,8 @@
 
           @if (hasConversationDetails()) {
             <section
-              class="public-profile-section"
+              class="public-profile-section public-profile-conversation"
+              [class.public-profile-conversation-wide]="!bio() && !view.profile.matchExplanation"
               aria-labelledby="publicProfileConversationTitle"
             >
               <h2 id="publicProfileConversationTitle">Conversation</h2>

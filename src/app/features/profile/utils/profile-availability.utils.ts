@@ -204,8 +204,18 @@ export function describeAvailability(
   }
 
   const uniqueSlots = [...new Set(entries.map((entry) => entry.slot))];
+  const singleSlotHeadlines: Partial<Record<AvailabilitySlot, string>> = {
+    MORNING: 'Usually free in the mornings',
+    AFTERNOON: 'Usually free in the afternoons',
+    EVENING: 'Usually free in the evenings',
+    NIGHT: 'Usually free overnight',
+  };
+  const singleSlot = uniqueSlots.length === 1 ? uniqueSlots.at(0) : undefined;
   return {
-    headline: 'Usually free at these times',
+    headline:
+      singleSlot !== undefined
+        ? (singleSlotHeadlines[singleSlot] ?? 'Usually free at selected times')
+        : 'Usually free at selected times',
     days: details.map((detail) => detail.split(' · ')[0]).join(' · '),
     periods: uniqueSlots.map(formatAvailabilitySlot).join(' · '),
     timezone: availabilityTimezoneLabel(timezone, locale),

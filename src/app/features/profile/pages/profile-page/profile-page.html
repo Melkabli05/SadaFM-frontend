@@ -300,7 +300,8 @@
 
               @if (!detailsEmpty()) {
                 <section
-                  class="profile-summary-section"
+                  class="profile-summary-section profile-conversation-summary"
+                  [class.profile-conversation-summary-wide]="!trimmedBio()"
                   aria-labelledby="profileDetailsSummaryHeading"
                 >
                   <h2 id="profileDetailsSummaryHeading">Conversation</h2>

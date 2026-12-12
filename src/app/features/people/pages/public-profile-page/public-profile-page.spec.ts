@@ -93,7 +93,7 @@ describe('PublicProfilePage', () => {
     expect(content).toContain('Amira');
     expect(content).toContain('Languages');
     expect(content).toContain('Travel');
-    expect(content).toContain('Usually free evenings');
+    expect(content).toContain('Usually free in the evenings');
     expect(content).toContain('Follow back');
     expect(content).toContain('Join room');
     expect(harness.routeNativeElement?.querySelector('#hostProfileFollowBtn')).toBeNull();
@@ -134,5 +134,28 @@ describe('PublicProfilePage', () => {
     expect(harness.routeNativeElement?.textContent).not.toContain('About');
     expect(harness.routeNativeElement?.textContent).not.toContain('Conversation');
     expect(harness.routeNativeElement?.textContent).not.toContain('Join room');
+  });
+
+  it('lets conversation details use the full row when they are the only supporting section', async () => {
+    const noBioData: HostProfileDialogData = {
+      ...profileData,
+      profile: {
+        ...profileData.profile,
+        bio: '',
+        availability: [{ dayOfWeek: 1, slot: 'EVENING' }],
+        matchExplanation: null,
+      },
+    };
+    previewService.loadPreview.mockImplementationOnce((options) => options.onReady(noBioData));
+
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/people/member-1');
+    await vi.waitFor(() => expect(harness.routeNativeElement?.textContent).toContain('Amira'));
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.public-profile-conversation')
+        ?.classList.contains('public-profile-conversation-wide'),
+    ).toBe(true);
   });
 });

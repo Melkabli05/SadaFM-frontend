@@ -181,6 +181,36 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
     expect(detailHost.querySelector('[aria-label="Back to settings categories"]')).toBeTruthy();
   });
 
+  it('lets the conversation summary use the full row when there is no bio beside it', async () => {
+    const identity = TestBed.inject(IdentityStore);
+    identity.setProfile({
+      id: 'me-1',
+      displayName: 'Yuki',
+      username: 'yuki',
+      gender: 'FEMALE',
+      avatarUrl: null,
+      nativeLanguage: 'ja',
+      nativeLanguages: ['ja'],
+      learningLanguages: [],
+      countryCode: 'JP',
+      bio: '',
+      interests: ['MUSIC'],
+      availability: [{ dayOfWeek: 1, slot: 'EVENING' }],
+      timezone: 'Asia/Tokyo',
+      createdAt: '2026-01-01T00:00:00Z',
+    });
+
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/profile');
+    harness.detectChanges();
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.profile-conversation-summary')
+        ?.classList.contains('profile-conversation-summary-wide'),
+    ).toBe(true);
+  });
+
   it('preserves a country draft when the profile refreshes in the unified editor', async () => {
     const identity = TestBed.inject(IdentityStore);
     identity.setProfile({
