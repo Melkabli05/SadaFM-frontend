@@ -10,6 +10,7 @@ describe('PersonRow', () => {
     displayName: 'Amira',
     username: 'amira_lang',
     avatarUrl: null,
+    countryCode: 'MA',
     nativeLanguage: 'ar',
     followedByMe: false,
   };
@@ -21,31 +22,64 @@ describe('PersonRow', () => {
     }).compileComponents();
   });
 
-  it('should render person details and emit followToggle when Follow is clicked', () => {
+  it('renders identity, location, a native language and emits follow', () => {
     const fixture = TestBed.createComponent(PersonRow);
     fixture.componentRef.setInput('person', samplePerson);
-    const spy = vi.fn();
-    fixture.componentInstance.followToggle.subscribe(spy);
+    const followSpy = vi.fn();
+    fixture.componentInstance.followToggle.subscribe(followSpy);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Amira');
     expect(fixture.nativeElement.textContent).toContain('@amira_lang');
-    expect(fixture.nativeElement.textContent).toContain('Speaks Arabic');
-
-    const btn: HTMLButtonElement | null = fixture.nativeElement.querySelector(
-      '.directory-list-meta button',
-    );
-    btn?.click();
-    expect(spy).toHaveBeenCalledWith(samplePerson);
+    expect(fixture.nativeElement.textContent).toContain('Morocco');
+    expect(fixture.nativeElement.textContent).toContain('They speak');
+    expect(fixture.nativeElement.textContent).toContain('Arabic');
+    fixture.nativeElement.querySelector('.person-follow-button')?.click();
+    expect(followSpy).toHaveBeenCalledWith(samplePerson);
   });
 
-  it('does not render a checkmark icon when already following', () => {
+  it('shows reciprocal language matches and removes repeated language explanations', () => {
     const fixture = TestBed.createComponent(PersonRow);
-    fixture.componentRef.setInput('person', { ...samplePerson, followedByMe: true });
+    fixture.componentRef.setInput('person', {
+      ...samplePerson,
+      matchExplanation: {
+        score: 82,
+        reasons: [
+          { code: 'NATIVE_TARGET_MATCH', values: ['en', 'fr', 'es'] },
+          { code: 'TARGET_NATIVE_MATCH', values: ['ar'] },
+          { code: 'SHARED_INTERESTS', values: ['MUSIC'] },
+        ],
+      },
+    });
     fixture.detectChanges();
 
-    const followBtn = fixture.nativeElement.querySelector('.directory-list-meta button') as HTMLButtonElement;
-    expect(followBtn.textContent).toContain('Following');
-    expect(followBtn.querySelector('mat-icon')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('They speak');
+    expect(fixture.nativeElement.textContent).toContain('English');
+    expect(fixture.nativeElement.textContent).toContain('Arabic');
+    expect(fixture.nativeElement.textContent).toContain('1 more');
+    expect(fixture.nativeElement.textContent).toContain('You both like music');
+    expect(fixture.nativeElement.textContent).toContain('82% fit');
+    expect(fixture.nativeElement.textContent).not.toContain(
+      'Speaks English, which you are learning',
+    );
+  });
+
+  it('opens the quick profile from identity and labels an existing follow state accessibly', () => {
+    const fixture = TestBed.createComponent(PersonRow);
+    fixture.componentRef.setInput('person', { ...samplePerson, followedByMe: true });
+    const openSpy = vi.fn();
+    fixture.componentInstance.openProfile.subscribe(openSpy);
+    fixture.detectChanges();
+
+    const profileButton = fixture.nativeElement.querySelector(
+      '.person-identity-button',
+    ) as HTMLButtonElement;
+    profileButton.click();
+    const followButton = fixture.nativeElement.querySelector(
+      '.person-follow-button',
+    ) as HTMLButtonElement;
+    expect(openSpy).toHaveBeenCalledWith({ ...samplePerson, followedByMe: true });
+    expect(followButton.textContent).toContain('Following');
+    expect(followButton.getAttribute('aria-pressed')).toBe('true');
   });
 });

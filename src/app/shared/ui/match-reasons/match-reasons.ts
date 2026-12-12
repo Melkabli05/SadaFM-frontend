@@ -20,51 +20,38 @@ import { matchReasonText } from './match-reason-text';
             }
           </ul>
         }
-        <details class="match-score">
-          <summary>
-            <mat-icon aria-hidden="true">insights</mat-icon>
-            <span>Match fit · {{ match.score }}%</span>
-          </summary>
-          <p>
-            This compares your profile with other candidates using language goals, level fit, shared
-            interests and objectives, and availability. It is not a rating of this person.
-          </p>
-        </details>
+        <span class="match-score" [attr.aria-label]="'Partner fit ' + match.score + ' percent'">
+          <mat-icon aria-hidden="true">insights</mat-icon>
+          {{ match.score }}% fit
+        </span>
       </section>
     }
   `,
   styles: `
     .match-reasons {
-      display: grid;
-      gap: 0.625rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.5rem 1rem;
       min-width: 0;
     }
     .match-score {
+      display: inline-flex;
+      align-items: center;
+      flex: 0 0 auto;
+      gap: 0.25rem;
       color: var(--mat-sys-on-surface-variant);
       font: var(--mat-sys-body-small);
     }
-    .match-score summary {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.375rem;
-      min-block-size: 2.75rem;
-      cursor: pointer;
-    }
-    .match-score summary mat-icon {
+    .match-score mat-icon {
       inline-size: 1.125rem;
       block-size: 1.125rem;
       font-size: 1.125rem;
     }
-    .match-score p {
-      max-inline-size: 38rem;
-      margin: 0.25rem 0 0;
-      color: var(--mat-sys-on-surface-variant);
-      font: var(--mat-sys-body-small);
-    }
     .match-reason-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.375rem 1rem;
+      display: grid;
+      gap: 0.25rem;
       margin: 0;
       padding: 0;
       list-style: none;
@@ -77,9 +64,17 @@ export class MatchReasons {
   readonly explanation = input<MatchExplanation | null | undefined>(null);
   /** Cap the sentences shown, e.g. 2 in a people list; unset shows all of them. */
   readonly limit = input<number | undefined>(undefined);
+  readonly excludeLanguageReasons = input(false);
 
   readonly texts = computed(() => {
-    const texts = this.explanation()?.reasons.map(matchReasonText) ?? [];
+    const reasons = this.explanation()?.reasons ?? [];
+    const texts = reasons
+      .filter(
+        (reason) =>
+          !this.excludeLanguageReasons() ||
+          (reason.code !== 'NATIVE_TARGET_MATCH' && reason.code !== 'TARGET_NATIVE_MATCH'),
+      )
+      .map(matchReasonText);
     const limit = this.limit();
     return limit === undefined ? texts : texts.slice(0, limit);
   });

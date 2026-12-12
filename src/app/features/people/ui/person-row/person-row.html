@@ -1,51 +1,111 @@
 @let p = person();
-<button type="button" class="person-profile-btn" (click)="openProfile.emit(p)">
-  <app-user-avatar
-    class="avatar"
-    [class]="chipClass()"
-    [avatarUrl]="p.avatarUrl"
-    [fallbackText]="initial()"
-    aria-hidden="true"
-  />
-  <span class="person-copy">
-    <strong dir="auto">{{ p.displayName }}</strong>
-    <bdi class="person-handle" dir="ltr">&#64;{{ p.username }}</bdi>
-    <span class="person-language">{{ languages() }}</span>
-    @if (p.matchExplanation) {
-      <span class="person-match">
-        <app-match-reasons [explanation]="p.matchExplanation" [limit]="2" />
+@let exchange = languages();
+<div class="person-card">
+  <button
+    type="button"
+    class="person-identity-button"
+    [attr.aria-label]="'Open quick profile for ' + p.displayName"
+    (click)="openProfile.emit(p)"
+  >
+    <app-user-avatar
+      class="person-avatar"
+      [class]="chipClass()"
+      [avatarUrl]="p.avatarUrl"
+      [fallbackText]="initial()"
+      aria-hidden="true"
+    />
+    <span class="person-copy">
+      <strong dir="auto">{{ p.displayName }}</strong>
+      <span class="person-meta">
+        <bdi class="person-handle" dir="ltr">&#64;{{ p.username }}</bdi>
+        @if (country(); as countryName) {
+          <span aria-hidden="true">·</span>
+          <bdi dir="auto">{{ countryName }}</bdi>
+        }
       </span>
-    }
-  </span>
-</button>
-<div class="directory-list-meta">
-  <button
-    [matButton]="p.followedByMe ? 'outlined' : 'tonal'"
-    type="button"
-    [disabled]="busy()"
-    (click)="followToggle.emit(p)"
-  >
-    @if (!p.followedByMe) {
-      <mat-icon aria-hidden="true">person_add</mat-icon>
-    }
-    {{ p.followedByMe ? 'Following' : 'Follow' }}
+    </span>
   </button>
-  <button
-    matIconButton
-    type="button"
-    [attr.aria-label]="'More options for ' + p.displayName"
-    [matMenuTriggerFor]="personMenu"
+
+  <section
+    class="person-exchange"
+    [class.is-reciprocal]="exchange.learning.visible.length > 0"
+    aria-label="Language exchange"
   >
-    <mat-icon>more_vert</mat-icon>
-  </button>
-  <mat-menu #personMenu="matMenu" class="SadaFM-menu" xPosition="before">
-    <button mat-menu-item type="button" (click)="openProfile.emit(p)">
-      <mat-icon>person</mat-icon>
-      <span>View profile</span>
+    <div class="person-language-group person-spoken-language">
+      <span class="person-language-label">They speak</span>
+      <span class="person-language-names" dir="auto">
+        @for (name of exchange.spoken.visible; track name; let last = $last) {
+          {{ name }}{{ last ? '' : ', ' }}
+        }
+      </span>
+      @if (exchange.spoken.more.length) {
+        <details class="person-language-more">
+          <summary>{{ exchange.spoken.more.length }} more</summary>
+          <span dir="auto">{{ exchange.spoken.more.join(', ') }}</span>
+        </details>
+      }
+    </div>
+
+    @if (exchange.learning.visible.length) {
+      <mat-icon class="person-exchange-arrow" aria-hidden="true">sync_alt</mat-icon>
+      <div class="person-language-group person-learning-language">
+        <span class="person-language-label">They are learning</span>
+        <span class="person-language-names" dir="auto">
+          @for (name of exchange.learning.visible; track name; let last = $last) {
+            {{ name }}{{ last ? '' : ', ' }}
+          }
+        </span>
+        @if (exchange.learning.more.length) {
+          <details class="person-language-more">
+            <summary>{{ exchange.learning.more.length }} more</summary>
+            <span dir="auto">{{ exchange.learning.more.join(', ') }}</span>
+          </details>
+        }
+      </div>
+    }
+  </section>
+
+  @if (p.matchExplanation) {
+    <app-match-reasons
+      class="person-match"
+      [explanation]="p.matchExplanation"
+      [limit]="2"
+      [excludeLanguageReasons]="true"
+    />
+  }
+
+  <div class="person-actions">
+    <button
+      class="person-follow-button"
+      [matButton]="p.followedByMe ? 'tonal' : 'filled'"
+      type="button"
+      [disabled]="busy()"
+      [attr.aria-busy]="busy() || null"
+      [attr.aria-pressed]="p.followedByMe"
+      (click)="followToggle.emit(p)"
+    >
+      <mat-icon aria-hidden="true">{{ p.followedByMe ? 'check' : 'person_add' }}</mat-icon>
+      {{ p.followedByMe ? 'Following' : 'Follow' }}
     </button>
-    <button mat-menu-item class="menu-item-danger" type="button" (click)="blockUser.emit(p)">
-      <mat-icon>block</mat-icon>
-      <span>Block &#64;{{ p.username }}</span>
+    <button
+      matIconButton
+      type="button"
+      [attr.aria-label]="'More options for ' + p.displayName"
+      [matMenuTriggerFor]="personMenu"
+    >
+      <mat-icon aria-hidden="true">more_horiz</mat-icon>
     </button>
-  </mat-menu>
+    <mat-menu #personMenu="matMenu" class="SadaFM-menu" xPosition="before">
+      <button
+        mat-menu-item
+        class="menu-item-danger"
+        type="button"
+        [disabled]="busy()"
+        (click)="blockUser.emit(p)"
+      >
+        <mat-icon aria-hidden="true">block</mat-icon>
+        <span>Block &#64;{{ p.username }}</span>
+      </button>
+    </mat-menu>
+  </div>
 </div>

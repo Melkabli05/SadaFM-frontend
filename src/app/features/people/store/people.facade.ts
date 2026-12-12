@@ -1,8 +1,16 @@
-import { DestroyRef, inject, type ResourceStatus, Service, type Signal } from '@angular/core';
+import {
+  computed,
+  DestroyRef,
+  inject,
+  type ResourceStatus,
+  Service,
+  type Signal,
+} from '@angular/core';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
 import type { DiscoveredUserResponse } from '../../../core/auth/auth.models';
+import { languageNameFor } from '../../../core/utils/language-codes';
 import { IdentityStore } from '../../../core/auth/identity';
 import { SocialRelationshipStore } from '../../../core/auth/social-relationship.store';
 import { UsersApi } from '../../../core/auth/users-api';
@@ -13,7 +21,7 @@ import type { HostProfileDialogData } from '../../../shared/models/profile-previ
 import { ProfilePreviewService } from '../../../shared/services/profile-preview';
 import { openHostProfileDialog } from '../../../shared/ui/host-profile-dialog/host-profile-dialog';
 import { sanitizeUserText } from '../../../shared/utils/form-validators';
-import { PeopleStore } from './people.store';
+import { PeopleStore, type PeopleScrollPosition } from './people.store';
 
 /**
  * People feature facade: coordinates follow/block actions, profile preview loading,
@@ -36,6 +44,7 @@ export class PeopleFacade {
 
   readonly query: Signal<string> = this.store.query;
   readonly searching: Signal<boolean> = this.store.searching;
+  readonly hasQuery: Signal<boolean> = this.store.hasQuery;
   readonly status: Signal<ResourceStatus> = this.store.status;
   readonly loading: Signal<boolean> = this.store.loading;
   readonly error: Signal<string | null> = this.store.error;
@@ -43,6 +52,31 @@ export class PeopleFacade {
   readonly hasMore: Signal<boolean> = this.store.hasMore;
   readonly busyIds: Signal<ReadonlySet<string>> = this.store.busyIds;
   readonly people: Signal<readonly DiscoveredUserResponse[]> = this.store.people;
+  readonly spokenLanguageFilter = computed(() => this.store.spokenLanguageFilter() || null);
+  readonly learningLanguageFilter = computed(() => this.store.learningLanguageFilter() || null);
+  readonly spokenLanguageFilterLabel = computed(() =>
+    this.spokenLanguageFilter() ? languageNameFor(this.spokenLanguageFilter()) : 'Any language',
+  );
+  readonly learningLanguageFilterLabel = computed(() =>
+    this.learningLanguageFilter() ? languageNameFor(this.learningLanguageFilter()) : 'Any language',
+  );
+  readonly hasLanguageFilters = this.store.hasLanguageFilters;
+  readonly languageFilterCount = computed(
+    () =>
+      Number(Boolean(this.spokenLanguageFilter())) + Number(Boolean(this.learningLanguageFilter())),
+  );
+  readonly spokenLanguageOptions = computed(() => {
+    const profile = this.identity.me();
+    return [...new Set(profile?.learningLanguages.map(({ languageCode }) => languageCode) ?? [])]
+      .filter((code): code is string => Boolean(code))
+      .map((code) => ({ code, label: languageNameFor(code) }));
+  });
+  readonly learningLanguageOptions = computed(() => {
+    const profile = this.identity.me();
+    return [...new Set([profile?.nativeLanguage, ...(profile?.nativeLanguages ?? [])])]
+      .filter((code): code is string => Boolean(code))
+      .map((code) => ({ code, label: languageNameFor(code) }));
+  });
 
   setQuery(raw: string): void {
     const cleaned = sanitizeUserText(raw);
@@ -63,6 +97,26 @@ export class PeopleFacade {
 
   loadMore(): void {
     this.store.loadMore();
+  }
+
+  setSpokenLanguageFilter(languageCode: string | null): void {
+    this.setLanguageFilters(languageCode, this.learningLanguageFilter());
+  }
+
+  setLearningLanguageFilter(languageCode: string | null): void {
+    this.setLanguageFilters(this.spokenLanguageFilter(), languageCode);
+  }
+
+  clearLanguageFilters(): void {
+    this.setLanguageFilters(null, null);
+  }
+
+  rememberScrollPosition(position: PeopleScrollPosition): void {
+    this.store.rememberScrollPosition(position);
+  }
+
+  takeScrollPosition(): PeopleScrollPosition | null {
+    return this.store.takeScrollPosition();
   }
 
   toggleFollow(person: DiscoveredUserResponse): void {
@@ -107,7 +161,13 @@ export class PeopleFacade {
         data,
         (profileId?: string) => {
           if (!this.destroyRef.destroyed) {
-            void this.router?.navigate(profileId ? ['/people', profileId] : ['/profile']);
+            if (profileId) {
+              void this.router?.navigate(['/people', profileId], {
+                queryParamsHandling: 'preserve',
+              });
+            } else {
+              void this.router?.navigate(['/profile']);
+            }
           }
         },
         this.bottomSheet ?? undefined,
@@ -122,6 +182,17 @@ export class PeopleFacade {
       currentUserId: this.identity.userId(),
       destroyRef: this.destroyRef,
       onReady,
+    });
+  }
+
+  private setLanguageFilters(spoken: string | null, learning: string | null): void {
+    this.store.setLanguageFilters(spoken, learning);
+    if (!this.route || !this.router) return;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { speaks: spoken, learns: learning },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
     });
   }
 }

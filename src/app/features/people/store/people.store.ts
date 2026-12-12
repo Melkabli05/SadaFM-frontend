@@ -27,6 +27,11 @@ import {
   PEOPLE_SEARCH_DEBOUNCE_MS,
 } from '../constants/people.constants';
 
+export interface PeopleScrollPosition {
+  readonly target: 'main' | 'viewport';
+  readonly top: number;
+}
+
 /**
  * People feature store: owns matchmaking pagination, debounced search,
  * optimistic follow/block overrides, and directory synchronization.
@@ -46,17 +51,40 @@ export class PeopleStore {
     ? toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap })
     : null;
 
+  private readonly spokenLanguageFilterState = linkedSignal(
+    () => this.queryParamMap?.().get('speaks') ?? '',
+  );
+  private readonly learningLanguageFilterState = linkedSignal(
+    () => this.queryParamMap?.().get('learns') ?? '',
+  );
+  readonly spokenLanguageFilter = this.spokenLanguageFilterState.asReadonly();
+  readonly learningLanguageFilter = this.learningLanguageFilterState.asReadonly();
+  readonly hasLanguageFilters = computed(() =>
+    Boolean(this.spokenLanguageFilter() || this.learningLanguageFilter()),
+  );
+
   private readonly cursor = linkedSignal<
-    boolean,
+    string,
     { afterCreatedAt: string; afterId: string } | null
   >({
-    source: () => this.identity.isAuthenticated(),
+    source: () =>
+      [
+        this.identity.isAuthenticated(),
+        this.identity.userId() ?? '',
+        this.spokenLanguageFilter(),
+        this.learningLanguageFilter(),
+      ].join('|'),
     computation: () => null,
   });
 
   private readonly matches = this.usersApi.matchmakingResource(() =>
     isPlatformBrowser(this.platformId) && this.identity.isAuthenticated()
-      ? { size: String(PEOPLE_MATCHMAKING_PAGE_SIZE), ...this.cursor() }
+      ? {
+          size: String(PEOPLE_MATCHMAKING_PAGE_SIZE),
+          ...(this.learningLanguageFilter() ? { nativeLang: this.learningLanguageFilter() } : {}),
+          ...(this.spokenLanguageFilter() ? { learningLang: this.spokenLanguageFilter() } : {}),
+          ...this.cursor(),
+        }
       : undefined,
   );
 
@@ -90,6 +118,7 @@ export class PeopleStore {
   private readonly queryState = linkedSignal<string>(() => this.queryParamMap?.().get('q') ?? '');
   readonly query: Signal<string> = this.queryState.asReadonly();
   private readonly normalizedQuery = computed(() => this.query().trim());
+  readonly hasQuery = computed(() => this.normalizedQuery().length > 0);
   readonly searching: Signal<boolean> = computed(
     () => this.normalizedQuery().length >= PEOPLE_MIN_SEARCH_LENGTH,
   );
@@ -114,7 +143,8 @@ export class PeopleStore {
   });
 
   readonly status: Signal<ResourceStatus> = computed((): ResourceStatus => {
-    if (this.searching()) {
+    if (this.hasQuery()) {
+      if (!this.searching()) return 'local';
       return this.normalizedQuery() !== this.settledQuery() ? 'loading' : this.search.status();
     }
     return this.matches.status();
@@ -123,18 +153,22 @@ export class PeopleStore {
     (): boolean => this.status() === 'loading' || this.status() === 'reloading',
   );
   readonly error: Signal<string | null> = computed((): string | null => {
-    const err = this.searching() ? this.search.error() : this.matches.error();
+    const err = this.hasQuery()
+      ? this.searching()
+        ? this.search.error()
+        : null
+      : this.matches.error();
     return err
       ? errorMessage(err, this.searching() ? "Couldn't search right now." : "Couldn't load people.")
       : null;
   });
   readonly needsLearningLanguage: Signal<boolean> = computed((): boolean => {
-    if (this.searching()) return false;
+    if (this.hasQuery()) return false;
     const err = this.matches.error();
     return err instanceof ApiError && err.type === 'urn:SadaFM:user:problem:no-learning-language';
   });
   readonly hasMore: Signal<boolean> = computed(
-    (): boolean => !this.searching() && this.matches.hasValue() && this.matches.value().hasNext,
+    (): boolean => !this.hasQuery() && this.matches.hasValue() && this.matches.value().hasNext,
   );
   readonly busyIds: Signal<ReadonlySet<string>> = computed(
     () => new Set([...this.pendingIds(), ...this.relationships.busyIds()]),
@@ -144,8 +178,10 @@ export class PeopleStore {
     (): readonly DiscoveredUserResponse[] => {
       const blocked = this.blockedIds();
       const directory = this.identity.userDirectory();
-      const users = this.searching()
-        ? this.normalizedQuery() === this.settledQuery() && this.search.hasValue()
+      const users = this.hasQuery()
+        ? this.searching() &&
+          this.normalizedQuery() === this.settledQuery() &&
+          this.search.hasValue()
           ? this.search.value()
           : []
         : this.matchUsers();
@@ -191,9 +227,27 @@ export class PeopleStore {
   }
 
   refresh(): void {
-    if (this.searching()) this.search.reload();
+    if (this.hasQuery() && this.searching()) this.search.reload();
+    else if (this.hasQuery()) return;
     else if (this.cursor()) this.cursor.set(null);
     else this.matches.reload();
+  }
+
+  setLanguageFilters(spoken: string | null, learning: string | null): void {
+    this.spokenLanguageFilterState.set(spoken ?? '');
+    this.learningLanguageFilterState.set(learning ?? '');
+  }
+
+  private scrollPosition: PeopleScrollPosition | null = null;
+
+  rememberScrollPosition(position: PeopleScrollPosition): void {
+    this.scrollPosition = position;
+  }
+
+  takeScrollPosition(): PeopleScrollPosition | null {
+    const position = this.scrollPosition;
+    this.scrollPosition = null;
+    return position;
   }
 
   loadMore(): void {

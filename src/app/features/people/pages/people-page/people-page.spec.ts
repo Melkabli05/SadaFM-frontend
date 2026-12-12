@@ -66,6 +66,30 @@ describe('PeoplePage', () => {
     await vi.waitFor(() => expect(router.url).toBe('/people?q=kenji'));
   });
 
+  it('hydrates language filters and updates them without dropping search state', async () => {
+    const harness = await RouterTestingHarness.create();
+    const router = TestBed.inject(Router);
+    const page = await harness.navigateByUrl('/people?q=amira&speaks=ar&learns=en', PeoplePage);
+
+    expect(page.facade.spokenLanguageFilter()).toBe('ar');
+    expect(page.facade.learningLanguageFilter()).toBe('en');
+    page.facade.setLearningLanguageFilter('fr');
+
+    await vi.waitFor(() => expect(router.url).toBe('/people?q=amira&speaks=ar&learns=fr'));
+  });
+
+  it('does not show recommendations as results for a one-character search', async () => {
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/people', PeoplePage);
+
+    page.facade.setQuery('a');
+
+    expect(page.facade.hasQuery()).toBe(true);
+    expect(page.facade.searching()).toBe(false);
+    expect(page.facade.status()).toBe('local');
+    expect(page.facade.people()).toEqual([]);
+  });
+
   it('shows a direct link to edit profile when matchmaking returns NO_LEARNING_LANGUAGE', async () => {
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
@@ -79,6 +103,7 @@ describe('PeoplePage', () => {
           useValue: {
             isAuthenticated: () => true,
             userId: signal(null),
+            me: signal(null),
             userDirectory: signal(new Map()),
             mergeUserSummaries: vi.fn(),
             refreshSocialStats: vi.fn(),

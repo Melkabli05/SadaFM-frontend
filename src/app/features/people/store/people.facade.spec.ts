@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
-import type { DiscoveredUserResponse } from '../../../core/auth/auth.models';
+import type { DiscoveredUserResponse, UserProfileResponse } from '../../../core/auth/auth.models';
 import { IdentityStore } from '../../../core/auth/identity';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
 import { PeopleFacade } from './people.facade';
@@ -23,10 +23,12 @@ function makeUser(overrides: Partial<DiscoveredUserResponse> = {}): DiscoveredUs
 
 describe('PeopleFacade', () => {
   const signedIn = signal(true);
+  const currentProfile = signal<UserProfileResponse | null>(null);
   const toastSpy = { show: vi.fn() };
   const identityMock = {
     isAuthenticated: signedIn,
     userId: signal('current-user'),
+    me: currentProfile,
     userDirectory: signal(new Map()),
     mergeUserSummaries: vi.fn(),
     refreshSocialStats: vi.fn(),
@@ -34,6 +36,7 @@ describe('PeopleFacade', () => {
 
   beforeEach(() => {
     signedIn.set(true);
+    currentProfile.set(null);
     toastSpy.show.mockReset();
     identityMock.mergeUserSummaries.mockReset();
     identityMock.refreshSocialStats.mockReset();
@@ -47,6 +50,35 @@ describe('PeopleFacade', () => {
         { provide: ToastNotifier, useValue: toastSpy },
       ],
     });
+  });
+
+  it('maps visible partner language filters to the backend nativeLang and learningLang parameters', async () => {
+    currentProfile.set({
+      id: 'current-user',
+      username: 'current',
+      displayName: 'Current user',
+      nativeLanguage: 'ar',
+      nativeLanguages: ['ar'],
+      learningLanguages: [{ languageCode: 'en', proficiencyLevel: 'INTERMEDIATE' }],
+      createdAt: '2026-01-01T00:00:00Z',
+    });
+    const facade = TestBed.inject(PeopleFacade);
+    const http = TestBed.inject(HttpTestingController);
+
+    expect(facade.spokenLanguageOptions()).toEqual([{ code: 'en', label: 'English' }]);
+    expect(facade.learningLanguageOptions()).toEqual([{ code: 'ar', label: 'Arabic' }]);
+
+    facade.setSpokenLanguageFilter('en');
+    facade.setLearningLanguageFilter('ar');
+    TestBed.tick();
+    http.expectOne('/api/v1/users/matchmaking?size=24&nativeLang=ar&learningLang=en').flush({
+      content: [],
+      hasNext: false,
+      nextAfterCreatedAt: null,
+      nextAfterId: null,
+    });
+    await vi.waitFor(() => expect(facade.people()).toEqual([]));
+    http.verify();
   });
 
   it('debounces the query, cancels obsolete requests and retains matchmaking on clear', async () => {

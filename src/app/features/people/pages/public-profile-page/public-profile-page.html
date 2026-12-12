@@ -22,7 +22,7 @@
     @if (profileData(); as view) {
       <main class="public-profile-page">
         <header class="public-profile-top">
-          <a matButton="text" routerLink="/people">
+          <a matButton="text" routerLink="/people" queryParamsHandling="preserve">
             <mat-icon aria-hidden="true">arrow_back</mat-icon>
             Back to people
           </a>
