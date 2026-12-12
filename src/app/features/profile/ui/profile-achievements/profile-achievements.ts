@@ -34,6 +34,7 @@ export class ProfileAchievements {
 
   readonly loading = this.achievements.loading;
   readonly hasError = this.achievements.hasError;
+  readonly progress = this.achievements.progress;
   readonly summary = this.achievements.summary;
   readonly badges = this.achievements.badges;
 

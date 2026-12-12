@@ -32,7 +32,7 @@ export const PROFILE_ROUTES: Routes = [
       },
       {
         path: 'achievements',
-        title: 'Achievements',
+        title: 'Your progress',
         data: { seo: PRIVATE_PROFILE_SEO },
         loadComponent: () =>
           import('./pages/profile-achievements-page/profile-achievements-page').then(

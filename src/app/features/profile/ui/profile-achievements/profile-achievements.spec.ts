@@ -31,12 +31,16 @@ function buildProgressResponse(options: {
   unlockedIds?: readonly string[];
   wordSolvesCount?: number;
   wordBestStreak?: number;
+  quizCorrectCount?: number;
+  activitiesParticipatedCount?: number;
   activeDaysCount?: number;
 }): EngagementProgressResponse {
   const badges = buildBadges(options.unlockedIds ?? []);
   const unlockedCount = badges.filter((b) => b.unlocked).length;
   const wordSolvesCount = options.wordSolvesCount ?? 0;
   const wordBestStreak = options.wordBestStreak ?? 0;
+  const quizCorrectCount = options.quizCorrectCount ?? 0;
+  const activitiesParticipatedCount = options.activitiesParticipatedCount ?? wordSolvesCount;
   const activeDaysCount = options.activeDaysCount ?? 0;
 
   return {
@@ -47,13 +51,13 @@ function buildProgressResponse(options: {
     wordBestStreak,
     wordPointsTotal: wordSolvesCount * 100,
     wordFastestSolveSec: wordSolvesCount > 0 ? 3.2 : null,
-    quizCorrectCount: 0,
+    quizCorrectCount,
     quizCurrentStreak: 0,
     quizBestStreak: 0,
     truthsSpottedCount: 0,
     truthsBluffWinsCount: 0,
     hotSeatTurnsCount: 0,
-    activitiesParticipatedCount: wordSolvesCount,
+    activitiesParticipatedCount,
     pollsVotedCount: 0,
     storyLinesCount: 0,
     activeDaysCount,
@@ -68,13 +72,13 @@ function buildProgressResponse(options: {
       wordBestStreak,
       wordCurrentStreak: wordBestStreak,
       wordPointsTotal: wordSolvesCount * 100,
-      quizCorrectCount: 0,
+      quizCorrectCount,
       quizBestStreak: 0,
       truthsSpottedCount: 0,
       hotSeatTurnsCount: 0,
       activeDaysCount,
       currentDayStreak: activeDaysCount,
-      totalActionsCount: wordSolvesCount,
+      totalActionsCount: activitiesParticipatedCount,
     },
   };
 }
@@ -110,6 +114,45 @@ describe('ProfileAchievements', () => {
   afterEach(() => {
     TestBed.inject(HttpTestingController).verify();
     window.localStorage.clear();
+  });
+
+  it('shows an honest all-time practice summary from server counters', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(ProfileAchievements);
+    fixture.componentRef.setInput('gallery', true);
+    fixture.detectChanges();
+
+    http.expectOne('/api/v1/engagement-gamification/me').flush(
+      buildProgressResponse({
+        wordSolvesCount: 6,
+        quizCorrectCount: 4,
+        activitiesParticipatedCount: 9,
+        activeDaysCount: 3,
+      }),
+    );
+    fixture.detectChanges();
+
+    const overview = fixture.nativeElement.querySelector('.pach-practice-overview') as HTMLElement;
+    expect(overview.textContent).toContain('All time');
+    expect(overview.textContent).toContain('Words solved');
+    expect(overview.textContent).toContain('6');
+    expect(overview.textContent).toContain('Correct quiz answers');
+    expect(overview.textContent).toContain('4');
+    expect(overview.textContent).toContain('Activities joined');
+    expect(overview.textContent).toContain('9');
+    expect(overview.textContent).toContain('Active days');
+    expect(overview.textContent).toContain('3');
+  });
+
+  it('does not show an empty progress panel before the user has participated', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(ProfileAchievements);
+    fixture.componentRef.setInput('gallery', true);
+    fixture.detectChanges();
+    http.expectOne('/api/v1/engagement-gamification/me').flush(buildProgressResponse({}));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.pach-practice-overview')).toBeNull();
   });
 
   it('keeps the profile preview focused and limits it to three server-backed badges', () => {

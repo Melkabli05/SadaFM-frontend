@@ -32,6 +32,39 @@
         <span>{{ stats.unlockedCount }}/{{ stats.totalCount }}</span>
       </div>
     </div>
+    @if (progress(); as history) {
+      @if (
+        history.wordSolvesCount > 0 ||
+        history.quizCorrectCount > 0 ||
+        history.activitiesParticipatedCount > 0 ||
+        history.activeDaysCount > 0
+      ) {
+        <section class="pach-practice-overview" aria-labelledby="practiceOverviewTitle">
+          <div class="pach-practice-heading">
+            <h3 id="practiceOverviewTitle">Practice so far</h3>
+            <span>All time</span>
+          </div>
+          <dl class="pach-practice-metrics">
+            <div>
+              <dt>Words solved</dt>
+              <dd>{{ history.wordSolvesCount }}</dd>
+            </div>
+            <div>
+              <dt>Correct quiz answers</dt>
+              <dd>{{ history.quizCorrectCount }}</dd>
+            </div>
+            <div>
+              <dt>Activities joined</dt>
+              <dd>{{ history.activitiesParticipatedCount }}</dd>
+            </div>
+            <div>
+              <dt>Active days</dt>
+              <dd>{{ history.activeDaysCount }}</dd>
+            </div>
+          </dl>
+        </section>
+      }
+    }
     <mat-button-toggle-group
       class="pach-filter-row"
       aria-label="Filter achievements"

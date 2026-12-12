@@ -45,7 +45,7 @@ import { ProfileAchievements } from '../../ui/profile-achievements/profile-achie
         <a matIconButton routerLink="/profile" aria-label="Back to profile">
           <mat-icon aria-hidden="true">arrow_back</mat-icon>
         </a>
-        <h1 class="page-heading">Achievements</h1>
+        <h1 class="page-heading">Your progress</h1>
       </header>
       <app-profile-achievements [gallery]="true" />
     </div>

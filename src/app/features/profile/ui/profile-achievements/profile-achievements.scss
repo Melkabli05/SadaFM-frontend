@@ -52,6 +52,54 @@
   line-height: var(--mat-sys-body-large-line-height);
 }
 
+.pach-practice-overview {
+  display: grid;
+  gap: var(--sp-s);
+}
+
+.pach-practice-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-s);
+}
+
+.pach-practice-heading h3,
+.pach-practice-metrics {
+  margin: 0;
+}
+
+.pach-practice-heading h3 {
+  font-size: var(--mat-sys-title-small-size);
+  font-weight: var(--type-title-emphasized);
+}
+
+.pach-practice-heading span,
+.pach-practice-metrics dt {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: var(--mat-sys-label-medium-size);
+}
+
+.pach-practice-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-s);
+  padding: 0;
+}
+
+.pach-practice-metrics div {
+  display: grid;
+  gap: var(--sp-xxs);
+  min-width: 0;
+}
+
+.pach-practice-metrics dd {
+  margin: 0;
+  font-size: var(--mat-sys-title-large-size);
+  font-weight: var(--type-title-emphasized);
+  font-variant-numeric: tabular-nums;
+}
+
 .pach-progress-ring {
   --progress: 0%;
 
@@ -317,6 +365,10 @@
 
 @media (min-width: 52rem) {
   .is-gallery .pach-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .pach-practice-metrics {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
