@@ -39,9 +39,10 @@ describe('ProfileNotebookPage', () => {
     search.value = 'ice';
     search.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('.notebook-list-item')).toHaveLength(1);
-    expect(fixture.nativeElement.textContent).toContain('To break the ice');
-    expect(fixture.nativeElement.textContent).not.toContain('Eventually');
+    const list = fixture.nativeElement.querySelector('.notebook-list') as HTMLElement;
+    expect(list.querySelectorAll('.notebook-list-item')).toHaveLength(1);
+    expect(list.textContent).toContain('To break the ice');
+    expect(list.textContent).not.toContain('Eventually');
   });
 
   it('filters saved items by their known language', async () => {

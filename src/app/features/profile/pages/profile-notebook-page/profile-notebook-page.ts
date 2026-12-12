@@ -107,9 +107,14 @@ export class ProfileNotebookPage {
   });
 
   constructor() {
-    effect(() => {
+    effect((onCleanup) => {
       const userId = this.store.me()?.id;
       this.entries.set(userId ? this.notebook.read(userId) : []);
+      if (!userId) return;
+      const request = this.notebook.synchronize(userId).subscribe((entries) => {
+        if (this.store.me()?.id === userId) this.entries.set(entries);
+      });
+      onCleanup(() => request.unsubscribe());
     });
   }
 
