@@ -17,7 +17,7 @@ import {
 import { avatarChipClassFor } from '../../../shared/utils/avatar-chip.utils';
 import { sanitizeUserText } from '../../../shared/utils/form-validators';
 import { VoiceRoomApi } from '../data-access/voice-room-api';
-import { WordNotebookStorage } from '../data-access/word-notebook-storage';
+import { WordNotebookStorage } from '../../../shared/data-access/word-notebook-storage';
 import type {
   ActionFeedback,
   CommentMention,
@@ -766,7 +766,14 @@ export class RoomChatStore {
       this.notebookRevisionState.update((revision) => revision + 1);
       return 'removed';
     }
-    const saved = this.wordNotebook.save(userId, entry.phrase, entry.clue, 'Room chat');
+    const saved = this.wordNotebook.save(
+      userId,
+      entry.phrase,
+      entry.clue,
+      message.correction ? 'Language correction' : 'Room chat',
+      entry.personalNote,
+      this.stageStore.room()?.targetLanguage,
+    );
     if (!saved) return 'full';
     this.notebookRevisionState.update((revision) => revision + 1);
     return 'saved';

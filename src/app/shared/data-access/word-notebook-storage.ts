@@ -1,5 +1,5 @@
 import { inject, Service } from '@angular/core';
-import { BrowserStorage } from '../../../core/services/browser-storage';
+import { BrowserStorage } from '../../core/services/browser-storage';
 import { isRecord } from '../utils/record.utils';
 
 const STORAGE_KEY_PREFIX = 'sadafm:word_notebook:v1:';
@@ -10,6 +10,8 @@ export interface NotebookWord {
   readonly word: string;
   readonly clue: string;
   readonly categoryLabel?: string;
+  readonly personalNote?: string;
+  readonly languageCode?: string;
   readonly savedAt: number;
 }
 
@@ -29,6 +31,10 @@ function isNotebookWord(value: unknown): value is NotebookWord {
     value['clue'].length <= 300 &&
     (value['categoryLabel'] === undefined ||
       (typeof value['categoryLabel'] === 'string' && value['categoryLabel'].length <= 60)) &&
+    (value['personalNote'] === undefined ||
+      (typeof value['personalNote'] === 'string' && value['personalNote'].length <= 500)) &&
+    (value['languageCode'] === undefined ||
+      (typeof value['languageCode'] === 'string' && value['languageCode'].length <= 40)) &&
     typeof value['savedAt'] === 'number'
   );
 }
@@ -65,6 +71,8 @@ export class WordNotebookStorage {
     word: string,
     clue: string,
     categoryLabel?: string,
+    personalNote?: string,
+    languageCode?: string,
   ): readonly NotebookWord[] | null {
     const key = this.storageKey(userId);
     const cleanWord = word.trim().slice(0, 120);
@@ -79,6 +87,8 @@ export class WordNotebookStorage {
       word: cleanWord,
       clue: clue.trim().slice(0, 300),
       ...(categoryLabel?.trim() ? { categoryLabel: categoryLabel.trim().slice(0, 60) } : {}),
+      ...(personalNote?.trim() ? { personalNote: personalNote.trim().slice(0, 500) } : {}),
+      ...(languageCode?.trim() ? { languageCode: languageCode.trim().slice(0, 40) } : {}),
       savedAt: Date.now(),
     };
     const next = [entry, ...current];
@@ -94,6 +104,43 @@ export class WordNotebookStorage {
     const next = this.read(userId).filter((entry) => normalizeWord(entry.word) !== target);
     this.storage.setJson('local', key, next);
     return next;
+  }
+
+  update(
+    userId: string,
+    id: string,
+    word: string,
+    clue: string,
+    personalNote: string,
+  ): readonly NotebookWord[] | null {
+    const key = this.storageKey(userId);
+    const cleanWord = word.trim().slice(0, 120);
+    if (!key || !id || !cleanWord) return null;
+
+    const current = this.read(userId);
+    const original = current.find((entry) => entry.id === id);
+    if (!original) return null;
+    if (
+      current.some(
+        (entry) => entry.id !== id && normalizeWord(entry.word) === normalizeWord(cleanWord),
+      )
+    ) {
+      return null;
+    }
+
+    const cleanClue = clue.trim().slice(0, 300);
+    const cleanNote = personalNote.trim().slice(0, 500);
+    const updatedEntry: NotebookWord = {
+      ...original,
+      word: cleanWord,
+      clue: cleanClue,
+      ...(cleanNote ? { personalNote: cleanNote } : { personalNote: undefined }),
+    };
+    const next = current.map((entry) => (entry.id === id ? updatedEntry : entry));
+    this.storage.setJson('local', key, next);
+    const persisted = this.read(userId);
+    const saved = persisted.find((entry) => entry.id === id);
+    return saved?.word === cleanWord && saved.clue === cleanClue ? persisted : null;
   }
 
   private storageKey(userId: string): string | null {

@@ -1,7 +1,7 @@
 import { inject, Service } from '@angular/core';
 import { BrowserStorage } from '../../../core/services/browser-storage';
 import type { SavedQuizDeck } from '../models/saved-quiz-deck.model';
-import { isRecord } from '../utils/record.utils';
+import { isRecord } from '../../../shared/utils/record.utils';
 import {
   MAX_QUIZ_CHAIN_ITEMS,
   type QuizChainItem,

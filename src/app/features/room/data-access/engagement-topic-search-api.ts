@@ -11,7 +11,7 @@ import {
   normalizeSuggestionQueryContext,
   type EngagementCategoryId,
 } from '../utils/engagement-categories';
-import { isRecord } from '../utils/record.utils';
+import { isRecord } from '../../../shared/utils/record.utils';
 
 const CACHE_DURATION_MS = 5 * 60_000;
 const SEARCH_RESULT_LIMIT = 6;

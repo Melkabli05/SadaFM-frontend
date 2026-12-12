@@ -218,15 +218,21 @@
           <section class="profile-page-shell" aria-labelledby="myProfileHeading">
             <header class="profile-page-top">
               <h1 id="myProfileHeading">My profile</h1>
-              <a
-                matIconButton
-                routerLink="/profile/account"
-                id="profileSettingsLink"
-                aria-label="Settings"
-                title="Settings"
-              >
-                <mat-icon aria-hidden="true">settings</mat-icon>
-              </a>
+              <div class="profile-page-actions">
+                <a matButton="tonal" routerLink="/profile/notebook" id="profileNotebookLink">
+                  <mat-icon aria-hidden="true">book_2</mat-icon>
+                  <span>Notebook</span>
+                </a>
+                <a
+                  matIconButton
+                  routerLink="/profile/account"
+                  id="profileSettingsLink"
+                  aria-label="Settings"
+                  title="Settings"
+                >
+                  <mat-icon aria-hidden="true">settings</mat-icon>
+                </a>
+              </div>
             </header>
 
             <div class="profile-stack">

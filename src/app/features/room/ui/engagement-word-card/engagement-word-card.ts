@@ -4,7 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import type { WordChainProgress } from '../../../../shared/models/voice-room.model';
 import type { WordTileGroup } from '../../utils/word-clue-game.utils';
 import { readTextInputValue } from '../../utils/input-event.utils';
-import { WordNotebookStorage } from '../../data-access/word-notebook-storage';
+import { WordNotebookStorage } from '../../../../shared/data-access/word-notebook-storage';
 
 @Component({
   selector: 'app-engagement-word-card',
@@ -144,6 +144,7 @@ export class EngagementWordCard {
   readonly chainCompletionMessage = input<string | null>(null);
   readonly autopilotActive = input(false);
   readonly currentUserId = input('');
+  readonly languageCode = input('');
 
   readonly submitGuess = output<string>();
 
@@ -170,7 +171,16 @@ export class EngagementWordCard {
     if (this.savedToNotebook()) {
       this.wordNotebook.remove(this.currentUserId(), answer);
       this.savedToNotebook.set(false);
-    } else if (this.wordNotebook.save(this.currentUserId(), answer, this.prompt())) {
+    } else if (
+      this.wordNotebook.save(
+        this.currentUserId(),
+        answer,
+        this.prompt(),
+        'Word Clue',
+        undefined,
+        this.languageCode(),
+      )
+    ) {
       this.savedToNotebook.set(true);
     }
   }

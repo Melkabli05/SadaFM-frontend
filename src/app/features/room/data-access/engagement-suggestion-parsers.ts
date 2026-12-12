@@ -4,7 +4,7 @@ import {
   getEngagementCategoryOption,
   type EngagementCategoryId,
 } from '../utils/engagement-categories';
-import { isRecord } from '../utils/record.utils';
+import { isRecord } from '../../../shared/utils/record.utils';
 
 export function parseTriviaSuggestions(
   response: unknown,

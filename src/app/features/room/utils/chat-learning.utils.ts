@@ -6,12 +6,13 @@ export const MAX_NOTEBOOK_PHRASE_LENGTH = 120;
 export interface NotebookPhrase {
   readonly phrase: string;
   readonly clue: string;
+  readonly personalNote?: string;
 }
 
 /**
- * What "Save to notebook" keeps from a chat message: the corrected phrase for a correction (with the original as its
- * clue), otherwise the message text with who said it as context. Null when there is nothing saveable — a GIF, a system
- * notice, or a message too long to be a phrase (saving a truncated sentence would teach the wrong thing).
+ * What "Save to notebook" keeps from a chat message: a corrected phrase with its original and optional tip, otherwise
+ * the message text with who said it as context. Null when there is nothing saveable — a GIF, a system notice, or a
+ * message too long to be a phrase (saving a truncated sentence would teach the wrong thing).
  */
 export function notebookPhraseForMessage(
   message: DiscussionMessage,
@@ -28,7 +29,12 @@ export function notebookPhraseForMessage(
       .join('')
       .trim();
     if (!phrase || phrase.length > MAX_NOTEBOOK_PHRASE_LENGTH) return null;
-    return { phrase, clue: translationText?.trim() || original };
+    const personalNote = message.correction.tip?.trim();
+    return {
+      phrase,
+      clue: translationText?.trim() || original,
+      ...(personalNote ? { personalNote } : {}),
+    };
   }
   const phrase = message.text.trim();
   if (!phrase || phrase.length > MAX_NOTEBOOK_PHRASE_LENGTH) return null;

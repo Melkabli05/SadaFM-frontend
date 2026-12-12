@@ -1,0 +1,148 @@
+import { Component, computed, effect, inject, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatMenuModule } from '@angular/material/menu';
+import { RouterLink } from '@angular/router';
+import { languageNameFor } from '../../../../core/utils/language-codes';
+import {
+  type NotebookWord,
+  WordNotebookStorage,
+} from '../../../../shared/data-access/word-notebook-storage';
+import { ProfileStore } from '../../store/profile.store';
+
+@Component({
+  selector: 'app-profile-notebook-page',
+  imports: [
+    RouterLink,
+    MatButtonModule,
+    MatChipsModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatMenuModule,
+  ],
+  templateUrl: './profile-notebook-page.html',
+  styleUrl: './profile-notebook-page.scss',
+})
+export class ProfileNotebookPage {
+  readonly store = inject(ProfileStore);
+  private readonly notebook = inject(WordNotebookStorage);
+
+  readonly entries = signal<readonly NotebookWord[]>([]);
+  readonly search = signal('');
+  readonly selectedCategory = signal('');
+  readonly selectedLanguage = signal('');
+  readonly editingId = signal<string | null>(null);
+  readonly wordDraft = signal('');
+  readonly clueDraft = signal('');
+  readonly noteDraft = signal('');
+  readonly editError = signal<string | null>(null);
+  readonly statusMessage = signal('');
+
+  readonly categories = computed(() => [
+    ...new Set(
+      this.entries()
+        .map((entry) => entry.categoryLabel?.trim())
+        .filter((category): category is string => Boolean(category)),
+    ),
+  ]);
+
+  readonly languages = computed(() => {
+    const options = new Map<string, string>();
+    for (const entry of this.entries()) {
+      const code = entry.languageCode?.trim();
+      if (code && !options.has(code)) options.set(code, languageNameFor(code));
+    }
+    return [...options].map(([code, label]) => ({ code, label }));
+  });
+
+  readonly filteredEntries = computed(() => {
+    const query = this.search().trim().toLocaleLowerCase();
+    const category = this.selectedCategory();
+    const language = this.selectedLanguage();
+    return this.entries().filter((entry) => {
+      if (category && entry.categoryLabel !== category) return false;
+      if (language && entry.languageCode !== language) return false;
+      if (!query) return true;
+      return `${entry.word} ${entry.clue} ${entry.personalNote ?? ''}`
+        .toLocaleLowerCase()
+        .includes(query);
+    });
+  });
+
+  constructor() {
+    effect(() => {
+      const userId = this.store.me()?.id;
+      this.entries.set(userId ? this.notebook.read(userId) : []);
+    });
+  }
+
+  beginEdit(entry: NotebookWord): void {
+    this.editingId.set(entry.id);
+    this.wordDraft.set(entry.word);
+    this.clueDraft.set(entry.clue);
+    this.noteDraft.set(entry.personalNote ?? '');
+    this.editError.set(null);
+  }
+
+  cancelEdit(): void {
+    this.editingId.set(null);
+    this.editError.set(null);
+  }
+
+  canSave(entry: NotebookWord): boolean {
+    return (
+      Boolean(this.wordDraft().trim()) &&
+      (this.wordDraft().trim() !== entry.word ||
+        this.clueDraft().trim() !== entry.clue ||
+        this.noteDraft().trim() !== (entry.personalNote ?? ''))
+    );
+  }
+
+  saveEdit(event: SubmitEvent, entry: NotebookWord): void {
+    event.preventDefault();
+    const userId = this.store.me()?.id;
+    if (!userId || !this.canSave(entry)) return;
+
+    const updated = this.notebook.update(
+      userId,
+      entry.id,
+      this.wordDraft(),
+      this.clueDraft(),
+      this.noteDraft(),
+    );
+    if (!updated) {
+      this.editError.set('That phrase is already saved, or the update could not be stored.');
+      return;
+    }
+
+    this.entries.set(updated);
+    this.cancelEdit();
+    this.statusMessage.set('Notebook item updated.');
+  }
+
+  remove(entry: NotebookWord): void {
+    const userId = this.store.me()?.id;
+    if (!userId) return;
+    this.entries.set(this.notebook.remove(userId, entry.word));
+    if (this.editingId() === entry.id) this.cancelEdit();
+    this.statusMessage.set(`${entry.word} removed from your notebook.`);
+  }
+
+  clearSearch(): void {
+    this.search.set('');
+  }
+
+  savedDateLabel(timestamp: number): string {
+    return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(
+      new Date(timestamp),
+    );
+  }
+
+  languageLabel(code: string): string {
+    return languageNameFor(code);
+  }
+}

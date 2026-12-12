@@ -1,0 +1,195 @@
+<main class="notebook-page" aria-labelledby="notebookTitle">
+  <header class="notebook-head">
+    <a matIconButton routerLink="/profile" aria-label="Back to profile">
+      <mat-icon aria-hidden="true">arrow_back</mat-icon>
+    </a>
+    <div class="notebook-heading-copy">
+      <h1 class="page-heading" id="notebookTitle">My notebook</h1>
+      <p>Keep the words and phrases you want to remember.</p>
+    </div>
+    <span class="notebook-count" aria-live="polite">{{ entries().length }} saved</span>
+  </header>
+
+  <p class="notebook-privacy-note">
+    <mat-icon aria-hidden="true">lock</mat-icon>
+    Saved privately in this browser on this device.
+  </p>
+
+  @if (entries().length > 0) {
+    <div class="notebook-tools">
+      <mat-form-field class="notebook-search" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Search your notebook</mat-label>
+        <mat-icon matPrefix aria-hidden="true">search</mat-icon>
+        <input
+          matInput
+          type="search"
+          autocomplete="off"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+        @if (search()) {
+          <button
+            matIconButton
+            matSuffix
+            type="button"
+            aria-label="Clear search"
+            (click)="clearSearch()"
+          >
+            <mat-icon aria-hidden="true">close</mat-icon>
+          </button>
+        }
+      </mat-form-field>
+
+      @if (categories().length > 0) {
+        <mat-chip-listbox
+          class="notebook-filters"
+          aria-label="Filter saved items by source"
+          [value]="selectedCategory()"
+          (change)="selectedCategory.set($event.value ?? '')"
+        >
+          <mat-chip-option value="">All items</mat-chip-option>
+          @for (category of categories(); track category) {
+            <mat-chip-option [value]="category">{{ category }}</mat-chip-option>
+          }
+        </mat-chip-listbox>
+      }
+
+      @if (languages().length > 0) {
+        <mat-chip-listbox
+          class="notebook-filters"
+          aria-label="Filter saved items by language"
+          [value]="selectedLanguage()"
+          (change)="selectedLanguage.set($event.value ?? '')"
+        >
+          <mat-chip-option value="">All languages</mat-chip-option>
+          @for (language of languages(); track language.code) {
+            <mat-chip-option [value]="language.code">{{ language.label }}</mat-chip-option>
+          }
+        </mat-chip-listbox>
+      }
+    </div>
+
+    @if (filteredEntries().length > 0) {
+      <ul class="notebook-list" aria-label="Saved words and phrases">
+        @for (entry of filteredEntries(); track entry.id) {
+          <li class="notebook-list-item">
+            <article class="notebook-entry">
+              <div class="notebook-entry-copy">
+                <div class="notebook-entry-meta">
+                  @if (entry.categoryLabel) {
+                    <span class="notebook-source">{{ entry.categoryLabel }}</span>
+                  }
+                  @if (entry.languageCode) {
+                    <span>{{ languageLabel(entry.languageCode) }}</span>
+                  }
+                  <time>{{ savedDateLabel(entry.savedAt) }}</time>
+                </div>
+                <h2 dir="auto">{{ entry.word }}</h2>
+                @if (entry.clue) {
+                  <p class="notebook-context" dir="auto">{{ entry.clue }}</p>
+                }
+                @if (entry.personalNote) {
+                  <p class="notebook-personal-note" dir="auto">
+                    <span>My note</span>{{ entry.personalNote }}
+                  </p>
+                }
+              </div>
+
+              <button
+                matIconButton
+                type="button"
+                class="notebook-entry-menu-trigger"
+                [matMenuTriggerFor]="entryMenu"
+                [matMenuTriggerData]="{ entry: entry }"
+                [attr.aria-label]="'Actions for ' + entry.word"
+              >
+                <mat-icon aria-hidden="true">more_vert</mat-icon>
+              </button>
+            </article>
+
+            @if (editingId() === entry.id) {
+              <form class="notebook-editor" (submit)="saveEdit($event, entry)">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>Word or phrase</mat-label>
+                  <input
+                    matInput
+                    [id]="'notebook-word-' + entry.id"
+                    maxlength="120"
+                    [value]="wordDraft()"
+                    (input)="wordDraft.set($any($event.target).value)"
+                  />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>Context</mat-label>
+                  <textarea
+                    matInput
+                    [id]="'notebook-context-' + entry.id"
+                    rows="2"
+                    maxlength="300"
+                    [value]="clueDraft()"
+                    (input)="clueDraft.set($any($event.target).value)"
+                  ></textarea>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>My note (optional)</mat-label>
+                  <textarea
+                    matInput
+                    [id]="'notebook-note-' + entry.id"
+                    rows="2"
+                    maxlength="500"
+                    [value]="noteDraft()"
+                    (input)="noteDraft.set($any($event.target).value)"
+                  ></textarea>
+                </mat-form-field>
+
+                @if (editError(); as error) {
+                  <p class="notebook-edit-error" role="alert">{{ error }}</p>
+                }
+
+                <div class="notebook-editor-actions">
+                  <button matButton="text" type="button" (click)="cancelEdit()">Cancel</button>
+                  <button matButton="filled" type="submit" [disabled]="!canSave(entry)">
+                    Save changes
+                  </button>
+                </div>
+              </form>
+            }
+          </li>
+        }
+      </ul>
+    } @else {
+      <section class="notebook-empty notebook-filter-empty" role="status">
+        <mat-icon aria-hidden="true">search_off</mat-icon>
+        <h2>No matches</h2>
+        <p>Try a different word or source.</p>
+        <button matButton="text" type="button" (click)="clearSearch()">Clear search</button>
+      </section>
+    }
+  } @else {
+    <section class="notebook-empty" aria-labelledby="notebookEmptyTitle">
+      <span class="notebook-empty-icon" aria-hidden="true">
+        <mat-icon>bookmark_add</mat-icon>
+      </span>
+      <h2 id="notebookEmptyTitle">Save something worth remembering</h2>
+      <p>Save a useful phrase from room chat or a word you discover in an activity.</p>
+      <a matButton="tonal" routerLink="/rooms">Explore rooms</a>
+    </section>
+  }
+
+  <p class="notebook-status" role="status" aria-live="polite">{{ statusMessage() }}</p>
+</main>
+
+<mat-menu #entryMenu="matMenu" class="SadaFM-menu">
+  <ng-template matMenuContent let-entry="entry">
+    <button mat-menu-item type="button" (click)="beginEdit(entry)">
+      <mat-icon aria-hidden="true">edit</mat-icon>
+      <span>Edit item</span>
+    </button>
+    <button mat-menu-item type="button" (click)="remove(entry)">
+      <mat-icon aria-hidden="true">delete</mat-icon>
+      <span>Remove from notebook</span>
+    </button>
+  </ng-template>
+</mat-menu>

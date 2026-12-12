@@ -5,7 +5,7 @@ import type {
   LiveKitParticipantPosition,
   LiveKitParticipantPresence,
 } from '../models/livekit.model';
-import { isRecord } from './record.utils';
+import { isRecord } from '../../../shared/utils/record.utils';
 import { orderListenersByRaisedHand } from './room-moderation.utils';
 
 export interface RawLiveKitParticipantInput {

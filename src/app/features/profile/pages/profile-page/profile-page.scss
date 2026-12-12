@@ -23,7 +23,13 @@
   font-weight: var(--type-headline-emphasized);
 }
 
-.profile-page-top a {
+.profile-page-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-xs);
+}
+
+.profile-page-actions a {
   min-inline-size: var(--touch-min);
   min-block-size: var(--touch-min);
 }

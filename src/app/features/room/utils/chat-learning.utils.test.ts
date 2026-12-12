@@ -32,6 +32,7 @@ describe('notebookPhraseForMessage', () => {
       correction: {
         originalParts: [{ text: 'I goes home', changed: true }],
         correctedParts: [{ text: 'I go home', changed: true }],
+        tip: 'Use the base verb after I.',
         status: 'PENDING',
         canResolve: false,
       },
@@ -39,11 +40,14 @@ describe('notebookPhraseForMessage', () => {
     expect(notebookPhraseForMessage(corrected)).toEqual({
       phrase: 'I go home',
       clue: 'I goes home',
+      personalNote: 'Use the base verb after I.',
     });
   });
 
   it('refuses GIFs, system notices and over-long messages', () => {
-    expect(notebookPhraseForMessage(message({ gifUrl: 'https://static.klipy.com/x.gif' }))).toBeNull();
+    expect(
+      notebookPhraseForMessage(message({ gifUrl: 'https://static.klipy.com/x.gif' })),
+    ).toBeNull();
     expect(notebookPhraseForMessage(message({ isSystem: true }))).toBeNull();
     expect(notebookPhraseForMessage(message({ text: 'a'.repeat(121) }))).toBeNull();
   });

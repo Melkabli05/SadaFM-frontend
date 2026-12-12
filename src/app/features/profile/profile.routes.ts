@@ -40,6 +40,15 @@ export const PROFILE_ROUTES: Routes = [
           ),
       },
       {
+        path: 'notebook',
+        title: 'My notebook',
+        data: { seo: PRIVATE_PROFILE_SEO },
+        loadComponent: () =>
+          import('./pages/profile-notebook-page/profile-notebook-page').then(
+            (m) => m.ProfileNotebookPage,
+          ),
+      },
+      {
         path: 'connections',
         title: 'Connections',
         data: { seo: PRIVATE_PROFILE_SEO },

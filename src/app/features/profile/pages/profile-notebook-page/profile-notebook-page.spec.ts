@@ -1,0 +1,100 @@
+import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { WordNotebookStorage } from '../../../../shared/data-access/word-notebook-storage';
+import { ProfileStore } from '../../store/profile.store';
+import { ProfileNotebookPage } from './profile-notebook-page';
+
+describe('ProfileNotebookPage', () => {
+  const userId = 'notebook-page-test-user';
+  const key = `sadafm:word_notebook:v1:${encodeURIComponent(userId)}`;
+
+  beforeEach(async () => {
+    localStorage.removeItem(key);
+    await TestBed.configureTestingModule({
+      imports: [ProfileNotebookPage],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([]),
+        { provide: ProfileStore, useValue: { me: signal({ id: userId }) } },
+      ],
+    }).compileComponents();
+  });
+
+  afterEach(() => {
+    localStorage.removeItem(key);
+  });
+
+  it('searches and filters the locally saved phrases', async () => {
+    const storage = TestBed.inject(WordNotebookStorage);
+    storage.save(userId, 'Eventually', 'After some time', 'Word Clue');
+    storage.save(userId, 'To break the ice', 'Make people comfortable', 'Room chat');
+    const fixture = TestBed.createComponent(ProfileNotebookPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('2 saved');
+    const search = fixture.nativeElement.querySelector('input[type="search"]') as HTMLInputElement;
+    search.value = 'ice';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.notebook-list-item')).toHaveLength(1);
+    expect(fixture.nativeElement.textContent).toContain('To break the ice');
+    expect(fixture.nativeElement.textContent).not.toContain('Eventually');
+  });
+
+  it('filters saved items by their known language', async () => {
+    const storage = TestBed.inject(WordNotebookStorage);
+    storage.save(userId, 'Bonjour', 'Hello', 'Room chat', undefined, 'fr');
+    storage.save(userId, 'مرحبا', 'Hello', 'Room chat', undefined, 'ar');
+    const fixture = TestBed.createComponent(ProfileNotebookPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('French');
+    expect(fixture.nativeElement.textContent).toContain('Arabic');
+    fixture.componentInstance.selectedLanguage.set('fr');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.notebook-list-item')).toHaveLength(1);
+    expect(fixture.nativeElement.textContent).toContain('Bonjour');
+    expect(fixture.nativeElement.textContent).not.toContain('مرحبا');
+  });
+
+  it('edits saved content and removes an item without a confirmation step', async () => {
+    const storage = TestBed.inject(WordNotebookStorage);
+    const saved = storage.save(userId, 'Eventually', 'After some time', 'Word Clue');
+    const fixture = TestBed.createComponent(ProfileNotebookPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    fixture.componentInstance.beginEdit(saved![0]!);
+    fixture.detectChanges();
+    const note = fixture.nativeElement.querySelector(
+      'textarea[id^="notebook-note-"]',
+    ) as HTMLTextAreaElement | null;
+    expect(note).not.toBeNull();
+    note!.value = 'Remember this for the next story.';
+    note!.dispatchEvent(new Event('input', { bubbles: true }));
+    const context = fixture.nativeElement.querySelector(
+      'textarea[id^="notebook-context-"]',
+    ) as HTMLTextAreaElement;
+    context.value = 'After a long time';
+    context.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+
+    const editor = fixture.nativeElement.querySelector('.notebook-editor') as HTMLFormElement;
+    editor.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    expect(storage.read(userId)[0]).toMatchObject({
+      clue: 'After a long time',
+      personalNote: 'Remember this for the next story.',
+    });
+
+    fixture.componentInstance.remove(storage.read(userId)[0]!);
+    fixture.detectChanges();
+    expect(storage.read(userId)).toEqual([]);
+    expect(fixture.nativeElement.textContent).toContain('Save something worth remembering');
+  });
+});

@@ -1,10 +1,12 @@
-import { Component, input, output } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import type { RoomActivity } from '../../../../shared/models/voice-room.model';
 import type { QuizRoundOutcome, TwoTruthsOutcome } from '../../utils/engagement-gamification.utils';
 import { quizFlagIconClass } from '../../data-access/quiz-packs/geography/quiz-flag-assets';
 import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
+import { WordNotebookStorage } from '../../../../shared/data-access/word-notebook-storage';
+import { MAX_NOTEBOOK_PHRASE_LENGTH } from '../../utils/chat-learning.utils';
 
 @Component({
   selector: 'app-engagement-choice-card',
@@ -106,6 +108,19 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
             <mat-icon aria-hidden="true">lightbulb</mat-icon>
             <span>{{ why }}</span>
           </p>
+          @if (canSaveQuizExplanation()) {
+            <button
+              matButton="text"
+              type="button"
+              [attr.aria-pressed]="quizExplanationSaved()"
+              (click)="toggleQuizExplanation()"
+            >
+              <mat-icon aria-hidden="true">
+                {{ quizExplanationSaved() ? 'bookmark' : 'bookmark_add' }}
+              </mat-icon>
+              {{ quizExplanationSaved() ? 'Saved to notebook' : 'Save explanation' }}
+            </button>
+          }
         }
         @if (quizChainCompletionMessage(); as completionMessage) {
           <p class="engage-round-summary" role="status">{{ completionMessage }}</p>
@@ -240,9 +255,13 @@ import { textDirection } from '../../data-access/quiz-packs/quiz-pack-locale';
   `,
 })
 export class EngagementChoiceCard {
+  private readonly wordNotebook = inject(WordNotebookStorage);
+
   readonly activity = input.required<RoomActivity>();
   readonly myGuess = input<number | null | undefined>(null);
   readonly revealed = input(false);
+  readonly currentUserId = input('');
+  readonly languageCode = input('');
   readonly totalVotes = input(0);
   readonly quizOutcome = input<QuizRoundOutcome | null>(null);
   readonly truthsOutcome = input<TwoTruthsOutcome | null>(null);
@@ -251,6 +270,60 @@ export class EngagementChoiceCard {
   readonly textDirection = textDirection;
   readonly isCurrentUserOnStage = input(false);
   readonly canSubmitTruths = input(false);
+  readonly quizExplanationSaved = signal(false);
+  readonly quizAnswer = computed(() => {
+    const activity = this.activity();
+    if (activity.type !== 'QUIZ_ROUND' || activity.answerIndex == null) return null;
+    const answer = activity.options?.[activity.answerIndex]?.trim();
+    return answer && answer.length <= MAX_NOTEBOOK_PHRASE_LENGTH ? answer : null;
+  });
+
+  constructor() {
+    effect(() => {
+      const answer = this.quizAnswer();
+      const userId = this.currentUserId();
+      this.quizExplanationSaved.set(
+        Boolean(answer && userId && this.wordNotebook.has(userId, answer)),
+      );
+    });
+  }
+
+  canSaveQuizExplanation(): boolean {
+    const activity = this.activity();
+    return Boolean(
+      this.revealed() &&
+      activity.type === 'QUIZ_ROUND' &&
+      activity.explanation?.trim() &&
+      this.quizAnswer() &&
+      this.currentUserId(),
+    );
+  }
+
+  toggleQuizExplanation(): void {
+    if (!this.canSaveQuizExplanation()) return;
+    const userId = this.currentUserId();
+    const answer = this.quizAnswer();
+    const activity = this.activity();
+    const explanation = activity.explanation?.trim();
+    if (!userId || !answer || !explanation) return;
+
+    if (this.quizExplanationSaved()) {
+      this.wordNotebook.remove(userId, answer);
+      this.quizExplanationSaved.set(false);
+      return;
+    }
+
+    const question = activity.prompt?.trim() ?? '';
+    const saved = this.wordNotebook.save(
+      userId,
+      answer,
+      question ? `Question: ${question}` : '',
+      'Quiz explanation',
+      explanation,
+      this.languageCode(),
+    );
+    if (saved) this.quizExplanationSaved.set(true);
+  }
 
   flagIconClass(assetId: string | null | undefined): string | null {
     return quizFlagIconClass(assetId);
