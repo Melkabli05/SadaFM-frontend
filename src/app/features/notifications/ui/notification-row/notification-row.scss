@@ -163,8 +163,8 @@
   }
 
   &[data-type='HOST_WENT_LIVE'] {
-    background: var(--tertiary-container);
-    color: var(--on-tertiary-container);
+    background: var(--positive-container);
+    color: var(--on-positive-container);
   }
 
   &[data-type='ROOM_DIRECT_INVITE'] {

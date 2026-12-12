@@ -63,8 +63,8 @@
   gap: var(--sp-m);
   padding: var(--sp-m) var(--sp-l);
   border-radius: var(--r-l-max);
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
+  background: var(--positive-container);
+  color: var(--on-positive-container);
 }
 
 .public-profile-room-copy {
@@ -96,14 +96,14 @@
 }
 
 .public-profile-room h2 {
-  color: var(--mat-sys-on-surface);
+  color: var(--on-positive-container);
   font: var(--mat-sys-title-medium);
   font-weight: var(--type-title-emphasized);
   overflow-wrap: anywhere;
 }
 
 .public-profile-room-copy > span {
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--on-positive-container);
   font: var(--mat-sys-body-small);
 }
 

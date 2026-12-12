@@ -203,8 +203,8 @@
   ));
 
   &.is-approve:not(:disabled) {
-    @include mat.menu-overrides((item-icon-color: var(--mat-sys-on-tertiary-container)));
-    background: var(--mat-sys-tertiary-container);
+    @include mat.menu-overrides((item-icon-color: var(--on-positive-container)));
+    background: var(--positive-container);
   }
 
   &.is-reject:not(:disabled) {

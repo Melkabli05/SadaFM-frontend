@@ -121,12 +121,12 @@
 }
 
 .account.active {
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
 }
 
 .account.active .account-sub {
-  color: var(--mat-sys-on-tertiary-container);
+  color: var(--mat-sys-on-primary-container);
 }
 
 .account-name {

@@ -78,8 +78,8 @@
   min-width: 0;
   padding: var(--sp-m) var(--sp-l);
   border-radius: var(--r-l-max);
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface);
 }
 
 .profile-active-room {
@@ -90,8 +90,8 @@
   min-width: 0;
   padding: var(--sp-m) var(--sp-l);
   border-radius: var(--r-l-max);
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
+  background: var(--positive-container);
+  color: var(--on-positive-container);
 }
 
 .profile-active-room-copy {
@@ -123,7 +123,7 @@
 }
 
 .profile-active-room h2 {
-  color: var(--mat-sys-on-surface);
+  color: var(--on-positive-container);
   font-size: var(--mat-sys-title-medium-size);
   line-height: var(--mat-sys-title-medium-line-height);
   font-weight: var(--type-title-emphasized);
@@ -131,7 +131,7 @@
 }
 
 .profile-active-room-copy > p:last-child {
-  color: var(--mat-sys-on-surface-variant);
+  color: var(--on-positive-container);
   font-size: var(--mat-sys-body-small-size);
 }
 

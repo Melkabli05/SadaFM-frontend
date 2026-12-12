@@ -95,8 +95,8 @@
   align-items: center;
   gap: var(--sp-s);
   margin-bottom: clamp(0.625rem, 1.8vw, 1rem);
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
+  background: var(--positive-container);
+  color: var(--on-positive-container);
   border-radius: var(--r-full);
   padding: var(--sp-xs) var(--sp-m);
   font-size: 0.8125rem;

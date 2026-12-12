@@ -70,9 +70,9 @@
 }
 
 .engage-word-tile.is-solved {
-  border-color: var(--mat-sys-tertiary);
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
+  border-color: var(--positive);
+  background: var(--positive-container);
+  color: var(--on-positive-container);
 }
 
 .engage-word-tile.is-punct {

@@ -152,6 +152,19 @@
   --nb-white: #ffffff;
   --nb-error: var(--mat-sys-error);
 
+  --avatar-tone-aqua-bg: var(--mat-sys-primary-container);
+  --avatar-tone-aqua-ink: var(--mat-sys-on-primary-container);
+  --avatar-tone-positive-bg: var(--positive-container);
+  --avatar-tone-positive-ink: var(--on-positive-container);
+  --avatar-tone-coral-bg: var(--mat-sys-secondary-container);
+  --avatar-tone-coral-ink: var(--mat-sys-on-secondary-container);
+  --avatar-tone-lavender-bg: var(--mat-sys-tertiary-container);
+  --avatar-tone-lavender-ink: var(--mat-sys-on-tertiary-container);
+  --avatar-tone-neutral-bg: var(--mat-sys-surface-container-low);
+  --avatar-tone-neutral-ink: var(--mat-sys-on-surface);
+  --avatar-tone-neutral-strong-bg: var(--mat-sys-surface-container-highest);
+  --avatar-tone-neutral-strong-ink: var(--mat-sys-on-surface);
+
   --chip-blue-bg: var(--mat-sys-primary-container);
   --chip-blue-ink: var(--mat-sys-on-primary-container);
   --chip-green-bg: var(--mat-sys-tertiary-container);
@@ -265,6 +278,18 @@
     --photo-accent-ink: Canvas;
     --nb-white: CanvasText;
     --crown: Highlight;
+    --avatar-tone-aqua-bg: Canvas;
+    --avatar-tone-aqua-ink: CanvasText;
+    --avatar-tone-positive-bg: Canvas;
+    --avatar-tone-positive-ink: CanvasText;
+    --avatar-tone-coral-bg: Canvas;
+    --avatar-tone-coral-ink: CanvasText;
+    --avatar-tone-lavender-bg: Canvas;
+    --avatar-tone-lavender-ink: CanvasText;
+    --avatar-tone-neutral-bg: Canvas;
+    --avatar-tone-neutral-ink: CanvasText;
+    --avatar-tone-neutral-strong-bg: Canvas;
+    --avatar-tone-neutral-strong-ink: CanvasText;
     --chip-blue-bg: Canvas;
     --chip-blue-ink: CanvasText;
     --chip-green-bg: Canvas;

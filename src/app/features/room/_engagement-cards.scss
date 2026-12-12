@@ -10,8 +10,8 @@
   gap: 10px;
   padding: 10px 12px;
   border-radius: var(--r-l);
-  border: 1px solid color-mix(in srgb, var(--mat-sys-tertiary) 30%, var(--mat-sys-outline-variant));
-  background: color-mix(in srgb, var(--mat-sys-tertiary-container) 48%, var(--mat-sys-surface));
+  border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 30%, var(--mat-sys-outline-variant));
+  background: color-mix(in srgb, var(--mat-sys-primary-container) 48%, var(--mat-sys-surface));
 }
 
 .micro-mic-bridge-copy {
@@ -155,8 +155,8 @@
 }
 
 .engage-status-bar[data-phase='final'] {
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
+  background: var(--positive-container);
+  color: var(--on-positive-container);
 }
 
 .engage-status-primary {
@@ -280,8 +280,8 @@
 }
 
 .engage-timer.is-wrap {
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
+  background: var(--positive-container);
+  color: var(--on-positive-container);
 }
 
 .engage-collapse-btn {

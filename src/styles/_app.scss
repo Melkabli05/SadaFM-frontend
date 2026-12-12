@@ -402,25 +402,33 @@ router-outlet {
 }
 
 .avatar-chip-blue {
-  background: var(--chip-blue-bg);
-  color: var(--chip-blue-ink);
+  background: var(--avatar-tone-aqua-bg);
+  color: var(--avatar-tone-aqua-ink);
 }
 
 .avatar-chip-green {
-  background: var(--chip-green-bg);
-  color: var(--chip-green-ink);
+  background: var(--avatar-tone-positive-bg);
+  color: var(--avatar-tone-positive-ink);
 }
 
 .avatar-chip-red {
-  background: var(--chip-red-bg);
-  color: var(--chip-red-ink);
+  background: var(--avatar-tone-coral-bg);
+  color: var(--avatar-tone-coral-ink);
 }
 
-.avatar-chip-lav,
-.avatar-chip-warm,
+.avatar-chip-lav {
+  background: var(--avatar-tone-lavender-bg);
+  color: var(--avatar-tone-lavender-ink);
+}
+
+.avatar-chip-warm {
+  background: var(--avatar-tone-neutral-bg);
+  color: var(--avatar-tone-neutral-ink);
+}
+
 .avatar-chip-purple {
-  background: var(--chip-secondary-bg);
-  color: var(--chip-secondary-ink);
+  background: var(--avatar-tone-neutral-strong-bg);
+  color: var(--avatar-tone-neutral-strong-ink);
 }
 
 .sr-only {

@@ -177,13 +177,13 @@
 }
 
 .listener-badge-muted {
-  background: var(--chip-red-bg);
-  color: var(--chip-red-ink);
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .listener-badge-reconnecting {
-  background: var(--chip-green-bg);
-  color: var(--chip-green-ink);
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .listener-presence-dot {

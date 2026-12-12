@@ -220,8 +220,8 @@ app-profile-connections-page {
     width: 48px;
     height: 48px;
     border-radius: var(--r-full);
-    background: var(--mat-sys-tertiary-container);
-    color: var(--mat-sys-on-tertiary-container);
+    background: var(--avatar-tone-neutral-bg);
+    color: var(--avatar-tone-neutral-ink);
     font-size: var(--mat-sys-title-medium-size);
     font-weight: var(--type-title-emphasized);
     overflow: hidden;
@@ -261,8 +261,8 @@ app-profile-connections-page {
     flex: 0 0 auto;
     padding: 2px var(--sp-s);
     border-radius: var(--r-full);
-    background: var(--mat-sys-tertiary-container);
-    color: var(--mat-sys-on-tertiary-container);
+    background: var(--social-container);
+    color: var(--on-social-container);
     font-size: var(--mat-sys-label-small-size);
     font-weight: var(--type-title-emphasized);
   }
@@ -397,8 +397,8 @@ app-profile-connections-page {
     width: 96px;
     height: 96px;
     border-radius: var(--r-full);
-    background: var(--mat-sys-tertiary-container);
-    color: var(--mat-sys-on-tertiary-container);
+    background: var(--avatar-tone-neutral-bg);
+    color: var(--avatar-tone-neutral-ink);
     font-size: 2.25rem;
     font-weight: var(--type-headline-emphasized);
     overflow: hidden;
@@ -498,13 +498,13 @@ app-profile-connections-page {
     min-height: 68px;
     padding: var(--sp-m);
     border-radius: var(--r-l);
-    background: var(--mat-sys-primary-container);
-    color: var(--mat-sys-on-primary-container);
+    background: var(--learning-container);
+    color: var(--on-learning-container);
     font-size: var(--mat-sys-body-small-size);
 
     &.is-native {
-      background: var(--mat-sys-tertiary-container);
-      color: var(--mat-sys-on-tertiary-container);
+      background: var(--spoken-container);
+      color: var(--on-spoken-container);
     }
   }
 

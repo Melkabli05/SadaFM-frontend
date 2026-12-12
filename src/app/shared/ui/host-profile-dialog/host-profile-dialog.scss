@@ -74,8 +74,8 @@
   overflow: hidden;
   place-items: center;
   border-radius: var(--r-full);
-  background: var(--tertiary-container);
-  color: var(--on-tertiary-container);
+  background: var(--avatar-tone-neutral-bg);
+  color: var(--avatar-tone-neutral-ink);
   font-size: 2rem;
   font-weight: var(--type-headline-emphasized);
 }
@@ -101,8 +101,8 @@
 }
 
 .hp-mic.is-muted {
-  background: var(--mat-sys-error-container);
-  color: var(--mat-sys-on-error-container);
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .hp-name {
@@ -129,8 +129,8 @@
   margin: 0;
   padding: var(--sp-xs) var(--sp-s);
   border-radius: var(--r-full);
-  background: var(--tertiary-container);
-  color: var(--on-tertiary-container);
+  background: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-label-medium);
 }
 
@@ -141,6 +141,10 @@
   flex: 0 0 auto;
   border-radius: var(--r-full);
   background: var(--positive);
+}
+
+.hp-dot.is-muted {
+  background: var(--mat-sys-on-surface-variant);
 }
 
 .hp-stats {
@@ -195,7 +199,8 @@
 .hp-live-room {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  background: var(--tertiary-container);
+  background: var(--positive-container);
+  color: var(--on-positive-container);
 }
 
 .hp-live-room-copy {
@@ -219,7 +224,7 @@
 }
 
 .hp-live-room-copy > p:last-child {
-  color: var(--on-variant);
+  color: var(--on-positive-container);
   font: var(--mat-sys-body-small);
 }
 
@@ -243,8 +248,8 @@
   flex: 0 0 auto;
   place-items: center;
   border-radius: var(--r-m);
-  background: var(--tertiary-container);
-  color: var(--on-tertiary-container);
+  background: var(--social-container);
+  color: var(--on-social-container);
 }
 
 .hp-section-icon mat-icon {
@@ -283,13 +288,13 @@
 }
 
 .hp-can-help-you {
-  background: var(--tertiary-container);
-  color: var(--on-tertiary-container);
+  background: var(--learning-container);
+  color: var(--on-learning-container);
 }
 
 .hp-you-can-help {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
+  background: var(--spoken-container);
+  color: var(--on-spoken-container);
 }
 
 .hp-exchange-direction > p {

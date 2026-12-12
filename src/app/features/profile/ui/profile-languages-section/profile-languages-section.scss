@@ -64,13 +64,13 @@
 }
 
 .pls-list.is-view-mode .pls-view-card.is-native {
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
+  background: var(--spoken-container);
+  color: var(--on-spoken-container);
 }
 
 .pls-list.is-view-mode .pls-view-card.is-learning {
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
+  background: var(--learning-container);
+  color: var(--on-learning-container);
 }
 
 .pls-view-glyph {

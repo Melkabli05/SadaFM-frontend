@@ -141,13 +141,13 @@
 }
 
 .person-spoken-language {
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
+  background: var(--spoken-container);
+  color: var(--on-spoken-container);
 }
 
 .person-learning-language {
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
+  background: var(--learning-container);
+  color: var(--on-learning-container);
 }
 
 .person-language-label {

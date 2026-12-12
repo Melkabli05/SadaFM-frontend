@@ -56,8 +56,8 @@
   width: 6rem;
   height: 6rem;
   padding: 0;
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
+  background: var(--avatar-tone-neutral-bg);
+  color: var(--avatar-tone-neutral-ink);
   border: 0;
 
   img {
@@ -300,10 +300,10 @@
   &.has-new-followers {
     gap: var(--sp-s);
     padding-inline: var(--sp-s) var(--sp-m);
-    background: color-mix(in srgb, var(--tertiary-container) 34%, transparent);
+    background: color-mix(in srgb, var(--social-container) 34%, transparent);
 
     &:hover {
-      background: color-mix(in srgb, var(--tertiary-container) 56%, transparent);
+      background: color-mix(in srgb, var(--social-container) 56%, transparent);
     }
   }
 
@@ -378,9 +378,9 @@
   gap: 3px;
   padding: 2px 7px;
   border-radius: var(--r-s);
-  background: var(--tertiary-container);
-  color: var(--on-tertiary-container);
-  border: 1px solid color-mix(in srgb, var(--positive) 28%, transparent);
+  background: var(--social-container);
+  color: var(--on-social-container);
+  border: 1px solid color-mix(in srgb, var(--mat-sys-secondary) 28%, transparent);
   font-size: 0.75rem;
   font-weight: var(--mat-sys-title-small-weight);
   line-height: 1.25;
@@ -453,7 +453,7 @@
 
 @keyframes phead-count-glow {
   0% {
-    background: color-mix(in srgb, var(--tertiary-container) 78%, transparent);
+    background: color-mix(in srgb, var(--social-container) 78%, transparent);
   }
   100% {
     background: transparent;

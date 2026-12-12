@@ -87,7 +87,7 @@
 }
 
 .engagement-floating-banner.is-expired {
-  border-color: var(--mat-sys-tertiary);
+  border-color: var(--mat-sys-outline-variant);
 }
 
 .floating-banner-progress {
@@ -120,7 +120,7 @@
 }
 
 .engagement-floating-banner.is-expired .floating-banner-body mat-icon {
-  color: var(--mat-sys-tertiary);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .floating-banner-text {
@@ -179,10 +179,10 @@
 }
 
 .micro-mic-intent-btn.is-selected {
-  border-color: var(--mat-sys-tertiary);
+  border-color: var(--mat-sys-primary);
   border-radius: var(--r-m);
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
 }
 
 .micro-mic-intent-btn:focus-visible {

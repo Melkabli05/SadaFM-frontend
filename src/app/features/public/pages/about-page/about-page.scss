@@ -117,13 +117,13 @@
   }
 
   &.is-listen {
-    background: var(--secondary-container);
-    color: var(--on-secondary-container);
+    background: var(--spoken-container);
+    color: var(--on-spoken-container);
   }
 
   &.is-mic {
-    background: var(--tertiary-container);
-    color: var(--on-tertiary-container);
+    background: var(--primary-container);
+    color: var(--on-primary-container);
   }
 }
 

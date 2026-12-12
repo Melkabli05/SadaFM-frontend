@@ -81,6 +81,7 @@ const MATERIAL_THEME_TOKENS = [
   '--mat-sys-surface',
   '--mat-sys-surface-container-low',
   '--mat-sys-surface-container-high',
+  '--mat-sys-surface-container-highest',
   '--mat-sys-outline',
   '--mat-sys-outline-variant',
   '--mat-sys-on-surface',
@@ -96,6 +97,10 @@ const MATERIAL_THEME_TOKENS = [
   '--mat-sys-error',
   '--mat-sys-error-container',
   '--mat-sys-on-error-container',
+  '--positive',
+  '--on-positive',
+  '--positive-container',
+  '--on-positive-container',
   '--mat-sys-body-medium-size',
   '--mat-sys-label-large-size',
   '--mat-sys-title-medium-size',
@@ -295,14 +300,18 @@ export class DocumentPipService {
         --pip-warn: var(--pip-secondary);
         --pip-on-warn: var(--pip-on-secondary);
         --pip-danger-outline: var(--pip-error);
-        --chip-blue-bg: var(--mat-sys-primary-container, #b9eff0);
-        --chip-blue-ink: var(--mat-sys-on-primary-container, #00363a);
-        --chip-green-bg: var(--mat-sys-tertiary-container, #e8ddff);
-        --chip-green-ink: var(--mat-sys-on-tertiary-container, #34255c);
-        --chip-red-bg: var(--mat-sys-error-container, #ffdad6);
-        --chip-red-ink: var(--mat-sys-on-error-container, #410002);
-        --chip-secondary-bg: var(--mat-sys-secondary-container, #ffdbd1);
-        --chip-secondary-ink: var(--mat-sys-on-secondary-container, #612719);
+        --avatar-tone-aqua-bg: var(--mat-sys-primary-container, #b9eff0);
+        --avatar-tone-aqua-ink: var(--mat-sys-on-primary-container, #00363a);
+        --avatar-tone-positive-bg: var(--positive-container, #d5f3e2);
+        --avatar-tone-positive-ink: var(--on-positive-container, #124a31);
+        --avatar-tone-coral-bg: var(--mat-sys-secondary-container, #ffdbd1);
+        --avatar-tone-coral-ink: var(--mat-sys-on-secondary-container, #612719);
+        --avatar-tone-lavender-bg: var(--mat-sys-tertiary-container, #e8ddff);
+        --avatar-tone-lavender-ink: var(--mat-sys-on-tertiary-container, #34255c);
+        --avatar-tone-neutral-bg: var(--mat-sys-surface-container-low, #eff5f5);
+        --avatar-tone-neutral-ink: var(--mat-sys-on-surface, #192324);
+        --avatar-tone-neutral-strong-bg: var(--mat-sys-surface-container-highest, #d5e1e2);
+        --avatar-tone-neutral-strong-ink: var(--mat-sys-on-surface, #192324);
         --pip-font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Arabic", sans-serif;
         --pip-font-label: var(--mat-sys-label-large-size, 12px);
         --pip-font-body: var(--mat-sys-body-medium-size, 14px);
@@ -450,16 +459,16 @@ export class DocumentPipService {
         font-weight: 600;
         overflow: hidden;
         border: 2px solid transparent;
-        background: var(--chip-blue-bg);
-        color: var(--chip-blue-ink);
+        background: var(--avatar-tone-aqua-bg);
+        color: var(--avatar-tone-aqua-ink);
         transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
       }
-      .pip-avatar.avatar-chip-blue { background: var(--chip-blue-bg); color: var(--chip-blue-ink); }
-      .pip-avatar.avatar-chip-green { background: var(--chip-green-bg); color: var(--chip-green-ink); }
-      .pip-avatar.avatar-chip-red { background: var(--chip-red-bg); color: var(--chip-red-ink); }
-      .pip-avatar.avatar-chip-lav,
-      .pip-avatar.avatar-chip-warm,
-      .pip-avatar.avatar-chip-purple { background: var(--chip-secondary-bg); color: var(--chip-secondary-ink); }
+      .pip-avatar.avatar-chip-blue { background: var(--avatar-tone-aqua-bg); color: var(--avatar-tone-aqua-ink); }
+      .pip-avatar.avatar-chip-green { background: var(--avatar-tone-positive-bg); color: var(--avatar-tone-positive-ink); }
+      .pip-avatar.avatar-chip-red { background: var(--avatar-tone-coral-bg); color: var(--avatar-tone-coral-ink); }
+      .pip-avatar.avatar-chip-lav { background: var(--avatar-tone-lavender-bg); color: var(--avatar-tone-lavender-ink); }
+      .pip-avatar.avatar-chip-warm { background: var(--avatar-tone-neutral-bg); color: var(--avatar-tone-neutral-ink); }
+      .pip-avatar.avatar-chip-purple { background: var(--avatar-tone-neutral-strong-bg); color: var(--avatar-tone-neutral-strong-ink); }
       .pip-avatar.is-host { border-color: var(--pip-outline); }
       .pip-speaker.is-speaking .pip-avatar {
         border-color: var(--pip-live);

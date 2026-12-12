@@ -101,7 +101,7 @@
 }
 
 .banner-room-status.is-connected {
-  color: var(--mat-sys-tertiary);
+  color: var(--positive-ink);
 }
 
 .banner-room-name {
@@ -131,8 +131,8 @@
 .banner-host-btn {
   display: grid;
   flex: 0 0 auto;
-  inline-size: 34px;
-  block-size: 34px;
+  inline-size: var(--touch-min);
+  block-size: var(--touch-min);
   place-items: center;
   overflow: hidden;
   border: 1px solid var(--mat-sys-outline-variant);

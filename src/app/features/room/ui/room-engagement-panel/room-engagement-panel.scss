@@ -25,7 +25,12 @@
   --tool-on-container: var(--mat-sys-on-primary-container);
 }
 
-.engage-tool-autopick[data-kind='MICRO_MIC'],
+.engage-tool-autopick[data-kind='MICRO_MIC'] {
+  --tool-accent: var(--mat-sys-primary);
+  --tool-container: var(--mat-sys-primary-container);
+  --tool-on-container: var(--mat-sys-on-primary-container);
+}
+
 .engage-tool-autopick[data-kind='FINISH_SENTENCE'] {
   --tool-accent: var(--mat-sys-tertiary);
   --tool-container: var(--mat-sys-tertiary-container);
@@ -128,7 +133,7 @@
 }
 
 .engage-tool-mic {
-  --tool-accent: var(--mat-sys-tertiary);
+  --tool-accent: var(--mat-sys-primary);
 }
 
 .engage-tool-leaderboard {
@@ -157,9 +162,9 @@
 }
 
 .engage-pill-btn.is-active {
-  border-color: var(--mat-sys-tertiary);
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
+  border-color: var(--mat-sys-primary);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
 }
 
 .engagement-speaker-nudge {

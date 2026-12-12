@@ -159,8 +159,8 @@
 }
 
 .speaker-badge-mic.is-reconnecting {
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .speaker-badge-wave {
@@ -247,15 +247,15 @@
   display: inline;
   padding: 1px 6px;
   border-radius: var(--r-full);
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
   font-size: 0.625rem;
   font-weight: 600;
 }
 
 .speaker-tile.is-reconnecting .speaker-role-tag {
   display: inline;
-  color: var(--mat-sys-tertiary);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 @media (prefers-reduced-motion: reduce) {

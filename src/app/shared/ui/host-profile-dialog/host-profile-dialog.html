@@ -46,7 +46,12 @@
         </p>
         @if (preview.status) {
           <p class="hp-context" id="hostProfileStatus" aria-live="polite">
-            <span class="hp-dot" aria-hidden="true"></span>{{ preview.status }}
+            <span
+              class="hp-dot"
+              [class.is-muted]="preview.status === 'Muted'"
+              aria-hidden="true"
+            ></span
+            >{{ preview.status }}
           </p>
         }
         @if (hasVisibleStats()) {

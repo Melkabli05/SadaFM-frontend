@@ -160,13 +160,13 @@
 .home-greeting-btn {
     --tilt: -7deg;
     --float-delay: -1s;
-    @include mat.button-overrides((text-label-text-color: var(--mat-sys-on-tertiary-container),
+    @include mat.button-overrides((text-label-text-color: var(--mat-sys-on-primary-container),
             text-container-height: 56px,
             text-container-shape: 1.5rem,
             text-label-text-size: 1rem,
             text-label-text-weight: 600,
         ));
-    background: var(--mat-sys-tertiary-container);
+    background: var(--mat-sys-primary-container);
     max-inline-size: 100%;
     min-block-size: 56px;
     min-inline-size: 0;
@@ -253,7 +253,7 @@
     line-height: 1.5;
 
     mat-icon {
-        color: var(--positive-ink, var(--mat-sys-tertiary));
+        color: var(--positive-ink);
         font-size: 18px;
         inline-size: 18px;
         block-size: 18px;
