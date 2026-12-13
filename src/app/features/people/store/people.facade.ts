@@ -86,7 +86,10 @@ export class PeopleFacade {
     if (this.route && this.router) {
       void this.router.navigate([], {
         relativeTo: this.route,
-        queryParams: { q: cleaned.length > 0 ? cleaned : null, view: null },
+        queryParams: {
+          q: cleaned.length > 0 ? cleaned : null,
+          view: cleaned.length === 0 && this.store.view() === 'explore' ? 'explore' : null,
+        },
         queryParamsHandling: 'merge',
         replaceUrl: true,
       });

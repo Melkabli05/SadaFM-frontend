@@ -22,6 +22,7 @@ import { ApiError, errorMessage } from '../../../core/http/http-error.intercepto
 import { GoogleAnalyticsService } from '../../../core/services/google-analytics';
 import { overlayUserSummary } from '../../../shared/utils/user-summary.utils';
 import {
+  PEOPLE_EXPLORE_PAGE_SIZE,
   PEOPLE_MATCHMAKING_PAGE_SIZE,
   PEOPLE_MIN_SEARCH_LENGTH,
   PEOPLE_SEARCH_DEBOUNCE_MS,
@@ -186,12 +187,79 @@ export class PeopleStore {
       : undefined;
   });
 
+  // Temporary for testing: Explore shows all users without a search.
+  // The backend /explore endpoint already returns general active-user
+  // discovery with an optional query; typed search still uses /search.
+  // Revert this block (and the explore branches below) later.
+  private readonly exploreCriteria = computed(() =>
+    [
+      this.identity.isAuthenticated(),
+      this.identity.userId() ?? '',
+      this.spokenLanguageFilter(),
+      this.learningLanguageFilter(),
+    ].join('|'),
+  );
+  private readonly exploreCursor = linkedSignal<
+    string,
+    { afterCreatedAt: string; afterId: string } | null
+  >({
+    source: () => this.exploreCriteria(),
+    computation: () => null,
+  });
+  private readonly explore = this.usersApi.exploreResource(() =>
+    isPlatformBrowser(this.platformId) &&
+    this.identity.isAuthenticated() &&
+    this.view() === 'explore' &&
+    !this.hasQuery()
+      ? {
+          size: String(PEOPLE_EXPLORE_PAGE_SIZE),
+          ...(this.spokenLanguageFilter() ? { spokenLang: this.spokenLanguageFilter() } : {}),
+          ...(this.learningLanguageFilter()
+            ? { learningLang: this.learningLanguageFilter() }
+            : {}),
+          ...this.exploreCursor(),
+        }
+      : undefined,
+  );
+  private readonly exploreUsers = linkedSignal<
+    {
+      signedIn: boolean;
+      criteria: string;
+      cursor: { afterCreatedAt: string; afterId: string } | null;
+      page: UserPageResponse | undefined;
+    },
+    readonly DiscoveredUserResponse[]
+  >({
+    source: () => ({
+      signedIn: this.identity.isAuthenticated(),
+      criteria: this.exploreCriteria(),
+      cursor: this.exploreCursor(),
+      page: this.explore.hasValue() ? this.explore.value() : undefined,
+    }),
+    computation: (
+      { signedIn, criteria, cursor, page },
+      previous,
+    ): readonly DiscoveredUserResponse[] => {
+      if (!signedIn) return [];
+      if (!page) {
+        return previous?.source.criteria === criteria
+          ? previous.value
+          : cursor
+            ? (previous?.value ?? [])
+            : [];
+      }
+      if (previous && page === previous.source.page) return previous.value;
+      const previousResults = previous?.source.criteria === criteria ? previous.value : [];
+      return cursor ? [...previousResults, ...page.content] : page.content;
+    },
+  });
+
   readonly status: Signal<ResourceStatus> = computed((): ResourceStatus => {
     if (this.hasQuery()) {
       if (!this.searching()) return 'local';
       return this.normalizedQuery() !== this.settledQuery() ? 'loading' : this.search.status();
     }
-    if (this.view() === 'explore') return 'local';
+    if (this.view() === 'explore') return this.explore.status();
     return this.matches.status();
   });
   readonly loading: Signal<boolean> = computed(
@@ -204,7 +272,7 @@ export class PeopleStore {
         : null
       : this.view() === 'for-you'
         ? this.matches.error()
-        : null;
+        : this.explore.error();
     return err
       ? errorMessage(err, this.searching() ? "Couldn't search right now." : "Couldn't load people.")
       : null;
@@ -216,10 +284,10 @@ export class PeopleStore {
   });
   readonly hasMore: Signal<boolean> = computed(
     (): boolean =>
-      this.view() === 'for-you' &&
       !this.hasQuery() &&
-      this.matches.hasValue() &&
-      this.matches.value().hasNext,
+      (this.view() === 'for-you'
+        ? this.matches.hasValue() && this.matches.value().hasNext
+        : this.explore.hasValue() && this.explore.value().hasNext),
   );
   readonly busyIds: Signal<ReadonlySet<string>> = computed(
     () => new Set([...this.pendingIds(), ...this.relationships.busyIds()]),
@@ -237,7 +305,7 @@ export class PeopleStore {
           : []
         : this.view() === 'for-you'
           ? this.matchUsers()
-          : [];
+          : this.exploreUsers();
 
       return users
         .filter((u) => !blocked.has(u.id))
@@ -258,6 +326,13 @@ export class PeopleStore {
       if (this.matches.status() === 'resolved' && this.matches.hasValue()) {
         untracked(() => this.matchmakingStarted.set(true));
         const content = this.matches.value().content;
+        untracked(() => this.identity.mergeUserSummaries(content));
+      }
+    });
+
+    effect(() => {
+      if (this.explore.hasValue()) {
+        const content = this.explore.value().content;
         untracked(() => this.identity.mergeUserSummaries(content));
       }
     });
@@ -312,7 +387,10 @@ export class PeopleStore {
   refresh(): void {
     if (this.hasQuery() && this.searching()) this.search.reload();
     else if (this.hasQuery()) return;
-    else if (this.view() === 'explore') return;
+    else if (this.view() === 'explore') {
+      if (this.exploreCursor()) this.exploreCursor.set(null);
+      else this.explore.reload();
+    }
     else if (this.cursor()) this.cursor.set(null);
     else this.matches.reload();
   }
@@ -335,7 +413,16 @@ export class PeopleStore {
   }
 
   loadMore(): void {
-    if (!this.hasMore() || this.matches.isLoading() || !this.matches.hasValue()) return;
+    if (!this.hasMore()) return;
+    if (this.view() === 'explore') {
+      if (this.explore.isLoading() || !this.explore.hasValue()) return;
+      const { nextAfterCreatedAt, nextAfterId } = this.explore.value();
+      if (nextAfterCreatedAt && nextAfterId) {
+        this.exploreCursor.set({ afterCreatedAt: nextAfterCreatedAt, afterId: nextAfterId });
+      }
+      return;
+    }
+    if (this.matches.isLoading() || !this.matches.hasValue()) return;
     const { nextAfterCreatedAt, nextAfterId } = this.matches.value();
     if (nextAfterCreatedAt && nextAfterId) {
       this.cursor.set({ afterCreatedAt: nextAfterCreatedAt, afterId: nextAfterId });

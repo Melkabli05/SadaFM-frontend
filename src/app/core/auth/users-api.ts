@@ -79,6 +79,13 @@ export class UsersApi {
     });
   }
 
+  exploreResource(params: () => Record<string, string> | undefined) {
+    return httpResource<UserPageResponse>(() => {
+      const query = params();
+      return query && { url: `${this.base}/explore`, params: query, transferCache: false };
+    });
+  }
+
   matchmakingResource(params: () => Record<string, string> | undefined) {
     return httpResource<UserPageResponse>(() => {
       const query = params();

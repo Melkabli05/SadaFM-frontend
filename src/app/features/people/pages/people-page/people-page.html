@@ -309,8 +309,7 @@
           aria-live="polite"
         >
           @if (facade.view() === 'explore' && !facade.hasQuery()) {
-            <mat-icon aria-hidden="true">search</mat-icon>
-            <p>Search people by name or username.</p>
+            <p>No people yet.</p>
           } @else if (facade.hasQuery() && !facade.searching()) {
             <p>Enter at least 2 characters to search.</p>
           } @else if (facade.searching()) {
