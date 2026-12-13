@@ -479,7 +479,26 @@ export class GoogleAnalyticsService {
     if (!this.hasConsent(win)) return false;
     if (!this.clientId) this.clientId = this.getOrCreateClientId(win);
 
-    const session = this.resolveSession(win);
+    const session = this.resolveSession(win, false);
+    // A custom event can be the first hit of a session (e.g. banner_viewed
+    // on the rooms landing page before the page-view initializer runs).
+    // GA4 only counts a session when session_start arrives, and resolving
+    // the session here would otherwise suppress it in sendPageView, so
+    // start the session explicitly first, exactly as sendPageView does.
+    if (session.isNewSession && eventName !== 'session_start') {
+      const templatedPath = this.templatePath(win.location.pathname);
+      const attribution = {
+        dl: win.location.origin + templatedPath,
+        dr: this.document.referrer?.trim()
+          ? this.stripUrlQuery(this.document.referrer.trim())
+          : undefined,
+      };
+      this.postEvent('session_start', session, undefined, win, attribution);
+      if (this.firstVisitPending) {
+        this.firstVisitPending = false;
+        this.postEvent('first_visit', session, undefined, win, attribution);
+      }
+    }
     return this.postEvent(eventName, session, params, win);
   }
 
@@ -902,7 +921,12 @@ export class GoogleAnalyticsService {
    */
   private postEvent(
     eventName: string,
-    session: { sessionId: string; sessionCount: number },
+    session: {
+      sessionId: string;
+      sessionCount: number;
+      engaged?: boolean;
+      engagementMs?: number;
+    },
     params: AnalyticsParams | undefined,
     win: Window,
     extra?: { dl?: string; dr?: string },
@@ -922,8 +946,23 @@ export class GoogleAnalyticsService {
       '&en=' +
       encodeURIComponent(eventName) +
       '&gcs=G111';
-    if (extra?.dl) query += '&dl=' + encodeURIComponent(extra.dl);
+    // gtag parity: every hit carries the (templated, query-stripped) page
+    // location/title plus engaged flag and engagement time. Custom events
+    // sent without dl/dt/seg are dropped from page/session reporting, so
+    // banner_viewed & co. never surfaced even though the POST went out.
+    const templatedPath = this.templatePath(win.location.pathname);
+    const pageLocation = extra?.dl ?? win.location.origin + templatedPath;
+    query += '&dl=' + encodeURIComponent(pageLocation);
     if (extra?.dr) query += '&dr=' + encodeURIComponent(extra.dr);
+    const rawTitle = this.document.title?.trim() ?? '';
+    const title =
+      templatedPath !== win.location.pathname || !rawTitle || this.looksLikeEmail(rawTitle)
+        ? templatedPath
+        : rawTitle.slice(0, GoogleAnalyticsService.MAX_PARAM_VALUE_LENGTH);
+    query += '&dt=' + encodeURIComponent(title);
+    query += '&seg=' + (session.engaged ? '1' : '0');
+    query +=
+      '&_et=' + encodeURIComponent(String(Math.round(session.engagementMs ?? 0)));
     // user_engagement carries its foreground time as _et as well as the
     // epn. parameter, which is how GA4 builds engaged-session time.
     const engagementMs = clean['engagement_time_msec'];
@@ -1093,7 +1132,10 @@ export class GoogleAnalyticsService {
    * session; the in-memory fields are only a fallback when storage is
    * unavailable.
    */
-  private resolveSession(win: Window): {
+  private resolveSession(
+    win: Window,
+    countPageView = true,
+  ): {
     sessionId: string;
     sessionCount: number;
     engaged: boolean;
@@ -1137,7 +1179,9 @@ export class GoogleAnalyticsService {
     } else {
       engagementMs = Math.max(now - last, 0);
     }
-    pvc += 1;
+    // Only page views count toward the page-view total; custom events
+    // resolving the session must not inflate it (or fake engagement).
+    if (countPageView) pvc += 1;
 
     // A session counts as engaged once it has a second page view or the user
     // spent 10+ seconds on a page — the same thresholds GA4 uses.

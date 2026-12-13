@@ -271,7 +271,11 @@ export class IdentityStore {
         // Consume the intent once and reuse it for both funnels: its mode
         // (login|signup, never anything user-typed) is the only extra
         // context, and its presence is what marks a real sign-in attempt.
-        const intentMode = this.consumeAuthIntent();
+        // Peek, do not consume: a transient callback failure followed by
+        // "Try again" must still report login/sign_up on the eventual
+        // success. trackSignIn consumes the intent; it expires by age
+        // if the user never completes sign-in.
+        const intentMode = this.peekAuthIntent();
         this.analytics.sendEvent('sign_in_failed', {
           reason: code,
           ...(intentMode ? { auth_intent: intentMode } : {}),
@@ -377,12 +381,11 @@ export class IdentityStore {
    * fresh intent was present, null otherwise (session restore, stale
    * intent, storage unavailable).
    */
-  private consumeAuthIntent(): string | null {
+  private peekAuthIntent(): string | null {
     if (!isPlatformBrowser(this.platformId)) return null;
     let intent: string | null = null;
     try {
       intent = window.sessionStorage.getItem(AUTH_INTENT_STORAGE_KEY);
-      window.sessionStorage.removeItem(AUTH_INTENT_STORAGE_KEY);
     } catch {
       return null;
     }
@@ -391,6 +394,16 @@ export class IdentityStore {
     const ageMs = Date.now() - Number(atRaw ?? 0);
     if (!Number.isFinite(ageMs) || ageMs < 0 || ageMs > AUTH_INTENT_MAX_AGE_MS) return null;
     return mode ?? null;
+  }
+
+  private consumeAuthIntent(): string | null {
+    const mode = this.peekAuthIntent();
+    try {
+      window.sessionStorage.removeItem(AUTH_INTENT_STORAGE_KEY);
+    } catch {
+      // Storage unavailable — peek already returned null in that case.
+    }
+    return mode;
   }
 
   private trackSignIn(): void {

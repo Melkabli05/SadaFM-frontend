@@ -280,15 +280,18 @@ export class RoomsPage {
 
   private readonly reportedBannerKeys = new Set<string>();
 
-  private bannerEvent(name: string, preference = this.bannerPreference()): void {
+  private bannerEvent(name: string, preference = this.bannerPreference()): boolean {
     const state = this.banner()?.state;
     try {
-      this.analytics.sendEvent(name, {
+      return this.analytics.sendEvent(name, {
         variant: state?.variant ?? 'none', category: state?.category ?? 'none',
         language: state?.language ?? 'none', time_period: state?.timePeriod ?? 'none',
         preference,
       });
-    } catch { /* Analytics is best-effort; no PII in params. */ }
+    } catch {
+      /* Analytics is best-effort; no PII in params. */
+      return false;
+    }
   }
 
   private readonly reportedListFilters = new Set<string>();
@@ -307,11 +310,14 @@ export class RoomsPage {
       const loading = this.facade.loading();
       const count = this.facade.rooms().length;
       if (!loaded || loading || this.reportedListFilters.has(filter)) return;
-      this.reportedListFilters.add(filter);
-      this.analytics.sendEvent('rooms_list_viewed', {
+      // Only consume the dedupe key when the hit actually went out, so a
+      // denied-consent / not-yet-ready attempt can still report later.
+      const sent = this.analytics.sendEvent('rooms_list_viewed', {
         language: filter,
         rooms_available: count,
       });
+      if (!sent) return;
+      this.reportedListFilters.add(filter);
       if (count === 0) {
         try {
           this.analytics.sendEvent('empty_state_viewed', {
@@ -336,8 +342,12 @@ export class RoomsPage {
       if (!banner) return;
       const key = `${banner.state.variant}:${banner.state.category ?? ''}:${new Date().toDateString()}`;
       if (this.reportedBannerKeys.has(key)) return;
-      this.reportedBannerKeys.add(key);
-      untracked(() => this.bannerEvent('banner_viewed'));
+      // Consume the once-per-variant/day key only on a confirmed send;
+      // otherwise the next banner change retries instead of losing the
+      // impression for the whole day.
+      if (untracked(() => this.bannerEvent('banner_viewed'))) {
+        this.reportedBannerKeys.add(key);
+      }
     });
 
     effect(() => {
