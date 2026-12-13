@@ -7,6 +7,7 @@
       [state]="currentBanner.state"
       [joining]="currentBanner.room !== null && joiningRoomId() === currentBanner.room.id"
       (action)="onBannerAction()"
+      (refresh)="onBannerRefresh()"
     />
   }
 

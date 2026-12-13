@@ -7,10 +7,13 @@ export type DiscoveryBannerVariant = 'social' | 'for-you' | 'starter' | 'welcome
 
 export interface DiscoveryBannerState {
   readonly variant: DiscoveryBannerVariant;
+  readonly eyebrow: string;
   readonly headline: string;
   readonly meta: string;
   readonly ctaLabel: string;
+  readonly ctaIcon: string;
   readonly icon: string;
+  readonly refreshable?: boolean;
 }
 
 @Component({
@@ -30,4 +33,5 @@ export class DiscoveryBanner {
   readonly state = input.required<DiscoveryBannerState>();
   readonly joining = input(false);
   readonly action = output<void>();
+  readonly refresh = output<void>();
 }

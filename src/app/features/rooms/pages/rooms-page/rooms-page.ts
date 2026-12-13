@@ -212,9 +212,11 @@ export class RoomsPage {
         room: followed,
         state: {
           variant: 'social',
+          eyebrow: 'From your connections',
           headline: `${host} is live`,
           meta: `${language} · ${followed.participantCount} ${followed.participantCount === 1 ? 'person' : 'people'}`,
           ctaLabel: 'Join room',
+          ctaIcon: 'headphones',
           icon: 'groups',
         },
       };
@@ -227,10 +229,12 @@ export class RoomsPage {
         room: first,
         state: {
           variant: 'for-you',
+          eyebrow: 'For you',
           headline: `Practise ${language}?`,
           meta: `${learning.length} ${learning.length === 1 ? 'room' : 'rooms'} live`,
           ctaLabel: 'Join room',
-          icon: 'forum',
+          ctaIcon: 'headphones',
+          icon: 'more_horiz',
         },
       };
     }
@@ -242,9 +246,11 @@ export class RoomsPage {
         room: rooms[0]!,
         state: {
           variant: 'welcome',
+          eyebrow: 'Welcome',
           headline: 'Your first conversation',
           meta: `${rooms.length} ${rooms.length === 1 ? 'room' : 'rooms'} live`,
           ctaLabel: 'Find a room',
+          ctaIcon: 'mic',
           icon: 'waving_hand',
         },
       };
@@ -252,27 +258,36 @@ export class RoomsPage {
     if (rooms.length === 0) {
       const selected = this.selectedFilter();
       const language = selected !== 'all' ? selected : ([...this.learningLanguageCodes()][0] ?? 'en');
-      const starter = conversationStarterFor(language);
+      const starter = this.bannerStarter();
       const label = this.languageLabelByCode.get(starter.language) ?? starter.language;
       return {
         room: null,
         state: {
           variant: 'starter',
+          eyebrow: "Today's conversation",
           headline: starter.topic,
-          meta: label,
-          ctaLabel: 'Start room',
-          icon: 'forum',
+          meta: `${label} · Everyday conversation`,
+          ctaLabel: 'Start a conversation',
+          ctaIcon: 'mic',
+          icon: 'more_horiz',
+          refreshable: true,
         },
       };
     }
     return null;
   });
 
+  private readonly starterOffset = signal(0);
+
   readonly bannerStarter = computed(() => {
     const selected = this.selectedFilter();
     const language = selected !== 'all' ? selected : ([...this.learningLanguageCodes()][0] ?? 'en');
-    return conversationStarterFor(language);
+    return conversationStarterFor(language, new Date(), this.starterOffset());
   });
+
+  onBannerRefresh(): void {
+    this.starterOffset.update((offset) => offset + 1);
+  }
 
   private readonly reportedListFilters = new Set<string>();
 

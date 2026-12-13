@@ -1,6 +1,18 @@
 @let banner = state();
 <mat-card appearance="filled" class="banner-card">
+  @if (banner.refreshable) {
+    <button
+      class="banner-refresh"
+      matIconButton
+      type="button"
+      aria-label="New conversation topic"
+      (click)="refresh.emit()"
+    >
+      <mat-icon aria-hidden="true">refresh</mat-icon>
+    </button>
+  }
   <div class="banner-copy">
+    <p class="banner-eyebrow" dir="auto">{{ banner.eyebrow }}</p>
     <h1 dir="auto">{{ banner.headline }}</h1>
     <p class="banner-meta" dir="auto">{{ banner.meta }}</p>
     <button
@@ -10,14 +22,16 @@
       [disabled]="joining()"
       (click)="action.emit()"
     >
+      <mat-icon aria-hidden="true">{{ banner.ctaIcon }}</mat-icon>
       {{ joining() ? 'Joining…' : banner.ctaLabel }}
-      <mat-icon aria-hidden="true">arrow_forward</mat-icon>
     </button>
   </div>
   <div class="banner-art" aria-hidden="true">
-    <mat-icon class="banner-art-icon">{{ banner.icon }}</mat-icon>
-    <span class="art-glyph art-glyph-a">En</span>
-    <span class="art-glyph art-glyph-b">Fr</span>
-    <span class="art-glyph art-glyph-c">ع</span>
+    <span class="bubble bubble-main">
+      <mat-icon>{{ banner.icon }}</mat-icon>
+    </span>
+    <span class="bubble bubble-reply">
+      <mat-icon>drag_handle</mat-icon>
+    </span>
   </div>
 </mat-card>
