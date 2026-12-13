@@ -206,10 +206,6 @@ app-profile-connections-page {
     text-align: start;
     cursor: pointer;
 
-    &:focus-visible {
-      outline: 2px solid var(--mat-sys-primary);
-      outline-offset: 2px;
-    }
   }
 
   .connection-avatar {
