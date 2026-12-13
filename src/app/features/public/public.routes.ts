@@ -8,7 +8,7 @@ export const PUBLIC_ROUTES: Routes = [
     data: {
       seo: {
         description:
-          'SadaFM is a free place to practice speaking languages in live audio rooms. Audio only, no camera — listen in or join on stage.',
+          'SadaFM is a free place to practise languages in live audio rooms. Audio only, no camera — listen or speak when you are ready.',
         robots: 'index, follow',
         includeCanonical: true,
         ogType: 'website',

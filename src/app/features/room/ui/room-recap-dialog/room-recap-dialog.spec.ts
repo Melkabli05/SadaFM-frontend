@@ -90,7 +90,7 @@ describe('RoomRecapDialog', () => {
     const fixture = createDialog();
     const text = fixture.nativeElement.textContent as string;
 
-    expect(text).toContain('Session notes');
+    expect(text).toContain('Room notes');
     expect(text).toContain('Morning Arabic Café · Arabic · 2 min');
     expect(text).toContain('Ana yimshi');
     expect(text).toContain('Ana bamshi');

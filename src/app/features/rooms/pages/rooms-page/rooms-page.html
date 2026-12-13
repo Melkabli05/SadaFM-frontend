@@ -13,11 +13,11 @@
   />
 
   @if (completedRecap(); as recap) {
-    <section class="rooms-recap-banner" aria-label="Last room session notes">
+    <section class="rooms-recap-banner" aria-label="Last room notes">
       <div class="rooms-recap-copy">
         <mat-icon aria-hidden="true">menu_book</mat-icon>
         <div class="rooms-recap-text">
-          <strong dir="auto">Session notes · {{ recap.roomTitle }}</strong>
+          <strong dir="auto">Room notes · {{ recap.roomTitle }}</strong>
           <span>{{ recapSummaryLine(recap) }}</span>
         </div>
       </div>
@@ -42,7 +42,7 @@
           matIconButton
           type="button"
           class="rooms-recap-dismiss-btn"
-          aria-label="Dismiss session notes"
+          aria-label="Dismiss room notes"
           (click)="dismissRecap()"
         >
           <mat-icon>close</mat-icon>
@@ -76,8 +76,7 @@
           <span class="rooms-state-icon">
             <mat-progress-spinner mode="indeterminate" [diameter]="28" aria-hidden="true" />
           </span>
-          <h3>Initial loading</h3>
-          <p>Finding live conversations…</p>
+          <p>Loading rooms…</p>
         </section>
       } @else {
         @if ((facade.error() || !roomConnectionAvailable()) && visibleRooms.length > 0) {
@@ -85,7 +84,7 @@
             <mat-icon aria-hidden="true">wifi_off</mat-icon>
             <p>
               @if (roomConnectionAvailable()) {
-                Couldn't refresh rooms. Showing the last results with unverified availability.
+                Couldn't refresh. Room availability may have changed.
               } @else {
                 You're offline. These rooms may have ended.
               }
@@ -97,7 +96,7 @@
               (click)="retryRooms()"
             >
               <mat-icon aria-hidden="true">refresh</mat-icon>
-              Retry
+              Try again
             </button>
           </div>
         }
@@ -127,8 +126,7 @@
               <span class="rooms-state-icon">
                 <mat-icon aria-hidden="true">wifi_off</mat-icon>
               </span>
-              <h3>Connection failure</h3>
-              <p>Couldn't refresh rooms.</p>
+              <h3>Couldn't load rooms</h3>
               <button
                 matButton="tonal"
                 type="button"
@@ -144,10 +142,9 @@
               <span class="rooms-state-icon">
                 <mat-icon aria-hidden="true">translate</mat-icon>
               </span>
-              <h3>No language matches</h3>
-              <p>No live {{ selectedLanguageLabel() }} rooms right now.</p>
+              <h3>No {{ selectedLanguageLabel() }} rooms right now</h3>
               <button matButton="tonal" type="button" (click)="onFilterChange('all')">
-                Explore all
+                All languages
               </button>
             </section>
           } @else {
@@ -155,8 +152,7 @@
               <span class="rooms-state-icon">
                 <mat-icon aria-hidden="true">mic</mat-icon>
               </span>
-              <h3>No rooms</h3>
-              <p>No conversations right now. Start one!</p>
+              <h3>No live rooms right now</h3>
               <button matButton="tonal" type="button" (click)="startRoom()">Start room</button>
             </section>
           }

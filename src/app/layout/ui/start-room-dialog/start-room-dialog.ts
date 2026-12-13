@@ -150,8 +150,8 @@ export class StartRoomDialog {
     const isTarget = field === 'targetLanguage';
     const current = this.model()[field];
     openSearchablePicker(this.dialog, this.breakpoints, {
-      title: isTarget ? 'I want to practice' : 'For speakers of',
-      searchLabel: isTarget ? 'Search practice language' : 'Search speaker language',
+      title: isTarget ? 'I want to practise' : 'For speakers of',
+      searchLabel: 'Search languages',
       searchPlaceholder: 'Language, native name, or code…',
       allGroupLabel: 'All languages',
       emptyNoun: 'languages',

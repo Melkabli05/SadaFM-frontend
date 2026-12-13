@@ -310,18 +310,18 @@
         >
           @if (facade.view() === 'explore' && !facade.hasQuery()) {
             <mat-icon aria-hidden="true">search</mat-icon>
-            <p>Search by name or username to discover people beyond your recommendations.</p>
+            <p>Search people by name or username.</p>
           } @else if (facade.hasQuery() && !facade.searching()) {
-            <p>Type at least 2 characters to search for a person.</p>
+            <p>Enter at least 2 characters to search.</p>
           } @else if (facade.searching()) {
-            <p>No people matched that name or username. Try a shorter search.</p>
+            <p>No people found. Try a shorter search.</p>
           } @else if (facade.hasLanguageFilters()) {
-            <p>No partners match these language filters yet.</p>
+            <p>No partners match these filters.</p>
             <button matButton="text" type="button" (click)="facade.clearLanguageFilters()">
               Clear filters
             </button>
           } @else {
-            <p>No matching partners yet. Explore more people by name or username.</p>
+            <p>No partners found.</p>
             <button matButton="tonal" type="button" (click)="facade.selectView('explore')">
               Explore people
               <mat-icon aria-hidden="true">arrow_forward</mat-icon>

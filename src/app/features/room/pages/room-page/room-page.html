@@ -230,7 +230,11 @@
 
         <app-room-audience
           [listeners]="facade.listeners()"
-          listenerLabel="{{ facade.audienceCount() }} listening"
+          [listenerLabel]="
+            facade.audienceCount() === 1
+              ? '1 listener'
+              : facade.audienceCount() + ' listeners'
+          "
           [hasMore]="facade.hasMoreAudience()"
           [loading]="facade.audienceLoading()"
           [isHost]="facade.isHost()"

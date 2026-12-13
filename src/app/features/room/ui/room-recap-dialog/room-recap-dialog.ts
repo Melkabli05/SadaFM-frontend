@@ -37,8 +37,8 @@ export function openRoomRecapDialog(
     data: {
       recap,
       isLive: options?.isLive ?? false,
-      onCopySuccess: () => toast.show('Session notes copied.'),
-      onCopyError: () => toast.show("Couldn't copy session notes."),
+      onCopySuccess: () => toast.show('Room notes copied.'),
+      onCopyError: () => toast.show("Couldn't copy room notes."),
     },
     autoFocus: 'first-tabbable',
     maxWidth: isMobile ? '100vw' : '500px',
@@ -55,7 +55,7 @@ export function openRoomRecapDialog(
     @let r = recap();
     <div class="recap-head">
       <div class="recap-title-stack">
-        <h2 mat-dialog-title>Session notes</h2>
+        <h2 mat-dialog-title>Room notes</h2>
         <p class="recap-subtitle" dir="auto">
           {{ r.roomTitle }} · {{ r.practiseLang }} · {{ formattedDuration() }}
         </p>
@@ -65,14 +65,14 @@ export function openRoomRecapDialog(
         type="button"
         class="recap-close-btn"
         mat-dialog-close
-        aria-label="Close session notes"
+        aria-label="Close room notes"
       >
         <mat-icon>close</mat-icon>
       </button>
     </div>
 
     <mat-dialog-content class="recap-content">
-      <div class="recap-summary-strip" role="list" aria-label="Session summary">
+      <div class="recap-summary-strip" role="list" aria-label="Room summary">
         <div class="recap-stat-cell" role="listitem">
           <strong class="recap-stat-value">{{ r.correctionsReceived.length }}</strong>
           <span class="recap-stat-label">Phrases</span>
@@ -100,7 +100,7 @@ export function openRoomRecapDialog(
           [value]="draftNote()"
           (input)="onDraftInput($event)"
           placeholder="Jot a word, idiom, or takeaway…"
-          aria-label="Add a personal session note"
+          aria-label="Add a personal room note"
           autocomplete="off"
         />
         <button

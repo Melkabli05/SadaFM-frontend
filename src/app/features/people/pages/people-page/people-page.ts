@@ -35,7 +35,7 @@ import { PersonRow } from '../../ui/person-row/person-row';
 export class PeoplePage {
   readonly facade = inject(PeopleFacade);
   readonly matchInfo =
-    'Partner fit reflects the language goals, proficiency, interests, objectives and availability data available for both profiles. It is not a language proficiency score.';
+    "Match fit uses the language and profile details available for both people. It doesn't measure anyone's language ability.";
   readonly skeletonSlots = [0, 1, 2, 3];
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);

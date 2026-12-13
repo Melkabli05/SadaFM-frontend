@@ -177,7 +177,7 @@ export interface StorySummaryView {
 
     @if (status() === 'COMPLETED') {
       <div class="engage-story-completed" role="status">
-        <p><strong>Story finished.</strong> The full story is in your session notes.</p>
+        <p><strong>Story finished.</strong> Find it in your room notes.</p>
         @if (isContributor()) {
           <p id="storyConsentLabel">
             Can we share your lines outside this room?

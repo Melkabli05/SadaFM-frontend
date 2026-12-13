@@ -10,17 +10,6 @@
   overflow-wrap: anywhere;
 }
 
-.engage-turn-person {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-xs);
-  max-inline-size: 100%;
-  padding: var(--sp-xs) var(--sp-s);
-  border-radius: var(--r-m);
-  background: var(--accent-secondary-container);
-  color: var(--on-accent-secondary-container);
-}
-
 .engage-turn-next {
   padding-inline: var(--sp-xs);
   color: var(--mat-sys-on-surface-variant);
@@ -57,15 +46,15 @@
   font-size: var(--mat-sys-body-small-size);
   overflow-wrap: anywhere;
 
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+
   ul {
     margin: 0;
     padding-inline-start: var(--sp-m);
   }
-}
-
-.engage-hot-seat-guidance-title {
-  margin: 0 0 var(--sp-xs);
-  font-weight: 600;
 }
 
 .engage-hot-seat-vocab {

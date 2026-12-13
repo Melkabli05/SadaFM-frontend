@@ -350,7 +350,7 @@ export class RoomsPage {
   copyRecapNotes(): void {
     const recap = this.completedRecap();
     if (!recap || typeof navigator === 'undefined' || !navigator.clipboard) {
-      this.toast.show("Couldn't copy session notes.");
+      this.toast.show("Couldn't copy room notes.");
       return;
     }
     void navigator.clipboard.writeText(buildRecapCopyText(recap)).then(
@@ -358,9 +358,9 @@ export class RoomsPage {
         this.recapCopied.set(true);
         if (this.recapCopyTimer) clearTimeout(this.recapCopyTimer);
         this.recapCopyTimer = setTimeout(() => this.recapCopied.set(false), 2000);
-        this.toast.show('Session notes copied.');
+        this.toast.show('Room notes copied.');
       },
-      () => this.toast.show("Couldn't copy session notes."),
+      () => this.toast.show("Couldn't copy room notes."),
     );
   }
 

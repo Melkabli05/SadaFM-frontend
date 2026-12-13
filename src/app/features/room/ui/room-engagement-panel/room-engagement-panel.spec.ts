@@ -2456,7 +2456,7 @@ describe('RoomEngagementPanel', () => {
       fixture.detectChanges();
 
       expect(fixture.nativeElement.querySelector('#hotSeatQueueStat')?.textContent).toContain(
-        'Speaker 1 of 3',
+        'Turn 1 of 3',
       );
       // While host-1 is actively speaking, Hot Seat holds before passing the mic at endsAt + 1.5s
       vi.advanceTimersByTime(4_600);
@@ -2512,7 +2512,7 @@ describe('RoomEngagementPanel', () => {
       });
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('#hotSeatQueueStat')?.textContent).toContain(
-        'Speaker 2 of 3',
+        'Turn 2 of 3',
       );
       expect(fixture.nativeElement.querySelector('#hotSeatProp-CLAP')).toBeNull();
 

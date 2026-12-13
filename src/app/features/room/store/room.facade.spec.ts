@@ -618,7 +618,7 @@ describe('RoomFacade', () => {
       },
     });
     expect(facade.savedCorrectionIds().has('msg-bookmark')).toBe(true);
-    expect(toastSpy.show).toHaveBeenCalledWith('Saved to session notes.');
+    expect(toastSpy.show).toHaveBeenCalledWith('Saved to room notes.');
 
     facade.leaveQuietly('room-1');
     const leaveReq = await vi.waitFor(() =>

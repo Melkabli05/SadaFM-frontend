@@ -396,7 +396,7 @@ export class RoomPage {
     }
     if (event.action === 'transfer-host') {
       const fullStageNote = this.facade.isStageFull()
-        ? " Because the stage is full, they'll stay in the audience until a seat opens or they move someone off stage."
+        ? " The stage is full, so they'll stay listeners until a speaker leaves."
         : '';
       this.dialogs.confirmTransferHost(
         event.listener.name,

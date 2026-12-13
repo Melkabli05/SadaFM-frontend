@@ -204,8 +204,8 @@ export function deriveActivityStatusCue(params: DeriveActivityStatusParams): Act
       if (isMyTurn) {
         return {
           phase: 'waiting',
-          statusText: 'You are in the hot seat',
-          nextActionText: 'Tap I’m done when finished',
+          statusText: 'Your turn',
+          nextActionText: '',
         };
       }
       return {

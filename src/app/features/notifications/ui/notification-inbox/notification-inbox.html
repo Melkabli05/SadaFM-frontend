@@ -157,17 +157,16 @@
       <div class="notifications-state-hint" role="alert">
         <h2>Couldn't load notifications</h2>
         <mat-icon class="notifications-empty-icon" aria-hidden="true">cloud_off</mat-icon>
-        <p>Check your connection and try again.</p>
         <button matButton="outlined" type="button" (click)="store.refresh()">
           <mat-icon aria-hidden="true">refresh</mat-icon>
-          Retry
+          Try again
         </button>
       </div>
     } @else {
       @if (err) {
         <div class="notifications-stale-error" role="status">
-          <span>{{ err }}</span>
-          <button matButton="text" type="button" (click)="store.refresh()">Retry</button>
+          <span>Couldn't refresh notifications.</span>
+          <button matButton="text" type="button" (click)="store.refresh()">Try again</button>
         </div>
       }
       @let liveItems = happeningNowItems();

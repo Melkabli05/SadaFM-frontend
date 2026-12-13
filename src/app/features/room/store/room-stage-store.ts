@@ -751,7 +751,7 @@ export class RoomStageStore {
             onDone?.({
               ok: false,
               code: problem,
-              message: 'The stage is full. Move a speaker to the audience first.',
+              message: 'The stage is full. Move a speaker off stage first.',
             });
             return;
           }
@@ -898,7 +898,7 @@ export class RoomStageStore {
       onDone?.({
         ok: false,
         code: 'stage-full',
-        message: 'The stage is full. Move a speaker to the audience first.',
+        message: 'The stage is full. Move a speaker off stage first.',
       });
       return;
     }
@@ -943,7 +943,7 @@ export class RoomStageStore {
             }
             if (code === 'stage-full') {
               this.replacePendingInviteIds([]);
-              const message = errorMessage(err, 'The stage is full. Move a speaker to the audience first.');
+              const message = errorMessage(err, 'The stage is full. Move a speaker off stage first.');
               this.setUserError(targetUserId, { code, message });
               onDone?.({ ok: false, code, message });
               return;

@@ -2,6 +2,8 @@
 
 Before implementing or modifying any user interface, read `DESIGN.md` and inspect the existing theme, components and feature implementation.
 
+Before adding or changing application-generated user-facing text, read `UX_WRITING.md`. Keep approved terms consistent, preserve user-generated text, and do not claim a locale is supported unless the Angular interface is translated through the repository's localization setup.
+
 Treat `DESIGN.md` as the project's design and UX standard.
 
 Always prefer Angular Material components, official theming APIs, existing semantic tokens and built-in Angular capabilities over custom implementations.

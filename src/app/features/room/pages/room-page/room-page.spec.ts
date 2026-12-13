@@ -123,7 +123,7 @@ describe('RoomPage', () => {
     expect(composer.readOnly).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('Cached speaker');
     expect(fixture.nativeElement.textContent).toContain('Bundled comment');
-    expect(fixture.nativeElement.textContent).toContain('301 listening');
+    expect(fixture.nativeElement.textContent).toContain('301 listeners');
     http.expectNone((request) => request.method === 'GET' && request.url.startsWith(base));
 
     for (const selector of [

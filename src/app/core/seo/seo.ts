@@ -20,7 +20,7 @@ import {
 } from './seo.utils';
 
 const DEFAULT_DESCRIPTION =
-  'Practice speaking languages in live audio rooms on SadaFM. Listen in or join on stage anytime.';
+  'Practise speaking in live audio rooms on SadaFM. Listen in or join the stage when you are ready.';
 const DEFAULT_ROBOTS = 'index, follow';
 const JSON_LD_SELECTOR = 'script[type="application/ld+json"][data-SadaFM-seo="jsonld"]';
 

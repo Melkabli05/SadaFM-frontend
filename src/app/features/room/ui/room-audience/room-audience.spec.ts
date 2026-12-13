@@ -68,18 +68,18 @@ describe('RoomAudience', () => {
     fixture.detectChanges();
 
     const tiles = fixture.nativeElement.querySelectorAll('.listener-tile') as NodeListOf<HTMLButtonElement>;
-    // Open menu for Maya (none) when stage has open seats -> Invite to stage enabled
+    // Open menu for Maya (none) when stage has open seats -> Invite to speak enabled
     tiles[0]?.click();
     fixture.detectChanges();
     let items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')) as HTMLButtonElement[];
-    expect(items.some((el) => el.textContent?.includes('Invite to stage') && !el.disabled)).toBe(true);
+    expect(items.some((el) => el.textContent?.includes('Invite to speak') && !el.disabled)).toBe(true);
 
     // Close menu and open menu for Sofia (handRaised) -> Accept onto stage + Decline raised hand, NEVER Invite
     document.querySelector<HTMLElement>('.cdk-overlay-backdrop')?.click();
     tiles[1]?.click();
     fixture.detectChanges();
     items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')) as HTMLButtonElement[];
-    expect(items.some((el) => el.textContent?.includes('Invite to stage'))).toBe(false);
+    expect(items.some((el) => el.textContent?.includes('Invite to speak'))).toBe(false);
     const acceptBtn = items.find((el) => el.textContent?.includes('Accept onto stage'));
     expect(acceptBtn).toBeDefined();
     expect(acceptBtn?.disabled).toBe(false);
@@ -100,7 +100,7 @@ describe('RoomAudience', () => {
     fixture.detectChanges();
     let items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')) as HTMLButtonElement[];
     const disabledInvite = items.find((el) =>
-      el.textContent?.includes('Stage is full — move someone down first'),
+      el.textContent?.includes('Stage is full — move a speaker off stage first'),
     );
     expect(disabledInvite?.disabled).toBe(true);
 
@@ -109,7 +109,7 @@ describe('RoomAudience', () => {
     fixture.detectChanges();
     items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')) as HTMLButtonElement[];
     const disabledAccept = items.find((el) =>
-      el.textContent?.includes('Stage is full — move someone down first'),
+      el.textContent?.includes('Stage is full — move a speaker off stage first'),
     );
     const declineBtn = items.find((el) => el.textContent?.includes('Decline hand'));
     expect(disabledAccept?.disabled).toBe(true);
@@ -156,7 +156,7 @@ describe('RoomAudience', () => {
     tiles[0]?.click();
     fixture.detectChanges();
     let items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')) as HTMLButtonElement[];
-    expect(items.some((el) => el.textContent?.includes('Invite to stage'))).toBe(false);
+    expect(items.some((el) => el.textContent?.includes('Invite to speak'))).toBe(false);
     const cancelBtn = items.find((el) => el.textContent?.includes('Cancel invite'));
     expect(cancelBtn).toBeDefined();
     cancelBtn?.click();
@@ -197,7 +197,7 @@ describe('RoomAudience', () => {
     fixture.detectChanges();
 
     const tile = fixture.nativeElement.querySelector('.listener-tile') as HTMLButtonElement;
-    expect(tile.getAttribute('aria-label')).toContain('Host in audience');
+    expect(tile.getAttribute('aria-label')).toContain('Host and listener');
     tile.click();
     fixture.detectChanges();
 

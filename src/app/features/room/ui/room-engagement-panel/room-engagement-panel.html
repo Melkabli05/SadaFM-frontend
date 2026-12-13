@@ -434,7 +434,6 @@
                 [prompt]="active.prompt ?? null"
                 [difficulty]="active.difficulty ?? null"
                 [categoryLabel]="active.categoryLabel ?? null"
-                [packLabel]="active.packLabel ?? null"
                 [followUps]="active.followUps ?? null"
                 [vocabHint]="active.vocabHint ?? null"
                 [activeTurnSpeaker]="activeTurnSpeaker()"
@@ -560,7 +559,7 @@
                     class="btn-banner-pill"
                     (click)="triggerPracticeWord()"
                   >
-                    Practice aloud
+                    Practise aloud
                   </button>
                 }
                 @if (hasNextChainWord && wordChainProgress(); as wordChain) {

@@ -188,7 +188,9 @@ If implemented, use contextual Save actions, private saved items, compact vocabu
 
 Target WCAG 2.2 AA. Use native controls, semantic landmarks, headings, labels, accessible error associations and meaningful focus order. Ensure focus is visible and not obscured, dialogs trap/restore focus appropriately, and keyboard navigation works without a mouse. Aim for 44–48 CSS px touch targets on touch layouts (product target, distinct from WCAG 2.2 minimum target-size criteria). Do not rely on hover, color or gesture alone. Provide accessible names for avatar actions, microphone/connection status and icon controls. Announce important state changes without flooding live regions; do not announce every comment by default. Support browser zoom/reflow, large text, reduced motion and high contrast where possible.
 
-Maintain English, French and Arabic through existing localization. Use CSS logical properties, correct document/overlay direction, `dir="auto"` for user-generated mixed-direction text where appropriate, localized pluralization/dates/times and language names instead of flags as the sole language identifier. Do not mirror non-directional icons or user content indiscriminately. Allow long localized labels to wrap.
+When web localization is added, support English, French and Arabic with CSS logical properties, correct document/overlay direction, `dir="auto"` for user-generated mixed-direction text where appropriate, localized pluralization/dates/times and language names instead of flags as the sole language identifier. Do not mirror non-directional icons or user content indiscriminately. Allow long localized labels to wrap.
+
+Use [`UX_WRITING.md`](UX_WRITING.md) as the content standard for voice, terminology, actions and state messages. The Angular interface currently ships in English; localized activity packs do not mean the surrounding interface is translated. Do not promise French or Arabic interface support until the web localization architecture provides it.
 
 ## 10. Theme implementation guidance
 
@@ -219,7 +221,7 @@ Suggested interaction targets: one tap to open an eligible room or restore an ac
 
 ## 12. Instructions for Codex and contributors
 
-Read this file and repository instructions before any UI task. Inspect current source, theme tokens, relevant feature contracts and actual screenshots. Reuse first; implement the smallest complete change. Verify the installed Angular Material APIs rather than copying speculative examples. Prefer actual functional improvements over another layer of documentation. Keep UX, accessibility and performance changes tied to evidence. If a desired action requires an unsupported endpoint or payload, record the blocker instead of faking success. Update this document only for intentional, reviewed design-system decisions. Do not silently change the palette, introduce a UI framework or redesign unrelated features. Do not push or deploy without authorization.
+Read this file and repository instructions before any UI task. Read `UX_WRITING.md` before changing application-generated copy. Inspect current source, theme tokens, relevant feature contracts and actual screenshots. Reuse first; implement the smallest complete change. Verify the installed Angular Material APIs rather than copying speculative examples. Prefer actual functional improvements over another layer of documentation. Keep UX, accessibility and performance changes tied to evidence. If a desired action requires an unsupported endpoint or payload, record the blocker instead of faking success. Update this document only for intentional, reviewed design-system decisions. Do not silently change the palette, introduce a UI framework or redesign unrelated features. Do not push or deploy without authorization.
 
 ## 13. References
 

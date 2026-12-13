@@ -96,11 +96,11 @@ describe('SeoService', () => {
           {
             path: '',
             pathMatch: 'full',
-            title: 'SadaFM — Practice a language by talking',
+            title: 'SadaFM — Practise a language by talking',
             data: {
               seo: {
                 description:
-                  'Practice speaking languages in live audio rooms on SadaFM. Listen in or join on stage anytime.',
+                  'Practise speaking in live audio rooms on SadaFM. Listen in or join the stage when you are ready.',
                 robots: 'index, follow',
                 includeCanonical: true,
                 ogType: 'website',
@@ -154,7 +154,7 @@ describe('SeoService', () => {
   it('publishes indexable metadata, canonical, OG tags, and JSON-LD on /', async () => {
     await router.navigateByUrl('/?next=/rooms');
 
-    expect(title.getTitle()).toBe('SadaFM — Practice a language by talking');
+    expect(title.getTitle()).toBe('SadaFM — Practise a language by talking');
     expect(meta.getTag('name="robots"')?.content).toBe('index, follow');
     expect(meta.getTag('property="og:url"')?.content).toBe('https://sadafm.com/');
     expect(meta.getTag('property="og:image"')?.content).toBe(

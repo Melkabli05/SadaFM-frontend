@@ -728,7 +728,7 @@ export class RoomFacade {
       case 'audience':
         this.stageStore.runRoomCommand(
           (id) => this.voiceRoomApi.demoteSpeaker(id, speaker.id),
-          "Couldn't move speaker to audience.",
+          "Couldn't move the speaker off stage.",
           undefined,
           (res) => this.handleFeedback(roomId, res),
         );
@@ -1489,7 +1489,7 @@ export class RoomFacade {
         if (message.gifUrl || message.isSystem || !message.text) return;
         this.ensureActiveRecapSession();
         const saved = this.recap.toggleSavedMessage(message);
-        this.toast.show(saved ? 'Saved to session notes.' : 'Removed from session notes.');
+        this.toast.show(saved ? 'Saved to room notes.' : 'Removed from room notes.');
         return;
       }
       case 'mute':

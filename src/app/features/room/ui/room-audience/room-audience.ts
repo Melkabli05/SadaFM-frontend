@@ -109,7 +109,7 @@ export class RoomAudience {
     const status = listener.reconnecting
       ? 'reconnecting'
       : this.isHostListener(listener)
-        ? 'Host in audience'
+        ? 'Host and listener'
         : describeListenerStageState(listener.stageRequest);
     return `${listener.name}, ${status}`;
   }

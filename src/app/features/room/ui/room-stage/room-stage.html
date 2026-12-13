@@ -77,7 +77,7 @@
                   (click)="practicePinned.emit(practiceText)"
                 >
                   <mat-icon aria-hidden="true">record_voice_over</mat-icon>
-                  <span>Practice aloud</span>
+                  <span>Practise aloud</span>
                 </button>
               }
               @if (!isCurrentUserOnStage() && canJoinMicroMic()) {
@@ -236,7 +236,7 @@
           (click)="speakerAction.emit({ action: 'audience', speaker })"
         >
           <mat-icon>arrow_downward</mat-icon>
-          <span>Move to audience</span>
+          <span>Move off stage</span>
         </button>
 
         @if (canTransferHost(speaker)) {

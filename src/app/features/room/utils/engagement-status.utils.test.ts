@@ -89,7 +89,8 @@ test('deriveActivityStatusCue handles word clue, hot seat, story chain, and two 
     autopilotActive: true,
     isMyTurn: true,
   });
-  assert.match(hotSeatMine.nextActionText, /I’m done/i);
+  assert.equal(hotSeatMine.statusText, 'Your turn');
+  assert.equal(hotSeatMine.nextActionText, '');
 
   const storyTurn = deriveActivityStatusCue({
     activity: { id: 's1', type: 'FINISH_SENTENCE', authorId: 'u1', startedAt: 1000, prompt: 'Once...' },

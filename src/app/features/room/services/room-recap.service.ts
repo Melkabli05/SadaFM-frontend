@@ -767,7 +767,7 @@ export function formatRecapDuration(totalSeconds: number): string {
 
 export function buildRecapCopyText(recap: RoomSessionRecap): string {
   const lines: string[] = [
-    `${recap.roomTitle} (${recap.practiseLang}) — Session notes (${formatRecapDuration(recap.durationSeconds)})`,
+    `${recap.roomTitle} (${recap.practiseLang}) — Room notes (${formatRecapDuration(recap.durationSeconds)})`,
   ];
 
   const personalNotes = recap.personalNotes ?? [];

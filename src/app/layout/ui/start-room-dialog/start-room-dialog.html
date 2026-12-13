@@ -30,13 +30,13 @@
       <div class="sr-lang-row">
         <app-language-picker-trigger
           [buttonId]="'srTargetLanguageBtn'"
-          label="I want to practice"
+          label="I want to practise"
           [value]="targetOpt?.label ?? model().targetLanguage"
           [nativeName]="targetOpt?.sublabel ?? null"
           [rtlNativeName]="targetOpt?.rtlSublabel ?? false"
           [flagCode]="targetOpt?.flagCode ?? null"
           [ariaLabel]="
-            'I want to practice: ' +
+            'I want to practise: ' +
             (targetOpt?.label ?? model().targetLanguage) +
             '. Choose language'
           "

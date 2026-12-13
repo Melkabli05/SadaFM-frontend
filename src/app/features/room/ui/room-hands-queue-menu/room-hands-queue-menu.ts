@@ -56,7 +56,7 @@ import {
         @if (isStageFull()) {
           <div class="mod-menu-stage-full is-warning" role="status">
             <mat-icon aria-hidden="true">info</mat-icon>
-            <span>Stage is full — move someone down first.</span>
+            <span>Stage is full — move a speaker off stage first.</span>
           </div>
         }
         <div class="mod-req-list segmented-list" role="group" aria-label="Raised hands queue">
@@ -141,7 +141,7 @@ export class RoomHandsQueueMenu {
 
   acceptTooltip(req: ToolbarPendingRequest): string {
     if (this.isStageFull()) {
-      return 'Stage is full — move someone down first';
+      return 'Stage is full — move a speaker off stage first';
     }
     return this.hasPendingInvite(req)
       ? 'Accept onto stage (clears pending invite)'

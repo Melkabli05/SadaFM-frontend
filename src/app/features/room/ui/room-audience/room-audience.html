@@ -2,7 +2,7 @@
   <section class="audience-section" aria-labelledby="audience-h">
     <div class="audience-bar">
       <div class="audience-title-group">
-        <h2 id="audience-h" class="audience-label">Audience</h2>
+        <h2 id="audience-h" class="audience-label">Listeners</h2>
         <span class="audience-count" id="audienceCount">{{ listenerLabel() }}</span>
       </div>
 
@@ -17,7 +17,7 @@
           [matTooltip]="audienceVisible() ? 'Hide listeners' : 'Show listeners'"
           (click)="audienceVisible.set(!audienceVisible())"
         >
-          {{ audienceVisible() ? 'Hide list' : 'Show list' }}
+          {{ audienceVisible() ? 'Hide listeners' : 'Show listeners' }}
         </button>
       </div>
     </div>
@@ -146,7 +146,7 @@
               <mat-icon>check_circle</mat-icon>
               <span>
                 {{
-                  isStageFull() ? 'Stage is full — move someone down first' : 'Accept onto stage'
+                  isStageFull() ? 'Stage is full — move a speaker off stage first' : 'Accept onto stage'
                 }}
               </span>
             </button>
@@ -180,7 +180,7 @@
             >
               <mat-icon>mic</mat-icon>
               <span>
-                {{ isStageFull() ? 'Stage is full — move someone down first' : 'Invite to stage' }}
+                {{ isStageFull() ? 'Stage is full — move a speaker off stage first' : 'Invite to speak' }}
               </span>
             </button>
             <button

@@ -136,8 +136,9 @@ export class HostProfileDialog {
       target.kind === 'member'
         ? []
         : [target.kind === 'host' ? 'Host' : target.kind === 'speaker' ? 'Speaker' : 'Listener'];
-    if (target.kind === 'listener') statusParts.push('In audience');
-    else if (target.muted !== undefined) statusParts.push(target.muted ? 'Muted' : 'On mic');
+    if (target.kind !== 'listener' && target.muted !== undefined) {
+      statusParts.push(target.muted ? 'Muted' : 'On mic');
+    }
     if (isYou && statusParts.length) statusParts.push('You');
     const status = statusParts.join(' · ');
     return {
