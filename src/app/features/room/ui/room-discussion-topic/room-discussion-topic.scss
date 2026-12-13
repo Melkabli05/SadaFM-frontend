@@ -228,15 +228,7 @@
 .disc-pinned-topic-cta:focus-visible,
 .disc-pinned-topic-more:focus-visible,
 .topic-editor-clear:focus-visible,
-.topic-editor-cancel:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
 
-.disc-pinned-topic-btn:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-}
 
 @media (max-width: 23.75rem) {
   .disc-pinned-topic {
@@ -355,7 +347,6 @@
   font: inherit;
   font-size: max(1rem, 16px);
   line-height: 1.35;
-  outline: 0;
 }
 
 .topic-editor-input::placeholder {

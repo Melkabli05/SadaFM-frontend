@@ -9,15 +9,16 @@
 
 // Global interaction and accessibility states.
 
-:focus:not(:focus-visible) {
+// No outlines anywhere in the app. Keyboard focus on interactive
+// elements gets a subtle shadow ring instead; non-interactive focus
+// targets (page headings) show nothing.
+:focus {
   outline: none;
 }
 
-:focus-visible {
-  outline: 2px solid var(--mat-sys-primary);
-  outline-offset: 3px;
+:is(a, button, summary, [role='button'], [tabindex]:not([tabindex='-1'])):focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
-
 
 html {
   -webkit-text-size-adjust: 100%;
@@ -80,12 +81,6 @@ select,
 button {
   font-family: inherit;
   cursor: pointer;
-}
-
-:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-  border-radius: var(--r-s);
 }
 
 ::placeholder {

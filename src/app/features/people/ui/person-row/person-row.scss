@@ -50,10 +50,6 @@
   text-underline-offset: 0.12em;
 }
 
-.person-identity-button:focus-visible {
-  outline: 3px solid var(--mat-sys-primary);
-  outline-offset: 3px;
-}
 
 .person-avatar {
   flex: 0 0 3rem;

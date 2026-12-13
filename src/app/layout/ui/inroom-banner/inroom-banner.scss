@@ -122,10 +122,6 @@
   text-overflow: ellipsis;
   cursor: pointer;
 
-  &:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 3px;
-  }
 }
 
 .banner-host-btn {
@@ -144,10 +140,6 @@
   font-weight: var(--mat-sys-label-medium-weight);
   cursor: pointer;
 
-  &:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 3px;
-  }
 
   img {
     inline-size: 100%;

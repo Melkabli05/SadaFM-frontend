@@ -15,10 +15,6 @@
   background: var(--mat-sys-surface-container);
 }
 
-.stage-wrap:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
 
 .stage-bar {
   display: none;
@@ -177,10 +173,6 @@
   color: var(--mat-sys-on-surface);
 }
 
-.stage-pinned-more:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
 
 .stage-pinned-close {
   margin: -4px -6px -4px 0;
@@ -381,10 +373,6 @@
   transform: scale(0.96);
 }
 
-.speaker-tile-open:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
 
 .speaker-tile-open .speaker-avatar-shell {
   position: relative;

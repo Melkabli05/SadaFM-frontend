@@ -43,7 +43,6 @@ import type { GifItem } from '../../models/voice-room.model';
       background: var(--mat-sys-surface-container-low);
       color: var(--mat-sys-on-surface);
       font-size: max(1rem, 16px);
-      outline: none;
     }
 
     @media (min-width: 48rem) and (hover: hover) and (pointer: fine) {
@@ -54,8 +53,6 @@ import type { GifItem } from '../../models/voice-room.model';
 
     .gif-search-input:focus-visible {
       border-color: var(--mat-sys-primary);
-      outline: 2px solid var(--mat-sys-primary);
-      outline-offset: 1px;
     }
 
     .gif-grid {
@@ -84,10 +81,6 @@ import type { GifItem } from '../../models/voice-room.model';
       display: block;
     }
 
-    .gif-tile:focus-visible {
-      outline: 2px solid var(--mat-sys-primary);
-      outline-offset: 2px;
-    }
 
     .gif-status {
       margin: 12px 0;

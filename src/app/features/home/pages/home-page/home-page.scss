@@ -97,14 +97,7 @@
     min-inline-size: 0;
 
     // Non-interactive skip target: show focus on its heading, not a viewport-sized frame.
-    &:focus {
-        outline: none;
-    }
 
-    &:focus-visible .home-headline {
-        outline: 2px solid var(--mat-sys-primary);
-        outline-offset: .35rem;
-    }
 }
 
 .home-hero {
@@ -390,10 +383,6 @@
     }
 }
 
-.home-shell :where(a, button):focus-visible {
-    outline: 2px solid var(--mat-sys-primary);
-    outline-offset: 3px;
-}
 
 @media (min-width: 40rem) {
     .home-install-suffix {

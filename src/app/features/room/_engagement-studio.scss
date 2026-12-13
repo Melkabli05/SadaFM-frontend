@@ -114,8 +114,6 @@
 }
 
 .studio-optional-summary:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
   border-radius: var(--r-m);
 }
 
@@ -442,10 +440,6 @@
 
 .studio-inline-btn:focus-visible,
 .studio-preset-chip:focus-visible,
-.studio-mode-card:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
 
 .studio-error-note {
   margin: 0;
@@ -606,10 +600,6 @@
   background: var(--mat-sys-surface-container-high);
 }
 
-.studio-suggestion-list .studio-preset-chip:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
 
 .studio-actions {
   flex: 0 0 auto;
@@ -813,10 +803,6 @@
   border-color: var(--mat-sys-outline);
 }
 
-.studio-quiz-edit-btn:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
 
 .studio-quiz-edit-btn mat-icon {
   width: 18px !important;
@@ -973,9 +959,3 @@
   }
 }
 
-@media (forced-colors: active) {
-  .studio-mode-card.is-selected {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
-}

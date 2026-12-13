@@ -40,10 +40,6 @@
   color: var(--mat-sys-primary);
 }
 
-.msg-thread-toggle:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
 
 .msg-thread-toggle mat-icon {
   width: 15px !important;
@@ -287,10 +283,6 @@
   transform: scale(0.96);
 }
 
-.new-msgs-pill:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
 
 .new-msgs-pill mat-icon {
   width: 14px !important;
@@ -363,10 +355,6 @@
   color: var(--mat-sys-primary);
 }
 
-.correction-tip-toggle:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
 
 .correction-tip-toggle mat-icon {
   width: 18px !important;
@@ -380,10 +368,6 @@
   font-size: 0.75rem;
 }
 
-.composer-tip-row:focus-within {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -1px;
-}
 
 .composer-tip-input {
   flex: 1 1 auto;
@@ -393,7 +377,6 @@
   color: var(--mat-sys-on-surface);
   font: inherit;
   font-size: max(1rem, 16px);
-  outline: none;
 }
 
 .composer-tip-input::placeholder {

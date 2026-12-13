@@ -29,8 +29,6 @@
 
 .composer:has(textarea:focus) {
   border-color: var(--focus-ring);
-  outline: 1px solid var(--focus-ring);
-  outline-offset: -2px;
 }
 
 .composer.is-tonal:has(textarea:focus) {
@@ -46,7 +44,6 @@
   resize: none;
   padding: 0.75rem var(--sp-s);
   border: 0;
-  outline: 0;
   background: transparent;
   color: var(--mat-sys-on-surface);
   font: inherit;

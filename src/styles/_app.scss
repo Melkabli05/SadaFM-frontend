@@ -291,10 +291,6 @@ button.inroom-host-avatar-btn {
     transform: scale(1.05);
   }
 
-  &:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 2px;
-  }
 }
 
 .inroom-host-avatar img {
@@ -615,10 +611,4 @@ body:has(.app.room-active) .SadaFM-snackbar {
   }
 }
 
-@media (forced-colors: active) {
-  .mainnav-list .nav-pill-item.active:not(:focus-visible) {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
-}
 
