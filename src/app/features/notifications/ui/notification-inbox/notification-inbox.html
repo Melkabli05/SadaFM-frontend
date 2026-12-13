@@ -229,7 +229,7 @@
                       [class.unread]="collapsedGroupUnread(entry.items) > 0"
                     >
                       @let groupActor = entry.items[0];
-                      <span class="notifications-group-avatar" aria-hidden="true">
+                      <span class="notifications-group-avatar" [class.is-comments]="entry.kind === 'comments'" aria-hidden="true">
                         @if (groupActor?.actorAvatar) {
                           <img [src]="groupActor.actorAvatar" alt="" referrerpolicy="no-referrer" />
                         } @else {

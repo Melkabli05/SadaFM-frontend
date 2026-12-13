@@ -195,8 +195,8 @@
   }
 
   &.active {
-    background: var(--mat-sys-primary-container);
-    color: var(--mat-sys-on-primary-container);
+    background: var(--social-container);
+    color: var(--on-social-container);
     font-weight: 700;
   }
 }
@@ -354,8 +354,8 @@
     margin-inline-start: calc(var(--sp-xs) * -1);
     border: 2px solid var(--mat-sys-surface-container-low);
     border-radius: var(--r-full);
-    background: var(--mat-sys-primary-container);
-    color: var(--mat-sys-on-primary-container);
+    background: var(--social-container);
+    color: var(--on-social-container);
     object-fit: cover;
     text-align: center;
     line-height: 38px;
@@ -480,6 +480,11 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+
+  &.is-comments {
+    background: var(--learning-container);
+    color: var(--on-learning-container);
   }
 }
 

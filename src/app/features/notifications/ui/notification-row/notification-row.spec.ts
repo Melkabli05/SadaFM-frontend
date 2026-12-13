@@ -63,21 +63,21 @@ describe('NotificationRow', () => {
     }[] = [
       {
         type: 'HOST_WENT_LIVE',
-        icon: 'podcasts',
+        icon: 'graphic_eq',
         body: 'Morning Arabic Café',
         expectedBody: 'Morning Arabic Café',
         expectsQuote: false,
       },
       {
         type: 'ROOM_DIRECT_INVITE',
-        icon: 'mail',
+        icon: 'chat_bubble_outline',
         body: 'Evening Tea Lounge',
         expectedBody: 'Evening Tea Lounge',
         expectsQuote: false,
       },
       {
         type: 'COMMENT_MENTION',
-        icon: 'alternate_email',
+        icon: 'forum',
         body: 'Sample preview body',
         expectedBody: 'Sample preview body',
         expectsQuote: true,

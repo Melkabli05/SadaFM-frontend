@@ -9,14 +9,14 @@
       referrerpolicy="no-referrer"
       (error)="avatarFailed.set(true)"
     />
+    <span class="notif-type-badge" [attr.data-type]="n.type" aria-hidden="true">
+      <mat-icon>{{ typeIcon() }}</mat-icon>
+    </span>
   } @else {
-    <span class="avatar notif-avatar-fallback" [class]="chipClass()">
-      {{ avatarInitial() }}
+    <span class="notif-event-icon" [attr.data-type]="n.type" aria-hidden="true">
+      <mat-icon>{{ typeIcon() }}</mat-icon>
     </span>
   }
-  <span class="notif-type-badge" [attr.data-type]="n.type" aria-hidden="true">
-    <mat-icon>{{ typeIcon() }}</mat-icon>
-  </span>
 </ng-template>
 
 <div
@@ -89,8 +89,7 @@
   <div class="notif-row-aside">
     @if (isLiveRoomAction()) {
       <button matButton="tonal" type="button" class="notif-quick-action-btn" (click)="onRowClick()">
-        <mat-icon aria-hidden="true">headphones</mat-icon>
-        <span>Join</span>
+<span>Join</span>
       </button>
     }
     @if (status === 'ended' && n.actorId?.trim()) {
@@ -110,8 +109,7 @@
     }
     @if (isReplyAction()) {
       <button matButton="tonal" type="button" class="notif-quick-action-btn" (click)="onRowClick()">
-        <mat-icon aria-hidden="true">reply</mat-icon>
-        <span>Reply</span>
+<span>Reply</span>
       </button>
     }
     @if (isFollowerAction()) {

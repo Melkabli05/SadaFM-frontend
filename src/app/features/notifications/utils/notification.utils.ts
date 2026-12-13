@@ -61,11 +61,11 @@ export function notificationTypeLabel(type: NotificationType): string {
 export function notificationTypeIcon(type: NotificationType): string {
   switch (type) {
     case 'HOST_WENT_LIVE':
-      return 'podcasts';
+      return 'graphic_eq';
     case 'ROOM_DIRECT_INVITE':
-      return 'mail';
+      return 'chat_bubble_outline';
     case 'COMMENT_MENTION':
-      return 'alternate_email';
+      return 'forum';
     case 'COMMENT_REPLY':
       return 'reply';
     case 'NEW_FOLLOWER':

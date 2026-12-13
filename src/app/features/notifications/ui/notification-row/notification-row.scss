@@ -167,19 +167,41 @@
     color: var(--on-spoken-container);
   }
 
-  &[data-type='ROOM_DIRECT_INVITE'] {
-    background: var(--primary-container);
-    color: var(--on-primary-container);
-  }
-
-  &[data-type='COMMENT_MENTION'] {
-    background: var(--secondary-container);
-    color: var(--on-secondary-container);
-  }
-
+  &[data-type='ROOM_DIRECT_INVITE'],
+  &[data-type='COMMENT_MENTION'],
   &[data-type='COMMENT_REPLY'] {
-    background: var(--chip-secondary-bg);
-    color: var(--chip-secondary-ink);
+    background: var(--learning-container);
+    color: var(--on-learning-container);
+  }
+
+  &[data-type='NEW_FOLLOWER'] {
+    background: var(--social-container);
+    color: var(--on-social-container);
+  }
+}
+
+.notif-event-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--_av);
+  height: var(--_av);
+  flex-basis: var(--_av);
+  border-radius: var(--r-full);
+  background: var(--spoken-container);
+  color: var(--on-spoken-container);
+
+  mat-icon {
+    font-size: 24px;
+    width: 24px;
+    height: 24px;
+  }
+
+  &[data-type='ROOM_DIRECT_INVITE'],
+  &[data-type='COMMENT_MENTION'],
+  &[data-type='COMMENT_REPLY'] {
+    background: var(--learning-container);
+    color: var(--on-learning-container);
   }
 
   &[data-type='NEW_FOLLOWER'] {
@@ -308,6 +330,7 @@
   --mat-button-tonal-container-height: var(--touch-min);
   --mat-button-tonal-horizontal-padding: 12px;
   --mat-button-tonal-label-text-size: 0.8125rem;
+  --mat-button-tonal-container-shape: var(--r-full);
 }
 
 .notif-unread-dot {
@@ -340,6 +363,9 @@
 }
 
 .notif-following-state {
+  padding: var(--sp-xs) var(--sp-m);
+  border-radius: var(--r-full);
+  background: var(--mat-sys-surface-container-high);
   color: var(--on-variant);
   font-size: 0.8125rem;
   font-weight: 550;
