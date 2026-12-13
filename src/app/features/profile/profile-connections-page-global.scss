@@ -43,12 +43,12 @@ app-profile-connections-page {
     align-items: start;
   }
 
-  .connections-list-panel,
-  .connection-detail-empty {
+  /* Panel stays lightest so each tonal row reads as its own segmented band. */
+  .connections-list-panel {
     min-width: 0;
     border-radius: var(--r-xl);
-    background: var(--mat-sys-surface-container-low);
-    padding: clamp(1rem, 3vw, 1.5rem);
+    background: var(--mat-sys-surface-container-lowest);
+    padding: clamp(0.75rem, 2vw, 1rem);
   }
 
   .connections-list-panel {
@@ -112,7 +112,7 @@ app-profile-connections-page {
     padding-inline: var(--sp-l) var(--sp-xs);
     border: 1px solid transparent;
     border-radius: var(--r-full);
-    background: var(--mat-sys-surface);
+    background: var(--mat-sys-surface-container-low);
     color: var(--mat-sys-on-surface-variant);
     transition:
       border-color var(--motion-fast) ease,
@@ -410,27 +410,6 @@ app-profile-connections-page {
     background: var(--mat-sys-surface);
   }
 
-  .connection-detail-empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-height: 24rem;
-    color: var(--mat-sys-on-surface-variant);
-    text-align: center;
-
-    mat-icon {
-      width: 44px;
-      height: 44px;
-      font-size: 44px;
-      color: var(--mat-sys-primary);
-    }
-
-    h2 {
-      margin: var(--sp-l) 0 var(--sp-xs);
-      color: var(--mat-sys-on-surface);
-    }
-  }
 
   @media (max-width: 39.99rem) {
     .connections-page {
@@ -441,16 +420,14 @@ app-profile-connections-page {
       margin-block-end: var(--sp-m);
     }
 
-    .connections-page.has-selection .connections-list-panel,
-    .connections-workspace:not(:has(.connection-detail-panel))
-      .connection-detail-empty {
+    .connections-page.has-selection .connections-list-panel {
       display: none;
     }
   }
 
   @media (min-width: 40rem) {
     .connections-list-panel {
-      padding: var(--sp-xxl);
+      padding: var(--sp-l);
     }
 
     .connections-list-scroll {
@@ -461,8 +438,14 @@ app-profile-connections-page {
 
   @media (min-width: 64rem) {
     .connections-workspace {
+      max-width: 56rem;
+      margin-inline: auto;
+    }
+
+    .connections-page.has-selection .connections-workspace {
       grid-template-columns: minmax(23rem, 0.95fr) minmax(23rem, 1.05fr);
       gap: var(--sp-l);
+      max-width: none;
     }
 
     .connections-page.has-selection .connection-detail-panel {

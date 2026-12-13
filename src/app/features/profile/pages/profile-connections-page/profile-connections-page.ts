@@ -125,9 +125,12 @@ export class ProfileConnectionsPage {
   constructor() {
     effect(() => {
       const list = this.activeList();
+      // Track profile arrival: on direct load /profile/connections?list=following
+      // me() is not ready yet, so loadConnections would no-op and never retry.
+      const userId = this.store.me()?.id;
       untracked(() => {
         this.store.syncSocialStats(false);
-        this.store.loadConnections(list);
+        if (userId) this.store.loadConnections(list);
       });
     });
     effect(() => {

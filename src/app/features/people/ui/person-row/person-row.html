@@ -47,6 +47,7 @@
   <div class="person-actions">
     <button
       class="person-follow-button"
+      [class.is-following]="p.followedByMe"
       [matButton]="p.followedByMe ? 'tonal' : 'filled'"
       type="button"
       [disabled]="busy()"

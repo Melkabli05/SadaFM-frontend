@@ -137,6 +137,13 @@ button.user-identity:hover .user-name {
   white-space: nowrap;
 }
 
+.user-relationship {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .user-relationship mat-icon {
   flex: 0 0 auto;
   inline-size: 0.875rem;
@@ -225,6 +232,16 @@ button.user-identity:hover .user-name {
 
 /* Mobile: name / @username / language · country three-line identity block. */
 @container (max-width: 30rem) {
+  .user-row {
+    padding-block: 8px;
+  }
+
+  /* Relationship stays in the aria label; hiding it keeps pitch <= 80px. */
+  .user-relationship,
+  .user-relationship-separator {
+    display: none;
+  }
+
   .user-meta {
     flex-wrap: wrap;
     row-gap: 0;

@@ -41,13 +41,14 @@
           <span class="user-meta-separator" aria-hidden="true">·</span>
           <bdi class="user-country" dir="auto">{{ countryText }}</bdi>
         }
+        @if (relationship(); as relationshipText) {
+          <span class="user-meta-separator user-relationship-separator" aria-hidden="true">·</span>
+          <span class="user-relationship" [title]="relationshipText">
+            <mat-icon aria-hidden="true">{{ relationshipIcon() }}</mat-icon>
+            <span>{{ relationshipText }}</span>
+          </span>
+        }
       </span>
-      @if (relationship(); as relationshipText) {
-        <span class="user-relationship">
-          <mat-icon aria-hidden="true">{{ relationshipIcon() }}</mat-icon>
-          <span>{{ relationshipText }}</span>
-        </span>
-      }
     </span>
   </ng-template>
 

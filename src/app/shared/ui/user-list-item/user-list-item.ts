@@ -105,6 +105,7 @@ export class UserListItem {
     const parts: string[] = [`@${this.username()}`];
     if (this.language()) parts.push(`speaks ${this.language()}`);
     if (this.country()) parts.push(this.country() as string);
+    if (this.relationship()) parts.push(this.relationship() as string);
     return parts.join(', ');
   });
 
