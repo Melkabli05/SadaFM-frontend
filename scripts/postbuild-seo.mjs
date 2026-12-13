@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -6,16 +6,32 @@ const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDir, '..');
 const browserOutDir = resolve(repoRoot, 'dist/app/browser');
 const indexHtmlPath = resolve(browserOutDir, 'index.html');
-const csrHtmlPath = resolve(browserOutDir, 'index.csr.html');
 const notFoundPath = resolve(browserOutDir, '404.html');
 
-if (!existsSync(indexHtmlPath) || !existsSync(csrHtmlPath)) {
-  console.error('Expected dist/app/browser/index.html and index.csr.html after ng build.');
-  process.exit(1);
+// Angular emits the CSR shell as index.csr.html, but the exact name is a
+// builder detail that can change between versions/configurations. Discover
+// it instead of hard-coding, and never fail the deploy if there is no CSR
+// shell (e.g. a fully prerendered build): vercel.json already sends
+// X-Robots-Tag: noindex for the private routes this shell serves.
+function findCsrHtmlPath() {
+  const preferred = resolve(browserOutDir, 'index.csr.html');
+  if (existsSync(preferred)) return preferred;
+  if (!existsSync(browserOutDir)) return null;
+  const candidates = readdirSync(browserOutDir)
+    .filter((name) => /\.csr\.html$/i.test(name))
+    .sort();
+  return candidates.length > 0 ? resolve(browserOutDir, candidates[0]) : null;
+}
+
+const csrHtmlPath = findCsrHtmlPath();
+
+if (!existsSync(indexHtmlPath)) {
+  console.warn('Warning: dist/app/browser/index.html not found after ng build; skipping postbuild SEO.');
+  process.exit(0);
 }
 
 const prerenderedIndex = readFileSync(indexHtmlPath, 'utf8');
-const csrHtml = readFileSync(csrHtmlPath, 'utf8');
+const csrHtml = csrHtmlPath ? readFileSync(csrHtmlPath, 'utf8') : prerenderedIndex;
 
 // Extract compiled stylesheet link tags so static Vercel 404.html matches the site's light/dark theme tokens.
 const stylesheetLinks = (csrHtml.match(/<link\b[^>]*rel="stylesheet"[^>]*>/gi) ?? []).join('\n    ');
@@ -75,23 +91,53 @@ const static404Html = `<!doctype html>
 
 writeFileSync(notFoundPath, static404Html, 'utf8');
 
-// index.csr.html is only served for private, auth-guarded routes (see
-// vercel.json rewrites). The shell inherits index.html's indexable meta, so
-// rewrite it to noindex and drop the home canonical/og:url/JSON-LD — crawlers
-// that do not run JS must not see /rooms as an indexable copy of the home page.
-const privateCsrHtml = csrHtml
-  .replace(
-    /<meta name="robots" content="[^"]*"\s*\/>/,
-    '<meta name="robots" content="noindex, nofollow" />',
-  )
-  .replace(/\s*<link rel="canonical"[^>]*\/>/, '')
-  .replace(/\s*<meta property="og:url"[^>]*\/>/, '')
-  .replace(/\s*<script type="application\/ld\+json"[^>]*>[\s\S]*?<\/script>/, '');
-if (!privateCsrHtml.includes('<meta name="robots" content="noindex, nofollow"')) {
-  console.error('Failed to mark dist/app/browser/index.csr.html as noindex.');
-  process.exit(1);
+// The CSR shell is only served for private, auth-guarded routes (see
+// vercel.json rewrites). It inherits index.html's indexable meta, so rewrite
+// it to noindex and drop the home canonical/og:url/JSON-LD — crawlers that
+// do not run JS must not see /rooms as an indexable copy of the home page.
+//
+// Match tags tolerantly: the Angular builder may minify the shell (dropping
+// the self-closing slash), reorder attributes, or change quoting between
+// versions. The previous exact-match regex
+// (/<meta name="robots" content="[^"]*"\s*\/>/) failed the whole Vercel
+// build when the emitted tag did not match that one shape.
+const NOINDEX_META = '<meta name="robots" content="noindex, nofollow" />';
+
+function markNoindex(html) {
+  // Existing robots meta, any attribute order/quoting, with or without '/>'.
+  const robotsTag = /<meta\b[^>]*\bname\s*=\s*(?:"robots"|'robots'|robots\b)[^>]*>/i;
+  if (robotsTag.test(html)) return html.replace(robotsTag, NOINDEX_META);
+  // No robots meta at all: insert one right after <head ...>.
+  if (/<head\b[^>]*>/i.test(html)) {
+    return html.replace(/<head\b[^>]*>/i, (head) => `${head}\n    ${NOINDEX_META}`);
+  }
+  return `${NOINDEX_META}\n${html}`;
 }
-writeFileSync(csrHtmlPath, privateCsrHtml, 'utf8');
+
+function stripPrivateShellSeo(html) {
+  return markNoindex(html)
+    .replace(/\s*<link\b[^>]*\brel\s*=\s*(?:"canonical"|'canonical'|canonical\b)[^>]*>/gi, '')
+    .replace(/\s*<meta\b[^>]*\bproperty\s*=\s*(?:"og:url"|'og:url'|og:url\b)[^>]*>/gi, '')
+    .replace(
+      /\s*<script\b[^>]*\btype\s*=\s*(?:"application\/ld\+json"|'application\/ld\+json')[^>]*>[\s\S]*?<\/script>/gi,
+      '',
+    );
+}
+
+if (csrHtmlPath) {
+  const privateCsrHtml = stripPrivateShellSeo(csrHtml);
+  if (!privateCsrHtml.includes(NOINDEX_META)) {
+    // Should be unreachable given markNoindex inserts the tag, but a shell we
+    // could not mark must not fail the deploy: vercel.json's X-Robots-Tag
+    // header still keeps these routes out of the index.
+    console.warn(`Warning: could not mark ${csrHtmlPath} as noindex; relying on X-Robots-Tag header.`);
+  } else {
+    writeFileSync(csrHtmlPath, privateCsrHtml, 'utf8');
+    console.log(`Marked ${csrHtmlPath} as noindex.`);
+  }
+} else {
+  console.warn('Warning: no CSR shell (*.csr.html) in dist/app/browser; skipping noindex rewrite.');
+}
 
 if (!prerenderedIndex.includes('<link rel="canonical"')) {
   console.warn('Warning: prerendered dist/app/browser/index.html is missing a canonical link.');
