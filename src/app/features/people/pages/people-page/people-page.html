@@ -34,34 +34,23 @@
       </div>
     </header>
 
-    <nav class="people-view-nav" aria-label="People discovery">
-      <button
-        matButton="tonal"
-        type="button"
-        [class.is-active]="facade.view() === 'for-you'"
-        [attr.aria-pressed]="facade.view() === 'for-you'"
-        (click)="facade.selectView('for-you')"
-      >
+    <mat-button-toggle-group
+      class="people-view-nav"
+      aria-label="People sections"
+      hideSingleSelectionIndicator
+      [value]="facade.view()"
+      (valueChange)="selectPeopleSection($event)"
+    >
+      <mat-button-toggle value="for-you">
         For you
-      </button>
-      <button
-        matButton="tonal"
-        type="button"
-        [class.is-active]="facade.view() === 'explore'"
-        [attr.aria-pressed]="facade.view() === 'explore'"
-        (click)="facade.selectView('explore')"
-      >
+      </mat-button-toggle>
+      <mat-button-toggle value="explore">
         Explore
-      </button>
-      <a
-        matButton="tonal"
-        routerLink="/profile/connections"
-        routerLinkActive="is-active"
-        ariaCurrentWhenActive="page"
-      >
+      </mat-button-toggle>
+      <mat-button-toggle value="connections">
         Connections
-      </a>
-    </nav>
+      </mat-button-toggle>
+    </mat-button-toggle-group>
 
     <div class="people-controls">
       <mat-form-field class="people-search-field" appearance="outline" subscriptSizing="dynamic">

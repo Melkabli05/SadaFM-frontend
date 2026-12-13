@@ -1,13 +1,14 @@
 import { DOCUMENT, isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, Component, DestroyRef, inject, PLATFORM_ID } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatChipsModule, type MatChipListboxChange } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { PeopleFacade } from '../../store/people.facade';
 import { PersonRow } from '../../ui/person-row/person-row';
@@ -17,8 +18,8 @@ import { PersonRow } from '../../ui/person-row/person-row';
   imports: [
     NgTemplateOutlet,
     RouterLink,
-    RouterLinkActive,
     MatButtonModule,
+    MatButtonToggleModule,
     MatChipsModule,
     MatFormFieldModule,
     MatIconModule,
@@ -70,6 +71,14 @@ export class PeoplePage {
 
   selectQuickLanguage(event: MatChipListboxChange): void {
     this.facade.setSpokenLanguageFilter(event.value || null);
+  }
+
+  selectPeopleSection(section: string): void {
+    if (section === 'connections') {
+      this.facade.openConnections();
+    } else if (section === 'for-you' || section === 'explore') {
+      this.facade.selectView(section);
+    }
   }
 
   private mainScroller(): HTMLElement | null {

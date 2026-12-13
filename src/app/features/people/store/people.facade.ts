@@ -104,6 +104,10 @@ export class PeopleFacade {
     });
   }
 
+  openConnections(): void {
+    void this.router?.navigate(['/profile/connections']);
+  }
+
   refresh(): void {
     this.store.refresh();
   }
