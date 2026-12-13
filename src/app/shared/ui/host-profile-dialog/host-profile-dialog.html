@@ -219,16 +219,24 @@
 
       @if (otherLanguages().length) {
         <div class="hp-other-languages">
-          <span>Also:</span>
-          @for (language of otherLanguages(); track language.code) {
-            <span class="hp-language-summary">
-              <bdi dir="auto">{{ language.name }}</bdi>
-              {{ language.kind === 'native' ? '· Native' : '· Learning' }}
-              @if (language.kind === 'learning' && language.descriptor !== 'Learning') {
-                · {{ language.descriptor }}
-              }
-            </span>
-          }
+          <span class="hp-other-languages-label">Also</span>
+          <mat-chip-set aria-label="Other languages">
+            @for (language of otherLanguages(); track language.code) {
+              <mat-chip
+                class="hp-language-chip"
+                [class.is-native]="language.kind === 'native'"
+                [class.is-learning]="language.kind === 'learning'"
+              >
+                <bdi dir="auto">{{ language.name }}</bdi>
+                <span>
+                  {{ language.kind === 'native' ? 'Native' : 'Learning' }}
+                  @if (language.kind === 'learning' && language.descriptor !== 'Learning') {
+                    · {{ language.descriptor }}
+                  }
+                </span>
+              </mat-chip>
+            }
+          </mat-chip-set>
         </div>
       }
     </section>
@@ -237,7 +245,11 @@
       <h3 id="hostProfileLanguagesTitle">Languages</h3>
       <mat-chip-set aria-label="Spoken and learning languages">
         @for (lang of preview.langs; track lang.code) {
-          <mat-chip>
+          <mat-chip
+            class="hp-language-chip"
+            [class.is-native]="lang.kind === 'native'"
+            [class.is-learning]="lang.kind === 'learning'"
+          >
             <bdi dir="auto">{{ lang.name }}</bdi>
             <span>
               {{ lang.kind === 'native' ? 'Native' : 'Learning' }}

@@ -344,6 +344,39 @@
   font-size: 20px;
 }
 
+.hp-other-languages {
+  display: grid;
+  gap: var(--sp-s);
+}
+
+.hp-other-languages-label {
+  color: var(--on-variant);
+  font: var(--mat-sys-label-large);
+}
+
+.hp-language-chip {
+  --mat-chip-container-shape-radius: var(--r-full);
+}
+
+.hp-language-chip.is-native {
+  --mat-chip-elevated-container-color: var(--spoken-container);
+  --mat-chip-label-text-color: var(--on-spoken-container);
+}
+
+.hp-language-chip.is-learning {
+  --mat-chip-elevated-container-color: var(--learning-container);
+  --mat-chip-label-text-color: var(--on-learning-container);
+}
+
+.hp-language-chip bdi {
+  font-weight: var(--type-title-emphasized);
+}
+
+.hp-language-chip span {
+  margin-inline-start: var(--sp-xs);
+  opacity: 0.88;
+}
+
 .hp-languages,
 .hp-about {
   display: grid;
