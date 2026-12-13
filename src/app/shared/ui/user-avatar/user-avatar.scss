@@ -7,6 +7,42 @@
   border-radius: var(--r-full);
 }
 
+:host(.avatar-size-xs) {
+  inline-size: var(--avatar-size-xs, 24px);
+  block-size: var(--avatar-size-xs, 24px);
+  font-size: 0.625rem;
+}
+:host(.avatar-size-sm) {
+  inline-size: var(--avatar-size-sm, 32px);
+  block-size: var(--avatar-size-sm, 32px);
+  font-size: 0.75rem;
+}
+:host(.avatar-size-md) {
+  inline-size: var(--avatar-size-md, 40px);
+  block-size: var(--avatar-size-md, 40px);
+  font-size: 0.9375rem;
+}
+:host(.avatar-size-lg) {
+  inline-size: var(--avatar-size-lg, 48px);
+  block-size: var(--avatar-size-lg, 48px);
+  font-size: 1.0625rem;
+}
+:host(.avatar-size-xl) {
+  inline-size: var(--avatar-size-xl, 64px);
+  block-size: var(--avatar-size-xl, 64px);
+  font-size: 1.5rem;
+}
+:host(.avatar-size-2xl) {
+  inline-size: var(--avatar-size-2xl, 96px);
+  block-size: var(--avatar-size-2xl, 96px);
+  font-size: 2.125rem;
+}
+:host(.avatar-size-3xl) {
+  inline-size: var(--avatar-size-3xl, 120px);
+  block-size: var(--avatar-size-3xl, 120px);
+  font-size: 2.625rem;
+}
+
 .user-avatar-face {
   display: flex;
   align-items: center;

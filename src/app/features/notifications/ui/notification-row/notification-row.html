@@ -8,6 +8,7 @@
       [name]="n.actorName ?? ''"
       [fallbackText]="avatarInitial()"
       [seed]="n.actorId || n.id"
+      loading="lazy"
     />
     <span class="notif-type-badge" [attr.data-type]="n.type" aria-hidden="true">
       <mat-icon>{{ typeIcon() }}</mat-icon>

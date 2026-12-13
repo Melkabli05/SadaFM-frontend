@@ -1,11 +1,17 @@
-<span class="user-avatar-face" [class]="resolvedChipClass()" aria-hidden="true">
+<span
+  class="user-avatar-face"
+  [class]="resolvedChipClass()"
+  [attr.aria-hidden]="alt() && visibleAvatarUrl() ? null : 'true'"
+>
   @if (visibleAvatarUrl(); as url) {
     <img
       [src]="url"
-      alt=""
+      [alt]="alt()"
       referrerpolicy="no-referrer"
       decoding="async"
       [loading]="loading()"
+      [attr.width]="sizePx()"
+      [attr.height]="sizePx()"
       (error)="onImageError(url)"
     />
   } @else {
