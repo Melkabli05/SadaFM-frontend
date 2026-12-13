@@ -37,6 +37,7 @@
 h1 {
   margin: 0;
   font: var(--type-headline-small);
+  font-size: var(--type-dialog-title);
   font-weight: var(--type-headline-emphasized);
   line-height: 1.2;
   text-wrap: balance;
@@ -78,5 +79,4 @@ h1 {
   .banner-card { gap: var(--sp-s); padding: var(--sp-m); }
   .banner-art { width: 5.75rem; }
   .banner-art-icon { width: 3rem; height: 3rem; font-size: 3rem; }
-  h1 { font: var(--type-title-large); font-weight: var(--type-headline-emphasized); line-height: 1.22; }
 }
