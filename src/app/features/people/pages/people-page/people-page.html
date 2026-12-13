@@ -2,12 +2,12 @@
   <section class="people-directory" aria-labelledby="people-h">
     <header class="people-panel-head">
       <div class="people-heading-copy">
-        <h1 class="page-heading" id="people-h">Find partners</h1>
+        <h1 class="page-heading" id="people-h">People</h1>
         <p>
-          @if (facade.hasQuery()) {
-            Search by name or username
+          @if (facade.view() === 'explore') {
+            Find people by name or username
           } @else {
-            Find someone to practise a language with
+            Find someone to practise with
           }
         </p>
       </div>
@@ -34,10 +34,39 @@
       </div>
     </header>
 
+    <nav class="people-view-nav" aria-label="People discovery">
+      <button
+        matButton="tonal"
+        type="button"
+        [class.is-active]="facade.view() === 'for-you'"
+        [attr.aria-pressed]="facade.view() === 'for-you'"
+        (click)="facade.selectView('for-you')"
+      >
+        For you
+      </button>
+      <button
+        matButton="tonal"
+        type="button"
+        [class.is-active]="facade.view() === 'explore'"
+        [attr.aria-pressed]="facade.view() === 'explore'"
+        (click)="facade.selectView('explore')"
+      >
+        Explore
+      </button>
+      <a
+        matButton="tonal"
+        routerLink="/profile/connections"
+        routerLinkActive="is-active"
+        ariaCurrentWhenActive="page"
+      >
+        Connections
+      </a>
+    </nav>
+
     <div class="people-controls">
       <mat-form-field class="people-search-field" appearance="outline" subscriptSizing="dynamic">
         <mat-icon matPrefix aria-hidden="true">search</mat-icon>
-        <mat-label>Search name or @username</mat-label>
+        <mat-label>Search name or &#64;username</mat-label>
         <input
           matInput
           type="search"
@@ -45,7 +74,7 @@
           maxlength="50"
           [value]="facade.query()"
           (input)="facade.setQuery(searchField.value)"
-          placeholder="Type at least 2 characters"
+          placeholder="Name or @username"
         />
         @if (facade.query()) {
           <button
@@ -60,27 +89,28 @@
         }
       </mat-form-field>
 
-      <button
-        matButton="tonal"
-        class="people-filter-trigger"
-        type="button"
-        [matMenuTriggerFor]="languageFilters"
-        [disabled]="
-          facade.hasQuery() ||
-          (!facade.spokenLanguageOptions().length && !facade.learningLanguageOptions().length)
-        "
-        [attr.aria-label]="
-          facade.languageFilterCount()
-            ? facade.languageFilterCount() + ' language filters selected'
-            : 'Filter partner languages'
-        "
-      >
-        <mat-icon aria-hidden="true">tune</mat-icon>
-        Languages
-        @if (facade.languageFilterCount()) {
-          <span class="people-filter-count">{{ facade.languageFilterCount() }}</span>
-        }
-      </button>
+      @if (facade.view() === 'for-you') {
+        <button
+          matButton="tonal"
+          class="people-filter-trigger"
+          type="button"
+          [matMenuTriggerFor]="languageFilters"
+          [disabled]="
+            !facade.spokenLanguageOptions().length && !facade.learningLanguageOptions().length
+          "
+          [attr.aria-label]="
+            facade.languageFilterCount()
+              ? facade.languageFilterCount() + ' language filters selected'
+              : 'Filter partner languages'
+          "
+        >
+          <mat-icon aria-hidden="true">tune</mat-icon>
+          Filters
+          @if (facade.languageFilterCount()) {
+            <span class="people-filter-count">{{ facade.languageFilterCount() }}</span>
+          }
+        </button>
+      }
 
       <mat-menu #languageFilters="matMenu">
         <button mat-menu-item type="button" [matMenuTriggerFor]="spokenLanguages">
@@ -159,7 +189,22 @@
       </mat-menu>
     </div>
 
-    @if (facade.hasLanguageFilters()) {
+    @if (facade.view() === 'for-you' && facade.quickSpokenLanguageOptions().length) {
+      <mat-chip-listbox
+        class="people-quick-filters"
+        aria-label="Filter people by languages they speak"
+        [hideSingleSelectionIndicator]="true"
+        [value]="facade.spokenLanguageFilter() ?? ''"
+        (change)="selectQuickLanguage($event)"
+      >
+        <mat-chip-option value="">All</mat-chip-option>
+        @for (language of facade.quickSpokenLanguageOptions(); track language.code) {
+          <mat-chip-option [value]="language.code">{{ language.label }}</mat-chip-option>
+        }
+      </mat-chip-listbox>
+    }
+
+    @if (facade.view() === 'for-you' && facade.hasLanguageFilters()) {
       <div class="people-filter-summary" aria-live="polite">
         @if (facade.spokenLanguageFilter()) {
           <span>They speak {{ facade.spokenLanguageFilterLabel() }}</span>
@@ -173,18 +218,27 @@
       </div>
     }
 
+    <header class="people-results-head">
+      <h2>{{ facade.view() === 'explore' ? 'Explore people' : 'For you' }}</h2>
+    </header>
+
     @let status = facade.status();
     @let people = facade.people();
     @switch (status) {
       @case ('loading')
       @case ('reloading') {
         @if (people.length === 0) {
-          <div class="people-grid" role="status" aria-busy="true">
+          <div
+            class="people-grid"
+            [class.people-results-list]="facade.view() === 'explore'"
+            role="status"
+            aria-busy="true"
+          >
             <span class="sr-only">Loading people…</span>
             @for (slot of skeletonSlots; track slot) {
               <div class="people-card-skeleton" aria-hidden="true">
                 <div class="people-skeleton-identity">
-                  <app-skeleton-loader variant="circle" width="64px" height="64px" />
+                  <app-skeleton-loader variant="circle" width="48px" height="48px" />
                   <div class="people-skeleton-text">
                     <app-skeleton-loader variant="text" width="150px" height="20px" />
                     <app-skeleton-loader variant="text" width="200px" height="14px" />
@@ -193,15 +247,10 @@
                 <app-skeleton-loader
                   class="people-skeleton-exchange"
                   variant="text"
-                  width="100%"
-                  height="56px"
-                />
-                <app-skeleton-loader
-                  class="people-skeleton-action"
-                  variant="text"
-                  width="100%"
+                  width="72%"
                   height="40px"
                 />
+                <app-skeleton-loader variant="text" width="55%" height="16px" />
               </div>
             }
           </div>
@@ -253,6 +302,7 @@
       @if (people.length > 0) {
         <div
           class="people-grid"
+          [class.people-results-list]="facade.view() === 'explore'"
           role="list"
           aria-label="Language partners"
           [attr.aria-busy]="facade.loading()"
@@ -260,6 +310,7 @@
           @for (person of people; track person.id) {
             <app-person-row
               [person]="person"
+              [layout]="facade.view() === 'explore' ? 'row' : 'card'"
               [busy]="facade.busyIds().has(person.id)"
               (openProfile)="facade.openPersonProfile($event)"
               (followToggle)="facade.toggleFollow($event)"
@@ -269,7 +320,10 @@
         </div>
       } @else {
         <div class="people-state-hint" role="status" aria-live="polite">
-          @if (facade.hasQuery() && !facade.searching()) {
+          @if (facade.view() === 'explore' && !facade.hasQuery()) {
+            <mat-icon aria-hidden="true">search</mat-icon>
+            <p>Search by name or username to discover people beyond your recommendations.</p>
+          } @else if (facade.hasQuery() && !facade.searching()) {
             <p>Type at least 2 characters to search for a person.</p>
           } @else if (facade.searching()) {
             <p>No people matched that name or username. Try a shorter search.</p>
@@ -279,7 +333,11 @@
               Clear filters
             </button>
           } @else {
-            <p>No language partners are available right now. Try searching by name.</p>
+            <p>No matching partners yet. Explore more people by name or username.</p>
+            <button matButton="tonal" type="button" (click)="facade.selectView('explore')">
+              Explore people
+              <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+            </button>
           }
         </div>
       }

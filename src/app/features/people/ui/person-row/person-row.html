@@ -26,22 +26,31 @@
         </span>
       </span>
     </button>
-    @if (p.matchExplanation; as match) {
-      <span class="person-fit-badge" [attr.aria-label]="'Partner fit ' + match.score + ' percent'">
-        <bdi dir="ltr">{{ match.score }}% fit</bdi>
-      </span>
-    }
   </div>
 
-  <button
-    matIconButton
-    type="button"
-    class="person-more-button"
-    [attr.aria-label]="'More options for ' + p.displayName"
-    [matMenuTriggerFor]="personMenu"
-  >
-    <mat-icon aria-hidden="true">more_horiz</mat-icon>
-  </button>
+  <div class="person-actions">
+    <button
+      class="person-follow-button"
+      [matButton]="p.followedByMe ? 'tonal' : 'filled'"
+      type="button"
+      [disabled]="busy()"
+      [attr.aria-busy]="busy() || null"
+      [attr.aria-pressed]="p.followedByMe"
+      (click)="followToggle.emit(p)"
+    >
+      <mat-icon aria-hidden="true">{{ p.followedByMe ? 'check' : 'person_add' }}</mat-icon>
+      {{ p.followedByMe ? 'Following' : 'Follow' }}
+    </button>
+    <button
+      matIconButton
+      type="button"
+      class="person-more-button"
+      [attr.aria-label]="'More options for ' + p.displayName"
+      [matMenuTriggerFor]="personMenu"
+    >
+      <mat-icon aria-hidden="true">more_vert</mat-icon>
+    </button>
+  </div>
 
   <section
     class="person-exchange"
@@ -82,30 +91,20 @@
     }
   </section>
 
-  @if (p.matchExplanation) {
-    <app-match-reasons
-      class="person-match"
-      [explanation]="p.matchExplanation"
-      [limit]="1"
-      [excludeLanguageReasons]="true"
-      [showScore]="false"
-    />
+  @if (p.matchExplanation; as match) {
+    <div class="person-match-row">
+      <app-match-reasons
+        class="person-match"
+        [explanation]="match"
+        [limit]="1"
+        [excludeLanguageReasons]="true"
+        [showScore]="false"
+      />
+      <span class="person-fit-badge" [attr.aria-label]="'Partner fit ' + match.score + ' percent'">
+        <bdi dir="ltr">{{ match.score }}% fit</bdi>
+      </span>
+    </div>
   }
-
-  <div class="person-actions">
-    <button
-      class="person-follow-button"
-      [matButton]="p.followedByMe ? 'tonal' : 'filled'"
-      type="button"
-      [disabled]="busy()"
-      [attr.aria-busy]="busy() || null"
-      [attr.aria-pressed]="p.followedByMe"
-      (click)="followToggle.emit(p)"
-    >
-      <mat-icon aria-hidden="true">{{ p.followedByMe ? 'check' : 'person_add' }}</mat-icon>
-      {{ p.followedByMe ? 'Following' : 'Follow' }}
-    </button>
-  </div>
 
   <mat-menu #personMenu="matMenu" class="SadaFM-menu" xPosition="before">
     <button

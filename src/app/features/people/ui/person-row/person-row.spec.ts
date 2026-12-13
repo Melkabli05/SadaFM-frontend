@@ -86,4 +86,18 @@ describe('PersonRow', () => {
     expect(followButton.textContent).toContain('Following');
     expect(followButton.getAttribute('aria-pressed')).toBe('true');
   });
+
+  it('supports a compact search-row layout without changing profile or action behavior', () => {
+    const fixture = TestBed.createComponent(PersonRow);
+    fixture.componentRef.setInput('person', samplePerson);
+    fixture.componentRef.setInput('layout', 'row');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.getAttribute('data-layout')).toBe('row');
+    expect(fixture.nativeElement.querySelector('.person-identity-button')).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelector('.person-actions .person-follow-button'),
+    ).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.person-actions .person-more-button')).toBeTruthy();
+  });
 });

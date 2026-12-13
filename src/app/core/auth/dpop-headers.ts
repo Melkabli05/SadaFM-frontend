@@ -1,6 +1,7 @@
 import type { AuthService } from '@auth0/auth0-angular';
 import { firstValueFrom, from, map, type Observable, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import type { AppEnvironment } from '../../../environments/app-environment';
 import { AUTH0_API_SCOPES } from './auth.constants';
 
 export interface AuthHeaderSet {
@@ -13,10 +14,28 @@ interface DpopRequest {
   readonly url: string;
 }
 
-/** Absolute URL for the proof `htu` claim: the public URL the browser calls. */
-function toAbsoluteUrl(url: string): string {
-  if (/^https?:\/\//i.test(url)) return url;
-  return `${window.location.origin}${url.startsWith('/') ? url : `/${url}`}`;
+/** Resolve the URL that the upstream service receives, not the local dev proxy URL. */
+export function resolveDpopRequestUrl(
+  url: string,
+  config: Pick<
+    AppEnvironment,
+    'production' | 'userServiceOrigin' | 'voiceServiceOrigin'
+  > = environment,
+  pageOrigin = typeof window === 'undefined' ? 'http://localhost' : window.location.origin,
+): string {
+  const parsed = new URL(url, pageOrigin);
+  if (config.production || parsed.origin !== pageOrigin || !parsed.pathname.startsWith('/api/')) {
+    return parsed.toString();
+  }
+
+  const isInternalNotification = /^\/api\/v1\/notifications\/internal(?:\/|$)/.test(
+    parsed.pathname,
+  );
+  const isUserService =
+    /^\/api\/v1\/users(?:\/|$)/.test(parsed.pathname) ||
+    (/^\/api\/v1\/notifications(?:\/|$)/.test(parsed.pathname) && !isInternalNotification);
+  const upstreamOrigin = isUserService ? config.userServiceOrigin : config.voiceServiceOrigin;
+  return new URL(`${parsed.pathname}${parsed.search}`, upstreamOrigin).toString();
 }
 
 /** True when the JWT payload carries a `cnf.jkt` confirmation (DPoP-bound). */
@@ -72,7 +91,7 @@ export function buildAuthHeaders$(
         auth.generateDpopProof({
           accessToken,
           method: request.method,
-          url: toAbsoluteUrl(request.url),
+          url: resolveDpopRequestUrl(request.url),
         }),
       ),
     ).pipe(map((proof): AuthHeaderSet => ({ Authorization: `DPoP ${accessToken}`, DPoP: proof })));

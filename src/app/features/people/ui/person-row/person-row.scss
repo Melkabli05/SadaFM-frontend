@@ -11,24 +11,20 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
-    'identity more'
+    'identity actions'
     'exchange exchange'
-    'match match'
-    'actions actions';
-  align-content: start;
-  gap: var(--sp-s);
+    'match match';
+  align-items: center;
+  gap: var(--sp-s) var(--sp-m);
   min-inline-size: 0;
-  padding: var(--sp-s);
-  border-radius: var(--r-m);
+  padding: var(--sp-m);
+  border-radius: var(--r-l);
   background: var(--mat-sys-surface-container-low);
+  color: var(--mat-sys-on-surface);
 }
 
 .person-identity {
   grid-area: identity;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--sp-s);
   min-inline-size: 0;
 }
 
@@ -43,7 +39,7 @@
   border: 0;
   border-radius: var(--r-m);
   background: transparent;
-  color: var(--mat-sys-on-surface);
+  color: inherit;
   font: inherit;
   text-align: start;
   cursor: pointer;
@@ -60,9 +56,9 @@
 }
 
 .person-avatar {
+  flex: 0 0 3rem;
   inline-size: 3rem;
   block-size: 3rem;
-  flex: 0 0 auto;
   border-radius: var(--r-full);
 }
 
@@ -74,31 +70,14 @@
 
 .person-copy strong {
   overflow-wrap: anywhere;
-  font: var(--mat-sys-title-medium);
+  font: var(--mat-sys-title-small);
   font-weight: var(--type-title-emphasized);
-}
-
-.person-fit-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  max-inline-size: 100%;
-  padding: var(--sp-xxs) var(--sp-s);
-  border-radius: var(--r-full);
-  background: var(--mat-sys-surface-container);
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-label-medium);
-  white-space: nowrap;
-}
-
-.person-more-button {
-  grid-area: more;
 }
 
 .person-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--sp-xs);
+  gap: 0 var(--sp-xs);
   min-inline-size: 0;
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
@@ -108,14 +87,37 @@
   overflow-wrap: anywhere;
 }
 
+.person-actions {
+  grid-area: actions;
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: var(--sp-xxs);
+  min-inline-size: 0;
+}
+
+.person-follow-button {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  min-block-size: var(--touch-min);
+  padding-inline: var(--sp-s);
+  white-space: nowrap;
+}
+
+.person-follow-button mat-icon {
+  margin-inline-end: var(--sp-xxs);
+}
+
+.person-more-button {
+  flex: 0 0 auto;
+}
+
 .person-exchange {
   grid-area: exchange;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-xs);
-  inline-size: 100%;
-  max-inline-size: 100%;
   min-inline-size: 0;
 }
 
@@ -127,13 +129,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  column-gap: var(--sp-s);
+  column-gap: var(--sp-xs);
   row-gap: var(--sp-xxs);
-  min-inline-size: 0;
   inline-size: fit-content;
   max-inline-size: 100%;
-  padding: var(--sp-xs) var(--sp-m);
-  border-radius: var(--r-full);
+  min-inline-size: 0;
+  min-block-size: 2.5rem;
+  padding: var(--sp-xs) var(--sp-s);
+  border-radius: var(--r-m);
 }
 
 .person-exchange.is-reciprocal .person-language-group {
@@ -151,7 +154,7 @@
 }
 
 .person-language-label {
-  font: var(--mat-sys-label-medium);
+  font: var(--mat-sys-label-small);
 }
 
 .person-language-names {
@@ -168,7 +171,7 @@
 .person-language-more summary {
   display: inline-flex;
   align-items: center;
-  min-block-size: 44px;
+  min-block-size: var(--touch-min);
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 0.14em;
@@ -181,49 +184,80 @@
 }
 
 .person-exchange-arrow {
-  align-self: center;
+  flex: 0 0 1.25rem;
   color: var(--mat-sys-on-surface-variant);
 }
 
-.person-match {
+.person-match-row {
   grid-area: match;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-xs) var(--sp-s);
+  min-inline-size: 0;
+}
+
+.person-match {
   display: block;
   min-inline-size: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
 }
 
-.person-actions {
-  grid-area: actions;
-  display: flex;
+.person-fit-badge {
+  display: inline-flex;
   align-items: center;
-  gap: var(--sp-xs);
-  min-inline-size: 0;
-  justify-self: start;
+  flex: 0 0 auto;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-small);
+  white-space: nowrap;
 }
 
-.person-follow-button {
-  flex: 0 1 auto;
-  min-inline-size: 0;
-  min-block-size: var(--touch-min);
+:host([data-layout='row']) {
+  max-inline-size: none;
+  justify-self: stretch;
 }
 
-@container (min-width: 28rem) {
-  .person-card {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+:host([data-layout='row']) .person-card {
+  grid-template-columns: minmax(10rem, 1fr) minmax(12rem, 1.2fr) auto;
+  grid-template-areas:
+    'identity exchange actions'
+    'match match actions';
+  column-gap: var(--sp-l);
+}
+
+@container (max-width: 44rem) {
+  :host([data-layout='row']) .person-card {
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      'identity more'
+      'identity actions'
       'exchange exchange'
-      'match actions';
-    align-items: center;
+      'match match';
     column-gap: var(--sp-m);
   }
+}
 
-  .person-more-button,
-  .person-actions {
-    justify-self: end;
+@container (max-width: 22rem) {
+  .person-card {
+    padding: var(--sp-s);
+    gap: var(--sp-xs);
   }
 
-  .person-match,
   .person-actions {
-    align-self: center;
+    gap: 0;
+  }
+
+  .person-follow-button {
+    padding-inline: var(--sp-xs);
+  }
+
+  .person-follow-button mat-icon {
+    display: none;
+  }
+
+  .person-exchange.is-reciprocal .person-language-group {
+    column-gap: var(--sp-xxs);
+    padding-inline: var(--sp-xs);
   }
 }

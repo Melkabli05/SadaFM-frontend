@@ -21,7 +21,7 @@ import type { HostProfileDialogData } from '../../../shared/models/profile-previ
 import { ProfilePreviewService } from '../../../shared/services/profile-preview';
 import { openHostProfileDialog } from '../../../shared/ui/host-profile-dialog/host-profile-dialog';
 import { sanitizeUserText } from '../../../shared/utils/form-validators';
-import { PeopleStore, type PeopleScrollPosition } from './people.store';
+import { PeopleStore, type PeopleScrollPosition, type PeopleView } from './people.store';
 
 /**
  * People feature facade: coordinates follow/block actions, profile preview loading,
@@ -43,6 +43,7 @@ export class PeopleFacade {
   private readonly router = inject(Router, { optional: true });
 
   readonly query: Signal<string> = this.store.query;
+  readonly view: Signal<PeopleView> = this.store.view;
   readonly searching: Signal<boolean> = this.store.searching;
   readonly hasQuery: Signal<boolean> = this.store.hasQuery;
   readonly status: Signal<ResourceStatus> = this.store.status;
@@ -71,6 +72,7 @@ export class PeopleFacade {
       .filter((code): code is string => Boolean(code))
       .map((code) => ({ code, label: languageNameFor(code) }));
   });
+  readonly quickSpokenLanguageOptions = computed(() => this.spokenLanguageOptions().slice(0, 3));
   readonly learningLanguageOptions = computed(() => {
     const profile = this.identity.me();
     return [...new Set([profile?.nativeLanguage, ...(profile?.nativeLanguages ?? [])])]
@@ -84,11 +86,22 @@ export class PeopleFacade {
     if (this.route && this.router) {
       void this.router.navigate([], {
         relativeTo: this.route,
-        queryParams: { q: cleaned.length > 0 ? cleaned : null },
+        queryParams: { q: cleaned.length > 0 ? cleaned : null, view: null },
         queryParamsHandling: 'merge',
         replaceUrl: true,
       });
     }
+  }
+
+  selectView(view: PeopleView): void {
+    if (this.store.view() === view) return;
+    this.store.setView(view);
+    if (!this.route || !this.router) return;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: view === 'explore' ? { view } : { view: null, q: null },
+      queryParamsHandling: 'merge',
+    });
   }
 
   refresh(): void {

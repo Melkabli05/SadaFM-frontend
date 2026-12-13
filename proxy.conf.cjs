@@ -1,14 +1,6 @@
-// Dev-server proxy for /api. By default it targets the production backends on
-// Render, which is fine for browsing signed out but NOT for local sign-in:
-// strict DPoP on production only accepts proofs for production origins, so a
-// proof signed for http://localhost:4200/api/... is rejected ("htu is not
-// this request's URI") and sign-in fails.
-//
-// For local sign-in, run both backends locally with the dev profile
-// (MICRONAUT_ENVIRONMENTS=dev, see application-dev.yml in each service) and
-// point this proxy at them in .env:
-//   USER_SERVICE_URL=http://localhost:8081
-//   VOICE_SERVICE_URL=http://localhost:8080
+// Keep browser API calls same-origin while forwarding to the Render services.
+// The DPoP interceptor signs the upstream service URL, and this proxy rewrites
+// the Origin header so the backend validates the Render origin rather than localhost.
 const { existsSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 
@@ -32,14 +24,12 @@ const liveCommunicationService = get(
   'VOICE_SERVICE_URL',
   'https://live-communication-service.onrender.com',
 );
-const userService = get(
-  'USER_SERVICE_URL',
-  'https://SadaFM-user-service.onrender.com',
-);
+const userService = get('USER_SERVICE_URL', 'https://SadaFM-user-service.onrender.com');
 
 const proxyTo = (target) => ({
   target,
   changeOrigin: true,
+  headers: { origin: new URL(target).origin },
   // Local backends are plain http; only verify TLS for https targets.
   secure: target.startsWith('https://'),
 });

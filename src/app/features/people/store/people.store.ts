@@ -32,6 +32,8 @@ export interface PeopleScrollPosition {
   readonly top: number;
 }
 
+export type PeopleView = 'for-you' | 'explore';
+
 /**
  * People feature store: owns matchmaking pagination, debounced search,
  * optimistic follow/block overrides, and directory synchronization.
@@ -62,23 +64,32 @@ export class PeopleStore {
   readonly hasLanguageFilters = computed(() =>
     Boolean(this.spokenLanguageFilter() || this.learningLanguageFilter()),
   );
+  private readonly viewState = linkedSignal<PeopleView>(() => {
+    const params = this.queryParamMap?.();
+    return params?.get('view') === 'explore' || Boolean(params?.get('q')) ? 'explore' : 'for-you';
+  });
+  readonly view = this.viewState.asReadonly();
+  private readonly matchmakingStarted = signal(this.view() === 'for-you');
+  private readonly matchmakingCriteria = computed(() =>
+    [
+      this.identity.isAuthenticated(),
+      this.identity.userId() ?? '',
+      this.spokenLanguageFilter(),
+      this.learningLanguageFilter(),
+    ].join('|'),
+  );
 
   private readonly cursor = linkedSignal<
     string,
     { afterCreatedAt: string; afterId: string } | null
   >({
-    source: () =>
-      [
-        this.identity.isAuthenticated(),
-        this.identity.userId() ?? '',
-        this.spokenLanguageFilter(),
-        this.learningLanguageFilter(),
-      ].join('|'),
+    source: () => this.matchmakingCriteria(),
     computation: () => null,
   });
-
   private readonly matches = this.usersApi.matchmakingResource(() =>
-    isPlatformBrowser(this.platformId) && this.identity.isAuthenticated()
+    isPlatformBrowser(this.platformId) &&
+    this.identity.isAuthenticated() &&
+    this.matchmakingStarted()
       ? {
           size: String(PEOPLE_MATCHMAKING_PAGE_SIZE),
           ...(this.learningLanguageFilter() ? { nativeLang: this.learningLanguageFilter() } : {}),
@@ -91,6 +102,8 @@ export class PeopleStore {
   private readonly matchUsers = linkedSignal<
     {
       signedIn: boolean;
+      view: PeopleView;
+      criteria: string;
       cursor: { afterCreatedAt: string; afterId: string } | null;
       page: UserPageResponse | undefined;
     },
@@ -98,14 +111,26 @@ export class PeopleStore {
   >({
     source: () => ({
       signedIn: this.identity.isAuthenticated(),
+      view: this.view(),
+      criteria: this.matchmakingCriteria(),
       cursor: this.cursor(),
       page: this.matches.hasValue() ? this.matches.value() : undefined,
     }),
-    computation: ({ signedIn, cursor, page }, previous) => {
+    computation: (
+      { signedIn, criteria, cursor, page },
+      previous,
+    ): readonly DiscoveredUserResponse[] => {
       if (!signedIn) return [];
-      if (!page) return cursor ? (previous?.value ?? []) : [];
+      if (!page) {
+        return previous?.source.criteria === criteria
+          ? previous.value
+          : cursor
+            ? (previous?.value ?? [])
+            : [];
+      }
       if (previous && page === previous.source.page) return previous.value;
-      return cursor ? [...(previous?.value ?? []), ...page.content] : page.content;
+      const previousResults = previous?.source.criteria === criteria ? previous.value : [];
+      return cursor ? [...previousResults, ...page.content] : page.content;
     },
   });
 
@@ -147,6 +172,7 @@ export class PeopleStore {
       if (!this.searching()) return 'local';
       return this.normalizedQuery() !== this.settledQuery() ? 'loading' : this.search.status();
     }
+    if (this.view() === 'explore') return 'local';
     return this.matches.status();
   });
   readonly loading: Signal<boolean> = computed(
@@ -157,18 +183,24 @@ export class PeopleStore {
       ? this.searching()
         ? this.search.error()
         : null
-      : this.matches.error();
+      : this.view() === 'for-you'
+        ? this.matches.error()
+        : null;
     return err
       ? errorMessage(err, this.searching() ? "Couldn't search right now." : "Couldn't load people.")
       : null;
   });
   readonly needsLearningLanguage: Signal<boolean> = computed((): boolean => {
-    if (this.hasQuery()) return false;
+    if (this.hasQuery() || this.view() !== 'for-you') return false;
     const err = this.matches.error();
     return err instanceof ApiError && err.type === 'urn:SadaFM:user:problem:no-learning-language';
   });
   readonly hasMore: Signal<boolean> = computed(
-    (): boolean => !this.hasQuery() && this.matches.hasValue() && this.matches.value().hasNext,
+    (): boolean =>
+      this.view() === 'for-you' &&
+      !this.hasQuery() &&
+      this.matches.hasValue() &&
+      this.matches.value().hasNext,
   );
   readonly busyIds: Signal<ReadonlySet<string>> = computed(
     () => new Set([...this.pendingIds(), ...this.relationships.busyIds()]),
@@ -184,7 +216,9 @@ export class PeopleStore {
           this.search.hasValue()
           ? this.search.value()
           : []
-        : this.matchUsers();
+        : this.view() === 'for-you'
+          ? this.matchUsers()
+          : [];
 
       return users
         .filter((u) => !blocked.has(u.id))
@@ -198,7 +232,12 @@ export class PeopleStore {
 
   constructor() {
     effect(() => {
-      if (this.matches.hasValue()) {
+      if (this.view() === 'for-you') this.matchmakingStarted.set(true);
+    });
+
+    effect(() => {
+      if (this.matches.status() === 'resolved' && this.matches.hasValue()) {
+        untracked(() => this.matchmakingStarted.set(true));
         const content = this.matches.value().content;
         untracked(() => this.identity.mergeUserSummaries(content));
       }
@@ -223,12 +262,21 @@ export class PeopleStore {
   }
 
   setQuery(raw: string): void {
+    if (this.view() === 'for-you' || !raw.trim()) this.matchmakingStarted.set(true);
     this.queryState.set(raw);
+    this.viewState.set(raw.trim() ? 'explore' : 'for-you');
+  }
+
+  setView(view: PeopleView): void {
+    if (view === 'for-you') this.matchmakingStarted.set(true);
+    this.viewState.set(view);
+    if (view === 'for-you') this.queryState.set('');
   }
 
   refresh(): void {
     if (this.hasQuery() && this.searching()) this.search.reload();
     else if (this.hasQuery()) return;
+    else if (this.view() === 'explore') return;
     else if (this.cursor()) this.cursor.set(null);
     else this.matches.reload();
   }

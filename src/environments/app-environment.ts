@@ -1,6 +1,8 @@
 export interface AppEnvironment {
   readonly production: boolean;
   readonly apiBaseUrl: string;
+  readonly userServiceOrigin: string;
+  readonly voiceServiceOrigin: string;
   readonly notificationsStreamUrl: string;
   /** Firebase Cloud Messaging web config (project "SadaFM Push"). */
   readonly firebase: {

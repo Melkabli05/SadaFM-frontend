@@ -13,12 +13,14 @@ import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
   imports: [MatButtonModule, MatIconModule, MatMenuModule, UserAvatar, MatchReasons],
   host: {
     role: 'listitem',
+    '[attr.data-layout]': 'layout()',
   },
   templateUrl: './person-row.html',
   styleUrl: './person-row.scss',
 })
 export class PersonRow {
   readonly person = input.required<DiscoveredUserResponse>();
+  readonly layout = input<'card' | 'row'>('card');
   readonly busy = input(false);
   readonly followToggle = output<DiscoveredUserResponse>();
   readonly blockUser = output<DiscoveredUserResponse>();

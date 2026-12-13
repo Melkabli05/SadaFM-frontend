@@ -52,6 +52,25 @@ function get(name) {
   return process.env[name] ?? dotenv[name] ?? '';
 }
 
+function serviceOrigin(name, fallback) {
+  try {
+    const url = new URL(get(name) || fallback);
+    if (url.protocol === 'https:' || url.protocol === 'http:') return url.origin;
+  } catch {
+    // Use the Render origin when a local service URL is malformed.
+  }
+  return fallback;
+}
+
+const userServiceOrigin = serviceOrigin(
+  'USER_SERVICE_URL',
+  'https://SadaFM-user-service.onrender.com',
+);
+const voiceServiceOrigin = serviceOrigin(
+  'VOICE_SERVICE_URL',
+  'https://live-communication-service.onrender.com',
+);
+
 const values = {
   auth0Domain: get('NG_APP_AUTH0_DOMAIN'),
   auth0ClientId: get('NG_APP_AUTH0_CLIENT_ID'),
@@ -96,7 +115,9 @@ if (missing.length > 0) {
   if (process.env.VERCEL) {
     throw new Error(message);
   }
-  console.warn(`[generate-environment] WARNING: ${message} Using placeholder values — Auth0 login and GIF search will not work until they are set. Push notifications stay disabled until the Firebase vars are set. Google Analytics stays disabled until NG_APP_GA_MEASUREMENT_ID is set.`);
+  console.warn(
+    `[generate-environment] WARNING: ${message} Using placeholder values — Auth0 login and GIF search will not work until they are set. Push notifications stay disabled until the Firebase vars are set. Google Analytics stays disabled until NG_APP_GA_MEASUREMENT_ID is set.`,
+  );
   values.auth0Domain ||= 'YOUR_AUTH0_DOMAIN';
   values.auth0ClientId ||= 'YOUR_AUTH0_CLIENT_ID';
   values.auth0Audience ||= 'YOUR_AUTH0_AUDIENCE';
@@ -112,17 +133,18 @@ const header =
   '// or a local .env file (see .env.example).\n';
 
 function render(production) {
-  const streamUrl =
-    values.notificationsStreamUrl ||
-    (production
-      ? 'https://SadaFM-user-service.onrender.com/api/v1/notifications/stream'
-      : '/api/v1/notifications/stream');
+  const streamUrl = production
+    ? values.notificationsStreamUrl ||
+      'https://SadaFM-user-service.onrender.com/api/v1/notifications/stream'
+    : '/api/v1/notifications/stream';
   return (
     `${header}import type { AppEnvironment } from './app-environment';\n` +
     `\n` +
     `export const environment: AppEnvironment = {\n` +
     `  production: ${production},\n` +
     `  apiBaseUrl: '${values.apiBaseUrl}',\n` +
+    `  userServiceOrigin: '${userServiceOrigin}',\n` +
+    `  voiceServiceOrigin: '${voiceServiceOrigin}',\n` +
     `  notificationsStreamUrl: '${streamUrl}',\n` +
     `  firebase: {\n` +
     `    apiKey: '${values.firebaseApiKey}',\n` +
@@ -145,10 +167,7 @@ function render(production) {
 }
 
 writeFileSync(join(root, 'src/environments/environment.ts'), render(true));
-writeFileSync(
-  join(root, 'src/environments/environment.development.ts'),
-  render(false),
-);
+writeFileSync(join(root, 'src/environments/environment.development.ts'), render(false));
 console.log(
   '[generate-environment] Wrote src/environments/environment.ts and src/environments/environment.development.ts',
 );

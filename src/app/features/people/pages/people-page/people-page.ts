@@ -1,12 +1,13 @@
 import { DOCUMENT, isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, Component, DestroyRef, inject, PLATFORM_ID } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatChipsModule, type MatChipListboxChange } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { RouterLink } from '@angular/router';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { PeopleFacade } from '../../store/people.facade';
 import { PersonRow } from '../../ui/person-row/person-row';
@@ -16,7 +17,9 @@ import { PersonRow } from '../../ui/person-row/person-row';
   imports: [
     NgTemplateOutlet,
     RouterLink,
+    RouterLinkActive,
     MatButtonModule,
+    MatChipsModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -32,7 +35,7 @@ export class PeoplePage {
   readonly facade = inject(PeopleFacade);
   readonly matchInfo =
     'Partner fit reflects the language goals, proficiency, interests, objectives and availability data available for both profiles. It is not a language proficiency score.';
-  readonly skeletonSlots = [0, 1, 2, 3, 4, 5];
+  readonly skeletonSlots = [0, 1, 2, 3];
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private readonly platformId = inject(PLATFORM_ID);
@@ -63,6 +66,10 @@ export class PeoplePage {
         top: this.document.defaultView?.scrollY ?? 0,
       });
     });
+  }
+
+  selectQuickLanguage(event: MatChipListboxChange): void {
+    this.facade.setSpokenLanguageFilter(event.value || null);
   }
 
   private mainScroller(): HTMLElement | null {

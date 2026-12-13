@@ -66,6 +66,36 @@ describe('PeoplePage', () => {
     await vi.waitFor(() => expect(router.url).toBe('/people?q=kenji'));
   });
 
+  it('separates recommendations from explore search and keeps the selected view shareable', async () => {
+    const harness = await RouterTestingHarness.create();
+    const router = TestBed.inject(Router);
+    const page = await harness.navigateByUrl('/people', PeoplePage);
+
+    expect(page.facade.view()).toBe('for-you');
+    page.facade.selectView('explore');
+    await vi.waitFor(() => expect(router.url).toBe('/people?view=explore'));
+    expect(page.facade.status()).toBe('local');
+    expect(page.facade.people()).toEqual([]);
+
+    page.facade.setQuery('amira');
+    await vi.waitFor(() => expect(router.url).toBe('/people?q=amira'));
+    expect(page.facade.view()).toBe('explore');
+
+    page.facade.selectView('for-you');
+    await vi.waitFor(() => expect(router.url).toBe('/people'));
+    expect(page.facade.view()).toBe('for-you');
+  });
+
+  it('does not request personalized matches when opened directly on Explore', async () => {
+    const harness = await RouterTestingHarness.create();
+    const http = TestBed.inject(HttpTestingController);
+    const page = await harness.navigateByUrl('/people?view=explore', PeoplePage);
+
+    expect(page.facade.view()).toBe('explore');
+    TestBed.tick();
+    http.expectNone((request) => request.url.startsWith('/api/v1/users/matchmaking'));
+  });
+
   it('hydrates language filters and updates them without dropping search state', async () => {
     const harness = await RouterTestingHarness.create();
     const router = TestBed.inject(Router);
