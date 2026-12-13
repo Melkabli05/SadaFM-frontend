@@ -108,18 +108,7 @@
   position: absolute;
   inset-block-start: -0.125rem;
   inset-inline-end: -0.125rem;
-  display: grid;
-  min-inline-size: 1rem;
-  min-block-size: 1rem;
-  padding-inline: var(--sp-xxs);
-  place-items: center;
-  border-radius: var(--r-full);
-  background: var(--mat-sys-error);
-  color: var(--mat-sys-on-error);
-  box-shadow: 0 0 0 2px var(--mat-sys-surface-container-lowest);
-  font-size: 0.625rem;
-  font-weight: 700;
-  line-height: 1;
+  --count-badge-shadow: 0 0 0 2px var(--mat-sys-surface-container-lowest);
 }
 
 .mobile-golive-fab {
@@ -133,13 +122,6 @@
   min-inline-size: 56px;
   min-block-size: 56px;
   pointer-events: auto;
-}
-
-@media (forced-colors: active) {
-
-  .mobile-tab-badge {
-    border: 1px solid CanvasText;
-  }
 }
 
 @media (min-width: 48rem) {

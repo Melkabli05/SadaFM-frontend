@@ -1,19 +1,10 @@
-@let current = selected();
-<div class="chips-scroll">
-  <mat-chip-listbox
-    class="chips-listbox"
-    aria-label="Filter by language"
-    [hideSingleSelectionIndicator]="true"
-    [value]="current"
-    (change)="onSelectionChange($event)"
-  >
-    @for (chip of chips(); track chip.value) {
-      <mat-chip-option [value]="chip.value" [selected]="current === chip.value">
-        {{ chip.label }}
-      </mat-chip-option>
-    }
-  </mat-chip-listbox>
-</div>
+<app-filter-chip-row
+  class="chips-scroll"
+  [options]="chips()"
+  [value]="selected()"
+  ariaLabel="Filter by language"
+  (valueChange)="onSelectionChange($event)"
+/>
 <button
   matButton="text"
   type="button"

@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatRadioModule } from '@angular/material/radio';
+import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 
 export interface SuccessorCandidate {
@@ -22,9 +23,9 @@ export type ChooseSuccessorDialogResult =
 
 @Component({
   selector: 'app-choose-successor-dialog',
-  imports: [MatDialogModule, MatButtonModule, MatRadioModule, UserAvatar],
+  imports: [MatDialogModule, MatButtonModule, MatRadioModule, UserAvatar, DialogHeader],
   template: `
-    <h2 mat-dialog-title>Choose the next host</h2>
+    <app-dialog-header title="Choose the next host" />
     <mat-dialog-content class="successor-body">
       <p class="successor-copy">Choose who will host after you leave.</p>
       <mat-radio-group

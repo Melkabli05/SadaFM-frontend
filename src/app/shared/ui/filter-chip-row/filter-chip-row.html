@@ -1,0 +1,21 @@
+<mat-chip-listbox
+  class="filter-chip-listbox"
+  [attr.aria-label]="ariaLabel()"
+  [hideSingleSelectionIndicator]="true"
+  [value]="value()"
+  (change)="onSelectionChange($event)"
+>
+  @for (option of options(); track option.value) {
+    <mat-chip-option [value]="option.value" [selected]="value() === option.value">
+      @if (option.icon; as icon) {
+        <mat-icon matChipLeadingIcon class="filter-chip-icon" aria-hidden="true">
+          {{ icon }}
+        </mat-icon>
+      }
+      {{ option.label }}
+      @if (option.count != null) {
+        <span class="filter-chip-count"> · {{ option.count > 99 ? '99+' : option.count }} </span>
+      }
+    </mat-chip-option>
+  }
+</mat-chip-listbox>

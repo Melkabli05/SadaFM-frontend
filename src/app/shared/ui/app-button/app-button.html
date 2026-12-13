@@ -1,0 +1,32 @@
+<button
+  class="app-button"
+  [ngClass]="buttonClass()"
+  [class.is-destructive]="variant() === 'destructive'"
+  [class.is-low-emphasis]="lowEmphasis()"
+  [matButton]="appearance()"
+  [type]="type()"
+  [attr.id]="buttonId()"
+  [disabled]="isDisabled()"
+  [attr.aria-busy]="isBusy() || null"
+  [attr.aria-pressed]="ariaPressed()"
+  [attr.aria-label]="ariaLabel()"
+  (click)="clicked.emit($event)"
+>
+  @if (isBusy()) {
+    <mat-progress-spinner
+      class="app-button-spinner"
+      mode="indeterminate"
+      diameter="16"
+      strokeWidth="2"
+      aria-hidden="true"
+    />
+  } @else if (icon(); as iconName) {
+    <mat-icon
+      class="app-button-icon"
+      [class.is-end]="iconPosition() === 'end'"
+      aria-hidden="true"
+      >{{ iconName }}</mat-icon
+    >
+  }
+  <span class="app-button-label"><ng-content /></span>
+</button>

@@ -1,0 +1,105 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: inline-flex;
+  min-inline-size: 0;
+}
+
+:host(.is-full-width) {
+  display: flex;
+  inline-size: 100%;
+}
+
+.app-button {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  white-space: nowrap;
+}
+
+.app-button-label {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-button-icon {
+  flex: 0 0 auto;
+  inline-size: var(--icon-m);
+  block-size: var(--icon-m);
+  font-size: var(--icon-m);
+
+  &.is-end {
+    order: 1;
+  }
+}
+
+.app-button-spinner {
+  flex: 0 0 auto;
+}
+
+/* Regular keeps the full touch target on every variant. */
+:host(.is-regular) .app-button {
+  @include mat.button-overrides(
+    (
+      filled-container-height: var(--touch-min),
+      tonal-container-height: var(--touch-min),
+      outlined-container-height: var(--touch-min),
+      text-container-height: var(--touch-min),
+    )
+  );
+}
+
+/* Compact row action: 36px visual height (DESIGN.md section 7.8). */
+:host(.is-compact) .app-button {
+  @include mat.button-overrides(
+    (
+      filled-container-height: 36px,
+      filled-horizontal-padding: 14px,
+      filled-label-text-size: var(--mat-sys-label-large-size),
+      tonal-container-height: 36px,
+      tonal-horizontal-padding: 14px,
+      tonal-label-text-size: var(--mat-sys-label-large-size),
+      outlined-container-height: 36px,
+      outlined-horizontal-padding: 14px,
+      outlined-label-text-size: var(--mat-sys-label-large-size),
+      text-container-height: 36px,
+      text-horizontal-padding: 12px,
+      text-label-text-size: var(--mat-sys-label-large-size),
+    )
+  );
+
+  .app-button-icon {
+    inline-size: var(--icon-s);
+    block-size: var(--icon-s);
+    font-size: var(--icon-s);
+  }
+}
+
+/* Destructive: the solid danger treatment, from tokens only. */
+.app-button.is-destructive {
+  @include mat.button-overrides(
+    (
+      filled-container-color: var(--error-solid),
+      filled-label-text-color: var(--on-error-solid),
+      filled-state-layer-color: var(--mat-sys-error),
+      filled-container-shape: var(--r-full),
+    )
+  );
+}
+
+/* Low-emphasis tonal stays quiet against the row surface. */
+.app-button.is-low-emphasis {
+  @include mat.button-overrides(
+    (
+      tonal-container-color: var(--mat-sys-surface),
+      tonal-label-text-color: var(--mat-sys-on-surface-variant),
+    )
+  );
+}
+
+/* Narrow rows keep the label and drop the icon, as the rows did. */
+@media (max-width: 22rem) {
+  :host(.is-compact) .app-button-icon {
+    display: none;
+  }
+}

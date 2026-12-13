@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
+import { AppButton } from '../app-button/app-button';
 
 export type FollowButtonState = 'follow' | 'following' | 'follow-back';
 export type FollowButtonSize = 'compact' | 'regular';
@@ -14,15 +13,15 @@ export type FollowButtonSize = 'compact' | 'regular';
  * itself (e.g. a live-alerts update in flight); `busyLabel` and
  * `buttonId` preserve surface-specific copy and ids where they exist.
  *
- * Filled primary Follow / Follow back with `person_add`; low-emphasis
- * tonal Following with `check`. Compact is the 36px row height from
+ * Composes AppButton: filled primary Follow / Follow back with
+ * `person_add`; low-emphasis tonal Following with `check`. Compact is the 36px row height from
  * DESIGN.md section 7.8; regular keeps the 48px touch target used by
  * profile surfaces. The button is never nested inside another control:
  * consumers place it beside their identity action.
  */
 @Component({
   selector: 'app-follow-button',
-  imports: [MatButtonModule, MatIconModule],
+  imports: [AppButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.is-compact]': "size() === 'compact'",

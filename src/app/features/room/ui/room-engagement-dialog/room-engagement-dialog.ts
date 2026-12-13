@@ -22,7 +22,9 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import type { EngagementMode } from '../../../../shared/models/voice-room.model';
+import { SearchField } from '../../../../shared/ui/search-field/search-field';
 import { PreferencesStore } from '../../../../core/preferences/preferences.store';
+import { SectionHeader } from '../../../../shared/ui/section-header/section-header';
 import { supportsTriviaCategory } from '../../data-access/engagement-trivia-categories';
 import {
   normalizeQuizPackLanguage,
@@ -141,6 +143,8 @@ export function openEngagementStudio(
   selector: 'app-room-engagement-dialog',
   imports: [
     EngagementIcon,
+    SearchField,
+    SectionHeader,
     MatButtonModule,
     MatButtonToggleModule,
     MatDialogModule,
@@ -787,6 +791,24 @@ export class RoomEngagementDialog implements OnInit {
     }
   });
 
+  readonly showStudioBack = computed(
+    () =>
+      this.canModerate() &&
+      this.studioView() !== 'activities' &&
+      this.activeTab() !== 'submit-truths' &&
+      !this.replacementConfirmation(),
+  );
+
+  readonly studioBackLabel = computed(() =>
+    this.studioView() === 'packs' && this.packBrowserReturnView() === 'prompts'
+      ? this.activeTab() === 'poll'
+        ? 'Back to poll ideas'
+        : 'Back to questions'
+      : this.studioView() === 'packs' || this.studioView() === 'prompts'
+        ? 'Back to setup'
+        : 'Activities',
+  );
+
   readonly truthsHasDuplicate = computed(() =>
     hasDuplicateEntries([this.statementOne(), this.statementTwo(), this.statementThree()]),
   );
@@ -1024,9 +1046,11 @@ export class RoomEngagementDialog implements OnInit {
     this.fetchSuggestionsForControls(false);
   }
 
-  onTopicSearchInput(event: Event): void {
-    const query = readTextInputValue(event);
-    if (query === null) return;
+  onTopicSearchChange(query: string): void {
+    if (!query) {
+      this.clearTopicSearch();
+      return;
+    }
     this.topicSearchDraft.set(query);
     this.selectedQuizSuggestion.set(null);
     this.selectedWordSuggestion.set(null);

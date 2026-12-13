@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
+import { CountBadge } from '../../../../shared/ui/count-badge/count-badge';
 import type { BannerVariant, TimePeriod } from '../../utils/discovery-banner-policy';
 
 export type DiscoveryBannerVariant = BannerVariant;
@@ -23,7 +24,7 @@ export interface DiscoveryBannerState {
 
 @Component({
   selector: 'app-discovery-banner',
-  imports: [MatButtonModule, MatCardModule, MatIconModule],
+  imports: [MatCardModule, MatIconModule, AppButton, CountBadge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'discovery-banner',

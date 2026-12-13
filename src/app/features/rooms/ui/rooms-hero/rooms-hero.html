@@ -39,6 +39,18 @@
   @if (heroSubtitle(); as subtitle) {
     <p>{{ subtitle }}</p>
   }
+  @if (isEmpty() && !inRoom()) {
+    <app-button
+      variant="primary"
+      icon="add"
+      class="hero-start-action"
+      buttonClass="hero-start-btn"
+      buttonId="heroStartRoomBtn"
+      (clicked)="startRoom.emit()"
+    >
+      Start a room
+    </app-button>
+  }
 </div>
 <button
   matIconButton

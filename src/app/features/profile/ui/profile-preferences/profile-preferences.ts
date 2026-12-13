@@ -25,6 +25,8 @@ import {
   ENGAGEMENT_PREFERENCE_CATEGORIES,
   type EngagementPreferenceCategoryId,
 } from '../../../../core/preferences/engagement-preference-categories';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
+import { SectionHeader } from '../../../../shared/ui/section-header/section-header';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import type { PushCapability } from '../../../notifications/models/notification.model';
 import {
@@ -111,6 +113,8 @@ const INVITE_POLICY_OPTIONS: readonly InvitePolicyOption[] = [
     MatSlideToggleModule,
     MatTimepickerModule,
     SkeletonLoader,
+    AppButton,
+    SectionHeader,
   ],
   providers: [provideNativeDateAdapter()],
   changeDetection: ChangeDetectionStrategy.OnPush,

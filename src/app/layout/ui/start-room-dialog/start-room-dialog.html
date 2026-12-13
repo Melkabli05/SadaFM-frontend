@@ -1,9 +1,9 @@
-<div class="dialog-header-row">
-  <h2 mat-dialog-title id="startRoomTitle">Start a room</h2>
-  <button matIconButton class="dialog-close-btn" type="button" aria-label="Close" (click)="close()">
-    <mat-icon>close</mat-icon>
-  </button>
-</div>
+<app-dialog-header
+  title="Start a room"
+  titleId="startRoomTitle"
+  [showClose]="true"
+  (closed)="close()"
+/>
 
 <form id="startRoomForm" [formRoot]="roomForm">
   <mat-dialog-content class="sr-content">

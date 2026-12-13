@@ -3,7 +3,7 @@ import {
   afterNextRender,
   Component,
   computed,
-  ElementRef,
+  type ElementRef,
   inject,
   signal,
   viewChild,
@@ -17,15 +17,15 @@ import {
   MatDialogRef,
 } from '@angular/material/dialog';
 import { MatDividerModule } from '@angular/material/divider';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import type { Observable } from 'rxjs';
 import {
   partitionPickerOptions,
   type IndexedPickerOption,
   type PickerOptionItem,
 } from '../../../core/utils/picker-search.utils';
+import { DialogHeader } from '../dialog-header/dialog-header';
+import { SearchField } from '../search-field/search-field';
 
 export interface SearchablePickerDialogData {
   readonly title: string;
@@ -75,14 +75,7 @@ export function openSearchablePicker(
 
 @Component({
   selector: 'app-searchable-picker-dialog',
-  imports: [
-    MatButtonModule,
-    MatDialogModule,
-    MatDividerModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatInputModule,
-  ],
+  imports: [MatButtonModule, MatDialogModule, MatDividerModule, MatIconModule, DialogHeader, SearchField],
   templateUrl: './searchable-picker-dialog.html',
   styleUrl: './searchable-picker-dialog.scss',
 })
@@ -90,7 +83,7 @@ export class SearchablePickerDialog {
   private readonly dialogRef = inject(MatDialogRef<SearchablePickerDialog, string | undefined>);
   readonly data = inject<SearchablePickerDialogData>(MAT_DIALOG_DATA);
 
-  private readonly searchInputRef = viewChild<ElementRef<HTMLInputElement>>('searchInput');
+  private readonly searchFieldRef = viewChild<SearchField>('searchField');
   private readonly listboxRef = viewChild<ElementRef<HTMLDivElement>>('listbox');
 
   readonly query = signal('');
@@ -119,7 +112,7 @@ export class SearchablePickerDialog {
   constructor() {
     afterNextRender(() => {
       if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: fine)').matches) {
-        this.searchInputRef()?.nativeElement.focus({ preventScroll: true });
+        this.searchFieldRef()?.focus();
       }
       if (this.data.selectedValue) {
         const selectedEl = this.listboxRef()?.nativeElement.querySelector<HTMLElement>(
@@ -135,24 +128,18 @@ export class SearchablePickerDialog {
     return selected.length > 0 && value.trim().toLowerCase() === selected;
   }
 
-  onQueryInput(event: Event): void {
-    const value = event.target instanceof HTMLInputElement ? event.target.value : '';
-    this.query.set(value);
-  }
-
   clearSearch(): void {
     this.query.set('');
-    this.searchInputRef()?.nativeElement.focus({ preventScroll: true });
+    this.searchFieldRef()?.focus();
   }
 
   select(value: string): void {
     this.dialogRef.close(value);
   }
 
-  onSearchEnter(event: Event): void {
+  onSearchSubmitted(): void {
     const part = this.partition();
     if (part.mode === 'search' && part.results.length > 0) {
-      event.preventDefault();
       this.select(part.results[0]!.value);
     }
   }
@@ -181,7 +168,7 @@ export class SearchablePickerDialog {
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       if (idx === 0) {
-        this.searchInputRef()?.nativeElement.focus();
+        this.searchFieldRef()?.focus();
       } else {
         buttons[idx - 1]?.focus();
       }

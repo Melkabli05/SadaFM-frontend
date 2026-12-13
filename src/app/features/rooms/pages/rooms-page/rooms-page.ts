@@ -16,6 +16,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ActivatedRoute, Router } from '@angular/router';
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
+import { PageHeader } from '../../../../shared/ui/page-header/page-header';
 import { getIndexedLanguageOptions } from '../../../../shared/ui/searchable-picker-dialog/picker-catalogs';
 import { openSearchablePicker } from '../../../../shared/ui/searchable-picker-dialog/searchable-picker-dialog';
 import { PreferencesStore } from '../../../../core/preferences/preferences.store';
@@ -55,6 +56,7 @@ const MAX_DIRECT_LANGUAGE_FILTERS = 6;
     MatProgressSpinnerModule,
     DiscoveryBanner,
     EmptyState,
+    PageHeader,
     LanguageChips,
     RoomCard,
   ],

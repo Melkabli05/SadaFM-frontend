@@ -4,13 +4,14 @@ import { vercelImageLoader } from '../../../../shared/utils/vercel-image-loader'
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { HeroScene } from '../../models/hero-scene.model';
 import { RoomLangFilter } from '../../constants/rooms.constants';
 import { formatHeroStatusPill, formatHeroSubtitle } from '../../utils/hero-scene.utils';
 
 @Component({
   selector: 'app-rooms-hero',
-  imports: [MatButtonModule, MatIconModule, MatTooltipModule, NgOptimizedImage],
+  imports: [AppButton, MatButtonModule, MatIconModule, MatTooltipModule, NgOptimizedImage],
   providers: [{ provide: IMAGE_LOADER, useValue: vercelImageLoader }],
   host: {
     class: 'hero',
@@ -30,7 +31,10 @@ export class RoomsHero {
   readonly scenes = input.required<readonly HeroScene[]>();
   readonly activeScene = input.required<HeroScene>();
 
+  readonly inRoom = input(false);
+
   readonly nextScene = output<void>();
+  readonly startRoom = output<void>();
 
   private readonly initialSceneId = linkedSignal<string, string>({
     source: () => this.activeScene().id,

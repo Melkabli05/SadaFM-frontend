@@ -1,8 +1,8 @@
 @let preview = previewData(); @let exchange = languageExchange();
 <section class="host-profile-dialog" aria-labelledby="hostProfileDialogTitle">
-  <header class="hp-top">
-    <h2 id="hostProfileDialogTitle">Profile</h2>
+  <app-section-header class="hp-top" title="Profile" titleId="hostProfileDialogTitle">
     <button
+      headerActions
       matIconButton
       class="dialog-close-btn"
       type="button"
@@ -11,7 +11,7 @@
     >
       <mat-icon aria-hidden="true">close</mat-icon>
     </button>
-  </header>
+  </app-section-header>
 
   <div class="hp-profile-header">
     <div class="hp-identity">
@@ -160,21 +160,21 @@
   }
   @if (hasLanguageExchange()) {
     <section class="hp-exchange" aria-labelledby="hostProfileLanguagesTitle">
-      <div class="hp-section-heading">
-        <span class="hp-section-icon" aria-hidden="true">
+      <app-section-header
+        class="hp-section-heading"
+        title="Practise together"
+        titleId="hostProfileLanguagesTitle"
+        [headingLevel]="3"
+        [subtitle]="
+          exchange.theyCanHelpWith.length && exchange.youCanHelpWith.length
+            ? 'Reciprocal language exchange'
+            : 'One-way language match'
+        "
+      >
+        <span headerLeading class="hp-section-icon" aria-hidden="true">
           <mat-icon>handshake</mat-icon>
         </span>
-        <div>
-          <h3 id="hostProfileLanguagesTitle">Practise together</h3>
-          <p>
-            @if (exchange.theyCanHelpWith.length && exchange.youCanHelpWith.length) {
-              Reciprocal language exchange
-            } @else {
-              One-way language match
-            }
-          </p>
-        </div>
-      </div>
+      </app-section-header>
 
       <div
         class="hp-exchange-directions"

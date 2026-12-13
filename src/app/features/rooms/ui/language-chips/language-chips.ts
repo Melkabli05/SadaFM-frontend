@@ -1,12 +1,13 @@
-import { Component, input, output } from '@angular/core';
-import { MatChipListboxChange, MatChipsModule } from '@angular/material/chips';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { FilterChipRow } from '../../../../shared/ui/filter-chip-row/filter-chip-row';
 import { LanguageFilterChip, RoomLangFilter } from '../../constants/rooms.constants';
 
 @Component({
   selector: 'app-language-chips',
-  imports: [MatButtonModule, MatChipsModule, MatIconModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MatButtonModule, MatIconModule, FilterChipRow],
   templateUrl: './language-chips.html',
   styleUrl: './language-chips.scss',
 })
@@ -16,8 +17,8 @@ export class LanguageChips {
   readonly filterChange = output<RoomLangFilter>();
   readonly browseLanguages = output<void>();
 
-  onSelectionChange(event: MatChipListboxChange): void {
-    const selected = this.chips().find((chip) => chip.value === event.value);
+  onSelectionChange(value: RoomLangFilter): void {
+    const selected = this.chips().find((chip) => chip.value === value);
     this.filterChange.emit(selected?.value ?? 'all');
   }
 }

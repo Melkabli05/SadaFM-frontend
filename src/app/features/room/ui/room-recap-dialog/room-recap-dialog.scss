@@ -5,40 +5,8 @@
 }
 
 .recap-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--sp-s);
-  padding-block: var(--sp-l) var(--sp-m);
-  padding-inline: var(--sp-xl) var(--sp-m);
   border-block-end: 1px solid var(--mat-sys-outline-variant);
   background: var(--mat-sys-surface-container-low);
-}
-
-.recap-title-stack {
-  min-width: 0;
-  padding-top: 4px;
-}
-
-.recap-title-stack h2[mat-dialog-title] {
-  margin: 0;
-  padding: 0;
-  font-size: var(--mat-sys-title-large-size);
-  font-weight: var(--type-headline-emphasized);
-  line-height: 1.25;
-}
-
-.recap-subtitle {
-  margin: 4px 0 0;
-  font-size: 0.8125rem;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.recap-close-btn {
-  flex: 0 0 auto;
-  min-width: 44px;
-  min-height: 44px;
 }
 
 .recap-content {
@@ -319,10 +287,6 @@
 }
 
 @media (max-width: 47.99rem) {
-  .recap-head {
-    padding: 14px 10px 10px 18px;
-  }
-
   .recap-content {
     padding: 14px 18px !important;
   }

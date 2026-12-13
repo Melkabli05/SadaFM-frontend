@@ -1,0 +1,22 @@
+<app-page-header
+  variant="section"
+  [title]="title()"
+  [subtitle]="subtitle()"
+  [headingLevel]="headingLevel()"
+  [showBack]="showBack()"
+  [backLabel]="backLabel()"
+  [backAriaLabel]="backAriaLabel()"
+  [backIcon]="backIcon()"
+  [backTooltip]="backTooltip()"
+  [backId]="backId()"
+  [titleId]="titleId()"
+  [titleHidden]="titleHidden()"
+  [titleTabIndex]="titleTabIndex()"
+  [dialogTitle]="dialogTitle()"
+  (back)="back.emit()"
+>
+  <ng-container headerLeading><ng-content select="[headerLeading]" /></ng-container>
+  <ng-container headerTitleMeta><ng-content select="[headerTitleMeta]" /></ng-container>
+  <ng-container headerSubtitle><ng-content select="[headerSubtitle]" /></ng-container>
+  <ng-container headerActions><ng-content select="[headerActions]" /><ng-content /></ng-container>
+</app-page-header>

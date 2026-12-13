@@ -71,17 +71,20 @@
         }
         @if (!n.read) {
           <span aria-hidden="true">·</span>
-          <span class="notif-unread-label">Unread</span>
+          <app-count-badge
+            class="notif-unread-label"
+            status="unread"
+            [dot]="false"
+            variant="inline"
+            tone="muted"
+          />
         }
         @if (status === 'live') {
           <span aria-hidden="true">·</span>
-          <span class="notif-live-cue">
-            <span class="notif-live-dot" aria-hidden="true"></span>
-            <span>Live now</span>
-          </span>
+          <app-count-badge class="notif-live-cue" status="live" variant="inline" />
         } @else if (status === 'ended') {
           <span aria-hidden="true">·</span>
-          <span class="notif-ended-cue">Room ended</span>
+          <app-count-badge class="notif-ended-cue" status="ended" variant="inline" />
         }
       </span>
     </span>
@@ -89,28 +92,38 @@
 
   <div class="notif-row-aside">
     @if (isLiveRoomAction()) {
-      <button matButton="tonal" type="button" class="notif-quick-action-btn" (click)="onRowClick()">
-        <span>Join</span>
-      </button>
+      <app-button
+        variant="tonal"
+        size="compact"
+        buttonClass="notif-quick-action-btn"
+        (clicked)="onRowClick()"
+      >
+        Join
+      </app-button>
     }
     @if (isInviteAction()) {
-      <button matButton="tonal" type="button" class="notif-quick-action-btn" (click)="onRowClick()">
-        <span>View</span>
-      </button>
+      <app-button
+        variant="tonal"
+        size="compact"
+        buttonClass="notif-quick-action-btn"
+        (clicked)="onRowClick()"
+      >
+        View
+      </app-button>
     }
     @if (isReplyAction()) {
-      <button matButton="tonal" type="button" class="notif-quick-action-btn" (click)="onRowClick()">
-        <span>View</span>
-      </button>
+      <app-button
+        variant="tonal"
+        size="compact"
+        buttonClass="notif-quick-action-btn"
+        (clicked)="onRowClick()"
+      >
+        View
+      </app-button>
     }
     @if (isFollowerAction()) {
       @if (following()) {
-        <app-follow-button
-          state="following"
-          [busy]="followBusy()"
-          [name]="actorLabel"
-          (clicked)="onFollowBackClick($event)"
-        />
+        <span class="notif-following-state">Following</span>
       } @else if (followBackAvailable()) {
         <app-follow-button
           state="follow-back"
@@ -122,7 +135,12 @@
       }
     }
     @if (!n.read) {
-      <span class="notif-unread-dot" role="img" aria-label="Unread notification"></span>
+      <app-count-badge
+        class="notif-unread-dot"
+        status="unread"
+        variant="dot"
+        ariaLabel="Unread notification"
+      />
     }
     <button
       matIconButton

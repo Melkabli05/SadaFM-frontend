@@ -242,23 +242,7 @@
 }
 
 .notif-live-cue {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--positive-ink);
-  font-weight: 560;
-}
-
-.notif-live-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--r-full);
-  background: var(--positive);
-  flex-shrink: 0;
-}
-
-.notif-ended-cue {
-  color: var(--muted);
+  --count-badge-font-weight: 560;
 }
 
 .notif-title {
@@ -334,10 +318,6 @@
 }
 
 .notif-unread-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: var(--r-full);
-  background: var(--primary);
   flex-shrink: 0;
 }
 

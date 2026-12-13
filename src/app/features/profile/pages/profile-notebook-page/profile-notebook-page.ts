@@ -1,13 +1,19 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
+import { SearchField } from '../../../../shared/ui/search-field/search-field';
+import { PageHeader } from '../../../../shared/ui/page-header/page-header';
+import { SectionHeader } from '../../../../shared/ui/section-header/section-header';
+import {
+  FilterChipRow,
+  type FilterChipOption,
+} from '../../../../shared/ui/filter-chip-row/filter-chip-row';
 import { languageNameFor } from '../../../../core/utils/language-codes';
 import {
   type NotebookWord,
@@ -20,19 +26,23 @@ import { ProfileStore } from '../../store/profile.store';
   imports: [
     RouterLink,
     MatButtonModule,
-    MatChipsModule,
+    FilterChipRow,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
     MatMenuModule,
     MatProgressBarModule,
     EmptyState,
+    SearchField,
+    PageHeader,
+    SectionHeader,
   ],
   templateUrl: './profile-notebook-page.html',
   styleUrl: './profile-notebook-page.scss',
 })
 export class ProfileNotebookPage {
   readonly store = inject(ProfileStore);
+  private readonly router = inject(Router);
   private readonly notebook = inject(WordNotebookStorage);
 
   readonly entries = signal<readonly NotebookWord[]>([]);
@@ -46,6 +56,10 @@ export class ProfileNotebookPage {
   readonly editError = signal<string | null>(null);
   readonly statusMessage = signal('');
   readonly showReviewContext = signal(false);
+
+  backToProfile(): void {
+    void this.router.navigate(['/profile']);
+  }
 
   readonly reviewTarget = computed(() => Math.min(3, this.entries().length));
 
@@ -93,6 +107,16 @@ export class ProfileNotebookPage {
     }
     return [...options].map(([code, label]) => ({ code, label }));
   });
+
+  readonly categoryFilterOptions = computed<readonly FilterChipOption[]>(() => [
+    { value: '', label: 'All items' },
+    ...this.categories().map((category) => ({ value: category, label: category })),
+  ]);
+
+  readonly languageFilterOptions = computed<readonly FilterChipOption[]>(() => [
+    { value: '', label: 'All languages' },
+    ...this.languages().map((language) => ({ value: language.code, label: language.label })),
+  ]);
 
   readonly filteredEntries = computed(() => {
     const query = this.search().trim().toLocaleLowerCase();

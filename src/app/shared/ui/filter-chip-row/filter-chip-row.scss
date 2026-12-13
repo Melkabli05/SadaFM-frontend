@@ -1,0 +1,38 @@
+:host {
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-inline: contain;
+  /* Room for the chip focus ring inside the scroll container. */
+  padding: 2px;
+}
+
+:host::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.filter-chip-listbox {
+  display: flex;
+  flex-wrap: nowrap;
+  inline-size: max-content;
+  min-inline-size: 100%;
+}
+
+.filter-chip-icon {
+  flex: 0 0 auto;
+  inline-size: 18px;
+  block-size: 18px;
+  font-size: 18px;
+}
+
+.filter-chip-count {
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}

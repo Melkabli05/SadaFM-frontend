@@ -90,7 +90,7 @@ describe('FollowButton', () => {
     expect(fixture.nativeElement.classList.contains('is-regular')).toBe(true);
     button.click();
     expect(clickedSpy).toHaveBeenCalledTimes(1);
-    expect(clickedSpy.mock.calls[0][0]).toBeInstanceOf(MouseEvent);
+    expect(clickedSpy.mock.calls[0]?.[0]).toBeInstanceOf(MouseEvent);
   });
 
   it('does not emit clicked while busy', () => {

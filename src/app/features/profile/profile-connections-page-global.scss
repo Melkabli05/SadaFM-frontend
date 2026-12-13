@@ -12,28 +12,10 @@ app-profile-connections-page {
   }
 
   .connections-page-header {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-l);
+    --page-header-gap: var(--sp-l);
+    --page-header-back-color: var(--mat-sys-primary);
+    --page-header-back-padding-inline: var(--sp-xs) var(--sp-m);
     margin-block-end: var(--sp-xl);
-
-    h1 {
-      margin: 0;
-      font-size: var(--type-page-title);
-      line-height: 1.15;
-      font-weight: var(--type-headline-emphasized);
-    }
-  }
-
-  .connections-back {
-    min-height: var(--touch-min);
-    padding-inline: var(--sp-xs) var(--sp-m);
-    gap: var(--sp-s);
-    color: var(--mat-sys-primary);
-  }
-
-  .connections-back-icon {
-    transition: transform var(--motion-fast) ease;
   }
 
   .connections-workspace {
@@ -57,19 +39,9 @@ app-profile-connections-page {
     gap: var(--sp-m);
   }
 
-  .connections-list-heading,
-  .detail-heading {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-s);
-
-    h2 {
-      min-width: 0;
-      margin: 0;
-      font-size: var(--mat-sys-title-large-size);
-      line-height: 1.2;
-      font-weight: var(--type-headline-emphasized);
-    }
+  .connections-list-heading {
+    --page-header-title-line-height: 1.2;
+    --page-header-title-weight: var(--type-headline-emphasized);
   }
 
   .connections-tabs {
@@ -101,54 +73,6 @@ app-profile-connections-page {
     span {
       margin-inline-start: var(--sp-xs);
       font-variant-numeric: tabular-nums;
-    }
-  }
-
-  .connections-search {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-s);
-    min-height: 52px;
-    padding-inline: var(--sp-l) var(--sp-xs);
-    border: 1px solid transparent;
-    border-radius: var(--r-full);
-    background: var(--mat-sys-surface-container-low);
-    color: var(--mat-sys-on-surface-variant);
-    transition:
-      border-color var(--motion-fast) ease,
-      background-color var(--motion-fast) ease;
-
-    &:focus-within {
-      border-color: var(--mat-sys-primary);
-      background: var(--mat-sys-surface-container-lowest);
-    }
-
-    > mat-icon {
-      flex: 0 0 auto;
-    }
-
-    input {
-      flex: 1 1 auto;
-      min-width: 0;
-      min-height: var(--touch-min);
-      border: 0;
-      outline: 0;
-      background: transparent;
-      color: var(--mat-sys-on-surface);
-      font: inherit;
-
-      &::placeholder {
-        color: var(--mat-sys-on-surface-variant);
-        opacity: 0.8;
-      }
-
-      &::-webkit-search-cancel-button {
-        display: none;
-      }
-    }
-
-    button {
-      flex: 0 0 auto;
     }
   }
 
@@ -385,7 +309,6 @@ app-profile-connections-page {
     background: var(--mat-sys-surface);
   }
 
-
   @media (max-width: 39.99rem) {
     .connections-page {
       padding-block-start: var(--sp-m);
@@ -427,10 +350,6 @@ app-profile-connections-page {
       position: sticky;
       inset-block-start: var(--page-pad-y);
     }
-  }
-
-  :dir(rtl) .connections-back-icon {
-    transform: scaleX(-1);
   }
 
   @media (prefers-reduced-motion: reduce) {

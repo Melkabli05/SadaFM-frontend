@@ -50,16 +50,19 @@
   }
 
   <section class="rooms-directory" aria-labelledby="live-h">
-    <header class="section-head">
-      <div class="rooms-title-group">
-        <h2 class="page-heading" id="live-h">Happening now</h2>
-        <span class="rooms-audio-only">Audio only</span>
-      </div>
-      <button matButton="filled" class="rooms-start-btn" type="button" (click)="startRoom()">
+    <app-page-header class="section-head" title="Happening now" titleId="live-h" [headingLevel]="2">
+      <span headerTitleMeta class="rooms-audio-only">Audio only</span>
+      <button
+        headerActions
+        matButton="filled"
+        class="rooms-start-btn"
+        type="button"
+        (click)="startRoom()"
+      >
         <mat-icon aria-hidden="true">add</mat-icon>
         Start a room
       </button>
-    </header>
+    </app-page-header>
 
     <app-language-chips
       [chips]="filterChips()"

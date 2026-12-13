@@ -17,19 +17,12 @@
   display: none;
 }
 
-.studio-title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
 .studio-title-group {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 10px;
+  --page-header-gap: 10px;
+  --page-header-wrap: wrap;
+  --page-header-title-row-align: baseline;
+  --page-header-title-line-height: var(--mat-sys-headline-small-line-height);
+  --page-header-title-weight: var(--type-headline-emphasized);
   min-width: 0;
 }
 
@@ -42,14 +35,6 @@
   line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.studio-title-row h2[mat-dialog-title] {
-  margin: 0;
-  padding: 0;
-  font-size: var(--mat-sys-title-large-size);
-  font-weight: var(--type-headline-emphasized);
-  overflow-wrap: anywhere;
 }
 
 .studio-step-label {
@@ -440,7 +425,6 @@
 
 .studio-inline-btn:focus-visible,
 .studio-preset-chip:focus-visible,
-
 .studio-error-note {
   margin: 0;
   color: var(--mat-sys-error);
@@ -599,7 +583,6 @@
 .studio-suggestion-list .studio-preset-chip:hover {
   background: var(--mat-sys-surface-container-high);
 }
-
 
 .studio-actions {
   flex: 0 0 auto;
@@ -803,7 +786,6 @@
   border-color: var(--mat-sys-outline);
 }
 
-
 .studio-quiz-edit-btn mat-icon {
   width: 18px !important;
   height: 18px !important;
@@ -958,4 +940,3 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-

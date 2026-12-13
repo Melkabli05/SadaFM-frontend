@@ -13,24 +13,23 @@
   color: var(--on-surface);
 }
 
-.hp-top,
 .hp-identity,
 .hp-stats,
-.hp-actions,
-.hp-section-heading {
+.hp-actions {
   display: flex;
   align-items: center;
 }
 
 .hp-top {
-  justify-content: space-between;
+  --page-header-title-size: var(--mat-sys-title-medium-size);
+  --page-header-title-line-height: var(--mat-sys-title-medium-line-height);
+  --page-header-title-weight: var(--mat-sys-title-medium-weight);
+  --page-header-title-color: var(--on-variant);
   min-block-size: var(--touch-min);
 }
 
-.hp-top h2,
 .hp-name,
 .hp-live-room h3,
-.hp-section-heading h3,
 .hp-languages h3,
 .hp-about h3,
 .hp-bio,
@@ -39,16 +38,10 @@
   margin: 0;
 }
 
-.hp-top h2,
-.hp-section-heading p,
 .hp-meta,
 .hp-stats,
 .hp-bio {
   color: var(--on-variant);
-}
-
-.hp-top h2 {
-  font: var(--mat-sys-title-medium);
 }
 
 .hp-profile-header {
@@ -234,7 +227,10 @@
 }
 
 .hp-section-heading {
-  gap: var(--sp-s);
+  --page-header-copy-gap: 0;
+  --page-header-subtitle-size: var(--mat-sys-body-small-size);
+  --page-header-subtitle-line-height: var(--mat-sys-body-small-line-height);
+  --page-header-subtitle-color: var(--on-variant);
 }
 
 .hp-section-icon {
@@ -252,16 +248,6 @@
   width: 22px;
   height: 22px;
   font-size: 22px;
-}
-
-.hp-section-heading h3 {
-  font: var(--mat-sys-title-large);
-  font-weight: var(--type-title-emphasized);
-}
-
-.hp-section-heading p {
-  margin: 0;
-  font: var(--mat-sys-body-small);
 }
 
 .hp-exchange-directions {

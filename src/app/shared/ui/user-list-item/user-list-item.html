@@ -33,11 +33,11 @@
       <span class="user-meta">
         <bdi class="user-handle" dir="ltr" [title]="'@' + username()">&#64;{{ username() }}</bdi>
         @if (language(); as languageText) {
-          <span class="user-meta-separator" aria-hidden="true">·</span>
+          <span class="user-meta-separator user-country-separator" aria-hidden="true">·</span>
           <app-language-chip class="user-language-inline" variant="inline" [label]="languageText" />
         }
         @if (country(); as countryText) {
-          <span class="user-meta-separator user-country-separator" aria-hidden="true">·</span>
+          <span class="user-meta-separator" aria-hidden="true">·</span>
           <bdi class="user-country" dir="auto">{{ countryText }}</bdi>
         }
         @if (relationship(); as relationshipText) {
@@ -65,18 +65,18 @@
         (clicked)="actionSelected.emit()"
       />
     } @else if (action() !== 'none') {
-      <button
-        class="user-action-button"
-        matButton="tonal"
-        type="button"
-        [disabled]="busy() || actionDisabled()"
-        [attr.aria-busy]="busy() || null"
-        [attr.aria-label]="actionAriaLabel()"
-        (click)="actionSelected.emit()"
+      <app-button
+        variant="tonal"
+        size="compact"
+        [icon]="actionIcon()"
+        [busy]="busy()"
+        [disabled]="actionDisabled()"
+        [ariaLabel]="actionAriaLabel()"
+        buttonClass="user-action-button"
+        (clicked)="actionSelected.emit()"
       >
-        <mat-icon aria-hidden="true">{{ actionIcon() }}</mat-icon>
-        <span>{{ actionLabel() }}</span>
-      </button>
+        {{ actionLabel() }}
+      </app-button>
     }
     @if (showMenu()) {
       <button

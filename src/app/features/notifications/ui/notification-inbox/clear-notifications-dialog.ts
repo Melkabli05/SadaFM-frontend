@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule } from '@angular/material/dialog';
+import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header';
 
 @Component({
   selector: 'app-clear-notifications-dialog',
-  imports: [MatDialogModule, MatButtonModule],
+  imports: [MatDialogModule, MatButtonModule, DialogHeader],
   template: `
-    <h2 mat-dialog-title id="clearNotificationsTitle">Clear notification history?</h2>
+    <app-dialog-header title="Clear notification history?" titleId="clearNotificationsTitle" />
     <mat-dialog-content>
       <p>All notifications will be removed from your inbox. This can't be undone.</p>
     </mat-dialog-content>

@@ -1,0 +1,106 @@
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: var(--page-header-wrap, nowrap);
+  align-items: var(--page-header-align, center);
+  gap: var(--page-header-gap, var(--sp-m));
+  min-inline-size: 0;
+}
+
+.page-header-back {
+  display: var(--page-header-back-display, inline-flex);
+  flex: 0 0 auto;
+  min-block-size: var(--touch-min);
+  border-radius: var(--page-header-back-radius, var(--r-full));
+  color: var(--page-header-back-color, inherit);
+}
+
+.page-header-back:not(.is-icon-only) {
+  padding-inline: var(--page-header-back-padding-inline, var(--sp-m));
+}
+
+.page-header-back.is-icon-only {
+  min-inline-size: var(--touch-min);
+  padding-inline: 0;
+}
+
+:host-context([dir='rtl']) .page-header-back mat-icon {
+  transform: scaleX(-1);
+}
+
+.page-header-copy {
+  display: grid;
+  flex: 1 1 auto;
+  gap: var(--page-header-copy-gap, var(--sp-xxs));
+  min-inline-size: 0;
+}
+
+.page-header-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: var(--page-header-title-row-align, center);
+  gap: var(--sp-xs) var(--sp-s);
+  min-inline-size: 0;
+}
+
+.page-header-leading,
+.page-header-title-meta {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--sp-s);
+  min-inline-size: 0;
+}
+
+.page-header-title-meta {
+  margin-inline-start: var(--page-header-title-meta-margin-inline-start, 0);
+}
+
+.page-header-leading:empty,
+.page-header-title-meta:empty,
+.page-header-subtitle-content:empty,
+.page-header-actions:empty {
+  display: none;
+}
+
+.page-header-title {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  color: var(--page-header-title-color, var(--mat-sys-on-surface));
+  font-size: var(--page-header-title-size, var(--type-page-title));
+  font-weight: var(--page-header-title-weight, var(--type-headline-emphasized));
+  line-height: var(--page-header-title-line-height, 1.15);
+  letter-spacing: var(--page-header-title-letter-spacing, normal);
+  overflow-wrap: anywhere;
+}
+
+:host(.is-section) .page-header-title {
+  font-size: var(--page-header-title-size, var(--mat-sys-title-large-size));
+  font-weight: var(--page-header-title-weight, var(--type-title-emphasized));
+  line-height: var(--page-header-title-line-height, var(--mat-sys-title-large-line-height));
+}
+
+.page-header-subtitle {
+  margin: 0;
+  color: var(--page-header-subtitle-color, var(--mat-sys-on-surface-variant));
+  font-size: var(--page-header-subtitle-size, var(--mat-sys-body-medium-size));
+  line-height: var(--page-header-subtitle-line-height, var(--mat-sys-body-medium-line-height));
+  overflow-wrap: anywhere;
+}
+
+.page-header-subtitle-content {
+  min-inline-size: 0;
+}
+
+.page-header-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--page-header-actions-gap, var(--sp-xs));
+  min-inline-size: 0;
+}

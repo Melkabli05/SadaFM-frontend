@@ -9,7 +9,6 @@
   margin-inline: auto;
 }
 
-.people-panel-head,
 .people-page-actions,
 .people-controls {
   display: flex;
@@ -17,15 +16,8 @@
 }
 
 .people-panel-head {
-  justify-content: space-between;
-  gap: var(--sp-m);
+  --page-header-copy-gap: var(--sp-xs);
   margin-block-end: var(--sp-m);
-}
-
-.people-heading-copy p {
-  margin: var(--sp-xs) 0 0;
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-body-medium);
 }
 
 .people-page-actions {
@@ -82,15 +74,9 @@
 }
 
 .people-filter-count {
-  display: grid;
-  min-inline-size: 1.5rem;
-  aspect-ratio: 1;
-  place-items: center;
   margin-inline-start: var(--sp-xs);
-  border-radius: var(--r-full);
-  background: var(--mat-sys-primary);
-  color: var(--mat-sys-on-primary);
-  font: var(--mat-sys-label-small);
+  --count-badge-padding-inline: var(--sp-xs);
+  --count-badge-font-size: 0.6875rem;
 }
 
 .people-filter-current {
@@ -99,20 +85,9 @@
   font: var(--mat-sys-body-small);
 }
 
+/* Scrolling lives in app-filter-chip-row; this only spaces it. */
 .people-quick-filters {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: var(--sp-xs);
-  min-inline-size: 0;
   margin-block-end: var(--sp-s);
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-  overscroll-behavior-inline: contain;
-}
-
-.people-quick-filters::-webkit-scrollbar {
-  display: none;
 }
 
 .people-filter-summary {
@@ -139,13 +114,6 @@
 
 .people-results-head {
   margin-block: var(--sp-m) var(--sp-s);
-}
-
-.people-results-head h2 {
-  margin: 0;
-  color: var(--mat-sys-on-surface);
-  font: var(--mat-sys-title-large);
-  font-weight: var(--type-title-emphasized);
 }
 
 .people-grid {
@@ -244,7 +212,7 @@
 
 @media (max-width: 39.99rem) {
   .people-panel-head {
-    align-items: flex-start;
+    --page-header-align: flex-start;
   }
 
   .people-controls {
@@ -255,8 +223,8 @@
     padding-inline: var(--sp-s);
   }
 
-  .people-results-head h2 {
-    font: var(--mat-sys-title-medium);
-    font-weight: var(--type-title-emphasized);
+  .people-results-head {
+    --page-header-title-size: var(--mat-sys-title-medium-size);
+    --page-header-title-line-height: var(--mat-sys-title-medium-line-height);
   }
 }

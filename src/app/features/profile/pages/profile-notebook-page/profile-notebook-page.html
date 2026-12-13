@@ -1,14 +1,17 @@
 <main class="notebook-page" aria-labelledby="notebookTitle">
-  <header class="notebook-head">
-    <a matIconButton routerLink="/profile" aria-label="Back to profile">
-      <mat-icon aria-hidden="true">arrow_back</mat-icon>
-    </a>
-    <div class="notebook-heading-copy">
-      <h1 class="page-heading" id="notebookTitle">My notebook</h1>
-      <p>Keep the words and phrases you want to remember.</p>
-    </div>
-    <span class="notebook-count" aria-live="polite">{{ entries().length }} saved</span>
-  </header>
+  <app-page-header
+    class="notebook-head"
+    title="My notebook"
+    titleId="notebookTitle"
+    subtitle="Keep the words and phrases you want to remember."
+    [showBack]="true"
+    backAriaLabel="Back to profile"
+    (back)="backToProfile()"
+  >
+    <span headerActions class="notebook-count" aria-live="polite"
+      >{{ entries().length }} saved</span
+    >
+  </app-page-header>
 
   <p class="notebook-privacy-note">
     <mat-icon aria-hidden="true">lock</mat-icon>
@@ -17,12 +20,12 @@
 
   @if (entries().length > 0) {
     <section class="notebook-review" aria-labelledby="notebookReviewTitle">
-      <header class="notebook-review-heading">
-        <div>
-          <h2 id="notebookReviewTitle">Today's review</h2>
-          <p>{{ reviewedCount() }} of {{ reviewTarget() }} reviewed</p>
-        </div>
-      </header>
+      <app-section-header
+        class="notebook-review-heading"
+        title="Today's review"
+        titleId="notebookReviewTitle"
+        [subtitle]="reviewedCount() + ' of ' + reviewTarget() + ' reviewed'"
+      />
       <mat-progress-bar
         mode="determinate"
         [value]="reviewProgress()"
@@ -61,55 +64,31 @@
 
   @if (entries().length > 0) {
     <div class="notebook-tools">
-      <mat-form-field class="notebook-search" appearance="outline" subscriptSizing="dynamic">
-        <mat-label>Search your notebook</mat-label>
-        <mat-icon matPrefix aria-hidden="true">search</mat-icon>
-        <input
-          matInput
-          type="search"
-          autocomplete="off"
-          [value]="search()"
-          (input)="search.set($any($event.target).value)"
-        />
-        @if (search()) {
-          <button
-            matIconButton
-            matSuffix
-            type="button"
-            aria-label="Clear search"
-            (click)="clearSearch()"
-          >
-            <mat-icon aria-hidden="true">close</mat-icon>
-          </button>
-        }
-      </mat-form-field>
+      <app-search-field
+        class="notebook-search"
+        label="Search your notebook"
+        [value]="search()"
+        (valueChange)="search.set($event)"
+      />
 
       @if (categories().length > 0) {
-        <mat-chip-listbox
+        <app-filter-chip-row
           class="notebook-filters"
-          aria-label="Filter saved items by source"
+          [options]="categoryFilterOptions()"
           [value]="selectedCategory()"
-          (change)="selectedCategory.set($event.value ?? '')"
-        >
-          <mat-chip-option value="">All items</mat-chip-option>
-          @for (category of categories(); track category) {
-            <mat-chip-option [value]="category">{{ category }}</mat-chip-option>
-          }
-        </mat-chip-listbox>
+          ariaLabel="Filter saved items by source"
+          (valueChange)="selectedCategory.set($event)"
+        />
       }
 
       @if (languages().length > 0) {
-        <mat-chip-listbox
+        <app-filter-chip-row
           class="notebook-filters"
-          aria-label="Filter saved items by language"
+          [options]="languageFilterOptions()"
           [value]="selectedLanguage()"
-          (change)="selectedLanguage.set($event.value ?? '')"
-        >
-          <mat-chip-option value="">All languages</mat-chip-option>
-          @for (language of languages(); track language.code) {
-            <mat-chip-option [value]="language.code">{{ language.label }}</mat-chip-option>
-          }
-        </mat-chip-listbox>
+          ariaLabel="Filter saved items by language"
+          (valueChange)="selectedLanguage.set($event)"
+        />
       }
     </div>
 

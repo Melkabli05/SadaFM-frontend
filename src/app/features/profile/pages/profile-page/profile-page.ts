@@ -22,6 +22,8 @@ import type {
 } from '../../../../core/auth/auth.models';
 import { IdentityStore } from '../../../../core/auth/identity';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
+import { PageHeader } from '../../../../shared/ui/page-header/page-header';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { parseProfileTab } from '../../constants/profile.constants';
 import type { HasUnsavedProfileChanges } from '../../guards/unsaved-profile.guard';
@@ -72,6 +74,8 @@ function fragmentToSectionId(fragment: string | null): ProfileSectionId | null {
     MatIconModule,
     MatProgressSpinnerModule,
     SkeletonLoader,
+    AppButton,
+    PageHeader,
     RouterLink,
     ProfileAboutForm,
     ProfileAchievements,
@@ -246,6 +250,9 @@ export class ProfilePage implements HasUnsavedProfileChanges {
 
   private readonly savedTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
+  backToProfile(): void {
+    void this.router.navigate(['/profile']);
+  }
   constructor() {
     this.store.setProfilePageActive(true);
     this.destroyRef.onDestroy(() => {

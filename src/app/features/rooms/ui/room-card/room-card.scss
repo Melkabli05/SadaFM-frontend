@@ -23,8 +23,7 @@
 .room-foot,
 .room-context,
 .room-count,
-.room-activity,
-.join-btn-content {
+.room-activity {
   display: flex;
   align-items: center;
   min-inline-size: 0;
@@ -130,16 +129,7 @@
 }
 
 .room-avatar-more {
-  display: grid;
-  place-items: center;
-  min-inline-size: 32px;
-  min-block-size: 32px;
-  padding-inline: var(--sp-xs);
-  border-radius: var(--r-full);
-  background: var(--mat-sys-surface-container-high);
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-label-medium);
-  font-variant-numeric: tabular-nums;
+  --count-badge-bg: var(--mat-sys-surface-container-high);
 }
 
 .room-foot {
@@ -196,18 +186,6 @@
   min-block-size: var(--touch-min);
   max-inline-size: 100%;
   margin-inline-start: auto;
-}
-
-.join-btn-content {
-  justify-content: center;
-  gap: var(--sp-xs);
-
-  mat-icon {
-    flex-shrink: 0;
-    inline-size: 20px;
-    block-size: 20px;
-    font-size: 20px;
-  }
 }
 
 .is-current-room {

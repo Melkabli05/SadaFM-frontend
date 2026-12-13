@@ -1,22 +1,19 @@
 <main class="connections-page" [class.has-selection]="selectedProfileId()">
-  <header class="connections-page-header">
-    <button
-      matButton="text"
-      type="button"
-      class="connections-back"
-      (click)="selectedProfileId() ? backToList() : backToProfile()"
-    >
-      <mat-icon class="connections-back-icon" aria-hidden="true">arrow_back</mat-icon>
-      <span>{{ backLabel() }}</span>
-    </button>
-    <h1>{{ detailTitle() }}</h1>
-  </header>
+  <app-page-header
+    class="connections-page-header"
+    [title]="detailTitle()"
+    [showBack]="true"
+    [backLabel]="backLabel()"
+    (back)="selectedProfileId() ? backToList() : backToProfile()"
+  />
 
   <div class="connections-workspace">
     <section class="connections-list-panel" aria-labelledby="connectionsListTitle">
-      <div class="connections-list-heading">
-        <h2 id="connectionsListTitle">{{ pageTitle() }}</h2>
-      </div>
+      <app-section-header
+        class="connections-list-heading"
+        [title]="pageTitle()"
+        titleId="connectionsListTitle"
+      />
 
       @if (!isBlocks()) {
         <mat-button-toggle-group
@@ -36,28 +33,16 @@
         </mat-button-toggle-group>
       }
 
-      <label class="connections-search">
-        <mat-icon aria-hidden="true">search</mat-icon>
-        <input
-          type="search"
-          [value]="searchQuery()"
-          (input)="setSearch($event)"
-          [placeholder]="isBlocks() ? 'Search blocked people' : 'Search people'"
-          [attr.aria-label]="
-            isBlocks()
-              ? 'Search blocked people by name, username, or language'
-              : 'Search connections by name, username, or language'
-          "
-          autocomplete="off"
-          autocapitalize="none"
-          spellcheck="false"
-        />
-        @if (searchQuery()) {
-          <button matIconButton type="button" aria-label="Clear search" (click)="clearSearch()">
-            <mat-icon aria-hidden="true">close</mat-icon>
-          </button>
-        }
-      </label>
+      <app-search-field
+        [value]="searchQuery()"
+        [placeholder]="isBlocks() ? 'Search blocked people' : 'Search people'"
+        [ariaLabel]="
+          isBlocks()
+            ? 'Search blocked people by name, username, or language'
+            : 'Search connections by name, username, or language'
+        "
+        (valueChange)="setSearch($event)"
+      />
 
       <div class="connections-list-scroll">
         @switch (connectionStatus()) {

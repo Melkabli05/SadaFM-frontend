@@ -15,13 +15,11 @@ import {
   viewChild,
 } from '@angular/core';
 import { form, FormField, maxLength, readonly as readonlyField } from '@angular/forms/signals';
-import { MatButtonModule } from '@angular/material/button';
 import type { ErrorStateMatcher } from '@angular/material/core';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import type { LearningLanguageEntry, ProfileGender } from '../../../../core/auth/auth.models';
 import {
@@ -43,6 +41,7 @@ import type {
 } from '../../models/profile.model';
 import { validateAvatarFileSignature } from '../../utils/avatar-file.utils';
 import { profileInitials } from '../../utils/profile-format.utils';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import { ProfileAboutForm } from '../profile-about-form/profile-about-form';
 import { ProfileCountryField } from '../profile-country-field/profile-country-field';
@@ -58,12 +57,11 @@ interface OnboardingFormModel {
   selector: 'app-profile-onboarding-form',
   imports: [
     FormField,
-    MatButtonModule,
+    AppButton,
     MatDividerModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    MatProgressSpinnerModule,
     MatButtonToggleModule,
     ProfileAboutForm,
     ProfileCountryField,

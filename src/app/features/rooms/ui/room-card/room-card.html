@@ -13,7 +13,11 @@
   <div class="room-top">
     <div class="room-status">
       <mat-icon aria-hidden="true">{{ statusIcon() }}</mat-icon>
-      <span>{{ statusLabel() }}</span>
+      <app-count-badge
+        [label]="statusLabel()"
+        [tone]="unknown ? 'muted' : 'positive'"
+        variant="inline"
+      />
       <span class="room-meta-divider" aria-hidden="true">·</span>
       <app-language-chip
         [code]="item.targetLanguage"
@@ -95,7 +99,13 @@
         </button>
       }
       @if (moreCount(); as more) {
-        <span class="room-avatar-more" [attr.aria-label]="more + ' more people'">+{{ more }}</span>
+        <app-count-badge
+          class="room-avatar-more"
+          [count]="more"
+          prefix="+"
+          size="lg"
+          [ariaLabel]="more + ' more people'"
+        />
       }
     </div>
   </div>
@@ -120,23 +130,15 @@
       }
     </div>
 
-    <button
-      [matButton]="actionAppearance()"
+    <app-button
       class="join-btn"
-      type="button"
-      [attr.aria-label]="actionLabel() + ': ' + item.title"
-      [attr.aria-busy]="state === 'joining'"
-      [disabled]="state === 'joining'"
-      (click)="onPrimaryAction()"
+      [variant]="actionVariant()"
+      [icon]="actionIcon()"
+      [busy]="state === 'joining'"
+      [ariaLabel]="actionLabel() + ': ' + item.title"
+      (clicked)="onPrimaryAction()"
     >
-      <span class="join-btn-content">
-        @if (state === 'joining') {
-          <mat-spinner [diameter]="18" aria-hidden="true" />
-        } @else {
-          <mat-icon aria-hidden="true">{{ actionIcon() }}</mat-icon>
-        }
-        <span>{{ actionLabel() }}</span>
-      </span>
-    </button>
+      {{ actionLabel() }}
+    </app-button>
   </div>
 </mat-card>

@@ -18,6 +18,7 @@ import { RoomsApi } from '../../../features/rooms/data-access/rooms-api';
 import type { HostProfileDialogData } from '../../models/profile-preview.model';
 import type { VoiceRoomDto } from '../../models/voice-room.model';
 import { FollowButton } from '../follow-button/follow-button';
+import { SectionHeader } from '../section-header/section-header';
 import { UserAvatar } from '../user-avatar/user-avatar';
 import {
   profileLanguageExchange,
@@ -71,6 +72,7 @@ export function openHostProfileDialog(
     MatMenuModule,
     MatTooltipModule,
     FollowButton,
+    SectionHeader,
     UserAvatar,
   ],
   templateUrl: './host-profile-dialog.html',

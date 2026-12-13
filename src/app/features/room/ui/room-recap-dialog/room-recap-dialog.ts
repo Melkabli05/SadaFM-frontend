@@ -11,6 +11,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import type { ToastNotifier } from '../../../../core/services/toast-notifier';
+import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header';
 import type { RoomSessionRecap, SessionGameHighlight } from '../../models/live-room.model';
 import {
   buildRecapCopyText,
@@ -49,27 +50,17 @@ export function openRoomRecapDialog(
 
 @Component({
   selector: 'app-room-recap-dialog',
-  imports: [MatButtonModule, MatDialogModule, MatIconModule],
+  imports: [MatButtonModule, MatDialogModule, MatIconModule, DialogHeader],
   styleUrl: './room-recap-dialog.scss',
   template: `
     @let r = recap();
-    <div class="recap-head">
-      <div class="recap-title-stack">
-        <h2 mat-dialog-title>Room notes</h2>
-        <p class="recap-subtitle" dir="auto">
-          {{ r.roomTitle }} · {{ r.practiseLang }} · {{ formattedDuration() }}
-        </p>
-      </div>
-      <button
-        matIconButton
-        type="button"
-        class="recap-close-btn"
-        mat-dialog-close
-        aria-label="Close room notes"
-      >
-        <mat-icon>close</mat-icon>
-      </button>
-    </div>
+    <app-dialog-header
+      class="recap-head"
+      title="Room notes"
+      [subtitle]="r.roomTitle + ' · ' + r.practiseLang + ' · ' + formattedDuration()"
+      closeLabel="Close room notes"
+      [showClose]="true"
+    />
 
     <mat-dialog-content class="recap-content">
       <div class="recap-summary-strip" role="list" aria-label="Room summary">

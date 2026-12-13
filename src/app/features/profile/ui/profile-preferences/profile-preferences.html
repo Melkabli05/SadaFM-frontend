@@ -11,7 +11,9 @@
       }}
     </span>
     @if (preferencesOnline() && preferencesError()) {
-      <button matButton="text" type="button" (click)="preferencesRetry.emit()">Try again</button>
+      <app-button variant="text" size="compact" (clicked)="preferencesRetry.emit()">
+        Try again
+      </app-button>
     }
   </div>
 }
@@ -24,22 +26,19 @@
 
   @if (category() === 'notifications') {
     <section class="pa-surface" aria-labelledby="preferences-h">
-      <header class="pp-card-head">
-        <div class="pp-card-head-copy">
-          <h2 class="pa-title" id="preferences-h">Notifications</h2>
-          <p class="pa-sub pp-summary">{{ alertsSummaryText() }}</p>
-        </div>
-        <button
-          matButton="text"
-          type="button"
-          id="prefToggleAllBtn"
+      <app-section-header class="pp-card-head" title="Notifications" titleId="preferences-h">
+        <p headerSubtitle class="pa-sub pp-summary">{{ alertsSummaryText() }}</p>
+        <app-button
+          headerActions
+          variant="text"
+          buttonId="prefToggleAllBtn"
           class="pp-head-action"
           [disabled]="!preferencesOnline()"
-          (click)="toggleAllNotifications()"
+          (clicked)="toggleAllNotifications()"
         >
           {{ enabledAlertCount() > 0 ? 'Pause all' : 'Turn all on' }}
-        </button>
-      </header>
+        </app-button>
+      </app-section-header>
 
       <div class="pp-rows">
         @for (option of socialNotificationOptions; track option.key; let last = $last) {
@@ -184,17 +183,16 @@
               </p>
             }
             @if (quietHasPendingChanges()) {
-              <button
-                matButton="tonal"
-                type="button"
-                id="saveQuietHoursBtn"
+              <app-button
+                variant="tonal"
+                buttonId="saveQuietHoursBtn"
                 [disabled]="
                   !preferencesOnline() || startModel.invalid || endModel.invalid || !draftInfo.valid
                 "
-                (click)="saveQuietHours(timezone)"
+                (clicked)="saveQuietHours(timezone)"
               >
                 Save schedule
-              </button>
+              </app-button>
             }
           </div>
         </div>
@@ -204,12 +202,12 @@
 
   @if (category() === 'voice') {
     <section class="pa-surface" aria-labelledby="voicePreferences-h">
-      <header class="pp-card-head">
-        <div class="pp-card-head-copy">
-          <h2 class="pa-title" id="voicePreferences-h">Voice rooms</h2>
-          <p class="pa-sub">Feedback for speaking requests and room audio.</p>
-        </div>
-      </header>
+      <app-section-header
+        class="pp-card-head"
+        title="Voice rooms"
+        titleId="voicePreferences-h"
+        subtitle="Feedback for speaking requests and room audio."
+      />
       @for (option of notificationOptions.slice(5); track option.key; let last = $last) {
         <div class="pa-setting-row">
           <div class="pa-setting-copy">
@@ -235,19 +233,21 @@
 
   @if (category() === 'activities') {
     <section class="pa-surface" aria-labelledby="pref-engagement-h">
-      <header class="pp-card-head">
-        <div class="pp-card-head-copy">
-          <h2 class="pa-title" id="pref-engagement-h">Game suggestions</h2>
-          <p class="pa-sub">Use favorite topics when you shuffle suggestions.</p>
-        </div>
+      <app-section-header
+        class="pp-card-head"
+        title="Game suggestions"
+        titleId="pref-engagement-h"
+        subtitle="Use favorite topics when you shuffle suggestions."
+      >
         <mat-slide-toggle
+          headerActions
           id="engagementPersonalizationToggle"
           aria-label="Personalize game suggestions"
           [checked]="prefs.engagement?.personalizationEnabled ?? false"
           [disabled]="!preferencesOnline()"
           (change)="setEngagementPersonalization($event.checked)"
         />
-      </header>
+      </app-section-header>
 
       @if (prefs.engagement?.personalizationEnabled) {
         <div class="pp-engagement-categories" role="group" aria-label="Favorite game topics">
@@ -267,9 +267,11 @@
 
   @if (category() === 'privacy') {
     <section class="pa-surface" aria-labelledby="pref-privacy-h">
-      <header class="pp-card-head">
-        <h2 class="pa-title" id="pref-privacy-h">Privacy &amp; safety</h2>
-      </header>
+      <app-section-header
+        class="pp-card-head"
+        title="Privacy &amp; safety"
+        titleId="pref-privacy-h"
+      />
 
       <div class="pp-invite-block">
         <div class="pa-setting-copy">
@@ -328,7 +330,7 @@
   }
 } @else if (!preferencesError() && preferencesOnline()) {
   <section class="pa-surface" aria-busy="true" aria-labelledby="preferences-h">
-    <h2 class="pa-title" id="preferences-h">Notifications</h2>
+    <app-section-header title="Notifications" titleId="preferences-h" />
     @for (slot of [0, 1, 2, 3]; track slot) {
       <div class="pp-skeleton-row" aria-hidden="true">
         <div class="pp-skeleton-copy">

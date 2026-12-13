@@ -19,6 +19,7 @@ import { GoogleAnalyticsService } from '../../../core/services/google-analytics'
 import { CreateVoiceRoomPayload } from '../../../shared/models/voice-room.model';
 import { getIndexedLanguageOptions } from '../../../shared/ui/searchable-picker-dialog/picker-catalogs';
 import { openSearchablePicker } from '../../../shared/ui/searchable-picker-dialog/searchable-picker-dialog';
+import { DialogHeader } from '../../../shared/ui/dialog-header/dialog-header';
 import { LanguagePickerTrigger } from '../../../shared/ui/language-picker-trigger/language-picker-trigger';
 import {
   noBlankOnlyText,
@@ -53,6 +54,7 @@ export function defaultRoomTitleForLanguage(code: string): string {
     MatIconModule,
     MatTooltipModule,
     LanguagePickerTrigger,
+    DialogHeader,
   ],
   templateUrl: './start-room-dialog.html',
   styleUrl: './start-room-dialog.scss',

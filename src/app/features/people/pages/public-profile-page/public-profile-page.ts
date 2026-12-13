@@ -5,7 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { IdentityStore } from '../../../../core/auth/identity';
@@ -25,6 +25,7 @@ import {
 } from '../../../profile/utils/profile-format.utils';
 import { profileLanguageExchange } from '../../../../shared/utils/profile-preview.utils';
 import { FollowButton } from '../../../../shared/ui/follow-button/follow-button';
+import { PageHeader } from '../../../../shared/ui/page-header/page-header';
 import { matchReasonTexts } from '../../../../shared/ui/match-reasons/match-reason-text';
 
 type ProfileLoadState = 'loading' | 'ready' | 'error';
@@ -38,8 +39,8 @@ type ProfileLoadState = 'loading' | 'ready' | 'error';
     MatMenuModule,
     MatProgressSpinnerModule,
     MatTooltipModule,
-    RouterLink,
     FollowButton,
+    PageHeader,
     ProfileDetailsView,
     ProfileHeader,
     ProfileLanguagesSection,
@@ -278,6 +279,10 @@ export class PublicProfilePage {
       followedByMe: this.following(),
       matchExplanation: data.profile.matchExplanation,
     });
+    void this.router.navigate(['/people'], { queryParamsHandling: 'preserve' });
+  }
+
+  backToPeople(): void {
     void this.router.navigate(['/people'], { queryParamsHandling: 'preserve' });
   }
 

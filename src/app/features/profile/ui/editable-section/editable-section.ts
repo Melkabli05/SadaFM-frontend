@@ -8,16 +8,16 @@ import {
   output,
   untracked,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
+import { SectionHeader } from '../../../../shared/ui/section-header/section-header';
 
 const FOCUSABLE_SELECTOR =
   'input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled]), [role="combobox"]:not([aria-disabled="true"]), button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 @Component({
   selector: 'app-editable-section',
-  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [AppButton, MatIconModule, SectionHeader],
   templateUrl: './editable-section.html',
   styleUrl: './editable-section.scss',
   host: {
@@ -61,7 +61,8 @@ export class EditableSection {
       if (!wasEditing && isEditing) {
         queueMicrotask(() => {
           if (this.destroyed) return;
-          const container = this.hostRef.nativeElement.querySelector<HTMLElement>('[data-edit-body]');
+          const container =
+            this.hostRef.nativeElement.querySelector<HTMLElement>('[data-edit-body]');
           const first = container?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
           first?.focus();
         });
@@ -71,7 +72,7 @@ export class EditableSection {
           untracked(() => {
             if (this.editable()) {
               this.hostRef.nativeElement
-                .querySelector<HTMLButtonElement>('[data-edit-btn]')
+                .querySelector<HTMLButtonElement>('[data-edit-btn] button')
                 ?.focus();
             }
           });

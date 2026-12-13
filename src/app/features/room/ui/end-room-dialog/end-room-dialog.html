@@ -1,10 +1,15 @@
-<h2 mat-dialog-title id="endModalTitle">
-  @if (roomTitle) {
-    {{ hasOtherParticipants ? 'End “' + roomTitle + '” for everyone?' : 'End “' + roomTitle + '”?' }}
-  } @else {
-    {{ hasOtherParticipants ? 'End room for everyone?' : 'End room?' }}
-  }
-</h2>
+<app-dialog-header
+  titleId="endModalTitle"
+  [title]="
+    roomTitle
+      ? hasOtherParticipants
+        ? 'End “' + roomTitle + '” for everyone?'
+        : 'End “' + roomTitle + '”?'
+      : hasOtherParticipants
+        ? 'End room for everyone?'
+        : 'End room?'
+  "
+/>
 <mat-dialog-content>
   <p class="dialog-notice" data-tone="danger">
     {{

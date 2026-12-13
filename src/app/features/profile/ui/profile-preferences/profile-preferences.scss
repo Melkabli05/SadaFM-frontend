@@ -32,18 +32,8 @@
 }
 
 .pp-card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--sp-s);
-  flex-wrap: wrap;
-}
-
-.pp-card-head-copy {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-xxs);
-  min-width: 0;
+  --page-header-align: flex-start;
+  --page-header-wrap: wrap;
 }
 
 .pp-summary,

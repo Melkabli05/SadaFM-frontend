@@ -1,28 +1,24 @@
 <div class="room-invite-header">
-  <div class="room-invite-heading">
-    <h2 mat-dialog-title>Invite people</h2>
-    <p>Bring someone into {{ data.roomTitle }}.</p>
-  </div>
-  <button
-    matIconButton
-    type="button"
-    class="room-invite-close"
-    mat-dialog-close
-    aria-label="Close invite dialog"
-  >
-    <mat-icon aria-hidden="true">close</mat-icon>
-  </button>
+  <app-dialog-header
+    title="Invite people"
+    [subtitle]="'Bring someone into ' + data.roomTitle + '.'"
+    closeLabel="Close invite dialog"
+    [showClose]="true"
+    [padded]="false"
+  />
 </div>
 
 <mat-dialog-content class="room-invite-content">
   <section class="room-invite-link-section" aria-labelledby="roomInviteLinkTitle">
-    <div class="room-invite-section-heading">
-      <div>
-        <h3 id="roomInviteLinkTitle">Share a room link</h3>
-        <p>{{ data.practiseLang }} · share the link with people you want to join</p>
-      </div>
-      <mat-icon aria-hidden="true">link</mat-icon>
-    </div>
+    <app-section-header
+      class="room-invite-section-heading"
+      title="Share a room link"
+      titleId="roomInviteLinkTitle"
+      [headingLevel]="3"
+      [subtitle]="data.practiseLang + ' · share the link with people you want to join'"
+    >
+      <mat-icon headerActions aria-hidden="true">link</mat-icon>
+    </app-section-header>
     <div class="room-invite-link-actions">
       <button matButton="tonal" type="button" id="copyRoomInviteLinkBtn" (click)="copyLink()">
         <mat-icon aria-hidden="true">content_copy</mat-icon>
@@ -36,36 +32,22 @@
   </section>
 
   <section class="room-invite-people-section" aria-labelledby="roomInvitePeopleTitle">
-    <div class="room-invite-section-heading">
-      <div>
-        <h3 id="roomInvitePeopleTitle">Invite on SadaFM</h3>
-        <p>Send a direct room invitation.</p>
-      </div>
-      <mat-icon aria-hidden="true">group_add</mat-icon>
-    </div>
+    <app-section-header
+      class="room-invite-section-heading"
+      title="Invite on SadaFM"
+      titleId="roomInvitePeopleTitle"
+      [headingLevel]="3"
+      subtitle="Send a direct room invitation."
+    >
+      <mat-icon headerActions aria-hidden="true">group_add</mat-icon>
+    </app-section-header>
 
-    <mat-form-field appearance="outline" class="room-invite-search-field">
-      <mat-label>Search by name or username</mat-label>
-      <input
-        matInput
-        type="search"
-        dir="auto"
-        autocomplete="off"
-        [value]="query()"
-        (input)="onQueryInput($event)"
-      />
-      @if (query()) {
-        <button
-          matIconButton
-          matSuffix
-          type="button"
-          aria-label="Clear search"
-          (click)="clearSearch()"
-        >
-          <mat-icon aria-hidden="true">close</mat-icon>
-        </button>
-      }
-    </mat-form-field>
+    <app-search-field
+      class="room-invite-search-field"
+      label="Search by name or username"
+      [value]="query()"
+      (valueChange)="onQueryChange($event)"
+    />
 
     @if (invitationError(); as error) {
       <p class="room-invite-error" role="alert">{{ error }}</p>

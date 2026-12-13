@@ -15,14 +15,20 @@ import {
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
+import { CountBadge } from '../../../../shared/ui/count-badge/count-badge';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
+import { PageHeader } from '../../../../shared/ui/page-header/page-header';
+import {
+  FilterChipRow,
+  type FilterChipOption,
+} from '../../../../shared/ui/filter-chip-row/filter-chip-row';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import type { NotificationDto, NotificationFilter } from '../../models/notification.model';
@@ -49,12 +55,15 @@ const FRESH_ARRIVAL_HIGHLIGHT_MS = 3_000;
   imports: [
     NgTemplateOutlet,
     MatButtonModule,
-    MatChipsModule,
+    FilterChipRow,
     MatIconModule,
     MatMenuModule,
     MatProgressBarModule,
     MatTooltipModule,
+    AppButton,
     EmptyState,
+    PageHeader,
+    CountBadge,
     SkeletonLoader,
     UserAvatar,
     NotificationRow,
@@ -91,13 +100,14 @@ export class NotificationInbox {
 
   readonly showPushPrompt = computed(() => this.store.showInboxPushBanner());
 
-  readonly filterTabs = computed(() => {
+  readonly filterOptions = computed<readonly FilterChipOption<NotificationFilter>[]>(() => {
     const counts = this.store.filterCounts();
     return [
-      { id: 'all' as const, label: 'All', count: counts.all },
-      { id: 'unread' as const, label: 'Unread', count: counts.unread },
-      { id: 'live' as const, label: 'Rooms', count: 0 },
-      { id: 'social' as const, label: 'Social', count: 0 },
+      { value: 'all', label: 'All' },
+      // Only the unread count is shown, and only when there is one.
+      { value: 'unread', label: 'Unread', count: counts.unread > 0 ? counts.unread : undefined },
+      { value: 'live', label: 'Rooms' },
+      { value: 'social', label: 'Social' },
     ];
   });
 

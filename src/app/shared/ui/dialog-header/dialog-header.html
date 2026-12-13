@@ -1,0 +1,30 @@
+<div class="dialog-header" [class.is-unpadded]="!padded()">
+  <div class="dialog-header-text">
+    <h2
+      mat-dialog-title
+      class="dialog-header-title"
+      [id]="resolvedTitleId()"
+      [attr.tabindex]="focusInitial() ? -1 : null"
+      [attr.cdkFocusInitial]="focusInitial() ? '' : null"
+    >
+      {{ title() }}
+    </h2>
+    @if (subtitle()) {
+      <p class="dialog-header-subtitle" dir="auto">{{ subtitle() }}</p>
+    }
+  </div>
+  <div class="dialog-header-actions">
+    <ng-content select="[dialogHeaderActions]" />
+  </div>
+  @if (showClose()) {
+    <button
+      matIconButton
+      class="dialog-header-close"
+      type="button"
+      [attr.aria-label]="closeLabel()"
+      (click)="onClose()"
+    >
+      <mat-icon aria-hidden="true">close</mat-icon>
+    </button>
+  }
+</div>

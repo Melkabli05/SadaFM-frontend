@@ -19,6 +19,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import type { LanguageType, ProficiencyLevel } from '../../../../core/auth/auth.models';
 import { getIndexedLanguageOptions } from '../../../../shared/ui/searchable-picker-dialog/picker-catalogs';
 import { openSearchablePicker } from '../../../../shared/ui/searchable-picker-dialog/searchable-picker-dialog';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { LanguageChip } from '../../../../shared/ui/language-chip/language-chip';
 import { LanguagePickerTrigger } from '../../../../shared/ui/language-picker-trigger/language-picker-trigger';
 import { PROFICIENCY_LEVELS, PROFILE_MAX_LANGUAGES } from '../../constants/profile.constants';
@@ -68,6 +69,7 @@ function draftsEqual(
     MatIconModule,
     MatSelectModule,
     MatTooltipModule,
+    AppButton,
     LevelMeter,
     LanguageChip,
     LanguagePickerTrigger,

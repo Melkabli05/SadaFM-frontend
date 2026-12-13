@@ -20,13 +20,15 @@
   @case ('ready') {
     @if (profileData(); as view) {
       <main class="public-profile-page">
-        <header class="public-profile-top">
-          <a matButton="text" routerLink="/people" queryParamsHandling="preserve">
-            <mat-icon aria-hidden="true">arrow_back</mat-icon>
-            People
-          </a>
-          <h1 class="sr-only">Profile</h1>
-          <div class="public-profile-top-actions">
+        <app-page-header
+          class="public-profile-top"
+          title="Profile"
+          [titleHidden]="true"
+          [showBack]="true"
+          backLabel="People"
+          (back)="backToPeople()"
+        >
+          <div headerActions class="public-profile-top-actions">
             <button matIconButton type="button" aria-label="Share profile" (click)="shareProfile()">
               <mat-icon aria-hidden="true">share</mat-icon>
             </button>
@@ -56,7 +58,7 @@
               }
             </mat-menu>
           </div>
-        </header>
+        </app-page-header>
 
         <section class="public-profile-identity-row" aria-label="Profile identity and actions">
           <app-profile-header

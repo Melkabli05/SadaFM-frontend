@@ -38,9 +38,9 @@
     <p>
       {{ hasMessages ? "Couldn't refresh chat." : "Couldn't load chat." }}
     </p>
-    <button matButton="outlined" type="button" id="chatRetry" (click)="retryChat.emit()">
+    <app-button variant="outlined" buttonId="chatRetry" (clicked)="retryChat.emit()">
       Try again
-    </button>
+    </app-button>
   </div>
 
   <div

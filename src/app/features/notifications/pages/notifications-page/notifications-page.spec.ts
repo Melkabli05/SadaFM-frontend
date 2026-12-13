@@ -155,7 +155,7 @@ describe('NotificationsPage', () => {
     const tabs = fixture.nativeElement.querySelectorAll(
       'mat-chip-option',
     ) as NodeListOf<HTMLButtonElement>;
-    expect(fixture.nativeElement.querySelectorAll('.notifications-filter-count')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelectorAll('.filter-chip-count')).toHaveLength(1);
     tabs[1]?.click();
     fixture.detectChanges();
     expect(filter()).toBe('unread');

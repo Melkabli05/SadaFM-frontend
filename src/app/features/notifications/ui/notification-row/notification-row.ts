@@ -4,6 +4,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { CountBadge } from '../../../../shared/ui/count-badge/count-badge';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { FollowButton } from '../../../../shared/ui/follow-button/follow-button';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import type { NotificationDto, NotificationRoomStatus } from '../../models/notification.model';
@@ -23,7 +25,9 @@ import {
     MatIconModule,
     MatMenuModule,
     MatTooltipModule,
+    AppButton,
     FollowButton,
+    CountBadge,
     UserAvatar,
   ],
   templateUrl: './notification-row.html',

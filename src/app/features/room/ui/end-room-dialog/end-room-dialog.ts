@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header';
 
 export interface EndRoomDialogData {
   readonly roomTitle?: string;
@@ -9,7 +10,7 @@ export interface EndRoomDialogData {
 
 @Component({
   selector: 'app-end-room-dialog',
-  imports: [MatDialogModule, MatButtonModule],
+  imports: [MatDialogModule, MatButtonModule, DialogHeader],
   templateUrl: './end-room-dialog.html',
   styleUrl: './end-room-dialog.scss',
 })

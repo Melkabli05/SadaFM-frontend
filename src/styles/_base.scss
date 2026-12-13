@@ -171,15 +171,6 @@ mat-icon.icon-20 {
   font: var(--type-title-small);
 }
 
-.page-heading {
-  margin: 0;
-  color: var(--mat-sys-on-surface);
-  font-size: var(--type-page-title);
-  font-weight: var(--type-headline-emphasized);
-  line-height: 1.15;
-  overflow-wrap: anywhere;
-}
-
 .segmented-list {
   display: grid;
   gap: var(--sp-xxs);

@@ -43,7 +43,7 @@ describe('InRoomBanner', () => {
     expect(leaveSpy).toHaveBeenCalledTimes(1);
 
     const backBtn: HTMLButtonElement | null =
-      fixture.nativeElement.querySelector('.banner-back-btn');
+      fixture.nativeElement.querySelector('.banner-room-name');
     backBtn?.click();
     expect(backSpy).toHaveBeenCalledTimes(1);
   });

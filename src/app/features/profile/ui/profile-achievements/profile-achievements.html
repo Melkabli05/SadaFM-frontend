@@ -9,14 +9,18 @@
   id="engagementBadgesSection"
   aria-labelledby="engagementBadgesHeading"
 >
-  <header class="pach-head">
-    <h2 class="pach-title" id="engagementBadgesHeading">Achievements</h2>
+  <app-section-header class="pach-head" title="Achievements" titleId="engagementBadgesHeading">
     @if (!gallery()) {
-      <a matButton="text" routerLink="/profile/achievements" id="viewAllAchievementsBtn">
+      <a
+        headerActions
+        matButton="text"
+        routerLink="/profile/achievements"
+        id="viewAllAchievementsBtn"
+      >
         View all
       </a>
     }
-  </header>
+  </app-section-header>
 
   @if (gallery()) {
     <div class="pach-summary">

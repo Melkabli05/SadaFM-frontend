@@ -1,44 +1,32 @@
 <div class="studio-sheet-head">
   <span class="studio-sheet-handle" aria-hidden="true"></span>
-  <div class="studio-title-row">
-    <div class="studio-title-group">
-      @if (
-        canModerate() &&
-        studioView() !== 'activities' &&
-        activeTab() !== 'submit-truths' &&
-        !replacementConfirmation()
-      ) {
-        <button
-          matButton="text"
-          type="button"
-          class="studio-back-button"
-          (click)="backFromCurrentView()"
-        >
-          <mat-icon aria-hidden="true">arrow_back</mat-icon>
-          <span>{{
-            studioView() === 'packs' && packBrowserReturnView() === 'prompts'
-              ? activeTab() === 'poll'
-                ? 'Back to poll ideas'
-                : 'Back to questions'
-              : studioView() === 'packs' || studioView() === 'prompts'
-                ? 'Back to setup'
-                : 'Activities'
-          }}</span>
-        </button>
-        @if (activeTab() === 'mic') {
-          <app-engagement-icon kind="MIC" size="md" [bare]="true" />
-        } @else {
-          <app-engagement-icon [kind]="selectedActivityMode()" size="md" [bare]="true" />
-        }
+  <app-section-header
+    class="studio-title-group"
+    [title]="dialogTitle()"
+    titleId="engagementStudioTitle"
+    [dialogTitle]="true"
+    [showBack]="showStudioBack()"
+    [backLabel]="studioBackLabel()"
+    (back)="backFromCurrentView()"
+  >
+    @if (showStudioBack()) {
+      @if (activeTab() === 'mic') {
+        <app-engagement-icon headerLeading kind="MIC" size="md" [bare]="true" />
+      } @else {
+        <app-engagement-icon
+          headerLeading
+          [kind]="selectedActivityMode()"
+          size="md"
+          [bare]="true"
+        />
       }
-      <h2 mat-dialog-title id="engagementStudioTitle">{{ dialogTitle() }}</h2>
-      @if (smart().contextLabel && !isSubmittingPendingTruths()) {
-        <span class="studio-context-badge" [attr.title]="smart().contextLabel">{{
-          smart().contextLabel
-        }}</span>
-      }
-    </div>
-  </div>
+    }
+    @if (smart().contextLabel && !isSubmittingPendingTruths()) {
+      <span headerTitleMeta class="studio-context-badge" [attr.title]="smart().contextLabel">{{
+        smart().contextLabel
+      }}</span>
+    }
+  </app-section-header>
 </div>
 
 <mat-dialog-content class="studio-content">
@@ -152,29 +140,15 @@
       } @else {
         @if (showTopicSearchBar()) {
           <div class="studio-topic-toolbar" role="region" aria-label="Search and filter questions">
-            <mat-form-field class="studio-search-field" subscriptSizing="dynamic">
-              <mat-label>Search questions or topics</mat-label>
-              <input
-                matInput
-                id="studioPromptSearchInput"
-                dir="auto"
-                maxlength="60"
-                [value]="topicSearchDraft()"
-                (input)="onTopicSearchInput($event)"
-                placeholder="Travel, food, everyday life…"
-              />
-              @if (topicSearchDraft()) {
-                <button
-                  matSuffix
-                  matIconButton
-                  type="button"
-                  aria-label="Clear search"
-                  (click)="clearTopicSearch()"
-                >
-                  <mat-icon aria-hidden="true">close</mat-icon>
-                </button>
-              }
-            </mat-form-field>
+            <app-search-field
+              class="studio-search-field"
+              label="Search questions or topics"
+              placeholder="Travel, food, everyday life…"
+              inputId="studioPromptSearchInput"
+              [maxLength]="60"
+              [value]="topicSearchDraft()"
+              (valueChange)="onTopicSearchChange($event)"
+            />
             <div class="studio-topic-filter-row" role="group" aria-label="Question topics">
               @for (topic of topicFilters; track topic.id) {
                 <button
@@ -1380,8 +1354,8 @@
               </mat-button-toggle-group>
             </div>
             <p class="studio-hint-note">
-              Auto-pacing can still close the poll automatically, even with no time limit.
-              Pause auto-pacing from the poll menu to keep it open longer.
+              Auto-pacing can still close the poll automatically, even with no time limit. Pause
+              auto-pacing from the poll menu to keep it open longer.
             </p>
           </div>
         }

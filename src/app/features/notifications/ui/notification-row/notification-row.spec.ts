@@ -228,7 +228,7 @@ describe('NotificationRow', () => {
     const joinBtn: HTMLButtonElement | null =
       fixture.nativeElement.querySelector('.notif-quick-action-btn');
     expect(joinBtn?.textContent).toContain('Join');
-    expect(fixture.nativeElement.querySelector('.notif-live-dot')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('.notif-live-cue .count-badge-dot')).toBeTruthy();
     expect(fixture.nativeElement.textContent).toContain('Live now');
 
     const trigger: HTMLButtonElement | null =

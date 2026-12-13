@@ -1,9 +1,11 @@
 @if (category() === 'appearance') {
   <section class="pa-surface" aria-labelledby="appearance-h">
-    <header class="pa-head">
-      <h2 class="pa-title" id="appearance-h">Appearance</h2>
-      <p class="pa-sub">Choose how SadaFM looks on this device.</p>
-    </header>
+    <app-section-header
+      class="pa-head"
+      title="Appearance"
+      titleId="appearance-h"
+      subtitle="Choose how SadaFM looks on this device."
+    />
 
     <div class="pa-theme-grid" role="group" aria-label="Theme preference">
       @for (option of themeOptions; track option.value) {
@@ -41,10 +43,12 @@
 
 @if (category() === 'voice') {
   <section class="pa-surface" aria-labelledby="voiceRooms-h">
-    <header class="pa-head">
-      <h2 class="pa-title" id="voiceRooms-h">Voice rooms</h2>
-      <p class="pa-sub">Audio and screen behavior while you’re in a room.</p>
-    </header>
+    <app-section-header
+      class="pa-head"
+      title="Voice rooms"
+      titleId="voiceRooms-h"
+      subtitle="Audio and screen behavior while you’re in a room."
+    />
 
     <div class="pa-setting-row">
       <div class="pa-setting-copy">
@@ -71,9 +75,7 @@
 @if (category() === 'account') {
   <div class="pa-stack">
     <section class="pa-surface" aria-labelledby="account-h">
-      <header class="pa-head">
-        <h2 class="pa-title" id="account-h">Account</h2>
-      </header>
+      <app-section-header class="pa-head" title="Account" titleId="account-h" />
 
       @if (authEmail(); as email) {
         <div class="pa-info-row" id="accountEmailRow">
@@ -93,9 +95,7 @@
 
     @if (canInstall() || showIosInstallHint()) {
       <section class="pa-surface" id="accountAppSection" aria-labelledby="app-h">
-        <header class="pa-head">
-          <h2 class="pa-title" id="app-h">App</h2>
-        </header>
+        <app-section-header class="pa-head" title="App" titleId="app-h" />
 
         @if (canInstall()) {
           <mat-action-list class="pa-list">
@@ -116,20 +116,21 @@
     }
 
     <section class="pa-surface pa-danger-section" aria-labelledby="delete-h">
-      <div class="pa-danger-copy">
-        <h2 class="pa-title" id="delete-h">Delete account</h2>
-        <p class="pa-sub">This action can’t be undone.</p>
-      </div>
-      <button
-        matButton="text"
-        class="pa-delete-btn"
-        type="button"
-        id="deleteAccountBtn"
-        [disabled]="deleting()"
-        (click)="deleteClicked.emit()"
+      <app-section-header
+        class="pa-danger-copy"
+        title="Delete account"
+        titleId="delete-h"
+        subtitle="This action can’t be undone."
+      />
+      <app-button
+        variant="text"
+        buttonClass="pa-delete-btn"
+        buttonId="deleteAccountBtn"
+        [busy]="deleting()"
+        (clicked)="deleteClicked.emit()"
       >
         {{ deleting() ? 'Deleting account…' : 'Delete account' }}
-      </button>
+      </app-button>
     </section>
   </div>
 }

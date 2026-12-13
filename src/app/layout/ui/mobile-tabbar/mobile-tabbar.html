@@ -25,9 +25,13 @@
     <span class="mobile-tab-icon" aria-hidden="true">
       <mat-icon>notifications</mat-icon>
       @if (unreadNotificationsCount() > 0) {
-        <span class="mobile-tab-badge">
-          {{ unreadNotificationsCount() > 99 ? '99+' : unreadNotificationsCount() }}
-        </span>
+        <app-count-badge
+          class="mobile-tab-badge"
+          [count]="unreadNotificationsCount()"
+          tone="error"
+          size="sm"
+          aria-hidden="true"
+        />
       }
     </span>
     <span class="mobile-tab-label">Alerts</span>

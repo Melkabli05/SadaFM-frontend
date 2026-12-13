@@ -91,9 +91,7 @@
     <mat-icon matListItemIcon class="icon-20" aria-hidden="true">notifications</mat-icon>
     <span matListItemTitle class="tab-label">Alerts</span>
     @if (unreadNotificationsCount() > 0) {
-      <span matListItemMeta class="tab-count">
-        {{ unreadNotificationsCount() > 99 ? '99+' : unreadNotificationsCount() }}
-      </span>
+      <app-count-badge matListItemMeta class="tab-count" [count]="unreadNotificationsCount()" />
     }
   </button>
 </mat-nav-list>

@@ -173,7 +173,9 @@ describe('MessageComposer', () => {
     trigger.click();
     fixture.detectChanges();
 
-    const searchInput = document.querySelector('.gif-search-input') as HTMLInputElement;
+    const searchInput = document.querySelector(
+      '.gif-picker input[type="search"]',
+    ) as HTMLInputElement;
     searchInput.value = 'wave';
     searchInput.dispatchEvent(new Event('input'));
     expect(searchSpy).toHaveBeenCalledWith('wave');

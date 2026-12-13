@@ -1,0 +1,22 @@
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+
+.search-field-control {
+  inline-size: 100%;
+}
+
+.search-field-control mat-icon[matIconPrefix] {
+  color: var(--muted);
+}
+
+.search-field-control input {
+  /* 16px floor stops iOS Safari zooming the page on focus. */
+  font-size: max(1rem, 16px);
+
+  /* The Material clear button replaces the native search cancel button. */
+  &::-webkit-search-cancel-button {
+    display: none;
+  }
+}

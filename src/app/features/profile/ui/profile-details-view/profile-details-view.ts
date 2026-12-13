@@ -18,6 +18,8 @@ import { describeAvailability } from '../../utils/profile-availability.utils';
         @if (interests().length) {
           <section class="details-group" aria-labelledby="profileInterestsLabel">
             <h3 id="profileInterestsLabel">Let's talk about</h3>
+            <!-- Display-only chips: stays local, app-filter-chip-row
+                 is a single-select filter control. -->
             <mat-chip-set aria-label="Interests">
               @for (label of interests(); track label) {
                 <mat-chip>{{ label }}</mat-chip>

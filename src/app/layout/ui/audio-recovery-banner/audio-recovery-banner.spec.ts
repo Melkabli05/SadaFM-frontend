@@ -22,12 +22,11 @@ describe('AudioRecoveryBanner', () => {
     fixture.componentInstance.resumeAudio.subscribe(resumeSpy);
     fixture.detectChanges();
 
-    const banner: HTMLElement | null = fixture.nativeElement.querySelector(
-      '.audio-recovery-banner',
-    );
+    const banner: HTMLElement | null =
+      fixture.nativeElement.querySelector('.audio-recovery-banner');
     expect(banner?.textContent).toContain('Tap Resume audio');
     const cta: HTMLButtonElement | null = fixture.nativeElement.querySelector(
-      '.audio-recovery-cta',
+      '.audio-recovery-cta button',
     );
     cta?.click();
     expect(resumeSpy).toHaveBeenCalledTimes(1);
@@ -54,9 +53,9 @@ describe('AudioRecoveryBanner', () => {
       message: 'Connection lost.',
     });
     fixture.detectChanges();
-    expect(
-      fixture.nativeElement.querySelector('.audio-recovery-cta')?.textContent,
-    ).toContain('Reconnect');
+    expect(fixture.nativeElement.querySelector('.audio-recovery-cta')?.textContent).toContain(
+      'Reconnect',
+    );
   });
 
   it('renders nothing when not in room', () => {

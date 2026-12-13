@@ -1,14 +1,14 @@
 import { Component, computed, input, output } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import {
   AUDIO_RECOVERY_CONFIG,
   type AudioSessionState,
 } from '../../../features/room/models/livekit.model';
+import { AppButton } from '../../../shared/ui/app-button/app-button';
 
 @Component({
   selector: 'app-audio-recovery-banner',
-  imports: [MatButtonModule, MatIconModule],
+  imports: [AppButton, MatIconModule],
   templateUrl: './audio-recovery-banner.html',
   styleUrl: './audio-recovery-banner.scss',
 })
@@ -33,10 +33,7 @@ export class AudioRecoveryBanner {
         return {
           tone: 'warn',
           icon: state.reason === 'mic-permission' ? 'mic_off' : 'volume_off',
-          message:
-            state.reason === 'mic-permission'
-              ? 'Mic paused'
-              : 'Tap Resume audio to listen.',
+          message: state.reason === 'mic-permission' ? 'Mic paused' : 'Tap Resume audio to listen.',
           actionLabel: 'Resume audio',
           spinning: false,
         };

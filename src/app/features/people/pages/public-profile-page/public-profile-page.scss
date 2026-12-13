@@ -16,28 +16,9 @@
 }
 
 .public-profile-top {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: var(--sp-s);
+  --page-header-gap: var(--sp-s);
 }
 
-.public-profile-top a {
-  justify-self: start;
-}
-
-.public-profile-top h1 {
-  margin: 0;
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-title-small);
-  font-weight: var(--type-title-emphasized);
-}
-
-.public-profile-top-actions {
-  justify-self: end;
-}
-
-.public-profile-top a,
 .public-profile-top-actions button,
 .public-profile-actions button {
   min-block-size: var(--touch-min);
@@ -399,8 +380,4 @@
   .public-profile-room button {
     inline-size: 100%;
   }
-}
-
-:host-context([dir='rtl']) .public-profile-top a mat-icon {
-  transform: scaleX(-1);
 }

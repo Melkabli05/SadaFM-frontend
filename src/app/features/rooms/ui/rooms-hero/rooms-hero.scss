@@ -144,3 +144,9 @@
     transition: none;
   }
 }
+
+/* Margin sat on the button itself; the global .hero-start-btn paint
+   class lands on AppButton's native button via buttonClass. */
+.hero-start-action {
+  margin-top: var(--sp-l);
+}

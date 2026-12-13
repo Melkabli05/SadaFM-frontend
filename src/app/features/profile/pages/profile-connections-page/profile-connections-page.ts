@@ -16,6 +16,9 @@ import { normalizeSearchText } from '../../../../core/utils/picker-search.utils'
 import type { HostProfileDialogData } from '../../../../shared/models/profile-preview.model';
 import { ProfilePreviewService } from '../../../../shared/services/profile-preview';
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
+import { SearchField } from '../../../../shared/ui/search-field/search-field';
+import { PageHeader } from '../../../../shared/ui/page-header/page-header';
+import { SectionHeader } from '../../../../shared/ui/section-header/section-header';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import { UserListItem } from '../../../../shared/ui/user-list-item/user-list-item';
@@ -39,9 +42,12 @@ function connectionListFromQuery(value: string | null): ProfileConnectionList {
     MatButtonToggleModule,
     MatIconModule,
     EmptyState,
+    SearchField,
     SkeletonLoader,
     UserAvatar,
     UserListItem,
+    PageHeader,
+    SectionHeader,
   ],
   templateUrl: './profile-connections-page.html',
 })
@@ -154,8 +160,7 @@ export class ProfileConnectionsPage {
     });
   }
 
-  setSearch(event: Event): void {
-    const value = (event.target as HTMLInputElement | null)?.value ?? '';
+  setSearch(value: string): void {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { q: value || null },

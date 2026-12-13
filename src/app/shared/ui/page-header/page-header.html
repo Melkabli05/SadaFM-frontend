@@ -1,0 +1,95 @@
+<header class="page-header">
+  @if (showBack()) {
+    @if (backLabel(); as label) {
+      <button
+        matButton="text"
+        type="button"
+        class="page-header-back"
+        [attr.id]="backId()"
+        [attr.aria-label]="resolvedBackAriaLabel()"
+        [matTooltip]="backTooltip() ?? ''"
+        (click)="back.emit()"
+      >
+        <mat-icon aria-hidden="true">{{ backIcon() }}</mat-icon>
+        <span>{{ label }}</span>
+      </button>
+    } @else {
+      <button
+        matIconButton
+        type="button"
+        class="page-header-back is-icon-only"
+        [attr.id]="backId()"
+        [attr.aria-label]="resolvedBackAriaLabel()"
+        [matTooltip]="backTooltip() ?? ''"
+        (click)="back.emit()"
+      >
+        <mat-icon aria-hidden="true">{{ backIcon() }}</mat-icon>
+      </button>
+    }
+  }
+
+  <div class="page-header-copy">
+    <div class="page-header-title-row">
+      <span class="page-header-leading"><ng-content select="[headerLeading]" /></span>
+      @if (dialogTitle() ? titleId() : null; as dialogTitleId) {
+        <h2
+          mat-dialog-title
+          class="page-header-title"
+          [class.sr-only]="titleHidden()"
+          [id]="dialogTitleId"
+          [attr.tabindex]="titleTabIndex()"
+          dir="auto"
+        >
+          {{ title() }}
+        </h2>
+      } @else if (dialogTitle()) {
+        <h2
+          mat-dialog-title
+          class="page-header-title"
+          [class.sr-only]="titleHidden()"
+          [attr.tabindex]="titleTabIndex()"
+          dir="auto"
+        >
+          {{ title() }}
+        </h2>
+      } @else if (headingLevel() === 3) {
+        <h3
+          class="page-header-title"
+          [class.sr-only]="titleHidden()"
+          [attr.id]="titleId()"
+          [attr.tabindex]="titleTabIndex()"
+          dir="auto"
+        >
+          {{ title() }}
+        </h3>
+      } @else if (headingLevel() === 2) {
+        <h2
+          class="page-header-title"
+          [class.sr-only]="titleHidden()"
+          [attr.id]="titleId()"
+          [attr.tabindex]="titleTabIndex()"
+          dir="auto"
+        >
+          {{ title() }}
+        </h2>
+      } @else {
+        <h1
+          class="page-header-title"
+          [class.sr-only]="titleHidden()"
+          [attr.id]="titleId()"
+          [attr.tabindex]="titleTabIndex()"
+          dir="auto"
+        >
+          {{ title() }}
+        </h1>
+      }
+      <span class="page-header-title-meta"><ng-content select="[headerTitleMeta]" /></span>
+    </div>
+    @if (subtitle(); as subtitleText) {
+      <p class="page-header-subtitle">{{ subtitleText }}</p>
+    }
+    <div class="page-header-subtitle-content"><ng-content select="[headerSubtitle]" /></div>
+  </div>
+
+  <div class="page-header-actions"><ng-content select="[headerActions]" /><ng-content /></div>
+</header>

@@ -3,9 +3,10 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type { RoomSpeakerSummary, VoiceRoomDto } from '../../../../shared/models/voice-room.model';
+import { CountBadge } from '../../../../shared/ui/count-badge/count-badge';
+import { AppButton, type AppButtonVariant } from '../../../../shared/ui/app-button/app-button';
 import { LanguageChip } from '../../../../shared/ui/language-chip/language-chip';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import { avatarChipClassFor } from '../../../../shared/utils/avatar-chip.utils';
@@ -20,8 +21,6 @@ interface AvatarBadge {
 }
 
 type RoomCardState = 'join' | 'joining' | 'current' | 'unknown';
-
-type RoomCardActionAppearance = 'filled' | 'tonal' | 'outlined';
 
 export type RoomCardActivityColorClass =
   | 'activity-hot-seat'
@@ -62,13 +61,14 @@ function toAvatarBadge(
 @Component({
   selector: 'app-room-card',
   imports: [
-    MatCardModule,
     MatButtonModule,
+    MatCardModule,
+    AppButton,
     MatIconModule,
     MatMenuModule,
-    MatProgressSpinnerModule,
     MatTooltipModule,
     LanguageChip,
+    CountBadge,
     UserAvatar,
   ],
   templateUrl: './room-card.html',
@@ -135,12 +135,12 @@ export class RoomCard {
     }
   });
 
-  readonly actionAppearance = computed<RoomCardActionAppearance>(() => {
+  readonly actionVariant = computed<AppButtonVariant>(() => {
     switch (this.roomState()) {
       case 'unknown':
         return 'outlined';
       case 'join':
-        return 'filled';
+        return 'primary';
       default:
         return 'tonal';
     }

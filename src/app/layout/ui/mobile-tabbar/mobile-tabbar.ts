@@ -3,6 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { CountBadge } from '../../../shared/ui/count-badge/count-badge';
 import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
 
 @Component({
@@ -14,6 +15,7 @@ import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
     MatIconModule,
     MatTooltipModule,
     UserAvatar,
+    CountBadge,
   ],
   templateUrl: './mobile-tabbar.html',
   styleUrl: './mobile-tabbar.scss',

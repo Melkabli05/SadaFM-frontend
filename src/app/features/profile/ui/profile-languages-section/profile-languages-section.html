@@ -5,16 +5,15 @@
 <div class="pls-root">
   @if (isEditing && browserSuggestion(); as suggestion) {
     <div class="pls-suggestion">
-      <button
-        matButton="outlined"
-        type="button"
-        id="useBrowserLanguageBtn"
+      <app-button
+        variant="outlined"
+        icon="translate"
+        buttonId="useBrowserLanguageBtn"
         [disabled]="isBusy"
-        (click)="applyBrowserSuggestion()"
+        (clicked)="applyBrowserSuggestion()"
       >
-        <mat-icon aria-hidden="true">translate</mat-icon>
-        <span>Use {{ suggestion.displayName }}</span>
-      </button>
+        Use {{ suggestion.displayName }}
+      </app-button>
     </div>
   }
 
@@ -122,15 +121,14 @@
               }
 
               @if (row.role === 'NATIVE' && !row.isPrimaryNative && allowSetPrimary()) {
-                <button
-                  matButton="text"
-                  type="button"
+                <app-button
+                  variant="text"
                   class="pls-primary-btn"
                   [disabled]="isBusy"
-                  (click)="makePrimary(row.code)"
+                  (clicked)="makePrimary(row.code)"
                 >
                   Set as main language
-                </button>
+                </app-button>
               }
 
               @if (!row.isPrimaryNative) {
@@ -214,17 +212,16 @@
           </mat-form-field>
         }
 
-        <button
-          matButton="tonal"
-          type="button"
-          id="addLanguageBtn"
+        <app-button
+          variant="tonal"
+          icon="add"
+          buttonId="addLanguageBtn"
           class="pls-add-btn"
           [disabled]="!canAdd()"
-          (click)="addSelectedLanguage()"
+          (clicked)="addSelectedLanguage()"
         >
-          <mat-icon aria-hidden="true">add</mat-icon>
-          <span>Add</span>
-        </button>
+          Add
+        </app-button>
       }
     </div>
   }

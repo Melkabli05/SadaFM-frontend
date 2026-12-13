@@ -4,6 +4,7 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
+import { SectionHeader } from '../../../../shared/ui/section-header/section-header';
 import { EngagementAchievementsService } from '../../../../shared/services/engagement-achievements.service';
 import type {
   EngagementBadgeCategory,
@@ -21,7 +22,14 @@ const FILTER_OPTIONS: readonly { readonly id: AchievementFilter; readonly label:
 
 @Component({
   selector: 'app-profile-achievements',
-  imports: [MatButtonModule, MatButtonToggleModule, MatIconModule, RouterLink, EmptyState],
+  imports: [
+    MatButtonModule,
+    MatButtonToggleModule,
+    MatIconModule,
+    RouterLink,
+    EmptyState,
+    SectionHeader,
+  ],
   templateUrl: './profile-achievements.html',
   styleUrl: './profile-achievements.scss',
 })

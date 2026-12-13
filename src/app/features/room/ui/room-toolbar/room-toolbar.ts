@@ -12,6 +12,7 @@ import type {
   LiveKitConnectionStatus,
   NoiseIsolationMode,
 } from '../../models/livekit.model';
+import { SectionHeader } from '../../../../shared/ui/section-header/section-header';
 import { RoomAudioSettingsMenu } from '../room-audio-settings-menu/room-audio-settings-menu';
 import { RoomHandsQueueMenu } from '../room-hands-queue-menu/room-hands-queue-menu';
 
@@ -32,6 +33,7 @@ export interface RoomAudioPillConfig {
     MatIconModule,
     MatMenuModule,
     MatTooltipModule,
+    SectionHeader,
     RoomAudioSettingsMenu,
     RoomHandsQueueMenu,
   ],

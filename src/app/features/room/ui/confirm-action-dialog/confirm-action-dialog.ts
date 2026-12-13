@@ -1,13 +1,14 @@
 import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
+import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header';
 import type { ConfirmActionDialogData } from '../../models/live-room.model';
 
 @Component({
   selector: 'app-confirm-action-dialog',
-  imports: [MatDialogModule, MatButtonModule],
+  imports: [MatDialogModule, MatButtonModule, DialogHeader],
   template: `
-    <h2 mat-dialog-title>{{ data.title }}</h2>
+    <app-dialog-header [title]="data.title" />
     <mat-dialog-content>
       <p class="dialog-notice" [attr.data-tone]="data.danger ? 'danger' : null">
         {{ data.message }}

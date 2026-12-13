@@ -4,10 +4,11 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header';
 
 @Component({
   selector: 'app-delete-account-dialog',
-  imports: [FormField, MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule],
+  imports: [FormField, MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule, DialogHeader],
   templateUrl: './delete-account-dialog.html',
   styleUrl: './delete-account-dialog.scss',
 })

@@ -1,6 +1,5 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MatChipListboxChange } from '@angular/material/chips';
 import { vi } from 'vitest';
 import { LanguageFilterChip } from '../../constants/rooms.constants';
 import { LanguageChips } from './language-chips';
@@ -30,7 +29,7 @@ describe('LanguageChips', () => {
     const options = fixture.nativeElement.querySelectorAll('mat-chip-option');
     expect(options.length).toBe(3);
 
-    fixture.componentInstance.onSelectionChange({ value: 'en' } as MatChipListboxChange);
+    fixture.componentInstance.onSelectionChange('en');
     expect(spy).toHaveBeenCalledWith('en');
   });
 });

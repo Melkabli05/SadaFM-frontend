@@ -11,24 +11,15 @@
 }
 
 .notebook-head {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-m);
+  --page-header-subtitle-size: 1rem;
+  --page-header-subtitle-line-height: 1.5;
 }
 
-.notebook-heading-copy {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.notebook-heading-copy h1,
-.notebook-heading-copy p,
 .notebook-entry h2,
 .notebook-entry p {
   margin: 0;
 }
 
-.notebook-heading-copy p,
 .notebook-count,
 .notebook-privacy-note,
 .notebook-entry-meta,
@@ -37,17 +28,11 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
-.notebook-heading-copy p,
 .notebook-entry h2,
 .notebook-personal-note {
   overflow-wrap: anywhere;
 }
 
-.notebook-heading-copy p {
-  margin-block-start: var(--sp-xxs);
-}
-
-.notebook-head > a,
 .notebook-entry-menu-trigger {
   flex: 0 0 auto;
   min-inline-size: var(--touch-min);
@@ -86,21 +71,24 @@
   gap: var(--sp-xs);
 }
 
-.notebook-review-heading h2,
-.notebook-review-heading p,
+.notebook-review-heading {
+  --page-header-title-size: var(--mat-sys-title-medium-size);
+  --page-header-title-line-height: var(--mat-sys-headline-small-line-height);
+  --page-header-subtitle-size: 1rem;
+  --page-header-subtitle-line-height: 1.5;
+}
+
 .notebook-review-prompt h3,
 .notebook-review-context,
 .notebook-review-complete {
   margin: 0;
 }
 
-.notebook-review-heading h2,
 .notebook-review-prompt h3 {
   font-size: var(--mat-sys-title-medium-size);
   font-weight: var(--type-title-emphasized);
 }
 
-.notebook-review-heading p,
 .notebook-review-context,
 .notebook-review-complete {
   color: var(--mat-sys-on-surface-variant);
@@ -215,8 +203,4 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
-}
-
-:host-context([dir='rtl']) .notebook-head > a mat-icon {
-  transform: scaleX(-1);
 }

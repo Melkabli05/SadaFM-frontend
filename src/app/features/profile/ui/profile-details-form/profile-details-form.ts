@@ -101,6 +101,8 @@ function supportedTimezones(): readonly string[] {
       <legend>
         Interests <span class="details-hint">pick up to {{ maxInterests }}</span>
       </legend>
+      <!-- Multi-select with a cap and disabled options: stays local,
+           app-filter-chip-row is single-select only. -->
       <mat-chip-listbox multiple aria-label="Interests">
         @for (option of interestOptions; track option.code) {
           <mat-chip-option

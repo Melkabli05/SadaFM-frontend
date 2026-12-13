@@ -1,12 +1,13 @@
 import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header';
 
 @Component({
   selector: 'app-unsaved-changes-dialog',
-  imports: [MatDialogModule, MatButtonModule],
+  imports: [MatDialogModule, MatButtonModule, DialogHeader],
   template: `
-    <h2 mat-dialog-title>Leave without saving?</h2>
+    <app-dialog-header title="Leave without saving?" />
     <mat-dialog-content>
       <p class="dialog-notice" data-tone="warning">Leaving discards your unsaved changes.</p>
     </mat-dialog-content>

@@ -1,15 +1,27 @@
 import { DOCUMENT, isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
-import { afterNextRender, Component, DestroyRef, inject, PLATFORM_ID } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  PLATFORM_ID,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatChipsModule, type MatChipListboxChange } from '@angular/material/chips';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
+import { CountBadge } from '../../../../shared/ui/count-badge/count-badge';
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
+import { SearchField } from '../../../../shared/ui/search-field/search-field';
+import { PageHeader } from '../../../../shared/ui/page-header/page-header';
+import { SectionHeader } from '../../../../shared/ui/section-header/section-header';
+import {
+  FilterChipRow,
+  type FilterChipOption,
+} from '../../../../shared/ui/filter-chip-row/filter-chip-row';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { PeopleFacade } from '../../store/people.facade';
 import { PersonRow } from '../../ui/person-row/person-row';
@@ -21,14 +33,16 @@ import { PersonRow } from '../../ui/person-row/person-row';
     RouterLink,
     MatButtonModule,
     MatButtonToggleModule,
-    MatChipsModule,
-    MatFormFieldModule,
+    FilterChipRow,
     MatIconModule,
-    MatInputModule,
     MatMenuModule,
     MatTooltipModule,
     PersonRow,
     EmptyState,
+    SearchField,
+    PageHeader,
+    SectionHeader,
+    CountBadge,
     SkeletonLoader,
   ],
   templateUrl: './people-page.html',
@@ -39,6 +53,12 @@ export class PeoplePage {
   readonly matchInfo =
     "Match fit uses the language and profile details available for both people. It doesn't measure anyone's language ability.";
   readonly skeletonSlots = [0, 1, 2, 3];
+  readonly quickLanguageFilterOptions = computed<readonly FilterChipOption[]>(() => [
+    { value: '', label: 'All' },
+    ...this.facade
+      .quickSpokenLanguageOptions()
+      .map((language) => ({ value: language.code, label: language.label })),
+  ]);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private readonly platformId = inject(PLATFORM_ID);
@@ -71,8 +91,8 @@ export class PeoplePage {
     });
   }
 
-  selectQuickLanguage(event: MatChipListboxChange): void {
-    this.facade.setSpokenLanguageFilter(event.value || null);
+  selectQuickLanguage(value: string): void {
+    this.facade.setSpokenLanguageFilter(value || null);
   }
 
   selectPeopleSection(section: string): void {

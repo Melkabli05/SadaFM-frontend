@@ -104,10 +104,6 @@
   min-width: 0;
 }
 
-.studio-search-field input[matInput] {
-  font-size: max(1rem, 16px);
-}
-
 .studio-activity-launcher {
   display: grid;
   gap: 18px;
@@ -202,10 +198,6 @@
 .studio-activity-list-heading span {
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.8125rem;
-}
-
-.studio-back-button {
-  min-block-size: 48px;
 }
 
 .studio-replace-confirmation {

@@ -1,17 +1,16 @@
 <div class="view view-people">
   <section class="people-directory" aria-labelledby="people-h">
-    <header class="people-panel-head">
-      <div class="people-heading-copy">
-        <h1 class="page-heading" id="people-h">People</h1>
-        <p>
-          @if (facade.view() === 'explore') {
-            Find people by name or username
-          } @else {
-            Find someone to practise with
-          }
-        </p>
-      </div>
-      <div class="people-page-actions">
+    <app-page-header
+      class="people-panel-head"
+      title="People"
+      titleId="people-h"
+      [subtitle]="
+        facade.view() === 'explore'
+          ? 'Find people by name or username'
+          : 'Find someone to practise with'
+      "
+    >
+      <div headerActions class="people-page-actions">
         <button
           matIconButton
           type="button"
@@ -32,7 +31,7 @@
           <mat-icon aria-hidden="true">refresh</mat-icon>
         </button>
       </div>
-    </header>
+    </app-page-header>
 
     <mat-button-toggle-group
       class="people-view-nav"
@@ -47,30 +46,14 @@
     </mat-button-toggle-group>
 
     <div class="people-controls">
-      <mat-form-field class="people-search-field" appearance="outline" subscriptSizing="dynamic">
-        <mat-icon matPrefix aria-hidden="true">search</mat-icon>
-        <mat-label>Search name or &#64;username</mat-label>
-        <input
-          matInput
-          type="search"
-          #searchField
-          maxlength="50"
-          [value]="facade.query()"
-          (input)="facade.setQuery(searchField.value)"
-          placeholder="Name or @username"
-        />
-        @if (facade.query()) {
-          <button
-            matIconButton
-            matSuffix
-            type="button"
-            aria-label="Clear search"
-            (click)="facade.setQuery('')"
-          >
-            <mat-icon aria-hidden="true">close</mat-icon>
-          </button>
-        }
-      </mat-form-field>
+      <app-search-field
+        class="people-search-field"
+        label="Search name or @username"
+        placeholder="Name or @username"
+        [maxLength]="50"
+        [value]="facade.query()"
+        (valueChange)="facade.setQuery($event)"
+      />
 
       @if (facade.view() === 'for-you') {
         <button
@@ -90,7 +73,12 @@
           <mat-icon aria-hidden="true">tune</mat-icon>
           Filters
           @if (facade.languageFilterCount()) {
-            <span class="people-filter-count">{{ facade.languageFilterCount() }}</span>
+            <app-count-badge
+              class="people-filter-count"
+              [count]="facade.languageFilterCount()"
+              tone="primary"
+              aria-hidden="true"
+            />
           }
         </button>
       }
@@ -173,18 +161,13 @@
     </div>
 
     @if (facade.view() === 'for-you' && facade.quickSpokenLanguageOptions().length) {
-      <mat-chip-listbox
+      <app-filter-chip-row
         class="people-quick-filters"
-        aria-label="Filter people by languages they speak"
-        [hideSingleSelectionIndicator]="true"
+        [options]="quickLanguageFilterOptions()"
         [value]="facade.spokenLanguageFilter() ?? ''"
-        (change)="selectQuickLanguage($event)"
-      >
-        <mat-chip-option value="">All</mat-chip-option>
-        @for (language of facade.quickSpokenLanguageOptions(); track language.code) {
-          <mat-chip-option [value]="language.code">{{ language.label }}</mat-chip-option>
-        }
-      </mat-chip-listbox>
+        ariaLabel="Filter people by languages they speak"
+        (valueChange)="selectQuickLanguage($event)"
+      />
     }
 
     @if (facade.view() === 'for-you' && facade.hasLanguageFilters()) {
@@ -201,9 +184,10 @@
       </div>
     }
 
-    <header class="people-results-head">
-      <h2>{{ facade.view() === 'explore' ? 'Explore people' : 'For you' }}</h2>
-    </header>
+    <app-section-header
+      class="people-results-head"
+      [title]="facade.view() === 'explore' ? 'Explore people' : 'For you'"
+    />
 
     @let status = facade.status();
     @let people = facade.people();

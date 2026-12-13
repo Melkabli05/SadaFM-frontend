@@ -8,90 +8,72 @@
   [attr.id]="sectionId() || null"
   [attr.aria-labelledby]="titleId"
 >
-  <header class="es-head">
-    <div class="es-title-wrap">
-      <h2 class="es-title" [attr.id]="titleId">{{ sectionTitle() }}</h2>
-      @if (!isEditing && savedMessage(); as status) {
-        <span class="es-saved" role="status" aria-live="polite">
-          <mat-icon class="es-saved-icon" aria-hidden="true">check</mat-icon>
-          <span>{{ status }}</span>
-        </span>
-      }
-    </div>
+  <app-section-header class="es-head" [title]="sectionTitle()" [titleId]="titleId">
+    @if (!isEditing && savedMessage(); as status) {
+      <span headerTitleMeta class="es-saved" role="status" aria-live="polite">
+        <mat-icon class="es-saved-icon" aria-hidden="true">check</mat-icon>
+        <span>{{ status }}</span>
+      </span>
+    }
 
     @if (editable()) {
-      <div class="es-actions">
+      <div headerActions class="es-actions">
         @if (!isEditing) {
-          <button
+          <app-button
             data-edit-btn
-            matButton="text"
-            type="button"
+            variant="text"
+            icon="edit"
             class="es-action-btn"
-            [attr.aria-label]="editLabel() + ' ' + sectionTitle()"
-            (click)="onEditClick()"
+            [ariaLabel]="editLabel() + ' ' + sectionTitle()"
+            (clicked)="onEditClick()"
           >
-            <mat-icon aria-hidden="true">edit</mat-icon>
-            <span>{{ editLabel() }}</span>
-          </button>
+            {{ editLabel() }}
+          </app-button>
         } @else if (!isDirty) {
-          <button
-            matButton="text"
-            type="button"
+          <app-button
+            variant="text"
             class="es-action-btn"
             [disabled]="isSaving"
-            (click)="onDoneClick()"
+            (clicked)="onDoneClick()"
           >
             Done
-          </button>
+          </app-button>
         } @else {
-          <button
-            matButton="text"
-            type="button"
+          <app-button
+            variant="text"
             class="es-action-btn"
             [disabled]="isSaving"
-            (click)="onCancelClick()"
+            (clicked)="onCancelClick()"
           >
             Cancel
-          </button>
-          <button
-            matButton="filled"
-            type="button"
+          </app-button>
+          <app-button
+            variant="tonal"
             class="es-action-btn"
-            [disabled]="isSaving || !canSave()"
-            (click)="onSaveClick()"
+            [busy]="isSaving"
+            [disabled]="!canSave()"
+            (clicked)="onSaveClick()"
           >
-            @if (isSaving) {
-              <mat-progress-spinner
-                class="es-spinner"
-                mode="indeterminate"
-                diameter="16"
-                strokeWidth="2"
-                aria-hidden="true"
-              />
-              <span>Saving…</span>
-            } @else {
-              <span>{{ saveLabel() }}</span>
-            }
-          </button>
+            {{ isSaving ? 'Saving…' : saveLabel() }}
+          </app-button>
         }
       </div>
     }
-  </header>
+  </app-section-header>
 
   @if (isEditing) {
     <div data-edit-body class="es-body">
       @if (errorMessage(); as error) {
         <div class="es-error" role="alert">
           <p class="es-error-text">{{ error }}</p>
-          <button
-            matButton="text"
-            type="button"
+          <app-button
+            variant="text"
             class="es-retry-btn"
             [disabled]="isSaving || !canSave()"
-            (click)="retried.emit()"
+            (clicked)="retried.emit()"
           >
             Try again
-          </button>
+          </app-button>
         </div>
       }
       <ng-content select="[sectionEdit]" />

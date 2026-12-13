@@ -5,74 +5,66 @@
     <mat-progress-bar class="notifications-sync-bar" mode="indeterminate" aria-hidden="true" />
   }
 
-  <header class="notifications-panel-head">
-    <div class="notifications-title-row">
-      <h1 class="page-heading" [id]="headingId()" [attr.tabindex]="isDrawer ? -1 : null">
-        Notifications
-      </h1>
-      <div class="notifications-head-actions">
-        @if (isDrawer) {
-          <button
-            matIconButton
-            type="button"
-            class="notifications-drawer-close-btn"
-            aria-label="Close notifications"
-            matTooltip="Close"
-            (click)="closeRequested.emit()"
-          >
-            <mat-icon aria-hidden="true">close</mat-icon>
-          </button>
-        }
+  <app-page-header
+    class="notifications-panel-head"
+    title="Notifications"
+    [titleId]="headingId()"
+    [titleTabIndex]="isDrawer ? -1 : null"
+  >
+    <div headerActions class="notifications-head-actions">
+      @if (isDrawer) {
         <button
           matIconButton
           type="button"
-          class="notifications-menu-btn"
-          aria-label="Notification actions"
-          [matMenuTriggerFor]="notificationActionsMenu"
+          class="notifications-drawer-close-btn"
+          aria-label="Close notifications"
+          matTooltip="Close"
+          (click)="closeRequested.emit()"
         >
-          <mat-icon aria-hidden="true">more_vert</mat-icon>
+          <mat-icon aria-hidden="true">close</mat-icon>
         </button>
-        <mat-menu #notificationActionsMenu="matMenu">
-          @if (store.unreadCount() > 0) {
-            <button mat-menu-item type="button" (click)="store.markAllRead()">
-              <mat-icon aria-hidden="true">done_all</mat-icon>
-              <span>Mark all as read</span>
-            </button>
-          }
-          <button mat-menu-item type="button" (click)="openNotificationSettings()">
-            <mat-icon aria-hidden="true">settings</mat-icon>
-            <span>Notification settings</span>
+      }
+      <button
+        matIconButton
+        type="button"
+        class="notifications-menu-btn"
+        aria-label="Notification actions"
+        [matMenuTriggerFor]="notificationActionsMenu"
+      >
+        <mat-icon aria-hidden="true">more_vert</mat-icon>
+      </button>
+      <mat-menu #notificationActionsMenu="matMenu">
+        @if (store.unreadCount() > 0) {
+          <button mat-menu-item type="button" (click)="store.markAllRead()">
+            <mat-icon aria-hidden="true">done_all</mat-icon>
+            <span>Mark all as read</span>
           </button>
-          @if (store.items().length > 0 || store.unreadCount() > 0) {
-            <button mat-menu-item type="button" (click)="confirmClearHistory()">
-              <mat-icon aria-hidden="true">delete_outline</mat-icon>
-              <span>Clear notification history</span>
-            </button>
-          }
-        </mat-menu>
-      </div>
-    </div>
-
-    <div class="sr-only" aria-live="polite" aria-atomic="true">
-      {{ liveAnnouncement() }}
-    </div>
-  </header>
-
-  <mat-chip-listbox
-    class="notifications-filter-bar"
-    aria-label="Filter notifications"
-    [value]="store.filter()"
-    (change)="setFilter($event.value)"
-  >
-    @for (tab of filterTabs(); track tab.id) {
-      <mat-chip-option [value]="tab.id">
-        {{ tab.label }}
-        @if (tab.id === 'unread' && tab.count > 0) {
-          · {{ tab.count > 99 ? '99+' : tab.count }}
         }
-      </mat-chip-option>
-    }
-  </mat-chip-listbox>
+        <button mat-menu-item type="button" (click)="openNotificationSettings()">
+          <mat-icon aria-hidden="true">settings</mat-icon>
+          <span>Notification settings</span>
+        </button>
+        @if (store.items().length > 0 || store.unreadCount() > 0) {
+          <button mat-menu-item type="button" (click)="confirmClearHistory()">
+            <mat-icon aria-hidden="true">delete_outline</mat-icon>
+            <span>Clear notification history</span>
+          </button>
+        }
+      </mat-menu>
+    </div>
+  </app-page-header>
+
+  <div class="sr-only" aria-live="polite" aria-atomic="true">
+    {{ liveAnnouncement() }}
+  </div>
+
+  <app-filter-chip-row
+    class="notifications-filter-bar"
+    [options]="filterOptions()"
+    [value]="store.filter()"
+    ariaLabel="Filter notifications"
+    (valueChange)="setFilter($event)"
+  />
 
   <div #scrollRegion class="notifications-scroll-region">
     @let capability = store.pushCapability();
@@ -104,15 +96,15 @@
         </div>
         <div class="notifications-push-actions">
           @if (capability === 'promptable') {
-            <button
-              matButton="tonal"
-              type="button"
+            <app-button
+              variant="tonal"
+              size="compact"
               class="notifications-push-cta"
-              [disabled]="store.pushSubscribing()"
-              (click)="onEnablePush()"
+              [busy]="store.pushSubscribing()"
+              (clicked)="onEnablePush()"
             >
               {{ store.pushSubscribing() ? 'Enabling…' : 'Turn on' }}
-            </button>
+            </app-button>
           }
           <button
             matIconButton
@@ -144,16 +136,17 @@
       </div>
     } @else if (err && items.length === 0) {
       <app-empty-state variant="error" icon="cloud_off" title="Couldn't load notifications">
-        <button matButton="outlined" type="button" (click)="store.refresh()">
-          <mat-icon aria-hidden="true">refresh</mat-icon>
+        <app-button variant="outlined" icon="refresh" (clicked)="store.refresh()">
           Try again
-        </button>
+        </app-button>
       </app-empty-state>
     } @else {
       @if (err) {
         <div class="notifications-stale-error" role="status">
           <span>Couldn't refresh notifications.</span>
-          <button matButton="text" type="button" (click)="store.refresh()">Try again</button>
+          <app-button variant="text" size="compact" (clicked)="store.refresh()">
+            Try again
+          </app-button>
         </div>
       }
       @let activeGroups = groups();
@@ -181,15 +174,20 @@
                       <div class="notifications-follower-copy">
                         <p>{{ followerGroupTitle(entry.items) }}</p>
                         <span>{{ followerGroupTime(entry.items) }}</span>
-                        <button
-                          matButton="text"
-                          type="button"
-                          (click)="openFollowerGroup(entry.items)"
+                        <app-button
+                          variant="text"
+                          size="compact"
+                          (clicked)="openFollowerGroup(entry.items)"
                         >
                           View
-                        </button>
+                        </app-button>
                       </div>
-                      <span class="notifications-unread-indicator" aria-label="Unread"></span>
+                      <app-count-badge
+                        class="notifications-unread-indicator"
+                        status="unread"
+                        variant="dot"
+                        ariaLabel="Unread"
+                      />
                     </article>
                   } @else if (entry.kind === 'host-live' || entry.kind === 'comments') {
                     <article
@@ -228,12 +226,23 @@
                           <span class="notifications-group-meta">
                             {{ collapsedGroupTime(entry.items) }}
                             @if (collapsedGroupUnread(entry.items) > 0) {
-                              · {{ collapsedGroupUnread(entry.items) }} unread
+                              ·
+                              <app-count-badge
+                                [count]="collapsedGroupUnread(entry.items)"
+                                label="unread"
+                                variant="inline"
+                                tone="muted"
+                              />
                             }
                           </span>
                         </span>
                         @if (collapsedGroupUnread(entry.items) > 0) {
-                          <span class="notifications-unread-indicator" aria-label="Unread"></span>
+                          <app-count-badge
+                            class="notifications-unread-indicator"
+                            status="unread"
+                            variant="dot"
+                            ariaLabel="Unread"
+                          />
                         }
                         <mat-icon class="notifications-group-chevron" aria-hidden="true">{{
                           isGroupExpanded(entry.key) ? 'expand_less' : 'expand_more'
@@ -255,14 +264,14 @@
                                 }}</span>
                               </span>
                               @if (groupedItemAction(item); as action) {
-                                <button
-                                  matButton="tonal"
-                                  type="button"
+                                <app-button
+                                  variant="tonal"
+                                  size="compact"
                                   class="notifications-group-item-action"
-                                  (click)="onOpenNotification(item)"
+                                  (clicked)="onOpenNotification(item)"
                                 >
                                   {{ action }}
-                                </button>
+                                </app-button>
                               }
                               <button
                                 matIconButton
@@ -360,21 +369,16 @@
           [title]="emptyState().title"
           [message]="emptyState().message"
         >
-          <button matButton="tonal" type="button" (click)="openEmptyStateAction()">
+          <app-button variant="tonal" (clicked)="openEmptyStateAction()">
             {{ emptyState().action }}
-          </button>
+          </app-button>
         </app-empty-state>
       }
       @if (store.hasMore()) {
         <div class="notifications-load-more">
-          <button
-            matButton="outlined"
-            type="button"
-            [disabled]="store.loadingMore()"
-            (click)="store.loadMore()"
-          >
+          <app-button variant="outlined" [busy]="store.loadingMore()" (clicked)="store.loadMore()">
             {{ store.loadingMore() ? 'Loading…' : 'Load more' }}
-          </button>
+          </app-button>
         </div>
       }
     }

@@ -1,12 +1,12 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { PreferencesStore } from '../../../../core/preferences/preferences.store';
+import { PageHeader } from '../../../../shared/ui/page-header/page-header';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
 import { PushNotificationsService } from '../../../notifications/data-access/push-notifications.service';
 import { ProfileStore } from '../../store/profile.store';
@@ -48,7 +48,7 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
 
 @Component({
   selector: 'app-profile-account-page',
-  imports: [MatButtonModule, MatIconModule, RouterLink, ProfileAccount, ProfilePreferences],
+  imports: [MatIconModule, RouterLink, PageHeader, ProfileAccount, ProfilePreferences],
   styles: `
     :host {
       display: block;
@@ -64,22 +64,12 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
     }
 
     .settings-page-head {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      align-items: center;
-      gap: var(--sp-s);
+      --page-header-gap: var(--sp-s);
     }
 
-    .settings-page-head a,
     .settings-nav a,
-    .settings-mobile-index a,
-    .settings-category-head a {
+    .settings-mobile-index a {
       min-block-size: var(--touch-min);
-    }
-
-    .settings-page-head h1,
-    .settings-category-head h2 {
-      margin: 0;
     }
 
     .settings-layout {
@@ -202,10 +192,8 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
       outline-offset: 2px;
     }
 
-    :host-context([dir='rtl']) .settings-page-head a mat-icon,
     :host-context([dir='rtl']) .settings-nav a > mat-icon,
-    :host-context([dir='rtl']) .settings-mobile-index a > mat-icon,
-    :host-context([dir='rtl']) .settings-category-head a mat-icon {
+    :host-context([dir='rtl']) .settings-mobile-index a > mat-icon {
       transform: scaleX(-1);
     }
 
@@ -220,15 +208,8 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
     }
 
     .settings-category-head {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      align-items: center;
-      gap: var(--sp-m);
+      --page-header-back-display: none;
       min-height: var(--touch-min);
-    }
-
-    .settings-category-head a {
-      display: none;
     }
 
     .settings-mobile-index {
@@ -274,8 +255,8 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
         display: block;
       }
 
-      .settings-category-head a {
-        display: inline-flex;
+      .settings-category-head {
+        --page-header-back-display: inline-flex;
       }
 
       .settings-page.is-mobile-detail .settings-mobile-index {
@@ -295,13 +276,14 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
           [class.is-mobile-index]="mobileIndex()"
           [class.is-mobile-detail]="isMobile() && !mobileIndex()"
         >
-          <header class="settings-page-head">
-            <a matButton="text" routerLink="/profile" id="accountBackLink">
-              <mat-icon aria-hidden="true">arrow_back</mat-icon>
-              <span>Profile</span>
-            </a>
-            <h1 class="page-heading">Settings</h1>
-          </header>
+          <app-page-header
+            class="settings-page-head"
+            title="Settings"
+            [showBack]="true"
+            backLabel="Profile"
+            backId="accountBackLink"
+            (back)="backToProfile()"
+          />
 
           <div class="settings-layout">
             <nav class="settings-nav" aria-label="Settings categories">
@@ -343,19 +325,16 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
               [hidden]="mobileIndex()"
               aria-labelledby="settingsCategoryTitle"
             >
-              <header class="settings-category-head">
-                <a
-                  matButton="text"
-                  routerLink="/profile/account"
-                  aria-label="Back to settings categories"
-                >
-                  <mat-icon aria-hidden="true">arrow_back</mat-icon>
-                  <span>Settings</span>
-                </a>
-                <h2 class="page-heading" id="settingsCategoryTitle">
-                  {{ selectedCategory().title }}
-                </h2>
-              </header>
+              <app-page-header
+                class="settings-category-head"
+                [title]="selectedCategory().title"
+                titleId="settingsCategoryTitle"
+                [headingLevel]="2"
+                [showBack]="true"
+                backLabel="Settings"
+                backAriaLabel="Back to settings categories"
+                (back)="backToSettings()"
+              />
 
               <div [hidden]="accountCategory() === null">
                 <app-profile-account
@@ -403,6 +382,7 @@ export class ProfileAccountPage {
   readonly push = inject(PushNotificationsService);
   readonly categories = SETTINGS_CATEGORIES;
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly toast = inject(ToastNotifier, { optional: true });
   private readonly dialog = inject(MatDialog);
   private readonly breakpoints = inject(BreakpointObserver);
@@ -473,5 +453,13 @@ export class ProfileAccountPage {
     ref.afterClosed().subscribe((confirmed) => {
       if (confirmed) this.store.deleteAccount();
     });
+  }
+
+  backToProfile(): void {
+    void this.router.navigate(['/profile']);
+  }
+
+  backToSettings(): void {
+    void this.router.navigate(['/profile', 'account']);
   }
 }

@@ -1,19 +1,26 @@
 @let banner = state();
 <mat-card appearance="filled" class="banner-card">
   <div class="banner-copy">
-    <p class="banner-eyebrow" dir="auto"><mat-icon aria-hidden="true">{{ banner.timeIcon }}</mat-icon>{{ banner.eyebrow }}</p>
+    <p class="banner-eyebrow" dir="auto">
+      <mat-icon aria-hidden="true">{{ banner.timeIcon }}</mat-icon>
+      <app-count-badge
+        class="banner-eyebrow-label"
+        [label]="banner.eyebrow"
+        variant="inline"
+        tone="muted"
+      />
+    </p>
     <h1 dir="auto">{{ banner.headline }}</h1>
     <p class="banner-meta" dir="auto">{{ banner.meta }}</p>
-    <button
-      class="banner-cta"
-      matButton="filled"
-      type="button"
-      [disabled]="joining()"
-      (click)="action.emit()"
+    <app-button
+      variant="primary"
+      buttonClass="banner-cta"
+      [icon]="banner.ctaIcon"
+      [busy]="joining()"
+      (clicked)="action.emit()"
     >
-      <mat-icon aria-hidden="true">{{ banner.ctaIcon }}</mat-icon>
       {{ joining() ? 'Joining…' : banner.ctaLabel }}
-    </button>
+    </app-button>
   </div>
   <div class="banner-art" aria-hidden="true">
     <span class="bubble bubble-main">

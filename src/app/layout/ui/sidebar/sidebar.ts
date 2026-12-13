@@ -8,6 +8,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import type { ColorScheme } from '../../../core/models/theme.model';
 import type { AppView } from '../../models/layout.model';
+import { CountBadge } from '../../../shared/ui/count-badge/count-badge';
 import { UserIdentity } from '../../../shared/ui/user-identity/user-identity';
 
 @Component({
@@ -22,6 +23,7 @@ import { UserIdentity } from '../../../shared/ui/user-identity/user-identity';
     MatRippleModule,
     MatTooltipModule,
     UserIdentity,
+    CountBadge,
   ],
   host: {
     class: 'sidebar',

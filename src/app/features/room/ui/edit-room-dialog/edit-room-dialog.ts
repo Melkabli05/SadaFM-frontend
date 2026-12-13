@@ -13,6 +13,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header';
 import type { UpdateVoiceRoomPayload } from '../../../../shared/models/voice-room.model';
 import {
   noBlankOnlyText,
@@ -39,6 +40,7 @@ interface EditRoomFormModel {
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
+    DialogHeader,
   ],
   templateUrl: './edit-room-dialog.html',
   styleUrl: './edit-room-dialog.scss',

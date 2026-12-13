@@ -1,11 +1,12 @@
 import { Component, input, output } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import type { ThemePreference } from '../../../../core/models/theme.model';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
+import { SectionHeader } from '../../../../shared/ui/section-header/section-header';
 
 const THEME_OPTIONS: readonly {
   readonly value: ThemePreference;
@@ -20,12 +21,13 @@ const THEME_OPTIONS: readonly {
 @Component({
   selector: 'app-profile-account',
   imports: [
-    MatButtonModule,
+    AppButton,
     MatButtonToggleModule,
     MatDividerModule,
     MatIconModule,
     MatListModule,
     MatSlideToggleModule,
+    SectionHeader,
   ],
   templateUrl: './profile-account.html',
   styleUrl: './profile-account.scss',

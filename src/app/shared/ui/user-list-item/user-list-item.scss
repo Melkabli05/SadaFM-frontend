@@ -1,5 +1,3 @@
-@use '@angular/material' as mat;
-
 :host {
   container-type: inline-size;
   display: block;
@@ -97,7 +95,7 @@ button.user-identity:hover .user-name {
 .user-relationship {
   display: flex;
   align-items: center;
-  gap: var(--sp-s);
+  gap: var(--sp-xs);
   min-inline-size: 0;
   color: var(--mat-sys-on-surface-variant);
   /* Spec: username / language metadata 13px. */
@@ -158,26 +156,7 @@ button.user-identity:hover .user-name {
   gap: var(--sp-xxs);
 }
 
-.user-action-button {
-  white-space: nowrap;
-
-  @include mat.button-overrides(
-    (
-      filled-container-height: 36px,
-      filled-horizontal-padding: 14px,
-      filled-label-text-size: var(--mat-sys-label-large-size),
-      tonal-container-height: 36px,
-      tonal-horizontal-padding: 14px,
-      tonal-label-text-size: var(--mat-sys-label-large-size),
-    )
-  );
-}
-
-.user-action-button mat-icon {
-  inline-size: var(--icon-s);
-  block-size: var(--icon-s);
-  font-size: var(--icon-s);
-}
+/* Invite action sizing and icon live in AppButton (compact). */
 
 .user-more-button {
   flex: 0 0 auto;
@@ -200,6 +179,9 @@ button.user-identity:hover .user-name {
     display: none;
   }
 
+  .user-meta:not(:has(.user-language-inline)) .user-meta-separator {
+    display: none;
+  }
 }
 
 /* Mobile: name / @username / language · country three-line identity block. */
@@ -227,7 +209,7 @@ button.user-identity:hover .user-name {
     display: none;
   }
 
-  .user-meta:not(:has(.user-language-inline)) .user-country-separator {
+  .user-meta:not(:has(.user-language-inline)) .user-meta-separator {
     display: none;
   }
 }
@@ -245,10 +227,6 @@ button.user-identity:hover .user-name {
     flex-basis: 2.5rem;
     inline-size: 2.5rem;
     block-size: 2.5rem;
-  }
-
-  .user-action-button mat-icon {
-    display: none;
   }
 }
 

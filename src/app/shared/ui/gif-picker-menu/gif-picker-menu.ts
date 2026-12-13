@@ -1,12 +1,13 @@
-import { Component, type ElementRef, input, output, signal, viewChild } from '@angular/core';
+import { Component, input, output, signal, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type { GifItem } from '../../models/voice-room.model';
+import { SearchField } from '../search-field/search-field';
 
 @Component({
   selector: 'app-gif-picker-menu',
-  imports: [MatButtonModule, MatMenuModule, MatTooltipModule],
+  imports: [MatButtonModule, MatMenuModule, MatTooltipModule, SearchField],
   styles: `
     :host {
       display: contents;
@@ -32,27 +33,6 @@ import type { GifItem } from '../../models/voice-room.model';
       display: flex;
       flex-direction: column;
       gap: 8px;
-    }
-
-    .gif-search-input {
-      width: 100%;
-      box-sizing: border-box;
-      padding: 7px 10px;
-      border-radius: 10px;
-      border: 1px solid var(--mat-sys-outline-variant);
-      background: var(--mat-sys-surface-container-low);
-      color: var(--mat-sys-on-surface);
-      font-size: max(1rem, 16px);
-    }
-
-    @media (min-width: 48rem) and (hover: hover) and (pointer: fine) {
-      .gif-search-input {
-        font-size: 0.85rem;
-      }
-    }
-
-    .gif-search-input:focus-visible {
-      border-color: var(--mat-sys-primary);
     }
 
     .gif-grid {
@@ -121,15 +101,12 @@ import type { GifItem } from '../../models/voice-room.model';
         (click)="$event.stopPropagation()"
         (keydown)="onKeydown($event)"
       >
-        <input
-          #gifSearchInput
-          type="search"
-          class="gif-search-input"
-          [value]="query()"
-          (input)="onQueryInput($event)"
+        <app-search-field
+          #gifSearchField
           placeholder="Search GIFs"
-          aria-label="Search GIFs"
-          autocomplete="off"
+          ariaLabel="Search GIFs"
+          [value]="query()"
+          (valueChange)="onQueryChange($event)"
         />
         @if (loading()) {
           <p class="gif-status">Loading GIFs…</p>
@@ -162,7 +139,7 @@ import type { GifItem } from '../../models/voice-room.model';
 })
 export class GifPickerMenu {
   private readonly trigger = viewChild<MatMenuTrigger>('gifMenuTrigger');
-  private readonly searchInputRef = viewChild<ElementRef<HTMLInputElement>>('gifSearchInput');
+  private readonly searchFieldRef = viewChild<SearchField>('gifSearchField');
 
   readonly results = input<readonly GifItem[]>([]);
   readonly loading = input(false);
@@ -177,11 +154,10 @@ export class GifPickerMenu {
     if (this.results().length === 0 && this.query().length === 0) {
       this.queryChange.emit('');
     }
-    this.searchInputRef()?.nativeElement.focus();
+    this.searchFieldRef()?.focus();
   }
 
-  onQueryInput(event: Event): void {
-    const value = event.target instanceof HTMLInputElement ? event.target.value : '';
+  onQueryChange(value: string): void {
     this.query.set(value);
     this.queryChange.emit(value);
   }

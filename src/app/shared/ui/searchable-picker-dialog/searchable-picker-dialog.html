@@ -1,52 +1,24 @@
 @let part = partition();
 
-<div class="dialog-header-row">
-  <h2 mat-dialog-title id="pickerDialogTitle" tabindex="-1" cdkFocusInitial>{{ data.title }}</h2>
-  <button
-    matIconButton
-    type="button"
-    class="dialog-close-btn"
-    aria-label="Close"
-    [mat-dialog-close]="undefined"
-  >
-    <mat-icon aria-hidden="true">close</mat-icon>
-  </button>
-</div>
+<app-dialog-header
+  titleId="pickerDialogTitle"
+  [title]="data.title"
+  [showClose]="true"
+  [focusInitial]="true"
+/>
 
-<div class="spd-search-wrap">
-  <mat-form-field class="full-width" appearance="outline" subscriptSizing="dynamic">
-    <mat-icon matIconPrefix aria-hidden="true">search</mat-icon>
-    <input
-      #searchInput
-      matInput
-      id="pickerSearchInput"
-      type="text"
-      inputmode="search"
-      enterkeyhint="search"
-      autocomplete="off"
-      autocapitalize="words"
-      autocorrect="off"
-      spellcheck="false"
-      [placeholder]="data.searchPlaceholder ?? 'Search…'"
-      [attr.aria-label]="data.searchLabel ?? data.title"
-      [value]="query()"
-      (input)="onQueryInput($event)"
-      (keydown.enter)="onSearchEnter($event)"
-      (keydown)="onSearchKeydown($event)"
-    />
-    @if (query()) {
-      <button
-        matIconButton
-        matSuffix
-        type="button"
-        id="pickerClearSearchBtn"
-        aria-label="Clear search"
-        (click)="clearSearch()"
-      >
-        <mat-icon aria-hidden="true">close</mat-icon>
-      </button>
-    }
-  </mat-form-field>
+<!-- ArrowDown from the search input moves into the listbox (event bubbles). -->
+<div class="spd-search-wrap" (keydown)="onSearchKeydown($event)">
+  <app-search-field
+    #searchField
+    inputId="pickerSearchInput"
+    autocapitalize="words"
+    [placeholder]="data.searchPlaceholder ?? 'Search…'"
+    [ariaLabel]="data.searchLabel ?? data.title"
+    [value]="query()"
+    (valueChange)="query.set($event)"
+    (submitted)="onSearchSubmitted()"
+  />
 
   <p class="spd-sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
 </div>

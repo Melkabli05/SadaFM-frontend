@@ -11,6 +11,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSliderModule } from '@angular/material/slider';
+import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header';
 import {
   PROFILE_AVATAR_EXPORT_PX,
   PROFILE_AVATAR_MAX_DECODE_PX,
@@ -33,7 +34,7 @@ const JPEG_QUALITIES: readonly number[] = [0.88, 0.78, 0.65, 0.5];
 
 @Component({
   selector: 'app-avatar-crop-dialog',
-  imports: [MatDialogModule, MatButtonModule, MatIconModule, MatSliderModule],
+  imports: [MatDialogModule, MatButtonModule, MatIconModule, MatSliderModule, DialogHeader],
   templateUrl: './avatar-crop-dialog.html',
   styleUrl: './avatar-crop-dialog.scss',
 })

@@ -44,14 +44,12 @@
             </div>
           </div>
           <div class="profile-action-row">
-            <button matButton="tonal" type="button" (click)="store.loadMe()">
-              <mat-icon aria-hidden="true">refresh</mat-icon>
+            <app-button variant="tonal" icon="refresh" (clicked)="store.loadMe()">
               Try again
-            </button>
-            <button matButton="outlined" type="button" (click)="store.signOut()">
-              <mat-icon aria-hidden="true">logout</mat-icon>
+            </app-button>
+            <app-button variant="outlined" icon="logout" (clicked)="store.signOut()">
               Sign out
-            </button>
+            </app-button>
           </div>
         </mat-card>
       }
@@ -87,13 +85,16 @@
             id="profileEditorForm"
             (submit)="$event.preventDefault(); saveProfileChanges()"
           >
-            <header class="profile-editor-head">
-              <a matButton="text" routerLink="/profile" id="profileEditorBack">
-                <mat-icon aria-hidden="true">arrow_back</mat-icon>
-                <span>Profile</span>
-              </a>
-              <h1 class="page-heading">Edit profile</h1>
+            <app-page-header
+              class="profile-editor-head"
+              title="Edit profile"
+              [showBack]="true"
+              backLabel="Profile"
+              backId="profileEditorBack"
+              (back)="backToProfile()"
+            >
               <button
+                headerActions
                 matButton="tonal"
                 type="submit"
                 id="saveProfileChangesBtn"
@@ -112,7 +113,7 @@
                   <span>Save changes</span>
                 }
               </button>
-            </header>
+            </app-page-header>
 
             <fieldset [disabled]="editorSaving()">
               <app-profile-header
@@ -216,9 +217,8 @@
           </form>
         } @else {
           <section class="profile-page-shell" aria-labelledby="myProfileHeading">
-            <header class="profile-page-top">
-              <h1 id="myProfileHeading">My profile</h1>
-              <div class="profile-page-actions">
+            <app-page-header class="profile-page-top" title="My profile" titleId="myProfileHeading">
+              <div headerActions class="profile-page-actions">
                 <a matButton="tonal" routerLink="/profile/notebook" id="profileNotebookLink">
                   <mat-icon aria-hidden="true">book_2</mat-icon>
                   <span>Notebook</span>
@@ -233,7 +233,7 @@
                   <mat-icon aria-hidden="true">settings</mat-icon>
                 </a>
               </div>
-            </header>
+            </app-page-header>
 
             <div class="profile-stack">
               <app-profile-header

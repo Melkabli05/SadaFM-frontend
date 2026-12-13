@@ -50,6 +50,7 @@ import { applyStoryTwist } from '../../utils/room-engagement-suggestions';
 import { formatMentionHandle, mentionOptionId } from '../../utils/comment-mention.utils';
 import { groupMessagesIntoThreads, resolveReplySelection } from '../../utils/comment-thread.utils';
 import { buildDiscussionTopicPresentation } from '../../utils/discussion-topic.utils';
+import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { RoomCommentItem } from '../room-comment-item/room-comment-item';
 import { RoomDiscussionTopic } from '../room-discussion-topic/room-discussion-topic';
 import { RoomMentionMenu } from '../room-mention-menu/room-mention-menu';
@@ -71,6 +72,7 @@ function normalizedCorrectionText(text: string): string {
     RoomDiscussionTopic,
     RoomMentionMenu,
     SkeletonLoader,
+    AppButton,
   ],
   templateUrl: './room-discussion.html',
   styleUrl: './room-discussion.scss',

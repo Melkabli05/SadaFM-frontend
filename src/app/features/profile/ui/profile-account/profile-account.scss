@@ -7,9 +7,7 @@
 }
 
 .pa-head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-xs);
+  --page-header-copy-gap: var(--sp-xs);
 }
 
 .pa-info-row {
@@ -74,20 +72,8 @@
 }
 
 .pa-danger-copy {
-  display: grid;
-  gap: var(--sp-xxs);
-}
-
-.pa-danger-copy .pa-title,
-.pa-danger-copy .pa-sub {
-  margin: 0;
-}
-
-.pa-sub {
-  margin: 0;
-  color: var(--mat-sys-on-surface-variant);
-  font-size: var(--mat-sys-body-medium-size);
-  line-height: var(--mat-sys-body-medium-line-height);
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .pa-theme-card {
@@ -202,10 +188,6 @@
 .pa-delete-btn:hover:not(:disabled) {
   background: var(--mat-sys-error-container);
   color: var(--mat-sys-on-error-container);
-}
-
-.pa-title {
-  margin: 0;
 }
 
 .pa-delete-btn[disabled] {

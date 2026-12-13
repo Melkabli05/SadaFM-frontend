@@ -5,16 +5,15 @@
       <p class="pof-subtitle">Add a few details to introduce yourself.</p>
     </div>
 
-    <button
-      matButton="text"
-      type="button"
+    <app-button
+      variant="outlined"
+      icon="logout"
       class="pof-signout-btn"
       [disabled]="saving()"
-      (click)="signOut.emit()"
+      (clicked)="signOut.emit()"
     >
-      <mat-icon aria-hidden="true">logout</mat-icon>
-      <span>Sign out</span>
-    </button>
+      Sign out
+    </app-button>
   </header>
 
   <form
@@ -58,14 +57,14 @@
         <span class="pof-label">Profile photo</span>
         <span class="pof-hint">Optional · JPEG or PNG, up to 5 MB</span>
         @if (pendingPreviewUrl()) {
-          <button
-            matButton="text"
-            type="button"
+          <app-button
+            variant="text"
+            size="compact"
             [disabled]="saving()"
-            (click)="clearPendingAvatar()"
+            (clicked)="clearPendingAvatar()"
           >
             Remove photo
-          </button>
+          </app-button>
         }
         @if (serverErrors().avatar; as avatarErr) {
           <p class="pof-error" id="onboardingAvatarError" role="alert">
@@ -202,25 +201,15 @@
     }
 
     <div class="pof-submit-row">
-      <button
-        matButton="filled"
+      <app-button
+        variant="primary"
         type="submit"
-        id="createProfileBtn"
-        [disabled]="saving() || submitInFlight()"
+        buttonId="createProfileBtn"
+        [busy]="saving()"
+        [disabled]="submitInFlight()"
       >
-        @if (saving()) {
-          <mat-progress-spinner
-            class="pof-spinner"
-            mode="indeterminate"
-            diameter="16"
-            strokeWidth="2"
-            aria-hidden="true"
-          />
-          <span>Saving…</span>
-        } @else {
-          <span>{{ saveError() ? 'Try again' : 'Create profile' }}</span>
-        }
-      </button>
+        {{ saving() ? 'Saving…' : saveError() ? 'Try again' : 'Create profile' }}
+      </app-button>
     </div>
   </form>
 </section>

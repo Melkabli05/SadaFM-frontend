@@ -102,19 +102,9 @@
 }
 
 .section-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--sp-s);
-}
-
-.rooms-title-group {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--sp-s);
-  min-width: 0;
+  --page-header-gap: var(--sp-s);
+  --page-header-wrap: wrap;
+  --page-header-title-row-align: baseline;
 }
 
 .rooms-start-btn {

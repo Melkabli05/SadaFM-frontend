@@ -2,15 +2,16 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Component, computed, DestroyRef, debounced, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import type { DiscoveredUserResponse } from '../../../../core/auth/auth.models';
 import { UsersApi } from '../../../../core/auth/users-api';
 import { errorMessage } from '../../../../core/http/http-error.interceptor';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
 import { countryNameFor, languageNameFor } from '../../../../core/utils/language-codes';
+import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header';
+import { SearchField } from '../../../../shared/ui/search-field/search-field';
+import { SectionHeader } from '../../../../shared/ui/section-header/section-header';
 import { UserListItem } from '../../../../shared/ui/user-list-item/user-list-item';
 import { VoiceRoomApi } from '../../data-access/voice-room-api';
 
@@ -31,11 +32,12 @@ const SEARCH_DEBOUNCE_MS = 300;
   imports: [
     MatButtonModule,
     MatDialogModule,
-    MatFormFieldModule,
     MatIconModule,
-    MatInputModule,
     MatProgressSpinnerModule,
+    SearchField,
     UserListItem,
+    DialogHeader,
+    SectionHeader,
   ],
   templateUrl: './room-invite-dialog.html',
   styleUrl: './room-invite-dialog.scss',
@@ -93,14 +95,8 @@ export class RoomInviteDialog {
     return this.search.value().filter((person) => !this.data.excludedUserIds.has(person.id));
   });
 
-  onQueryInput(event: Event): void {
-    const value = event.target instanceof HTMLInputElement ? event.target.value : '';
+  onQueryChange(value: string): void {
     this.query.set(value);
-    this.invitationError.set(null);
-  }
-
-  clearSearch(): void {
-    this.query.set('');
     this.invitationError.set(null);
   }
 
