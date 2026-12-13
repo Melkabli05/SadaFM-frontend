@@ -786,7 +786,7 @@ export class GoogleAnalyticsService {
       const url = new URL(value);
       return url.origin + url.pathname;
     } catch {
-      return value.split(/[?#]/)[0];
+      return value.split(/[?#]/)[0] ?? value;
     }
   }
 
