@@ -23,6 +23,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
+import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import type { NotificationDto, NotificationFilter } from '../../models/notification.model';
 import { NotificationsStore } from '../../store/notifications.store';
 import {
@@ -53,6 +54,7 @@ const FRESH_ARRIVAL_HIGHLIGHT_MS = 3_000;
     MatProgressBarModule,
     MatTooltipModule,
     SkeletonLoader,
+    UserAvatar,
     NotificationRow,
   ],
   templateUrl: './notification-inbox.html',

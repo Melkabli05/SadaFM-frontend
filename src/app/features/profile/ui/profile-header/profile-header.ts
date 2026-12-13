@@ -25,6 +25,7 @@ import {
   PROFILE_AVATAR_MAX_BYTES,
 } from '../../constants/profile.constants';
 import type { ProfileConnectionList } from '../../models/profile.model';
+import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import { validateAvatarFileSignature } from '../../utils/avatar-file.utils';
 import {
   displayCountryName,
@@ -36,7 +37,7 @@ import {
 
 @Component({
   selector: 'app-profile-header',
-  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule, RouterLink],
+  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule, RouterLink, UserAvatar],
   templateUrl: './profile-header.html',
   styleUrl: './profile-header.scss',
 })
@@ -67,9 +68,6 @@ export class ProfileHeader {
   readonly openConnections = output<Extract<ProfileConnectionList, 'followers' | 'following'>>();
 
   private readonly imageFailedUrl = signal<string | null>(null);
-  private readonly failedMiniAvatarUrls = signal<ReadonlySet<string>>(new Set());
-  readonly failedMiniAvatars = this.failedMiniAvatarUrls.asReadonly();
-
   readonly followerMotion = signal<'up' | 'down' | null>(null);
   readonly followingMotion = signal<'up' | 'down' | null>(null);
 
@@ -204,19 +202,6 @@ export class ProfileHeader {
     });
 
     this.destroyRef.onDestroy(() => this.clearMotionTimers());
-  }
-
-  initialFor(displayName: string): string {
-    return profileInitials(displayName).slice(0, 1) || '?';
-  }
-
-  onMiniAvatarError(url: string): void {
-    this.failedMiniAvatarUrls.update((prev) => {
-      if (prev.has(url)) return prev;
-      const next = new Set(prev);
-      next.add(url);
-      return next;
-    });
   }
 
   onAvatarTap(): void {

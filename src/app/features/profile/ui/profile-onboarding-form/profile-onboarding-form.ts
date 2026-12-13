@@ -43,6 +43,7 @@ import type {
 } from '../../models/profile.model';
 import { validateAvatarFileSignature } from '../../utils/avatar-file.utils';
 import { profileInitials } from '../../utils/profile-format.utils';
+import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import { ProfileAboutForm } from '../profile-about-form/profile-about-form';
 import { ProfileCountryField } from '../profile-country-field/profile-country-field';
 import { ProfileLanguagesSection } from '../profile-languages-section/profile-languages-section';
@@ -67,6 +68,7 @@ interface OnboardingFormModel {
     ProfileAboutForm,
     ProfileCountryField,
     ProfileLanguagesSection,
+    UserAvatar,
   ],
   templateUrl: './profile-onboarding-form.html',
   styleUrl: './profile-onboarding-form.scss',
@@ -298,7 +300,10 @@ export class ProfileOnboardingForm {
     const primaryNative = drafts.find((r) => r.role === 'NATIVE' && r.isPrimaryNative)?.code ?? '';
     const learningEntries: readonly LearningLanguageEntry[] = drafts
       .filter((r) => r.role === 'LEARNING')
-      .map((r) => ({ languageCode: r.code, proficiencyLevel: r.level ?? 'BEGINNER' }));
+      .map((r) => ({
+        languageCode: r.code,
+        proficiencyLevel: r.level ?? 'BEGINNER',
+      }));
     const val = this.model();
 
     this.saved.emit({
@@ -403,14 +408,18 @@ export class ProfileOnboardingForm {
       }
       const container = el.closest<HTMLElement>('mat-form-field') ?? el;
       const rect = container.getBoundingClientRect();
-      const visibleBottom = vv ? Math.min(win.innerHeight, vv.height + vv.offsetTop) : win.innerHeight;
+      const visibleBottom = vv
+        ? Math.min(win.innerHeight, vv.height + vv.offsetTop)
+        : win.innerHeight;
       if (rect.bottom > visibleBottom - 16 || rect.top < 12) {
         this.scrollElementIntoView(container);
       }
     };
 
     const updateInset = (): void => {
-      const obscuredBottom = vv ? Math.max(0, Math.round(win.innerHeight - vv.height - vv.offsetTop)) : 0;
+      const obscuredBottom = vv
+        ? Math.max(0, Math.round(win.innerHeight - vv.height - vv.offsetTop))
+        : 0;
       this.keyboardInsetPx.set(obscuredBottom);
       ensureFocusedFieldVisible();
     };

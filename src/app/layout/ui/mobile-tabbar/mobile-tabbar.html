@@ -40,13 +40,12 @@
     [attr.aria-label]="'Profile — ' + profileName()"
   >
     <span class="mobile-tab-icon" aria-hidden="true">
-      <span class="mobile-tab-avatar">
-        @if (avatarUrl(); as url) {
-          <img [src]="url" alt="" referrerpolicy="no-referrer" />
-        } @else {
-          {{ avatarInitial() }}
-        }
-      </span>
+      <app-user-avatar
+        class="mobile-tab-avatar"
+        [avatarUrl]="avatarUrl()"
+        [name]="profileName()"
+        [fallbackText]="avatarInitial()"
+      />
     </span>
     <span class="mobile-tab-label">Profile</span>
   </a>

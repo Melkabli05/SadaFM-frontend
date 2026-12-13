@@ -17,11 +17,13 @@
         [matTooltip]="hostName()"
         (click)="openHostProfile.emit()"
       >
-        @if (hostAvatarUrl(); as url) {
-          <img [src]="url" alt="" aria-hidden="true" referrerpolicy="no-referrer" />
-        } @else {
-          {{ hostInitial() }}
-        }
+        <app-user-avatar
+          class="banner-host-avatar"
+          [avatarUrl]="hostAvatarUrl()"
+          [name]="hostName()"
+          [fallbackText]="hostInitial()"
+          aria-hidden="true"
+        />
       </button>
     }
     <div class="banner-room-copy">

@@ -121,7 +121,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   cursor: pointer;
-
 }
 
 .banner-host-btn {
@@ -140,11 +139,9 @@
   font-weight: var(--mat-sys-label-medium-weight);
   cursor: pointer;
 
-
-  img {
+  .banner-host-avatar {
     inline-size: 100%;
     block-size: 100%;
-    object-fit: cover;
   }
 }
 

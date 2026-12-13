@@ -3,10 +3,18 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
 
 @Component({
   selector: 'app-mobile-tabbar',
-  imports: [RouterLink, RouterLinkActive, MatButtonModule, MatIconModule, MatTooltipModule],
+  imports: [
+    RouterLink,
+    RouterLinkActive,
+    MatButtonModule,
+    MatIconModule,
+    MatTooltipModule,
+    UserAvatar,
+  ],
   templateUrl: './mobile-tabbar.html',
   styleUrl: './mobile-tabbar.scss',
 })

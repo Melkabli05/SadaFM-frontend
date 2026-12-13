@@ -16,6 +16,7 @@ import {
   type LeaderboardModeId,
   type LeaderboardParticipantRef,
 } from '../../utils/room-leaderboard.utils';
+import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import { EngagementIcon, type EngagementIconKind } from '../engagement-icon/engagement-icon';
 
 export type RoomLeaderboardPresentation = 'QUIZ_RESULTS' | 'GAME_RESULTS' | 'LIVE';
@@ -33,7 +34,7 @@ export interface RoomLeaderboardDialogData {
 
 @Component({
   selector: 'app-room-leaderboard-dialog',
-  imports: [EngagementIcon, MatButtonModule, MatDialogModule, MatIconModule],
+  imports: [EngagementIcon, MatButtonModule, MatDialogModule, MatIconModule, UserAvatar],
   styleUrl: './room-leaderboard-dialog.scss',
   host: {
     '[attr.data-mode]': 'selectedMode()',
@@ -153,21 +154,17 @@ export interface RoomLeaderboardDialogData {
               >
                 <div class="leaderboard-solo-main">
                   <div class="leaderboard-solo-avatar-wrap" aria-hidden="true">
-                    <span class="leaderboard-podium-avatar">
-                      @if (slot.avatarUrl && !failedAvatarUrls().has(slot.avatarUrl)) {
-                        <img
-                          [src]="slot.avatarUrl"
-                          alt=""
-                          referrerpolicy="no-referrer"
-                          (error)="onAvatarImageError(slot.avatarUrl)"
-                        />
-                      } @else {
-                        {{ slot.initial }}
-                      }
-                    </span>
-                    <span class="leaderboard-avatar-crown">
-                      <mat-icon>emoji_events</mat-icon>
-                    </span>
+                    <app-user-avatar
+                      class="leaderboard-podium-avatar"
+                      [avatarUrl]="slot.avatarUrl"
+                      [name]="slot.name"
+                      [fallbackText]="slot.initial"
+                      aria-hidden="true"
+                    >
+                      <span avatarBadge class="leaderboard-avatar-crown">
+                        <mat-icon>emoji_events</mat-icon>
+                      </span>
+                    </app-user-avatar>
                   </div>
                   <div class="leaderboard-solo-copy">
                     <span class="leaderboard-solo-eyebrow">{{ soloEyebrow() }}</span>
@@ -208,23 +205,19 @@ export interface RoomLeaderboardDialogData {
                 "
                 [attr.aria-description]="slot.isTied ? 'Tied for rank ' + slot.rank : null"
               >
-                <span class="leaderboard-podium-avatar" aria-hidden="true">
-                  @if (slot.avatarUrl && !failedAvatarUrls().has(slot.avatarUrl)) {
-                    <img
-                      [src]="slot.avatarUrl"
-                      alt=""
-                      referrerpolicy="no-referrer"
-                      (error)="onAvatarImageError(slot.avatarUrl)"
-                    />
-                  } @else {
-                    {{ slot.initial }}
-                  }
+                <app-user-avatar
+                  class="leaderboard-podium-avatar"
+                  [avatarUrl]="slot.avatarUrl"
+                  [name]="slot.name"
+                  [fallbackText]="slot.initial"
+                  aria-hidden="true"
+                >
                   @if (slot.rank === 1) {
-                    <span class="leaderboard-avatar-crown">
+                    <span avatarBadge class="leaderboard-avatar-crown">
                       <mat-icon>emoji_events</mat-icon>
                     </span>
                   }
-                </span>
+                </app-user-avatar>
                 <span class="leaderboard-podium-name" dir="auto">
                   {{ slot.name }}
                   @if (slot.isYou) {
@@ -266,7 +259,8 @@ export interface RoomLeaderboardDialogData {
                 <div class="leaderboard-award-copy">
                   <span class="leaderboard-award-title">{{ award.title }}</span>
                   <span class="leaderboard-award-winner" dir="auto">
-                    {{ award.isYou ? 'You' : award.winnerName }} · {{ award.detail }}
+                    {{ award.isYou ? 'You' : award.winnerName }} ·
+                    {{ award.detail }}
                   </span>
                 </div>
               </div>
@@ -302,18 +296,13 @@ export interface RoomLeaderboardDialogData {
               >
                 {{ formatRank(row.rank, row.isTied) }}
               </span>
-              <span class="leaderboard-avatar" aria-hidden="true">
-                @if (row.avatarUrl && !failedAvatarUrls().has(row.avatarUrl)) {
-                  <img
-                    [src]="row.avatarUrl"
-                    alt=""
-                    referrerpolicy="no-referrer"
-                    (error)="onAvatarImageError(row.avatarUrl)"
-                  />
-                } @else {
-                  {{ row.initial }}
-                }
-              </span>
+              <app-user-avatar
+                class="leaderboard-avatar"
+                [avatarUrl]="row.avatarUrl"
+                [name]="row.name"
+                [fallbackText]="row.initial"
+                aria-hidden="true"
+              />
               <span class="leaderboard-identity">
                 <span class="leaderboard-name" dir="auto">
                   {{ row.name }}
@@ -344,9 +333,7 @@ export interface RoomLeaderboardDialogData {
               (click)="toggleShowAll()"
             >
               {{
-                showAllRows()
-                  ? 'Show top 10'
-                  : 'Show all ' + currentView.totalPlayers + ' players'
+                showAllRows() ? 'Show top 10' : 'Show all ' + currentView.totalPlayers + ' players'
               }}
             </button>
           </div>
@@ -354,8 +341,12 @@ export interface RoomLeaderboardDialogData {
       } @else if (podiumCount === 0) {
         <div class="leaderboard-empty" role="status">
           <app-engagement-icon [kind]="activeIconKind()" size="lg" />
-          <p class="leaderboard-empty-title">No {{ activeModeMeta.label.toLowerCase() }} scores yet</p>
-          <p class="leaderboard-empty-copy">{{ activeModeMeta.emptyMessage }}</p>
+          <p class="leaderboard-empty-title">
+            No {{ activeModeMeta.label.toLowerCase() }} scores yet
+          </p>
+          <p class="leaderboard-empty-copy">
+            {{ activeModeMeta.emptyMessage }}
+          </p>
         </div>
       }
     </mat-dialog-content>
@@ -389,7 +380,6 @@ export class RoomLeaderboardDialog {
   readonly data = inject<RoomLeaderboardDialogData>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject(MatDialogRef<RoomLeaderboardDialog, void>);
   private readonly soundEffects = inject(RoomSoundEffects);
-  readonly failedAvatarUrls = signal<ReadonlySet<string>>(new Set());
   readonly showAllRows = signal(false);
 
   constructor() {
@@ -481,9 +471,9 @@ export class RoomLeaderboardDialog {
       return next;
     });
   });
-  private readonly participants = computed<readonly LeaderboardParticipantRef[]>(() =>
-    [...this.participantCache().values()],
-  );
+  private readonly participants = computed<readonly LeaderboardParticipantRef[]>(() => [
+    ...this.participantCache().values(),
+  ]);
 
   readonly currentModeMeta = computed(
     () => this.modes.find((m) => m.id === this.selectedMode()) ?? DEFAULT_LEADERBOARD_MODE,
@@ -525,9 +515,7 @@ export class RoomLeaderboardDialog {
     if (currentView.allRankedRows.length <= 10) return false;
     if (this.showAllRows()) return true;
     const shownIds = new Set<string>(
-      this.data.presentation !== 'LIVE'
-        ? currentView.podiumSlots.map((slot) => slot.userId)
-        : [],
+      this.data.presentation !== 'LIVE' ? currentView.podiumSlots.map((slot) => slot.userId) : [],
     );
     for (const row of this.standingsRows()) {
       shownIds.add(row.userId);
@@ -579,11 +567,6 @@ export class RoomLeaderboardDialog {
     }
   }
 
-  onAvatarImageError(avatarUrl: string | null | undefined): void {
-    if (!avatarUrl) return;
-    this.failedAvatarUrls.update((current) => new Set(current).add(avatarUrl));
-  }
-
   selectMode(mode: LeaderboardModeId): void {
     this.selectedMode.set(mode);
     this.showAllRows.set(false);
@@ -597,7 +580,8 @@ export class RoomLeaderboardDialog {
     const isRtl =
       targetEl !== null &&
       (targetEl.closest('[dir]')?.getAttribute('dir')?.toLowerCase() === 'rtl' ||
-        (typeof getComputedStyle !== 'undefined' && getComputedStyle(targetEl).direction === 'rtl'));
+        (typeof getComputedStyle !== 'undefined' &&
+          getComputedStyle(targetEl).direction === 'rtl'));
     const forwardKey = isRtl ? 'ArrowLeft' : 'ArrowRight';
     const backwardKey = isRtl ? 'ArrowRight' : 'ArrowLeft';
 

@@ -1,5 +1,4 @@
-@let name = profileName();
-@let collapseText = toggleLabel();
+@let name = profileName(); @let collapseText = toggleLabel();
 <div class="brand">
   <a
     class="brand-link"
@@ -153,13 +152,13 @@
   [matTooltipDisabled]="!collapsed()"
   (click)="closeNotifications.emit()"
 >
-  <span class="avatar grad" aria-hidden="true">
-    @if (avatarUrl(); as url) {
-      <img [src]="url" alt="" referrerpolicy="no-referrer" />
-    } @else {
-      {{ avatarInitial() }}
-    }
-  </span>
+  <app-user-avatar
+    class="avatar grad"
+    [avatarUrl]="avatarUrl()"
+    [name]="profileName()"
+    [fallbackText]="avatarInitial()"
+    aria-hidden="true"
+  />
   <span>
     <span class="account-name">{{ name }}</span>
     <span class="account-sub">Profile</span>

@@ -14,6 +14,7 @@ import type {
 import { canCopyMessage, canPinOrCorrectMessage } from '../../utils/chat-scroll.utils';
 import { notebookPhraseForMessage } from '../../utils/chat-learning.utils';
 import { canModerateTargetUser } from '../../utils/room-moderation.utils';
+import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import { RoomCommentCorrection } from '../room-comment-correction/room-comment-correction';
 import { RoomCommentReactions } from '../room-comment-reactions/room-comment-reactions';
 
@@ -26,6 +27,7 @@ import { RoomCommentReactions } from '../room-comment-reactions/room-comment-rea
     NgTemplateOutlet,
     RoomCommentCorrection,
     RoomCommentReactions,
+    UserAvatar,
   ],
   templateUrl: './room-comment-item.html',
   styleUrl: './room-comment-item.scss',
@@ -49,7 +51,10 @@ export class RoomCommentItem {
 
   readonly openProfile = output<DiscussionMessage>();
   readonly openMentionProfile = output<string>();
-  readonly toggleReaction = output<{ messageId: string; reaction: BackendReaction }>();
+  readonly toggleReaction = output<{
+    messageId: string;
+    reaction: BackendReaction;
+  }>();
   readonly commentAction = output<CommentActionEvent>();
   readonly mediaLoad = output<void>();
 

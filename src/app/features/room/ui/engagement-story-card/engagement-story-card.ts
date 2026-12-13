@@ -2,10 +2,8 @@ import { Component, effect, ElementRef, inject, input, output, signal } from '@a
 import { MatIconModule } from '@angular/material/icon';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
 import type { StoryConsent, StoryStatus } from '../../../../shared/models/voice-room.model';
-import {
-  applyStoryTwist,
-  STORY_TWIST_STARTERS,
-} from '../../utils/room-engagement-suggestions';
+import { applyStoryTwist, STORY_TWIST_STARTERS } from '../../utils/room-engagement-suggestions';
+import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import { EngagementIcon } from '../engagement-icon/engagement-icon';
 
 export interface StoryLineView {
@@ -39,7 +37,7 @@ export interface StorySummaryView {
 
 @Component({
   selector: 'app-engagement-story-card',
-  imports: [EngagementIcon, MatIconModule],
+  imports: [EngagementIcon, MatIconModule, UserAvatar],
   template: `
     <div class="engage-story-stem-box">
       <span class="engage-story-label">Story starter</span>
@@ -51,8 +49,8 @@ export interface StorySummaryView {
       <div class="engage-story-progress-meta">
         <span class="engage-story-beat-label" id="storyProgressLabel">
           @if (sum.goalReached) {
-            Goal reached · {{ sum.lineCount }}
-            {{ sum.lineCount === 1 ? 'line' : 'lines' }} · {{ sum.contributorCount }}
+            Goal reached · {{ sum.lineCount }} {{ sum.lineCount === 1 ? 'line' : 'lines' }} ·
+            {{ sum.contributorCount }}
             {{ sum.contributorCount === 1 ? 'contributor' : 'contributors' }}
           } @else if (sum.targetBeats > 0) {
             {{ sum.lineCount }} of {{ sum.targetBeats }} lines
@@ -110,9 +108,9 @@ export interface StorySummaryView {
           <span class="engage-word-lb-summary">
             <mat-icon class="engage-inline-icon" aria-hidden="true">leaderboard</mat-icon>
             <span>
-              Contributors · {{ sum.contributors[0]!.isYou ? 'You' : sum.contributors[0]!.author }} ({{
-                sum.contributors[0]!.points
-              }}
+              Contributors ·
+              {{ sum.contributors[0]!.isYou ? 'You' : sum.contributors[0]!.author }}
+              ({{ sum.contributors[0]!.points }}
               points)
             </span>
           </span>
@@ -125,11 +123,11 @@ export interface StorySummaryView {
             @for (person of sum.contributors; track person.key) {
               <li class="engage-word-lb-row" [class.is-you]="person.isYou">
                 <span class="engage-word-lb-rank">#{{ $index + 1 }}</span>
-                <span class="engage-word-lb-name">{{
-                  person.isYou ? 'You' : person.author
-                }}</span>
+                <span class="engage-word-lb-name">{{ person.isYou ? 'You' : person.author }}</span>
                 <span class="engage-word-lb-meta">
-                  <span>{{ person.lineCount }} {{ person.lineCount === 1 ? 'line' : 'lines' }}</span>
+                  <span
+                    >{{ person.lineCount }} {{ person.lineCount === 1 ? 'line' : 'lines' }}</span
+                  >
                   <strong>{{ person.points }} points</strong>
                 </span>
               </li>
@@ -141,36 +139,27 @@ export interface StorySummaryView {
 
     <div class="engage-chain-turn">
       @if (chainSpeaker(); as turnSpeaker) {
-        <span class="engage-mini-avatar" [class]="turnSpeaker.chipClass" aria-hidden="true">
-          @if (avatarSrc(turnSpeaker); as url) {
-            <img
-              [src]="url"
-              alt=""
-              referrerpolicy="no-referrer"
-              (error)="markAvatarFailed(turnSpeaker.id, url)"
-            />
-          } @else {
-            {{ turnSpeaker.initial }}
-          }
-        </span>
+        <app-user-avatar
+          class="engage-mini-avatar"
+          [avatarUrl]="turnSpeaker.avatarUrl"
+          [name]="turnSpeaker.name"
+          [fallbackText]="turnSpeaker.initial"
+          [chipClass]="turnSpeaker.chipClass"
+          aria-hidden="true"
+        />
         <span>
-          {{
-            turnSpeaker.id === currentUserId()
-              ? 'Your turn'
-              : turnSpeaker.name + "'s turn"
-          }}
+          {{ turnSpeaker.id === currentUserId() ? 'Your turn' : turnSpeaker.name + "'s turn" }}
           @if (nextChainSpeaker(); as nextChain) {
             @if (nextChain.id !== turnSpeaker.id) {
-              · Next: {{ nextChain.id === currentUserId() ? 'you' : nextChain.name }}
+              · Next:
+              {{ nextChain.id === currentUserId() ? 'you' : nextChain.name }}
             }
           }
         </span>
       } @else {
         <app-engagement-icon kind="MIC" size="xs" [bare]="true" />
         <span>{{
-          canContribute()
-            ? 'Your turn — add the next line below.'
-            : 'Waiting for the next turn.'
+          canContribute() ? 'Your turn — add the next line below.' : 'Waiting for the next turn.'
         }}</span>
       }
     </div>
@@ -186,15 +175,30 @@ export interface StorySummaryView {
             }
           </p>
           <div class="engage-story-consent-row" role="group" aria-labelledby="storyConsentLabel">
-            <button type="button" id="storyConsentIncludeBtn"
+            <button
+              type="button"
+              id="storyConsentIncludeBtn"
               [attr.aria-pressed]="myConsent() === 'INCLUDE_NAME'"
-              (click)="consentChange.emit('INCLUDE_NAME')">Share with my name</button>
-            <button type="button" id="storyConsentAnonymousBtn"
+              (click)="consentChange.emit('INCLUDE_NAME')"
+            >
+              Share with my name
+            </button>
+            <button
+              type="button"
+              id="storyConsentAnonymousBtn"
               [attr.aria-pressed]="myConsent() === 'ANONYMOUS'"
-              (click)="consentChange.emit('ANONYMOUS')">Share anonymously</button>
-            <button type="button" id="storyConsentExcludeBtn"
+              (click)="consentChange.emit('ANONYMOUS')"
+            >
+              Share anonymously
+            </button>
+            <button
+              type="button"
+              id="storyConsentExcludeBtn"
               [attr.aria-pressed]="myConsent() === 'EXCLUDE'"
-              (click)="consentChange.emit('EXCLUDE')">Don't share my lines</button>
+              (click)="consentChange.emit('EXCLUDE')"
+            >
+              Don't share my lines
+            </button>
           </div>
         }
         <button
@@ -214,8 +218,12 @@ export interface StorySummaryView {
         </p>
       </div>
     } @else if (canFinish()) {
-      <button type="button" id="finishStoryBtn" class="engage-story-finish"
-        (click)="finishStory.emit()">
+      <button
+        type="button"
+        id="finishStoryBtn"
+        class="engage-story-finish"
+        (click)="finishStory.emit()"
+      >
         Finish story
       </button>
     }
@@ -226,11 +234,7 @@ export interface StorySummaryView {
           <span class="engage-story-quick-label">Tap to continue</span>
           <div class="engage-story-quick-list">
             @for (line of continuations(); track line) {
-              <button
-                type="button"
-                class="engage-story-quick-btn"
-                (click)="sendQuickLine(line)"
-              >
+              <button type="button" class="engage-story-quick-btn" (click)="sendQuickLine(line)">
                 {{ line }}
               </button>
             }
@@ -267,7 +271,9 @@ export interface StorySummaryView {
         </button>
       </form>
     } @else if (storyLineSubmitted()) {
-      <p class="engage-participation-copy" role="status">Line added. Waiting for the next speaker.</p>
+      <p class="engage-participation-copy" role="status">
+        Line added. Waiting for the next speaker.
+      </p>
     }
   `,
 })
@@ -302,7 +308,6 @@ export class EngagementStoryCard {
 
   readonly draft = signal('');
   readonly showContributors = signal(false);
-  private readonly failedAvatarKeys = signal<ReadonlySet<string>>(new Set());
 
   constructor() {
     effect(() => {
@@ -359,17 +364,5 @@ export class EngagementStoryCard {
     const cleaned = this.draft().trim();
     if (!cleaned || !this.canContribute()) return;
     this.appendLine.emit(cleaned);
-  }
-
-  avatarSrc(person: { readonly id: string; readonly avatarUrl?: string | null }): string | null {
-    const url = person.avatarUrl?.trim();
-    if (!url) return null;
-    return this.failedAvatarKeys().has(`${person.id}:${url}`) ? null : url;
-  }
-
-  markAvatarFailed(personId: string, url: string): void {
-    const key = `${personId}:${url}`;
-    if (this.failedAvatarKeys().has(key)) return;
-    this.failedAvatarKeys.update((prev) => new Set(prev).add(key));
   }
 }

@@ -44,11 +44,12 @@
         [attr.aria-describedby]="serverErrors().avatar ? 'onboardingAvatarError' : null"
         (click)="triggerAvatarPick()"
       >
-        @if (pendingPreviewUrl(); as img) {
-          <img [src]="img" alt="" />
-        } @else {
-          <span class="pof-initials" aria-hidden="true">{{ previewInitials() }}</span>
-        }
+        <app-user-avatar
+          class="pof-avatar-face"
+          [avatarUrl]="pendingPreviewUrl()"
+          [fallbackText]="previewInitials()"
+          aria-hidden="true"
+        />
         <span class="pof-camera-badge" aria-hidden="true">
           <mat-icon>photo_camera</mat-icon>
         </span>
@@ -67,7 +68,9 @@
           </button>
         }
         @if (serverErrors().avatar; as avatarErr) {
-          <p class="pof-error" id="onboardingAvatarError" role="alert">{{ avatarErr }}</p>
+          <p class="pof-error" id="onboardingAvatarError" role="alert">
+            {{ avatarErr }}
+          </p>
         }
       </div>
     </div>
@@ -149,11 +152,7 @@
     >
       <h2 class="pof-section-title" id="onboardingLanguagesTitle">Languages</h2>
       @if (!hasPrimaryNative()) {
-        <p
-          class="pof-hint"
-          id="onboardingLanguagesHint"
-          [class.pof-error]="primaryNativeMissing()"
-        >
+        <p class="pof-hint" id="onboardingLanguagesHint" [class.pof-error]="primaryNativeMissing()">
           {{
             primaryNativeMissing()
               ? 'Choose your native language to continue.'
@@ -164,7 +163,9 @@
         <p class="pof-hint">Add any languages you’re practicing (optional).</p>
       }
       @if (serverErrors().languages; as langErr) {
-        <p class="pof-error" id="onboardingLanguagesServerError" role="alert">{{ langErr }}</p>
+        <p class="pof-error" id="onboardingLanguagesServerError" role="alert">
+          {{ langErr }}
+        </p>
       }
       <app-profile-languages-section
         [rows]="[]"
@@ -189,7 +190,9 @@
     </div>
 
     @if (validationSummary(); as summary) {
-      <div class="pof-alert" id="onboardingValidationAlert" role="alert">{{ summary }}</div>
+      <div class="pof-alert" id="onboardingValidationAlert" role="alert">
+        {{ summary }}
+      </div>
     }
     @if (saveError(); as err) {
       <div class="pof-alert" id="onboardingSaveAlert" role="alert">

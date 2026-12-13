@@ -1,15 +1,20 @@
 @let msg = message();
 
 <ng-template #authorAvatar>
-  <span class="avatar msg-avatar" [class]="msg.avatarClass" aria-hidden="true">
-    @if (msg.isSystem) {
+  @if (msg.isSystem) {
+    <span class="avatar msg-avatar" [class]="msg.avatarClass" aria-hidden="true">
       <mat-icon class="msg-system-icon">{{ systemIcon() }}</mat-icon>
-    } @else if (msg.avatarUrl; as url) {
-      <img [src]="url" [alt]="msg.author" referrerpolicy="no-referrer" />
-    } @else {
-      {{ msg.avatarText }}
-    }
-  </span>
+    </span>
+  } @else {
+    <app-user-avatar
+      class="avatar msg-avatar"
+      [avatarUrl]="msg.avatarUrl"
+      [name]="msg.author"
+      [fallbackText]="msg.avatarText"
+      [chipClass]="msg.avatarClass"
+      aria-hidden="true"
+    />
+  }
 </ng-template>
 
 <article
@@ -108,7 +113,6 @@
         }
       </p>
     }
-
     @if (translation(); as tr) {
       <div class="msg-translation" [attr.lang]="tr.targetLanguage">
         <mat-icon aria-hidden="true">translate</mat-icon>
@@ -128,7 +132,6 @@
         }
       </div>
     }
-
     @if (!msg.isSystem) {
       <div class="msg-actions">
         <app-room-comment-reactions
@@ -181,7 +184,12 @@
     @if (canTranslate()) {
       <button mat-menu-item type="button" (click)="emitAction('translate')">
         <mat-icon>translate</mat-icon>
-        <span>{{ translation() && translation()?.status !== 'error' ? 'Hide translation' : 'Translate' }}</span>
+        <span>{{
+          translation() && translation()?.status !== 'error'
+            ? 'Hide
+        translation'
+            : 'Translate'
+        }}</span>
       </button>
     }
     @if (canSaveWord()) {

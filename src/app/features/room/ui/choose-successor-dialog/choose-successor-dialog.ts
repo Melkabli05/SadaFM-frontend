@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatRadioModule } from '@angular/material/radio';
+import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 
 export interface SuccessorCandidate {
   readonly id: string;
@@ -21,7 +22,7 @@ export type ChooseSuccessorDialogResult =
 
 @Component({
   selector: 'app-choose-successor-dialog',
-  imports: [MatDialogModule, MatButtonModule, MatRadioModule],
+  imports: [MatDialogModule, MatButtonModule, MatRadioModule, UserAvatar],
   template: `
     <h2 mat-dialog-title>Choose the next host</h2>
     <mat-dialog-content class="successor-body">
@@ -39,18 +40,14 @@ export type ChooseSuccessorDialogResult =
             [value]="candidate.id"
           >
             <span class="successor-person">
-              @if (candidate.avatarUrl) {
-                <img
-                  class="successor-avatar"
-                  [src]="candidate.avatarUrl"
-                  alt=""
-                  referrerpolicy="no-referrer"
-                />
-              } @else {
-                <span class="successor-avatar" [class]="candidate.chipClass" aria-hidden="true">
-                  {{ candidate.initial }}
-                </span>
-              }
+              <app-user-avatar
+                class="successor-avatar"
+                [avatarUrl]="candidate.avatarUrl"
+                [name]="candidate.name"
+                [fallbackText]="candidate.initial"
+                [chipClass]="candidate.chipClass"
+                aria-hidden="true"
+              />
               <span class="successor-meta">
                 <strong dir="auto">{{ candidate.name }}</strong>
                 <span class="successor-role">{{ candidate.roleLabel }}</span>

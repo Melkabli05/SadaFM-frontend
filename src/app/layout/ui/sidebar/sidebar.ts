@@ -8,6 +8,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import type { ColorScheme } from '../../../core/models/theme.model';
 import type { AppView } from '../../models/layout.model';
+import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
 
 @Component({
   selector: 'app-sidebar',
@@ -20,6 +21,7 @@ import type { AppView } from '../../models/layout.model';
     MatListModule,
     MatRippleModule,
     MatTooltipModule,
+    UserAvatar,
   ],
   host: {
     class: 'sidebar',
@@ -57,5 +59,4 @@ export class Sidebar {
     const trimmed = this.profileName().trim();
     return trimmed ? trimmed.charAt(0).toUpperCase() : 'J';
   });
-
 }

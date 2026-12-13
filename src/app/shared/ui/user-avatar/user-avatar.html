@@ -1,5 +1,15 @@
-@if (visibleAvatarUrl(); as url) {
-  <img [src]="url" alt="" referrerpolicy="no-referrer" (error)="onImageError(url)" />
-} @else {
-  {{ fallbackText() }}
-}
+<span class="user-avatar-face" [class]="resolvedChipClass()" aria-hidden="true">
+  @if (visibleAvatarUrl(); as url) {
+    <img
+      [src]="url"
+      alt=""
+      referrerpolicy="no-referrer"
+      decoding="async"
+      [loading]="loading()"
+      (error)="onImageError(url)"
+    />
+  } @else {
+    {{ resolvedFallback() }}
+  }
+</span>
+<ng-content select="[avatarBadge]" />

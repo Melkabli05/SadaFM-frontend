@@ -1,8 +1,9 @@
-import { Component, input, output, signal, type OutputEmitterRef } from '@angular/core';
+import { Component, input, output, type OutputEmitterRef } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { UserAvatar } from '../../../../../shared/ui/user-avatar/user-avatar';
 import { EngagementIcon } from '../../engagement-icon/engagement-icon';
 import { readTextInputValue } from '../../../utils/input-event.utils';
 
@@ -26,6 +27,7 @@ export interface StudioMicPerson {
     MatFormFieldModule,
     MatInputModule,
     MatSlideToggleModule,
+    UserAvatar,
   ],
   styleUrl: './engagement-studio-mic-section.scss',
   template: `
@@ -51,18 +53,14 @@ export interface StudioMicPerson {
           @for (speaker of speakers(); track speaker.id) {
             <div class="studio-person-row">
               <span class="studio-person-identity">
-                <span class="studio-person-avatar" [class]="speaker.chipClass" aria-hidden="true">
-                  @if (avatarSrc(speaker); as url) {
-                    <img
-                      [src]="url"
-                      alt=""
-                      referrerpolicy="no-referrer"
-                      (error)="markAvatarFailed(speaker.id, url)"
-                    />
-                  } @else {
-                    {{ speaker.initial }}
-                  }
-                </span>
+                <app-user-avatar
+                  class="studio-person-avatar"
+                  [avatarUrl]="speaker.avatarUrl"
+                  [name]="speaker.name"
+                  [fallbackText]="speaker.initial"
+                  [chipClass]="speaker.chipClass"
+                  aria-hidden="true"
+                />
                 <span class="studio-person-meta">
                   <strong dir="auto">{{ speaker.name }}</strong>
                   @if (speaker.remainingLabel) {
@@ -138,22 +136,14 @@ export interface StudioMicPerson {
                   role="listitem"
                 >
                   <span class="studio-person-identity">
-                    <span
+                    <app-user-avatar
                       class="studio-person-avatar"
-                      [class]="listener.chipClass"
+                      [avatarUrl]="listener.avatarUrl"
+                      [name]="listener.name"
+                      [fallbackText]="listener.initial"
+                      [chipClass]="listener.chipClass"
                       aria-hidden="true"
-                    >
-                      @if (avatarSrc(listener); as url) {
-                        <img
-                          [src]="url"
-                          alt=""
-                          referrerpolicy="no-referrer"
-                          (error)="markAvatarFailed(listener.id, url)"
-                        />
-                      } @else {
-                        {{ listener.initial }}
-                      }
-                    </span>
+                    />
                     <span class="studio-person-meta">
                       <strong dir="auto">{{ listener.name }}</strong>
                       @if (listener.statusLabel) {
@@ -219,24 +209,8 @@ export class EngagementStudioMicSection {
   readonly promote = output<string>();
   readonly extend = output<string>();
 
-  private readonly failedAvatarKeys = signal<ReadonlySet<string>>(new Set());
-
   onTextInput(event: Event, output: OutputEmitterRef<string>): void {
     const value = readTextInputValue(event);
     if (value !== null) output.emit(value);
-  }
-
-  avatarSrc(person: StudioMicPerson): string | null {
-    const url = person.avatarUrl?.trim();
-    if (!url || this.failedAvatarKeys().has(`${person.id}:${url}`)) return null;
-    return url;
-  }
-
-  markAvatarFailed(personId: string, url: string): void {
-    this.failedAvatarKeys.update((previous) => {
-      const key = `${personId}:${url}`;
-      if (previous.has(key)) return previous;
-      return new Set(previous).add(key);
-    });
   }
 }

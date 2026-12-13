@@ -1,21 +1,14 @@
 @let n = item(); @let status = roomStatus(); @let canClick = clickable();
 @let actorLabel = n.actorName?.trim() || 'user';
 <ng-template #avatarContent>
-  @if (n.actorAvatar && !avatarFailed()) {
-    <img
+  @if (n.actorId?.trim() || n.actorName?.trim() || n.actorAvatar) {
+    <app-user-avatar
       class="avatar notif-avatar-img"
-      [src]="n.actorAvatar"
-      alt=""
-      referrerpolicy="no-referrer"
-      (error)="avatarFailed.set(true)"
+      [avatarUrl]="n.actorAvatar"
+      [name]="n.actorName ?? ''"
+      [fallbackText]="avatarInitial()"
+      [seed]="n.actorId || n.id"
     />
-    <span class="notif-type-badge" [attr.data-type]="n.type" aria-hidden="true">
-      <mat-icon>{{ typeIcon() }}</mat-icon>
-    </span>
-  } @else if (n.actorId?.trim() || n.actorName?.trim()) {
-    <span class="avatar notif-avatar-fallback {{ chipClass() }}" aria-hidden="true">{{
-      avatarInitial()
-    }}</span>
     <span class="notif-type-badge" [attr.data-type]="n.type" aria-hidden="true">
       <mat-icon>{{ typeIcon() }}</mat-icon>
     </span>
@@ -96,7 +89,7 @@
   <div class="notif-row-aside">
     @if (isLiveRoomAction()) {
       <button matButton="tonal" type="button" class="notif-quick-action-btn" (click)="onRowClick()">
-<span>Join</span>
+        <span>Join</span>
       </button>
     }
     @if (isInviteAction()) {
@@ -106,7 +99,7 @@
     }
     @if (isReplyAction()) {
       <button matButton="tonal" type="button" class="notif-quick-action-btn" (click)="onRowClick()">
-<span>View</span>
+        <span>View</span>
       </button>
     }
     @if (isFollowerAction()) {

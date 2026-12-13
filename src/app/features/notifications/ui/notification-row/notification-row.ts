@@ -1,17 +1,10 @@
 import { NgTemplateOutlet } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-  linkedSignal,
-  output,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { avatarChipClassFor } from '../../../../shared/utils/avatar-chip.utils';
+import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import type { NotificationDto, NotificationRoomStatus } from '../../models/notification.model';
 import {
   formatNotificationBody,
@@ -23,7 +16,14 @@ import {
 
 @Component({
   selector: 'app-notification-row',
-  imports: [NgTemplateOutlet, MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule],
+  imports: [
+    NgTemplateOutlet,
+    MatButtonModule,
+    MatIconModule,
+    MatMenuModule,
+    MatTooltipModule,
+    UserAvatar,
+  ],
   templateUrl: './notification-row.html',
   styleUrl: './notification-row.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -47,11 +47,6 @@ export class NotificationRow {
   readonly toggleLiveMute = output<NotificationDto>();
   readonly markRead = output<string>();
   readonly remove = output<string>();
-
-  readonly avatarFailed = linkedSignal<string | null, boolean>({
-    source: () => this.item().actorAvatar,
-    computation: () => false,
-  });
 
   readonly typeIcon = computed(() => notificationTypeIcon(this.item().type));
   readonly displayTitle = computed(() => formatNotificationTitle(this.item()));
@@ -78,7 +73,6 @@ export class NotificationRow {
     () => this.item().type === 'HOST_WENT_LIVE' && Boolean(this.item().actorId?.trim()),
   );
   readonly timeLabel = computed(() => formatNotificationTime(this.item().createdAt, this.nowMs()));
-  readonly chipClass = computed(() => avatarChipClassFor(this.item().actorId || this.item().id));
   readonly avatarInitial = computed(() => {
     const trimmed = this.item().actorName?.trim();
     if (trimmed) return trimmed.charAt(0).toUpperCase();

@@ -1,6 +1,4 @@
-@let item = room();
-@let state = roomState();
-@let unknown = hasUnknownAvailability();
+@let item = room(); @let state = roomState(); @let unknown = hasUnknownAvailability();
 @let activity = currentActivity();
 
 <mat-card
@@ -54,21 +52,15 @@
           [matTooltip]="host.displayName"
           (click)="openProfile.emit(host.userId)"
         >
-          <span class="avatar-visual" [class]="host.chipClass" aria-hidden="true">
-            @if (host.avatarUrl; as url) {
-              <img
-                [src]="url"
-                alt=""
-                width="44"
-                height="44"
-                loading="lazy"
-                decoding="async"
-                referrerpolicy="no-referrer"
-              />
-            } @else {
-              {{ host.initial }}
-            }
-          </span>
+          <app-user-avatar
+            class="avatar-visual"
+            [avatarUrl]="host.avatarUrl"
+            [name]="host.displayName"
+            [fallbackText]="host.initial"
+            [chipClass]="host.chipClass"
+            loading="lazy"
+            aria-hidden="true"
+          />
         </button>
         <div class="room-host-copy">
           <strong dir="auto">{{ host.displayName }}</strong>
@@ -86,24 +78,17 @@
           [matTooltip]="avatar.displayName"
           (click)="openProfile.emit(avatar.userId)"
         >
-          <span class="avatar-visual" [class]="avatar.chipClass" aria-hidden="true">
-            @if (avatar.avatarUrl; as url) {
-              <img
-                [src]="url"
-                alt=""
-                width="32"
-                height="32"
-                loading="lazy"
-                decoding="async"
-                referrerpolicy="no-referrer"
-              />
-            } @else {
-              {{ avatar.initial }}
-            }
-          </span>
+          <app-user-avatar
+            class="avatar-visual"
+            [avatarUrl]="avatar.avatarUrl"
+            [name]="avatar.displayName"
+            [fallbackText]="avatar.initial"
+            [chipClass]="avatar.chipClass"
+            loading="lazy"
+            aria-hidden="true"
+          />
         </button>
       }
-
       @if (moreCount(); as more) {
         <span class="room-avatar-more" [attr.aria-label]="more + ' more people'">+{{ more }}</span>
       }

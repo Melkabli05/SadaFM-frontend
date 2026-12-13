@@ -3,6 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import type { ToolbarPendingRequest } from '../../models/live-room.model';
 import {
   canHostAcceptRaisedHand,
@@ -12,7 +13,7 @@ import {
 
 @Component({
   selector: 'app-room-hands-queue-menu',
-  imports: [MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule],
+  imports: [MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule, UserAvatar],
   styleUrl: './room-hands-queue-menu.scss',
   template: `
     <button
@@ -70,13 +71,14 @@ import {
                 (click)="viewRequestProfile.emit(req.id)"
               >
                 <span class="mod-req-profile">
-                  <span class="mod-req-avatar" [class]="req.chipClass" aria-hidden="true">
-                    @if (req.avatarUrl; as url) {
-                      <img [src]="url" alt="" referrerpolicy="no-referrer" width="36" height="36" />
-                    } @else {
-                      {{ req.initial }}
-                    }
-                  </span>
+                  <app-user-avatar
+                    class="mod-req-avatar"
+                    [avatarUrl]="req.avatarUrl"
+                    [name]="req.name"
+                    [fallbackText]="req.initial"
+                    [chipClass]="req.chipClass"
+                    aria-hidden="true"
+                  />
                   <span class="mod-req-meta">
                     <span class="mod-req-name">
                       <bdi>{{ req.name }}</bdi>

@@ -1,5 +1,4 @@
-@let preview = previewData();
-@let exchange = languageExchange();
+@let preview = previewData(); @let exchange = languageExchange();
 <section class="host-profile-dialog" aria-labelledby="hostProfileDialogTitle">
   <header class="hp-top">
     <h2 id="hostProfileDialogTitle">Profile</h2>
@@ -17,13 +16,15 @@
   <div class="hp-profile-header">
     <div class="hp-identity">
       <div class="hp-avatar-wrap">
-        <div class="hp-avatar" id="hostProfileAvatar" [class.is-initial]="!preview.avatarUrl">
-          @if (preview.avatarUrl; as url) {
-            <app-avatar-art avatarId="own" [imageUrl]="url" />
-          } @else {
-            {{ preview.initial }}
-          }
-        </div>
+        <app-user-avatar
+          class="hp-avatar"
+          id="hostProfileAvatar"
+          [class.is-initial]="!preview.avatarUrl"
+          [avatarUrl]="preview.avatarUrl"
+          [name]="preview.name"
+          [fallbackText]="preview.initial"
+          aria-hidden="true"
+        />
         @if (
           (data.target.kind === 'host' || data.target.kind === 'speaker') &&
           data.target.muted !== undefined
@@ -35,7 +36,9 @@
       </div>
 
       <div class="hp-identity-copy">
-        <h3 class="hp-name" id="hostProfileName" dir="auto">{{ preview.name }}</h3>
+        <h3 class="hp-name" id="hostProfileName" dir="auto">
+          {{ preview.name }}
+        </h3>
         <p class="hp-meta" id="hostProfileMeta">
           <bdi dir="ltr">&#64;{{ preview.username }}</bdi>
           @if (preview.location) {
@@ -156,7 +159,6 @@
       </button>
     </section>
   }
-
   @if (hasLanguageExchange()) {
     <section class="hp-exchange" aria-labelledby="hostProfileLanguagesTitle">
       <div class="hp-section-heading">
@@ -216,20 +218,35 @@
           You have complementary language goals.
         </p>
       }
-
       @if (otherLanguages().length) {
         <div class="hp-other-languages">
           <span class="hp-other-languages-label">Also</span>
-          <ul class="hp-language-cards" [class.has-odd-count]="otherLanguages().length % 2 === 1" aria-label="Other languages">
+          <ul
+            class="hp-language-cards"
+            [class.has-odd-count]="otherLanguages().length % 2 === 1"
+            aria-label="Other languages"
+          >
             @for (language of otherLanguages(); track language.code) {
               <li
                 class="hp-language-card"
                 [class.is-native]="language.kind === 'native'"
                 [class.is-learning]="language.kind === 'learning'"
               >
-                <span class="hp-language-glyph" [attr.lang]="language.code" dir="auto" aria-hidden="true">{{ language.code === 'ar' ? 'ع' : language.code.charAt(0).toUpperCase() + language.code.slice(1) }}</span>
+                <span
+                  class="hp-language-glyph"
+                  [attr.lang]="language.code"
+                  dir="auto"
+                  aria-hidden="true"
+                  >{{
+                    language.code === 'ar'
+                      ? 'ع'
+                      : language.code.charAt(0).toUpperCase() + language.code.slice(1)
+                  }}</span
+                >
                 <span class="hp-language-copy">
-                  <span class="hp-language-role">{{ language.kind === 'native' ? 'I speak' : "I'm learning" }}</span>
+                  <span class="hp-language-role">{{
+                    language.kind === 'native' ? 'I speak' : "I'm learning"
+                  }}</span>
                   <bdi class="hp-language-name" dir="auto">{{ language.name }}</bdi>
                 </span>
                 <span class="hp-language-level">
@@ -250,40 +267,46 @@
   } @else if (preview.langs.length) {
     <section class="hp-languages" aria-labelledby="hostProfileLanguagesTitle">
       <h3 id="hostProfileLanguagesTitle">Languages</h3>
-      <ul class="hp-language-cards" [class.has-odd-count]="preview.langs.length % 2 === 1" aria-label="Spoken and learning languages">
+      <ul
+        class="hp-language-cards"
+        [class.has-odd-count]="preview.langs.length % 2 === 1"
+        aria-label="Spoken and learning languages"
+      >
         @for (lang of preview.langs; track lang.code) {
           <li
-                class="hp-language-card"
-                [class.is-native]="lang.kind === 'native'"
-                [class.is-learning]="lang.kind === 'learning'"
-              >
-                <span class="hp-language-glyph" [attr.lang]="lang.code" dir="auto" aria-hidden="true">{{ lang.code === 'ar' ? 'ع' : lang.code.charAt(0).toUpperCase() + lang.code.slice(1) }}</span>
-                <span class="hp-language-copy">
-                  <span class="hp-language-role">{{ lang.kind === 'native' ? 'I speak' : "I'm learning" }}</span>
-                  <bdi class="hp-language-name" dir="auto">{{ lang.name }}</bdi>
-                </span>
-                <span class="hp-language-level">
-                  @if (lang.kind === 'native') {
-                    Native
-                  } @else if (lang.descriptor !== 'Learning') {
-                    {{ lang.descriptor }}
-                  } @else {
-                    Learning
-                  }
-                </span>
-              </li>
+            class="hp-language-card"
+            [class.is-native]="lang.kind === 'native'"
+            [class.is-learning]="lang.kind === 'learning'"
+          >
+            <span class="hp-language-glyph" [attr.lang]="lang.code" dir="auto" aria-hidden="true">{{
+              lang.code === 'ar' ? 'ع' : lang.code.charAt(0).toUpperCase() + lang.code.slice(1)
+            }}</span>
+            <span class="hp-language-copy">
+              <span class="hp-language-role">{{
+                lang.kind === 'native' ? 'I speak' : "I'm learning"
+              }}</span>
+              <bdi class="hp-language-name" dir="auto">{{ lang.name }}</bdi>
+            </span>
+            <span class="hp-language-level">
+              @if (lang.kind === 'native') {
+                Native
+              } @else if (lang.descriptor !== 'Learning') {
+                {{ lang.descriptor }}
+              } @else {
+                Learning
+              }
+            </span>
+          </li>
         }
       </ul>
     </section>
   }
-
   @if (preview.bio) {
     <section class="hp-about" aria-labelledby="hostProfileAboutTitle">
       <h3 id="hostProfileAboutTitle">About</h3>
       <p class="hp-bio" id="hostProfileBio" dir="auto">{{ preview.bio }}</p>
     </section>
   }
-
   @if (!data.isYou) {
     <footer class="hp-footer">
       <button

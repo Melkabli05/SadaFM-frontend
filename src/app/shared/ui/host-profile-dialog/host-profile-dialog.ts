@@ -17,7 +17,7 @@ import { countryNameFor } from '../../../core/utils/language-codes';
 import { RoomsApi } from '../../../features/rooms/data-access/rooms-api';
 import type { HostProfileDialogData } from '../../models/profile-preview.model';
 import type { VoiceRoomDto } from '../../models/voice-room.model';
-import { AvatarArt } from '../avatar-art/avatar-art';
+import { UserAvatar } from '../user-avatar/user-avatar';
 import {
   profileLanguageExchange,
   profilePreviewLanguages,
@@ -69,16 +69,19 @@ export function openHostProfileDialog(
     MatIconModule,
     MatMenuModule,
     MatTooltipModule,
-    AvatarArt,
+    UserAvatar,
   ],
   templateUrl: './host-profile-dialog.html',
   styleUrl: './host-profile-dialog.scss',
 })
 export class HostProfileDialog {
   readonly data =
-    inject<HostProfileDialogData | null>(MAT_BOTTOM_SHEET_DATA, { optional: true }) ??
-    inject<HostProfileDialogData>(MAT_DIALOG_DATA);
-  private readonly dialogRef = inject(MatDialogRef<HostProfileDialog, string>, { optional: true });
+    inject<HostProfileDialogData | null>(MAT_BOTTOM_SHEET_DATA, {
+      optional: true,
+    }) ?? inject<HostProfileDialogData>(MAT_DIALOG_DATA);
+  private readonly dialogRef = inject(MatDialogRef<HostProfileDialog, string>, {
+    optional: true,
+  });
   private readonly bottomSheetRef = inject(MatBottomSheetRef<HostProfileDialog, string>, {
     optional: true,
   });

@@ -172,13 +172,12 @@
                     <article class="notifications-follower-group" role="listitem">
                       <div class="notifications-follower-avatars" aria-hidden="true">
                         @for (follower of entry.items.slice(0, 3); track follower.id) {
-                          @if (follower.actorAvatar) {
-                            <img [src]="follower.actorAvatar" alt="" referrerpolicy="no-referrer" />
-                          } @else {
-                            <span>{{
-                              follower.actorName?.trim()?.charAt(0)?.toUpperCase() || 'S'
-                            }}</span>
-                          }
+                          <app-user-avatar
+                            class="notifications-follower-avatar"
+                            [avatarUrl]="follower.actorAvatar"
+                            [name]="follower.actorName ?? ''"
+                            [fallbackText]="follower.actorName?.trim() ? '' : 'S'"
+                          />
                         }
                       </div>
                       <div class="notifications-follower-copy">
@@ -209,18 +208,12 @@
                         (click)="toggleGroupExpanded(entry.key)"
                       >
                         <span class="notifications-group-avatar-wrap" aria-hidden="true">
-                          @if (groupActor?.actorAvatar) {
-                            <img
-                              class="notifications-group-avatar-img"
-                              [src]="groupActor.actorAvatar"
-                              alt=""
-                              referrerpolicy="no-referrer"
-                            />
-                          } @else {
-                            <span class="notifications-group-avatar-initial">{{
-                              groupActorInitial(entry.items)
-                            }}</span>
-                          }
+                          <app-user-avatar
+                            class="notifications-group-avatar-img"
+                            [avatarUrl]="groupActor?.actorAvatar"
+                            [name]="groupActor?.actorName ?? ''"
+                            [fallbackText]="groupActorInitial(entry.items)"
+                          />
                           <span
                             class="notifications-group-badge"
                             [class.is-comments]="entry.kind === 'comments'"
@@ -284,13 +277,21 @@
                               </button>
                               <mat-menu #groupItemMenu="matMenu">
                                 @if (!item.read) {
-                                  <button mat-menu-item type="button" (click)="store.markRead(item.id)">
+                                  <button
+                                    mat-menu-item
+                                    type="button"
+                                    (click)="store.markRead(item.id)"
+                                  >
                                     <mat-icon aria-hidden="true">done</mat-icon>
                                     <span>Mark as read</span>
                                   </button>
                                 }
                                 @if (item.actorId?.trim()) {
-                                  <button mat-menu-item type="button" (click)="onOpenActorProfile(item)">
+                                  <button
+                                    mat-menu-item
+                                    type="button"
+                                    (click)="onOpenActorProfile(item)"
+                                  >
                                     <mat-icon aria-hidden="true">person</mat-icon>
                                     <span>View profile</span>
                                   </button>
@@ -309,7 +310,8 @@
                                     }}</mat-icon>
                                     <span>{{
                                       store.liveMutedFor(item.actorId)
-                                        ? 'Unmute live alerts'
+                                        ? 'Unmute live
+                      alerts'
                                         : 'Mute live alerts'
                                     }}</span>
                                   </button>

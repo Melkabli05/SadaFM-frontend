@@ -4,30 +4,32 @@ import { MatRippleModule } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
 import { type MatMenu, MatMenuModule } from '@angular/material/menu';
 import { AnimatedEmoji } from '../../../../shared/ui/animated-emoji/animated-emoji';
+import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import type { MicroMicIntent, RoomSpeaker } from '../../models/live-room.model';
 import { microMicIntentLabel } from '../../utils/room-engagement-suggestions';
 
 @Component({
   selector: 'app-room-stage-speaker-tile',
-  imports: [AnimatedEmoji, MatIconModule, MatMenuModule, MatRippleModule, NgTemplateOutlet],
+  imports: [
+    AnimatedEmoji,
+    MatIconModule,
+    MatMenuModule,
+    MatRippleModule,
+    NgTemplateOutlet,
+    UserAvatar,
+  ],
   template: `
     @let sp = speaker();
     <ng-template #tileContent>
       <span class="speaker-avatar-shell">
-        <span class="speaker-avatar" [class]="sp.chipClass" matRipple>
-          @if (sp.avatarUrl; as url) {
-            <img
-              [src]="url"
-              alt=""
-              referrerpolicy="no-referrer"
-              width="100%"
-              height="100%"
-              style="object-fit: cover; border-radius: inherit"
-            />
-          } @else {
-            {{ sp.initial }}
-          }
-        </span>
+        <app-user-avatar
+          class="speaker-avatar"
+          [avatarUrl]="sp.avatarUrl"
+          [name]="sp.name"
+          [fallbackText]="sp.initial"
+          [chipClass]="sp.chipClass"
+          matRipple
+        />
 
         @if (reactionEmoji(); as speakerEmoji) {
           <span class="speaker-badge speaker-badge-reaction" aria-hidden="true">

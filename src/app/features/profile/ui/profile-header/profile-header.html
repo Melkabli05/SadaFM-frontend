@@ -1,8 +1,5 @@
-@let img = avatarSrc();
-@let nativeLang = primaryNative();
-@let learnLang = primaryLearning();
-@let countryInfo = country();
-@let hasPendingAvatar = !!pendingAvatarPreviewUrl();
+@let img = avatarSrc(); @let nativeLang = primaryNative(); @let learnLang = primaryLearning();
+@let countryInfo = country(); @let hasPendingAvatar = !!pendingAvatarPreviewUrl();
 
 <section
   class="phead-surface"
@@ -39,11 +36,13 @@
           [attr.aria-label]="avatarAriaLabel()"
           (click)="onAvatarTap()"
         >
-          @if (img) {
-            <img [src]="img" alt="" referrerpolicy="no-referrer" (error)="onImageError(img)" />
-          } @else {
-            <span class="phead-initials" aria-hidden="true">{{ initials() }}</span>
-          }
+          <app-user-avatar
+            class="phead-avatar-face"
+            [avatarUrl]="img"
+            [name]="name()"
+            [fallbackText]="initials()"
+            aria-hidden="true"
+          />
           @if (avatarUploading()) {
             <span class="phead-avatar-busy" aria-hidden="true">
               <mat-progress-spinner mode="indeterminate" diameter="22" strokeWidth="2" />
@@ -65,11 +64,13 @@
           role="img"
           [attr.aria-label]="avatarAriaLabel()"
         >
-          @if (img) {
-            <img [src]="img" alt="" referrerpolicy="no-referrer" (error)="onImageError(img)" />
-          } @else {
-            <span class="phead-initials" aria-hidden="true">{{ initials() }}</span>
-          }
+          <app-user-avatar
+            class="phead-avatar-face"
+            [avatarUrl]="img"
+            [name]="name()"
+            [fallbackText]="initials()"
+            aria-hidden="true"
+          />
           @if (isLive()) {
             <span class="phead-live-dot" aria-label="In a live room"></span>
           }
@@ -164,7 +165,9 @@
         </div>
       }
       @if (avatarError(); as err) {
-        <p class="phead-avatar-error" role="alert" id="avatarUploadError">{{ err }}</p>
+        <p class="phead-avatar-error" role="alert" id="avatarUploadError">
+          {{ err }}
+        </p>
       }
       @if (!hasPendingAvatar && avatarSavedMessage(); as savedStatus) {
         <span class="phead-avatar-saved" role="status" aria-live="polite">
@@ -174,7 +177,6 @@
       }
     </div>
   }
-
   @if (
     !compactEditor() && ((stats()?.followerCount ?? 0) > 0 || (stats()?.followingCount ?? 0) > 0)
   ) {
@@ -202,18 +204,11 @@
                 @if (recentFollowerStack().length > 0) {
                   <span class="phead-new-avatars">
                     @for (person of recentFollowerStack(); track person.id) {
-                      <span class="phead-new-avatar">
-                        @if (person.avatarUrl && !failedMiniAvatars().has(person.avatarUrl)) {
-                          <img
-                            [src]="person.avatarUrl"
-                            alt=""
-                            referrerpolicy="no-referrer"
-                            (error)="onMiniAvatarError(person.avatarUrl)"
-                          />
-                        } @else {
-                          <span>{{ initialFor(person.displayName) }}</span>
-                        }
-                      </span>
+                      <app-user-avatar
+                        class="phead-new-avatar"
+                        [avatarUrl]="person.avatarUrl"
+                        [name]="person.displayName"
+                      />
                     }
                   </span>
                 }
@@ -263,7 +258,6 @@
       }
     </div>
   }
-
   @if (!compactEditor() && isOwner()) {
     <div class="phead-owner-actions">
       <a matButton="tonal" routerLink="/profile/edit" class="phead-edit-btn" id="editProfileLink">

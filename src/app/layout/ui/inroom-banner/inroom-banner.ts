@@ -3,10 +3,11 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type { LiveKitConnectionStatus } from '../../../features/room/models/livekit.model';
+import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
 
 @Component({
   selector: 'app-inroom-banner',
-  imports: [MatButtonModule, MatIconModule, MatTooltipModule],
+  imports: [MatButtonModule, MatIconModule, MatTooltipModule, UserAvatar],
   templateUrl: './inroom-banner.html',
   styleUrl: './inroom-banner.scss',
 })

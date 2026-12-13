@@ -151,7 +151,9 @@
   }
 }
 
-.pof-initials {
+.pof-avatar-face {
+  inline-size: 100%;
+  block-size: 100%;
   font-size: var(--type-page-title);
   font-weight: var(--mat-sys-title-large-weight);
   line-height: 1;
