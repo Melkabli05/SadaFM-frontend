@@ -30,10 +30,11 @@ import {
   formatFollowerGroupTitle,
   formatHostLiveGroupTitle,
   formatNotificationTime,
+  formatGroupedItemTitle,
   formatNotificationTitle,
+  notificationTypeIcon,
   groupNotificationsByDay,
   isNotificationClickable,
-  isRoomNotification,
 } from '../../utils/notification.utils';
 import { NotificationRow } from '../notification-row/notification-row';
 import { ClearNotificationsDialog } from './clear-notifications-dialog';
@@ -96,19 +97,9 @@ export class NotificationInbox {
     ];
   });
 
-  readonly happeningNowItems = computed(() =>
-    this.store
-      .filteredItems()
-      .filter((item) => isRoomNotification(item.type) && this.store.roomStatusFor(item) === 'live'),
+  readonly groups = computed(() =>
+    groupNotificationsByDay(this.store.filteredItems(), this.nowMs()),
   );
-
-  readonly groups = computed(() => {
-    const happeningNowIds = new Set(this.happeningNowItems().map((item) => item.id));
-    return groupNotificationsByDay(
-      this.store.filteredItems().filter((item) => !happeningNowIds.has(item.id)),
-      this.nowMs(),
-    );
-  });
 
   readonly showGroupLabels = computed(() => this.groups().length > 0);
 
@@ -311,6 +302,31 @@ export class NotificationInbox {
     if (!Number.isFinite(oldest)) return 'In the last few minutes';
     const minutes = Math.max(1, Math.ceil((this.nowMs() - oldest) / 60_000));
     return `In the last ${minutes} minute${minutes === 1 ? '' : 's'}`;
+  }
+
+  groupedItemTitle(item: NotificationDto): string {
+    return formatGroupedItemTitle(item);
+  }
+
+  groupedItemIcon(item: NotificationDto): string {
+    return notificationTypeIcon(item.type);
+  }
+
+  groupedItemStatus(item: NotificationDto): string {
+    const status = this.store.roomStatusFor(item);
+    if (status === 'live') return 'Live now';
+    if (status === 'ended') return 'Room ended';
+    return formatNotificationTime(item.createdAt, this.nowMs());
+  }
+
+  groupedItemAction(item: NotificationDto): string | null {
+    const status = this.store.roomStatusFor(item);
+    if (!isNotificationClickable(item, status)) return null;
+    return item.type === 'HOST_WENT_LIVE' && status === 'live' ? 'Join' : 'View';
+  }
+
+  groupActorInitial(items: readonly NotificationDto[]): string {
+    return items[0]?.actorName?.trim()?.charAt(0)?.toUpperCase() || 'S';
   }
 
   setFilter(filter: NotificationFilter): void {

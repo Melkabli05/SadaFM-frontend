@@ -12,6 +12,13 @@
     <span class="notif-type-badge" [attr.data-type]="n.type" aria-hidden="true">
       <mat-icon>{{ typeIcon() }}</mat-icon>
     </span>
+  } @else if (n.actorId?.trim() || n.actorName?.trim()) {
+    <span class="avatar notif-avatar-fallback" [class]="chipClass()" aria-hidden="true">{{
+      avatarInitial()
+    }}</span>
+    <span class="notif-type-badge" [attr.data-type]="n.type" aria-hidden="true">
+      <mat-icon>{{ typeIcon() }}</mat-icon>
+    </span>
   } @else {
     <span class="notif-event-icon" [attr.data-type]="n.type" aria-hidden="true">
       <mat-icon>{{ typeIcon() }}</mat-icon>
@@ -92,16 +99,6 @@
 <span>Join</span>
       </button>
     }
-    @if (status === 'ended' && n.actorId?.trim()) {
-      <button
-        matButton="tonal"
-        type="button"
-        class="notif-quick-action-btn"
-        (click)="onAvatarClick($event)"
-      >
-        <span>View host</span>
-      </button>
-    }
     @if (isInviteAction()) {
       <button matButton="tonal" type="button" class="notif-quick-action-btn" (click)="onRowClick()">
         <span>View</span>
@@ -109,7 +106,7 @@
     }
     @if (isReplyAction()) {
       <button matButton="tonal" type="button" class="notif-quick-action-btn" (click)="onRowClick()">
-<span>Reply</span>
+<span>View</span>
       </button>
     }
     @if (isFollowerAction()) {

@@ -158,34 +158,6 @@
           <button matButton="text" type="button" (click)="store.refresh()">Try again</button>
         </div>
       }
-      @let liveItems = happeningNowItems();
-      @if (liveItems.length > 0) {
-        <section class="notifications-group notifications-happening-now" aria-label="Happening now">
-          <h2 class="notifications-group-label">Happening now</h2>
-          <div class="notifications-list segmented-list" role="list">
-            @for (item of liveItems; track item.id) {
-              <app-notification-row
-                [item]="item"
-                [roomStatus]="store.roomStatusFor(item)"
-                [nowMs]="nowMs()"
-                [isNew]="freshArrivalIds().has(item.id)"
-                [compact]="isDrawer"
-                [following]="store.isFollowingActor(item.actorId)"
-                [followBusy]="store.isFollowingActorBusy(item.actorId)"
-                [followBackAvailable]="store.canFollowActorBack(item.actorId)"
-                [liveMuted]="store.liveMutedFor(item.actorId)"
-                [liveMuteBusy]="store.isLiveMuteBusy(item.actorId)"
-                (open)="onOpenNotification($event)"
-                (openProfile)="onOpenActorProfile($event)"
-                (followBack)="store.followBack($event)"
-                (toggleLiveMute)="store.toggleLiveMute($event)"
-                (markRead)="store.markRead($event)"
-                (remove)="store.deleteNotification($event)"
-              />
-            }
-          </div>
-        </section>
-      }
       @let activeGroups = groups();
       @if (activeGroups.length > 0) {
         <div class="notifications-groups">
@@ -217,7 +189,7 @@
                           type="button"
                           (click)="openFollowerGroup(entry.items)"
                         >
-                          View new followers
+                          View
                         </button>
                       </div>
                       <span class="notifications-unread-indicator" aria-label="Unread"></span>
@@ -227,63 +199,135 @@
                       class="notifications-follower-group notifications-collapsed-group"
                       role="listitem"
                       [class.unread]="collapsedGroupUnread(entry.items) > 0"
+                      [class.is-expanded]="isGroupExpanded(entry.key)"
                     >
                       @let groupActor = entry.items[0];
-                      <span class="notifications-group-avatar" [class.is-comments]="entry.kind === 'comments'" aria-hidden="true">
-                        @if (groupActor?.actorAvatar) {
-                          <img [src]="groupActor.actorAvatar" alt="" referrerpolicy="no-referrer" />
-                        } @else {
-                          <mat-icon>{{
-                            entry.kind === 'host-live' ? 'graphic_eq' : 'forum'
-                          }}</mat-icon>
-                        }
-                      </span>
-                      <div class="notifications-follower-copy">
-                        <p>{{ collapsedGroupTitle(entry) }}</p>
-                        <span>{{ collapsedGroupTime(entry.items) }}</span>
-                        <div class="notifications-collapsed-actions">
-                          <button
-                            matButton="text"
-                            type="button"
-                            [attr.aria-expanded]="isGroupExpanded(entry.key)"
-                            (click)="toggleGroupExpanded(entry.key)"
+                      <button
+                        type="button"
+                        class="notifications-group-head"
+                        [attr.aria-expanded]="isGroupExpanded(entry.key)"
+                        (click)="toggleGroupExpanded(entry.key)"
+                      >
+                        <span class="notifications-group-avatar-wrap" aria-hidden="true">
+                          @if (groupActor?.actorAvatar) {
+                            <img
+                              class="notifications-group-avatar-img"
+                              [src]="groupActor.actorAvatar"
+                              alt=""
+                              referrerpolicy="no-referrer"
+                            />
+                          } @else {
+                            <span class="notifications-group-avatar-initial">{{
+                              groupActorInitial(entry.items)
+                            }}</span>
+                          }
+                          <span
+                            class="notifications-group-badge"
+                            [class.is-comments]="entry.kind === 'comments'"
                           >
-                            {{
-                              isGroupExpanded(entry.key)
-                                ? 'Show less'
-                                : 'View ' +
-                                  entry.items.length +
-                                  (entry.kind === 'host-live' ? ' rooms' : ' notifications')
-                            }}
-                          </button>
+                            <mat-icon>{{
+                              entry.kind === 'host-live' ? 'graphic_eq' : 'forum'
+                            }}</mat-icon>
+                          </span>
+                        </span>
+                        <span class="notifications-follower-copy">
+                          <span class="notifications-group-title">{{
+                            collapsedGroupTitle(entry)
+                          }}</span>
+                          <span class="notifications-group-meta">
+                            {{ collapsedGroupTime(entry.items) }}
+                            @if (collapsedGroupUnread(entry.items) > 0) {
+                              · {{ collapsedGroupUnread(entry.items) }} unread
+                            }
+                          </span>
+                        </span>
+                        @if (collapsedGroupUnread(entry.items) > 0) {
+                          <span class="notifications-unread-indicator" aria-label="Unread"></span>
+                        }
+                        <mat-icon class="notifications-group-chevron" aria-hidden="true">{{
+                          isGroupExpanded(entry.key) ? 'expand_less' : 'expand_more'
+                        }}</mat-icon>
+                      </button>
+                      @if (isGroupExpanded(entry.key)) {
+                        <div class="notifications-group-nested" role="list">
+                          @for (item of entry.items; track item.id) {
+                            <div class="notifications-group-item" role="listitem">
+                              <mat-icon class="notifications-group-item-icon" aria-hidden="true">{{
+                                groupedItemIcon(item)
+                              }}</mat-icon>
+                              <span class="notifications-group-item-copy">
+                                <span class="notifications-group-item-title">{{
+                                  groupedItemTitle(item)
+                                }}</span>
+                                <span class="notifications-group-item-status">{{
+                                  groupedItemStatus(item)
+                                }}</span>
+                              </span>
+                              @if (groupedItemAction(item); as action) {
+                                <button
+                                  matButton="tonal"
+                                  type="button"
+                                  class="notifications-group-item-action"
+                                  (click)="onOpenNotification(item)"
+                                >
+                                  {{ action }}
+                                </button>
+                              }
+                              <button
+                                matIconButton
+                                type="button"
+                                class="notifications-group-item-menu"
+                                [attr.aria-label]="'More actions: ' + groupedItemTitle(item)"
+                                [matMenuTriggerFor]="groupItemMenu"
+                              >
+                                <mat-icon aria-hidden="true">more_horiz</mat-icon>
+                              </button>
+                              <mat-menu #groupItemMenu="matMenu">
+                                @if (!item.read) {
+                                  <button mat-menu-item type="button" (click)="store.markRead(item.id)">
+                                    <mat-icon aria-hidden="true">done</mat-icon>
+                                    <span>Mark as read</span>
+                                  </button>
+                                }
+                                @if (item.actorId?.trim()) {
+                                  <button mat-menu-item type="button" (click)="onOpenActorProfile(item)">
+                                    <mat-icon aria-hidden="true">person</mat-icon>
+                                    <span>View profile</span>
+                                  </button>
+                                }
+                                @if (item.type === 'HOST_WENT_LIVE' && item.actorId?.trim()) {
+                                  <button
+                                    mat-menu-item
+                                    type="button"
+                                    [disabled]="store.isLiveMuteBusy(item.actorId)"
+                                    (click)="store.toggleLiveMute(item)"
+                                  >
+                                    <mat-icon aria-hidden="true">{{
+                                      store.liveMutedFor(item.actorId)
+                                        ? 'notifications_active'
+                                        : 'notifications_off'
+                                    }}</mat-icon>
+                                    <span>{{
+                                      store.liveMutedFor(item.actorId)
+                                        ? 'Unmute live alerts'
+                                        : 'Mute live alerts'
+                                    }}</span>
+                                  </button>
+                                }
+                                <button
+                                  mat-menu-item
+                                  type="button"
+                                  (click)="store.deleteNotification(item.id)"
+                                >
+                                  <mat-icon aria-hidden="true">delete_outline</mat-icon>
+                                  <span>Delete notification</span>
+                                </button>
+                              </mat-menu>
+                            </div>
+                          }
                         </div>
-                      </div>
-                      @if (collapsedGroupUnread(entry.items) > 0) {
-                        <span class="notifications-unread-indicator" aria-label="Unread"></span>
                       }
                     </article>
-                    @if (isGroupExpanded(entry.key)) {
-                      @for (item of entry.items; track item.id) {
-                        <app-notification-row
-                          [item]="item"
-                          [roomStatus]="store.roomStatusFor(item)"
-                          [nowMs]="nowMs()"
-                          [isNew]="freshArrivalIds().has(item.id)"
-                          [compact]="isDrawer"
-                          [following]="store.isFollowingActor(item.actorId)"
-                          [followBusy]="store.isFollowingActorBusy(item.actorId)"
-                          [followBackAvailable]="store.canFollowActorBack(item.actorId)"
-                          [liveMuted]="store.liveMutedFor(item.actorId)"
-                          [liveMuteBusy]="store.isLiveMuteBusy(item.actorId)"
-                          (open)="onOpenNotification($event)"
-                          (openProfile)="onOpenActorProfile($event)"
-                          (followBack)="store.followBack($event)"
-                          (toggleLiveMute)="store.toggleLiveMute($event)"
-                          (markRead)="store.markRead($event)"
-                          (remove)="store.deleteNotification($event)"
-                        />
-                      }
-                    }
                   } @else {
                     @let item = entry.item;
                     <app-notification-row
@@ -310,7 +354,7 @@
             </section>
           }
         </div>
-      } @else if (liveItems.length === 0) {
+      } @else {
         <div class="notifications-state-hint">
           <mat-icon class="notifications-empty-icon" aria-hidden="true">{{
             emptyState().icon

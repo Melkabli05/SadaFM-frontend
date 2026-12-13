@@ -112,12 +112,16 @@ export function humaniseLanguageCodes(text: string): string {
 export function formatNotificationTitle(item: NotificationDto): string {
   const raw = item.title?.trim();
   if (raw && raw.toLowerCase() !== 'notification') {
-    return humaniseLanguageCodes(raw);
+    const title = humaniseLanguageCodes(raw);
+    if (item.type === 'HOST_WENT_LIVE') {
+      return title.replace(/\s+went live$/i, ' started a room');
+    }
+    return title;
   }
   const actor = item.actorName?.trim() || 'Someone';
   switch (item.type) {
     case 'HOST_WENT_LIVE':
-      return `${actor} went live`;
+      return `${actor} started a room`;
     case 'ROOM_DIRECT_INVITE':
       return `${actor} invited you to a room`;
     case 'COMMENT_MENTION':
@@ -302,7 +306,7 @@ export function formatNotificationTime(iso: string, nowMs = Date.now()): string 
   const diffSec = Math.max(0, Math.floor((nowMs - ts) / 1000));
   if (diffSec < 60) return 'Just now';
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return diffMin === 1 ? '1 minute ago' : `${diffMin} minutes ago`;
+  if (diffMin < 60) return diffMin === 1 ? '1 min ago' : `${diffMin} min ago`;
   const diffHr = Math.floor(diffMin / 60);
   if (diffHr < 24) return diffHr === 1 ? '1 hour ago' : `${diffHr} hours ago`;
   const diffDays = Math.floor(diffHr / 24);
@@ -387,24 +391,23 @@ function groupFeedEntries(
   nowMs: number,
 ): readonly NotificationFeedEntry[] {
   const entries: NotificationFeedEntry[] = [];
-  for (let index = 0; index < items.length;) {
+  const consumed = new Set<string>();
+  for (let index = 0; index < items.length; index++) {
     const item = items[index];
-    if (!item) {
-      index++;
-      continue;
-    }
-    const followerRun = recentFollowerRun(items, index, nowMs);
+    if (!item || consumed.has(item.id)) continue;
+    const followerRun = recentFollowerRun(items, index, nowMs, consumed);
     if (followerRun.length > 1) {
+      followerRun.forEach((entry) => consumed.add(entry.id));
       entries.push({
         kind: 'followers',
         key: `followers:${followerRun.map((follower) => follower.id).join(':')}`,
         items: followerRun,
       });
-      index += followerRun.length;
       continue;
     }
-    const repeatRun = repeatRunFor(items, index);
+    const repeatRun = repeatRunFor(items, index, consumed);
     if (repeatRun.length > 1) {
+      repeatRun.forEach((entry) => consumed.add(entry.id));
       entries.push({
         kind: item.type === 'HOST_WENT_LIVE' ? 'host-live' : 'comments',
         key: `${item.type === 'HOST_WENT_LIVE' ? 'host-live' : 'comments'}:${repeatRun
@@ -412,11 +415,10 @@ function groupFeedEntries(
           .join(':')}`,
         items: repeatRun,
       });
-      index += repeatRun.length;
       continue;
     }
+    consumed.add(item.id);
     entries.push({ kind: 'notification', key: item.id, item });
-    index++;
   }
   return entries;
 }
@@ -425,6 +427,7 @@ function recentFollowerRun(
   items: readonly NotificationDto[],
   start: number,
   nowMs: number,
+  consumed: ReadonlySet<string>,
 ): readonly NotificationDto[] {
   const item = items[start];
   if (!item || item.type !== 'NEW_FOLLOWER' || item.read) return [];
@@ -434,7 +437,7 @@ function recentFollowerRun(
   const actorIds = new Set([item.actorId || item.id]);
   for (let cursor = start + 1; cursor < items.length; cursor++) {
     const candidate = items[cursor];
-    if (!candidate || candidate.type !== 'NEW_FOLLOWER' || candidate.read) break;
+    if (!candidate || consumed.has(candidate.id) || candidate.type !== 'NEW_FOLLOWER' || candidate.read) continue;
     const candidateTimestamp = Date.parse(candidate.createdAt);
     const actorId = candidate.actorId || candidate.id;
     if (
@@ -442,7 +445,7 @@ function recentFollowerRun(
       timestamp - candidateTimestamp > 5 * 60 * 1000 ||
       actorIds.has(actorId)
     ) {
-      break;
+      continue;
     }
     actorIds.add(actorId);
     followers.push(candidate);
@@ -450,10 +453,11 @@ function recentFollowerRun(
   return followers;
 }
 
-/** Consecutive same-actor repeats worth one digest row instead of N rows. */
+/** Same-actor repeats within the window, even if other notifications interleave. */
 function repeatRunFor(
   items: readonly NotificationDto[],
   start: number,
+  consumed: ReadonlySet<string>,
 ): readonly NotificationDto[] {
   const item = items[start];
   if (!item || !item.actorId?.trim()) return [];
@@ -465,20 +469,25 @@ function repeatRunFor(
   const run = [item];
   for (let cursor = start + 1; cursor < items.length; cursor++) {
     const candidate = items[cursor];
-    if (!candidate || candidate.actorId !== item.actorId) break;
+    if (!candidate || consumed.has(candidate.id) || candidate.actorId !== item.actorId) continue;
     const sameKind = hostLive
       ? candidate.type === 'HOST_WENT_LIVE'
       : isCommentNotification(candidate.type) &&
         candidate.referenceId !== null &&
         candidate.referenceId === item.referenceId;
-    if (!sameKind) break;
+    if (!sameKind) continue;
     const candidateTimestamp = Date.parse(candidate.createdAt);
     if (Number.isNaN(candidateTimestamp) || firstTimestamp - candidateTimestamp > windowMs) {
-      break;
+      continue;
     }
     run.push(candidate);
   }
   return run;
+}
+
+/** Nested grouped-row label: the room title (body), not the actor headline. */
+export function formatGroupedItemTitle(item: NotificationDto): string {
+  return formatNotificationBody(item) ?? formatNotificationTitle(item);
 }
 
 export function formatHostLiveGroupTitle(items: readonly NotificationDto[]): string {

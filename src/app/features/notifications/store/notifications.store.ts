@@ -767,10 +767,14 @@ export class NotificationsStore {
       const following = this.relationships.followedByMe(actorId, stats.followedByMe);
       this.relationships.remember(actorId, { followsMe: stats.followsMe, following });
       if (!stats.followsMe) {
+        this.markRead(item.id);
         this.toast?.show('This person no longer follows you.');
         return;
       }
-      if (following) return;
+      if (following) {
+        this.markRead(item.id);
+        return;
+      }
 
       const updated = await this.relationships.setFollowing(
         actorId,
@@ -780,6 +784,7 @@ export class NotificationsStore {
       );
       if (updated) {
         this.relationships.remember(actorId, { followsMe: true, following: true });
+        this.markRead(item.id);
       }
     } catch (error: unknown) {
       this.toast?.show(errorMessage(error, "Couldn't follow this person back."));

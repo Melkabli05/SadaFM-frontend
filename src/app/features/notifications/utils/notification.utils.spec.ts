@@ -43,7 +43,7 @@ describe('notification utils', () => {
   it('formats relative timestamps cleanly', () => {
     const now = Date.parse('2026-12-02T12:00:00Z');
     expect(formatNotificationTime('2026-12-02T11:59:45Z', now)).toBe('Just now');
-    expect(formatNotificationTime('2026-12-02T11:55:00Z', now)).toBe('5 minutes ago');
+    expect(formatNotificationTime('2026-12-02T11:55:00Z', now)).toBe('5 min ago');
     expect(formatNotificationTime('2026-12-02T09:00:00Z', now)).toBe('3 hours ago');
     expect(formatNotificationTime('2026-12-01T12:00:00Z', now)).toBe('Yesterday');
     expect(formatNotificationTime('2026-11-29T12:00:00Z', now)).toBe('3 days ago');
@@ -126,13 +126,13 @@ describe('notification utils', () => {
     expect(isNotificationClickable(social, 'ended')).toBe(false);
     expect(isNotificationClickable(follower, 'unknown')).toBe(true);
 
-    expect(formatNotificationTitle({ ...live, title: null })).toBe('Amina went live');
+    expect(formatNotificationTitle({ ...live, title: null })).toBe('Amina started a room');
     expect(
       formatNotificationTitle({
         ...follower,
         title: 'Notification',
       }),
-    ).toBe('Amina started following you');
+    ).toBe('Amina followed you');
 
     expect(
       formatNotificationBody({
@@ -144,8 +144,8 @@ describe('notification utils', () => {
     expect(
       formatNotificationBody({
         ...live,
-        title: 'Amina went live',
-        body: 'Amina went live',
+        title: 'Amina started a room',
+        body: 'Amina started a room',
       }),
     ).toBeNull();
     expect(
@@ -221,7 +221,7 @@ describe('notification utils', () => {
     );
   });
 
-  it('collapses consecutive host-live and comment repeats into digest entries', () => {
+  it('collapses host-live and comment repeats into digest entries', () => {
     const now = new Date(2026, 11, 2, 14, 0, 0).getTime();
     const at = (hour: number, minute = 0): string =>
       new Date(2026, 11, 2, hour, minute, 0).toISOString();
@@ -244,7 +244,7 @@ describe('notification utils', () => {
     const hostLive = entries[0];
     if (hostLive?.kind !== 'host-live') throw new Error('expected host-live entry');
     expect(hostLive.items.map((item) => item.id)).toEqual(['live-3', 'live-2', 'live-1']);
-    expect(formatHostLiveGroupTitle(hostLive.items)).toBe('Amina went live 3 times');
+    expect(formatHostLiveGroupTitle(hostLive.items)).toBe('Amina started 3 rooms');
     const comments = entries[1];
     if (comments?.kind !== 'comments') throw new Error('expected comments entry');
     expect(formatCommentGroupTitle(comments.items)).toBe(
@@ -276,6 +276,20 @@ describe('notification utils', () => {
       'notification',
       'notification',
     ]);
+  });
+
+  it('groups same-host rooms even when other notifications interleave', () => {
+    const now = new Date(2026, 11, 2, 14, 0, 0).getTime();
+    const at = (hour: number): string => new Date(2026, 11, 2, hour, 0, 0).toISOString();
+    const groups = groupNotificationsByDay(
+      [
+        makeItem('live-2', 'HOST_WENT_LIVE', false, at(13)),
+        { ...makeItem('follower', 'NEW_FOLLOWER', true, at(12)), actorId: 'u-9' },
+        makeItem('live-1', 'HOST_WENT_LIVE', false, at(11)),
+      ],
+      now,
+    );
+    expect(groups[0]?.entries.map((entry) => entry.kind)).toEqual(['host-live', 'notification']);
   });
 
   it('summarises unread notifications as a one-line digest', () => {

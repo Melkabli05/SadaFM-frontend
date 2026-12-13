@@ -256,7 +256,7 @@ describe('NotificationRow', () => {
     button?.click();
     expect(followSpy).toHaveBeenCalledWith(follower);
   });
-  it('shows an inline Reply action for comment notifications in open rooms', () => {
+  it('shows an inline View action for comment notifications in open rooms', () => {
     const fixture = TestBed.createComponent(NotificationRow);
     const reply = {
       ...SAMPLE,
@@ -271,12 +271,12 @@ describe('NotificationRow', () => {
 
     const button: HTMLButtonElement | null =
       fixture.nativeElement.querySelector('.notif-quick-action-btn');
-    expect(button?.textContent).toContain('Reply');
+    expect(button?.textContent).toContain('View');
     button?.click();
     expect(openSpy).toHaveBeenCalledWith(reply);
   });
 
-  it('hides Reply once the room has ended', () => {
+  it('hides View once the room has ended', () => {
     const fixture = TestBed.createComponent(NotificationRow);
     fixture.componentRef.setInput('item', {
       ...SAMPLE,
