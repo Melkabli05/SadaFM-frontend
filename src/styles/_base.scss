@@ -133,6 +133,22 @@ mat-icon.icon-20 {
   line-height: var(--icon-size);
 }
 
+// Contextual menus (mat-menu panels, select/autocomplete options): the menu
+// item-icon-size token only sizes the icon box, while the glyph itself keeps
+// the 24px mat-icon default font-size and overflows it, reading oversized
+// next to the 15px label. Pin glyph and box to the shared 20px token and
+// keep the icon optically centred on the label baseline, app-wide.
+.mat-mdc-menu-panel .mat-mdc-menu-item mat-icon,
+.mat-mdc-select-panel .mat-mdc-option mat-icon,
+.mat-mdc-autocomplete-panel .mat-mdc-option mat-icon {
+  flex: 0 0 auto;
+  width: var(--icon-m);
+  height: var(--icon-m);
+  font-size: var(--icon-m);
+  line-height: var(--icon-m);
+  align-self: center;
+}
+
 :where(h1) {
   font: var(--type-headline-large);
 }
