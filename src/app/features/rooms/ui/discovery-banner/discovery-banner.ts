@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 
 export type DiscoveryBannerVariant = 'social' | 'for-you' | 'starter' | 'welcome';
@@ -15,7 +16,7 @@ export interface DiscoveryBannerState {
 
 @Component({
   selector: 'app-discovery-banner',
-  imports: [MatButtonModule, MatIconModule],
+  imports: [MatButtonModule, MatCardModule, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'discovery-banner',

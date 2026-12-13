@@ -1,41 +1,23 @@
 @let banner = state();
-<div class="banner-copy">
-  <p class="banner-eyebrow">{{ banner.eyebrow }}</p>
-  <h1 dir="auto">{{ banner.headline }}</h1>
-  <p class="banner-subtext" dir="auto">{{ banner.subtext }}</p>
-  <button
-    matButton="filled"
-    class="banner-cta"
-    type="button"
-    [disabled]="joining()"
-    (click)="action.emit()"
-  >
-    {{ joining() ? 'Joining…' : banner.ctaLabel }}
-    <mat-icon aria-hidden="true">arrow_forward</mat-icon>
-  </button>
-</div>
-<div class="banner-art" aria-hidden="true">
-  <svg viewBox="0 0 120 120" focusable="false">
-    <rect class="art-tile" x="8" y="8" width="104" height="104" rx="28" />
-    @switch (banner.variant) {
-      @case ('social') {
-        <circle class="art-accent" cx="46" cy="44" r="14" />
-        <path class="art-line" d="M24 92c4-16 14-24 22-24s18 8 22 24" />
-        <circle class="art-soft" cx="82" cy="52" r="10" />
-        <path class="art-line" d="M66 92c3-11 9-17 16-17s13 6 16 17" />
-      }
-      @case ('welcome') {
-        <path class="art-bubble" d="M28 30h64a10 10 0 0 1 10 10v34a10 10 0 0 1-10 10H56l-18 16V40a10 10 0 0 1-10-10Z" transform="translate(-8 0)" />
-        <path class="art-wave" d="M38 57h6l5-12 8 24 7-18 5 6h13" />
-      }
-      @default {
-        <path class="art-bubble" d="M24 26h72a12 12 0 0 1 12 12v36a12 12 0 0 1-12 12H54l-20 18V38a12 12 0 0 1-10-12Z" />
-        <path class="art-wave" d="M40 56h5l6-14 9 28 8-20 5 6h12" />
-        <circle class="art-accent" cx="92" cy="30" r="7" />
-      }
-    }
-    <text class="art-glyph art-glyph-a" x="16" y="34">En</text>
-    <text class="art-glyph art-glyph-b" x="88" y="104">Fr</text>
-    <text class="art-glyph art-glyph-c" x="18" y="106">ع</text>
-  </svg>
-</div>
+<mat-card appearance="filled" class="banner-card">
+  <div class="banner-copy">
+    <p class="banner-eyebrow">{{ banner.eyebrow }}</p>
+    <h1 dir="auto">{{ banner.headline }}</h1>
+    <p class="banner-subtext" dir="auto">{{ banner.subtext }}</p>
+    <button
+      matButton="filled"
+      type="button"
+      [disabled]="joining()"
+      (click)="action.emit()"
+    >
+      {{ joining() ? 'Joining…' : banner.ctaLabel }}
+      <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+    </button>
+  </div>
+  <div class="banner-art" aria-hidden="true">
+    <mat-icon class="banner-art-icon">{{ banner.icon }}</mat-icon>
+    <span class="art-glyph art-glyph-a">En</span>
+    <span class="art-glyph art-glyph-b">Fr</span>
+    <span class="art-glyph art-glyph-c">ع</span>
+  </div>
+</mat-card>
