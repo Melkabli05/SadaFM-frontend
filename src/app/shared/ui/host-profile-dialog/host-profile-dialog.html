@@ -82,17 +82,16 @@
         </button>
       } @else {
         @if (data.onToggleFollow) {
-          <button
+          <app-follow-button
             class="hp-follow-action"
-            [matButton]="following() ? 'tonal' : 'filled'"
-            type="button"
-            id="hostProfileFollowBtn"
-            [disabled]="followBusy() || alertsBusy()"
-            (click)="onToggleFollow()"
-          >
-            <mat-icon aria-hidden="true">{{ following() ? 'check' : 'person_add' }}</mat-icon>
-            {{ following() ? 'Following' : data.stats.followsMe ? 'Follow back' : 'Follow' }}
-          </button>
+            [state]="following() ? 'following' : data.stats.followsMe ? 'follow-back' : 'follow'"
+            [busy]="followBusy()"
+            [disabled]="alertsBusy()"
+            [name]="preview.name"
+            size="regular"
+            buttonId="hostProfileFollowBtn"
+            (clicked)="onToggleFollow()"
+          />
         }
         @if (following() && data.onLiveAlertsMutedChange && liveAlertsMuted.hasValue()) {
           @let muted = liveAlertsMuted.value();

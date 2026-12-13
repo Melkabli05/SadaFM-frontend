@@ -18,22 +18,20 @@
         (mousedown)="$event.preventDefault()"
         (click)="candidateSelected.emit({ candidate, event: $event })"
       >
-        <app-user-avatar
-          class="avatar mention-option-avatar"
-          [class]="candidate.avatarClass"
-          [avatarUrl]="candidate.avatarUrl"
-          [fallbackText]="candidate.avatarText"
-          aria-hidden="true"
+        <app-user-identity
+          class="mention-option-identity"
+          layout="compact"
+          [name]="candidate.displayName"
+          [handle]="candidate.username"
+          [avatarSrc]="candidate.avatarUrl"
+          [avatarFallbackText]="candidate.avatarText"
+          [avatarChipClass]="candidate.avatarClass"
         />
-        <span class="mention-option-meta">
-          <span class="mention-option-name" dir="auto">{{ candidate.displayName }}</span>
-          @if (candidate.username) {
-            <span class="mention-option-handle" dir="auto">&#64;{{ candidate.username }}</span>
-          }
-        </span>
         <span class="mention-option-role">{{ candidate.roleLabel }}</span>
       </button>
     }
   </div>
 }
-<span class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ announcement() }}</span>
+<span class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{
+  announcement()
+}}</span>

@@ -9,6 +9,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
+import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { PeopleFacade } from '../../store/people.facade';
 import { PersonRow } from '../../ui/person-row/person-row';
@@ -27,6 +28,7 @@ import { PersonRow } from '../../ui/person-row/person-row';
     MatMenuModule,
     MatTooltipModule,
     PersonRow,
+    EmptyState,
     SkeletonLoader,
   ],
   templateUrl: './people-page.html',

@@ -1,0 +1,126 @@
+:host {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--user-identity-gap, var(--sp-m));
+  min-inline-size: 0;
+  color: inherit;
+}
+
+:host(.layout-compact) {
+  gap: var(--user-identity-gap, var(--sp-s));
+}
+
+:host(.layout-stacked) {
+  flex-direction: column;
+  gap: var(--user-identity-gap, var(--sp-xxs));
+  text-align: center;
+}
+
+.user-identity-avatar-shell {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  padding: var(--user-identity-avatar-shell-padding, 0);
+}
+
+.user-identity-avatar {
+  border-radius: var(--r-full);
+  background: var(--user-identity-avatar-background, transparent);
+  color: var(--user-identity-avatar-color, inherit);
+  font-weight: var(--user-identity-avatar-font-weight, 500);
+  opacity: var(--user-identity-avatar-opacity, 1);
+  transition: opacity var(--motion-effects, 200ms) ease;
+}
+
+/* Without an avatarSize token the identity sizes the avatar itself;
+   surfaces override --user-identity-avatar-size for exact sizes. */
+:host(:not(.has-avatar-size)) .user-identity-avatar {
+  inline-size: var(--user-identity-avatar-size, 2.5rem);
+  block-size: var(--user-identity-avatar-size, 2.5rem);
+  font-size: var(--user-identity-avatar-font-size, 0.9375rem);
+}
+
+:host(.layout-compact:not(.has-avatar-size)) .user-identity-avatar {
+  inline-size: var(--user-identity-avatar-size, 2rem);
+  block-size: var(--user-identity-avatar-size, 2rem);
+  font-size: var(--user-identity-avatar-font-size, 0.75rem);
+}
+
+:host(.layout-stacked:not(.has-avatar-size)) .user-identity-avatar {
+  inline-size: var(--user-identity-avatar-size, 2.25rem);
+  block-size: var(--user-identity-avatar-size, 2.25rem);
+  font-size: var(--user-identity-avatar-font-size, 0.875rem);
+}
+
+.user-identity-copy {
+  display: var(--user-identity-copy-display, grid);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-xxs);
+  min-inline-size: 0;
+}
+
+:host(.layout-compact) .user-identity-copy {
+  display: var(--user-identity-copy-display, flex);
+  align-items: baseline;
+  gap: var(--user-identity-copy-gap, 6px);
+}
+
+:host(.layout-stacked) .user-identity-copy {
+  display: var(--user-identity-copy-display, block);
+  max-inline-size: 100%;
+}
+
+.user-identity-name {
+  display: block;
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--user-identity-name-color, currentColor);
+  font-size: var(--user-identity-name-size, 1rem);
+  line-height: var(--user-identity-name-line-height, 1.25);
+  font-weight: var(--user-identity-name-weight, 600);
+  text-decoration: var(--user-identity-name-decoration, none);
+  text-underline-offset: 0.12em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:host(.layout-compact) .user-identity-name {
+  font-size: var(--user-identity-name-size, 0.8125rem);
+  font-weight: var(--user-identity-name-weight, 540);
+}
+
+:host(.layout-stacked) .user-identity-name {
+  font-size: var(--user-identity-name-size, 0.75rem);
+  font-weight: var(--user-identity-name-weight, 500);
+}
+
+.user-identity-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--user-identity-copy-gap, var(--sp-xs));
+  min-inline-size: 0;
+  color: var(--user-identity-meta-color, var(--mat-sys-on-surface-variant));
+  font-size: var(--user-identity-meta-size, 0.8125rem);
+  line-height: 1.3;
+}
+
+/* No handle and nothing projected: no second line, no grid gap. */
+.user-identity-meta:empty {
+  display: none;
+}
+
+:host(.layout-compact) .user-identity-meta {
+  font-size: var(--user-identity-meta-size, 0.75rem);
+}
+
+:host(.layout-stacked) .user-identity-meta {
+  justify-content: center;
+}
+
+.user-identity-handle {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -204,22 +204,22 @@
         }
       </ul>
     } @else {
-      <section class="notebook-empty notebook-filter-empty" role="status">
-        <mat-icon aria-hidden="true">search_off</mat-icon>
-        <h2>No matches</h2>
-        <p>Try a different word or source.</p>
+      <app-empty-state
+        icon="search_off"
+        title="No matches"
+        message="Try a different word or source."
+      >
         <button matButton="text" type="button" (click)="clearSearch()">Clear search</button>
-      </section>
+      </app-empty-state>
     }
   } @else {
-    <section class="notebook-empty" aria-labelledby="notebookEmptyTitle">
-      <span class="notebook-empty-icon" aria-hidden="true">
-        <mat-icon>bookmark_add</mat-icon>
-      </span>
-      <h2 id="notebookEmptyTitle">Save something worth remembering</h2>
-      <p>Save a useful phrase from room chat or a word you discover in an activity.</p>
+    <app-empty-state
+      icon="bookmark_add"
+      title="Save something worth remembering"
+      message="Save a useful phrase from room chat or a word you discover in an activity."
+    >
       <a matButton="tonal" routerLink="/rooms">Explore rooms</a>
-    </section>
+    </app-empty-state>
   }
 
   <p class="notebook-status" role="status" aria-live="polite">{{ statusMessage() }}</p>

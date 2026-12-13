@@ -1,5 +1,3 @@
-@use '@angular/material' as mat;
-
 :host {
   container-type: inline-size;
   display: block;
@@ -96,36 +94,6 @@
   justify-self: end;
   gap: var(--sp-xxs);
   min-inline-size: 0;
-}
-
-.person-follow-button {
-  flex: 0 1 auto;
-  min-inline-size: 0;
-  white-space: nowrap;
-
-  @include mat.button-overrides(
-    (
-      filled-container-height: 36px,
-      filled-horizontal-padding: 14px,
-      tonal-container-height: 36px,
-      tonal-horizontal-padding: 14px,
-    )
-  );
-}
-
-.person-follow-button.is-following {
-  @include mat.button-overrides(
-    (
-      tonal-container-color: var(--mat-sys-surface),
-      tonal-label-text-color: var(--mat-sys-on-surface-variant),
-    )
-  );
-}
-
-.person-follow-button mat-icon {
-  inline-size: var(--icon-s);
-  block-size: var(--icon-s);
-  font-size: var(--icon-s);
 }
 
 .person-more-button {
@@ -263,14 +231,6 @@
 
   .person-actions {
     gap: 0;
-  }
-
-  .person-follow-button {
-    padding-inline: var(--sp-xs);
-  }
-
-  .person-follow-button mat-icon {
-    display: none;
   }
 
   .person-exchange.is-reciprocal .person-language-group {

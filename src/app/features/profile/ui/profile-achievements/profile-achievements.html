@@ -141,11 +141,17 @@
   } @else if (loading()) {
     <p class="pach-empty" aria-live="polite">Loading achievements…</p>
   } @else if (hasError()) {
-    <p class="pach-empty" role="status">Achievements are unavailable right now.</p>
+    <app-empty-state
+      variant="error"
+      icon="cloud_off"
+      message="Achievements are unavailable right now."
+    />
   } @else {
-    <p class="pach-empty" id="profileBadgesEmpty">
-      Your achievements will appear here as you take part in room activities.
-    </p>
+    <app-empty-state
+      id="profileBadgesEmpty"
+      icon="emoji_events"
+      message="Your achievements will appear here as you take part in room activities."
+    />
   }
 
   @if (gallery() && selected; as detail) {

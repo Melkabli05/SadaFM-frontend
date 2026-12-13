@@ -1,0 +1,68 @@
+:host {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--sp-s);
+  min-inline-size: 0;
+  padding: var(--sp-l);
+  border-radius: var(--r-l-max);
+  background: var(--mat-sys-surface-container-low);
+  color: var(--mat-sys-on-surface);
+  text-align: center;
+}
+
+:host(.is-error) {
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
+
+.empty-state-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+  border-radius: var(--r-l-inc);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+:host(.is-error) .empty-state-icon {
+  background: var(--mat-sys-error);
+  color: var(--mat-sys-on-error);
+}
+
+.empty-state-icon mat-icon {
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  font-size: 1.75rem;
+}
+
+.empty-state-title {
+  margin: 0;
+  font: var(--mat-sys-title-large);
+  font-weight: var(--type-title-emphasized);
+  overflow-wrap: anywhere;
+}
+
+.empty-state-message {
+  max-inline-size: 38rem;
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+  overflow-wrap: anywhere;
+}
+
+:host(.is-error) .empty-state-message {
+  color: inherit;
+}
+
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-s);
+}
+
+.empty-state-actions:empty {
+  display: none;
+}

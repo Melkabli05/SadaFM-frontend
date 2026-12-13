@@ -24,6 +24,7 @@ import {
   formatJoinedMonth,
 } from '../../../profile/utils/profile-format.utils';
 import { profileLanguageExchange } from '../../../../shared/utils/profile-preview.utils';
+import { FollowButton } from '../../../../shared/ui/follow-button/follow-button';
 import { matchReasonTexts } from '../../../../shared/ui/match-reasons/match-reason-text';
 
 type ProfileLoadState = 'loading' | 'ready' | 'error';
@@ -38,6 +39,7 @@ type ProfileLoadState = 'loading' | 'ready' | 'error';
     MatProgressSpinnerModule,
     MatTooltipModule,
     RouterLink,
+    FollowButton,
     ProfileDetailsView,
     ProfileHeader,
     ProfileLanguagesSection,

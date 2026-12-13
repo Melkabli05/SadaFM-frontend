@@ -250,8 +250,9 @@ describe('NotificationRow', () => {
     fixture.componentInstance.followBack.subscribe(followSpy);
     fixture.detectChanges();
 
-    const button: HTMLButtonElement | null =
-      fixture.nativeElement.querySelector('.notif-quick-action-btn');
+    const button: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+      'app-follow-button button',
+    );
     expect(button?.textContent).toContain('Follow back');
     button?.click();
     expect(followSpy).toHaveBeenCalledWith(follower);

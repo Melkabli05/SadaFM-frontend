@@ -152,15 +152,12 @@
   [matTooltipDisabled]="!collapsed()"
   (click)="closeNotifications.emit()"
 >
-  <app-user-avatar
-    class="avatar grad"
-    [avatarUrl]="avatarUrl()"
-    [name]="profileName()"
-    [fallbackText]="avatarInitial()"
-    aria-hidden="true"
-  />
-  <span>
-    <span class="account-name">{{ name }}</span>
-    <span class="account-sub">Profile</span>
-  </span>
+  <app-user-identity
+    class="account-identity"
+    [name]="name"
+    [avatarSrc]="avatarUrl()"
+    [avatarFallbackText]="avatarInitial()"
+  >
+    <span identityMeta>Profile</span>
+  </app-user-identity>
 </a>

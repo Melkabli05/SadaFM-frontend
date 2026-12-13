@@ -17,6 +17,7 @@ import { countryNameFor } from '../../../core/utils/language-codes';
 import { RoomsApi } from '../../../features/rooms/data-access/rooms-api';
 import type { HostProfileDialogData } from '../../models/profile-preview.model';
 import type { VoiceRoomDto } from '../../models/voice-room.model';
+import { FollowButton } from '../follow-button/follow-button';
 import { UserAvatar } from '../user-avatar/user-avatar';
 import {
   profileLanguageExchange,
@@ -69,6 +70,7 @@ export function openHostProfileDialog(
     MatIconModule,
     MatMenuModule,
     MatTooltipModule,
+    FollowButton,
     UserAvatar,
   ],
   templateUrl: './host-profile-dialog.html',

@@ -22,6 +22,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
+import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import type { NotificationDto, NotificationFilter } from '../../models/notification.model';
@@ -53,6 +54,7 @@ const FRESH_ARRIVAL_HIGHLIGHT_MS = 3_000;
     MatMenuModule,
     MatProgressBarModule,
     MatTooltipModule,
+    EmptyState,
     SkeletonLoader,
     UserAvatar,
     NotificationRow,

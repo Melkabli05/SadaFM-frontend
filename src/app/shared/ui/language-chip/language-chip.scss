@@ -1,0 +1,70 @@
+:host {
+  display: inline-flex;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  vertical-align: middle;
+}
+
+/* Capsule: the content-sized spoken-container capsule from §7.8. */
+.language-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  min-inline-size: 0;
+  max-inline-size: var(--language-chip-max-inline-size, 12rem);
+  padding: var(--language-chip-padding, 6px var(--sp-m));
+  border-radius: var(--r-s);
+  /* Spec: language metadata 13px. */
+  font-size: var(--language-chip-font-size, 0.8125rem);
+  line-height: var(--language-chip-line-height, 1.3);
+  font-weight: var(--language-chip-font-weight, var(--type-title-emphasized, 600));
+}
+
+.language-chip.tone-spoken {
+  background: var(--spoken-container, var(--mat-sys-primary-container));
+  color: var(--on-spoken-container, var(--mat-sys-on-primary-container));
+}
+
+.language-chip.tone-learning {
+  background: var(--learning-container, var(--mat-sys-tertiary-container));
+  color: var(--on-learning-container, var(--mat-sys-on-tertiary-container));
+}
+
+.language-chip.tone-neutral {
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+/* Inline: compact label for narrow rows / metadata lines. */
+.language-chip.is-inline {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.language-chip.is-inline.tone-spoken {
+  color: var(--mat-sys-primary);
+}
+
+.language-chip.is-inline.tone-learning {
+  color: var(--mat-sys-tertiary);
+}
+
+.language-chip.is-inline.tone-neutral {
+  color: var(--language-chip-color, var(--mat-sys-on-surface-variant));
+  font-weight: inherit;
+}
+
+.language-chip-flag {
+  flex: 0 0 auto;
+}
+
+.language-chip-label {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  unicode-bidi: isolate;
+}

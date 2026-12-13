@@ -24,17 +24,18 @@
 
     @if (audienceVisible()) {
       <ng-template #listenerTileBody let-listener>
-        <span class="listener-avatar-shell">
-          <app-user-avatar
-            class="listener-avatar"
-            [class]="listener.chipClass"
-            [avatarUrl]="listener.avatarUrl"
-            [fallbackText]="listener.initial"
-            aria-hidden="true"
-            matRipple
-          />
+        <app-user-identity
+          class="listener-identity"
+          layout="stacked"
+          [name]="listener.name"
+          [avatarSrc]="listener.avatarUrl"
+          [avatarFallbackText]="listener.initial"
+          [avatarChipClass]="listener.chipClass"
+          matRipple
+        >
           @if (listener.reconnecting) {
             <span
+              identityAvatarBadge
               class="listener-badge listener-badge-reconnecting"
               aria-hidden="true"
               title="Reconnecting"
@@ -42,13 +43,19 @@
               <mat-icon>sync</mat-icon>
             </span>
           } @else if (isHostListener(listener)) {
-            <span class="listener-badge listener-badge-invited" aria-hidden="true" title="Host">
+            <span
+              identityAvatarBadge
+              class="listener-badge listener-badge-invited"
+              aria-hidden="true"
+              title="Host"
+            >
               <mat-icon>star</mat-icon>
             </span>
           } @else {
             @switch (listener.stageRequest.kind) {
               @case ('handRaised') {
                 <span
+                  identityAvatarBadge
                   class="listener-badge listener-badge-hand"
                   aria-hidden="true"
                   title="Hand raised"
@@ -58,6 +65,7 @@
               }
               @case ('handRaisedAndInvited') {
                 <span
+                  identityAvatarBadge
                   class="listener-badge listener-badge-hand"
                   aria-hidden="true"
                   title="Hand raised · Stage invite pending"
@@ -67,6 +75,7 @@
               }
               @case ('invited') {
                 <span
+                  identityAvatarBadge
                   class="listener-badge listener-badge-invited"
                   aria-hidden="true"
                   title="Stage invite pending"
@@ -75,12 +84,11 @@
                 </span>
               }
               @default {
-                <span class="listener-presence-dot" aria-hidden="true"></span>
+                <span identityAvatarBadge class="listener-presence-dot" aria-hidden="true"></span>
               }
             }
           }
-        </span>
-        <bdi class="listener-name">{{ listener.name }}</bdi>
+        </app-user-identity>
       </ng-template>
 
       <div class="audience-rail" id="audienceList" role="list" aria-label="Listeners in the room">

@@ -25,6 +25,7 @@ import {
   PROFILE_AVATAR_MAX_BYTES,
 } from '../../constants/profile.constants';
 import type { ProfileConnectionList } from '../../models/profile.model';
+import { LanguageSummary } from '../../../../shared/ui/language-summary/language-summary';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import { validateAvatarFileSignature } from '../../utils/avatar-file.utils';
 import {
@@ -37,7 +38,14 @@ import {
 
 @Component({
   selector: 'app-profile-header',
-  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule, RouterLink, UserAvatar],
+  imports: [
+    MatButtonModule,
+    MatIconModule,
+    MatProgressSpinnerModule,
+    RouterLink,
+    LanguageSummary,
+    UserAvatar,
+  ],
   templateUrl: './profile-header.html',
   styleUrl: './profile-header.scss',
 })
@@ -92,13 +100,19 @@ export class ProfileHeader {
     return raw;
   });
 
+  readonly primaryNativeCode = computed(() => this.profile()?.nativeLanguage ?? null);
+
   readonly primaryNative = computed(() => {
-    const code = this.profile()?.nativeLanguage;
+    const code = this.primaryNativeCode();
     return code ? displayLanguageName(code) : null;
   });
 
+  readonly primaryLearningCode = computed(
+    () => this.profile()?.learningLanguages[0]?.languageCode ?? null,
+  );
+
   readonly primaryLearning = computed(() => {
-    const code = this.profile()?.learningLanguages[0]?.languageCode;
+    const code = this.primaryLearningCode();
     return code ? displayLanguageName(code) : null;
   });
 

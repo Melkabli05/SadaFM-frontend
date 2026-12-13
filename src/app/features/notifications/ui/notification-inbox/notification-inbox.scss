@@ -300,31 +300,6 @@
   gap: var(--sp-xxs);
 }
 
-.notifications-state-hint {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--sp-m);
-  padding: var(--sp-l);
-  text-align: center;
-  border-radius: var(--r-l-max);
-  background: var(--mat-sys-surface-container-low);
-  color: var(--muted);
-
-  h2 {
-    margin: 0;
-    color: var(--on-surface);
-    font-size: 1.125rem;
-    line-height: 1.35;
-    font-weight: 600;
-  }
-
-  p {
-    margin: 0;
-    font-size: 0.9375rem;
-  }
-}
-
 .notifications-stale-error {
   display: flex;
   justify-content: space-between;
@@ -387,13 +362,6 @@
   border-radius: var(--r-full);
   background: var(--primary);
   flex: 0 0 auto;
-}
-
-.notifications-empty-icon {
-  font-size: var(--icon-xxl);
-  width: var(--icon-xxl);
-  height: var(--icon-xxl);
-  color: var(--mat-sys-secondary);
 }
 
 .notifications-load-more {

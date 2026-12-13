@@ -35,7 +35,7 @@ describe("PersonRow", () => {
     expect(fixture.nativeElement.textContent).toContain("Speaks");
     expect(fixture.nativeElement.textContent).toContain("Arabic");
     expect(fixture.nativeElement.querySelector(".person-fit-badge")).toBeNull();
-    fixture.nativeElement.querySelector(".person-follow-button")?.click();
+    fixture.nativeElement.querySelector("app-follow-button button")?.click();
     expect(followSpy).toHaveBeenCalledWith(samplePerson);
   });
 
@@ -87,7 +87,7 @@ describe("PersonRow", () => {
     ) as HTMLButtonElement;
     profileButton.click();
     const followButton = fixture.nativeElement.querySelector(
-      ".person-follow-button",
+      "app-follow-button button",
     ) as HTMLButtonElement;
     expect(openSpy).toHaveBeenCalledWith({
       ...samplePerson,
@@ -113,7 +113,7 @@ describe("PersonRow", () => {
     expect(fixture.nativeElement.textContent).toContain("Morocco");
     expect(fixture.nativeElement.querySelector(".user-identity")).toBeTruthy();
     expect(
-      fixture.nativeElement.querySelector(".user-actions .user-action-button"),
+      fixture.nativeElement.querySelector(".user-actions app-follow-button button"),
     ).toBeTruthy();
     expect(
       fixture.nativeElement.querySelector(".user-actions .user-more-button"),

@@ -8,6 +8,7 @@ import {
   languageNameFor,
 } from "../../../../core/utils/language-codes";
 import { avatarChipClassFor } from "../../../../shared/utils/avatar-chip.utils";
+import { FollowButton } from "../../../../shared/ui/follow-button/follow-button";
 import { MatchReasons } from "../../../../shared/ui/match-reasons/match-reasons";
 import { UserAvatar } from "../../../../shared/ui/user-avatar/user-avatar";
 import { UserListItem } from "../../../../shared/ui/user-list-item/user-list-item";
@@ -19,6 +20,7 @@ import { UserListItem } from "../../../../shared/ui/user-list-item/user-list-ite
     MatIconModule,
     MatMenuModule,
     UserAvatar,
+    FollowButton,
     MatchReasons,
     UserListItem,
   ],

@@ -1,0 +1,57 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: inline-flex;
+  min-inline-size: 0;
+}
+
+.follow-button {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  white-space: nowrap;
+
+  /* Compact row action: 36px visual height (DESIGN.md section 7.8). */
+  @include mat.button-overrides(
+    (
+      filled-container-height: 36px,
+      filled-horizontal-padding: 14px,
+      filled-label-text-size: var(--mat-sys-label-large-size),
+      tonal-container-height: 36px,
+      tonal-horizontal-padding: 14px,
+      tonal-label-text-size: var(--mat-sys-label-large-size),
+    )
+  );
+}
+
+/* Compact Following stays low-emphasis against the row surface. */
+:host(.is-compact) .follow-button.is-following {
+  @include mat.button-overrides(
+    (
+      tonal-container-color: var(--mat-sys-surface),
+      tonal-label-text-color: var(--mat-sys-on-surface-variant),
+    )
+  );
+}
+
+.follow-button mat-icon {
+  inline-size: var(--icon-s);
+  block-size: var(--icon-s);
+  font-size: var(--icon-s);
+}
+
+/* Profile surfaces keep the full touch target. */
+:host(.is-regular) .follow-button {
+  @include mat.button-overrides(
+    (
+      filled-container-height: var(--touch-min),
+      tonal-container-height: var(--touch-min),
+    )
+  );
+}
+
+/* Narrow rows keep the label and drop the icon, as the rows did. */
+@media (max-width: 22rem) {
+  :host(.is-compact) .follow-button mat-icon {
+    display: none;
+  }
+}

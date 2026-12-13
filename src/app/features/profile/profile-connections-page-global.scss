@@ -209,31 +209,6 @@ app-profile-connections-page {
     gap: var(--sp-s);
   }
 
-  .connections-state,
-  .connections-empty {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: var(--sp-s);
-    min-height: 180px;
-    padding: var(--sp-xl);
-    color: var(--mat-sys-on-surface-variant);
-    text-align: center;
-
-    > mat-icon {
-      width: 32px;
-      height: 32px;
-      font-size: 32px;
-      color: var(--mat-sys-primary);
-    }
-
-    p {
-      max-width: 32rem;
-      margin: 0;
-    }
-  }
-
   .connections-load-more {
     display: flex;
     justify-content: center;

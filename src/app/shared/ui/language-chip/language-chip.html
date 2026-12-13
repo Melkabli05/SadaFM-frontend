@@ -1,0 +1,17 @@
+@if (resolvedLabel(); as text) {
+  <span
+    class="language-chip"
+    [class.is-inline]="variant() === 'inline'"
+    [class.tone-spoken]="tone() === 'spoken'"
+    [class.tone-learning]="tone() === 'learning'"
+    [class.tone-neutral]="tone() === 'neutral'"
+    dir="auto"
+    [attr.lang]="lang()"
+    [title]="text"
+  >
+    @if (flag(); as flagEmoji) {
+      <span class="language-chip-flag" aria-hidden="true">{{ flagEmoji }}</span>
+    }
+    <span class="language-chip-label">{{ text }}</span>
+  </span>
+}

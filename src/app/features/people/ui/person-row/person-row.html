@@ -45,21 +45,12 @@
   </div>
 
   <div class="person-actions">
-    <button
-      class="person-follow-button"
-      [class.is-following]="p.followedByMe"
-      [matButton]="p.followedByMe ? 'tonal' : 'filled'"
-      type="button"
-      [disabled]="busy()"
-      [attr.aria-busy]="busy() || null"
-      [attr.aria-pressed]="p.followedByMe"
-      (click)="followToggle.emit(p)"
-    >
-      <mat-icon aria-hidden="true"
-        >{{ p.followedByMe ? 'check' : 'person_add' }}</mat-icon
-      >
-      {{ p.followedByMe ? 'Following' : 'Follow' }}
-    </button>
+    <app-follow-button
+      [state]="p.followedByMe ? 'following' : 'follow'"
+      [busy]="busy()"
+      [name]="p.displayName"
+      (clicked)="followToggle.emit(p)"
+    />
     <button
       matIconButton
       type="button"

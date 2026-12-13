@@ -107,15 +107,13 @@
       @if (following()) {
         <span class="notif-following-state">Following</span>
       } @else if (followBackAvailable()) {
-        <button
-          matButton="tonal"
-          type="button"
-          class="notif-quick-action-btn"
-          [disabled]="followBusy()"
-          (click)="onFollowBackClick($event)"
-        >
-          {{ followBusy() ? 'Following…' : 'Follow back' }}
-        </button>
+        <app-follow-button
+          state="follow-back"
+          [busy]="followBusy()"
+          [name]="actorLabel"
+          busyLabel="Following…"
+          (clicked)="onFollowBackClick($event)"
+        />
       }
     }
     @if (!n.read) {

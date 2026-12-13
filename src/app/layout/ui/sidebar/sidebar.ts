@@ -8,7 +8,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import type { ColorScheme } from '../../../core/models/theme.model';
 import type { AppView } from '../../models/layout.model';
-import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
+import { UserIdentity } from '../../../shared/ui/user-identity/user-identity';
 
 @Component({
   selector: 'app-sidebar',
@@ -21,7 +21,7 @@ import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
     MatListModule,
     MatRippleModule,
     MatTooltipModule,
-    UserAvatar,
+    UserIdentity,
   ],
   host: {
     class: 'sidebar',

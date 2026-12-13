@@ -125,11 +125,13 @@
         }
         @if (visibleRooms.length === 0) {
           @if (facade.error() || !roomConnectionAvailable()) {
-            <section class="rooms-state-card rooms-state-error" id="roomsErrorHint" role="alert">
-              <span class="rooms-state-icon">
-                <mat-icon aria-hidden="true">wifi_off</mat-icon>
-              </span>
-              <h3>Couldn't load rooms</h3>
+            <app-empty-state
+              variant="error"
+              id="roomsErrorHint"
+              icon="wifi_off"
+              title="Couldn't load rooms"
+              [headingLevel]="3"
+            >
               <button
                 matButton="tonal"
                 type="button"
@@ -139,25 +141,26 @@
                 <mat-icon aria-hidden="true">refresh</mat-icon>
                 Try again
               </button>
-            </section>
+            </app-empty-state>
           } @else if (selectedFilter() !== 'all') {
-            <section class="rooms-state-card" id="roomsEmptyHint" role="status">
-              <span class="rooms-state-icon">
-                <mat-icon aria-hidden="true">translate</mat-icon>
-              </span>
-              <h3>No {{ selectedLanguageLabel() }} rooms right now</h3>
+            <app-empty-state
+              id="roomsEmptyHint"
+              icon="translate"
+              [title]="'No ' + selectedLanguageLabel() + ' rooms right now'"
+              [headingLevel]="3"
+            >
               <button matButton="tonal" type="button" (click)="onFilterChange('all')">
                 All languages
               </button>
-            </section>
+            </app-empty-state>
           } @else {
-            <section class="rooms-state-card" id="roomsEmptyHint" role="status">
-              <span class="rooms-state-icon">
-                <mat-icon aria-hidden="true">mic</mat-icon>
-              </span>
-              <h3>Rooms will appear here</h3>
-              <p>Start one with today's topic, or check back soon.</p>
-            </section>
+            <app-empty-state
+              id="roomsEmptyHint"
+              icon="mic"
+              title="Rooms will appear here"
+              message="Start one with today's topic, or check back soon."
+              [headingLevel]="3"
+            />
           }
         }
       }

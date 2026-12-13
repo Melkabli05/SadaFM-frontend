@@ -15,7 +15,12 @@
       <mat-icon aria-hidden="true">{{ statusIcon() }}</mat-icon>
       <span>{{ statusLabel() }}</span>
       <span class="room-meta-divider" aria-hidden="true">·</span>
-      <span class="room-language" dir="auto">{{ langLabel() }}</span>
+      <app-language-chip
+        [code]="item.targetLanguage"
+        tone="neutral"
+        variant="inline"
+        [showFlag]="true"
+      />
     </div>
 
     <button

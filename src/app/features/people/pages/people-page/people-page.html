@@ -249,28 +249,24 @@
             <button matButton="text" type="button" (click)="facade.refresh()">Try again</button>
           </div>
         } @else {
-          <div class="people-state-hint" role="alert">
-            <mat-icon aria-hidden="true">person_search</mat-icon>
-            <div>
-              <p>{{ facade.error() }}</p>
-              @if (facade.needsLearningLanguage()) {
-                <a
-                  matButton="tonal"
-                  id="addLearningLangCta"
-                  routerLink="/profile"
-                  fragment="languages"
-                >
-                  <mat-icon aria-hidden="true">translate</mat-icon>
-                  Add a language you're learning
-                </a>
-              } @else {
-                <button matButton="outlined" type="button" (click)="facade.refresh()">
-                  <mat-icon aria-hidden="true">refresh</mat-icon>
-                  Try again
-                </button>
-              }
-            </div>
-          </div>
+          <app-empty-state variant="error" icon="person_search" [message]="facade.error()">
+            @if (facade.needsLearningLanguage()) {
+              <a
+                matButton="tonal"
+                id="addLearningLangCta"
+                routerLink="/profile"
+                fragment="languages"
+              >
+                <mat-icon aria-hidden="true">translate</mat-icon>
+                Add a language you're learning
+              </a>
+            } @else {
+              <button matButton="outlined" type="button" (click)="facade.refresh()">
+                <mat-icon aria-hidden="true">refresh</mat-icon>
+                Try again
+              </button>
+            }
+          </app-empty-state>
         }
       }
       @case ('idle')
@@ -302,31 +298,26 @@
           }
         </div>
       } @else {
-        <div
-          class="people-state-hint"
-          [class.is-search-guidance]="facade.view() === 'explore' && !facade.hasQuery()"
-          role="status"
-          aria-live="polite"
-        >
-          @if (facade.view() === 'explore' && !facade.hasQuery()) {
-            <p>No people yet.</p>
-          } @else if (facade.hasQuery() && !facade.searching()) {
-            <p>Enter at least 2 characters to search.</p>
-          } @else if (facade.searching()) {
-            <p>No people found. Try a shorter search.</p>
-          } @else if (facade.hasLanguageFilters()) {
-            <p>No partners match these filters.</p>
+        @if (facade.view() === 'explore' && !facade.hasQuery()) {
+          <app-empty-state message="No people yet." />
+        } @else if (facade.hasQuery() && !facade.searching()) {
+          <app-empty-state message="Enter at least 2 characters to search." />
+        } @else if (facade.searching()) {
+          <app-empty-state message="No people found. Try a shorter search." />
+        } @else if (facade.hasLanguageFilters()) {
+          <app-empty-state message="No partners match these filters.">
             <button matButton="text" type="button" (click)="facade.clearLanguageFilters()">
               Clear filters
             </button>
-          } @else {
-            <p>No partners found.</p>
+          </app-empty-state>
+        } @else {
+          <app-empty-state message="No partners found.">
             <button matButton="tonal" type="button" (click)="facade.selectView('explore')">
               Explore people
               <mat-icon aria-hidden="true">arrow_forward</mat-icon>
             </button>
-          }
-        </div>
+          </app-empty-state>
+        }
       }
 
       @if (facade.hasMore()) {

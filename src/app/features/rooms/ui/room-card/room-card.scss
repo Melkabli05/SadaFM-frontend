@@ -42,13 +42,8 @@
   font: var(--mat-sys-label-large);
 }
 
-.room-meta-divider,
-.room-language {
+.room-meta-divider {
   color: var(--mat-sys-on-surface-variant);
-}
-
-.room-language {
-  overflow-wrap: anywhere;
 }
 
 .room-menu-btn {
@@ -107,7 +102,6 @@
   background: transparent;
   appearance: none;
   cursor: pointer;
-
 }
 
 .avatar-visual {

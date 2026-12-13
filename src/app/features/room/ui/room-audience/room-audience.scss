@@ -111,35 +111,30 @@
   color: var(--on-surface);
 }
 
+.listener-tile:hover .listener-identity {
+  --user-identity-name-color: var(--on-surface);
+}
+
 .listener-tile:active {
   transform: scale(0.95);
 }
 
-
-.listener-avatar-shell {
-  position: relative;
-  display: inline-flex;
-  width: 38px;
-  height: 38px;
-  align-items: center;
-  justify-content: center;
+.listener-identity {
+  --user-identity-gap: 3px;
+  --user-identity-avatar-size: 36px;
+  --user-identity-avatar-shell-padding: 1px;
+  --user-identity-avatar-font-weight: 540;
+  --user-identity-name-size: 0.6875rem;
+  --user-identity-name-weight: 450;
+  --user-identity-name-line-height: 0.875rem;
+  --user-identity-name-color: var(--on-variant);
+  width: 100%;
+  min-width: 0;
 }
 
-.listener-avatar {
-  display: inline-flex;
-  width: 36px;
-  height: 36px;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--r-full);
-  font-size: 0.875rem;
-  font-weight: 540;
-  transition: opacity var(--motion-effects) ease;
-}
-
-.listener-tile.is-muted .listener-avatar,
-.listener-tile.is-reconnecting .listener-avatar {
-  opacity: 0.65;
+.listener-tile.is-muted .listener-identity,
+.listener-tile.is-reconnecting .listener-identity {
+  --user-identity-avatar-opacity: 0.65;
 }
 
 .listener-badge {
@@ -193,17 +188,6 @@
   background: var(--positive);
 }
 
-.listener-name {
-  max-width: 100%;
-  overflow: hidden;
-  color: var(--on-variant);
-  font-size: 0.6875rem;
-  font-weight: 450;
-  line-height: 0.875rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 @media (min-width: 48rem) {
   .audience-section {
     gap: var(--sp-s);
@@ -236,15 +220,12 @@
     contain-intrinsic-size: 60px 64px;
   }
 
-  .listener-avatar-shell {
-    width: 44px;
-    height: 44px;
-  }
-
-  .listener-avatar {
-    width: 42px;
-    height: 42px;
-    font-size: 0.9375rem;
+  .listener-identity {
+    --user-identity-gap: var(--sp-xs);
+    --user-identity-avatar-size: 42px;
+    --user-identity-avatar-font-size: 0.9375rem;
+    --user-identity-name-size: 0.75rem;
+    --user-identity-name-line-height: 1rem;
   }
 
   .listener-badge {
@@ -257,10 +238,5 @@
     height: 11px;
     font-size: 11px;
     line-height: 11px;
-  }
-
-  .listener-name {
-    font-size: 0.75rem;
-    line-height: 1rem;
   }
 }

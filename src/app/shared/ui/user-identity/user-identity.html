@@ -1,0 +1,23 @@
+<span class="user-identity-avatar-shell">
+  <app-user-avatar
+    class="user-identity-avatar"
+    [src]="avatarSrc()"
+    [name]="name()"
+    [size]="avatarSize()"
+    [fallbackText]="avatarFallbackText()"
+    [chipClass]="avatarChipClass()"
+    [seed]="avatarSeed()"
+    [loading]="avatarLoading()"
+    aria-hidden="true"
+  />
+  <ng-content select="[identityAvatarBadge]" />
+</span>
+<span class="user-identity-copy">
+  <bdi class="user-identity-name" dir="auto" [title]="name()">{{ name() }}</bdi>
+  <span class="user-identity-meta">
+    @if (handleText(); as handle) {
+      <bdi class="user-identity-handle" dir="ltr" [title]="'@' + handle">&#64;{{ handle }}</bdi>
+    }
+    <ng-content select="[identityMeta]"
+  /></span>
+</span>

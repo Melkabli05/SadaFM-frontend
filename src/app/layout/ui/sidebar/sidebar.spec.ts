@@ -57,8 +57,9 @@ describe('Sidebar', () => {
 
     const accountLink: HTMLAnchorElement | null = fixture.nativeElement.querySelector('a.account');
     expect(accountLink?.getAttribute('href')).toBe('/profile');
-    const img: HTMLImageElement | null =
-      fixture.nativeElement.querySelector('.account .avatar img');
+    const img: HTMLImageElement | null = fixture.nativeElement.querySelector(
+      '.account .account-identity img',
+    );
     expect(img).toBeTruthy();
     expect(img?.getAttribute('src')).toBe('/avatars/avatar-03.svg');
   });

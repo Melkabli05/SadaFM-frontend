@@ -1,0 +1,15 @@
+<button
+  class="follow-button"
+  [class.is-following]="state() === 'following'"
+  [matButton]="state() === 'following' ? 'tonal' : 'filled'"
+  type="button"
+  [attr.id]="buttonId()"
+  [disabled]="busy() || disabled()"
+  [attr.aria-busy]="busy() || null"
+  [attr.aria-pressed]="state() === 'following'"
+  [attr.aria-label]="ariaLabel()"
+  (click)="clicked.emit($event)"
+>
+  <mat-icon aria-hidden="true">{{ icon() }}</mat-icon>
+  <span>{{ label() }}</span>
+</button>

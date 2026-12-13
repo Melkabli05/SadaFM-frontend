@@ -15,6 +15,7 @@ import { countryNameFor } from '../../../../core/utils/language-codes';
 import { normalizeSearchText } from '../../../../core/utils/picker-search.utils';
 import type { HostProfileDialogData } from '../../../../shared/models/profile-preview.model';
 import { ProfilePreviewService } from '../../../../shared/services/profile-preview';
+import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import { UserListItem } from '../../../../shared/ui/user-list-item/user-list-item';
@@ -37,6 +38,7 @@ function connectionListFromQuery(value: string | null): ProfileConnectionList {
     MatButtonModule,
     MatButtonToggleModule,
     MatIconModule,
+    EmptyState,
     SkeletonLoader,
     UserAvatar,
     UserListItem,

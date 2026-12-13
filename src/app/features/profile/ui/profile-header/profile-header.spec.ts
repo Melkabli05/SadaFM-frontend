@@ -44,8 +44,9 @@ describe('ProfileHeader', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('#profileName')?.textContent).toContain('Jilali');
     expect(host.querySelector('#profileHandle')?.textContent).toContain('@jilali_dev');
-    expect(host.querySelector('#profileSpeakChip')?.textContent).toContain('Arabic');
-    expect(host.querySelector('#profileLearnChip')?.textContent).toContain('English');
+    const pairChips = host.querySelectorAll('.phead-pair .language-chip-label');
+    expect(pairChips[0]?.textContent).toContain('Arabic');
+    expect(pairChips[1]?.textContent).toContain('English');
     expect(host.querySelector('.phead-country mat-icon')?.textContent?.trim()).toBe('location_on');
     expect(host.querySelector('.phead-country .fi')).toBeNull();
     expect(host.querySelector('#followersCountBtn')?.textContent).toContain('1 follower');
@@ -117,7 +118,7 @@ describe('ProfileHeader', () => {
     fixture.componentRef.setInput('profile', null);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('#profileSpeakChip')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-language-summary')).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('Speaks English');
   });
 

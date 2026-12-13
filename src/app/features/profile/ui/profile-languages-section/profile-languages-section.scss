@@ -108,8 +108,8 @@
 }
 
 .pls-list.is-view-mode.is-compact-view .pls-view-name {
-  font-size: var(--mat-sys-body-large-size);
-  line-height: var(--mat-sys-body-large-line-height);
+  --language-chip-font-size: var(--mat-sys-body-large-size);
+  --language-chip-line-height: var(--mat-sys-body-large-line-height);
 }
 
 .pls-list.is-view-mode.is-compact-view .pls-view-level,
@@ -137,12 +137,14 @@
   opacity: 0.88;
 }
 
+/* Name keeps display typography; the chip capsule blends into the
+   same-tone card behind it. */
 .pls-view-name {
-  color: inherit;
-  font-size: var(--mat-sys-title-medium-size);
-  line-height: var(--mat-sys-title-medium-line-height);
-  font-weight: var(--type-headline-emphasized);
-  overflow-wrap: anywhere;
+  --language-chip-font-size: var(--mat-sys-title-medium-size);
+  --language-chip-line-height: var(--mat-sys-title-medium-line-height);
+  --language-chip-font-weight: var(--type-headline-emphasized);
+  --language-chip-padding: 0;
+  --language-chip-max-inline-size: 100%;
 }
 
 .pls-view-level {
@@ -196,10 +198,14 @@
   gap: var(--sp-xs) var(--sp-s);
 }
 
-.pls-display {
-  color: var(--mat-sys-on-surface);
+.pls-title {
   font-size: var(--mat-sys-body-large-size);
   font-weight: var(--mat-sys-title-small-weight);
+}
+
+.pls-display {
+  --language-chip-color: var(--mat-sys-on-surface);
+  --language-chip-max-inline-size: 100%;
 }
 
 .pls-native {
@@ -253,8 +259,7 @@
 }
 
 @media (max-width: 34rem) {
-  .pls-list.is-view-mode:not(.is-compact-view).has-odd-count
-    .pls-view-card.is-native:first-child {
+  .pls-list.is-view-mode:not(.is-compact-view).has-odd-count .pls-view-card.is-native:first-child {
     grid-column: 1 / -1;
   }
 

@@ -184,36 +184,10 @@
   line-height: 0;
 }
 
-.rooms-state-icon mat-icon {
-  width: 1.75rem;
-  height: 1.75rem;
-  font-size: 1.75rem;
-}
-
-.rooms-state-card h3 {
-  margin: 0;
-  font: var(--mat-sys-title-large);
-  font-weight: var(--type-title-emphasized);
-}
-
-.rooms-state-card p {
-  margin: 0 0 var(--sp-xs);
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-body-medium);
-}
-
-.rooms-state-card button {
-  min-height: var(--touch-min);
-}
-
-.rooms-state-error {
-  background: var(--mat-sys-error-container);
-  color: var(--mat-sys-on-error-container);
-}
-
-.rooms-state-error .rooms-state-icon {
-  background: var(--mat-sys-error);
-  color: var(--mat-sys-on-error);
+app-empty-state {
+  grid-column: 1 / -1;
+  width: min(100%, 32rem);
+  margin-inline: auto;
 }
 
 @media (max-width: 47.99rem) {

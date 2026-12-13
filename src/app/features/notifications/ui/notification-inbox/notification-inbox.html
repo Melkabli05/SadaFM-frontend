@@ -143,14 +143,12 @@
         }
       </div>
     } @else if (err && items.length === 0) {
-      <div class="notifications-state-hint" role="alert">
-        <h2>Couldn't load notifications</h2>
-        <mat-icon class="notifications-empty-icon" aria-hidden="true">cloud_off</mat-icon>
+      <app-empty-state variant="error" icon="cloud_off" title="Couldn't load notifications">
         <button matButton="outlined" type="button" (click)="store.refresh()">
           <mat-icon aria-hidden="true">refresh</mat-icon>
           Try again
         </button>
-      </div>
+      </app-empty-state>
     } @else {
       @if (err) {
         <div class="notifications-stale-error" role="status">
@@ -357,18 +355,15 @@
           }
         </div>
       } @else {
-        <div class="notifications-state-hint">
-          <mat-icon class="notifications-empty-icon" aria-hidden="true">{{
-            emptyState().icon
-          }}</mat-icon>
-          <h2>{{ emptyState().title }}</h2>
-          @if (emptyState().message) {
-            <p>{{ emptyState().message }}</p>
-          }
+        <app-empty-state
+          [icon]="emptyState().icon"
+          [title]="emptyState().title"
+          [message]="emptyState().message"
+        >
           <button matButton="tonal" type="button" (click)="openEmptyStateAction()">
             {{ emptyState().action }}
           </button>
-        </div>
+        </app-empty-state>
       }
       @if (store.hasMore()) {
         <div class="notifications-load-more">

@@ -1,12 +1,12 @@
 import { Component, input, output } from '@angular/core';
 import { MatRippleModule } from '@angular/material/core';
-import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
+import { UserIdentity } from '../../../../shared/ui/user-identity/user-identity';
 import type { RoomMentionCandidate } from '../../models/live-room.model';
 import { mentionOptionId } from '../../utils/comment-mention.utils';
 
 @Component({
   selector: 'app-room-mention-menu',
-  imports: [MatRippleModule, UserAvatar],
+  imports: [MatRippleModule, UserIdentity],
   templateUrl: './room-mention-menu.html',
   styleUrl: './room-mention-menu.scss',
 })

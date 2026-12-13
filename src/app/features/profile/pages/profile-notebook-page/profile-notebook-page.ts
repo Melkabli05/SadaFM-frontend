@@ -7,6 +7,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
+import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { languageNameFor } from '../../../../core/utils/language-codes';
 import {
   type NotebookWord,
@@ -25,6 +26,7 @@ import { ProfileStore } from '../../store/profile.store';
     MatInputModule,
     MatMenuModule,
     MatProgressBarModule,
+    EmptyState,
   ],
   templateUrl: './profile-notebook-page.html',
   styleUrl: './profile-notebook-page.scss',

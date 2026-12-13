@@ -6,7 +6,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
+import { UserIdentity } from '../../../../shared/ui/user-identity/user-identity';
 import type { ListenerMenuAction, RoomListener } from '../../models/live-room.model';
 import { canModerateTargetUser } from '../../utils/room-moderation.utils';
 import {
@@ -29,7 +29,7 @@ import {
     MatRippleModule,
     MatTooltipModule,
     NgTemplateOutlet,
-    UserAvatar,
+    UserIdentity,
   ],
   templateUrl: './room-audience.html',
   styleUrl: './room-audience.scss',

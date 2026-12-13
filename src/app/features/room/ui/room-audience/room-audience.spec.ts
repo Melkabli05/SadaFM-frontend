@@ -302,9 +302,9 @@ describe('RoomAudience', () => {
 
     const tile = fixture.nativeElement.querySelector('.listener-tile') as HTMLButtonElement | null;
     expect(tile).not.toBeNull();
-    expect(tile?.querySelector('.listener-name')?.textContent?.trim()).toBe('Guest');
-    expect(tile?.querySelector('.listener-avatar img')).toBeNull();
-    expect(tile?.querySelector('.listener-avatar')?.textContent?.trim()).toBe('G');
+    expect(tile?.querySelector('.user-identity-name')?.textContent?.trim()).toBe('Guest');
+    expect(tile?.querySelector('.user-identity-avatar img')).toBeNull();
+    expect(tile?.querySelector('.user-identity-avatar')?.textContent?.trim()).toBe('G');
   });
 
   it('renders reconnecting indicator badge and aria-label when listener connection quality is lost', () => {

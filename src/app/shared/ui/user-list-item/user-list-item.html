@@ -34,9 +34,7 @@
         <bdi class="user-handle" dir="ltr" [title]="'@' + username()">&#64;{{ username() }}</bdi>
         @if (language(); as languageText) {
           <span class="user-meta-separator" aria-hidden="true">·</span>
-          <span class="user-language-inline" dir="auto" [title]="languageText">{{
-            languageText
-          }}</span>
+          <app-language-chip class="user-language-inline" variant="inline" [label]="languageText" />
         }
         @if (country(); as countryText) {
           <span class="user-meta-separator" aria-hidden="true">·</span>
@@ -54,25 +52,25 @@
   </ng-template>
 
   @if (language(); as languageText) {
-    <span class="user-language-capsule" dir="auto" [title]="languageText">{{ languageText }}</span>
+    <app-language-chip class="user-language-capsule" [label]="languageText" />
   }
 
   <div class="user-actions">
-    @if (action() !== 'none') {
+    @if (followState(); as state) {
+      <app-follow-button
+        [state]="state"
+        [busy]="busy()"
+        [disabled]="actionDisabled()"
+        [name]="displayName()"
+        (clicked)="actionSelected.emit()"
+      />
+    } @else if (action() !== 'none') {
       <button
         class="user-action-button"
-        [class.is-following]="action() === 'following'"
-        [matButton]="action() === 'follow' || action() === 'follow-back' ? 'filled' : 'tonal'"
+        matButton="tonal"
         type="button"
         [disabled]="busy() || actionDisabled()"
         [attr.aria-busy]="busy() || null"
-        [attr.aria-pressed]="
-          action() === 'following'
-            ? true
-            : action() === 'follow' || action() === 'follow-back'
-              ? false
-              : null
-        "
         [attr.aria-label]="actionAriaLabel()"
         (click)="actionSelected.emit()"
       >

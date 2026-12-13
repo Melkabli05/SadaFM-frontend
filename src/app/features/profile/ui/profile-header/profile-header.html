@@ -103,22 +103,14 @@
         </p>
 
         @if (!compactPublic() && (nativeLang || learnLang)) {
-          <div class="phead-pair" aria-label="Focal language pair">
-            @if (nativeLang) {
-              <span class="phead-pair-lang" id="profileSpeakChip">{{ nativeLang }}</span>
-            }
-            @if (nativeLang && learnLang) {
-              <mat-icon class="phead-pair-arrow" aria-hidden="true">arrow_forward</mat-icon>
-            }
-            @if (learnLang) {
-              <span class="phead-pair-lang phead-pair-learning" id="profileLearnChip">{{
-                learnLang
-              }}</span>
-            }
-            @if (extraLanguageCount(); as extra) {
-              <span class="phead-pair-more">+{{ extra }}</span>
-            }
-          </div>
+          <app-language-summary
+            class="phead-pair"
+            [speaks]="primaryNativeCode()"
+            [speaksLabel]="nativeLang"
+            [learning]="primaryLearningCode()"
+            [learningLabel]="learnLang"
+            [extraCount]="extraLanguageCount()"
+          />
         }
       </div>
     }

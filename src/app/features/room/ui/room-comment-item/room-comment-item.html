@@ -1,23 +1,5 @@
 @let msg = message();
 
-<ng-template #authorAvatar>
-  @if (msg.isSystem) {
-    <span class="avatar msg-avatar" [class]="msg.avatarClass" aria-hidden="true">
-      <mat-icon class="msg-system-icon">{{ systemIcon() }}</mat-icon>
-    </span>
-  } @else {
-    <app-user-avatar
-      class="avatar msg-avatar"
-      [avatarUrl]="msg.avatarUrl"
-      [name]="msg.author"
-      [fallbackText]="msg.avatarText"
-      [chipClass]="msg.avatarClass"
-      loading="lazy"
-      aria-hidden="true"
-    />
-  }
-</ng-template>
-
 <article
   class="msg"
   [class.msg-system]="msg.isSystem"
@@ -27,23 +9,38 @@
   [attr.data-author]="msg.author"
   [attr.data-comment-id]="msg.id"
 >
-  <ng-container *ngTemplateOutlet="authorAvatar" />
-
   <div class="msg-body">
     <div class="msg-head">
       <div class="msg-head-identity">
-        @if (msg.authorId) {
+        @if (msg.isSystem) {
+          <!-- System notices are not a user: icon avatar + plain author. -->
+          <span class="avatar msg-avatar" [class]="msg.avatarClass" aria-hidden="true">
+            <mat-icon class="msg-system-icon">{{ systemIcon() }}</mat-icon>
+          </span>
+          <b class="msg-author" dir="auto" [title]="msg.author">{{ msg.author }}</b>
+        } @else if (msg.authorId) {
           <button
             type="button"
             class="msg-author-btn"
             [attr.aria-label]="'View ' + msg.author + '\'s profile'"
             (click)="openProfile.emit(msg)"
           >
-            <b class="msg-author">{{ msg.author }}</b>
+            <ng-container *ngTemplateOutlet="authorIdentity" />
           </button>
         } @else {
-          <b class="msg-author">{{ msg.author }}</b>
+          <ng-container *ngTemplateOutlet="authorIdentity" />
         }
+        <ng-template #authorIdentity>
+          <app-user-identity
+            class="msg-identity"
+            layout="compact"
+            [name]="msg.author"
+            [avatarSrc]="msg.avatarUrl"
+            [avatarFallbackText]="msg.avatarText"
+            [avatarChipClass]="msg.avatarClass"
+            avatarLoading="lazy"
+          />
+        </ng-template>
         @if (msg.isSystem) {
           <span class="msg-role-label is-system">{{ systemRoleLabel() }}</span>
         } @else {

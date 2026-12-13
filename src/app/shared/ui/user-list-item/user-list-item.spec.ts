@@ -34,7 +34,9 @@ describe('UserListItem', () => {
     expect(text).toContain('@mariselv_ml28n3');
     expect(text).toContain('Spanish');
     expect(text).toContain('United States');
-    const button = fixture.nativeElement.querySelector('.user-action-button') as HTMLButtonElement;
+    const button = fixture.nativeElement.querySelector(
+      'app-follow-button button',
+    ) as HTMLButtonElement;
     expect(button.textContent).toContain('Following');
     expect(button.classList.contains('is-following')).toBe(true);
     expect(button.getAttribute('aria-label')).toBe('Unfollow Marisel V');
@@ -54,7 +56,9 @@ describe('UserListItem', () => {
     expect(openSpy).toHaveBeenCalledTimes(1);
     expect(actionSpy).not.toHaveBeenCalled();
 
-    const button = fixture.nativeElement.querySelector('.user-action-button') as HTMLButtonElement;
+    const button = fixture.nativeElement.querySelector(
+      'app-follow-button button',
+    ) as HTMLButtonElement;
     expect(button.textContent).toContain('Follow back');
     button.click();
     expect(actionSpy).toHaveBeenCalledTimes(1);
@@ -104,6 +108,7 @@ describe('UserListItem', () => {
   it('hides action and menu when not applicable', () => {
     const fixture = create({ action: 'none', showMenu: false });
     expect(fixture.nativeElement.querySelector('.user-action-button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-follow-button')).toBeNull();
     expect(fixture.nativeElement.querySelector('.user-more-button')).toBeNull();
   });
 });

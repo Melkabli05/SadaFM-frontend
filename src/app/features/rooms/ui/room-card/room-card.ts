@@ -5,8 +5,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { languageLabelFor } from '../../../../core/utils/language-codes';
 import type { RoomSpeakerSummary, VoiceRoomDto } from '../../../../shared/models/voice-room.model';
+import { LanguageChip } from '../../../../shared/ui/language-chip/language-chip';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import { avatarChipClassFor } from '../../../../shared/utils/avatar-chip.utils';
 import { ROOM_CARD_AVATAR_LIMIT } from '../../constants/rooms.constants';
@@ -68,6 +68,7 @@ function toAvatarBadge(
     MatMenuModule,
     MatProgressSpinnerModule,
     MatTooltipModule,
+    LanguageChip,
     UserAvatar,
   ],
   templateUrl: './room-card.html',
@@ -145,7 +146,6 @@ export class RoomCard {
     }
   });
 
-  readonly langLabel = computed(() => languageLabelFor(this.room().targetLanguage));
   readonly participantsLabel = computed(() => {
     const count = this.room().participantCount;
     return count === 1 ? '1 person' : `${count} people`;

@@ -62,7 +62,7 @@ describe('RoomCommentItem', () => {
 
     const identity = article.querySelector('.msg-head-identity') as HTMLElement;
     const meta = article.querySelector('.msg-head-meta') as HTMLElement;
-    expect(identity.querySelector('.msg-author')?.textContent).toBe('Jilali');
+    expect(identity.querySelector('.user-identity-name')?.textContent).toBe('Jilali');
     expect(identity.querySelector('.msg-directed-badge')?.textContent).toContain('Mentioned you');
     expect(meta.querySelector('.msg-time')?.textContent).toBe('Just now');
     expect(meta.querySelector('.msg-more-btn')).toBeTruthy();

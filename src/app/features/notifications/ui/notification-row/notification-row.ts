@@ -4,6 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { FollowButton } from '../../../../shared/ui/follow-button/follow-button';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import type { NotificationDto, NotificationRoomStatus } from '../../models/notification.model';
 import {
@@ -22,6 +23,7 @@ import {
     MatIconModule,
     MatMenuModule,
     MatTooltipModule,
+    FollowButton,
     UserAvatar,
   ],
   templateUrl: './notification-row.html',

@@ -3,6 +3,8 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
+import { FollowButton, type FollowButtonState } from '../follow-button/follow-button';
+import { LanguageChip } from '../language-chip/language-chip';
 import { UserAvatar } from '../user-avatar/user-avatar';
 
 export type UserListItemAction =
@@ -15,7 +17,15 @@ export type UserListItemAction =
  */
 @Component({
   selector: 'app-user-list-item',
-  imports: [NgTemplateOutlet, MatButtonModule, MatIconModule, MatMenuModule, UserAvatar],
+  imports: [
+    NgTemplateOutlet,
+    MatButtonModule,
+    MatIconModule,
+    MatMenuModule,
+    FollowButton,
+    LanguageChip,
+    UserAvatar,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class.is-selected]': 'selected()',
@@ -50,6 +60,14 @@ export class UserListItem {
   readonly openProfile = output<void>();
   readonly actionSelected = output<void>();
   readonly blockSelected = output<void>();
+
+  /** Follow states render through the shared FollowButton; null otherwise. */
+  readonly followState = computed<FollowButtonState | null>(() => {
+    const action = this.action();
+    return action === 'follow' || action === 'following' || action === 'follow-back'
+      ? action
+      : null;
+  });
 
   readonly actionLabel = computed(() => {
     switch (this.action()) {

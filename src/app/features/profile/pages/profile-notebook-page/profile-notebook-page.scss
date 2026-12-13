@@ -24,9 +24,7 @@
 .notebook-heading-copy h1,
 .notebook-heading-copy p,
 .notebook-entry h2,
-.notebook-entry p,
-.notebook-empty h2,
-.notebook-empty p {
+.notebook-entry p {
   margin: 0;
 }
 
@@ -205,39 +203,6 @@
 .notebook-edit-error {
   margin: 0;
   color: var(--mat-sys-error);
-}
-
-.notebook-empty {
-  display: grid;
-  justify-items: center;
-  gap: var(--sp-s);
-  padding: clamp(var(--sp-xl), 8vw, var(--sp-xxl));
-  border-radius: var(--r-l-max);
-  background: var(--mat-sys-surface-container-low);
-  text-align: center;
-}
-
-.notebook-empty p {
-  max-inline-size: 38rem;
-  color: var(--mat-sys-on-surface-variant);
-}
-
-.notebook-empty-icon {
-  display: grid;
-  place-items: center;
-  inline-size: 3.5rem;
-  block-size: 3.5rem;
-  border-radius: 50%;
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
-}
-
-.notebook-filter-empty {
-  background: transparent;
-}
-
-.notebook-filter-empty > mat-icon {
-  color: var(--mat-sys-on-surface-variant);
 }
 
 .notebook-status {

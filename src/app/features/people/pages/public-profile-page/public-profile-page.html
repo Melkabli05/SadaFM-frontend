@@ -93,18 +93,15 @@
                   </button>
                 </mat-menu>
               } @else {
-                <button
-                  matButton="filled"
+                <app-follow-button
                   class="public-profile-follow-action"
-                  type="button"
-                  id="publicProfileFollowBtn"
-                  [disabled]="followBusy()"
-                  [attr.aria-busy]="followBusy()"
-                  (click)="toggleFollow()"
-                >
-                  <mat-icon aria-hidden="true">person_add</mat-icon>
-                  {{ view.stats.followsMe ? 'Follow back' : 'Follow' }}
-                </button>
+                  [state]="view.stats.followsMe ? 'follow-back' : 'follow'"
+                  [busy]="followBusy()"
+                  [name]="view.profile.displayName"
+                  size="regular"
+                  buttonId="publicProfileFollowBtn"
+                  (clicked)="toggleFollow()"
+                />
               }
             }
 

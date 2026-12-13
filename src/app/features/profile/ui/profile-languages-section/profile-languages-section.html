@@ -46,9 +46,12 @@
                   {{ compactView() ? 'Learning' : "I'm learning" }}
                 }
               </span>
-              <span class="pls-view-name" [attr.lang]="row.code" dir="auto">{{
-                row.displayName
-              }}</span>
+              <app-language-chip
+                class="pls-view-name"
+                [code]="row.code"
+                [label]="row.displayName"
+                [tone]="row.role === 'NATIVE' ? 'spoken' : 'learning'"
+              />
             </span>
             @if (row.role === 'NATIVE') {
               <span class="pls-view-level">Native</span>
@@ -63,7 +66,13 @@
 
               <div class="pls-names">
                 <span class="pls-title">
-                  <span class="pls-display">{{ row.displayName }}</span>
+                  <app-language-chip
+                    class="pls-display"
+                    [code]="row.code"
+                    [label]="row.displayName"
+                    tone="neutral"
+                    variant="inline"
+                  />
                   @if (row.nativeName; as native) {
                     <span class="pls-native" [attr.lang]="row.code" dir="auto">{{ native }}</span>
                   }
