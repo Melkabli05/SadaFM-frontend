@@ -111,7 +111,7 @@ describe('RoomCard', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.room-activity')).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('Check again');
+    expect(fixture.nativeElement.textContent).toContain('Try again');
   });
 
   it('returns to the current room instead of joining it again', () => {

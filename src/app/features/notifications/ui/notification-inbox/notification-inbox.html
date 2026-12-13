@@ -53,7 +53,9 @@
       </div>
     </div>
 
-    <p class="sub notifications-sub">{{ subtitleText() }}</p>
+    @if (subtitleText(); as subtitle) {
+      <p class="sub notifications-sub">{{ subtitle }}</p>
+    }
     @if (unreadDigest(); as digest) {
       <p class="notifications-digest">{{ digest }}</p>
     }
@@ -316,7 +318,9 @@
             emptyState().icon
           }}</mat-icon>
           <h2>{{ emptyState().title }}</h2>
-          <p>{{ emptyState().message }}</p>
+          @if (emptyState().message) {
+            <p>{{ emptyState().message }}</p>
+          }
           <button matButton="tonal" type="button" (click)="openEmptyStateAction()">
             {{ emptyState().action }}
           </button>

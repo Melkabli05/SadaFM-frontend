@@ -113,13 +113,14 @@ export class NotificationInbox {
 
   readonly unreadDigest = computed(() => formatUnreadDigest(this.store.items()));
 
-  readonly subtitleText = computed(() => {
+  readonly subtitleText = computed<string | null>(() => {
     const unread = this.store.unreadCount();
     if (unread > 0) {
       return unread === 1 ? '1 unread notification' : `${unread} unread notifications`;
     }
+    if (this.store.filter() === 'unread' && this.store.items().length > 0) return null;
     return this.store.items().length > 0
-      ? "You're all caught up on rooms and activity"
+      ? "You're all caught up"
       : 'See when hosts you follow go live, invite you, or reply.';
   });
 
@@ -129,7 +130,7 @@ export class NotificationInbox {
       return {
         icon: 'done_all',
         title: "You're all caught up",
-        message: 'You have no unread notifications.',
+        message: '',
         action: 'Explore rooms',
         route: '/rooms',
       };
@@ -164,7 +165,7 @@ export class NotificationInbox {
     return {
       icon: 'done_all',
       title: "You're all caught up",
-      message: 'You have no unread notifications.',
+      message: '',
       action: 'Explore rooms',
       route: '/rooms',
     };

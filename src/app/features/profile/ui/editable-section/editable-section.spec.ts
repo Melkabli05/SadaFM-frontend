@@ -95,7 +95,7 @@ describe('EditableSection', () => {
     expect(hostEl.querySelector('#viewValue')).toBeTruthy();
   });
 
-  it('closes on Escape when unchanged, stays open when dirty, and renders error + Retry and Saved live region', () => {
+  it('closes on Escape when unchanged, stays open when dirty, and renders error + Try again and Saved live region', () => {
     const fixture = TestBed.createComponent(EditableSectionHost);
     fixture.detectChanges();
     const hostEl = fixture.nativeElement as HTMLElement;

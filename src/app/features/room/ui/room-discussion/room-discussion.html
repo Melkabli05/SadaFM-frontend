@@ -36,10 +36,10 @@
   <div class="chat-error" id="chatError" role="alert" [hidden]="!hasError || isLoading">
     <mat-icon aria-hidden="true">cloud_off</mat-icon>
     <p>
-      {{ hasMessages ? "Couldn't refresh chat." : "Couldn't connect — check your connection." }}
+      {{ hasMessages ? "Couldn't refresh chat." : "Couldn't load chat." }}
     </p>
     <button matButton="outlined" type="button" id="chatRetry" (click)="retryChat.emit()">
-      Retry
+      Try again
     </button>
   </div>
 

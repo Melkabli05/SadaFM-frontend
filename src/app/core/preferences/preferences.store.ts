@@ -228,7 +228,7 @@ export class PreferencesStore {
             catchError(() => {
               if (owner === this.owner()) {
                 this.inFlight.set({});
-                this.toast.showAction('Could not save your preferences.', 'Retry', () => {
+                this.toast.showAction("Couldn't save preferences.", 'Try again', () => {
                   if (owner === this.owner()) this.update(mergePatch(patch, this.queued()));
                 });
               }

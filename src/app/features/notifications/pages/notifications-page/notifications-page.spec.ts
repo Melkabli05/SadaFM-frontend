@@ -120,6 +120,10 @@ describe('NotificationsPage', () => {
             canFollowActorBack: () => true,
             isFollowingActor: () => false,
             isFollowingActorBusy: () => false,
+            liveMutedFor: () => false,
+            isLiveMuteBusy: () => false,
+            toggleLiveMute: vi.fn(),
+            followBack: vi.fn(),
             refresh: vi.fn(),
             syncOnFocus: vi.fn(),
             setNotificationsPageActive,
@@ -175,7 +179,8 @@ describe('NotificationsPage', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain("You're all caught up");
-    expect(fixture.nativeElement.textContent).toContain('You have no unread notifications.');
+    expect(fixture.nativeElement.textContent).not.toContain('You have no unread notifications.');
+    expect(fixture.nativeElement.textContent.match(/You're all caught up/g)).toHaveLength(1);
     const action: HTMLButtonElement | null = fixture.nativeElement.querySelector(
       '.notifications-state-hint button',
     );

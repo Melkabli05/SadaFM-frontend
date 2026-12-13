@@ -115,7 +115,7 @@ export class RoomCard {
       case 'current':
         return 'Return';
       case 'unknown':
-        return 'Check again';
+        return 'Try again';
       case 'join':
         return 'Join';
     }

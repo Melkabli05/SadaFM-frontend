@@ -11,7 +11,7 @@
       }}
     </span>
     @if (preferencesOnline() && preferencesError()) {
-      <button matButton="text" type="button" (click)="preferencesRetry.emit()">Retry</button>
+      <button matButton="text" type="button" (click)="preferencesRetry.emit()">Try again</button>
     }
   </div>
 }

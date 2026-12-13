@@ -517,7 +517,7 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
     http.verify();
   });
 
-  it('renders loading skeleton, error state with Retry/Sign out, and onboarding form without fake Speaker profile', async () => {
+  it('renders loading skeleton, error state with Try again/Sign out, and onboarding form without fake Speaker profile', async () => {
     TestBed.resetTestingModule();
     const { AuthService } = await import('@auth0/auth0-angular');
     const { withInterceptors } = await import('@angular/common/http');
@@ -559,7 +559,7 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
     );
     harness.detectChanges();
     expect(harness.routeNativeElement?.textContent).toContain("Couldn't load your profile");
-    expect(harness.routeNativeElement?.textContent).toContain('Retry');
+    expect(harness.routeNativeElement?.textContent).toContain('Try again');
     expect(harness.routeNativeElement?.textContent).toContain('Sign out');
 
     const retryBtn = harness.routeNativeElement?.querySelector(
