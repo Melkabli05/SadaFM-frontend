@@ -229,6 +229,19 @@
   padding-block-start: var(--sp-l);
 }
 
+/* Below the rail breakpoint the fixed bottom nav overlays the list:
+   reserve clearance so the last person row / Follow button can always
+   scroll fully clear of it (652px included). */
+@media (max-width: 47.99rem) {
+  :host {
+    padding-bottom: var(--mobile-tabbar-clearance);
+  }
+
+  .people-grid > app-person-row {
+    scroll-margin-bottom: var(--mobile-tabbar-clearance);
+  }
+}
+
 @media (max-width: 39.99rem) {
   .people-panel-head {
     align-items: flex-start;

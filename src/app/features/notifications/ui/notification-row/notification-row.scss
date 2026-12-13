@@ -362,15 +362,6 @@
   }
 }
 
-.notif-following-state {
-  padding: var(--sp-xs) var(--sp-m);
-  border-radius: var(--r-full);
-  background: var(--mat-sys-surface-container-high);
-  color: var(--on-variant);
-  font-size: 0.8125rem;
-  font-weight: 550;
-  white-space: nowrap;
-}
 
 @media (hover: hover) and (pointer: fine) {
   .notif-row.is-compact .notif-row-aside {

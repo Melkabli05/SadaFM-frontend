@@ -37,7 +37,7 @@
           <app-language-chip class="user-language-inline" variant="inline" [label]="languageText" />
         }
         @if (country(); as countryText) {
-          <span class="user-meta-separator" aria-hidden="true">·</span>
+          <span class="user-meta-separator user-country-separator" aria-hidden="true">·</span>
           <bdi class="user-country" dir="auto">{{ countryText }}</bdi>
         }
         @if (relationship(); as relationshipText) {

@@ -23,8 +23,9 @@
   );
 }
 
-/* Compact Following stays low-emphasis against the row surface. */
-:host(.is-compact) .follow-button.is-following {
+/* Following stays low-emphasis tonal at every size, including the
+   regular profile/quick-profile button. */
+.follow-button.is-following {
   @include mat.button-overrides(
     (
       tonal-container-color: var(--mat-sys-surface),

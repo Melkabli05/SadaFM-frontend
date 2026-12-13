@@ -105,7 +105,12 @@
     }
     @if (isFollowerAction()) {
       @if (following()) {
-        <span class="notif-following-state">Following</span>
+        <app-follow-button
+          state="following"
+          [busy]="followBusy()"
+          [name]="actorLabel"
+          (clicked)="onFollowBackClick($event)"
+        />
       } @else if (followBackAvailable()) {
         <app-follow-button
           state="follow-back"

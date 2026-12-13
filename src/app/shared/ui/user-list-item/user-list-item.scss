@@ -97,7 +97,7 @@ button.user-identity:hover .user-name {
 .user-relationship {
   display: flex;
   align-items: center;
-  gap: var(--sp-xs);
+  gap: var(--sp-s);
   min-inline-size: 0;
   color: var(--mat-sys-on-surface-variant);
   /* Spec: username / language metadata 13px. */
@@ -200,9 +200,6 @@ button.user-identity:hover .user-name {
     display: none;
   }
 
-  .user-meta:not(:has(.user-language-inline)) .user-meta-separator {
-    display: none;
-  }
 }
 
 /* Mobile: name / @username / language · country three-line identity block. */
@@ -230,7 +227,7 @@ button.user-identity:hover .user-name {
     display: none;
   }
 
-  .user-meta:not(:has(.user-language-inline)) .user-meta-separator {
+  .user-meta:not(:has(.user-language-inline)) .user-country-separator {
     display: none;
   }
 }

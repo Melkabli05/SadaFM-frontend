@@ -750,6 +750,7 @@ export class NotificationsStore {
     }
   }
 
+  /** Follow back, or unfollow when already following (shared Following button). */
   async followBack(item: NotificationDto): Promise<void> {
     const actorId = item.actorId?.trim();
     if (
@@ -772,7 +773,16 @@ export class NotificationsStore {
         return;
       }
       if (following) {
-        this.markRead(item.id);
+        const updated = await this.relationships.setFollowing(
+          actorId,
+          true,
+          false,
+          'notification_unfollow',
+        );
+        if (updated) {
+          this.relationships.remember(actorId, { followsMe: stats.followsMe, following: false });
+          this.markRead(item.id);
+        }
         return;
       }
 

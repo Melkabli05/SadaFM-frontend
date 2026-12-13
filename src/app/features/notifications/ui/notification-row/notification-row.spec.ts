@@ -257,6 +257,25 @@ describe('NotificationRow', () => {
     button?.click();
     expect(followSpy).toHaveBeenCalledWith(follower);
   });
+
+  it('shows shared tonal Following with check when already following', () => {
+    const fixture = TestBed.createComponent(NotificationRow);
+    const follower = { ...SAMPLE, type: 'NEW_FOLLOWER' as const, referenceId: null };
+    fixture.componentRef.setInput('item', follower);
+    fixture.componentRef.setInput('following', true);
+    const followSpy = vi.fn();
+    fixture.componentInstance.followBack.subscribe(followSpy);
+    fixture.detectChanges();
+
+    const button: HTMLButtonElement | null = fixture.nativeElement.querySelector(
+      'app-follow-button button',
+    );
+    expect(button?.textContent).toContain('Following');
+    expect(button?.querySelector('mat-icon')?.textContent).toContain('check');
+    expect(fixture.nativeElement.querySelector('.notif-following-state')).toBeNull();
+    button?.click();
+    expect(followSpy).toHaveBeenCalledWith(follower);
+  });
   it('shows an inline View action for comment notifications in open rooms', () => {
     const fixture = TestBed.createComponent(NotificationRow);
     const reply = {
