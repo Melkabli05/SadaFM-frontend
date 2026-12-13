@@ -1,5 +1,23 @@
 @let banner = state();
 <mat-card appearance="filled" class="banner-card">
+  <div class="banner-controls">
+    @if (banner.dismissible) {
+      <button matIconButton type="button" aria-label="Hide banner" (click)="dismiss.emit()">
+        <mat-icon aria-hidden="true">close</mat-icon>
+      </button>
+    }
+    <button matIconButton type="button" aria-label="Banner preferences" [matMenuTriggerFor]="bannerMenu">
+      <mat-icon aria-hidden="true">more_vert</mat-icon>
+    </button>
+    <mat-menu #bannerMenu="matMenu">
+      @for (option of [['smart','Smart'],['daily','Daily inspiration'],['minimal','Minimal'],['hidden','Hidden']]; track option[0]) {
+        <button mat-menu-item type="button" (click)="preferenceChange.emit($any(option[0]))">
+          <mat-icon aria-hidden="true">{{ preference() === option[0] ? 'check' : 'remove' }}</mat-icon>
+          <span>{{ option[1] }}</span>
+        </button>
+      }
+    </mat-menu>
+  </div>
   @if (banner.refreshable) {
     <button
       class="banner-refresh"
@@ -12,7 +30,7 @@
     </button>
   }
   <div class="banner-copy">
-    <p class="banner-eyebrow" dir="auto">{{ banner.eyebrow }}</p>
+    <p class="banner-eyebrow" dir="auto"><mat-icon aria-hidden="true">{{ banner.timeIcon }}</mat-icon>{{ banner.eyebrow }}</p>
     <h1 dir="auto">{{ banner.headline }}</h1>
     <p class="banner-meta" dir="auto">{{ banner.meta }}</p>
     <button

@@ -113,3 +113,19 @@ h1 {
   .banner-art { width: 5.5rem; }
   .bubble mat-icon { width: 1.5rem; height: 1.5rem; font-size: 1.5rem; }
 }
+
+/* v2: time-aware secondary styling, preferences, daily variants */
+:host([data-variant='language']) { --banner-container: var(--learning-container); --banner-on-container: var(--on-learning-container); }
+:host([data-variant='activity']) { --banner-container: var(--social-container); --banner-on-container: var(--on-social-container); }
+:host([data-variant='greeting'][data-time='morning']) { --banner-container: var(--positive-container); --banner-on-container: var(--on-positive-container); }
+:host([data-variant='greeting'][data-time='evening']) { --banner-container: var(--social-container); --banner-on-container: var(--on-social-container); }
+:host([data-variant='greeting'][data-time='night']) { --banner-container: var(--mat-sys-inverse-surface); --banner-on-container: var(--mat-sys-inverse-on-surface); }
+:host([data-time='morning']) .bubble-reply { background: var(--positive-container); color: var(--on-positive-container); }
+:host([data-time='night']) .bubble-reply { background: var(--learning-container); color: var(--on-learning-container); }
+.banner-controls { position:absolute; top:var(--sp-s); inset-inline-end:var(--sp-s); display:flex; z-index:2; color:var(--banner-on-container); }
+.banner-refresh { inset-inline-end: calc(var(--sp-s) + 6rem); }
+.banner-eyebrow { display:flex; align-items:center; gap:var(--sp-xs); }
+.banner-eyebrow mat-icon { width:1.125rem; height:1.125rem; font-size:1.125rem; }
+:host([data-variant='greeting']) .banner-card { min-height:0; padding:var(--sp-l) var(--sp-xl); }
+:host([data-variant='greeting']) .banner-art { width:4.5rem; }
+@media (prefers-reduced-motion: reduce) { .banner-card { transition:none; } }

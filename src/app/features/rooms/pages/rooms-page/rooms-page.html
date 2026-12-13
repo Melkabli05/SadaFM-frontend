@@ -8,6 +8,9 @@
       [joining]="currentBanner.room !== null && joiningRoomId() === currentBanner.room.id"
       (action)="onBannerAction()"
       (refresh)="onBannerRefresh()"
+      [preference]="bannerPreference()"
+      (dismiss)="onBannerDismiss()"
+      (preferenceChange)="onBannerPreference($event)"
     />
   }
 

@@ -1,7 +1,45 @@
+export type StarterCategory =
+  | 'everyday' | 'travel' | 'culture' | 'food' | 'technology'
+  | 'entertainment' | 'music' | 'education' | 'hobbies';
+
 export interface ConversationStarter {
   readonly language: string;
   readonly topic: string;
+  readonly category: StarterCategory;
+  readonly categoryLabel: string;
+  readonly icon: string;
 }
+
+export interface StarterPreferences {
+  readonly interests?: readonly string[];
+  readonly objectives?: readonly string[];
+  readonly proficiency?: string | null;
+}
+
+const CATEGORIES: readonly StarterCategory[] = [
+  'everyday','travel','everyday','education','food','music','everyday',
+  'entertainment','hobbies','everyday','travel','culture','everyday','everyday',
+];
+export const CATEGORY_META: Readonly<Record<StarterCategory,{label:string;icon:string}>> = {
+  everyday:{label:'Everyday conversation',icon:'coffee'}, travel:{label:'Travel',icon:'flight'},
+  culture:{label:'Culture',icon:'public'}, food:{label:'Food',icon:'restaurant'},
+  technology:{label:'Technology',icon:'laptop'}, entertainment:{label:'Entertainment',icon:'movie'},
+  music:{label:'Music',icon:'music_note'}, education:{label:'Education',icon:'school'},
+  hobbies:{label:'Hobbies',icon:'interests'},
+};
+const INTEREST_CATEGORY: Readonly<Record<string,StarterCategory>> = {
+  TRAVEL:'travel', COOKING:'food', MUSIC:'music', FILM_TV:'entertainment', BOOKS:'entertainment',
+  TECHNOLOGY:'technology', SCIENCE:'technology', EDUCATION:'education', HISTORY:'culture',
+  RELIGION_CULTURE:'culture', ART:'culture', PHOTOGRAPHY:'hobbies', GAMING:'hobbies',
+  SPORT:'hobbies', FOOTBALL:'hobbies', RUNNING:'hobbies', NATURE:'travel',
+};
+const OBJECTIVE_CATEGORY: Readonly<Record<string,StarterCategory>> = {
+  TRAVEL:'travel', MOVING_ABROAD:'travel', STUDY_EXAMS:'education', CULTURE_MEDIA:'culture',
+  WORK:'technology', JUST_FOR_FUN:'entertainment',
+};
+// Abstract prompts held back for beginners.
+const ADVANCED_INDEXES = new Set([3,10,11]);
+
 
 /** Curated prompts, rotated deterministically by calendar day. */
 const STARTERS: Readonly<Record<string, readonly string[]>> = {
@@ -71,9 +109,57 @@ const STARTERS: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
-export function conversationStarterFor(language: string, date = new Date(), offset = 0): ConversationStarter {
+export function conversationStarterFor(
+  language: string, date = new Date(), offset = 0, prefs: StarterPreferences = {},
+): ConversationStarter {
   const code = STARTERS[language] ? language : 'en';
   const topics = STARTERS[code] ?? STARTERS['en'] ?? [];
+  const preferred = new Set<StarterCategory>([
+    ...(prefs.interests ?? []).map((i) => INTEREST_CATEGORY[i]).filter(Boolean),
+    ...(prefs.objectives ?? []).map((o) => OBJECTIVE_CATEGORY[o]).filter(Boolean),
+  ] as StarterCategory[]);
+  let pool = topics.map((_, i) => i).filter((i) =>
+    (preferred.size === 0 || preferred.has(CATEGORIES[i]!)) &&
+    (prefs.proficiency !== 'BEGINNER' || !ADVANCED_INDEXES.has(i)));
+  if (pool.length === 0) pool = topics.map((_, i) => i);
   const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
-  return { language: code, topic: topics[(((day + offset) % topics.length) + topics.length) % topics.length] ?? topics[0] ?? '' };
+  const index = pool[(((day + offset) % pool.length) + pool.length) % pool.length] ?? 0;
+  const category = CATEGORIES[index] ?? 'everyday';
+  return { language: code, topic: topics[index] ?? '', category,
+    categoryLabel: CATEGORY_META[category].label, icon: CATEGORY_META[category].icon };
+}
+
+export interface DailyExpression { readonly language: string; readonly phrase: string; readonly meaning: string; }
+
+/** Short, common, verified expressions; meaning in English (current UI default). */
+const EXPRESSIONS: Readonly<Record<string, readonly (readonly [string, string])[]>> = {
+  en: [['Long time no see','Used when meeting someone after a long time'],['Sounds good','That works for me'],['Take your time','No need to hurry'],['By the way','Used to add something new'],['No worries',"It's fine"],['Keep it up','Continue doing well'],['See you soon','Goodbye for now']],
+  fr: [['Quoi de neuf ?',"What's new?"],['Bon courage','Good luck / stay strong'],["À tout à l'heure",'See you later today'],['Ça marche','That works'],['Petit à petit','Little by little'],['Enchanté','Nice to meet you'],['Bonne continuation','All the best']],
+  es: [['¿Qué tal?','How are things?'],['Mucho gusto','Nice to meet you'],['Poco a poco','Little by little'],['¡Ánimo!','Cheer up / you can do it'],['Hasta luego','See you later'],['Claro que sí','Of course'],['Buen provecho','Enjoy your meal']],
+  ar: [['مرحبًا','Hello'],['كيف حالك؟','How are you?'],['شكرًا جزيلًا','Thank you very much'],['إلى اللقاء','See you later'],['بالتوفيق','Good luck'],['خطوة بخطوة','Step by step'],['تشرفت بلقائك','Nice to meet you']],
+};
+
+export function dailyExpressionFor(language: string, date = new Date()): DailyExpression {
+  const code = EXPRESSIONS[language] ? language : 'en';
+  const items = EXPRESSIONS[code] ?? EXPRESSIONS['en'] ?? [];
+  const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
+  const [phrase, meaning] = items[((day % items.length) + items.length) % items.length] ?? ['', ''];
+  return { language: code, phrase, meaning };
+}
+
+export interface ActivitySuggestion { readonly name: string; readonly headline: string; readonly meta: string; readonly icon: string; }
+
+/** Existing in-room activities only; CTA starts a room, activity is chosen inside. */
+export const ACTIVITY_SUGGESTIONS: readonly ActivitySuggestion[] = [
+  { name:'Hot Seat', headline:'Put someone in the Hot Seat.', meta:'Take turns answering conversation questions.', icon:'local_fire_department' },
+  { name:'Quiz', headline:'Try a quick Quiz.', meta:'Answer together, one question at a time.', icon:'quiz' },
+  { name:'Word Clue', headline:'Guess the Word Clue.', meta:'Describe it without saying the word.', icon:'lightbulb' },
+  { name:'Two Truths', headline:'Play Two Truths.', meta:'Two true, one false — can they tell?', icon:'fact_check' },
+  { name:'Story Chain', headline:'Start a Story Chain.', meta:'Each person adds the next line.', icon:'auto_stories' },
+  { name:'Polls', headline:'Run a quick Poll.', meta:'Ask the room and see where people land.', icon:'poll' },
+];
+
+export function activitySuggestionFor(date = new Date()): ActivitySuggestion {
+  const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
+  return ACTIVITY_SUGGESTIONS[((day % ACTIVITY_SUGGESTIONS.length) + ACTIVITY_SUGGESTIONS.length) % ACTIVITY_SUGGESTIONS.length]!;
 }

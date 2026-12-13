@@ -13,7 +13,7 @@ describe('DiscoveryBanner', () => {
       ctaLabel: 'Start a conversation',
       ctaIcon: 'mic',
       icon: 'more_horiz',
-      refreshable: true,
+      refreshable: true, timePeriod: 'evening', timeIcon: 'wb_twilight',
     });
     let actions = 0;
     fixture.componentInstance.action.subscribe(() => actions++);
