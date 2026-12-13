@@ -263,12 +263,19 @@ export class IdentityStore {
             : isAuthSessionError(err)
               ? 'session_expired'
               : 'auth_error';
-        this.analytics.sendEvent('sign_in_failed', { reason: code });
+        // Consume the intent once and reuse it for both funnels: its mode
+        // (login|signup, never anything user-typed) is the only extra
+        // context, and its presence is what marks a real sign-in attempt.
+        const intentMode = this.consumeAuthIntent();
+        this.analytics.sendEvent('sign_in_failed', {
+          reason: code,
+          ...(intentMode ? { auth_intent: intentMode } : {}),
+        });
         // Faro funnel failure only for an actual sign-in attempt (fresh
         // intent recorded in signIn), so a session expiring on page load
         // does not count as a funnel drop-off. Provider is unknown here:
         // the error carries no connection, and none was requested.
-        if (this.consumeAuthIntent()) {
+        if (intentMode) {
           this.faro?.trackAuthFunnel('failure', 'unknown');
         }
       }
@@ -286,6 +293,31 @@ export class IdentityStore {
       if (learning?.languageCode) props['target_language'] = learning.languageCode;
       if (learning?.proficiencyLevel) {
         props['level'] = learning.proficiencyLevel.toLowerCase();
+      }
+      if (Object.keys(props).length > 0) this.analytics.setUserProperties(props);
+    });
+    // Bounded funnel user properties, derived only from auth/profile state
+    // already in this store (no PII, no ids). Transient loading/error
+    // profile states set nothing, so a slow /me never overwrites a known
+    // state with a guess. speaker_state is deliberately not set here: this
+    // store has no mic/stage signal, so it belongs to the room seam.
+    effect(() => {
+      if (this.isLoading()) return;
+      const props: Record<string, string> = {};
+      if (!this.isAuthenticated()) {
+        props['onboarding_state'] = 'unauthenticated';
+        props['activation_state'] = 'not_activated';
+      } else {
+        const provider = authFunnelProvider(readAuthUserString(this.authUser(), 'sub'));
+        if (provider !== 'unknown') props['auth_provider'] = provider;
+        if (this.needsOnboarding()) {
+          props['onboarding_state'] = 'needs_onboarding';
+          props['activation_state'] = 'profile_incomplete';
+        } else if (this.hasProfile()) {
+          props['onboarding_state'] = 'complete';
+          props['activation_state'] =
+            (this.me()?.socialStats?.followingCount ?? 0) > 0 ? 'connected' : 'profile_complete';
+        }
       }
       if (Object.keys(props).length > 0) this.analytics.setUserProperties(props);
     });
@@ -369,11 +401,16 @@ export class IdentityStore {
     } else {
       eventName = mode === 'signup' ? 'sign_up' : 'login';
     }
-    this.analytics.sendEvent(eventName, { method: 'Google' });
     // Bounded provider from the sub prefix only (google-oauth2|... ->
-    // google, auth0|... -> password, anything else -> other). The sub
-    // itself never leaves the browser.
-    this.faro?.trackAuthFunnel('success', authFunnelProvider(readAuthUserString(user, 'sub')));
+    // google, auth0|... -> password, anything else -> other, no sub ->
+    // unknown). The sub itself never leaves the browser, and the method is
+    // the provider the user actually used — never hardcoded.
+    const provider = authFunnelProvider(readAuthUserString(user, 'sub'));
+    this.analytics.sendEvent(eventName, { method: provider });
+    if (provider !== 'unknown') {
+      this.analytics.setUserProperties({ auth_provider: provider });
+    }
+    this.faro?.trackAuthFunnel('success', provider);
   }
 
   loadMe(): void {
@@ -538,6 +575,12 @@ export class IdentityStore {
 
     this.savingProfileState.set(true);
     const current = this.me();
+    // Captured before the save: completing onboarding through this central
+    // path (new profile, or an existing profile still missing gender) is
+    // the one profile_completed seam for both createProfile and the
+    // profile-edit save. A plain edit of a complete profile is not a
+    // completion and fires none of these.
+    const wasOnboarding = this.needsOnboarding();
 
     const save$ = (
       current ? this.updateExistingProfile(current, input) : this.createInitialProfile(input)
@@ -556,6 +599,23 @@ export class IdentityStore {
     save$.subscribe({
       next: (saved) => {
         this.meState.set(saved);
+        if (wasOnboarding) {
+          // profile_setup is the only onboarding step identifiable in this
+          // seam — there is no multi-step sequence here to report finer
+          // steps from. Bounded params only, nothing from the form input.
+          this.analytics.sendEvent('onboarding_step_completed', {
+            step_name: 'profile_setup',
+          });
+          this.analytics.sendEvent('profile_completed', {
+            source: current ? 'existing_profile' : 'new_profile',
+          });
+          this.analytics.sendEvent('tutorial_complete');
+          this.analytics.setUserProperties({
+            onboarding_state: 'complete',
+            activation_state:
+              (saved.socialStats?.followingCount ?? 0) > 0 ? 'connected' : 'profile_complete',
+          });
+        }
         onDone?.({ ok: true, profile: saved });
       },
       error: (err: unknown) => {
@@ -616,6 +676,14 @@ export class IdentityStore {
     // navigation follows immediately, so verify the start events land in
     // Grafana after deploy (see NOTES).
     this.faro?.trackAuthFunnel('start', 'unknown');
+    // GA4 funnel start, same honesty rule: method is 'unknown' because no
+    // connection is requested and the user picks Google vs password on
+    // Auth0's hosted page; the real provider lands on sign_up/login. The
+    // collect POST uses keepalive, so it survives the redirect navigation
+    // best-effort (verify auth_started lands after deploy, like Faro).
+    // auth_intent is the clicked mode only — no return path, which can
+    // carry room/profile ids.
+    this.analytics.sendEvent('auth_started', { method: 'unknown', auth_intent: mode });
     const safeTarget = sanitizeReturnUrl(targetPath, '/rooms');
     const redirect$ = this.auth.loginWithRedirect({
       appState: { target: safeTarget },

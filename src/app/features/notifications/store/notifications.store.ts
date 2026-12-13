@@ -1,5 +1,4 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
-import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import {
   computed,
   DestroyRef,
@@ -138,7 +137,6 @@ export class NotificationsStore {
   private readonly push = inject(PushNotificationsService);
   private readonly toast = inject(ToastNotifier, { optional: true });
   private readonly dialog = inject(MatDialog, { optional: true });
-  private readonly bottomSheet = inject(MatBottomSheet, { optional: true });
   private readonly profilePreviews = inject(ProfilePreviewService, { optional: true });
   private readonly router = inject(Router);
   private readonly analytics = inject(GoogleAnalyticsService);
@@ -152,13 +150,10 @@ export class NotificationsStore {
 
   private readonly pendingReadIds = new Set<string>();
   private readonly pendingDeleteIds = new Set<string>();
+  private readonly followerRelationshipState = signal<
+    ReadonlyMap<string, { followsMe: boolean; following: boolean }>
+  >(new Map());
   private readonly followBackPendingIds = signal<ReadonlySet<string>>(new Set());
-  private readonly followerRelationshipInFlight = new Set<string>();
-  /** Per-host live-alert mute (server: follows.live_notifications_muted). */
-  private readonly liveMutedHostIds = signal<ReadonlySet<string>>(new Set());
-  private readonly liveMuteKnownHostIds = signal<ReadonlySet<string>>(new Set());
-  private readonly liveMutePendingIds = signal<ReadonlySet<string>>(new Set());
-  private readonly liveMuteHydrationInFlight = new Set<string>();
   private markAllReadInFlight = false;
   private pendingClearFilter: NotificationFilter | null = null;
 
@@ -312,13 +307,6 @@ export class NotificationsStore {
       const stop = this.stream.start({
         onNotification: (item, fromSiblingTab) =>
           untracked(() => this.handleIncoming(item, fromSiblingTab)),
-        onRelationshipChanged: (rel) =>
-          untracked(() =>
-            this.relationships.applyRemote(rel.userId, {
-              following: rel.following,
-              followsMe: rel.followsMe,
-            }),
-          ),
         onMarkOneRead: (id) => untracked(() => this.applyLocalMarkRead(id)),
         onRollbackOneRead: (id) => untracked(() => this.applyLocalMarkUnread(id)),
         onMarkAllRead: () => untracked(() => this.applyLocalMarkAllRead()),
@@ -497,62 +485,6 @@ export class NotificationsStore {
       });
     });
 
-    // Hydrate the real follow relationship for NEW_FOLLOWER actors. The
-    // notification payload carries no following flag, so without this the
-    // row defaulted to "Follow back" even when already following (state
-    // was only set after clicking the button). Runs on inbox load, SSE
-    // arrivals and load-more; one request per distinct unknown actor.
-    // Follow/unfollow elsewhere still wins instantly via
-    // SocialRelationshipStore overrides in isFollowingActor().
-    effect(() => {
-      if (!this.enabled()) return;
-      const items = this.itemsState();
-      const me = this.identity.userId();
-      const unknown = new Set<string>();
-      for (const item of items) {
-        const actorId = item.actorId?.trim();
-        if (
-          item.type === 'NEW_FOLLOWER' &&
-          actorId &&
-          actorId !== me &&
-          !this.relationships.relationship(actorId) &&
-          !this.followerRelationshipInFlight.has(actorId)
-        ) {
-          unknown.add(actorId);
-        }
-      }
-      if (unknown.size === 0) return;
-      untracked(() => {
-        for (const actorId of unknown) void this.hydrateFollowerRelationship(actorId, me);
-      });
-    });
-
-    // Hydrate per-host live-alert mute for HOST_WENT_LIVE actors so the row
-    // menu can say Mute/Unmute correctly. One request per distinct host.
-    effect(() => {
-      if (!this.enabled()) return;
-      const items = this.itemsState();
-      const me = this.identity.userId();
-      const known = this.liveMuteKnownHostIds();
-      const unknown = new Set<string>();
-      for (const item of items) {
-        const actorId = item.actorId?.trim();
-        if (
-          item.type === 'HOST_WENT_LIVE' &&
-          actorId &&
-          actorId !== me &&
-          !known.has(actorId) &&
-          !this.liveMuteHydrationInFlight.has(actorId)
-        ) {
-          unknown.add(actorId);
-        }
-      }
-      if (unknown.size === 0) return;
-      untracked(() => {
-        for (const actorId of unknown) void this.hydrateLiveMute(actorId, me);
-      });
-    });
-
     const unregisterFollowerAck = this.identity.registerFollowerNoticeAckHandler?.(() =>
       this.markFollowerNotificationsRead(),
     );
@@ -712,7 +644,9 @@ export class NotificationsStore {
   }
 
   isFollowingActor(actorId: string): boolean {
-    return Boolean(actorId) && this.relationships.followedByMe(actorId, false);
+    if (!actorId) return false;
+    const known = this.followerRelationshipState().get(actorId);
+    return this.relationships.followedByMe(actorId, known?.following ?? false);
   }
 
   isFollowingActorBusy(actorId: string): boolean {
@@ -720,34 +654,8 @@ export class NotificationsStore {
   }
 
   canFollowActorBack(actorId: string): boolean {
-    // Unknown until hydrated: hide the button rather than flash a wrong
-    // "Follow back" for someone already followed. A follow override from
-    // elsewhere still shows "Following" via isFollowingActor().
-    return this.relationships.relationship(actorId)?.followsMe ?? false;
-  }
-
-  private async hydrateFollowerRelationship(
-    actorId: string,
-    accountId: string | null,
-  ): Promise<void> {
-    if (this.followerRelationshipInFlight.has(actorId)) return;
-    this.followerRelationshipInFlight.add(actorId);
-    try {
-      const stats = await firstValueFrom(this.usersApi.getSocialStats(actorId));
-      if (!this.enabled() || this.identity.userId() !== accountId) return;
-      this.relationships.remember(actorId, {
-        followsMe: stats.followsMe,
-        following: stats.followedByMe,
-      });
-    } catch {
-      // Stats unavailable: fall back to showing "Follow back" (the
-      // notification itself says they followed you); followBack()
-      // re-checks before acting.
-      if (!this.enabled() || this.identity.userId() !== accountId) return;
-      this.relationships.remember(actorId, { followsMe: true, following: false });
-    } finally {
-      this.followerRelationshipInFlight.delete(actorId);
-    }
+    const known = this.followerRelationshipState().get(actorId);
+    return !known || known.followsMe;
   }
 
   async followBack(item: NotificationDto): Promise<void> {
@@ -765,16 +673,25 @@ export class NotificationsStore {
     try {
       const stats = await firstValueFrom(this.usersApi.getSocialStats(actorId));
       const following = this.relationships.followedByMe(actorId, stats.followedByMe);
-      this.relationships.remember(actorId, { followsMe: stats.followsMe, following });
+      this.followerRelationshipState.update((current) =>
+        new Map(current).set(actorId, { followsMe: stats.followsMe, following }),
+      );
       if (!stats.followsMe) {
         this.toast?.show('This person no longer follows you.');
         return;
       }
       if (following) return;
 
-      const updated = await this.relationships.setFollowing(actorId, false, true);
+      const updated = await this.relationships.setFollowing(
+        actorId,
+        false,
+        true,
+        'notification_follow_back',
+      );
       if (updated) {
-        this.relationships.remember(actorId, { followsMe: true, following: true });
+        this.followerRelationshipState.update((current) =>
+          new Map(current).set(actorId, { followsMe: true, following: true }),
+        );
       }
     } catch (error: unknown) {
       this.toast?.show(errorMessage(error, "Couldn't follow this person back."));
@@ -785,76 +702,6 @@ export class NotificationsStore {
         return next;
       });
     }
-  }
-
-  /** null while the mute state for this host has not loaded yet. */
-  liveMutedFor(actorId: string): boolean | null {
-    if (!actorId || !this.liveMuteKnownHostIds().has(actorId)) return null;
-    return this.liveMutedHostIds().has(actorId);
-  }
-
-  isLiveMuteBusy(actorId: string): boolean {
-    return Boolean(actorId && this.liveMutePendingIds().has(actorId));
-  }
-
-  async toggleLiveMute(item: NotificationDto): Promise<void> {
-    const actorId = item.actorId?.trim();
-    if (!actorId || actorId === this.identity.userId() || this.isLiveMuteBusy(actorId)) {
-      return;
-    }
-    this.liveMutePendingIds.update((current) => new Set(current).add(actorId));
-    try {
-      // Re-read server truth first: mute may have been set from the profile.
-      const current = await firstValueFrom(this.usersApi.getFollowLiveNotifications(actorId));
-      const next = !current.muted;
-      await firstValueFrom(this.usersApi.updateFollowLiveNotifications(actorId, next));
-      this.rememberLiveMute(actorId, next);
-      const actor = item.actorName?.trim() || 'this host';
-      this.toast?.show(
-        next ? `Live alerts from ${actor} muted.` : `Live alerts from ${actor} unmuted.`,
-      );
-    } catch (error: unknown) {
-      this.toast?.show(errorMessage(error, "Couldn't update live alerts for this host."));
-    } finally {
-      this.liveMutePendingIds.update((current) => {
-        const next = new Set(current);
-        next.delete(actorId);
-        return next;
-      });
-    }
-  }
-
-  markGroupRead(items: readonly NotificationDto[]): void {
-    for (const item of items) {
-      if (!item.read) this.markRead(item.id);
-    }
-  }
-
-  private async hydrateLiveMute(actorId: string, accountId: string | null): Promise<void> {
-    if (this.liveMuteHydrationInFlight.has(actorId)) return;
-    this.liveMuteHydrationInFlight.add(actorId);
-    try {
-      const state = await firstValueFrom(this.usersApi.getFollowLiveNotifications(actorId));
-      if (!this.enabled() || this.identity.userId() !== accountId) return;
-      this.rememberLiveMute(actorId, state.muted);
-    } catch {
-      // Leave unknown: the menu still offers Mute and toggle re-reads first.
-    } finally {
-      this.liveMuteHydrationInFlight.delete(actorId);
-    }
-  }
-
-  private rememberLiveMute(actorId: string, muted: boolean): void {
-    this.liveMuteKnownHostIds.update((current) =>
-      current.has(actorId) ? current : new Set(current).add(actorId),
-    );
-    this.liveMutedHostIds.update((current) => {
-      if (muted === current.has(actorId)) return current;
-      const next = new Set(current);
-      if (muted) next.add(actorId);
-      else next.delete(actorId);
-      return next;
-    });
   }
 
   deleteNotification(id: string): void {
@@ -939,16 +786,11 @@ export class NotificationsStore {
         notFoundMessage: "That profile isn't available anymore.",
         onReady: (data) => {
           if (this.destroyRef.destroyed) return;
-          openHostProfileDialog(
-            dialog,
-            data,
-            (profileId?: string) => {
-              if (!this.destroyRef.destroyed) {
-                void this.router.navigate(profileId ? ['/people', profileId] : ['/profile']);
-              }
-            },
-            this.bottomSheet ?? undefined,
-          );
+          openHostProfileDialog(dialog, data, () => {
+            if (!this.destroyRef.destroyed) {
+              void this.router.navigate(['/profile']);
+            }
+          });
         },
       });
       return;
@@ -1109,45 +951,9 @@ export class NotificationsStore {
       return;
     }
 
-    if (!fromSiblingTab && !this.isRepeatForBanner(item)) {
+    if (!fromSiblingTab) {
       this.maybeShowInAppBanner(item);
     }
-  }
-
-  /**
-   * Noise control for in-app banners: a host going live again within
-   * 30 minutes, or the same actor mentioning/replying again in the same
-   * room within 10 minutes, still lands in the inbox (collapsed there)
-   * but does not banner again. Mirrors the server dispatch dedup.
-   */
-  private isRepeatForBanner(item: NotificationDto): boolean {
-    const actorId = item.actorId?.trim();
-    if (!actorId) return false;
-    const windowMs =
-      item.type === 'HOST_WENT_LIVE'
-        ? 30 * 60 * 1000
-        : item.type === 'COMMENT_MENTION' || item.type === 'COMMENT_REPLY'
-          ? 10 * 60 * 1000
-          : 0;
-    if (windowMs === 0) return false;
-    const itemTs = Date.parse(item.createdAt);
-    return this.itemsState().some((existing) => {
-      if (existing.id === item.id || existing.actorId !== actorId) return false;
-      const sameKind =
-        item.type === 'HOST_WENT_LIVE'
-          ? existing.type === 'HOST_WENT_LIVE'
-          : (existing.type === 'COMMENT_MENTION' || existing.type === 'COMMENT_REPLY') &&
-            existing.referenceId !== null &&
-            existing.referenceId === item.referenceId;
-      if (!sameKind) return false;
-      const existingTs = Date.parse(existing.createdAt);
-      return (
-        !Number.isNaN(existingTs) &&
-        !Number.isNaN(itemTs) &&
-        itemTs - existingTs >= 0 &&
-        itemTs - existingTs <= windowMs
-      );
-    });
   }
 
   private maybeShowInAppBanner(item: NotificationDto): void {
@@ -1274,12 +1080,8 @@ export class NotificationsStore {
     this.activeRoomIdState.set(null);
     this.pendingReadIds.clear();
     this.pendingDeleteIds.clear();
-    this.followerRelationshipInFlight.clear();
+    this.followerRelationshipState.set(new Map());
     this.followBackPendingIds.set(new Set());
-    this.liveMutedHostIds.set(new Set());
-    this.liveMuteKnownHostIds.set(new Set());
-    this.liveMutePendingIds.set(new Set());
-    this.liveMuteHydrationInFlight.clear();
     this.pendingClearFilter = null;
     this.attemptedAvatarLookupIds.clear();
     this.seenFollowerIds.clear();

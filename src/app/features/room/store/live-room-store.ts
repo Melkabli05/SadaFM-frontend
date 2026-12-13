@@ -8,6 +8,7 @@ import {
   PLATFORM_ID,
   Service,
   signal,
+  untracked,
 } from '@angular/core';
 import { finalize } from 'rxjs';
 import { IdentityStore } from '../../../core/auth/identity';
@@ -30,6 +31,35 @@ import type { ActionFeedback, RoomConnectionState } from '../models/live-room.mo
 import type { NetworkModeChange } from '../models/livekit.model';
 import { RoomChatStore } from './room-chat-store';
 import { RoomStageStore } from './room-stage-store';
+
+type RoomLeaveReason =
+  | 'user_left'
+  | 'room_switch'
+  | 'sign_out'
+  | 'pagehide'
+  | 'kicked'
+  | 'host_ended'
+  | 'host_absent';
+
+/** Per-room analytics accounting. Internal only: roomId is never sent. */
+interface RoomAnalyticsSession {
+  roomId: string;
+  joinedAtMs: number;
+  language: string;
+  speakingAccumMs: number;
+  speakingSinceMs: number | null;
+  /** Portion of this session's speaking already added to the stored cumulative total. */
+  speakingPersistedMs: number;
+  micToggleCount: number;
+  participantCountMax: number;
+  milestonesFired: Set<number>;
+}
+
+const SPEAKING_MILESTONES_SEC = [60, 300, 900, 1800] as const;
+const ACTIVATION_SPEAKING_SEC = 60;
+const MAX_ANALYTICS_SEC = 86_400;
+const CUM_SPEAKING_MS_KEY = 'sadafm_ga_cum_speaking_ms';
+const ACTIVATION_DONE_KEY = 'sadafm_ga_activation_completed';
 
 @Service()
 export class LiveRoomStore {
@@ -62,6 +92,10 @@ export class LiveRoomStore {
   /** Room id speak_started already fired for; reset on each join. */
   private speakStartedRoomId: string | null = null;
   private lastMicDeniedAtMs = 0;
+  private analyticsSession: RoomAnalyticsSession | null = null;
+  private speakingTickTimer: ReturnType<typeof setInterval> | null = null;
+  /** In-memory fallback when localStorage is unavailable (private mode). */
+  private activationReportedInMemory = false;
   private readonly pendingTransitions: (() => void)[] = [];
   private readonly snapshotLoading = signal(false);
   private checkedPresenceForUserId: string | null = null;
@@ -96,9 +130,43 @@ export class LiveRoomStore {
 
   constructor() {
     this.destroyRef.onDestroy(() => {
+      this.stopSpeakingTicker();
       this.teardownAudioEvents();
       this.deactivateBackgroundAudio();
     });
+
+    // Speaking time is mic-on time (the same proxy speak_started already
+    // used), observed here so host unmutes / stage promotions count too,
+    // not only self toggles.
+    effect(() => {
+      const micOn = this.audio.micOn();
+      const roomId = this.stage.roomId();
+      const participants = this.stage.isLiveKitPresenceActive()
+        ? this.stage.speakers().length + this.stage.listeners().length
+        : (this.stage.room()?.participantCount ?? 0);
+      untracked(() => {
+        this.observeParticipantCount(roomId, participants);
+        this.observeMicState(roomId, micOn);
+      });
+    });
+
+    if (isPlatformBrowser(this.platformId) && typeof window !== 'undefined') {
+      const onPageHide = (): void => this.trackPageHideExit();
+      const onPageShow = (event: PageTransitionEvent): void => {
+        // Restored from bfcache after a pagehide exit was already reported:
+        // start a fresh accounting session so a later leave is not lost
+        // (the room duration is then split across the two reports).
+        if (!event.persisted || this.analyticsSession) return;
+        const roomId = this.stage.roomId();
+        if (roomId) this.beginAnalyticsSession(roomId, this.stage.room()?.targetLanguage ?? '');
+      };
+      window.addEventListener('pagehide', onPageHide);
+      window.addEventListener('pageshow', onPageShow);
+      this.destroyRef.onDestroy(() => {
+        window.removeEventListener('pagehide', onPageHide);
+        window.removeEventListener('pageshow', onPageShow);
+      });
+    }
 
     effect(() => {
       const id = this.stage.roomId();
@@ -163,13 +231,16 @@ export class LiveRoomStore {
     this.runSerialized((release) => {
       // Capture before exitRoom tears the room state down.
       const wasInRoom = this.roomId() !== null;
-      const joinedAtMs = this.joinedAtMs;
+      const exitParams = wasInRoom
+        ? this.snapshotExitParams(this.signingOut ? 'sign_out' : 'user_left')
+        : null;
       this.exitRoom((res) => {
         if (res.ok && !this.signingOut) {
           this.pushNotifications?.recordHighIntent();
         }
         if (res.ok && wasInRoom) {
-          this.trackRoomLeft(joinedAtMs);
+          this.finalizeAnalyticsSession();
+          this.trackEvent('room_left', exitParams ?? undefined);
         }
         release();
         onDone?.(res);
@@ -177,12 +248,6 @@ export class LiveRoomStore {
     });
   }
 
-  /**
-   * Report leaving a room. joinedAtMs is the value captured before the exit
-   * tore the room state down; null means the join was never recorded (e.g.
-   * the user joined before this code deployed), in which case the leave is
-   * still reported but without a duration.
-   */
   private trackMicPermissionDenied(source: string): void {
     const now = Date.now();
     if (now - this.lastMicDeniedAtMs < 10_000) return;
@@ -190,23 +255,234 @@ export class LiveRoomStore {
     this.analytics.sendEvent('mic_permission_denied', { source });
   }
 
-  private trackRoomLeft(joinedAtMs: number | null): void {
-    this.speakStartedRoomId = null;
-    if (this.joinedAtMs === joinedAtMs) {
-      this.joinedAtMs = null;
+  /** Guarded send: analytics must never break room logic. */
+  private trackEvent(eventName: string, params?: Record<string, string | number>): void {
+    try {
+      this.analytics.sendEvent(eventName, params);
+    } catch {
+      // Best-effort only.
     }
-    const durationSeconds =
-      joinedAtMs === null ? null : Math.max(0, Math.round((Date.now() - joinedAtMs) / 1000));
-    this.analytics.sendEvent(
-      'room_left',
-      durationSeconds === null
-        ? undefined
-        : // room_duration_seconds duplicates duration_seconds under a second
-          // name so GA4 can register it as a custom metric; the original
-          // parameter is already registered as a dimension and GA4 will not
-          // register the same parameter as both.
-          { duration_seconds: durationSeconds, room_duration_seconds: durationSeconds },
+  }
+
+  private boundedSec(ms: number): number {
+    if (!Number.isFinite(ms)) return 0;
+    return Math.min(MAX_ANALYTICS_SEC, Math.max(0, Math.round(ms / 1000)));
+  }
+
+  private boundedCount(value: number, max: number): number {
+    if (!Number.isFinite(value)) return 0;
+    return Math.min(max, Math.max(0, Math.round(value)));
+  }
+
+  private cleanLanguage(language: string | null | undefined): string {
+    const clean = (language ?? '').trim();
+    return /^[a-zA-Z-]{2,16}$/.test(clean) ? clean : '';
+  }
+
+  private currentRole(): 'host' | 'moderator' | 'speaker' | 'listener' {
+    try {
+      if (this.stage.isHost()) return 'host';
+      if (this.stage.isModerator()) return 'moderator';
+      if (this.stage.isCurrentUserOnStage()) return 'speaker';
+    } catch {
+      // Fall through to listener.
+    }
+    return 'listener';
+  }
+
+  private beginAnalyticsSession(roomId: string, language: string): void {
+    this.stopSpeakingTicker();
+    const now = Date.now();
+    this.joinedAtMs = now;
+    this.speakStartedRoomId = null;
+    this.analyticsSession = {
+      roomId,
+      joinedAtMs: now,
+      language: this.cleanLanguage(language),
+      speakingAccumMs: 0,
+      speakingSinceMs: null,
+      speakingPersistedMs: 0,
+      micToggleCount: 0,
+      participantCountMax: 0,
+      milestonesFired: new Set(),
+    };
+    // Mic may already be on (host join): counts as speaking from join.
+    this.observeMicState(roomId, this.audio.micOn());
+  }
+
+  private finalizeAnalyticsSession(): void {
+    this.stopSpeakingTicker();
+    this.analyticsSession = null;
+    this.speakStartedRoomId = null;
+    this.joinedAtMs = null;
+  }
+
+  private sessionSpeakingMs(session: RoomAnalyticsSession, now = Date.now()): number {
+    return (
+      session.speakingAccumMs +
+      (session.speakingSinceMs === null ? 0 : Math.max(0, now - session.speakingSinceMs))
     );
+  }
+
+  private observeParticipantCount(roomId: string | null, count: number): void {
+    const session = this.analyticsSession;
+    if (!session || !roomId || session.roomId !== roomId) return;
+    session.participantCountMax = Math.max(
+      session.participantCountMax,
+      this.boundedCount(count, 1000),
+    );
+  }
+
+  private observeMicState(roomId: string | null, micOn: boolean): void {
+    const session = this.analyticsSession;
+    if (!session || !roomId || session.roomId !== roomId) return;
+    const now = Date.now();
+    if (micOn && session.speakingSinceMs === null) {
+      session.speakingSinceMs = now;
+      this.startSpeakingTicker();
+      if (this.speakStartedRoomId !== roomId) {
+        this.speakStartedRoomId = roomId;
+        this.trackEvent('speak_started', {
+          time_to_speak_sec: this.boundedSec(now - session.joinedAtMs),
+          ...(session.language ? { language: session.language } : {}),
+          role: this.currentRole(),
+        });
+      }
+    } else if (!micOn && session.speakingSinceMs !== null) {
+      session.speakingAccumMs += Math.max(0, now - session.speakingSinceMs);
+      session.speakingSinceMs = null;
+      this.stopSpeakingTicker();
+      this.checkSpeakingProgress(session);
+    }
+  }
+
+  private startSpeakingTicker(): void {
+    if (this.speakingTickTimer !== null) return;
+    this.speakingTickTimer = setInterval(() => {
+      const session = this.analyticsSession;
+      if (!session || session.speakingSinceMs === null) {
+        this.stopSpeakingTicker();
+        return;
+      }
+      this.checkSpeakingProgress(session);
+    }, 5000);
+  }
+
+  private stopSpeakingTicker(): void {
+    if (this.speakingTickTimer !== null) {
+      clearInterval(this.speakingTickTimer);
+      this.speakingTickTimer = null;
+    }
+  }
+
+  /** Milestones (per room session) + once-per-browser activation. */
+  private checkSpeakingProgress(session: RoomAnalyticsSession): void {
+    try {
+      const speakingMs = this.sessionSpeakingMs(session);
+      for (const milestone of SPEAKING_MILESTONES_SEC) {
+        if (speakingMs >= milestone * 1000 && !session.milestonesFired.has(milestone)) {
+          session.milestonesFired.add(milestone);
+          this.trackEvent('speaking_milestone', {
+            milestone_sec: milestone,
+            speaking_sec: this.boundedSec(speakingMs),
+            ...(session.language ? { language: session.language } : {}),
+          });
+        }
+      }
+      this.checkActivation(session, speakingMs);
+    } catch {
+      // Best-effort only.
+    }
+  }
+
+  private checkActivation(session: RoomAnalyticsSession, speakingMs: number): void {
+    if (this.activationReportedInMemory) return;
+    let storedCumMs = 0;
+    let storage: Storage | null = null;
+    try {
+      storage = typeof window !== 'undefined' ? window.localStorage : null;
+      if (storage?.getItem(ACTIVATION_DONE_KEY) === '1') {
+        this.activationReportedInMemory = true;
+        return;
+      }
+      storedCumMs = Math.max(0, Number(storage?.getItem(CUM_SPEAKING_MS_KEY)) || 0);
+    } catch {
+      storage = null;
+    }
+    const cumulativeMs = storedCumMs + Math.max(0, speakingMs - session.speakingPersistedMs);
+    // Persist progress so speaking split across rooms still activates.
+    try {
+      storage?.setItem(CUM_SPEAKING_MS_KEY, String(Math.round(cumulativeMs)));
+      session.speakingPersistedMs = speakingMs;
+    } catch {
+      // Storage full/blocked: in-memory flag below still dedupes this tab.
+    }
+    if (cumulativeMs < ACTIVATION_SPEAKING_SEC * 1000) return;
+    this.activationReportedInMemory = true;
+    try {
+      storage?.setItem(ACTIVATION_DONE_KEY, '1');
+    } catch {
+      // See above.
+    }
+    this.trackEvent('activation_completed', {
+      activation_type: 'first_speak',
+      speaking_sec: this.boundedSec(cumulativeMs),
+      ...(session.language ? { language: session.language } : {}),
+    });
+  }
+
+  /**
+   * Exit params as of now, without clearing the session: the caller only
+   * finalizes (and sends) once the exit is confirmed, so a failed leave
+   * keeps accounting. Role/language are read before teardown wipes them.
+   */
+  private snapshotExitParams(
+    leaveReason: RoomLeaveReason,
+  ): Record<string, string | number> | null {
+    const session = this.analyticsSession;
+    if (!session) {
+      return this.joinedAtMs === null
+        ? { leave_reason: leaveReason, role: this.currentRole() }
+        : {
+            duration_seconds: this.boundedSec(Date.now() - this.joinedAtMs),
+            room_duration_seconds: this.boundedSec(Date.now() - this.joinedAtMs),
+            leave_reason: leaveReason,
+            role: this.currentRole(),
+          };
+    }
+    this.checkSpeakingProgress(session);
+    const now = Date.now();
+    const durationMs = Math.max(0, now - session.joinedAtMs);
+    const speakingMs = Math.min(durationMs, this.sessionSpeakingMs(session, now));
+    const language = session.language || this.cleanLanguage(this.stage.room()?.targetLanguage);
+    return {
+      duration_seconds: this.boundedSec(durationMs),
+      // room_duration_seconds duplicates duration_seconds under a second
+      // name so GA4 can register it as a custom metric; the original
+      // parameter is already registered as a dimension and GA4 will not
+      // register the same parameter as both.
+      room_duration_seconds: this.boundedSec(durationMs),
+      speaking_sec: this.boundedSec(speakingMs),
+      listening_sec: this.boundedSec(durationMs - speakingMs),
+      mic_toggle_count: this.boundedCount(session.micToggleCount, 10_000),
+      participant_count_max: this.boundedCount(session.participantCountMax, 1000),
+      leave_reason: leaveReason,
+      ...(language ? { language } : {}),
+      role: this.currentRole(),
+    };
+  }
+
+  /** Report an exit that bypasses leaveRoom (kick, host end, pagehide). */
+  private trackForcedExit(eventName: 'room_left' | 'room_ended', reason: RoomLeaveReason): void {
+    if (!this.analyticsSession && this.joinedAtMs === null) return;
+    const params = this.snapshotExitParams(reason);
+    this.finalizeAnalyticsSession();
+    this.trackEvent(eventName, params ?? undefined);
+  }
+
+  private trackPageHideExit(): void {
+    if (!this.analyticsSession || !this.stage.roomId()) return;
+    this.trackForcedExit('room_left', 'pagehide');
   }
 
   signOut(): void {
@@ -282,7 +558,6 @@ export class LiveRoomStore {
     if (this.endingRoom) return;
     this.endingRoom = true;
     const generation = this.stage.generation();
-    const joinedAtMs = this.joinedAtMs;
     this.roomsApi.closeRoom(id).subscribe({
       next: () => {
         this.endingRoom = false;
@@ -291,18 +566,8 @@ export class LiveRoomStore {
           return;
         }
         // The host ending the room is not a room_left (leaveRoom never runs
-        // here), so report it as its own event with the same duration.
-        const durationSeconds =
-          joinedAtMs === null ? null : Math.max(0, Math.round((Date.now() - joinedAtMs) / 1000));
-        this.analytics.sendEvent(
-          'room_ended',
-          durationSeconds === null
-            ? undefined
-            : { duration_seconds: durationSeconds, room_duration_seconds: durationSeconds },
-        );
-        if (this.joinedAtMs === joinedAtMs) {
-          this.joinedAtMs = null;
-        }
+        // here), so report it as its own event with the same session params.
+        this.trackForcedExit('room_ended', 'host_ended');
         this.teardownAudioEvents();
         this.deactivateBackgroundAudio();
         this.resetAll();
@@ -359,14 +624,12 @@ export class LiveRoomStore {
     }
     this.audio.toggleMic((ok) => {
       if (ok) {
-        this.analytics.sendEvent('mic_toggled', {
+        if (this.analyticsSession) this.analyticsSession.micToggleCount += 1;
+        this.trackEvent('mic_toggled', {
           mic_state: this.audio.micOn() ? 'on' : 'off',
         });
-        const roomId = this.roomId();
-        if (this.audio.micOn() && roomId && this.speakStartedRoomId !== roomId) {
-          this.speakStartedRoomId = roomId;
-          this.analytics.sendEvent('speak_started');
-        }
+        // speak_started (with time_to_speak_sec) fires from the mic-state
+        // effect, which also covers host unmute / promotion.
       } else if ((this.audio.micError() ?? '').toLowerCase().includes('blocked')) {
         this.trackMicPermissionDenied('mic_toggle');
       }
@@ -404,7 +667,12 @@ export class LiveRoomStore {
       return;
     }
 
-    const proceedJoin = (): void => {
+    const proceedJoin = (isSwitch = false): void => {
+      // Target room language is not known until the join session returns,
+      // so room_join_started carries no language (room_joined does).
+      this.trackEvent('room_join_started', {
+        join_type: isSwitch ? 'switch' : 'initial',
+      });
       this.connectionStateSignal.set({ status: 'joining', roomId });
       this.teardownAudioEvents();
       const generation = this.stage.bumpGeneration();
@@ -438,8 +706,7 @@ export class LiveRoomStore {
               });
             }
             const language = session.room.targetLanguage?.trim() ?? '';
-            this.joinedAtMs = Date.now();
-            this.speakStartedRoomId = null;
+            this.beginAnalyticsSession(session.room.id, language);
             if (!connected) {
               this.analytics.sendEvent('room_join_failed', { reason: 'audio_connect' });
             }
@@ -508,7 +775,7 @@ export class LiveRoomStore {
 
     if (this.roomId() && this.roomId() !== roomId) {
       // Switching rooms: leaving the previous one is a real leave.
-      const joinedAtMs = this.joinedAtMs;
+      const exitParams = this.snapshotExitParams('room_switch');
       this.exitRoom((left) => {
         if (!left.ok) {
           this.connectionStateSignal.set({
@@ -518,8 +785,9 @@ export class LiveRoomStore {
           onDone(false);
           return;
         }
-        this.trackRoomLeft(joinedAtMs);
-        proceedJoin();
+        this.finalizeAnalyticsSession();
+        this.trackEvent('room_left', exitParams ?? undefined);
+        proceedJoin(true);
       });
       return;
     }
@@ -630,11 +898,13 @@ export class LiveRoomStore {
     const generation = this.stage.generation();
     this.unbindAudioEvents = this.audio.onEvents({
       onRoomEnded: (message) => {
+        const kicked = message.toLowerCase().includes('removed');
+        this.trackForcedExit(kicked ? 'room_left' : 'room_ended', kicked ? 'kicked' : 'host_ended');
         this.teardownAudioEvents();
         this.deactivateBackgroundAudio();
         this.resetAll();
         this.rememberRoom(null);
-        const status = message.toLowerCase().includes('removed') ? 'kicked' : 'ended';
+        const status = kicked ? 'kicked' : 'ended';
         this.connectionStateSignal.set({ status, message });
       },
       onReconnected: () => {
@@ -652,6 +922,7 @@ export class LiveRoomStore {
       },
       onRoomEvent: (event) => {
         if (event.type === 'ROOM_CLOSED_HOST_ABSENT') {
+          this.trackForcedExit('room_ended', 'host_absent');
           this.teardownAudioEvents();
           this.deactivateBackgroundAudio();
           this.resetAll();

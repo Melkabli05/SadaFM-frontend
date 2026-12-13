@@ -2,6 +2,7 @@ import { isPlatformBrowser } from '@angular/common';
 import {
   computed,
   DestroyRef,
+  effect,
   inject,
   InjectionToken,
   PLATFORM_ID,
@@ -275,6 +276,30 @@ export class PushNotificationsService {
     }
 
     this.watchBrowserPermission();
+
+    // Bounded push_state user property, kept current from the same signals
+    // the UI reads. setUserProperties dedupes unchanged values, so this
+    // only writes on a real transition. No token or device data is sent.
+    effect(() => {
+      const cap = this.capability();
+      const pushState =
+        cap === 'unsupported'
+          ? 'unsupported'
+          : cap === 'ios-browser-tab'
+            ? 'ios_browser_tab'
+            : cap === 'denied'
+              ? 'denied'
+              : this.isSubscribed()
+                ? 'subscribed'
+                : this.optedOutState()
+                  ? 'opted_out'
+                  : cap === 'granted'
+                    ? 'granted_unsubscribed'
+                    : this.dismissedState()
+                      ? 'dismissed'
+                      : 'promptable';
+      this.analytics.setUserProperties({ push_state: pushState });
+    });
   }
 
   private hasPushSupport(): boolean {
@@ -512,12 +537,17 @@ export class PushNotificationsService {
    * notification permission prompt.
    */
   requestAndSubscribe(onDone?: (ok: boolean) => void): void {
-    if (
-      !isPlatformBrowser(this.platformId) ||
-      !this.hasPushSupport() ||
-      !resolvedFirebaseConfig() ||
-      this.subscribingState()
-    ) {
+    if (!isPlatformBrowser(this.platformId) || this.subscribingState()) {
+      onDone?.(false);
+      return;
+    }
+    if (!this.hasPushSupport() || !resolvedFirebaseConfig()) {
+      // The user asked for push and this browser cannot do it — that is a
+      // permission-funnel outcome too, distinct from denied/dismissed.
+      this.analytics.sendEvent('notification_permission_result', {
+        result: this.capability() === 'ios-browser-tab' ? 'ios_browser_tab' : 'unsupported',
+        subscribed: 0,
+      });
       onDone?.(false);
       return;
     }
@@ -532,8 +562,20 @@ export class PushNotificationsService {
         : Promise.resolve(typeof Notification !== 'undefined' ? Notification.permission : 'denied');
 
     let registeredToken: string | null = null;
+    // Bounded permission outcome for GA4, captured before the chain throws
+    // so denied vs dismissed (prompt closed, still 'default') stay
+    // distinct. 'error' covers a rejected requestPermission.
+    let permissionResult = 'error';
     void permissionPromise
       .then((permission) => {
+        permissionResult =
+          typeof Notification === 'undefined'
+            ? 'unsupported'
+            : permission === 'granted'
+              ? 'granted'
+              : permission === 'denied'
+                ? 'denied'
+                : 'dismissed';
         if (permission !== 'granted') {
           throw new Error('Notification permission not granted.');
         }
@@ -555,6 +597,10 @@ export class PushNotificationsService {
             this.storeToken(registeredToken);
           }
           this.subscribedState.set(true);
+          this.analytics.sendEvent('notification_permission_result', {
+            result: permissionResult,
+            subscribed: 1,
+          });
           // Explicit user opt-in (not the silent syncIfGranted self-heal).
           this.analytics.sendEvent('push_enabled');
           this.permissionTick.update((n) => n + 1);
@@ -562,6 +608,12 @@ export class PushNotificationsService {
           onDone?.(true);
         },
         () => {
+          // Covers denied/dismissed and granted-but-registration-failed
+          // (result=granted, subscribed=0) — the two are not conflated.
+          this.analytics.sendEvent('notification_permission_result', {
+            result: permissionResult,
+            subscribed: 0,
+          });
           this.permissionTick.update((n) => n + 1);
           this.subscribingState.set(false);
           onDone?.(false);

@@ -13,7 +13,6 @@ import {
   untracked,
 } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { Router } from '@angular/router';
 import {
   catchError,
@@ -94,6 +93,34 @@ function readAuthString(user: unknown, key: string): string | null {
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
 }
 
+/** Bounded level value for GA4: lowercase snake_case token or 'unknown',
+ *  so a server value can never leak free text into an event param. */
+function boundedLevel(value: string | null | undefined): string {
+  const normalized = (value ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
+  return /^[a-z][a-z0-9_]{0,23}$/.test(normalized) ? normalized : 'unknown';
+}
+
+/** Rank for direction/level_up detection across CEFR and named levels.
+ *  Unknown levels still fire level_changed, just never level_up. */
+const LEVEL_RANK: Readonly<Record<string, number>> = {
+  beginner: 1,
+  a1: 1,
+  elementary: 2,
+  a2: 2,
+  intermediate: 3,
+  b1: 3,
+  upper_intermediate: 4,
+  b2: 4,
+  advanced: 5,
+  c1: 5,
+  proficient: 6,
+  fluent: 6,
+  c2: 6,
+};
+
 function toSaveError(err: unknown, fallback: string): ProfileSaveResult {
   return {
     ok: false,
@@ -123,7 +150,6 @@ export class ProfileStore {
   private readonly toast = inject(ToastNotifier, { optional: true });
   private readonly router = inject(Router, { optional: true });
   private readonly dialog = inject(MatDialog);
-  private readonly bottomSheet = inject(MatBottomSheet, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly languageBusyState = signal(false);
@@ -200,7 +226,6 @@ export class ProfileStore {
   readonly canInstall: Signal<boolean> = this.app.canInstall;
   readonly isIosInstallable: Signal<boolean> = this.app.isIosInstallable;
   readonly isInLiveRoom: Signal<boolean> = this.app.inRoom;
-  readonly activeRoom = this.roomStore.room;
   readonly keepScreenOn: Signal<boolean> = this.wakeLock.keepScreenOn;
   readonly wakeLockSupported: boolean = this.wakeLock.supported;
 
@@ -520,7 +545,7 @@ export class ProfileStore {
   toggleConnectionFollow(account: UserSummaryResponse, nextFollow: boolean): void {
     if (account.id === this.me()?.id) return;
     const current = this.isFollowingConnection(account, this.connectionList() ?? 'followers');
-    void this.relationships.setFollowing(account.id, current, nextFollow);
+    void this.relationships.setFollowing(account.id, current, nextFollow, 'profile_connections');
   }
 
   openConnectionProfile(account: UserSummaryResponse): void {
@@ -540,14 +565,9 @@ export class ProfileStore {
       currentUserId: userId,
       destroyRef: this.destroyRef,
       onReady: (data) => {
-        openHostProfileDialog(
-          this.dialog,
-          data,
-          (profileId?: string) => {
-            void this.router?.navigate(profileId ? ['/people', profileId] : ['/profile']);
-          },
-          this.bottomSheet ?? undefined,
-        );
+        openHostProfileDialog(this.dialog, data, () => {
+          void this.router?.navigate(['/profile']);
+        });
       },
     });
   }
@@ -613,6 +633,9 @@ export class ProfileStore {
     // Languages the user newly picked in this save; reported on success so
     // a failed save never counts as a selection.
     const addedLanguageCodes: string[] = [];
+    // True level edits on an already-learned language (not a new pick, not
+    // a demoted native), reported on success like language_selected.
+    const levelChanges: { language: string; from: string; to: string }[] = [];
     const draftByKey = new Map(draftRows.map((row) => [row.code.toLowerCase(), row]));
     const currentPrimaryKey = current.nativeLanguage.toLowerCase();
     const nextPrimaryKey = primaryDraft.code.toLowerCase();
@@ -694,6 +717,13 @@ export class ProfileStore {
       if (!prev || wasPrimaryDemotedToLearning || prev.proficiencyLevel !== nextLevel) {
         // A level change on a language already learned is not a new pick.
         if (!prev || wasPrimaryDemotedToLearning) addedLanguageCodes.push(row.code);
+        if (prev && !wasPrimaryDemotedToLearning && prev.proficiencyLevel) {
+          levelChanges.push({
+            language: row.code,
+            from: prev.proficiencyLevel,
+            to: nextLevel,
+          });
+        }
         operations.push(
           this.usersApi
             .addMyLanguage({
@@ -719,6 +749,33 @@ export class ProfileStore {
         for (const code of [...new Set(addedLanguageCodes)].slice(0, 5)) {
           this.analytics.sendEvent('language_selected', { language: code });
         }
+        for (const change of levelChanges.slice(0, 5)) {
+          const previous = boundedLevel(change.from);
+          const level = boundedLevel(change.to);
+          const fromRank = LEVEL_RANK[previous];
+          const toRank = LEVEL_RANK[level];
+          const direction =
+            fromRank !== undefined && toRank !== undefined
+              ? toRank > fromRank
+                ? 'up'
+                : toRank < fromRank
+                  ? 'down'
+                  : 'same'
+              : 'unknown';
+          this.analytics.sendEvent('level_changed', {
+            language: change.language,
+            previous_cefr: previous,
+            level,
+            direction,
+          });
+          if (direction === 'up') {
+            this.analytics.sendEvent('level_up', {
+              language: change.language,
+              previous_cefr: previous,
+              level,
+            });
+          }
+        }
         return { ok: true, profile: this.me() ?? undefined };
       }),
       catchError((err: unknown) => of(toSaveError(err, "Couldn't update languages."))),
@@ -741,10 +798,10 @@ export class ProfileStore {
         });
       }
       if (res.ok) {
-        // createProfile is only used for the first-time onboarding flow, so
-        // a success here is the user finishing setting up their profile.
-        this.analytics.sendEvent('profile_completed');
-        this.analytics.sendEvent('tutorial_complete');
+        // onboarding_step_completed / profile_completed / tutorial_complete
+        // fire centrally in IdentityStore.saveProfile, which this path and
+        // the edit-save onboarding path both go through — firing them here
+        // too would double-count.
         this.toast?.show('Profile created.');
         void this.router?.navigate(['/rooms']);
       }
@@ -758,7 +815,8 @@ export class ProfileStore {
       onResult?.(res);
       if (res.ok) {
         if (wasOnboarding) {
-          this.analytics.sendEvent('tutorial_complete');
+          // Completion events fire in IdentityStore.saveProfile (see
+          // createProfile); this path previously missed profile_completed.
           this.toast?.show('Profile created.');
           void this.router?.navigate(['/rooms']);
         }

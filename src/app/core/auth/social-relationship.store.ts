@@ -7,6 +7,20 @@ import { ToastNotifier } from '../services/toast-notifier';
 import { GoogleAnalyticsService } from '../services/google-analytics';
 import { PushNotificationsService } from '../../features/notifications/data-access/push-notifications.service';
 
+/**
+ * Where a follow/unfollow was tapped, for the GA4 follow/unfollow `source`
+ * param. Bounded enum only — never a user id or name. Callers that do not
+ * pass one (e.g. the profile-preview dialog, not in this staged slice)
+ * report 'unknown' until they are wired.
+ */
+export type FollowSource =
+  | 'people_list'
+  | 'people_search'
+  | 'profile_connections'
+  | 'notification_follow_back'
+  | 'profile_preview'
+  | 'unknown';
+
 @Service()
 export class SocialRelationshipStore {
   private readonly usersApi = inject(UsersApi);
@@ -16,10 +30,6 @@ export class SocialRelationshipStore {
   private readonly analytics = inject(GoogleAnalyticsService);
 
   private readonly followedOverrides = signal<ReadonlyMap<string, boolean>>(new Map());
-  /** Server-known relationships: the single source of truth every surface reads. */
-  private readonly knownRelationships = signal<
-    ReadonlyMap<string, { following: boolean; followsMe?: boolean }>
-  >(new Map());
   private readonly busyIdsState = signal<ReadonlySet<string>>(new Set());
   private activeAccountId: string | null;
   private sessionVersion = 0;
@@ -33,51 +43,20 @@ export class SocialRelationshipStore {
       this.activeAccountId = accountId;
       this.sessionVersion += 1;
       this.followedOverrides.set(new Map());
-      this.knownRelationships.set(new Map());
       this.busyIdsState.set(new Set());
     });
   }
 
   followedByMe(userId: string, serverValue: boolean): boolean {
-    return (
-      this.followedOverrides().get(userId) ??
-      this.knownRelationships().get(userId)?.following ??
-      serverValue
-    );
+    return this.followedOverrides().get(userId) ?? serverValue;
   }
 
-  relationship(userId: string): { following: boolean; followsMe?: boolean } | undefined {
-    const known = this.knownRelationships().get(userId);
-    const override = this.followedOverrides().get(userId);
-    if (!known && override === undefined) return undefined;
-    return { following: override ?? known?.following ?? false, followsMe: known?.followsMe };
-  }
-
-  /** Seed/refresh server truth (hydration, stats fetch). Optimistic overrides still win. */
-  remember(userId: string, state: { following: boolean; followsMe?: boolean }): void {
-    this.knownRelationships.update((current) => {
-      const prev = current.get(userId);
-      const next = { following: state.following, followsMe: state.followsMe ?? prev?.followsMe };
-      return prev?.following === next.following && prev?.followsMe === next.followsMe
-        ? current
-        : new Map(current).set(userId, next);
-    });
-  }
-
-  /** Realtime event from another session/device: server truth, drop stale override. */
-  applyRemote(userId: string, state: { following: boolean; followsMe?: boolean }): void {
-    this.remember(userId, state);
-    if (this.followedOverrides().has(userId)) {
-      this.followedOverrides.update((current) => {
-        const next = new Map(current);
-        next.delete(userId);
-        return next;
-      });
-    }
-    this.identity.refreshSocialStats?.();
-  }
-
-  async setFollowing(userId: string, current: boolean, next: boolean): Promise<boolean> {
+  async setFollowing(
+    userId: string,
+    current: boolean,
+    next: boolean,
+    source: FollowSource = 'unknown',
+  ): Promise<boolean> {
     if (current === next) return true;
     const accountId = this.currentAccountId();
     const sessionVersion = this.sessionVersion;
@@ -89,8 +68,7 @@ export class SocialRelationshipStore {
     try {
       await firstValueFrom(next ? this.usersApi.follow(userId) : this.usersApi.unfollow(userId));
       if (!this.isCurrentSession(accountId, sessionVersion)) return false;
-      this.remember(userId, { following: next });
-      this.analytics.sendEvent(next ? 'follow' : 'unfollow');
+      this.analytics.sendEvent(next ? 'follow' : 'unfollow', { source });
       this.identity.adjustFollowingCount?.(next ? 1 : -1);
       this.identity.refreshSocialStats?.();
       if (next) this.pushNotifications?.recordHighIntent();
@@ -107,12 +85,6 @@ export class SocialRelationshipStore {
 
   clearAfterBlock(userId: string, wasFollowing: boolean): void {
     this.followedOverrides.update((current) => {
-      if (!current.has(userId)) return current;
-      const next = new Map(current);
-      next.delete(userId);
-      return next;
-    });
-    this.knownRelationships.update((current) => {
       if (!current.has(userId)) return current;
       const next = new Map(current);
       next.delete(userId);

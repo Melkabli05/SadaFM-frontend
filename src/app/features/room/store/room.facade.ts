@@ -22,8 +22,6 @@ import type {
   EngagementSnapshot,
   EngagementUpdate,
   PollChoice,
-  PollOpenOptions,
-  StoryConsent,
   RoomMicInvite,
   CommentMentionDto,
   GifItem,
@@ -39,7 +37,6 @@ import type {
   DiscussionMessage,
   HostProfileDialogData,
   ListenerMenuAction,
-  MessageTranslation,
   ProfilePreviewTarget,
   RoomListener,
   RoomMentionCandidate,
@@ -47,7 +44,6 @@ import type {
   StageReaction,
   RoomSpeaker,
   SpeakerMenuAction,
-  QueueJoinPayload,
 } from '../models/live-room.model';
 import type { ActiveStageInvite, StageRequestState } from '../models/stage-request.model';
 import { resolveReplySelection } from '../utils/comment-thread.utils';
@@ -305,10 +301,6 @@ export class RoomFacade {
   readonly pinnedMessage: Signal<DiscussionMessage | null> = this.chatStore.pinnedMessage;
   readonly pinnedMessageId: Signal<string | null> = this.chatStore.pinnedCommentId;
   readonly chatMutedUsers: Signal<ReadonlySet<string>> = this.chatStore.chatMutedUsers;
-  readonly messageTranslations: Signal<ReadonlyMap<string, MessageTranslation>> =
-    this.chatStore.translations;
-  readonly savedNotebookMessageIds: Signal<ReadonlySet<string>> =
-    this.chatStore.savedNotebookMessageIds;
   readonly canSendMessage: Signal<boolean> = computed((): boolean => !this.chatStore.isChatMuted());
   readonly currentUserId: Signal<string> = this.stageStore.currentUserId;
   readonly mentionCandidates: Signal<readonly RoomMentionCandidate[]> =
@@ -406,11 +398,7 @@ export class RoomFacade {
       if (chatMuted !== lastObservedChatMuted) {
         lastObservedChatMuted = chatMuted;
         untracked(() =>
-          this.toast.show(
-            chatMuted
-              ? "You can't send chat messages right now."
-              : 'You can send chat messages again.',
-          ),
+          this.toast.show(chatMuted ? 'You were muted in chat.' : 'You were unmuted in chat.'),
         );
       }
       if (hostMuted !== lastObservedHostMuted) {
@@ -418,7 +406,7 @@ export class RoomFacade {
         if (hostMuted) {
           untracked(() => this.toast.show('The host muted your mic.'));
         } else if (onStage) {
-          untracked(() => this.toast.show('The host removed your mic mute.'));
+          untracked(() => this.toast.show('The host unmuted your mic.'));
         }
       }
     });
@@ -524,6 +512,8 @@ export class RoomFacade {
     void shareFn
       .call(navigator, { title, text, url: window.location.href })
       .then(() => {
+        // Native share only: the clipboard fallback is a copy, not a share,
+        // and copyRoomLink is also wired to its own toolbar button.
         const roomId = this.roomId();
         this.analytics.sendEvent('share', {
           method: 'native',
@@ -533,7 +523,6 @@ export class RoomFacade {
       })
       .catch((err: unknown) => {
         if (err instanceof Error && err.name === 'AbortError') return;
-        // Keep link sharing available when the browser share sheet is unavailable or fails.
         this.copyRoomLink();
       });
   }
@@ -728,7 +717,7 @@ export class RoomFacade {
       case 'audience':
         this.stageStore.runRoomCommand(
           (id) => this.voiceRoomApi.demoteSpeaker(id, speaker.id),
-          "Couldn't move the speaker off stage.",
+          "Couldn't move speaker to audience.",
           undefined,
           (res) => this.handleFeedback(roomId, res),
         );
@@ -818,17 +807,32 @@ export class RoomFacade {
       readonly oddExplanation?: string;
       readonly options?: readonly string[];
       readonly answerIndex?: number;
-      readonly explanation?: string;
       readonly answerText?: string;
       readonly flagAssetId?: string;
-      readonly difficulty?: 'easy' | 'medium' | 'hard';
-      readonly categoryLabel?: string;
-      readonly packLabel?: string;
-      readonly followUps?: readonly string[];
-      readonly vocabHint?: string;
     },
   ): void {
-    this.runEngagement(this.voiceRoomApi.startActivity(roomId, payload));
+    this.runEngagement(this.voiceRoomApi.startActivity(roomId, payload), () =>
+      this.trackActivityStarted(String(payload.type)),
+    );
+  }
+
+  /**
+   * Generic activity launch. activity_type is a bounded enum-like token
+   * only — never the prompt/question text, which can contain user content.
+   */
+  private trackActivityStarted(rawType: string, quizCategory?: string): void {
+    try {
+      const normalized = rawType.trim().toLowerCase().slice(0, 40);
+      const activityType = /^[a-z0-9_]+$/.test(normalized) ? normalized : 'other';
+      const language = this.targetLanguageCode().trim();
+      this.analytics.sendEvent('activity_started', {
+        activity_type: activityType,
+        ...(quizCategory ? { quiz_category: quizCategory.slice(0, 100) } : {}),
+        ...(/^[a-zA-Z-]{2,16}$/.test(language) ? { language } : {}),
+      });
+    } catch {
+      // Analytics is best-effort; never break activity launches.
+    }
   }
 
   startQuizChain(
@@ -868,22 +872,18 @@ export class RoomFacade {
         prompt: firstItem.prompt,
         options: firstItem.options,
         answerIndex: firstItem.answerIndex,
-        ...(firstItem.explanation ? { explanation: firstItem.explanation } : {}),
         ...(firstItem.flagAssetId ? { flagAssetId: firstItem.flagAssetId } : {}),
         ...(payload.durationSeconds ? { durationSeconds: payload.durationSeconds } : {}),
         ...(remainingItems.length > 0
           ? {
               quizChain: {
                 categoryLabel: payload.categoryLabel,
-                items: remainingItems.map(
-                  ({ prompt, options, answerIndex, explanation, flagAssetId }) => ({
-                    prompt,
-                    options,
-                    answerIndex,
-                    ...(explanation ? { explanation } : {}),
-                    ...(flagAssetId ? { flagAssetId } : {}),
-                  }),
-                ),
+                items: remainingItems.map(({ prompt, options, answerIndex, flagAssetId }) => ({
+                  prompt,
+                  options,
+                  answerIndex,
+                  ...(flagAssetId ? { flagAssetId } : {}),
+                })),
               },
             }
           : {}),
@@ -900,6 +900,7 @@ export class RoomFacade {
 
   /** A quiz chain starting is also a level starting: one chain, one level. */
   private trackQuizChainStarted(categoryLabel: string): void {
+    this.trackActivityStarted('quiz', categoryLabel);
     this.analytics.sendEvent('quiz_started', { quiz_category: categoryLabel });
     this.analytics.sendEvent('level_start', { level_name: categoryLabel });
   }
@@ -930,7 +931,10 @@ export class RoomFacade {
           : {}),
       })
       .subscribe({
-        next: (update) => this.stageStore.applyEngagementUpdate(update),
+        next: (update) => {
+          this.stageStore.applyEngagementUpdate(update);
+          this.trackActivityStarted('word_challenge', payload.categoryLabel);
+        },
         error: (error: unknown) =>
           this.toast.show(errorMessage(error, 'Could not start word clue chain.')),
       });
@@ -1018,30 +1022,10 @@ export class RoomFacade {
   appendStoryLine(roomId: string, line: string, onSent?: () => void): void {
     const cleaned = line.trim();
     if (!cleaned) return;
-    this.runEngagement(
-      this.voiceRoomApi.submitStoryLine(roomId, cleaned),
-      () => {
-        this.recap.recordStoryLine();
-        onSent?.();
-      },
-      "Couldn't add your story line. Try again.",
-    );
-  }
-
-  completeStory(roomId: string, activityId: string): void {
-    this.runEngagement(
-      this.voiceRoomApi.completeStory(roomId, activityId),
-      undefined,
-      "Couldn't finish the story. Try again.",
-    );
-  }
-
-  submitStoryConsent(roomId: string, activityId: string, consent: StoryConsent): void {
-    this.runEngagement(
-      this.voiceRoomApi.submitStoryConsent(roomId, activityId, consent),
-      undefined,
-      "Couldn't save your sharing choice. Try again.",
-    );
+    this.runEngagement(this.voiceRoomApi.submitStoryLine(roomId, cleaned), () => {
+      this.recap.recordStoryLine();
+      onSent?.();
+    });
   }
 
   submitWordGuess(roomId: string, guess: string): void {
@@ -1060,7 +1044,7 @@ export class RoomFacade {
     const handle = `@${speaker.name}`;
     this.sendMessage(
       roomId,
-      `${handle}, you're up next.`,
+      `${handle} you're up next!`,
       undefined,
       undefined,
       [
@@ -1068,8 +1052,8 @@ export class RoomFacade {
           userId: speaker.id,
           offset: 0,
           length: handle.length,
-          displayName: speaker.name,
-        },
+        displayName: speaker.name,
+      },
       ],
       // System message, not user chat activity — do not count as message_sent.
       false,
@@ -1182,17 +1166,9 @@ export class RoomFacade {
     this.runRoomAction(this.voiceRoomApi.clearActivity(roomId), 'Could not clear the activity.');
   }
 
-  openPoll(
-    roomId: string,
-    question: string,
-    optionA: string,
-    optionB: string,
-    options?: PollOpenOptions,
-  ): void {
-    this.runEngagement(
-      this.voiceRoomApi.openPoll(roomId, question, optionA, optionB, options),
-      undefined,
-      "Couldn't start the poll. Try again.",
+  openPoll(roomId: string, question: string, optionA: string, optionB: string): void {
+    this.runEngagement(this.voiceRoomApi.openPoll(roomId, question, optionA, optionB), () =>
+      this.trackActivityStarted('poll'),
     );
   }
 
@@ -1203,31 +1179,23 @@ export class RoomFacade {
         this.stageStore.setMyPollVote(choice);
         this.recap.recordPollVote(pollId);
       },
-      error: (error: unknown) =>
-        this.toast.show(errorMessage(error, "Couldn't save your vote. Try again.")),
+      error: (error: unknown) => this.toast.show(errorMessage(error, 'Could not save your vote.')),
     });
   }
 
   closePoll(roomId: string, pollId: string): void {
-    this.runEngagement(
-      this.voiceRoomApi.closePoll(roomId, pollId),
-      undefined,
-      "Couldn't close the poll. Try again.",
-    );
+    this.runEngagement(this.voiceRoomApi.closePoll(roomId, pollId));
   }
 
   toggleMicroMic(roomId: string, enabled: boolean): void {
     this.runRoomAction(
       this.voiceRoomApi.toggleMicroMic(roomId, enabled),
-      "Couldn't update the 30-second mic.",
+      'Could not update Micro-Mic.',
     );
   }
 
-  joinMicroMic(roomId: string, payload?: QueueJoinPayload): void {
-    this.runRoomAction(
-      this.voiceRoomApi.joinMicroMic(roomId, payload),
-      "Couldn't join the 30-second mic queue. Try again.",
-    );
+  joinMicroMic(roomId: string): void {
+    this.runRoomAction(this.voiceRoomApi.joinMicroMic(roomId), 'Micro-Mic is unavailable.');
   }
 
   inviteToMic(roomId: string, targetUserId: string, note: string): void {
@@ -1239,45 +1207,39 @@ export class RoomFacade {
         this.analytics.sendEvent('room_invite_sent', language ? { language } : undefined);
       },
       error: (error: unknown) =>
-        this.toast.show(errorMessage(error, "Couldn't send the mic invitation.")),
+        this.toast.show(errorMessage(error, 'Could not send the mic invite.')),
     });
   }
 
   respondToMicInvite(roomId: string, inviteId: string, accept: boolean): void {
     this.voiceRoomApi.respondToMicInvite(roomId, inviteId, accept).subscribe({
       next: () => this.stageStore.clearMicInvite(),
-      error: (error: unknown) =>
-        this.toast.show(
-          errorMessage(error, "Couldn't answer the mic invitation. It may have expired."),
-        ),
+      error: (error: unknown) => this.toast.show(errorMessage(error, 'The mic invite expired.')),
     });
   }
 
   promoteMicroMic(roomId: string, targetUserId: string): void {
     this.runRoomAction(
       this.voiceRoomApi.promoteMicroMic(roomId, targetUserId),
-      "Couldn't start their 30-second turn.",
+      'Could not start the Micro-Mic pass.',
     );
   }
 
   extendMicroMic(roomId: string, targetUserId: string): void {
     this.runRoomAction(
       this.voiceRoomApi.extendMicroMic(roomId, targetUserId),
-      "Couldn't add 30 seconds to their turn.",
+      'Could not extend the Micro-Mic pass.',
     );
   }
 
-  private runEngagement(
-    request: Observable<EngagementUpdate>,
-    onSuccess?: () => void,
-    failureMessage = "Couldn't update the activity. Try again.",
-  ): void {
+  private runEngagement(request: Observable<EngagementUpdate>, onSuccess?: () => void): void {
     request.subscribe({
       next: (update) => {
         this.stageStore.applyEngagementUpdate(update);
         onSuccess?.();
       },
-      error: (error: unknown) => this.toast.show(errorMessage(error, failureMessage)),
+      error: (error: unknown) =>
+        this.toast.show(errorMessage(error, 'Could not update room activity.')),
     });
   }
 
@@ -1291,8 +1253,8 @@ export class RoomFacade {
     this.roomStore.toggleSelfMic((res) => this.handleFeedback(roomId, res));
   }
 
-  toggleHand(roomId: string, payload?: QueueJoinPayload): void {
-    this.stageStore.toggleHandRaised((res) => this.handleFeedback(roomId, res), payload);
+  toggleHand(roomId: string): void {
+    this.stageStore.toggleHandRaised((res) => this.handleFeedback(roomId, res));
   }
 
   claimStageSeat(roomId: string): void {
@@ -1394,18 +1356,7 @@ export class RoomFacade {
   commentAction(
     roomId: string,
     event: {
-      action:
-        | 'reply'
-        | 'pin'
-        | 'copy'
-        | 'save-note'
-        | 'save-word'
-        | 'translate'
-        | 'correct'
-        | 'accept-correction'
-        | 'dismiss-correction'
-        | 'mute'
-        | 'delete';
+      action: 'reply' | 'pin' | 'copy' | 'save-note' | 'correct' | 'mute' | 'delete';
       message: DiscussionMessage;
     },
   ): void {
@@ -1449,47 +1400,11 @@ export class RoomFacade {
         );
         return;
       }
-      case 'accept-correction':
-      case 'dismiss-correction': {
-        const status = action === 'accept-correction' ? 'ACCEPTED' : 'DISMISSED';
-        this.chatStore.resolveCorrection(message.id, status, (res) => {
-          if (res.ok) {
-            this.toast.show(
-              status === 'ACCEPTED' ? 'Correction accepted.' : 'Correction dismissed.',
-            );
-          } else {
-            this.handleFeedback(roomId, res);
-          }
-        });
-        return;
-      }
-      case 'translate':
-        this.chatStore.toggleTranslation(message, (res) => this.handleFeedback(roomId, res));
-        return;
-      case 'save-word': {
-        switch (this.chatStore.toggleNotebookPhrase(message)) {
-          case 'saved':
-            this.toast.show('Saved to notebook.');
-            return;
-          case 'removed':
-            this.toast.show('Removed from notebook.');
-            return;
-          case 'too-long':
-            this.toast.show('That message is too long to save as a phrase.');
-            return;
-          case 'full':
-            this.toast.show('Your notebook is full.');
-            return;
-          default:
-            this.toast.show("Couldn't save to notebook.");
-            return;
-        }
-      }
       case 'save-note': {
         if (message.gifUrl || message.isSystem || !message.text) return;
         this.ensureActiveRecapSession();
         const saved = this.recap.toggleSavedMessage(message);
-        this.toast.show(saved ? 'Saved to room notes.' : 'Removed from room notes.');
+        this.toast.show(saved ? 'Saved to session notes.' : 'Removed from session notes.');
         return;
       }
       case 'mute':
