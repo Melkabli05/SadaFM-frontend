@@ -168,13 +168,20 @@
 }
 
 .rooms-state-icon {
-  display: grid;
+  display: flex;
   width: 3.5rem;
   height: 3.5rem;
-  place-items: center;
+  align-items: center;
+  justify-content: center;
   border-radius: var(--r-l-inc);
   background: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
+}
+
+.rooms-state-icon mat-progress-spinner {
+  display: block;
+  flex: 0 0 auto;
+  line-height: 0;
 }
 
 .rooms-state-icon mat-icon {

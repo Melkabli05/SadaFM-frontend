@@ -74,7 +74,12 @@
       @if (isLoading && !hasLoaded) {
         <section class="rooms-state-card" role="status" aria-live="polite">
           <span class="rooms-state-icon">
-            <mat-progress-spinner mode="indeterminate" [diameter]="28" aria-hidden="true" />
+            <mat-progress-spinner
+              mode="indeterminate"
+              [diameter]="36"
+              [strokeWidth]="4"
+              aria-hidden="true"
+            />
           </span>
           <p>Loading rooms…</p>
         </section>
