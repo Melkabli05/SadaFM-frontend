@@ -227,7 +227,7 @@ describe('NotificationRow', () => {
     expect(row?.classList.contains('is-compact')).toBe(true);
     const joinBtn: HTMLButtonElement | null =
       fixture.nativeElement.querySelector('.notif-quick-action-btn');
-    expect(joinBtn?.textContent).toContain('Join room');
+    expect(joinBtn?.textContent).toContain('Join');
     expect(fixture.nativeElement.querySelector('.notif-live-dot')).toBeTruthy();
     expect(fixture.nativeElement.textContent).toContain('Live now');
 
@@ -239,7 +239,11 @@ describe('NotificationRow', () => {
 
   it('shows follow-back only for new follower events and emits the social action', () => {
     const fixture = TestBed.createComponent(NotificationRow);
-    const follower = { ...SAMPLE, type: 'NEW_FOLLOWER' as const, referenceId: null };
+    const follower = {
+      ...SAMPLE,
+      type: 'NEW_FOLLOWER' as const,
+      referenceId: null,
+    };
     fixture.componentRef.setInput('item', follower);
     fixture.componentRef.setInput('followBackAvailable', true);
     const followSpy = vi.fn();
@@ -254,7 +258,11 @@ describe('NotificationRow', () => {
   });
   it('shows an inline Reply action for comment notifications in open rooms', () => {
     const fixture = TestBed.createComponent(NotificationRow);
-    const reply = { ...SAMPLE, type: 'COMMENT_REPLY' as const, title: 'Nadia replied' };
+    const reply = {
+      ...SAMPLE,
+      type: 'COMMENT_REPLY' as const,
+      title: 'Nadia replied',
+    };
     fixture.componentRef.setInput('item', reply);
     fixture.componentRef.setInput('roomStatus', 'live');
     const openSpy = vi.fn();
@@ -270,7 +278,10 @@ describe('NotificationRow', () => {
 
   it('hides Reply once the room has ended', () => {
     const fixture = TestBed.createComponent(NotificationRow);
-    fixture.componentRef.setInput('item', { ...SAMPLE, type: 'COMMENT_MENTION' as const });
+    fixture.componentRef.setInput('item', {
+      ...SAMPLE,
+      type: 'COMMENT_MENTION' as const,
+    });
     fixture.componentRef.setInput('roomStatus', 'ended');
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.notif-quick-action-btn')).toBeNull();

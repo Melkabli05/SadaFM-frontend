@@ -153,7 +153,7 @@ describe('NotificationsPage', () => {
     expect(fixture.nativeElement.querySelector('.notifications-push-banner')).toBeTruthy();
 
     const tabs = fixture.nativeElement.querySelectorAll(
-      '.notifications-filter-tab',
+      'mat-chip-option',
     ) as NodeListOf<HTMLButtonElement>;
     expect(fixture.nativeElement.querySelectorAll('.notifications-filter-count')).toHaveLength(1);
     tabs[1]?.click();
@@ -194,7 +194,7 @@ describe('NotificationsPage', () => {
 
     expect(fixture.nativeElement.querySelector('.notifications-happening-now')).toBeTruthy();
     expect(fixture.nativeElement.textContent).toContain('Happening now');
-    expect(fixture.nativeElement.textContent).toContain('Join room');
+    expect(fixture.nativeElement.textContent).toContain('Join');
 
     liveRoomIds.set(new Set());
     fixture.detectChanges();

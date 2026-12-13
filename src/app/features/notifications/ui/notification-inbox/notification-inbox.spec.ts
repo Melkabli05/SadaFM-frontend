@@ -129,7 +129,7 @@ describe('NotificationInbox', () => {
     expect(fixture.nativeElement.querySelector('.notifications-sub')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.notif-row.is-compact')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.notif-quick-action-btn')?.textContent).toContain(
-      'Join room',
+      'Join',
     );
 
     const closeBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector(

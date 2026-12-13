@@ -1,5 +1,6 @@
 import {
   formatNotificationBody,
+  formatNotificationBody,
   formatNotificationTime,
   formatNotificationTitle,
   formatCommentGroupTitle,
@@ -42,10 +43,10 @@ describe('notification utils', () => {
   it('formats relative timestamps cleanly', () => {
     const now = Date.parse('2026-12-02T12:00:00Z');
     expect(formatNotificationTime('2026-12-02T11:59:45Z', now)).toBe('Just now');
-    expect(formatNotificationTime('2026-12-02T11:55:00Z', now)).toBe('5m ago');
-    expect(formatNotificationTime('2026-12-02T09:00:00Z', now)).toBe('3h ago');
+    expect(formatNotificationTime('2026-12-02T11:55:00Z', now)).toBe('5 minutes ago');
+    expect(formatNotificationTime('2026-12-02T09:00:00Z', now)).toBe('3 hours ago');
     expect(formatNotificationTime('2026-12-01T12:00:00Z', now)).toBe('Yesterday');
-    expect(formatNotificationTime('2026-11-29T12:00:00Z', now)).toBe('3d ago');
+    expect(formatNotificationTime('2026-11-29T12:00:00Z', now)).toBe('3 days ago');
   });
 
   it('groups notifications into Today, Yesterday and Earlier buckets', () => {
@@ -125,7 +126,7 @@ describe('notification utils', () => {
     expect(isNotificationClickable(social, 'ended')).toBe(false);
     expect(isNotificationClickable(follower, 'unknown')).toBe(true);
 
-    expect(formatNotificationTitle({ ...live, title: null })).toBe('Amina started a live room');
+    expect(formatNotificationTitle({ ...live, title: null })).toBe('Amina went live');
     expect(
       formatNotificationTitle({
         ...follower,
@@ -134,14 +135,25 @@ describe('notification utils', () => {
     ).toBe('Amina started following you');
 
     expect(
-      formatNotificationBody({ ...follower, body: 'Tap to see people on SadaFM.' }),
+      formatNotificationBody({
+        ...follower,
+        body: 'Tap to see people on SadaFM.',
+      }),
     ).toBeNull();
     expect(formatNotificationBody({ ...live, body: 'Click to open this room' })).toBeNull();
     expect(
-      formatNotificationBody({ ...live, title: 'Amina went live', body: 'Amina went live' }),
+      formatNotificationBody({
+        ...live,
+        title: 'Amina went live',
+        body: 'Amina went live',
+      }),
     ).toBeNull();
     expect(
-      formatNotificationBody({ ...follower, title: null, body: 'Started following you' }),
+      formatNotificationBody({
+        ...follower,
+        title: null,
+        body: 'Started following you',
+      }),
     ).toBeNull();
     expect(formatNotificationBody({ ...live, body: 'Arabic Café' })).toBe('Arabic Café');
     expect(formatNotificationBody({ ...live, body: '   ' })).toBeNull();
@@ -163,7 +175,10 @@ describe('notification utils', () => {
     expect(
       resolvePushClickUrl(
         {
-          onActionClick: { default: { url: '/room/r-1' }, join: { url: '/room/r-2' } },
+          onActionClick: {
+            default: { url: '/room/r-1' },
+            join: { url: '/room/r-2' },
+          },
         },
         'join',
       ),
@@ -200,6 +215,12 @@ describe('notification utils', () => {
     });
     expect(parseNotificationFromPushData({ title: 'Ping' })).toBeNull();
   });
+  it('removes technical language codes from body text', () => {
+    expect(formatNotificationBody({ ...live, body: 'English practice (en)' })).toBe(
+      'English practice',
+    );
+  });
+
   it('collapses consecutive host-live and comment repeats into digest entries', () => {
     const now = new Date(2026, 11, 2, 14, 0, 0).getTime();
     const at = (hour: number, minute = 0): string =>
@@ -211,7 +232,10 @@ describe('notification utils', () => {
         makeItem('live-1', 'HOST_WENT_LIVE', true, at(9, 0)),
         makeItem('reply-2', 'COMMENT_REPLY', false, at(8, 30)),
         makeItem('mention-1', 'COMMENT_MENTION', false, at(8, 0)),
-        { ...makeItem('other', 'HOST_WENT_LIVE', false, at(7, 0)), actorId: 'u-2' },
+        {
+          ...makeItem('other', 'HOST_WENT_LIVE', false, at(7, 0)),
+          actorId: 'u-2',
+        },
       ],
       now,
     );
@@ -233,8 +257,14 @@ describe('notification utils', () => {
     const at = (hour: number): string => new Date(2026, 11, 2, hour, 0, 0).toISOString();
     const groups = groupNotificationsByDay(
       [
-        { ...makeItem('r1', 'COMMENT_REPLY', false, at(22)), referenceId: 'room-1' },
-        { ...makeItem('r2', 'COMMENT_REPLY', false, at(21)), referenceId: 'room-2' },
+        {
+          ...makeItem('r1', 'COMMENT_REPLY', false, at(22)),
+          referenceId: 'room-1',
+        },
+        {
+          ...makeItem('r2', 'COMMENT_REPLY', false, at(21)),
+          referenceId: 'room-2',
+        },
         makeItem('live-new', 'HOST_WENT_LIVE', false, at(20)),
         makeItem('live-old', 'HOST_WENT_LIVE', false, at(1)),
       ],

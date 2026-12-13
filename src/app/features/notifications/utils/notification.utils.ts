@@ -83,23 +83,49 @@ export function isNotificationClickable(
   return roomStatus !== 'ended';
 }
 
+const LANGUAGE_NAMES: Readonly<Record<string, string>> = {
+  en: 'English',
+  fr: 'French',
+  es: 'Spanish',
+  ar: 'Arabic',
+  de: 'German',
+  it: 'Italian',
+  pt: 'Portuguese',
+  nl: 'Dutch',
+  tr: 'Turkish',
+};
+
+/** Humanise technical language codes, e.g. "English practice (en)" -> "English practice". */
+export function humaniseLanguageCodes(text: string): string {
+  return text
+    .replace(/\s*\(([a-z]{2})\)/gi, (match, code: string) =>
+      LANGUAGE_NAMES[code.toLowerCase()] ? '' : match,
+    )
+    .replace(
+      /\b(en|fr|es|ar|de|it|pt|nl|tr)\b(?=\s*(?:·|-|$))/gi,
+      (code: string) => LANGUAGE_NAMES[code.toLowerCase()] ?? code,
+    )
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 export function formatNotificationTitle(item: NotificationDto): string {
   const raw = item.title?.trim();
   if (raw && raw.toLowerCase() !== 'notification') {
-    return raw;
+    return humaniseLanguageCodes(raw);
   }
   const actor = item.actorName?.trim() || 'Someone';
   switch (item.type) {
     case 'HOST_WENT_LIVE':
-      return `${actor} started a live room`;
+      return `${actor} went live`;
     case 'ROOM_DIRECT_INVITE':
-      return `${actor} invited you to join a room`;
+      return `${actor} invited you to a room`;
     case 'COMMENT_MENTION':
       return `${actor} mentioned you in a room`;
     case 'COMMENT_REPLY':
       return `${actor} replied to your comment`;
     case 'NEW_FOLLOWER':
-      return `${actor} started following you`;
+      return `${actor} followed you`;
   }
 }
 
@@ -116,7 +142,7 @@ export function formatNotificationBody(item: NotificationDto): string | null {
   if (normalizedRaw === normalizedTitle || normalizedTitle.endsWith(normalizedRaw)) {
     return null;
   }
-  return raw;
+  return humaniseLanguageCodes(raw);
 }
 
 export function notificationActionLabel(
@@ -276,13 +302,16 @@ export function formatNotificationTime(iso: string, nowMs = Date.now()): string 
   const diffSec = Math.max(0, Math.floor((nowMs - ts) / 1000));
   if (diffSec < 60) return 'Just now';
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}m ago`;
+  if (diffMin < 60) return diffMin === 1 ? '1 minute ago' : `${diffMin} minutes ago`;
   const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
+  if (diffHr < 24) return diffHr === 1 ? '1 hour ago' : `${diffHr} hours ago`;
   const diffDays = Math.floor(diffHr / 24);
   if (diffDays === 1) return 'Yesterday';
-  if (diffDays < 7) return `${diffDays}d ago`;
-  return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  if (diffDays < 7) return `${diffDays} days ago`;
+  return new Date(ts).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+  });
 }
 
 export function groupNotificationsByDay(
@@ -454,7 +483,7 @@ function repeatRunFor(
 
 export function formatHostLiveGroupTitle(items: readonly NotificationDto[]): string {
   const actor = items[0]?.actorName?.trim() || 'Someone';
-  return `${actor} went live ${items.length} times`;
+  return `${actor} started ${items.length} rooms`;
 }
 
 export function formatCommentGroupTitle(items: readonly NotificationDto[]): string {

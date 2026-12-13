@@ -15,6 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -30,7 +31,6 @@ import {
   formatHostLiveGroupTitle,
   formatNotificationTime,
   formatNotificationTitle,
-  formatUnreadDigest,
   groupNotificationsByDay,
   isNotificationClickable,
   isRoomNotification,
@@ -46,6 +46,7 @@ const FRESH_ARRIVAL_HIGHLIGHT_MS = 3_000;
   imports: [
     NgTemplateOutlet,
     MatButtonModule,
+    MatChipsModule,
     MatIconModule,
     MatMenuModule,
     MatProgressBarModule,
@@ -111,19 +112,6 @@ export class NotificationInbox {
 
   readonly showGroupLabels = computed(() => this.groups().length > 0);
 
-  readonly unreadDigest = computed(() => formatUnreadDigest(this.store.items()));
-
-  readonly subtitleText = computed<string | null>(() => {
-    const unread = this.store.unreadCount();
-    if (unread > 0) {
-      return unread === 1 ? '1 unread notification' : `${unread} unread notifications`;
-    }
-    if (this.store.filter() === 'unread' && this.store.items().length > 0) return null;
-    return this.store.items().length > 0
-      ? "You're all caught up"
-      : 'See when hosts you follow go live, invite you, or reply.';
-  });
-
   readonly emptyState = computed(() => {
     const filter = this.store.filter();
     if (filter === 'unread' && this.store.items().length > 0) {
@@ -131,8 +119,8 @@ export class NotificationInbox {
         icon: 'done_all',
         title: "You're all caught up",
         message: '',
-        action: 'Explore rooms',
-        route: '/rooms',
+        action: 'View all',
+        route: '/notifications',
       };
     }
     if (filter === 'live') {
@@ -147,9 +135,9 @@ export class NotificationInbox {
     if (filter === 'social') {
       return {
         icon: 'group',
-        title: 'No social notifications yet',
+        title: 'No social notifications',
         message: 'Replies, mentions and new followers will appear here.',
-        action: 'Discover people',
+        action: 'Find people',
         route: '/people',
       };
     }
@@ -157,8 +145,8 @@ export class NotificationInbox {
       return {
         icon: 'notifications_none',
         title: 'No notifications yet',
-        message: 'Activity from people you follow will appear here.',
-        action: 'Discover people',
+        message: 'Activity from your connections will appear here.',
+        action: 'Find people',
         route: '/people',
       };
     }
@@ -266,12 +254,18 @@ export class NotificationInbox {
   }
 
   openEmptyStateAction(): void {
+    if (this.emptyState().action === 'View all') {
+      this.setFilter('all');
+      return;
+    }
     void this.router.navigate([this.emptyState().route]);
   }
 
   openFollowerGroup(items: readonly NotificationDto[]): void {
     for (const item of items) this.store.markRead(item.id);
-    void this.router.navigate(['/profile/connections'], { queryParams: { list: 'followers' } });
+    void this.router.navigate(['/profile/connections'], {
+      queryParams: { list: 'followers' },
+    });
   }
 
   followerGroupTitle(items: readonly NotificationDto[]): string {
@@ -328,36 +322,6 @@ export class NotificationInbox {
     if (region) {
       region.scrollTop = 0;
     }
-  }
-
-  onFilterTabKeydown(event: KeyboardEvent, index: number): void {
-    const tabs = this.filterTabs();
-    let nextIndex = -1;
-    switch (event.key) {
-      case 'ArrowRight':
-        nextIndex = (index + 1) % tabs.length;
-        break;
-      case 'ArrowLeft':
-        nextIndex = (index - 1 + tabs.length) % tabs.length;
-        break;
-      case 'Home':
-        nextIndex = 0;
-        break;
-      case 'End':
-        nextIndex = tabs.length - 1;
-        break;
-      default:
-        return;
-    }
-    event.preventDefault();
-    const nextTab = tabs[nextIndex];
-    if (!nextTab) {
-      return;
-    }
-    this.setFilter(nextTab.id);
-    const tablist = (event.currentTarget as HTMLElement | null)?.closest('[role="tablist"]');
-    const tabButtons = tablist?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
-    tabButtons?.item(nextIndex)?.focus();
   }
 
   onOpenNotification(item: NotificationDto): void {

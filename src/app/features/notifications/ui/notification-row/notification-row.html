@@ -1,6 +1,4 @@
-@let n = item();
-@let status = roomStatus();
-@let canClick = clickable();
+@let n = item(); @let status = roomStatus(); @let canClick = clickable();
 @let actorLabel = n.actorName?.trim() || 'user';
 <ng-template #avatarContent>
   @if (n.actorAvatar && !avatarFailed()) {
@@ -56,22 +54,6 @@
     (click)="onRowClick()"
   >
     <span class="notif-copy">
-      <span class="notif-meta">
-        @if (timeLabel(); as time) {
-          <span class="notif-time">{{ time }}</span>
-        }
-        @if (status === 'live') {
-          <span aria-hidden="true">·</span>
-          <span class="notif-live-cue">
-            <span class="notif-live-dot" aria-hidden="true"></span>
-            <span>Live now</span>
-          </span>
-        } @else if (status === 'ended') {
-          <span aria-hidden="true">·</span>
-          <span class="notif-ended-cue">Ended</span>
-        }
-      </span>
-
       <span class="notif-title">{{ displayTitle() }}</span>
 
       @if (displayBody(); as body) {
@@ -81,6 +63,26 @@
           <span class="notif-body">{{ body }}</span>
         }
       }
+
+      <span class="notif-meta">
+        @if (timeLabel(); as time) {
+          <span class="notif-time">{{ time }}</span>
+        }
+        @if (!n.read) {
+          <span aria-hidden="true">·</span>
+          <span class="notif-unread-label">Unread</span>
+        }
+        @if (status === 'live') {
+          <span aria-hidden="true">·</span>
+          <span class="notif-live-cue">
+            <span class="notif-live-dot" aria-hidden="true"></span>
+            <span>Live now</span>
+          </span>
+        } @else if (status === 'ended') {
+          <span aria-hidden="true">·</span>
+          <span class="notif-ended-cue">Room ended</span>
+        }
+      </span>
     </span>
   </button>
 
@@ -88,12 +90,22 @@
     @if (isLiveRoomAction()) {
       <button matButton="tonal" type="button" class="notif-quick-action-btn" (click)="onRowClick()">
         <mat-icon aria-hidden="true">headphones</mat-icon>
-        <span>Join room</span>
+        <span>Join</span>
+      </button>
+    }
+    @if (status === 'ended' && n.actorId?.trim()) {
+      <button
+        matButton="tonal"
+        type="button"
+        class="notif-quick-action-btn"
+        (click)="onAvatarClick($event)"
+      >
+        <span>View host</span>
       </button>
     }
     @if (isInviteAction()) {
       <button matButton="tonal" type="button" class="notif-quick-action-btn" (click)="onRowClick()">
-        <span>Open invite</span>
+        <span>View</span>
       </button>
     }
     @if (isReplyAction()) {
@@ -136,6 +148,12 @@
           <span>Mark as read</span>
         </button>
       }
+      @if (n.actorId?.trim()) {
+        <button mat-menu-item type="button" (click)="onAvatarClick($event)">
+          <mat-icon aria-hidden="true">person</mat-icon>
+          <span>View profile</span>
+        </button>
+      }
       @if (canToggleLiveMute()) {
         <button
           mat-menu-item
@@ -143,17 +161,15 @@
           [disabled]="liveMuteBusy()"
           (click)="onToggleLiveMuteClick()"
         >
-          <mat-icon aria-hidden="true">{{ liveMuted() ? 'notifications_active' : 'notifications_off' }}</mat-icon>
-          <span>{{
-            liveMuted()
-              ? 'Unmute live alerts from ' + actorLabel
-              : 'Mute live alerts from ' + actorLabel
-          }}</span>
+          <mat-icon aria-hidden="true">{{
+            liveMuted() ? 'notifications_active' : 'notifications_off'
+          }}</mat-icon>
+          <span>{{ liveMuted() ? 'Unmute live alerts' : 'Mute live alerts' }}</span>
         </button>
       }
       <button mat-menu-item type="button" (click)="onRemoveClick($event)">
         <mat-icon aria-hidden="true">delete_outline</mat-icon>
-        <span>Remove notification</span>
+        <span>Delete notification</span>
       </button>
     </mat-menu>
   </div>

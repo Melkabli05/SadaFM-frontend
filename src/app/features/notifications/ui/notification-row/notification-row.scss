@@ -15,7 +15,7 @@
 
 .notif-row {
   --_ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --_av: 44px;
+  --_av: 48px;
   --_badge: 20px;
   --_badge-icon: 12px;
   --_av-ml: var(--sp-m);
@@ -45,6 +45,14 @@
     .notif-comment-quote {
       color: var(--muted);
     }
+  }
+
+  &.unread {
+    background: color-mix(
+      in srgb,
+      var(--mat-sys-primary-container) 55%,
+      var(--mat-sys-surface-container-low)
+    );
   }
 
   &.is-live {
@@ -163,8 +171,8 @@
   }
 
   &[data-type='HOST_WENT_LIVE'] {
-    background: var(--positive-container);
-    color: var(--on-positive-container);
+    background: var(--spoken-container);
+    color: var(--on-spoken-container);
   }
 
   &[data-type='ROOM_DIRECT_INVITE'] {
@@ -183,8 +191,8 @@
   }
 
   &[data-type='NEW_FOLLOWER'] {
-    background: var(--chip-secondary-bg);
-    color: var(--chip-secondary-ink);
+    background: var(--social-container);
+    color: var(--on-social-container);
   }
 }
 
@@ -240,7 +248,7 @@
 }
 
 .notif-title {
-  font-size: 0.9375rem;
+  font: var(--type-title-small);
   line-height: 1.35;
   font-weight: 450;
   color: var(--on-surface);

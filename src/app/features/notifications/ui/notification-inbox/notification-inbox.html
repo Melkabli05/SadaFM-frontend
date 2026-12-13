@@ -53,36 +53,26 @@
       </div>
     </div>
 
-    @if (subtitleText(); as subtitle) {
-      <p class="sub notifications-sub">{{ subtitle }}</p>
-    }
-    @if (unreadDigest(); as digest) {
-      <p class="notifications-digest">{{ digest }}</p>
-    }
-
-    <div class="sr-only" aria-live="polite" aria-atomic="true">{{ liveAnnouncement() }}</div>
+    <div class="sr-only" aria-live="polite" aria-atomic="true">
+      {{ liveAnnouncement() }}
+    </div>
   </header>
 
-  <div class="notifications-filter-bar" role="tablist" aria-label="Filter notifications">
-    @for (tab of filterTabs(); track tab.id; let i = $index) {
-      @let selected = store.filter() === tab.id;
-      <button
-        type="button"
-        role="tab"
-        class="notifications-filter-tab"
-        [class.active]="selected"
-        [attr.aria-selected]="selected"
-        [attr.tabindex]="selected ? 0 : -1"
-        (click)="setFilter(tab.id)"
-        (keydown)="onFilterTabKeydown($event, i)"
-      >
-        <span>{{ tab.label }}</span>
+  <mat-chip-listbox
+    class="notifications-filter-bar"
+    aria-label="Filter notifications"
+    [value]="store.filter()"
+    (change)="setFilter($event.value)"
+  >
+    @for (tab of filterTabs(); track tab.id) {
+      <mat-chip-option [value]="tab.id">
+        {{ tab.label }}
         @if (tab.id === 'unread' && tab.count > 0) {
-          <span class="notifications-filter-count">{{ tab.count > 99 ? '99+' : tab.count }}</span>
+          · {{ tab.count > 99 ? '99+' : tab.count }}
         }
-      </button>
+      </mat-chip-option>
     }
-  </div>
+  </mat-chip-listbox>
 
   <div #scrollRegion class="notifications-scroll-region">
     @let capability = store.pushCapability();
@@ -136,10 +126,7 @@
         </div>
       </div>
     }
-
-    @let items = store.items();
-    @let err = store.error();
-
+    @let items = store.items(); @let err = store.error();
     @if (store.loading()) {
       @let avatarSize = isDrawer ? '40px' : '44px';
       <div class="notifications-loading-list" role="status" aria-busy="true">
@@ -236,7 +223,21 @@
                       <span class="notifications-unread-indicator" aria-label="Unread"></span>
                     </article>
                   } @else if (entry.kind === 'host-live' || entry.kind === 'comments') {
-                    <article class="notifications-follower-group notifications-collapsed-group" role="listitem">
+                    <article
+                      class="notifications-follower-group notifications-collapsed-group"
+                      role="listitem"
+                      [class.unread]="collapsedGroupUnread(entry.items) > 0"
+                    >
+                      @let groupActor = entry.items[0];
+                      <span class="notifications-group-avatar" aria-hidden="true">
+                        @if (groupActor?.actorAvatar) {
+                          <img [src]="groupActor.actorAvatar" alt="" referrerpolicy="no-referrer" />
+                        } @else {
+                          <mat-icon>{{
+                            entry.kind === 'host-live' ? 'graphic_eq' : 'forum'
+                          }}</mat-icon>
+                        }
+                      </span>
                       <div class="notifications-follower-copy">
                         <p>{{ collapsedGroupTitle(entry) }}</p>
                         <span>{{ collapsedGroupTime(entry.items) }}</span>
@@ -247,17 +248,14 @@
                             [attr.aria-expanded]="isGroupExpanded(entry.key)"
                             (click)="toggleGroupExpanded(entry.key)"
                           >
-                            {{ isGroupExpanded(entry.key) ? 'Show less' : 'Show all ' + entry.items.length }}
+                            {{
+                              isGroupExpanded(entry.key)
+                                ? 'Show less'
+                                : 'View ' +
+                                  entry.items.length +
+                                  (entry.kind === 'host-live' ? ' rooms' : ' notifications')
+                            }}
                           </button>
-                          @if (collapsedGroupUnread(entry.items) > 0) {
-                            <button
-                              matButton="text"
-                              type="button"
-                              (click)="store.markGroupRead(entry.items)"
-                            >
-                              Mark all read
-                            </button>
-                          }
                         </div>
                       </div>
                       @if (collapsedGroupUnread(entry.items) > 0) {
@@ -326,8 +324,7 @@
           </button>
         </div>
       }
-
-      @if (store.hasMore() && store.filter() === 'all') {
+      @if (store.hasMore()) {
         <div class="notifications-load-more">
           <button
             matButton="outlined"
