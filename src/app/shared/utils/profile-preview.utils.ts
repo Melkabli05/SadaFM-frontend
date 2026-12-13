@@ -1,4 +1,8 @@
-import type { MatchReasonCode, UserProfileResponse } from '../../core/auth/auth.models';
+import type {
+  MatchReason,
+  MatchReasonCode,
+  UserProfileResponse,
+} from '../../core/auth/auth.models';
 import { languageNameFor } from '../../core/utils/language-codes';
 
 export interface ProfilePreviewLanguage {
@@ -25,8 +29,13 @@ function normalizedCode(code: string): string {
   return code.trim().toLowerCase();
 }
 
+function matchReasons(profile: UserProfileResponse): readonly MatchReason[] {
+  const reasons = profile.matchExplanation?.reasons;
+  return Array.isArray(reasons) ? reasons : [];
+}
+
 function reasonValues(profile: UserProfileResponse, code: MatchReasonCode): readonly string[] {
-  return profile.matchExplanation?.reasons.find((reason) => reason.code === code)?.values ?? [];
+  return matchReasons(profile).find((reason) => reason.code === code)?.values ?? [];
 }
 
 export function profilePreviewLanguages(profile: UserProfileResponse): ProfilePreviewLanguage[] {
@@ -88,8 +97,7 @@ export function profileLanguageExchange(profile: UserProfileResponse): ProfileLa
   return {
     theyCanHelpWith,
     youCanHelpWith,
-    similarLevels:
-      profile.matchExplanation?.reasons.some((reason) => reason.code === 'SIMILAR_LEVEL') ?? false,
+    similarLevels: matchReasons(profile).some((reason) => reason.code === 'SIMILAR_LEVEL'),
     score: typeof score === 'number' && Number.isFinite(score) ? score : null,
   };
 }
