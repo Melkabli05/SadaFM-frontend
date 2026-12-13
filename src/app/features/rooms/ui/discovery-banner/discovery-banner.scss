@@ -1,0 +1,90 @@
+:host {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: var(--sp-m);
+  min-height: 8.75rem;
+  max-height: 10rem;
+  padding: var(--sp-m) var(--sp-l);
+  overflow: hidden;
+  border-radius: var(--r-xl);
+  color: var(--mat-sys-on-primary-container);
+  background: var(--mat-sys-primary-container);
+}
+:host([data-variant='social']) {
+  color: var(--mat-sys-on-tertiary-container);
+  background: var(--mat-sys-tertiary-container);
+}
+:host([data-variant='for-you']) {
+  color: var(--mat-sys-on-secondary-container);
+  background: var(--mat-sys-secondary-container);
+}
+:host([data-variant='welcome']) {
+  color: var(--mat-sys-on-tertiary-container);
+  background: var(--mat-sys-tertiary-container);
+}
+.banner-copy {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.banner-eyebrow {
+  margin: 0;
+  font: var(--mat-sys-label-medium);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.78;
+}
+h1 {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font: var(--mat-sys-headline-small);
+  font-weight: 750;
+  line-height: 1.12;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.banner-subtext {
+  margin: 0 0 var(--sp-xs);
+  overflow: hidden;
+  font: var(--mat-sys-body-medium);
+  opacity: 0.82;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.banner-cta {
+  min-height: 2.5rem;
+  border-radius: var(--r-full);
+}
+.banner-art {
+  flex: 0 0 auto;
+  align-self: center;
+  width: clamp(6.5rem, 28vw, 8.5rem);
+  aspect-ratio: 1;
+}
+.banner-art svg { display: block; width: 100%; height: 100%; }
+.art-tile { fill: color-mix(in srgb, currentColor 10%, transparent); }
+.art-bubble { fill: color-mix(in srgb, var(--mat-sys-surface) 72%, transparent); }
+.art-wave, .art-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.art-accent { fill: var(--mat-sys-tertiary); }
+.art-soft { fill: color-mix(in srgb, currentColor 45%, transparent); }
+.art-glyph { fill: currentColor; font-size: 13px; font-weight: 800; opacity: 0.55; }
+@media (max-width: 30rem) {
+  :host { padding: var(--sp-m); }
+  .banner-art { width: 6.25rem; }
+  h1 { font: var(--mat-sys-title-large); font-weight: 750; line-height: 1.15; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}

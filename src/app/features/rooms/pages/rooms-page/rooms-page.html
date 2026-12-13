@@ -1,16 +1,14 @@
 @let isLoading = facade.loading();
 @let hasLoaded = facade.hasLoaded();
-@let currentHero = hero();
 @let visibleRooms = facade.rooms();
 <div class="view view-rooms">
-  <app-rooms-hero
-    [liveCount]="visibleRooms.length"
-    [activeFilter]="selectedFilter()"
-    [activeFilterLabel]="activeFilterLabel()"
-    [scenes]="currentHero.scenes"
-    [activeScene]="currentHero.active"
-    (nextScene)="cycleHeroScene()"
-  />
+  @if (banner(); as currentBanner) {
+    <app-discovery-banner
+      [state]="currentBanner.state"
+      [joining]="currentBanner.room !== null && joiningRoomId() === currentBanner.room.id"
+      (action)="onBannerAction()"
+    />
+  }
 
   @if (completedRecap(); as recap) {
     <section class="rooms-recap-banner" aria-label="Last room notes">
@@ -157,8 +155,8 @@
               <span class="rooms-state-icon">
                 <mat-icon aria-hidden="true">mic</mat-icon>
               </span>
-              <h3>No live rooms right now</h3>
-              <button matButton="tonal" type="button" (click)="startRoom()">Start room</button>
+              <h3>Rooms will appear here</h3>
+              <p>Start one with today's topic, or check back soon.</p>
             </section>
           }
         }

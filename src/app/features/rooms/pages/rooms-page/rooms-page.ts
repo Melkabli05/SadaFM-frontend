@@ -1,6 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import {
-  afterNextRender,
   Component,
   computed,
   DestroyRef,
@@ -32,7 +31,7 @@ import {
 import type { RoomSessionRecap } from '../../../room/models/live-room.model';
 import type { VoiceRoomDto } from '../../../../shared/models/voice-room.model';
 import { openRoomRecapDialog } from '../../../room/ui/room-recap-dialog/room-recap-dialog';
-import { DEFAULT_HERO_SCENE } from '../../constants/hero-scenes.constants';
+import { conversationStarterFor } from '../../constants/conversation-starters.constants';
 import {
   LANGUAGE_FILTER_CHIPS,
   parseRoomLangFilter,
@@ -42,13 +41,7 @@ import {
 import { RoomsFacade } from '../../store/rooms.facade';
 import { LanguageChips } from '../../ui/language-chips/language-chips';
 import { RoomCard, type RoomRecommendation } from '../../ui/room-card/room-card';
-import { RoomsHero } from '../../ui/rooms-hero/rooms-hero';
-import {
-  getScenesForContext,
-  resolveDayPeriod,
-  resolveHeroSeason,
-  selectHeroScene,
-} from '../../utils/hero-scene.utils';
+import { DiscoveryBanner, type DiscoveryBannerState } from '../../ui/discovery-banner/discovery-banner';
 
 const MAX_DIRECT_LANGUAGE_FILTERS = 6;
 
@@ -58,7 +51,7 @@ const MAX_DIRECT_LANGUAGE_FILTERS = 6;
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
-    RoomsHero,
+    DiscoveryBanner,
     LanguageChips,
     RoomCard,
   ],
@@ -91,8 +84,6 @@ export class RoomsPage {
           .filter((language) => language !== 'all'),
       ),
   );
-  private readonly heroClock = signal<Date | null>(null);
-  private readonly heroOffset = signal(0);
 
   readonly completedRecap = this.recapService.completedRecap;
   readonly recapCopied = signal(false);
@@ -207,19 +198,84 @@ export class RoomsPage {
   readonly firstRecommendedRoomId = computed(() => this.recommendedRooms()[0]?.id ?? null);
   readonly firstOtherRoomId = computed(() => this.otherRooms()[0]?.id ?? null);
 
-  readonly hero = computed(() => {
-    const now = this.heroClock();
-    if (!now) {
+  readonly banner = computed<{ state: DiscoveryBannerState; room: VoiceRoomDto | null } | null>(() => {
+    if (!this.facade.hasLoaded() || this.facade.error() || !this.roomConnectionAvailable()) {
+      return null;
+    }
+    const rooms = this.facade.rooms();
+    const recommendations = this.recommendationByRoomId();
+    const followed = rooms.find((room) => recommendations.get(room.id)?.kind === 'followed-host');
+    if (followed) {
+      const host = followed.host?.displayName?.trim() || followed.host?.username?.trim() || 'Someone you follow';
+      const language = this.languageLabelByCode.get(parseRoomLangFilter(followed.targetLanguage)) ?? followed.targetLanguage;
       return {
-        scenes: getScenesForContext(DEFAULT_HERO_SCENE.period, null),
-        active: DEFAULT_HERO_SCENE,
+        room: followed,
+        state: {
+          variant: 'social',
+          eyebrow: 'From your connections',
+          headline: `${host} is hosting`,
+          subtext: `${followed.title} · ${language} · ${followed.participantCount} ${followed.participantCount === 1 ? 'person' : 'people'}`,
+          ctaLabel: 'Join room',
+          icon: 'groups',
+        },
       };
     }
-    const season = resolveHeroSeason(now);
-    return {
-      scenes: getScenesForContext(resolveDayPeriod(now.getHours(), season), season),
-      active: selectHeroScene(now, this.heroOffset()),
-    };
+    const learning = rooms.filter((room) => recommendations.get(room.id)?.kind === 'learning-language');
+    if (learning.length > 0) {
+      const first = learning[0];
+      const language = this.languageLabelByCode.get(parseRoomLangFilter(first.targetLanguage)) ?? first.targetLanguage;
+      return {
+        room: first,
+        state: {
+          variant: 'for-you',
+          eyebrow: 'For you',
+          headline: `Ready to practise ${language}?`,
+          subtext: `${learning.length} ${learning.length === 1 ? 'room' : 'rooms'} for your languages`,
+          ctaLabel: 'Browse rooms',
+          icon: 'forum',
+        },
+      };
+    }
+    const me = this.identity.me();
+    const createdAt = me?.createdAt ? Date.parse(me.createdAt) : Number.NaN;
+    const isNewUser = Number.isFinite(createdAt) && Date.now() - createdAt < 7 * 86_400_000;
+    if (isNewUser && rooms.length > 0) {
+      return {
+        room: rooms[0],
+        state: {
+          variant: 'welcome',
+          eyebrow: 'Welcome to SadaFM',
+          headline: 'Your first conversation starts here',
+          subtext: 'Join a room, listen first, speak when ready',
+          ctaLabel: 'Find a room',
+          icon: 'waving_hand',
+        },
+      };
+    }
+    if (rooms.length === 0) {
+      const selected = this.selectedFilter();
+      const language = selected !== 'all' ? selected : ([...this.learningLanguageCodes()][0] ?? 'en');
+      const starter = conversationStarterFor(language);
+      const label = this.languageLabelByCode.get(starter.language) ?? starter.language;
+      return {
+        room: null,
+        state: {
+          variant: 'starter',
+          eyebrow: 'Conversation starter',
+          headline: starter.topic,
+          subtext: `${label} · Everyday conversation`,
+          ctaLabel: 'Start room',
+          icon: 'forum',
+        },
+      };
+    }
+    return null;
+  });
+
+  readonly bannerStarter = computed(() => {
+    const selected = this.selectedFilter();
+    const language = selected !== 'all' ? selected : ([...this.learningLanguageCodes()][0] ?? 'en');
+    return conversationStarterFor(language);
   });
 
   private readonly reportedListFilters = new Set<string>();
@@ -280,9 +336,6 @@ export class RoomsPage {
       if (this.recapCopyTimer) clearTimeout(this.recapCopyTimer);
     });
 
-    afterNextRender(() => {
-      this.heroClock.set(new Date());
-    });
   }
 
   joinRoom(room: VoiceRoomDto): void {
@@ -335,9 +388,15 @@ export class RoomsPage {
     });
   }
 
-  cycleHeroScene(): void {
-    this.heroClock.set(new Date());
-    this.heroOffset.update((offset): number => offset + 1);
+  onBannerAction(): void {
+    const banner = this.banner();
+    if (!banner) return;
+    if (banner.state.variant === 'starter') {
+      const starter = this.bannerStarter();
+      this.facade.startRoomWithTopic(starter.topic, starter.language, this.destroyRef);
+      return;
+    }
+    if (banner.room) this.joinRoom(banner.room);
   }
 
   recapSummaryLine(recap: RoomSessionRecap): string {

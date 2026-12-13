@@ -31,11 +31,11 @@ describe('RoomsPage', () => {
     }).compileComponents();
   });
 
-  it('should render hero, language filter chips, and room list container', () => {
+  it('should render language filter chips, and room list container', () => {
     const fixture = TestBed.createComponent(RoomsPage);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('app-rooms-hero')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('app-rooms-hero')).toBeFalsy();
     expect(fixture.nativeElement.querySelector('app-language-chips')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('#live-h')?.textContent).toContain('Happening now');
   });

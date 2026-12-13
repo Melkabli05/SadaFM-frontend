@@ -63,7 +63,11 @@ export class RoomLauncher {
   private creatingRoom = false;
   private openingRoomForm = false;
 
-  openStartRoom(destroyRef?: DestroyRef, preferredTargetLanguage?: string | null): void {
+  openStartRoom(
+    destroyRef?: DestroyRef,
+    preferredTargetLanguage?: string | null,
+    suggestedTitle?: string | null,
+  ): void {
     if (this.creatingRoom || this.openingRoomForm) return;
 
     if (!this.identity.isAuthenticated()) {
@@ -84,7 +88,7 @@ export class RoomLauncher {
           this.openingRoomForm = false;
           return;
         }
-        const defaults = this.resolveDefaults(preferredTargetLanguage);
+        const defaults = this.resolveDefaults(preferredTargetLanguage, suggestedTitle);
         let handledInDialog = false;
         const data: StartRoomDialogData = {
           defaults,
@@ -142,6 +146,7 @@ export class RoomLauncher {
 
   private resolveDefaults(
     preferredTargetLanguage?: string | null,
+    suggestedTitle?: string | null,
   ): StartRoomDialogData['defaults'] {
     const saved = this.storage.getJson<SavedRoomPrefs | null>(
       'local',
@@ -168,7 +173,7 @@ export class RoomLauncher {
           : 'en'
         : nativeCandidate;
     return {
-      ...(savedTitle ? { title: savedTitle } : {}),
+      ...(suggestedTitle?.trim() ? { title: suggestedTitle.trim().slice(0, 80) } : savedTitle ? { title: savedTitle } : {}),
       targetLanguage,
       nativeLanguage,
       maxStageSeats: saved?.maxStageSeats ?? 8,

@@ -71,6 +71,10 @@ export class RoomsFacade {
     );
   }
 
+  startRoomWithTopic(topic: string, language: string, destroyRef?: DestroyRef): void {
+    this.roomLauncher?.openStartRoom(destroyRef ?? this.destroyRef, language, topic);
+  }
+
   joinRoom(roomId: string): Promise<boolean> {
     this.analytics.sendEvent('select_content', { content_type: 'room', content_id: roomId });
     return this.router?.navigate(['/room', roomId]) ?? Promise.resolve(false);
