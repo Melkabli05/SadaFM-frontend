@@ -73,7 +73,7 @@ const STARTERS: Readonly<Record<string, readonly string[]>> = {
 
 export function conversationStarterFor(language: string, date = new Date()): ConversationStarter {
   const code = STARTERS[language] ? language : 'en';
-  const topics = STARTERS[code];
+  const topics = STARTERS[code] ?? STARTERS['en'] ?? [];
   const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
   return { language: code, topic: topics[((day % topics.length) + topics.length) % topics.length] ?? topics[0] ?? '' };
 }
