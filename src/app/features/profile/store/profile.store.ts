@@ -13,6 +13,7 @@ import {
   untracked,
 } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { Router } from '@angular/router';
 import {
   catchError,
@@ -150,6 +151,7 @@ export class ProfileStore {
   private readonly toast = inject(ToastNotifier, { optional: true });
   private readonly router = inject(Router, { optional: true });
   private readonly dialog = inject(MatDialog);
+  private readonly bottomSheet = inject(MatBottomSheet, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly languageBusyState = signal(false);
@@ -226,6 +228,7 @@ export class ProfileStore {
   readonly canInstall: Signal<boolean> = this.app.canInstall;
   readonly isIosInstallable: Signal<boolean> = this.app.isIosInstallable;
   readonly isInLiveRoom: Signal<boolean> = this.app.inRoom;
+  readonly activeRoom = this.roomStore.room;
   readonly keepScreenOn: Signal<boolean> = this.wakeLock.keepScreenOn;
   readonly wakeLockSupported: boolean = this.wakeLock.supported;
 
@@ -565,9 +568,14 @@ export class ProfileStore {
       currentUserId: userId,
       destroyRef: this.destroyRef,
       onReady: (data) => {
-        openHostProfileDialog(this.dialog, data, () => {
-          void this.router?.navigate(['/profile']);
-        });
+        openHostProfileDialog(
+          this.dialog,
+          data,
+          (profileId?: string) => {
+            void this.router?.navigate(profileId ? ['/people', profileId] : ['/profile']);
+          },
+          this.bottomSheet ?? undefined,
+        );
       },
     });
   }

@@ -27,6 +27,13 @@ import {
   PEOPLE_SEARCH_DEBOUNCE_MS,
 } from '../constants/people.constants';
 
+export interface PeopleScrollPosition {
+  readonly target: 'main' | 'viewport';
+  readonly top: number;
+}
+
+export type PeopleView = 'for-you' | 'explore';
+
 /** Query-length band for GA4: the raw term is a person's name, so it is
  *  never sent — only how long it was, in a bounded band. */
 function queryLengthBand(length: number): string {
@@ -65,23 +72,57 @@ export class PeopleStore {
     ? toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap })
     : null;
 
+  private readonly spokenLanguageFilterState = linkedSignal(
+    () => this.queryParamMap?.().get('speaks') ?? '',
+  );
+  private readonly learningLanguageFilterState = linkedSignal(
+    () => this.queryParamMap?.().get('learns') ?? '',
+  );
+  readonly spokenLanguageFilter = this.spokenLanguageFilterState.asReadonly();
+  readonly learningLanguageFilter = this.learningLanguageFilterState.asReadonly();
+  readonly hasLanguageFilters = computed(() =>
+    Boolean(this.spokenLanguageFilter() || this.learningLanguageFilter()),
+  );
+  private readonly viewState = linkedSignal<PeopleView>(() => {
+    const params = this.queryParamMap?.();
+    return params?.get('view') === 'explore' || Boolean(params?.get('q')) ? 'explore' : 'for-you';
+  });
+  readonly view = this.viewState.asReadonly();
+  private readonly matchmakingStarted = signal(this.view() === 'for-you');
+  private readonly matchmakingCriteria = computed(() =>
+    [
+      this.identity.isAuthenticated(),
+      this.identity.userId() ?? '',
+      this.spokenLanguageFilter(),
+      this.learningLanguageFilter(),
+    ].join('|'),
+  );
+
   private readonly cursor = linkedSignal<
-    boolean,
+    string,
     { afterCreatedAt: string; afterId: string } | null
   >({
-    source: () => this.identity.isAuthenticated(),
+    source: () => this.matchmakingCriteria(),
     computation: () => null,
   });
-
   private readonly matches = this.usersApi.matchmakingResource(() =>
-    isPlatformBrowser(this.platformId) && this.identity.isAuthenticated()
-      ? { size: String(PEOPLE_MATCHMAKING_PAGE_SIZE), ...this.cursor() }
+    isPlatformBrowser(this.platformId) &&
+    this.identity.isAuthenticated() &&
+    this.matchmakingStarted()
+      ? {
+          size: String(PEOPLE_MATCHMAKING_PAGE_SIZE),
+          ...(this.learningLanguageFilter() ? { nativeLang: this.learningLanguageFilter() } : {}),
+          ...(this.spokenLanguageFilter() ? { learningLang: this.spokenLanguageFilter() } : {}),
+          ...this.cursor(),
+        }
       : undefined,
   );
 
   private readonly matchUsers = linkedSignal<
     {
       signedIn: boolean;
+      view: PeopleView;
+      criteria: string;
       cursor: { afterCreatedAt: string; afterId: string } | null;
       page: UserPageResponse | undefined;
     },
@@ -89,14 +130,26 @@ export class PeopleStore {
   >({
     source: () => ({
       signedIn: this.identity.isAuthenticated(),
+      view: this.view(),
+      criteria: this.matchmakingCriteria(),
       cursor: this.cursor(),
       page: this.matches.hasValue() ? this.matches.value() : undefined,
     }),
-    computation: ({ signedIn, cursor, page }, previous) => {
+    computation: (
+      { signedIn, criteria, cursor, page },
+      previous,
+    ): readonly DiscoveredUserResponse[] => {
       if (!signedIn) return [];
-      if (!page) return cursor ? (previous?.value ?? []) : [];
+      if (!page) {
+        return previous?.source.criteria === criteria
+          ? previous.value
+          : cursor
+            ? (previous?.value ?? [])
+            : [];
+      }
       if (previous && page === previous.source.page) return previous.value;
-      return cursor ? [...(previous?.value ?? []), ...page.content] : page.content;
+      const previousResults = previous?.source.criteria === criteria ? previous.value : [];
+      return cursor ? [...previousResults, ...page.content] : page.content;
     },
   });
 
@@ -109,6 +162,7 @@ export class PeopleStore {
   private readonly queryState = linkedSignal<string>(() => this.queryParamMap?.().get('q') ?? '');
   readonly query: Signal<string> = this.queryState.asReadonly();
   private readonly normalizedQuery = computed(() => this.query().trim());
+  readonly hasQuery = computed(() => this.normalizedQuery().length > 0);
   readonly searching: Signal<boolean> = computed(
     () => this.normalizedQuery().length >= PEOPLE_MIN_SEARCH_LENGTH,
   );
@@ -133,27 +187,39 @@ export class PeopleStore {
   });
 
   readonly status: Signal<ResourceStatus> = computed((): ResourceStatus => {
-    if (this.searching()) {
+    if (this.hasQuery()) {
+      if (!this.searching()) return 'local';
       return this.normalizedQuery() !== this.settledQuery() ? 'loading' : this.search.status();
     }
+    if (this.view() === 'explore') return 'local';
     return this.matches.status();
   });
   readonly loading: Signal<boolean> = computed(
     (): boolean => this.status() === 'loading' || this.status() === 'reloading',
   );
   readonly error: Signal<string | null> = computed((): string | null => {
-    const err = this.searching() ? this.search.error() : this.matches.error();
+    const err = this.hasQuery()
+      ? this.searching()
+        ? this.search.error()
+        : null
+      : this.view() === 'for-you'
+        ? this.matches.error()
+        : null;
     return err
       ? errorMessage(err, this.searching() ? "Couldn't search right now." : "Couldn't load people.")
       : null;
   });
   readonly needsLearningLanguage: Signal<boolean> = computed((): boolean => {
-    if (this.searching()) return false;
+    if (this.hasQuery() || this.view() !== 'for-you') return false;
     const err = this.matches.error();
     return err instanceof ApiError && err.type === 'urn:SadaFM:user:problem:no-learning-language';
   });
   readonly hasMore: Signal<boolean> = computed(
-    (): boolean => !this.searching() && this.matches.hasValue() && this.matches.value().hasNext,
+    (): boolean =>
+      this.view() === 'for-you' &&
+      !this.hasQuery() &&
+      this.matches.hasValue() &&
+      this.matches.value().hasNext,
   );
   readonly busyIds: Signal<ReadonlySet<string>> = computed(
     () => new Set([...this.pendingIds(), ...this.relationships.busyIds()]),
@@ -163,11 +229,15 @@ export class PeopleStore {
     (): readonly DiscoveredUserResponse[] => {
       const blocked = this.blockedIds();
       const directory = this.identity.userDirectory();
-      const users = this.searching()
-        ? this.normalizedQuery() === this.settledQuery() && this.search.hasValue()
+      const users = this.hasQuery()
+        ? this.searching() &&
+          this.normalizedQuery() === this.settledQuery() &&
+          this.search.hasValue()
           ? this.search.value()
           : []
-        : this.matchUsers();
+        : this.view() === 'for-you'
+          ? this.matchUsers()
+          : [];
 
       return users
         .filter((u) => !blocked.has(u.id))
@@ -181,7 +251,12 @@ export class PeopleStore {
 
   constructor() {
     effect(() => {
-      if (this.matches.hasValue()) {
+      if (this.view() === 'for-you') this.matchmakingStarted.set(true);
+    });
+
+    effect(() => {
+      if (this.matches.status() === 'resolved' && this.matches.hasValue()) {
+        untracked(() => this.matchmakingStarted.set(true));
         const content = this.matches.value().content;
         untracked(() => this.identity.mergeUserSummaries(content));
       }
@@ -223,13 +298,40 @@ export class PeopleStore {
   }
 
   setQuery(raw: string): void {
+    if (this.view() === 'for-you' || !raw.trim()) this.matchmakingStarted.set(true);
     this.queryState.set(raw);
+    this.viewState.set(raw.trim() ? 'explore' : 'for-you');
+  }
+
+  setView(view: PeopleView): void {
+    if (view === 'for-you') this.matchmakingStarted.set(true);
+    this.viewState.set(view);
+    if (view === 'for-you') this.queryState.set('');
   }
 
   refresh(): void {
-    if (this.searching()) this.search.reload();
+    if (this.hasQuery() && this.searching()) this.search.reload();
+    else if (this.hasQuery()) return;
+    else if (this.view() === 'explore') return;
     else if (this.cursor()) this.cursor.set(null);
     else this.matches.reload();
+  }
+
+  setLanguageFilters(spoken: string | null, learning: string | null): void {
+    this.spokenLanguageFilterState.set(spoken ?? '');
+    this.learningLanguageFilterState.set(learning ?? '');
+  }
+
+  private scrollPosition: PeopleScrollPosition | null = null;
+
+  rememberScrollPosition(position: PeopleScrollPosition): void {
+    this.scrollPosition = position;
+  }
+
+  takeScrollPosition(): PeopleScrollPosition | null {
+    const position = this.scrollPosition;
+    this.scrollPosition = null;
+    return position;
   }
 
   loadMore(): void {
