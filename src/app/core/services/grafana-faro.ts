@@ -153,6 +153,36 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/**
+ * Bounded auth-funnel vocabulary. Stage/provider are the only attributes
+ * ever sent -- no user id, email, error message or return URL -- so the
+ * series count in Loki is capped at 3 stages x 4 providers.
+ */
+export type AuthFunnelStage = 'start' | 'success' | 'failure';
+export type AuthFunnelProvider = 'google' | 'password' | 'unknown' | 'other';
+
+/**
+ * Map an Auth0 connection name or a user `sub` to the bounded provider set.
+ * Social subs look like "google-oauth2|<id>", database
+ * (Username-Password-Authentication) subs like "auth0|<id>". Anything else
+ * folds into 'other'; a missing value is 'unknown' (the sign-in start and
+ * failure seams genuinely do not know the provider: no connection parameter
+ * is sent, the user picks on Auth0's hosted page).
+ */
+export function authFunnelProvider(value: string | null | undefined): AuthFunnelProvider {
+  if (!value) return 'unknown';
+  const normalized = value.trim().toLowerCase();
+  if (normalized === 'google-oauth2' || normalized.startsWith('google-oauth2|')) return 'google';
+  if (
+    normalized === 'auth0' ||
+    normalized.startsWith('auth0|') ||
+    normalized.startsWith('username-password')
+  ) {
+    return 'password';
+  }
+  return 'other';
+}
+
 @Service()
 export class GrafanaFaroService {
   private readonly platformId = inject(PLATFORM_ID);
@@ -161,19 +191,56 @@ export class GrafanaFaroService {
   private readonly auth = inject(AuthService, { optional: true });
 
   private initialized = false;
+  private faro: Faro | null = null;
+  private faroDisabled = false;
+  // Auth-funnel events that arrive while the SDK chunk is still loading
+  // (the Auth0 callback return can flip isAuthenticated before start()
+  // resolves). Capped so a disabled/broken Faro never accumulates state.
+  private pendingAuthEvents: Array<{ stage: AuthFunnelStage; provider: AuthFunnelProvider }> = [];
 
   init(): void {
     if (this.initialized || !isPlatformBrowser(this.platformId)) return;
     const win = this.document.defaultView;
-    if (!win || !isAllowedFaroHost(win.location.hostname)) return;
+    if (!win || !isAllowedFaroHost(win.location.hostname)) {
+      this.faroDisabled = true;
+      this.pendingAuthEvents = [];
+      return;
+    }
     const collectorUrl = resolveFaroCollectorUrl(
       environment.grafanaFaro.collectorUrl,
       environment.grafanaFaro.appKey,
     );
-    if (!collectorUrl) return;
+    if (!collectorUrl) {
+      this.faroDisabled = true;
+      this.pendingAuthEvents = [];
+      return;
+    }
     this.initialized = true;
     // Fire and forget: observability must never block or break startup.
-    void this.start(collectorUrl).catch(() => undefined);
+    void this.start(collectorUrl).catch(() => {
+      this.faroDisabled = true;
+      this.pendingAuthEvents = [];
+    });
+  }
+
+  /**
+   * One bounded auth-funnel step as a Faro custom event
+   * (kind=event in Loki, domain 'auth'). No-op when Faro is disabled;
+   * queued (capped) while the SDK is still loading. skipDedupe because two
+   * identical consecutive steps (e.g. two failed attempts) are both real.
+   */
+  trackAuthFunnel(stage: AuthFunnelStage, provider: AuthFunnelProvider): void {
+    try {
+      if (this.faro) {
+        this.faro.api.pushEvent('auth_funnel', { stage, provider }, 'auth', {
+          skipDedupe: true,
+        });
+      } else if (!this.faroDisabled && this.pendingAuthEvents.length < 20) {
+        this.pendingAuthEvents.push({ stage, provider });
+      }
+    } catch {
+      // Observability must never break sign-in.
+    }
   }
 
   private async start(collectorUrl: string): Promise<void> {
@@ -213,6 +280,13 @@ export class GrafanaFaroService {
       ignoreUrls: [/auth0\.com/, /google-analytics\.com/, /klipy\.com/],
       beforeSend: scrubFaroItem,
     });
+
+    this.faro = faro;
+    const pending = this.pendingAuthEvents;
+    this.pendingAuthEvents = [];
+    for (const event of pending) {
+      this.trackAuthFunnel(event.stage, event.provider);
+    }
 
     this.syncOpaqueUser(faro);
   }

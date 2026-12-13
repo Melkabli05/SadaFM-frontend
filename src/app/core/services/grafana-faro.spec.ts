@@ -1,5 +1,6 @@
 import type { TransportItem } from '@grafana/faro-web-sdk';
 import {
+  authFunnelProvider,
   hashFaroUserId,
   isAllowedFaroHost,
   resolveFaroCollectorUrl,
@@ -70,6 +71,17 @@ describe('Grafana Faro helpers', () => {
     expect(payload.value).not.toContain('a@example.com');
     expect(payload.value).not.toContain('abc.def.ghi');
     expect(payload.context.url).toBe('https://sadafm.com/room/1');
+  });
+
+  it('maps auth providers into the bounded funnel set', () => {
+    expect(authFunnelProvider('google-oauth2|1234567890')).toBe('google');
+    expect(authFunnelProvider('google-oauth2')).toBe('google');
+    expect(authFunnelProvider('auth0|64f000000000000000000000')).toBe('password');
+    expect(authFunnelProvider('Username-Password-Authentication')).toBe('password');
+    expect(authFunnelProvider('github|123')).toBe('other');
+    expect(authFunnelProvider('')).toBe('unknown');
+    expect(authFunnelProvider(null)).toBe('unknown');
+    expect(authFunnelProvider(undefined)).toBe('unknown');
   });
 
   it('hashes the opaque user id instead of sending it raw', async () => {

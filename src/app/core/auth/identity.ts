@@ -32,6 +32,7 @@ import { isTransientProfileError, sanitizeReturnUrl } from './auth.utils';
 import { UsersApi } from './users-api';
 import { SessionExpiryHandler } from '../http/session-expiry';
 import { GoogleAnalyticsService } from '../services/google-analytics';
+import { authFunnelProvider, GrafanaFaroService } from '../services/grafana-faro';
 import { PushNotificationsService } from '../../features/notifications/data-access/push-notifications.service';
 
 const ME_RETRY_DELAYS_MS: readonly number[] = [2000, 4000];
@@ -118,6 +119,7 @@ export class IdentityStore {
   private readonly usersApi = inject(UsersApi);
   private readonly sessionExpiry = inject(SessionExpiryHandler);
   private readonly analytics = inject(GoogleAnalyticsService);
+  private readonly faro = inject(GrafanaFaroService, { optional: true });
   private readonly pushNotifications = inject(PushNotificationsService, { optional: true });
 
   readonly isLoading = this.auth
@@ -262,6 +264,13 @@ export class IdentityStore {
               ? 'session_expired'
               : 'auth_error';
         this.analytics.sendEvent('sign_in_failed', { reason: code });
+        // Faro funnel failure only for an actual sign-in attempt (fresh
+        // intent recorded in signIn), so a session expiring on page load
+        // does not count as a funnel drop-off. Provider is unknown here:
+        // the error carries no connection, and none was requested.
+        if (this.consumeAuthIntent()) {
+          this.faro?.trackAuthFunnel('failure', 'unknown');
+        }
       }
       if (err && isAuthSessionError(err)) {
         this.clearCachedState();
@@ -326,19 +335,30 @@ export class IdentityStore {
    * 10 minutes is treated as a fresh sign_up; when the claims are not
    * available yet, the mode the user clicked ('signup' vs 'login') decides.
    */
-  private trackSignIn(): void {
-    if (!isPlatformBrowser(this.platformId)) return;
+  /**
+   * Consume the sign-in intent recorded in signIn. Returns the mode when a
+   * fresh intent was present, null otherwise (session restore, stale
+   * intent, storage unavailable).
+   */
+  private consumeAuthIntent(): string | null {
+    if (!isPlatformBrowser(this.platformId)) return null;
     let intent: string | null = null;
     try {
       intent = window.sessionStorage.getItem(AUTH_INTENT_STORAGE_KEY);
       window.sessionStorage.removeItem(AUTH_INTENT_STORAGE_KEY);
     } catch {
-      return;
+      return null;
     }
-    if (!intent) return;
+    if (!intent) return null;
     const [mode, atRaw] = intent.split(':');
     const ageMs = Date.now() - Number(atRaw ?? 0);
-    if (!Number.isFinite(ageMs) || ageMs < 0 || ageMs > AUTH_INTENT_MAX_AGE_MS) return;
+    if (!Number.isFinite(ageMs) || ageMs < 0 || ageMs > AUTH_INTENT_MAX_AGE_MS) return null;
+    return mode ?? null;
+  }
+
+  private trackSignIn(): void {
+    const mode = this.consumeAuthIntent();
+    if (!mode) return;
 
     const user = this.authUser();
     const createdMs = Date.parse(readAuthUserString(user, 'created_at') ?? '');
@@ -350,6 +370,10 @@ export class IdentityStore {
       eventName = mode === 'signup' ? 'sign_up' : 'login';
     }
     this.analytics.sendEvent(eventName, { method: 'Google' });
+    // Bounded provider from the sub prefix only (google-oauth2|... ->
+    // google, auth0|... -> password, anything else -> other). The sub
+    // itself never leaves the browser.
+    this.faro?.trackAuthFunnel('success', authFunnelProvider(readAuthUserString(user, 'sub')));
   }
 
   loadMe(): void {
@@ -586,6 +610,12 @@ export class IdentityStore {
     } catch {
       // storage unavailable — the sign-in simply goes untracked
     }
+    // Funnel start. Provider is honestly 'unknown': no connection parameter
+    // is sent, so the user picks Google vs password on Auth0's hosted page
+    // and this seam cannot know which. Best-effort delivery -- the redirect
+    // navigation follows immediately, so verify the start events land in
+    // Grafana after deploy (see NOTES).
+    this.faro?.trackAuthFunnel('start', 'unknown');
     const safeTarget = sanitizeReturnUrl(targetPath, '/rooms');
     const redirect$ = this.auth.loginWithRedirect({
       appState: { target: safeTarget },
