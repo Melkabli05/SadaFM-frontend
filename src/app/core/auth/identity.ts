@@ -661,7 +661,10 @@ export class IdentityStore {
   }
 
   signIn(mode: 'login' | 'signup' = 'login', targetPath = '/rooms'): void {
-    if (!this.auth || !isPlatformBrowser(this.platformId) || this.isLoading()) return;
+    // Never gate an explicit sign-in click on the background session check:
+    // checkSession can sit in the silent-auth iframe for seconds, and the
+    // click must still redirect.
+    if (!this.auth || !isPlatformBrowser(this.platformId)) return;
     this.sessionExpiry.clear();
     // Record the intent so the sign-in can be reported once the redirect
     // returns (see trackSignIn). Session restores on page load set no intent.

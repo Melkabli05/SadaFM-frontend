@@ -38,7 +38,9 @@ export class HomePage {
     () => this.queryParams().has('code') && this.queryParams().has('state'),
   );
   readonly nextTarget = computed(() => sanitizeReturnUrl(this.queryParams().get('next'), '/rooms'));
-  readonly authBusy = computed(() => this.identity.isLoading() || this.isAuthCallback());
+  // Only the Auth0 callback disables entry actions. Gating on isLoading made
+  // Sign in dead while the background session check was still running.
+  readonly authBusy = computed(() => this.isAuthCallback());
   readonly themeToggleLabel = computed(() =>
     this.theme.isDark() ? 'Switch to light mode' : 'Switch to dark mode',
   );

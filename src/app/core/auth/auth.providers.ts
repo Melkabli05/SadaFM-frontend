@@ -17,6 +17,9 @@ export function provideBrowserAuth0(): EnvironmentProviders {
     useRefreshTokens: true,
     useDpop: true,
     useRefreshTokensFallback: true,
+    // Silent-auth iframe fallback: default 60s leaves isLoading true (dead
+    // Sign in, blocked route guard) when third-party cookies are blocked.
+    authorizeTimeoutInSeconds: 8,
     cacheLocation: 'localstorage',
     authorizationParams: {
       redirect_uri: redirectUri,
