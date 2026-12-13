@@ -799,6 +799,9 @@ describe('RoomPage', () => {
     expect(bannerHost?.querySelector('.room-inline-offline-banner')?.textContent).toContain(
       "You're offline",
     );
+    expect(bannerHost?.querySelector('.room-inline-offline-banner')?.textContent).toContain(
+      "We'll reconnect when you're back online.",
+    );
     expect(bannerHost?.querySelector('app-audio-recovery-banner')).toBeNull();
 
     window.dispatchEvent(new Event('online'));

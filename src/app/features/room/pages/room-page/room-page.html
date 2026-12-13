@@ -85,7 +85,7 @@
         @if (!facade.isOnline()) {
           <div class="offline-banner room-inline-offline-banner" role="status" aria-live="polite">
             <mat-icon class="icon-18" aria-hidden="true">cloud_off</mat-icon>
-            <span>You're offline — reconnecting when back online.</span>
+            <span>You're offline. We'll reconnect when you're back online.</span>
           </div>
         } @else {
           <app-audio-recovery-banner
@@ -140,7 +140,6 @@
             <span class="room-waiting-icon" aria-hidden="true"><mat-icon>group_add</mat-icon></span>
             <div class="room-waiting-copy">
               <h2 id="roomWaitingTitle">Your room is ready</h2>
-              <p>Invite someone to join.</p>
             </div>
             <div class="room-waiting-actions">
               <button
