@@ -152,9 +152,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
   align-items: start;
-  max-inline-size: 76rem;
   gap: var(--sp-m);
-  margin-inline: auto;
 }
 
 .people-grid.people-results-list {
