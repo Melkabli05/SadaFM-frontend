@@ -1,4 +1,4 @@
-@use '@angular/material' as mat;
+@use "@angular/material" as mat;
 
 app-profile-connections-page {
   display: block;
@@ -158,163 +158,48 @@ app-profile-connections-page {
     overscroll-behavior: contain;
   }
 
+  /* Segmented connected list: tonal rows, small gaps, expressive outer corners. */
   .connection-list {
     display: flex;
     flex-direction: column;
-    gap: var(--sp-s);
+    gap: 3px;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
   .connection-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--sp-s);
-    min-height: 68px;
-    padding: var(--sp-xs) var(--sp-s) var(--sp-xs) var(--sp-xs);
-    border-radius: var(--r-l-inc);
-    background: transparent;
-    transition:
-      background-color var(--motion-fast) ease,
-      transform var(--motion-fast) ease;
-
-    &:hover,
-    &.is-selected {
-      background: var(--mat-sys-primary-container);
-      color: var(--mat-sys-on-primary-container);
-    }
-
-    &:active {
-      transform: scale(0.995);
-    }
-  }
-
-  .connection-person {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-m);
-    min-width: 0;
-    min-height: 60px;
-    padding: var(--sp-xs);
-    border: 0;
-    border-radius: var(--r-l);
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    text-align: start;
-    cursor: pointer;
-
-  }
-
-  .connection-avatar {
-    display: flex;
-    flex: 0 0 48px;
-    align-items: center;
-    justify-content: center;
-    width: 48px;
-    height: 48px;
-    border-radius: var(--r-full);
-    background: var(--avatar-tone-neutral-bg);
-    color: var(--avatar-tone-neutral-ink);
-    font-size: var(--mat-sys-title-medium-size);
-    font-weight: var(--type-title-emphasized);
-    overflow: hidden;
-
-    img {
-      display: block;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-  }
-
-  .connection-identity {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
     min-width: 0;
   }
 
-  .connection-name {
-    overflow: hidden;
-    color: inherit;
-    font-size: var(--mat-sys-title-small-size);
-    font-weight: var(--type-title-emphasized);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .connection-row:first-child {
+    --user-list-item-radius: var(--r-l-inc) var(--r-l-inc) var(--r-s) var(--r-s);
   }
 
-  .connection-name-line {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-s);
-    min-width: 0;
+  .connection-row:last-child {
+    --user-list-item-radius: var(--r-s) var(--r-s) var(--r-l-inc) var(--r-l-inc);
   }
 
-  .connection-new-badge {
-    flex: 0 0 auto;
-    padding: 2px var(--sp-s);
-    border-radius: var(--r-full);
-    background: var(--social-container);
-    color: var(--on-social-container);
-    font-size: var(--mat-sys-label-small-size);
-    font-weight: var(--type-title-emphasized);
-  }
-
-  .connection-meta,
-  .connection-relationship {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-xs);
-    min-width: 0;
-    color: var(--mat-sys-on-surface-variant);
-    font-size: var(--mat-sys-body-small-size);
-  }
-
-  .connection-meta > :first-child {
-    max-width: 12rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .connection-relationship {
-    color: inherit;
-    opacity: 0.78;
-
-    mat-icon {
-      flex: 0 0 auto;
-      width: 14px;
-      height: 14px;
-      font-size: 14px;
-    }
-  }
-
-  .connection-action {
-    flex: 0 0 auto;
-    min-width: 100px;
-    min-height: var(--touch-min);
-    white-space: nowrap;
-
-    @include mat.button-overrides(
-      (
-        filled-container-height: 40px,
-        tonal-container-height: 40px,
-        filled-horizontal-padding: 14px,
-        tonal-horizontal-padding: 14px,
-        filled-label-text-size: var(--mat-sys-label-large-size),
-        tonal-label-text-size: var(--mat-sys-label-large-size),
-      )
-    );
+  .connection-row:only-child {
+    --user-list-item-radius: var(--r-l-inc);
   }
 
   .connection-skeleton {
     display: flex;
     align-items: center;
     gap: var(--sp-m);
-    min-height: 68px;
-    padding-inline: var(--sp-s);
+    min-height: 64px;
+    padding: var(--sp-s) var(--sp-m);
+    border-radius: var(--r-s);
+    background: var(--mat-sys-surface-container-low);
+  }
+
+  .connection-skeleton:first-child {
+    border-radius: var(--r-l-inc) var(--r-l-inc) var(--r-s) var(--r-s);
+  }
+
+  .connection-skeleton:last-child {
+    border-radius: var(--r-s) var(--r-s) var(--r-l-inc) var(--r-l-inc);
   }
 
   .connection-skeleton-copy {
@@ -545,7 +430,6 @@ app-profile-connections-page {
       margin: var(--sp-l) 0 var(--sp-xs);
       color: var(--mat-sys-on-surface);
     }
-
   }
 
   @media (max-width: 39.99rem) {
@@ -558,29 +442,9 @@ app-profile-connections-page {
     }
 
     .connections-page.has-selection .connections-list-panel,
-    .connections-workspace:not(:has(.connection-detail-panel)) .connection-detail-empty {
+    .connections-workspace:not(:has(.connection-detail-panel))
+      .connection-detail-empty {
       display: none;
-    }
-
-    .connection-row {
-      grid-template-columns: minmax(0, 1fr) auto;
-      padding-inline-end: var(--sp-xs);
-    }
-
-    .connection-person {
-      gap: var(--sp-s);
-    }
-
-    .connection-action {
-      min-width: 84px;
-      @include mat.button-overrides(
-        (
-          filled-horizontal-padding: 10px,
-          tonal-horizontal-padding: 10px,
-          filled-label-text-size: var(--mat-sys-label-medium-size),
-          tonal-label-text-size: var(--mat-sys-label-medium-size),
-        )
-      );
     }
   }
 

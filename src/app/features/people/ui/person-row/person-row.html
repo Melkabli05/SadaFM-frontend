@@ -1,5 +1,21 @@
-@let p = person();
-@let exchange = languages();
+@let p = person(); @let exchange = languages(); @if (layout() === 'row') {
+<app-user-list-item
+  [displayName]="p.displayName"
+  [username]="p.username"
+  [avatarUrl]="p.avatarUrl"
+  [fallbackText]="initial()"
+  [avatarClass]="chipClass()"
+  [country]="country()"
+  [language]="languageSummary()"
+  [action]="p.followedByMe ? 'following' : 'follow'"
+  [busy]="busy()"
+  [showBlock]="true"
+  [openLabel]="'Open quick profile for ' + p.displayName"
+  (openProfile)="openProfile.emit(p)"
+  (actionSelected)="followToggle.emit(p)"
+  (blockSelected)="blockUser.emit(p)"
+/>
+} @else {
 <div class="person-card">
   <div class="person-identity">
     <button
@@ -20,8 +36,8 @@
         <span class="person-meta">
           <bdi class="person-handle" dir="ltr">&#64;{{ p.username }}</bdi>
           @if (country(); as countryName) {
-            <span aria-hidden="true">·</span>
-            <bdi dir="auto">{{ countryName }}</bdi>
+          <span aria-hidden="true">·</span>
+          <bdi dir="auto">{{ countryName }}</bdi>
           }
         </span>
       </span>
@@ -38,7 +54,9 @@
       [attr.aria-pressed]="p.followedByMe"
       (click)="followToggle.emit(p)"
     >
-      <mat-icon aria-hidden="true">{{ p.followedByMe ? 'check' : 'person_add' }}</mat-icon>
+      <mat-icon aria-hidden="true"
+        >{{ p.followedByMe ? 'check' : 'person_add' }}</mat-icon
+      >
       {{ p.followedByMe ? 'Following' : 'Follow' }}
     </button>
     <button
@@ -61,49 +79,52 @@
       <span class="person-language-label">Speaks</span>
       <span class="person-language-names" dir="auto">
         @for (name of exchange.spoken.visible; track name; let last = $last) {
-          {{ name }}{{ last ? '' : ', ' }}
-        }
+        {{ name }}{{ last ? '' : ', ' }} }
       </span>
       @if (exchange.spoken.more.length) {
-        <details class="person-language-more">
-          <summary>{{ exchange.spoken.more.length }} more</summary>
-          <span dir="auto">{{ exchange.spoken.more.join(', ') }}</span>
-        </details>
+      <details class="person-language-more">
+        <summary>{{ exchange.spoken.more.length }} more</summary>
+        <span dir="auto">{{ exchange.spoken.more.join(', ') }}</span>
+      </details>
       }
     </div>
 
     @if (exchange.learning.visible.length) {
-      <mat-icon class="person-exchange-arrow" aria-hidden="true">sync_alt</mat-icon>
-      <div class="person-language-group person-learning-language">
-        <span class="person-language-label">Learning</span>
-        <span class="person-language-names" dir="auto">
-          @for (name of exchange.learning.visible; track name; let last = $last) {
-            {{ name }}{{ last ? '' : ', ' }}
-          }
-        </span>
-        @if (exchange.learning.more.length) {
-          <details class="person-language-more">
-            <summary>{{ exchange.learning.more.length }} more</summary>
-            <span dir="auto">{{ exchange.learning.more.join(', ') }}</span>
-          </details>
-        }
-      </div>
+    <mat-icon class="person-exchange-arrow" aria-hidden="true"
+      >sync_alt</mat-icon
+    >
+    <div class="person-language-group person-learning-language">
+      <span class="person-language-label">Learning</span>
+      <span class="person-language-names" dir="auto">
+        @for (name of exchange.learning.visible; track name; let last = $last) {
+        {{ name }}{{ last ? '' : ', ' }} }
+      </span>
+      @if (exchange.learning.more.length) {
+      <details class="person-language-more">
+        <summary>{{ exchange.learning.more.length }} more</summary>
+        <span dir="auto">{{ exchange.learning.more.join(', ') }}</span>
+      </details>
+      }
+    </div>
     }
   </section>
 
   @if (p.matchExplanation; as match) {
-    <div class="person-match-row">
-      <app-match-reasons
-        class="person-match"
-        [explanation]="match"
-        [limit]="1"
-        [excludeLanguageReasons]="true"
-        [showScore]="false"
-      />
-      <span class="person-fit-badge" [attr.aria-label]="'Partner fit ' + match.score + ' percent'">
-        <bdi dir="ltr">{{ match.score }}% fit</bdi>
-      </span>
-    </div>
+  <div class="person-match-row">
+    <app-match-reasons
+      class="person-match"
+      [explanation]="match"
+      [limit]="1"
+      [excludeLanguageReasons]="true"
+      [showScore]="false"
+    />
+    <span
+      class="person-fit-badge"
+      [attr.aria-label]="'Partner fit ' + match.score + ' percent'"
+    >
+      <bdi dir="ltr">{{ match.score }}% fit</bdi>
+    </span>
+  </div>
   }
 
   <mat-menu #personMenu="matMenu" class="SadaFM-menu" xPosition="before">
@@ -119,3 +140,4 @@
     </button>
   </mat-menu>
 </div>
+}

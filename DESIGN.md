@@ -161,7 +161,7 @@ Quick profile is a preview, not a duplicate page. Identity (avatar/name/handle/c
 
 ### 7.8 Connections
 
-Followers/following lists use shared relationship state and clear Follow / Following / Follow back semantics. Mutual following is not automatically a confirmed partnership. Block/unblock, live-alert settings and profile actions respect permissions. Use pagination, stable row keys, empty states and contextual recovery. Avoid stacked overlays and duplicated actions.
+Followers, Following, Connections and general people search use the shared compact segmented `UserListItem` row: connected tonal containers with 3px gaps and expressive outer corners, 40–44px avatar, identity with handle/country/compact language, low-emphasis Following and primary Follow/Follow back. The detailed partner card remains separate for matchmaking. Followers/following lists use shared relationship state and clear Follow / Following / Follow back semantics. Mutual following is not automatically a confirmed partnership. Block/unblock, live-alert settings and profile actions respect permissions. Use pagination, stable row keys, empty states and contextual recovery. Avoid stacked overlays and duplicated actions.
 
 ### 7.9 Private messaging (when verified backend exists)
 

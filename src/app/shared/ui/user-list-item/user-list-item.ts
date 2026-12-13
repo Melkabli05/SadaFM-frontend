@@ -1,0 +1,96 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  output,
+} from "@angular/core";
+import { MatButtonModule } from "@angular/material/button";
+import { MatIconModule } from "@angular/material/icon";
+import { MatMenuModule } from "@angular/material/menu";
+import { UserAvatar } from "../user-avatar/user-avatar";
+
+export type UserListItemAction =
+  "follow" | "following" | "follow-back" | "unblock" | "none";
+
+/**
+ * Compact Material 3 Expressive social row for scanning people:
+ * Followers, Following, Connections and general people search.
+ * Detailed partner/matchmaking presentation stays in its own card.
+ */
+@Component({
+  selector: "app-user-list-item",
+  imports: [MatButtonModule, MatIconModule, MatMenuModule, UserAvatar],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    "[class.is-selected]": "selected()",
+  },
+  templateUrl: "./user-list-item.html",
+  styleUrl: "./user-list-item.scss",
+})
+export class UserListItem {
+  readonly displayName = input.required<string>();
+  readonly username = input.required<string>();
+  readonly avatarUrl = input<string | null | undefined>(null);
+  readonly fallbackText = input("");
+  readonly avatarClass = input("");
+  readonly country = input<string | null>(null);
+  /** Compact spoken-language summary, e.g. "Spanish" or "Spanish, French". */
+  readonly language = input<string | null>(null);
+  /** Optional small badge next to the name, e.g. "New". */
+  readonly badge = input<string | null>(null);
+  /** Optional relationship line, e.g. "You follow each other". */
+  readonly relationship = input<string | null>(null);
+  readonly relationshipIcon = input("person");
+  readonly action = input<UserListItemAction>("none");
+  readonly busy = input(false);
+  readonly selected = input(false);
+  readonly showMenu = input(true);
+  readonly showBlock = input(false);
+  readonly openLabel = input<string | null>(null);
+
+  readonly openProfile = output<void>();
+  readonly actionSelected = output<void>();
+  readonly blockSelected = output<void>();
+
+  readonly actionLabel = computed(() => {
+    switch (this.action()) {
+      case "following":
+        return "Following";
+      case "follow-back":
+        return "Follow back";
+      case "unblock":
+        return this.busy() ? "Unblocking…" : "Unblock";
+      default:
+        return "Follow";
+    }
+  });
+
+  readonly actionIcon = computed(() => {
+    switch (this.action()) {
+      case "following":
+        return "check";
+      case "unblock":
+        return "person_remove";
+      default:
+        return "person_add";
+    }
+  });
+
+  readonly actionAriaLabel = computed(() => {
+    switch (this.action()) {
+      case "following":
+        return `Unfollow ${this.displayName()}`;
+      case "follow-back":
+        return `Follow back ${this.displayName()}`;
+      case "unblock":
+        return `Unblock ${this.displayName()}`;
+      default:
+        return `Follow ${this.displayName()}`;
+    }
+  });
+
+  readonly resolvedOpenLabel = computed(
+    () => this.openLabel() ?? `View ${this.displayName()} profile`,
+  );
+}

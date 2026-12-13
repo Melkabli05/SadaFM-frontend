@@ -1,36 +1,48 @@
-import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatIconModule } from '@angular/material/icon';
-import { ActivatedRoute, Router } from '@angular/router';
+import { NgTemplateOutlet } from "@angular/common";
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
+import { MatButtonModule } from "@angular/material/button";
+import { MatButtonToggleModule } from "@angular/material/button-toggle";
+import { MatIconModule } from "@angular/material/icon";
+import { ActivatedRoute, Router } from "@angular/router";
 import type {
   ConnectionUserResponse,
   UserSummaryResponse,
-} from '../../../../core/auth/auth.models';
-import { IdentityStore } from '../../../../core/auth/identity';
-import { SocialRelationshipStore } from '../../../../core/auth/social-relationship.store';
-import { countryNameFor } from '../../../../core/utils/language-codes';
-import { normalizeSearchText } from '../../../../core/utils/picker-search.utils';
-import type { HostProfileDialogData } from '../../../../shared/models/profile-preview.model';
-import { ProfilePreviewService } from '../../../../shared/services/profile-preview';
-import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
-import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
+} from "../../../../core/auth/auth.models";
+import { IdentityStore } from "../../../../core/auth/identity";
+import { SocialRelationshipStore } from "../../../../core/auth/social-relationship.store";
+import { countryNameFor } from "../../../../core/utils/language-codes";
+import { normalizeSearchText } from "../../../../core/utils/picker-search.utils";
+import type { HostProfileDialogData } from "../../../../shared/models/profile-preview.model";
+import { ProfilePreviewService } from "../../../../shared/services/profile-preview";
+import { SkeletonLoader } from "../../../../shared/ui/skeleton-loader/skeleton-loader";
+import { UserAvatar } from "../../../../shared/ui/user-avatar/user-avatar";
+import { UserListItem } from "../../../../shared/ui/user-list-item/user-list-item";
 import {
   profilePreviewLanguages,
   relationshipLabel,
-} from '../../../../shared/utils/profile-preview.utils';
-import type { ProfileConnectionList } from '../../models/profile.model';
-import { ProfileStore } from '../../store/profile.store';
-import { displayLanguageName, profileInitials } from '../../utils/profile-format.utils';
+} from "../../../../shared/utils/profile-preview.utils";
+import type { ProfileConnectionList } from "../../models/profile.model";
+import { ProfileStore } from "../../store/profile.store";
+import {
+  displayLanguageName,
+  profileInitials,
+} from "../../utils/profile-format.utils";
 
 function connectionListFromQuery(value: string | null): ProfileConnectionList {
-  return value === 'following' || value === 'blocks' ? value : 'followers';
+  return value === "following" || value === "blocks" ? value : "followers";
 }
 
 @Component({
-  selector: 'app-profile-connections-page',
+  selector: "app-profile-connections-page",
   imports: [
     NgTemplateOutlet,
     MatButtonModule,
@@ -38,8 +50,9 @@ function connectionListFromQuery(value: string | null): ProfileConnectionList {
     MatIconModule,
     SkeletonLoader,
     UserAvatar,
+    UserListItem,
   ],
-  templateUrl: './profile-connections-page.html',
+  templateUrl: "./profile-connections-page.html",
 })
 export class ProfileConnectionsPage {
   readonly store = inject(ProfileStore);
@@ -53,13 +66,23 @@ export class ProfileConnectionsPage {
     initialValue: this.route.snapshot.queryParamMap,
   });
 
-  readonly activeList = computed(() => connectionListFromQuery(this.queryParams().get('list')));
-  readonly selectedProfileId = computed(() => this.queryParams().get('profile'));
-  readonly searchQuery = computed(() => this.queryParams().get('q') ?? '');
-  readonly isBlocks = computed(() => this.activeList() === 'blocks');
-  readonly pageTitle = computed(() => (this.isBlocks() ? 'Blocked people' : 'Connections'));
-  readonly detailTitle = computed(() => (this.selectedProfileId() ? 'Profile' : this.pageTitle()));
-  readonly backLabel = computed(() => (this.selectedProfileId() ? this.pageTitle() : 'Profile'));
+  readonly activeList = computed(() =>
+    connectionListFromQuery(this.queryParams().get("list")),
+  );
+  readonly selectedProfileId = computed(() =>
+    this.queryParams().get("profile"),
+  );
+  readonly searchQuery = computed(() => this.queryParams().get("q") ?? "");
+  readonly isBlocks = computed(() => this.activeList() === "blocks");
+  readonly pageTitle = computed(() =>
+    this.isBlocks() ? "Blocked people" : "Connections",
+  );
+  readonly detailTitle = computed(() =>
+    this.selectedProfileId() ? "Profile" : this.pageTitle(),
+  );
+  readonly backLabel = computed(() =>
+    this.selectedProfileId() ? this.pageTitle() : "Profile",
+  );
   readonly connections = this.store.connections;
   readonly selectedBlockedAccount = computed(() => {
     const id = this.selectedProfileId();
@@ -74,7 +97,7 @@ export class ProfileConnectionsPage {
   readonly profileError = signal<string | null>(null);
 
   readonly filteredConnections = computed(() => {
-    const query = normalizeSearchText(this.searchQuery().replace(/^@/, ''));
+    const query = normalizeSearchText(this.searchQuery().replace(/^@/, ""));
     const rows = this.connections();
     if (!query) return rows;
     return rows.filter((account) => {
@@ -84,7 +107,7 @@ export class ProfileConnectionsPage {
           account.username,
           `@${account.username}`,
           this.languageLabel(account.nativeLanguage),
-        ].join(' '),
+        ].join(" "),
       );
       return searchable.includes(query);
     });
@@ -97,11 +120,18 @@ export class ProfileConnectionsPage {
   });
   readonly profileFollowing = computed(() => {
     const data = this.profileData();
-    return data ? this.relationships.followedByMe(data.profile.id, data.stats.followedByMe) : false;
+    return data
+      ? this.relationships.followedByMe(
+          data.profile.id,
+          data.stats.followedByMe,
+        )
+      : false;
   });
   readonly profileRelationship = computed(() => {
     const data = this.profileData();
-    return data ? relationshipLabel(this.profileFollowing(), data.stats.followsMe) : '';
+    return data
+      ? relationshipLabel(this.profileFollowing(), data.stats.followsMe)
+      : "";
   });
   readonly displayedFollowerCount = computed(() => {
     const data = this.profileData();
@@ -114,7 +144,9 @@ export class ProfileConnectionsPage {
         )
       : 0;
   });
-  readonly profileCountry = computed(() => countryNameFor(this.profile()?.countryCode));
+  readonly profileCountry = computed(() =>
+    countryNameFor(this.profile()?.countryCode),
+  );
   readonly profileFollowBusy = computed(() => {
     const id = this.profile()?.id;
     return id ? this.relationships.busyIds().has(id) : false;
@@ -143,16 +175,16 @@ export class ProfileConnectionsPage {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { list, profile: null },
-      queryParamsHandling: 'merge',
+      queryParamsHandling: "merge",
     });
   }
 
   setSearch(event: Event): void {
-    const value = (event.target as HTMLInputElement | null)?.value ?? '';
+    const value = (event.target as HTMLInputElement | null)?.value ?? "";
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { q: value || null },
-      queryParamsHandling: 'merge',
+      queryParamsHandling: "merge",
       replaceUrl: true,
     });
   }
@@ -161,7 +193,7 @@ export class ProfileConnectionsPage {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { q: null },
-      queryParamsHandling: 'merge',
+      queryParamsHandling: "merge",
       replaceUrl: true,
     });
   }
@@ -170,7 +202,7 @@ export class ProfileConnectionsPage {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { profile: account.id },
-      queryParamsHandling: 'merge',
+      queryParamsHandling: "merge",
     });
   }
 
@@ -178,13 +210,13 @@ export class ProfileConnectionsPage {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { profile: null },
-      queryParamsHandling: 'merge',
+      queryParamsHandling: "merge",
       replaceUrl: true,
     });
   }
 
   backToProfile(): void {
-    void this.router.navigate(['/profile']);
+    void this.router.navigate(["/profile"]);
   }
 
   retryConnections(): void {
@@ -217,27 +249,37 @@ export class ProfileConnectionsPage {
 
   isFollowing(account: UserSummaryResponse | ConnectionUserResponse): boolean {
     const serverValue =
-      'followedByMe' in account && typeof account.followedByMe === 'boolean'
+      "followedByMe" in account && typeof account.followedByMe === "boolean"
         ? account.followedByMe
-        : this.activeList() === 'following';
+        : this.activeList() === "following";
     return this.relationships.followedByMe(account.id, serverValue);
   }
 
   isFollowedBy(account: UserSummaryResponse | ConnectionUserResponse): boolean {
-    if ('followsMe' in account && typeof account.followsMe === 'boolean') return account.followsMe;
-    return this.activeList() === 'followers';
+    if ("followsMe" in account && typeof account.followsMe === "boolean")
+      return account.followsMe;
+    return this.activeList() === "followers";
   }
 
-  relationshipFor(account: UserSummaryResponse | ConnectionUserResponse): string {
-    return relationshipLabel(this.isFollowing(account), this.isFollowedBy(account));
+  relationshipFor(
+    account: UserSummaryResponse | ConnectionUserResponse,
+  ): string {
+    return relationshipLabel(
+      this.isFollowing(account),
+      this.isFollowedBy(account),
+    );
   }
 
-  isNewFollower(account: UserSummaryResponse | ConnectionUserResponse): boolean {
-    return this.activeList() === 'followers' && this.store.isNewFollower(account.id);
+  isNewFollower(
+    account: UserSummaryResponse | ConnectionUserResponse,
+  ): boolean {
+    return (
+      this.activeList() === "followers" && this.store.isNewFollower(account.id)
+    );
   }
 
   languageLabel(code: string): string {
-    return code ? displayLanguageName(code) : '';
+    return code ? displayLanguageName(code) : "";
   }
 
   countryLabel(code: string): string {
@@ -252,7 +294,9 @@ export class ProfileConnectionsPage {
     return account.id === this.identity.userId();
   }
 
-  async unblock(account: UserSummaryResponse | ConnectionUserResponse): Promise<void> {
+  async unblock(
+    account: UserSummaryResponse | ConnectionUserResponse,
+  ): Promise<void> {
     const unblocked = await this.store.unblock(account.id);
     if (unblocked && this.selectedProfileId() === account.id) this.backToList();
   }
@@ -260,7 +304,7 @@ export class ProfileConnectionsPage {
   private loadProfile(id: string): void {
     this.previews.loadPreview({
       userId: id,
-      target: { kind: 'member' },
+      target: { kind: "member" },
       currentUserId: this.identity.userId(),
       destroyRef: this.destroyRef,
       onReady: (data) => {

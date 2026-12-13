@@ -1,0 +1,77 @@
+import { provideZonelessChangeDetection } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
+import { vi } from "vitest";
+import { UserListItem } from "./user-list-item";
+
+describe("UserListItem", () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [UserListItem],
+      providers: [provideZonelessChangeDetection()],
+    }).compileComponents();
+  });
+
+  function create(inputs: Record<string, unknown> = {}) {
+    const fixture = TestBed.createComponent(UserListItem);
+    fixture.componentRef.setInput("displayName", "Marisel V");
+    fixture.componentRef.setInput("username", "mariselv_ml28n3");
+    fixture.componentRef.setInput("fallbackText", "M");
+    for (const [key, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(key, value);
+    }
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  it("renders compact identity with language and country, low-emphasis Following", () => {
+    const fixture = create({
+      language: "Spanish",
+      country: "United States",
+      action: "following",
+    });
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain("Marisel V");
+    expect(text).toContain("@mariselv_ml28n3");
+    expect(text).toContain("Spanish");
+    expect(text).toContain("United States");
+    const button = fixture.nativeElement.querySelector(
+      ".user-action-button",
+    ) as HTMLButtonElement;
+    expect(button.textContent).toContain("Following");
+    expect(button.classList.contains("is-following")).toBe(true);
+    expect(button.getAttribute("aria-label")).toBe("Unfollow Marisel V");
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("emits open and action separately without nested interactive controls", () => {
+    const fixture = create({ action: "follow-back" });
+    const openSpy = vi.fn();
+    const actionSpy = vi.fn();
+    fixture.componentInstance.openProfile.subscribe(openSpy);
+    fixture.componentInstance.actionSelected.subscribe(actionSpy);
+
+    const identity = fixture.nativeElement.querySelector(
+      ".user-identity",
+    ) as HTMLButtonElement;
+    expect(identity.querySelector("button")).toBeNull();
+    identity.click();
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(actionSpy).not.toHaveBeenCalled();
+
+    const button = fixture.nativeElement.querySelector(
+      ".user-action-button",
+    ) as HTMLButtonElement;
+    expect(button.textContent).toContain("Follow back");
+    button.click();
+    expect(actionSpy).toHaveBeenCalledTimes(1);
+    expect(openSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("hides action and menu when not applicable", () => {
+    const fixture = create({ action: "none", showMenu: false });
+    expect(
+      fixture.nativeElement.querySelector(".user-action-button"),
+    ).toBeNull();
+    expect(fixture.nativeElement.querySelector(".user-more-button")).toBeNull();
+  });
+});

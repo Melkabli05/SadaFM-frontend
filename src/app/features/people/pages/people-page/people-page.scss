@@ -1,4 +1,4 @@
-@use '@angular/material' as mat;
+@use "@angular/material" as mat;
 
 :host {
   display: block;
@@ -155,8 +155,40 @@
   gap: var(--sp-m);
 }
 
+/* Segmented connected list: tonal rows, small gaps, expressive outer corners. */
 .people-grid.people-results-list {
   grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+}
+
+.people-grid.people-results-list > app-person-row:first-child {
+  --user-list-item-radius: var(--r-l-inc) var(--r-l-inc) var(--r-s) var(--r-s);
+}
+
+.people-grid.people-results-list > app-person-row:last-child {
+  --user-list-item-radius: var(--r-s) var(--r-s) var(--r-l-inc) var(--r-l-inc);
+}
+
+.people-grid.people-results-list > app-person-row:only-child {
+  --user-list-item-radius: var(--r-l-inc);
+}
+
+.people-results-list .people-card-skeleton {
+  padding: var(--sp-s) var(--sp-m);
+  border-radius: var(--r-s);
+  background: var(--mat-sys-surface-container-low);
+}
+
+.people-results-list .people-card-skeleton:first-of-type {
+  border-radius: var(--r-l-inc) var(--r-l-inc) var(--r-s) var(--r-s);
+}
+
+.people-results-list .people-card-skeleton:last-of-type {
+  border-radius: var(--r-s) var(--r-s) var(--r-l-inc) var(--r-l-inc);
+}
+
+.people-results-list .people-skeleton-exchange {
+  display: none;
 }
 
 .people-card-skeleton {
@@ -193,7 +225,7 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
-.people-state-hint[role='alert'] {
+.people-state-hint[role="alert"] {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
   background: var(--mat-sys-error-container);
@@ -226,8 +258,8 @@
   overflow-wrap: anywhere;
 }
 
-.people-state-hint[role='alert'] button,
-.people-state-hint[role='alert'] a {
+.people-state-hint[role="alert"] button,
+.people-state-hint[role="alert"] a {
   margin-block-start: var(--sp-s);
 }
 

@@ -1,0 +1,226 @@
+@use "@angular/material" as mat;
+
+:host {
+  container-type: inline-size;
+  display: block;
+  min-inline-size: 0;
+  border-radius: var(--user-list-item-radius, var(--r-s));
+}
+
+.user-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-s);
+  min-inline-size: 0;
+  padding: var(--sp-s) var(--sp-xs) var(--sp-s) var(--sp-m);
+  border-radius: inherit;
+  background: var(--mat-sys-surface-container-low);
+  color: var(--mat-sys-on-surface);
+  transition: background-color var(--motion-fast, 140ms) ease;
+}
+
+:host(.is-selected) .user-row {
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.user-identity {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--sp-m);
+  min-inline-size: 0;
+  min-block-size: var(--touch-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-m);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.user-identity:hover .user-name {
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
+
+.user-avatar {
+  flex: 0 0 2.75rem;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border-radius: var(--r-full);
+  overflow: hidden;
+}
+
+.user-copy {
+  display: grid;
+  gap: var(--sp-xxs);
+  min-inline-size: 0;
+}
+
+.user-name-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-s);
+  min-inline-size: 0;
+}
+
+.user-name {
+  min-inline-size: 0;
+  overflow: hidden;
+  font: var(--mat-sys-title-small);
+  font-weight: var(--type-title-emphasized);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-badge {
+  flex: 0 0 auto;
+  padding: 2px var(--sp-s);
+  border-radius: var(--r-full);
+  background: var(--social-container, var(--mat-sys-secondary-container));
+  color: var(--on-social-container, var(--mat-sys-on-secondary-container));
+  font-size: var(--mat-sys-label-small-size);
+  font-weight: var(--type-title-emphasized);
+}
+
+.user-meta,
+.user-relationship {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  min-inline-size: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+:host(.is-selected) .user-meta,
+:host(.is-selected) .user-relationship {
+  color: inherit;
+  opacity: 0.82;
+}
+
+.user-handle {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-language-inline {
+  color: var(--mat-sys-primary);
+  font-weight: var(--type-title-emphasized);
+  white-space: nowrap;
+}
+
+:host(.is-selected) .user-language-inline {
+  color: inherit;
+}
+
+.user-country {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-relationship mat-icon {
+  flex: 0 0 auto;
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  font-size: 0.875rem;
+}
+
+.user-language-capsule {
+  display: none;
+  flex: 0 0 auto;
+  max-inline-size: 12rem;
+  overflow: hidden;
+  padding: var(--sp-xs) var(--sp-m);
+  border-radius: var(--r-s);
+  background: var(--spoken-container, var(--mat-sys-primary-container));
+  color: var(--on-spoken-container, var(--mat-sys-on-primary-container));
+  font: var(--mat-sys-label-large);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--sp-xxs);
+}
+
+.user-action-button {
+  white-space: nowrap;
+
+  @include mat.button-overrides(
+    (
+      filled-container-height: 36px,
+      filled-horizontal-padding: 14px,
+      filled-label-text-size: var(--mat-sys-label-large-size),
+      tonal-container-height: 36px,
+      tonal-horizontal-padding: 14px,
+      tonal-label-text-size: var(--mat-sys-label-large-size),
+    )
+  );
+}
+
+.user-action-button.is-following {
+  @include mat.button-overrides(
+    (
+      tonal-container-color: var(--mat-sys-surface),
+      tonal-label-text-color: var(--mat-sys-on-surface-variant),
+    )
+  );
+}
+
+.user-action-button mat-icon {
+  inline-size: var(--icon-s);
+  block-size: var(--icon-s);
+  font-size: var(--icon-s);
+}
+
+.user-more-button {
+  flex: 0 0 auto;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+/* Wide rows: language moves out of the identity block into a compact capsule. */
+@container (min-width: 36rem) {
+  .user-language-capsule {
+    display: inline-block;
+  }
+
+  .user-language-inline,
+  .user-language-inline + .user-meta-separator {
+    display: none;
+  }
+
+  /* The separator before the inline language is the one preceding it. */
+  .user-meta .user-meta-separator:has(+ .user-language-inline) {
+    display: none;
+  }
+}
+
+@container (max-width: 22rem) {
+  .user-row {
+    padding-inline-start: var(--sp-s);
+  }
+
+  .user-identity {
+    gap: var(--sp-s);
+  }
+
+  .user-avatar {
+    flex-basis: 2.5rem;
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+  }
+
+  .user-action-button mat-icon {
+    display: none;
+  }
+}
