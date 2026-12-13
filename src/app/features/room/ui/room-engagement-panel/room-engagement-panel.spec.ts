@@ -2401,17 +2401,23 @@ describe('RoomEngagementPanel', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('#storyProgressLabel')?.textContent).toContain(
-      'Goal reached · 5 lines · 3 speakers',
+      'Goal reached · 5 lines · 3 contributors',
     );
-    expect(fixture.nativeElement.querySelector('#storyTotalPointsStat')?.textContent).toContain('100 pts');
+    expect(fixture.nativeElement.querySelector('#storyTotalPointsStat')?.textContent).toContain(
+      '100 points',
+    );
     expect(fixture.nativeElement.querySelector('.engage-story-meter.is-complete')).not.toBeNull();
 
     const twistTags = fixture.nativeElement.querySelectorAll('.engage-story-line-pts.is-twist');
     expect(twistTags.length).toBe(2);
-    expect(twistTags[0]?.textContent?.replace(/\s+/g, ' ').trim()).toContain('Twist · 20 pts');
+    expect(twistTags[0]?.textContent?.replace(/\s+/g, ' ').trim()).toContain('Twist +20 pts');
     expect(fixture.nativeElement.querySelector('.engage-story-line-pts:not(.is-twist)')?.textContent).toContain('20 pts');
 
-    expect(fixture.nativeElement.querySelector('#toggleStoryContributorsBtn')).toBeNull();
+    const contributorsToggle = fixture.nativeElement.querySelector(
+      '#toggleStoryContributorsBtn',
+    ) as HTMLButtonElement | null;
+    expect(contributorsToggle).not.toBeNull();
+    expect(contributorsToggle?.getAttribute('aria-expanded')).toBe('false');
     expect(fixture.nativeElement.querySelectorAll('.engage-word-lb-row').length).toBe(0);
 
     const quickLineBtn = fixture.nativeElement.querySelector('.engage-story-quick-btn') as HTMLButtonElement;

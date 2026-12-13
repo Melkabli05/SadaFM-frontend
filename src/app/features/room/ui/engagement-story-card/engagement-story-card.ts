@@ -156,7 +156,7 @@ export interface StorySummaryView {
         <span>
           {{
             turnSpeaker.id === currentUserId()
-              ? 'Your turn — keep it rolling!'
+              ? 'Your turn'
               : turnSpeaker.name + "'s turn"
           }}
           @if (nextChainSpeaker(); as nextChain) {
