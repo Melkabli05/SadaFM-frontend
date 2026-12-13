@@ -261,6 +261,7 @@ export class GrafanaFaroService {
       url: collectorUrl,
       app: {
         name: 'sadafm-frontend',
+        namespace: 'sadafm',
         environment: environment.production ? 'production' : 'development',
       },
       // Errors, Web Vitals, session, view, navigation, user actions,
