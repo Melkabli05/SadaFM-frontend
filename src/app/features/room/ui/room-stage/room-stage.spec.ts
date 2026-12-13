@@ -102,12 +102,20 @@ describe('RoomStage', () => {
     fixture.componentRef.setInput('speakerReactions', new Map([['elena', '❤️']]));
     fixture.detectChanges();
 
-    const stageEmoji = fixture.nativeElement.querySelector('.stage-reaction-emoji app-animated-emoji');
-    const badgeEmoji = fixture.nativeElement.querySelector('.speaker-badge-reaction app-animated-emoji');
+    const stageEmoji = fixture.nativeElement.querySelector(
+      '.stage-reaction-emoji app-animated-emoji',
+    );
+    const badgeEmoji = fixture.nativeElement.querySelector(
+      '.speaker-badge-reaction app-animated-emoji',
+    );
     expect(stageEmoji?.getAttribute('data-animated')).toBe('true');
-    expect(stageEmoji?.querySelector('source')?.getAttribute('srcset')).toContain('/2764_fe0f/512.webp');
+    expect(stageEmoji?.querySelector('source')?.getAttribute('srcset')).toContain(
+      '/2764_fe0f/512.webp',
+    );
     expect(badgeEmoji?.getAttribute('data-animated')).toBe('true');
-    expect(badgeEmoji?.querySelector('source')?.getAttribute('srcset')).toContain('/2764_fe0f/512.webp');
+    expect(badgeEmoji?.querySelector('source')?.getAttribute('srcset')).toContain(
+      '/2764_fe0f/512.webp',
+    );
   });
 
   it('distinguishes host-muted speakers, toggles mute/unmute mic and chat, and respects moderator hierarchy', () => {
@@ -155,9 +163,7 @@ describe('RoomStage', () => {
     expect(hostMutedBadge?.classList.contains('is-host-muted')).toBe(true);
     expect(hostMutedBadge?.getAttribute('title')).toBe('Muted by host');
     expect(
-      fixture.nativeElement
-        .querySelector('[data-speaker-id="sp-2"]')
-        ?.getAttribute('aria-label'),
+      fixture.nativeElement.querySelector('[data-speaker-id="sp-2"]')?.getAttribute('aria-label'),
     ).toContain('muted by host');
 
     // Moderator can moderate regular speaker, cannot moderate host, and cannot transfer host
@@ -177,10 +183,13 @@ describe('RoomStage', () => {
     const menuButtons = Array.from(
       document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel button[mat-menu-item]'),
     );
-    const unmuteBtn = menuButtons.find((b) => b.textContent?.includes('Unmute speaker'));
-    const unmuteChatBtn = menuButtons.find((b) => b.textContent?.includes('Unmute in chat'));
+    const unmuteBtn = menuButtons.find((b) => b.textContent?.includes('Unmute microphone'));
+    const unmuteChatBtn = menuButtons.find((b) => b.textContent?.includes('Unmute comments'));
     expect(unmuteBtn).toBeTruthy();
     expect(unmuteChatBtn).toBeTruthy();
+    expect(menuButtons.some((b) => b.textContent?.includes('Move to audience'))).toBe(true);
+    expect(menuButtons.some((b) => b.textContent?.includes('Transfer host'))).toBe(false);
+    expect(document.querySelectorAll('.mat-mdc-menu-panel mat-divider').length).toBe(2);
 
     unmuteBtn?.click();
     expect(actionSpy).toHaveBeenCalledWith({ action: 'unmute', speaker: speakers[2] });
@@ -228,7 +237,9 @@ describe('RoomStage', () => {
     expect(fixture.componentInstance.isPossibleEcho(speakers[1]!)).toBe(true);
     expect(fixture.componentInstance.isPossibleEcho(speakers[2]!)).toBe(false);
 
-    const echoTile = fixture.nativeElement.querySelector('[data-speaker-id="echo-user"]') as HTMLButtonElement;
+    const echoTile = fixture.nativeElement.querySelector(
+      '[data-speaker-id="echo-user"]',
+    ) as HTMLButtonElement;
     expect(echoTile.getAttribute('data-possible-echo')).toBe('true');
 
     echoTile.click();
@@ -236,7 +247,32 @@ describe('RoomStage', () => {
     const menuButtons = Array.from(
       document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel button[mat-menu-item]'),
     );
-    expect(menuButtons.some((b) => b.textContent?.includes('Mute (possible echo)'))).toBe(true);
+    expect(menuButtons.some((b) => b.textContent?.includes('Mute microphone'))).toBe(true);
+  });
+
+  it('groups host speaker actions and uses the concise Make host label', () => {
+    const fixture = TestBed.createComponent(RoomStage);
+    fixture.componentRef.setInput('speakers', sampleSpeakers);
+    fixture.componentRef.setInput('maxSeats', 8);
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('hostId', 'host-you');
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('[data-speaker-id="elena"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const menuItems = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel button[mat-menu-item]'),
+    );
+    expect(menuItems.some((item) => item.textContent?.includes('Mute microphone'))).toBe(true);
+    expect(menuItems.some((item) => item.textContent?.includes('Move to audience'))).toBe(true);
+    expect(menuItems.some((item) => item.textContent?.includes('View profile'))).toBe(true);
+    expect(menuItems.some((item) => item.textContent?.includes('Mute comments'))).toBe(true);
+    expect(menuItems.some((item) => item.textContent?.includes('Make host'))).toBe(true);
+    expect(menuItems.some((item) => item.textContent?.includes('Remove from room'))).toBe(true);
+    expect(document.querySelector('.mat-mdc-menu-panel .ca-chip-inline')).toBeNull();
+    expect(document.querySelectorAll('.mat-mdc-menu-panel mat-divider').length).toBe(2);
   });
 
   it('renders a pinned stage note card with author, long-note toggle, and moderator unpin', () => {
@@ -259,7 +295,9 @@ describe('RoomStage', () => {
     fixture.componentRef.setInput('pinnedMessage', longPinned);
     fixture.detectChanges();
 
-    const banner = fixture.nativeElement.querySelector('#pinnedMessageBanner') as HTMLElement | null;
+    const banner = fixture.nativeElement.querySelector(
+      '#pinnedMessageBanner',
+    ) as HTMLElement | null;
     expect(banner).toBeTruthy();
     expect(banner?.textContent).toContain('Amira');
     expect(banner?.textContent).toContain('Host');
@@ -276,7 +314,9 @@ describe('RoomStage', () => {
     expect(textEl?.classList.contains('is-expanded')).toBe(true);
     expect(moreBtn?.textContent?.trim()).toBe('Show less');
 
-    const unpinBtn = banner?.querySelector('[aria-label="Unpin message"]') as HTMLButtonElement | null;
+    const unpinBtn = banner?.querySelector(
+      '[aria-label="Unpin message"]',
+    ) as HTMLButtonElement | null;
     expect(unpinBtn).toBeTruthy();
     unpinBtn?.click();
     expect(unpinSpy).toHaveBeenCalledOnce();
@@ -307,6 +347,8 @@ describe('RoomStage', () => {
           { text: 'agree', changed: true },
         ],
         tip: 'Drop "am" before agree.',
+        status: 'PENDING',
+        canResolve: false,
       },
       reactions: [],
     };
@@ -344,8 +386,12 @@ describe('RoomStage', () => {
     fixture.componentRef.setInput('hostId', 'host-you');
     fixture.detectChanges();
 
-    const tile = fixture.nativeElement.querySelector('[data-speaker-id="micro-1"]') as HTMLButtonElement;
-    expect(tile.querySelector('.speaker-role-tag.is-micro-mic')?.textContent?.trim()).toBe('30s mic');
+    const tile = fixture.nativeElement.querySelector(
+      '[data-speaker-id="micro-1"]',
+    ) as HTMLButtonElement;
+    expect(tile.querySelector('.speaker-role-tag.is-micro-mic')?.textContent?.trim()).toBe(
+      '30s mic',
+    );
     expect(tile.getAttribute('aria-label')).toContain('30-second Micro-Mic speaker');
 
     tile.click();
@@ -353,7 +399,9 @@ describe('RoomStage', () => {
     const menuButtons = Array.from(
       document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel button[mat-menu-item]'),
     );
-    const extendBtn = menuButtons.find((b) => b.textContent?.includes('Extend Micro-Mic (+30s)'));
+    const extendBtn = menuButtons.find((b) =>
+      b.textContent?.includes('Extend Micro-Mic (+30 sec)'),
+    );
     expect(extendBtn).toBeTruthy();
     extendBtn?.click();
     expect(actionSpy).toHaveBeenCalledWith({ action: 'extend-micro-mic', speaker: microSpeaker });
@@ -401,7 +449,9 @@ describe('RoomStage', () => {
     fixture.componentRef.setInput('hostId', 'host-1');
     fixture.detectChanges();
 
-    const hostTile = fixture.nativeElement.querySelector('[data-speaker-id="host-1"]') as HTMLButtonElement;
+    const hostTile = fixture.nativeElement.querySelector(
+      '[data-speaker-id="host-1"]',
+    ) as HTMLButtonElement;
     const otherTile = fixture.nativeElement.querySelector(
       '[data-speaker-id="other-speaker"]',
     ) as HTMLButtonElement;

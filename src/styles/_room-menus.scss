@@ -20,6 +20,11 @@
   max-height: min(440px, calc(100dvh - 32px)) !important;
 }
 
+.SadaFM-participant-menu {
+  min-width: min(224px, calc(100vw - 24px)) !important;
+  max-width: min(280px, calc(100vw - 24px)) !important;
+}
+
 .SadaFM-menu.mod-queue-menu {
   min-width: min(288px, calc(100vw - 24px)) !important;
   max-width: min(340px, calc(100vw - 24px)) !important;

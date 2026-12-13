@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatRippleModule } from '@angular/material/core';
+import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -22,6 +23,7 @@ import {
   selector: 'app-room-audience',
   imports: [
     MatButtonModule,
+    MatDividerModule,
     MatIconModule,
     MatMenuModule,
     MatRippleModule,
@@ -40,6 +42,7 @@ export class RoomAudience {
   readonly isHost = input(false);
   readonly canModerate = input(false);
   readonly isStageFull = input(false);
+  readonly currentUserId = input('');
   readonly hostId = input<string | null>(null);
   readonly moderatorIds = input<ReadonlySet<string>>(new Set());
   readonly chatMutedUsers = input<ReadonlySet<string>>(new Set());
@@ -54,6 +57,11 @@ export class RoomAudience {
   isHostListener(listener: RoomListener): boolean {
     const hostId = this.hostId();
     return Boolean(hostId && listener.id === hostId);
+  }
+
+  isCurrentUser(listener: RoomListener): boolean {
+    const currentUserId = this.currentUserId();
+    return Boolean(currentUserId && listener.id === currentUserId);
   }
 
   hasRaisedHand(listener: RoomListener): boolean {
@@ -81,11 +89,11 @@ export class RoomAudience {
   }
 
   canModerateTarget(listener: RoomListener): boolean {
-    if (this.isHostListener(listener)) return false;
+    if (this.isCurrentUser(listener) || this.isHostListener(listener)) return false;
     return canModerateTargetUser({
       isHost: this.isHost(),
       isModerator: this.canModerate() && !this.isHost(),
-      currentUserId: '',
+      currentUserId: this.currentUserId(),
       hostId: this.hostId(),
       moderatorIds: this.moderatorIds(),
       targetUserId: listener.id,
@@ -93,6 +101,7 @@ export class RoomAudience {
   }
 
   hasListenerMenuActions(listener: RoomListener): boolean {
+    if (this.isCurrentUser(listener)) return false;
     if (this.canModerateTarget(listener)) return true;
     if (this.isHost() && !this.isHostListener(listener)) return true;
     if (this.effectiveCanModerate() && !this.isHostListener(listener)) {

@@ -230,15 +230,14 @@
         <app-room-audience
           [listeners]="facade.listeners()"
           [listenerLabel]="
-            facade.audienceCount() === 1
-              ? '1 listener'
-              : facade.audienceCount() + ' listeners'
+            facade.audienceCount() === 1 ? '1 listener' : facade.audienceCount() + ' listeners'
           "
           [hasMore]="facade.hasMoreAudience()"
           [loading]="facade.audienceLoading()"
           [isHost]="facade.isHost()"
           [canModerate]="facade.canModerate()"
           [isStageFull]="facade.isStageFull()"
+          [currentUserId]="facade.currentUserId()"
           [hostId]="facade.hostId()"
           [moderatorIds]="facade.moderatorIds()"
           [chatMutedUsers]="facade.chatMutedUsers()"

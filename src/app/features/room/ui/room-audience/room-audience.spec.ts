@@ -55,7 +55,7 @@ describe('RoomAudience', () => {
     expect(fixture.nativeElement.querySelector('#audienceList')).toBeNull();
   });
 
-  it('shows Accept and Decline for raised hand (never Invite)', () => {
+  it('groups request, social, and moderation actions for a raised hand', () => {
     const fixture = TestBed.createComponent(RoomAudience);
     const emitted: { action: string; listenerId: string }[] = [];
     fixture.componentInstance.listenerAction.subscribe((ev) =>
@@ -67,27 +67,41 @@ describe('RoomAudience', () => {
     fixture.componentRef.setInput('isStageFull', false);
     fixture.detectChanges();
 
-    const tiles = fixture.nativeElement.querySelectorAll('.listener-tile') as NodeListOf<HTMLButtonElement>;
-    // Open menu for Maya (none) when stage has open seats -> Invite to speak enabled
+    const tiles = fixture.nativeElement.querySelectorAll(
+      '.listener-tile',
+    ) as NodeListOf<HTMLButtonElement>;
+    // Open menu for Maya (none) when stage has open seats -> stage and mic invitations are distinct
     tiles[0]?.click();
     fixture.detectChanges();
     let items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')) as HTMLButtonElement[];
-    expect(items.some((el) => el.textContent?.includes('Invite to speak') && !el.disabled)).toBe(true);
+    expect(items.some((el) => el.textContent?.includes('Invite to stage') && !el.disabled)).toBe(
+      true,
+    );
+    expect(items.some((el) => el.textContent?.includes('Invite to mic') && !el.disabled)).toBe(
+      true,
+    );
 
-    // Close menu and open menu for Sofia (handRaised) -> Accept onto stage + Decline raised hand, NEVER Invite
+    // Close menu and open menu for Sofia (handRaised) -> request actions, never invitations
     document.querySelector<HTMLElement>('.cdk-overlay-backdrop')?.click();
     tiles[1]?.click();
     fixture.detectChanges();
     items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')) as HTMLButtonElement[];
-    expect(items.some((el) => el.textContent?.includes('Invite to speak'))).toBe(false);
-    const acceptBtn = items.find((el) => el.textContent?.includes('Accept onto stage'));
+    expect(items.some((el) => el.textContent?.includes('Invite to stage'))).toBe(false);
+    expect(items.some((el) => el.textContent?.includes('Invite to mic'))).toBe(false);
+    const acceptBtn = items.find((el) => el.textContent?.includes('Accept request'));
     expect(acceptBtn).toBeDefined();
     expect(acceptBtn?.disabled).toBe(false);
+    expect(items.some((el) => el.textContent?.includes('Decline request'))).toBe(true);
+    expect(items.some((el) => el.textContent?.includes('View profile'))).toBe(true);
+    expect(items.some((el) => el.textContent?.includes('Mute comments'))).toBe(true);
+    expect(items.some((el) => el.textContent?.includes('Remove from room'))).toBe(true);
+    expect(document.querySelectorAll('.mat-mdc-menu-panel mat-divider').length).toBe(2);
+    expect(document.querySelector('.mat-mdc-menu-panel .menu-item-primary')).not.toBeNull();
     acceptBtn?.click();
     expect(emitted).toEqual([{ action: 'approve', listenerId: 'l2' }]);
   });
 
-  it('disables Accept and Invite with stage-full explanation while keeping Decline enabled', () => {
+  it('keeps request labels concise and exposes the stage-full reason accessibly', () => {
     const fixture = TestBed.createComponent(RoomAudience);
     fixture.componentRef.setInput('listeners', listeners);
     fixture.componentRef.setInput('listenerLabel', '2 listeners');
@@ -95,24 +109,24 @@ describe('RoomAudience', () => {
     fixture.componentRef.setInput('isStageFull', true);
     fixture.detectChanges();
 
-    const tiles = fixture.nativeElement.querySelectorAll('.listener-tile') as NodeListOf<HTMLButtonElement>;
+    const tiles = fixture.nativeElement.querySelectorAll(
+      '.listener-tile',
+    ) as NodeListOf<HTMLButtonElement>;
     tiles[0]?.click();
     fixture.detectChanges();
     let items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')) as HTMLButtonElement[];
-    const disabledInvite = items.find((el) =>
-      el.textContent?.includes('Stage is full — move a speaker off stage first'),
-    );
+    const disabledInvite = items.find((el) => el.textContent?.includes('Invite to stage'));
     expect(disabledInvite?.disabled).toBe(true);
+    expect(disabledInvite?.getAttribute('aria-label')).toContain('stage is full');
 
     document.querySelector<HTMLElement>('.cdk-overlay-backdrop')?.click();
     tiles[1]?.click();
     fixture.detectChanges();
     items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')) as HTMLButtonElement[];
-    const disabledAccept = items.find((el) =>
-      el.textContent?.includes('Stage is full — move a speaker off stage first'),
-    );
-    const declineBtn = items.find((el) => el.textContent?.includes('Decline hand'));
+    const disabledAccept = items.find((el) => el.textContent?.includes('Accept request'));
+    const declineBtn = items.find((el) => el.textContent?.includes('Decline request'));
     expect(disabledAccept?.disabled).toBe(true);
+    expect(disabledAccept?.getAttribute('aria-label')).toContain('stage is full');
     expect(declineBtn?.disabled).toBe(false);
   });
 
@@ -144,7 +158,9 @@ describe('RoomAudience', () => {
     fixture.componentRef.setInput('isStageFull', false);
     fixture.detectChanges();
 
-    const tiles = fixture.nativeElement.querySelectorAll('.listener-tile') as NodeListOf<HTMLButtonElement>;
+    const tiles = fixture.nativeElement.querySelectorAll(
+      '.listener-tile',
+    ) as NodeListOf<HTMLButtonElement>;
     expect(tiles[0]?.classList.contains('is-invited')).toBe(true);
     expect(tiles[0]?.querySelector('.listener-badge-invited')).not.toBeNull();
     expect(tiles[0]?.getAttribute('aria-label')).toContain('stage invite pending');
@@ -156,7 +172,7 @@ describe('RoomAudience', () => {
     tiles[0]?.click();
     fixture.detectChanges();
     let items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')) as HTMLButtonElement[];
-    expect(items.some((el) => el.textContent?.includes('Invite to speak'))).toBe(false);
+    expect(items.some((el) => el.textContent?.includes('Invite to stage'))).toBe(false);
     const cancelBtn = items.find((el) => el.textContent?.includes('Cancel invite'));
     expect(cancelBtn).toBeDefined();
     cancelBtn?.click();
@@ -164,7 +180,7 @@ describe('RoomAudience', () => {
     tiles[1]?.click();
     fixture.detectChanges();
     items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')) as HTMLButtonElement[];
-    const acceptBothBtn = items.find((el) => el.textContent?.includes('Accept onto stage'));
+    const acceptBothBtn = items.find((el) => el.textContent?.includes('Accept request'));
     expect(acceptBothBtn).toBeDefined();
     expect(acceptBothBtn?.disabled).toBe(false);
     acceptBothBtn?.click();
@@ -225,6 +241,50 @@ describe('RoomAudience', () => {
     expect(emitted).toEqual([{ action: 'profile', listenerId: 'l1' }]);
   });
 
+  it('does not expose moderation or stage actions for the current listener', () => {
+    const fixture = TestBed.createComponent(RoomAudience);
+    const emitted: { action: string; listenerId: string }[] = [];
+    fixture.componentInstance.listenerAction.subscribe((ev) =>
+      emitted.push({ action: ev.action, listenerId: ev.listener.id }),
+    );
+    fixture.componentRef.setInput('listeners', [listeners[0]!]);
+    fixture.componentRef.setInput('listenerLabel', '1 listener');
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('currentUserId', 'l1');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.hasListenerMenuActions(listeners[0]!)).toBe(false);
+    expect(fixture.componentInstance.canModerateTarget(listeners[0]!)).toBe(false);
+
+    (fixture.nativeElement.querySelector('.listener-tile') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(document.querySelector('.mat-mdc-menu-panel')).toBeNull();
+    expect(emitted).toEqual([{ action: 'profile', listenerId: 'l1' }]);
+  });
+
+  it('offers host handoff and moderation actions without the redundant Host badge', () => {
+    const fixture = TestBed.createComponent(RoomAudience);
+    fixture.componentRef.setInput('listeners', [listeners[0]!]);
+    fixture.componentRef.setInput('listenerLabel', '1 listener');
+    fixture.componentRef.setInput('isHost', true);
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.componentRef.setInput('currentUserId', 'host-id');
+    fixture.componentRef.setInput('hostId', 'host-id');
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('.listener-tile') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const items = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-panel button[mat-menu-item]'),
+    );
+    expect(items.some((item) => item.textContent?.includes('Make host'))).toBe(true);
+    expect(items.some((item) => item.textContent?.includes('Remove from room'))).toBe(true);
+    expect(document.querySelector('.mat-mdc-menu-panel .ca-chip-inline')).toBeNull();
+  });
+
   it('renders Guest listeners without avatarUrl using fallback initial with zero silent drops', () => {
     const fixture = TestBed.createComponent(RoomAudience);
     fixture.componentRef.setInput('listeners', [
@@ -268,7 +328,7 @@ describe('RoomAudience', () => {
     expect(tile?.getAttribute('aria-label')).toContain('reconnecting');
   });
 
-  it('offers Pass the mic and 30s Micro-Mic turn for idle listeners when moderating', () => {
+  it('offers distinct stage, mic, and 30-second Micro-Mic actions to moderators', () => {
     const fixture = TestBed.createComponent(RoomAudience);
     const emitted: { action: string; listenerId: string }[] = [];
     fixture.componentInstance.listenerAction.subscribe((ev) =>
@@ -284,10 +344,14 @@ describe('RoomAudience', () => {
     tile.click();
     fixture.detectChanges();
 
-    const items = Array.from(document.querySelectorAll('.mat-mdc-menu-item')) as HTMLButtonElement[];
-    const passBtn = items.find((el) => el.textContent?.includes('Invite to speak'));
+    const items = Array.from(
+      document.querySelectorAll('.mat-mdc-menu-item'),
+    ) as HTMLButtonElement[];
+    const passBtn = items.find((el) => el.textContent?.includes('Invite to mic'));
+    const stageInviteBtn = items.find((el) => el.textContent?.includes('Invite to stage'));
     const microBtn = items.find((el) => el.textContent?.includes('Micro-Mic · 30 sec'));
     expect(passBtn).toBeDefined();
+    expect(stageInviteBtn).toBeDefined();
     expect(microBtn).toBeDefined();
     expect(microBtn?.disabled).toBe(false);
 

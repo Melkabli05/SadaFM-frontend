@@ -133,22 +133,28 @@
       </button>
     }
 
-    <mat-menu #listenerMenu="matMenu" class="SadaFM-menu" xPosition="before">
+    <mat-menu
+      #listenerMenu="matMenu"
+      class="SadaFM-menu SadaFM-participant-menu"
+      xPosition="before"
+    >
       <ng-template matMenuContent let-listener="listener">
-        @if (effectiveCanModerate() && !isHostListener(listener)) {
+        @if (effectiveCanModerate() && !isHostListener(listener) && !isCurrentUser(listener)) {
           @if (hasRaisedHand(listener)) {
             <button
               mat-menu-item
+              class="menu-item-primary"
               type="button"
               [disabled]="!canAcceptHand(listener)"
+              [attr.aria-label]="
+                isStageFull()
+                  ? 'Accept request. The stage is full; move a speaker to the audience first.'
+                  : null
+              "
               (click)="listenerAction.emit({ action: 'approve', listener })"
             >
-              <mat-icon>check_circle</mat-icon>
-              <span>
-                {{
-                  isStageFull() ? 'Stage is full — move a speaker off stage first' : 'Accept onto stage'
-                }}
-              </span>
+              <mat-icon aria-hidden="true">mic</mat-icon>
+              <span>Accept request</span>
             </button>
             <button
               mat-menu-item
@@ -156,8 +162,8 @@
               [disabled]="!canDeclineHand(listener)"
               (click)="listenerAction.emit({ action: 'dismiss-hand', listener })"
             >
-              <mat-icon>do_not_touch</mat-icon>
-              <span>Decline hand</span>
+              <mat-icon aria-hidden="true">front_hand</mat-icon>
+              <span>Decline request</span>
             </button>
           }
           @if (hasPendingInvite(listener)) {
@@ -167,7 +173,7 @@
               [disabled]="!canCancelInvite(listener)"
               (click)="listenerAction.emit({ action: 'cancel-invite', listener })"
             >
-              <mat-icon>cancel_schedule_send</mat-icon>
+              <mat-icon aria-hidden="true">cancel_schedule_send</mat-icon>
               <span>Cancel invite</span>
             </button>
           }
@@ -176,31 +182,41 @@
               mat-menu-item
               type="button"
               [disabled]="!canInvite(listener)"
+              [attr.aria-label]="
+                isStageFull()
+                  ? 'Invite to stage. The stage is full; move a speaker to the audience first.'
+                  : null
+              "
               (click)="listenerAction.emit({ action: 'invite', listener })"
             >
-              <mat-icon>mic</mat-icon>
-              <span>
-                {{ isStageFull() ? 'Stage is full — move a speaker off stage first' : 'Invite to speak' }}
-              </span>
+              <mat-icon aria-hidden="true">mic</mat-icon>
+              <span>Invite to stage</span>
             </button>
             <button
               mat-menu-item
               type="button"
               (click)="listenerAction.emit({ action: 'invite-mic', listener })"
             >
-              <mat-icon>record_voice_over</mat-icon>
-              <span>Invite to speak</span>
+              <mat-icon aria-hidden="true">record_voice_over</mat-icon>
+              <span>Invite to mic</span>
             </button>
             <button
               mat-menu-item
               type="button"
               [disabled]="isStageFull()"
+              [attr.aria-label]="
+                isStageFull() ? 'Offer a 30-second Micro-Mic turn. The stage is full.' : null
+              "
               (click)="listenerAction.emit({ action: 'promote-micro-mic', listener })"
             >
-              <mat-icon>timer</mat-icon>
+              <mat-icon aria-hidden="true">timer</mat-icon>
               <span>Micro-Mic · 30 sec</span>
             </button>
           }
+        }
+
+        @if (effectiveCanModerate() && !isHostListener(listener) && !isCurrentUser(listener)) {
+          <mat-divider />
         }
 
         <button
@@ -208,7 +224,7 @@
           type="button"
           (click)="listenerAction.emit({ action: 'profile', listener })"
         >
-          <mat-icon>person</mat-icon>
+          <mat-icon aria-hidden="true">person</mat-icon>
           <span>View profile</span>
         </button>
 
@@ -218,35 +234,43 @@
             type="button"
             (click)="listenerAction.emit({ action: 'mute-chat', listener })"
           >
-            <mat-icon>{{
+            <mat-icon aria-hidden="true">{{
               chatMutedUsers().has(listener.id) ? 'chat' : 'speaker_notes_off'
             }}</mat-icon>
-            <span>{{ chatMutedUsers().has(listener.id) ? 'Unmute in chat' : 'Mute in chat' }}</span>
+            <span>{{
+              chatMutedUsers().has(listener.id) ? 'Unmute comments' : 'Mute comments'
+            }}</span>
           </button>
         }
 
-        @if (isHost() && !isHostListener(listener)) {
-          <button
-            mat-menu-item
-            type="button"
-            (click)="listenerAction.emit({ action: 'transfer-host', listener })"
-          >
-            <mat-icon>swap_horiz</mat-icon>
-            <span>Transfer host</span>
-            <span class="ca-chip-inline">Host</span>
-          </button>
-        }
+        @if (
+          (isHost() && !isHostListener(listener) && !isCurrentUser(listener)) ||
+          canModerateTarget(listener)
+        ) {
+          <mat-divider />
 
-        @if (canModerateTarget(listener)) {
-          <button
-            mat-menu-item
-            class="menu-item-danger"
-            type="button"
-            (click)="listenerAction.emit({ action: 'remove', listener })"
-          >
-            <mat-icon>person_remove</mat-icon>
-            <span>Remove from room</span>
-          </button>
+          @if (isHost() && !isHostListener(listener) && !isCurrentUser(listener)) {
+            <button
+              mat-menu-item
+              type="button"
+              (click)="listenerAction.emit({ action: 'transfer-host', listener })"
+            >
+              <mat-icon aria-hidden="true">swap_horiz</mat-icon>
+              <span>Make host</span>
+            </button>
+          }
+
+          @if (canModerateTarget(listener)) {
+            <button
+              mat-menu-item
+              class="menu-item-danger"
+              type="button"
+              (click)="listenerAction.emit({ action: 'remove', listener })"
+            >
+              <mat-icon aria-hidden="true">person_remove</mat-icon>
+              <span>Remove from room</span>
+            </button>
+          }
         }
       </ng-template>
     </mat-menu>

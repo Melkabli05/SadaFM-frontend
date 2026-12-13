@@ -156,58 +156,84 @@
     }
   </div>
 
-  <mat-menu #speakerMenu="matMenu" class="SadaFM-menu">
+  <mat-menu #speakerMenu="matMenu" class="SadaFM-menu SadaFM-participant-menu">
     <ng-template matMenuContent let-speaker="speaker">
+      @if (canMuteSpeaker(speaker) || canLeaveOwnStage(speaker) || canModerateTarget(speaker)) {
+        @if (canMuteSpeaker(speaker)) {
+          @if (speaker.isYou) {
+            <button
+              mat-menu-item
+              type="button"
+              (click)="speakerAction.emit({ action: 'mute', speaker })"
+            >
+              <mat-icon aria-hidden="true">{{ speaker.muted ? 'mic' : 'mic_off' }}</mat-icon>
+              <span>{{ speaker.muted ? 'Unmute microphone' : 'Mute microphone' }}</span>
+            </button>
+          } @else if (isHostMuted(speaker)) {
+            <button
+              mat-menu-item
+              type="button"
+              (click)="speakerAction.emit({ action: 'unmute', speaker })"
+            >
+              <mat-icon aria-hidden="true">mic</mat-icon>
+              <span>Unmute microphone</span>
+            </button>
+          } @else {
+            <button
+              mat-menu-item
+              type="button"
+              (click)="speakerAction.emit({ action: 'mute', speaker })"
+            >
+              <mat-icon aria-hidden="true">mic_off</mat-icon>
+              <span>Mute microphone</span>
+            </button>
+          }
+        }
+
+        @if (canLeaveOwnStage(speaker)) {
+          <button
+            mat-menu-item
+            type="button"
+            (click)="speakerAction.emit({ action: 'leave-stage', speaker })"
+          >
+            <mat-icon aria-hidden="true">arrow_downward</mat-icon>
+            <span>Leave stage</span>
+          </button>
+        }
+
+        @if (canModerateTarget(speaker)) {
+          @if (speaker.seatMode === 'MICRO_MIC') {
+            <button
+              mat-menu-item
+              type="button"
+              (click)="speakerAction.emit({ action: 'extend-micro-mic', speaker })"
+            >
+              <mat-icon aria-hidden="true">more_time</mat-icon>
+              <span>Extend Micro-Mic (+30 sec)</span>
+            </button>
+          }
+
+          <button
+            mat-menu-item
+            type="button"
+            (click)="speakerAction.emit({ action: 'audience', speaker })"
+          >
+            <mat-icon aria-hidden="true">arrow_downward</mat-icon>
+            <span>Move to audience</span>
+          </button>
+        }
+
+        <mat-divider />
+      }
+
       <button
         mat-menu-item
         type="button"
         (click)="speakerAction.emit({ action: 'profile', speaker })"
       >
-        <mat-icon>person</mat-icon>
+        <mat-icon aria-hidden="true">person</mat-icon>
         <span>View profile</span>
       </button>
-
-      @if (canMuteSpeaker(speaker)) {
-        @if (speaker.isYou) {
-          <button
-            mat-menu-item
-            type="button"
-            (click)="speakerAction.emit({ action: 'mute', speaker })"
-          >
-            <mat-icon>{{ speaker.muted ? 'mic' : 'mic_off' }}</mat-icon>
-            <span>{{ speaker.muted ? 'Unmute mic' : 'Mute mic' }}</span>
-          </button>
-        } @else if (isHostMuted(speaker)) {
-          <button
-            mat-menu-item
-            type="button"
-            (click)="speakerAction.emit({ action: 'unmute', speaker })"
-          >
-            <mat-icon>mic</mat-icon>
-            <span>Unmute speaker</span>
-          </button>
-        } @else {
-          <button
-            mat-menu-item
-            type="button"
-            (click)="speakerAction.emit({ action: 'mute', speaker })"
-          >
-            <mat-icon>mic_off</mat-icon>
-            <span>{{ isPossibleEcho(speaker) ? 'Mute (possible echo)' : 'Mute speaker' }}</span>
-          </button>
-        }
-      }
-
-      @if (canLeaveOwnStage(speaker)) {
-        <button
-          mat-menu-item
-          type="button"
-          (click)="speakerAction.emit({ action: 'leave-stage', speaker })"
-        >
-          <mat-icon>arrow_downward</mat-icon>
-          <span>Leave stage</span>
-        </button>
-      }
 
       @if (canModerateTarget(speaker)) {
         <button
@@ -215,40 +241,25 @@
           type="button"
           (click)="speakerAction.emit({ action: 'mute-chat', speaker })"
         >
-          <mat-icon>{{ chatMutedUsers().has(speaker.id) ? 'chat' : 'speaker_notes_off' }}</mat-icon>
-          <span>{{ chatMutedUsers().has(speaker.id) ? 'Unmute in chat' : 'Mute in chat' }}</span>
-        </button>
-
-        @if (speaker.seatMode === 'MICRO_MIC') {
-          <button
-            mat-menu-item
-            type="button"
-            (click)="speakerAction.emit({ action: 'extend-micro-mic', speaker })"
-          >
-            <mat-icon>more_time</mat-icon>
-            <span>Extend Micro-Mic (+30s)</span>
-          </button>
-        }
-
-        <button
-          mat-menu-item
-          type="button"
-          (click)="speakerAction.emit({ action: 'audience', speaker })"
-        >
-          <mat-icon>arrow_downward</mat-icon>
-          <span>Move off stage</span>
+          <mat-icon aria-hidden="true">{{
+            chatMutedUsers().has(speaker.id) ? 'chat' : 'speaker_notes_off'
+          }}</mat-icon>
+          <span>{{ chatMutedUsers().has(speaker.id) ? 'Unmute comments' : 'Mute comments' }}</span>
         </button>
 
         @if (canTransferHost(speaker)) {
+          <mat-divider />
+
           <button
             mat-menu-item
             type="button"
             (click)="speakerAction.emit({ action: 'transfer-host', speaker })"
           >
-            <mat-icon>swap_horiz</mat-icon>
-            <span>Transfer host</span>
-            <span class="ca-chip-inline">Host</span>
+            <mat-icon aria-hidden="true">swap_horiz</mat-icon>
+            <span>Make host</span>
           </button>
+        } @else if (canModerateTarget(speaker)) {
+          <mat-divider />
         }
 
         <button
@@ -257,7 +268,7 @@
           type="button"
           (click)="speakerAction.emit({ action: 'remove', speaker })"
         >
-          <mat-icon>person_remove</mat-icon>
+          <mat-icon aria-hidden="true">person_remove</mat-icon>
           <span>Remove from room</span>
         </button>
       }

@@ -117,6 +117,35 @@
   );
 }
 
+.menu-item-primary {
+  @include mat.menu-overrides(
+    (
+      item-label-text-color: var(--mat-sys-on-primary-container),
+      item-icon-color: var(--mat-sys-on-primary-container),
+      item-hover-state-layer-color: var(--mat-sys-primary),
+      item-focus-state-layer-color: var(--mat-sys-primary),
+    )
+  );
+
+  width: calc(100% - 16px);
+  margin: 4px 8px;
+  border-radius: var(--r-s);
+  background-color: var(--mat-sys-primary-container);
+}
+
+.SadaFM-participant-menu {
+  @include mat.menu-overrides(
+    (
+      container-shape: 16px,
+      container-color: var(--mat-sys-surface-container),
+      item-spacing: 8px,
+      item-label-text-size: 0.9375rem,
+      item-icon-size: 20px,
+      divider-color: var(--mat-sys-outline-variant),
+    )
+  );
+}
+
 // Emoji reaction pill menu via official Material 3 menu token overrides (zero hover state layer)
 .SadaFM-emoji-menu {
   @include mat.menu-overrides(
