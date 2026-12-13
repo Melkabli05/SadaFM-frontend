@@ -15,45 +15,27 @@
 </div>
 
 <mat-dialog-content class="room-invite-content">
-  <section
-    class="room-invite-link-section"
-    aria-labelledby="roomInviteLinkTitle"
-  >
+  <section class="room-invite-link-section" aria-labelledby="roomInviteLinkTitle">
     <div class="room-invite-section-heading">
       <div>
         <h3 id="roomInviteLinkTitle">Share a room link</h3>
-        <p>
-          {{ data.practiseLang }} · share the link with people you want to join
-        </p>
+        <p>{{ data.practiseLang }} · share the link with people you want to join</p>
       </div>
       <mat-icon aria-hidden="true">link</mat-icon>
     </div>
     <div class="room-invite-link-actions">
-      <button
-        matButton="tonal"
-        type="button"
-        id="copyRoomInviteLinkBtn"
-        (click)="copyLink()"
-      >
+      <button matButton="tonal" type="button" id="copyRoomInviteLinkBtn" (click)="copyLink()">
         <mat-icon aria-hidden="true">content_copy</mat-icon>
         Copy link
       </button>
-      <button
-        matButton="filled"
-        type="button"
-        id="shareRoomInviteLinkBtn"
-        (click)="shareLink()"
-      >
+      <button matButton="filled" type="button" id="shareRoomInviteLinkBtn" (click)="shareLink()">
         <mat-icon aria-hidden="true">ios_share</mat-icon>
         Share
       </button>
     </div>
   </section>
 
-  <section
-    class="room-invite-people-section"
-    aria-labelledby="roomInvitePeopleTitle"
-  >
+  <section class="room-invite-people-section" aria-labelledby="roomInvitePeopleTitle">
     <div class="room-invite-section-heading">
       <div>
         <h3 id="roomInvitePeopleTitle">Invite on SadaFM</h3>
@@ -73,61 +55,57 @@
         (input)="onQueryInput($event)"
       />
       @if (query()) {
-      <button
-        matIconButton
-        matSuffix
-        type="button"
-        aria-label="Clear search"
-        (click)="clearSearch()"
-      >
-        <mat-icon aria-hidden="true">close</mat-icon>
-      </button>
+        <button
+          matIconButton
+          matSuffix
+          type="button"
+          aria-label="Clear search"
+          (click)="clearSearch()"
+        >
+          <mat-icon aria-hidden="true">close</mat-icon>
+        </button>
       }
     </mat-form-field>
 
     @if (invitationError(); as error) {
-    <p class="room-invite-error" role="alert">{{ error }}</p>
+      <p class="room-invite-error" role="alert">{{ error }}</p>
     }
 
-    <div
-      class="room-invite-results"
-      aria-live="polite"
-      [attr.aria-busy]="searchLoading()"
-    >
+    <div class="room-invite-results" aria-live="polite" [attr.aria-busy]="searchLoading()">
       @if (queryLength() < 2) {
-      <p class="room-invite-state">
-        Search by name or username to find people.
-      </p>
+        <p class="room-invite-state">Search by name or username to find people.</p>
       } @else if (searchLoading()) {
-      <div class="room-invite-loading" role="status">
-        <mat-spinner diameter="24" aria-label="Searching people" />
-        <span>Searching people…</span>
-      </div>
+        <div class="room-invite-loading" role="status">
+          <mat-spinner diameter="24" aria-label="Searching people" />
+          <span>Searching people…</span>
+        </div>
       } @else if (searchError(); as error) {
-      <p class="room-invite-state room-invite-state-error" role="alert">
-        {{ error }}
-      </p>
+        <p class="room-invite-state room-invite-state-error" role="alert">
+          {{ error }}
+        </p>
       } @else if (people().length === 0) {
-      <p class="room-invite-state">No available people match that search.</p>
+        <p class="room-invite-state">No available people match that search.</p>
       } @else {
-      <ul class="room-invite-people" aria-label="People matching your search">
-        @for (person of people(); track person.id) {
-        <li class="room-invite-person">
-          <app-user-list-item
-            [displayName]="person.displayName"
-            [username]="person.username"
-            [avatarUrl]="person.avatarUrl"
-            [fallbackText]="personInitial(person)"
-            [interactive]="false"
-            [showMenu]="false"
-            [action]="isInvited(person.id) ? 'invited' : 'invite'"
-            [busy]="isSending(person.id)"
-            [actionDisabled]="isInvited(person.id)"
-            (actionSelected)="invite(person)"
-          />
-        </li>
-        }
-      </ul>
+        <ul class="room-invite-people" aria-label="People matching your search">
+          @for (person of people(); track person.id) {
+            <li class="room-invite-person">
+              <app-user-list-item
+                [displayName]="person.displayName"
+                [username]="person.username"
+                [avatarUrl]="person.avatarUrl"
+                [fallbackText]="personInitial(person)"
+                [language]="languageLabel(person.nativeLanguage)"
+                [country]="person.countryCode ? countryLabel(person.countryCode) : null"
+                [interactive]="false"
+                [showMenu]="false"
+                [action]="isInvited(person.id) ? 'invited' : 'invite'"
+                [busy]="isSending(person.id)"
+                [actionDisabled]="isInvited(person.id)"
+                (actionSelected)="invite(person)"
+              />
+            </li>
+          }
+        </ul>
       }
     </div>
   </section>

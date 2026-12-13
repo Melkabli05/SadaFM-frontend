@@ -170,6 +170,9 @@ export class ProfileStore {
   private readonly unblockingIdsState = signal<ReadonlySet<string>>(new Set());
   readonly unblockingIds: Signal<ReadonlySet<string>> = this.unblockingIdsState.asReadonly();
 
+  private readonly blockingIdsState = signal<ReadonlySet<string>>(new Set());
+  readonly blockingIds: Signal<ReadonlySet<string>> = this.blockingIdsState.asReadonly();
+
   readonly followBusyIds = this.relationships.busyIds;
   private readonly profilePageActiveState = signal(false);
   private readonly pageVisibleState = signal(
@@ -580,6 +583,29 @@ export class ProfileStore {
     });
   }
 
+  async block(id: string, displayName: string): Promise<boolean> {
+    if (this.blockingIdsState().has(id)) return false;
+    this.setBlocking(id, true);
+    try {
+      await firstValueFrom(this.usersApi.block(id));
+      if (!this.destroyRef.destroyed) {
+        this.toast?.show(`Blocked ${displayName}.`);
+        const list = this.connectionList();
+        if (list === 'followers' || list === 'following') {
+          this.loadConnections(list);
+        }
+        this.identity.refreshSocialStats();
+      }
+      return true;
+    } catch (err: unknown) {
+      if (!this.destroyRef.destroyed)
+        this.toast?.show(errorMessage(err, "Couldn't block this user."));
+      return false;
+    } finally {
+      if (!this.destroyRef.destroyed) this.setBlocking(id, false);
+    }
+  }
+
   async unblock(id: string): Promise<boolean> {
     if (this.unblockingIdsState().has(id)) return false;
     this.setUnblocking(id, true);
@@ -896,6 +922,15 @@ export class ProfileStore {
 
   openConnectionsDialog(list: ProfileConnectionList): void {
     void this.router?.navigate(['/profile/connections'], { queryParams: { list } });
+  }
+
+  private setBlocking(id: string, busy: boolean): void {
+    this.blockingIdsState.update((prev): ReadonlySet<string> => {
+      const next = new Set(prev);
+      if (busy) next.add(id);
+      else next.delete(id);
+      return next;
+    });
   }
 
   private setUnblocking(id: string, busy: boolean): void {

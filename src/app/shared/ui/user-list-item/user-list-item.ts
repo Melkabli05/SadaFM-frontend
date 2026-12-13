@@ -1,24 +1,12 @@
-import { NgTemplateOutlet } from "@angular/common";
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  input,
-  output,
-} from "@angular/core";
-import { MatButtonModule } from "@angular/material/button";
-import { MatIconModule } from "@angular/material/icon";
-import { MatMenuModule } from "@angular/material/menu";
-import { UserAvatar } from "../user-avatar/user-avatar";
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
+import { UserAvatar } from '../user-avatar/user-avatar';
 
 export type UserListItemAction =
-  | "follow"
-  | "following"
-  | "follow-back"
-  | "unblock"
-  | "invite"
-  | "invited"
-  | "none";
+  'follow' | 'following' | 'follow-back' | 'unblock' | 'invite' | 'invited' | 'none';
 
 /**
  * Compact Material 3 Expressive social row for scanning people:
@@ -26,27 +14,21 @@ export type UserListItemAction =
  * Detailed partner/matchmaking presentation stays in its own card.
  */
 @Component({
-  selector: "app-user-list-item",
-  imports: [
-    NgTemplateOutlet,
-    MatButtonModule,
-    MatIconModule,
-    MatMenuModule,
-    UserAvatar,
-  ],
+  selector: 'app-user-list-item',
+  imports: [NgTemplateOutlet, MatButtonModule, MatIconModule, MatMenuModule, UserAvatar],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    "[class.is-selected]": "selected()",
+    '[class.is-selected]': 'selected()',
   },
-  templateUrl: "./user-list-item.html",
-  styleUrl: "./user-list-item.scss",
+  templateUrl: './user-list-item.html',
+  styleUrl: './user-list-item.scss',
 })
 export class UserListItem {
   readonly displayName = input.required<string>();
   readonly username = input.required<string>();
   readonly avatarUrl = input<string | null | undefined>(null);
-  readonly fallbackText = input("");
-  readonly avatarClass = input("");
+  readonly fallbackText = input('');
+  readonly avatarClass = input('');
   readonly country = input<string | null>(null);
   /** Compact spoken-language summary, e.g. "Spanish" or "Spanish, French". */
   readonly language = input<string | null>(null);
@@ -54,8 +36,8 @@ export class UserListItem {
   readonly badge = input<string | null>(null);
   /** Optional relationship line, e.g. "You follow each other". */
   readonly relationship = input<string | null>(null);
-  readonly relationshipIcon = input("person");
-  readonly action = input<UserListItemAction>("none");
+  readonly relationshipIcon = input('person');
+  readonly action = input<UserListItemAction>('none');
   readonly busy = input(false);
   readonly actionDisabled = input(false);
   /** False renders identity as plain content (e.g. invite search results). */
@@ -71,54 +53,63 @@ export class UserListItem {
 
   readonly actionLabel = computed(() => {
     switch (this.action()) {
-      case "following":
-        return "Following";
-      case "follow-back":
-        return "Follow back";
-      case "unblock":
-        return this.busy() ? "Unblocking…" : "Unblock";
-      case "invite":
-        return this.busy() ? "Sending" : "Invite";
-      case "invited":
-        return "Sent";
+      case 'following':
+        return 'Following';
+      case 'follow-back':
+        return 'Follow back';
+      case 'unblock':
+        return this.busy() ? 'Unblocking…' : 'Unblock';
+      case 'invite':
+        return this.busy() ? 'Sending' : 'Invite';
+      case 'invited':
+        return 'Sent';
       default:
-        return "Follow";
+        return 'Follow';
     }
   });
 
   readonly actionIcon = computed(() => {
     switch (this.action()) {
-      case "following":
-        return "check";
-      case "unblock":
-        return "person_remove";
-      case "invite":
-        return this.busy() ? "hourglass_top" : "person_add";
-      case "invited":
-        return "check";
+      case 'following':
+        return 'check';
+      case 'unblock':
+        return 'person_remove';
+      case 'invite':
+        return this.busy() ? 'hourglass_top' : 'person_add';
+      case 'invited':
+        return 'check';
       default:
-        return "person_add";
+        return 'person_add';
     }
   });
 
   readonly actionAriaLabel = computed(() => {
     switch (this.action()) {
-      case "following":
+      case 'following':
         return `Unfollow ${this.displayName()}`;
-      case "follow-back":
+      case 'follow-back':
         return `Follow back ${this.displayName()}`;
-      case "unblock":
+      case 'unblock':
         return `Unblock ${this.displayName()}`;
-      case "invite":
+      case 'invite':
         return `Invite ${this.displayName()} to the room`;
-      case "invited":
+      case 'invited':
         return `Invite sent to ${this.displayName()}`;
       default:
         return `Follow ${this.displayName()}`;
     }
   });
 
-  readonly resolvedOpenLabel = computed(
-    () => this.openLabel() ?? `View ${this.displayName()} profile`,
-  );
+  /** Spoken-language/country context announced with the identity action. */
+  readonly identityDescription = computed(() => {
+    const parts: string[] = [`@${this.username()}`];
+    if (this.language()) parts.push(`speaks ${this.language()}`);
+    if (this.country()) parts.push(this.country() as string);
+    return parts.join(', ');
+  });
+
+  readonly resolvedOpenLabel = computed(() => {
+    const label = this.openLabel() ?? `View ${this.displayName()} profile`;
+    return `${label}, ${this.identityDescription()}`;
+  });
 }

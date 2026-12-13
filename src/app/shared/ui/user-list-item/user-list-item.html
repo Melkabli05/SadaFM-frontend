@@ -1,18 +1,18 @@
 <div class="user-row">
   @if (interactive()) {
-  <button
-    type="button"
-    class="user-identity"
-    [attr.aria-current]="selected() ? 'true' : null"
-    [attr.aria-label]="resolvedOpenLabel()"
-    (click)="openProfile.emit()"
-  >
-    <ng-container *ngTemplateOutlet="identityContent" />
-  </button>
+    <button
+      type="button"
+      class="user-identity"
+      [attr.aria-current]="selected() ? 'true' : null"
+      [attr.aria-label]="resolvedOpenLabel()"
+      (click)="openProfile.emit()"
+    >
+      <ng-container *ngTemplateOutlet="identityContent" />
+    </button>
   } @else {
-  <div class="user-identity is-static">
-    <ng-container *ngTemplateOutlet="identityContent" />
-  </div>
+    <div class="user-identity is-static">
+      <ng-container *ngTemplateOutlet="identityContent" />
+    </div>
   }
   <ng-template #identityContent>
     <app-user-avatar
@@ -24,78 +24,88 @@
     />
     <span class="user-copy">
       <span class="user-name-line">
-        <span class="user-name" dir="auto">{{ displayName() }}</span>
+        <span class="user-name" dir="auto" [title]="displayName()">{{ displayName() }}</span>
         @if (badge(); as badgeText) {
-        <span class="user-badge">{{ badgeText }}</span>
+          <span class="user-badge">{{ badgeText }}</span>
         }
       </span>
       <span class="user-meta">
-        <bdi class="user-handle" dir="ltr">&#64;{{ username() }}</bdi>
+        <bdi class="user-handle" dir="ltr" [title]="'@' + username()">&#64;{{ username() }}</bdi>
         @if (language(); as languageText) {
-        <span class="user-meta-separator" aria-hidden="true">·</span>
-        <span class="user-language-inline" dir="auto">{{ languageText }}</span>
-        } @if (country(); as countryText) {
-        <span class="user-meta-separator" aria-hidden="true">·</span>
-        <bdi class="user-country" dir="auto">{{ countryText }}</bdi>
+          <span class="user-meta-separator" aria-hidden="true">·</span>
+          <span class="user-language-inline" dir="auto" [title]="languageText">{{
+            languageText
+          }}</span>
+        }
+        @if (country(); as countryText) {
+          <span class="user-meta-separator" aria-hidden="true">·</span>
+          <bdi class="user-country" dir="auto">{{ countryText }}</bdi>
         }
       </span>
       @if (relationship(); as relationshipText) {
-      <span class="user-relationship">
-        <mat-icon aria-hidden="true">{{ relationshipIcon() }}</mat-icon>
-        <span>{{ relationshipText }}</span>
-      </span>
+        <span class="user-relationship">
+          <mat-icon aria-hidden="true">{{ relationshipIcon() }}</mat-icon>
+          <span>{{ relationshipText }}</span>
+        </span>
       }
     </span>
   </ng-template>
 
   @if (language(); as languageText) {
-  <span class="user-language-capsule" dir="auto">{{ languageText }}</span>
+    <span class="user-language-capsule" dir="auto" [title]="languageText">{{ languageText }}</span>
   }
 
   <div class="user-actions">
     @if (action() !== 'none') {
-    <button
-      class="user-action-button"
-      [class.is-following]="action() === 'following'"
-      [matButton]="action() === 'follow' || action() === 'follow-back' ? 'filled' : 'tonal'"
-      type="button"
-      [disabled]="busy() || actionDisabled()"
-      [attr.aria-busy]="busy() || null"
-      [attr.aria-pressed]="action() === 'following' ? true : action() === 'follow' || action() === 'follow-back' ? false : null"
-      [attr.aria-label]="actionAriaLabel()"
-      (click)="actionSelected.emit()"
-    >
-      <mat-icon aria-hidden="true">{{ actionIcon() }}</mat-icon>
-      <span>{{ actionLabel() }}</span>
-    </button>
-    } @if (showMenu()) {
-    <button
-      matIconButton
-      type="button"
-      class="user-more-button"
-      [attr.aria-label]="'More options for ' + displayName()"
-      [matMenuTriggerFor]="userMenu"
-    >
-      <mat-icon aria-hidden="true">more_vert</mat-icon>
-    </button>
-    <mat-menu #userMenu="matMenu" class="SadaFM-menu" xPosition="before">
-      <button mat-menu-item type="button" (click)="openProfile.emit()">
-        <mat-icon aria-hidden="true">person</mat-icon>
-        <span>View profile</span>
-      </button>
-      @if (showBlock()) {
       <button
-        mat-menu-item
-        class="menu-item-danger"
+        class="user-action-button"
+        [class.is-following]="action() === 'following'"
+        [matButton]="action() === 'follow' || action() === 'follow-back' ? 'filled' : 'tonal'"
         type="button"
-        [disabled]="busy()"
-        (click)="blockSelected.emit()"
+        [disabled]="busy() || actionDisabled()"
+        [attr.aria-busy]="busy() || null"
+        [attr.aria-pressed]="
+          action() === 'following'
+            ? true
+            : action() === 'follow' || action() === 'follow-back'
+              ? false
+              : null
+        "
+        [attr.aria-label]="actionAriaLabel()"
+        (click)="actionSelected.emit()"
       >
-        <mat-icon aria-hidden="true">block</mat-icon>
-        <span>Block &#64;{{ username() }}</span>
+        <mat-icon aria-hidden="true">{{ actionIcon() }}</mat-icon>
+        <span>{{ actionLabel() }}</span>
       </button>
-      }
-    </mat-menu>
+    }
+    @if (showMenu()) {
+      <button
+        matIconButton
+        type="button"
+        class="user-more-button"
+        [attr.aria-label]="'More options for ' + displayName()"
+        [matMenuTriggerFor]="userMenu"
+      >
+        <mat-icon aria-hidden="true">more_vert</mat-icon>
+      </button>
+      <mat-menu #userMenu="matMenu" class="SadaFM-menu" xPosition="before">
+        <button mat-menu-item type="button" (click)="openProfile.emit()">
+          <mat-icon aria-hidden="true">person</mat-icon>
+          <span>View profile</span>
+        </button>
+        @if (showBlock()) {
+          <button
+            mat-menu-item
+            class="menu-item-danger"
+            type="button"
+            [disabled]="busy()"
+            (click)="blockSelected.emit()"
+          >
+            <mat-icon aria-hidden="true">block</mat-icon>
+            <span>Block &#64;{{ username() }}</span>
+          </button>
+        }
+      </mat-menu>
     }
   </div>
 </div>
