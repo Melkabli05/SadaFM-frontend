@@ -204,6 +204,28 @@
   margin: 0;
 }
 
+.people-state-hint.is-search-guidance {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  justify-items: stretch;
+  max-inline-size: none;
+  margin: 0;
+  padding: var(--sp-s) var(--sp-m);
+  border-radius: var(--r-m);
+}
+
+.people-state-hint.is-search-guidance mat-icon {
+  inline-size: var(--icon-m);
+  block-size: var(--icon-m);
+  font-size: var(--icon-m);
+}
+
+.people-state-hint.is-search-guidance p {
+  min-inline-size: 0;
+  font: var(--mat-sys-body-medium);
+  overflow-wrap: anywhere;
+}
+
 .people-state-hint[role='alert'] button,
 .people-state-hint[role='alert'] a {
   margin-block-start: var(--sp-s);

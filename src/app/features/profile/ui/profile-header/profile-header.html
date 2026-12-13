@@ -7,6 +7,15 @@
 <section
   class="phead-surface"
   [class.is-compact-editor]="compactEditor()"
+  [style.--phead-gap]="compactPublic() ? 'var(--sp-s)' : null"
+  [style.--phead-padding]="compactPublic() ? 'var(--sp-m)' : null"
+  [style.--phead-radius]="compactPublic() ? 'var(--r-l)' : null"
+  [style.--phead-top-gap]="compactPublic() ? 'var(--sp-m)' : null"
+  [style.--phead-avatar-size]="compactPublic() ? 'clamp(4.5rem, 12vw, 5.5rem)' : null"
+  [style.--phead-name-size]="compactPublic() ? 'var(--mat-sys-headline-small-size)' : null"
+  [style.--phead-name-line-height]="
+    compactPublic() ? 'var(--mat-sys-headline-small-line-height)' : null
+  "
   aria-labelledby="profileName"
 >
   <div class="phead-top">
@@ -91,7 +100,7 @@
           }
         </p>
 
-        @if (nativeLang || learnLang) {
+        @if (!compactPublic() && (nativeLang || learnLang)) {
           <div class="phead-pair" aria-label="Focal language pair">
             @if (nativeLang) {
               <span class="phead-pair-lang" id="profileSpeakChip">{{ nativeLang }}</span>

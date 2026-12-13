@@ -22,6 +22,7 @@
     <ul
       class="pls-list segmented-list"
       [class.is-view-mode]="!isEditing"
+      [class.is-compact-view]="compactView()"
       [attr.aria-busy]="isBusy || null"
     >
       @for (row of items; track row.code) {
@@ -36,16 +37,18 @@
             <span class="pls-view-glyph" [attr.lang]="row.code" dir="auto" aria-hidden="true">
               {{ languageGlyph(row.code, row.nativeName, row.displayName) }}
             </span>
-            <span class="pls-view-role">
-              @if (row.role === 'NATIVE') {
-                I speak
-              } @else {
-                I'm learning
-              }
+            <span class="pls-view-copy">
+              <span class="pls-view-role">
+                @if (row.role === 'NATIVE') {
+                  {{ compactView() ? 'Speaks' : 'I speak' }}
+                } @else {
+                  {{ compactView() ? 'Learning' : "I'm learning" }}
+                }
+              </span>
+              <span class="pls-view-name" [attr.lang]="row.code" dir="auto">{{
+                row.displayName
+              }}</span>
             </span>
-            <span class="pls-view-name" [attr.lang]="row.code" dir="auto">{{
-              row.displayName
-            }}</span>
             @if (row.role === 'NATIVE') {
               <span class="pls-view-level">Native</span>
             } @else if (row.level) {

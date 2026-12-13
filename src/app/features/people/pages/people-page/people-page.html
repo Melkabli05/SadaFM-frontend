@@ -41,15 +41,9 @@
       [value]="facade.view()"
       (valueChange)="selectPeopleSection($event)"
     >
-      <mat-button-toggle value="for-you">
-        For you
-      </mat-button-toggle>
-      <mat-button-toggle value="explore">
-        Explore
-      </mat-button-toggle>
-      <mat-button-toggle value="connections">
-        Connections
-      </mat-button-toggle>
+      <mat-button-toggle value="for-you"> For you </mat-button-toggle>
+      <mat-button-toggle value="explore"> Explore </mat-button-toggle>
+      <mat-button-toggle value="connections"> Connections </mat-button-toggle>
     </mat-button-toggle-group>
 
     <div class="people-controls">
@@ -308,7 +302,12 @@
           }
         </div>
       } @else {
-        <div class="people-state-hint" role="status" aria-live="polite">
+        <div
+          class="people-state-hint"
+          [class.is-search-guidance]="facade.view() === 'explore' && !facade.hasQuery()"
+          role="status"
+          aria-live="polite"
+        >
           @if (facade.view() === 'explore' && !facade.hasQuery()) {
             <mat-icon aria-hidden="true">search</mat-icon>
             <p>Search by name or username to discover people beyond your recommendations.</p>

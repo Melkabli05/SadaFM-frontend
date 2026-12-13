@@ -24,88 +24,271 @@
         <header class="public-profile-top">
           <a matButton="text" routerLink="/people" queryParamsHandling="preserve">
             <mat-icon aria-hidden="true">arrow_back</mat-icon>
-            Back to people
+            People
           </a>
           <h1>Profile</h1>
+          <div class="public-profile-top-actions">
+            <button matIconButton type="button" aria-label="Share profile" (click)="shareProfile()">
+              <mat-icon aria-hidden="true">share</mat-icon>
+            </button>
+            <button
+              matIconButton
+              type="button"
+              aria-label="More profile actions"
+              [matMenuTriggerFor]="profileMenu"
+            >
+              <mat-icon aria-hidden="true">more_vert</mat-icon>
+            </button>
+            <mat-menu #profileMenu="matMenu">
+              <button
+                mat-menu-item
+                type="button"
+                [cdkCopyToClipboard]="profileLink()"
+                (cdkCopyToClipboardCopied)="onProfileLinkCopied($event)"
+              >
+                <mat-icon aria-hidden="true">link</mat-icon>
+                <span>Copy profile link</span>
+              </button>
+              @if (canBlockProfile()) {
+                <button mat-menu-item type="button" (click)="blockProfile()">
+                  <mat-icon aria-hidden="true">block</mat-icon>
+                  <span>Block &#64;{{ view.profile.username }}</span>
+                </button>
+              }
+            </mat-menu>
+          </div>
         </header>
 
-        <div class="public-profile-content">
+        <section class="public-profile-identity-row" aria-label="Profile identity and actions">
           <app-profile-header
             class="public-profile-identity"
             [profile]="view.profile"
-            [stats]="view.stats"
+            [stats]="displayStats()"
             [isOwner]="false"
             [canChangeAvatar]="false"
+            [compactPublic]="true"
             [isLive]="!!activeRoom.value()"
             [interactiveConnections]="false"
           />
 
-          @if (view.onToggleFollow) {
-            <div class="public-profile-actions">
+          <div class="public-profile-actions">
+            @if (view.onToggleFollow) {
+              @if (following()) {
+                <button
+                  matButton="tonal"
+                  class="public-profile-follow-action"
+                  type="button"
+                  id="publicProfileFollowBtn"
+                  [disabled]="followBusy()"
+                  [attr.aria-busy]="followBusy()"
+                  [matMenuTriggerFor]="followingMenu"
+                >
+                  <mat-icon aria-hidden="true">check</mat-icon>
+                  Following
+                  <mat-icon aria-hidden="true">expand_more</mat-icon>
+                </button>
+                <mat-menu #followingMenu="matMenu">
+                  <button mat-menu-item type="button" (click)="toggleFollow()">
+                    <mat-icon aria-hidden="true">person_remove</mat-icon>
+                    <span>Unfollow</span>
+                  </button>
+                </mat-menu>
+              } @else {
+                <button
+                  matButton="filled"
+                  class="public-profile-follow-action"
+                  type="button"
+                  id="publicProfileFollowBtn"
+                  [disabled]="followBusy()"
+                  [attr.aria-busy]="followBusy()"
+                  (click)="toggleFollow()"
+                >
+                  <mat-icon aria-hidden="true">person_add</mat-icon>
+                  {{ view.stats.followsMe ? 'Follow back' : 'Follow' }}
+                </button>
+              }
+            }
+
+            @if (following() && view.onLiveAlertsMutedChange && liveAlertsMuted.hasValue()) {
+              @let muted = liveAlertsMuted.value();
               <button
-                [matButton]="following() ? 'tonal' : 'filled'"
+                matIconButton
+                class="public-profile-alert-action"
                 type="button"
-                id="publicProfileFollowBtn"
-                [disabled]="followBusy()"
-                [attr.aria-busy]="followBusy()"
-                (click)="toggleFollow()"
+                id="publicProfileAlertsBtn"
+                [disabled]="followBusy() || alertsBusy()"
+                [attr.aria-label]="muted ? 'Turn on live alerts' : 'Turn off live alerts'"
+                [attr.aria-pressed]="!muted"
+                [matTooltip]="muted ? 'Turn on live alerts' : 'Turn off live alerts'"
+                (click)="toggleLiveAlerts()"
               >
-                <mat-icon aria-hidden="true">{{ following() ? 'check' : 'person_add' }}</mat-icon>
-                {{ following() ? 'Following' : view.stats.followsMe ? 'Follow back' : 'Follow' }}
+                <mat-icon aria-hidden="true">{{
+                  muted ? 'notifications_off' : 'notifications'
+                }}</mat-icon>
               </button>
-            </div>
-          }
+            }
+          </div>
+        </section>
 
-          @if (activeRoom.value(); as room) {
-            <aside class="public-profile-room" aria-labelledby="publicProfileRoomTitle">
-              <div class="public-profile-room-copy">
-                <p><span aria-hidden="true"></span> Currently speaking</p>
-                <h2 id="publicProfileRoomTitle" dir="auto">{{ room.title }}</h2>
-                <span>
-                  {{ room.participantCount }}
-                  {{ room.participantCount === 1 ? 'person' : 'people' }}
-                </span>
-              </div>
-              <button matButton="filled" type="button" (click)="joinRoom(room)">
-                <mat-icon aria-hidden="true">headphones</mat-icon>
-                Join room
-              </button>
-            </aside>
-          }
+        @if (copyStatus()) {
+          <p class="public-profile-feedback" role="status" aria-live="polite">{{ copyStatus() }}</p>
+        }
 
-          @if (languageRows().length > 0) {
-            <section
-              class="public-profile-section public-profile-languages"
-              aria-labelledby="publicProfileLanguagesTitle"
-            >
-              <h2 id="publicProfileLanguagesTitle">Languages</h2>
-              <app-profile-languages-section [rows]="languageRows()" />
-            </section>
-          }
-
+        <div class="public-profile-content">
           @if (bio()) {
-            <section class="public-profile-section" aria-labelledby="publicProfileAboutTitle">
+            <section
+              class="public-profile-section"
+              [class.public-profile-section-wide]="languageRows().length === 0"
+              aria-labelledby="publicProfileAboutTitle"
+            >
               <h2 id="publicProfileAboutTitle">About</h2>
               <p class="public-profile-bio" dir="auto">{{ bio() }}</p>
             </section>
           }
 
-          @if (hasConversationDetails()) {
+          @if (languageRows().length > 0) {
             <section
-              class="public-profile-section public-profile-conversation"
-              [class.public-profile-conversation-wide]="!bio() && !view.profile.matchExplanation"
-              aria-labelledby="publicProfileConversationTitle"
+              class="public-profile-section public-profile-languages"
+              [class.public-profile-section-wide]="!bio()"
+              aria-labelledby="publicProfileLanguagesTitle"
             >
-              <h2 id="publicProfileConversationTitle">Conversation</h2>
-              <app-profile-details-view [profile]="view.profile" />
+              <h2 id="publicProfileLanguagesTitle">Languages</h2>
+              <app-profile-languages-section [rows]="languageRows()" [compactView]="true" />
             </section>
           }
 
-          <app-match-reasons [explanation]="view.profile.matchExplanation" />
+          @if (hasCompatibility()) {
+            <section class="public-profile-exchange" aria-labelledby="publicProfileExchangeTitle">
+              <div class="public-profile-exchange-heading">
+                <span class="public-profile-exchange-icon" aria-hidden="true">
+                  <mat-icon>handshake</mat-icon>
+                </span>
+                <div>
+                  <h2 id="publicProfileExchangeTitle">
+                    {{
+                      isReciprocalMatch()
+                        ? 'Practise together'
+                        : hasLanguageExchange()
+                          ? 'Language match'
+                          : 'Compatibility'
+                    }}
+                  </h2>
+                  @if (compatibilityHeadline(); as headline) {
+                    <p>{{ headline }}</p>
+                  }
+                </div>
+              </div>
+
+              @if (exchange(); as match) {
+                @if (hasLanguageExchange()) {
+                  <div class="public-profile-directions">
+                    @if (match.theyCanHelpWith.length) {
+                      <div class="public-profile-direction public-profile-spoken">
+                        <span>{{ view.profile.displayName }} can help you practise</span>
+                        <strong>
+                          @for (
+                            language of match.theyCanHelpWith;
+                            track language.code;
+                            let last = $last
+                          ) {
+                            <bdi [attr.lang]="language.code" dir="auto">{{ language.name }}</bdi>{{
+                              last ? '' : ', '
+                            }}
+                          }
+                        </strong>
+                      </div>
+                    }
+                    @if (match.theyCanHelpWith.length && match.youCanHelpWith.length) {
+                      <mat-icon class="public-profile-exchange-arrow" aria-hidden="true"
+                        >sync_alt</mat-icon
+                      >
+                    }
+                    @if (match.youCanHelpWith.length) {
+                      <div class="public-profile-direction public-profile-learning">
+                        <span
+                          >You can help
+                          <bdi dir="auto">{{ view.profile.displayName }}</bdi> practise</span
+                        >
+                        <strong>
+                          @for (
+                            language of match.youCanHelpWith;
+                            track language.code;
+                            let last = $last
+                          ) {
+                            <bdi [attr.lang]="language.code" dir="auto">{{ language.name }}</bdi>{{
+                              last ? '' : ', '
+                            }}
+                          }
+                        </strong>
+                      </div>
+                    }
+                  </div>
+                }
+
+                @if (match.similarLevels) {
+                  <p class="public-profile-match-note">
+                    <mat-icon aria-hidden="true">check_circle</mat-icon>
+                    Similar learning levels
+                  </p>
+                }
+
+                @if (match.score !== null) {
+                  <div class="public-profile-score">
+                    <span>Language compatibility</span>
+                    <span class="public-profile-score-value">
+                      {{ match.score }}% fit
+                      <button
+                        matIconButton
+                        type="button"
+                        aria-label="About the compatibility estimate"
+                        matTooltip="An estimate based on profile and language information available to SadaFM."
+                      >
+                        <mat-icon aria-hidden="true">info</mat-icon>
+                      </button>
+                    </span>
+                  </div>
+                }
+              }
+            </section>
+          }
+
+          @if (hasConversationDetails()) {
+            <section
+              class="public-profile-section public-profile-details public-profile-conversation"
+              [class.public-profile-conversation-wide]="!bio() && !hasCompatibility()"
+              aria-labelledby="publicProfileDetailsTitle"
+            >
+              <h2 id="publicProfileDetailsTitle">Interests and availability</h2>
+              <app-profile-details-view [profile]="view.profile" />
+            </section>
+          }
         </div>
 
+        @if (activeRoom.value(); as room) {
+          <aside class="public-profile-room" aria-labelledby="publicProfileRoomTitle">
+            <div class="public-profile-room-copy">
+              <p><span aria-hidden="true"></span> Live now</p>
+              <h2 id="publicProfileRoomTitle" dir="auto">{{ room.title }}</h2>
+              <span>
+                {{ room.participantCount }}
+                {{ room.participantCount === 1 ? 'person' : 'people' }}
+                @if (room.targetLanguage) {
+                  · {{ roomLanguage(room.targetLanguage) }}
+                }
+              </span>
+            </div>
+            <button matButton="filled" type="button" (click)="joinRoom(room)">
+              <mat-icon aria-hidden="true">headphones</mat-icon>
+              Join room
+            </button>
+          </aside>
+        }
+
         @if (memberSince(); as joinedMonth) {
-          <footer class="public-profile-member-since">Member since {{ joinedMonth }}</footer>
+          <footer class="public-profile-member-since">
+            <mat-icon aria-hidden="true">calendar_month</mat-icon>
+            <span>Member since {{ joinedMonth }}</span>
+          </footer>
         }
       </main>
     }

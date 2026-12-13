@@ -6,12 +6,12 @@
 .phead-surface {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-m);
+  gap: var(--phead-gap, var(--sp-m));
   min-width: 0;
-  padding: var(--card-pad);
+  padding: var(--phead-padding, var(--card-pad));
   background: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface);
-  border-radius: var(--r-xl);
+  border-radius: var(--phead-radius, var(--r-xl));
 }
 
 .phead-surface.is-compact-editor {
@@ -35,7 +35,7 @@
 .phead-top {
   display: flex;
   align-items: center;
-  gap: var(--sp-l);
+  gap: var(--phead-top-gap, var(--sp-l));
 }
 
 .phead-avatar-wrap {
@@ -53,8 +53,8 @@
 
 .phead-avatar {
   position: relative;
-  width: 6rem;
-  height: 6rem;
+  width: var(--phead-avatar-size, 6rem);
+  height: var(--phead-avatar-size, 6rem);
   padding: 0;
   background: var(--avatar-tone-neutral-bg);
   color: var(--avatar-tone-neutral-ink);
@@ -175,8 +175,8 @@
 .phead-name {
   margin: 0;
   color: inherit;
-  font-size: var(--type-page-title);
-  line-height: 1.25;
+  font-size: var(--phead-name-size, var(--type-page-title));
+  line-height: var(--phead-name-line-height, 1.25);
   font-weight: var(--type-headline-emphasized);
   overflow-wrap: anywhere;
 }
@@ -409,8 +409,8 @@
   }
 
   .phead-avatar {
-    inline-size: 5.5rem;
-    block-size: 5.5rem;
+    inline-size: var(--phead-avatar-size, 5.5rem);
+    block-size: var(--phead-avatar-size, 5.5rem);
   }
 
   .phead-identity {

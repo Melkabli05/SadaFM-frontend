@@ -84,6 +84,7 @@ export class ProfileLanguagesSection {
 
   readonly rows = input<readonly ProfileLanguageRow[]>([]);
   readonly editing = input(false);
+  readonly compactView = input(false);
   readonly busy = input(false);
   readonly maxLanguages = input(PROFILE_MAX_LANGUAGES);
   readonly allowSetPrimary = input(true);

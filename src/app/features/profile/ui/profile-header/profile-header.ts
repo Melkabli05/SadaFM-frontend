@@ -49,6 +49,7 @@ export class ProfileHeader {
   readonly isOwner = input(true);
   readonly interactiveConnections = input(true);
   readonly compactEditor = input(false);
+  readonly compactPublic = input(false);
   readonly canChangeAvatar = input(true);
   readonly isLive = input(false);
   readonly newFollowersCount = input(0);
