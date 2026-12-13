@@ -75,5 +75,5 @@ export function conversationStarterFor(language: string, date = new Date()): Con
   const code = STARTERS[language] ? language : 'en';
   const topics = STARTERS[code];
   const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
-  return { language: code, topic: topics[((day % topics.length) + topics.length) % topics.length] };
+  return { language: code, topic: topics[((day % topics.length) + topics.length) % topics.length] ?? topics[0] ?? '' };
 }

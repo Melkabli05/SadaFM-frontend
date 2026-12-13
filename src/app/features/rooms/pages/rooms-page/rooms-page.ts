@@ -222,7 +222,7 @@ export class RoomsPage {
     }
     const learning = rooms.filter((room) => recommendations.get(room.id)?.kind === 'learning-language');
     if (learning.length > 0) {
-      const first = learning[0];
+      const first = learning[0]!;
       const language = this.languageLabelByCode.get(parseRoomLangFilter(first.targetLanguage)) ?? first.targetLanguage;
       return {
         room: first,
@@ -241,7 +241,7 @@ export class RoomsPage {
     const isNewUser = Number.isFinite(createdAt) && Date.now() - createdAt < 7 * 86_400_000;
     if (isNewUser && rooms.length > 0) {
       return {
-        room: rooms[0],
+        room: rooms[0]!,
         state: {
           variant: 'welcome',
           eyebrow: 'Welcome to SadaFM',
