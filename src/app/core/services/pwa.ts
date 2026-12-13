@@ -358,6 +358,10 @@ export class PwaService {
         )
         .subscribe((event) => this.notifyUpdate(undefined, event.latestVersion.hash));
       this.destroyRef.onDestroy(() => sub.unsubscribe());
+      // Actively check on load: a stale bundle (e.g. an old Sign in) can
+      // otherwise sit behind the service worker until the browser's own
+      // update check, with no update prompt ever shown.
+      void this.swUpdate.checkForUpdate().catch(() => undefined);
       return;
     }
 

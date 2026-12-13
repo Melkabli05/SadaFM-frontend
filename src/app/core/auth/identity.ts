@@ -14,7 +14,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { AuthService } from '@auth0/auth0-angular';
 import { catchError, finalize, map, type Observable, of, switchMap, throwError } from 'rxjs';
 import { ApiError, errorMessage, isAuthSessionError } from '../http/http-error.interceptor';
-import { SadaFM_USER_ID_CLAIM } from './auth.constants';
+import { AUTH0_API_SCOPES, SadaFM_USER_ID_CLAIM } from './auth.constants';
+import { environment } from '../../../environments/environment';
 import type {
   AccountActionResult,
   CreateProfileRequest,
@@ -135,7 +136,11 @@ export class IdentityStore {
     ? toSignal(this.auth.error$, { initialValue: null })
     : signal<null>(null).asReadonly();
 
+  private readonly signInErrorState = signal<string | null>(null);
+
   readonly authError = computed<string | null>(() => {
+    const local = this.signInErrorState();
+    if (local) return local;
     const err = this.authErrorSignal();
     return err ? errorMessage(err, "Sign-in didn't go through. Try again.") : null;
   });
@@ -688,15 +693,103 @@ export class IdentityStore {
     // carry room/profile ids.
     this.analytics.sendEvent('auth_started', { method: 'unknown', auth_intent: mode });
     const safeTarget = sanitizeReturnUrl(targetPath, '/rooms');
-    const redirect$ = this.auth.loginWithRedirect({
+    this.signInErrorState.set(null);
+    let fallbackStarted = false;
+    const fallback = (): void => {
+      if (fallbackStarted) return;
+      fallbackStarted = true;
+      void this.directAuthorizeRedirect(mode, safeTarget).catch(() => {
+        this.signInErrorState.set(
+          "Sign-in didn't start. Check your connection, hard-refresh the page, and try again.",
+        );
+      });
+    };
+    // loginWithRedirect can hang before navigation (DPoP key/thumbprint or
+    // silent-auth state on some origins/browsers) and its error was
+    // swallowed, leaving a dead Sign in button. If we are still here after
+    // a few seconds, or it errors, go to Auth0 directly.
+    const timer = window.setTimeout(fallback, 3500);
+    try {
+      const redirect$ = this.auth.loginWithRedirect({
+        appState: { target: safeTarget },
+        ...(mode === 'signup' ? { authorizationParams: { screen_hint: 'signup' } } : {}),
+      });
+      redirect$?.subscribe?.({
+        error: () => {
+          window.clearTimeout(timer);
+          fallback();
+        },
+      });
+    } catch {
+      window.clearTimeout(timer);
+      fallback();
+    }
+  }
+
+  /**
+   * Direct Auth0 /authorize redirect with PKCE, replicating the SDK's
+   * transaction cookie (a0.spajs.txs.<clientId>) so handleRedirectCallback
+   * on return can exchange the code. redirect_uri is the current origin,
+   * so jtalk-mocha.vercel.app, sadafm.com and www all work with their own
+   * allowed callback. No dpop_jkt is sent: this path exists precisely
+   * because DPoP preparation may be what hung.
+   */
+  private async directAuthorizeRedirect(
+    mode: 'login' | 'signup',
+    safeTarget: string,
+  ): Promise<void> {
+    const { domain, clientId, audience } = environment.auth0;
+    if (!domain || !clientId || domain.startsWith('YOUR_')) {
+      throw new Error('Auth0 is not configured');
+    }
+    const random = (): string => {
+      const bytes = new Uint8Array(32);
+      window.crypto.getRandomValues(bytes);
+      return btoa(String.fromCharCode(...bytes))
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '');
+    };
+    const state = random();
+    const nonce = random();
+    const codeVerifier = random();
+    const digest = await window.crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(codeVerifier),
+    );
+    const codeChallenge = btoa(String.fromCharCode(...new Uint8Array(digest)))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+    const redirectUri = window.location.origin;
+    const transaction = {
+      nonce,
+      code_verifier: codeVerifier,
+      scope: AUTH0_API_SCOPES,
+      audience,
+      redirect_uri: redirectUri,
+      state,
       appState: { target: safeTarget },
-      ...(mode === 'signup' ? { authorizationParams: { screen_hint: 'signup' } } : {}),
+      response_type: 'code',
+    };
+    const cookieValue = encodeURIComponent(JSON.stringify(transaction));
+    const secure = window.location.protocol === 'https:' ? '; Secure; SameSite=None' : '';
+    const expires = new Date(Date.now() + 24 * 60 * 60 * 1000).toUTCString();
+    document.cookie = `a0.spajs.txs.${clientId}=${cookieValue}; Path=/; Expires=${expires}${secure}`;
+    document.cookie = `_legacy_a0.spajs.txs.${clientId}=${cookieValue}; Path=/; Expires=${expires}${secure}`;
+    const params = new URLSearchParams({
+      response_type: 'code',
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      audience,
+      scope: AUTH0_API_SCOPES,
+      state,
+      nonce,
+      code_challenge: codeChallenge,
+      code_challenge_method: 'S256',
+      ...(mode === 'signup' ? { screen_hint: 'signup' } : {}),
     });
-    redirect$?.subscribe?.({
-      error: () => {
-        // AuthService publishes redirect failures via auth.error$.
-      },
-    });
+    window.location.assign(`https://${domain}/authorize?${params.toString()}`);
   }
 
   signOut(): void {
