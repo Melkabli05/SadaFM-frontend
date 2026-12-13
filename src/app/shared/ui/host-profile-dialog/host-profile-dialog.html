@@ -1,10 +1,6 @@
 @let preview = previewData();
 @let exchange = languageExchange();
-<section
-  class="host-profile-dialog"
-  [class.is-room-preview]="data.target.kind !== 'member'"
-  aria-labelledby="hostProfileDialogTitle"
->
+<section class="host-profile-dialog" aria-labelledby="hostProfileDialogTitle">
   <header class="hp-top">
     <h2 id="hostProfileDialogTitle">Profile</h2>
     <button
@@ -28,7 +24,10 @@
             {{ preview.initial }}
           }
         </div>
-        @if (data.target.kind !== 'listener' && data.target.kind !== 'member') {
+        @if (
+          (data.target.kind === 'host' || data.target.kind === 'speaker') &&
+          data.target.muted !== undefined
+        ) {
           <span class="hp-mic" [class.is-muted]="data.target.muted" aria-hidden="true">
             <mat-icon class="icon-20">{{ data.target.muted ? 'mic_off' : 'mic' }}</mat-icon>
           </span>
@@ -48,7 +47,7 @@
           <p class="hp-context" id="hostProfileStatus" aria-live="polite">
             <span
               class="hp-dot"
-              [class.is-muted]="preview.status === 'Muted'"
+              [class.is-muted]="data.target.muted === true"
               aria-hidden="true"
             ></span
             >{{ preview.status }}

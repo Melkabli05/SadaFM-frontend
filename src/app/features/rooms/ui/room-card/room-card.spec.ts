@@ -38,7 +38,9 @@ describe('RoomCard', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Coffee in Paris');
-    expect(fixture.nativeElement.textContent).toContain('6 people here · 6 speaker seats open');
+    expect(fixture.nativeElement.textContent).toContain('Live');
+    expect(fixture.nativeElement.textContent).toContain('French');
+    expect(fixture.nativeElement.textContent).toContain('6 participants');
     expect(fixture.componentInstance.hostAvatar()?.displayName).toBe('Camille');
     expect(fixture.componentInstance.avatars().map((a) => a.displayName)).toEqual(['Nadia']);
     expect(fixture.nativeElement.querySelector('img[alt="Nadia"]')).toBeTruthy();
@@ -58,7 +60,7 @@ describe('RoomCard', () => {
     fixture.detectChanges();
 
     const speakerBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector(
-      '.stack button.avatar:not(.room-host-avatar)',
+      '.room-participants button.room-avatar',
     );
     const hostBtn: HTMLButtonElement | null =
       fixture.nativeElement.querySelector('button.room-host-avatar');
@@ -71,19 +73,5 @@ describe('RoomCard', () => {
 
     expect(profileSpy.mock.calls).toEqual([['speaker'], ['host']]);
     expect(joinSpy).not.toHaveBeenCalled();
-  });
-
-  it('shows a recommendation reason when one is provided', () => {
-    const fixture = TestBed.createComponent(RoomCard);
-    fixture.componentRef.setInput('room', sampleRoom);
-    fixture.componentRef.setInput('recommendation', {
-      kind: 'learning-language',
-      label: "Practise French, a language you're learning",
-    });
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelector('.room-recommendation')?.textContent).toContain(
-      "Practise French, a language you're learning",
-    );
   });
 });

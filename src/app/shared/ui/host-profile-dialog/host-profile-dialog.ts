@@ -132,14 +132,14 @@ export class HostProfileDialog {
 
   readonly previewData = computed(() => {
     const { target, profile, isYou } = this.data;
-    const status =
+    const statusParts =
       target.kind === 'member'
-        ? ''
-        : [
-            target.kind === 'host' ? 'Host' : target.kind === 'speaker' ? 'Speaker' : 'Listener',
-            target.kind === 'listener' ? 'In audience' : target.muted ? 'Muted' : 'On mic',
-            ...(isYou ? ['You'] : []),
-          ].join(' · ');
+        ? []
+        : [target.kind === 'host' ? 'Host' : target.kind === 'speaker' ? 'Speaker' : 'Listener'];
+    if (target.kind === 'listener') statusParts.push('In audience');
+    else if (target.muted !== undefined) statusParts.push(target.muted ? 'Muted' : 'On mic');
+    if (isYou && statusParts.length) statusParts.push('You');
+    const status = statusParts.join(' · ');
     return {
       status,
       name: profile.displayName,

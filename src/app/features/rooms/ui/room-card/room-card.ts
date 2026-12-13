@@ -4,10 +4,10 @@ import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { languageLabelFor, languageNameFor } from '../../../../core/utils/language-codes';
+import { languageLabelFor } from '../../../../core/utils/language-codes';
 import type { RoomSpeakerSummary, VoiceRoomDto } from '../../../../shared/models/voice-room.model';
 import { avatarChipClassFor } from '../../../../shared/utils/avatar-chip.utils';
-import { ROOM_CARD_AVATAR_LIMIT, ROOM_DOT_BY_LANG } from '../../constants/rooms.constants';
+import { ROOM_CARD_AVATAR_LIMIT } from '../../constants/rooms.constants';
 
 interface AvatarBadge {
   readonly userId: string;
@@ -46,30 +46,44 @@ function toAvatarBadge(
 export class RoomCard {
   readonly room = input.required<VoiceRoomDto>();
   readonly currentRoomId = input<string | null>(null);
+  readonly availabilityUnknown = input(false);
+  readonly joining = input(false);
   readonly pinned = input(false);
-  readonly recommendation = input<RoomRecommendation | null>(null);
   readonly join = output<VoiceRoomDto>();
   readonly pin = output<VoiceRoomDto>();
   readonly notInterested = output<VoiceRoomDto>();
   readonly openProfile = output<string>();
+  readonly retry = output<VoiceRoomDto>();
 
   readonly isCurrentRoom = computed(() => this.room().id === this.currentRoomId());
-  readonly joinActionLabel = computed(() =>
-    this.isCurrentRoom() ? 'Return to room' : 'Join room',
-  );
-
-  readonly langKey = computed(() => {
-    const code = (this.room().targetLanguage.split('-')[0] ?? '').toLowerCase();
-    return code in ROOM_DOT_BY_LANG ? code : 'other';
+  readonly roomState = computed(() => {
+    if (this.joining()) return 'joining';
+    if (this.isCurrentRoom()) return 'current';
+    if (this.availabilityUnknown()) return 'unknown';
+    return 'join';
   });
+  readonly actionLabel = computed(() => {
+    switch (this.roomState()) {
+      case 'joining':
+        return 'Joining…';
+      case 'current':
+        return 'Return';
+      case 'unknown':
+        return 'Retry';
+      default:
+        return 'Join';
+    }
+  });
+  readonly actionIcon = computed(() => {
+    if (this.roomState() === 'current') return 'arrow_forward';
+    if (this.roomState() === 'unknown') return 'refresh';
+    return 'headphones';
+  });
+
   readonly langLabel = computed(() => languageLabelFor(this.room().targetLanguage));
-  readonly dotClass = computed(() => ROOM_DOT_BY_LANG[this.langKey()] ?? 'dot-brand-blue');
-  readonly description = computed(() => {
-    const r = this.room();
-    return (
-      r.topic ||
-      `Practice ${languageNameFor(r.targetLanguage)} · ${languageNameFor(r.nativeLanguage)} speakers welcome`
-    );
+  readonly participantsLabel = computed(() => {
+    const count = this.room().participantCount;
+    return `${count} ${count === 1 ? 'participant' : 'participants'}`;
   });
 
   private readonly speakerProfileById = computed<ReadonlyMap<string, RoomSpeakerSummary>>(
@@ -112,15 +126,6 @@ export class RoomCard {
     return overflow > 0 ? `+${overflow}` : '';
   });
 
-  readonly meta = computed(() => {
-    const r = this.room();
-    const seatsOpen = Math.max(0, r.maxStageSeats - r.speakers.length);
-    const participants = `${r.participantCount} ${r.participantCount === 1 ? 'person' : 'people'} here`;
-    return seatsOpen > 0
-      ? `${participants} · ${seatsOpen} speaker ${seatsOpen === 1 ? 'seat' : 'seats'} open`
-      : `${participants} · Stage full`;
-  });
-
   onAvatarClick(event: Event, userId: string): void {
     event.stopPropagation();
     if (!userId) return;
@@ -128,16 +133,26 @@ export class RoomCard {
   }
 
   onCardClick(event: MouseEvent): void {
+    if (this.roomState() === 'unknown' || this.roomState() === 'joining') return;
     const target = event.target;
     if (target instanceof Element && target.closest('button, a, input, [role="button"]')) return;
     this.join.emit(this.room());
   }
 
   onCardKeydown(event: KeyboardEvent): void {
+    if (this.roomState() === 'unknown' || this.roomState() === 'joining') return;
     if (event.key !== 'Enter' && event.key !== ' ') return;
     const target = event.target;
     if (target instanceof Element && target.closest('button, a, input, [role="button"]')) return;
     event.preventDefault();
     this.join.emit(this.room());
+  }
+
+  onPrimaryAction(): void {
+    if (this.roomState() === 'unknown') {
+      this.retry.emit(this.room());
+      return;
+    }
+    if (this.roomState() !== 'joining') this.join.emit(this.room());
   }
 }

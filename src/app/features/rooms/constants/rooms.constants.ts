@@ -25,16 +25,7 @@ export function parseRoomLangFilter(raw: string | null): RoomLangFilter {
   return LANGUAGE_CODES.has(normalized) ? normalized : 'all';
 }
 
-export const ROOM_CARD_AVATAR_LIMIT = 4;
-
-export const ROOM_DOT_BY_LANG: Readonly<Record<string, string>> = {
-  en: 'dot-brand-blue',
-  es: 'dot-positive',
-  fr: 'dot-nb-error',
-  ar: 'dot-positive',
-  ja: 'dot-positive',
-  de: 'dot-brand-blue',
-};
+export const ROOM_CARD_AVATAR_LIMIT = 3;
 
 export const ROOMS_SSE_IDLE_TIMEOUT_MS = 45_000;
 export const ROOMS_SSE_FIRST_EVENT_TIMEOUT_MS = 25_000;

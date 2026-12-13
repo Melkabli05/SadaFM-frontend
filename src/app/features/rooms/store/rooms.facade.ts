@@ -71,9 +71,9 @@ export class RoomsFacade {
     );
   }
 
-  joinRoom(roomId: string): void {
+  joinRoom(roomId: string): Promise<boolean> {
     this.analytics.sendEvent('select_content', { content_type: 'room', content_id: roomId });
-    void this.router?.navigate(['/room', roomId]);
+    return this.router?.navigate(['/room', roomId]) ?? Promise.resolve(false);
   }
 
   pinRoom(roomId: string): void {

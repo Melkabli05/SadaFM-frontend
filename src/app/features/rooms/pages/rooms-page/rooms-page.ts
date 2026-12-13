@@ -12,9 +12,9 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ActivatedRoute, Router } from '@angular/router';
 import { getIndexedLanguageOptions } from '../../../../shared/ui/searchable-picker-dialog/picker-catalogs';
 import { openSearchablePicker } from '../../../../shared/ui/searchable-picker-dialog/searchable-picker-dialog';
@@ -22,14 +22,15 @@ import { PreferencesStore } from '../../../../core/preferences/preferences.store
 import { IdentityStore } from '../../../../core/auth/identity';
 import { SocialRelationshipStore } from '../../../../core/auth/social-relationship.store';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
+import { PwaService } from '../../../../core/services/pwa';
 import { GoogleAnalyticsService } from '../../../../core/services/google-analytics';
-import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import {
   buildRecapCopyText,
   formatRecapDuration,
   RoomRecapService,
 } from '../../../room/services/room-recap.service';
 import type { RoomSessionRecap } from '../../../room/models/live-room.model';
+import type { VoiceRoomDto } from '../../../../shared/models/voice-room.model';
 import { openRoomRecapDialog } from '../../../room/ui/room-recap-dialog/room-recap-dialog';
 import { DEFAULT_HERO_SCENE } from '../../constants/hero-scenes.constants';
 import {
@@ -55,12 +56,11 @@ const MAX_DIRECT_LANGUAGE_FILTERS = 6;
   selector: 'app-rooms-page',
   imports: [
     MatButtonModule,
-    MatCardModule,
     MatIconModule,
+    MatProgressSpinnerModule,
     RoomsHero,
     LanguageChips,
     RoomCard,
-    SkeletonLoader,
   ],
   templateUrl: './rooms-page.html',
   styleUrl: './rooms-page.scss',
@@ -74,6 +74,7 @@ export class RoomsPage {
   private readonly dialog = inject(MatDialog);
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly toast = inject(ToastNotifier);
+  private readonly pwa = inject(PwaService, { optional: true });
   private readonly analytics = inject(GoogleAnalyticsService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -157,6 +158,14 @@ export class RoomsPage {
       this.languageLabelByCode.get(this.selectedFilter()) ??
       'All languages',
   );
+  readonly selectedLanguageLabel = computed(
+    () => this.languageLabelByCode.get(this.selectedFilter()) ?? this.activeFilterLabel(),
+  );
+  readonly roomConnectionAvailable = computed(() => this.pwa?.isOnline() ?? true);
+  readonly roomAvailabilityUnknown = computed(
+    () => this.facade.error() !== null || !this.roomConnectionAvailable(),
+  );
+  readonly joiningRoomId = signal<string | null>(null);
 
   readonly recommendationByRoomId = computed<ReadonlyMap<string, RoomRecommendation>>(() => {
     const learningLanguages = this.learningLanguageCodes();
@@ -263,6 +272,18 @@ export class RoomsPage {
     afterNextRender(() => {
       this.heroClock.set(new Date());
     });
+  }
+
+  joinRoom(room: VoiceRoomDto): void {
+    if (this.joiningRoomId()) return;
+    this.joiningRoomId.set(room.id);
+    void this.facade.joinRoom(room.id).finally(() => {
+      if (this.joiningRoomId() === room.id) this.joiningRoomId.set(null);
+    });
+  }
+
+  retryRooms(): void {
+    if (this.roomConnectionAvailable()) this.facade.refresh();
   }
 
   onFilterChange(filter: RoomLangFilter): void {

@@ -1,66 +1,75 @@
 @let item = room();
+@let state = roomState();
 <mat-card
   class="room-card"
   appearance="filled"
   role="group"
-  tabindex="0"
-  [attr.aria-label]="'Room: ' + item.title + '. ' + joinActionLabel()"
+  [attr.tabindex]="state === 'unknown' || state === 'joining' ? -1 : 0"
+  [attr.aria-label]="'Room: ' + item.title + '. ' + actionLabel()"
+  [attr.aria-busy]="state === 'joining'"
   [class.is-current-room]="isCurrentRoom()"
-  [attr.data-lang]="langKey()"
+  [class.is-availability-unknown]="state === 'unknown'"
   (click)="onCardClick($event)"
   (keydown)="onCardKeydown($event)"
 >
-  <div class="room-top">
-    <span class="lang-chip">
-      <span class="lang-dot" [class]="dotClass()"></span>{{ langLabel() }}
-    </span>
-    <span class="badge-live">LIVE</span>
+  <div class="room-card-content">
+    <div class="room-top">
+      <div class="room-status" [class.is-unknown]="state === 'unknown'">
+        @if (state === 'unknown') {
+          <mat-icon aria-hidden="true">wifi_off</mat-icon>
+          <span>Live availability unknown</span>
+        } @else if (isCurrentRoom()) {
+          <mat-icon aria-hidden="true">headphones</mat-icon>
+          <span>You're in this room</span>
+        } @else {
+          <mat-icon aria-hidden="true">graphic_eq</mat-icon>
+          <span>Live</span>
+        }
+        <span class="room-meta-divider" aria-hidden="true">·</span>
+        <span class="room-language" dir="auto">{{ langLabel() }}</span>
+      </div>
 
-    <button
-      matIconButton
-      class="room-menu-btn"
-      type="button"
-      [attr.aria-label]="'Options for ' + item.title"
-      [matMenuTriggerFor]="roomMenu"
-    >
-      <mat-icon>more_vert</mat-icon>
-    </button>
-
-    <mat-menu #roomMenu="matMenu" class="SadaFM-menu" xPosition="before">
-      <button mat-menu-item type="button" (click)="join.emit(item)">
-        <mat-icon>mic</mat-icon>
-        <span>{{ joinActionLabel() }}</span>
+      <button
+        matIconButton
+        class="room-menu-btn"
+        type="button"
+        [attr.aria-label]="'Options for ' + item.title"
+        [matMenuTriggerFor]="roomMenu"
+      >
+        <mat-icon aria-hidden="true">more_horiz</mat-icon>
       </button>
-      <button mat-menu-item type="button" (click)="pin.emit(item)">
-        <mat-icon>push_pin</mat-icon>
-        <span>{{ pinned() ? 'Unpin' : 'Pin to top' }}</span>
-      </button>
-      <button mat-menu-item type="button" (click)="notInterested.emit(item)">
-        <mat-icon>delete_outline</mat-icon>
-        <span>Not interested</span>
-      </button>
-    </mat-menu>
-  </div>
 
-  @if (recommendation(); as reason) {
-    <p class="room-recommendation">
-      <mat-icon aria-hidden="true">{{
-        reason.kind === 'followed-host' ? 'group' : 'translate'
-      }}</mat-icon>
-      <span>{{ reason.label }}</span>
-    </p>
-  }
+      <mat-menu #roomMenu="matMenu" class="SadaFM-menu" xPosition="before">
+        @if (state === 'unknown') {
+          <button mat-menu-item type="button" (click)="retry.emit(item)">
+            <mat-icon aria-hidden="true">refresh</mat-icon>
+            <span>Retry availability</span>
+          </button>
+        } @else {
+          <button mat-menu-item type="button" (click)="join.emit(item)">
+            <mat-icon aria-hidden="true">headphones</mat-icon>
+            <span>{{ actionLabel() }}</span>
+          </button>
+        }
+        <button mat-menu-item type="button" (click)="pin.emit(item)">
+          <mat-icon aria-hidden="true">push_pin</mat-icon>
+          <span>{{ pinned() ? 'Unpin' : 'Pin to top' }}</span>
+        </button>
+        <button mat-menu-item type="button" (click)="notInterested.emit(item)">
+          <mat-icon aria-hidden="true">visibility_off</mat-icon>
+          <span>Not interested</span>
+        </button>
+      </mat-menu>
+    </div>
 
-  <h3 dir="auto">{{ item.title }}</h3>
-  <p class="desc" dir="auto">{{ description() }}</p>
+    <h3 dir="auto">{{ item.title }}</h3>
 
-  <div class="room-foot">
-    <div class="room-people-summary">
-      <div class="stack">
-        @if (hostAvatar(); as host) {
+    <div class="room-people">
+      @if (hostAvatar(); as host) {
+        <div class="room-host">
           <button
             type="button"
-            class="avatar room-host-avatar"
+            class="room-avatar room-host-avatar"
             [class]="host.chipClass"
             [attr.aria-label]="'View ' + host.displayName + '\'s profile (Host)'"
             [matTooltip]="host.displayName + ' (Host)'"
@@ -73,11 +82,18 @@
               {{ host.initial }}
             }
           </button>
-        }
+          <span class="room-host-copy">
+            <strong dir="auto">{{ host.displayName }}</strong>
+            <span>Host</span>
+          </span>
+        </div>
+      }
+
+      <div class="room-participants" [attr.aria-label]="participantsLabel()">
         @for (av of avatars(); track av.userId) {
           <button
             type="button"
-            class="avatar"
+            class="room-avatar"
             [class]="av.chipClass"
             [attr.aria-label]="'View ' + av.displayName + '\'s profile'"
             [matTooltip]="av.displayName"
@@ -92,19 +108,33 @@
           </button>
         }
         @if (moreCount(); as more) {
-          <span class="avatar more">{{ more }}</span>
+          <span class="room-avatar room-avatar-more" [attr.aria-label]="more + ' more people'">
+            {{ more }}
+          </span>
         }
       </div>
-      <p class="room-meta">{{ meta() }}</p>
     </div>
-    <button
-      matButton="tonal"
-      class="join-btn"
-      type="button"
-      [attr.aria-label]="joinActionLabel() + ': ' + item.title"
-      (click)="join.emit(item)"
-    >
-      {{ joinActionLabel() }}
-    </button>
+
+    <div class="room-foot">
+      <p class="room-count">
+        <mat-icon aria-hidden="true">group</mat-icon>
+        {{ participantsLabel() }}
+      </p>
+      <button
+        [matButton]="state === 'unknown' ? 'outlined' : state === 'join' ? 'filled' : 'tonal'"
+        class="join-btn"
+        [class.is-joining]="state === 'joining'"
+        type="button"
+        [attr.aria-label]="actionLabel() + ': ' + item.title"
+        [attr.aria-busy]="state === 'joining'"
+        [disabled]="state === 'joining'"
+        (click)="onPrimaryAction()"
+      >
+        <mat-icon aria-hidden="true">{{
+          state === 'joining' ? 'progress_activity' : actionIcon()
+        }}</mat-icon>
+        <span>{{ actionLabel() }}</span>
+      </button>
+    </div>
   </div>
 </mat-card>

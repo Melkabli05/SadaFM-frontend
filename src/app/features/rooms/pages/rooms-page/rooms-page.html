@@ -1,4 +1,5 @@
 @let isLoading = facade.loading();
+@let hasLoaded = facade.hasLoaded();
 @let currentHero = hero();
 @let visibleRooms = facade.rooms();
 <div class="view view-rooms">
@@ -70,40 +71,31 @@
     />
 
     <div class="cards" [attr.aria-busy]="isLoading">
-      @if (isLoading) {
-        <span class="sr-only" role="status">Loading rooms…</span>
-      }
-      @if (isLoading && !facade.hasLoaded()) {
-        @for (slot of [0, 1, 2]; track slot) {
-          <mat-card class="room-card room-skeleton" appearance="filled" aria-hidden="true">
-            <div class="room-top">
-              <app-skeleton-loader variant="pill" width="116px" height="28px" />
-              <app-skeleton-loader variant="pill" width="48px" height="20px" />
-              <span class="room-skeleton-menu">
-                <app-skeleton-loader variant="circle" width="32px" height="32px" />
-              </span>
-            </div>
-
-            <app-skeleton-loader variant="text" width="76%" height="24px" />
-            <app-skeleton-loader variant="text" width="100%" height="14px" [lines]="2" />
-
-            <div class="room-foot">
-              <div class="room-skeleton-stack">
-                <app-skeleton-loader variant="circle" width="32px" height="32px" />
-                <app-skeleton-loader variant="circle" width="32px" height="32px" />
-                <app-skeleton-loader variant="circle" width="32px" height="32px" />
-                <app-skeleton-loader variant="circle" width="32px" height="32px" />
-              </div>
-              <app-skeleton-loader variant="text" width="72%" height="13px" />
-              <app-skeleton-loader variant="pill" width="108px" height="40px" />
-            </div>
-          </mat-card>
-        }
+      @if (isLoading && !hasLoaded) {
+        <section class="rooms-state-card" role="status" aria-live="polite">
+          <span class="rooms-state-icon">
+            <mat-progress-spinner mode="indeterminate" [diameter]="28" aria-hidden="true" />
+          </span>
+          <h3>Initial loading</h3>
+          <p>Finding live conversations…</p>
+        </section>
       } @else {
-        @if (facade.error(); as error) {
-          <div class="rooms-feedback rooms-error-state" id="roomsErrorHint" role="alert">
-            <p>{{ error }}</p>
-            <button matButton="outlined" type="button" (click)="facade.refresh()">
+        @if ((facade.error() || !roomConnectionAvailable()) && visibleRooms.length > 0) {
+          <div class="rooms-availability-notice" id="roomsErrorHint" role="alert">
+            <mat-icon aria-hidden="true">wifi_off</mat-icon>
+            <p>
+              @if (roomConnectionAvailable()) {
+                Couldn't refresh rooms. Showing the last results with unverified availability.
+              } @else {
+                You're offline. These rooms may have ended.
+              }
+            </p>
+            <button
+              matButton="outlined"
+              type="button"
+              [disabled]="!roomConnectionAvailable()"
+              (click)="retryRooms()"
+            >
               <mat-icon aria-hidden="true">refresh</mat-icon>
               Retry
             </button>
@@ -118,35 +110,56 @@
           }
           <app-room-card
             [room]="room"
-            [recommendation]="recommendationByRoomId().get(room.id) ?? null"
             [currentRoomId]="facade.activeRoomId()"
+            [availabilityUnknown]="roomAvailabilityUnknown()"
+            [joining]="joiningRoomId() === room.id"
             [pinned]="facade.pinnedIdsSet().has(room.id)"
-            (join)="facade.joinRoom($event.id)"
+            (join)="joinRoom($event)"
+            (retry)="retryRooms()"
             (pin)="facade.pinRoom($event.id)"
             (notInterested)="facade.hideRoom($event.id)"
             (openProfile)="facade.openUserProfile($event)"
           />
         }
-        @if (visibleRooms.length === 0 && !facade.error() && !isLoading) {
-          <div class="rooms-empty-state" id="roomsEmptyHint" role="status">
-            <span class="rooms-empty-icon" aria-hidden="true">
-              <mat-icon>graphic_eq</mat-icon>
-            </span>
-            <div class="rooms-empty-copy">
-              @if (selectedFilter() === 'all') {
-                <h3>It's quiet for now</h3>
-                <p>Start a conversation and welcome someone new.</p>
-              } @else {
-                <h3>No {{ activeFilterLabel() }} rooms yet</h3>
-                <p>Explore conversations in other languages.</p>
-              }
-            </div>
-            @if (selectedFilter() !== 'all') {
-              <button matButton="tonal" type="button" (click)="onFilterChange('all')">
-                Browse all rooms
+        @if (visibleRooms.length === 0) {
+          @if (facade.error() || !roomConnectionAvailable()) {
+            <section class="rooms-state-card rooms-state-error" id="roomsErrorHint" role="alert">
+              <span class="rooms-state-icon">
+                <mat-icon aria-hidden="true">wifi_off</mat-icon>
+              </span>
+              <h3>Connection failure</h3>
+              <p>Couldn't refresh rooms.</p>
+              <button
+                matButton="tonal"
+                type="button"
+                [disabled]="!roomConnectionAvailable()"
+                (click)="retryRooms()"
+              >
+                <mat-icon aria-hidden="true">refresh</mat-icon>
+                Try again
               </button>
-            }
-          </div>
+            </section>
+          } @else if (selectedFilter() !== 'all') {
+            <section class="rooms-state-card" id="roomsEmptyHint" role="status">
+              <span class="rooms-state-icon">
+                <mat-icon aria-hidden="true">translate</mat-icon>
+              </span>
+              <h3>No language matches</h3>
+              <p>No live {{ selectedLanguageLabel() }} rooms right now.</p>
+              <button matButton="tonal" type="button" (click)="onFilterChange('all')">
+                Explore all
+              </button>
+            </section>
+          } @else {
+            <section class="rooms-state-card" id="roomsEmptyHint" role="status">
+              <span class="rooms-state-icon">
+                <mat-icon aria-hidden="true">mic</mat-icon>
+              </span>
+              <h3>No rooms</h3>
+              <p>No conversations right now. Start one!</p>
+              <button matButton="tonal" type="button" (click)="startRoom()">Start room</button>
+            </section>
+          }
         }
       }
     </div>
