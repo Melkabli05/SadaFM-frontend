@@ -129,64 +129,27 @@
 .room-invite-people {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* Segmented connected list via shared UserListItem rows. */
 .room-invite-person {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-s);
-  min-width: 0;
-  padding: var(--sp-xs) 0;
-}
-
-.room-invite-avatar {
-  width: 40px;
-  height: 40px;
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  border-radius: var(--r-full);
-  background: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
-  font-size: 0.875rem;
-  font-weight: var(--type-title-emphasized);
-  overflow: hidden;
-}
-
-.room-invite-person-copy {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 2px;
   min-width: 0;
 }
 
-.room-invite-person-name,
-.room-invite-person-username {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.room-invite-person:first-child {
+  --user-list-item-radius: var(--r-l-inc) var(--r-l-inc) var(--r-s) var(--r-s);
 }
 
-.room-invite-person-name {
-  font-size: 0.875rem;
-  font-weight: var(--type-title-emphasized);
+.room-invite-person:last-child {
+  --user-list-item-radius: var(--r-s) var(--r-s) var(--r-l-inc) var(--r-l-inc);
 }
 
-.room-invite-person-username {
-  color: var(--mat-sys-on-surface-variant);
-  font-size: 0.75rem;
-}
-
-.room-invite-send-btn {
-  min-width: 82px;
-  min-height: 40px;
-  flex: 0 0 auto;
-  border-radius: var(--r-full) !important;
+.room-invite-person:only-child {
+  --user-list-item-radius: var(--r-l-inc);
 }
 
 @media (max-width: 23rem) {
@@ -196,9 +159,5 @@
 
   .room-invite-content {
     padding-inline: var(--sp-m) !important;
-  }
-
-  .room-invite-person {
-    gap: var(--sp-xs);
   }
 }

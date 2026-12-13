@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,7 +12,13 @@ import { MatMenuModule } from "@angular/material/menu";
 import { UserAvatar } from "../user-avatar/user-avatar";
 
 export type UserListItemAction =
-  "follow" | "following" | "follow-back" | "unblock" | "none";
+  | "follow"
+  | "following"
+  | "follow-back"
+  | "unblock"
+  | "invite"
+  | "invited"
+  | "none";
 
 /**
  * Compact Material 3 Expressive social row for scanning people:
@@ -20,7 +27,13 @@ export type UserListItemAction =
  */
 @Component({
   selector: "app-user-list-item",
-  imports: [MatButtonModule, MatIconModule, MatMenuModule, UserAvatar],
+  imports: [
+    NgTemplateOutlet,
+    MatButtonModule,
+    MatIconModule,
+    MatMenuModule,
+    UserAvatar,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     "[class.is-selected]": "selected()",
@@ -44,6 +57,9 @@ export class UserListItem {
   readonly relationshipIcon = input("person");
   readonly action = input<UserListItemAction>("none");
   readonly busy = input(false);
+  readonly actionDisabled = input(false);
+  /** False renders identity as plain content (e.g. invite search results). */
+  readonly interactive = input(true);
   readonly selected = input(false);
   readonly showMenu = input(true);
   readonly showBlock = input(false);
@@ -61,6 +77,10 @@ export class UserListItem {
         return "Follow back";
       case "unblock":
         return this.busy() ? "Unblocking…" : "Unblock";
+      case "invite":
+        return this.busy() ? "Sending" : "Invite";
+      case "invited":
+        return "Sent";
       default:
         return "Follow";
     }
@@ -72,6 +92,10 @@ export class UserListItem {
         return "check";
       case "unblock":
         return "person_remove";
+      case "invite":
+        return this.busy() ? "hourglass_top" : "person_add";
+      case "invited":
+        return "check";
       default:
         return "person_add";
     }
@@ -85,6 +109,10 @@ export class UserListItem {
         return `Follow back ${this.displayName()}`;
       case "unblock":
         return `Unblock ${this.displayName()}`;
+      case "invite":
+        return `Invite ${this.displayName()} to the room`;
+      case "invited":
+        return `Invite sent to ${this.displayName()}`;
       default:
         return `Follow ${this.displayName()}`;
     }

@@ -67,6 +67,24 @@ describe("UserListItem", () => {
     expect(openSpy).toHaveBeenCalledTimes(1);
   });
 
+  it("renders a static identity with an invite action", () => {
+    const fixture = create({
+      action: "invited",
+      interactive: false,
+      showMenu: false,
+      actionDisabled: true,
+    });
+    const identity = fixture.nativeElement.querySelector(".user-identity");
+    expect(identity.tagName).toBe("DIV");
+    const button = fixture.nativeElement.querySelector(
+      ".user-action-button",
+    ) as HTMLButtonElement;
+    expect(button.textContent).toContain("Sent");
+    expect(button.disabled).toBe(true);
+    expect(button.getAttribute("aria-label")).toBe("Invite sent to Marisel V");
+    expect(button.hasAttribute("aria-pressed")).toBe(false);
+  });
+
   it("hides action and menu when not applicable", () => {
     const fixture = create({ action: "none", showMenu: false });
     expect(

@@ -1,4 +1,5 @@
 <div class="user-row">
+  @if (interactive()) {
   <button
     type="button"
     class="user-identity"
@@ -6,6 +7,14 @@
     [attr.aria-label]="resolvedOpenLabel()"
     (click)="openProfile.emit()"
   >
+    <ng-container *ngTemplateOutlet="identityContent" />
+  </button>
+  } @else {
+  <div class="user-identity is-static">
+    <ng-container *ngTemplateOutlet="identityContent" />
+  </div>
+  }
+  <ng-template #identityContent>
     <app-user-avatar
       class="user-avatar"
       [class]="avatarClass()"
@@ -37,7 +46,7 @@
       </span>
       }
     </span>
-  </button>
+  </ng-template>
 
   @if (language(); as languageText) {
   <span class="user-language-capsule" dir="auto">{{ languageText }}</span>
@@ -48,11 +57,11 @@
     <button
       class="user-action-button"
       [class.is-following]="action() === 'following'"
-      [matButton]="action() === 'following' || action() === 'unblock' ? 'tonal' : 'filled'"
+      [matButton]="action() === 'follow' || action() === 'follow-back' ? 'filled' : 'tonal'"
       type="button"
-      [disabled]="busy()"
+      [disabled]="busy() || actionDisabled()"
       [attr.aria-busy]="busy() || null"
-      [attr.aria-pressed]="action() === 'following' ? true : action() === 'unblock' ? null : false"
+      [attr.aria-pressed]="action() === 'following' ? true : action() === 'follow' || action() === 'follow-back' ? false : null"
       [attr.aria-label]="actionAriaLabel()"
       (click)="actionSelected.emit()"
     >

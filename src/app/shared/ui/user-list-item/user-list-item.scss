@@ -12,7 +12,8 @@
   align-items: center;
   gap: var(--sp-s);
   min-inline-size: 0;
-  padding: var(--sp-s) var(--sp-xs) var(--sp-s) var(--sp-m);
+  /* Spec: 10px vertical, 12px horizontal padding. */
+  padding: 10px var(--sp-m);
   border-radius: inherit;
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
@@ -39,6 +40,10 @@
   font: inherit;
   text-align: start;
   cursor: pointer;
+}
+
+.user-identity.is-static {
+  cursor: default;
 }
 
 .user-identity:hover .user-name {
@@ -70,7 +75,9 @@
 .user-name {
   min-inline-size: 0;
   overflow: hidden;
-  font: var(--mat-sys-title-small);
+  /* Spec: display name 16px. */
+  font-size: 1rem;
+  line-height: 1.25;
   font-weight: var(--type-title-emphasized);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -93,7 +100,9 @@
   gap: var(--sp-xs);
   min-inline-size: 0;
   color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-body-small);
+  /* Spec: username / language metadata 13px. */
+  font-size: 0.8125rem;
+  line-height: 1.3;
 }
 
 :host(.is-selected) .user-meta,
@@ -137,11 +146,13 @@
   flex: 0 0 auto;
   max-inline-size: 12rem;
   overflow: hidden;
-  padding: var(--sp-xs) var(--sp-m);
+  padding: 6px var(--sp-m);
   border-radius: var(--r-s);
   background: var(--spoken-container, var(--mat-sys-primary-container));
   color: var(--on-spoken-container, var(--mat-sys-on-primary-container));
-  font: var(--mat-sys-label-large);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  font-weight: var(--type-title-emphasized);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -203,11 +214,35 @@
   .user-meta .user-meta-separator:has(+ .user-language-inline) {
     display: none;
   }
+
+  .user-meta:not(:has(.user-language-inline)) .user-meta-separator {
+    display: none;
+  }
+}
+
+/* Mobile: name / @username / language · country three-line identity block. */
+@container (max-width: 30rem) {
+  .user-meta {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .user-handle {
+    flex-basis: 100%;
+  }
+
+  .user-meta .user-meta-separator:has(+ .user-language-inline) {
+    display: none;
+  }
+
+  .user-meta:not(:has(.user-language-inline)) .user-meta-separator {
+    display: none;
+  }
 }
 
 @container (max-width: 22rem) {
   .user-row {
-    padding-inline-start: var(--sp-s);
+    padding-inline: var(--sp-m);
   }
 
   .user-identity {
