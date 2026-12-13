@@ -18,6 +18,7 @@ export type FollowSource =
   | 'people_search'
   | 'profile_connections'
   | 'notification_follow_back'
+  | 'notification_unfollow'
   | 'profile_preview'
   | 'unknown';
 
