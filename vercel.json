@@ -12,17 +12,6 @@
       ],
       "destination": "https://sadafm.com/:path*",
       "permanent": true
-    },
-    {
-      "source": "/:path*",
-      "has": [
-        {
-          "type": "host",
-          "value": "jtalk-mocha.vercel.app"
-        }
-      ],
-      "destination": "https://sadafm.com/:path*",
-      "permanent": true
     }
   ],
   "rewrites": [

@@ -122,7 +122,7 @@ export class PwaService {
       if (!deferred && this.pendingUpdatePrompt && (this.waitingWorker || this.swUpdate?.isEnabled)) {
         untracked(() => {
           this.pendingUpdatePrompt = false;
-          this.showUpdateSnackbar();
+          this.applyUpdate();
         });
       }
     });
@@ -290,16 +290,30 @@ export class PwaService {
   }
 
   applyUpdate(): void {
+    if (this.reloadingForUpdate) return;
     const win = this.document.defaultView;
-    if (this.pendingUpdateVersionHash) {
-      this.markVersionPrompted(this.pendingUpdateVersionHash);
+    const versionHash = this.pendingUpdateVersionHash;
+    if (versionHash) {
+      // One automatic reload per version per tab session: if the new bundle
+      // still reports the same pending version after reloading, fall back to
+      // the manual prompt instead of looping.
+      if (this.storage?.getString('session', PWA_PROMPTED_VERSION_KEY) === versionHash) {
+        this.showUpdateSnackbar();
+        return;
+      }
+      this.storage?.setString('session', PWA_PROMPTED_VERSION_KEY, versionHash);
+      this.markVersionPrompted(versionHash);
     }
     if (this.swUpdate?.isEnabled) {
+      this.reloadingForUpdate = true;
       void this.swUpdate
         .activateUpdate()
-        .catch(() => undefined)
         .then(() => {
           win?.location.reload();
+        })
+        .catch(() => {
+          this.reloadingForUpdate = false;
+          this.showUpdateSnackbar();
         });
       return;
     }
@@ -357,11 +371,42 @@ export class PwaService {
           ),
         )
         .subscribe((event) => this.notifyUpdate(undefined, event.latestVersion.hash));
-      this.destroyRef.onDestroy(() => sub.unsubscribe());
-      // Actively check on load: a stale bundle (e.g. an old Sign in) can
-      // otherwise sit behind the service worker until the browser's own
-      // update check, with no update prompt ever shown.
-      void this.swUpdate.checkForUpdate().catch(() => undefined);
+      const unrecoverableSub = this.swUpdate.unrecoverable.subscribe(() => {
+        // Cached shell no longer matches the server: one guarded reload
+        // fetches a consistent bundle instead of staying broken.
+        if (this.reloadingForUpdate) return;
+        if (this.storage?.getString('session', PWA_PROMPTED_VERSION_KEY) === 'unrecoverable') {
+          return;
+        }
+        this.storage?.setString('session', PWA_PROMPTED_VERSION_KEY, 'unrecoverable');
+        this.reloadingForUpdate = true;
+        win.location.reload();
+      });
+      // Actively look for a new version: on load, when the tab regains
+      // focus/visibility, when connectivity returns, and every 30 minutes.
+      // A stale bundle (e.g. an old Sign in) can otherwise sit behind the
+      // service worker indefinitely in a long-lived tab.
+      const check = (): void => {
+        void this.swUpdate?.checkForUpdate().catch(() => undefined);
+      };
+      check();
+      const retryTimers = [2_000, 10_000].map((delay) => win.setTimeout(check, delay));
+      const interval = win.setInterval(check, 30 * 60_000);
+      const onVisible = (): void => {
+        if (this.document.visibilityState === 'visible') check();
+      };
+      win.addEventListener('focus', check);
+      win.addEventListener('online', check);
+      this.document.addEventListener('visibilitychange', onVisible);
+      this.destroyRef.onDestroy(() => {
+        sub.unsubscribe();
+        unrecoverableSub.unsubscribe();
+        retryTimers.forEach((timer) => win.clearTimeout(timer));
+        win.clearInterval(interval);
+        win.removeEventListener('focus', check);
+        win.removeEventListener('online', check);
+        this.document.removeEventListener('visibilitychange', onVisible);
+      });
       return;
     }
 
@@ -378,6 +423,7 @@ export class PwaService {
     void navigator.serviceWorker
       .register('/sw.js', { scope: '/', updateViaCache: 'none' })
       .then((registration) => {
+        void registration.update().catch(() => undefined);
         if (registration.waiting) {
           this.notifyUpdate(registration.waiting);
         }
@@ -407,21 +453,20 @@ export class PwaService {
   }
 
   private notifyUpdate(worker?: ServiceWorker, versionHash?: string): void {
-    if (versionHash && this.hasPromptedVersion(versionHash)) {
-      return;
-    }
-    if (!versionHash && worker && this.waitingWorker === worker && this.updateSnackBarRef) {
+    if (versionHash && versionHash === this.pendingUpdateVersionHash && this.reloadingForUpdate) {
       return;
     }
     this.waitingWorker = worker ?? null;
     this.pendingUpdateVersionHash = versionHash ?? null;
     this.updateAvailableState.set(true);
     if (this.deferUpdatePromptState()) {
+      // In a live room: wait until the user leaves, then apply (see the
+      // constructor effect). Never reload mid-conversation.
       this.pendingUpdatePrompt = true;
       return;
     }
     this.pendingUpdatePrompt = false;
-    this.showUpdateSnackbar();
+    this.applyUpdate();
   }
 
   private showUpdateSnackbar(): void {
@@ -430,9 +475,6 @@ export class PwaService {
     }
     const versionHash = this.pendingUpdateVersionHash;
     if (versionHash) {
-      if (this.hasPromptedVersion(versionHash)) {
-        return;
-      }
       this.markVersionPrompted(versionHash);
     }
     const ref = this.snackBar.open('SadaFM has an update.', 'Reload', {

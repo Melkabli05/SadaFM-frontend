@@ -21,7 +21,10 @@ export const appConfig: ApplicationConfig = {
     provideBrowserAuth0(),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),
-      registrationStrategy: 'registerWhenStable:5000',
+      // Register immediately: waiting for app stability can starve the
+      // service worker (and its update checks) when bootstrap work such
+      // as the Auth0 session check stays pending.
+      registrationStrategy: 'registerImmediately',
     }),
     provideAppInitializer(() => {
       inject(PwaService).init();

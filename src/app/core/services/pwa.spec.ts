@@ -11,6 +11,7 @@ describe('PwaService', () => {
   beforeEach(() => {
     Reflect.deleteProperty(window, '__SadaFMPwa');
     window.localStorage.removeItem(PWA_PROMPTED_VERSION_KEY);
+    window.sessionStorage.removeItem(PWA_PROMPTED_VERSION_KEY);
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
@@ -25,6 +26,7 @@ describe('PwaService', () => {
   afterEach(() => {
     Reflect.deleteProperty(window, '__SadaFMPwa');
     window.localStorage.removeItem(PWA_PROMPTED_VERSION_KEY);
+    window.sessionStorage.removeItem(PWA_PROMPTED_VERSION_KEY);
   });
 
   it('tracks online/offline events and deferred install prompts', async () => {
@@ -95,13 +97,14 @@ describe('PwaService', () => {
     expect(pwa.canInstall()).toBe(false);
   });
 
-  it('defers the update snackbar while in a room and shows it after leaving', () => {
+  it('defers applying the update while in a room and applies it after leaving', () => {
     const snackBar = TestBed.inject(MatSnackBar);
     const openSpy = vi.spyOn(snackBar, 'open');
     const pwa = TestBed.inject(PwaService);
     pwa.setDeferUpdatePrompt(true);
 
-    const fakeWorker = { postMessage: vi.fn() } as unknown as ServiceWorker;
+    const postMessage = vi.fn();
+    const fakeWorker = { postMessage } as unknown as ServiceWorker;
     Reflect.apply(
       Reflect.get(pwa, 'notifyUpdate') as (w: ServiceWorker) => void,
       pwa,
@@ -109,19 +112,16 @@ describe('PwaService', () => {
     );
 
     expect(pwa.updateAvailable()).toBe(true);
+    expect(postMessage).not.toHaveBeenCalled();
     expect(openSpy).not.toHaveBeenCalled();
 
     pwa.setDeferUpdatePrompt(false);
     TestBed.tick();
 
-    expect(openSpy).toHaveBeenCalledWith(
-      'SadaFM has an update.',
-      'Reload',
-      expect.objectContaining({ duration: 0 }),
-    );
+    expect(postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
   });
 
-  it('shows the update snackbar only once per version hash across refreshes and ignores matching hashes', () => {
+  it('activates a ready version once and does not loop on the same hash in one session', async () => {
     TestBed.resetTestingModule();
     const versionUpdates$ = new Subject<VersionReadyEvent>();
     const openSpy = vi.fn(() => ({
@@ -138,36 +138,30 @@ describe('PwaService', () => {
           useValue: {
             isEnabled: true,
             versionUpdates: versionUpdates$.asObservable(),
+            unrecoverable: of(undefined),
+            checkForUpdate: vi.fn().mockResolvedValue(false),
             activateUpdate: vi.fn().mockResolvedValue(true),
           },
         },
       ],
     });
 
+    const swUpdate = TestBed.inject(SwUpdate);
     const pwa = TestBed.inject(PwaService);
-    Reflect.apply(
-      Reflect.get(pwa, 'notifyUpdate') as (w: ServiceWorker | undefined, h: string) => void,
-      pwa,
-      [undefined, 'hash-v2'],
-    );
-    expect(openSpy).toHaveBeenCalledTimes(1);
+    const notify = Reflect.get(pwa, 'notifyUpdate') as (
+      w: ServiceWorker | undefined,
+      h: string,
+    ) => void;
+    Reflect.apply(notify, pwa, [undefined, 'hash-v2']);
+    expect(swUpdate.activateUpdate).toHaveBeenCalledTimes(1);
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(window.sessionStorage.getItem(PWA_PROMPTED_VERSION_KEY)).toBe('hash-v2');
 
-    // Repeating the same version hash (e.g., on page refresh) does not reopen the snackbar
-    Reflect.apply(
-      Reflect.get(pwa, 'notifyUpdate') as (w: ServiceWorker | undefined, h: string) => void,
-      pwa,
-      [undefined, 'hash-v2'],
-    );
+    // Same hash again in this session: no second activation/reload loop,
+    // the manual prompt is the fallback.
+    Reflect.set(pwa, 'reloadingForUpdate', false);
+    Reflect.apply(notify, pwa, [undefined, 'hash-v2']);
+    expect(swUpdate.activateUpdate).toHaveBeenCalledTimes(1);
     expect(openSpy).toHaveBeenCalledTimes(1);
-    expect(window.localStorage.getItem(PWA_PROMPTED_VERSION_KEY)).toBe('hash-v2');
-
-    // A genuinely new version hash notifies again once
-    Reflect.apply(
-      Reflect.get(pwa, 'notifyUpdate') as (w: ServiceWorker | undefined, h: string) => void,
-      pwa,
-      [undefined, 'hash-v3'],
-    );
-    expect(openSpy).toHaveBeenCalledTimes(2);
-    expect(window.localStorage.getItem(PWA_PROMPTED_VERSION_KEY)).toBe('hash-v3');
   });
 });
