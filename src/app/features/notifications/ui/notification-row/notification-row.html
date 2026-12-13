@@ -13,7 +13,7 @@
       <mat-icon>{{ typeIcon() }}</mat-icon>
     </span>
   } @else if (n.actorId?.trim() || n.actorName?.trim()) {
-    <span class="avatar notif-avatar-fallback" [class]="chipClass()" aria-hidden="true">{{
+    <span class="avatar notif-avatar-fallback {{ chipClass() }}" aria-hidden="true">{{
       avatarInitial()
     }}</span>
     <span class="notif-type-badge" [attr.data-type]="n.type" aria-hidden="true">
