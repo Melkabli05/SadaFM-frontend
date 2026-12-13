@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -28,43 +28,17 @@ function escapeXml(value) {
     .replace(/'/g, '&apos;');
 }
 
-function resolveLastMod(repoRoot) {
-  const trackedFiles = [
-    'src/app/features/home/pages/home-page/home-page.html',
-    'src/app/features/home/home.routes.ts',
-    'src/app/features/public/public.routes.ts',
-    'src/app/features/public/pages/about-page/about-page.html',
-    'src/app/features/public/pages/privacy-page/privacy-page.html',
-    'src/index.html',
-  ];
-  let latestMs = 0;
-  for (const rel of trackedFiles) {
-    try {
-      const mtimeMs = statSync(resolve(repoRoot, rel)).mtimeMs;
-      if (mtimeMs > latestMs) latestMs = mtimeMs;
-    } catch {
-      // Ignore missing paths.
-    }
-  }
-  const date = latestMs > 0 ? new Date(latestMs) : new Date();
-  return date.toISOString().slice(0, 10);
-}
-
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDir, '..');
 const siteOrigin = resolveOrigin(process.env.SITE_URL);
-const lastMod = resolveLastMod(repoRoot);
 
 const PUBLIC_INDEXABLE_ROUTES = ['/', '/about', '/privacy'];
 
 const urlEntries = PUBLIC_INDEXABLE_ROUTES.map((routePath) => {
   const loc = escapeXml(`${siteOrigin}${routePath}`);
-  return [
-    '  <url>',
-    `    <loc>${loc}</loc>`,
-    `    <lastmod>${lastMod}</lastmod>`,
-    '  </url>',
-  ].join('\n');
+  // No <lastmod>: file mtimes are checkout/build time, not content-change
+  // time, and inaccurate lastmod is worse than none.
+  return ['  <url>', `    <loc>${loc}</loc>`, '  </url>'].join('\n');
 }).join('\n');
 
 const sitemapXml = [

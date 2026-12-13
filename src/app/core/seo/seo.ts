@@ -97,8 +97,9 @@ export class SeoService {
     this.meta.updateTag({ property: 'og:description', content: description });
     this.meta.updateTag({ property: 'og:type', content: ogType });
     this.meta.updateTag({ property: 'og:site_name', content: APP_BRAND_NAME });
-    this.meta.updateTag({ property: 'og:locale', content: 'en_US' });
+    this.meta.updateTag({ property: 'og:locale', content: 'en_GB' });
     this.meta.updateTag({ property: 'og:image', content: imageUrl });
+    this.meta.updateTag({ property: 'og:image:type', content: 'image/png' });
     this.meta.updateTag({ property: 'og:image:width', content: '1200' });
     this.meta.updateTag({ property: 'og:image:height', content: '630' });
     this.meta.updateTag({ property: 'og:image:alt', content: imageAlt });
@@ -119,7 +120,9 @@ export class SeoService {
     }
 
     if (seo.structuredData === true && !robots.includes('noindex')) {
-      this.upsertJsonLd(buildHomeStructuredData(this.siteOrigin, description));
+      this.upsertJsonLd(
+        buildHomeStructuredData(this.siteOrigin, description, seo.faqStructuredData === true),
+      );
     } else {
       this.removeJsonLd();
     }

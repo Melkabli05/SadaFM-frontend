@@ -1,4 +1,4 @@
-import { DEFAULT_SITE_ORIGIN } from './seo.models';
+import { DEFAULT_SITE_DESCRIPTION, DEFAULT_SITE_ORIGIN } from './seo.models';
 
 export function normalizeSiteOrigin(
   raw: string | undefined | null,
@@ -50,10 +50,26 @@ export function serializeJsonLd(payload: unknown): string {
     .replace(/&/g, '\\u0026');
 }
 
+// Verbatim copy of the FAQ visible on /about (about-page.html).
+// Keep in sync: structured data must match on-page content.
+const ABOUT_FAQ: ReadonlyArray<{ question: string; answer: string }> = [
+  { question: 'Is SadaFM free?', answer: 'Yes — completely free.' },
+  { question: 'Do I need a camera?', answer: 'No. Rooms are audio only.' },
+  {
+    question: 'What level do I need?',
+    answer: 'Any level. Listen as long as you want before speaking.',
+  },
+  { question: 'Do I need an account?', answer: 'Only to join or host rooms.' },
+];
+
 export function buildHomeStructuredData(
   origin: string,
-  description: string,
+  // Kept for call-site compatibility; WebSite/WebApplication always carry the
+  // constant site description, not the current page's meta description.
+  _pageDescription: string,
+  includeFaq = false,
 ): Readonly<Record<string, unknown>> {
+  const description = DEFAULT_SITE_DESCRIPTION;
   const safeOrigin = normalizeSiteOrigin(origin);
   const homeUrl = `${safeOrigin}/`;
   const orgId = `${safeOrigin}/#organization`;
@@ -98,6 +114,22 @@ export function buildHomeStructuredData(
           priceCurrency: 'USD',
         },
       },
+      ...(includeFaq
+        ? [
+            {
+              '@type': 'FAQPage',
+              '@id': `${safeOrigin}/about#faq`,
+              url: `${safeOrigin}/about`,
+              inLanguage: 'en',
+              isPartOf: { '@id': siteId },
+              mainEntity: ABOUT_FAQ.map(({ question, answer }) => ({
+                '@type': 'Question',
+                name: question,
+                acceptedAnswer: { '@type': 'Answer', text: answer },
+              })),
+            },
+          ]
+        : []),
     ],
   };
 }

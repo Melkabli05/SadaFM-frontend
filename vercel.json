@@ -1,5 +1,30 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.sadafm.com"
+        }
+      ],
+      "destination": "https://sadafm.com/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "jtalk-mocha.vercel.app"
+        }
+      ],
+      "destination": "https://sadafm.com/:path*",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/v1/users/:path*",
@@ -22,6 +47,10 @@
       "destination": "/index.csr.html"
     },
     {
+      "source": "/rooms/:path*",
+      "destination": "/index.csr.html"
+    },
+    {
       "source": "/room",
       "destination": "/index.csr.html"
     },
@@ -31,6 +60,10 @@
     },
     {
       "source": "/people",
+      "destination": "/index.csr.html"
+    },
+    {
+      "source": "/people/:path*",
       "destination": "/index.csr.html"
     },
     {
@@ -70,6 +103,10 @@
         {
           "key": "Cache-Control",
           "value": "private, no-store"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
         }
       ]
     },
@@ -79,6 +116,10 @@
         {
           "key": "Cache-Control",
           "value": "private, no-store"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
         }
       ]
     },
@@ -184,14 +225,40 @@
   "outputDirectory": "dist/app/browser",
   "installCommand": "command -v bun && [ -f bun.lock ] && bun install || npm install --legacy-peer-deps --include=dev --include=optional",
   "images": {
-    "sizes": [16, 32, 48, 64, 96, 128, 256, 384, 640, 750, 828, 1080, 1200, 1920, 2048, 3840],
-    "formats": ["image/avif", "image/webp"],
-    "qualities": [75],
+    "sizes": [
+      16,
+      32,
+      48,
+      64,
+      96,
+      128,
+      256,
+      384,
+      640,
+      750,
+      828,
+      1080,
+      1200,
+      1920,
+      2048,
+      3840
+    ],
+    "formats": [
+      "image/avif",
+      "image/webp"
+    ],
+    "qualities": [
+      75
+    ],
     "minimumCacheTTL": 60
   },
   "functions": {
     "api/keep-alive.mjs": {
-      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
     }
   },
   "schedules": {

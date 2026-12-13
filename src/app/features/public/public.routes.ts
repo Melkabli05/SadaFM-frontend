@@ -13,6 +13,7 @@ export const PUBLIC_ROUTES: Routes = [
         includeCanonical: true,
         ogType: 'website',
         structuredData: true,
+        faqStructuredData: true,
       } satisfies RouteSeoData,
     },
     loadComponent: () => import('./pages/about-page/about-page').then((m) => m.AboutPage),

@@ -1,8 +1,10 @@
 {
   "id": "/",
-  "name": "SadaFM — Language Speaking Practice Rooms",
+  "name": "SadaFM \u2014 Language Speaking Practice Rooms",
   "short_name": "SadaFM",
   "description": "Live audio rooms for language practice, stage talk, and chat.",
+  "lang": "en",
+  "dir": "ltr",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -15,14 +17,26 @@
       "short_name": "Rooms",
       "description": "See live language practice rooms",
       "url": "/rooms",
-      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [
+        {
+          "src": "/icons/icon-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     },
     {
       "name": "Start a room",
       "short_name": "Start room",
       "description": "Open a new live voice room",
       "url": "/rooms?action=start",
-      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [
+        {
+          "src": "/icons/icon-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ],
   "prefer_related_applications": false,

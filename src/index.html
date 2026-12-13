@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>SadaFM — Practice a language by talking</title>
+    <title>SadaFM — Practise a language by talking</title>
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="color-scheme" content="light dark" />
@@ -21,17 +21,20 @@
     <meta name="robots" content="index, follow" />
     <meta
       name="description"
-      content="Practice speaking languages in live audio rooms on SadaFM. Listen in or join on stage anytime."
+      content="Practise speaking in live audio rooms on SadaFM. Listen in or join the stage when you are ready."
     />
-    <meta property="og:title" content="SadaFM — Practice a language by talking" />
+    <link rel="canonical" href="https://sadafm.com/" />
+    <meta property="og:title" content="SadaFM — Practise a language by talking" />
+    <meta property="og:url" content="https://sadafm.com/" />
     <meta
       property="og:description"
-      content="Practice speaking languages in live audio rooms on SadaFM. Listen in or join on stage anytime."
+      content="Practise speaking in live audio rooms on SadaFM. Listen in or join the stage when you are ready."
     />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="SadaFM" />
-    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale" content="en_GB" />
     <meta property="og:image" content="https://sadafm.com/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta
@@ -39,12 +42,57 @@
       content="SadaFM — Live audio rooms for language practice"
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="SadaFM — Practice a language by talking" />
+    <meta name="twitter:title" content="SadaFM — Practise a language by talking" />
     <meta
       name="twitter:description"
-      content="Practice speaking languages in live audio rooms on SadaFM. Listen in or join on stage anytime."
+      content="Practise speaking in live audio rooms on SadaFM. Listen in or join the stage when you are ready."
     />
     <meta name="twitter:image" content="https://sadafm.com/og-image.png" />
+    <meta
+      name="twitter:image:alt"
+      content="SadaFM — Live audio rooms for language practice"
+    />
+    <!-- Static copy of the JSON-LD SeoService upserts (same data-SadaFM-seo
+         selector, so it is replaced per-route and removed on noindex routes).
+         Keep in sync with buildHomeStructuredData in core/seo/seo.utils.ts. -->
+    <script type="application/ld+json" data-SadaFM-seo="jsonld">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://sadafm.com/#organization",
+            "name": "SadaFM",
+            "url": "https://sadafm.com/",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://sadafm.com/icons/icon-512x512.png",
+              "width": 512,
+              "height": 512
+            }
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://sadafm.com/#website",
+            "name": "SadaFM",
+            "url": "https://sadafm.com/",
+            "description": "Practise speaking in live audio rooms on SadaFM. Listen in or join the stage when you are ready.",
+            "inLanguage": "en",
+            "publisher": { "@id": "https://sadafm.com/#organization" }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://sadafm.com/#webapp",
+            "name": "SadaFM",
+            "url": "https://sadafm.com/",
+            "description": "Practise speaking in live audio rooms on SadaFM. Listen in or join the stage when you are ready.",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Web",
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/brand/SadaFM-mark.svg" />
@@ -63,6 +111,8 @@
         });
       })();
     </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/icon?family=Material+Icons+Round&display=block"
       rel="stylesheet"

@@ -644,3 +644,38 @@
         translate: 0 0;
     }
 }
+
+.home-about-teaser {
+    max-inline-size: 46rem;
+    margin-inline: auto;
+    padding-block-start: clamp(1.5rem, 5svh, 3rem);
+    text-align: center;
+
+    h2 {
+        margin: 0;
+        font-size: clamp(1.25rem, 2.5vw, 1.75rem);
+        line-height: 1.25;
+    }
+
+    p {
+        margin: .75rem auto 0;
+        max-inline-size: 60ch;
+        line-height: 1.55;
+        color: var(--mat-sys-on-surface-variant);
+    }
+
+    nav {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: .25rem 1.5rem;
+        margin-block-start: .5rem;
+
+        a {
+            display: inline-flex;
+            align-items: center;
+            min-block-size: 48px;
+            color: inherit;
+        }
+    }
+}

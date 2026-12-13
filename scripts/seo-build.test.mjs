@@ -50,7 +50,7 @@ describe('SadaFM built SEO & SSR contract', () => {
     const html = await res.text();
 
     assert.match(html, /<html[^>]*\blang="en"/);
-    assert.match(html, /<title>Practise a language by talking · SadaFM<\/title>/);
+    assert.match(html, /<title>SadaFM — Practise a language by talking<\/title>/);
     assert.match(html, /<meta name="robots" content="index, follow"\s*\/?>/);
     assert.match(html, /<meta name="description" content="[^"]{80,160}"\s*\/?>/);
     assert.match(html, new RegExp(`<link rel="canonical" href="${EXPECTED_ORIGIN}/"\\s*/?>`));
@@ -73,7 +73,25 @@ describe('SadaFM built SEO & SSR contract', () => {
     assert.equal(parsedLd['@context'], 'https://schema.org');
     assert.ok(Array.isArray(parsedLd['@graph']));
     const types = parsedLd['@graph'].map((node) => node['@type']);
-    assert.deepEqual(types, ['Organization', 'WebSite']);
+    assert.deepEqual(types, ['Organization', 'WebSite', 'WebApplication']);
+  });
+
+  it('serves prerendered /about with canonical and FAQPage JSON-LD matching the visible FAQ', async () => {
+    const res = await fetch(`${BASE_URL}/about`);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.match(html, new RegExp(`<link rel="canonical" href="${EXPECTED_ORIGIN}/about"\\s*/?>`));
+    const ldMatch = html.match(
+      /<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/,
+    );
+    assert.ok(ldMatch && ldMatch[1], 'Expected JSON-LD script on /about');
+    const parsedLd = JSON.parse(ldMatch[1]);
+    const faq = parsedLd['@graph'].find((node) => node['@type'] === 'FAQPage');
+    assert.ok(faq, 'Expected FAQPage node on /about');
+    assert.deepEqual(
+      faq.mainEntity.map((q) => q.name),
+      ['Is SadaFM free?', 'Do I need a camera?', 'What level do I need?', 'Do I need an account?'],
+    );
   });
 
   it('keeps canonical clean on query-string variants of /', async () => {

@@ -75,6 +75,24 @@ const static404Html = `<!doctype html>
 
 writeFileSync(notFoundPath, static404Html, 'utf8');
 
+// index.csr.html is only served for private, auth-guarded routes (see
+// vercel.json rewrites). The shell inherits index.html's indexable meta, so
+// rewrite it to noindex and drop the home canonical/og:url/JSON-LD — crawlers
+// that do not run JS must not see /rooms as an indexable copy of the home page.
+const privateCsrHtml = csrHtml
+  .replace(
+    /<meta name="robots" content="[^"]*"\s*\/>/,
+    '<meta name="robots" content="noindex, nofollow" />',
+  )
+  .replace(/\s*<link rel="canonical"[^>]*\/>/, '')
+  .replace(/\s*<meta property="og:url"[^>]*\/>/, '')
+  .replace(/\s*<script type="application\/ld\+json"[^>]*>[\s\S]*?<\/script>/, '');
+if (!privateCsrHtml.includes('<meta name="robots" content="noindex, nofollow"')) {
+  console.error('Failed to mark dist/app/browser/index.csr.html as noindex.');
+  process.exit(1);
+}
+writeFileSync(csrHtmlPath, privateCsrHtml, 'utf8');
+
 if (!prerenderedIndex.includes('<link rel="canonical"')) {
   console.warn('Warning: prerendered dist/app/browser/index.html is missing a canonical link.');
 }
