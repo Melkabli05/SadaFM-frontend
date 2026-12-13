@@ -65,6 +65,7 @@ describe('ProfileLanguagesSection', () => {
     );
     expect(host.querySelector('[data-lang-code="en"]')?.textContent).toContain('Intermediate');
     expect(host.querySelector('.pls-list.is-view-mode')).toBeTruthy();
+    expect(host.querySelector('.pls-list')?.classList.contains('has-odd-count')).toBe(false);
 
     fixture.componentRef.setInput('editing', true);
     fixture.detectChanges();
@@ -152,6 +153,29 @@ describe('ProfileLanguagesSection', () => {
     (fixture.nativeElement.querySelector('#addLanguageBtn') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(comp.draftRows().map((r) => r.code)).toEqual(['ar', 'en', 'ko']);
+  });
+
+  it('marks an odd language count so the native card can span both mobile columns', () => {
+    const fixture = TestBed.createComponent(ProfileLanguagesSection);
+    fixture.componentRef.setInput('rows', [
+      ...sampleRows,
+      {
+        code: 'fr',
+        displayName: 'French',
+        nativeName: null,
+        role: 'LEARNING',
+        isPrimaryNative: false,
+        level: 'BEGINNER',
+      },
+    ]);
+    fixture.componentRef.setInput('editing', false);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.pls-list')?.classList.contains('has-odd-count')).toBe(true);
+    expect(host.querySelector('.pls-list > :first-child')?.classList.contains('is-native')).toBe(
+      true,
+    );
   });
 
   it('uses the shared flagged picker on mobile and adds the first native language in one selection', async () => {

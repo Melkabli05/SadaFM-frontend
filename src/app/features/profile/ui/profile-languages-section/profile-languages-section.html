@@ -23,6 +23,7 @@
       class="pls-list segmented-list"
       [class.is-view-mode]="!isEditing"
       [class.is-compact-view]="compactView()"
+      [class.has-odd-count]="items.length % 2 === 1"
       [attr.aria-busy]="isBusy || null"
     >
       @for (row of items; track row.code) {

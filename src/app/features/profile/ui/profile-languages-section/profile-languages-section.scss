@@ -253,6 +253,11 @@
 }
 
 @media (max-width: 34rem) {
+  .pls-list.is-view-mode:not(.is-compact-view).has-odd-count
+    .pls-view-card.is-native:first-child {
+    grid-column: 1 / -1;
+  }
+
   .pls-add-picker {
     flex: 1 1 100%;
   }
