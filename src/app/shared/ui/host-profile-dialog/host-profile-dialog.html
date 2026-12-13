@@ -220,46 +220,60 @@
       @if (otherLanguages().length) {
         <div class="hp-other-languages">
           <span class="hp-other-languages-label">Also</span>
-          <mat-chip-set aria-label="Other languages">
+          <ul class="hp-language-cards" [class.has-odd-count]="otherLanguages().length % 2 === 1" aria-label="Other languages">
             @for (language of otherLanguages(); track language.code) {
-              <mat-chip
-                class="hp-language-chip"
+              <li
+                class="hp-language-card"
                 [class.is-native]="language.kind === 'native'"
                 [class.is-learning]="language.kind === 'learning'"
               >
-                <bdi dir="auto">{{ language.name }}</bdi>
-                <span>
-                  {{ language.kind === 'native' ? 'Native' : 'Learning' }}
-                  @if (language.kind === 'learning' && language.descriptor !== 'Learning') {
-                    · {{ language.descriptor }}
+                <span class="hp-language-glyph" [attr.lang]="language.code" dir="auto" aria-hidden="true">{{ language.code === 'ar' ? 'ع' : language.code.charAt(0).toUpperCase() + language.code.slice(1) }}</span>
+                <span class="hp-language-copy">
+                  <span class="hp-language-role">{{ language.kind === 'native' ? 'I speak' : "I'm learning" }}</span>
+                  <bdi class="hp-language-name" dir="auto">{{ language.name }}</bdi>
+                </span>
+                <span class="hp-language-level">
+                  @if (language.kind === 'native') {
+                    Native
+                  } @else if (language.descriptor !== 'Learning') {
+                    {{ language.descriptor }}
+                  } @else {
+                    Learning
                   }
                 </span>
-              </mat-chip>
+              </li>
             }
-          </mat-chip-set>
+          </ul>
         </div>
       }
     </section>
   } @else if (preview.langs.length) {
     <section class="hp-languages" aria-labelledby="hostProfileLanguagesTitle">
       <h3 id="hostProfileLanguagesTitle">Languages</h3>
-      <mat-chip-set aria-label="Spoken and learning languages">
+      <ul class="hp-language-cards" [class.has-odd-count]="preview.langs.length % 2 === 1" aria-label="Spoken and learning languages">
         @for (lang of preview.langs; track lang.code) {
-          <mat-chip
-            class="hp-language-chip"
-            [class.is-native]="lang.kind === 'native'"
-            [class.is-learning]="lang.kind === 'learning'"
-          >
-            <bdi dir="auto">{{ lang.name }}</bdi>
-            <span>
-              {{ lang.kind === 'native' ? 'Native' : 'Learning' }}
-              @if (lang.kind === 'learning' && lang.descriptor !== 'Learning') {
-                · {{ lang.descriptor }}
-              }
-            </span>
-          </mat-chip>
+          <li
+                class="hp-language-card"
+                [class.is-native]="lang.kind === 'native'"
+                [class.is-learning]="lang.kind === 'learning'"
+              >
+                <span class="hp-language-glyph" [attr.lang]="lang.code" dir="auto" aria-hidden="true">{{ lang.code === 'ar' ? 'ع' : lang.code.charAt(0).toUpperCase() + lang.code.slice(1) }}</span>
+                <span class="hp-language-copy">
+                  <span class="hp-language-role">{{ lang.kind === 'native' ? 'I speak' : "I'm learning" }}</span>
+                  <bdi class="hp-language-name" dir="auto">{{ lang.name }}</bdi>
+                </span>
+                <span class="hp-language-level">
+                  @if (lang.kind === 'native') {
+                    Native
+                  } @else if (lang.descriptor !== 'Learning') {
+                    {{ lang.descriptor }}
+                  } @else {
+                    Learning
+                  }
+                </span>
+              </li>
         }
-      </mat-chip-set>
+      </ul>
     </section>
   }
 
