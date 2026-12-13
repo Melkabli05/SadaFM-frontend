@@ -272,7 +272,13 @@ export class GrafanaFaroService {
         new TracingInstrumentation({
           // Grafana host identification fallback: one stable host for the
           // frontend app, never a per-browser/per-user identifier.
-          resourceAttributes: { 'grafana.host.id': 'sadafm-frontend' },
+          resourceAttributes: {
+            'service.name': 'sadafm-frontend',
+            'service.namespace': 'sadafm',
+            'deployment.environment': environment.production ? 'production' : 'development',
+            'deployment.environment.name': environment.production ? 'production' : 'development',
+            'grafana.host.id': 'sadafm-frontend',
+          },
           instrumentationOptions: { propagateTraceHeaderCorsUrls },
         }),
       ],
