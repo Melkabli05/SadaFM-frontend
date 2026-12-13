@@ -1,10 +1,10 @@
 @let banner = state();
 <mat-card appearance="filled" class="banner-card">
   <div class="banner-copy">
-    <p class="banner-eyebrow">{{ banner.eyebrow }}</p>
     <h1 dir="auto">{{ banner.headline }}</h1>
-    <p class="banner-subtext" dir="auto">{{ banner.subtext }}</p>
+    <p class="banner-meta" dir="auto">{{ banner.meta }}</p>
     <button
+      class="banner-cta"
       matButton="filled"
       type="button"
       [disabled]="joining()"

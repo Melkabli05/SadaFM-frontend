@@ -20,8 +20,8 @@
   align-items: stretch;
   justify-content: space-between;
   gap: var(--sp-m);
-  min-height: 8.75rem;
-  padding: var(--sp-m) var(--sp-l);
+  min-height: 7rem;
+  padding: var(--sp-m);
   border-radius: var(--r-xl);
   background: var(--banner-container);
   color: var(--banner-on-container);
@@ -33,14 +33,6 @@
   gap: var(--sp-xs);
   min-width: 0;
 }
-.banner-eyebrow {
-  margin: 0;
-  font: var(--mat-sys-label-medium);
-  font-weight: var(--type-headline-emphasized);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  opacity: 0.78;
-}
 h1 {
   margin: 0;
   font: var(--type-headline-small);
@@ -49,7 +41,7 @@ h1 {
   text-wrap: balance;
   overflow-wrap: break-word;
 }
-.banner-subtext {
+.banner-meta {
   margin: 0 0 var(--sp-xs);
   font: var(--mat-sys-body-medium);
   line-height: 1.35;
@@ -82,8 +74,28 @@ h1 {
 .art-glyph-b { bottom: var(--sp-s); inset-inline-end: var(--sp-s); }
 .art-glyph-c { bottom: var(--sp-s); inset-inline-start: var(--sp-s); }
 @media (max-width: 30rem) {
-  .banner-card { gap: var(--sp-s); padding: var(--sp-m); }
-  .banner-art { width: 5.75rem; }
-  .banner-art-icon { width: 3rem; height: 3rem; font-size: 3rem; }
-  h1 { font: var(--type-title-large); font-weight: var(--type-headline-emphasized); line-height: 1.22; }
+  .banner-card {
+    gap: var(--sp-s);
+    min-height: 0;
+    padding: var(--sp-s) var(--sp-m);
+    border-radius: var(--r-l-max);
+    --mat-card-filled-container-shape: var(--r-l-max);
+  }
+  .banner-copy { gap: var(--sp-xxs); }
+  h1 { font: var(--type-title-medium); font-weight: var(--type-headline-emphasized); line-height: 1.25; }
+  .banner-meta {
+    margin: 0 0 var(--sp-xs);
+    font: var(--mat-sys-body-small);
+    line-height: 1.3;
+  }
+  .banner-cta {
+    --mat-button-filled-container-height: 2.25rem;
+    --mat-button-filled-label-text-size: 0.8125rem;
+    padding-inline: var(--sp-m);
+  }
+  .banner-art { width: 4rem; border-radius: var(--r-l) var(--r-l) var(--r-l) var(--sp-xs); }
+  .banner-art-icon { width: 2rem; height: 2rem; font-size: 2rem; }
+  .art-glyph-a { top: var(--sp-xs); inset-inline-start: var(--sp-xs); }
+  .art-glyph-b { bottom: var(--sp-xs); inset-inline-end: var(--sp-xs); }
+  .art-glyph-c { bottom: var(--sp-xs); inset-inline-start: var(--sp-xs); }
 }

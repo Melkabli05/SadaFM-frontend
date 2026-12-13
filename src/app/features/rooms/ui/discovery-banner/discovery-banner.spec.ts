@@ -7,9 +7,8 @@ describe('DiscoveryBanner', () => {
     const fixture = TestBed.createComponent(DiscoveryBanner);
     fixture.componentRef.setInput('state', {
       variant: 'starter',
-      eyebrow: 'Conversation starter',
       headline: 'What makes a perfect weekend?',
-      subtext: 'English · Everyday conversation',
+      meta: 'English',
       ctaLabel: 'Start room',
       icon: 'forum',
     });

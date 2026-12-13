@@ -212,9 +212,8 @@ export class RoomsPage {
         room: followed,
         state: {
           variant: 'social',
-          eyebrow: 'From your connections',
-          headline: `${host} is hosting`,
-          subtext: `${followed.title} · ${language} · ${followed.participantCount} ${followed.participantCount === 1 ? 'person' : 'people'}`,
+          headline: `${host} is live`,
+          meta: `${language} · ${followed.participantCount} ${followed.participantCount === 1 ? 'person' : 'people'}`,
           ctaLabel: 'Join room',
           icon: 'groups',
         },
@@ -228,10 +227,9 @@ export class RoomsPage {
         room: first,
         state: {
           variant: 'for-you',
-          eyebrow: 'For you',
-          headline: `Ready to practise ${language}?`,
-          subtext: `${learning.length} ${learning.length === 1 ? 'room' : 'rooms'} for your languages`,
-          ctaLabel: 'Browse rooms',
+          headline: `Practise ${language}?`,
+          meta: `${learning.length} ${learning.length === 1 ? 'room' : 'rooms'} live`,
+          ctaLabel: 'Join room',
           icon: 'forum',
         },
       };
@@ -244,9 +242,8 @@ export class RoomsPage {
         room: rooms[0]!,
         state: {
           variant: 'welcome',
-          eyebrow: 'Welcome to SadaFM',
-          headline: 'Your first conversation starts here',
-          subtext: 'Join a room, listen first, speak when ready',
+          headline: 'Your first conversation',
+          meta: `${rooms.length} ${rooms.length === 1 ? 'room' : 'rooms'} live`,
           ctaLabel: 'Find a room',
           icon: 'waving_hand',
         },
@@ -261,9 +258,8 @@ export class RoomsPage {
         room: null,
         state: {
           variant: 'starter',
-          eyebrow: 'Conversation starter',
           headline: starter.topic,
-          subtext: `${label} · Everyday conversation`,
+          meta: label,
           ctaLabel: 'Start room',
           icon: 'forum',
         },

@@ -7,9 +7,8 @@ export type DiscoveryBannerVariant = 'social' | 'for-you' | 'starter' | 'welcome
 
 export interface DiscoveryBannerState {
   readonly variant: DiscoveryBannerVariant;
-  readonly eyebrow: string;
   readonly headline: string;
-  readonly subtext: string;
+  readonly meta: string;
   readonly ctaLabel: string;
   readonly icon: string;
 }
@@ -21,7 +20,7 @@ export interface DiscoveryBannerState {
   host: {
     class: 'discovery-banner',
     role: 'region',
-    '[attr.aria-label]': 'state().eyebrow',
+    '[attr.aria-label]': 'state().headline',
     '[attr.data-variant]': 'state().variant',
   },
   templateUrl: './discovery-banner.html',
