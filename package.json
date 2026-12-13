@@ -35,6 +35,8 @@
     "@angular/service-worker": "22.3.2",
     "@angular/ssr": "22.3.0",
     "@auth0/auth0-angular": "^2.16.0",
+    "@grafana/faro-web-sdk": "^2.16.0",
+    "@grafana/faro-web-tracing": "^2.16.0",
     "@livekit/krisp-noise-filter": "^0.4.6",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.1.1",

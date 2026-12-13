@@ -17,6 +17,17 @@ export interface AppEnvironment {
   };
   /** Google Analytics 4 Measurement ID (NG_APP_GA_MEASUREMENT_ID). Empty = analytics disabled. */
   readonly gaMeasurementId: string;
+  /**
+   * Grafana Faro frontend observability. collectorUrl is the full collector
+   * URL from Grafana Cloud Frontend Observability, app key already embedded
+   * (NG_APP_GRAFANA_FARO_COLLECTOR_URL); appKey is only needed when the URL
+   * ends at /collect without the key (NG_APP_GRAFANA_FARO_APP_KEY).
+   * Empty collectorUrl = Faro disabled, SDK never loads.
+   */
+  readonly grafanaFaro: {
+    readonly collectorUrl: string;
+    readonly appKey: string;
+  };
   readonly klipyApiKey: string;
   readonly auth0: {
     readonly domain: string;

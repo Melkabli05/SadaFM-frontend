@@ -12,7 +12,9 @@
 // NG_APP_KLIPY_API_KEY (the KLIPY key ships in the frontend bundle: it is a
 // client-side key for browser-originated GIF search, not a server secret),
 // NG_APP_FIREBASE_* (FCM push config) and NG_APP_GA_MEASUREMENT_ID (GA4 tag).
-// Optional: NG_APP_API_BASE_URL (defaults to '/api').
+// Optional: NG_APP_API_BASE_URL (defaults to '/api') and the Grafana Faro
+// pair NG_APP_GRAFANA_FARO_COLLECTOR_URL / NG_APP_GRAFANA_FARO_APP_KEY
+// (empty collector URL = Faro disabled, never a build failure).
 //
 // On Vercel a missing required variable fails the build loudly, so a deploy
 // can never ship without Auth0 config. Locally it warns and writes
@@ -85,6 +87,8 @@ const values = {
   firebaseAppId: get('NG_APP_FIREBASE_APP_ID'),
   firebaseVapidKey: get('NG_APP_FIREBASE_VAPID_KEY'),
   gaMeasurementId: get('NG_APP_GA_MEASUREMENT_ID'),
+  grafanaFaroCollectorUrl: get('NG_APP_GRAFANA_FARO_COLLECTOR_URL'),
+  grafanaFaroAppKey: get('NG_APP_GRAFANA_FARO_APP_KEY'),
   klipyApiKey: get('NG_APP_KLIPY_API_KEY'),
 };
 
@@ -156,6 +160,10 @@ function render(production) {
     `    vapidKey: '${values.firebaseVapidKey}',\n` +
     `  },\n` +
     `  gaMeasurementId: '${values.gaMeasurementId}',\n` +
+    `  grafanaFaro: {\n` +
+    `    collectorUrl: '${values.grafanaFaroCollectorUrl}',\n` +
+    `    appKey: '${values.grafanaFaroAppKey}',\n` +
+    `  },\n` +
     `  klipyApiKey: '${values.klipyApiKey}',\n` +
     `  auth0: {\n` +
     `    domain: '${values.auth0Domain}',\n` +

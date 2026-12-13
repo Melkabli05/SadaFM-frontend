@@ -6,10 +6,17 @@ import { routes } from './app.routes';
 import { provideBrowserAuth0 } from './core/auth/auth.providers';
 import { provideCore } from './core/provide-core';
 import { GoogleAnalyticsService } from './core/services/google-analytics';
+import { GrafanaFaroService } from './core/services/grafana-faro';
 import { PwaService } from './core/services/pwa';
 
 export const appConfig: ApplicationConfig = {
   providers: [
+    // Grafana Faro RUM first, so errors and Web Vitals are captured from the
+    // start of bootstrap. No-ops (SDK never downloads) when
+    // NG_APP_GRAFANA_FARO_COLLECTOR_URL is unset — see grafana-faro.ts.
+    provideAppInitializer(() => {
+      inject(GrafanaFaroService).init();
+    }),
     provideCore(routes),
     provideBrowserAuth0(),
     provideServiceWorker('ngsw-worker.js', {

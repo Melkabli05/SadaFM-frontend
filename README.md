@@ -58,3 +58,65 @@ Angular Material 3 (`mat-card`, `matButton`, `mat-divider`, `mat-icon`); the pri
 Push to `main` — Vercel (project `jtalk`, team `melkabli05s-projects`) builds and deploys automatically to https://sadafm.com (and www). `jtalk-mocha.vercel.app` 308-redirects to sadafm.com.
 
 The old name `jtalk` survives only in the Vercel project name and the Auth0 API audience `https://api.jtalk.app` — both deliberately unchanged. Renaming the audience would invalidate tokens; it is a separate migration, not a cosmetic rename.
+## Grafana Faro (frontend observability)
+
+Errors, Web Vitals, sessions, navigation and fetch/XHR traces via the
+Grafana Faro Web SDK (`src/app/core/services/grafana-faro.ts`). It is
+opt-in: with no collector URL configured the SDK never loads and the app
+behaves exactly as before. Session replay and console capture are off, and
+the only user identifier sent is a hash of the opaque SadaFM user id — no
+email, name or username.
+
+### Setup in Grafana Cloud
+
+1. Sign in to Grafana Cloud (instance `vibrantivy361.grafana.net`) and open **Observability > Frontend**.
+2. Click **Create new**. Set **Application Name** to `sadafm-frontend`
+   (this must match `app.name` in `grafana-faro.ts`; signals are filtered
+   by it).
+3. Under **CORS Allowed Origins**, add exactly these origins (origins are
+   matched exactly; an empty list blocks everything, and changes take up
+   to two minutes to propagate):
+   - `https://sadafm.com`
+   - `https://www.sadafm.com`
+   - `https://jtalk-mocha.vercel.app`
+   - `http://localhost:3000`
+4. Click **Create** and follow the wizard to the configuration page. Copy
+   the collector URL it shows — it already embeds the app key:
+   `https://faro-collector-<region>.grafana.net/collect/<app-key>`.
+   That single value is all the frontend needs; do not split the key out
+   unless you prefer the two-variable form below.
+
+### Environment variables
+
+Set in Vercel (Project Settings > Environment Variables) for Production,
+or in a local `.env` (see `.env.example`). Both are optional and empty
+means disabled; the build never fails on them.
+
+| Variable | Value |
+| --- | --- |
+| `NG_APP_GRAFANA_FARO_COLLECTOR_URL` | Full collector URL from the Grafana configuration page, app key embedded. Empty = Faro disabled. |
+| `NG_APP_GRAFANA_FARO_APP_KEY` | Leave empty when the URL already embeds the key. Only set it when the collector URL ends at `/collect` without the key; it is then appended. |
+
+Redeploy after changing them — the values are baked in at build time by
+`scripts/generate-environment.mjs`, like the Auth0/Firebase/GA4 config.
+To turn Faro off, clear `NG_APP_GRAFANA_FARO_COLLECTOR_URL` and redeploy.
+
+### Verify
+
+Load https://sadafm.com with DevTools open: the Network tab should show
+POSTs to the `faro-collector-…grafana.net/collect/…` URL, and the app
+should appear under **Observability > Frontend** in Grafana Cloud with
+sessions, Web Vitals and errors. API calls under `/api/` should carry a
+`traceparent` header; for those traces to join the backend traces, the
+two Render services must accept and propagate `traceparent` (CORS
+`Access-Control-Allow-Headers` for direct cross-origin calls).
+
+Notes: session sampling is 1 (every session) while traffic is small —
+lower `sessionTracking.samplingRate` in `grafana-faro.ts` if volume or
+cost grows. Only `sadafm.com`, `www.sadafm.com`, `jtalk-mocha.vercel.app`
+and localhost may send, whatever URL is baked into a build.
+
+References: [Frontend Observability instrumentation setup](https://grafana.com:443/docs/grafana-cloud/monitor-applications/frontend-observability/instrument/faro/),
+[Capture traces](https://grafana.com/docs/grafana-cloud/observe-and-act/monitor-applications/frontend-observability/instrument/tracing-instrumentation/?pg=dashboards&plcmt=kubernetes-cluster-filesystem-metrics),
+[Session tracking](https://grafana.com:443/docs/grafana-cloud/monitor-applications/frontend-observability/instrument/session-tracking/),
+[Web Vitals](https://grafana.com:443/docs/grafana-cloud/monitor-applications/frontend-observability/instrument/web-vitals/).
