@@ -269,6 +269,9 @@ export class GrafanaFaroService {
       instrumentations: [
         ...getWebInstrumentations({ captureConsole: false }),
         new TracingInstrumentation({
+          // Grafana host identification fallback: one stable host for the
+          // frontend app, never a per-browser/per-user identifier.
+          resourceAttributes: { 'grafana.host.id': 'sadafm-frontend' },
           instrumentationOptions: { propagateTraceHeaderCorsUrls },
         }),
       ],
