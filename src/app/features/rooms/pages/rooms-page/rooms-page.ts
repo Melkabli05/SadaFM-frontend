@@ -199,10 +199,7 @@ export class RoomsPage {
   readonly firstRecommendedRoomId = computed(() => this.recommendedRooms()[0]?.id ?? null);
   readonly firstOtherRoomId = computed(() => this.otherRooms()[0]?.id ?? null);
 
-  readonly bannerPreference = signal<BannerPreference>(
-    (typeof localStorage !== 'undefined' &&
-      (localStorage.getItem('sadafm.bannerPreference') as BannerPreference | null)) || 'smart',
-  );
+  readonly bannerPreference = signal<BannerPreference>('smart');
 
   readonly banner = computed<{ state: DiscoveryBannerState; room: VoiceRoomDto | null } | null>(() => {
     const now = new Date();
@@ -246,7 +243,7 @@ export class RoomsPage {
       const g = TIME_GREETINGS[period];
       return { room: rooms[0] ?? null, state: { ...time, variant, eyebrow: period[0]!.toUpperCase() + period.slice(1),
         headline: g.headline, meta: g.meta, ctaLabel: rooms.length ? 'Browse rooms' : 'Start a room',
-        ctaIcon: 'mic', icon: g.icon, dismissible: true } };
+        ctaIcon: 'mic', icon: g.icon } };
     }
     const selected = this.selectedFilter();
     const language = selected !== 'all' ? selected : ([...this.learningLanguageCodes()][0] ?? 'en');
@@ -254,20 +251,18 @@ export class RoomsPage {
       const expr = dailyExpressionFor(language, now);
       return { room: null, state: { ...time, variant, eyebrow: `A little ${langLabel(expr.language)} today`,
         headline: expr.phrase, meta: expr.meaning, ctaLabel: `Practise in a ${langLabel(expr.language)} room`,
-        ctaIcon: 'chat_bubble_outline', icon: 'translate', dismissible: true,
-        language: expr.language, topic: expr.phrase, category: 'language' } };
+        ctaIcon: 'chat_bubble_outline', icon: 'translate', language: expr.language, topic: expr.phrase, category: 'language' } };
     }
     if (variant === 'activity') {
       const act = activitySuggestionFor(now);
       return { room: null, state: { ...time, variant, eyebrow: 'Try something different',
         headline: act.headline, meta: act.meta, ctaLabel: 'Start a room', ctaIcon: 'mic',
-        icon: act.icon, dismissible: true, language, topic: act.name, category: 'activity' } };
+        icon: act.icon, language, topic: act.name, category: 'activity' } };
     }
     const starter = this.bannerStarter();
     return { room: null, state: { ...time, variant: 'starter', eyebrow: "Today's conversation",
       headline: starter.topic, meta: `${langLabel(starter.language)} · ${starter.categoryLabel}`,
-      ctaLabel: 'Start a conversation', ctaIcon: 'mic', icon: starter.icon, refreshable: true,
-      dismissible: true, language: starter.language, topic: starter.topic, category: starter.category } };
+      ctaLabel: 'Start a conversation', ctaIcon: 'mic', icon: starter.icon, language: starter.language, topic: starter.topic, category: starter.category } };
   });
 
   private readonly starterOffset = signal(0);
@@ -284,22 +279,6 @@ export class RoomsPage {
   });
 
   private readonly reportedBannerKeys = new Set<string>();
-
-  onBannerRefresh(): void {
-    this.starterOffset.update((offset) => offset + 1);
-    this.bannerEvent('banner_topic_refreshed');
-  }
-
-  onBannerDismiss(): void {
-    this.bannerEvent('banner_dismissed');
-    this.onBannerPreference('hidden');
-  }
-
-  onBannerPreference(preference: BannerPreference): void {
-    this.bannerPreference.set(preference);
-    try { localStorage.setItem('sadafm.bannerPreference', preference); } catch { /* private mode */ }
-    this.bannerEvent('banner_preference_changed', preference);
-  }
 
   private bannerEvent(name: string, preference = this.bannerPreference()): void {
     const state = this.banner()?.state;

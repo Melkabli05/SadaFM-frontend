@@ -13,7 +13,7 @@ describe('DiscoveryBanner', () => {
       ctaLabel: 'Start a conversation',
       ctaIcon: 'mic',
       icon: 'more_horiz',
-      refreshable: true, timePeriod: 'evening', timeIcon: 'wb_twilight',
+      timePeriod: 'evening', timeIcon: 'wb_twilight',
     });
     let actions = 0;
     fixture.componentInstance.action.subscribe(() => actions++);
@@ -22,10 +22,8 @@ describe('DiscoveryBanner', () => {
     expect(el.textContent).toContain("Today's conversation");
     expect(el.textContent).toContain('What makes a perfect weekend?');
     expect(el.textContent).toContain('English · Everyday conversation');
-    let refreshes = 0;
-    fixture.componentInstance.refresh.subscribe(() => refreshes++);
-    el.querySelector<HTMLButtonElement>('.banner-refresh')?.click();
-    expect(refreshes).toBe(1);
+    expect(el.querySelector('.banner-controls')).toBeNull();
+    expect(el.querySelector('.banner-refresh')).toBeNull();
     el.querySelector<HTMLButtonElement>('.banner-cta')?.click();
     expect(actions).toBe(1);
   });

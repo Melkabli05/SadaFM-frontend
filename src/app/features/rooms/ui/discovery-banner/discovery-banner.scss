@@ -28,13 +28,6 @@
   color: var(--banner-on-container);
   overflow: hidden;
 }
-.banner-refresh {
-  position: absolute;
-  top: var(--sp-s);
-  inset-inline-end: var(--sp-s);
-  color: var(--banner-on-container);
-  z-index: 1;
-}
 .banner-copy {
   display: grid;
   align-content: center;
@@ -132,8 +125,6 @@ h1 {
 :host([data-variant='greeting'][data-time='night']) { --banner-container: var(--mat-sys-inverse-surface); --banner-on-container: var(--mat-sys-inverse-on-surface); }
 :host([data-time='morning']) .bubble-reply { background: var(--positive-container); color: var(--on-positive-container); }
 :host([data-time='night']) .bubble-reply { background: var(--learning-container); color: var(--on-learning-container); }
-.banner-controls { position:absolute; top:var(--sp-s); inset-inline-end:var(--sp-s); display:flex; z-index:2; color:var(--banner-on-container); }
-.banner-refresh { inset-inline-end: calc(var(--sp-s) + 6rem); }
 .banner-eyebrow { display:flex; align-items:center; gap:var(--sp-xs); }
 .banner-eyebrow mat-icon { --icon-size:var(--icon-s); width:var(--icon-s); height:var(--icon-s); font-size:var(--icon-s); line-height:var(--icon-s); }
 :host([data-variant='greeting']) .banner-card { min-height:0; padding:var(--sp-l) var(--sp-xl); }
@@ -141,5 +132,4 @@ h1 {
 @media (prefers-reduced-motion: reduce) { .banner-card { transition:none; } }
 
 /* Icon scale: design-system tokens only, card/headline size unchanged */
-.banner-controls button, .banner-refresh { --mat-icon-button-icon-size: var(--icon-m); --icon-size: var(--icon-m); }
 .banner-cta mat-icon { --icon-size: var(--icon-m); width: var(--icon-m); height: var(--icon-m); font-size: var(--icon-m); line-height: var(--icon-m); }

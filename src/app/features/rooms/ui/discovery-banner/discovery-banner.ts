@@ -2,8 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
-import type { BannerPreference, BannerVariant, TimePeriod } from '../../utils/discovery-banner-policy';
+import type { BannerVariant, TimePeriod } from '../../utils/discovery-banner-policy';
 
 export type DiscoveryBannerVariant = BannerVariant;
 
@@ -15,8 +14,6 @@ export interface DiscoveryBannerState {
   readonly ctaLabel: string;
   readonly ctaIcon: string;
   readonly icon: string;
-  readonly refreshable?: boolean;
-  readonly dismissible?: boolean;
   readonly timePeriod: TimePeriod;
   readonly timeIcon: string;
   readonly category?: string;
@@ -26,7 +23,7 @@ export interface DiscoveryBannerState {
 
 @Component({
   selector: 'app-discovery-banner',
-  imports: [MatButtonModule, MatCardModule, MatIconModule, MatMenuModule],
+  imports: [MatButtonModule, MatCardModule, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'discovery-banner',
@@ -42,8 +39,4 @@ export class DiscoveryBanner {
   readonly state = input.required<DiscoveryBannerState>();
   readonly joining = input(false);
   readonly action = output<void>();
-  readonly refresh = output<void>();
-  readonly dismiss = output<void>();
-  readonly preferenceChange = output<BannerPreference>();
-  readonly preference = input<BannerPreference>('smart');
 }
