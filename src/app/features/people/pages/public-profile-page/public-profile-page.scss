@@ -6,7 +6,7 @@
 .public-profile-page {
   display: grid;
   gap: var(--sp-m);
-  inline-size: min(100%, 60rem);
+  inline-size: min(100%, 56rem);
   margin-inline: auto;
   min-width: 0;
   padding: var(--sp-l);
@@ -57,10 +57,11 @@
 
 .public-profile-identity-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--sp-s);
+  gap: var(--sp-m);
   min-width: 0;
+  padding: var(--sp-m);
+  border-radius: var(--r-l);
+  background: var(--mat-sys-surface);
 }
 
 .public-profile-identity {
@@ -68,7 +69,14 @@
 }
 
 .public-profile-actions {
-  justify-content: flex-end;
+  width: 100%;
+  justify-content: stretch;
+  gap: var(--sp-s);
+}
+
+.public-profile-actions .public-profile-follow-action {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .public-profile-feedback {
@@ -80,12 +88,13 @@
 
 .public-profile-content {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: var(--sp-m);
   min-width: 0;
 }
 
+.public-profile-about,
 .public-profile-section,
 .public-profile-exchange {
   display: grid;
@@ -97,6 +106,13 @@
   background: var(--mat-sys-surface);
 }
 
+.public-profile-about {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.public-profile-about h2,
 .public-profile-section h2,
 .public-profile-exchange h2 {
   margin: 0;
@@ -118,9 +134,7 @@
   grid-column: auto;
 }
 
-.public-profile-section-wide,
-.public-profile-exchange,
-.public-profile-details {
+.public-profile-exchange {
   grid-column: 1 / -1;
 }
 
@@ -177,9 +191,10 @@
   align-content: center;
   gap: var(--sp-xxs);
   min-width: 0;
-  min-block-size: 5rem;
+  min-block-size: 4.5rem;
   padding: var(--sp-m);
   border-radius: var(--r-m);
+  background: var(--mat-sys-surface);
 }
 
 .public-profile-direction span {
@@ -194,13 +209,19 @@
 }
 
 .public-profile-spoken {
-  background: var(--spoken-container);
-  color: var(--on-spoken-container);
+  color: var(--mat-sys-on-surface);
 }
 
 .public-profile-learning {
-  background: var(--learning-container);
-  color: var(--on-learning-container);
+  color: var(--mat-sys-on-surface);
+}
+
+.public-profile-spoken strong {
+  color: var(--mat-sys-primary);
+}
+
+.public-profile-learning strong {
+  color: var(--mat-sys-tertiary);
 }
 
 .public-profile-exchange-arrow {
@@ -349,12 +370,6 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
-@media (max-width: 55.99rem) {
-  .public-profile-content {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 @media (max-width: 39.99rem) {
   .public-profile-page {
     gap: var(--sp-s);
@@ -363,16 +378,8 @@
   }
 
   .public-profile-identity-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--sp-xs);
-  }
-
-  .public-profile-actions {
-    justify-content: stretch;
-  }
-
-  .public-profile-actions .public-profile-follow-action {
-    flex: 1 1 auto;
+    gap: var(--sp-s);
+    padding: var(--sp-s);
   }
 
   .public-profile-directions:has(.public-profile-exchange-arrow) {

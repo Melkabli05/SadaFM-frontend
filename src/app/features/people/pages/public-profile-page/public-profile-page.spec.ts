@@ -136,7 +136,7 @@ describe('PublicProfilePage', () => {
     expect(harness.routeNativeElement?.textContent).not.toContain('Join room');
   });
 
-  it('lets conversation details use the full row when they are the only supporting section', async () => {
+  it('shows conversation details in the profile content when they are the only optional details', async () => {
     const noBioData: HostProfileDialogData = {
       ...profileData,
       profile: {
@@ -152,10 +152,7 @@ describe('PublicProfilePage', () => {
     await harness.navigateByUrl('/people/member-1');
     await vi.waitFor(() => expect(harness.routeNativeElement?.textContent).toContain('Amira'));
 
-    expect(
-      harness.routeNativeElement
-        ?.querySelector('.public-profile-conversation')
-        ?.classList.contains('public-profile-conversation-wide'),
-    ).toBe(true);
+    const details = harness.routeNativeElement?.querySelector('.public-profile-conversation');
+    expect(details?.parentElement?.classList.contains('public-profile-content')).toBe(true);
   });
 });

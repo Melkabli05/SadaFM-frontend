@@ -26,7 +26,7 @@
             <mat-icon aria-hidden="true">arrow_back</mat-icon>
             People
           </a>
-          <h1>Profile</h1>
+          <h1 class="sr-only">Profile</h1>
           <div class="public-profile-top-actions">
             <button matIconButton type="button" aria-label="Share profile" (click)="shareProfile()">
               <mat-icon aria-hidden="true">share</mat-icon>
@@ -136,11 +136,7 @@
 
         <div class="public-profile-content">
           @if (bio()) {
-            <section
-              class="public-profile-section"
-              [class.public-profile-section-wide]="languageRows().length === 0"
-              aria-labelledby="publicProfileAboutTitle"
-            >
+            <section class="public-profile-about" aria-labelledby="publicProfileAboutTitle">
               <h2 id="publicProfileAboutTitle">About</h2>
               <p class="public-profile-bio" dir="auto">{{ bio() }}</p>
             </section>
@@ -149,7 +145,6 @@
           @if (languageRows().length > 0) {
             <section
               class="public-profile-section public-profile-languages"
-              [class.public-profile-section-wide]="!bio()"
               aria-labelledby="publicProfileLanguagesTitle"
             >
               <h2 id="publicProfileLanguagesTitle">Languages</h2>
@@ -184,7 +179,10 @@
                   <div class="public-profile-directions">
                     @if (match.theyCanHelpWith.length) {
                       <div class="public-profile-direction public-profile-spoken">
-                        <span>{{ view.profile.displayName }} can help you practise</span>
+                        <span
+                          ><bdi dir="auto">{{ view.profile.displayName }}</bdi> can help you
+                          with</span
+                        >
                         <strong>
                           @for (
                             language of match.theyCanHelpWith;
@@ -207,7 +205,7 @@
                       <div class="public-profile-direction public-profile-learning">
                         <span
                           >You can help
-                          <bdi dir="auto">{{ view.profile.displayName }}</bdi> practise</span
+                          <bdi dir="auto">{{ view.profile.displayName }}</bdi> with</span
                         >
                         <strong>
                           @for (
@@ -255,7 +253,6 @@
           @if (hasConversationDetails()) {
             <section
               class="public-profile-section public-profile-details public-profile-conversation"
-              [class.public-profile-conversation-wide]="!bio() && !hasCompatibility()"
               aria-labelledby="publicProfileDetailsTitle"
             >
               <h2 id="publicProfileDetailsTitle">Interests and availability</h2>

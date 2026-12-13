@@ -7,9 +7,10 @@
 <section
   class="phead-surface"
   [class.is-compact-editor]="compactEditor()"
+  [class.is-compact-public]="compactPublic()"
   [style.--phead-gap]="compactPublic() ? 'var(--sp-s)' : null"
-  [style.--phead-padding]="compactPublic() ? 'var(--sp-m)' : null"
-  [style.--phead-radius]="compactPublic() ? 'var(--r-l)' : null"
+  [style.--phead-padding]="compactPublic() ? '0' : null"
+  [style.--phead-radius]="compactPublic() ? '0' : null"
   [style.--phead-top-gap]="compactPublic() ? 'var(--sp-m)' : null"
   [style.--phead-avatar-size]="compactPublic() ? 'clamp(4.5rem, 12vw, 5.5rem)' : null"
   [style.--phead-name-size]="compactPublic() ? 'var(--mat-sys-headline-small-size)' : null"
