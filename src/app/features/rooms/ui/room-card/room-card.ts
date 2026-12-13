@@ -3,6 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { languageLabelFor } from '../../../../core/utils/language-codes';
 import type { RoomSpeakerSummary, VoiceRoomDto } from '../../../../shared/models/voice-room.model';
@@ -17,6 +18,25 @@ interface AvatarBadge {
   readonly chipClass: string;
 }
 
+type RoomCardState = 'join' | 'joining' | 'current' | 'unknown';
+
+type RoomCardActionAppearance = 'filled' | 'tonal' | 'outlined';
+
+export type RoomCardActivityColorClass =
+  | 'activity-hot-seat'
+  | 'activity-quiz'
+  | 'activity-word-clue'
+  | 'activity-two-truths'
+  | 'activity-story-chain'
+  | 'activity-poll'
+  | 'activity-micro-mic';
+
+export interface RoomCardActivity {
+  readonly label: string;
+  readonly icon: string;
+  readonly colorClass: RoomCardActivityColorClass;
+}
+
 export interface RoomRecommendation {
   readonly kind: 'learning-language' | 'followed-host';
   readonly label: string;
@@ -28,10 +48,11 @@ function toAvatarBadge(
   fallbackName: string,
 ): AvatarBadge {
   const displayName = profile?.displayName?.trim() || profile?.username?.trim() || fallbackName;
+
   return {
     userId,
     displayName,
-    initial: (displayName[0] ?? 'J').toUpperCase(),
+    initial: (Array.from(displayName)[0] ?? '?').toUpperCase(),
     avatarUrl: profile?.avatarUrl ?? null,
     chipClass: avatarChipClassFor(userId),
   };
@@ -39,16 +60,25 @@ function toAvatarBadge(
 
 @Component({
   selector: 'app-room-card',
-  imports: [MatCardModule, MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule],
+  imports: [
+    MatCardModule,
+    MatButtonModule,
+    MatIconModule,
+    MatMenuModule,
+    MatProgressSpinnerModule,
+    MatTooltipModule,
+  ],
   templateUrl: './room-card.html',
   styleUrl: './room-card.scss',
 })
 export class RoomCard {
   readonly room = input.required<VoiceRoomDto>();
   readonly currentRoomId = input<string | null>(null);
+  readonly currentActivity = input<RoomCardActivity | null>(null);
   readonly availabilityUnknown = input(false);
   readonly joining = input(false);
   readonly pinned = input(false);
+
   readonly join = output<VoiceRoomDto>();
   readonly pin = output<VoiceRoomDto>();
   readonly notInterested = output<VoiceRoomDto>();
@@ -56,12 +86,28 @@ export class RoomCard {
   readonly retry = output<VoiceRoomDto>();
 
   readonly isCurrentRoom = computed(() => this.room().id === this.currentRoomId());
-  readonly roomState = computed(() => {
+  readonly hasUnknownAvailability = computed(
+    () => this.availabilityUnknown() && !this.isCurrentRoom(),
+  );
+  readonly roomState = computed<RoomCardState>(() => {
     if (this.joining()) return 'joining';
     if (this.isCurrentRoom()) return 'current';
-    if (this.availabilityUnknown()) return 'unknown';
+    if (this.hasUnknownAvailability()) return 'unknown';
     return 'join';
   });
+
+  readonly statusLabel = computed(() => {
+    if (this.isCurrentRoom()) return 'In this room';
+    if (this.hasUnknownAvailability()) return 'Live status unknown';
+    return 'Live';
+  });
+
+  readonly statusIcon = computed(() => {
+    if (this.isCurrentRoom()) return 'headphones';
+    if (this.hasUnknownAvailability()) return 'wifi_off';
+    return 'graphic_eq';
+  });
+
   readonly actionLabel = computed(() => {
     switch (this.roomState()) {
       case 'joining':
@@ -69,90 +115,93 @@ export class RoomCard {
       case 'current':
         return 'Return';
       case 'unknown':
-        return 'Retry';
-      default:
+        return 'Check again';
+      case 'join':
         return 'Join';
     }
   });
+
   readonly actionIcon = computed(() => {
-    if (this.roomState() === 'current') return 'arrow_forward';
-    if (this.roomState() === 'unknown') return 'refresh';
-    return 'headphones';
+    switch (this.roomState()) {
+      case 'current':
+        return 'arrow_forward';
+      case 'unknown':
+        return 'refresh';
+      default:
+        return 'headphones';
+    }
+  });
+
+  readonly actionAppearance = computed<RoomCardActionAppearance>(() => {
+    switch (this.roomState()) {
+      case 'unknown':
+        return 'outlined';
+      case 'join':
+        return 'filled';
+      default:
+        return 'tonal';
+    }
   });
 
   readonly langLabel = computed(() => languageLabelFor(this.room().targetLanguage));
   readonly participantsLabel = computed(() => {
     const count = this.room().participantCount;
-    return `${count} ${count === 1 ? 'participant' : 'participants'}`;
+    return count === 1 ? '1 person' : `${count} people`;
   });
 
-  private readonly speakerProfileById = computed<ReadonlyMap<string, RoomSpeakerSummary>>(
-    () => new Map((this.room().speakerProfiles ?? []).map((profile) => [profile.id, profile])),
-  );
-
-  readonly avatars = computed(() => {
-    const r = this.room();
-    const profiles = this.speakerProfileById();
-    const seen = new Set<string>(r.hostId ? [r.hostId] : []);
-    const badges: AvatarBadge[] = [];
-    for (const id of r.speakers) {
-      if (seen.has(id)) continue;
-      seen.add(id);
-      badges.push(toAvatarBadge(id, profiles.get(id), 'Speaker'));
-      if (badges.length >= ROOM_CARD_AVATAR_LIMIT) return badges;
-    }
-    for (const participant of r.participantProfiles ?? []) {
-      if (seen.has(participant.id)) continue;
-      seen.add(participant.id);
-      badges.push(toAvatarBadge(participant.id, participant, 'Participant'));
-      if (badges.length >= ROOM_CARD_AVATAR_LIMIT) return badges;
-    }
-    return badges;
+  private readonly profileById = computed<ReadonlyMap<string, RoomSpeakerSummary>>(() => {
+    const room = this.room();
+    return new Map(
+      [...(room.participantProfiles ?? []), ...(room.speakerProfiles ?? [])].map((profile) => [
+        profile.id,
+        profile,
+      ]),
+    );
   });
 
   readonly hostAvatar = computed(() => {
-    const r = this.room();
-    if (!r.hostId) return null;
-    const hostProfile = r.host ?? this.speakerProfileById().get(r.hostId);
-    return toAvatarBadge(r.hostId, hostProfile, 'Host');
+    const room = this.room();
+    if (!room.hostId) return null;
+    return toAvatarBadge(room.hostId, room.host ?? this.profileById().get(room.hostId), 'Host');
   });
 
-  readonly moreCount = computed(() => {
-    const r = this.room();
-    const overflow = Math.max(
-      0,
-      r.participantCount - (this.avatars().length + (this.hostAvatar() ? 1 : 0)),
-    );
-    return overflow > 0 ? `+${overflow}` : '';
+  readonly avatars = computed(() => {
+    const room = this.room();
+    const profiles = this.profileById();
+    const seen = new Set<string>(room.hostId ? [room.hostId] : []);
+    const badges: AvatarBadge[] = [];
+
+    for (const id of room.speakers) {
+      if (badges.length >= ROOM_CARD_AVATAR_LIMIT) break;
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      badges.push(toAvatarBadge(id, profiles.get(id), 'Speaker'));
+    }
+
+    for (const participant of room.participantProfiles ?? []) {
+      if (badges.length >= ROOM_CARD_AVATAR_LIMIT) break;
+      if (!participant.id || seen.has(participant.id)) continue;
+      seen.add(participant.id);
+      badges.push(toAvatarBadge(participant.id, participant, 'Participant'));
+    }
+
+    return badges;
   });
 
-  onAvatarClick(event: Event, userId: string): void {
-    event.stopPropagation();
-    if (!userId) return;
-    this.openProfile.emit(userId);
-  }
-
-  onCardClick(event: MouseEvent): void {
-    if (this.roomState() === 'unknown' || this.roomState() === 'joining') return;
-    const target = event.target;
-    if (target instanceof Element && target.closest('button, a, input, [role="button"]')) return;
-    this.join.emit(this.room());
-  }
-
-  onCardKeydown(event: KeyboardEvent): void {
-    if (this.roomState() === 'unknown' || this.roomState() === 'joining') return;
-    if (event.key !== 'Enter' && event.key !== ' ') return;
-    const target = event.target;
-    if (target instanceof Element && target.closest('button, a, input, [role="button"]')) return;
-    event.preventDefault();
-    this.join.emit(this.room());
-  }
+  readonly moreCount = computed(() =>
+    Math.max(0, this.room().participantCount - this.avatars().length - Number(!!this.hostAvatar())),
+  );
 
   onPrimaryAction(): void {
-    if (this.roomState() === 'unknown') {
-      this.retry.emit(this.room());
-      return;
+    switch (this.roomState()) {
+      case 'joining':
+        return;
+      case 'unknown':
+        this.retry.emit(this.room());
+        return;
+      case 'current':
+      case 'join':
+        this.join.emit(this.room());
     }
-    if (this.roomState() !== 'joining') this.join.emit(this.room());
   }
 }

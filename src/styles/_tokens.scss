@@ -327,3 +327,38 @@
     transform: none;
   }
 }
+
+.activity-hot-seat {
+  --room-activity-container: var(--activity-hot-seat-container);
+  --room-activity-on-container: var(--activity-hot-seat-on-container);
+}
+
+.activity-quiz {
+  --room-activity-container: var(--activity-quiz-container);
+  --room-activity-on-container: var(--activity-quiz-on-container);
+}
+
+.activity-word-clue {
+  --room-activity-container: var(--activity-word-container);
+  --room-activity-on-container: var(--activity-word-on-container);
+}
+
+.activity-two-truths {
+  --room-activity-container: var(--activity-truths-container);
+  --room-activity-on-container: var(--activity-truths-on-container);
+}
+
+.activity-story-chain {
+  --room-activity-container: var(--activity-story-container);
+  --room-activity-on-container: var(--activity-story-on-container);
+}
+
+.activity-poll {
+  --room-activity-container: var(--activity-poll-container);
+  --room-activity-on-container: var(--activity-poll-on-container);
+}
+
+.activity-micro-mic {
+  --room-activity-container: var(--mat-sys-surface-container-high);
+  --room-activity-on-container: var(--mat-sys-on-surface-variant);
+}

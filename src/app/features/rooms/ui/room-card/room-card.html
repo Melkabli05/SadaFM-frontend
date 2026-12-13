@@ -1,140 +1,152 @@
 @let item = room();
 @let state = roomState();
+@let unknown = hasUnknownAvailability();
+@let activity = currentActivity();
+
 <mat-card
   class="room-card"
   appearance="filled"
   role="group"
-  [attr.tabindex]="state === 'unknown' || state === 'joining' ? -1 : 0"
-  [attr.aria-label]="'Room: ' + item.title + '. ' + actionLabel()"
+  [attr.aria-label]="item.title"
   [attr.aria-busy]="state === 'joining'"
   [class.is-current-room]="isCurrentRoom()"
-  [class.is-availability-unknown]="state === 'unknown'"
-  (click)="onCardClick($event)"
-  (keydown)="onCardKeydown($event)"
+  [class.is-availability-unknown]="unknown"
 >
-  <div class="room-card-content">
-    <div class="room-top">
-      <div class="room-status" [class.is-unknown]="state === 'unknown'">
-        @if (state === 'unknown') {
-          <mat-icon aria-hidden="true">wifi_off</mat-icon>
-          <span>Live availability unknown</span>
-        } @else if (isCurrentRoom()) {
-          <mat-icon aria-hidden="true">headphones</mat-icon>
-          <span>You're in this room</span>
-        } @else {
-          <mat-icon aria-hidden="true">graphic_eq</mat-icon>
-          <span>Live</span>
-        }
-        <span class="room-meta-divider" aria-hidden="true">·</span>
-        <span class="room-language" dir="auto">{{ langLabel() }}</span>
-      </div>
-
-      <button
-        matIconButton
-        class="room-menu-btn"
-        type="button"
-        [attr.aria-label]="'Options for ' + item.title"
-        [matMenuTriggerFor]="roomMenu"
-      >
-        <mat-icon aria-hidden="true">more_horiz</mat-icon>
-      </button>
-
-      <mat-menu #roomMenu="matMenu" class="SadaFM-menu" xPosition="before">
-        @if (state === 'unknown') {
-          <button mat-menu-item type="button" (click)="retry.emit(item)">
-            <mat-icon aria-hidden="true">refresh</mat-icon>
-            <span>Retry availability</span>
-          </button>
-        } @else {
-          <button mat-menu-item type="button" (click)="join.emit(item)">
-            <mat-icon aria-hidden="true">headphones</mat-icon>
-            <span>{{ actionLabel() }}</span>
-          </button>
-        }
-        <button mat-menu-item type="button" (click)="pin.emit(item)">
-          <mat-icon aria-hidden="true">push_pin</mat-icon>
-          <span>{{ pinned() ? 'Unpin' : 'Pin to top' }}</span>
-        </button>
-        <button mat-menu-item type="button" (click)="notInterested.emit(item)">
-          <mat-icon aria-hidden="true">visibility_off</mat-icon>
-          <span>Not interested</span>
-        </button>
-      </mat-menu>
+  <div class="room-top">
+    <div class="room-status">
+      <mat-icon aria-hidden="true">{{ statusIcon() }}</mat-icon>
+      <span>{{ statusLabel() }}</span>
+      <span class="room-meta-divider" aria-hidden="true">·</span>
+      <span class="room-language" dir="auto">{{ langLabel() }}</span>
     </div>
 
-    <h3 dir="auto">{{ item.title }}</h3>
+    <button
+      matIconButton
+      class="room-menu-btn"
+      type="button"
+      [attr.aria-label]="'Room options: ' + item.title"
+      [matMenuTriggerFor]="roomMenu"
+    >
+      <mat-icon aria-hidden="true">more_horiz</mat-icon>
+    </button>
 
-    <div class="room-people">
-      @if (hostAvatar(); as host) {
-        <div class="room-host">
-          <button
-            type="button"
-            class="room-avatar room-host-avatar"
-            [class]="host.chipClass"
-            [attr.aria-label]="'View ' + host.displayName + '\'s profile (Host)'"
-            [matTooltip]="host.displayName + ' (Host)'"
-            matTooltipPosition="above"
-            (click)="onAvatarClick($event, host.userId)"
-          >
+    <mat-menu #roomMenu="matMenu" class="SadaFM-menu" xPosition="before">
+      <button mat-menu-item type="button" (click)="pin.emit(item)">
+        <mat-icon aria-hidden="true">push_pin</mat-icon>
+        <span>{{ pinned() ? 'Unpin room' : 'Pin room' }}</span>
+      </button>
+      <button mat-menu-item type="button" (click)="notInterested.emit(item)">
+        <mat-icon aria-hidden="true">visibility_off</mat-icon>
+        <span>Not interested</span>
+      </button>
+    </mat-menu>
+  </div>
+
+  <h3 class="room-title" dir="auto">{{ item.title }}</h3>
+
+  <div class="room-people">
+    @if (hostAvatar(); as host) {
+      <div class="room-host">
+        <button
+          type="button"
+          class="room-avatar room-host-avatar"
+          [attr.aria-label]="'View profile: ' + host.displayName + ' (Host)'"
+          [matTooltip]="host.displayName"
+          (click)="openProfile.emit(host.userId)"
+        >
+          <span class="avatar-visual" [class]="host.chipClass" aria-hidden="true">
             @if (host.avatarUrl; as url) {
-              <img [src]="url" [alt]="host.displayName" referrerpolicy="no-referrer" />
+              <img
+                [src]="url"
+                alt=""
+                width="44"
+                height="44"
+                loading="lazy"
+                decoding="async"
+                referrerpolicy="no-referrer"
+              />
             } @else {
               {{ host.initial }}
             }
-          </button>
-          <span class="room-host-copy">
-            <strong dir="auto">{{ host.displayName }}</strong>
-            <span>Host</span>
           </span>
+        </button>
+        <div class="room-host-copy">
+          <strong dir="auto">{{ host.displayName }}</strong>
+          <span>Host</span>
         </div>
+      </div>
+    }
+
+    <div class="room-participants" role="group" aria-label="Participant preview">
+      @for (avatar of avatars(); track avatar.userId) {
+        <button
+          type="button"
+          class="room-avatar"
+          [attr.aria-label]="'View profile: ' + avatar.displayName"
+          [matTooltip]="avatar.displayName"
+          (click)="openProfile.emit(avatar.userId)"
+        >
+          <span class="avatar-visual" [class]="avatar.chipClass" aria-hidden="true">
+            @if (avatar.avatarUrl; as url) {
+              <img
+                [src]="url"
+                alt=""
+                width="32"
+                height="32"
+                loading="lazy"
+                decoding="async"
+                referrerpolicy="no-referrer"
+              />
+            } @else {
+              {{ avatar.initial }}
+            }
+          </span>
+        </button>
       }
 
-      <div class="room-participants" [attr.aria-label]="participantsLabel()">
-        @for (av of avatars(); track av.userId) {
-          <button
-            type="button"
-            class="room-avatar"
-            [class]="av.chipClass"
-            [attr.aria-label]="'View ' + av.displayName + '\'s profile'"
-            [matTooltip]="av.displayName"
-            matTooltipPosition="above"
-            (click)="onAvatarClick($event, av.userId)"
-          >
-            @if (av.avatarUrl; as url) {
-              <img [src]="url" [alt]="av.displayName" referrerpolicy="no-referrer" />
-            } @else {
-              {{ av.initial }}
-            }
-          </button>
-        }
-        @if (moreCount(); as more) {
-          <span class="room-avatar room-avatar-more" [attr.aria-label]="more + ' more people'">
-            {{ more }}
-          </span>
-        }
-      </div>
+      @if (moreCount(); as more) {
+        <span class="room-avatar-more" [attr.aria-label]="more + ' more people'">+{{ more }}</span>
+      }
     </div>
+  </div>
 
-    <div class="room-foot">
+  <div class="room-foot">
+    <div class="room-context">
       <p class="room-count">
         <mat-icon aria-hidden="true">group</mat-icon>
-        {{ participantsLabel() }}
+        <span>
+          @if (unknown) {
+            Last known:
+          }
+          {{ participantsLabel() }}
+        </span>
       </p>
-      <button
-        [matButton]="state === 'unknown' ? 'outlined' : state === 'join' ? 'filled' : 'tonal'"
-        class="join-btn"
-        [class.is-joining]="state === 'joining'"
-        type="button"
-        [attr.aria-label]="actionLabel() + ': ' + item.title"
-        [attr.aria-busy]="state === 'joining'"
-        [disabled]="state === 'joining'"
-        (click)="onPrimaryAction()"
-      >
-        <mat-icon aria-hidden="true">{{
-          state === 'joining' ? 'progress_activity' : actionIcon()
-        }}</mat-icon>
-        <span>{{ actionLabel() }}</span>
-      </button>
+
+      @if (!unknown && activity) {
+        <span class="room-activity" [class]="activity.colorClass">
+          <mat-icon aria-hidden="true">{{ activity.icon }}</mat-icon>
+          <span>{{ activity.label }}</span>
+        </span>
+      }
     </div>
+
+    <button
+      [matButton]="actionAppearance()"
+      class="join-btn"
+      type="button"
+      [attr.aria-label]="actionLabel() + ': ' + item.title"
+      [attr.aria-busy]="state === 'joining'"
+      [disabled]="state === 'joining'"
+      (click)="onPrimaryAction()"
+    >
+      <span class="join-btn-content">
+        @if (state === 'joining') {
+          <mat-spinner [diameter]="18" aria-hidden="true" />
+        } @else {
+          <mat-icon aria-hidden="true">{{ actionIcon() }}</mat-icon>
+        }
+        <span>{{ actionLabel() }}</span>
+      </span>
+    </button>
   </div>
 </mat-card>

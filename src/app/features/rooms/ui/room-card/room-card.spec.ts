@@ -2,7 +2,7 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { VoiceRoomDto } from '../../../../shared/models/voice-room.model';
-import { RoomCard } from './room-card';
+import { RoomCard, type RoomCardActivity } from './room-card';
 
 describe('RoomCard', () => {
   const sampleRoom: VoiceRoomDto = {
@@ -30,7 +30,7 @@ describe('RoomCard', () => {
     }).compileComponents();
   });
 
-  it('should render room info, embedded host/speaker avatars, and emit join when Join room is clicked', () => {
+  it('renders room info, host and participant avatars, and joins from the Join action', () => {
     const fixture = TestBed.createComponent(RoomCard);
     fixture.componentRef.setInput('room', sampleRoom);
     const spy = vi.fn();
@@ -40,10 +40,12 @@ describe('RoomCard', () => {
     expect(fixture.nativeElement.textContent).toContain('Coffee in Paris');
     expect(fixture.nativeElement.textContent).toContain('Live');
     expect(fixture.nativeElement.textContent).toContain('French');
-    expect(fixture.nativeElement.textContent).toContain('6 participants');
+    expect(fixture.nativeElement.textContent).toContain('6 people');
     expect(fixture.componentInstance.hostAvatar()?.displayName).toBe('Camille');
     expect(fixture.componentInstance.avatars().map((a) => a.displayName)).toEqual(['Nadia']);
-    expect(fixture.nativeElement.querySelector('img[alt="Nadia"]')).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelector('img[src="/avatars/nadia.jpg"][alt=""]'),
+    ).toBeTruthy();
 
     const joinBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector('.join-btn');
     joinBtn?.click();
@@ -73,5 +75,59 @@ describe('RoomCard', () => {
 
     expect(profileSpy.mock.calls).toEqual([['speaker'], ['host']]);
     expect(joinSpy).not.toHaveBeenCalled();
+  });
+
+  it('keeps joining as a separate action from the card surface', () => {
+    const fixture = TestBed.createComponent(RoomCard);
+    fixture.componentRef.setInput('room', sampleRoom);
+    const joinSpy = vi.fn();
+    fixture.componentInstance.join.subscribe(joinSpy);
+    fixture.detectChanges();
+
+    fixture.nativeElement.querySelector('.room-card')?.click();
+
+    expect(joinSpy).not.toHaveBeenCalled();
+  });
+
+  it('shows current activity only while room availability is known', () => {
+    const fixture = TestBed.createComponent(RoomCard);
+    const activity: RoomCardActivity = {
+      label: 'Hot Seat',
+      icon: 'local_fire_department',
+      colorClass: 'activity-hot-seat',
+    };
+    fixture.componentRef.setInput('room', sampleRoom);
+    fixture.componentRef.setInput('currentActivity', activity);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.room-activity')?.textContent).toContain(
+      'Hot Seat',
+    );
+    expect(fixture.nativeElement.querySelector('.room-activity')?.classList).toContain(
+      'activity-hot-seat',
+    );
+
+    fixture.componentRef.setInput('availabilityUnknown', true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.room-activity')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Check again');
+  });
+
+  it('returns to the current room instead of joining it again', () => {
+    const fixture = TestBed.createComponent(RoomCard);
+    fixture.componentRef.setInput('room', sampleRoom);
+    fixture.componentRef.setInput('currentRoomId', sampleRoom.id);
+    const joinSpy = vi.fn();
+    fixture.componentInstance.join.subscribe(joinSpy);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.room-status')?.textContent).toContain(
+      'In this room',
+    );
+    expect(fixture.nativeElement.querySelector('.join-btn')?.textContent).toContain('Return');
+    fixture.nativeElement.querySelector('.join-btn')?.click();
+
+    expect(joinSpy).toHaveBeenCalledWith(sampleRoom);
   });
 });
