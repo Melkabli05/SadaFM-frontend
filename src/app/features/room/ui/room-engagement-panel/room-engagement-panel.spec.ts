@@ -151,6 +151,35 @@ describe('RoomEngagementPanel', () => {
     expect(fixture.nativeElement.querySelector('.engagement-floating-banner')).toBeNull();
   });
 
+  it('exposes the mic countdown separately from the one-time turn announcement', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    const fixture = createPanelFixture();
+    try {
+      fixture.componentRef.setInput('canModerate', false);
+      fixture.componentRef.setInput('currentUserId', 'l-1');
+      fixture.componentRef.setInput('speakers', [
+        { ...speakers[0]!, seatMode: 'MICRO_MIC', isYou: false, softExpiresAt: Date.now() + 20000 },
+      ]);
+      fixture.detectChanges();
+
+      const timer = fixture.nativeElement.querySelector('.micro-mic-turn-strip [role="timer"]') as HTMLElement;
+      const live = fixture.nativeElement.querySelector('.engagement-shell [aria-live="polite"]') as HTMLElement;
+      expect(timer.closest('[role="status"], [aria-live="polite"]')).toBeNull();
+      expect(live.textContent).toContain(speakers[0]!.name + ' has the mic');
+      const initialAnnouncement = live.textContent;
+      const initialTime = timer.textContent;
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      expect(timer.textContent).not.toBe(initialTime);
+      expect(live.textContent).toBe(initialAnnouncement);
+    } finally {
+      fixture.destroy();
+      vi.useRealTimers();
+    }
+  });
+
   it('offers an optional, low-pressure 30-second speaking turn when the host enables Micro-Mic', () => {
     const fixture = createPanelFixture();
     const joins: unknown[] = [];

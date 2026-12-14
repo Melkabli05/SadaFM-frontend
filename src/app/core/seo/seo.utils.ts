@@ -52,7 +52,7 @@ export function serializeJsonLd(payload: unknown): string {
 
 // Verbatim copy of the FAQ visible on /about (about-page.html).
 // Keep in sync: structured data must match on-page content.
-const ABOUT_FAQ: ReadonlyArray<{ question: string; answer: string }> = [
+const ABOUT_FAQ: readonly { question: string; answer: string }[] = [
   { question: 'Is SadaFM free?', answer: 'Yes — completely free.' },
   { question: 'Do I need a camera?', answer: 'No. Rooms are audio only.' },
   {

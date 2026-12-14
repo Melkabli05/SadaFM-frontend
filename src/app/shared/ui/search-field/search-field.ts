@@ -58,6 +58,7 @@ export class SearchField {
 
   readonly valueChange = output<string>();
   readonly submitted = output<string>();
+  readonly arrowDown = output<Event>();
 
   readonly resolvedAriaLabel = computed(() => this.ariaLabel() || (this.label() ? null : 'Search'));
 

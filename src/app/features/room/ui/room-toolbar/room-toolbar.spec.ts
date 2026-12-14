@@ -11,6 +11,31 @@ describe('RoomToolbar', () => {
     }).compileComponents();
   });
 
+  it('keeps audio status announcements available across connection changes', () => {
+    const fixture = TestBed.createComponent(RoomToolbar);
+    fixture.componentRef.setInput('roomTitle', 'English practice');
+    fixture.componentRef.setInput('practiseLang', 'English');
+    fixture.componentRef.setInput('peopleCount', 1);
+    fixture.detectChanges();
+    const status = fixture.nativeElement.querySelector('#roomAudioAnnouncement') as HTMLElement;
+    const back = fixture.nativeElement.querySelector(
+      'button[aria-label="Back to rooms"]',
+    ) as HTMLButtonElement;
+    back.focus();
+
+    for (const [state, message] of [
+      ['reconnecting', 'Reconnecting audio'],
+      ['connected', 'Audio connected'],
+      ['failed', 'Audio connection lost'],
+    ] as const) {
+      fixture.componentRef.setInput('audioStatus', state);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('#roomAudioAnnouncement')).toBe(status);
+      expect(status.textContent).toContain(message);
+      expect(document.activeElement).toBe(back);
+    }
+  });
+
   it('should render compact room title, metadata, and emit backToRooms', () => {
     const fixture = TestBed.createComponent(RoomToolbar);
     fixture.componentRef.setInput('roomTitle', 'Evening English Café');
@@ -207,16 +232,14 @@ describe('RoomToolbar', () => {
     expect(miniPlayerSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('should emit speaker audio output selection and share action from toolbar menus', () => {
+  it('should emit speaker audio output selection from the settings menu', () => {
     const fixture = TestBed.createComponent(RoomToolbar);
     fixture.componentRef.setInput('audioOutputDevices', [
       { deviceId: 'spk-1', label: 'AirPods Pro' },
     ]);
     fixture.componentRef.setInput('selectedAudioOutputId', 'spk-1');
     const outputSpy = vi.fn();
-    const shareSpy = vi.fn();
     fixture.componentInstance.selectAudioOutputDevice.subscribe(outputSpy);
-    fixture.componentInstance.shareRoomLink.subscribe(shareSpy);
     fixture.detectChanges();
 
     const audioBtn = fixture.nativeElement.querySelector('#audioSettingsBtn') as HTMLButtonElement;
@@ -229,59 +252,19 @@ describe('RoomToolbar', () => {
     expect(speakerItem).toBeDefined();
     speakerItem?.click();
     expect(outputSpy).toHaveBeenCalledWith('spk-1');
-
-    const mobileMoreBtn = fixture.nativeElement.querySelector('#roomMoreBtn') as HTMLButtonElement;
-    mobileMoreBtn.click();
-    fixture.detectChanges();
-
-    const shareItem = document.querySelector('#mobileShareRoomMenuItem') as HTMLButtonElement | null;
-    expect(shareItem).not.toBeNull();
-    shareItem?.click();
-    expect(shareSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('should emit copy, share, and findPeople from desktop #shareRoomBtn without duplicating mobile overflow inside desktop actions', () => {
+  it('exposes a directly operable Invite people button', () => {
     const fixture = TestBed.createComponent(RoomToolbar);
-    const copySpy = vi.fn();
-    const shareSpy = vi.fn();
-    const findSpy = vi.fn();
-    fixture.componentInstance.copyRoomLink.subscribe(copySpy);
-    fixture.componentInstance.shareRoomLink.subscribe(shareSpy);
-    fixture.componentInstance.findPeople.subscribe(findSpy);
+    const invite = vi.fn();
+    fixture.componentInstance.invitePeople.subscribe(invite);
     fixture.detectChanges();
 
-    const desktopActions = fixture.nativeElement.querySelector(
-      '.room-header-desktop-actions',
-    ) as HTMLElement;
-    const shareBtn = desktopActions.querySelector('#shareRoomBtn') as HTMLButtonElement | null;
-    expect(shareBtn).not.toBeNull();
-    expect(desktopActions.querySelector('#roomMoreBtn')).toBeNull();
-
-    shareBtn!.click();
-    fixture.detectChanges();
-
-    const items = Array.from(document.querySelectorAll('.cdk-overlay-pane button[mat-menu-item]'));
-    const copyItem = items.find((b) => b.textContent?.includes('Copy room link')) as
-      | HTMLButtonElement
-      | undefined;
-    const shareItem = items.find((b) => b.textContent?.includes('Share room')) as
-      | HTMLButtonElement
-      | undefined;
-    const findItem = items.find((b) => b.textContent?.includes('Find people')) as
-      | HTMLButtonElement
-      | undefined;
-
-    expect(copyItem).toBeDefined();
-    expect(shareItem).toBeDefined();
-    expect(findItem).toBeDefined();
-
-    copyItem?.click();
-    shareItem?.click();
-    findItem?.click();
-
-    expect(copySpy).toHaveBeenCalledTimes(1);
-    expect(shareSpy).toHaveBeenCalledTimes(1);
-    expect(findSpy).toHaveBeenCalledTimes(1);
+    const button = fixture.nativeElement.querySelector('#inviteRoomBtn') as HTMLButtonElement;
+    expect(button.getAttribute('aria-label')).toBe('Invite people');
+    expect(button.type).toBe('button');
+    button.click();
+    expect(invite).toHaveBeenCalledTimes(1);
   });
 
   it('should show Edit room button and mobile menu action when isHost is true and emit openEditRoom', () => {

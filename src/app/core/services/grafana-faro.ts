@@ -196,7 +196,7 @@ export class GrafanaFaroService {
   // Auth-funnel events that arrive while the SDK chunk is still loading
   // (the Auth0 callback return can flip isAuthenticated before start()
   // resolves). Capped so a disabled/broken Faro never accumulates state.
-  private pendingAuthEvents: Array<{ stage: AuthFunnelStage; provider: AuthFunnelProvider }> = [];
+  private pendingAuthEvents: { stage: AuthFunnelStage; provider: AuthFunnelProvider }[] = [];
 
   init(): void {
     if (this.initialized || !isPlatformBrowser(this.platformId)) return;

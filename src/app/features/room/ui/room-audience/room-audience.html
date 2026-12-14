@@ -7,6 +7,18 @@
       </div>
 
       <div class="audience-bar-actions">
+        @if (audienceVisible() && listeners().length > 3) {
+          <button
+            matButton="text"
+            type="button"
+            class="audience-toggle-btn"
+            [attr.aria-pressed]="listenerListMode()"
+            aria-controls="audienceList"
+            (click)="listenerListMode.set(!listenerListMode())"
+          >
+            List view
+          </button>
+        }
         <button
           matButton="text"
           type="button"
@@ -91,7 +103,13 @@
         </app-user-identity>
       </ng-template>
 
-      <div class="audience-rail" id="audienceList" role="list" aria-label="Listeners in the room">
+      <div
+        class="audience-rail"
+        [class.is-list-view]="listenerListMode()"
+        id="audienceList"
+        role="list"
+        aria-label="Listeners in the room"
+      >
         @for (listener of listeners(); track listener.id) {
           <div class="audience-list-item" role="listitem">
             @if (hasListenerMenuActions(listener)) {

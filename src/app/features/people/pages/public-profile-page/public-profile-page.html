@@ -19,7 +19,7 @@
 
   @case ('ready') {
     @if (profileData(); as view) {
-      <main class="public-profile-page">
+      <div class="public-profile-page">
         <app-page-header
           class="public-profile-top"
           title="Profile"
@@ -116,7 +116,6 @@
                 id="publicProfileAlertsBtn"
                 [disabled]="followBusy() || alertsBusy()"
                 [attr.aria-label]="muted ? 'Turn on live alerts' : 'Turn off live alerts'"
-                [attr.aria-pressed]="!muted"
                 [matTooltip]="muted ? 'Turn on live alerts' : 'Turn off live alerts'"
                 (click)="toggleLiveAlerts()"
               >
@@ -285,7 +284,7 @@
             <span>Member since {{ joinedMonth }}</span>
           </footer>
         }
-      </main>
+      </div>
     }
   }
 }

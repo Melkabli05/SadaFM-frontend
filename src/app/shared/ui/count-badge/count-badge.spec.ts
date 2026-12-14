@@ -40,18 +40,18 @@ describe('CountBadge', () => {
     fixture.detectChanges();
     const badges = (fixture.nativeElement as HTMLElement).querySelectorAll('app-count-badge');
 
-    expect(badges[0].textContent?.trim()).toBe('5');
-    expect(badges[0].querySelector('.count-badge')?.classList.contains('tone-neutral')).toBe(true);
-    expect(badges[1].textContent?.trim()).toBe('99+');
-    expect(badges[1].querySelector('.count-badge')?.classList.contains('tone-error')).toBe(true);
-    expect(badges[1].querySelector('.count-badge')?.classList.contains('size-sm')).toBe(true);
-    expect(badges[2].querySelector('.count-badge')).toBeNull();
-    expect(badges[3].textContent?.trim()).toBe('+3');
-    expect(badges[3].getAttribute('role')).toBe('img');
-    expect(badges[3].getAttribute('aria-label')).toBe('3 more people');
-    expect(badges[3].querySelector('.count-badge')?.getAttribute('aria-hidden')).toBe('true');
-    expect(badges[4].textContent?.replace(/\s+/g, ' ').trim()).toBe('12 unread');
-    expect(badges[4].querySelector('.count-badge')?.classList.contains('is-inline')).toBe(true);
+    expect(badges[0]!.textContent?.trim()).toBe('5');
+    expect(badges[0]!.querySelector('.count-badge')?.classList.contains('tone-neutral')).toBe(true);
+    expect(badges[1]!.textContent?.trim()).toBe('99+');
+    expect(badges[1]!.querySelector('.count-badge')?.classList.contains('tone-error')).toBe(true);
+    expect(badges[1]!.querySelector('.count-badge')?.classList.contains('size-sm')).toBe(true);
+    expect(badges[2]!.querySelector('.count-badge')).toBeNull();
+    expect(badges[3]!.textContent?.trim()).toBe('+3');
+    expect(badges[3]!.getAttribute('role')).toBe('img');
+    expect(badges[3]!.getAttribute('aria-label')).toBe('3 more people');
+    expect(badges[3]!.querySelector('.count-badge')?.getAttribute('aria-hidden')).toBe('true');
+    expect(badges[4]!.textContent?.replace(/\s+/g, ' ').trim()).toBe('12 unread');
+    expect(badges[4]!.querySelector('.count-badge')?.classList.contains('is-inline')).toBe(true);
   });
 
   it('renders live, ended and unread status presets with overridable label and dot', () => {
@@ -59,18 +59,18 @@ describe('CountBadge', () => {
     fixture.detectChanges();
     const badges = (fixture.nativeElement as HTMLElement).querySelectorAll('app-count-badge');
 
-    expect(badges[0].textContent).toContain('Live now');
-    expect(badges[0].querySelector('.count-badge-dot')).toBeTruthy();
-    expect(badges[0].querySelector('.count-badge')?.classList.contains('tone-positive')).toBe(true);
-    expect(badges[1].textContent).toContain('Room ended');
-    expect(badges[1].querySelector('.count-badge-dot')).toBeNull();
-    expect(badges[2].textContent?.trim()).toBe('');
-    expect(badges[2].querySelector('.count-badge-dot')).toBeTruthy();
-    expect(badges[2].getAttribute('role')).toBe('img');
-    expect(badges[2].getAttribute('aria-label')).toBe('Unread notification');
-    expect(badges[3].textContent).toContain('Unread');
-    expect(badges[3].querySelector('.count-badge-dot')).toBeNull();
-    expect(badges[4].textContent).toContain('Live · 4 speaking');
-    expect(badges[4].querySelector('.count-badge-dot')).toBeTruthy();
+    expect(badges[0]!.textContent).toContain('Live now');
+    expect(badges[0]!.querySelector('.count-badge-dot')).toBeTruthy();
+    expect(badges[0]!.querySelector('.count-badge')?.classList.contains('tone-positive')).toBe(true);
+    expect(badges[1]!.textContent).toContain('Room ended');
+    expect(badges[1]!.querySelector('.count-badge-dot')).toBeNull();
+    expect(badges[2]!.textContent?.trim()).toBe('');
+    expect(badges[2]!.querySelector('.count-badge-dot')).toBeTruthy();
+    expect(badges[2]!.getAttribute('role')).toBe('img');
+    expect(badges[2]!.getAttribute('aria-label')).toBe('Unread notification');
+    expect(badges[3]!.textContent).toContain('Unread');
+    expect(badges[3]!.querySelector('.count-badge-dot')).toBeNull();
+    expect(badges[4]!.textContent).toContain('Live · 4 speaking');
+    expect(badges[4]!.querySelector('.count-badge-dot')).toBeTruthy();
   });
 });

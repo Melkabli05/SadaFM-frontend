@@ -690,59 +690,48 @@ export type EngagementIconSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
     .engage-svg-badge[data-kind='QUIZ_ROUND'] {
       --badge-accent: var(--activity-quiz-accent);
-      --badge-secondary: var(--mat-sys-tertiary);
+      --badge-secondary: var(--activity-quiz-on-container);
       --badge-bg: var(--activity-quiz-container);
       --badge-shape: 38% 38% 16px 38%;
     }
 
     .engage-svg-badge[data-kind='POLL'] {
       --badge-accent: var(--activity-poll-accent);
-      --badge-secondary: var(--mat-sys-primary);
+      --badge-secondary: var(--activity-poll-on-container);
       --badge-bg: var(--activity-poll-container);
       --badge-shape: 16px 16px 38% 16px;
     }
 
     .engage-svg-badge[data-kind='HOT_SEAT'] {
       --badge-accent: var(--activity-hot-seat-accent);
-      --badge-secondary: var(--mat-sys-primary);
+      --badge-secondary: var(--activity-hot-seat-on-container);
       --badge-bg: var(--activity-hot-seat-container);
       --badge-shape: 38% 38% 14px 38%;
     }
 
     .engage-svg-badge[data-kind='WORD_CHALLENGE'] {
       --badge-accent: var(--activity-word-accent);
-      --badge-secondary: var(--mat-sys-primary);
+      --badge-secondary: var(--activity-word-on-container);
       --badge-bg: var(--activity-word-container);
       --badge-shape: 16px 38% 16px 38%;
     }
 
     .engage-svg-badge[data-kind='FINISH_SENTENCE'] {
       --badge-accent: var(--activity-story-accent);
-      --badge-secondary: var(--mat-sys-primary);
+      --badge-secondary: var(--activity-story-on-container);
       --badge-bg: var(--activity-story-container);
       --badge-shape: 38% 14px 38% 14px;
     }
 
     .engage-svg-badge[data-kind='TWO_TRUTHS'] {
       --badge-accent: var(--activity-truths-accent);
-      --badge-secondary: var(--mat-sys-primary);
+      --badge-secondary: var(--activity-truths-on-container);
       --badge-bg: var(--activity-truths-container);
       --badge-shape: 50%;
     }
 
     .engage-svg-badge.is-selected {
-      --badge-accent: var(--on-mode-container, var(--mat-sys-on-primary-container));
-      --badge-secondary: var(--on-mode-container, var(--mat-sys-on-primary-container));
-      --badge-bg: color-mix(
-        in srgb,
-        var(--on-mode-container, var(--mat-sys-on-primary-container)) 10%,
-        transparent
-      );
-      --badge-ring: color-mix(
-        in srgb,
-        var(--on-mode-container, var(--mat-sys-on-primary-container)) 24%,
-        transparent
-      );
+      --badge-ring: color-mix(in srgb, var(--badge-accent) 52%, transparent);
     }
 
     .engage-svg-badge.is-bare {

@@ -35,6 +35,8 @@ describe('RoomRecapService', () => {
           isYou: false,
           isDirectedToYou: true,
           correction: {
+        status: 'PENDING',
+        canResolve: false,
             originalParts: [{ text: 'I goed', changed: true }],
             correctedParts: [{ text: 'I went', changed: true }],
             tip: 'Go is irregular.',
@@ -54,6 +56,8 @@ describe('RoomRecapService', () => {
           isDirectedToYou: false,
           replyToAuthorId: 'someone-else',
           correction: {
+        status: 'PENDING',
+        canResolve: false,
             originalParts: [{ text: 'a', changed: true }],
             correctedParts: [{ text: 'b', changed: true }],
           },

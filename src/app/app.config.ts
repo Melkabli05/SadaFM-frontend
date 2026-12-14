@@ -1,7 +1,7 @@
-import { ApplicationConfig, inject, isDevMode, provideAppInitializer } from '@angular/core';
+import { ApplicationConfig, DOCUMENT, inject, isDevMode, provideAppInitializer } from '@angular/core';
 import { provideServiceWorker } from '@angular/service-worker';
-import { inject as injectVercelAnalytics } from '@vercel/analytics';
-import { injectSpeedInsights } from '@vercel/speed-insights';
+import { environment } from '../environments/environment';
+import { loadCloudflareWebAnalytics } from './core/services/cloudflare-web-analytics';
 import { routes } from './app.routes';
 import { provideBrowserAuth0 } from './core/auth/auth.providers';
 import { provideCore } from './core/provide-core';
@@ -17,6 +17,9 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => {
       inject(GrafanaFaroService).init();
     }),
+    provideAppInitializer(() => {
+      loadCloudflareWebAnalytics(inject(DOCUMENT), environment.cloudflareWebAnalyticsToken);
+    }),
     provideCore(routes),
     provideBrowserAuth0(),
     provideServiceWorker('ngsw-worker.js', {
@@ -28,12 +31,6 @@ export const appConfig: ApplicationConfig = {
     }),
     provideAppInitializer(() => {
       inject(PwaService).init();
-    }),
-    // Vercel Web Analytics + Speed Insights (free tier). This config is
-    // browser-only (main.ts); the SSR server uses app.config.server.ts.
-    provideAppInitializer(() => {
-      injectVercelAnalytics({ mode: isDevMode() ? 'development' : 'production' });
-      injectSpeedInsights();
     }),
     // Google Analytics 4 (Measurement Protocol, direct send) — no-ops when NG_APP_GA_MEASUREMENT_ID
     // is unset, so local dev and SSR are unaffected.

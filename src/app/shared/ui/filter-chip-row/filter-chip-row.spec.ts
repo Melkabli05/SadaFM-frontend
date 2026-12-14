@@ -51,8 +51,8 @@ describe('FilterChipRow', () => {
   it('marks the chip matching value as selected', () => {
     const fixture = render((host) => (host.value = 'fr'));
     const options = fixture.nativeElement.querySelectorAll('mat-chip-option');
-    expect(options[2]?.getAttribute('aria-selected')).toBe('true');
-    expect(options[0]?.getAttribute('aria-selected')).toBe('false');
+    expect(options[2]?.querySelector('[role="option"]')?.getAttribute('aria-selected')).toBe('true');
+    expect(options[0]?.querySelector('[role="option"]')?.getAttribute('aria-selected')).toBe('false');
   });
 
   it('renders icon and capped count, shows 0, and omits a missing count', () => {

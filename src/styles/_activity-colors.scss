@@ -1,0 +1,49 @@
+// Activity-only color roles. Keep system selection aqua and general surfaces neutral.
+:root {
+  --activity-hot-seat-accent: var(--mat-sys-secondary);
+  --activity-hot-seat-on-accent: var(--mat-sys-on-secondary);
+  --activity-hot-seat-container: var(--mat-sys-secondary-container);
+  --activity-hot-seat-on-container: var(--mat-sys-on-secondary-container);
+
+  --activity-quiz-accent: var(--mat-sys-tertiary);
+  --activity-quiz-on-accent: var(--mat-sys-on-tertiary);
+  --activity-quiz-container: var(--mat-sys-tertiary-container);
+  --activity-quiz-on-container: var(--mat-sys-on-tertiary-container);
+
+  --activity-word-accent: var(--mat-sys-primary);
+  --activity-word-on-accent: var(--mat-sys-on-primary);
+  --activity-word-container: var(--mat-sys-primary-container);
+  --activity-word-on-container: var(--mat-sys-on-primary-container);
+
+  --activity-truths-accent: light-dark(#934264, #f8b3d0);
+  --activity-truths-on-accent: light-dark(#ffffff, #51223a);
+  --activity-truths-container: light-dark(#ffdae8, #68304a);
+  --activity-truths-on-container: light-dark(#42192d, #ffdae8);
+
+  --activity-story-accent: light-dark(#485ba3, #bac6ff);
+  --activity-story-on-accent: light-dark(#ffffff, #222f65);
+  --activity-story-container: light-dark(#dee4ff, #344682);
+  --activity-story-on-container: light-dark(#17285f, #dee4ff);
+
+  --activity-poll-accent: light-dark(#795400, #fbc566);
+  --activity-poll-on-accent: light-dark(#ffffff, #432c00);
+  --activity-poll-container: light-dark(#ffe1a5, #5b4000);
+  --activity-poll-on-container: light-dark(#3a2a00, #ffe1a5);
+}
+
+@media (forced-colors: active) {
+  :root {
+    --activity-truths-accent: LinkText;
+    --activity-truths-on-accent: Canvas;
+    --activity-truths-container: Canvas;
+    --activity-truths-on-container: CanvasText;
+    --activity-story-accent: LinkText;
+    --activity-story-on-accent: Canvas;
+    --activity-story-container: Canvas;
+    --activity-story-on-container: CanvasText;
+    --activity-poll-accent: LinkText;
+    --activity-poll-on-accent: Canvas;
+    --activity-poll-container: Canvas;
+    --activity-poll-on-container: CanvasText;
+  }
+}

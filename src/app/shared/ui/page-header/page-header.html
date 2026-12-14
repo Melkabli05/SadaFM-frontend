@@ -6,7 +6,7 @@
         type="button"
         class="page-header-back"
         [attr.id]="backId()"
-        [attr.aria-label]="resolvedBackAriaLabel()"
+        [attr.aria-label]="backAriaLabel()"
         [matTooltip]="backTooltip() ?? ''"
         (click)="back.emit()"
       >

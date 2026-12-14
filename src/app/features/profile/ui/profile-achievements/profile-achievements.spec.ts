@@ -10,19 +10,35 @@ import type {
   EngagementProgressResponse,
 } from '../../../../shared/models/engagement-gamification.model';
 import { EngagementAchievementsService } from '../../../../shared/services/engagement-achievements.service';
-import { ENGAGEMENT_BADGE_CATALOG } from '../../../../shared/utils/engagement-badges.utils';
 import { ProfileAchievements } from './profile-achievements';
+
+// Sample API catalog, not a client-side source of achievement behavior.
+const BADGE_FIXTURES = [
+  ['first_word_solve', 'First word', 'word_clues', 1],
+  ['speed_solver', 'Speed solver', 'word_clues', 1],
+  ['word_streak', 'Word streak', 'word_clues', 3],
+  ['word_regular', 'Word regular', 'word_clues', 10],
+  ['first_day', 'First day', 'consistency', 1],
+  ['three_days', 'Three days', 'consistency', 3],
+  ['seven_days', 'Seven days', 'consistency', 7],
+  ['ten_days', 'Ten days', 'consistency', 10],
+  ['fourteen_days', 'Fourteen days', 'consistency', 14],
+  ['thirty_days', 'Thirty days', 'consistency', 30],
+] as const;
 
 function buildBadges(unlockedIds: readonly string[]): readonly EngagementProgressBadge[] {
   const unlocked = new Set(unlockedIds);
-  return ENGAGEMENT_BADGE_CATALOG.map((def) => {
-    const isUnlocked = unlocked.has(def.id);
+  return BADGE_FIXTURES.map(([id, title, category, target]) => {
+    const isUnlocked = unlocked.has(id);
     return {
-      ...def,
+      id, title, category, target,
+      categoryLabel: category === 'word_clues' ? 'Word clues' : 'Consistency',
+      icon: 'military_tech',
+      description: id === 'first_word_solve' ? 'Solve 1 word clue.' : title,
       unlocked: isUnlocked,
-      current: isUnlocked ? def.target : 0,
+      current: isUnlocked ? target : 0,
       progressPercent: isUnlocked ? 100 : 0,
-      progressLabel: isUnlocked ? 'Earned' : '0/' + def.target,
+      progressLabel: isUnlocked ? 'Earned' : '0/' + target,
     };
   });
 }

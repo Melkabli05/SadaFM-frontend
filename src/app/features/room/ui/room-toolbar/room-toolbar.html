@@ -25,7 +25,6 @@
         [class.tone-error]="pill.tone === 'error'"
         [class.tone-info]="pill.tone === 'info'"
         [matTooltip]="pill.tooltip"
-        role="status"
       >
         <mat-icon [class.spinning]="pill.spinning" aria-hidden="true">{{ pill.icon }}</mat-icon>
         <span>{{ pill.label }}</span>
@@ -175,3 +174,5 @@
     }
   </div>
 </app-section-header>
+
+<span class="sr-only" id="roomAudioAnnouncement" role="status">{{ audioAnnouncement() }}</span>

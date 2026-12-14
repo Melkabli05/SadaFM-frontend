@@ -1,261 +1,191 @@
+@use '@angular/material' as mat;
+
 :host {
   display: block;
-  min-width: 0;
+  min-inline-size: 0;
 }
 
 .pof-card {
-  inline-size: min(100%, 38rem);
+  inline-size: min(100%, 30rem);
   margin-inline: auto;
-  background: var(--mat-sys-surface-container-lowest);
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: var(--r-xl);
-  padding: var(--card-pad);
+  display: grid;
+  gap: var(--sp-m);
+}
+
+.pof-header,
+.pof-submit-row,
+.pof-avatar-row {
   display: flex;
-  flex-direction: column;
-  gap: var(--sp-l);
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-s);
 }
 
 .pof-header {
-  display: flex;
-  align-items: flex-start;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--sp-s) var(--sp-m);
 }
 
-.pof-header-copy {
-  display: flex;
-  flex-direction: column;
+.pof-brand {
+  color: var(--mat-sys-on-surface);
+  font-size: var(--mat-sys-title-medium-size);
+  font-weight: var(--type-title-emphasized);
+}
+
+.pof-progress {
+  display: grid;
   gap: var(--sp-xs);
-  min-width: 0;
-  flex: 1 1 14rem;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: var(--mat-sys-label-medium-size);
+
+  p {
+    margin: 0;
+  }
+}
+
+.pof-progress-track {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-xs);
+
+  span {
+    block-size: var(--sp-xs);
+    border-radius: var(--r-full);
+    background: var(--mat-sys-surface-container-highest);
+  }
+
+  .is-complete {
+    background: var(--mat-sys-primary);
+  }
 }
 
 .pof-title,
 .pof-section-title,
-.pof-error {
+.pof-error,
+.pof-hint {
   margin: 0;
 }
 
 .pof-title {
-  color: var(--mat-sys-on-surface);
   font-size: var(--type-page-title);
   line-height: 1.25;
   font-weight: var(--type-headline-emphasized);
-  letter-spacing: -0.01em;
-}
-
-.pof-subtitle {
-  margin: 0;
-  color: var(--mat-sys-on-surface-variant);
-  font-size: var(--mat-sys-body-medium-size);
-  line-height: 1.4;
-}
-
-.pof-signout-btn {
-  min-height: var(--touch-min);
-  flex: 0 0 auto;
-  margin-top: calc(var(--sp-xxs) * -1);
-  margin-inline-end: calc(var(--sp-s) * -1);
 }
 
 .pof-form,
+.pof-step,
 .pof-section,
 .pof-avatar-meta {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  gap: var(--sp-m);
+  min-inline-size: 0;
 }
 
 .pof-form {
-  gap: var(--sp-l);
-  padding-block-end: calc(var(--sp-l) + var(--pof-kb-inset, 0px));
+  padding-block-end: max(var(--sp-s), var(--pof-kb-inset, 0px));
 }
 
-.pof-section {
-  gap: var(--sp-s);
-}
-
-.pof-gender-section {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.pof-gender-options {
-  display: flex;
-  width: fit-content;
-  max-width: 100%;
-  flex-wrap: wrap;
-  gap: var(--sp-s);
-  border: 0;
-}
-
-.pof-gender-option {
-  min-width: 8rem;
-  min-height: var(--touch-min);
-  border-radius: var(--r-m) !important;
-}
-
-.pof-gender-option.mat-button-toggle-checked {
-  background: var(--segmented-selected-bg);
-  color: var(--segmented-selected-ink);
-}
-
-.pof-section-title {
-  color: var(--mat-sys-on-surface);
-  font-size: var(--mat-sys-title-medium-size);
-  font-weight: var(--mat-sys-title-small-weight);
-}
-
-/* Keep a focused field and its error message clear of the on-screen keyboard. */
-.pof-form mat-form-field,
-.pof-form input[matInput],
-.pof-form textarea[matInput],
-.pof-form .pof-alert,
-.pof-form .pof-submit-row {
-  scroll-margin-block: 4rem 6rem;
-}
-
-.pof-avatar-row {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-l);
-  flex-wrap: wrap;
+.pof-avatar-meta {
+  gap: var(--sp-xxs);
 }
 
 .pof-avatar-btn {
   position: relative;
-  width: calc(var(--sp-pad-l) * 2);
-  height: calc(var(--sp-pad-l) * 2);
+  inline-size: 4rem;
+  block-size: 4rem;
+  border: 0;
   padding: 0;
   border-radius: var(--r-full);
   background: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
-  border: 1px solid var(--mat-sys-outline);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-
-  &:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 2px;
-  }
-
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    border-radius: var(--r-full);
-  }
 }
 
 .pof-avatar-face {
   inline-size: 100%;
   block-size: 100%;
-  font-size: var(--type-page-title);
-  font-weight: var(--mat-sys-title-large-weight);
-  line-height: 1;
+  font-size: var(--mat-sys-title-large-size);
 }
 
 .pof-camera-badge {
   position: absolute;
-  inset-block-end: calc(var(--sp-xxs) * -1);
-  inset-inline-end: calc(var(--sp-xxs) * -1);
-  width: var(--sp-xxl);
-  height: var(--sp-xxl);
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  inline-size: var(--sp-xxl);
+  block-size: var(--sp-xxl);
   border-radius: var(--r-full);
-  background: var(--mat-sys-surface);
+  background: var(--mat-sys-surface-container-high);
   color: var(--mat-sys-on-surface);
-  border: 1px solid var(--mat-sys-outline-variant);
-  display: flex;
-  align-items: center;
-  justify-content: center;
 
   mat-icon {
-    width: var(--icon-s);
-    height: var(--icon-s);
+    inline-size: var(--icon-s);
+    block-size: var(--icon-s);
     font-size: var(--icon-s);
-  }
-}
-
-.pof-avatar-meta {
-  gap: var(--sp-xs);
-  align-items: flex-start;
-
-  button {
-    min-height: var(--touch-min);
+    line-height: 1;
   }
 }
 
 .pof-label {
-  color: var(--mat-sys-on-surface);
-  font-weight: var(--mat-sys-title-small-weight);
+  font-weight: var(--type-title-emphasized);
+}
+
+.pof-gender-section {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.pof-gender-options {
+  max-inline-size: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-xs);
+  border: 0;
+}
+
+.pof-gender-option {
+  min-block-size: var(--touch-min);
+  flex: 1 1 auto;
+}
+
+.pof-gender-option--female {
+  @include mat.button-toggle-overrides(
+    (
+      selected-state-background-color: var(--mat-sys-secondary-container),
+      selected-state-text-color: var(--mat-sys-on-secondary-container),
+    )
+  );
+}
+
+.pof-hint,
+.pof-error {
+  font-size: var(--mat-sys-body-small-size);
 }
 
 .pof-hint {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--mat-sys-body-small-size);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .pof-error {
   color: var(--mat-sys-error);
-  font-size: var(--mat-sys-body-small-size);
-  font-weight: var(--mat-sys-label-large-weight);
 }
 
-/* Form-level alert: validation summary and save failure. Announced via role="alert". */
 .pof-alert {
   margin: 0;
   padding: var(--sp-m);
   border-radius: var(--r-m);
   background: var(--mat-sys-error-container);
   color: var(--mat-sys-on-error-container);
-  font-size: var(--mat-sys-body-medium-size);
-  line-height: var(--mat-sys-body-medium-line-height);
-
-  p {
-    margin: 0;
-  }
-
-  p + p {
-    margin-block-start: var(--sp-xxs);
-  }
 }
 
 .pof-submit-row {
-  display: flex;
   justify-content: flex-end;
-
-  button {
-    min-height: var(--touch-min);
-  }
 }
 
-/* One full-width primary action on phones. */
-@media (max-width: 37.5rem) {
-  .pof-gender-options {
-    width: 100%;
-  }
-
-  .pof-gender-option {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-
-  .pof-submit-row {
-    justify-content: stretch;
-
-    button {
-      flex: 1 1 auto;
-    }
-  }
+.pof-submit-row app-button:last-child {
+  flex: 1 1 11rem;
 }
 
-.pof-spinner {
-  display: inline-block;
-  margin-inline-end: var(--sp-xs);
-  vertical-align: middle;
+.pof-form :is(mat-form-field, button) {
+  scroll-margin-block: var(--sp-m);
 }

@@ -1254,6 +1254,7 @@ export class RoomEngagementPanel {
     let prevPollKey = '';
     let prevInviteId = '';
     let prevMicroExpired = false;
+    let prevSpeakingMicroMicId: string | undefined;
     let prevTenSecWarnedForId = '';
     let prevWrapUpForId = '';
 
@@ -1352,6 +1353,14 @@ export class RoomEngagementPanel {
       } else if (!invite) {
         prevInviteId = '';
       }
+
+      const speaking = this.showTurnStatusStrip() && !this.myMicroMic()
+        ? this.nowSpeakingMicroMic()?.speaker
+        : undefined;
+      if (speaking && speaking.id !== prevSpeakingMicroMicId) {
+        announcements.push(`${speaking.name} has the mic.`);
+      }
+      prevSpeakingMicroMicId = speaking?.id;
 
       const microExpired = Boolean(this.myMicroMic() && this.microMicSeconds() === 0);
       if (microExpired && !prevMicroExpired) {

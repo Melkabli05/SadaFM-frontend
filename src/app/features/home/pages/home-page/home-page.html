@@ -61,7 +61,7 @@
     <section class="home-hero" aria-labelledby="homeHeroHeading">
       <div class="home-art-rail home-art-start">
         <button matButton="text" type="button" class="home-greeting-btn home-float"
-          [attr.aria-label]="greeting.text + ' — next greeting'" (pointerenter)="greetingHovered.set(true)"
+          (pointerenter)="greetingHovered.set(true)"
           (pointerleave)="greetingHovered.set(false)" (focus)="greetingFocused.set(true)"
           (blur)="greetingFocused.set(false)" (click)="cycleGreeting()">
           <span class="home-greeting-window">
@@ -70,6 +70,7 @@
               [attr.dir]="item.dir ?? 'ltr'" [attr.aria-hidden]="item.lang !== greeting.lang">{{ item.text }}</span>
             }
           </span>
+          <span class="sr-only">Next greeting</span>
           <mat-icon iconPositionEnd aria-hidden="true">arrow_forward</mat-icon>
         </button>
         <span class="home-art-shape home-art-french home-float" aria-hidden="true" lang="fr">Bonjour.</span>

@@ -102,6 +102,41 @@ describe('IdentityStore profile edits', () => {
     http.verify();
   });
 
+  it('finishes onboarding with the created profile when its optional photo upload fails', async () => {
+    const identity = TestBed.inject(IdentityStore);
+    const http = TestBed.inject(HttpTestingController);
+    const url = '/api/v1/users/me';
+    await flushResources();
+    http.expectOne({ method: 'GET', url }).flush(
+      { type: 'urn:SadaFM:user:problem:user-not-found' },
+      { status: 404, statusText: 'Not Found' },
+    );
+    await flushResources();
+    const complete = vi.fn();
+    identity.saveProfile(
+      { displayName: 'Amina', nativeLanguage: 'ar', gender: 'FEMALE', learningLanguage: null, countryCode: null, bio: '' },
+      new Blob(['test-photo'], { type: 'image/jpeg' }),
+      complete,
+    );
+    const saved = {
+      id: 'new-1', username: 'amina', displayName: 'Amina', gender: 'FEMALE',
+      nativeLanguage: 'ar', nativeLanguages: ['ar'], learningLanguages: [],
+      createdAt: '2026-01-01T00:00:00Z',
+    };
+    http.expectOne({ method: 'POST', url }).flush(saved);
+    expect(complete).not.toHaveBeenCalled();
+    expect(identity.needsOnboarding()).toBe(true);
+    http.expectOne({ method: 'PUT', url: url + '/avatar' }).flush(
+      {}, { status: 503, statusText: 'Unavailable' },
+    );
+    expect(complete).toHaveBeenCalledExactlyOnceWith({
+      ok: true, profile: saved, avatarUploadFailed: true,
+    });
+    expect(identity.me()?.username).toBe('amina');
+    expect(identity.needsOnboarding()).toBe(false);
+    http.verify();
+  });
+
   it('recovers the existing profile when another session completes onboarding first', async () => {
     const identity = TestBed.inject(IdentityStore);
     const http = TestBed.inject(HttpTestingController);

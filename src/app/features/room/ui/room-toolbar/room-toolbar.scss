@@ -200,6 +200,12 @@
     color 0.16s ease;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .room-audio-pill mat-icon.spinning {
+    animation: none;
+  }
+}
+
 @keyframes room-pill-spin {
   to {
     transform: rotate(360deg);

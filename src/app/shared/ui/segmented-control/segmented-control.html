@@ -18,7 +18,7 @@
         <mat-icon class="segmented-icon" aria-hidden="true">{{ icon }}</mat-icon>
       }
       {{ option.label }}
-      @if (option.count != null) {
+      @if (option.count !== undefined && option.count !== null) {
         <span class="segmented-count">· {{ countLabel(option.count) }}</span>
       }
     </mat-button-toggle>

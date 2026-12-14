@@ -13,7 +13,7 @@
         </mat-icon>
       }
       {{ option.label }}
-      @if (option.count != null) {
+      @if (option.count !== undefined && option.count !== null) {
         <span class="filter-chip-count">· {{ option.count > 99 ? '99+' : option.count }} </span>
       }
     </mat-chip-option>
