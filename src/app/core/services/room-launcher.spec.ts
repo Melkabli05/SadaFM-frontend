@@ -36,6 +36,11 @@ describe('RoomLauncher', () => {
     })),
   };
 
+  // Keep cold evaluation of the lazy UI chunk out of the per-test timing window.
+  beforeAll(async () => {
+    await import('../../layout/ui/start-room-dialog/start-room-dialog');
+  }, 15_000);
+
   beforeEach(() => {
     returnedConfig = undefined;
     toastSpy.show.mockReset();
