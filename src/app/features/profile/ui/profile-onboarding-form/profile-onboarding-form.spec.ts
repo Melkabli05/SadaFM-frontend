@@ -158,7 +158,9 @@ describe('ProfileOnboardingForm', () => {
     expect(root.querySelector('h1')?.textContent).toContain('Make it yours');
     const details = fixture.debugElement.query(By.directive(ProfileDetailsForm))
       .componentInstance as ProfileDetailsForm;
-    details.toggleInterest('COOKING');
+    root.querySelector<HTMLButtonElement>('[data-interest="COOKING"]')!.click();
+    fixture.detectChanges();
+    expect(root.querySelector('[data-interest="COOKING"]')?.getAttribute('aria-pressed')).toBe('true');
     details.toggleObjective('CONFIDENCE_SPEAKING');
     details.selectPreset('WEEKENDS');
     form.back();

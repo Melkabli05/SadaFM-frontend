@@ -21,6 +21,28 @@ describe('ProfileDetailsForm', () => {
     }).compileComponents();
   });
 
+  it('uses one pressed state for visible onboarding interests and the saved draft', () => {
+    const fixture = TestBed.createComponent(ProfileDetailsForm);
+    fixture.componentRef.setInput('saved', emptyDetails);
+    fixture.componentRef.setInput('onboarding', true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const sport = host.querySelector<HTMLButtonElement>('[data-interest="SPORT"]')!;
+    expect(sport.getAttribute('aria-pressed')).toBe('false');
+    expect(sport.type).toBe('button');
+
+    sport.click();
+    fixture.detectChanges();
+    expect(sport.getAttribute('aria-pressed')).toBe('true');
+    expect(sport.querySelector('.interest-check')?.getAttribute('aria-hidden')).toBe('true');
+    expect(fixture.componentInstance.patch().interests).toEqual(['SPORT']);
+
+    sport.click();
+    fixture.detectChanges();
+    expect(sport.getAttribute('aria-pressed')).toBe('false');
+    expect(fixture.componentInstance.patch().interests).toEqual([]);
+  });
+
   it('applies quick presets and supports whole-day and whole-period selection', () => {
     const fixture = TestBed.createComponent(ProfileDetailsForm);
     fixture.componentRef.setInput('saved', emptyDetails);

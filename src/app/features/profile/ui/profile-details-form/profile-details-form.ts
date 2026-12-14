@@ -133,20 +133,45 @@ function supportedTimezones(): readonly string[] {
       <legend>
         What do you enjoy talking about? <span class="details-hint">Pick up to {{ maxInterests }}</span>
       </legend>
-      <mat-chip-listbox id="profileInterestOptions" multiple aria-label="Interests" [class.onboarding-interests]="onboarding()">
-        @for (option of visibleInterests(); track option.code) {
-          <mat-chip-option
-            [selected]="interests().includes(option.code)"
-            [disabled]="!interests().includes(option.code) && interests().length >= maxInterests"
-            (selectionChange)="$event.isUserInput && toggleInterest(option.code)"
-          >{{ option.label }}</mat-chip-option>
-        }
-      </mat-chip-listbox>
       @if (onboarding()) {
+        <div class="onboarding-interests" id="profileInterestOptions">
+          @for (option of visibleInterests(); track option.code) {
+            @let selected = interests().includes(option.code);
+            <button
+              matButton="tonal"
+              type="button"
+              class="interest-choice"
+              [attr.data-interest]="option.code"
+              [attr.aria-pressed]="selected"
+              [disabled]="!selected && interests().length >= maxInterests"
+              (click)="toggleInterest(option.code)"
+            >
+              <span class="interest-choice-content">
+                @if (selected) {
+                  <svg class="interest-check" aria-hidden="true" focusable="false" viewBox="0 0 24 24">
+                    <path d="m5 12 4 4L19 6" fill="none" stroke="currentColor"
+                      stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                }
+                <span>{{ option.label }}</span>
+              </span>
+            </button>
+          }
+        </div>
         <button matButton="text" type="button" aria-controls="profileInterestOptions"
           [attr.aria-expanded]="showAllInterests()" (click)="toggleInterestOptions()">
           {{ showAllInterests() ? 'Fewer interests' : 'More interests' }}
         </button>
+      } @else {
+        <mat-chip-listbox multiple aria-label="Interests">
+          @for (option of visibleInterests(); track option.code) {
+            <mat-chip-option
+              [selected]="interests().includes(option.code)"
+              [disabled]="!interests().includes(option.code) && interests().length >= maxInterests"
+              (selectionChange)="$event.isUserInput && toggleInterest(option.code)"
+            >{{ option.label }}</mat-chip-option>
+          }
+        </mat-chip-listbox>
       }
     </fieldset>
 
@@ -350,6 +375,8 @@ function supportedTimezones(): readonly string[] {
       font-size: var(--icon-m);
       line-height: 1;
       overflow: hidden;
+      margin-inline: 0 var(--sp-xs);
+      white-space: nowrap;
     }
     .objective-choice[aria-pressed='true'] {
       background: var(--mat-sys-tertiary-container);
@@ -358,10 +385,40 @@ function supportedTimezones(): readonly string[] {
     .objective-choice:disabled {
       opacity: 0.55;
     }
-    .onboarding-interests mat-chip-option {
+    .onboarding-interests {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--sp-xs);
+    }
+    .interest-choice {
       min-block-size: var(--touch-min);
+      block-size: auto;
+      min-inline-size: 0;
+      max-inline-size: 100%;
+      padding: var(--sp-xs) var(--sp-m);
+      color: var(--mat-sys-on-surface-variant);
+      background: var(--mat-sys-surface-container);
+      font-weight: 500;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .interest-choice-content {
       display: inline-flex;
       align-items: center;
+      gap: var(--sp-xs);
+      max-inline-size: 100%;
+    }
+    .interest-check {
+      flex: 0 0 var(--icon-m);
+      inline-size: var(--icon-m);
+      block-size: var(--icon-m);
+    }
+    .interest-choice[aria-pressed='true'] {
+      color: var(--mat-sys-on-secondary-container);
+      background: var(--mat-sys-secondary-container);
+    }
+    .interest-choice:disabled {
+      opacity: 0.55;
     }
     .availability-section {
       display: grid;
