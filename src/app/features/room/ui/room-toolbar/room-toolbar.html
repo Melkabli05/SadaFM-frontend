@@ -94,7 +94,7 @@
       (openMicroMicSettings)="openMicroMicSettings.emit()"
     />
 
-    @if (canModerate()) {
+    @if (canModerate() && pendingRequests().length > 0) {
       <app-room-hands-queue-menu
         [pendingRequests]="pendingRequests()"
         [isStageFull]="isStageFull()"

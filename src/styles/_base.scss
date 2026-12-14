@@ -9,9 +9,8 @@
 
 // Global interaction and accessibility states.
 
-// No outlines anywhere in the app. Keyboard focus on interactive
-// elements gets a subtle shadow ring instead; non-interactive focus
-// targets (page headings) show nothing.
+// Use one focus indicator per control. Composite fields can provide
+// their own focus treatment instead of adding a ring around the inner input.
 :focus {
   outline: none;
 }
@@ -27,7 +26,12 @@
     [role='button'],
     [tabindex]:not([tabindex='-1'])
   ):focus-visible {
-  box-shadow: 0 0 0 2px var(--focus-ring);
+  box-shadow: var(--control-focus-shadow, 0 0 0 2px var(--focus-ring));
+}
+
+// Angular Material already shows focus on the field wrapper.
+mat-form-field .mat-mdc-input-element {
+  --control-focus-shadow: none;
 }
 
 html {
