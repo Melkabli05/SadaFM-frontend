@@ -6,6 +6,7 @@ import {
   computed,
   DestroyRef,
   effect,
+  ElementRef,
   inject,
   input,
   signal,
@@ -82,6 +83,7 @@ export class RoomPage {
   private readonly roomStageRef = viewChild<RoomStage>('roomStage');
   private readonly discussion = viewChild(RoomDiscussion);
   private readonly engagementPanel = viewChild(RoomEngagementPanel);
+  private readonly engagementPanelElement = viewChild(RoomEngagementPanel, { read: ElementRef });
 
   readonly keyboardOffset = signal(0);
   readonly engagementCardsCollapsed = signal(false);
@@ -124,6 +126,13 @@ export class RoomPage {
     return activePoll?.status === 'CLOSED' && this.dismissedPeekPollId() === activePoll.id
       ? null
       : activePoll;
+  });
+  readonly liveDockActivity = computed<'activity' | 'poll' | null>(() => {
+    const hasActivity = Boolean(this.facade.engagement()?.activity);
+    const hasPoll = this.peekVisiblePoll()?.status === 'OPEN';
+    if (hasActivity && hasPoll) return this.mobilePeekFocus();
+    if (hasActivity) return 'activity';
+    return hasPoll ? 'poll' : null;
   });
   readonly showMobileDiscussionPeek = computed(
     () =>
@@ -368,7 +377,15 @@ export class RoomPage {
   }
 
   prepareRoomActivity(): void {
-    this.engagementPanel()?.openStudio('warmup');
+    const live = this.liveDockActivity();
+    if (live) {
+      this.onPeekFocusChange(live);
+      this.onExpandEngagementPeek();
+      const element = this.engagementPanelElement()?.nativeElement as HTMLElement | undefined;
+      element?.scrollIntoView?.({ block: 'nearest' });
+    } else if (this.facade.canModerate()) {
+      this.engagementPanel()?.openStudio('warmup');
+    }
   }
 
   openMicroMicSettings(): void {

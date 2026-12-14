@@ -169,7 +169,7 @@
         }
       }
 
-      @if (!isLoading && !hasMessages) {
+      @if (!isLoading && !hasMessages && !hideEmptyChat()) {
         <div class="chat-empty" id="chatEmpty">
           <strong>No messages yet</strong>
           <span>Say hello to get the conversation going.</span>

@@ -62,9 +62,11 @@
           [canUseMiniPlayer]="facade.canUseMiniPlayer"
           [miniPlayerOpen]="facade.miniPlayerOpen()"
           [microMicEnabled]="facade.engagement()?.microMicEnabled ?? false"
+          [recapCount]="facade.liveRecapHighlightCount()"
+          (openGameHistory)="openSessionRecap()"
           [ownRoleLabel]="
             facade.isHost()
-              ? 'You · Host'
+              ? null
               : facade.canModerate()
                 ? 'You · Moderator'
                 : isCurrentUserOnStage()
@@ -291,6 +293,7 @@
           [gifLoading]="facade.gifLoading()"
           [gifError]="facade.gifError()"
           [canSend]="facade.canSendMessage()"
+          [hideEmptyChat]="facade.isHost() && !facade.hasOtherParticipants()"
           [currentUserId]="facade.currentUserId()"
           [mentionCandidates]="facade.mentionCandidates()"
           [roomParticipants]="facade.roomParticipants()"
@@ -346,10 +349,9 @@
           [audioFailed]="facade.audioFailed()"
           [reconnectingAudio]="facade.reconnectingAudio()"
           [micError]="facade.micError()"
-          [recapCount]="facade.liveRecapHighlightCount()"
+          [hasLiveActivity]="liveDockActivity() !== null"
           (reactionPicked)="onStageReaction($event)"
           (openActivities)="prepareRoomActivity()"
-          (openGameHistory)="openSessionRecap()"
           (toggleHand)="facade.toggleHand(id())"
           (claimStageSeat)="facade.claimStageSeat(id())"
           (toggleMute)="facade.toggleMute(id())"

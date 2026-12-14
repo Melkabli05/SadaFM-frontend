@@ -1,41 +1,18 @@
 <div class="room-controls" role="group" aria-label="Voice room controls">
   <div class="room-controls-group">
-    @if (canModerate() || recapCount() > 0) {
+    @if (canModerate() || hasLiveActivity()) {
       <button
         matButton="tonal"
         type="button"
         class="ctrl-activities-btn"
         id="roomActivitiesBtn"
         aria-label="Activities"
-        matTooltip="Activities and game history"
-        [matMenuTriggerFor]="roomActivitiesMenu"
+        matTooltip="Activities"
+        (click)="openActivities.emit()"
       >
         <mat-icon aria-hidden="true">auto_awesome</mat-icon>
         <span>Activities</span>
       </button>
-      <mat-menu #roomActivitiesMenu="matMenu" class="SadaFM-menu" yPosition="above">
-        @if (canModerate()) {
-          <button
-            mat-menu-item
-            type="button"
-            id="chooseRoomActivityMenuItem"
-            (click)="openActivities.emit()"
-          >
-            <mat-icon aria-hidden="true">auto_awesome</mat-icon>
-            <span>Choose an activity</span>
-          </button>
-        }
-        <button
-          mat-menu-item
-          type="button"
-          id="roomGameHistoryMenuItem"
-          [disabled]="recapCount() === 0"
-          (click)="openGameHistory.emit()"
-        >
-          <mat-icon aria-hidden="true">history</mat-icon>
-          <span>Game history{{ recapCount() > 0 ? ' (' + recapCount() + ')' : '' }}</span>
-        </button>
-      </mat-menu>
     }
 
     @if (audioFailed()) {
