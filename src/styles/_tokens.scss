@@ -94,6 +94,21 @@
   --sp-pad-l: 32px;
 
   --touch-min: 48px;
+
+  /* One segmented/filter control family: app-segmented-control and
+     app-filter-chip-row share height, pill radius, track, selected
+     colour, label typography, count style and spacing. */
+  --segmented-height: 44px;
+  --segmented-radius: var(--r-full);
+  --segmented-track: var(--mat-sys-surface-container);
+  --segmented-selected-bg: var(--mat-sys-secondary-container);
+  --segmented-selected-ink: var(--mat-sys-on-secondary-container);
+  --segmented-ink: var(--mat-sys-on-surface-variant);
+  --segmented-label-size: 0.875rem;
+  --segmented-label-weight: 500;
+  --segmented-padding: var(--sp-xxs);
+  --segmented-gap: var(--sp-s);
+  --segmented-count-gap: var(--sp-xs);
   --avatar-size-xs: 24px;
   --avatar-size-sm: 32px;
   --avatar-size-md: 40px;

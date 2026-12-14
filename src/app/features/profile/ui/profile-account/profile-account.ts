@@ -1,5 +1,4 @@
 import { Component, input, output } from '@angular/core';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
@@ -22,7 +21,6 @@ const THEME_OPTIONS: readonly {
   selector: 'app-profile-account',
   imports: [
     AppButton,
-    MatButtonToggleModule,
     MatDividerModule,
     MatIconModule,
     MatListModule,

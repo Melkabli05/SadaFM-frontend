@@ -1,0 +1,26 @@
+<mat-button-toggle-group
+  class="segmented-control"
+  [class.is-full-width]="fullWidth()"
+  hideSingleSelectionIndicator
+  [attr.aria-label]="ariaLabel() ?? null"
+  [attr.aria-labelledby]="ariaLabelledBy() ?? null"
+  [value]="value()"
+  [disabled]="disabled()"
+  (valueChange)="onValueChange($event)"
+>
+  @for (option of options(); track option.value) {
+    <mat-button-toggle
+      [id]="option.id ?? null"
+      [value]="option.value"
+      [disabled]="option.disabled ?? false"
+    >
+      @if (option.icon; as icon) {
+        <mat-icon class="segmented-icon" aria-hidden="true">{{ icon }}</mat-icon>
+      }
+      {{ option.label }}
+      @if (option.count != null) {
+        <span class="segmented-count">· {{ countLabel(option.count) }}</span>
+      }
+    </mat-button-toggle>
+  }
+</mat-button-toggle-group>

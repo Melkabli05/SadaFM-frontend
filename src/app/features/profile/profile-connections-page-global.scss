@@ -1,5 +1,3 @@
-@use "@angular/material" as mat;
-
 app-profile-connections-page {
   display: block;
   min-width: 0;
@@ -37,38 +35,6 @@ app-profile-connections-page {
     display: flex;
     flex-direction: column;
     gap: var(--sp-m);
-  }
-
-  .connections-tabs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
-    padding: var(--sp-xs);
-    border: 0;
-    border-radius: var(--r-full);
-    background: var(--mat-sys-surface-container);
-    overflow: hidden;
-
-    @include mat.button-toggle-overrides(
-      (
-        selected-state-background-color: var(--mat-sys-primary-container),
-        selected-state-text-color: var(--mat-sys-on-primary-container),
-        divider-color: transparent,
-        height: 40px,
-        label-text-size: var(--mat-sys-label-large-size),
-      )
-    );
-
-    mat-button-toggle {
-      border: 0;
-      border-radius: var(--r-full);
-      min-width: 0;
-    }
-
-    span {
-      margin-inline-start: var(--sp-xs);
-      font-variant-numeric: tabular-nums;
-    }
   }
 
   .connections-list-scroll {

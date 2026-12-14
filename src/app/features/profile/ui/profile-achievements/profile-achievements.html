@@ -69,19 +69,14 @@
         </section>
       }
     }
-    <mat-button-toggle-group
+    <app-segmented-control
       class="pach-filter-row"
-      aria-label="Filter achievements"
-      hideSingleSelectionIndicator
+      ariaLabel="Filter achievements"
+      [fullWidth]="false"
+      [options]="filterOptions"
       [value]="activeFilter()"
-      (change)="setFilter($event.value)"
-    >
-      @for (option of filterOptions; track option.id) {
-        <mat-button-toggle [id]="'achievementFilter-' + option.id" [value]="option.id">
-          {{ option.label }}
-        </mat-button-toggle>
-      }
-    </mat-button-toggle-group>
+      (valueChange)="setFilter($event)"
+    />
   }
 
   @if (visible.length > 0) {

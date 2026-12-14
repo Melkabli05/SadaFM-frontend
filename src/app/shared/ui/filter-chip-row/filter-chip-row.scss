@@ -34,6 +34,7 @@
    and never shrink a chip (no "Ara"/"Spanis" clipped labels). */
 .filter-chip-listbox ::ng-deep .mdc-evolution-chip-set__chips {
   flex-wrap: nowrap;
+  gap: var(--segmented-gap);
 }
 
 .filter-chip-listbox mat-chip-option {
@@ -49,6 +50,7 @@
 }
 
 .filter-chip-count {
+  margin-inline-start: var(--segmented-count-gap);
   color: inherit;
   font-variant-numeric: tabular-nums;
 }
@@ -60,16 +62,21 @@
 :host {
   @include mat.chips-overrides(
     (
-      container-shape-radius: var(--r-full),
+      container-shape-radius: var(--segmented-radius),
+      container-height: var(--segmented-height),
       outline-width: 0px,
       flat-selected-outline-width: 0px,
-      elevated-container-color: var(--mat-sys-surface-container),
-      elevated-selected-container-color: var(--mat-sys-secondary-container),
-      label-text-color: var(--mat-sys-on-surface-variant),
-      selected-label-text-color: var(--mat-sys-on-secondary-container),
-      selected-hover-state-layer-color: var(--mat-sys-on-secondary-container),
-      selected-focus-state-layer-color: var(--mat-sys-on-secondary-container),
-      with-icon-selected-icon-color: var(--mat-sys-on-secondary-container),
+      elevated-container-color: var(--segmented-track),
+      elevated-selected-container-color: var(--segmented-selected-bg),
+      label-text-color: var(--segmented-ink),
+      selected-label-text-color: var(--segmented-selected-ink),
+      selected-hover-state-layer-color: var(--segmented-selected-ink),
+      selected-focus-state-layer-color: var(--segmented-selected-ink),
+      with-icon-selected-icon-color: var(--segmented-selected-ink),
+      label-text-font: var(--font),
+      label-text-size: var(--segmented-label-size),
+      label-text-weight: var(--segmented-label-weight),
+      label-text-tracking: 0,
     )
   );
 }

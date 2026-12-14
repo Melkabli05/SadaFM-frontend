@@ -98,20 +98,20 @@
   // Filter chips keep a generous hit area while using a smaller shape than cards.
   @include mat.chips-overrides(
     (
-      container-shape-radius: var(--r-full),
-      container-height: 44px,
+      container-shape-radius: var(--segmented-radius),
+      container-height: var(--segmented-height),
       outline-width: 0px,
       flat-selected-outline-width: 0px,
-      elevated-container-color: var(--mat-sys-surface-container),
-      elevated-selected-container-color: var(--mat-sys-secondary-container),
-      label-text-color: var(--mat-sys-on-surface-variant),
-      selected-label-text-color: var(--mat-sys-on-secondary-container),
-      selected-hover-state-layer-color: var(--mat-sys-on-secondary-container),
-      selected-focus-state-layer-color: var(--mat-sys-on-secondary-container),
-      with-icon-selected-icon-color: var(--mat-sys-on-secondary-container),
+      elevated-container-color: var(--segmented-track),
+      elevated-selected-container-color: var(--segmented-selected-bg),
+      label-text-color: var(--segmented-ink),
+      selected-label-text-color: var(--segmented-selected-ink),
+      selected-hover-state-layer-color: var(--segmented-selected-ink),
+      selected-focus-state-layer-color: var(--segmented-selected-ink),
+      with-icon-selected-icon-color: var(--segmented-selected-ink),
       label-text-font: var(--font),
-      label-text-size: 0.875rem,
-      label-text-weight: 500,
+      label-text-size: var(--segmented-label-size),
+      label-text-weight: var(--segmented-label-weight),
       label-text-tracking: 0,
     )
   );
@@ -287,16 +287,16 @@
   // Segmented button toggles (Appearance theme selector, connections & role switchers)
   @include mat.button-toggle-overrides(
     (
-      shape: 9999px,
-      height: 44px,
+      shape: var(--segmented-radius),
+      height: var(--segmented-height),
       background-color: transparent,
-      divider-color: var(--mat-sys-outline),
-      text-color: var(--mat-sys-on-surface-variant),
-      selected-state-background-color: var(--mat-sys-secondary-container),
-      selected-state-text-color: var(--mat-sys-on-secondary-container),
+      divider-color: transparent,
+      text-color: var(--segmented-ink),
+      selected-state-background-color: var(--segmented-selected-bg),
+      selected-state-text-color: var(--segmented-selected-ink),
       label-text-font: var(--font),
-      label-text-size: 0.875rem,
-      label-text-weight: 500,
+      label-text-size: var(--segmented-label-size),
+      label-text-weight: var(--segmented-label-weight),
       label-text-tracking: 0,
     )
   );

@@ -8,7 +8,6 @@ import {
   PLATFORM_ID,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -23,6 +22,7 @@ import {
   FilterChipRow,
   type FilterChipOption,
 } from '../../../../shared/ui/filter-chip-row/filter-chip-row';
+import { SegmentedControl, type SegmentedOption } from '../../../../shared/ui/segmented-control/segmented-control';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { PeopleFacade } from '../../store/people.facade';
 import { MatchInfoDialog } from '../../ui/match-info-dialog/match-info-dialog';
@@ -34,7 +34,7 @@ import { PersonRow } from '../../ui/person-row/person-row';
     NgTemplateOutlet,
     RouterLink,
     MatButtonModule,
-    MatButtonToggleModule,
+    SegmentedControl,
     FilterChipRow,
     MatIconModule,
     MatMenuModule,
@@ -55,6 +55,11 @@ export class PeoplePage {
   readonly matchInfo =
     "Match fit uses the language and profile details available for both people. It doesn't measure anyone's language ability.";
   readonly skeletonSlots = [0, 1, 2, 3];
+  readonly peopleSections: readonly SegmentedOption[] = [
+    { value: 'for-you', label: 'For you' },
+    { value: 'explore', label: 'Explore' },
+    { value: 'connections', label: 'Connections' },
+  ];
   readonly quickLanguageFilterOptions = computed<readonly FilterChipOption[]>(() => [
     { value: '', label: 'All' },
     ...this.facade

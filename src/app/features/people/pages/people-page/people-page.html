@@ -33,17 +33,13 @@
       </div>
     </app-page-header>
 
-    <mat-button-toggle-group
+    <app-segmented-control
       class="people-view-nav"
-      aria-label="People sections"
-      hideSingleSelectionIndicator
+      ariaLabel="People sections"
+      [options]="peopleSections"
       [value]="facade.view()"
       (valueChange)="selectPeopleSection($event)"
-    >
-      <mat-button-toggle value="for-you"> For you </mat-button-toggle>
-      <mat-button-toggle value="explore"> Explore </mat-button-toggle>
-      <mat-button-toggle value="connections"> Connections </mat-button-toggle>
-    </mat-button-toggle-group>
+    />
 
     <div class="people-controls">
       <app-search-field

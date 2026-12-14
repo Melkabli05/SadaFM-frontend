@@ -10,21 +10,13 @@
   <div class="connections-workspace">
     <section class="connections-list-panel" [attr.aria-label]="pageTitle()">
       @if (!isBlocks()) {
-        <mat-button-toggle-group
+        <app-segmented-control
           class="connections-tabs"
-          hideSingleSelectionIndicator
-          aria-label="Connection lists"
+          ariaLabel="Connection lists"
+          [options]="connectionTabs()"
           [value]="activeList()"
           (valueChange)="setList($event)"
-        >
-          <mat-button-toggle value="followers">
-            Followers <span>{{ store.socialStats()?.followerCount ?? '—' }}</span>
-          </mat-button-toggle>
-          <mat-button-toggle value="following">
-            Following
-            <span>{{ store.socialStats()?.followingCount ?? '—' }}</span>
-          </mat-button-toggle>
-        </mat-button-toggle-group>
+        />
       }
 
       <app-search-field

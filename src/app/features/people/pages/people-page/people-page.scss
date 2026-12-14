@@ -1,5 +1,3 @@
-@use "@angular/material" as mat;
-
 :host {
   display: block;
 }
@@ -26,34 +24,7 @@
 }
 
 .people-view-nav {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: center;
-  gap: 0;
-  inline-size: 100%;
   margin-block-end: var(--sp-m);
-  padding: var(--sp-xxs);
-  border: 0;
-  border-radius: var(--r-full);
-  background: var(--mat-sys-surface-container);
-  overflow: hidden;
-
-  @include mat.button-toggle-overrides(
-    (
-      selected-state-background-color: var(--mat-sys-secondary-container),
-      selected-state-text-color: var(--mat-sys-on-secondary-container),
-      divider-color: transparent,
-      height: var(--touch-min),
-      label-text-size: var(--mat-sys-label-large-size),
-    )
-  );
-}
-
-.people-view-nav mat-button-toggle {
-  inline-size: 100%;
-  min-inline-size: 0;
-  border: 0;
-  border-radius: var(--r-full);
 }
 
 .people-controls {

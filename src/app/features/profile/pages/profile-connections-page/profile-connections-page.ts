@@ -2,7 +2,6 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
 import type {
@@ -17,6 +16,10 @@ import type { HostProfileDialogData } from '../../../../shared/models/profile-pr
 import { ProfilePreviewService } from '../../../../shared/services/profile-preview';
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { SearchField } from '../../../../shared/ui/search-field/search-field';
+import {
+  SegmentedControl,
+  type SegmentedOption,
+} from '../../../../shared/ui/segmented-control/segmented-control';
 import { PageHeader } from '../../../../shared/ui/page-header/page-header';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
@@ -38,7 +41,7 @@ function connectionListFromQuery(value: string | null): ProfileConnectionList {
   imports: [
     NgTemplateOutlet,
     MatButtonModule,
-    MatButtonToggleModule,
+    SegmentedControl,
     MatIconModule,
     EmptyState,
     SearchField,
@@ -51,6 +54,18 @@ function connectionListFromQuery(value: string | null): ProfileConnectionList {
 })
 export class ProfileConnectionsPage {
   readonly store = inject(ProfileStore);
+  readonly connectionTabs = computed<readonly SegmentedOption<ProfileConnectionList>[]>(() => [
+    {
+      value: 'followers',
+      label: 'Followers',
+      count: this.store.socialStats()?.followerCount ?? '—',
+    },
+    {
+      value: 'following',
+      label: 'Following',
+      count: this.store.socialStats()?.followingCount ?? '—',
+    },
+  ]);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly identity = inject(IdentityStore);

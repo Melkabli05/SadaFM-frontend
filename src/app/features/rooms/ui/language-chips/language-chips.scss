@@ -24,8 +24,7 @@
 }
 
 /* Pinned outside the scrollable chip row and shaped like the chips
-   (44px / 12px radius on mobile, 36px from 48rem — same tokens as the
-   global chips overrides), so it reads as a control, not plain text,
+   (same --segmented-* tokens), so it reads as a control, not plain text,
    and no chip slides underneath it. */
 .more-languages {
   flex: 0 0 auto;
@@ -33,21 +32,12 @@
 
   @include mat.button-overrides(
     (
-      tonal-container-height: 44px,
-      tonal-container-shape: 12px,
+      tonal-container-height: var(--segmented-height),
+      tonal-container-shape: var(--segmented-radius),
       tonal-horizontal-padding: var(--sp-m),
-      tonal-label-text-size: 0.875rem,
-      tonal-label-text-weight: 500,
+      tonal-label-text-size: var(--segmented-label-size),
+      tonal-label-text-weight: var(--segmented-label-weight),
     )
   );
 }
 
-@media (min-width: 48rem) {
-  .more-languages {
-    @include mat.button-overrides(
-      (
-        tonal-container-height: 36px,
-      )
-    );
-  }
-}

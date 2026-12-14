@@ -8,7 +8,6 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { MatDividerModule } from '@angular/material/divider';
@@ -26,6 +25,7 @@ import {
   type EngagementPreferenceCategoryId,
 } from '../../../../core/preferences/engagement-preference-categories';
 import { AppButton } from '../../../../shared/ui/app-button/app-button';
+import { SegmentedControl } from '../../../../shared/ui/segmented-control/segmented-control';
 import { SectionHeader } from '../../../../shared/ui/section-header/section-header';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import type { PushCapability } from '../../../notifications/models/notification.model';
@@ -104,7 +104,7 @@ const INVITE_POLICY_OPTIONS: readonly InvitePolicyOption[] = [
   imports: [
     FormsModule,
     MatButtonModule,
-    MatButtonToggleModule,
+    SegmentedControl,
     MatCheckboxModule,
     MatDividerModule,
     MatFormFieldModule,

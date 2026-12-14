@@ -1,10 +1,13 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { SectionHeader } from '../../../../shared/ui/section-header/section-header';
+import {
+  SegmentedControl,
+  type SegmentedOption,
+} from '../../../../shared/ui/segmented-control/segmented-control';
 import { EngagementAchievementsService } from '../../../../shared/services/engagement-achievements.service';
 import type {
   EngagementBadgeCategory,
@@ -13,18 +16,18 @@ import type {
 
 export type AchievementFilter = 'all' | 'earned' | EngagementBadgeCategory;
 
-const FILTER_OPTIONS: readonly { readonly id: AchievementFilter; readonly label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'earned', label: 'Earned' },
-  { id: 'word_clues', label: 'Words' },
-  { id: 'consistency', label: 'Room' },
+const FILTER_OPTIONS: readonly SegmentedOption<AchievementFilter>[] = [
+  { value: 'all', label: 'All', id: 'achievementFilter-all' },
+  { value: 'earned', label: 'Earned', id: 'achievementFilter-earned' },
+  { value: 'word_clues', label: 'Words', id: 'achievementFilter-word_clues' },
+  { value: 'consistency', label: 'Room', id: 'achievementFilter-consistency' },
 ];
 
 @Component({
   selector: 'app-profile-achievements',
   imports: [
     MatButtonModule,
-    MatButtonToggleModule,
+    SegmentedControl,
     MatIconModule,
     RouterLink,
     EmptyState,

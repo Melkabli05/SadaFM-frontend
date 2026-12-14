@@ -1,0 +1,60 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.segmented-control {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-inline-size: 100%;
+  padding: var(--segmented-padding);
+  border: 0;
+  border-radius: var(--segmented-radius);
+  background: var(--segmented-track);
+
+  @include mat.button-toggle-overrides(
+    (
+      shape: var(--segmented-radius),
+      height: var(--segmented-height),
+      background-color: transparent,
+      divider-color: transparent,
+      text-color: var(--segmented-ink),
+      selected-state-background-color: var(--segmented-selected-bg),
+      selected-state-text-color: var(--segmented-selected-ink),
+      label-text-font: var(--font),
+      label-text-size: var(--segmented-label-size),
+      label-text-weight: var(--segmented-label-weight),
+      label-text-tracking: 0,
+    )
+  );
+}
+
+.segmented-control.is-full-width {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  inline-size: 100%;
+}
+
+.segmented-control mat-button-toggle {
+  min-inline-size: 0;
+  border: 0;
+  border-radius: var(--segmented-radius);
+}
+
+.segmented-icon {
+  inline-size: 18px;
+  block-size: 18px;
+  margin-inline-end: var(--sp-xs);
+  font-size: 18px;
+  vertical-align: middle;
+}
+
+.segmented-count {
+  margin-inline-start: var(--segmented-count-gap);
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}

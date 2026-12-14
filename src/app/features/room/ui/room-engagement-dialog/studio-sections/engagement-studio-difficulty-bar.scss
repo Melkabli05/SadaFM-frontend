@@ -17,18 +17,18 @@
 }
 
 .studio-difficulty-toggle mat-button-toggle {
-  min-height: 38px;
+  min-height: var(--segmented-height);
 }
 
 .studio-difficulty-btn-inner {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.78125rem;
-  font-weight: 560;
+  font-size: var(--segmented-label-size);
+  font-weight: var(--segmented-label-weight);
 }
 
 .studio-difficulty-count {
-  font-size: 0.6875rem;
+  font-size: var(--segmented-label-size);
   font-variant-numeric: tabular-nums;
 }

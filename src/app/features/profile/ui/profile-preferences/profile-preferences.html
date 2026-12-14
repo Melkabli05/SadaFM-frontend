@@ -281,18 +281,15 @@
           <span class="pa-setting-sub">{{ invitePolicyDescription() }}</span>
         </div>
 
-        <mat-button-toggle-group
+        <app-segmented-control
           class="pp-invite-choices"
-          aria-labelledby="invites-policy-label"
-          hideSingleSelectionIndicator
+          ariaLabelledBy="invites-policy-label"
+          [fullWidth]="false"
+          [options]="invitePolicyOptions"
           [value]="prefs.privacy.allowRoomInvites"
           [disabled]="!preferencesOnline()"
-          (change)="setInvitePolicy($event.value)"
-        >
-          @for (option of invitePolicyOptions; track option.value) {
-            <mat-button-toggle [value]="option.value">{{ option.label }}</mat-button-toggle>
-          }
-        </mat-button-toggle-group>
+          (valueChange)="setInvitePolicy($event)"
+        />
       </div>
 
       <mat-divider />
