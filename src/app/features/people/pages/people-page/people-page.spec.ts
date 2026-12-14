@@ -65,7 +65,14 @@ describe('PeoplePage', () => {
     const router = TestBed.inject(Router);
     const page = await harness.navigateByUrl('/people', PeoplePage);
     page.facade.openConnections();
-    await vi.waitFor(() => expect(router.url).toBe('/profile/connections?from=people'));
+    await vi.waitFor(() => {
+      const url = router.parseUrl(router.url);
+      expect(url.root.children['primary']?.segments.map((segment) => segment.path)).toEqual([
+        'profile',
+        'connections',
+      ]);
+      expect(url.queryParamMap.get('from')).toBe('people');
+    });
     const connections = await harness.navigateByUrl(router.url, ProfileConnectionsPage);
     expect(connections.backLabel()).toBe('People');
     connections.backToOrigin();
