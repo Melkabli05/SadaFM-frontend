@@ -1,3 +1,5 @@
+@use '@angular/material' as mat;
+
 :host {
   display: block;
   min-width: 0;
@@ -97,9 +99,13 @@
   border-radius: var(--r-m) !important;
 }
 
-.pof-gender-option.mat-button-toggle-checked {
-  background: var(--segmented-selected-bg);
-  color: var(--segmented-selected-ink);
+.pof-gender-option--female {
+  @include mat.button-toggle-overrides(
+    (
+      selected-state-background-color: var(--mat-sys-secondary-container),
+      selected-state-text-color: var(--mat-sys-on-secondary-container),
+    )
+  );
 }
 
 .pof-section-title {
