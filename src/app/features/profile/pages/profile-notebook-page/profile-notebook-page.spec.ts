@@ -99,7 +99,11 @@ describe('ProfileNotebookPage', () => {
     fixture.componentInstance.remove(storage.read(userId)[0]!);
     fixture.detectChanges();
     expect(storage.read(userId)).toEqual([]);
-    expect(fixture.nativeElement.textContent).toContain('Save something worth remembering');
+    const emptyState = fixture.nativeElement.querySelector('app-empty-state') as HTMLElement;
+    expect(emptyState.textContent).toContain('Nothing saved yet');
+    expect(emptyState.querySelector('a')?.getAttribute('href')).toBe('/rooms');
+    expect(fixture.nativeElement.querySelector('.notebook-count')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain("Syncs when you're online.");
   });
 
   it('reviews saved context and keeps the daily review progress after rendering again', async () => {
