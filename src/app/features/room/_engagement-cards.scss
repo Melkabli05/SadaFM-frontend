@@ -250,7 +250,6 @@
 
 .engage-head-inline-btn:focus-visible,
 
-.engage-timer,
 .engage-turn-chip,
 .engage-chain-pill {
   display: inline-flex;
@@ -262,22 +261,6 @@
   font-size: var(--mat-sys-label-small-size);
   font-weight: var(--type-title-emphasized);
   font-variant-numeric: tabular-nums;
-}
-
-.engage-timer {
-  min-inline-size: 3.25rem;
-  justify-content: center;
-  margin-inline-start: auto;
-}
-
-.engage-timer.is-ending {
-  background: var(--accent-secondary-container);
-  color: var(--on-accent-secondary-container);
-}
-
-.engage-timer.is-wrap {
-  background: var(--positive-container);
-  color: var(--on-positive-container);
 }
 
 .engage-collapse-btn {

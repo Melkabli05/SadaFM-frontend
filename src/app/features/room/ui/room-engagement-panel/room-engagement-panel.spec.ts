@@ -468,7 +468,8 @@ describe('RoomEngagementPanel', () => {
     } satisfies EngagementSnapshot);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('.engage-word-tile').length).toBe(5);
-    expect(fixture.nativeElement.textContent).toContain('5 letters');
+    expect(fixture.nativeElement.textContent).not.toContain('5 letters');
+    expect(fixture.nativeElement.querySelector('.engage-word-board')?.getAttribute('aria-label')).toBe('5-letter word puzzle');
     expect(fixture.nativeElement.textContent).not.toContain('Answer: train');
     expect(fixture.nativeElement.textContent).not.toContain('train');
 
@@ -486,7 +487,8 @@ describe('RoomEngagementPanel', () => {
       },
     } satisfies EngagementSnapshot);
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Answer: train');
+    expect(fixture.nativeElement.querySelector('.engage-word-board')?.getAttribute('aria-label')).toBe('Revealed word: train');
+    expect(fixture.nativeElement.textContent).not.toContain('Answer: train');
     TestBed.inject(MatDialog).closeAll();
   });
 
@@ -2656,6 +2658,37 @@ describe('RoomEngagementPanel', () => {
     ) as HTMLElement[];
     expect(outcomes.length).toBe(1);
     expect(outcomes[0]?.textContent?.replace(/\s+/g, ' ').trim()).toContain('100%');
+  });
+
+  it('uses only a top timer rail and shows the revealed word once in tiles', () => {
+    const fixture = createPanelFixture();
+    const now = Date.now();
+    const activity = {
+      id: 'word-compact', type: 'WORD_CHALLENGE' as const, authorId: 'host-1',
+      startedAt: now - 5000, endsAt: now + 25000, prompt: 'A type of coffee',
+      wordMask: '_ _ _ _ _ _ _ _',
+    };
+    const snapshot = { revision: 1, serverNow: now, microMicEnabled: false };
+    fixture.componentRef.setInput('snapshot', { ...snapshot, activity });
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const progress = host.querySelector('.engage-card-progress[role="progressbar"]');
+    expect(progress?.getAttribute('aria-valuetext')).toBe(fixture.componentInstance.formatTimer(fixture.componentInstance.activitySeconds()));
+    expect(host.querySelector('.engage-timer')).toBeNull();
+    expect(host.querySelector('.engage-word-board')?.getAttribute('aria-label')).toBe('8-letter word puzzle');
+    expect(host.textContent).not.toContain('8 letters');
+    expect(host.textContent).not.toContain('espresso');
+
+    fixture.componentRef.setInput('snapshot', {
+      ...snapshot, revision: 2, activity: { ...activity, answerText: 'espresso' },
+    });
+    fixture.detectChanges();
+    expect(host.querySelector('.engage-card-progress')).toBeNull();
+    expect(host.querySelector('#activityStatusBar')).toBeNull();
+    expect(host.querySelector('.engage-word-board')?.getAttribute('aria-label')).toBe('Revealed word: espresso');
+    expect(Array.from(host.querySelectorAll('.engage-word-tile'), tile => tile.textContent?.trim()).join('')).toBe('espresso');
+    expect(host.querySelector('#saveWordToNotebookBtn')).not.toBeNull();
+    expect(host.textContent).not.toContain('Answer: espresso');
   });
 
   it('keeps Two Truths author concise and omits empty True vote clutter', () => {

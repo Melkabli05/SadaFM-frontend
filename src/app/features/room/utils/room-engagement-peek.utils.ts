@@ -25,6 +25,7 @@ export interface LiveEngagementPeek {
   readonly hint: string | null;
   readonly metaLabel: string;
   readonly timerLabel: string | null;
+  readonly timerPercent: number | null;
   readonly endingSoon: boolean;
   readonly buttons: readonly EngagementPeekButton[];
   readonly hasSwitchableOther: boolean;
@@ -41,7 +42,6 @@ export interface QuizChainPeekMeta {
 
 export interface WordPeekMeta {
   readonly pattern?: string | null;
-  readonly letterCount?: number | null;
   readonly solverCount?: number;
   readonly chainNumber?: number | null;
   readonly chainTotal?: number | null;
@@ -192,6 +192,7 @@ export function buildEngagementPeekModel(
               ? 'Vote now'
               : `${total} ${total === 1 ? 'vote' : 'votes'}`,
       timerLabel: null,
+      timerPercent: null,
       endingSoon: false,
       buttons,
       hasSwitchableOther: hasBoth,
@@ -218,6 +219,16 @@ export function buildEngagementPeekModel(
   // Story progress is already in metaLabel; repeating it as the timer
   // showed the same count twice in the peek bar.
   const timerLabel = formatPeekTimer(remainingSeconds);
+  const timerPercent =
+    isRevealed || activity.endsAt == null
+      ? null
+      : Math.max(
+          0,
+          Math.min(
+            100,
+            Math.round(((activity.endsAt - (nowMs + serverOffsetMs)) / Math.max(1000, activity.endsAt - activity.startedAt)) * 100),
+          ),
+        );
   const endingSoon = remainingSeconds !== null && remainingSeconds > 0 && remainingSeconds <= 10;
 
   let prompt = activity.prompt?.trim() ?? '';
@@ -351,20 +362,16 @@ export function buildEngagementPeekModel(
         ? `Word ${wordMeta.chainNumber}/${wordMeta.chainTotal}`
         : null;
     if (activity.answerText) {
-      prompt = `Answer: ${activity.answerText}`;
+      prompt = activity.answerText;
       metaLabel = wordChainTag ?? '';
     } else {
       const pattern = wordMeta?.pattern ?? activity.wordMask ?? null;
       if (pattern) {
         hint = pattern;
       }
-      const letterLabel =
-        wordMeta?.letterCount && wordMeta.letterCount > 0
-          ? `${wordMeta.letterCount} letters`
-          : null;
       const solverLabel =
         wordMeta?.solverCount && wordMeta.solverCount > 0 ? `${wordMeta.solverCount} solved` : null;
-      metaLabel = [wordChainTag, letterLabel, solverLabel].filter(Boolean).join(' · ');
+      metaLabel = [wordChainTag, solverLabel].filter(Boolean).join(' · ');
     }
   }
 
@@ -384,6 +391,7 @@ export function buildEngagementPeekModel(
     hint,
     metaLabel,
     timerLabel,
+    timerPercent,
     endingSoon,
     buttons,
     hasSwitchableOther: hasBoth,

@@ -80,9 +80,10 @@ describe('RoomEngagementPeek', () => {
     // Switching focus to Hot seat shows timer and urgent styling when <= 10s remain.
     fixture.componentRef.setInput('focus', 'activity');
     fixture.detectChanges();
-    const timerEl = fixture.nativeElement.querySelector('.live-peek-timer') as HTMLElement;
+    const timerEl = fixture.nativeElement.querySelector('.live-peek-progress[role=progressbar]') as HTMLElement;
+    expect(fixture.nativeElement.querySelector('.live-peek-timer')).toBeNull();
     expect(timerEl.classList.contains('is-ending')).toBe(true);
-    expect(timerEl.textContent?.trim()).toMatch(/^(?:[1-9]|10)s$/);
+    expect(timerEl.getAttribute('aria-valuetext')).toMatch(/^(?:[1-9]|10)s$/);
   });
 
   it('renders 1/2/3 buttons for Two truths and emits guess without collapsing focus', () => {

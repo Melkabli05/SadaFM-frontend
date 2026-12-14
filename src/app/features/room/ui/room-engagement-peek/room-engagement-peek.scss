@@ -7,6 +7,7 @@
 
 .live-peek-strip {
   --peek-accent: var(--mat-sys-primary);
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -66,7 +67,6 @@
   white-space: nowrap;
 }
 
-.live-peek-timer,
 .live-peek-meta {
   font-size: 0.71875rem;
   font-weight: 600;
@@ -75,11 +75,33 @@
   white-space: nowrap;
 }
 
-.live-peek-timer.is-ending {
-  padding: 2px 7px;
-  border-radius: var(--r-full);
-  background: color-mix(in srgb, var(--peek-accent) 18%, var(--mat-sys-surface-container-low));
-  color: var(--mat-sys-on-surface);
+.live-peek-strip.has-countdown {
+  border-block-start-color: transparent;
+}
+
+.live-peek-progress {
+  @include mat.progress-bar-overrides(
+    (
+      track-height: 2px,
+      active-indicator-height: 2px,
+      track-color: var(--mat-sys-surface-container-high),
+      active-indicator-color: var(--peek-accent),
+    )
+  );
+
+  position: absolute;
+  inset-block-start: -2px;
+  inset-inline: var(--r-s);
+  inline-size: auto;
+  pointer-events: none;
+
+  &.is-ending {
+    @include mat.progress-bar-overrides(
+      (
+        active-indicator-color: var(--accent-secondary),
+      )
+    );
+  }
 }
 
 .live-peek-switch {

@@ -21,8 +21,10 @@ import { WordNotebookStorage } from '../../../../shared/data-access/word-noteboo
           role="group"
           [attr.aria-label]="
             revealed()
-              ? 'Answer letters: ' + (answerText() ?? '')
-              : (letterCount() ?? 0) + '-letter word puzzle'
+              ? 'Revealed word: ' + (answerText() ?? '')
+              : letterCount()
+                ? letterCount() + '-letter word puzzle'
+                : 'Word puzzle'
           "
         >
           @for (group of tileGroups(); track group.wordIndex) {
@@ -39,19 +41,6 @@ import { WordNotebookStorage } from '../../../../shared/data-access/word-noteboo
                 </span>
               }
             </span>
-          }
-        </div>
-      }
-
-      @if (!revealed()) {
-        <div class="engage-word-meta-row">
-          @if (letterCount(); as letters) {
-            <span class="engage-word-stat">
-              {{ letters }} {{ letters === 1 ? 'letter' : 'letters' }}
-            </span>
-          }
-          @if (tileGroups().length === 0) {
-            <span class="engage-word-stat">Guess below.</span>
           }
         </div>
       }
@@ -100,10 +89,9 @@ import { WordNotebookStorage } from '../../../../shared/data-access/word-noteboo
       }
 
       @if (revealed() && answerText()) {
-        <p class="truth-feedback engage-word-answer">
-          <mat-icon aria-hidden="true">check_circle</mat-icon>
-          <span dir="auto">Answer: {{ answerText() }}</span>
-        </p>
+        @if (tileGroups().length === 0) {
+          <p class="engage-word-answer" dir="auto">{{ answerText() }}</p>
+        }
         <button
           matButton="tonal"
           type="button"
@@ -112,7 +100,9 @@ import { WordNotebookStorage } from '../../../../shared/data-access/word-noteboo
           [attr.aria-pressed]="savedToNotebook()"
           (click)="toggleNotebookSave()"
         >
-          <mat-icon aria-hidden="true">{{ savedToNotebook() ? 'bookmark' : 'bookmark_add' }}</mat-icon>
+          <mat-icon aria-hidden="true">{{
+            savedToNotebook() ? 'bookmark' : 'bookmark_add'
+          }}</mat-icon>
           <span>{{ savedToNotebook() ? 'Saved to notebook' : 'Save word' }}</span>
         </button>
         @if (chainCompletionMessage(); as message) {

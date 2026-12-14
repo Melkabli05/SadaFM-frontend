@@ -838,7 +838,6 @@ export class RoomEngagementPanel {
     const chain = active.wordChain ?? this.wordChainProgress();
     return {
       pattern: this.wordHintPattern(),
-      letterCount: this.wordLetterCount(),
       solverCount: this.wordSolvers().length,
       chainNumber: chain?.currentNumber ?? null,
       chainTotal: chain?.totalCount ?? null,

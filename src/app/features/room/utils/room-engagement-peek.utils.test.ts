@@ -158,7 +158,6 @@ test('buildEngagementPeekModel surfaces Word Clue hint pattern, solver count, an
     nowMs: now,
     wordMeta: {
       pattern: 'e _ _ _ _ _ _ o',
-      letterCount: 8,
       solverCount: 2,
       chainNumber: 2,
       chainTotal: 3,
@@ -167,7 +166,7 @@ test('buildEngagementPeekModel surfaces Word Clue hint pattern, solver count, an
 
   assert.ok(wordPeek);
   assert.equal(wordPeek.hint, 'e _ _ _ _ _ _ o');
-  assert.equal(wordPeek.metaLabel, 'Word 2/3 · 8 letters · 2 solved');
+  assert.equal(wordPeek.metaLabel, 'Word 2/3 · 2 solved');
 });
 
 test('buildEngagementPeekModel surfaces Quiz, Two Truths, Story Chain, and Hot Seat live gamification metadata', () => {

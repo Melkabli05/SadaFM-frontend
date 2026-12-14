@@ -247,12 +247,14 @@
             "
           >
             @if (showActivityTimer()) {
-              @if (activityProgressPercent(); as progressPct) {
+              @let progressPct = activityProgressPercent();
+              @if (progressPct !== null) {
                 <mat-progress-bar
                   class="engage-card-progress"
                   mode="determinate"
                   [value]="progressPct"
                   aria-label="Round time remaining"
+                  [attr.aria-valuetext]="formatTimer(activitySeconds())"
                   [class.is-ending]="isActivityEndingSoon()"
                   [class.is-wrap]="isActivityWrapUp()"
                 />
@@ -300,18 +302,7 @@
                     Word {{ wordChain.currentNumber }} of {{ wordChain.totalCount }}
                   </span>
                 }
-                @if (showActivityTimer()) {
-                  @let secondsLeft = activitySeconds();
-                  <span
-                    class="engage-timer"
-                    role="timer"
-                    [class.is-ending]="isActivityEndingSoon()"
-                    [class.is-wrap]="isActivityWrapUp()"
-                    [attr.aria-label]="'Remaining time: ' + formatTimer(secondsLeft)"
-                  >
-                    {{ formatTimer(secondsLeft) }}
-                  </span>
-                } @else if (active.type === 'FINISH_SENTENCE' && active.turn) {
+                @if (!showActivityTimer() && active.type === 'FINISH_SENTENCE' && active.turn) {
                   <span class="engage-turn-chip">Turn {{ active.turn }}</span>
                 }
               </div>
@@ -405,7 +396,7 @@
               </div>
             </header>
 
-            @if (active.type !== 'QUIZ_ROUND') {
+            @if (active.type !== 'QUIZ_ROUND' && !(active.type === 'WORD_CHALLENGE' && isWordChallengeRevealed())) {
               @if (activityStatusCue(); as cue) {
                 @if (cue.statusText || cue.nextActionText) {
                   <div
@@ -431,10 +422,6 @@
             @if (active.type === 'HOT_SEAT') {
               <app-engagement-hot-seat-view
                 [prompt]="active.prompt ?? null"
-                [difficulty]="active.difficulty ?? null"
-                [categoryLabel]="active.categoryLabel ?? null"
-                [followUps]="active.followUps ?? null"
-                [vocabHint]="active.vocabHint ?? null"
                 [activeTurnSpeaker]="activeTurnSpeaker()"
                 [nextChainSpeaker]="nextChainSpeaker()"
                 [queuePosition]="hotSeatQueuePosition()"

@@ -1,14 +1,15 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, input, output, untracked } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type { PollChoice, RoomPoll } from '../../../../shared/models/voice-room.model';
 import { EngagementIcon } from '../engagement-icon/engagement-icon';
 
 @Component({
   selector: 'app-engagement-poll-card',
-  imports: [EngagementIcon, MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule],
+  imports: [EngagementIcon, MatButtonModule, MatIconModule, MatMenuModule, MatProgressBarModule, MatTooltipModule],
   styleUrl: './engagement-poll-card.scss',
   template: `
     @let activePoll = poll();
@@ -19,13 +20,20 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
       data-mode="POLL"
       [class.is-mobile-hidden]="mobileHidden()"
     >
+      @if (activePoll.status === 'OPEN' && pollDeadline() !== null) {
+        <mat-progress-bar
+          class="engage-card-progress"
+          mode="determinate"
+          [value]="pollProgressPercent()"
+          aria-label="Poll time remaining"
+          [attr.aria-valuetext]="closesInLabel()"
+          [class.is-ending]="secondsLeft() !== null && secondsLeft()! <= 10"
+        />
+      }
       <header class="engage-card-head">
         <div class="engage-card-title-group">
           <app-engagement-icon kind="POLL" size="sm" />
           <span class="engage-card-title" id="pollEngagementTitle">Room poll</span>
-          @if (secondsLeft() !== null && activePoll.status === 'OPEN' && !deadlinePassed()) {
-            <span class="engage-card-meta">Closes in {{ closesInLabel() }}</span>
-          }
         </div>
 
         <div class="engage-card-head-right">
@@ -234,11 +242,23 @@ export class EngagementPollCard {
   readonly resultsHidden = computed(
     () => this.poll().resultsHidden === true && this.poll().status === 'OPEN',
   );
+  readonly pollDeadline = computed(() => this.poll().endsAt ?? null);
   readonly secondsLeft = computed<number | null>(() => {
-    const endsAt = this.poll().endsAt;
-    if (endsAt == null) return null;
-    const now = this.serverNowMs() || Date.now();
-    return Math.max(0, Math.ceil((endsAt - now) / 1000));
+    const remaining = this.pollRemainingMs();
+    return remaining === null ? null : Math.ceil(remaining / 1000);
+  });
+  private readonly pollRemainingMs = computed(() => {
+    const deadline = this.pollDeadline();
+    return deadline === null ? null : Math.max(0, deadline - (this.serverNowMs() || Date.now()));
+  });
+  // The poll contract exposes only the deadline, so track time from first display.
+  private readonly observedPollDuration = computed(() => {
+    const deadline = this.pollDeadline();
+    return deadline === null ? 0 : Math.max(1000, untracked(this.pollRemainingMs) ?? 0);
+  });
+  readonly pollProgressPercent = computed(() => {
+    const duration = this.observedPollDuration();
+    return duration === 0 ? 0 : Math.min(100, Math.round(((this.pollRemainingMs() ?? 0) / duration) * 100));
   });
   readonly deadlinePassed = computed(
     () => this.poll().status === 'OPEN' && this.secondsLeft() === 0,

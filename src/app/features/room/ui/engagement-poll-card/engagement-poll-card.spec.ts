@@ -83,6 +83,13 @@ describe('EngagementPollCard accessibility', () => {
 
     const root = fixture.nativeElement as HTMLElement;
     const button = root.querySelector<HTMLButtonElement>('.poll-choice-btn')!;
+    const progress = root.querySelector('[role="progressbar"]');
+    expect(progress?.getAttribute('aria-valuenow')).toBe('100');
+    expect(progress?.getAttribute('aria-valuetext')).toBe('1 second');
+    expect(root.textContent).not.toContain('Closes in');
+    fixture.componentRef.setInput('serverNowMs', 1500);
+    fixture.detectChanges();
+    expect(progress?.getAttribute('aria-valuenow')).toBe('50');
     button.focus();
     button.click();
     expect(votes).toEqual(['A']);

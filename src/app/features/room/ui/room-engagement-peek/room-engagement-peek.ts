@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type {
   EngagementSnapshot,
@@ -30,7 +31,7 @@ import {
 
 @Component({
   selector: 'app-room-engagement-peek',
-  imports: [EngagementIcon, MatButtonModule, MatIconModule, MatTooltipModule],
+  imports: [EngagementIcon, MatButtonModule, MatIconModule, MatProgressBarModule, MatTooltipModule],
   templateUrl: './room-engagement-peek.html',
   styleUrl: './room-engagement-peek.scss',
 })
