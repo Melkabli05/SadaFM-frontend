@@ -18,9 +18,9 @@ describe('ThemeService', () => {
     vi.restoreAllMocks();
   });
 
-  it('defaults to system (light) and switches between light, dark, and system with persistence', () => {
+  it('defaults to light and switches between light, dark, and system with persistence', () => {
     const theme = TestBed.inject(ThemeService);
-    expect(theme.preference()).toBe('system');
+    expect(theme.preference()).toBe('light');
     expect(theme.colorScheme()).toBe('light');
     expect(theme.isDark()).toBe(false);
 
@@ -44,11 +44,16 @@ describe('ThemeService', () => {
 
     theme.setPreference('system');
     expect(theme.preference()).toBe('system');
-    expect(document.documentElement.style.colorScheme).toBe('');
-    expect(localStorage.getItem(COLOR_SCHEME_STORAGE_KEY)).toBeNull();
+    expect(document.documentElement.style.colorScheme).toBe('light dark');
+    expect(localStorage.getItem(COLOR_SCHEME_STORAGE_KEY)).toBe('system');
   });
 
-  it('follows OS prefers-color-scheme: dark when preference is system and updates on change', () => {
+  it.each(['light', 'dark'] as const)('restores saved %s', (preference) => {
+    localStorage.setItem(COLOR_SCHEME_STORAGE_KEY, preference);
+    expect(TestBed.inject(ThemeService).preference()).toBe(preference);
+  });
+
+  it.each([null, 'system'] as const)('honors dark OS mode only for explicit System (%s)', (saved) => {
     const originalMatchMedia = window.matchMedia;
     const handlers: ((event: MediaQueryListEvent) => void)[] = [];
     Object.defineProperty(window, 'matchMedia', {
@@ -69,11 +74,15 @@ describe('ThemeService', () => {
     });
 
     try {
+      if (saved) localStorage.setItem(COLOR_SCHEME_STORAGE_KEY, saved);
       const theme = TestBed.inject(ThemeService);
-      expect(theme.preference()).toBe('system');
+      expect(theme.preference()).toBe(saved ?? 'light');
+      expect(theme.colorScheme()).toBe(saved ? 'dark' : 'light');
+      expect(localStorage.getItem(COLOR_SCHEME_STORAGE_KEY)).toBe(saved);
+      theme.setPreference('system');
       expect(theme.colorScheme()).toBe('dark');
       expect(theme.isDark()).toBe(true);
-      expect(localStorage.getItem(COLOR_SCHEME_STORAGE_KEY)).toBeNull();
+      expect(localStorage.getItem(COLOR_SCHEME_STORAGE_KEY)).toBe('system');
 
       for (const handler of handlers) {
         handler({ matches: false } as MediaQueryListEvent);

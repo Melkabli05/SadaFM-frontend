@@ -1,7 +1,7 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { computed, DestroyRef, inject, PLATFORM_ID, Service, signal } from '@angular/core';
 import { COLOR_SCHEME_STORAGE_KEY } from '../../shared/constants/storage-keys.constants';
-import { type ColorScheme, isColorScheme, type ThemePreference } from '../models/theme.model';
+import { type ColorScheme, isThemePreference, type ThemePreference } from '../models/theme.model';
 import { Subject } from 'rxjs';
 import { BrowserStorage } from './browser-storage';
 
@@ -17,7 +17,7 @@ export class ThemeService {
   private readonly destroyRef = inject(DestroyRef);
   private readonly storage = inject(BrowserStorage);
 
-  private readonly preferenceState = signal<ThemePreference>('system');
+  private readonly preferenceState = signal<ThemePreference>('light');
   private readonly systemScheme = signal<ColorScheme>('light');
 
   private readonly changes = new Subject<ThemePreference>();
@@ -43,7 +43,7 @@ export class ThemeService {
         const next: ColorScheme = event.matches ? 'dark' : 'light';
         this.systemScheme.set(next);
         if (this.preferenceState() === 'system') {
-          this.syncThemeColorMeta(next, false);
+          this.syncThemeColorMeta(next);
         }
       };
       mediaQuery.addEventListener('change', onSystemChange);
@@ -51,14 +51,7 @@ export class ThemeService {
     }
 
     const saved = this.storage.getString('local', COLOR_SCHEME_STORAGE_KEY);
-    if (isColorScheme(saved)) {
-      this.applySyncedPreference(saved);
-      return;
-    }
-
-    this.preferenceState.set('system');
-    this.document.documentElement.style.colorScheme = '';
-    this.syncThemeColorMeta(this.systemScheme(), false);
+    this.applyPreference(isThemePreference(saved) ? saved : 'light');
   }
 
   setPreference(preference: ThemePreference): void {
@@ -67,19 +60,17 @@ export class ThemeService {
   }
 
   applySyncedPreference(preference: ThemePreference): void {
+    this.applyPreference(preference);
+    if (isPlatformBrowser(this.platformId)) {
+      this.storage.setString('local', COLOR_SCHEME_STORAGE_KEY, preference);
+    }
+  }
+
+  private applyPreference(preference: ThemePreference): void {
     this.preferenceState.set(preference);
     if (!isPlatformBrowser(this.platformId)) return;
-
-    if (preference === 'system') {
-      this.document.documentElement.style.colorScheme = '';
-      this.storage.remove('local', COLOR_SCHEME_STORAGE_KEY);
-      this.syncThemeColorMeta(this.systemScheme(), false);
-      return;
-    }
-
-    this.document.documentElement.style.colorScheme = preference;
-    this.syncThemeColorMeta(preference, true);
-    this.storage.setString('local', COLOR_SCHEME_STORAGE_KEY, preference);
+    this.document.documentElement.style.colorScheme = preference === 'system' ? 'light dark' : preference;
+    this.syncThemeColorMeta(this.colorScheme());
   }
 
   setColorScheme(scheme: ColorScheme): void {
@@ -90,32 +81,15 @@ export class ThemeService {
     this.setPreference(this.colorScheme() === 'dark' ? 'light' : 'dark');
   }
 
-  private syncThemeColorMeta(scheme: ColorScheme, explicit: boolean): void {
-    const color = THEME_COLOR_BY_SCHEME[scheme];
+  private syncThemeColorMeta(scheme: ColorScheme): void {
     const head = this.document.head;
     if (!head) return;
-
-    if (explicit) {
-      const metas = Array.from(head.querySelectorAll('meta[name="theme-color"]'));
-      const [primary, ...extras] = metas;
-      if (!primary) {
-        const meta = this.document.createElement('meta');
-        meta.name = 'theme-color';
-        meta.content = color;
-        head.appendChild(meta);
-        return;
-      }
-      primary.removeAttribute('media');
-      primary.setAttribute('content', color);
-      for (const extra of extras) {
-        extra.remove();
-      }
-      return;
+    let meta = head.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!meta) {
+      meta = this.document.createElement('meta');
+      meta.name = 'theme-color';
+      head.appendChild(meta);
     }
-
-    const singleMeta = head.querySelector('meta[name="theme-color"]:not([media])');
-    if (singleMeta) {
-      singleMeta.setAttribute('content', color);
-    }
+    meta.content = THEME_COLOR_BY_SCHEME[scheme];
   }
 }

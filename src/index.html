@@ -5,15 +5,20 @@
     <title>SadaFM — Practise a language by talking</title>
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#f5fafa" />
     <script>
+      var preference = 'light';
       try {
-        var scheme = localStorage.getItem('SadaFM:color-scheme');
-        if (scheme === 'light' || scheme === 'dark') document.documentElement.style.colorScheme = scheme;
+        var savedScheme = localStorage.getItem('SadaFM:color-scheme');
+        if (savedScheme === 'dark' || savedScheme === 'system') preference = savedScheme;
       } catch {}
+      var systemDark = preference === 'system' && typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.style.colorScheme = preference === 'system' ? 'light dark' : preference;
+      document.querySelector('meta[name="theme-color"]').content =
+        preference === 'dark' || systemDark ? '#101819' : '#f5fafa';
     </script>
-    <meta name="theme-color" content="#f5fafa" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#101819" media="(prefers-color-scheme: dark)" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
