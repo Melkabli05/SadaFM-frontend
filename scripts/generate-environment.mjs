@@ -49,6 +49,7 @@ function loadDotEnv(path) {
 }
 
 const dotenv = loadDotEnv(envFile);
+const cloudflareBuild = process.env.SADAFM_CLOUDFLARE_BUILD === '1';
 
 function get(name) {
   return process.env[name] ?? dotenv[name] ?? '';
@@ -115,8 +116,8 @@ const missing = required.filter(([name]) => !get(name)).map(([name]) => name);
 if (missing.length > 0) {
   const message =
     `generate-environment: missing required environment variables: ${missing.join(', ')}. ` +
-    'Set them in Vercel (Project Settings -> Environment Variables) or in a local .env file — see .env.example.';
-  if (process.env.VERCEL) {
+    'Set hosting build variables or use a local .env file — see .env.example.';
+  if (process.env.VERCEL || cloudflareBuild) {
     throw new Error(message);
   }
   console.warn(
@@ -139,13 +140,14 @@ const header =
 function render(production) {
   const streamUrl = production
     ? values.notificationsStreamUrl ||
-      'https://SadaFM-user-service.onrender.com/api/v1/notifications/stream'
+      (cloudflareBuild ? '/api/v1/notifications/stream' : 'https://SadaFM-user-service.onrender.com/api/v1/notifications/stream')
     : '/api/v1/notifications/stream';
   return (
     `${header}import type { AppEnvironment } from './app-environment';\n` +
     `\n` +
     `export const environment: AppEnvironment = {\n` +
     `  production: ${production},\n` +
+    `  enableVercelTelemetry: ${!cloudflareBuild},\n` +
     `  apiBaseUrl: '${values.apiBaseUrl}',\n` +
     `  userServiceOrigin: '${userServiceOrigin}',\n` +
     `  voiceServiceOrigin: '${voiceServiceOrigin}',\n` +

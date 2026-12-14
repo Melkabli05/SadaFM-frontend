@@ -2,6 +2,7 @@ import { ApplicationConfig, inject, isDevMode, provideAppInitializer } from '@an
 import { provideServiceWorker } from '@angular/service-worker';
 import { inject as injectVercelAnalytics } from '@vercel/analytics';
 import { injectSpeedInsights } from '@vercel/speed-insights';
+import { environment } from '../environments/environment';
 import { routes } from './app.routes';
 import { provideBrowserAuth0 } from './core/auth/auth.providers';
 import { provideCore } from './core/provide-core';
@@ -32,6 +33,7 @@ export const appConfig: ApplicationConfig = {
     // Vercel Web Analytics + Speed Insights (free tier). This config is
     // browser-only (main.ts); the SSR server uses app.config.server.ts.
     provideAppInitializer(() => {
+      if (environment.enableVercelTelemetry === false) return;
       injectVercelAnalytics({ mode: isDevMode() ? 'development' : 'production' });
       injectSpeedInsights();
     }),

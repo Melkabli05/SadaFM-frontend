@@ -12,6 +12,8 @@
     "pretest": "node scripts/generate-environment.mjs",
     "prewatch": "node scripts/generate-environment.mjs",
     "build": "node scripts/generate-environment.mjs && cross-env NG_BUILD_MAX_WORKERS=1 NODE_OPTIONS=--max-old-space-size=1536 ng build",
+    "build:cloudflare": "cross-env SADAFM_CLOUDFLARE_BUILD=1 npm run build && node scripts/stage-cloudflare.mjs",
+    "test:cloudflare": "node --test cloudflare/worker.test.mjs",
     "postbuild": "node scripts/postbuild-seo.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "node scripts/generate-environment.mjs && ng test",

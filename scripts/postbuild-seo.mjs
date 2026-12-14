@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -133,6 +134,18 @@ if (csrHtmlPath) {
     console.warn(`Warning: could not mark ${csrHtmlPath} as noindex; relying on X-Robots-Tag header.`);
   } else {
     writeFileSync(csrHtmlPath, privateCsrHtml, 'utf8');
+    // Angular generated its manifest before this rewrite. Keep installed PWAs
+    // from rejecting the updated shell because its SHA-1 no longer matches.
+    const manifestPath = resolve(browserOutDir, 'ngsw.json');
+    if (existsSync(manifestPath)) {
+      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+      const key = '/' + csrHtmlPath.slice(browserOutDir.length + 1);
+      if (manifest.hashTable?.[key]) {
+        manifest.hashTable[key] = createHash('sha1').update(privateCsrHtml).digest('hex');
+        writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+      }
+    }
+
     console.log(`Marked ${csrHtmlPath} as noindex.`);
   }
 } else {

@@ -1,5 +1,6 @@
 export interface AppEnvironment {
   readonly production: boolean;
+  readonly enableVercelTelemetry?: boolean;
   readonly apiBaseUrl: string;
   readonly userServiceOrigin: string;
   readonly voiceServiceOrigin: string;
