@@ -175,6 +175,7 @@ export interface ProfileSaveInput {
 
 export interface ProfileSaveResult {
   readonly ok: boolean;
+  readonly avatarUploadFailed?: boolean;
   readonly profile?: UserProfileResponse;
   readonly error?: string;
   readonly errorType?: string;

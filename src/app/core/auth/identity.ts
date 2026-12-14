@@ -599,6 +599,7 @@ export class IdentityStore {
     // profile-edit save. A plain edit of a complete profile is not a
     // completion and fires none of these.
     const wasOnboarding = this.needsOnboarding();
+    let avatarUploadFailed = false;
 
     const save$ = (
       current ? this.updateExistingProfile(current, input) : this.createInitialProfile(input)
@@ -606,10 +607,17 @@ export class IdentityStore {
       map((saved) => this.withPreservedSocialStats(current, saved)),
       switchMap((saved) => {
         if (!avatarBlob) return of(saved);
-        this.meState.set(saved);
-        return this.usersApi
-          .uploadAvatar(avatarBlob)
-          .pipe(map((updated) => this.withPreservedSocialStats(current, updated)));
+        // Keep onboarding mounted until the optional upload settles. A photo
+        // failure must not turn an already-created profile into a failed signup.
+        if (!wasOnboarding) this.meState.set(saved);
+        return this.usersApi.uploadAvatar(avatarBlob).pipe(
+          map((updated) => this.withPreservedSocialStats(current, updated)),
+          catchError((err: unknown) => {
+            if (!wasOnboarding) return throwError(() => err);
+            avatarUploadFailed = true;
+            return of(saved);
+          }),
+        );
       }),
       finalize(() => this.savingProfileState.set(false)),
     );
@@ -634,7 +642,7 @@ export class IdentityStore {
               (saved.socialStats?.followingCount ?? 0) > 0 ? 'connected' : 'profile_complete',
           });
         }
-        onDone?.({ ok: true, profile: saved });
+        onDone?.({ ok: true, profile: saved, ...(avatarUploadFailed ? { avatarUploadFailed } : {}) });
       },
       error: (err: unknown) => {
         onDone?.({
