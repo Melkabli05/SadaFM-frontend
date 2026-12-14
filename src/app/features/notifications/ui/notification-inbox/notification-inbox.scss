@@ -31,10 +31,6 @@
     min-height: 40px;
   }
 
-  .notifications-filter-bar {
-    padding: 3px;
-  }
-
   .notifications-scroll-region {
     flex: 1 1 0%;
     min-height: 0;
@@ -123,19 +119,15 @@
 }
 
 .notifications-filter-bar {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-xs);
-  padding: var(--sp-xs);
-  margin-bottom: var(--sp-m);
-  border-radius: var(--r-l);
-  background: var(--mat-sys-surface-container);
-  border: 1px solid var(--outline-variant);
-  overflow-x: auto;
-  scrollbar-width: none;
+  margin-block-end: var(--sp-m);
+}
 
-  &::-webkit-scrollbar {
-    display: none;
+@media (max-width: 25rem) {
+  .notifications-filter-bar {
+    // Leave enough room for the count without widening the other segments.
+    --segmented-columns: minmax(0, 0.9fr) minmax(0, 1.6fr) repeat(2, minmax(0, 1fr));
+    --segmented-label-size: var(--type-size-label);
+    --segmented-count-gap: 0.125rem;
   }
 }
 
@@ -307,8 +299,7 @@
   }
 
   .notifications-filter-bar {
-    margin-bottom: var(--sp-s);
-    padding: 3px;
+    margin-block-end: var(--sp-s);
   }
 
   .notifications-push-banner {
