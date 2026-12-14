@@ -93,12 +93,23 @@ describe('ProfileDetailsForm', () => {
     const selectedTimezone =
       browserTimezone === 'Pacific/Auckland' ? 'America/New_York' : 'Pacific/Auckland';
 
+    const changeTimezone = fixture.nativeElement.querySelector(
+      'button[aria-label="Change time zone"]',
+    ) as HTMLButtonElement;
+    expect(changeTimezone.hasAttribute('aria-controls')).toBe(false);
+    changeTimezone.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(changeTimezone.getAttribute('aria-controls')).toBe('availabilityTimezoneField');
+    expect(document.activeElement?.id).toBe('availabilityTimezoneField');
+
     form.timezoneSearch.set('Casablanca');
     expect(form.filteredTimezones().some((option) => option.timezone === 'Africa/Casablanca')).toBe(
       true,
     );
 
     form.selectTimezone({ option: { value: selectedTimezone } } as MatAutocompleteSelectedEvent);
+    expect(document.activeElement).toBe(changeTimezone);
     expect(form.timezone()).toBe(selectedTimezone);
     expect(form.patch().timezone).toBe(selectedTimezone);
     expect(form.dirty()).toBe(true);

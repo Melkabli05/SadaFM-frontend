@@ -41,6 +41,7 @@ function equalIdentity(a: IdentityDraftValue, b: IdentityDraftValue): boolean {
         <input
           matInput
           id="identityDisplayNameInput"
+          aria-label="Display name"
           type="text"
           dir="auto"
           [formField]="identityForm.displayName"
@@ -58,6 +59,7 @@ function equalIdentity(a: IdentityDraftValue, b: IdentityDraftValue): boolean {
         <input
           matInput
           id="identityUsernameInput"
+          aria-label="Username"
           type="text"
           dir="ltr"
           class="pif-ltr-input"

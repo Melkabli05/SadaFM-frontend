@@ -43,11 +43,9 @@
     (drop)="onDrop($event)"
     (dragover)="$event.preventDefault()"
     [attr.id]="inputId()"
-    [attr.role]="comboboxControlsId() ? 'combobox' : null"
     [formField]="messageField"
     [placeholder]="placeholder()"
     [attr.aria-label]="ariaLabel()"
-    [attr.aria-expanded]="comboboxControlsId() ? comboboxExpanded() : null"
     [attr.aria-controls]="comboboxControlsId() && comboboxExpanded() ? comboboxControlsId() : null"
     [attr.aria-activedescendant]="comboboxControlsId() ? comboboxActiveDescendant() : null"
     [attr.aria-autocomplete]="comboboxControlsId() ? 'list' : null"
@@ -82,12 +80,7 @@
 <ng-content select="[composerExtra]" />
 
 @if (showCharCount()) {
-  <p
-    class="composer-char-count"
-    [class.is-over]="messageField().invalid()"
-    role="status"
-    aria-live="polite"
-  >
+  <p class="composer-char-count" [class.is-over]="messageField().invalid()">
     {{ value().length }} / {{ maxLength() }}
   </p>
 }

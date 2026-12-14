@@ -144,8 +144,7 @@ export class SearchablePickerDialog {
     }
   }
 
-  onSearchKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'ArrowDown') return;
+  onSearchArrowDown(event: Event): void {
     const first = this.listboxRef()?.nativeElement.querySelector<HTMLButtonElement>(
       'button[role="option"]',
     );

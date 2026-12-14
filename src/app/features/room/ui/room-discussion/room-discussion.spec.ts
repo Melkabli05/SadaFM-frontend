@@ -746,7 +746,7 @@ describe('RoomDiscussion', () => {
     ]);
   });
 
-  it('distinguishes self-mentions, prevents HTML injection, sets dir=auto, and exposes combobox ARIA semantics', () => {
+  it('distinguishes self-mentions, prevents HTML injection, sets dir=auto, and preserves multiline textbox semantics for mentions', () => {
     const fixture = TestBed.createComponent(RoomDiscussion);
     const msg: DiscussionMessage = {
       ...sampleMessages[0]!,
@@ -807,9 +807,9 @@ describe('RoomDiscussion', () => {
     expect(mentionBtns[1]?.classList.contains('is-self')).toBe(false);
     expect(mentionBtns[0]?.getAttribute('dir')).toBe('auto');
 
-    // Keyboard combobox + active-descendant + polite screen-reader announcement
+    // Native textarea with list suggestions and a polite screen-reader announcement.
     const textarea = fixture.nativeElement.querySelector('#composerInput') as HTMLTextAreaElement;
-    expect(textarea.getAttribute('role')).toBe('combobox');
+    expect(textarea.hasAttribute('role')).toBe(false);
     expect(textarea.getAttribute('aria-controls')).toBeNull();
 
     textarea.value = 'Hey @';
@@ -819,7 +819,7 @@ describe('RoomDiscussion', () => {
     textarea.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    expect(textarea.getAttribute('aria-expanded')).toBe('true');
+    expect(textarea.hasAttribute('aria-expanded')).toBe(false);
     expect(textarea.getAttribute('aria-controls')).toBe('mentionAutocompleteList');
     expect(textarea.getAttribute('aria-activedescendant')).toBe('mention-opt-u-sofia');
     expect(fixture.componentInstance.mentionAnnouncement()).toContain('2 people available.');
@@ -832,7 +832,7 @@ describe('RoomDiscussion', () => {
 
     textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
     fixture.detectChanges();
-    expect(textarea.getAttribute('aria-expanded')).toBe('false');
+    expect(textarea.hasAttribute('aria-controls')).toBe(false);
     expect(textarea.getAttribute('aria-activedescendant')).toBeNull();
   });
 
@@ -856,9 +856,12 @@ describe('RoomDiscussion', () => {
     fixture.detectChanges();
     expect(states[states.length - 1]).toBe(true);
 
-    fixture.componentInstance.onJumpToNewest();
+    const jump = fixture.nativeElement.querySelector('#newMsgsPill') as HTMLButtonElement;
+    jump.focus();
+    jump.click();
     fixture.detectChanges();
     expect(states[states.length - 1]).toBe(false);
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('#discMessages'));
   });
 
   it('toggles Story composer mode during FINISH_SENTENCE and submits story lines separately', () => {

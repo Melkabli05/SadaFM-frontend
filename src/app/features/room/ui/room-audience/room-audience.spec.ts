@@ -28,6 +28,29 @@ describe('RoomAudience', () => {
     }).compileComponents();
   });
 
+  it('switches to a non-horizontal listener view without duplicating participants', () => {
+    const fixture = TestBed.createComponent(RoomAudience);
+    fixture.componentRef.setInput('listeners', [
+      ...listeners,
+      { ...listeners[0]!, id: 'l3' },
+      { ...listeners[0]!, id: 'l4' },
+    ]);
+    fixture.componentRef.setInput('listenerLabel', '4 listeners');
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const toggle = root.querySelector<HTMLButtonElement>(
+      'button[aria-controls="audienceList"][aria-pressed]',
+    )!;
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(root.querySelector('#audienceList')?.classList.contains('is-list-view')).toBe(true);
+    expect(root.querySelectorAll('#audienceList [role="listitem"]')).toHaveLength(4);
+  });
+
   it('hides the entire audience section when there are no listeners', () => {
     const fixture = TestBed.createComponent(RoomAudience);
     fixture.componentRef.setInput('listeners', []);

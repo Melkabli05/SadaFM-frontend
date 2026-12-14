@@ -80,6 +80,7 @@ function normalizedCorrectionText(text: string): string {
 export class RoomDiscussion {
   private readonly scroller = inject(RoomChatScrollController);
   private readonly mentionHelper = inject(RoomMentionHelper);
+  private readonly discMessagesRef = viewChild<ElementRef<HTMLDivElement>>('discMessages');
   private readonly discScrollRef = viewChild<ElementRef<HTMLDivElement>>('discScroll');
   private readonly composerRef = viewChild(MessageComposer);
   private readonly topicRef = viewChild(RoomDiscussionTopic);
@@ -694,6 +695,7 @@ export class RoomDiscussion {
   }
 
   onJumpToNewest(): void {
+    this.discMessagesRef()?.nativeElement.focus({ preventScroll: true });
     this.scroller.scrollToLatest();
   }
 

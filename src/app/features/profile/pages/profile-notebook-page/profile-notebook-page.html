@@ -1,8 +1,9 @@
-<main class="notebook-page" aria-labelledby="notebookTitle">
+<section class="notebook-page" aria-labelledby="notebookTitle">
   <app-page-header
     class="notebook-head"
     title="My notebook"
     titleId="notebookTitle"
+    [titleTabIndex]="-1"
     [showBack]="true"
     backAriaLabel="Back to profile"
     (back)="backToProfile()"
@@ -116,6 +117,7 @@
                 matIconButton
                 type="button"
                 class="notebook-entry-menu-trigger"
+                [id]="'notebook-actions-' + entry.id"
                 [matMenuTriggerFor]="entryMenu"
                 [matMenuTriggerData]="{ entry: entry }"
                 [attr.aria-label]="'Actions for ' + entry.word"
@@ -192,7 +194,7 @@
   }
 
   <p class="notebook-status" role="status" aria-live="polite">{{ statusMessage() }}</p>
-</main>
+</section>
 
 <mat-menu #entryMenu="matMenu" class="SadaFM-menu">
   <ng-template matMenuContent let-entry="entry">

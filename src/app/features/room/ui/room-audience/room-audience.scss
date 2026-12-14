@@ -14,6 +14,7 @@
 
 .audience-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-s);
@@ -76,8 +77,21 @@
   scrollbar-width: none;
 }
 
-.audience-rail::-webkit-scrollbar {
+.audience-rail:not(.is-list-view)::-webkit-scrollbar {
   display: none;
+}
+
+.audience-rail.is-list-view {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(3.75rem, 1fr));
+  max-block-size: 10rem;
+  overflow: auto;
+  scroll-snap-type: none;
+  scrollbar-width: auto;
+}
+
+.audience-rail.is-list-view .listener-tile {
+  inline-size: 100%;
 }
 
 .audience-list-item {
@@ -104,6 +118,11 @@
   transition:
     background-color var(--motion-fast) ease,
     transform var(--motion-fast) ease;
+}
+
+.listener-tile:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
 
 .listener-tile:hover {

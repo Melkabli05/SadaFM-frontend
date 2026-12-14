@@ -212,11 +212,42 @@ If implemented, use contextual Save actions, private saved items, compact vocabu
 
 ## 9. Accessibility and localization
 
-Target WCAG 2.2 AA. Use native controls, semantic landmarks, headings, labels, accessible error associations and meaningful focus order. Ensure focus is visible and not obscured, dialogs trap/restore focus appropriately, and keyboard navigation works without a mouse. Aim for 44–48 CSS px touch targets on touch layouts (product target, distinct from WCAG 2.2 minimum target-size criteria). Do not rely on hover, color or gesture alone. Provide accessible names for avatar actions, microphone/connection status and icon controls. Announce important state changes without flooding live regions; do not announce every comment by default. Support browser zoom/reflow, large text, reduced motion and high contrast where possible.
+**Target:** applicable [WCAG 2.2 A and AA criteria](https://www.w3.org/TR/WCAG22/) across the responsive Angular app, its essential sign-in and onboarding routes, and installed web app flows where supported. Use the [W3C Quick Reference](https://www.w3.org/WAI/WCAG22/quickref/) for techniques and the [ARIA Authoring Practices Guide](https://www.w3.org/WAI/ARIA/apg/) for widget interaction. Neither automated scans nor this specification establish conformance.
 
-When web localization is added, support English, French and Arabic with CSS logical properties, correct document/overlay direction, `dir="auto"` for user-generated mixed-direction text where appropriate, localized pluralization/dates/times and language names instead of flags as the sole language identifier. Do not mirror non-directional icons or user content indiscriminately. Allow long localized labels to wrap.
+### 9.1 Perception, touch and reflow
 
-Use [`UX_WRITING.md`](UX_WRITING.md) as the content standard for voice, terminology, actions and state messages. The Angular interface currently ships in English; localized activity packs do not mean the surrounding interface is translated. Do not promise French or Arabic interface support until the web localization architecture provides it.
+- Maintain 4.5:1 for ordinary text and 3:1 for qualifying large text and applicable essential UI boundaries and states. Use paired Ocean & Coral tokens in light and dark, with visible keyboard focus that works in forced colors. Do not rely on color or motion for selected, speaking, muted, unread, restricted, correct, or error states.
+- Prefer 48 × 48 CSS px mobile hit areas and 44 × 44 desktop where practical. These are SadaFM targets; WCAG 2.2 AA target size is 24 × 24 CSS px, subject to exceptions. Ensure targets do not overlap; provide alternatives to dragging, swiping, hover and long-press.
+- Support 320 CSS px equivalent reflow, 200% text enlargement, user text-spacing overrides, browser zoom, portrait and landscape, long labels and mixed-direction text. Allow content to wrap and grow. Do not disable zoom or mask overflow bugs. Preserve useful static indicators with reduced motion. Respect forced colors and exposed system contrast preferences.
+- Use safe-area insets and native layout/viewport units. Check the composer, mic and bottom navigation with the keyboard open and browser toolbars expanded. Use VisualViewport only for demonstrated gaps. Do not treat emulation as physical-device evidence.
+
+### 9.2 Structure, controls and focus
+
+- Use a single main landmark, logical headings, semantic lists and forms, named navigation, and a working skip link. Use actual anchors for navigation and buttons for actions. Give icon buttons contextual names, make names contain the visible labels, and hide decorative icons/avatars when identity is already present.
+- Prefer [Angular and CDK](https://angular.dev/best-practices/a11y) and [Angular Material](https://material.angular.dev/) public APIs for keyboard behavior, overlays and announcements. Test Tab, Shift+Tab, Enter, Space, Escape, and arrows/Home/End where the widget supports them. Use a stable accessible label plus pressed state for toggle buttons; use a changing action label without pressed state for a control that names its next action.
+- On route changes, update the title and focus the new content without overriding a fragment target or open overlay. Dialogs, sheets and menus place and restore focus. If a user action removes a focused item, focus a meaningful surviving target. Do not steal focus on passive realtime updates. Ensure sticky or fixed elements do not obscure focused controls.
+- Use persistent form labels, field errors associated with inputs, appropriate autocomplete/inputmode and a focusable error target. Preserve input after failures. Test Auth0 screens separately: password managers, paste, accessible authentication and recovery. Do not change the provider or auth flow to satisfy a visual preference.
+
+### 9.3 Voice rooms and activities
+
+- Keep join, audio recovery, mute, hand raise, leave, room return, participant actions and role restrictions operable with touch, keyboard and screen readers. Include an alternative to horizontal listener browsing and a reachable chat composer. Preserve server-authoritative roles and audio continuity through navigation, overlays and keyboard use.
+- Announce confirmed connection changes, invitations, moderation outcomes and relevant activity transitions once through a stable live region. Keep routine updates polite and urgent failures assertive where warranted. Do not announce each audio level, reaction, participant movement or timer tick. A readable timer is not a live region. Keep quiz results and active turns clear without relying on color.
+- Maintain accessible text participation, with speaker and role context and non-audio feedback; chat is not an equivalent to spoken conversation. WCAG 1.2.9 covers live audio-only alternatives at AAA; live synchronized media has separate AA captions criteria. Captioning and speech-to-text require a separate consent, retention, multilingual quality, reliability and cost review. Do not add recording or transcription as part of frontend accessibility work.
+- Check applicable timing rules for each activity against the real-time exceptions; do not alter authoritative timing or scoring without a product decision.
+
+### 9.4 Language and verification
+
+The web interface currently ships in English. Support French and Arabic interface strings, accessible names, errors, dates, announcements and pluralization when the app has a translation setup. Use logical CSS, correct document/overlay direction, language metadata where known, and `dir="auto"` or `bdi` for mixed user content. Localized activity packs are not a translated interface. Follow [UX_WRITING.md](UX_WRITING.md).
+
+| Coverage | What to verify |
+| --- | --- |
+| Automated and keyboard | Existing Angular CI, unit regressions and browser/axe checks for auth and onboarding, discovery, rooms, participant/menu and activity states, People, profiles, alerts and settings. Inspect actual accessible names and focus, not just scans. |
+| Responsive | 320, 360, 375, 390, 430, 768, 1024 and 1440 CSS px; short and landscape viewports, 200% text, zoom/reflow, RTL and long content, light/dark, forced colors, reduced motion and keyboard open. |
+| Desktop assistive tech | Windows Chrome/Firefox with NVDA, Edge with Narrator or JAWS; macOS Safari with VoiceOver; Linux Orca where supported. |
+| Physical mobile devices | iPhone/iPad Safari with VoiceOver and rotor; Android Chrome with TalkBack and touch exploration. Check external keyboards, platform zoom/text settings, switch/voice input where available, safe areas, rotation, browser chrome, virtual keyboard and installed PWA mode. |
+| Live end to end | With authorized test accounts, verify room join, speaking, comment, moderation, activity results and reconnect; independently confirm audio continuity. |
+
+Use [Playwright guidance](https://playwright.dev/docs/accessibility-testing) for repeatable browser checks, [MDN accessibility](https://developer.mozilla.org/en-US/docs/Web/Accessibility) for platform behavior, [Safari guidance](https://developer.apple.com/documentation/webkit/optimizing-your-website-for-safari) and [Android TalkBack guidance](https://support.google.com/accessibility/android/answer/2633135) for physical-device checks, and [Material Design](https://m3.material.io/) for component patterns. Record the environment and exact coverage. List physical-device, provider, backend and product/privacy gaps separately. Do not mark a feature accessible solely because lint or an automated scan passes.
 
 ## 10. Theme implementation guidance
 
@@ -237,8 +268,11 @@ For each changed feature, verify actual browser rendering and behavior, not just
 - [ ] User journey minimizes steps while preserving consent and authorization.
 - [ ] Mobile/tablet/desktop, 320px reflow, long labels and browser zoom work.
 - [ ] Light and dark themes; contrast and visible focus checked.
-- [ ] English/French/Arabic, RTL and mixed-direction content tested.
-- [ ] Keyboard and screen-reader behavior; touch targets; reduced motion.
+- [ ] Shipped locales, RTL/mixed-direction content and long translations checked; untranslated routes are not counted as supported locales.
+- [ ] Accessible names match visible labels; semantics, keyboard order, overlay focus restoration and unobscured focus checked.
+- [ ] At 200% text, meaningful content wraps; forced colors, reduced motion and touch targets work.
+- [ ] Relevant desktop screen reader and physical iOS VoiceOver / Android TalkBack checks run, or explicitly marked unverified.
+- [ ] Room, mic and activity states have non-color cues; important announcements are deduplicated and timers do not announce every tick.
 - [ ] Loading, empty, errors, pending, retry and stale/reconnecting states tested as relevant.
 - [ ] Active voice session, scroll position and drafts preserved where intended.
 - [ ] Backend-derived states and permissions remain accurate; no fake data in production.

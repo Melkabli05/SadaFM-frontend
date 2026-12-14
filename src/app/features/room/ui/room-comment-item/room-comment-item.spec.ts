@@ -175,6 +175,8 @@ describe('RoomCommentItem', () => {
       ...baseMessage,
       id: 'corr-1',
       correction: {
+        status: 'PENDING',
+        canResolve: false,
         originalParts: [{ text: 'I goed', changed: true }],
         correctedParts: [{ text: 'I went', changed: true }],
         tip: 'Past tense of go is irregular.',

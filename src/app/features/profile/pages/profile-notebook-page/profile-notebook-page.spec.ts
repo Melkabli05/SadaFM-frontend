@@ -74,6 +74,14 @@ describe('ProfileNotebookPage', () => {
 
     fixture.componentInstance.beginEdit(saved![0]!);
     fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement?.id).toBe('notebook-word-' + saved![0]!.id);
+    fixture.componentInstance.cancelEdit();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement?.id).toBe('notebook-actions-' + saved![0]!.id);
+    fixture.componentInstance.beginEdit(saved![0]!);
+    fixture.detectChanges();
     const note = fixture.nativeElement.querySelector(
       'textarea[id^="notebook-note-"]',
     ) as HTMLTextAreaElement | null;
@@ -90,6 +98,8 @@ describe('ProfileNotebookPage', () => {
     const editor = fixture.nativeElement.querySelector('.notebook-editor') as HTMLFormElement;
     editor.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement?.id).toBe('notebook-actions-' + saved![0]!.id);
     expect(storage.read(userId)[0]).toMatchObject({
       clue: 'After a long time',
       personalNote: 'Remember this for the next story.',
@@ -98,6 +108,8 @@ describe('ProfileNotebookPage', () => {
 
     fixture.componentInstance.remove(storage.read(userId)[0]!);
     fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement?.id).toBe('notebookTitle');
     expect(storage.read(userId)).toEqual([]);
     const emptyState = fixture.nativeElement.querySelector('app-empty-state') as HTMLElement;
     expect(emptyState.textContent).toContain('Nothing saved yet');

@@ -35,11 +35,6 @@
           [nativeName]="targetOpt?.sublabel ?? null"
           [rtlNativeName]="targetOpt?.rtlSublabel ?? false"
           [flagCode]="targetOpt?.flagCode ?? null"
-          [ariaLabel]="
-            'I want to practise: ' +
-            (targetOpt?.label ?? model().targetLanguage) +
-            '. Choose language'
-          "
           (activate)="pickLanguage('targetLanguage')"
         />
 
@@ -63,9 +58,6 @@
           [nativeName]="nativeOpt?.sublabel ?? null"
           [rtlNativeName]="nativeOpt?.rtlSublabel ?? false"
           [flagCode]="nativeOpt?.flagCode ?? null"
-          [ariaLabel]="
-            'For speakers of: ' + (nativeOpt?.label ?? model().nativeLanguage) + '. Choose language'
-          "
           (activate)="pickLanguage('nativeLanguage')"
         />
       </div>

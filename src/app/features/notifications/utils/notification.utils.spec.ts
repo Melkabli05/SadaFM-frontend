@@ -1,6 +1,5 @@
 import {
   formatNotificationBody,
-  formatNotificationBody,
   formatNotificationTime,
   formatNotificationTitle,
   formatCommentGroupTitle,
@@ -215,6 +214,7 @@ describe('notification utils', () => {
     expect(parseNotificationFromPushData({ title: 'Ping' })).toBeNull();
   });
   it('removes technical language codes from body text', () => {
+    const live = makeItem('room-alert', 'HOST_WENT_LIVE', false, '2026-12-02T10:00:00Z');
     expect(formatNotificationBody({ ...live, body: 'English practice (en)' })).toBe(
       'English practice',
     );

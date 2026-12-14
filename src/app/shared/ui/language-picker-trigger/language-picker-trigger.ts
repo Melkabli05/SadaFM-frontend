@@ -12,7 +12,6 @@ export class LanguagePickerTrigger {
   readonly buttonId = input('');
   readonly label = input.required<string>();
   readonly value = input.required<string>();
-  readonly ariaLabel = input.required<string>();
   readonly flagCode = input<string | null>(null);
   readonly nativeName = input<string | null>(null);
   readonly rtlNativeName = input(false);

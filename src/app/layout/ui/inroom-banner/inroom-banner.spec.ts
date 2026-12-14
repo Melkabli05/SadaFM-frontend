@@ -32,7 +32,8 @@ describe('InRoomBanner', () => {
     expect(banner?.textContent).toContain('French Bistro');
 
     const micBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector('.banner-mic-btn');
-    expect(micBtn?.getAttribute('aria-pressed')).toBe('true');
+    expect(micBtn?.getAttribute('aria-label')).toBe('Mute mic');
+    expect(micBtn?.hasAttribute('aria-pressed')).toBe(false);
     expect(micBtn?.disabled).toBe(false);
     micBtn?.click();
     expect(micSpy).toHaveBeenCalledTimes(1);

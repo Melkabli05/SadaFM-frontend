@@ -1,4 +1,5 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { afterNextRender, Component, computed, effect, inject, Injector, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -44,6 +45,8 @@ export class ProfileNotebookPage {
   readonly store = inject(ProfileStore);
   private readonly router = inject(Router);
   private readonly notebook = inject(WordNotebookStorage);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
 
   readonly entries = signal<readonly NotebookWord[]>([]);
   readonly search = signal('');
@@ -150,11 +153,14 @@ export class ProfileNotebookPage {
     this.clueDraft.set(entry.clue);
     this.noteDraft.set(entry.personalNote ?? '');
     this.editError.set(null);
+    this.focusAfterRender('notebook-word-' + entry.id);
   }
 
   cancelEdit(): void {
+    const id = this.editingId();
     this.editingId.set(null);
     this.editError.set(null);
+    if (id) this.focusAfterRender('notebook-actions-' + id);
   }
 
   canSave(entry: NotebookWord): boolean {
@@ -192,10 +198,23 @@ export class ProfileNotebookPage {
   remove(entry: NotebookWord): void {
     const userId = this.store.me()?.id;
     if (!userId) return;
+    const visible = this.filteredEntries();
+    const index = visible.findIndex(({ id }) => id === entry.id);
+    const neighbor = visible[index + 1] ?? visible[index - 1];
     this.entries.set(this.notebook.remove(userId, entry.word));
     this.showReviewContext.set(false);
-    if (this.editingId() === entry.id) this.cancelEdit();
+    if (this.editingId() === entry.id) {
+      this.editingId.set(null);
+      this.editError.set(null);
+    }
+    this.focusAfterRender(neighbor ? 'notebook-actions-' + neighbor.id : 'notebookTitle');
     this.statusMessage.set(`${entry.word} removed from your notebook.`);
+  }
+
+  private focusAfterRender(id: string): void {
+    afterNextRender(() => {
+      (this.document.getElementById(id) ?? this.document.getElementById('notebookTitle'))?.focus();
+    }, { injector: this.injector });
   }
 
   markReviewed(entry: NotebookWord): void {
