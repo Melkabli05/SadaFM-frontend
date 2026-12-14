@@ -10,6 +10,7 @@
   [attr.aria-invalid]="invalid() ? 'true' : null"
   [attr.aria-describedby]="describedBy()"
   [class.is-invalid]="invalid()"
+  [class.is-align-end]="alignEnd()"
   (click)="activate.emit($event)"
 >
   <span class="lpt-label">

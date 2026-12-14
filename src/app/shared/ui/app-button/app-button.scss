@@ -17,13 +17,20 @@
 }
 
 .app-button-label {
+  display: inline-flex;
+  align-items: center;
   min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .app-button-icon {
+  display: inline-flex;
   flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  line-height: 1;
   inline-size: var(--icon-m);
   block-size: var(--icon-m);
   font-size: var(--icon-m);
@@ -35,6 +42,7 @@
 
 .app-button-spinner {
   flex: 0 0 auto;
+  align-self: center;
 }
 
 /* Regular keeps the full touch target on every variant. */

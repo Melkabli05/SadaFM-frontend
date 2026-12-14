@@ -22,5 +22,7 @@ export class LanguagePickerTrigger {
   readonly invalid = input(false);
   readonly describedBy = input<string | null>(null);
   readonly disabled = input(false);
+  /** Right-align label/value on mobile (e.g. the native-language side). */
+  readonly alignEnd = input(false);
   readonly activate = output<Event>();
 }

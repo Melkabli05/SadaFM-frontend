@@ -150,13 +150,6 @@
               <h2 id="roomWaitingTitle">
                 {{ facade.isHost() ? 'Your room is ready' : "You're the first one here" }}
               </h2>
-              <p>
-                {{
-                  facade.isHost()
-                    ? 'Share the link or invite someone to start practising together.'
-                    : 'Share the link or invite someone while you wait for others to join.'
-                }}
-              </p>
             </div>
             <div class="room-waiting-actions">
               <button

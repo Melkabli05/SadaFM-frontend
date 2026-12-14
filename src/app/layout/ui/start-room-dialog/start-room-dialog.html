@@ -58,6 +58,7 @@
         <app-language-picker-trigger
           [buttonId]="'srNativeLanguageBtn'"
           label="For speakers of"
+          [alignEnd]="true"
           [value]="nativeOpt?.label ?? model().nativeLanguage"
           [nativeName]="nativeOpt?.sublabel ?? null"
           [rtlNativeName]="nativeOpt?.rtlSublabel ?? false"

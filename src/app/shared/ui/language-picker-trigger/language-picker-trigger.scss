@@ -87,6 +87,21 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
+@media (max-width: 520px) {
+  .lpt-trigger.is-align-end {
+    align-items: flex-end;
+    text-align: end;
+  }
+
+  .lpt-trigger.is-align-end .lpt-value-row {
+    justify-content: flex-end;
+  }
+
+  .lpt-trigger.is-align-end .lpt-chevron {
+    margin-inline-start: 0;
+  }
+}
+
 @media (max-width: 47.99rem) {
   .lpt-trigger {
     min-block-size: 64px;

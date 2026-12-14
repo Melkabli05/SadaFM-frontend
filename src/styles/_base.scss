@@ -129,6 +129,32 @@ a[matIconButton] mat-icon {
   line-height: var(--icon-size, 1);
 }
 
+/* Labeled Material buttons: icon + label centred as one unit, so the
+   icon never pins to the leading edge while the label centres alone
+   in wide buttons (Mic on, Activities, Invite, Copy link...).
+   The language-picker trigger keeps its stacked label/value layout. */
+button.mat-mdc-button-base:not(.lpt-trigger):has(mat-icon) .mdc-button__label,
+a.mat-mdc-button-base:not(.lpt-trigger):has(mat-icon) .mdc-button__label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-s);
+  min-width: 0;
+}
+
+button.mat-mdc-button-base:not(.lpt-trigger) mat-icon:not(.app-button-icon),
+a.mat-mdc-button-base:not(.lpt-trigger) mat-icon:not(.app-button-icon) {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-m);
+  height: var(--icon-m);
+  margin: 0;
+  font-size: var(--icon-m);
+  line-height: 1;
+}
+
 mat-icon.icon-18 {
   --icon-size: 1.125rem;
 }

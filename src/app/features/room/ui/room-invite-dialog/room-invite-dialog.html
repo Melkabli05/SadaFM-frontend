@@ -11,14 +11,7 @@
 </div>
 
 <mat-dialog-content class="room-invite-content">
-  <section class="room-invite-link-section" aria-labelledby="roomInviteLinkTitle">
-    <div class="room-invite-link-copy">
-      <mat-icon aria-hidden="true">link</mat-icon>
-      <div>
-        <h3 id="roomInviteLinkTitle" class="room-invite-link-title">Share a room link</h3>
-        <p class="room-invite-link-subtitle">Anyone with the link can join.</p>
-      </div>
-    </div>
+  <section class="room-invite-link-section" aria-label="Share room link">
     <div class="room-invite-link-actions">
       <button matButton="tonal" type="button" id="copyRoomInviteLinkBtn" (click)="copyLink()">
         <mat-icon aria-hidden="true">content_copy</mat-icon>
@@ -37,7 +30,6 @@
       title="Invite on SadaFM"
       titleId="roomInvitePeopleTitle"
       [headingLevel]="3"
-      subtitle="Send a direct room invitation."
     >
       <mat-icon headerActions aria-hidden="true">group_add</mat-icon>
     </app-section-header>
