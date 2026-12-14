@@ -12,6 +12,12 @@ This migration moves the Angular browser build and the same-origin API gateway o
 
 The Worker deploys only `dist/app/browser`, not the Express server. Cloudflare serves the pre-rendered public pages and real 404s. Private deep links serve the no-index CSR shell via internal rewrites; URLs stay unchanged. Only API paths are configured Worker-first. The Worker uses the two fixed Render origins, excludes internal notifications and the old cron endpoint, and forwards authenticated API/SSE responses without reading the stream. The old Vercel schedule is unchanged during evaluation; no Cloudflare keep-alive cron is enabled. Decide explicitly whether it is needed before retiring Vercel, and account for Render cold starts in that decision. The app no longer ships Vercel Analytics or Speed Insights. Existing GA4 and optional Faro stay available in production. Keep provider-neutral observability rather than double-instrumenting users.
 
+## Optional branch previews
+
+Use Worker Previews from the staging Worker only for explicitly selected branches. Set the Workers Builds build command to `bun install --frozen-lockfile && npm run build:cloudflare:preview`; use `npx --yes wrangler@4.173.1 preview` for its Preview command (not `deploy` or `--env production`). The top-level `previews` block opts in to this command. Keep the `ASSETS` configuration at the top level, where Wrangler reads the branch build output.
+
+Give these builds the required **build-time** test values in `.env.example`: a generic `bun run build` can succeed with Auth0 placeholders and skips Cloudflare's private-route rewrites, headers and no-index staging. Use the exact generated preview origin in your test Auth0 configuration if sign-in is required. The fixed API proxy origins are unchanged; use test users and data. Neither a failed legacy build nor this file change updates dashboard settings, retries a build, or changes the production Worker.
+
 ## Before releasing
 
 - Verify public page metadata and indexability on `/`, `/about` and `/privacy`; verify private links and 404 status. Verify the Auth0 sign-in/callback/sign-out sequence and restored sessions after refresh and install/update of the PWA.
