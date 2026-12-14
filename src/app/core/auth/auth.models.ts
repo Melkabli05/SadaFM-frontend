@@ -1,3 +1,6 @@
+export const MAX_LEARNING_LANGUAGES = 2;
+export const LEARNING_LANGUAGE_LIMIT_MESSAGE = 'You can learn up to two languages.';
+
 export type ProficiencyLevel = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED' | 'FLUENT';
 export type LanguageType = 'NATIVE' | 'LEARNING';
 export type ProfileGender = 'MALE' | 'FEMALE';
@@ -51,6 +54,32 @@ export interface MatchExplanation {
   readonly reasons: readonly MatchReason[];
 }
 
+export interface DailyDiscoveryCard {
+  readonly id: string;
+  readonly type: 'CONVERSATION_STARTER' | 'CULTURAL_DISCOVERY' | 'EXPRESSION' | 'ACTIVITY';
+  readonly category: string;
+  readonly language: string;
+  readonly title: string;
+  readonly description?: string | null;
+  readonly descriptionLanguage?: string | null;
+  readonly visualKey: string;
+  readonly action: {
+    readonly type: 'CREATE_ROOM';
+    readonly payload: { readonly language: string; readonly title: string };
+  };
+}
+
+export interface DailyDiscovery {
+  readonly localDate: string;
+  readonly primaryLanguage: string;
+  readonly dailyKind: 'starter' | 'language' | 'activity';
+  readonly byLanguage: Readonly<Record<string, {
+    readonly conversation: DailyDiscoveryCard;
+    readonly expression?: DailyDiscoveryCard | null;
+    readonly activity: DailyDiscoveryCard;
+  }>>;
+}
+
 export interface UserProfileResponse {
   readonly id: string;
   readonly username: string;
@@ -68,6 +97,8 @@ export interface UserProfileResponse {
   readonly learningObjectives?: readonly LearningObjectiveCode[];
   readonly availability?: readonly AvailabilityEntry[];
   readonly timezone?: string | null;
+  /** Private daily content bundled only with the viewer’s own opted-in profile response. */
+  readonly dailyDiscovery?: DailyDiscovery | null;
   /** Present only when viewing someone else's profile while signed in. */
   readonly matchExplanation?: MatchExplanation | null;
 }
@@ -170,6 +201,10 @@ export interface ProfileSaveInput {
   readonly learningLanguages?: readonly LearningLanguageEntry[];
   readonly countryCode: string | null;
   readonly bio: string;
+  readonly interests?: readonly InterestCode[];
+  readonly learningObjectives?: readonly LearningObjectiveCode[];
+  readonly availability?: readonly AvailabilityEntry[];
+  readonly timezone?: string | null;
   readonly avatarUrl?: string | null;
 }
 

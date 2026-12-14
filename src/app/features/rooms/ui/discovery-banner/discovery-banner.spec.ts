@@ -9,11 +9,11 @@ describe('DiscoveryBanner', () => {
       variant: 'starter',
       eyebrow: "Today's conversation",
       headline: 'What makes a perfect weekend?',
+      headlineLanguage: 'en',
       meta: 'English · Everyday conversation',
       ctaLabel: 'Start a conversation',
-      ctaIcon: 'mic',
       icon: 'more_horiz',
-      timePeriod: 'evening', timeIcon: 'wb_twilight',
+      timePeriod: 'evening',
     });
     let actions = 0;
     fixture.componentInstance.action.subscribe(() => actions++);
@@ -22,8 +22,8 @@ describe('DiscoveryBanner', () => {
     expect(el.textContent).toContain("Today's conversation");
     expect(el.textContent).toContain('What makes a perfect weekend?');
     expect(el.textContent).toContain('English · Everyday conversation');
-    expect(el.querySelector('.banner-controls')).toBeNull();
-    expect(el.querySelector('.banner-refresh')).toBeNull();
+    expect(el.querySelector('h2')?.getAttribute('lang')).toBe('en');
+    expect(el.querySelectorAll('button')).toHaveLength(1);
     el.querySelector<HTMLButtonElement>('.banner-cta')?.click();
     expect(actions).toBe(1);
   });

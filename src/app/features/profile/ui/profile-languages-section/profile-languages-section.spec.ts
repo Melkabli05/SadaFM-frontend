@@ -108,6 +108,61 @@ describe('ProfileLanguagesSection', () => {
     expect(comp.draftRows().map((r) => r.code)).toEqual(['ar', 'en', 'es']);
   });
 
+  it('does not offer an additional spoken language during profile creation', () => {
+    const fixture = TestBed.createComponent(ProfileLanguagesSection);
+    fixture.componentRef.setInput('rows', sampleRows);
+    fixture.componentRef.setInput('editing', true);
+    fixture.componentRef.setInput('allowAdditionalNative', false);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+    comp.onAddRoleChange('NATIVE');
+    comp.onAddOptionSelected('fr', true);
+    comp.changeRowRole('en', 'NATIVE');
+    fixture.detectChanges();
+    expect(comp.draftRows().filter(row => row.role === 'NATIVE').map(row => row.code)).toEqual(['ar']);
+    expect(comp.draftRows().find(row => row.code === 'fr')?.role).toBe('LEARNING');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Change native language');
+  });
+
+  it('caps learning picks and role changes without blocking spoken languages or proficiency edits', () => {
+    const fixture = TestBed.createComponent(ProfileLanguagesSection);
+    fixture.componentRef.setInput('rows', sampleRows);
+    fixture.componentRef.setInput('editing', true);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.onAddOptionSelected('fr', true);
+    expect(component.learningCount()).toBe(2);
+    component.onAddOptionSelected('de', true);
+    expect(component.draftRows().find((row) => row.code === 'de')?.role).toBe('NATIVE');
+    component.changeRowRole('de', 'LEARNING');
+    component.changeRowLevel('fr', 'ADVANCED');
+    expect(component.learningCount()).toBe(2);
+    expect(component.draftRows().find((row) => row.code === 'fr')?.level).toBe('ADVANCED');
+
+    component.removeRow('en');
+    component.changeRowRole('de', 'LEARNING');
+    expect(component.learningCount()).toBe(2);
+    expect(component.draftRows().find((row) => row.code === 'de')?.role).toBe('LEARNING');
+  });
+
+  it('stops picking a third learning language in onboarding', () => {
+    const fixture = TestBed.createComponent(ProfileLanguagesSection);
+    fixture.componentRef.setInput('rows', sampleRows);
+    fixture.componentRef.setInput('editing', true);
+    fixture.componentRef.setInput('allowAdditionalNative', false);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.onAddOptionSelected('fr', true);
+    component.onAddOptionSelected('de', true);
+    fixture.detectChanges();
+    expect(component.learningCount()).toBe(2);
+    expect(component.draftRows().some((row) => row.code === 'de')).toBe(false);
+    expect(fixture.nativeElement.querySelector('#addLanguagePickerBtn')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('You can learn up to two languages.');
+  });
+
   it('includes the required native language state in the button name', () => {
     const fixture = TestBed.createComponent(ProfileLanguagesSection);
     fixture.componentRef.setInput('rows', []);

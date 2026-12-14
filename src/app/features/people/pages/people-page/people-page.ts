@@ -23,7 +23,7 @@ import {
   type FilterChipOption,
 } from '../../../../shared/ui/filter-chip-row/filter-chip-row';
 import { SegmentedControl, type SegmentedOption } from '../../../../shared/ui/segmented-control/segmented-control';
-import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { PeopleFacade } from '../../store/people.facade';
 import { MatchInfoDialog } from '../../ui/match-info-dialog/match-info-dialog';
 import { PersonRow } from '../../ui/person-row/person-row';
@@ -45,7 +45,7 @@ import { PersonRow } from '../../ui/person-row/person-row';
     PageHeader,
     SectionHeader,
     CountBadge,
-    SkeletonLoader,
+    MatProgressSpinnerModule,
   ],
   templateUrl: './people-page.html',
   styleUrl: './people-page.scss',
@@ -54,7 +54,6 @@ export class PeoplePage {
   readonly facade = inject(PeopleFacade);
   readonly matchInfo =
     "Match fit uses the language and profile details available for both people. It doesn't measure anyone's language ability.";
-  readonly skeletonSlots = [0, 1, 2, 3];
   readonly peopleSections: readonly SegmentedOption[] = [
     { value: 'for-you', label: 'For you' },
     { value: 'explore', label: 'Explore' },

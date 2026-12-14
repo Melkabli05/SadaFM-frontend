@@ -187,32 +187,10 @@
       @case ('loading')
       @case ('reloading') {
         @if (people.length === 0) {
-          <div
-            class="people-grid"
-            [class.people-results-list]="facade.view() === 'explore'"
-            role="status"
-            aria-busy="true"
-          >
-            <span class="sr-only">Loading people…</span>
-            @for (slot of skeletonSlots; track slot) {
-              <div class="people-card-skeleton" aria-hidden="true">
-                <div class="people-skeleton-identity">
-                  <app-skeleton-loader variant="circle" width="48px" height="48px" />
-                  <div class="people-skeleton-text">
-                    <app-skeleton-loader variant="text" width="150px" height="20px" />
-                    <app-skeleton-loader variant="text" width="200px" height="14px" />
-                  </div>
-                </div>
-                <app-skeleton-loader
-                  class="people-skeleton-exchange"
-                  variant="text"
-                  width="72%"
-                  height="40px"
-                />
-                <app-skeleton-loader variant="text" width="55%" height="16px" />
-              </div>
-            }
-          </div>
+          <div class="people-loading" role="status">
+              <mat-progress-spinner mode="indeterminate" [diameter]="32" aria-hidden="true" />
+              <span class="sr-only">Loading people…</span>
+            </div>
         } @else {
           <ng-container [ngTemplateOutlet]="peopleList" />
         }

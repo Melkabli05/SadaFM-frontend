@@ -598,7 +598,7 @@ export class ProfilePage implements HasUnsavedProfileChanges {
     this.requiredGenderError.set(null);
   }
 
-  clearOnboardingError(field: 'avatar' | 'languages'): void {
+  clearOnboardingError(field: 'avatar' | 'languages' | 'bio' | 'countryCode'): void {
     this.onboardingErrors.update((prev) => ({ ...prev, [field]: null }));
   }
 

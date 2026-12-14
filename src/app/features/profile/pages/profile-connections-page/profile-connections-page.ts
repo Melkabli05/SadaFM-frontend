@@ -21,7 +21,7 @@ import {
   type SegmentedOption,
 } from '../../../../shared/ui/segmented-control/segmented-control';
 import { PageHeader } from '../../../../shared/ui/page-header/page-header';
-import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import { UserListItem } from '../../../../shared/ui/user-list-item/user-list-item';
 import {
@@ -45,7 +45,7 @@ function connectionListFromQuery(value: string | null): ProfileConnectionList {
     MatIconModule,
     EmptyState,
     SearchField,
-    SkeletonLoader,
+    MatProgressSpinnerModule,
     UserAvatar,
     UserListItem,
     PageHeader,
@@ -82,7 +82,10 @@ export class ProfileConnectionsPage {
   readonly isBlocks = computed(() => this.activeList() === 'blocks');
   readonly pageTitle = computed(() => (this.isBlocks() ? 'Blocked people' : 'Connections'));
   readonly detailTitle = computed(() => (this.selectedProfileId() ? 'Profile' : this.pageTitle()));
-  readonly backLabel = computed(() => (this.selectedProfileId() ? this.pageTitle() : 'Profile'));
+  readonly fromPeople = computed(() => this.queryParams().get('from') === 'people');
+  readonly backLabel = computed(() =>
+    this.selectedProfileId() ? this.pageTitle() : this.fromPeople() ? 'People' : 'Profile',
+  );
   readonly connections = this.store.connections;
   readonly selectedBlockedAccount = computed(() => {
     const id = this.selectedProfileId();
@@ -92,7 +95,6 @@ export class ProfileConnectionsPage {
   });
   readonly connectionStatus = this.store.connectionsStatus;
   readonly connectionError = this.store.connectionsError;
-  readonly skeletonRows = [0, 1, 2, 3, 4] as const;
   readonly profileData = signal<HostProfileDialogData | null>(null);
   readonly profileError = signal<string | null>(null);
 
@@ -208,8 +210,8 @@ export class ProfileConnectionsPage {
     });
   }
 
-  backToProfile(): void {
-    void this.router.navigate(['/profile']);
+  backToOrigin(): void {
+    void this.router.navigate([this.fromPeople() ? '/people' : '/profile']);
   }
 
   retryConnections(): void {

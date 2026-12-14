@@ -15,6 +15,10 @@ import type {
   UserSummaryResponse,
 } from './auth.models';
 
+function dailyDiscoveryParams() {
+  return { utcOffsetMinutes: -new Date().getTimezoneOffset() };
+}
+
 @Service()
 export class UsersApi {
   private readonly http = inject(HttpClient);
@@ -22,7 +26,7 @@ export class UsersApi {
 
   meResource(enabled: () => boolean) {
     return httpResource<UserProfileResponse>(() =>
-      enabled() ? { url: `${this.base}/me`, transferCache: false } : undefined,
+      enabled() ? { url: `${this.base}/me`, params: dailyDiscoveryParams(), transferCache: false } : undefined,
     );
   }
 
@@ -45,11 +49,11 @@ export class UsersApi {
   }
 
   createMe(payload: CreateProfileRequest): Observable<UserProfileResponse> {
-    return this.http.post<UserProfileResponse>(`${this.base}/me`, payload);
+    return this.http.post<UserProfileResponse>(`${this.base}/me`, payload, { params: dailyDiscoveryParams() });
   }
 
   updateMe(payload: UpdateProfileRequest): Observable<UserProfileResponse> {
-    return this.http.patch<UserProfileResponse>(`${this.base}/me`, payload);
+    return this.http.patch<UserProfileResponse>(`${this.base}/me`, payload, { params: dailyDiscoveryParams() });
   }
 
   deleteMe(): Observable<void> {

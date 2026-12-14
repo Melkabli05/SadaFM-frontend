@@ -64,12 +64,20 @@
 // in the space above the nav, and panel/sheet max-heights shrink to match.
 @media (max-width: 47.99rem) {
   .cdk-global-overlay-wrapper {
+    box-sizing: border-box;
     padding-bottom: var(--mobile-tabbar-clearance);
   }
 
   // Inline max-height from dialog config (e.g. calc(100dvh - 48px)) would
   // otherwise let the panel run into the reserved zone.
   .cdk-overlay-pane.mat-mdc-dialog-panel {
+    // Use a viewport gutter even when a caller supplied a full-width pane.
+    --dialog-inline-gutter: max(
+      var(--sp-s),
+      env(safe-area-inset-left, 0px),
+      env(safe-area-inset-right, 0px)
+    );
+    max-inline-size: calc(100dvw - 2 * var(--dialog-inline-gutter)) !important;
     max-height: calc(100dvh - var(--mobile-tabbar-clearance) - var(--sp-m)) !important;
   }
 

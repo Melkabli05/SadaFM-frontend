@@ -211,7 +211,7 @@ import { countryFlagCodeFor, displayCountryName } from '../../utils/profile-form
           aria-haspopup="dialog"
           (click)="openBrowseDialog($event)"
         >
-          <span class="pcf-mobile-kicker">Country</span>
+          <span class="pcf-mobile-kicker">{{ optional() ? 'Country (optional)' : 'Country' }}</span>
           <span class="pcf-mobile-value-row">
             @if (flagCode) {
               <span class="pcf-mobile-flag" [class]="'fi fi-' + flagCode" aria-hidden="true"></span>
@@ -253,7 +253,7 @@ import { countryFlagCodeFor, displayCountryName } from '../../utils/profile-form
       @let part = partition();
 
       <mat-form-field class="full-width" subscriptSizing="dynamic">
-        <mat-label>Country</mat-label>
+        <mat-label>{{ optional() ? 'Country (optional)' : 'Country' }}</mat-label>
         @if (selectedCountryFlag(); as flagCode) {
           <span matTextPrefix class="pe-flag-prefix">
             <span [class]="'fi fi-' + flagCode" aria-hidden="true"></span>
@@ -277,7 +277,7 @@ import { countryFlagCodeFor, displayCountryName } from '../../utils/profile-form
           [value]="countryQuery()"
           [matAutocomplete]="countryAuto"
           placeholder="Search country…"
-          aria-label="Country"
+          [attr.aria-label]="optional() ? 'Country (optional)' : 'Country'"
           (focus)="onCountryFocus($event)"
           (input)="onCountryInput($event)"
           (keydown.enter)="onCountryEnter($event)"
@@ -411,6 +411,7 @@ export class ProfileCountryField {
 
   readonly countryCode = model<string>('');
   readonly disabled = input(false);
+  readonly optional = input(false);
   private readonly editedSinceFocus = signal(false);
 
   readonly countryQuery = linkedSignal<string>(() => {

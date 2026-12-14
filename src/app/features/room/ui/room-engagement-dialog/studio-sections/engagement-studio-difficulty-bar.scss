@@ -1,3 +1,5 @@
+@use '@angular/material' as mat;
+
 .studio-difficulty-bar {
   display: flex;
   flex-wrap: wrap;
@@ -23,12 +25,32 @@
 .studio-difficulty-btn-inner {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
   font-size: var(--segmented-label-size);
   font-weight: var(--segmented-label-weight);
 }
 
-.studio-difficulty-count {
-  font-size: var(--segmented-label-size);
-  font-variant-numeric: tabular-nums;
+.studio-difficulty-toggle [data-difficulty-filter='easy'] {
+  @include mat.button-toggle-overrides((
+    selected-state-background-color: var(--positive-container),
+    selected-state-text-color: var(--on-positive-container),
+  ));
+}
+
+.studio-difficulty-toggle [data-difficulty-filter='medium'] {
+  @include mat.button-toggle-overrides((
+    selected-state-background-color: var(--mat-sys-tertiary-container),
+    selected-state-text-color: var(--mat-sys-on-tertiary-container),
+  ));
+}
+
+.studio-difficulty-toggle [data-difficulty-filter='hard'] {
+  @include mat.button-toggle-overrides((
+    selected-state-background-color: var(--mat-sys-error-container),
+    selected-state-text-color: var(--mat-sys-on-error-container),
+  ));
+}
+
+.studio-difficulty-toggle .mat-button-toggle-checked .studio-difficulty-btn-inner {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }

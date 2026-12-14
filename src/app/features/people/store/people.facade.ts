@@ -108,7 +108,7 @@ export class PeopleFacade {
   }
 
   openConnections(): void {
-    void this.router?.navigate(['/profile/connections']);
+    void this.router?.navigate(['/profile/connections'], { queryParams: { from: 'people' } });
   }
 
   refresh(): void {

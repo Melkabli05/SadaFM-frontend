@@ -2922,9 +2922,8 @@ describe('RoomEngagementPanel', () => {
     expect(activityBar?.getAttribute('data-phase')).toBe('waiting');
     expect(activityBar?.textContent).toContain('Type your guess below');
 
-    const pollBar = fixture.nativeElement.querySelector('#pollStatusBar') as HTMLElement | null;
-    expect(pollBar?.getAttribute('data-phase')).toBe('waiting');
-    expect(pollBar?.textContent).toContain('1 voted');
+    expect(fixture.nativeElement.querySelector('#pollStatusBar')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#poll-result-a')?.textContent).toContain('100% · 1');
 
     const wordBoard = fixture.nativeElement.querySelector('.engage-word-board') as HTMLElement | null;
     expect(wordBoard?.getAttribute('dir')).toBe('rtl');

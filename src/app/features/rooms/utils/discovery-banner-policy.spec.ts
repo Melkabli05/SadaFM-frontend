@@ -1,4 +1,4 @@
-import { dailyKindFor, selectBannerVariant, timePeriodFor, type BannerPolicyInput } from './discovery-banner-policy';
+import { dailyKindFor, dailyRoomLanguage, selectBannerVariant, timePeriodFor, type BannerPolicyInput } from './discovery-banner-policy';
 
 const base: BannerPolicyInput = {
   preference: 'smart', loaded: true, unavailable: false, followedHostLive: false,
@@ -17,11 +17,23 @@ describe('discovery banner policy', () => {
     expect(selectBannerVariant({ ...base, preference: 'minimal' })).toBe('greeting');
     expect(selectBannerVariant({ ...base, unavailable: true })).toBeNull();
     expect(selectBannerVariant({ ...base, loaded: false })).toBeNull();
+    expect(selectBannerVariant({ ...base, activeRoom: true, followedHostLive: true })).toBeNull();
   });
-  it('daily is deterministic and social still wins', () => {
+  it('daily mode explicitly opts out of live suggestions', () => {
     const daily = { ...base, preference: 'daily' as const, roomCount: 3 };
     expect(selectBannerVariant(daily)).toBe(dailyKindFor(base.date));
-    expect(selectBannerVariant({ ...daily, followedHostLive: true })).toBe('social');
+    expect(selectBannerVariant({ ...daily, followedHostLive: true })).toBe(dailyKindFor(base.date));
+  });
+  it('rotates distinct learning languages by local day and keeps an explicit filter', () => {
+    const today = new Date(2026, 11, 13, 0, 1);
+    const tonight = new Date(2026, 11, 13, 23, 59);
+    const tomorrow = new Date(2026, 11, 14, 0, 1);
+    const first = dailyRoomLanguage('all', ['en', 'fr', 'en'], 'ar', today);
+    expect(dailyRoomLanguage('all', ['fr', 'en'], 'ar', tonight)).toBe(first);
+    expect(dailyRoomLanguage('all', ['en', 'fr'], 'ar', tomorrow)).not.toBe(first);
+    expect(dailyRoomLanguage('ja', ['en', 'fr'], 'ar', tomorrow)).toBe('ja');
+    expect(dailyRoomLanguage('all', [], 'ar', tomorrow)).toBe('ar');
+    expect(dailyRoomLanguage('all', [], 'all', tomorrow)).toBe('en');
   });
   it('maps local time periods', () => {
     expect(timePeriodFor(new Date(2026, 0, 1, 5))).toBe('morning');

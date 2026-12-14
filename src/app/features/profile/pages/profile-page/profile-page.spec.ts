@@ -292,7 +292,7 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
     dialogSpy.open.mockClear();
     saveButton.click();
 
-    const saveRequest = http.expectOne('/api/v1/users/me');
+    const saveRequest = http.expectOne((req) => req.url === '/api/v1/users/me');
     expect(saveRequest.request.method).toBe('PATCH');
     expect(saveRequest.request.body).toEqual({ bio: 'Practising Spanish' });
     saveRequest.flush({ ...identity.me()!, bio: 'Practising Spanish' });
@@ -322,7 +322,7 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
     });
     retryButton.click();
 
-    const failedRequest = http.expectOne('/api/v1/users/me');
+    const failedRequest = http.expectOne((req) => req.url === '/api/v1/users/me');
     failedRequest.flush({ detail: 'Temporary issue' }, { status: 500, statusText: 'Server Error' });
     await vi.waitFor(() => {
       harness.detectChanges();
@@ -552,7 +552,7 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
     expect(harness.routeNativeElement?.querySelector('app-profile-header')).toBeNull();
 
     http
-      .expectOne('/api/v1/users/me')
+      .expectOne((req) => req.url === '/api/v1/users/me')
       .flush({ message: 'Server error' }, { status: 500, statusText: 'Server Error' });
     await vi.waitFor(() =>
       expect(harness.routeNativeElement?.querySelector('#profileLoadError')).toBeTruthy(),
@@ -568,7 +568,7 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
     retryBtn.click();
     TestBed.tick();
     http
-      .expectOne('/api/v1/users/me')
+      .expectOne((req) => req.url === '/api/v1/users/me')
       .flush(
         { type: 'urn:SadaFM:user:problem:user-not-found' },
         { status: 404, statusText: 'Not Found' },
@@ -654,7 +654,7 @@ describe('ProfilePage (profile summary, unified editing & settings routes)', () 
     expect(removeLearning.request.method).toBe('DELETE');
     removeLearning.flush({ userId: 'me-1', nativeLanguages: ['ja'], learningLanguages: [] });
 
-    const updatePrimary = http.expectOne('/api/v1/users/me');
+    const updatePrimary = http.expectOne((req) => req.url === '/api/v1/users/me');
     expect(updatePrimary.request.method).toBe('PATCH');
     expect(updatePrimary.request.body).toEqual({ nativeLanguage: 'en' });
     updatePrimary.flush({ ...identity.me()!, nativeLanguage: 'en' });

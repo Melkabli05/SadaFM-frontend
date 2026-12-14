@@ -330,6 +330,7 @@ export function mapProfileSaveErrors(res: ProfileSaveResult): ProfileServerField
   if (
     res.errorType === PROFILE_PROBLEM_TYPES.languageConflict ||
     res.errorType === PROFILE_PROBLEM_TYPES.tooManyLanguages ||
+    res.errorType === PROFILE_PROBLEM_TYPES.tooManyLearningLanguages ||
     res.errorType === PROFILE_PROBLEM_TYPES.primaryLanguageRequired
   ) {
     return { languages: res.error ?? "Couldn't update languages." };
