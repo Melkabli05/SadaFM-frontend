@@ -36,6 +36,11 @@ describe('RoomLauncher', () => {
     })),
   };
 
+  // Keep cold evaluation of the lazy UI chunk out of the per-test timing window.
+  beforeAll(async () => {
+    await import('../../layout/ui/start-room-dialog/start-room-dialog');
+  }, 15_000);
+
   beforeEach(() => {
     returnedConfig = undefined;
     toastSpy.show.mockReset();
@@ -170,6 +175,20 @@ describe('RoomLauncher', () => {
     expect(window.localStorage.getItem(`${LAST_ROOM_TITLE_STORAGE_PREFIX}u-host`)).toBe(
       'Morning Coffee',
     );
+  });
+
+  it('prefills the banner topic and language without creating a room on dismiss', async () => {
+    const launcher = TestBed.inject(RoomLauncher);
+    const http = TestBed.inject(HttpTestingController);
+    window.localStorage.setItem(`${LAST_ROOM_TITLE_STORAGE_PREFIX}u-host`, 'Old title');
+    launcher.openStartRoom(undefined, 'fr', 'Quel lieu veux-tu visiter ?');
+
+    await vi.waitFor(() => expect(dialogSpy.open).toHaveBeenCalledTimes(1));
+    expect(dialogSpy.open.mock.calls[0]?.[1]?.data?.defaults).toMatchObject({
+      title: 'Quel lieu veux-tu visiter ?',
+      targetLanguage: 'fr',
+    });
+    http.expectNone((request) => request.method === 'POST' && request.url.includes('/voice-rooms'));
   });
 
   it('prefills the last room title only for the signed-in user', async () => {

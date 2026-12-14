@@ -2,6 +2,7 @@
 @let hasLoaded = facade.hasLoaded();
 @let visibleRooms = facade.rooms();
 <div class="view view-rooms">
+  <h1 class="sr-only">Rooms</h1>
   @if (banner(); as currentBanner) {
     <app-discovery-banner
       [state]="currentBanner.state"
@@ -161,7 +162,6 @@
               id="roomsEmptyHint"
               icon="mic"
               title="Rooms will appear here"
-              message="Start one with today's topic, or check back soon."
               [headingLevel]="3"
             />
           }

@@ -8,11 +8,13 @@ export interface BannerPolicyInput {
   readonly preference: BannerPreference;
   readonly loaded: boolean;
   readonly unavailable: boolean;
+  readonly activeRoom?: boolean;
   readonly followedHostLive: boolean;
   readonly relevantRooms: boolean;
   readonly isNewUser: boolean;
   readonly roomCount: number;
   readonly date: Date;
+  readonly curatedKind?: DailyKind;
 }
 
 export function timePeriodFor(date: Date): TimePeriod {
@@ -23,21 +25,39 @@ export function timePeriodFor(date: Date): TimePeriod {
   return 'night';
 }
 
+export function localDayIndex(date: Date): number {
+  return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
+}
+
+/** An explicit filter wins. Otherwise rotate across the distinct learning languages. */
+export function dailyRoomLanguage(
+  filter: string,
+  learningLanguages: readonly string[],
+  nativeLanguage: string,
+  date: Date,
+): string {
+  if (filter !== 'all') return filter;
+  const languages = [...new Set(learningLanguages)].sort();
+  if (languages.length === 0) return nativeLanguage === 'all' ? 'en' : nativeLanguage;
+  const day = localDayIndex(date);
+  return languages[((day % languages.length) + languages.length) % languages.length]!;
+}
+
 export function dailyKindFor(date: Date): DailyKind {
-  const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
+  const day = localDayIndex(date);
   return (['starter', 'language', 'activity'] as const)[((day % 3) + 3) % 3]!;
 }
 
 /** Pure, deterministic selection. Social/relevant always beat decoration. */
 export function selectBannerVariant(input: BannerPolicyInput): BannerVariant | null {
-  if (input.preference === 'hidden' || !input.loaded || input.unavailable) return null;
+  if (input.preference === 'hidden' || !input.loaded || input.unavailable || input.activeRoom) return null;
   if (input.preference === 'minimal') return 'greeting';
+  if (input.preference === 'daily') return input.curatedKind ?? dailyKindFor(input.date);
   if (input.followedHostLive) return 'social';
-  if (input.preference === 'daily') return dailyKindFor(input.date);
   if (input.relevantRooms) return 'for-you';
   if (input.isNewUser && input.roomCount > 0) return 'welcome';
   if (input.roomCount === 0) return 'starter';
-  return dailyKindFor(input.date);
+  return input.curatedKind ?? dailyKindFor(input.date);
 }
 
 export const TIME_GREETINGS: Readonly<Record<TimePeriod, { headline: string; meta: string; icon: string }>> = {
