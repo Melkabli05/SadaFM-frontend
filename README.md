@@ -43,7 +43,7 @@ npm run serve:ssr:app  # serve the SSR build from dist/
 
 ## Features
 
-- **Rooms hallway** (`features/rooms`): live room list with a photo hero banner whose scenes follow the season and the time of day — sunny evening pictures end at 19:00 in autumn and winter, when it is already dark. The pictures are warm by design, never cold or bleak.
+- **Rooms hallway** (`features/rooms`): live room list with an adaptive discovery banner (followed hosts live, rooms in your languages, a daily starter topic).
 - **Voice rooms** (`features/room`): LiveKit audio, stage seats, hand-raising, reactions, chat.
 - **People & matchmaking** (`features/people`): find language-exchange partners by the languages you speak and are learning.
 - **Profile** (`features/profile`): your languages, avatar, follows.
@@ -51,11 +51,11 @@ npm run serve:ssr:app  # serve the SSR build from dist/
 
 ## Design system
 
-Angular Material 3 (`mat-card`, `matButton`, `mat-divider`, `mat-icon`); the primary action button is the global `btn-lg-pill` 48px tonal pill (see `src/styles/_material-overrides.scss`). Brand: the three-bar mark + `SadaFM` in Manrope 700 (`public/brand/`).
+Angular Material 3 (`mat-card`, `matButton`, `mat-divider`, `mat-icon`); shared UI lives in `src/app/shared/ui/` (AppButton, FollowButton, EmptyState, UserAvatar, and friends — see `docs/design-system.md`). Brand: the three-bar mark + `SadaFM` in Manrope 700 (`public/brand/`).
 
 ## Deploying
 
-Push to `main` — Vercel (project `jtalk`, team `melkabli05s-projects`) builds and deploys automatically to https://sadafm.com (and www). `jtalk-mocha.vercel.app` 308-redirects to sadafm.com.
+Push to `main` — Vercel (project `jtalk`, team `melkabli05s-projects`) builds and deploys automatically to https://sadafm.com (and www). `jtalk-mocha.vercel.app` serves the same app on its own origin; `www` redirects to the apex.
 
 The old name `jtalk` survives only in the Vercel project name and the Auth0 API audience `https://api.jtalk.app` — both deliberately unchanged. Renaming the audience would invalidate tokens; it is a separate migration, not a cosmetic rename.
 ## Grafana Faro (frontend observability)

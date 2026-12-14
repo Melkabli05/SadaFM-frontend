@@ -11,7 +11,7 @@ import {
 test('parses real KLIPY search response with numeric IDs', () => {
   const fixturePath = join(
     process.cwd(),
-    'public/assets/aistudio/Paste_December_03__2026_-_4_53PM_ccdca6d1',
+    'src/app/features/room/data-access/klipy-search-response.fixture.json',
   );
   const payload = JSON.parse(readFileSync(fixturePath, 'utf8')) as unknown;
 

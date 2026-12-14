@@ -503,24 +503,6 @@ export function formatCommentGroupTitle(items: readonly NotificationDto[]): stri
   return `${actor} mentioned and replied to you ${items.length} times`;
 }
 
-/** One-line unread digest, e.g. "3 live rooms · 2 replies · 1 new follower". */
-export function formatUnreadDigest(items: readonly NotificationDto[]): string | null {
-  const unread = items.filter((item) => !item.read);
-  if (unread.length < 2) return null;
-  const count = (types: readonly NotificationType[]): number =>
-    unread.filter((item) => types.includes(item.type)).length;
-  const parts: string[] = [];
-  const live = count(['HOST_WENT_LIVE']);
-  if (live > 0) parts.push(`${live} live room${live === 1 ? '' : 's'}`);
-  const invites = count(['ROOM_DIRECT_INVITE']);
-  if (invites > 0) parts.push(`${invites} invite${invites === 1 ? '' : 's'}`);
-  const comments = count(['COMMENT_MENTION', 'COMMENT_REPLY']);
-  if (comments > 0) parts.push(`${comments} mention${comments === 1 ? '' : 's'} & replies`);
-  const followers = count(['NEW_FOLLOWER']);
-  if (followers > 0) parts.push(`${followers} new follower${followers === 1 ? '' : 's'}`);
-  return parts.length > 1 ? parts.join(' · ') : null;
-}
-
 export function formatFollowerGroupTitle(items: readonly NotificationDto[]): string {
   const names = items.map((item) => item.actorName?.trim() || 'Someone');
   if (names.length === 2) return `${names[0]} and ${names[1]} followed you`;

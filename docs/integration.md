@@ -1,6 +1,6 @@
 # SadaFM integration and release evidence
 
-The Angular Material 21 application in this repository is the implementation target. The local SadaFM checkout supplies the legacy Optimus/PrimeNG flows. The two Java 25 Micronaut 5 services own the HTTP contracts. The endpoint inventory covers 22 user operations and 32 voice-service operations, including the signed webhook. Each table identifies its source revision. [API fields, operations and validation](api.md)
+The Angular 22 / Angular Material 3 application in this repository is the frontend. The two Java 25 Micronaut 5 services own the HTTP contracts. The endpoint inventory covers 22 user operations and 32 voice-service operations, including the signed webhook. Each table identifies its source revision. [API fields, operations and validation](api.md)
 
 ## System and trust boundaries
 
@@ -24,7 +24,7 @@ Both services use RFC 9457 problem documents. A client should preserve the origi
 | LiveKit `room-chat` | Posts carry the comment, deletes and pins identify commentId. Reaction events carry commentId, targetUserId, reaction and previous. Null reactions remove the previous selection. Chat mute events identify targetUserId. Topic changes carry the replacement topic or clear it. Snapshot pin state lives on each comment as pinnedAt. Muted-user lists are viewer-dependent. |
 | LiveKit media and webhook | Create/join/stage-join returns room, role, canPublishAudio, liveKitUrl and liveKitToken. The join token defaults to two minutes. Listeners subscribe, publishers can send microphone audio only, clients cannot publish data. The client accepts server-originated packets. LiveKit sends signed participant join/leave notifications directly to the voice service at `POST /webhooks/livekit`. There is no SadaFM application WebSocket endpoint or client heartbeat. |
 
-## Legacy flows and Material coverage
+## Flows and Material coverage
 
 | Flow | Material entry point and integration |
 | --- | --- |
@@ -49,10 +49,9 @@ The web audio processor uses the official Krisp package on a local microphone, c
 
 ## Verification scope
 
-- Fresh Gradle test runs passed with 89 user-service and 159 voice-service tests. These use local test resources including PostgreSQL and Redis. They do not establish deployed media quality or webhook delivery.
-- The Material frontend passed Angular production compilation, TypeScript checking, ESLint and 102 tests across 48 files. A room-session test exercises join, publish permission, microphone mute, promotion, reconnect snapshots, a threaded correction and leave using Angular HTTP testing and a substituted LiveKit connector. The production bundle exceeds the initial warning threshold of 1 MB (about 1.23 MB). The lazy Krisp chunk adds a separate first-use download.
-- In a fresh headless Chrome session the built app redirected an unauthenticated room route to the landing page and the sign-in button navigated to the configured Auth0 tenant. The local preview served an existing legacy avatar and a Material preset. Both the built preview proxy and the Angular development server returned 401 problem responses from each backend using the workstation trust store.
-- Both direct Render liveness endpoints returned 200. Both protected API probes returned 401 problem JSON. The configured legacy origin at sadafm.com returned HTML for the root and a deep route, and 401 problem responses for both proxied APIs. Both direct Render services accepted GET preflight with Authorization from that origin. Earlier cold probes timed out. These observations establish anonymous behavior only.
-- No OpenAPI generator, checked-in specification or Swagger route was found in either service. Anonymous probes of /swagger, /swagger-ui and /openapi.json returned 401 from both services. A 401 alone cannot establish route existence. Use the controller-derived API reference.
-- The local legacy checkout (06f530c) built, with five existing chat-panel lint errors and a spec referencing obsolete pinned/unpinned outputs. The remote legacy HEAD (ffae6aa) was checked independently in an isolated copy. Its lint, production build and 839 tests passed. Its combined check stops on formatting in CLAUDE.md and index.html. The backend revisions in the contract index matched their remote HEADs.
-- Release acceptance remains open for authenticated registration and callback, two distinct participant sessions, actual device switching and audio, mobile autoplay, host moderation, real network loss, paid-model entitlement and cross-client state after reconnect. The probes above cover the existing deployment. They do not publish or validate this revision on Vercel.
+This document records the integration contracts as inspected; it is not a
+release checklist. Current verification is the frontend unit tests
+(`npm run test`), the production build on Vercel, and live checks against
+https://sadafm.com after each deploy. Authenticated end-to-end acceptance
+(two participant sessions, device switching, audio, push delivery) is
+checked manually against production.

@@ -2,7 +2,6 @@ import type { ProficiencyLevel } from '../../../core/auth/auth.models';
 
 export type ProfileTab = 'overview' | 'edit' | 'account';
 
-export const PROFILE_TAB_ORDER: readonly ProfileTab[] = ['overview', 'edit', 'account'];
 export const PROFILE_CONNECTIONS_PAGE_SIZE = 30;
 
 // Backend-verified limits (docs/api.md:7,63,65,75-90 — SadaFM-user-service)

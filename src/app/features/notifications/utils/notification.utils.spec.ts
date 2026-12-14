@@ -6,7 +6,6 @@ import {
   formatCommentGroupTitle,
   formatFollowerGroupTitle,
   formatHostLiveGroupTitle,
-  formatUnreadDigest,
   groupNotificationsByDay,
   isNotificationClickable,
   matchesNotificationFilter,
@@ -290,18 +289,5 @@ describe('notification utils', () => {
       now,
     );
     expect(groups[0]?.entries.map((entry) => entry.kind)).toEqual(['host-live', 'notification']);
-  });
-
-  it('summarises unread notifications as a one-line digest', () => {
-    const at = '2026-12-02T12:00:00Z';
-    expect(
-      formatUnreadDigest([
-        makeItem('a', 'HOST_WENT_LIVE', false, at),
-        makeItem('b', 'HOST_WENT_LIVE', false, at),
-        makeItem('c', 'COMMENT_REPLY', false, at),
-        makeItem('d', 'NEW_FOLLOWER', true, at),
-      ]),
-    ).toBe('2 live rooms · 1 mention & replies');
-    expect(formatUnreadDigest([makeItem('a', 'HOST_WENT_LIVE', false, at)])).toBeNull();
   });
 });

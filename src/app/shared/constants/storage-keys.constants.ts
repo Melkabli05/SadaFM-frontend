@@ -1,4 +1,3 @@
-export const ACTIVE_ROOM_STORAGE_KEY = 'SadaFM:active-room-id';
 export const COLOR_SCHEME_STORAGE_KEY = 'SadaFM:color-scheme';
 export const UI_LANGUAGE_STORAGE_KEY = 'SadaFM:ui-language';
 export const AUDIO_INPUT_STORAGE_KEY = 'SadaFM:audio-input';

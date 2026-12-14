@@ -4,11 +4,3 @@ export const KEYBOARD_OFFSET_THRESHOLD_PX = 60;
 
 export const ROOM_EVENTS_TOPIC = 'room-events';
 export const CHAT_EVENTS_TOPIC = 'room-chat';
-
-export const COMPOSER_EMOJIS: readonly { emoji: string; label: string }[] = [
-  { emoji: '👍', label: 'Insert thumbs up' },
-  { emoji: '❤️', label: 'Insert heart' },
-  { emoji: '😂', label: 'Insert laughter' },
-  { emoji: '👏', label: 'Insert applause' },
-  { emoji: '🔥', label: 'Insert fire' },
-];

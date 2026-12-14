@@ -1,7 +1,5 @@
 import { countries, getEmojiFlag, languages, TCountryCode, TLanguageCode } from 'countries-list';
 
-export type RoomLangChipKey = 'all' | 'es' | 'en' | 'fr' | 'ar' | 'ja' | 'de';
-
 export interface LanguageCatalogEntry {
   readonly code: string;
   readonly name: string;
@@ -65,9 +63,6 @@ export const POPULAR_COUNTRY_CODES: readonly string[] = [
   'PL',
   'CN',
 ];
-
-const POPULAR_LANGUAGE_SET = new Set(POPULAR_LANGUAGE_CODES);
-const POPULAR_COUNTRY_SET = new Set(POPULAR_COUNTRY_CODES);
 
 const PRIMARY_COUNTRY_FOR_LANGUAGE: Readonly<Record<string, TCountryCode>> = {
   en: 'GB',
@@ -218,22 +213,6 @@ export const LANGUAGE_CATALOG: readonly LanguageCatalogEntry[] = (
 
 const LANG_BY_CODE = new Map(LANGUAGE_CATALOG.map((e) => [e.code.toLowerCase(), e]));
 const COUNTRY_BY_CODE = new Map(COUNTRY_CATALOG.map((e) => [e.code, e]));
-
-export const POPULAR_LANGUAGES: readonly LanguageCatalogEntry[] = POPULAR_LANGUAGE_CODES.map(
-  (code) => LANG_BY_CODE.get(code),
-).filter((entry): entry is LanguageCatalogEntry => entry !== undefined);
-
-export const OTHER_LANGUAGES: readonly LanguageCatalogEntry[] = LANGUAGE_CATALOG.filter(
-  (entry) => !POPULAR_LANGUAGE_SET.has(entry.code),
-);
-
-export const POPULAR_COUNTRIES: readonly CountryCatalogEntry[] = POPULAR_COUNTRY_CODES.map(
-  (code) => COUNTRY_BY_CODE.get(code),
-).filter((entry): entry is CountryCatalogEntry => entry !== undefined);
-
-export const OTHER_COUNTRIES: readonly CountryCatalogEntry[] = COUNTRY_CATALOG.filter(
-  (entry) => !POPULAR_COUNTRY_SET.has(entry.code),
-);
 
 function findLanguage(code: string | null | undefined): LanguageCatalogEntry | null {
   const baseCode = code?.trim().split('-')[0]?.toLowerCase() ?? '';

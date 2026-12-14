@@ -91,21 +91,6 @@
   );
 }
 
-.hero-scene-btn {
-  @include mat.icon-button-overrides(
-    (
-      icon-color: var(--nb-white),
-    )
-  );
-}
-
-.hero-start-btn {
-  @include mat.button-overrides(
-    (
-      tonal-container-shape: var(--r-full),
-    )
-  );
-}
 
 // Destructive menu item (Clear notification history, Block, Delete,
 // Remove, End room) — always the error tone, incl. hover/focus.
