@@ -33,6 +33,14 @@ describe('RoomToolbar', () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
+  it('hides the moderation queue in the header when no requests are pending', () => {
+    const fixture = TestBed.createComponent(RoomToolbar);
+    fixture.componentRef.setInput('canModerate', true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#modQueueBtn')).toBeNull();
+  });
+
   it('should render raised hand requests with profile preview and emit profile, approve, and dismiss events', () => {
     const fixture = TestBed.createComponent(RoomToolbar);
     fixture.componentRef.setInput('roomTitle', 'Evening English Café');
@@ -88,6 +96,10 @@ describe('RoomToolbar', () => {
     expect(approveSpy).toHaveBeenCalledWith('u-2');
     expect(dismissSpy).toHaveBeenCalledWith('u-2');
     expect(viewSpy).toHaveBeenCalledWith('u-2');
+
+    fixture.componentRef.setInput('pendingRequests', []);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#modQueueBtn')).toBeNull();
   });
 
   it('should disable Accept and explain why when stage is full while keeping Decline enabled', () => {
