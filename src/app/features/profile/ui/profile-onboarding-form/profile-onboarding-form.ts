@@ -21,7 +21,11 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import type { LearningLanguageEntry, ProfileGender } from '../../../../core/auth/auth.models';
+import {
+  MAX_LEARNING_LANGUAGES,
+  type LearningLanguageEntry,
+  type ProfileGender,
+} from '../../../../core/auth/auth.models';
 import { sanitizeUserText, trimmedRequired } from '../../../../shared/utils/form-validators';
 import {
   PROFILE_AVATAR_ACCEPTED_TYPES,
@@ -136,6 +140,10 @@ export class ProfileOnboardingForm {
 
   readonly displayNameLength = computed(() => this.model().displayName.length);
   readonly previewInitials = computed(() => profileInitials(this.model().displayName || 'S'));
+  readonly learningLanguageCount = computed(
+    () => this.languageDrafts().filter((row) => row.role === 'LEARNING').length,
+  );
+  readonly maxLearningLanguages = MAX_LEARNING_LANGUAGES;
   readonly hasPrimaryNative = computed(() =>
     this.languageDrafts().some((row) => row.role === 'NATIVE' && row.isPrimaryNative),
   );
@@ -319,9 +327,9 @@ export class ProfileOnboardingForm {
       this.goToStep(2);
       return;
     }
-    if (!this.hasPrimaryNative()) {
+    if (!this.hasPrimaryNative() || this.learningLanguageCount() > MAX_LEARNING_LANGUAGES) {
       this.step.set(2);
-      this.focusLanguagesInput();
+      afterNextRender(() => this.focusLanguagesInput(), { injector: this.injector });
       return;
     }
     if (this.step() === 2) {
@@ -382,7 +390,7 @@ export class ProfileOnboardingForm {
     const target =
       section?.querySelector<HTMLElement>('#addLanguagePickerBtn, #addLanguageInput') ??
       section?.querySelector<HTMLElement>('input, select, button');
-    this.focusElement(target);
+    this.focusElement(target ?? this.stepTitle()?.nativeElement);
   }
 
   private focusElement(el: HTMLElement | null | undefined): void {

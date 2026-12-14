@@ -157,6 +157,8 @@ After authentication, new users complete one form in three compact steps: **Abou
 
 Maintain the existing voice-first promise: **Learn a language by talking. Listen in first, and talk when you're ready.** One prominent Browse rooms action; Start a room is secondary. Avoid duplicate competing calls to action and large dead areas on small screens. Preserve About/Privacy access. Authentication gates must reflect actual backend access; do not promise anonymous joining if authentication is required. Ask only required profile fields first, reuse verified data, generate a username where supported, preserve progress, and request microphone/notification permissions when relevant.
 
+Profile setup and editing allow at most two learning languages. The existing overall profile language limit still applies. At the learning limit, explain how to replace a language rather than dropping one for the user. The room form selects one practice language and one speaker language for that room; it does not add languages to the host's profile.
+
 ### 7.2 Rooms discovery
 
 Show live state, room title, language, host/speaker avatars and verified participant information. The card's appropriate main area is a clear join/open target; secondary actions are separate. Use compact tonal surfaces, not images or repeated full-width join buttons. Prioritize active room and learning languages when supported. Separate search from recommendation mode; do not filter only one loaded page and imply complete search. Use supported pagination, room-feed SSE, contextual empty states, and preserve filter/scroll state. Only show factual recommendation reasons. Room creation: simple defaults from profile/room context, advanced options on demand, validate before submitting.

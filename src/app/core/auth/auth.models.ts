@@ -1,3 +1,6 @@
+export const MAX_LEARNING_LANGUAGES = 2;
+export const LEARNING_LANGUAGE_LIMIT_MESSAGE = 'You can learn up to two languages.';
+
 export type ProficiencyLevel = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED' | 'FLUENT';
 export type LanguageType = 'NATIVE' | 'LEARNING';
 export type ProfileGender = 'MALE' | 'FEMALE';
