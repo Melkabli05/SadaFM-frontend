@@ -49,6 +49,8 @@ function loadDotEnv(path) {
 }
 
 const dotenv = loadDotEnv(envFile);
+const cloudflareBuild = process.env.SADAFM_CLOUDFLARE_BUILD === '1';
+const cloudflarePreview = cloudflareBuild && process.env.SADAFM_CLOUDFLARE_PREVIEW === '1';
 
 function get(name) {
   return process.env[name] ?? dotenv[name] ?? '';
@@ -86,9 +88,10 @@ const values = {
   firebaseMessagingSenderId: get('NG_APP_FIREBASE_MESSAGING_SENDER_ID'),
   firebaseAppId: get('NG_APP_FIREBASE_APP_ID'),
   firebaseVapidKey: get('NG_APP_FIREBASE_VAPID_KEY'),
-  gaMeasurementId: get('NG_APP_GA_MEASUREMENT_ID'),
-  grafanaFaroCollectorUrl: get('NG_APP_GRAFANA_FARO_COLLECTOR_URL'),
-  grafanaFaroAppKey: get('NG_APP_GRAFANA_FARO_APP_KEY'),
+  cloudflareWebAnalyticsToken: cloudflareBuild && !cloudflarePreview ? get('NG_APP_CLOUDFLARE_WEB_ANALYTICS_TOKEN') : '',
+  gaMeasurementId: cloudflarePreview ? '' : get('NG_APP_GA_MEASUREMENT_ID'),
+  grafanaFaroCollectorUrl: cloudflarePreview ? '' : get('NG_APP_GRAFANA_FARO_COLLECTOR_URL'),
+  grafanaFaroAppKey: cloudflarePreview ? '' : get('NG_APP_GRAFANA_FARO_APP_KEY'),
   klipyApiKey: get('NG_APP_KLIPY_API_KEY'),
 };
 
@@ -108,15 +111,15 @@ const required = [
   ['NG_APP_FIREBASE_VAPID_KEY', 'firebaseVapidKey'],
   // Google Analytics 4 (property "SadaFM"): the tag must not silently stay
   // off in production, so fail loudly like the Firebase vars.
-  ['NG_APP_GA_MEASUREMENT_ID', 'gaMeasurementId'],
+  ...(cloudflarePreview ? [] : [['NG_APP_GA_MEASUREMENT_ID', 'gaMeasurementId']]),
 ];
 const missing = required.filter(([name]) => !get(name)).map(([name]) => name);
 
 if (missing.length > 0) {
   const message =
     `generate-environment: missing required environment variables: ${missing.join(', ')}. ` +
-    'Set them in Vercel (Project Settings -> Environment Variables) or in a local .env file — see .env.example.';
-  if (process.env.VERCEL) {
+    'Set hosting build variables or use a local .env file — see .env.example.';
+  if (process.env.VERCEL || cloudflareBuild) {
     throw new Error(message);
   }
   console.warn(
@@ -139,13 +142,14 @@ const header =
 function render(production) {
   const streamUrl = production
     ? values.notificationsStreamUrl ||
-      'https://SadaFM-user-service.onrender.com/api/v1/notifications/stream'
+      (cloudflareBuild ? '/api/v1/notifications/stream' : 'https://SadaFM-user-service.onrender.com/api/v1/notifications/stream')
     : '/api/v1/notifications/stream';
   return (
     `${header}import type { AppEnvironment } from './app-environment';\n` +
     `\n` +
     `export const environment: AppEnvironment = {\n` +
     `  production: ${production},\n` +
+    `  cloudflareWebAnalyticsToken: ${JSON.stringify(production ? values.cloudflareWebAnalyticsToken : '')},\n` +
     `  apiBaseUrl: '${values.apiBaseUrl}',\n` +
     `  userServiceOrigin: '${userServiceOrigin}',\n` +
     `  voiceServiceOrigin: '${voiceServiceOrigin}',\n` +

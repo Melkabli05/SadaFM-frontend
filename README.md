@@ -120,3 +120,9 @@ References: [Frontend Observability instrumentation setup](https://grafana.com:4
 [Capture traces](https://grafana.com/docs/grafana-cloud/observe-and-act/monitor-applications/frontend-observability/instrument/tracing-instrumentation/?pg=dashboards&plcmt=kubernetes-cluster-filesystem-metrics),
 [Session tracking](https://grafana.com:443/docs/grafana-cloud/monitor-applications/frontend-observability/instrument/session-tracking/),
 [Web Vitals](https://grafana.com:443/docs/grafana-cloud/monitor-applications/frontend-observability/instrument/web-vitals/).
+
+## Cloudflare Workers migration
+
+Vercel remains the production host during validation. See the
+[Cloudflare preview, cutover and rollback runbook](docs/cloudflare-migration.md)
+for the parallel deployment and verification checklist.
