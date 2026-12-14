@@ -88,6 +88,7 @@ const values = {
   firebaseMessagingSenderId: get('NG_APP_FIREBASE_MESSAGING_SENDER_ID'),
   firebaseAppId: get('NG_APP_FIREBASE_APP_ID'),
   firebaseVapidKey: get('NG_APP_FIREBASE_VAPID_KEY'),
+  cloudflareWebAnalyticsToken: cloudflareBuild && !cloudflarePreview ? get('NG_APP_CLOUDFLARE_WEB_ANALYTICS_TOKEN') : '',
   gaMeasurementId: cloudflarePreview ? '' : get('NG_APP_GA_MEASUREMENT_ID'),
   grafanaFaroCollectorUrl: cloudflarePreview ? '' : get('NG_APP_GRAFANA_FARO_COLLECTOR_URL'),
   grafanaFaroAppKey: cloudflarePreview ? '' : get('NG_APP_GRAFANA_FARO_APP_KEY'),
@@ -148,6 +149,7 @@ function render(production) {
     `\n` +
     `export const environment: AppEnvironment = {\n` +
     `  production: ${production},\n` +
+    `  cloudflareWebAnalyticsToken: ${JSON.stringify(production ? values.cloudflareWebAnalyticsToken : '')},\n` +
     `  apiBaseUrl: '${values.apiBaseUrl}',\n` +
     `  userServiceOrigin: '${userServiceOrigin}',\n` +
     `  voiceServiceOrigin: '${voiceServiceOrigin}',\n` +

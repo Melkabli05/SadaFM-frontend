@@ -38,3 +38,11 @@ If it fails smoke testing, disable the new redirect if enabled, remove the Worke
 - [Cloudflare Static Assets](https://developers.cloudflare.com/workers/static-assets/)
 - [Cloudflare Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/)
 - [Static asset billing and limits](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/)
+
+## Cloudflare Web Analytics (Free)
+
+Reuse the existing **sadafm.com** Web Analytics site. Configure its public beacon token as the production Workers **build** variable `NG_APP_CLOUDFLARE_WEB_ANALYTICS_TOKEN`. The Angular app loads the official beacon once, on the exact production host only. It skips local and preview builds and OAuth callback documents. This replaces Vercel Analytics and Speed Insights for page traffic and browser performance; GA4 and optional Faro retain their existing roles.
+
+At cutover, switch the existing Web Analytics site to manual installation (turn off automatic script injection without deleting the site or its data). Never enable both methods: duplicate beacons would skew metrics, and rewriting HTML at the edge can invalidate the Angular service worker's asset hashes. Confirm there is one beacon script and that an actual page-view/performance event reaches Cloudflare before calling collection live. Ad blockers and visitor preferences can limit reported traffic.
+
+Reference: [Cloudflare Web Analytics FAQs](https://developers.cloudflare.com/web-analytics/faq/).

@@ -1,5 +1,7 @@
-import { ApplicationConfig, inject, isDevMode, provideAppInitializer } from '@angular/core';
+import { ApplicationConfig, DOCUMENT, inject, isDevMode, provideAppInitializer } from '@angular/core';
 import { provideServiceWorker } from '@angular/service-worker';
+import { environment } from '../environments/environment';
+import { loadCloudflareWebAnalytics } from './core/services/cloudflare-web-analytics';
 import { routes } from './app.routes';
 import { provideBrowserAuth0 } from './core/auth/auth.providers';
 import { provideCore } from './core/provide-core';
@@ -14,6 +16,9 @@ export const appConfig: ApplicationConfig = {
     // NG_APP_GRAFANA_FARO_COLLECTOR_URL is unset — see grafana-faro.ts.
     provideAppInitializer(() => {
       inject(GrafanaFaroService).init();
+    }),
+    provideAppInitializer(() => {
+      loadCloudflareWebAnalytics(inject(DOCUMENT), environment.cloudflareWebAnalyticsToken);
     }),
     provideCore(routes),
     provideBrowserAuth0(),
