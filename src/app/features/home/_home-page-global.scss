@@ -161,7 +161,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-// Quiet 3-bar hairline acoustic mark (static; no perpetual animation)
+// Quiet 3-bar hairline acoustic pulse (home ambient motion; see DESIGN.md §8)
 .home-eq {
   display: inline-flex;
   align-items: flex-end;
@@ -178,6 +178,32 @@
   border-radius: 2px;
   background: var(--positive-ink);
   transform-origin: center bottom;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-eq i {
+    animation: home-eq-pulse 1.5s ease-in-out infinite;
+  }
+
+  .home-eq i:nth-child(1) {
+    animation-delay: -0.9s;
+  }
+  .home-eq i:nth-child(2) {
+    animation-delay: -0.35s;
+  }
+  .home-eq i:nth-child(3) {
+    animation-delay: -1.2s;
+  }
+}
+
+@keyframes home-eq-pulse {
+  0%,
+  100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(0.95);
+  }
 }
 
 .home-headline {
