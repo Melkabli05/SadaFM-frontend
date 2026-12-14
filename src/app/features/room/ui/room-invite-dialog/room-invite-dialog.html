@@ -53,10 +53,7 @@
         </div>
       } @else if (listLoading()) {
         <div class="room-invite-loading" role="status">
-          <mat-spinner
-            diameter="24"
-            [attr.aria-label]="showingSuggestions() ? 'Loading suggestions' : 'Searching people'"
-          />
+          <mat-spinner diameter="24" aria-hidden="true" />
           <span>{{ showingSuggestions() ? 'Loading suggestions…' : 'Searching people…' }}</span>
         </div>
       } @else if (showingSuggestions() && suggestionsError(); as error) {

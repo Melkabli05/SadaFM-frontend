@@ -71,6 +71,23 @@ video {
   max-width: 100%;
 }
 
+// Material’s two half-width spinner clips each contain a full-width SVG.
+// Capping those SVGs at the clip width shrinks and shifts the painted arcs.
+:is(mat-progress-spinner, mat-spinner) svg {
+  max-width: none;
+}
+
+:is(mat-progress-spinner, mat-spinner) {
+  flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(mat-progress-spinner, mat-spinner) :where(div, svg) {
+    // Material sets an animation shorthand on its internal spinner layers.
+    animation-play-state: paused !important;
+  }
+}
+
 [hidden] {
   display: none !important;
 }
@@ -133,12 +150,12 @@ a[matIconButton] mat-icon {
   line-height: var(--icon-size, 1);
 }
 
-/* Labeled Material buttons: icon + label centred as one unit, so the
+/* Labeled Material buttons: icon or spinner + label centred as one unit, so the
    icon never pins to the leading edge while the label centres alone
    in wide buttons (Mic on, Activities, Invite, Copy link...).
    The language-picker trigger keeps its stacked label/value layout. */
-button.mat-mdc-button-base:not(.lpt-trigger):has(mat-icon) .mdc-button__label,
-a.mat-mdc-button-base:not(.lpt-trigger):has(mat-icon) .mdc-button__label {
+button.mat-mdc-button-base:not(.lpt-trigger):has(:is(mat-icon, mat-progress-spinner, mat-spinner)) .mdc-button__label,
+a.mat-mdc-button-base:not(.lpt-trigger):has(:is(mat-icon, mat-progress-spinner, mat-spinner)) .mdc-button__label {
   display: inline-flex;
   align-items: center;
   justify-content: center;
