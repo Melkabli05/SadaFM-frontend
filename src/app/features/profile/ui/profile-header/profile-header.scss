@@ -199,7 +199,8 @@
 
 .phead-meta {
   margin: 0;
-  gap: var(--sp-xs) var(--sp-s);
+  /* Consistent " · " spacing for handle · country. */
+  gap: 0 var(--sp-xs);
   color: inherit;
   overflow-wrap: anywhere;
 }

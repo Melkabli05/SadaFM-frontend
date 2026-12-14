@@ -227,7 +227,29 @@ export class NotificationsStore {
   private hydratedInboxOnce = false;
   private lastReconcileMs = 0;
 
-  readonly unreadCount = this.unreadState.asReadonly();
+  /**
+   * Unread count for display (nav badges, filter chip, app badge).
+   * While a reload is in flight — or the profile is still rehydrating
+   * after sign-in, which briefly disables the resources and zeroes
+   * `unreadState` — keep showing the last known count instead of
+   * flickering to 0 / hiding the badge. A genuine drop to 0 is applied
+   * as soon as loading settles; signing out (not authenticated, not
+   * loading) clears it immediately.
+   */
+  readonly unreadCount = linkedSignal<
+    { readonly count: number; readonly settling: boolean },
+    number
+  >({
+    source: () => ({
+      count: this.unreadState(),
+      settling:
+        this.unreadResource.isLoading() ||
+        this.inboxResource.isLoading() ||
+        (!this.enabled() && (this.identity.isAuthenticated?.() ?? false)),
+    }),
+    computation: ({ count, settling }, previous) =>
+      settling && count === 0 ? (previous?.value ?? 0) : count,
+  }).asReadonly();
   readonly filter = this.filterState.asReadonly();
 
   readonly items = computed<readonly NotificationDto[]>(() => {
@@ -261,7 +283,7 @@ export class NotificationsStore {
     }
     return {
       all: all.length,
-      unread: Math.max(unread, this.unreadState()),
+      unread: Math.max(unread, this.unreadCount()),
       live,
       social,
     };

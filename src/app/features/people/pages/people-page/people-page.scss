@@ -40,8 +40,8 @@
 
   @include mat.button-toggle-overrides(
     (
-      selected-state-background-color: var(--mat-sys-primary-container),
-      selected-state-text-color: var(--mat-sys-on-primary-container),
+      selected-state-background-color: var(--mat-sys-secondary-container),
+      selected-state-text-color: var(--mat-sys-on-secondary-container),
       divider-color: transparent,
       height: var(--touch-min),
       label-text-size: var(--mat-sys-label-large-size),
@@ -79,10 +79,41 @@
   --count-badge-font-size: 0.6875rem;
 }
 
+/* Label/value rows in the Filters menu: the panel is wide enough for
+   "They are learning" + value on one line, and the value always keeps a
+   real gap instead of running into the label ("They speakAny language"). */
+.people-filter-menu-item {
+  min-inline-size: min(17.5rem, calc(100vw - 56px));
+}
+
+.people-filter-menu-item ::ng-deep .mat-mdc-menu-item-text {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-l);
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.people-filter-label {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  white-space: nowrap;
+}
+
 .people-filter-current {
+  flex: 0 0 auto;
   margin-inline-start: auto;
+  padding-inline-start: var(--sp-s);
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
+  white-space: nowrap;
+}
+
+/* Panel element is created by Material in the overlay (no ngcontent attr),
+   so its width needs ::ng-deep; the class is unique to this menu. */
+::ng-deep .people-filter-menu {
+  min-width: min(19rem, calc(100vw - 24px)) !important;
+  max-width: min(22rem, calc(100vw - 24px)) !important;
 }
 
 /* Scrolling lives in app-filter-chip-row; this only spaces it. */
@@ -205,7 +236,9 @@
     padding-bottom: var(--mobile-tabbar-clearance);
   }
 
-  .people-grid > app-person-row {
+  .people-grid > app-person-row,
+  app-empty-state,
+  .people-load-more {
     scroll-margin-bottom: var(--mobile-tabbar-clearance);
   }
 }

@@ -59,10 +59,7 @@ h1 {
   max-width: 100%;
 }
 .banner-cta {
-  --mat-button-filled-container-shape: var(--r-full);
-  --mat-button-filled-container-color: var(--primary-btn);
-  --mat-button-filled-label-text-color: var(--on-primary-btn);
-  border-radius: var(--r-full);
+  /* Palette/shape come from AppButton primary; only banner padding here. */
   padding-inline: var(--sp-xl);
 }
 .banner-art {

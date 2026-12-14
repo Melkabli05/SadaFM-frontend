@@ -1,6 +1,10 @@
 <button
   class="app-button"
   [ngClass]="buttonClass()"
+  [class.is-primary]="variant() === 'primary'"
+  [class.is-tonal]="variant() === 'tonal'"
+  [class.is-outlined]="variant() === 'outlined'"
+  [class.is-text]="variant() === 'text'"
   [class.is-destructive]="variant() === 'destructive'"
   [class.is-low-emphasis]="lowEmphasis()"
   [matButton]="appearance()"

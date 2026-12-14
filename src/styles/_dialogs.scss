@@ -56,3 +56,78 @@
     border-end-end-radius: var(--r-xl-inc);
   }
 }
+
+// --- Mobile tabbar clearance for dialogs & sheets -------------------------
+// The floating bottom nav overlays the lowest --mobile-tabbar-clearance of
+// the viewport. Reserve that zone for every CDK dialog / bottom sheet so
+// sheet content (quick profile, profile Preview, start-a-room) never ends
+// underneath the nav: the global overlay wrapper gets the clearance as
+// bottom padding, which lifts bottom-anchored sheets and centres dialogs
+// in the space above the nav, and panel/sheet max-heights shrink to match.
+@media (max-width: 47.99rem) {
+  .cdk-global-overlay-wrapper {
+    padding-bottom: var(--mobile-tabbar-clearance);
+  }
+
+  // Inline max-height from dialog config (e.g. calc(100dvh - 48px)) would
+  // otherwise let the panel run into the reserved zone.
+  .cdk-overlay-pane.mat-mdc-dialog-panel {
+    max-height: calc(100dvh - var(--mobile-tabbar-clearance) - var(--sp-m)) !important;
+  }
+
+  .mat-mdc-bottom-sheet-container {
+    width: calc(100vw - 2 * var(--sp-s));
+    min-width: 0;
+    max-height: calc(100dvh - var(--mobile-tabbar-clearance) - var(--sp-m));
+    margin-inline: var(--sp-s);
+    border-end-start-radius: var(--r-xl-inc);
+    border-end-end-radius: var(--r-xl-inc);
+  }
+
+  .mat-mdc-bottom-sheet-container.host-profile-bottom-sheet {
+    width: min(40rem, calc(100vw - 2 * var(--sp-s)));
+    max-height: min(calc(100dvh - var(--mobile-tabbar-clearance) - var(--sp-m)), 52rem);
+    border-radius: var(--r-xl-inc);
+  }
+
+  .mat-mdc-dialog-content {
+    scroll-padding-bottom: var(--sp-l);
+  }
+}
+
+// Sheet enter/exit must travel past the reserved tabbar zone, not just its
+// own height: Material animates to translateY(100%), which from the lifted
+// position above would leave a clearance-tall strip of sheet (plus shadow)
+// peeking at the bottom after Escape/dismiss. Overshoot by the clearance
+// plus a shadow allowance, and hide at the end of the exit.
+@keyframes sadafm-bottom-sheet-enter {
+  from {
+    transform: translateY(calc(100% + var(--mobile-tabbar-clearance) + 2rem));
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes sadafm-bottom-sheet-exit {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateY(calc(100% + var(--mobile-tabbar-clearance) + 2rem));
+    visibility: hidden;
+  }
+}
+
+.cdk-overlay-pane .mat-bottom-sheet-container-animations-enabled {
+  transform: translateY(calc(100% + var(--mobile-tabbar-clearance) + 2rem));
+}
+
+.cdk-overlay-pane .mat-bottom-sheet-container-animations-enabled.mat-bottom-sheet-container-enter {
+  animation-name: sadafm-bottom-sheet-enter;
+}
+
+.cdk-overlay-pane .mat-bottom-sheet-container-animations-enabled.mat-bottom-sheet-container-exit {
+  animation-name: sadafm-bottom-sheet-exit;
+  animation-fill-mode: forwards;
+}

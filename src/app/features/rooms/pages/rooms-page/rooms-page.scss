@@ -195,3 +195,18 @@ app-empty-state {
   color: var(--mat-sys-on-surface-variant);
   font-size: 1rem;
 }
+
+/* Below the rail breakpoint the fixed bottom nav overlays the page:
+   reserve clearance (on top of .main's) so the empty-state button and
+   the last room card can always scroll fully clear of it. */
+@media (max-width: 47.99rem) {
+  :host {
+    padding-bottom: var(--mobile-tabbar-clearance);
+  }
+
+  app-empty-state,
+  .rooms-state-card,
+  .cards > app-room-card {
+    scroll-margin-bottom: var(--mobile-tabbar-clearance);
+  }
+}

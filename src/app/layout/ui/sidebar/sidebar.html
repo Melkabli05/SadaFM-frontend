@@ -83,7 +83,12 @@
     [activated]="notificationsOpen() || activeView() === 'notifications'"
     [attr.aria-expanded]="notificationsOpen()"
     aria-haspopup="dialog"
-    matTooltip="Notifications"
+    [attr.aria-label]="
+      unreadNotificationsCount() > 0
+        ? 'Alerts (' + unreadNotificationsCount() + ' unread)'
+        : 'Alerts'
+    "
+    matTooltip="Alerts"
     matTooltipPosition="right"
     [matTooltipDisabled]="!collapsed()"
     (click)="toggleNotifications.emit()"
@@ -91,7 +96,14 @@
     <mat-icon matListItemIcon class="icon-20" aria-hidden="true">notifications</mat-icon>
     <span matListItemTitle class="tab-label">Alerts</span>
     @if (unreadNotificationsCount() > 0) {
-      <app-count-badge matListItemMeta class="tab-count" [count]="unreadNotificationsCount()" />
+      <app-count-badge
+        matListItemMeta
+        class="tab-count"
+        [count]="unreadNotificationsCount()"
+        tone="error"
+        size="sm"
+        aria-hidden="true"
+      />
     }
   </button>
 </mat-nav-list>

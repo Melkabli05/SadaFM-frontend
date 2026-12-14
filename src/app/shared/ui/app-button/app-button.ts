@@ -14,10 +14,12 @@ type MatButtonAppearance = 'filled' | 'tonal' | 'outlined' | 'text';
 /**
  * The one shared action button for SadaFM.
  *
- * Variants map onto the Material appearances the app already uses:
- * `primary` is filled, `destructive` is filled in the error tokens
- * (the old `.btn-danger-filled` treatment), and `tonal` / `outlined` /
- * `text` keep their Material meaning, including the app-wide tonal pill.
+ * Variants map onto the one app palette (tokens in app-button.scss,
+ * mirrored for raw matButton anchors in _material-overrides.scss):
+ * `primary` is filled primary/on-primary for the main CTA, `tonal` is
+ * secondary-container/on-secondary-container for secondary actions,
+ * `destructive` is filled in the error tokens, `outlined` is a quiet
+ * surface with no outline, `text` is primary. All pill-shaped.
  * `lowEmphasis` drops a tonal button to the neutral surface treatment
  * (the old `.btn-neutral-tonal` / compact Following look) without
  * inventing another variant.

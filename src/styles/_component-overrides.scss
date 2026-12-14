@@ -66,7 +66,7 @@
     (
       filled-container-color: var(--error-solid),
       filled-label-text-color: var(--on-error-solid),
-      filled-container-shape: 16px,
+      filled-container-shape: var(--r-full),
     )
   );
 }
@@ -107,12 +107,15 @@
   );
 }
 
-// Danger menu item (End room / Delete comment) via official Material 3 menu token overrides
+// Destructive menu item (Clear notification history, Block, Delete,
+// Remove, End room) — always the error tone, incl. hover/focus.
 .menu-item-danger {
   @include mat.menu-overrides(
     (
       item-label-text-color: var(--menu-danger),
       item-icon-color: var(--menu-danger),
+      item-hover-state-layer-color: var(--mat-sys-error),
+      item-focus-state-layer-color: var(--mat-sys-error),
     )
   );
 }
@@ -245,8 +248,9 @@
   }
 }
 
-// GIF picker as a bottom sheet on phones: pinned to the bottom of the
-// *dynamic* viewport, so it always sits above the virtual keyboard while
+// GIF picker as a bottom sheet on phones: pinned above the floating
+// bottom nav (reserving --mobile-tabbar-clearance) in the *dynamic*
+// viewport, so it always sits above the virtual keyboard while
 // the user types (no scrolling the page to see results). The CDK overlay
 // positions the panel with inline top/left, hence !important here. Desktop
 // keeps the floating menu above the trigger.
@@ -254,17 +258,17 @@
   .spd-sheet-panel {
     position: fixed !important;
     top: auto !important;
-    bottom: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
-    width: 100% !important;
-    max-width: 100% !important;
+    bottom: var(--mobile-tabbar-clearance) !important;
+    left: var(--sp-s) !important;
+    right: var(--sp-s) !important;
+    width: calc(100% - 2 * var(--sp-s)) !important;
+    max-width: calc(100% - 2 * var(--sp-s)) !important;
     margin: 0 !important;
-    max-height: 86dvh !important;
+    max-height: calc(100dvh - var(--mobile-tabbar-clearance) - var(--sp-m)) !important;
 
     @include mat.dialog-overrides(
       (
-        container-shape: 24px 24px 0 0,
+        container-shape: 24px,
       )
     );
   }
@@ -272,12 +276,12 @@
   .SadaFM-gif-menu {
     position: fixed !important;
     top: auto !important;
-    bottom: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    max-height: 72dvh !important;
-    border-radius: 24px 24px 0 0 !important;
+    bottom: var(--mobile-tabbar-clearance) !important;
+    left: var(--sp-s) !important;
+    right: var(--sp-s) !important;
+    width: calc(100% - 2 * var(--sp-s)) !important;
+    max-width: calc(100% - 2 * var(--sp-s)) !important;
+    max-height: min(72dvh, calc(100dvh - var(--mobile-tabbar-clearance) - var(--sp-m))) !important;
+    border-radius: 24px !important;
   }
 }

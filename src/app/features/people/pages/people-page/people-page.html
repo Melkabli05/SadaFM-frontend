@@ -15,8 +15,8 @@
           matIconButton
           type="button"
           aria-label="How partner matches are determined"
-          [matTooltip]="matchInfo"
-          matTooltipPosition="below"
+          aria-haspopup="dialog"
+          (click)="openMatchInfo()"
         >
           <mat-icon aria-hidden="true">info</mat-icon>
         </button>
@@ -83,15 +83,25 @@
         </button>
       }
 
-      <mat-menu #languageFilters="matMenu">
-        <button mat-menu-item type="button" [matMenuTriggerFor]="spokenLanguages">
+      <mat-menu #languageFilters="matMenu" class="people-filter-menu">
+        <button
+          mat-menu-item
+          class="people-filter-menu-item"
+          type="button"
+          [matMenuTriggerFor]="spokenLanguages"
+        >
           <mat-icon aria-hidden="true">record_voice_over</mat-icon>
-          <span>They speak</span>
+          <span class="people-filter-label">They speak</span>
           <span class="people-filter-current">{{ facade.spokenLanguageFilterLabel() }}</span>
         </button>
-        <button mat-menu-item type="button" [matMenuTriggerFor]="learningLanguages">
+        <button
+          mat-menu-item
+          class="people-filter-menu-item"
+          type="button"
+          [matMenuTriggerFor]="learningLanguages"
+        >
           <mat-icon aria-hidden="true">translate</mat-icon>
-          <span>They are learning</span>
+          <span class="people-filter-label">They are learning</span>
           <span class="people-filter-current">{{ facade.learningLanguageFilterLabel() }}</span>
         </button>
         @if (facade.hasLanguageFilters()) {

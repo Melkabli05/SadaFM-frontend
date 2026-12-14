@@ -115,7 +115,12 @@ export class NotificationInbox {
     groupNotificationsByDay(this.store.filteredItems(), this.nowMs()),
   );
 
-  readonly showGroupLabels = computed(() => this.groups().length > 0);
+  // Date-group headings ("Today" / "Earlier" / …) only make sense for the
+  // full chronological list. Under the Unread filter a lone older item
+  // would sit under a misleading "Earlier" heading, so hide them there.
+  readonly showGroupLabels = computed(
+    () => this.store.filter() !== 'unread' && this.groups().length > 0,
+  );
 
   readonly emptyState = computed(() => {
     const filter = this.store.filter();
@@ -131,7 +136,7 @@ export class NotificationInbox {
     if (filter === 'live') {
       return {
         icon: 'headphones',
-        title: 'No room notifications',
+        title: 'No room alerts',
         message: 'Room invitations and live alerts will appear here.',
         action: 'Browse rooms',
         route: '/rooms',
@@ -140,7 +145,7 @@ export class NotificationInbox {
     if (filter === 'social') {
       return {
         icon: 'group',
-        title: 'No social notifications',
+        title: 'No social alerts',
         message: 'Replies, mentions and new followers will appear here.',
         action: 'Find people',
         route: '/people',
@@ -149,7 +154,7 @@ export class NotificationInbox {
     if (this.store.items().length === 0) {
       return {
         icon: 'notifications_none',
-        title: 'No notifications yet',
+        title: 'No alerts yet',
         message: 'Activity from your connections will appear here.',
         action: 'Find people',
         route: '/people',
@@ -250,7 +255,7 @@ export class NotificationInbox {
       .subscribe((confirmed) => {
         if (!confirmed) return;
         this.store.clearNotifications('all');
-        this.liveAnnouncement.set('Notification history cleared');
+        this.liveAnnouncement.set('Alert history cleared');
       });
   }
 

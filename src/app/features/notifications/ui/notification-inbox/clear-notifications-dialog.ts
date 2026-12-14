@@ -7,9 +7,9 @@ import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header'
   selector: 'app-clear-notifications-dialog',
   imports: [MatDialogModule, MatButtonModule, DialogHeader],
   template: `
-    <app-dialog-header title="Clear notification history?" titleId="clearNotificationsTitle" />
+    <app-dialog-header title="Clear alert history?" titleId="clearNotificationsTitle" />
     <mat-dialog-content>
-      <p>All notifications will be removed from your inbox. This can't be undone.</p>
+      <p>All alerts will be removed from your inbox. This can't be undone.</p>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button matButton="text" type="button" [mat-dialog-close]="false">Cancel</button>

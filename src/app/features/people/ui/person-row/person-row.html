@@ -36,8 +36,8 @@
         <span class="person-meta">
           <bdi class="person-handle" dir="ltr">&#64;{{ p.username }}</bdi>
           @if (country(); as countryName) {
-          <span aria-hidden="true">·</span>
-          <bdi dir="auto">{{ countryName }}</bdi>
+          <span class="person-meta-separator" aria-hidden="true">·</span>
+          <bdi class="person-country" dir="auto">{{ countryName }}</bdi>
           }
         </span>
       </span>

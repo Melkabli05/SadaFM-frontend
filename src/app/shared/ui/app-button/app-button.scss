@@ -54,13 +54,13 @@
   @include mat.button-overrides(
     (
       filled-container-height: 36px,
-      filled-horizontal-padding: 14px,
+      filled-horizontal-padding: var(--app-button-compact-padding-inline, 14px),
       filled-label-text-size: var(--mat-sys-label-large-size),
       tonal-container-height: 36px,
-      tonal-horizontal-padding: 14px,
+      tonal-horizontal-padding: var(--app-button-compact-padding-inline, 14px),
       tonal-label-text-size: var(--mat-sys-label-large-size),
       outlined-container-height: 36px,
-      outlined-horizontal-padding: 14px,
+      outlined-horizontal-padding: var(--app-button-compact-padding-inline, 14px),
       outlined-label-text-size: var(--mat-sys-label-large-size),
       text-container-height: 36px,
       text-horizontal-padding: 12px,
@@ -73,6 +73,53 @@
     block-size: var(--icon-s);
     font-size: var(--icon-s);
   }
+}
+
+/* One palette + pill shape for every variant, tokens only. Raw
+   matButton anchors get the same pairs from _material-overrides.scss;
+   keep the two in sync. Main CTA = primary, secondary = tonal. */
+.app-button.is-primary {
+  @include mat.button-overrides(
+    (
+      filled-container-color: var(--mat-sys-primary),
+      filled-label-text-color: var(--mat-sys-on-primary),
+      filled-state-layer-color: var(--mat-sys-on-primary),
+      filled-container-shape: var(--r-full),
+    )
+  );
+}
+
+.app-button.is-tonal {
+  @include mat.button-overrides(
+    (
+      tonal-container-color: var(--mat-sys-secondary-container),
+      tonal-label-text-color: var(--mat-sys-on-secondary-container),
+      tonal-state-layer-color: var(--mat-sys-on-secondary-container),
+      tonal-container-shape: var(--r-full),
+    )
+  );
+}
+
+.app-button.is-outlined {
+  @include mat.button-overrides(
+    (
+      outlined-outline-width: 0px,
+      outlined-outline-color: transparent,
+      outlined-label-text-color: var(--mat-sys-on-surface),
+      outlined-container-shape: var(--r-full),
+    )
+  );
+
+  background: var(--mat-sys-surface-container-low);
+}
+
+.app-button.is-text {
+  @include mat.button-overrides(
+    (
+      text-label-text-color: var(--mat-sys-primary),
+      text-container-shape: var(--r-full),
+    )
+  );
 }
 
 /* Destructive: the solid danger treatment, from tokens only. */
@@ -93,6 +140,7 @@
     (
       tonal-container-color: var(--mat-sys-surface),
       tonal-label-text-color: var(--mat-sys-on-surface-variant),
+      tonal-container-shape: var(--r-full),
     )
   );
 }

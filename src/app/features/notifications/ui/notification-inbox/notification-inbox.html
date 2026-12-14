@@ -7,7 +7,7 @@
 
   <app-page-header
     class="notifications-panel-head"
-    title="Notifications"
+    title="Alerts"
     [titleId]="headingId()"
     [titleTabIndex]="isDrawer ? -1 : null"
   >
@@ -17,7 +17,7 @@
           matIconButton
           type="button"
           class="notifications-drawer-close-btn"
-          aria-label="Close notifications"
+          aria-label="Close alerts"
           matTooltip="Close"
           (click)="closeRequested.emit()"
         >
@@ -28,7 +28,7 @@
         matIconButton
         type="button"
         class="notifications-menu-btn"
-        aria-label="Notification actions"
+        aria-label="Alert actions"
         [matMenuTriggerFor]="notificationActionsMenu"
       >
         <mat-icon aria-hidden="true">more_vert</mat-icon>
@@ -45,9 +45,9 @@
           <span>Notification settings</span>
         </button>
         @if (store.items().length > 0 || store.unreadCount() > 0) {
-          <button mat-menu-item type="button" (click)="confirmClearHistory()">
+          <button mat-menu-item class="menu-item-danger" type="button" (click)="confirmClearHistory()">
             <mat-icon aria-hidden="true">delete_outline</mat-icon>
-            <span>Clear notification history</span>
+            <span>Clear alert history</span>
           </button>
         }
       </mat-menu>
@@ -62,7 +62,7 @@
     class="notifications-filter-bar"
     [options]="filterOptions()"
     [value]="store.filter()"
-    ariaLabel="Filter notifications"
+    ariaLabel="Filter alerts"
     (valueChange)="setFilter($event)"
   />
 
@@ -97,7 +97,7 @@
         <div class="notifications-push-actions">
           @if (capability === 'promptable') {
             <app-button
-              variant="tonal"
+              variant="primary"
               size="compact"
               class="notifications-push-cta"
               [busy]="store.pushSubscribing()"
@@ -122,7 +122,7 @@
     @if (store.loading()) {
       @let avatarSize = isDrawer ? '40px' : '44px';
       <div class="notifications-loading-list" role="status" aria-busy="true">
-        <span class="sr-only">Loading notifications…</span>
+        <span class="sr-only">Loading alerts…</span>
         @for (slot of [0, 1, 2, 3]; track slot) {
           <div class="notifications-skeleton-row" aria-hidden="true">
             <app-skeleton-loader variant="circle" [width]="avatarSize" [height]="avatarSize" />
@@ -135,7 +135,7 @@
         }
       </div>
     } @else if (err && items.length === 0) {
-      <app-empty-state variant="error" icon="cloud_off" title="Couldn't load notifications">
+      <app-empty-state variant="error" icon="cloud_off" title="Couldn't load alerts">
         <app-button variant="outlined" icon="refresh" (clicked)="store.refresh()">
           Try again
         </app-button>
@@ -143,7 +143,7 @@
     } @else {
       @if (err) {
         <div class="notifications-stale-error" role="status">
-          <span>Couldn't refresh notifications.</span>
+          <span>Couldn't refresh alerts.</span>
           <app-button variant="text" size="compact" (clicked)="store.refresh()">
             Try again
           </app-button>
@@ -153,7 +153,10 @@
       @if (activeGroups.length > 0) {
         <div class="notifications-groups">
           @for (group of activeGroups; track group.key) {
-            <section class="notifications-group" [attr.aria-label]="group.label">
+            <section
+              class="notifications-group"
+              [attr.aria-label]="showGroupLabels() ? group.label : 'Unread alerts'"
+            >
               @if (showGroupLabels()) {
                 <h2 class="notifications-group-label">{{ group.label }}</h2>
               }

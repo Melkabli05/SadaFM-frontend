@@ -60,11 +60,14 @@
 
 .person-copy {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1 1 auto;
   gap: var(--sp-xxs);
   min-inline-size: 0;
 }
 
 .person-copy strong {
+  min-inline-size: 0;
   overflow: hidden;
   font-size: 1rem;
   line-height: 1.25;
@@ -76,7 +79,8 @@
 .person-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--sp-s);
+  /* Consistent " · " spacing, matching user-list-item. */
+  gap: 0 var(--sp-xs);
   min-inline-size: 0;
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.8125rem;
@@ -84,16 +88,35 @@
 }
 
 .person-handle {
-  overflow-wrap: anywhere;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.person-meta-separator {
+  flex: 0 0 auto;
+}
+
+.person-country {
+  flex: 0 2 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .person-actions {
   grid-area: actions;
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   justify-self: end;
   gap: var(--sp-xxs);
   min-inline-size: 0;
+  /* Compact Following/Follow so identity keeps the width on narrow cards. */
+  --app-button-compact-padding-inline: 10px;
 }
 
 .person-more-button {

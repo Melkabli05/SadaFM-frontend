@@ -1,3 +1,5 @@
+@use '@angular/material' as mat;
+
 :host {
   display: block;
   min-inline-size: 0;
@@ -8,8 +10,11 @@
   -ms-overflow-style: none;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-inline: contain;
-  /* Room for the chip focus ring inside the scroll container. */
-  padding: 2px;
+  /* Room for the chip focus ring, plus end room so the last chip can
+     scroll fully clear instead of sitting clipped at the edge. */
+  padding: 2px var(--sp-s) 2px 2px;
+  scroll-padding-inline: var(--sp-s);
+  scroll-snap-type: inline proximity;
 }
 
 :host::-webkit-scrollbar {
@@ -25,6 +30,17 @@
   min-inline-size: 100%;
 }
 
+/* Material wraps its inner chip set by default; keep one scrollable line
+   and never shrink a chip (no "Ara"/"Spanis" clipped labels). */
+.filter-chip-listbox ::ng-deep .mdc-evolution-chip-set__chips {
+  flex-wrap: nowrap;
+}
+
+.filter-chip-listbox mat-chip-option {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+}
+
 .filter-chip-icon {
   flex: 0 0 auto;
   inline-size: 18px;
@@ -35,4 +51,25 @@
 .filter-chip-count {
   color: inherit;
   font-variant-numeric: tabular-nums;
+}
+
+/* Selected state is the one chip token pair used everywhere (Rooms,
+   People, Alerts, segmented toggles): secondary-container /
+   on-secondary-container, pill shape, no outline. Mirrors the global
+   chips overrides so a consumer surface cannot drift it. */
+:host {
+  @include mat.chips-overrides(
+    (
+      container-shape-radius: var(--r-full),
+      outline-width: 0px,
+      flat-selected-outline-width: 0px,
+      elevated-container-color: var(--mat-sys-surface-container),
+      elevated-selected-container-color: var(--mat-sys-secondary-container),
+      label-text-color: var(--mat-sys-on-surface-variant),
+      selected-label-text-color: var(--mat-sys-on-secondary-container),
+      selected-hover-state-layer-color: var(--mat-sys-on-secondary-container),
+      selected-focus-state-layer-color: var(--mat-sys-on-secondary-container),
+      with-icon-selected-icon-color: var(--mat-sys-on-secondary-container),
+    )
+  );
 }

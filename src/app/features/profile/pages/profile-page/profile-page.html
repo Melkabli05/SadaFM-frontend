@@ -95,7 +95,7 @@
             >
               <button
                 headerActions
-                matButton="tonal"
+                matButton="filled"
                 type="submit"
                 id="saveProfileChangesBtn"
                 [disabled]="!editorCanSave()"
@@ -285,7 +285,7 @@
                     <p>{{ suggestion }}</p>
                   </div>
                   <a
-                    matButton="tonal"
+                    matButton="filled"
                     [routerLink]="['/profile', 'edit']"
                     [fragment]="profileCompletionTarget()"
                   >

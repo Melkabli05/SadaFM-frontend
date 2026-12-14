@@ -4,7 +4,10 @@
 }
 
 .host-profile-dialog {
-  display: grid;
+  // Flex column (not grid) so the sticky .hp-top header can travel the
+  // full scroll height; a grid item is confined to its own row.
+  display: flex;
+  flex-direction: column;
   gap: var(--sp-l);
   max-block-size: min(86dvh, 48rem);
   overflow: auto;
@@ -21,6 +24,16 @@
 }
 
 .hp-top {
+  // Sticky header: close button stays reachable while the sheet scrolls.
+  // Negative inline margins + matching padding stretch the surface
+  // background over the container padding so content cannot peek past.
+  position: sticky;
+  top: calc(-1 * var(--dialog-pad));
+  z-index: 3;
+  margin-inline: calc(-1 * var(--dialog-pad));
+  padding-inline: var(--dialog-pad);
+  padding-block: var(--sp-s);
+  background: var(--mat-sys-surface-container-low);
   --page-header-title-size: var(--mat-sys-title-medium-size);
   --page-header-title-line-height: var(--mat-sys-title-medium-line-height);
   --page-header-title-weight: var(--mat-sys-title-medium-weight);
@@ -114,6 +127,21 @@
   unicode-bidi: plaintext;
 }
 
+/* .hp-meta is a <p>, not flex by default, so its gap was inert and the
+   separator collapsed into "username·Morocco". */
+.hp-meta {
+  display: flex;
+  align-items: baseline;
+  column-gap: var(--sp-xs);
+  row-gap: 0;
+  min-inline-size: 0;
+}
+
+.hp-meta > * {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
 .hp-context {
   display: inline-flex;
   align-items: center;
@@ -168,6 +196,16 @@
 .hp-follow-action {
   flex: 1 1 0;
   min-width: 0;
+}
+
+/* Same circular close as DialogHeader (was the global rounded-square
+   grey icon button, the only dialog close shaped that way). */
+.dialog-close-btn {
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .hp-icon-action {
@@ -452,10 +490,23 @@
   clip-path: inset(50%);
 }
 
+@media (max-width: 47.99rem) {
+  .host-profile-dialog {
+    // Keep the whole sheet above the floating bottom nav.
+    max-block-size: calc(100dvh - var(--mobile-tabbar-clearance) - var(--sp-m));
+  }
+}
+
 @media (max-width: 39.99rem) {
   .host-profile-dialog {
     gap: var(--sp-m);
     padding: var(--sp-l);
+  }
+
+  .hp-top {
+    top: calc(-1 * var(--sp-l));
+    margin-inline: calc(-1 * var(--sp-l));
+    padding-inline: var(--sp-l);
   }
 
   .hp-live-room,

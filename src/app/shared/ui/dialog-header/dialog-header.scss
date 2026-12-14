@@ -1,6 +1,15 @@
+@use '@angular/material' as mat;
+
 :host {
+  // Sticky within whichever ancestor scrolls (bottom-sheet container,
+  // dialog surface) so the title/close button never scroll away on
+  // mobile sheets; inert where mat-dialog-content scrolls separately.
+  position: sticky;
+  top: 0;
+  z-index: 3;
   display: block;
   min-inline-size: 0;
+  background: var(--dialog-surface);
 }
 
 .dialog-header {
@@ -50,7 +59,19 @@
   display: none;
 }
 
+/* The one dialog close shape: circular icon button on a quiet surface,
+   no outline. Preview (host-profile-dialog) uses the same treatment. */
 .dialog-header-close {
+  @include mat.icon-button-overrides(
+    (
+      container-shape: var(--r-full),
+      icon-color: var(--mat-sys-on-surface-variant),
+    )
+  );
+
   flex: 0 0 auto;
-  border: 1px solid var(--mat-sys-outline-variant);
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface-variant);
 }

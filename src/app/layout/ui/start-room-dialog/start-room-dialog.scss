@@ -72,3 +72,13 @@
     width: 100%;
   }
 }
+
+@media (max-width: 47.99rem) {
+  // Header + actions stay put above the bottom nav: cap the scrolling
+  // content so header, form and the Open room action fit the sheet
+  // (11rem covers header, actions and sheet padding).
+  .sr-content {
+    max-height: calc(100dvh - var(--mobile-tabbar-clearance) - 11rem);
+    scroll-padding-bottom: var(--sp-l);
+  }
+}

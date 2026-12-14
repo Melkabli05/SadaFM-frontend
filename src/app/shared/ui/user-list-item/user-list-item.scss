@@ -59,6 +59,8 @@ button.user-identity:hover .user-name {
 
 .user-copy {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1 1 auto;
   gap: var(--sp-xxs);
   min-inline-size: 0;
 }
@@ -71,6 +73,7 @@ button.user-identity:hover .user-name {
 }
 
 .user-name {
+  flex: 0 1 auto;
   min-inline-size: 0;
   overflow: hidden;
   /* Spec: display name 16px. */
@@ -95,7 +98,9 @@ button.user-identity:hover .user-name {
 .user-relationship {
   display: flex;
   align-items: center;
-  gap: var(--sp-xs);
+  /* Consistent " · " spacing: separator sits sp-xs from each neighbour. */
+  column-gap: var(--sp-xs);
+  row-gap: 0;
   min-inline-size: 0;
   color: var(--mat-sys-on-surface-variant);
   /* Spec: username / language metadata 13px. */
@@ -109,7 +114,14 @@ button.user-identity:hover .user-name {
   opacity: 0.82;
 }
 
+/* Shrink priority: relationship first, then country/language, handle last,
+   so segments never all clip a few characters at once. */
+.user-meta-separator {
+  flex: 0 0 auto;
+}
+
 .user-handle {
+  flex: 0 1 auto;
   min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -117,6 +129,7 @@ button.user-identity:hover .user-name {
 }
 
 .user-language-inline {
+  flex: 0 2 auto;
   min-inline-size: 0;
 }
 
@@ -125,12 +138,22 @@ button.user-identity:hover .user-name {
 }
 
 .user-country {
+  flex: 0 2 auto;
+  min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .user-relationship {
+  flex: 0 10 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-relationship > span {
   min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -154,6 +177,7 @@ button.user-identity:hover .user-name {
   flex: 0 0 auto;
   align-items: center;
   gap: var(--sp-xxs);
+  min-inline-size: 0;
 }
 
 /* Invite action sizing and icon live in AppButton (compact). */
@@ -170,24 +194,42 @@ button.user-identity:hover .user-name {
   }
 
   .user-language-inline,
-  .user-language-inline + .user-meta-separator {
+  .user-language-separator {
     display: none;
   }
 
-  /* The separator before the inline language is the one preceding it. */
-  .user-meta .user-meta-separator:has(+ .user-language-inline) {
-    display: none;
-  }
-
-  .user-meta:not(:has(.user-language-inline)) .user-meta-separator {
-    display: none;
+  /* Country/relationship separators stay: "@handle · Morocco" even when
+     the language moved into the capsule (or there is no language). */
+  .user-meta {
+    flex-wrap: wrap;
   }
 }
 
-/* Mobile: name / @username / language · country three-line identity block. */
-@container (max-width: 30rem) {
+/* Narrow (incl. split-panel widths up to the capsule breakpoint):
+   name / @username / language · country three-line identity block, so the
+   meta wraps to full copy width instead of clipping every segment beside
+   the Following button. */
+@container (max-width: 35.99rem) {
   .user-row {
+    gap: var(--sp-s);
     padding-block: 8px;
+    padding-inline: var(--sp-m);
+  }
+
+  .user-identity {
+    gap: var(--sp-s);
+  }
+
+  .user-avatar {
+    flex-basis: 2.5rem;
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+  }
+
+  /* Compact Following/Follow so identity keeps the width. */
+  .user-actions {
+    --app-button-compact-padding-inline: 10px;
+    gap: 0;
   }
 
   /* Relationship stays in the aria label; hiding it keeps pitch <= 80px. */
@@ -205,11 +247,10 @@ button.user-identity:hover .user-name {
     flex-basis: 100%;
   }
 
-  .user-meta .user-meta-separator:has(+ .user-language-inline) {
-    display: none;
-  }
-
-  .user-meta:not(:has(.user-language-inline)) .user-meta-separator {
+  /* Language starts line two; country keeps its " · " after it. With no
+     language, country starts line two and its separator would dangle. */
+  .user-language-separator,
+  .user-meta:not(:has(.user-language-inline)) .user-country-separator {
     display: none;
   }
 }

@@ -7,12 +7,19 @@
 // ============================================================================
 
 :root {
-  // Filled and tonal actions carry the strongest hierarchy; outlined actions stay quiet.
+  // One button palette everywhere (AppButton mirrors these tokens):
+  // primary = filled primary/on-primary, tonal = secondary-container/
+  // on-secondary-container, text = primary, outlined = quiet surface
+  // with no outline. One pill shape for every appearance.
   @include mat.button-overrides(
     (
-      tonal-container-color: var(--mat-sys-primary-container),
-      tonal-label-text-color: var(--mat-sys-on-primary-container),
-      tonal-container-shape: 16px,
+      filled-container-color: var(--mat-sys-primary),
+      filled-label-text-color: var(--mat-sys-on-primary),
+      filled-state-layer-color: var(--mat-sys-on-primary),
+      tonal-container-color: var(--mat-sys-secondary-container),
+      tonal-label-text-color: var(--mat-sys-on-secondary-container),
+      tonal-state-layer-color: var(--mat-sys-on-secondary-container),
+      tonal-container-shape: var(--r-full),
       tonal-container-height: 48px,
       tonal-horizontal-padding: 20px,
       tonal-label-text-font: var(--font),
@@ -20,7 +27,7 @@
       tonal-label-text-weight: 600,
       tonal-label-text-tracking: 0,
 
-      filled-container-shape: 16px,
+      filled-container-shape: var(--r-full),
       filled-container-height: 48px,
       filled-horizontal-padding: 20px,
       filled-label-text-font: var(--font),
@@ -28,17 +35,18 @@
       filled-label-text-weight: 600,
       filled-label-text-tracking: 0,
 
-      outlined-container-shape: 16px,
+      outlined-container-shape: var(--r-full),
       outlined-container-height: 48px,
       outlined-horizontal-padding: 16px,
-      outlined-outline-color: var(--mat-sys-outline),
+      outlined-outline-width: 0px,
+      outlined-outline-color: transparent,
       outlined-label-text-color: var(--mat-sys-on-surface),
       outlined-label-text-font: var(--font),
       outlined-label-text-size: 0.9375rem,
       outlined-label-text-weight: 550,
       outlined-label-text-tracking: 0,
 
-      text-container-shape: 14px,
+      text-container-shape: var(--r-full),
       text-container-height: 48px,
       text-horizontal-padding: 14px,
       text-label-text-color: var(--mat-sys-primary),
@@ -90,14 +98,17 @@
   // Filter chips keep a generous hit area while using a smaller shape than cards.
   @include mat.chips-overrides(
     (
-      container-shape-radius: 12px,
+      container-shape-radius: var(--r-full),
       container-height: 44px,
       outline-width: 0px,
       flat-selected-outline-width: 0px,
       elevated-container-color: var(--mat-sys-surface-container),
-      elevated-selected-container-color: var(--mat-sys-primary-container),
+      elevated-selected-container-color: var(--mat-sys-secondary-container),
       label-text-color: var(--mat-sys-on-surface-variant),
-      selected-label-text-color: var(--mat-sys-on-primary-container),
+      selected-label-text-color: var(--mat-sys-on-secondary-container),
+      selected-hover-state-layer-color: var(--mat-sys-on-secondary-container),
+      selected-focus-state-layer-color: var(--mat-sys-on-secondary-container),
+      with-icon-selected-icon-color: var(--mat-sys-on-secondary-container),
       label-text-font: var(--font),
       label-text-size: 0.875rem,
       label-text-weight: 500,
@@ -281,8 +292,8 @@
       background-color: transparent,
       divider-color: var(--mat-sys-outline),
       text-color: var(--mat-sys-on-surface-variant),
-      selected-state-background-color: var(--primary-btn),
-      selected-state-text-color: var(--on-primary-btn),
+      selected-state-background-color: var(--mat-sys-secondary-container),
+      selected-state-text-color: var(--mat-sys-on-secondary-container),
       label-text-font: var(--font),
       label-text-size: 0.875rem,
       label-text-weight: 500,

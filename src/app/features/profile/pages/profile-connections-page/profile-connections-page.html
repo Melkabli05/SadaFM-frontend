@@ -8,13 +8,7 @@
   />
 
   <div class="connections-workspace">
-    <section class="connections-list-panel" aria-labelledby="connectionsListTitle">
-      <app-section-header
-        class="connections-list-heading"
-        [title]="pageTitle()"
-        titleId="connectionsListTitle"
-      />
-
+    <section class="connections-list-panel" [attr.aria-label]="pageTitle()">
       @if (!isBlocks()) {
         <mat-button-toggle-group
           class="connections-tabs"

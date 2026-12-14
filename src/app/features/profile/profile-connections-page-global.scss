@@ -39,11 +39,6 @@ app-profile-connections-page {
     gap: var(--sp-m);
   }
 
-  .connections-list-heading {
-    --page-header-title-line-height: 1.2;
-    --page-header-title-weight: var(--type-headline-emphasized);
-  }
-
   .connections-tabs {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -197,7 +192,8 @@ app-profile-connections-page {
     align-items: center;
     justify-content: center;
     flex-wrap: wrap;
-    gap: var(--sp-s);
+    /* Consistent " · " spacing for handle · country. */
+    gap: 0 var(--sp-xs);
     margin: calc(-1 * var(--sp-s)) 0 0;
     color: var(--mat-sys-on-surface-variant);
     unicode-bidi: plaintext;
@@ -361,5 +357,13 @@ app-profile-connections-page {
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+/* Rows must be able to scroll fully clear of the fixed bottom nav;
+   .connections-page already reserves the clearance as bottom padding. */
+@media (max-width: 47.99rem) {
+  app-profile-connections-page .connection-row {
+    scroll-margin-bottom: var(--mobile-tabbar-clearance);
   }
 }

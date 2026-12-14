@@ -10,7 +10,7 @@ const PRIVATE_NOTIFICATIONS_SEO: RouteSeoData = {
 export const NOTIFICATIONS_ROUTES: Routes = [
   {
     path: '',
-    title: 'Notifications',
+    title: 'Alerts',
     data: { seo: PRIVATE_NOTIFICATIONS_SEO },
     loadComponent: () =>
       import('./pages/notifications-page/notifications-page').then((m) => m.NotificationsPage),

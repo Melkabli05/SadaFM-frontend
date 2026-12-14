@@ -18,7 +18,6 @@ import { ProfilePreviewService } from '../../../../shared/services/profile-previ
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { SearchField } from '../../../../shared/ui/search-field/search-field';
 import { PageHeader } from '../../../../shared/ui/page-header/page-header';
-import { SectionHeader } from '../../../../shared/ui/section-header/section-header';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import { UserListItem } from '../../../../shared/ui/user-list-item/user-list-item';
@@ -47,7 +46,6 @@ function connectionListFromQuery(value: string | null): ProfileConnectionList {
     UserAvatar,
     UserListItem,
     PageHeader,
-    SectionHeader,
   ],
   templateUrl: './profile-connections-page.html',
 })

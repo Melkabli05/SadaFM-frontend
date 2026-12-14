@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -24,6 +25,7 @@ import {
 } from '../../../../shared/ui/filter-chip-row/filter-chip-row';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { PeopleFacade } from '../../store/people.facade';
+import { MatchInfoDialog } from '../../ui/match-info-dialog/match-info-dialog';
 import { PersonRow } from '../../ui/person-row/person-row';
 
 @Component({
@@ -59,6 +61,7 @@ export class PeoplePage {
       .quickSpokenLanguageOptions()
       .map((language) => ({ value: language.code, label: language.label })),
   ]);
+  private readonly dialog = inject(MatDialog);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private readonly platformId = inject(PLATFORM_ID);
@@ -88,6 +91,15 @@ export class PeoplePage {
         target: 'viewport',
         top: this.document.defaultView?.scrollY ?? 0,
       });
+    });
+  }
+
+  openMatchInfo(): void {
+    this.dialog.open<MatchInfoDialog, string>(MatchInfoDialog, {
+      data: this.matchInfo,
+      width: '420px',
+      maxWidth: 'calc(100vw - 32px)',
+      ariaLabelledBy: 'matchInfoTitle',
     });
   }
 

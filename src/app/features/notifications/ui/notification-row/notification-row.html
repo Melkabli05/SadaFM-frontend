@@ -177,7 +177,7 @@
           <span>{{ liveMuted() ? 'Unmute live alerts' : 'Mute live alerts' }}</span>
         </button>
       }
-      <button mat-menu-item type="button" (click)="onRemoveClick($event)">
+      <button mat-menu-item class="menu-item-danger" type="button" (click)="onRemoveClick($event)">
         <mat-icon aria-hidden="true">delete_outline</mat-icon>
         <span>Delete notification</span>
       </button>
