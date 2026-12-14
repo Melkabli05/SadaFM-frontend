@@ -50,6 +50,7 @@ function loadDotEnv(path) {
 
 const dotenv = loadDotEnv(envFile);
 const cloudflareBuild = process.env.SADAFM_CLOUDFLARE_BUILD === '1';
+const cloudflarePreview = cloudflareBuild && process.env.SADAFM_CLOUDFLARE_PREVIEW === '1';
 
 function get(name) {
   return process.env[name] ?? dotenv[name] ?? '';
@@ -87,9 +88,9 @@ const values = {
   firebaseMessagingSenderId: get('NG_APP_FIREBASE_MESSAGING_SENDER_ID'),
   firebaseAppId: get('NG_APP_FIREBASE_APP_ID'),
   firebaseVapidKey: get('NG_APP_FIREBASE_VAPID_KEY'),
-  gaMeasurementId: get('NG_APP_GA_MEASUREMENT_ID'),
-  grafanaFaroCollectorUrl: get('NG_APP_GRAFANA_FARO_COLLECTOR_URL'),
-  grafanaFaroAppKey: get('NG_APP_GRAFANA_FARO_APP_KEY'),
+  gaMeasurementId: cloudflarePreview ? '' : get('NG_APP_GA_MEASUREMENT_ID'),
+  grafanaFaroCollectorUrl: cloudflarePreview ? '' : get('NG_APP_GRAFANA_FARO_COLLECTOR_URL'),
+  grafanaFaroAppKey: cloudflarePreview ? '' : get('NG_APP_GRAFANA_FARO_APP_KEY'),
   klipyApiKey: get('NG_APP_KLIPY_API_KEY'),
 };
 
@@ -109,7 +110,7 @@ const required = [
   ['NG_APP_FIREBASE_VAPID_KEY', 'firebaseVapidKey'],
   // Google Analytics 4 (property "SadaFM"): the tag must not silently stay
   // off in production, so fail loudly like the Firebase vars.
-  ['NG_APP_GA_MEASUREMENT_ID', 'gaMeasurementId'],
+  ...(cloudflarePreview ? [] : [['NG_APP_GA_MEASUREMENT_ID', 'gaMeasurementId']]),
 ];
 const missing = required.filter(([name]) => !get(name)).map(([name]) => name);
 
