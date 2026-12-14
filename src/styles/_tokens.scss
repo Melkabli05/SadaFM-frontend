@@ -105,10 +105,11 @@
   --button-height-compact: 44px;
 
   /* One selected state everywhere: segmented controls, filter chips,
-     sidebar and mobile tab bar all select in coral
-     (secondary-container / on-secondary-container). */
-  --selected-bg: var(--mat-sys-secondary-container);
-  --selected-ink: var(--mat-sys-on-secondary-container);
+     sidebar and mobile tab bar all select in aqua
+     (primary-container / on-primary-container). Coral
+     (secondary-container) is only a social accent. */
+  --selected-bg: var(--mat-sys-primary-container);
+  --selected-ink: var(--mat-sys-on-primary-container);
 
   /* One segmented/filter control family: app-segmented-control and
      app-filter-chip-row share height, pill radius, track, selected

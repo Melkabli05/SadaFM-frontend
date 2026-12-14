@@ -56,8 +56,8 @@
 }
 
 /* Selected state is the one chip token pair used everywhere (Rooms,
-   People, Alerts, segmented toggles): secondary-container /
-   on-secondary-container, pill shape, no outline. Mirrors the global
+   People, Alerts, segmented toggles): aqua primary-container /
+   on-primary-container, pill shape, no outline. Mirrors the global
    chips overrides so a consumer surface cannot drift it. */
 :host {
   @include mat.chips-overrides(

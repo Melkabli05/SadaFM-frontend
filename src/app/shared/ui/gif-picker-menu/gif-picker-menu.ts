@@ -23,8 +23,8 @@ import { SearchField } from '../search-field/search-field';
     }
 
     .gif-trigger-btn[aria-expanded='true'] {
-      background: var(--mat-sys-secondary-container);
-      color: var(--mat-sys-on-secondary-container);
+      background: var(--selected-bg);
+      color: var(--selected-ink);
     }
 
     .gif-picker {

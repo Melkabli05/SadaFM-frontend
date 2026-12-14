@@ -17,7 +17,7 @@ type MatButtonAppearance = 'filled' | 'tonal' | 'outlined' | 'text';
  * Variants map onto the one app palette (tokens in app-button.scss,
  * mirrored for raw matButton anchors in _material-overrides.scss):
  * `primary` is filled primary/on-primary for the main CTA, `tonal` is
- * secondary-container/on-secondary-container for secondary actions,
+ * primary-container/on-primary-container for secondary actions,
  * `destructive` is filled in the error tokens, `outlined` is a quiet
  * surface with no outline, `text` is primary. All pill-shaped.
  * `lowEmphasis` drops a tonal button to the neutral surface treatment

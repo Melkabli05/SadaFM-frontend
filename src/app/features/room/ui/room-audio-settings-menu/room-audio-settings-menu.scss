@@ -116,8 +116,8 @@
 }
 
 .audio-device-option:has(input:checked) {
-  background: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
+  background: var(--selected-bg);
+  color: var(--selected-ink);
 }
 
 .audio-device-option bdi {

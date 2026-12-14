@@ -329,14 +329,14 @@ function supportedTimezones(): readonly string[] {
       flex: 1;
     }
     .availability-preset.is-selected {
-      background: var(--mat-sys-secondary-container);
-      color: var(--mat-sys-on-secondary-container);
+      background: var(--selected-bg);
+      color: var(--selected-ink);
     }
     .availability-preset mat-icon {
       color: var(--mat-sys-on-surface-variant);
     }
     .availability-preset.is-selected mat-icon {
-      color: var(--mat-sys-on-secondary-container);
+      color: var(--selected-ink);
     }
     .availability-preset .preset-check {
       font-size: 1.125rem;

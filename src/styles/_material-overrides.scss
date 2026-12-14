@@ -8,17 +8,17 @@
 
 :root {
   // One button palette everywhere (AppButton mirrors these tokens):
-  // primary = filled primary/on-primary, tonal = secondary-container/
-  // on-secondary-container, text = primary, outlined = quiet surface
+  // primary = filled primary/on-primary, tonal = primary-container/
+  // on-primary-container, text = primary, outlined = quiet surface
   // with no outline. One pill shape for every appearance.
   @include mat.button-overrides(
     (
       filled-container-color: var(--mat-sys-primary),
       filled-label-text-color: var(--mat-sys-on-primary),
       filled-state-layer-color: var(--mat-sys-on-primary),
-      tonal-container-color: var(--mat-sys-secondary-container),
-      tonal-label-text-color: var(--mat-sys-on-secondary-container),
-      tonal-state-layer-color: var(--mat-sys-on-secondary-container),
+      tonal-container-color: var(--mat-sys-primary-container),
+      tonal-label-text-color: var(--mat-sys-on-primary-container),
+      tonal-state-layer-color: var(--mat-sys-on-primary-container),
       tonal-container-shape: var(--r-full),
       tonal-container-height: var(--button-height),
       tonal-horizontal-padding: 20px,

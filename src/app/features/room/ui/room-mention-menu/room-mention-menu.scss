@@ -43,9 +43,9 @@
 }
 
 .mention-option-btn.is-highlighted {
-  background: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
-  box-shadow: inset 0 0 0 1px var(--mat-sys-secondary);
+  background: var(--selected-bg);
+  color: var(--selected-ink);
+  box-shadow: inset 0 0 0 1px var(--mat-sys-primary);
 
   .mention-option-identity {
     --user-identity-meta-color: currentColor;
