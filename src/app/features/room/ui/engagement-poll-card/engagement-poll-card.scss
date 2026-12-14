@@ -145,3 +145,32 @@
 .poll-voters p {
   margin: 0;
 }
+
+/* Put the question and its privacy note above the choices on narrow screens. */
+@media (max-width: 47.99rem) {
+  .engage-head-inline-actions {
+    display: none;
+  }
+
+  .engage-card-title-group {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--sp-xs);
+  }
+
+  .engage-card-title-group .engage-card-meta {
+    grid-column: 1 / -1;
+  }
+
+  .poll-privacy-line {
+    order: 4;
+  }
+
+  .poll-voters {
+    order: 6;
+  }
+
+  .poll-result-line {
+    order: 7;
+  }
+}

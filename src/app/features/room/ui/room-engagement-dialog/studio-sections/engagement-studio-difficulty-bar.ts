@@ -32,24 +32,13 @@ const DIFFICULTY_OPTIONS: readonly DifficultyOption[] = [
         hideSingleSelectionIndicator
       >
         @for (option of options; track option.value) {
-          @let itemCount = countFor(option.value);
           <mat-button-toggle
             [value]="option.value"
             [attr.data-difficulty-filter]="option.value"
-            [disabled]="option.value !== 'all' && itemCount === 0"
+            [disabled]="option.value !== 'all' && counts()?.[option.value] === 0"
           >
             <span class="studio-difficulty-btn-inner">
-              @if (option.value !== 'all') {
-                <span
-                  class="studio-difficulty-dot"
-                  [attr.data-difficulty]="option.value"
-                  aria-hidden="true"
-                ></span>
-              }
               <span>{{ option.label }}</span>
-              @if (itemCount !== null) {
-                <span class="studio-difficulty-count">{{ itemCount }}</span>
-              }
             </span>
           </mat-button-toggle>
         }
@@ -64,13 +53,4 @@ export class EngagementStudioDifficultyBar {
   readonly difficultyChange = output<DifficultyFilter>();
 
   readonly options = DIFFICULTY_OPTIONS;
-
-  countFor(filter: DifficultyFilter): number | null {
-    const counts = this.counts();
-    if (!counts) return null;
-    if (filter === 'all') {
-      return counts.easy + counts.medium + counts.hard;
-    }
-    return counts[filter];
-  }
 }

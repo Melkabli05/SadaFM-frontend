@@ -220,10 +220,13 @@
     position: fixed !important;
     top: auto !important;
     bottom: var(--mobile-tabbar-clearance) !important;
-    inset-inline: var(--sp-s) !important;
-    width: calc(100% - 2 * var(--sp-s)) !important;
-    max-width: calc(100% - 2 * var(--sp-s)) !important;
-    margin: 0 !important;
+    // CDK's positioned pane can retain an inline width/margin. Symmetric
+    // insets and auto margins keep custom sheets centred on the viewport.
+    inset-inline: 0 !important;
+    width: calc(100dvw - 2 * var(--dialog-inline-gutter, var(--sp-s))) !important;
+    max-width: calc(100dvw - 2 * var(--dialog-inline-gutter, var(--sp-s))) !important;
+    margin-block: 0 !important;
+    margin-inline: auto !important;
     max-height: calc(100dvh - var(--mobile-tabbar-clearance) - var(--sp-m)) !important;
 
     @include mat.dialog-overrides(
