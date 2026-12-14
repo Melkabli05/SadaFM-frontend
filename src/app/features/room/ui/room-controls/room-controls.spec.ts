@@ -13,6 +13,28 @@ describe('RoomControls', () => {
     }).compileComponents();
   });
 
+  it('opens Activities directly and lets listeners access a live activity', () => {
+    const fixture = TestBed.createComponent(RoomControls);
+    fixture.componentRef.setInput('muted', true);
+    fixture.componentRef.setInput('handRaised', false);
+    fixture.componentRef.setInput('canModerate', true);
+    const openSpy = vi.fn();
+    fixture.componentInstance.openActivities.subscribe(openSpy);
+    fixture.detectChanges();
+
+    fixture.nativeElement.querySelector('#roomActivitiesBtn').click();
+    expect(openSpy).toHaveBeenCalledTimes(1);
+
+    fixture.componentRef.setInput('canModerate', false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#roomActivitiesBtn')).toBeNull();
+
+    fixture.componentRef.setInput('hasLiveActivity', true);
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('#roomActivitiesBtn').click();
+    expect(openSpy).toHaveBeenCalledTimes(2);
+  });
+
   it('should emit toggleMute when on stage and toggleHand when audience can raise hand', () => {
     const fixture = TestBed.createComponent(RoomControls);
     fixture.componentRef.setInput('muted', false);

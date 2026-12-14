@@ -27,6 +27,19 @@ describe('RoomDiscussion', () => {
     }).compileComponents();
   });
 
+  it('hides starter chat while the host is alone without hiding the composer', () => {
+    const fixture = TestBed.createComponent(RoomDiscussion);
+    fixture.componentRef.setInput('hideEmptyChat', true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#chatEmpty')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#composer')).not.toBeNull();
+
+    fixture.componentRef.setInput('hideEmptyChat', false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.chat-starter-btn')).not.toBeNull();
+  });
+
   it('should render messages and emit sendMessage on non-empty submit', () => {
     const fixture = TestBed.createComponent(RoomDiscussion);
     fixture.componentRef.setInput('messages', sampleMessages);

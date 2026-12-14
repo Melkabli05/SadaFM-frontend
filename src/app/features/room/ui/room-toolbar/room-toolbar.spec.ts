@@ -296,6 +296,21 @@ describe('RoomToolbar', () => {
     expect(editSpy).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps game history available in the room menu when a recap exists', () => {
+    const fixture = TestBed.createComponent(RoomToolbar);
+    fixture.componentRef.setInput('recapCount', 2);
+    const historySpy = vi.fn();
+    fixture.componentInstance.openGameHistory.subscribe(historySpy);
+    fixture.detectChanges();
+
+    fixture.nativeElement.querySelector('#roomMoreBtn').click();
+    fixture.detectChanges();
+    const item = document.querySelector<HTMLButtonElement>('#roomGameHistoryMenuItem');
+    expect(item?.textContent).toContain('Game history (2)');
+    item?.click();
+    expect(historySpy).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps standings out of the room header overflow menu', () => {
     const fixture = TestBed.createComponent(RoomToolbar);
     fixture.detectChanges();

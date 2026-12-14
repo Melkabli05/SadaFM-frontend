@@ -99,6 +99,7 @@ export class RoomDiscussion {
   readonly moderatorIds = input<ReadonlySet<string>>(new Set());
   readonly stageSpeakerIds = input<ReadonlySet<string>>(new Set());
   readonly canSend = input(true);
+  readonly hideEmptyChat = input(false);
   readonly currentUserId = input<string>('');
   readonly mentionCandidates = input<readonly RoomMentionCandidate[] | undefined>(undefined);
   readonly roomParticipants = input<readonly RoomMentionCandidate[]>([]);
