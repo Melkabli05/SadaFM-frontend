@@ -26,9 +26,9 @@ import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { PageHeader } from '../../../../shared/ui/page-header/page-header';
 import {
-  FilterChipRow,
-  type FilterChipOption,
-} from '../../../../shared/ui/filter-chip-row/filter-chip-row';
+  SegmentedControl,
+  type SegmentedOption,
+} from '../../../../shared/ui/segmented-control/segmented-control';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
 import type { NotificationDto, NotificationFilter } from '../../models/notification.model';
@@ -55,7 +55,7 @@ const FRESH_ARRIVAL_HIGHLIGHT_MS = 3_000;
   imports: [
     NgTemplateOutlet,
     MatButtonModule,
-    FilterChipRow,
+    SegmentedControl,
     MatIconModule,
     MatMenuModule,
     MatProgressBarModule,
@@ -100,7 +100,7 @@ export class NotificationInbox {
 
   readonly showPushPrompt = computed(() => this.store.showInboxPushBanner());
 
-  readonly filterOptions = computed<readonly FilterChipOption<NotificationFilter>[]>(() => {
+  readonly filterOptions = computed<readonly SegmentedOption<NotificationFilter>[]>(() => {
     const counts = this.store.filterCounts();
     return [
       { value: 'all', label: 'All' },

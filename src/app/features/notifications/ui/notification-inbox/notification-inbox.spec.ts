@@ -184,7 +184,7 @@ describe('NotificationInbox', () => {
     expect(markAllRead).toHaveBeenCalledOnce();
   });
 
-  it('shows desktop push opt-in banner via showInboxPushBanner, top sync bar, and keyboard tablist navigation in drawer mode', () => {
+  it('shows desktop push opt-in banner via showInboxPushBanner, top sync bar, and shared segmented filters in drawer mode', () => {
     showInboxPushBanner.set(false);
     showPushSoftAsk.set(false);
     const fixture = TestBed.createComponent(NotificationInbox);
@@ -200,16 +200,24 @@ describe('NotificationInbox', () => {
     expect(fixture.nativeElement.querySelector('.notifications-push-banner')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.notifications-push-sub')).toBeNull();
 
-    const tabs = fixture.nativeElement.querySelectorAll(
-      '[role="tab"]',
-    ) as NodeListOf<HTMLButtonElement>;
-    tabs[0]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    const group = fixture.nativeElement.querySelector('app-segmented-control') as HTMLElement;
+    const segments = group.querySelectorAll('mat-button-toggle');
+    const buttons = group.querySelectorAll('mat-button-toggle button');
+    expect(segments.length).toBe(4);
+    expect(segments[1]?.querySelector('.segmented-count')?.textContent).toContain('1');
+    expect(segments[0]?.classList.contains('mat-button-toggle-checked')).toBe(true);
+
+    (buttons[1] as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(filter()).toBe('unread');
-    expect(tabs[1]?.getAttribute('aria-selected')).toBe('true');
+    expect(segments[1]?.classList.contains('mat-button-toggle-checked')).toBe(true);
 
-    tabs[1]?.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    (buttons[3] as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(filter()).toBe('social');
+
+    items.update((current) => current.map((item) => ({ ...item, read: true })));
+    fixture.detectChanges();
+    expect(segments[1]?.querySelector('.segmented-count')).toBeNull();
   });
 });
