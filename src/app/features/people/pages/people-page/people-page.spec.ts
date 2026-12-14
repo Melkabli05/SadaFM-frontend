@@ -10,6 +10,8 @@ import { provideNoopAuthForTests } from '../../../../core/auth/auth.providers';
 import { IdentityStore } from '../../../../core/auth/identity';
 import { httpErrorInterceptor } from '../../../../core/http/http-error.interceptor';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
+import { PROFILE_ROUTES } from '../../../profile/profile.routes';
+import { ProfileConnectionsPage } from '../../../profile/pages/profile-connections-page/profile-connections-page';
 import { PeopleFacade } from '../../store/people.facade';
 import { PeopleStore } from '../../store/people.store';
 import { PeoplePage } from './people-page';
@@ -28,7 +30,10 @@ describe('PeoplePage', () => {
         provideNoopAuthForTests(),
         PeopleStore,
         PeopleFacade,
-        provideRouter([{ path: 'people', component: PeoplePage }]),
+        provideRouter([
+          { path: 'people', component: PeoplePage },
+          { path: 'profile', children: PROFILE_ROUTES },
+        ]),
         { provide: ToastNotifier, useValue: toastSpy },
       ],
     }).compileComponents();
@@ -53,6 +58,21 @@ describe('PeoplePage', () => {
 
     page.facade.toggleFollow(person);
     expect(toggleSpy).toHaveBeenCalledWith(person);
+  });
+
+  it('returns to People when Connections was opened from People', async () => {
+    const harness = await RouterTestingHarness.create();
+    const router = TestBed.inject(Router);
+    const page = await harness.navigateByUrl('/people', PeoplePage);
+    page.facade.openConnections();
+    await vi.waitFor(() => expect(router.url).toBe('/profile/connections?from=people'));
+    const connections = await harness.navigateByUrl(router.url, ProfileConnectionsPage);
+    expect(connections.backLabel()).toBe('People');
+    connections.backToOrigin();
+    await vi.waitFor(() => expect(router.url).toBe('/people'));
+
+    const direct = await harness.navigateByUrl('/profile/connections', ProfileConnectionsPage);
+    expect(direct.backLabel()).toBe('Profile');
   });
 
   it('hydrates search query from ?q= and syncs query changes to the URL', async () => {

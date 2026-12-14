@@ -148,44 +148,10 @@
   --user-list-item-radius: var(--r-l-inc);
 }
 
-.people-results-list .people-card-skeleton {
-  padding: var(--sp-s) var(--sp-m);
-  border-radius: var(--r-s);
-  background: var(--mat-sys-surface-container-low);
-}
-
-.people-results-list .people-card-skeleton:first-of-type {
-  border-radius: var(--r-l-inc) var(--r-l-inc) var(--r-s) var(--r-s);
-}
-
-.people-results-list .people-card-skeleton:last-of-type {
-  border-radius: var(--r-s) var(--r-s) var(--r-l-inc) var(--r-l-inc);
-}
-
-.people-results-list .people-skeleton-exchange {
-  display: none;
-}
-
-.people-card-skeleton {
+.people-loading {
   display: grid;
-  align-content: start;
-  gap: var(--sp-s);
-  min-inline-size: 0;
-  padding: var(--sp-m);
-  border-radius: var(--r-l);
-  background: var(--mat-sys-surface-container-low);
-}
-
-.people-skeleton-identity {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-s);
-  min-inline-size: 0;
-}
-
-.people-skeleton-text {
-  display: grid;
-  gap: var(--sp-xs);
+  place-items: center;
+  min-block-size: 8rem;
 }
 
 .people-refresh-error {

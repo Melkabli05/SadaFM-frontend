@@ -69,31 +69,6 @@ app-profile-connections-page {
     --user-list-item-radius: var(--r-l-inc);
   }
 
-  .connection-skeleton {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-m);
-    min-height: 64px;
-    padding: var(--sp-s) var(--sp-m);
-    border-radius: var(--r-s);
-    background: var(--mat-sys-surface-container-low);
-  }
-
-  .connection-skeleton:first-child {
-    border-radius: var(--r-l-inc) var(--r-l-inc) var(--r-s) var(--r-s);
-  }
-
-  .connection-skeleton:last-child {
-    border-radius: var(--r-s) var(--r-s) var(--r-l-inc) var(--r-l-inc);
-  }
-
-  .connection-skeleton-copy {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    gap: var(--sp-s);
-  }
-
   .connections-load-more {
     display: flex;
     justify-content: center;
@@ -261,14 +236,11 @@ app-profile-connections-page {
     min-height: var(--touch-min);
   }
 
+  .connections-loading,
   .member-detail-loading {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--sp-l);
-    padding: var(--sp-xxl);
-    border-radius: var(--r-xl);
-    background: var(--mat-sys-surface);
+    display: grid;
+    place-items: center;
+    min-block-size: 8rem;
   }
 
   @media (max-width: 39.99rem) {
