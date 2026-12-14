@@ -46,30 +46,24 @@
     display: none;
   }
 
+  /* The host is app-count-badge; its inner span is the pill. Keep the
+     host itself transparent/unpadded or it paints a rectangular backing
+     behind the pill. */
   .mainnav-list .nav-pill-item[data-view='notifications'] .tab-count {
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
     position: absolute;
     top: 4px;
     right: 4px;
-    min-width: 18px;
-    height: 18px;
     margin: 0 !important;
-    padding: 0 4px;
-    font-size: 0.65rem;
-    font-weight: 700;
-    line-height: 18px;
-    background: var(--mat-sys-error);
-    color: var(--mat-sys-on-error);
-    box-shadow: 0 0 0 2px var(--mat-sys-surface);
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+    --count-badge-shadow: 0 0 0 2px var(--mat-sys-surface);
     z-index: 1;
   }
 
   .mainnav-list .nav-pill-item[data-view='notifications'].active .tab-count {
-    background: var(--mat-sys-error);
-    color: var(--mat-sys-on-error);
-    box-shadow: 0 0 0 2px var(--mat-sys-primary-container);
+    --count-badge-shadow: 0 0 0 2px var(--mat-sys-primary-container);
   }
 
   .golive-card {
@@ -507,24 +501,15 @@ body:has(.app.room-active) .SadaFM-snackbar {
     display: inline-flex;
   }
 
+  /* Same as the rail: transparent host, inner count-badge pill carries
+     the error fill in both states (matching the mobile tabbar). */
   .mainnav-list .nav-pill-item[data-view='notifications'] .tab-count,
   .mainnav-list .nav-pill-item[data-view='notifications'].active .tab-count {
     position: static;
-    min-width: 0;
-    height: auto;
     margin: 0 var(--sp-l) 0 28px !important;
-    padding: var(--sp-xxs) var(--sp-s);
-    font-size: 0.8125rem;
-    font-weight: 500;
-    line-height: 1.25rem;
-    background: var(--mat-sys-surface-container);
-    color: var(--mat-sys-on-surface-variant);
+    padding: 0;
+    background: transparent;
     box-shadow: none;
-  }
-
-  .mainnav-list .nav-pill-item[data-view='notifications'].active .tab-count {
-    background: var(--primary-btn);
-    color: var(--on-primary-btn);
   }
 
   .golive-card {

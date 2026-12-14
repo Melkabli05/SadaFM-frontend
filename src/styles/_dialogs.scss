@@ -100,6 +100,12 @@
 // position above would leave a clearance-tall strip of sheet (plus shadow)
 // peeking at the bottom after Escape/dismiss. Overshoot by the clearance
 // plus a shadow allowance, and hide at the end of the exit.
+//
+// Material's container only disposes the overlay (and its dim backdrop)
+// when it sees animationend for its own `_mat-bottom-sheet-enter` /
+// `_mat-bottom-sheet-exit` names, so those animations must keep running
+// alongside the overshoot ones (listed last, so they win the transform).
+// Renaming alone left the backdrop stuck on screen after close.
 @keyframes sadafm-bottom-sheet-enter {
   from {
     transform: translateY(calc(100% + var(--mobile-tabbar-clearance) + 2rem));
@@ -124,10 +130,13 @@
 }
 
 .cdk-overlay-pane .mat-bottom-sheet-container-animations-enabled.mat-bottom-sheet-container-enter {
-  animation-name: sadafm-bottom-sheet-enter;
+  animation:
+    _mat-bottom-sheet-enter 195ms cubic-bezier(0, 0, 0.2, 1) forwards,
+    sadafm-bottom-sheet-enter 195ms cubic-bezier(0, 0, 0.2, 1) forwards;
 }
 
 .cdk-overlay-pane .mat-bottom-sheet-container-animations-enabled.mat-bottom-sheet-container-exit {
-  animation-name: sadafm-bottom-sheet-exit;
-  animation-fill-mode: forwards;
+  animation:
+    _mat-bottom-sheet-exit 375ms cubic-bezier(0.4, 0, 1, 1) backwards,
+    sadafm-bottom-sheet-exit 375ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }

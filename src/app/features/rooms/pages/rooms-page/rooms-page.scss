@@ -149,10 +149,10 @@
   justify-items: center;
   align-content: center;
   gap: var(--sp-s);
-  width: min(100%, 32rem);
+  width: 100%;
   min-height: 13rem;
   padding: var(--sp-xl);
-  margin-inline: auto;
+  margin-inline: 0;
   text-align: center;
   color: var(--mat-sys-on-surface);
 }
@@ -174,10 +174,14 @@
   line-height: 0;
 }
 
+/* Full directory width so the card edges line up with the banner and
+   chip row above it (no floating side margins); padding matches the
+   loading state card. */
 app-empty-state {
   grid-column: 1 / -1;
-  width: min(100%, 32rem);
-  margin-inline: auto;
+  width: 100%;
+  margin-inline: 0;
+  padding: var(--sp-xl);
 }
 
 @media (max-width: 47.99rem) {
@@ -185,7 +189,8 @@ app-empty-state {
     display: none;
   }
 
-  .rooms-state-card {
+  .rooms-state-card,
+  app-empty-state {
     min-height: 11rem;
     padding: var(--sp-l);
   }

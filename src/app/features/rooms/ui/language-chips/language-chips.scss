@@ -3,15 +3,24 @@
 :host {
   display: flex;
   align-items: center;
-  gap: var(--sp-s);
+  gap: var(--sp-m);
   min-width: 0;
   max-inline-size: 100%;
 }
 
-/* Scrolling lives in app-filter-chip-row; this only sizes it in the row. */
+/* Scrolling lives in app-filter-chip-row; this only sizes it in the row.
+   The inline-end fade signals more chips instead of a chip (Arabic)
+   being hard-clipped against the pinned More button; the extra end
+   padding lets the last chip scroll fully clear of the fade. */
 .chips-scroll {
   flex: 1 1 auto;
   min-width: 0;
+  padding-inline-end: calc(2rem + var(--sp-s));
+  mask-image: linear-gradient(to right, black calc(100% - 2rem), transparent);
+}
+
+:host-context([dir='rtl']) .chips-scroll {
+  mask-image: linear-gradient(to left, black calc(100% - 2rem), transparent);
 }
 
 /* Pinned outside the scrollable chip row and shaped like the chips
