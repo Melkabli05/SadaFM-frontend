@@ -62,12 +62,12 @@
           "
           [attr.aria-label]="
             facade.languageFilterCount()
-              ? facade.languageFilterCount() + ' language filters selected'
-              : 'Filter partner languages'
+              ? 'Filters, ' + facade.languageFilterCount() + ' selected'
+              : 'Filters'
           "
         >
           <mat-icon aria-hidden="true">tune</mat-icon>
-          Filters
+          <span class="people-filter-trigger-label">Filters</span>
           @if (facade.languageFilterCount()) {
             <app-count-badge
               class="people-filter-count"

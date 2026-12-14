@@ -40,8 +40,30 @@
 }
 
 .people-filter-trigger {
+  position: relative;
   flex: 0 0 auto;
-  min-block-size: var(--touch-min);
+  min-block-size: var(--button-height);
+}
+
+/* Mobile: icon-only Filters button (aria-label names it); the count
+   badge overlays the corner. Desktop keeps icon + label. */
+@media (max-width: 47.99rem) {
+  .people-filter-trigger {
+    inline-size: var(--button-height);
+    min-inline-size: var(--button-height);
+    padding-inline: 0;
+  }
+
+  .people-filter-trigger-label {
+    display: none;
+  }
+
+  .people-filter-count {
+    position: absolute;
+    inset-block-start: -0.25rem;
+    inset-inline-end: -0.25rem;
+    margin-inline-start: 0;
+  }
 }
 
 .people-filter-count {
