@@ -16,7 +16,12 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import type { LanguageType, ProficiencyLevel } from '../../../../core/auth/auth.models';
+import {
+  LEARNING_LANGUAGE_LIMIT_MESSAGE,
+  MAX_LEARNING_LANGUAGES,
+  type LanguageType,
+  type ProficiencyLevel,
+} from '../../../../core/auth/auth.models';
 import { getIndexedLanguageOptions } from '../../../../shared/ui/searchable-picker-dialog/picker-catalogs';
 import { openSearchablePicker } from '../../../../shared/ui/searchable-picker-dialog/searchable-picker-dialog';
 import { AppButton } from '../../../../shared/ui/app-button/app-button';
@@ -153,6 +158,26 @@ export class ProfileLanguagesSection {
     this.draftRows().some((row) => row.role === 'NATIVE' && row.isPrimaryNative),
   );
   readonly atLimit = computed(() => this.draftRows().length >= this.maxLanguages());
+  readonly learningCount = computed(() => this.draftRows().filter((row) => row.role === 'LEARNING').length);
+  readonly atLearningLimit = computed(() => this.learningCount() >= MAX_LEARNING_LANGUAGES);
+  readonly overLearningLimit = computed(() => this.learningCount() > MAX_LEARNING_LANGUAGES);
+  readonly showAddPicker = computed(
+    () => !this.atLimit() && (!this.hasNative() || this.allowAdditionalNative() || !this.atLearningLimit()),
+  );
+  readonly newLanguageRole = computed<LanguageType>(() => {
+    if (!this.hasNative()) return 'NATIVE';
+    if (!this.allowAdditionalNative()) return 'LEARNING';
+    return this.atLearningLimit() ? 'NATIVE' : this.addRole();
+  });
+  readonly addLanguageTitle = computed(() => {
+    if (!this.hasNative()) return 'Choose your native language';
+    return this.atLearningLimit() ? 'Add a language you speak' : 'Add a language';
+  });
+  readonly learningLimitNotice = computed(() => {
+    if (this.overLearningLimit()) return 'Keep two learning languages to save language changes.';
+    if (this.atLearningLimit()) return LEARNING_LANGUAGE_LIMIT_MESSAGE + ' Remove one to add another.';
+    return null;
+  });
   readonly limitNotice = computed(() => {
     const remaining = Math.max(0, this.maxLanguages() - this.draftRows().length);
     return remaining <= 3 ? `${remaining} language slots left` : null;
@@ -172,7 +197,8 @@ export class ProfileLanguagesSection {
   );
 
   readonly canAdd = computed(
-    () => !this.busy() && !this.atLimit() && this.addCode().trim().length > 0,
+    () => !this.busy() && this.showAddPicker() && this.addCode().trim().length > 0 &&
+      !this.excludedBaseCodes().has(languageBaseCode(this.addCode())),
   );
 
   readonly dirty = computed(() => !draftsEqual(this.draftRows(), this.savedDrafts()));
@@ -181,6 +207,7 @@ export class ProfileLanguagesSection {
       this.dirty() &&
       this.draftRows().length > 0 &&
       this.draftRows().length <= this.maxLanguages() &&
+      !this.overLearningLimit() &&
       this.draftRows().some((r) => r.role === 'NATIVE' && r.isPrimaryNative),
   );
 
@@ -208,10 +235,10 @@ export class ProfileLanguagesSection {
 
   openBrowseLanguages(event?: Event, replaceNative = false): void {
     event?.stopPropagation();
-    if (this.busy() || (!replaceNative && this.atLimit())) return;
+    if (this.busy() || (!replaceNative && !this.showAddPicker())) return;
     const addImmediately = this.breakpoints.isMatched('(max-width: 47.99rem)') || !this.hasNative();
     openSearchablePicker(this.dialog, this.breakpoints, {
-      title: replaceNative || !this.hasNative() ? 'Choose your native language' : 'Add a language',
+      title: replaceNative ? 'Choose your native language' : this.addLanguageTitle(),
       searchLabel: 'Search languages',
       searchPlaceholder: 'Language, native name, or code…',
       allGroupLabel: 'All languages',
@@ -239,7 +266,7 @@ export class ProfileLanguagesSection {
   addSelectedLanguage(): void {
     const code = this.addCode().trim();
     if (!code || !this.canAdd()) return;
-    const role = !this.hasNative() ? 'NATIVE' : this.allowAdditionalNative() ? this.addRole() : 'LEARNING';
+    const role = this.newLanguageRole();
     const isPrimary = role === 'NATIVE' && !this.hasNative();
     const level: ProficiencyLevel | null = role === 'LEARNING' ? this.addLevel() : null;
 
@@ -276,6 +303,7 @@ export class ProfileLanguagesSection {
     this.draftRows.update((prev) =>
       prev.map((row) => {
         if (row.code !== code || row.isPrimaryNative) return row;
+        if (row.role === 'NATIVE' && nextRole === 'LEARNING' && this.atLearningLimit()) return row;
         return {
           ...row,
           role: nextRole,

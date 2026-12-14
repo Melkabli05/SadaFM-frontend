@@ -36,6 +36,7 @@ export const PROFILE_PROBLEM_TYPES = {
   avatarInvalid: 'urn:SadaFM:user:problem:avatar-invalid',
   languageConflict: 'urn:SadaFM:user:problem:language-conflict',
   tooManyLanguages: 'urn:SadaFM:user:problem:too-many-languages',
+  tooManyLearningLanguages: 'urn:SadaFM:user:problem:too-many-learning-languages',
   primaryLanguageRequired: 'urn:SadaFM:user:problem:primary-language-required',
 } as const;
 

@@ -26,18 +26,20 @@ import {
   of,
   type Subscription,
 } from 'rxjs';
-import type {
-  ConnectionUserResponse,
-  FollowListResponse,
-  LanguageMatrixResponse,
-  NewFollowerNotice,
-  ProfileLoadStatus,
-  ProfileSaveInput,
-  ProfileSaveResult,
-  SocialStatsResponse,
-  UpdateProfileRequest,
-  UserProfileResponse,
-  UserSummaryResponse,
+import {
+  LEARNING_LANGUAGE_LIMIT_MESSAGE,
+  MAX_LEARNING_LANGUAGES,
+  type ConnectionUserResponse,
+  type FollowListResponse,
+  type LanguageMatrixResponse,
+  type NewFollowerNotice,
+  type ProfileLoadStatus,
+  type ProfileSaveInput,
+  type ProfileSaveResult,
+  type SocialStatsResponse,
+  type UpdateProfileRequest,
+  type UserProfileResponse,
+  type UserSummaryResponse,
 } from '../../../core/auth/auth.models';
 import { IdentityStore } from '../../../core/auth/identity';
 import { SocialRelationshipStore } from '../../../core/auth/social-relationship.store';
@@ -657,6 +659,9 @@ export class ProfileStore {
     const current = this.me();
     if (!current) {
       return of({ ok: false, error: 'Load your profile before editing languages.' });
+    }
+    if (draftRows.filter((row) => row.role === 'LEARNING').length > MAX_LEARNING_LANGUAGES) {
+      return of({ ok: false, error: LEARNING_LANGUAGE_LIMIT_MESSAGE });
     }
     const primaryDraft = draftRows.find((row) => row.role === 'NATIVE' && row.isPrimaryNative);
     if (!primaryDraft) {

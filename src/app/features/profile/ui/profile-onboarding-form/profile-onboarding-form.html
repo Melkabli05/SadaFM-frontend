@@ -191,8 +191,8 @@
       >
         @if (primaryNativeMissing()) {
           <p class="pof-error" id="onboardingLanguagesHint">Choose your native language.</p>
-        } @else if (hasPrimaryNative()) {
-          <p class="pof-hint">Add a language you’re learning, or skip for now.</p>
+        } @else if (hasPrimaryNative() && learningLanguageCount() < maxLearningLanguages) {
+          <p class="pof-hint">Add up to two languages you’re learning, or skip for now.</p>
         }
         @if (serverErrors().languages; as langErr) {
           <p class="pof-error" id="onboardingLanguagesServerError" role="alert">

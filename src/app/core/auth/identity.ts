@@ -16,18 +16,20 @@ import { catchError, finalize, map, type Observable, of, switchMap, throwError }
 import { ApiError, errorMessage, isAuthSessionError } from '../http/http-error.interceptor';
 import { AUTH0_API_SCOPES, SadaFM_USER_ID_CLAIM } from './auth.constants';
 import { environment } from '../../../environments/environment';
-import type {
-  AccountActionResult,
-  CreateProfileRequest,
-  LanguageMatrixResponse,
-  NewFollowerNotice,
-  ProfileLoadStatus,
-  ProfileSaveInput,
-  ProfileSaveResult,
-  SocialStatsResponse,
-  UpdateProfileRequest,
-  UserProfileResponse,
-  UserSummaryResponse,
+import {
+  LEARNING_LANGUAGE_LIMIT_MESSAGE,
+  MAX_LEARNING_LANGUAGES,
+  type AccountActionResult,
+  type CreateProfileRequest,
+  type LanguageMatrixResponse,
+  type NewFollowerNotice,
+  type ProfileLoadStatus,
+  type ProfileSaveInput,
+  type ProfileSaveResult,
+  type SocialStatsResponse,
+  type UpdateProfileRequest,
+  type UserProfileResponse,
+  type UserSummaryResponse,
 } from './auth.models';
 import { isTransientProfileError, sanitizeReturnUrl } from './auth.utils';
 import { UsersApi } from './users-api';
@@ -589,6 +591,11 @@ export class IdentityStore {
     }
     if (!this.hasProfile() && !this.needsOnboarding()) {
       onDone?.({ ok: false, error: 'Load your profile before making changes.' });
+      return;
+    }
+
+    if ((input.learningLanguages?.length ?? 0) > MAX_LEARNING_LANGUAGES) {
+      onDone?.({ ok: false, error: LEARNING_LANGUAGE_LIMIT_MESSAGE });
       return;
     }
 
