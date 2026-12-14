@@ -76,8 +76,8 @@
 
 .mobile-tab.active .mobile-tab-icon {
   border-radius: var(--r-full);
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
+  background: var(--selected-bg);
+  color: var(--selected-ink);
 }
 
 .mobile-tab-label {

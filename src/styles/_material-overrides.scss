@@ -20,7 +20,7 @@
       tonal-label-text-color: var(--mat-sys-on-secondary-container),
       tonal-state-layer-color: var(--mat-sys-on-secondary-container),
       tonal-container-shape: var(--r-full),
-      tonal-container-height: 48px,
+      tonal-container-height: var(--button-height),
       tonal-horizontal-padding: 20px,
       tonal-label-text-font: var(--font),
       tonal-label-text-size: 0.9375rem,
@@ -28,7 +28,7 @@
       tonal-label-text-tracking: 0,
 
       filled-container-shape: var(--r-full),
-      filled-container-height: 48px,
+      filled-container-height: var(--button-height),
       filled-horizontal-padding: 20px,
       filled-label-text-font: var(--font),
       filled-label-text-size: 0.9375rem,
@@ -36,7 +36,7 @@
       filled-label-text-tracking: 0,
 
       outlined-container-shape: var(--r-full),
-      outlined-container-height: 48px,
+      outlined-container-height: var(--button-height),
       outlined-horizontal-padding: 16px,
       outlined-outline-width: 0px,
       outlined-outline-color: transparent,
@@ -47,7 +47,7 @@
       outlined-label-text-tracking: 0,
 
       text-container-shape: var(--r-full),
-      text-container-height: 48px,
+      text-container-height: var(--button-height),
       text-horizontal-padding: 14px,
       text-label-text-color: var(--mat-sys-primary),
       text-label-text-font: var(--font),
@@ -203,10 +203,10 @@
   @include mat.option-overrides(
     (
       label-text-color: var(--menu-ink),
-      selected-state-label-text-color: var(--mat-sys-on-primary-container),
+      selected-state-label-text-color: var(--selected-ink),
       hover-state-layer-color: var(--menu-hover),
       focus-state-layer-color: var(--menu-hover),
-      selected-state-layer-color: var(--mat-sys-primary-container),
+      selected-state-layer-color: var(--selected-bg),
       label-text-font: var(--font),
       label-text-size: 0.9375rem,
       label-text-tracking: 0,
@@ -224,7 +224,7 @@
       inactive-label-text-color: var(--mat-sys-on-surface-variant),
       inactive-hover-label-text-color: var(--mat-sys-on-surface),
       divider-color: var(--mat-sys-outline),
-      container-height: 48px,
+      container-height: var(--button-height),
       label-text-font: var(--font),
       label-text-size: 0.9375rem,
       label-text-weight: 500,

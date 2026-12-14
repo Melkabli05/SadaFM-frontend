@@ -41,28 +41,28 @@
 :host(.is-regular) .app-button {
   @include mat.button-overrides(
     (
-      filled-container-height: var(--touch-min),
-      tonal-container-height: var(--touch-min),
-      outlined-container-height: var(--touch-min),
-      text-container-height: var(--touch-min),
+      filled-container-height: var(--button-height),
+      tonal-container-height: var(--button-height),
+      outlined-container-height: var(--button-height),
+      text-container-height: var(--button-height),
     )
   );
 }
 
-/* Compact row action: 36px visual height (DESIGN.md section 7.8). */
+/* Compact row action: --button-height-compact (DESIGN.md section 7.8). */
 :host(.is-compact) .app-button {
   @include mat.button-overrides(
     (
-      filled-container-height: 36px,
+      filled-container-height: var(--button-height-compact),
       filled-horizontal-padding: var(--app-button-compact-padding-inline, 14px),
       filled-label-text-size: var(--mat-sys-label-large-size),
-      tonal-container-height: 36px,
+      tonal-container-height: var(--button-height-compact),
       tonal-horizontal-padding: var(--app-button-compact-padding-inline, 14px),
       tonal-label-text-size: var(--mat-sys-label-large-size),
-      outlined-container-height: 36px,
+      outlined-container-height: var(--button-height-compact),
       outlined-horizontal-padding: var(--app-button-compact-padding-inline, 14px),
       outlined-label-text-size: var(--mat-sys-label-large-size),
-      text-container-height: 36px,
+      text-container-height: var(--button-height-compact),
       text-horizontal-padding: 12px,
       text-label-text-size: var(--mat-sys-label-large-size),
     )

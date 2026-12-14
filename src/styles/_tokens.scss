@@ -95,14 +95,26 @@
 
   --touch-min: 48px;
 
+  /* One button height family on every page and breakpoint: regular
+     actions, segmented options and filter chips are --button-height;
+     compact row actions are --button-height-compact. No desktop
+     density shrink — a button is the same height everywhere. */
+  --button-height: var(--touch-min);
+  --button-height-compact: 36px;
+
+  /* One selected state everywhere: segmented controls, filter chips,
+     sidebar and mobile tab bar all select in secondary-container. */
+  --selected-bg: var(--mat-sys-secondary-container);
+  --selected-ink: var(--mat-sys-on-secondary-container);
+
   /* One segmented/filter control family: app-segmented-control and
      app-filter-chip-row share height, pill radius, track, selected
      colour, label typography, count style and spacing. */
-  --segmented-height: 44px;
+  --segmented-height: var(--button-height);
   --segmented-radius: var(--r-full);
   --segmented-track: var(--mat-sys-surface-container);
-  --segmented-selected-bg: var(--mat-sys-secondary-container);
-  --segmented-selected-ink: var(--mat-sys-on-secondary-container);
+  --segmented-selected-bg: var(--selected-bg);
+  --segmented-selected-ink: var(--selected-ink);
   --segmented-ink: var(--mat-sys-on-surface-variant);
   --segmented-label-size: 0.875rem;
   --segmented-label-weight: 500;

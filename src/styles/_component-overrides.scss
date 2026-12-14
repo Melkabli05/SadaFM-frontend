@@ -36,11 +36,11 @@
 .btn-lg-pill {
   @include mat.button-overrides(
     (
-      tonal-container-height: 48px,
+      tonal-container-height: var(--button-height),
       tonal-horizontal-padding: 24px,
       tonal-label-text-size: 1.0625rem,
       tonal-label-text-weight: 650,
-      filled-container-height: 48px,
+      filled-container-height: var(--button-height),
       filled-horizontal-padding: 24px,
       filled-label-text-size: 1.0625rem,
       filled-label-text-weight: 650,
@@ -52,7 +52,7 @@
 .btn-banner-pill {
   @include mat.button-overrides(
     (
-      tonal-container-height: 36px,
+      tonal-container-height: var(--button-height-compact),
       tonal-horizontal-padding: 14px,
       tonal-label-text-size: 0.875rem,
       tonal-label-text-weight: 500,
@@ -176,7 +176,7 @@
   @include mat.list-overrides(
     (
       list-item-container-shape: 16px,
-      list-item-one-line-container-height: 48px,
+      list-item-one-line-container-height: var(--button-height),
       list-item-label-text-color: var(--mat-sys-on-surface-variant),
       list-item-label-text-size: 0.9375rem,
       list-item-label-text-weight: 500,
@@ -185,7 +185,7 @@
       list-item-leading-icon-end-space: 12px,
       list-item-trailing-supporting-text-color: var(--mat-sys-on-surface-variant),
       active-indicator-shape: 16px,
-      active-indicator-color: var(--mat-sys-primary-container),
+      active-indicator-color: var(--selected-bg),
     )
   );
 }
@@ -203,35 +203,11 @@
       )
     );
 
-    @include mat.chips-overrides(
-      (
-        container-height: 36px,
-      )
-    );
   }
 }
 
-// Fine-pointer desktop density (>= 64rem / 1024px)
-@media (min-width: 64rem) and (pointer: fine) {
-  :root {
-    @include mat.button-overrides(
-      (
-        tonal-container-height: 40px,
-        filled-container-height: 40px,
-        outlined-container-height: 40px,
-        text-container-height: 40px,
-        text-horizontal-padding: 16px,
-      )
-    );
-
-    @include mat.icon-button-overrides(
-      (
-        state-layer-size: 40px,
-        touch-target-size: 40px,
-      )
-    );
-  }
-}
+// No fine-pointer desktop density shrink: buttons, chips, segmented
+// controls and icon buttons keep --button-height on every breakpoint.
 
 // GIF picker as a bottom sheet on phones: pinned above the floating
 // bottom nav (reserving --mobile-tabbar-clearance) in the *dynamic*

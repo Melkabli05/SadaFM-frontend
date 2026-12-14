@@ -34,7 +34,7 @@
     position: relative;
     overflow: visible;
     width: 48px !important;
-    height: 48px !important;
+    height: var(--button-height) !important;
     min-width: 48px;
     padding: 0 !important;
     --mat-list-list-item-leading-icon-start-space: 14px;
@@ -63,7 +63,7 @@
   }
 
   .mainnav-list .nav-pill-item[data-view='notifications'].active .tab-count {
-    --count-badge-shadow: 0 0 0 2px var(--mat-sys-primary-container);
+    --count-badge-shadow: 0 0 0 2px var(--selected-bg);
   }
 
   .golive-card {

@@ -65,15 +65,15 @@
 .mainnav-list .nav-pill-item.active {
   @include mat.list-overrides(
     (
-      list-item-label-text-color: var(--mat-sys-on-primary-container),
-      list-item-hover-label-text-color: var(--mat-sys-on-primary-container),
-      list-item-focus-label-text-color: var(--mat-sys-on-primary-container),
-      list-item-leading-icon-color: var(--mat-sys-on-primary-container),
-      list-item-hover-leading-icon-color: var(--mat-sys-on-primary-container),
+      list-item-label-text-color: var(--selected-ink),
+      list-item-hover-label-text-color: var(--selected-ink),
+      list-item-focus-label-text-color: var(--selected-ink),
+      list-item-leading-icon-color: var(--selected-ink),
+      list-item-hover-leading-icon-color: var(--selected-ink),
       list-item-label-text-weight: 650,
     )
   );
-  background: var(--mat-sys-primary-container);
+  background: var(--selected-bg);
   box-shadow: none;
 }
 
@@ -104,12 +104,12 @@
 }
 
 .account.active {
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
+  background: var(--selected-bg);
+  color: var(--selected-ink);
 }
 
 .account.active .account-identity {
-  --user-identity-meta-color: var(--mat-sys-on-primary-container);
+  --user-identity-meta-color: var(--selected-ink);
 }
 
 /* Profile identity: 40px avatar, 15px name, 13px "Profile" meta.
