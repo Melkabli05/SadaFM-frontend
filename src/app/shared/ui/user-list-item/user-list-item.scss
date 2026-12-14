@@ -255,19 +255,18 @@ button.user-identity:hover .user-name {
   }
 }
 
-@container (max-width: 22rem) {
+@container (max-width: 17rem) {
   .user-row {
-    padding-inline: var(--sp-m);
+    flex-wrap: wrap;
   }
 
   .user-identity {
-    gap: var(--sp-s);
+    flex-basis: 9rem;
   }
 
-  .user-avatar {
-    flex-basis: 2.5rem;
-    inline-size: 2.5rem;
-    block-size: 2.5rem;
+  .user-actions {
+    margin-inline-start: auto;
+    max-inline-size: 100%;
   }
 }
 

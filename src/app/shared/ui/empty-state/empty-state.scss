@@ -63,6 +63,24 @@
   gap: var(--sp-s);
 }
 
+@media (max-width: 26.875rem) {
+  :host {
+    padding: var(--sp-m);
+    border-radius: var(--r-l);
+  }
+
+  .empty-state-icon {
+    inline-size: var(--avatar-size-lg);
+    block-size: var(--avatar-size-lg);
+    border-radius: var(--r-l);
+  }
+
+  .empty-state-title {
+    font: var(--mat-sys-title-medium);
+    font-weight: var(--type-title-emphasized);
+  }
+}
+
 .empty-state-actions:empty {
   display: none;
 }

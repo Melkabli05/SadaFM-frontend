@@ -74,11 +74,30 @@
 }
 
 @media (max-width: 47.99rem) {
-  // Header + actions stay put above the bottom nav: cap the scrolling
-  // content so header, form and the Open room action fit the sheet
-  // (11rem covers header, actions and sheet padding).
+  :host {
+    display: flex;
+    flex-direction: column;
+    max-block-size: min(92vh, 48rem);
+    max-block-size: min(92dvh, 48rem);
+  }
+
+  app-dialog-header,
+  .sr-actions {
+    flex: 0 0 auto;
+  }
+
+  #startRoomForm {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-block-size: 0;
+  }
+
   .sr-content {
-    max-height: calc(100dvh - var(--mobile-tabbar-clearance) - 11rem);
-    scroll-padding-bottom: var(--sp-l);
+    flex: 1 1 auto;
+    min-block-size: 0;
+    max-height: none;
+    overflow-y: auto;
+    scroll-padding-block-end: var(--sp-l);
   }
 }

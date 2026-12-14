@@ -204,14 +204,8 @@
   padding-block-start: var(--sp-l);
 }
 
-/* Below the rail breakpoint the fixed bottom nav overlays the list:
-   reserve clearance so the last person row / Follow button can always
-   scroll fully clear of it (652px included). */
+/* The shell owns bottom clearance. Keep these scroll targets clear on focus. */
 @media (max-width: 47.99rem) {
-  :host {
-    padding-bottom: var(--mobile-tabbar-clearance);
-  }
-
   .people-grid > app-person-row,
   app-empty-state,
   .people-load-more {
@@ -226,6 +220,11 @@
 
   .people-controls {
     gap: var(--sp-xs);
+    min-inline-size: 0;
+  }
+
+  .people-search-field {
+    min-inline-size: 0;
   }
 
   .people-filter-trigger {

@@ -77,6 +77,10 @@
   line-height: var(--page-header-title-line-height, 1.15);
   letter-spacing: var(--page-header-title-letter-spacing, normal);
   overflow-wrap: anywhere;
+  display: var(--page-header-title-display, block);
+  overflow: var(--page-header-title-overflow, visible);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--page-header-title-lines, unset);
 }
 
 :host(.is-section) .page-header-title {
