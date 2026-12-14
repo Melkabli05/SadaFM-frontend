@@ -38,6 +38,12 @@ import { validateAvatarFileSignature } from '../../utils/avatar-file.utils';
 import { profileInitials } from '../../utils/profile-format.utils';
 import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
+import { ProfileAboutForm } from '../profile-about-form/profile-about-form';
+import { ProfileCountryField } from '../profile-country-field/profile-country-field';
+import {
+  ProfileDetailsForm,
+  type ProfileDetailsValue,
+} from '../profile-details-form/profile-details-form';
 import { ProfileLanguagesSection } from '../profile-languages-section/profile-languages-section';
 
 interface OnboardingFormModel {
@@ -53,6 +59,9 @@ interface OnboardingFormModel {
     MatIconModule,
     MatInputModule,
     MatButtonToggleModule,
+    ProfileAboutForm,
+    ProfileCountryField,
+    ProfileDetailsForm,
     ProfileLanguagesSection,
     UserAvatar,
   ],
@@ -69,7 +78,20 @@ export class ProfileOnboardingForm {
 
   readonly initialDisplayName = input('');
   readonly selectedGender = signal<ProfileGender | null>(null);
-  readonly step = signal<1 | 2>(1);
+  readonly step = signal<1 | 2 | 3>(1);
+  readonly stepHeading = computed(
+    () => ['About you', 'Your languages', 'Make it yours'][this.step() - 1],
+  );
+  readonly countryCode = signal('');
+  readonly emptyDetails: ProfileDetailsValue = {
+    interests: [],
+    learningObjectives: [],
+    availability: [],
+    timezone: '',
+  };
+  readonly personalizationVisited = signal(false);
+  private readonly aboutForm = viewChild(ProfileAboutForm);
+  private readonly detailsForm = viewChild(ProfileDetailsForm);
   readonly saving = input(false);
   readonly serverErrors = input<ProfileServerFieldErrors>({});
   /** Generic save failure (network, server) — shown as a form-level alert with retry. */
@@ -78,7 +100,7 @@ export class ProfileOnboardingForm {
   readonly saved = output<ProfileEditSaveEvent>();
   readonly cropFileRequested = output<File>();
   readonly avatarError = output<string>();
-  readonly serverErrorCleared = output<'avatar' | 'languages'>();
+  readonly serverErrorCleared = output<'avatar' | 'languages' | 'bio' | 'countryCode'>();
   readonly signOut = output<void>();
 
   readonly displayNameMax = PROFILE_DISPLAY_NAME_MAX;
@@ -119,9 +141,6 @@ export class ProfileOnboardingForm {
   );
   readonly identityValid = computed(
     () => this.onboardingForm.displayName().valid() && this.selectedGender() !== null,
-  );
-  readonly canSubmit = computed(
-    () => !this.saving() && this.identityValid() && this.hasPrimaryNative(),
   );
 
   /** Set on the first submit attempt; field errors show after touch or a submit attempt. */
@@ -178,9 +197,20 @@ export class ProfileOnboardingForm {
 
     effect(() => {
       const errors = this.serverErrors();
-      if (errors.displayName || errors.username) {
+      if (errors.displayName || errors.username || errors.bio || errors.countryCode) {
         this.step.set(1);
-        afterNextRender(() => this.focusDisplayName(), { injector: this.injector });
+        afterNextRender(
+          () => {
+            if (errors.displayName || errors.username) this.focusDisplayName();
+            else
+              this.focusElement(
+                this.hostRef.nativeElement.querySelector<HTMLElement>(
+                  errors.bio ? '#onboardingBio' : '#profileCountryPickerBtn, #profileCountryInput',
+                ),
+              );
+          },
+          { injector: this.injector },
+        );
       } else if (errors.languages) {
         this.step.set(2);
         afterNextRender(() => this.focusLanguagesInput(), { injector: this.injector });
@@ -240,35 +270,62 @@ export class ProfileOnboardingForm {
     this.languageDrafts.set(drafts);
   }
 
+  changeCountry(code: string): void {
+    this.countryCode.set(code);
+    if (this.serverErrors().countryCode) this.serverErrorCleared.emit('countryCode');
+  }
+
+  clearBioError(): void {
+    if (this.serverErrors().bio) this.serverErrorCleared.emit('bio');
+  }
+
   back(): void {
     if (this.saving() || this.submitInFlight()) return;
+    this.goToStep(this.step() === 3 ? 2 : 1);
+  }
+
+  skipPersonalization(): void {
+    if (this.step() === 3) this.advance(true);
+  }
+
+  onSubmit(event: Event): void {
+    event.preventDefault();
+    this.advance(false);
+  }
+
+  private goToStep(step: 1 | 2 | 3): void {
     this.submitAttempted.set(false);
-    this.step.set(1);
+    if (step === 3) this.personalizationVisited.set(true);
+    this.step.set(step);
     afterNextRender(() => this.focusElement(this.stepTitle()?.nativeElement), {
       injector: this.injector,
     });
   }
 
-  onSubmit(event: Event): void {
-    event.preventDefault();
+  private advance(skip: boolean): void {
     if (this.submitInFlight() || this.saving()) return;
     this.submitAttempted.set(true);
-    if (!this.identityValid()) {
+    const about = this.aboutForm();
+    if (!this.identityValid() || about?.aboutForm().invalid()) {
       this.step.set(1);
       this.onboardingForm.displayName().markAsTouched();
-      this.focusFirstIdentityError();
+      about?.aboutForm.bio().markAsTouched();
+      if (!this.identityValid()) this.focusFirstIdentityError();
+      else
+        this.focusElement(this.hostRef.nativeElement.querySelector<HTMLElement>('#onboardingBio'));
       return;
     }
     if (this.step() === 1) {
-      this.submitAttempted.set(false);
-      this.step.set(2);
-      afterNextRender(() => this.focusElement(this.stepTitle()?.nativeElement), {
-        injector: this.injector,
-      });
+      this.goToStep(2);
       return;
     }
     if (!this.hasPrimaryNative()) {
+      this.step.set(2);
       this.focusLanguagesInput();
+      return;
+    }
+    if (this.step() === 2) {
+      this.goToStep(3);
       return;
     }
     this.submitInFlight.set(true);
@@ -281,6 +338,7 @@ export class ProfileOnboardingForm {
         proficiencyLevel: r.level ?? 'BEGINNER',
       }));
     const val = this.model();
+    const details = skip ? undefined : this.detailsForm()?.patch();
 
     this.saved.emit({
       input: {
@@ -289,8 +347,15 @@ export class ProfileOnboardingForm {
         nativeLanguage: primaryNative,
         learningLanguage: learningEntries[0]?.languageCode ?? null,
         ...(learningEntries.length > 0 ? { learningLanguages: learningEntries } : {}),
-        countryCode: null,
-        bio: '',
+        countryCode: this.countryCode() || null,
+        bio: about?.sanitizedBio() ?? '',
+        ...(details?.interests?.length ? { interests: details.interests } : {}),
+        ...(details?.learningObjectives?.length
+          ? { learningObjectives: details.learningObjectives }
+          : {}),
+        ...(details?.availability?.length
+          ? { availability: details.availability, timezone: details.timezone }
+          : {}),
       },
       avatarBlob: this.selectedBlob(),
     });

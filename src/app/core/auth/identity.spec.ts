@@ -102,6 +102,52 @@ describe('IdentityStore profile edits', () => {
     http.verify();
   });
 
+  it('posts optional onboarding details in the existing profile creation request', async () => {
+    const identity = TestBed.inject(IdentityStore);
+    const http = TestBed.inject(HttpTestingController);
+    const url = '/api/v1/users/me';
+    await flushResources();
+    http.expectOne({ method: 'GET', url }).flush(
+      { type: 'urn:SadaFM:user:problem:user-not-found' },
+      { status: 404, statusText: 'Not Found' },
+    );
+    await flushResources();
+    identity.saveProfile({
+      displayName: 'Amina',
+      gender: 'FEMALE',
+      nativeLanguage: 'ar',
+      learningLanguage: null,
+      countryCode: 'MA',
+      bio: 'I enjoy talking about food.',
+      interests: ['COOKING'],
+      learningObjectives: ['CONFIDENCE_SPEAKING'],
+      availability: [{ dayOfWeek: 6, slot: 'EVENING' }],
+      timezone: 'Africa/Casablanca',
+    }, null);
+    const request = http.expectOne({ method: 'POST', url });
+    expect(request.request.body).toEqual({
+      displayName: 'Amina',
+      gender: 'FEMALE',
+      nativeLanguage: 'ar',
+      countryCode: 'MA',
+      bio: 'I enjoy talking about food.',
+      interests: ['COOKING'],
+      learningObjectives: ['CONFIDENCE_SPEAKING'],
+      availability: [{ dayOfWeek: 6, slot: 'EVENING' }],
+      timezone: 'Africa/Casablanca',
+    });
+    request.flush({
+      ...request.request.body,
+      id: 'onboard-user',
+      username: 'amina',
+      nativeLanguages: ['ar'],
+      learningLanguages: [],
+      createdAt: '2026-12-14T00:00:00Z',
+    });
+    expect(identity.me()?.interests).toEqual(['COOKING']);
+    http.verify();
+  });
+
   it('finishes onboarding with the created profile when its optional photo upload fails', async () => {
     const identity = TestBed.inject(IdentityStore);
     const http = TestBed.inject(HttpTestingController);

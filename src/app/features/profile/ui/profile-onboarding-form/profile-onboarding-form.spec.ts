@@ -1,3 +1,5 @@
+import { By } from '@angular/platform-browser';
+import { ProfileDetailsForm } from '../profile-details-form/profile-details-form';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { isValidImageSignature } from '../../utils/avatar-file.utils';
@@ -37,9 +39,11 @@ describe('ProfileOnboardingForm', () => {
     expect(form.selectedGender()).toBeNull();
     expect(form.hasPrimaryNative()).toBe(false);
     expect(root.querySelector('h1')?.textContent).toContain('About you');
-    expect(root.querySelector('#onboardingProgress')?.textContent).toContain('Step 1 of 2');
+    expect(root.querySelector('#onboardingProgress')?.textContent).toContain('Step 1 of 3');
     expect(root.querySelector('[role="alert"]')).toBeNull();
-    expect(root.querySelector('#onboardingBio, #profileCountryPickerBtn')).toBeNull();
+    expect(root.querySelector('#onboardingBio')).not.toBeNull();
+    expect(root.querySelector('app-profile-country-field')).not.toBeNull();
+    expect(form.countryCode()).toBe('');
   });
 
   it('focuses the first invalid identity field and does not proceed', () => {
@@ -65,7 +69,7 @@ describe('ProfileOnboardingForm', () => {
     await fixture.whenStable();
     expect(document.activeElement).toBe(root.querySelector('h1'));
     expect(root.querySelector('h1')?.textContent).toContain('Your languages');
-    expect(root.querySelector('#onboardingProgress')?.textContent).toContain('Step 2 of 2');
+    expect(root.querySelector('#onboardingProgress')?.textContent).toContain('Step 2 of 3');
     expect(saved).not.toHaveBeenCalled();
     expect(root.querySelector('#onboardingLanguagesHint')).toBeNull();
     submit();
@@ -93,6 +97,8 @@ describe('ProfileOnboardingForm', () => {
     submit();
     expect(form.hasPrimaryNative()).toBe(true);
     submit();
+    expect(form.step()).toBe(3);
+    root.querySelector<HTMLButtonElement>('#onboardingSkipBtn')!.click();
     expect(saved).toHaveBeenCalledExactlyOnceWith({
       input: {
         displayName: 'Amina',
@@ -115,6 +121,7 @@ describe('ProfileOnboardingForm', () => {
     form.onLanguagesChange([native, learning]);
     submit();
     submit();
+    submit();
     expect(saved).toHaveBeenCalledTimes(1);
     expect(saved.mock.calls[0]?.[0]?.input.learningLanguages).toEqual([
       { languageCode: 'fr', proficiencyLevel: 'INTERMEDIATE' },
@@ -131,6 +138,67 @@ describe('ProfileOnboardingForm', () => {
     expect(form.languageDrafts()).toEqual([native, learning]);
     submit();
     expect(saved).toHaveBeenCalledTimes(2);
+  });
+
+  it('persists supported details and preserves them across Back and Continue', async () => {
+    const { form, root, submit, fixture, validIdentity } = setup();
+    const saved = vi.fn();
+    form.saved.subscribe(saved);
+    validIdentity();
+    form.changeCountry('MA');
+    const bio = root.querySelector<HTMLTextAreaElement>('#onboardingBio')!;
+    bio.value = 'I enjoy talking about food.';
+    bio.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    submit();
+    form.onLanguagesChange([native, learning]);
+    submit();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(root.querySelector('h1'));
+    expect(root.querySelector('h1')?.textContent).toContain('Make it yours');
+    const details = fixture.debugElement.query(By.directive(ProfileDetailsForm))
+      .componentInstance as ProfileDetailsForm;
+    details.toggleInterest('COOKING');
+    details.toggleObjective('CONFIDENCE_SPEAKING');
+    details.selectPreset('WEEKENDS');
+    form.back();
+    fixture.detectChanges();
+    submit();
+    expect(details.interests()).toEqual(['COOKING']);
+    submit();
+    expect(saved).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        input: expect.objectContaining({
+          countryCode: 'MA',
+          bio: 'I enjoy talking about food.',
+          interests: ['COOKING'],
+          learningObjectives: ['CONFIDENCE_SPEAKING'],
+          availability: expect.arrayContaining([expect.objectContaining({ dayOfWeek: 6 })]),
+          timezone: expect.any(String),
+        }),
+      }),
+    );
+  });
+
+  it('does not include conversation preferences on explicit skip', () => {
+    const { form, root, submit, fixture, validIdentity } = setup();
+    const saved = vi.fn();
+    form.saved.subscribe(saved);
+    validIdentity();
+    form.changeCountry('MA');
+    submit();
+    form.onLanguagesChange([native]);
+    submit();
+    const details = fixture.debugElement.query(By.directive(ProfileDetailsForm))
+      .componentInstance as ProfileDetailsForm;
+    details.toggleInterest('SCIENCE');
+    details.toggleObjective('WORK');
+    fixture.detectChanges();
+    root.querySelector<HTMLButtonElement>('#onboardingSkipBtn')!.click();
+    expect(saved.mock.calls[0]?.[0]?.input.countryCode).toBe('MA');
+    expect(saved.mock.calls[0]?.[0]?.input.interests).toBeUndefined();
+    expect(saved.mock.calls[0]?.[0]?.input.learningObjectives).toBeUndefined();
+    expect(saved.mock.calls[0]?.[0]?.input.availability).toBeUndefined();
   });
 
   it('returns to About you when the server rejects a display name', async () => {

@@ -951,6 +951,9 @@ export class IdentityStore {
       ...(input.bio.trim() ? { bio: input.bio.trim() } : {}),
       ...(input.avatarUrl ? { avatarUrl: input.avatarUrl } : {}),
       ...(input.countryCode ? { countryCode: input.countryCode } : {}),
+      ...(input.interests?.length ? { interests: input.interests } : {}),
+      ...(input.learningObjectives?.length ? { learningObjectives: input.learningObjectives } : {}),
+      ...(input.availability?.length ? { availability: input.availability, timezone: input.timezone } : {}),
     };
     return this.usersApi.createMe(createReq).pipe(
       catchError((err: unknown) => {

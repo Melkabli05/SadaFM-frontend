@@ -170,6 +170,10 @@ export interface ProfileSaveInput {
   readonly learningLanguages?: readonly LearningLanguageEntry[];
   readonly countryCode: string | null;
   readonly bio: string;
+  readonly interests?: readonly InterestCode[];
+  readonly learningObjectives?: readonly LearningObjectiveCode[];
+  readonly availability?: readonly AvailabilityEntry[];
+  readonly timezone?: string | null;
   readonly avatarUrl?: string | null;
 }
 

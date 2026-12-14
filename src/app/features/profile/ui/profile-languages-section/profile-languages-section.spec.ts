@@ -108,6 +108,22 @@ describe('ProfileLanguagesSection', () => {
     expect(comp.draftRows().map((r) => r.code)).toEqual(['ar', 'en', 'es']);
   });
 
+  it('does not offer an additional spoken language during profile creation', () => {
+    const fixture = TestBed.createComponent(ProfileLanguagesSection);
+    fixture.componentRef.setInput('rows', sampleRows);
+    fixture.componentRef.setInput('editing', true);
+    fixture.componentRef.setInput('allowAdditionalNative', false);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+    comp.onAddRoleChange('NATIVE');
+    comp.onAddOptionSelected('fr', true);
+    comp.changeRowRole('en', 'NATIVE');
+    fixture.detectChanges();
+    expect(comp.draftRows().filter(row => row.role === 'NATIVE').map(row => row.code)).toEqual(['ar']);
+    expect(comp.draftRows().find(row => row.code === 'fr')?.role).toBe('LEARNING');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Change native language');
+  });
+
   it('includes the required native language state in the button name', () => {
     const fixture = TestBed.createComponent(ProfileLanguagesSection);
     fixture.componentRef.setInput('rows', []);

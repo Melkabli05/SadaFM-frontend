@@ -92,6 +92,7 @@ export class ProfileLanguagesSection {
   readonly busy = input(false);
   readonly maxLanguages = input(PROFILE_MAX_LANGUAGES);
   readonly allowSetPrimary = input(true);
+  readonly allowAdditionalNative = input(true);
   readonly suggestBrowserLanguage = input(true);
   readonly primaryNativeRequired = input(false);
   readonly selectionInvalid = input(false);
@@ -205,12 +206,12 @@ export class ProfileLanguagesSection {
     }
   }
 
-  openBrowseLanguages(event?: Event): void {
+  openBrowseLanguages(event?: Event, replaceNative = false): void {
     event?.stopPropagation();
-    if (this.busy() || this.atLimit()) return;
+    if (this.busy() || (!replaceNative && this.atLimit())) return;
     const addImmediately = this.breakpoints.isMatched('(max-width: 47.99rem)') || !this.hasNative();
     openSearchablePicker(this.dialog, this.breakpoints, {
-      title: this.hasNative() ? 'Add a language' : 'Choose your native language',
+      title: replaceNative || !this.hasNative() ? 'Choose your native language' : 'Add a language',
       searchLabel: 'Search languages',
       searchPlaceholder: 'Language, native name, or code…',
       allGroupLabel: 'All languages',
@@ -220,7 +221,12 @@ export class ProfileLanguagesSection {
       excludedValues: this.excludedBaseCodes(),
       fallbackIcon: 'translate',
     }).subscribe((selected) => {
-      if (selected) {
+      if (!selected) return;
+      if (replaceNative) {
+        this.draftRows.update((rows) =>
+          rows.map((row) => row.isPrimaryNative ? { ...row, code: selected } : row),
+        );
+      } else {
         this.onAddOptionSelected(selected, addImmediately);
       }
     });
@@ -233,7 +239,7 @@ export class ProfileLanguagesSection {
   addSelectedLanguage(): void {
     const code = this.addCode().trim();
     if (!code || !this.canAdd()) return;
-    const role = this.hasNative() ? this.addRole() : 'NATIVE';
+    const role = !this.hasNative() ? 'NATIVE' : this.allowAdditionalNative() ? this.addRole() : 'LEARNING';
     const isPrimary = role === 'NATIVE' && !this.hasNative();
     const level: ProficiencyLevel | null = role === 'LEARNING' ? this.addLevel() : null;
 
@@ -266,6 +272,7 @@ export class ProfileLanguagesSection {
   }
 
   changeRowRole(code: string, nextRole: LanguageType): void {
+    if (nextRole === 'NATIVE' && !this.allowAdditionalNative()) return;
     this.draftRows.update((prev) =>
       prev.map((row) => {
         if (row.code !== code || row.isPrimaryNative) return row;

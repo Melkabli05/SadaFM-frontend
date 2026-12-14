@@ -102,40 +102,62 @@ function supportedTimezones(): readonly string[] {
   template: `
     <fieldset class="details-group">
       <legend>
-        Interests <span class="details-hint">pick up to {{ maxInterests }}</span>
+        Why are you learning? <span class="details-hint">Pick up to {{ maxObjectives }}</span>
       </legend>
-      <!-- Multi-select with a cap and disabled options: stays local,
-           app-filter-chip-row is single-select only. -->
-      <mat-chip-listbox multiple aria-label="Interests">
-        @for (option of interestOptions; track option.code) {
-          <mat-chip-option
-            [selected]="interests().includes(option.code)"
-            [disabled]="!interests().includes(option.code) && interests().length >= maxInterests"
-            (click)="toggleInterest(option.code)"
-          >
-            {{ option.label }}
-          </mat-chip-option>
-        }
-      </mat-chip-listbox>
+      @if (onboarding()) {
+        <div class="objective-grid">
+          @for (option of objectiveOptions; track option.code) {
+            <button matButton="tonal" type="button" class="objective-choice"
+              [attr.aria-pressed]="objectives().includes(option.code)"
+              [disabled]="!objectives().includes(option.code) && objectives().length >= maxObjectives"
+              (click)="toggleObjective(option.code)">
+              <mat-icon aria-hidden="true">{{ objectives().includes(option.code) ? 'check_circle' : objectiveIcons[option.code] }}</mat-icon>
+              <span>{{ option.label }}</span>
+            </button>
+          }
+        </div>
+      } @else {
+        <mat-chip-listbox multiple aria-label="Learning objectives">
+          @for (option of objectiveOptions; track option.code) {
+            <mat-chip-option
+              [selected]="objectives().includes(option.code)"
+              [disabled]="!objectives().includes(option.code) && objectives().length >= maxObjectives"
+              (selectionChange)="$event.isUserInput && toggleObjective(option.code)"
+            >{{ option.label }}</mat-chip-option>
+          }
+        </mat-chip-listbox>
+      }
     </fieldset>
 
     <fieldset class="details-group">
       <legend>
-        Why are you learning? <span class="details-hint">pick up to {{ maxObjectives }}</span>
+        What do you enjoy talking about? <span class="details-hint">Pick up to {{ maxInterests }}</span>
       </legend>
-      <mat-chip-listbox multiple aria-label="Learning objectives">
-        @for (option of objectiveOptions; track option.code) {
+      <mat-chip-listbox id="profileInterestOptions" multiple aria-label="Interests" [class.onboarding-interests]="onboarding()">
+        @for (option of visibleInterests(); track option.code) {
           <mat-chip-option
-            [selected]="objectives().includes(option.code)"
-            [disabled]="!objectives().includes(option.code) && objectives().length >= maxObjectives"
-            (click)="toggleObjective(option.code)"
-          >
-            {{ option.label }}
-          </mat-chip-option>
+            [selected]="interests().includes(option.code)"
+            [disabled]="!interests().includes(option.code) && interests().length >= maxInterests"
+            (selectionChange)="$event.isUserInput && toggleInterest(option.code)"
+          >{{ option.label }}</mat-chip-option>
         }
       </mat-chip-listbox>
+      @if (onboarding()) {
+        <button matButton="text" type="button" aria-controls="profileInterestOptions"
+          [attr.aria-expanded]="showAllInterests()" (click)="toggleInterestOptions()">
+          {{ showAllInterests() ? 'Fewer interests' : 'More interests' }}
+        </button>
+      }
     </fieldset>
 
+    @if (onboarding()) {
+      <button matButton="text" type="button"
+        [attr.aria-expanded]="onboardingAvailabilityOpen()"
+        [attr.aria-controls]="onboardingAvailabilityOpen() ? 'availabilityHeading' : null"
+        (click)="toggleOnboardingAvailability()"
+      >{{ onboardingAvailabilityOpen() ? 'Hide availability' : 'Add availability' }}</button>
+    }
+    @if (!onboarding() || onboardingAvailabilityOpen()) {
     <section class="availability-section" aria-labelledby="availabilityHeading">
       <div class="availability-intro">
         <h3 id="availabilityHeading">When do you like to talk?</h3>
@@ -283,6 +305,7 @@ function supportedTimezones(): readonly string[] {
       </div>
       <p class="availability-optional">Optional · You can change this anytime.</p>
     </section>
+    }
   `,
   styles: `
     :host {
@@ -303,6 +326,42 @@ function supportedTimezones(): readonly string[] {
     .details-hint {
       color: var(--mat-sys-on-surface-variant);
       font: var(--mat-sys-body-small);
+    }
+    .objective-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+      gap: var(--sp-xs);
+    }
+    .objective-choice {
+      justify-content: flex-start;
+      min-block-size: var(--touch-min);
+      block-size: auto;
+      min-inline-size: 0;
+      white-space: normal;
+      text-align: start;
+      padding: var(--sp-xs) var(--sp-s);
+      background: var(--mat-sys-surface-container-low);
+      color: var(--mat-sys-on-surface);
+    }
+    .objective-choice mat-icon {
+      flex: 0 0 var(--icon-m);
+      inline-size: var(--icon-m);
+      block-size: var(--icon-m);
+      font-size: var(--icon-m);
+      line-height: 1;
+      overflow: hidden;
+    }
+    .objective-choice[aria-pressed='true'] {
+      background: var(--mat-sys-tertiary-container);
+      color: var(--mat-sys-on-tertiary-container);
+    }
+    .objective-choice:disabled {
+      opacity: 0.55;
+    }
+    .onboarding-interests mat-chip-option {
+      min-block-size: var(--touch-min);
+      display: inline-flex;
+      align-items: center;
     }
     .availability-section {
       display: grid;
@@ -507,10 +566,27 @@ export class ProfileDetailsForm {
   private readonly timezoneInput = viewChild('timezoneInput', { read: ElementRef<HTMLInputElement> });
 
   readonly saved = input.required<ProfileDetailsValue>();
+  readonly onboarding = input(false);
+  readonly onboardingAvailabilityOpen = signal(false);
+  readonly objectiveIcons: Record<LearningObjectiveCode, string> = {
+    TRAVEL: 'flight',
+    WORK: 'work',
+    STUDY_EXAMS: 'school',
+    MOVING_ABROAD: 'public',
+    FAMILY_FRIENDS: 'group',
+    CULTURE_MEDIA: 'movie',
+    CONFIDENCE_SPEAKING: 'record_voice_over',
+    JUST_FOR_FUN: 'sentiment_satisfied',
+  };
   readonly dirtyChange = output<boolean>();
   readonly canSaveChange = output<boolean>();
 
-  readonly interestOptions = INTEREST_OPTIONS;
+  readonly showAllInterests = signal(false);
+  readonly visibleInterests = computed(() =>
+    this.onboarding() && !this.showAllInterests()
+      ? INTEREST_OPTIONS.filter((option, index) => index < 12 || this.interests().includes(option.code))
+      : INTEREST_OPTIONS,
+  );
   readonly objectiveOptions = OBJECTIVE_OPTIONS;
   readonly slots = AVAILABILITY_SLOTS;
   readonly days = WEEK_DAYS;
@@ -577,6 +653,14 @@ export class ProfileDetailsForm {
       if (this.destroyRef.destroyed) return;
       this.canSaveChange.emit(this.canSave());
     });
+  }
+
+  toggleInterestOptions(): void {
+    this.showAllInterests.update((open) => !open);
+  }
+
+  toggleOnboardingAvailability(): void {
+    this.onboardingAvailabilityOpen.update((open) => !open);
   }
 
   toggleInterest(code: InterestCode): void {
