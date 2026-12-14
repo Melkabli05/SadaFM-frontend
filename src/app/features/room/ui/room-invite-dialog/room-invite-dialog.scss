@@ -108,6 +108,7 @@
 .room-invite-loading {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: var(--sp-s);
   padding: var(--sp-s) var(--sp-xs);
   color: var(--mat-sys-on-surface-variant);
