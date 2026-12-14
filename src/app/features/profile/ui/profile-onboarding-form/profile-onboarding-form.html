@@ -12,10 +12,11 @@
   </header>
 
   <div class="pof-progress">
-    <p id="onboardingProgress">Step {{ step() }} of 2</p>
+    <p id="onboardingProgress">Step {{ step() }} of 3</p>
     <div class="pof-progress-track" aria-hidden="true">
       <span class="is-complete"></span>
-      <span [class.is-complete]="step() === 2"></span>
+      <span [class.is-complete]="step() >= 2"></span>
+      <span [class.is-complete]="step() === 3"></span>
     </div>
   </div>
   <h1
@@ -25,7 +26,7 @@
     id="onboardingFormTitle"
     aria-describedby="onboardingProgress"
   >
-    {{ step() === 1 ? 'About you' : 'Your languages' }}
+    {{ stepHeading() }}
   </h1>
 
   <form
@@ -156,6 +157,28 @@
           <p class="pof-error" id="onboardingGenderError" role="alert">Choose one to continue.</p>
         }
       </fieldset>
+
+      <app-profile-country-field
+        [countryCode]="countryCode()"
+        [optional]="true"
+        [disabled]="saving()"
+        (countryCodeChange)="changeCountry($event)"
+      />
+      @if (serverErrors().countryCode; as countryError) {
+        <p class="pof-error" role="alert">{{ countryError }}</p>
+      }
+      <app-profile-about-form
+        inputId="onboardingBio"
+        [savedBio]="''"
+        [rows]="2"
+        [optional]="true"
+        [readonly]="saving()"
+        [errorStateMatcher]="submitErrorMatcher"
+        (bioChange)="clearBioError()"
+      />
+      @if (serverErrors().bio; as bioError) {
+        <p class="pof-error" role="alert">{{ bioError }}</p>
+      }
     </div>
 
     <div class="pof-step" [hidden]="step() !== 2">
@@ -181,7 +204,8 @@
           [editing]="true"
           [busy]="saving()"
           [maxLanguages]="maxLanguages"
-          [allowSetPrimary]="true"
+          [allowSetPrimary]="false"
+          [allowAdditionalNative]="false"
           [suggestBrowserLanguage]="false"
           [primaryNativeRequired]="true"
           [selectionInvalid]="languageSelectionInvalid()"
@@ -191,14 +215,21 @@
       </div>
     </div>
 
-    @if (step() === 2 && saveError(); as err) {
+    @if (personalizationVisited()) {
+      <div class="pof-step" [hidden]="step() !== 3" [attr.inert]="saving() ? '' : null">
+        <p class="pof-hint">Optional. Help us find people you’ll enjoy talking with.</p>
+        <app-profile-details-form [saved]="emptyDetails" [onboarding]="true" />
+      </div>
+    }
+
+    @if (step() === 3 && saveError(); as err) {
       <div class="pof-alert" id="onboardingSaveAlert" role="alert">
         {{ err }} Your details are still here.
       </div>
     }
 
     <div class="pof-submit-row">
-      @if (step() === 2) {
+      @if (step() > 1) {
         <app-button
           variant="text"
           buttonId="onboardingBackBtn"
@@ -208,6 +239,16 @@
           Back
         </app-button>
       }
+      @if (step() === 3) {
+        <app-button
+          variant="text"
+          buttonId="onboardingSkipBtn"
+          [disabled]="saving() || submitInFlight()"
+          (clicked)="skipPersonalization()"
+        >
+          Skip for now
+        </app-button>
+      }
       <app-button
         variant="primary"
         type="submit"
@@ -215,15 +256,7 @@
         [busy]="saving()"
         [disabled]="submitInFlight()"
       >
-        {{
-          step() === 1
-            ? 'Continue'
-            : saving()
-              ? 'Saving…'
-              : saveError()
-                ? 'Try again'
-                : 'Finish setup'
-        }}
+        {{ step() < 3 ? 'Continue' : saving() ? 'Saving…' : 'Finish setup' }}
       </app-button>
     </div>
   </form>

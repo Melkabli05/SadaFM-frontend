@@ -32,7 +32,7 @@ const DEFAULT_ERROR_MATCHER: ErrorStateMatcher = {
   imports: [FormField, MatFormFieldModule, MatInputModule],
   template: `
     <mat-form-field class="full-width">
-      <mat-label>Short bio</mat-label>
+      <mat-label>{{ optional() ? 'Short bio (optional)' : 'Short bio' }}</mat-label>
       <textarea
         matInput
         [id]="inputId()"
@@ -45,7 +45,9 @@ const DEFAULT_ERROR_MATCHER: ErrorStateMatcher = {
       @for (error of aboutForm.bio().errors(); track error.kind) {
         <mat-error>{{ error.message }}</mat-error>
       }
-      <mat-hint align="end" id="aboutCounter">{{ bioLength() }} / {{ bioMax }}</mat-hint>
+      @if (!optional() || bioLength() >= bioMax - 30) {
+        <mat-hint align="end" id="aboutCounter">{{ bioLength() }} / {{ bioMax }}</mat-hint>
+      }
     </mat-form-field>
   `,
   styles: `
@@ -62,6 +64,7 @@ export class ProfileAboutForm {
   readonly savedBio = input.required<string>();
   readonly inputId = input('profileAbout');
   readonly rows = input(4);
+  readonly optional = input(false);
   readonly readonly = input(false);
   readonly preserveWhitespace = input(false);
   readonly errorStateMatcher = input<ErrorStateMatcher | null>(null);
