@@ -64,7 +64,8 @@ describe('IdentityStore profile edits', () => {
         saveResult = res;
       },
     );
-    const request = http.expectOne({ method: 'PATCH', url: '/api/v1/users/me' });
+    const request = http.expectOne((req) => req.method === 'PATCH' && req.url === '/api/v1/users/me');
+    expect(request.request.params.get('utcOffsetMinutes')).toBe(String(-new Date().getTimezoneOffset()));
     expect(request.request.body).toEqual({
       bio: 'Updated bio',
     });
@@ -85,14 +86,14 @@ describe('IdentityStore profile edits', () => {
     const http = TestBed.inject(HttpTestingController);
     const url = '/api/v1/users/me';
     await flushResources();
-    http.expectOne(url).flush('Not found', { status: 404, statusText: 'Not Found' });
+    http.expectOne((req) => req.method === 'GET' && req.url === url).flush('Not found', { status: 404, statusText: 'Not Found' });
     await flushResources();
     expect(identity.profileStatus()).toBe('error');
 
     identity.loadMe();
     await flushResources();
     http
-      .expectOne(url)
+      .expectOne((req) => req.method === 'GET' && req.url === url)
       .flush(
         { type: 'urn:SadaFM:user:problem:user-not-found' },
         { status: 404, statusText: 'Not Found' },
@@ -107,7 +108,7 @@ describe('IdentityStore profile edits', () => {
     const http = TestBed.inject(HttpTestingController);
     const url = '/api/v1/users/me';
     await flushResources();
-    http.expectOne({ method: 'GET', url }).flush(
+    http.expectOne((req) => req.method === 'GET' && req.url === url).flush(
       { type: 'urn:SadaFM:user:problem:user-not-found' },
       { status: 404, statusText: 'Not Found' },
     );
@@ -124,7 +125,7 @@ describe('IdentityStore profile edits', () => {
       availability: [{ dayOfWeek: 6, slot: 'EVENING' }],
       timezone: 'Africa/Casablanca',
     }, null);
-    const request = http.expectOne({ method: 'POST', url });
+    const request = http.expectOne((req) => req.method === 'POST' && req.url === url);
     expect(request.request.body).toEqual({
       displayName: 'Amina',
       gender: 'FEMALE',
@@ -153,7 +154,7 @@ describe('IdentityStore profile edits', () => {
     const http = TestBed.inject(HttpTestingController);
     const url = '/api/v1/users/me';
     await flushResources();
-    http.expectOne({ method: 'GET', url }).flush(
+    http.expectOne((req) => req.method === 'GET' && req.url === url).flush(
       { type: 'urn:SadaFM:user:problem:user-not-found' },
       { status: 404, statusText: 'Not Found' },
     );
@@ -169,7 +170,7 @@ describe('IdentityStore profile edits', () => {
       nativeLanguage: 'ar', nativeLanguages: ['ar'], learningLanguages: [],
       createdAt: '2026-01-01T00:00:00Z',
     };
-    http.expectOne({ method: 'POST', url }).flush(saved);
+    http.expectOne((req) => req.method === 'POST' && req.url === url).flush(saved);
     expect(complete).not.toHaveBeenCalled();
     expect(identity.needsOnboarding()).toBe(true);
     http.expectOne({ method: 'PUT', url: url + '/avatar' }).flush(
@@ -189,7 +190,7 @@ describe('IdentityStore profile edits', () => {
     const url = '/api/v1/users/me';
     await flushResources();
     http
-      .expectOne({ method: 'GET', url })
+      .expectOne((req) => req.method === 'GET' && req.url === url)
       .flush(
         { type: 'urn:SadaFM:user:problem:user-not-found' },
         { status: 404, statusText: 'Not Found' },
@@ -212,7 +213,7 @@ describe('IdentityStore profile edits', () => {
         saveResult = res;
       },
     );
-    const createRequest = http.expectOne({ method: 'POST', url });
+    const createRequest = http.expectOne((req) => req.method === 'POST' && req.url === url);
     expect(createRequest.request.body).not.toHaveProperty('username');
     createRequest.flush(
       {
@@ -223,7 +224,7 @@ describe('IdentityStore profile edits', () => {
     );
     expect(saveResult?.ok).toBe(false);
     await flushResources();
-    http.expectOne({ method: 'GET', url }).flush({
+    http.expectOne((req) => req.method === 'GET' && req.url === url).flush({
       id: 'person',
       username: 'existing',
       displayName: 'Person',
@@ -266,7 +267,7 @@ describe('IdentityStore profile edits', () => {
       socialStats: stats,
     };
     await flushResources();
-    http.expectOne('/api/v1/users/me').flush(profile);
+    http.expectOne((req) => req.method === 'GET' && req.url === '/api/v1/users/me').flush(profile);
     await flushResources();
     expect(identity.socialStats()?.followerCount).toBe(7);
 
@@ -286,7 +287,7 @@ describe('IdentityStore profile edits', () => {
         saveResult = res;
       },
     );
-    http.expectOne({ method: 'PATCH', url: '/api/v1/users/me' }).flush({
+    http.expectOne((req) => req.method === 'PATCH' && req.url === '/api/v1/users/me').flush({
       id: 'first',
       username: 'first',
       displayName: 'First Updated',
@@ -300,7 +301,7 @@ describe('IdentityStore profile edits', () => {
 
     identity.refreshSocialStats();
     TestBed.tick();
-    const refresh = http.expectOne('/api/v1/users/me');
+    const refresh = http.expectOne((req) => req.method === 'GET' && req.url === '/api/v1/users/me');
     expect(identity.socialStats()?.followerCount).toBe(7);
     refresh.flush({
       ...profile,
@@ -352,7 +353,7 @@ describe('IdentityStore profile edits', () => {
       expect(identity.profileStatus()).toBe('loading');
       await flushResources();
 
-      http.expectOne(url).flush(null, { status: 504, statusText: 'Gateway Timeout' });
+      http.expectOne((req) => req.method === 'GET' && req.url === url).flush(null, { status: 504, statusText: 'Gateway Timeout' });
       await flushResources();
 
       // Stays in loading state while bounded cold-start retry is scheduled.
@@ -362,7 +363,7 @@ describe('IdentityStore profile edits', () => {
       await vi.advanceTimersByTimeAsync(2000);
       await flushResources();
 
-      http.expectOne(url).flush({
+      http.expectOne((req) => req.method === 'GET' && req.url === url).flush({
         id: 'u-retry',
         username: 'mohammed',
         displayName: 'Mohammed',
@@ -386,7 +387,7 @@ describe('IdentityStore profile edits', () => {
     const identity = TestBed.inject(IdentityStore);
     const http = TestBed.inject(HttpTestingController);
     await flushResources();
-    http.expectOne('/api/v1/users/me').flush({
+    http.expectOne((req) => req.method === 'GET' && req.url === '/api/v1/users/me').flush({
       id: 'me-1',
       username: 'me',
       displayName: 'Me',
@@ -433,7 +434,7 @@ describe('IdentityStore profile edits', () => {
     const identity = TestBed.inject(IdentityStore);
     const http = TestBed.inject(HttpTestingController);
     await flushResources();
-    http.expectOne('/api/v1/users/me').flush({
+    http.expectOne((req) => req.method === 'GET' && req.url === '/api/v1/users/me').flush({
       id: 'me-1',
       username: 'me',
       displayName: 'Me',

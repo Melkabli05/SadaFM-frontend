@@ -449,6 +449,7 @@ export class IdentityStore {
             ...profile,
             nativeLanguages: matrix.nativeLanguages,
             learningLanguages: matrix.learningLanguages,
+            dailyDiscovery: undefined,
           }
         : profile,
     );

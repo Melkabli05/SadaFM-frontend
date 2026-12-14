@@ -6,6 +6,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
 import { provideNoopAuthForTests } from '../../../../core/auth/auth.providers';
+import type { DailyDiscoveryCard } from '../../../../core/auth/auth.models';
 import { IdentityStore } from '../../../../core/auth/identity';
 import { SocialRelationshipStore } from '../../../../core/auth/social-relationship.store';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
@@ -144,10 +145,82 @@ describe('RoomsPage', () => {
       'learning-room',
     ]);
     expect(page.otherRooms().map((room) => room.id)).toEqual(['other-room']);
-    expect(harness.routeNativeElement?.textContent).toContain('Someone you follow is hosting');
-    expect(harness.routeNativeElement?.textContent).toContain(
-      "Practise French, a language you're learning",
-    );
+    expect(page.recommendationByRoomId().get('followed-room')).toEqual({
+      kind: 'followed-host',
+      label: 'Someone you follow is hosting',
+    });
+    expect(page.recommendationByRoomId().get('learning-room')).toEqual({
+      kind: 'learning-language',
+      label: "Practise French, a language you're learning",
+    });
+    const banner = harness.routeNativeElement?.querySelector('app-discovery-banner');
+    expect(banner?.textContent).toContain('From your connections');
+    expect(banner?.textContent).toContain('Someone you follow is live');
+    const selected = page.banner()?.state;
+    expect(selected?.variant).toBe('social');
+    const oldRooms = page.facade.rooms();
+    page.facade.applyFeedEvent({
+      type: 'SNAPSHOT',
+      rooms: [...oldRooms].reverse().map((room) => ({ ...room, participantCount: room.participantCount + 4 })),
+    });
+    expect(page.banner()?.state).toEqual(selected);
+  });
+
+  it('uses curated content from the existing own-profile response when the date matches', async () => {
+    const identity = TestBed.inject(IdentityStore);
+    const now = new Date();
+    const localDate = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()))
+      .toISOString().slice(0, 10);
+    const curated: DailyDiscoveryCard = {
+      id: 'culture-fr-5', type: 'CULTURAL_DISCOVERY', category: 'culture', language: 'fr',
+      title: 'Quelle tradition aimes-tu ?', visualKey: 'culture',
+      action: { type: 'CREATE_ROOM', payload: { language: 'fr', title: 'Quelle tradition aimes-tu ?' } },
+    };
+    const profile = {
+      id: 'me', username: 'mina', displayName: 'Mina', nativeLanguage: 'ar',
+      nativeLanguages: ['ar'], learningLanguages: [{ languageCode: 'fr' }],
+      createdAt: '2026-01-01T00:00:00Z',
+      dailyDiscovery: { localDate, dailyKind: 'starter' as const, primaryLanguage: 'fr',
+        byLanguage: { fr: { conversation: curated, activity: curated } } },
+    };
+    identity.setProfile(profile);
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/rooms', RoomsPage);
+    page.facade.applyFeedEvent({ type: 'SNAPSHOT', rooms: [] });
+    harness.detectChanges();
+    expect(page.banner()?.state.eyebrow).toBe('Cultural discovery · French');
+    expect(page.banner()?.state.headline).toBe(curated.title);
+
+    identity.setProfile({ ...profile, dailyDiscovery: { ...profile.dailyDiscovery, localDate: '2000-01-01' } });
+    expect(page.banner()?.state.headline).not.toBe(curated.title);
+    expect(page.banner()?.state.language).toBe('fr');
+  });
+
+  it('uses the chosen room language even when the curated topic needs a fallback', async () => {
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/rooms?lang=ja', RoomsPage);
+    const prefill = vi.spyOn(page.facade, 'startRoomWithTopic').mockImplementation(() => undefined);
+    page.facade.applyFeedEvent({ type: 'SNAPSHOT', rooms: [] });
+    harness.detectChanges();
+
+    const state = page.banner()?.state;
+    expect(state?.language).toBe('ja');
+    expect(state?.headlineLanguage).toBe('en');
+    expect(state?.meta).toBe('Topic in English');
+    harness.routeNativeElement?.querySelector<HTMLButtonElement>('.banner-cta')?.click();
+    expect(prefill).toHaveBeenCalledOnce();
+    expect(prefill).toHaveBeenCalledWith(state?.headline, 'ja', expect.anything());
+  });
+
+  it('does not compete with the active-room controller', async () => {
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/rooms', RoomsPage);
+    vi.spyOn(page.facade, 'activeRoomId').mockReturnValue('current-room');
+    page.facade.applyFeedEvent({ type: 'SNAPSHOT', rooms: [] });
+    harness.detectChanges();
+
+    expect(page.banner()).toBeNull();
+    expect(harness.routeNativeElement?.querySelector('app-discovery-banner')).toBeNull();
   });
 
   it('opens the Start Room flow once when arriving with ?action=start and clears the query param', async () => {

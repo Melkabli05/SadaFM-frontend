@@ -172,6 +172,20 @@ describe('RoomLauncher', () => {
     );
   });
 
+  it('prefills the banner topic and language without creating a room on dismiss', async () => {
+    const launcher = TestBed.inject(RoomLauncher);
+    const http = TestBed.inject(HttpTestingController);
+    window.localStorage.setItem(`${LAST_ROOM_TITLE_STORAGE_PREFIX}u-host`, 'Old title');
+    launcher.openStartRoom(undefined, 'fr', 'Quel lieu veux-tu visiter ?');
+
+    await vi.waitFor(() => expect(dialogSpy.open).toHaveBeenCalledTimes(1));
+    expect(dialogSpy.open.mock.calls[0]?.[1]?.data?.defaults).toMatchObject({
+      title: 'Quel lieu veux-tu visiter ?',
+      targetLanguage: 'fr',
+    });
+    http.expectNone((request) => request.method === 'POST' && request.url.includes('/voice-rooms'));
+  });
+
   it('prefills the last room title only for the signed-in user', async () => {
     const launcher = TestBed.inject(RoomLauncher);
 

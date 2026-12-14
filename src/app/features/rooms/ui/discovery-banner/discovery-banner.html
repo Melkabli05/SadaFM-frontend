@@ -1,21 +1,12 @@
 @let banner = state();
 <mat-card appearance="filled" class="banner-card">
   <div class="banner-copy">
-    <p class="banner-eyebrow" dir="auto">
-      <mat-icon aria-hidden="true">{{ banner.timeIcon }}</mat-icon>
-      <app-count-badge
-        class="banner-eyebrow-label"
-        [label]="banner.eyebrow"
-        variant="inline"
-        tone="muted"
-      />
-    </p>
-    <h1 dir="auto">{{ banner.headline }}</h1>
-    <p class="banner-meta" dir="auto">{{ banner.meta }}</p>
+    <p class="banner-eyebrow">{{ banner.eyebrow }}</p>
+    <h2 [attr.lang]="banner.headlineLanguage ?? null" dir="auto">{{ banner.headline }}</h2>
+    <p class="banner-meta" [attr.lang]="banner.metaLanguage ?? null" dir="auto">{{ banner.meta }}</p>
     <app-button
       variant="primary"
       buttonClass="banner-cta"
-      [icon]="banner.ctaIcon"
       [busy]="joining()"
       (clicked)="action.emit()"
     >
@@ -23,11 +14,6 @@
     </app-button>
   </div>
   <div class="banner-art" aria-hidden="true">
-    <span class="bubble bubble-main">
-      <mat-icon>{{ banner.icon }}</mat-icon>
-    </span>
-    <span class="bubble bubble-reply">
-      <mat-icon>drag_handle</mat-icon>
-    </span>
+    <mat-icon>{{ banner.icon }}</mat-icon>
   </div>
 </mat-card>

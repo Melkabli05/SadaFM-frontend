@@ -1,6 +1,8 @@
+import { localDayIndex } from '../utils/discovery-banner-policy';
+
 export type StarterCategory =
   | 'everyday' | 'travel' | 'culture' | 'food' | 'technology'
-  | 'entertainment' | 'music' | 'education' | 'hobbies';
+  | 'entertainment' | 'music' | 'education' | 'hobbies' | 'career' | 'friendship';
 
 export interface ConversationStarter {
   readonly language: string;
@@ -18,27 +20,32 @@ export interface StarterPreferences {
 
 const CATEGORIES: readonly StarterCategory[] = [
   'everyday','travel','everyday','education','food','music','everyday',
-  'entertainment','hobbies','everyday','travel','culture','everyday','everyday',
+  'entertainment','hobbies','everyday','travel','culture','friendship','everyday',
+  'technology','technology','career','career','travel','friendship',
 ];
 export const CATEGORY_META: Readonly<Record<StarterCategory,{label:string;icon:string}>> = {
   everyday:{label:'Everyday conversation',icon:'coffee'}, travel:{label:'Travel',icon:'flight'},
   culture:{label:'Culture',icon:'public'}, food:{label:'Food',icon:'restaurant'},
   technology:{label:'Technology',icon:'laptop'}, entertainment:{label:'Entertainment',icon:'movie'},
   music:{label:'Music',icon:'music_note'}, education:{label:'Education',icon:'school'},
-  hobbies:{label:'Hobbies',icon:'interests'},
+  hobbies:{label:'Hobbies',icon:'interests'}, career:{label:'Work',icon:'work'},
+  friendship:{label:'Friendship',icon:'group'},
 };
 const INTEREST_CATEGORY: Readonly<Record<string,StarterCategory>> = {
   TRAVEL:'travel', COOKING:'food', MUSIC:'music', FILM_TV:'entertainment', BOOKS:'entertainment',
   TECHNOLOGY:'technology', SCIENCE:'technology', EDUCATION:'education', HISTORY:'culture',
   RELIGION_CULTURE:'culture', ART:'culture', PHOTOGRAPHY:'hobbies', GAMING:'hobbies',
   SPORT:'hobbies', FOOTBALL:'hobbies', RUNNING:'hobbies', NATURE:'travel',
+  CAREER:'career', BUSINESS:'career', FAMILY:'friendship', HEALTH_FITNESS:'hobbies',
+  FASHION:'hobbies', COMEDY:'entertainment', NEWS_POLITICS:'culture',
 };
 const OBJECTIVE_CATEGORY: Readonly<Record<string,StarterCategory>> = {
   TRAVEL:'travel', MOVING_ABROAD:'travel', STUDY_EXAMS:'education', CULTURE_MEDIA:'culture',
-  WORK:'technology', JUST_FOR_FUN:'entertainment',
+  WORK:'career', FAMILY_FRIENDS:'friendship', CONFIDENCE_SPEAKING:'everyday',
+  JUST_FOR_FUN:'entertainment',
 };
 // Abstract prompts held back for beginners.
-const ADVANCED_INDEXES = new Set([3,10,11]);
+const ADVANCED_INDEXES = new Set([3,10,11,15,17]);
 
 
 /** Curated prompts, rotated deterministically by calendar day. */
@@ -58,6 +65,12 @@ const STARTERS: Readonly<Record<string, readonly string[]>> = {
     "What's a childhood memory you still think about?",
     'What makes a good friend?',
     'What are you looking forward to this month?',
+    'What app do you use every day?',
+    'How might AI change the way we work?',
+    'What do you enjoy about your work or studies?',
+    'Is remote work a good fit for everyone?',
+    'How do you get around when you travel?',
+    'What do you like doing with your friends?',
   ],
   fr: [
     'À quoi ressemble un week-end parfait ?',
@@ -74,6 +87,12 @@ const STARTERS: Readonly<Record<string, readonly string[]>> = {
     "Quel souvenir d'enfance te revient souvent ?",
     "Qu'est-ce qui fait un bon ami ?",
     "Qu'attends-tu avec impatience ce mois-ci ?",
+    'Quelle appli utilises-tu tous les jours ?',
+    'Comment l’IA pourrait-elle changer notre façon de travailler ?',
+    'Qu’est-ce qui te plaît dans ton travail ou tes études ?',
+    'Le télétravail convient-il à tout le monde ?',
+    'Comment te déplaces-tu quand tu voyages ?',
+    'Qu’aimes-tu faire avec tes amis ?',
   ],
   es: [
     '¿Cómo es un fin de semana perfecto?',
@@ -90,6 +109,12 @@ const STARTERS: Readonly<Record<string, readonly string[]>> = {
     '¿Qué recuerdo de infancia sigues recordando?',
     '¿Qué hace a un buen amigo?',
     '¿Qué esperas con ilusión este mes?',
+    '¿Qué aplicación usas todos los días?',
+    '¿Cómo podría cambiar la IA nuestra forma de trabajar?',
+    '¿Qué te gusta de tu trabajo o de tus estudios?',
+    '¿Es el teletrabajo para todo el mundo?',
+    '¿Cómo te desplazas cuando viajas?',
+    '¿Qué te gusta hacer con tus amigos?',
   ],
   ar: [
     'ما الذي يجعل عطلة نهاية الأسبوع مثالية؟',
@@ -106,23 +131,33 @@ const STARTERS: Readonly<Record<string, readonly string[]>> = {
     'ما ذكرى الطفولة التي ما زلت تتذكرها؟',
     'ما الذي يجعل الصديق صديقًا جيدًا؟',
     'ما الذي تتطلع إليه هذا الشهر؟',
+    'ما التطبيق الذي تستخدمه كل يوم؟',
+    'كيف يمكن للذكاء الاصطناعي أن يغيّر طريقة عملنا؟',
+    'ما الذي يعجبك في عملك أو دراستك؟',
+    'هل العمل عن بُعد مناسب للجميع؟',
+    'كيف تتنقل عندما تسافر؟',
+    'ماذا تحب أن تفعل مع أصدقائك؟',
   ],
 };
+
+export function supportsDailyContent(language: string): boolean {
+  return Object.hasOwn(STARTERS, language);
+}
 
 export function conversationStarterFor(
   language: string, date = new Date(), offset = 0, prefs: StarterPreferences = {},
 ): ConversationStarter {
-  const code = STARTERS[language] ? language : 'en';
+  const code = supportsDailyContent(language) ? language : 'en';
   const topics = STARTERS[code] ?? STARTERS['en'] ?? [];
   const preferred = new Set<StarterCategory>([
     ...(prefs.interests ?? []).map((i) => INTEREST_CATEGORY[i]).filter(Boolean),
     ...(prefs.objectives ?? []).map((o) => OBJECTIVE_CATEGORY[o]).filter(Boolean),
   ] as StarterCategory[]);
-  let pool = topics.map((_, i) => i).filter((i) =>
-    (preferred.size === 0 || preferred.has(CATEGORIES[i]!)) &&
-    (prefs.proficiency !== 'BEGINNER' || !ADVANCED_INDEXES.has(i)));
-  if (pool.length === 0) pool = topics.map((_, i) => i);
-  const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
+  const eligible = topics.map((_, i) => i).filter((i) =>
+    prefs.proficiency !== 'BEGINNER' || !ADVANCED_INDEXES.has(i));
+  const matching = eligible.filter((i) => preferred.has(CATEGORIES[i]!));
+  const pool = matching.length ? matching : eligible;
+  const day = localDayIndex(date);
   const index = pool[(((day + offset) % pool.length) + pool.length) % pool.length] ?? 0;
   const category = CATEGORIES[index] ?? 'everyday';
   return { language: code, topic: topics[index] ?? '', category,
@@ -140,9 +175,9 @@ const EXPRESSIONS: Readonly<Record<string, readonly (readonly [string, string])[
 };
 
 export function dailyExpressionFor(language: string, date = new Date()): DailyExpression {
-  const code = EXPRESSIONS[language] ? language : 'en';
+  const code = supportsDailyContent(language) ? language : 'en';
   const items = EXPRESSIONS[code] ?? EXPRESSIONS['en'] ?? [];
-  const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
+  const day = localDayIndex(date);
   const [phrase, meaning] = items[((day % items.length) + items.length) % items.length] ?? ['', ''];
   return { language: code, phrase, meaning };
 }
@@ -160,6 +195,6 @@ export const ACTIVITY_SUGGESTIONS: readonly ActivitySuggestion[] = [
 ];
 
 export function activitySuggestionFor(date = new Date()): ActivitySuggestion {
-  const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
+  const day = localDayIndex(date);
   return ACTIVITY_SUGGESTIONS[((day % ACTIVITY_SUGGESTIONS.length) + ACTIVITY_SUGGESTIONS.length) % ACTIVITY_SUGGESTIONS.length]!;
 }
