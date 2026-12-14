@@ -1,5 +1,6 @@
 import { DOCUMENT, isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -7,6 +8,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   input,
   output,
   PLATFORM_ID,
@@ -79,6 +81,7 @@ export class NotificationInbox {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
 
   readonly variant = input<'page' | 'drawer'>('page');
   readonly active = input(true);
@@ -302,6 +305,25 @@ export class NotificationInbox {
 
   isGroupExpanded(key: string): boolean {
     return this.expandedGroupKeys().has(key);
+  }
+
+  updateAlert(id: string, action: 'read' | 'remove'): void {
+    const menus = Array.from(
+      this.scrollRegion()?.nativeElement.querySelectorAll<HTMLButtonElement>('[data-alert-menu-id]') ?? [],
+    );
+    const index = menus.findIndex((button) => button.dataset['alertMenuId'] === id);
+    const trigger = menus[index];
+    if (action === 'read') this.store.markRead(id);
+    else this.store.deleteNotification(id);
+
+    if (!trigger) return;
+    afterNextRender(() => {
+      const active = this.document.activeElement;
+      if (trigger.isConnected || (active && active !== this.document.body && active.isConnected)) return;
+      const next = menus.slice(index + 1).find((button) => button.isConnected);
+      const previous = menus.slice(0, index).reverse().find((button) => button.isConnected);
+      (next ?? previous ?? this.document.getElementById(this.headingId()))?.focus();
+    }, { injector: this.injector });
   }
 
   toggleGroupExpanded(key: string): void {

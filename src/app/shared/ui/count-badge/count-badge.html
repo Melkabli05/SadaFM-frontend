@@ -20,7 +20,7 @@
         <span class="count-badge-count">{{ text }}</span>
       }
       @if (labelText(); as text) {
-        <span class="count-badge-label" dir="auto">{{ text }}</span>
+        <span class="count-badge-label" dir="auto">{{ countText() ? ' ' + text : text }}</span>
       }
     }
   </span>

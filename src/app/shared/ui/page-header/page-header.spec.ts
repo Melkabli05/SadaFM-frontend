@@ -88,7 +88,7 @@ describe('PageHeader', () => {
     const back = root.querySelector<HTMLButtonElement>('.page-header-back');
 
     expect(back?.id).toBe('profileEditorBack');
-    expect(back?.getAttribute('aria-label')).toBe('Profile');
+    expect(back?.hasAttribute('aria-label')).toBe(false);
     expect(back?.textContent).toContain('Profile');
     expect(root.querySelector('.page-header-actions button')?.textContent).toContain(
       'Save changes',

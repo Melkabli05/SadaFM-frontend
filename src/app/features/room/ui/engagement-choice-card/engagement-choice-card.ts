@@ -1,4 +1,5 @@
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, type OnChanges, output, signal, type SimpleChanges } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import type { RoomActivity } from '../../../../shared/models/voice-room.model';
@@ -25,6 +26,7 @@ import { MAX_NOTEBOOK_PHRASE_LENGTH } from '../../utils/chat-learning.utils';
       @if (active.options; as options) {
         <div
           class="truth-options segmented-list"
+          tabindex="-1"
           [attr.dir]="textDirection(active.prompt)"
           [attr.role]="revealed() ? 'list' : 'group'"
           [attr.aria-label]="revealed() ? 'Answers and results' : 'Choose an answer'"
@@ -141,6 +143,7 @@ import { MAX_NOTEBOOK_PHRASE_LENGTH } from '../../utils/chat-learning.utils';
         }
         <div
           class="truth-options segmented-list"
+          tabindex="-1"
           [attr.role]="revealed() ? 'list' : 'group'"
           [attr.aria-label]="revealed() ? 'Statements and results' : 'Choose the lie'"
         >
@@ -254,7 +257,10 @@ import { MAX_NOTEBOOK_PHRASE_LENGTH } from '../../utils/chat-learning.utils';
     }
   `,
 })
-export class EngagementChoiceCard {
+export class EngagementChoiceCard implements OnChanges {
+  private readonly document = inject(DOCUMENT);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly wordNotebook = inject(WordNotebookStorage);
 
   readonly activity = input.required<RoomActivity>();
@@ -286,6 +292,21 @@ export class EngagementChoiceCard {
         Boolean(answer && userId && this.wordNotebook.has(userId, answer)),
       );
     });
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    const reveal = changes['revealed'];
+    if (reveal?.currentValue !== true || reveal.previousValue === true) return;
+    const choice = this.document.activeElement;
+    if (!choice?.matches('button.truth-option')) return;
+    const list = choice.closest<HTMLElement>('.truth-options');
+    if (!list || !this.host.nativeElement.contains(list)) return;
+
+    afterNextRender(() => {
+      if (!choice.isConnected && list.isConnected && this.document.activeElement === this.document.body) {
+        list.focus({ preventScroll: true });
+      }
+    }, { injector: this.injector });
   }
 
   canSaveQuizExplanation(): boolean {

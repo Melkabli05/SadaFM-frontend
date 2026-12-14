@@ -34,6 +34,7 @@ describe('NotificationInbox', () => {
   const openNotification = vi.fn();
   const openActorProfile = vi.fn();
   const markRead = vi.fn();
+  const deleteNotification = vi.fn();
   const setNotificationsPageActive = vi.fn();
   const markAllRead = vi.fn();
   const clearNotifications = vi.fn();
@@ -49,7 +50,8 @@ describe('NotificationInbox', () => {
     showPushSoftAsk.set(false);
     openNotification.mockClear();
     openActorProfile.mockClear();
-    markRead.mockClear();
+    markRead.mockReset();
+    deleteNotification.mockReset();
     setNotificationsPageActive.mockClear();
     markAllRead.mockClear();
     clearNotifications.mockClear();
@@ -92,13 +94,15 @@ describe('NotificationInbox', () => {
             canFollowActorBack: () => true,
             isFollowingActor: () => false,
             isFollowingActorBusy: () => false,
+            liveMutedFor: () => false,
+            isLiveMuteBusy: () => false,
             refresh: vi.fn(),
             syncOnFocus: vi.fn(),
             setNotificationsPageActive,
             loadMore: vi.fn(),
             markRead,
             markAllRead,
-            deleteNotification: vi.fn(),
+            deleteNotification,
             clearNotifications,
             openNotification,
             openActorProfile,
@@ -107,7 +111,34 @@ describe('NotificationInbox', () => {
           },
         },
       ],
-    }).compileComponents();
+    }).overrideProvider(MatDialog, { useValue: { open: dialogOpen } }).compileComponents();
+  });
+
+  it('recovers focus only when a user action removes the focused alert', async () => {
+    const first = SAMPLE_ITEMS[0]!;
+    const next = { ...first, id: 'n2', actorId: 'u2', actorName: 'Sara' };
+    items.set([first, next]);
+    filter.set('unread');
+    markRead.mockImplementation((id: string) => {
+      items.update((value) => value.map((item) => item.id === id ? { ...item, read: true } : item));
+    });
+    deleteNotification.mockImplementation((id: string) => {
+      items.update((value) => value.filter((item) => item.id !== id));
+    });
+
+    const fixture = TestBed.createComponent(NotificationInbox);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    root.querySelector<HTMLButtonElement>('[data-alert-menu-id="n1"]')?.focus();
+    fixture.componentInstance.updateAlert('n1', 'read');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement?.getAttribute('data-alert-menu-id')).toBe('n2');
+
+    fixture.componentInstance.updateAlert('n2', 'remove');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement?.id).toBe('notifications-h');
   });
 
   it('renders a unified drawer header and actionable live rows', () => {
@@ -123,10 +154,9 @@ describe('NotificationInbox', () => {
     expect(fixture.nativeElement.querySelector('.notifications-drawer-panel')).toBeTruthy();
     const heading: HTMLElement | null =
       fixture.nativeElement.querySelector('#notifications-drawer-h');
-    expect(heading?.textContent).toContain('Notifications');
+    expect(heading?.textContent).toContain('Alerts');
     expect(heading?.getAttribute('tabindex')).toBe('-1');
     expect(fixture.nativeElement.querySelector('.notifications-refresh-btn')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.notifications-sub')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.notif-row.is-compact')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.notif-quick-action-btn')?.textContent).toContain(
       'Join',

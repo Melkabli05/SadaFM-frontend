@@ -9,7 +9,7 @@
     class="notifications-panel-head"
     title="Alerts"
     [titleId]="headingId()"
-    [titleTabIndex]="isDrawer ? -1 : null"
+    [titleTabIndex]="-1"
   >
     <div headerActions class="notifications-head-actions">
       @if (isDrawer) {
@@ -280,6 +280,7 @@
                                 matIconButton
                                 type="button"
                                 class="notifications-group-item-menu"
+                                [attr.data-alert-menu-id]="item.id"
                                 [attr.aria-label]="'More actions: ' + groupedItemTitle(item)"
                                 [matMenuTriggerFor]="groupItemMenu"
                               >
@@ -290,7 +291,7 @@
                                   <button
                                     mat-menu-item
                                     type="button"
-                                    (click)="store.markRead(item.id)"
+                                    (click)="updateAlert(item.id, 'read')"
                                   >
                                     <mat-icon aria-hidden="true">done</mat-icon>
                                     <span>Mark as read</span>
@@ -329,7 +330,7 @@
                                 <button
                                   mat-menu-item
                                   type="button"
-                                  (click)="store.deleteNotification(item.id)"
+                                  (click)="updateAlert(item.id, 'remove')"
                                 >
                                   <mat-icon aria-hidden="true">delete_outline</mat-icon>
                                   <span>Delete notification</span>
@@ -357,8 +358,8 @@
                       (openProfile)="onOpenActorProfile($event)"
                       (followBack)="store.followBack($event)"
                       (toggleLiveMute)="store.toggleLiveMute($event)"
-                      (markRead)="store.markRead($event)"
-                      (remove)="store.deleteNotification($event)"
+                      (markRead)="updateAlert($event, 'read')"
+                      (remove)="updateAlert($event, 'remove')"
                     />
                   }
                 }

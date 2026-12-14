@@ -29,18 +29,18 @@
     transform 0.1s ease;
 }
 
-.poll-choice-btn:not(:disabled):hover {
+.poll-choice-btn:not([aria-disabled='true']):hover {
   border-color: var(--mat-sys-outline);
   background: var(--state-hover);
 }
 
-.poll-choice-btn:not(:disabled):active {
+.poll-choice-btn:not([aria-disabled='true']):active {
   transform: scale(0.99);
 }
 
 
 .poll-choice-btn.is-picked,
-.poll-choice-btn.is-picked:not(:disabled):hover {
+.poll-choice-btn.is-picked:not([aria-disabled='true']):hover {
   border-color: var(--engage-accent);
   background: var(--engage-selection);
   color: var(--engage-on-selection);
@@ -51,7 +51,7 @@
   color: inherit;
 }
 
-.poll-choice-btn:disabled {
+.poll-choice-btn[aria-disabled='true'] {
   cursor: default;
 }
 
@@ -111,7 +111,7 @@
 
 @media (forced-colors: active) {
   .poll-choice-btn.is-picked,
-  .poll-choice-btn.is-picked:not(:disabled):hover {
+  .poll-choice-btn.is-picked:not([aria-disabled='true']):hover {
     border-color: Highlight;
   }
 }

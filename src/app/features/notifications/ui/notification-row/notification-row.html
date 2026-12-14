@@ -146,6 +146,7 @@
       matIconButton
       type="button"
       class="notif-more-btn"
+      [attr.data-alert-menu-id]="n.id"
       [attr.aria-label]="'More actions for notification: ' + displayTitle()"
       [matMenuTriggerFor]="notificationMenu"
     >

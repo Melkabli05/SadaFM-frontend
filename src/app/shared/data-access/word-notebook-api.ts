@@ -43,7 +43,8 @@ export class WordNotebookApi {
   }
 
   upsert(entryId: string, entry: NotebookWord): Observable<NotebookWord> {
-    const { id: _id, ...body } = entry;
+    const body: Omit<NotebookWord, 'id'> & { id?: string } = { ...entry };
+    delete body.id;
     return this.http!.put<NotebookWordResponse>(
       `${this.base}/${encodeURIComponent(entryId)}`,
       body,

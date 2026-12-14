@@ -138,8 +138,10 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
           class="poll-choice-btn"
           [class.is-picked]="myPollVote() === 'A'"
           [class.is-leading]="leadingChoice() === 'A'"
-          [disabled]="activePoll.status !== 'OPEN' || deadlinePassed()"
+          [attr.aria-disabled]="activePoll.status !== 'OPEN' || deadlinePassed() ? 'true' : null"
           [attr.aria-pressed]="myPollVote() === 'A'"
+          aria-labelledby="poll-option-a"
+          aria-describedby="poll-result-a"
           (click)="castVote('A')"
         >
           <span class="poll-choice-fill" [style.width.%]="percentA()" aria-hidden="true"></span>
@@ -147,13 +149,15 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
             @if (myPollVote() === 'A') {
               <mat-icon aria-hidden="true">check_circle</mat-icon>
             }
-            <span dir="auto">{{ activePoll.optionA }}</span>
+            <span dir="auto" id="poll-option-a">{{ activePoll.optionA }}</span>
           </span>
-          <span class="poll-choice-stat">
+          <span class="poll-choice-stat" id="poll-result-a">
             @if (resultsHidden()) {
-              Hidden
+              Results hidden
             } @else {
-              {{ percentA() }}% · {{ activePoll.countA }}
+              {{ percentA() }}% · {{ activePoll.countA }}<span class="sr-only">
+                {{ activePoll.countA === 1 ? 'vote' : 'votes' }}
+              </span>
             }
           </span>
         </button>
@@ -163,8 +167,10 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
           class="poll-choice-btn"
           [class.is-picked]="myPollVote() === 'B'"
           [class.is-leading]="leadingChoice() === 'B'"
-          [disabled]="activePoll.status !== 'OPEN' || deadlinePassed()"
+          [attr.aria-disabled]="activePoll.status !== 'OPEN' || deadlinePassed() ? 'true' : null"
           [attr.aria-pressed]="myPollVote() === 'B'"
+          aria-labelledby="poll-option-b"
+          aria-describedby="poll-result-b"
           (click)="castVote('B')"
         >
           <span class="poll-choice-fill" [style.width.%]="percentB()" aria-hidden="true"></span>
@@ -172,13 +178,15 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
             @if (myPollVote() === 'B') {
               <mat-icon aria-hidden="true">check_circle</mat-icon>
             }
-            <span dir="auto">{{ activePoll.optionB }}</span>
+            <span dir="auto" id="poll-option-b">{{ activePoll.optionB }}</span>
           </span>
-          <span class="poll-choice-stat">
+          <span class="poll-choice-stat" id="poll-result-b">
             @if (resultsHidden()) {
-              Hidden
+              Results hidden
             } @else {
-              {{ percentB() }}% · {{ activePoll.countB }}
+              {{ percentB() }}% · {{ activePoll.countB }}<span class="sr-only">
+                {{ activePoll.countB === 1 ? 'vote' : 'votes' }}
+              </span>
             }
           </span>
         </button>
@@ -197,7 +205,12 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
         </div>
       }
 
-      <p class="poll-result-line" role="status">{{ resultLine() }}</p>
+      <p class="poll-result-line">{{ resultLine() }}</p>
+      <span class="sr-only" role="status">
+        @if (deadlinePassed()) {
+          Voting time is up.
+        }
+      </span>
 
       @if (canModerate() && activePoll.status !== 'OPEN') {
         <footer class="engage-card-actions">

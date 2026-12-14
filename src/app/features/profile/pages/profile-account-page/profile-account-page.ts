@@ -320,7 +320,7 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
               <p class="settings-brand">SadaFM</p>
             </nav>
 
-            <main
+            <section
               class="settings-content"
               [hidden]="mobileIndex()"
               aria-labelledby="settingsCategoryTitle"
@@ -332,7 +332,6 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
                 [headingLevel]="2"
                 [showBack]="true"
                 backLabel="Settings"
-                backAriaLabel="Back to settings categories"
                 (back)="backToSettings()"
               />
 
@@ -369,7 +368,7 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
                   (blockedAccountsClicked)="store.openConnectionsDialog('blocks')"
                 />
               </div>
-            </main>
+            </section>
           </div>
         </div>
       </div>

@@ -3,12 +3,15 @@ import {
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   effect,
   inject,
+  Injector,
   input,
   linkedSignal,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import {
   MatAutocompleteModule,
@@ -224,8 +227,10 @@ function supportedTimezones(): readonly string[] {
         <button
           matButton="text"
           type="button"
+          #timezoneToggle
+          [attr.aria-label]="timezonePickerOpen() ? 'Done changing time zone' : 'Change time zone'"
           [attr.aria-expanded]="timezonePickerOpen()"
-          aria-controls="availabilityTimezoneField"
+          [attr.aria-controls]="timezonePickerOpen() ? 'availabilityTimezoneField' : null"
           (click)="toggleTimezonePicker()"
         >
           {{ timezonePickerOpen() ? 'Done' : 'Change' }}
@@ -237,6 +242,7 @@ function supportedTimezones(): readonly string[] {
           <mat-label>Search time zones</mat-label>
           <input
             matInput
+            #timezoneInput
             id="availabilityTimezoneField"
             type="text"
             autocomplete="off"
@@ -496,6 +502,9 @@ function supportedTimezones(): readonly string[] {
 })
 export class ProfileDetailsForm {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly timezoneToggle = viewChild('timezoneToggle', { read: ElementRef<HTMLButtonElement> });
+  private readonly timezoneInput = viewChild('timezoneInput', { read: ElementRef<HTMLInputElement> });
 
   readonly saved = input.required<ProfileDetailsValue>();
   readonly dirtyChange = output<boolean>();
@@ -644,6 +653,9 @@ export class ProfileDetailsForm {
   toggleTimezonePicker(): void {
     this.timezonePickerOpen.update((open) => !open);
     this.timezoneSearch.set('');
+    if (this.timezonePickerOpen()) {
+      afterNextRender(() => this.timezoneInput()?.nativeElement.focus(), { injector: this.injector });
+    }
   }
 
   setTimezoneQuery(event: Event): void {
@@ -654,6 +666,7 @@ export class ProfileDetailsForm {
     this.timezone.set(event.option.value as string);
     this.timezoneSearch.set('');
     this.timezonePickerOpen.set(false);
+    this.timezoneToggle()?.nativeElement.focus();
   }
 
   /** The existing PATCH body for profile.store.patchSection. */

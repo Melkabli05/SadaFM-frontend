@@ -25,9 +25,12 @@ describe('MobileTabbar', () => {
     const labels = Array.from(tabs as NodeListOf<Element>).map((el) =>
       el.querySelector('.mobile-tab-label')?.textContent?.trim(),
     );
-    expect(labels).toEqual(['Rooms', 'People', 'Profile', 'Alerts']);
+    expect(labels).toEqual(['Rooms', 'People', 'Alerts', 'Profile']);
     expect(fixture.nativeElement.textContent).not.toContain('Room\n');
     expect(fixture.nativeElement.querySelector('.mobile-tab-badge')?.textContent?.trim()).toBe('3');
+    expect(tabs[2]?.querySelector('.sr-only')?.textContent).toContain('3 unread');
+    expect(tabs[2]?.querySelector('.mobile-tab-badge')?.getAttribute('aria-hidden')).toBe('true');
+    expect(tabs[3]?.querySelector('.mobile-tab-label')?.textContent).toBe('Profile');
     expect(fixture.componentInstance.avatarInitial()).toBe('N');
 
     const fab: HTMLButtonElement | null = fixture.nativeElement.querySelector('.mobile-golive-fab');
