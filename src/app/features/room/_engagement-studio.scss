@@ -137,8 +137,6 @@
 
 .studio-mode-card {
   --mode-accent: var(--mat-sys-primary);
-  --mode-container: var(--mat-sys-primary-container);
-  --on-mode-container: var(--mat-sys-on-primary-container);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -147,7 +145,7 @@
   min-inline-size: 0;
   padding: var(--sp-m);
   border: 0;
-  background: color-mix(in srgb, var(--mode-container) 28%, var(--mat-sys-surface-container));
+  background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
   font: inherit;
   text-align: start;
@@ -162,38 +160,26 @@
 
 .studio-mode-card[data-mode='HOT_SEAT'] {
   --mode-accent: var(--activity-hot-seat-accent);
-  --mode-container: var(--activity-hot-seat-container);
-  --on-mode-container: var(--activity-hot-seat-on-container);
 }
 
 .studio-mode-card[data-mode='QUIZ_ROUND'] {
   --mode-accent: var(--activity-quiz-accent);
-  --mode-container: var(--activity-quiz-container);
-  --on-mode-container: var(--activity-quiz-on-container);
 }
 
 .studio-mode-card[data-mode='POLL'] {
   --mode-accent: var(--activity-poll-accent);
-  --mode-container: var(--activity-poll-container);
-  --on-mode-container: var(--activity-poll-on-container);
 }
 
 .studio-mode-card[data-mode='WORD_CHALLENGE'] {
   --mode-accent: var(--activity-word-accent);
-  --mode-container: var(--activity-word-container);
-  --on-mode-container: var(--activity-word-on-container);
 }
 
 .studio-mode-card[data-mode='TWO_TRUTHS'] {
   --mode-accent: var(--activity-truths-accent);
-  --mode-container: var(--activity-truths-container);
-  --on-mode-container: var(--activity-truths-on-container);
 }
 
 .studio-mode-card[data-mode='FINISH_SENTENCE'] {
   --mode-accent: var(--activity-story-accent);
-  --mode-container: var(--activity-story-container);
-  --on-mode-container: var(--activity-story-on-container);
 }
 
 .studio-mode-card:active {
@@ -201,15 +187,16 @@
 }
 
 .studio-mode-card:hover {
-  background: var(--state-hover);
+  background: var(--mat-sys-surface-container);
 }
 
 .studio-mode-card.is-selected {
-  background: var(--mode-container);
-  color: var(--on-mode-container);
+  background: var(--selected-bg);
+  color: var(--selected-ink);
   border-radius: 24px;
 
-  small {
+  small,
+  .studio-rec-tag {
     color: inherit;
   }
 }

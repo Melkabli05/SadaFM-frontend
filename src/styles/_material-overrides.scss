@@ -232,6 +232,14 @@
     )
   );
 
+  // CDK overlays inherit the root scheme; sheets share the dialog surface roles.
+  @include mat.bottom-sheet-overrides(
+    (
+      container-background-color: var(--dialog-surface),
+      container-text-color: var(--mat-sys-on-surface),
+    )
+  );
+
   // Feedback stays readable without adding another pill surface.
   @include mat.snack-bar-overrides(
     (
@@ -256,10 +264,10 @@
     )
   );
 
-  // Dividers & Action Lists
+  // Dividers separate content; meaningful control boundaries use outline.
   @include mat.divider-overrides(
     (
-      color: var(--mat-sys-outline),
+      color: var(--mat-sys-outline-variant),
       width: 1px,
     )
   );

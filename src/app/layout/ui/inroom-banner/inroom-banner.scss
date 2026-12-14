@@ -22,19 +22,19 @@
 }
 
 .banner-mic-btn.banner-mic-muted {
-  background: var(--mat-sys-surface-container-high);
+  background: var(--mic-muted-bg);
   @include mat.icon-button-overrides(
     (
-      icon-color: var(--mat-sys-on-surface-variant),
+      icon-color: var(--mic-muted-ink),
     )
   );
 }
 
 .banner-leave-btn {
-  background: var(--mat-sys-error-container);
+  background: var(--mat-sys-surface-container-high);
   @include mat.icon-button-overrides(
     (
-      icon-color: var(--mat-sys-on-error-container),
+      icon-color: var(--mat-sys-on-surface),
     )
   );
 }

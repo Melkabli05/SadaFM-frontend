@@ -48,18 +48,10 @@
   }
 
   &.unread {
-    background: color-mix(
-      in srgb,
-      var(--mat-sys-primary-container) 55%,
-      var(--mat-sys-surface-container-low)
-    );
-  }
-
-  &.is-live {
-    background: color-mix(in srgb, var(--positive) 6%, transparent);
+    background: var(--notification-unread-bg);
 
     &:not(.is-unclickable):hover {
-      background: color-mix(in srgb, var(--positive) 10%, transparent);
+      background: var(--mat-sys-surface-container-high);
     }
   }
 

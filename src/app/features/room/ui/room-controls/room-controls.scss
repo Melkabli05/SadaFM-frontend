@@ -71,8 +71,8 @@
   padding: 0 clamp(10px, 3vw, 16px);
   border: 0;
   border-radius: var(--r-l);
-  background: var(--mat-sys-error-container);
-  color: var(--mat-sys-on-error-container);
+  background: var(--mat-sys-surface-container-high);
+  color: var(--mat-sys-on-surface);
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 540;
@@ -99,9 +99,9 @@
   width: 48px !important;
   height: 48px !important;
   flex: 0 0 auto;
-  background: var(--mat-sys-error-container) !important;
+  background: var(--mat-sys-surface-container-high) !important;
   border: 0;
-  color: var(--mat-sys-on-error-container) !important;
+  color: var(--mat-sys-on-surface) !important;
   transition:
     background-color 0.16s ease,
     color 0.16s ease,
@@ -166,8 +166,8 @@
 }
 
 .ctrl-mic-btn.is-muted {
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
+  background: var(--mic-muted-bg);
+  color: var(--mic-muted-ink);
 }
 
 .ctrl-mic-btn.is-locked {
