@@ -2961,12 +2961,9 @@ describe('RoomEngagementPanel', () => {
     expect(fixture.nativeElement.querySelector('#activityStatusBar')?.textContent).toContain(
       '2 guesses submitted',
     );
-    expect(fixture.nativeElement.querySelector('#pollStatusBar')?.getAttribute('data-phase')).toBe(
-      'picked',
-    );
-    expect(fixture.nativeElement.querySelector('#pollStatusBar')?.textContent).toContain(
-      'Vote saved',
-    );
+    expect(fixture.nativeElement.querySelector('#pollStatusBar')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[aria-labelledby="poll-option-a"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(fixture.nativeElement.querySelector('#poll-result-a')?.textContent).toContain('100% · 2');
   });
 
   it('omits #openRoomLeaderboardBtn and collapses empty engagement bar on compact mobile while still opening standings programmatically', () => {

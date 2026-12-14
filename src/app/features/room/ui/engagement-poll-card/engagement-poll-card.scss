@@ -120,13 +120,6 @@
   border-color: color-mix(in srgb, var(--engage-accent, var(--primary-btn)) 55%, transparent);
 }
 
-.poll-result-line {
-  margin: var(--sp-xs) 0 0;
-  color: var(--mat-sys-on-surface-variant);
-  font-size: 0.8125rem;
-  line-height: 1.4;
-}
-
 .poll-privacy-line {
   margin: 0 0 var(--sp-xs);
   color: var(--mat-sys-on-surface-variant);
@@ -168,9 +161,5 @@
 
   .poll-voters {
     order: 6;
-  }
-
-  .poll-result-line {
-    order: 7;
   }
 }

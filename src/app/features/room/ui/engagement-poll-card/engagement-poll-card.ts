@@ -4,7 +4,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type { PollChoice, RoomPoll } from '../../../../shared/models/voice-room.model';
-import { derivePollStatusCue } from '../../utils/engagement-status.utils';
 import { EngagementIcon } from '../engagement-icon/engagement-icon';
 
 @Component({
@@ -104,7 +103,7 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
       </header>
 
       @if (statusText(); as status) {
-        <div class="engage-status-bar" id="pollStatusBar" [attr.data-phase]="pollStatusCue().phase" aria-live="polite">
+        <div class="engage-status-bar" id="pollStatusBar">
           <span class="engage-status-primary">{{ status }}</span>
         </div>
       }
@@ -113,9 +112,16 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
         {{ activePoll.question }}
       </h2>
 
-      <p class="poll-privacy-line" role="note" id="pollPrivacyNote">{{ privacyLine() }}</p>
+      @if (!anonymous()) {
+        <p class="poll-privacy-line" role="note" id="pollPrivacyNote">{{ privacyLine() }}</p>
+      }
 
-      <div class="poll-choice-list segmented-list" role="group" aria-labelledby="activePollQuestion" aria-describedby="pollPrivacyNote">
+      <div
+        class="poll-choice-list segmented-list"
+        role="group"
+        aria-labelledby="activePollQuestion"
+        [attr.aria-describedby]="anonymous() ? null : 'pollPrivacyNote'"
+      >
         <button
           type="button"
           class="poll-choice-btn"
@@ -184,9 +190,6 @@ import { EngagementIcon } from '../engagement-icon/engagement-icon';
         </div>
       }
 
-      @if (activePoll.status === 'CLOSED') {
-        <p class="poll-result-line">{{ resultLine() }}</p>
-      }
       <span class="sr-only" role="status">
         @if (deadlinePassed()) {
           Voting time is up.
@@ -250,19 +253,14 @@ export class EngagementPollCard {
       : `${minutes}m ${rest}s`;
   });
   readonly privacyLine = computed(() =>
-    this.anonymous() ? 'Anonymous voting' : this.resultsHidden()
+    this.resultsHidden()
       ? 'Voter names will be visible when the poll closes.'
       : 'Voter names are visible to everyone in the room.',
   );
   readonly statusText = computed(() => {
     if (this.poll().status === 'CLOSED') return null;
     if (this.deadlinePassed()) return 'Voting has ended.';
-    if (this.resultsHidden()) {
-      return this.myPollVote()
-        ? 'Vote saved. Results hidden until closing.'
-        : 'Results hidden until closing.';
-    }
-    return this.myPollVote() ? 'Vote saved.' : null;
+    return this.resultsHidden() ? 'Results hidden until closing.' : null;
   });
   readonly totalVotes = computed(() => this.poll().countA + this.poll().countB);
   readonly percentA = computed(() => {
@@ -283,25 +281,6 @@ export class EngagementPollCard {
     if (countA === countB) return null;
     return countA > countB ? 'A' : 'B';
   });
-  readonly resultLine = computed(() => {
-    const poll = this.poll();
-    const total = this.totalVotes();
-    if (total === 0) return 'No votes yet.';
-    if (poll.countA === poll.countB) {
-      return `It's a tie — ${poll.countA} ${poll.countA === 1 ? 'vote' : 'votes'} each.`;
-    }
-    const label = this.leadingChoice() === 'A' ? poll.optionA : poll.optionB;
-    const margin = Math.abs(poll.countA - poll.countB);
-    return `Winner: ${label} by ${margin} ${margin === 1 ? 'vote' : 'votes'}.`;
-  });
-  readonly pollStatusCue = computed(() =>
-    derivePollStatusCue({
-      poll: this.poll(),
-      myVote: this.myPollVote(),
-      autopilotActive: this.autopilotActive(),
-    }),
-  );
-
   voterNamesFor(choice: PollChoice): string {
     const ids = (choice === 'A' ? this.poll().votersA : this.poll().votersB) ?? [];
     const names = this.voterNames();
