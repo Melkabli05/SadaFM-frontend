@@ -3,20 +3,14 @@
     class="notebook-head"
     title="My notebook"
     titleId="notebookTitle"
-    subtitle="Keep the words and phrases you want to remember."
     [showBack]="true"
     backAriaLabel="Back to profile"
     (back)="backToProfile()"
   >
-    <span headerActions class="notebook-count" aria-live="polite"
-      >{{ entries().length }} saved</span
-    >
+    @if (entries().length > 0) {
+      <span headerActions class="notebook-count">{{ entries().length }} saved</span>
+    }
   </app-page-header>
-
-  <p class="notebook-privacy-note">
-    <mat-icon aria-hidden="true">lock</mat-icon>
-    Private to your account. Syncs when you're online.
-  </p>
 
   @if (entries().length > 0) {
     <section class="notebook-review" aria-labelledby="notebookReviewTitle">
@@ -192,11 +186,7 @@
       </app-empty-state>
     }
   } @else {
-    <app-empty-state
-      icon="bookmark_add"
-      title="Save something worth remembering"
-      message="Save a useful phrase from room chat or a word you discover in an activity."
-    >
+    <app-empty-state icon="bookmark_add" title="Nothing saved yet">
       <a matButton="tonal" routerLink="/rooms">Explore rooms</a>
     </app-empty-state>
   }
