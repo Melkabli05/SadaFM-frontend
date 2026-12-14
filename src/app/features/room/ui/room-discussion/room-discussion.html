@@ -14,6 +14,7 @@
           matIconButton
           type="button"
           aria-label="Edit pinned topic"
+          [attr.aria-expanded]="editingTopic()"
           [matTooltip]="pinnedTopic() ? 'Edit pinned topic' : 'Pin chat topic'"
           (click)="editingTopic.set(!editingTopic())"
         >
@@ -51,7 +52,14 @@
     [attr.aria-busy]="isLoading"
     (scroll)="onScrollMessages()"
   >
-    <div id="discMessages" class="disc-messages-list">
+    <div
+      id="discMessages"
+      class="disc-messages-list"
+      role="log"
+      aria-live="polite"
+      aria-relevant="additions"
+      aria-label="Chat messages"
+    >
       @if (isLoading) {
         <span class="sr-only" role="status">Loading messages…</span>
       }
@@ -104,6 +112,7 @@
                   [class.is-expanded]="group.isExpanded"
                   [class.has-reply-to-you]="group.hasUnreadReplyToYou"
                   [attr.aria-expanded]="group.isExpanded"
+                  [attr.aria-controls]="group.isExpanded ? 'thread-replies-' + group.root.id : null"
                   (click)="toggleThread(group.root.id, $event)"
                 >
                   <mat-icon aria-hidden="true">{{
@@ -125,6 +134,7 @@
               @if (group.isExpanded) {
                 <div
                   class="msg-thread-replies"
+                  [id]="'thread-replies-' + group.root.id"
                   role="group"
                   [attr.aria-label]="'Replies to ' + group.root.author"
                 >
@@ -162,17 +172,22 @@
       @if (!isLoading && !hasMessages) {
         <div class="chat-empty" id="chatEmpty">
           <strong>No messages yet</strong>
+          <span>Say hello to get the conversation going.</span>
           @if (canSend()) {
-            <button
-              matButton="tonal"
-              type="button"
-              class="chat-starter-btn"
-              id="useConversationStarterBtn"
-              (click)="useConversationStarter()"
-            >
-              <mat-icon aria-hidden="true">edit</mat-icon>
-              Hello everyone! 👋 Where are you from?
-            </button>
+            <div class="chat-starter-list" role="group" aria-label="Conversation starters">
+              @for (starter of conversationStarters; track starter; let i = $index) {
+                <button
+                  matButton="tonal"
+                  type="button"
+                  class="chat-starter-btn"
+                  [id]="i === 0 ? 'useConversationStarterBtn' : null"
+                  (click)="useConversationStarter(starter)"
+                >
+                  <mat-icon aria-hidden="true">edit</mat-icon>
+                  {{ starter }}
+                </button>
+              }
+            </div>
           }
         </div>
       }

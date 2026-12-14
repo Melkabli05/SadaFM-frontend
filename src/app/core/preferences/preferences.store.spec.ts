@@ -30,6 +30,8 @@ const defaults: UserPreferences = {
 afterEach(() => {
   vi.useRealTimers();
   localStorage.removeItem('SadaFM:ui-language');
+  document.documentElement.lang = '';
+  document.documentElement.dir = '';
 });
 
 it('batches optimistic changes and restores the saved preferences after a failed write', async () => {
@@ -59,6 +61,8 @@ it('batches optimistic changes and restores the saved preferences after a failed
   TestBed.tick();
 
   expect(store.preferences()?.roomLanguages).toEqual(roomLanguages);
+  expect(document.documentElement.lang).toBe('en');
+  expect(document.documentElement.dir).toBe('ltr');
   expect(store.update({ notifications: { newFollower: false } })).toBe(true);
   expect(store.update({ notifications: { hostWentLive: false } })).toBe(true);
   expect(store.preferences()?.notifications.newFollower).toBe(false);

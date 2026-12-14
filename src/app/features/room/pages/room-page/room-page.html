@@ -62,6 +62,15 @@
           [canUseMiniPlayer]="facade.canUseMiniPlayer"
           [miniPlayerOpen]="facade.miniPlayerOpen()"
           [microMicEnabled]="facade.engagement()?.microMicEnabled ?? false"
+          [ownRoleLabel]="
+            facade.isHost()
+              ? 'You · Host'
+              : facade.canModerate()
+                ? 'You · Moderator'
+                : isCurrentUserOnStage()
+                  ? 'You · Speaker'
+                  : 'You · Listener'
+          "
           (backToRooms)="facade.navigateTo('/rooms')"
           (invitePeople)="openRoomInviteDialog()"
           (openEditRoom)="openEditRoomDialog()"
@@ -126,7 +135,6 @@
         />
 
         @if (
-          facade.isHost() &&
           facade.participantCount() === 1 &&
           keyboardOffset() === 0 &&
           !facade.engagement()?.activity &&
@@ -139,9 +147,27 @@
           >
             <span class="room-waiting-icon" aria-hidden="true"><mat-icon>group_add</mat-icon></span>
             <div class="room-waiting-copy">
-              <h2 id="roomWaitingTitle">Your room is ready</h2>
+              <h2 id="roomWaitingTitle">
+                {{ facade.isHost() ? 'Your room is ready' : "You're the first one here" }}
+              </h2>
+              <p>
+                {{
+                  facade.isHost()
+                    ? 'Share the link or invite someone to start practising together.'
+                    : 'Share the link or invite someone while you wait for others to join.'
+                }}
+              </p>
             </div>
             <div class="room-waiting-actions">
+              <button
+                matButton="outlined"
+                type="button"
+                id="copyRoomWaitingBtn"
+                (click)="facade.copyRoomLink()"
+              >
+                <mat-icon aria-hidden="true">link</mat-icon>
+                Copy link
+              </button>
               <button
                 matButton="filled"
                 type="button"
@@ -248,6 +274,7 @@
 
       <div class="room-chat-col">
         <app-room-discussion
+          [roomId]="id()"
           [messages]="facade.messages()"
           [sending]="facade.sendingComment()"
           [loading]="facade.messagesLoading()"

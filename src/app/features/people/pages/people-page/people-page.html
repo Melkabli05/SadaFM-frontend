@@ -176,20 +176,6 @@
       />
     }
 
-    @if (facade.view() === 'for-you' && facade.hasLanguageFilters()) {
-      <div class="people-filter-summary" aria-live="polite">
-        @if (facade.spokenLanguageFilter()) {
-          <span>They speak {{ facade.spokenLanguageFilterLabel() }}</span>
-        }
-        @if (facade.learningLanguageFilter()) {
-          <span>They are learning {{ facade.learningLanguageFilterLabel() }}</span>
-        }
-        <button matButton="text" type="button" (click)="facade.clearLanguageFilters()">
-          Clear
-        </button>
-      </div>
-    }
-
     <app-section-header
       class="people-results-head"
       [title]="facade.view() === 'explore' ? 'Explore people' : 'For you'"

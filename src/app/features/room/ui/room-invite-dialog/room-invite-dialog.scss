@@ -9,23 +9,71 @@
   padding: var(--sp-l) var(--sp-l) var(--sp-s);
 }
 
-
 .room-invite-content {
   display: flex !important;
   flex-direction: column;
-  gap: var(--sp-l);
+  gap: var(--sp-m);
   min-height: 0;
   padding: 0 var(--sp-l) var(--sp-l) !important;
   overflow: auto;
 }
 
+/* Compact link row: label on the left, Copy / Share on the right,
+   wrapping under it only when the sheet is too narrow. */
 .room-invite-link-section {
   display: flex;
-  flex-direction: column;
-  gap: var(--sp-m);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-s) var(--sp-m);
   padding: var(--sp-m);
   border-radius: var(--r-l);
   background: var(--mat-sys-surface-container-low);
+}
+
+.room-invite-link-copy {
+  display: flex;
+  flex: 1 1 12rem;
+  align-items: center;
+  gap: var(--sp-s);
+  min-width: 0;
+}
+
+.room-invite-link-copy mat-icon {
+  flex: 0 0 auto;
+  color: var(--mat-sys-primary);
+}
+
+.room-invite-link-title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.room-invite-link-subtitle {
+  margin: 2px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.room-invite-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-s);
+  margin-inline-start: auto;
+}
+
+.room-invite-link-actions button {
+  min-height: var(--touch-min);
+  border-radius: var(--r-full) !important;
+}
+
+.room-invite-people-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-s);
+  min-height: 0;
 }
 
 .room-invite-section-heading {
@@ -42,24 +90,6 @@
   flex: 0 0 auto;
 }
 
-.room-invite-link-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-s);
-}
-
-.room-invite-link-actions button {
-  min-height: var(--touch-min);
-  border-radius: var(--r-full) !important;
-}
-
-.room-invite-people-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-s);
-  min-height: 0;
-}
-
 .room-invite-search-field {
   width: 100%;
   margin-block-start: var(--sp-xs);
@@ -67,12 +97,18 @@
 
 .room-invite-results {
   min-height: 72px;
-  max-height: min(34dvh, 280px);
+  max-height: min(38dvh, 320px);
   overflow: auto;
 }
 
-.room-invite-state,
-.room-invite-error {
+.room-invite-list-label {
+  margin: 0;
+  padding: var(--sp-xs);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-medium);
+}
+
+.room-invite-state {
   margin: 0;
   padding: var(--sp-s) var(--sp-xs);
   color: var(--mat-sys-on-surface-variant);
@@ -80,9 +116,20 @@
   line-height: 1.45;
 }
 
-.room-invite-state-error,
-.room-invite-error {
+.room-invite-state-error {
   color: var(--mat-sys-error);
+}
+
+.room-invite-state-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-xs) var(--sp-s);
+}
+
+.room-invite-state-row .room-invite-state {
+  flex: 1 1 12rem;
+  min-width: 0;
 }
 
 .room-invite-loading {
@@ -127,5 +174,9 @@
 
   .room-invite-content {
     padding-inline: var(--sp-m) !important;
+  }
+
+  .room-invite-link-actions {
+    margin-inline-start: 0;
   }
 }

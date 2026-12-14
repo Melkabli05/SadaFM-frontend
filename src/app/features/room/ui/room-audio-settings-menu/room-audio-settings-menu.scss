@@ -1,21 +1,158 @@
-@use '@angular/material' as mat;
-
 :host {
   display: contents;
 }
 
-.audio-device-option[aria-checked='true'] {
-  @include mat.menu-overrides((
-    item-label-text-color: var(--mat-sys-on-secondary-container),
-    item-icon-color: var(--mat-sys-on-secondary-container),
-  ));
-
-  background: var(--mat-sys-secondary-container);
+.audio-settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-s);
+  padding-inline-end: var(--sp-xs);
 }
 
-.mod-menu-echo-tip {
-  max-inline-size: 15rem;
-  margin-block-start: var(--sp-xs);
+.audio-settings-head h2 {
+  margin: 0;
+}
+
+.audio-settings-status {
+  margin: 0 0 var(--sp-s);
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.audio-settings-section {
+  margin: var(--sp-m) 0 var(--sp-xs);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.audio-settings-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.audio-settings-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-s);
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--r-m);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.audio-settings-row:hover:not(:disabled) {
+  background: var(--state-hover);
+}
+
+.audio-settings-row:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.audio-settings-row-copy {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.audio-settings-row-sub {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.audio-settings-switch {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 24px;
+  border-radius: var(--r-full);
+  background: var(--mat-sys-surface-container-highest);
+  position: relative;
+  transition: background-color 0.16s ease;
+}
+
+.audio-settings-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  inset-inline-start: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--r-full);
+  background: var(--mat-sys-on-surface-variant);
+  transition: translate 0.16s ease;
+}
+
+.audio-settings-row[aria-checked='true'] .audio-settings-switch {
+  background: var(--mat-sys-primary);
+}
+
+.audio-settings-row[aria-checked='true'] .audio-settings-switch::after {
+  translate: 16px 0;
+  background: var(--mat-sys-on-primary);
+}
+
+:host-context([dir='rtl']) .audio-settings-row[aria-checked='true'] .audio-settings-switch::after {
+  translate: -16px 0;
+}
+
+.audio-device-option input[type='radio'] {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--mat-sys-primary);
+}
+
+.audio-device-option:has(input:checked) {
   background: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);
+}
+
+.audio-device-option bdi {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.audio-settings-unavailable {
+  margin: 0;
+  padding: 6px 8px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.audio-settings-refresh {
+  min-height: 44px;
+}
+
+.audio-settings-room {
+  margin-top: var(--sp-m);
+  padding-top: var(--sp-xs);
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.audio-settings-note {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-s);
+  margin: var(--sp-xs) 0 0;
+  padding: 8px;
+  border-radius: var(--r-m);
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  font-size: 0.875rem;
 }

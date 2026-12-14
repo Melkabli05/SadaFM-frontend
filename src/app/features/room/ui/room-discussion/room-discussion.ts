@@ -84,6 +84,7 @@ export class RoomDiscussion {
   private readonly composerRef = viewChild(MessageComposer);
   private readonly topicRef = viewChild(RoomDiscussionTopic);
 
+  readonly roomId = input<string>('');
   readonly messages = input.required<readonly DiscussionMessage[]>();
   readonly loading = input(false);
   readonly chatError = input.required<boolean>();
@@ -301,10 +302,48 @@ export class RoomDiscussion {
     return 'Message the room';
   });
 
-  useConversationStarter(): void {
-    const starter = 'Hello everyone! 👋 Where are you from?';
-    this.draftMessage.set(starter);
-    this.composerRef()?.focus(starter.length);
+  readonly conversationStarters = [
+    'Hello everyone! 👋 Where are you from?',
+    'Hi! What are you practising today?',
+    'Hello! How long have you been learning?',
+  ] as const;
+
+  /** Append a suggestion — never overwrite a draft already in progress. */
+  useConversationStarter(starter: string = this.conversationStarters[0]): void {
+    const current = this.draftMessage();
+    if (current.includes(starter)) {
+      this.composerRef()?.focus(current.length);
+      return;
+    }
+    const next = current.trim() ? `${current.replace(/\s+$/, '')} ${starter}` : starter;
+    this.draftMessage.set(next);
+    this.composerRef()?.focus(next.length);
+  }
+
+  private draftStorageKey(context: string): string | null {
+    const roomId = this.roomId();
+    return roomId ? `sadafm:room-draft:${roomId}:${context}` : null;
+  }
+
+  private readStoredDraft(context: string): string | null {
+    const key = this.draftStorageKey(context);
+    if (!key) return null;
+    try {
+      return sessionStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+
+  private writeStoredDraft(context: string, value: string): void {
+    const key = this.draftStorageKey(context);
+    if (!key) return;
+    try {
+      if (value) sessionStorage.setItem(key, value);
+      else sessionStorage.removeItem(key);
+    } catch {
+      // Storage can be unavailable (private mode / quota); draft stays in memory.
+    }
   }
 
   readonly mentionOptionId = mentionOptionId;
@@ -325,6 +364,35 @@ export class RoomDiscussion {
         this.correcting() ? this.correctionSourceText() : '',
       ),
     );
+
+    // Restore the room-scoped draft (sessionStorage) when entering a room,
+    // and persist edits so leaving/rejoining in the same tab keeps the draft.
+    let loadedRoomId: string | null = null;
+    effect(() => {
+      const roomId = this.roomId();
+      if (!roomId || roomId === loadedRoomId) return;
+      loadedRoomId = roomId;
+      untracked(() => {
+        this.draftsByContext.clear();
+        this.tipsByContext.clear();
+        this.mentionsByContext.clear();
+        this.activeDraftContext = 'normal';
+        const stored = this.readStoredDraft('normal') ?? '';
+        this.draftMessage.set(stored);
+        this.draftTip.set('');
+        this.mentionHelper.restoreDraft(stored, []);
+      });
+    });
+
+    effect(() => {
+      const value = this.draftMessage();
+      const context = this.draftContextKey();
+      untracked(() => {
+        if (context === this.activeDraftContext) {
+          this.writeStoredDraft(context, value);
+        }
+      });
+    });
 
     effect(() => {
       const activeMode = this.activeActivityMode();
@@ -520,6 +588,7 @@ export class RoomDiscussion {
         : (this.draftsByContext.get(context) ?? '');
     const current = sanitizeUserText(storedDraft, { allowNewlines: true });
     if (current === sent) {
+      this.writeStoredDraft(context, '');
       this.draftsByContext.set(context, '');
       this.tipsByContext.set(context, '');
       this.mentionsByContext.set(context, []);
@@ -656,7 +725,8 @@ export class RoomDiscussion {
     this.activeDraftContext = nextContext;
 
     const savedTip = this.tipsByContext.get(nextContext) ?? '';
-    const savedDraft = this.draftsByContext.get(nextContext) ?? initialDraft;
+    const savedDraft =
+      this.draftsByContext.get(nextContext) ?? this.readStoredDraft(nextContext) ?? initialDraft;
     const savedMentions = this.mentionsByContext.get(nextContext) ?? [];
     this.draftMessage.set(savedDraft);
     this.draftTip.set(savedTip);

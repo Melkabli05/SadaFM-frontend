@@ -138,15 +138,22 @@
   line-height: 1.25;
 }
 
+.room-waiting-copy p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
 .room-waiting-actions {
   display: flex;
-  flex-wrap: nowrap;
-  gap: 0;
+  flex-wrap: wrap;
+  gap: var(--sp-xs);
   justify-content: flex-end;
 }
 
 .room-waiting-actions button {
-  min-height: 40px;
+  min-height: 48px;
   border-radius: var(--r-full);
   white-space: nowrap;
 }

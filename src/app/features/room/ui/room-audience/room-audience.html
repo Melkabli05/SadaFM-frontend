@@ -12,7 +12,7 @@
           type="button"
           class="audience-toggle-btn"
           id="audienceToggle"
-          aria-controls="audienceList"
+          [attr.aria-controls]="audienceVisible() ? 'audienceList' : null"
           [attr.aria-expanded]="audienceVisible()"
           [matTooltip]="audienceVisible() ? 'Hide listeners' : 'Show listeners'"
           (click)="audienceVisible.set(!audienceVisible())"

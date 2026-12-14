@@ -38,7 +38,7 @@ import {
     >
       <mat-icon>front_hand</mat-icon>
       @if (pendingRequests().length > 0) {
-        <span class="header-badge-count" id="pendingReqBadge">
+        <span class="header-badge-count" id="pendingReqBadge" aria-hidden="true">
           {{ pendingRequests().length }}
         </span>
       }

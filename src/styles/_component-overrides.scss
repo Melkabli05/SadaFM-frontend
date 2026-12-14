@@ -195,7 +195,7 @@
   :root {
     @include mat.dialog-overrides(
       (
-        container-shape: 28px,
+        container-shape: var(--shape-xl),
         headline-padding: 24px 24px 8px,
         content-padding: 16px 24px,
         with-actions-content-padding: 16px 24px 8px,
@@ -220,8 +220,7 @@
     position: fixed !important;
     top: auto !important;
     bottom: var(--mobile-tabbar-clearance) !important;
-    left: var(--sp-s) !important;
-    right: var(--sp-s) !important;
+    inset-inline: var(--sp-s) !important;
     width: calc(100% - 2 * var(--sp-s)) !important;
     max-width: calc(100% - 2 * var(--sp-s)) !important;
     margin: 0 !important;
@@ -238,8 +237,7 @@
     position: fixed !important;
     top: auto !important;
     bottom: var(--mobile-tabbar-clearance) !important;
-    left: var(--sp-s) !important;
-    right: var(--sp-s) !important;
+    inset-inline: var(--sp-s) !important;
     width: calc(100% - 2 * var(--sp-s)) !important;
     max-width: calc(100% - 2 * var(--sp-s)) !important;
     max-height: min(72dvh, calc(100dvh - var(--mobile-tabbar-clearance) - var(--sp-m))) !important;

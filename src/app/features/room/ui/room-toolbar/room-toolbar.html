@@ -9,7 +9,12 @@
   backTooltip="Back to rooms"
   (back)="backToRooms.emit()"
 >
-  <span headerLeading class="room-live-dot" aria-label="Live"></span>
+  <span
+    headerLeading
+    class="room-live-dot"
+    [attr.data-state]="liveDotState()"
+    aria-hidden="true"
+  ></span>
   @if (audioPill(); as pill) {
     @if (pill.action === 'none') {
       <span
@@ -35,7 +40,7 @@
         [class.tone-error]="pill.tone === 'error'"
         [class.tone-info]="pill.tone === 'info'"
         [matTooltip]="pill.tooltip"
-        [attr.aria-label]="pill.tooltip"
+        [attr.aria-label]="pillAriaLabel(pill)"
         (click)="onAudioPillClick(pill.action)"
       >
         <mat-icon [class.spinning]="pill.spinning" aria-hidden="true">{{ pill.icon }}</mat-icon>
@@ -44,12 +49,18 @@
     }
   }
   <div headerSubtitle class="room-header-meta" role="group" aria-label="Room summary">
-    <span><span class="sr-only">Language: </span>{{ practiseLang() }}</span>
+    <span class="meta-lang"><span class="sr-only">Language: </span>{{ practiseLang() }}</span>
     <span class="meta-sep" aria-hidden="true">·</span>
     <span class="meta-count">
       <mat-icon class="meta-inline-icon" aria-hidden="true">group</mat-icon>
-      <span id="peopleStat">{{ peopleCount() }} people</span>
+      <span id="peopleStat">{{
+        peopleCount() === 1 ? '1 person' : peopleCount() + ' people'
+      }}</span>
     </span>
+    @if (ownRoleLabel(); as role) {
+      <span class="meta-sep" aria-hidden="true">·</span>
+      <span class="own-role-chip">{{ role }}</span>
+    }
     @if (handCount() > 0) {
       <span class="meta-sep" aria-hidden="true">·</span>
       <span class="meta-count meta-count-hand">
@@ -83,7 +94,7 @@
       (openMicroMicSettings)="openMicroMicSettings.emit()"
     />
 
-    @if (canModerate() && pendingRequests().length > 0) {
+    @if (canModerate()) {
       <app-room-hands-queue-menu
         [pendingRequests]="pendingRequests()"
         [isStageFull]="isStageFull()"
@@ -106,49 +117,51 @@
       <span class="room-header-invite-label">Invite</span>
     </button>
 
-    <button
-      matIconButton
-      class="room-header-icon-btn room-header-more"
-      id="roomMoreBtn"
-      type="button"
-      aria-label="More room actions"
-      matTooltip="More room actions"
-      [matMenuTriggerFor]="roomMoreMenu"
-    >
-      <mat-icon>more_vert</mat-icon>
-    </button>
-    <mat-menu #roomMoreMenu="matMenu" class="SadaFM-menu" xPosition="before">
-      @if (canUseMiniPlayer()) {
-        <button
-          mat-menu-item
-          type="button"
-          id="miniPlayerMenuItem"
-          (click)="toggleMiniPlayer.emit()"
-        >
-          <mat-icon>{{
-            miniPlayerOpen() ? 'close_fullscreen' : 'picture_in_picture_alt'
-          }}</mat-icon>
-          <span>{{ miniPlayerOpen() ? 'Close mini controls' : 'Pop out mini controls' }}</span>
-        </button>
-        <mat-divider />
-      }
-      @if (isHost()) {
-        <button mat-menu-item type="button" id="editRoomMenuItem" (click)="openEditRoom.emit()">
-          <mat-icon>tune</mat-icon>
-          <span>Room settings</span>
-        </button>
-        <mat-divider />
-        <button
-          mat-menu-item
-          class="menu-item-danger"
-          id="roomEndMenuItem"
-          type="button"
-          (click)="openEndRoom.emit()"
-        >
-          <mat-icon>power_settings_new</mat-icon>
-          <span>End room for everyone</span>
-        </button>
-      }
-    </mat-menu>
+    @if (isHost() || canUseMiniPlayer()) {
+      <button
+        matIconButton
+        class="room-header-icon-btn room-header-more"
+        id="roomMoreBtn"
+        type="button"
+        aria-label="More room actions"
+        matTooltip="More room actions"
+        [matMenuTriggerFor]="roomMoreMenu"
+      >
+        <mat-icon>more_vert</mat-icon>
+      </button>
+      <mat-menu #roomMoreMenu="matMenu" class="SadaFM-menu" xPosition="before">
+        @if (canUseMiniPlayer()) {
+          <button
+            mat-menu-item
+            type="button"
+            id="miniPlayerMenuItem"
+            (click)="toggleMiniPlayer.emit()"
+          >
+            <mat-icon>{{
+              miniPlayerOpen() ? 'close_fullscreen' : 'picture_in_picture_alt'
+            }}</mat-icon>
+            <span>{{ miniPlayerOpen() ? 'Close mini controls' : 'Pop out mini controls' }}</span>
+          </button>
+          <mat-divider />
+        }
+        @if (isHost()) {
+          <button mat-menu-item type="button" id="editRoomMenuItem" (click)="openEditRoom.emit()">
+            <mat-icon>tune</mat-icon>
+            <span>Room settings</span>
+          </button>
+          <mat-divider />
+          <button
+            mat-menu-item
+            class="menu-item-danger"
+            id="roomEndMenuItem"
+            type="button"
+            (click)="openEndRoom.emit()"
+          >
+            <mat-icon>power_settings_new</mat-icon>
+            <span>End room for everyone</span>
+          </button>
+        }
+      </mat-menu>
+    }
   </div>
 </app-section-header>

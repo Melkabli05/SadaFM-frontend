@@ -16,7 +16,17 @@
   outline: none;
 }
 
-:is(a, button, summary, [role='button'], [tabindex]:not([tabindex='-1'])):focus-visible {
+:is(
+    a,
+    button,
+    summary,
+    input,
+    textarea,
+    select,
+    [contenteditable]:not([contenteditable='false']),
+    [role='button'],
+    [tabindex]:not([tabindex='-1'])
+  ):focus-visible {
   box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
@@ -45,8 +55,8 @@ body {
   font-feature-settings: 'kern' 1;
   background: var(--mat-sys-background);
   color: var(--mat-sys-on-surface);
-  font-size: 1rem;
-  line-height: 1.5;
+  font-size: var(--type-size-body);
+  line-height: var(--type-line-body);
   -webkit-font-smoothing: antialiased;
   touch-action: manipulation;
 }
@@ -151,24 +161,41 @@ mat-icon.icon-20 {
   align-self: center;
 }
 
+/* Exact heading scale: 36 / 28 / 22 / 16 / 14 / 12. */
 :where(h1) {
-  font: var(--type-headline-large);
+  font-size: var(--type-size-display);
+  line-height: var(--type-line-display);
+  font-weight: 700;
 }
 
 :where(h2) {
-  font: var(--type-headline-small);
+  font-size: var(--type-size-headline);
+  line-height: var(--type-line-headline);
+  font-weight: 650;
 }
 
 :where(h3) {
-  font: var(--type-title-large);
+  font-size: var(--type-size-title);
+  line-height: var(--type-line-title);
+  font-weight: 600;
 }
 
 :where(h4) {
-  font: var(--type-title-medium);
+  font-size: var(--type-size-body);
+  line-height: 1.35;
+  font-weight: 600;
 }
 
-:where(h5, h6) {
-  font: var(--type-title-small);
+:where(h5) {
+  font-size: var(--type-size-supporting);
+  line-height: var(--type-line-supporting);
+  font-weight: 500;
+}
+
+:where(h6) {
+  font-size: var(--type-size-label);
+  line-height: var(--type-line-label);
+  font-weight: 500;
 }
 
 .segmented-list {

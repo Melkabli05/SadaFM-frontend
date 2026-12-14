@@ -220,6 +220,7 @@ export class RoomPage {
       roomId: this.id(),
       roomTitle: this.facade.effectiveRoomTitle(),
       practiseLang: this.facade.practiseLangLabel(),
+      currentUserId: this.facade.currentUserId(),
       excludedUserIds: activeParticipantIds,
       onCopyLink: () => this.facade.copyRoomLink(),
       onShareLink: () => this.facade.shareRoomLink(),

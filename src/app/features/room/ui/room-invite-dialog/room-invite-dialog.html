@@ -1,24 +1,24 @@
 <div class="room-invite-header">
   <app-dialog-header
     title="Invite people"
-    [subtitle]="'Bring someone into ' + data.roomTitle + '.'"
+    [subtitle]="data.roomTitle + ' · ' + data.practiseLang"
     closeLabel="Close invite dialog"
     [showClose]="true"
     [padded]="false"
-  />
+  >
+    <app-count-badge dialogHeaderActions status="live" label="Live" ariaLabel="Room is live" />
+  </app-dialog-header>
 </div>
 
 <mat-dialog-content class="room-invite-content">
   <section class="room-invite-link-section" aria-labelledby="roomInviteLinkTitle">
-    <app-section-header
-      class="room-invite-section-heading"
-      title="Share a room link"
-      titleId="roomInviteLinkTitle"
-      [headingLevel]="3"
-      [subtitle]="data.practiseLang + ' · share the link with people you want to join'"
-    >
-      <mat-icon headerActions aria-hidden="true">link</mat-icon>
-    </app-section-header>
+    <div class="room-invite-link-copy">
+      <mat-icon aria-hidden="true">link</mat-icon>
+      <div>
+        <h3 id="roomInviteLinkTitle" class="room-invite-link-title">Share a room link</h3>
+        <p class="room-invite-link-subtitle">Anyone with the link can join.</p>
+      </div>
+    </div>
     <div class="room-invite-link-actions">
       <button matButton="tonal" type="button" id="copyRoomInviteLinkBtn" (click)="copyLink()">
         <mat-icon aria-hidden="true">content_copy</mat-icon>
@@ -49,27 +49,52 @@
       (valueChange)="onQueryChange($event)"
     />
 
-    @if (invitationError(); as error) {
-      <p class="room-invite-error" role="alert">{{ error }}</p>
-    }
+    <span class="sr-only" role="status">{{ statusAnnouncement() }}</span>
 
-    <div class="room-invite-results" aria-live="polite" [attr.aria-busy]="searchLoading()">
-      @if (queryLength() < 2) {
-        <p class="room-invite-state">Search by name or username to find people.</p>
-      } @else if (searchLoading()) {
+    <div class="room-invite-results" aria-live="polite" [attr.aria-busy]="listLoading()">
+      @if (queryLength() === 1) {
+        <p class="room-invite-state">Enter at least 2 characters to search.</p>
+      } @else if (blocksError(); as error) {
+        <div class="room-invite-state-row">
+          <p class="room-invite-state room-invite-state-error" role="alert">{{ error }}</p>
+          <button matButton="text" type="button" (click)="retrySuggestions()">Try again</button>
+        </div>
+      } @else if (listLoading()) {
         <div class="room-invite-loading" role="status">
-          <mat-spinner diameter="24" aria-label="Searching people" />
-          <span>Searching people…</span>
+          <mat-spinner
+            diameter="24"
+            [attr.aria-label]="showingSuggestions() ? 'Loading suggestions' : 'Searching people'"
+          />
+          <span>{{ showingSuggestions() ? 'Loading suggestions…' : 'Searching people…' }}</span>
+        </div>
+      } @else if (showingSuggestions() && suggestionsError(); as error) {
+        <div class="room-invite-state-row">
+          <p class="room-invite-state room-invite-state-error" role="alert">{{ error }}</p>
+          <button matButton="text" type="button" (click)="retrySuggestions()">Try again</button>
         </div>
       } @else if (searchError(); as error) {
         <p class="room-invite-state room-invite-state-error" role="alert">
           {{ error }}
         </p>
-      } @else if (people().length === 0) {
-        <p class="room-invite-state">No available people match that search.</p>
+      } @else if (visiblePeople().length === 0) {
+        <p class="room-invite-state">
+          {{
+            showingSuggestions()
+              ? 'No suggestions yet. Search by name or username to invite someone.'
+              : 'No available people match that search.'
+          }}
+        </p>
       } @else {
-        <ul class="room-invite-people" aria-label="People matching your search">
-          @for (person of people(); track person.id) {
+        @if (showingSuggestions()) {
+          <p class="room-invite-list-label">Suggested · People you follow</p>
+        }
+        <ul
+          class="room-invite-people"
+          [attr.aria-label]="
+            showingSuggestions() ? 'Suggested people you follow' : 'People matching your search'
+          "
+        >
+          @for (person of visiblePeople(); track person.id) {
             <li class="room-invite-person">
               <app-user-list-item
                 [displayName]="person.displayName"
@@ -78,6 +103,8 @@
                 [fallbackText]="personInitial(person)"
                 [language]="languageLabel(person.nativeLanguage)"
                 [country]="person.countryCode ? countryLabel(person.countryCode) : null"
+                [relationship]="failureLabel(person.id)"
+                relationshipIcon="error"
                 [interactive]="false"
                 [showMenu]="false"
                 [action]="isInvited(person.id) ? 'invited' : 'invite'"

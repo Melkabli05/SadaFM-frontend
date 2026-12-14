@@ -25,6 +25,39 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--positive) 20%, transparent);
 }
 
+.room-live-dot[data-state='connecting'] {
+  background: var(--mat-sys-tertiary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mat-sys-tertiary) 20%, transparent);
+}
+
+.room-live-dot[data-state='failed'] {
+  background: var(--mat-sys-error);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mat-sys-error) 20%, transparent);
+}
+
+.room-live-dot[data-state='muted'],
+.room-live-dot[data-state='idle'] {
+  background: var(--muted);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--muted) 20%, transparent);
+}
+
+/* Title clamp: 1 line on mobile, 2 on desktop (shared header has no clamp). */
+.room-header ::ng-deep .page-header-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+
+@media (min-width: 48rem) {
+  .room-header ::ng-deep .page-header-title {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+}
+
 .room-audio-pill {
   flex: 0 0 auto;
   display: inline-flex;
@@ -67,11 +100,22 @@
 }
 
 .room-audio-pill.is-interactive {
+  position: relative;
   cursor: pointer;
   border: 1px solid currentColor;
   transition:
     filter 0.14s ease,
     transform 0.14s ease;
+}
+
+/* 44px hit area without growing the visual pill / header height. */
+.room-audio-pill.is-interactive::after {
+  content: '';
+  position: absolute;
+  inset: 50% 0 auto;
+  translate: 0 -50%;
+  min-height: 44px;
+  min-width: 44px;
 }
 
 .room-audio-pill.is-interactive:hover {
@@ -93,6 +137,23 @@
   font-size: 0.75rem;
   line-height: 1rem;
   color: var(--muted);
+}
+
+.meta-lang {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.own-role-chip {
+  flex: 0 0 auto;
+  padding: 1px 7px;
+  border-radius: var(--r-full);
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .meta-sep {
@@ -178,7 +239,7 @@
   }
 }
 
-@media (max-width: 23rem) {
+@media (max-width: 30rem) {
   .room-header-invite-btn {
     width: var(--touch-min);
     min-width: var(--touch-min) !important;

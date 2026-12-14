@@ -6,7 +6,7 @@
         type="button"
         class="ctrl-activities-btn"
         id="roomActivitiesBtn"
-        aria-label="Room activities menu"
+        aria-label="Activities"
         matTooltip="Activities and game history"
         [matMenuTriggerFor]="roomActivitiesMenu"
       >
@@ -83,7 +83,7 @@
         [disabled]="togglingHand()"
         [class.is-active]="handRaised()"
         [attr.aria-pressed]="handRaised()"
-        [attr.aria-label]="handRaised() ? 'Lower hand' : 'Raise hand'"
+        [attr.aria-label]="handRaised() ? 'Hand raised. Lower hand' : 'Raise hand'"
         [matTooltip]="
           handRaised()
             ? 'Your request is sent. You can keep listening until the host invites you.'
@@ -104,7 +104,7 @@
         id="muteBtn"
         [class.is-muted]="muted()"
         [attr.aria-pressed]="muted()"
-        [attr.aria-label]="muted() ? 'Unmute mic' : 'Mute mic'"
+        [attr.aria-label]="muted() ? 'Muted. Unmute mic' : 'Mic on. Mute mic'"
         [matTooltip]="micError() || (muted() ? 'Unmute mic' : 'Mute mic')"
         (click)="toggleMute.emit()"
       >
@@ -164,7 +164,7 @@
           type="button"
           class="ctrl-leave-btn"
           id="leaveMenuBtn"
-          aria-label="Leave room menu"
+          aria-label="Leave"
           [matMenuTriggerFor]="leaveMenu"
         >
           <mat-icon aria-hidden="true">logout</mat-icon>

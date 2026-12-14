@@ -197,6 +197,13 @@ export class PreferencesStore {
       }
     });
 
+    // Apply the stored UI language before preferences load, so lang/dir
+    // (and RTL layout for Arabic) are correct from first paint.
+    const storedLanguage = this.storage.getString('local', UI_LANGUAGE_STORAGE_KEY);
+    if (storedLanguage === 'en' || storedLanguage === 'fr' || storedLanguage === 'ar') {
+      this.applyDocumentLanguage(storedLanguage);
+    }
+
     effect(() => {
       const current = this.preferences();
       const theme = this.pending().theme ?? current?.theme;
@@ -204,6 +211,7 @@ export class PreferencesStore {
         this.theme.applySyncedPreference(theme.toLowerCase() as 'system' | 'light' | 'dark');
       if (current) {
         this.storage.setString('local', UI_LANGUAGE_STORAGE_KEY, current.uiLanguage);
+        this.applyDocumentLanguage(current.uiLanguage);
       }
     });
 
@@ -239,6 +247,12 @@ export class PreferencesStore {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe();
+  }
+
+  private applyDocumentLanguage(language: UserPreferences['uiLanguage']): void {
+    if (typeof document === 'undefined') return;
+    document.documentElement.lang = language;
+    document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
   }
 
   reload(): void {

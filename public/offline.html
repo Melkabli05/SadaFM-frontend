@@ -4,20 +4,23 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#F8F7F4" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#131314" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#F5FAFA" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#101819" media="(prefers-color-scheme: dark)" />
     <meta name="robots" content="noindex, nofollow" />
     <title>Offline — SadaFM</title>
     <style>
       :root {
         color-scheme: light dark;
-        --bg: light-dark(#F8F7F4, #131314);
-        --surface: light-dark(#FFFFFF, #1E1F20);
-        --outline: light-dark(#E5E3DE, #444746);
-        --ink: light-dark(#1F1F1F, #E6E6E6);
-        --muted: light-dark(#5F6368, rgba(255, 255, 255, 0.68));
-        --btn-bg: #C2E7FF;
-        --btn-ink: #001D35;
+        /* Ocean & Coral (DESIGN.md §3.1), inlined: offline page is standalone. */
+        --bg: light-dark(#F5FAFA, #101819);
+        --surface: light-dark(#FFFFFF, #162122);
+        --outline: light-dark(#BCCBCB, #405254);
+        --ink: light-dark(#192324, #E1EBEA);
+        --muted: light-dark(#465A5C, #BACBCD);
+        --btn-bg: light-dark(#006A70, #78D5DA);
+        --btn-ink: light-dark(#FFFFFF, #00363A);
+        --accent: light-dark(#FFDBD1, #76382A);
+        --focus: light-dark(#006A70, #78D5DA);
       }
       * { box-sizing: border-box; }
       html, body {
@@ -40,21 +43,21 @@
         width: 100%;
         max-width: 24rem;
         padding: 28px 24px;
-        border-radius: 24px;
+        border-radius: 28px;
         background: var(--surface);
         border: 1px solid var(--outline);
         text-align: center;
       }
       h1 {
         margin: 0 0 8px;
-        font-size: 1.5rem;
-        font-weight: 500;
+        font-size: 1.75rem;
+        font-weight: 650;
         letter-spacing: -0.02em;
       }
       p {
         margin: 0 0 24px;
         color: var(--muted);
-        font-size: 0.9375rem;
+        font-size: 0.875rem;
       }
       button {
         min-height: 48px;
@@ -68,6 +71,12 @@
         font-weight: 500;
         cursor: pointer;
         touch-action: manipulation;
+      }
+      button:focus-visible {
+        box-shadow: 0 0 0 2px var(--focus);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * { transition: none !important; animation: none !important; }
       }
     </style>
   </head>

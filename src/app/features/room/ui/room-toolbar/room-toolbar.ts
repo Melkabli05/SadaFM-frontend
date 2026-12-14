@@ -64,6 +64,7 @@ export class RoomToolbar {
   readonly canUseMiniPlayer = input(false);
   readonly miniPlayerOpen = input(false);
   readonly microMicEnabled = input(false);
+  readonly ownRoleLabel = input<string | null>(null);
 
   readonly backToRooms = output<void>();
   readonly invitePeople = output<void>();
@@ -82,7 +83,39 @@ export class RoomToolbar {
   readonly toggleMiniPlayer = output<void>();
   readonly openMicroMicSettings = output<void>();
 
+  readonly liveDotState = computed<'live' | 'connecting' | 'failed' | 'muted' | 'idle'>(() => {
+    const session = this.audioSessionState();
+    const status = this.audioStatus();
+    if (session.status === 'failed' || status === 'failed') return 'failed';
+    if (
+      session.status === 'connecting' ||
+      session.status === 'reconnecting' ||
+      status === 'connecting' ||
+      status === 'reconnecting'
+    ) {
+      return 'connecting';
+    }
+    if (this.deafened()) return 'muted';
+    if (session.status === 'live' || status === 'connected') return 'live';
+    return 'idle';
+  });
+
   readonly audioPill = computed<RoomAudioPillConfig | null>(() => {
+    const session = this.audioSessionState();
+    const status = this.audioStatus();
+
+    // Failure outranks deafened: reconnecting is the action that matters,
+    // and undeafening a dead connection would silently do nothing.
+    if (session.status === 'failed' || status === 'failed') {
+      return {
+        tone: 'error',
+        icon: 'error_outline',
+        label: 'Audio off',
+        tooltip: 'Audio disconnected — tap to reconnect',
+        action: 'reconnect',
+      };
+    }
+
     if (this.deafened()) {
       return {
         tone: 'warn',
@@ -93,16 +126,14 @@ export class RoomToolbar {
       };
     }
 
-    const session = this.audioSessionState();
-    const status = this.audioStatus();
-
-    if (session.status === 'failed' || status === 'failed') {
+    if (session.status === 'connecting' || status === 'connecting') {
       return {
-        tone: 'error',
-        icon: 'error_outline',
-        label: 'Audio off',
-        tooltip: 'Audio disconnected — tap to reconnect',
-        action: 'reconnect',
+        tone: 'info',
+        icon: 'sync',
+        label: 'Connecting…',
+        tooltip: 'Connecting audio…',
+        action: 'none',
+        spinning: true,
       };
     }
 
@@ -150,6 +181,11 @@ export class RoomToolbar {
 
     return null;
   });
+
+  /** Label-in-name: the accessible name starts with the visible label. */
+  pillAriaLabel(pill: RoomAudioPillConfig): string {
+    return `${pill.label}. ${pill.tooltip}`;
+  }
 
   onAudioPillClick(action: RoomAudioPillConfig['action']): void {
     switch (action) {

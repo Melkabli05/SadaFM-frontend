@@ -4,11 +4,12 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import type { DiscoveredUserResponse } from '../../../../core/auth/auth.models';
+import type { UserSummaryResponse } from '../../../../core/auth/auth.models';
 import { UsersApi } from '../../../../core/auth/users-api';
 import { errorMessage } from '../../../../core/http/http-error.interceptor';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
 import { countryNameFor, languageNameFor } from '../../../../core/utils/language-codes';
+import { CountBadge } from '../../../../shared/ui/count-badge/count-badge';
 import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header';
 import { SearchField } from '../../../../shared/ui/search-field/search-field';
 import { SectionHeader } from '../../../../shared/ui/section-header/section-header';
@@ -19,6 +20,9 @@ export interface RoomInviteDialogData {
   readonly roomId: string;
   readonly roomTitle: string;
   readonly practiseLang: string;
+  /** Signed-in user, used to load the people they follow as suggestions. */
+  readonly currentUserId: string;
+  /** Everyone already in the room (speakers, listeners and the inviter). */
   readonly excludedUserIds: ReadonlySet<string>;
   readonly onCopyLink: () => void;
   readonly onShareLink: () => void;
@@ -26,7 +30,18 @@ export interface RoomInviteDialogData {
 
 const MIN_SEARCH_LENGTH = 2;
 const SEARCH_DEBOUNCE_MS = 300;
+const SUGGESTION_PAGE_SIZE = 30;
 
+/**
+ * Invite people into the live room: copy/share the room link, or send a
+ * direct SadaFM invitation. With an empty search the list suggests people
+ * the inviter follows; typing switches to name/username search. People
+ * already in the room, blocked people and duplicate rows never appear.
+ * Sending an invite keeps the dialog open and preserves the search text,
+ * so several people can be invited in one visit; each row reports its own
+ * Sending / Sent / Failed state (the shared row's Invite action labels,
+ * plus a per-person failure line with retry).
+ */
 @Component({
   selector: 'app-room-invite-dialog',
   imports: [
@@ -34,6 +49,7 @@ const SEARCH_DEBOUNCE_MS = 300;
     MatDialogModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    CountBadge,
     SearchField,
     UserListItem,
     DialogHeader,
@@ -52,7 +68,10 @@ export class RoomInviteDialog {
   readonly query = signal('');
   readonly pendingUserIds = signal<ReadonlySet<string>>(new Set());
   readonly invitedUserIds = signal<ReadonlySet<string>>(new Set());
-  readonly invitationError = signal<string | null>(null);
+  /** Per-person failure message; the row stays invitable so it can retry. */
+  readonly failedInvites = signal<ReadonlyMap<string, string>>(new Map());
+  /** Latest per-person outcome, announced to assistive technology. */
+  readonly statusAnnouncement = signal('');
 
   private readonly normalizedQuery = computed(() => this.query().trim());
   private readonly debouncedQuery = debounced(() => this.normalizedQuery(), SEARCH_DEBOUNCE_MS);
@@ -64,8 +83,42 @@ export class RoomInviteDialog {
     const settled = this.settledQuery();
     return query.length >= MIN_SEARCH_LENGTH && query === settled ? settled : undefined;
   });
+  private readonly following = this.usersApi.connectionsResource(() =>
+    this.data.currentUserId
+      ? {
+          userId: this.data.currentUserId,
+          list: 'following' as const,
+          page: 0,
+          size: SUGGESTION_PAGE_SIZE,
+        }
+      : undefined,
+  );
+  private readonly blocks = this.usersApi.connectionsResource(() =>
+    this.data.currentUserId
+      ? { userId: this.data.currentUserId, list: 'blocks' as const, page: 0, size: SUGGESTION_PAGE_SIZE }
+      : undefined,
+  );
 
   readonly queryLength = computed(() => this.normalizedQuery().length);
+  /** Empty search shows suggestions; 1 character asks for more; 2+ searches. */
+  readonly showingSuggestions = computed(() => this.queryLength() === 0);
+
+  private readonly blockedUserIds = computed<ReadonlySet<string>>(() => {
+    if (!this.blocks.hasValue()) return new Set();
+    const value = this.blocks.value();
+    const rows = Array.isArray(value) ? value : value.content;
+    return new Set(rows.map((person) => person.id));
+  });
+  /** Blocked people must never be offered, so lists wait for this to settle. */
+  readonly blocksLoading = computed(
+    () => this.blocks.status() === 'loading' || this.blocks.status() === 'reloading',
+  );
+  readonly blocksError = computed(() =>
+    this.blocks.error()
+      ? errorMessage(this.blocks.error(), "Couldn't load your blocked list. Try again.")
+      : null,
+  );
+
   readonly searchLoading = computed(() => {
     if (this.queryLength() < MIN_SEARCH_LENGTH) return false;
     return (
@@ -84,7 +137,17 @@ export class RoomInviteDialog {
     }
     return errorMessage(this.search.error(), "Couldn't search people. Try again.");
   });
-  readonly people = computed<readonly DiscoveredUserResponse[]>(() => {
+  readonly suggestionsLoading = computed(
+    () => this.following.status() === 'loading' || this.following.status() === 'reloading',
+  );
+  readonly suggestionsError = computed(() =>
+    this.following.error()
+      ? errorMessage(this.following.error(), "Couldn't load suggestions. Try again.")
+      : null,
+  );
+
+  /** Search results, minus in-room, blocked and duplicate rows. */
+  readonly people = computed<readonly UserSummaryResponse[]>(() => {
     if (
       this.queryLength() < MIN_SEARCH_LENGTH ||
       this.normalizedQuery() !== this.settledQuery() ||
@@ -92,21 +155,37 @@ export class RoomInviteDialog {
     ) {
       return [];
     }
-    return this.search.value().filter((person) => !this.data.excludedUserIds.has(person.id));
+    return this.inviteable(this.search.value());
   });
+
+  /** People the inviter follows, minus in-room, blocked and duplicates. */
+  readonly suggestedPeople = computed<readonly UserSummaryResponse[]>(() => {
+    if (!this.following.hasValue()) return [];
+    const value = this.following.value();
+    return this.inviteable(Array.isArray(value) ? value : value.content);
+  });
+
+  readonly visiblePeople = computed<readonly UserSummaryResponse[]>(() =>
+    this.showingSuggestions() ? this.suggestedPeople() : this.people(),
+  );
+  readonly listLoading = computed(
+    () =>
+      this.blocksLoading() ||
+      (this.showingSuggestions() ? this.suggestionsLoading() : this.searchLoading()),
+  );
 
   onQueryChange(value: string): void {
     this.query.set(value);
-    this.invitationError.set(null);
   }
 
-  invite(person: DiscoveredUserResponse): void {
-    const pending = this.pendingUserIds();
-    const invited = this.invitedUserIds();
-    if (pending.has(person.id) || invited.has(person.id)) return;
+  invite(person: UserSummaryResponse): void {
+    if (this.pendingUserIds().has(person.id) || this.invitedUserIds().has(person.id)) return;
 
-    this.invitationError.set(null);
+    // Keep the dialog open and the search text untouched: the row itself
+    // moves through Sending -> Sent (or Failed, ready to retry).
+    this.failedInvites.update((failed) => this.withoutFailure(failed, person.id));
     this.pendingUserIds.update((ids) => new Set(ids).add(person.id));
+    this.statusAnnouncement.set(`Sending invite to ${person.displayName}…`);
     this.roomApi
       .inviteToRoom(this.data.roomId, person.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -114,13 +193,21 @@ export class RoomInviteDialog {
         next: () => {
           this.pendingUserIds.update((ids) => this.withoutId(ids, person.id));
           this.invitedUserIds.update((ids) => new Set(ids).add(person.id));
+          this.statusAnnouncement.set(`Invite sent to ${person.displayName}.`);
           this.toast.show(`Invite request sent to ${person.displayName}.`);
         },
         error: (error: unknown) => {
+          const message = errorMessage(error, "Couldn't send the invite. Try again.");
           this.pendingUserIds.update((ids) => this.withoutId(ids, person.id));
-          this.invitationError.set(errorMessage(error, "Couldn't send the invite. Try again."));
+          this.failedInvites.update((failed) => new Map(failed).set(person.id, message));
+          this.statusAnnouncement.set(`Invite to ${person.displayName} failed. ${message}`);
         },
       });
+  }
+
+  retrySuggestions(): void {
+    this.following.reload();
+    this.blocks.reload();
   }
 
   copyLink(): void {
@@ -139,7 +226,7 @@ export class RoomInviteDialog {
     return countryNameFor(code);
   }
 
-  personInitial(person: DiscoveredUserResponse): string {
+  personInitial(person: UserSummaryResponse): string {
     return Array.from(person.displayName.trim())[0]?.toLocaleUpperCase() ?? '?';
   }
 
@@ -151,8 +238,41 @@ export class RoomInviteDialog {
     return this.invitedUserIds().has(userId);
   }
 
+  /** Clear per-person failure line, or null when the last attempt did not fail. */
+  failureLabel(userId: string): string | null {
+    const message = this.failedInvites().get(userId);
+    return message ? `Failed — ${message}` : null;
+  }
+
+  private inviteable(people: readonly UserSummaryResponse[]): readonly UserSummaryResponse[] {
+    const blocked = this.blockedUserIds();
+    const seen = new Set<string>();
+    return people.filter((person) => {
+      if (
+        seen.has(person.id) ||
+        person.id === this.data.currentUserId ||
+        this.data.excludedUserIds.has(person.id) ||
+        blocked.has(person.id)
+      ) {
+        return false;
+      }
+      seen.add(person.id);
+      return true;
+    });
+  }
+
   private withoutId(ids: ReadonlySet<string>, userId: string): ReadonlySet<string> {
     const next = new Set(ids);
+    next.delete(userId);
+    return next;
+  }
+
+  private withoutFailure(
+    failed: ReadonlyMap<string, string>,
+    userId: string,
+  ): ReadonlyMap<string, string> {
+    if (!failed.has(userId)) return failed;
+    const next = new Map(failed);
     next.delete(userId);
     return next;
   }

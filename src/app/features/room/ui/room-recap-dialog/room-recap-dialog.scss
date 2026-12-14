@@ -111,11 +111,11 @@
 
 .recap-clean-row {
   padding: 10px 2px;
-  border-bottom: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 65%, transparent);
+  border-block-end: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 65%, transparent);
 }
 
 .recap-clean-row:last-child {
-  border-bottom: 0;
+  border-block-end: 0;
 }
 
 .recap-personal-row,
@@ -128,7 +128,7 @@
 
 .recap-personal-text {
   margin: 0;
-  padding-top: 8px;
+  padding-block-start: 8px;
   font-size: 0.90625rem;
   line-height: 1.45;
   color: var(--mat-sys-on-surface);
@@ -148,7 +148,7 @@
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
-  margin-right: -8px;
+  margin-inline-end: -8px;
 }
 
 .recap-row-icon-btn {
@@ -257,7 +257,7 @@
 
 .recap-story-list {
   margin: 0;
-  padding-left: 18px;
+  padding-inline-start: 18px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -277,7 +277,7 @@
 }
 
 .recap-actions {
-  border-top: 1px solid var(--mat-sys-outline-variant);
+  border-block-start: 1px solid var(--mat-sys-outline-variant);
   padding: 10px 20px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
   gap: 8px;
 }
