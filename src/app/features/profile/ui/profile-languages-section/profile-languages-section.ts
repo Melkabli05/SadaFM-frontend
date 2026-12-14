@@ -156,14 +156,6 @@ export class ProfileLanguagesSection {
     const remaining = Math.max(0, this.maxLanguages() - this.draftRows().length);
     return remaining <= 3 ? `${remaining} language slots left` : null;
   });
-  readonly languagePickerAriaLabel = computed(() => {
-    const selected = this.selectedLanguageOption();
-    if (selected) return `${selected.label}. Choose another language`;
-    return this.hasNative()
-      ? 'Add another language'
-      : 'Native language: Not chosen. Choose your native language';
-  });
-
   readonly browserSuggestion = computed(() => {
     if (!this.suggestBrowserLanguage() || this.hasNative()) return null;
     const suggestion = suggestBrowserNativeLanguage();

@@ -167,7 +167,6 @@
         [nativeName]="selectedLanguage?.sublabel ?? null"
         [rtlNativeName]="selectedLanguage?.rtlSublabel ?? false"
         [flagCode]="selectedLanguage?.flagCode ?? null"
-        [ariaLabel]="languagePickerAriaLabel()"
         [disabled]="isBusy || atLimit()"
         [required]="primaryNativeRequired() && !hasPrimaryNative()"
         [invalid]="selectionInvalid()"

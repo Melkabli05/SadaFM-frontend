@@ -209,7 +209,6 @@ import { countryFlagCodeFor, displayCountryName } from '../../utils/profile-form
           class="pcf-mobile-btn"
           [disabled]="disabled()"
           aria-haspopup="dialog"
-          [attr.aria-label]="mobilePickerAriaLabel()"
           (click)="openBrowseDialog($event)"
         >
           <span class="pcf-mobile-kicker">Country</span>
@@ -424,11 +423,6 @@ export class ProfileCountryField {
     if (!upper) return null;
     const normalized = upper === 'EH' ? 'MA' : upper;
     return this.countryByCode.get(normalized) ?? null;
-  });
-
-  readonly mobilePickerAriaLabel = computed(() => {
-    const opt = this.selectedCountryOption();
-    return opt ? `Country: ${opt.label}. Choose country` : 'Country: Not set. Choose country';
   });
 
   readonly partition = computed(() => {

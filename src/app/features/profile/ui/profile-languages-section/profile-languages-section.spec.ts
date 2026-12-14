@@ -117,7 +117,8 @@ describe('ProfileLanguagesSection', () => {
     fixture.detectChanges();
 
     const button = fixture.nativeElement.querySelector('#addLanguagePickerBtn') as HTMLButtonElement;
-    expect(button.getAttribute('aria-label')).toContain('required');
+    expect(button.querySelector('.sr-only')?.textContent).toBe('Required');
+    expect(button.hasAttribute('aria-label')).toBe(false);
     expect(button.hasAttribute('aria-required')).toBe(false);
   });
 
