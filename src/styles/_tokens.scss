@@ -44,31 +44,6 @@
   --accent-secondary-container: var(--mat-sys-secondary-container);
   --on-accent-secondary-container: var(--mat-sys-on-secondary-container);
 
-  --activity-quiz-accent: var(--mat-sys-primary);
-  --activity-quiz-on-accent: var(--mat-sys-on-primary);
-  --activity-quiz-container: var(--mat-sys-primary-container);
-  --activity-quiz-on-container: var(--mat-sys-on-primary-container);
-  --activity-poll-accent: var(--mat-sys-secondary);
-  --activity-poll-on-accent: var(--mat-sys-on-secondary);
-  --activity-poll-container: var(--mat-sys-secondary-container);
-  --activity-poll-on-container: var(--mat-sys-on-secondary-container);
-  --activity-word-accent: var(--mat-sys-tertiary);
-  --activity-word-on-accent: var(--mat-sys-on-tertiary);
-  --activity-word-container: var(--mat-sys-tertiary-container);
-  --activity-word-on-container: var(--mat-sys-on-tertiary-container);
-  --activity-hot-seat-accent: var(--mat-sys-secondary);
-  --activity-hot-seat-on-accent: var(--mat-sys-on-secondary);
-  --activity-hot-seat-container: var(--mat-sys-secondary-container);
-  --activity-hot-seat-on-container: var(--mat-sys-on-secondary-container);
-  --activity-story-accent: var(--mat-sys-primary);
-  --activity-story-on-accent: var(--mat-sys-on-primary);
-  --activity-story-container: var(--mat-sys-primary-container);
-  --activity-story-on-container: var(--mat-sys-on-primary-container);
-  --activity-truths-accent: var(--mat-sys-tertiary);
-  --activity-truths-on-accent: var(--mat-sys-on-tertiary);
-  --activity-truths-container: var(--mat-sys-tertiary-container);
-  --activity-truths-on-container: var(--mat-sys-on-tertiary-container);
-
   --dialog-surface: var(--mat-sys-surface-container-low);
   --chip-on-card: var(--mat-sys-surface-container-highest);
   --surface-elevated: var(--mat-sys-surface-container-lowest);
@@ -79,6 +54,10 @@
   --menu-danger: var(--mat-sys-error);
   --elevation-1: light-dark(0 6px 20px 0 rgb(0 0 0 / 12%), 0 8px 26px 0 rgb(0 0 0 / 36%));
   --elevation-2: light-dark(0 14px 36px 0 rgb(0 0 0 / 18%), 0 16px 42px 0 rgb(0 0 0 / 48%));
+
+  --mic-muted-bg: var(--mat-sys-surface-container-high);
+  --mic-muted-ink: var(--mat-sys-on-surface-variant);
+  --notification-unread-bg: var(--mat-sys-surface-container);
 
   --state-hover: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
   --state-pressed: color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
@@ -324,30 +303,6 @@
     --on-accent-secondary: Canvas;
     --accent-secondary-container: Canvas;
     --on-accent-secondary-container: CanvasText;
-    --activity-quiz-accent: LinkText;
-    --activity-quiz-on-accent: Canvas;
-    --activity-quiz-container: Canvas;
-    --activity-quiz-on-container: CanvasText;
-    --activity-poll-accent: LinkText;
-    --activity-poll-on-accent: Canvas;
-    --activity-poll-container: Canvas;
-    --activity-poll-on-container: CanvasText;
-    --activity-word-accent: LinkText;
-    --activity-word-on-accent: Canvas;
-    --activity-word-container: Canvas;
-    --activity-word-on-container: CanvasText;
-    --activity-hot-seat-accent: LinkText;
-    --activity-hot-seat-on-accent: Canvas;
-    --activity-hot-seat-container: Canvas;
-    --activity-hot-seat-on-container: CanvasText;
-    --activity-story-accent: LinkText;
-    --activity-story-on-accent: Canvas;
-    --activity-story-container: Canvas;
-    --activity-story-on-container: CanvasText;
-    --activity-truths-accent: LinkText;
-    --activity-truths-on-accent: Canvas;
-    --activity-truths-container: Canvas;
-    --activity-truths-on-container: CanvasText;
     --photo-bg: Canvas;
     --photo-accent: LinkText;
     --photo-accent-ink: Canvas;

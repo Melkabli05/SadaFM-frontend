@@ -39,7 +39,7 @@ The primary, secondary, tertiary and surface anchor roles below are the approved
 | Role                                         | Light                             | Dark                              | Intended use                                           |
 | -------------------------------------------- | --------------------------------- | --------------------------------- | ------------------------------------------------------ |
 | Background / on-background                   | `#F5FAFA` / `#192324`             | `#101819` / `#E1EBEA`             | App canvas and its text                                |
-| Surface / on-surface                         | `#FFFFFF` / `#192324`             | `#101819` / `#E1EBEA`             | Content and overlay surfaces                           |
+| Surface / on-surface                         | `#F5FAFA` / `#192324`             | `#101819` / `#E1EBEA`             | Content and overlay surfaces                           |
 | Surface dim                                  | `#DDE7E7`                         | `#101819`                         | Lowest lit surface / darkest dark surface              |
 | Surface bright                               | `#FFFFFF`                         | `#3A4546`                         | Brightest surface in each scheme                       |
 | Surface container lowest                     | `#FFFFFF`                         | `#0B1314`                         | Raised content on dark or light canvas                 |
@@ -48,7 +48,7 @@ The primary, secondary, tertiary and surface anchor roles below are the approved
 | Surface container high                       | `#DEE8E9`                         | `#293637`                         | Emphasized nested surface                              |
 | Surface container highest / surface variant  | `#D5E1E2` / `#DEE8E9`             | `#344243` / `#344243`             | Strongest neutral container / variant                  |
 | On-surface variant                           | `#465A5C`                         | `#BACBCD`                         | Supporting text and secondary icons                    |
-| Outline / outline variant                    | `#758688` / `#BCCBCB`             | `#8B9D9F` / `#405254`             | Functional boundaries / quiet dividers                 |
+| Outline / outline variant                    | `#758688` / `#BCCBCC`             | `#8B9D9F` / `#405254`             | Functional boundaries / quiet dividers                 |
 | Primary / on-primary                         | `#006A70` / `#FFFFFF`             | `#78D5DA` / `#00363A`             | Communication, navigation, microphone                  |
 | Primary container / on-primary-container     | `#B9EFF0` / `#00363A`             | `#004F55` / `#B9EFF0`             | Selected state (`--selected-bg`/`--selected-ink`), spoken-language information and tonal actions        |
 | Primary fixed / fixed dim                    | `#B9EFF0` / `#78D5DA`             | Same                              | Fixed primary role pair across schemes                 |
@@ -78,10 +78,24 @@ Positive/live status values are exact and central in `src/styles/_tokens.scss` (
 - Neutral surfaces: messaging, profiles, settings and general content. Do not color every section or use arbitrary per-language colors.
 - Positive/live/connected/speaking: use the separate green status tokens with explicit text, icon or accessible state. Do not reuse red for normal microphone mute if it implies danger.
 - Errors/destructive operations: use Material error roles, with plain-language explanation and recovery.
-- Activity-specific tokens may alias the three brand families. Add a new activity color only when its meaning requires it and define light/dark foreground and container pairs centrally.
+- Activity launchers use neutral card surfaces and the same aqua selection as the rest of the app. The activity badge, active card and result accents retain the activity identity. Keep the activity name or icon visible, not color alone.
+- Use a neutral higher surface and readable metadata for an ordinary mute or leave. Reserve error roles for failures and destructive operations such as ending a room for everyone. Alerts use a neutral unread surface, text emphasis and unread indicator; use the small type badge for activity, language, social or live color.
+- In mobile layouts, use the same color roles as desktop. Prefer the smallest surface that conveys meaning: a badge or button over a colored row, a low container over a bordered card.
 - Verify contrast for actual rendered combinations, including disabled/focus states, light/dark overlays and text over imagery. WCAG AA: 4.5:1 for normal text, 3:1 for large text, and 3:1 for relevant non-text UI boundaries/state indicators (subject to applicable WCAG exceptions).
 
-Initial sRGB relative-luminance checks of the defined foreground/background pairs pass WCAG AA: the lowest primary/secondary/tertiary role pairing is 5.82:1; fixed-role pairs are at least 6.88:1; error pairs are at least 6.46:1; the light outline on the main surface container is 3.28:1. These token checks do not replace review of actual disabled, image-backed or state-layer combinations.
+Use `outline` for meaningful component boundaries, not `outline-variant`. On the strongest neutral container, use `on-surface-variant` for an essential boundary: the standard light outline is only 2.84:1 there. Keep a visible keyboard focus cue, preserve browser forced colors, and verify labels and icons against their actual surfaces. A disabled, translucent or image-backed state needs its own check. Overlays inherit the root color scheme; use Material's public menu, dialog, sheet, tooltip and snackbar APIs, not an overlay-specific palette.
+
+### 3.3 Activity color extensions
+
+The single source for activity roles is `src/styles/_activity-colors.scss`. Hot Seat uses the Coral secondary roles, Quiz the Lavender tertiary roles, and Word Clue the Aqua primary roles. The extensions below are activity-only; each column lists accent / on-accent / container / on-container.
+
+| Activity | Light | Dark |
+| --- | --- | --- |
+| Two Truths (rose) | `#934264` / `#FFFFFF` / `#FFDAE8` / `#42192D` | `#F8B3D0` / `#51223A` / `#68304A` / `#FFDAE8` |
+| Story Chain (periwinkle) | `#485BA3` / `#FFFFFF` / `#DEE4FF` / `#17285F` | `#BAC6FF` / `#222F65` / `#344682` / `#DEE4FF` |
+| Poll (amber) | `#795400` / `#FFFFFF` / `#FFE1A5` / `#3A2A00` | `#FBC566` / `#432C00` / `#5B4000` / `#FFE1A5` |
+
+Keep new activity colors out of generic selection, notification rows, language labels and system status. Test activity icons and text in both themes before adding another accent.
 
 ## 4. Typography, spacing and shape
 

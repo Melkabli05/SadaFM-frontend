@@ -337,11 +337,7 @@
 }
 
 .notifications-follower-group.unread {
-  background: color-mix(
-    in srgb,
-    var(--mat-sys-primary-container) 55%,
-    var(--mat-sys-surface-container-low)
-  );
+  background: var(--notification-unread-bg);
 }
 
 /* Intelligent grouped notification: one segmented row, nested tonal list. */

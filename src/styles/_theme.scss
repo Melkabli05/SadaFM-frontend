@@ -26,7 +26,7 @@ html {
   @include mat.theme-overrides(
     (
       background: light-dark(#f5fafa, #101819),
-      surface: light-dark(#ffffff, #101819),
+      surface: light-dark(#f5fafa, #101819),
       surface-dim: light-dark(#dde7e7, #101819),
       surface-bright: light-dark(#ffffff, #3a4546),
       surface-container-lowest: light-dark(#ffffff, #0b1314),
@@ -40,7 +40,7 @@ html {
       on-surface: light-dark(#192324, #e1ebea),
       on-surface-variant: light-dark(#465a5c, #bacbcd),
       outline: light-dark(#758688, #8b9d9f),
-      outline-variant: light-dark(#bccbcb, #405254),
+      outline-variant: light-dark(#bccbcc, #405254),
       primary: light-dark(#006a70, #78d5da),
       on-primary: light-dark(#ffffff, #00363a),
       primary-container: light-dark(#b9eff0, #004f55),
