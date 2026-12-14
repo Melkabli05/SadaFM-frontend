@@ -152,6 +152,16 @@
     display: none;
   }
 
+  .engage-card-title-group {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--sp-xs);
+  }
+
+  .engage-card-title-group .engage-card-meta {
+    grid-column: 1 / -1;
+  }
+
   .poll-privacy-line {
     order: 4;
   }
