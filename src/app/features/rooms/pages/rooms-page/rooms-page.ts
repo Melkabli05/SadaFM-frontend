@@ -63,6 +63,15 @@ import { DiscoveryBanner, type DiscoveryBannerState } from '../../ui/discovery-b
 
 const MAX_DIRECT_LANGUAGE_FILTERS = 6;
 
+/** Keep an eligible live suggestion until it closes or loses its recommendation reason. */
+function stableBannerRoom(source: () => readonly VoiceRoomDto[]) {
+  return linkedSignal<readonly VoiceRoomDto[], VoiceRoomDto | null>({
+    source,
+    computation: (rooms, previous) =>
+      rooms.find((room) => room.id === previous?.value?.id) ?? rooms[0] ?? null,
+  });
+}
+
 @Component({
   selector: 'app-rooms-page',
   imports: [
@@ -240,25 +249,37 @@ export class RoomsPage {
     );
   });
 
+  private readonly bannerRooms = computed(() => {
+    const filter = this.selectedFilter();
+    return this.facade.rooms()
+      .filter((room) => filter === 'all' || parseRoomLangFilter(room.targetLanguage) === filter)
+      .sort((a, b) => a.id.localeCompare(b.id));
+  });
+
+  private readonly followedBannerRoom = stableBannerRoom(() => {
+    const recommendations = this.recommendationByRoomId();
+    return this.bannerRooms().filter((room) => recommendations.get(room.id)?.kind === 'followed-host');
+  });
+
+  private readonly learningBannerRoom = stableBannerRoom(() => {
+    const recommendations = this.recommendationByRoomId();
+    return this.bannerRooms().filter((room) => recommendations.get(room.id)?.kind === 'learning-language');
+  });
+
   readonly banner = computed<{ state: DiscoveryBannerState; room: VoiceRoomDto | null } | null>(() => {
     const now = this.bannerDate();
     const period = timePeriodFor(now);
     const time = { timePeriod: period };
-    const filter = this.selectedFilter();
-    // Feed order can change with activity. Choose by stable ID, not popularity or presence counts.
-    const rooms = this.facade.rooms()
-      .filter((room) => filter === 'all' || parseRoomLangFilter(room.targetLanguage) === filter)
-      .sort((a, b) => a.id.localeCompare(b.id));
-    const recommendations = this.recommendationByRoomId();
-    const followed = rooms.find((room) => recommendations.get(room.id)?.kind === 'followed-host');
-    const learning = rooms.filter((room) => recommendations.get(room.id)?.kind === 'learning-language');
+    const rooms = this.bannerRooms();
+    const followed = this.followedBannerRoom();
+    const learning = this.learningBannerRoom();
     const me = this.identity.me();
     const createdAt = me?.createdAt ? Date.parse(me.createdAt) : Number.NaN;
     const variant = selectBannerVariant({
       preference: this.bannerPreference(), loaded: this.facade.hasLoaded(),
       unavailable: this.roomAvailabilityUnknown(),
       activeRoom: this.facade.activeRoomId() !== null,
-      followedHostLive: !!followed, relevantRooms: learning.length > 0,
+      followedHostLive: !!followed, relevantRooms: learning !== null,
       isNewUser: Number.isFinite(createdAt) && now.getTime() - createdAt < 7 * 86_400_000,
       roomCount: rooms.length, date: now, curatedKind: this.curatedDay()?.dailyKind,
     });
@@ -271,8 +292,8 @@ export class RoomsPage {
         meta: langLabel(followed.targetLanguage),
         ctaLabel: 'Join room', icon: 'groups', language: followed.targetLanguage } };
     }
-    if (variant === 'for-you' && learning[0]) {
-      const first = learning[0];
+    if (variant === 'for-you' && learning) {
+      const first = learning;
       return { room: first, state: { ...time, variant, eyebrow: 'For you',
         headline: `Practise ${langLabel(first.targetLanguage)}?`,
         meta: first.title,

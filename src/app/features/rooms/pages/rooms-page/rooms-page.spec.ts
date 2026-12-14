@@ -10,6 +10,7 @@ import type { DailyDiscoveryCard } from '../../../../core/auth/auth.models';
 import { IdentityStore } from '../../../../core/auth/identity';
 import { SocialRelationshipStore } from '../../../../core/auth/social-relationship.store';
 import { ToastNotifier } from '../../../../core/services/toast-notifier';
+import type { VoiceRoomDto } from '../../../../shared/models/voice-room.model';
 import { RoomsFacade } from '../../store/rooms.facade';
 import { RoomsPage } from './rooms-page';
 
@@ -164,6 +165,49 @@ describe('RoomsPage', () => {
       rooms: [...oldRooms].reverse().map((room) => ({ ...room, participantCount: room.participantCount + 4 })),
     });
     expect(page.banner()?.state).toEqual(selected);
+  });
+
+  it('reacts to room openings, closings and follow changes without replacing an eligible live card', async () => {
+    TestBed.inject(IdentityStore).setProfile({
+      id: 'me', username: 'mina', displayName: 'Mina', nativeLanguage: 'ar',
+      nativeLanguages: ['ar'], learningLanguages: [{ languageCode: 'fr' }],
+      createdAt: '2026-01-01T00:00:00Z',
+    });
+    const relationships = TestBed.inject(SocialRelationshipStore);
+    relationships.remember('host-a', { following: true });
+    relationships.remember('host-z', { following: true });
+    const room = (id: string, hostId: string): VoiceRoomDto => ({
+      id, hostId, title: id, targetLanguage: 'fr', nativeLanguage: 'en',
+      maxStageSeats: 6, speakers: [hostId], participantCount: 1, handRaiseCount: 0,
+    });
+
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/rooms', RoomsPage);
+    const feed = page.facade;
+    feed.applyFeedEvent({ type: 'SNAPSHOT', rooms: [] });
+    const starter = page.banner()?.state;
+    expect(starter?.variant).toBe('starter');
+
+    feed.applyFeedEvent({ type: 'ROOM_OPENED', room: room('french', 'another-host') });
+    expect(page.banner()?.state.variant).toBe('for-you');
+    feed.applyFeedEvent({ type: 'ROOM_OPENED', room: room('z', 'host-z') });
+    expect(page.banner()?.room?.id).toBe('z');
+
+    const followed = page.banner()?.state;
+    feed.applyFeedEvent({
+      type: 'ROOM_STATS', roomId: 'z', live: { speakers: ['host-z'], participantCount: 5, handRaiseCount: 0 },
+    });
+    feed.applyFeedEvent({ type: 'ROOM_OPENED', room: room('a', 'host-a') });
+    expect(page.banner()?.state).toEqual(followed);
+    expect(page.banner()?.room?.id).toBe('z');
+
+    feed.applyFeedEvent({ type: 'ROOM_CLOSED', roomId: 'z' });
+    expect(page.banner()?.room?.id).toBe('a');
+    relationships.remember('host-a', { following: false });
+    expect(page.banner()?.state.variant).toBe('for-you');
+    feed.applyFeedEvent({ type: 'ROOM_CLOSED', roomId: 'a' });
+    feed.applyFeedEvent({ type: 'ROOM_CLOSED', roomId: 'french' });
+    expect(page.banner()?.state).toEqual(starter);
   });
 
   it('uses curated content from the existing own-profile response when the date matches', async () => {
