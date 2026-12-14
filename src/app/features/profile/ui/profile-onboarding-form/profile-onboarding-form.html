@@ -217,7 +217,6 @@
 
     @if (personalizationVisited()) {
       <div class="pof-step" [hidden]="step() !== 3" [attr.inert]="saving() ? '' : null">
-        <p class="pof-hint">Optional. Help us find people you’ll enjoy talking with.</p>
         <app-profile-details-form [saved]="emptyDetails" [onboarding]="true" />
       </div>
     }
