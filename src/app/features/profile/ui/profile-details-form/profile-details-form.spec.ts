@@ -43,6 +43,40 @@ describe('ProfileDetailsForm', () => {
     expect(fixture.componentInstance.patch().interests).toEqual([]);
   });
 
+  it('keeps a goal icon visible with a separate selected check and enforces the goal limit', () => {
+    const fixture = TestBed.createComponent(ProfileDetailsForm);
+    fixture.componentRef.setInput('saved', emptyDetails);
+    fixture.componentRef.setInput('onboarding', true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const cards = [...host.querySelectorAll<HTMLButtonElement>('.objective-choice')];
+    const work = cards.find((card) => card.textContent?.includes('Work'))!;
+    const icon = work.querySelector('.objective-icon');
+    expect(cards).toHaveLength(8);
+    expect(work.type).toBe('button');
+    expect(work.getAttribute('aria-pressed')).toBe('false');
+    expect(work.querySelector('.objective-check')).toBeNull();
+
+    work.click();
+    fixture.detectChanges();
+    expect(work.getAttribute('aria-pressed')).toBe('true');
+    expect(work.querySelector('.objective-icon')).toBe(icon);
+    expect(work.querySelector('.objective-check')?.closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(fixture.componentInstance.patch().learningObjectives).toEqual(['WORK']);
+
+    for (const card of cards.filter((card) => card !== work).slice(0, 3)) {
+      card.click();
+      fixture.detectChanges();
+    }
+    expect(cards.filter((card) => card.disabled)).toHaveLength(4);
+    work.click();
+    fixture.detectChanges();
+    expect(work.getAttribute('aria-pressed')).toBe('false');
+    expect(work.querySelector('.objective-check')).toBeNull();
+    expect(cards.every((card) => !card.disabled)).toBe(true);
+  });
+
   it('shows availability only in the profile editor', () => {
     const fixture = TestBed.createComponent(ProfileDetailsForm);
     fixture.componentRef.setInput('saved', emptyDetails);

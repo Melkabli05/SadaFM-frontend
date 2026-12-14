@@ -107,12 +107,24 @@ function supportedTimezones(): readonly string[] {
       @if (onboarding()) {
         <div class="objective-grid">
           @for (option of objectiveOptions; track option.code) {
-            <button matButton="tonal" type="button" class="objective-choice"
-              [attr.aria-pressed]="objectives().includes(option.code)"
-              [disabled]="!objectives().includes(option.code) && objectives().length >= maxObjectives"
-              (click)="toggleObjective(option.code)">
-              <mat-icon aria-hidden="true">{{ objectives().includes(option.code) ? 'check_circle' : objectiveIcons[option.code] }}</mat-icon>
-              <span>{{ option.label }}</span>
+            @let selected = objectives().includes(option.code);
+            <button
+              matButton="tonal"
+              type="button"
+              class="objective-choice"
+              [attr.aria-pressed]="selected"
+              [disabled]="!selected && objectives().length >= maxObjectives"
+              (click)="toggleObjective(option.code)"
+            >
+              <span class="objective-content">
+                <span class="objective-icons" aria-hidden="true">
+                  <mat-icon class="objective-icon">{{ objectiveIcons[option.code] }}</mat-icon>
+                  @if (selected) {
+                    <mat-icon class="objective-check">check_circle</mat-icon>
+                  }
+                </span>
+                <span>{{ option.label }}</span>
+              </span>
             </button>
           }
         </div>
@@ -347,33 +359,53 @@ function supportedTimezones(): readonly string[] {
     }
     .objective-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
-      gap: var(--sp-xs);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--sp-s);
     }
-    .objective-choice {
-      justify-content: flex-start;
+    .objective-grid .objective-choice {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-content: start;
       min-block-size: var(--touch-min);
       block-size: auto;
       min-inline-size: 0;
-      white-space: normal;
-      text-align: start;
-      padding: var(--sp-xs) var(--sp-s);
+      border-radius: var(--shape-l);
+      padding: var(--sp-s) var(--sp-m);
       background: var(--mat-sys-surface-container-low);
       color: var(--mat-sys-on-surface);
+      font: var(--mat-sys-title-small);
+      white-space: normal;
+      overflow-wrap: anywhere;
+      text-align: start;
     }
-    .objective-choice mat-icon {
+    .objective-content {
+      display: grid;
+      align-content: start;
+      gap: var(--sp-xs);
+      inline-size: 100%;
+    }
+    .objective-icons {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--sp-xs);
+      color: var(--mat-sys-primary);
+    }
+    .objective-icons mat-icon {
       flex: 0 0 var(--icon-m);
       inline-size: var(--icon-m);
       block-size: var(--icon-m);
       font-size: var(--icon-m);
       line-height: 1;
       overflow: hidden;
-      margin-inline: 0 var(--sp-xs);
       white-space: nowrap;
     }
-    .objective-choice[aria-pressed='true'] {
-      background: var(--mat-sys-tertiary-container);
-      color: var(--mat-sys-on-tertiary-container);
+    .objective-grid .objective-choice[aria-pressed='true'] {
+      background: var(--mat-sys-primary-container);
+      color: var(--mat-sys-on-primary-container);
+    }
+    .objective-choice[aria-pressed='true'] .objective-icons {
+      color: inherit;
     }
     .objective-choice:disabled {
       opacity: 0.55;
@@ -624,7 +656,7 @@ export class ProfileDetailsForm {
     MOVING_ABROAD: 'public',
     FAMILY_FRIENDS: 'group',
     CULTURE_MEDIA: 'movie',
-    CONFIDENCE_SPEAKING: 'record_voice_over',
+    CONFIDENCE_SPEAKING: 'mic',
     JUST_FOR_FUN: 'sentiment_satisfied',
   };
   readonly dirtyChange = output<boolean>();
