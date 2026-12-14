@@ -153,6 +153,8 @@ Use one primary action per logical surface. Separate destructive actions from fr
 
 ### 7.1 Landing and onboarding
 
+After authentication, new users complete one form in two compact steps: **About you** (display name, required gender, optional photo) and **Your languages** (native language, optional learning languages). Show a small textual step indicator and use **Continue**, **Back**, and **Finish setup**, not Material step headers or a separate welcome screen. Keep the draft across step navigation and failed saves. Keep bio, country, and interests in Edit profile. The User Service still generates the username and validates completeness. If the optional photo upload fails after account creation, continue to Rooms with the saved profile and a short notice. Do not infer gender or a native language, or request microphone permission in setup.
+
 Maintain the existing voice-first promise: **Learn a language by talking. Listen in first, and talk when you're ready.** One prominent Browse rooms action; Start a room is secondary. Avoid duplicate competing calls to action and large dead areas on small screens. Preserve About/Privacy access. Authentication gates must reflect actual backend access; do not promise anonymous joining if authentication is required. Ask only required profile fields first, reuse verified data, generate a username where supported, preserve progress, and request microphone/notification permissions when relevant.
 
 ### 7.2 Rooms discovery

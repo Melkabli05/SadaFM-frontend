@@ -836,7 +836,9 @@ export class ProfileStore {
         // fire centrally in IdentityStore.saveProfile, which this path and
         // the edit-save onboarding path both go through — firing them here
         // too would double-count.
-        this.toast?.show('Profile created.');
+        if (res.avatarUploadFailed) {
+          this.toast?.show('Profile created without a photo. You can add one in Edit profile.');
+        }
         void this.router?.navigate(['/rooms']);
       }
     });
