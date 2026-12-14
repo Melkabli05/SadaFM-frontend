@@ -361,9 +361,6 @@ export class ProfileOnboardingForm {
         ...(details?.learningObjectives?.length
           ? { learningObjectives: details.learningObjectives }
           : {}),
-        ...(details?.availability?.length
-          ? { availability: details.availability, timezone: details.timezone }
-          : {}),
       },
       avatarBlob: this.selectedBlob(),
     });

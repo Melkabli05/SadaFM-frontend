@@ -43,6 +43,21 @@ describe('ProfileDetailsForm', () => {
     expect(fixture.componentInstance.patch().interests).toEqual([]);
   });
 
+  it('shows availability only in the profile editor', () => {
+    const fixture = TestBed.createComponent(ProfileDetailsForm);
+    fixture.componentRef.setInput('saved', emptyDetails);
+    fixture.componentRef.setInput('onboarding', true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.availability-section')).toBeNull();
+    expect(host.textContent).not.toContain('Add availability');
+
+    fixture.componentRef.setInput('onboarding', false);
+    fixture.detectChanges();
+    expect(host.querySelector('.availability-section')).not.toBeNull();
+    expect(host.querySelectorAll('.availability-preset')).toHaveLength(4);
+  });
+
   it('applies quick presets and supports whole-day and whole-period selection', () => {
     const fixture = TestBed.createComponent(ProfileDetailsForm);
     fixture.componentRef.setInput('saved', emptyDetails);

@@ -162,6 +162,7 @@ describe('ProfileOnboardingForm', () => {
     fixture.detectChanges();
     expect(root.querySelector('[data-interest="COOKING"]')?.getAttribute('aria-pressed')).toBe('true');
     details.toggleObjective('CONFIDENCE_SPEAKING');
+    // Even a prefilled schedule must not be sent by signup.
     details.selectPreset('WEEKENDS');
     form.back();
     fixture.detectChanges();
@@ -175,11 +176,11 @@ describe('ProfileOnboardingForm', () => {
           bio: 'I enjoy talking about food.',
           interests: ['COOKING'],
           learningObjectives: ['CONFIDENCE_SPEAKING'],
-          availability: expect.arrayContaining([expect.objectContaining({ dayOfWeek: 6 })]),
-          timezone: expect.any(String),
         }),
       }),
     );
+    expect(saved.mock.calls[0]?.[0]?.input.availability).toBeUndefined();
+    expect(saved.mock.calls[0]?.[0]?.input.timezone).toBeUndefined();
   });
 
   it('does not include conversation preferences on explicit skip', () => {

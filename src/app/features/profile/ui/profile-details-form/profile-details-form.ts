@@ -175,14 +175,7 @@ function supportedTimezones(): readonly string[] {
       }
     </fieldset>
 
-    @if (onboarding()) {
-      <button matButton="text" type="button"
-        [attr.aria-expanded]="onboardingAvailabilityOpen()"
-        [attr.aria-controls]="onboardingAvailabilityOpen() ? 'availabilityHeading' : null"
-        (click)="toggleOnboardingAvailability()"
-      >{{ onboardingAvailabilityOpen() ? 'Hide availability' : 'Add availability' }}</button>
-    }
-    @if (!onboarding() || onboardingAvailabilityOpen()) {
+    @if (!onboarding()) {
     <section class="availability-section" aria-labelledby="availabilityHeading">
       <div class="availability-intro">
         <h3 id="availabilityHeading">When do you like to talk?</h3>
@@ -624,7 +617,6 @@ export class ProfileDetailsForm {
 
   readonly saved = input.required<ProfileDetailsValue>();
   readonly onboarding = input(false);
-  readonly onboardingAvailabilityOpen = signal(false);
   readonly objectiveIcons: Record<LearningObjectiveCode, string> = {
     TRAVEL: 'flight',
     WORK: 'work',
@@ -714,10 +706,6 @@ export class ProfileDetailsForm {
 
   toggleInterestOptions(): void {
     this.showAllInterests.update((open) => !open);
-  }
-
-  toggleOnboardingAvailability(): void {
-    this.onboardingAvailabilityOpen.update((open) => !open);
   }
 
   toggleInterest(code: InterestCode): void {
