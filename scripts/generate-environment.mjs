@@ -148,7 +148,6 @@ function render(production) {
     `\n` +
     `export const environment: AppEnvironment = {\n` +
     `  production: ${production},\n` +
-    `  enableVercelTelemetry: ${!cloudflareBuild},\n` +
     `  apiBaseUrl: '${values.apiBaseUrl}',\n` +
     `  userServiceOrigin: '${userServiceOrigin}',\n` +
     `  voiceServiceOrigin: '${voiceServiceOrigin}',\n` +
