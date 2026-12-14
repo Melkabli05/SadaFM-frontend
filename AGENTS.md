@@ -4,7 +4,7 @@ Before implementing or modifying any user interface, read `DESIGN.md` and inspec
 
 Before adding or changing application-generated user-facing text, read `UX_WRITING.md`. Keep approved terms consistent, preserve user-generated text, and do not claim a locale is supported unless the Angular interface is translated through the repository's localization setup.
 
-Treat `DESIGN.md` as the project's design and UX standard.
+Treat `DESIGN.md` as the project's design and UX standard. Apply its accessibility definition of done (§9 and §11) on every UI change: semantics/names, keyboard and unobscured focus, contrast, touch targets, 320px reflow and text enlargement, preferences, mixed-language/RTL, and realtime/audio continuity where relevant. Add focused regressions using existing tests. Say exactly which browser, assistive technology and physical-device checks were or were not performed; never infer WCAG conformance from automation.
 
 Always prefer Angular Material components, official theming APIs, existing semantic tokens and built-in Angular capabilities over custom implementations.
 

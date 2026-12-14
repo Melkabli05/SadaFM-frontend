@@ -276,6 +276,12 @@ mat-icon.icon-20 {
   transform: scale(0.975);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  :is(button, a, [role='button']):active {
+    transform: none;
+  }
+}
+
 @media (forced-colors: active) {
   :focus-visible {
     outline: 2px solid Highlight;

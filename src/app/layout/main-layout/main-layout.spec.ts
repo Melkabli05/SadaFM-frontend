@@ -84,6 +84,21 @@ describe('MainLayout', () => {
     expect(fixture.componentInstance.isPhoneViewport()).toBe(false);
   });
 
+  it('moves keyboard focus to main without changing the URL when using the skip link', () => {
+    const fixture = TestBed.createComponent(MainLayout);
+    fixture.detectChanges();
+    const link = fixture.nativeElement.querySelector('.skip-link') as HTMLAnchorElement;
+    const main = fixture.nativeElement.querySelector('main') as HTMLElement;
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+
+    link.focus();
+    link.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(main);
+    expect(main.tabIndex).toBe(-1);
+  });
+
   it('should reflect RoomsStore liveCount changes from real SSE events', () => {
     const fixture = TestBed.createComponent(MainLayout);
     fixture.componentInstance.roomsStore.applyFeedEvent({

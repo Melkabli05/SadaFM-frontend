@@ -37,7 +37,11 @@
       >
         {{ roomTitle() }}
       </button>
-      <span class="banner-room-status" [class.is-connected]="audioStatus() === 'connected'">
+      <span
+        class="banner-room-status"
+        role="status"
+        [class.is-connected]="audioStatus() === 'connected'"
+      >
         {{ connectionSummary() }}
       </span>
     </div>
@@ -50,7 +54,6 @@
           [class.banner-mic-active]="micOn() && !micDisabled()"
           [class.banner-mic-muted]="!micOn() || micDisabled()"
           [disabled]="micDisabled()"
-          [attr.aria-pressed]="micOn()"
           [attr.aria-label]="micLabel()"
           [matTooltip]="micLabel()"
           (click)="toggleMic.emit()"

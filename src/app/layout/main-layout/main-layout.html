@@ -13,7 +13,7 @@
   [class.room-active]="isRoomView"
   [class.onboarding-active]="onboardingActive"
 >
-  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <a class="skip-link" href="#main-content" (click)="skipToMain($event)">Skip to main content</a>
 
   <app-sidebar
     [collapsed]="app.sidebarCollapsed()"
@@ -59,7 +59,7 @@
     </mat-sidenav>
 
     <mat-sidenav-content class="app-drawer-content">
-      <main id="main-content" class="main">
+      <main #mainContent id="main-content" class="main" tabindex="-1">
         <app-inroom-banner
           [visible]="bannerVisible"
           [roomTitle]="app.activeRoomTitle()"

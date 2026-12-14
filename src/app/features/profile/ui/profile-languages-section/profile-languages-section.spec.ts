@@ -108,6 +108,19 @@ describe('ProfileLanguagesSection', () => {
     expect(comp.draftRows().map((r) => r.code)).toEqual(['ar', 'en', 'es']);
   });
 
+  it('includes the required native language state in the button name', () => {
+    const fixture = TestBed.createComponent(ProfileLanguagesSection);
+    fixture.componentRef.setInput('rows', []);
+    fixture.componentRef.setInput('editing', true);
+    fixture.componentRef.setInput('suggestBrowserLanguage', false);
+    fixture.componentRef.setInput('primaryNativeRequired', true);
+    fixture.detectChanges();
+
+    const button = fixture.nativeElement.querySelector('#addLanguagePickerBtn') as HTMLButtonElement;
+    expect(button.getAttribute('aria-label')).toContain('required');
+    expect(button.hasAttribute('aria-required')).toBe(false);
+  });
+
   it('uses the shared flagged picker on desktop and stages a selection before adding it', async () => {
     TestBed.overrideProvider(BreakpointObserver, {
       useValue: {

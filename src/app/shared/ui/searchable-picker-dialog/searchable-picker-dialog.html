@@ -1,4 +1,7 @@
 @let part = partition();
+@let hasOptions = part.mode === 'browse'
+  ? data.allowClear || part.popular.length > 0 || part.rest.length > 0
+  : part.results.length > 0;
 
 <app-dialog-header
   titleId="pickerDialogTitle"
@@ -7,8 +10,7 @@
   [focusInitial]="true"
 />
 
-<!-- ArrowDown from the search input moves into the listbox (event bubbles). -->
-<div class="spd-search-wrap" (keydown)="onSearchKeydown($event)">
+<div class="spd-search-wrap">
   <app-search-field
     #searchField
     inputId="pickerSearchInput"
@@ -18,13 +20,19 @@
     [value]="query()"
     (valueChange)="query.set($event)"
     (submitted)="onSearchSubmitted()"
+    (arrowDown)="onSearchArrowDown($event)"
   />
 
   <p class="spd-sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
 </div>
 
 <mat-dialog-content class="spd-content">
-  <div #listbox class="spd-listbox" role="listbox" [attr.aria-label]="data.title">
+  <div
+    #listbox
+    class="spd-listbox"
+    [attr.role]="hasOptions ? 'listbox' : null"
+    [attr.aria-label]="hasOptions ? data.title : null"
+  >
     @if (data.allowClear && part.mode === 'browse') {
       <button
         type="button"

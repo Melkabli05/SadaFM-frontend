@@ -51,6 +51,7 @@ export class RoomAudience {
   readonly listenerAction = output<{ action: ListenerMenuAction; listener: RoomListener }>();
 
   readonly audienceVisible = signal(true);
+  readonly listenerListMode = signal(false);
   readonly hasAudience = computed(() => this.listeners().length > 0);
   readonly effectiveCanModerate = computed(() => this.isHost() || this.canModerate());
 

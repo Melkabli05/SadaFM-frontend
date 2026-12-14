@@ -1,5 +1,9 @@
 <div class="public-shell">
-  <a class="home-skip-link" href="#main-content">Skip to main content</a>
+  <a
+    class="home-skip-link"
+    href="/privacy#main-content"
+    (click)="$event.preventDefault(); mainContent.focus()"
+  >Skip to main content</a>
 
   <header class="home-header">
     <a class="home-brand" routerLink="/" aria-label="SadaFM home">
@@ -33,7 +37,7 @@
     </div>
   </header>
 
-  <main id="main-content" class="public-main">
+  <main #mainContent id="main-content" class="public-main" tabindex="-1">
     <section class="public-hero" aria-labelledby="privacyHeroTitle">
       <p class="public-eyebrow">
         <mat-icon class="public-eyebrow-icon" aria-hidden="true">verified_user</mat-icon>

@@ -59,7 +59,6 @@
         id="raiseHandBtn"
         [disabled]="togglingHand()"
         [class.is-active]="handRaised()"
-        [attr.aria-pressed]="handRaised()"
         [attr.aria-label]="handRaised() ? 'Hand raised. Lower hand' : 'Raise hand'"
         [matTooltip]="
           handRaised()
@@ -80,7 +79,6 @@
         class="ctrl-mic-btn"
         id="muteBtn"
         [class.is-muted]="muted()"
-        [attr.aria-pressed]="muted()"
         [attr.aria-label]="muted() ? 'Muted. Unmute mic' : 'Mic on. Mute mic'"
         [matTooltip]="micError() || (muted() ? 'Unmute mic' : 'Mute mic')"
         (click)="toggleMute.emit()"

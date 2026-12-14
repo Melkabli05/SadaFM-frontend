@@ -13,7 +13,7 @@
     autocomplete="off"
     autocorrect="off"
     spellcheck="false"
-    [attr.id]="inputId() || null"
+    [id]="inputId()"
     [attr.maxlength]="maxLength()"
     [attr.autocapitalize]="autocapitalize()"
     [attr.aria-label]="resolvedAriaLabel()"
@@ -21,6 +21,7 @@
     [value]="value()"
     (input)="onInput($event)"
     (keydown.enter)="onEnter($event)"
+    (keydown.arrowdown)="arrowDown.emit($event)"
   />
   @if (clearable() && value()) {
     <button matIconButton matSuffix type="button" aria-label="Clear search" (click)="clear()">

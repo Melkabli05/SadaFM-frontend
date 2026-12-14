@@ -184,6 +184,17 @@ export class RoomToolbar {
     return null;
   });
 
+  readonly audioAnnouncement = computed(() => {
+    const session = this.audioSessionState();
+    const status = this.audioStatus();
+    if (status === 'failed' || session.status === 'failed') return 'Audio connection lost';
+    if (session.status === 'interrupted' || session.status === 'blocked') return 'Audio paused';
+    if (status === 'reconnecting' || session.status === 'reconnecting') return 'Reconnecting audio';
+    if (status === 'connecting' || session.status === 'connecting') return 'Connecting audio';
+    if (status === 'connected' || session.status === 'live') return 'Audio connected';
+    return '';
+  });
+
   /** Label-in-name: the accessible name starts with the visible label. */
   pillAriaLabel(pill: RoomAudioPillConfig): string {
     return `${pill.label}. ${pill.tooltip}`;

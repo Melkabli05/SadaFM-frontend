@@ -3,18 +3,20 @@ import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
   Component,
+  ElementRef,
   computed,
   DestroyRef,
   effect,
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSidenavModule } from '@angular/material/sidenav';
-import { Router, RouterOutlet } from '@angular/router';
-import { map } from 'rxjs';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { AppStore } from '../../core/store/app.store';
 import { GoogleAnalyticsService } from '../../core/services/google-analytics';
 import { ensureFlagIconsStylesheet } from '../../core/utils/flag-icons-loader';
@@ -51,6 +53,7 @@ export class MainLayout {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly analytics = inject(GoogleAnalyticsService);
+  private readonly mainContent = viewChild<ElementRef<HTMLElement>>('mainContent');
   private tutorialBeginReported = false;
 
   readonly isPhoneViewport = toSignal(
@@ -89,6 +92,26 @@ export class MainLayout {
     afterNextRender(() => {
       ensureFlagIconsStylesheet(this.document);
       this.roomsStore.ensureLoaded();
+      let previousPath = this.router.url.split(/[?#]/, 1)[0];
+      this.router.events
+        .pipe(
+          filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+          takeUntilDestroyed(this.destroyRef),
+        )
+        .subscribe(({ urlAfterRedirects }) => {
+          const path = urlAfterRedirects.split(/[?#]/, 1)[0];
+          const changed = path !== previousPath;
+          previousPath = path;
+          if (
+            changed &&
+            !urlAfterRedirects.includes('#') &&
+            (this.isPhoneViewport() || path !== '/notifications') &&
+            !this.showNotificationsDrawer() &&
+            !this.document.querySelector('mat-dialog-container, mat-bottom-sheet-container')
+          ) {
+            this.mainContent()?.nativeElement.focus({ preventScroll: true });
+          }
+        });
     });
     effect(() => {
       if (
@@ -129,6 +152,13 @@ export class MainLayout {
     effect(() => {
       this.notificationsStore.syncActiveRoom(this.app.activeRoomId());
     });
+  }
+
+  skipToMain(event: MouseEvent): void {
+    const main = this.mainContent()?.nativeElement;
+    if (!main) return;
+    event.preventDefault();
+    main.focus();
   }
 
   toggleSidebar(): void {

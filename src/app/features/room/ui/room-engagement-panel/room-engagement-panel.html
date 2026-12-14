@@ -170,7 +170,6 @@
           class="engagement-collapsed-bar is-live-peek"
           role="region"
           aria-label="Live activity bar"
-          [attr.aria-expanded]="false"
         >
           <app-room-engagement-peek
             [snapshot]="peekSnapshot()"
@@ -657,7 +656,7 @@
   }
 
   @if (showTurnStatusStrip() && !myMicroMic()) {
-    <div class="micro-mic-turn-strip" role="status" aria-label="Turn status">
+    <div class="micro-mic-turn-strip" role="group" aria-label="Turn status">
       @if (myQueuePosition(); as position) {
         <span class="micro-mic-turn-own">
           {{ position <= 1 ? "You're up next" : "You're #" + position + ' in line' }}
@@ -667,8 +666,10 @@
         <span>
           Now speaking: <bdi>{{ nowSpeaking.speaker.name }}</bdi>
           @if (nowSpeaking.secondsLeft !== null) {
-            · {{ nowSpeaking.secondsLeft }}
-            {{ nowSpeaking.secondsLeft === 1 ? 'second' : 'seconds' }} left
+            <span role="timer">
+              · {{ nowSpeaking.secondsLeft }}
+              {{ nowSpeaking.secondsLeft === 1 ? 'second' : 'seconds' }} left
+            </span>
           }
         </span>
       }
