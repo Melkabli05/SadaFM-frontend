@@ -35,6 +35,8 @@
     "@angular/service-worker": "22.3.2",
     "@angular/ssr": "22.3.0",
     "@auth0/auth0-angular": "^2.16.0",
+    "@dicebear/core": "11.2.0",
+    "@dicebear/styles": "11.2.0",
     "@grafana/faro-web-sdk": "^2.16.0",
     "@grafana/faro-web-tracing": "^2.16.0",
     "@livekit/krisp-noise-filter": "^0.4.6",
