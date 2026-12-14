@@ -191,8 +191,16 @@ app-empty-state {
 
   .rooms-state-card,
   app-empty-state {
-    min-height: 11rem;
-    padding: var(--sp-l);
+    min-block-size: auto;
+    padding: var(--sp-m);
+  }
+
+  .rooms-recap-banner {
+    gap: var(--sp-s);
+    margin-block-end: var(--sp-m);
+    padding: var(--sp-m);
+    border: 0;
+    border-radius: var(--r-l);
   }
 }
 
@@ -201,14 +209,8 @@ app-empty-state {
   font-size: 1rem;
 }
 
-/* Below the rail breakpoint the fixed bottom nav overlays the page:
-   reserve clearance (on top of .main's) so the empty-state button and
-   the last room card can always scroll fully clear of it. */
+/* The shell owns bottom clearance. Keep these scroll targets clear on focus. */
 @media (max-width: 47.99rem) {
-  :host {
-    padding-bottom: var(--mobile-tabbar-clearance);
-  }
-
   app-empty-state,
   .rooms-state-card,
   .cards > app-room-card {

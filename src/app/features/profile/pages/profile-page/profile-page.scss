@@ -362,7 +362,9 @@
   }
 
   .profile-completion a {
-    margin-inline-start: 3.75rem;
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    margin-inline-start: 0;
   }
 }
 
@@ -377,14 +379,8 @@
   }
 }
 
-/* Below the rail breakpoint the fixed bottom nav overlays the page:
-   reserve clearance (on top of .main's) so the last profile section
-   can always scroll fully clear of it. */
+/* The shell owns bottom clearance. Keep these scroll targets clear on focus. */
 @media (max-width: 47.99rem) {
-  :host {
-    padding-bottom: var(--mobile-tabbar-clearance);
-  }
-
   .profile-stack > * {
     scroll-margin-bottom: var(--mobile-tabbar-clearance);
   }

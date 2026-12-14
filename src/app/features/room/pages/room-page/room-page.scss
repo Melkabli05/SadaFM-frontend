@@ -64,8 +64,10 @@
   min-height: 0;
   min-width: 0;
   gap: 0;
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: var(--room-kb-offset, 0px);
+  padding-block-start: env(safe-area-inset-top, 0px);
+  padding-block-end: var(--room-kb-offset, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
   background: var(--mat-sys-background);
   overflow: hidden;
 }
@@ -138,13 +140,6 @@
   line-height: 1.25;
 }
 
-.room-waiting-copy p {
-  margin: 2px 0 0;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  line-height: 1.4;
-}
-
 .room-waiting-actions {
   display: flex;
   flex-wrap: wrap;
@@ -184,13 +179,23 @@
   background: var(--mat-sys-surface);
 }
 
-@media (max-height: 32rem) and (max-width: 47.9375rem) {
-  .room-layout {
+@media (max-width: 47.99rem) {
+  // Keep the chat composer and dock anchored. The stage yields space first
+  // and can scroll independently when its content no longer fits.
+  .room-top-col {
+    flex-shrink: 1;
+    min-block-size: 0;
     overflow-y: auto;
+    overscroll-behavior-y: contain;
   }
 
   .room-chat-col {
-    flex: 1 0 220px;
+    flex-basis: min(var(--room-preview-min-block), 42%);
+    flex-shrink: 0;
+  }
+
+  .view-room.is-keyboard-open .room-chat-col {
+    flex-basis: min(var(--room-preview-min-block), 52%);
   }
 }
 
@@ -202,8 +207,7 @@
     flex: 1 1 0%;
     height: auto;
     max-height: none;
-    padding-top: 0;
-    padding-bottom: 0;
+    padding: 0;
     background: transparent;
   }
 
@@ -263,6 +267,17 @@
   }
 }
 
+@media (max-width: 22.49rem) {
+  .room-waiting-card {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .room-waiting-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+}
+
 @media (min-width: 64.0625rem) {
   .room-layout {
     grid-template-columns: minmax(0, 1fr) clamp(356px, 28vw, 420px);
@@ -277,13 +292,14 @@
   }
 }
 
-@media (max-height: 500px) and (orientation: landscape) {
+@media (min-width: 36rem) and (max-height: 500px) and (orientation: landscape) {
   .view-room {
     position: fixed;
     inset: 0;
     z-index: 40;
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+    padding-block: env(safe-area-inset-top, 0px) var(--room-kb-offset, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
     background: var(--mat-sys-background);
   }
 
@@ -319,7 +335,7 @@
 
   .room-chat-col {
     grid-area: chat;
-    border-left: 1px solid var(--mat-sys-outline-variant);
+    border-inline-start: 1px solid var(--mat-sys-outline-variant);
     background: var(--surface-elevated);
   }
 

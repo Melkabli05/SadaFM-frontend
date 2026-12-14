@@ -137,7 +137,8 @@
   --content-max-width: 92rem;
   --reading-max-width: 64rem;
   --studio-max-width: 100rem;
-  --page-pad-x: clamp(1rem, 2.5vw, 2rem);
+  --page-pad-x: var(--sp-l);
+  --room-preview-min-block: 13rem;
   --page-pad-y: clamp(1rem, 2.2vw, 2rem);
   --section-gap: clamp(1.25rem, 2.2vw, 1.75rem);
   --card-pad: clamp(1rem, 2vw, 1.5rem);
@@ -173,7 +174,7 @@
   --type-title-medium: var(--mat-sys-title-medium);
   --type-title-small: var(--mat-sys-title-small);
   --type-hero: clamp(2.25rem, 4.2vw, 3rem);
-  --type-page-title: clamp(1.75rem, 2.8vw, 2.25rem);
+  --type-page-title: clamp(1.5rem, 1.25rem + 1.25vw, 2rem);
   --type-profile-name: clamp(1.75rem, 3vw, 2.5rem);
   --type-dialog-title: clamp(1.375rem, 2.6vw, 1.75rem);
   /* Exact type scale: 36 / 28 / 22 / 16 / 14 / 12. */
@@ -244,6 +245,18 @@
   --motion-duration-effects: var(--motion-effects);
   --motion-easing-standard: var(--motion-standard-easing);
   --motion-easing-spring: var(--motion-spring-easing);
+}
+
+@media (max-width: 22.49rem) {
+  :root {
+    --page-pad-x: var(--sp-m);
+  }
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --page-pad-x: clamp(1.5rem, 2.5vw, 2rem);
+  }
 }
 
 @media (prefers-contrast: more) {

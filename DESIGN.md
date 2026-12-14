@@ -89,18 +89,18 @@ Use the existing application font stack and Material typography tokens. Do not b
 
 | Type role            | Size / line height | Weight  |
 | -------------------- | ---------------------------- | ------- |
-| Display / page heading (h1) | 36 / 1.15 (`--type-size-display`)    | 700     |
+| Shared page heading       | 24–28 mobile, 28–32 expanded / 1.15 (`--type-page-title`) | 700     |
 | Headline (h2)               | 28 / 1.2 (`--type-size-headline`)    | 650     |
 | Title (h3)                  | 22 / 1.3 (`--type-size-title`)       | 600     |
 | Body / chat (h4)            | 16 / 1.5 (`--type-size-body`)        | 400–600 |
 | Supporting text (h5)        | 14 / 1.4 (`--type-size-supporting`)  | 400–500 |
 | Labels / metadata (h6)      | 12 / 1.4 (`--type-size-label`)       | 400–500 |
 
-Exact type scale: **36 / 28 / 22 / 16 / 14 / 12**. The home headline is the one fluid exception, `clamp(2.25rem, …, 3rem)`, capped at 48px.
+The shared page header uses the adaptive `--type-page-title`. Reserve the display scale for intentional editorial moments such as the public home headline; it is not the default for in-app pages.
 
 Use semantic headings in logical order. Do not shrink essential text to fit. Avoid uppercase paragraphs, unnecessary bold and fixed heights that clip long names or translated text.
 
-**Spacing:** 4px base, common steps 4/8/12/16/20/24/32/40/48 (`--sp-40: 40px`, `--sp-48: 48px` for the last two). Mobile content gutters 16–20px; desktop 24–32px as space permits. Internal groups typically 8–16px, section separation 20–32px. Prefer logical spacing and existing tokens.
+**Spacing:** 4px base, common steps 4/8/12/16/20/24/32/40/48 (`--sp-40: 40px`, `--sp-48: 48px` for the last two). Mobile content gutters 12–16px; desktop 24–32px as space permits. Start with 4–8px inside related groups, 12px card padding where needed, and 16–24px between mobile sections. Use compact 36–40px visual treatments only where the actual 44–48px interaction target and focus visibility are preserved. Do not shrink every button globally. Prefer logical spacing and existing tokens.
 
 **Shape:** small 8px (`--shape-s`), medium 12px (`--shape-m`), large 16–20px (`--shape-l`), extra large 28px (`--shape-xl` / `--r-xl`), full for avatars and appropriate pill controls. Use contrasting shapes intentionally. Do not apply a single radius to every component. Keep elevation restrained; use surface contrast before heavy shadows and borders.
 
@@ -124,12 +124,15 @@ Use one primary action per logical surface. Separate destructive actions from fr
 
 ## 6. Layout, responsiveness and navigation
 
-- Mobile-first responsive web: support narrow phones, tablets, desktop and browser zoom. Adapt by available content width, not user-agent detection. Use existing breakpoints; proposed test widths: 320, 375, 390, 768, 1024 and 1440 CSS px.
+- The Angular responsive web app is the priority: design first for 320–430 CSS px and expand the same components to tablets and desktop. Use CSS container queries when the available component width matters more than the viewport. Responsive starting bands are 320–359, 360–479, 480–599, 600–839, 840–1199 and 1200+ CSS px; these are guidance, not new hard-coded breakpoints.
+- Verify 320, 360, 375, 390, 430, 600, 768, 1024 and 1440 CSS px. Widths are a baseline, not a replacement for iPhone Safari and Android Chrome tests with browser chrome, keyboard, rotation, zoom, standalone/PWA mode, large text and mixed-direction content.
 - Desktop shell: retain the existing collapsible navigation sidebar; constrain readable content rather than stretching one card over an empty viewport. Adaptive grids only when content benefits from them.
 - Mobile shell: preserve existing navigation destinations and active-room access. Do not add a destination for an unimplemented feature. Use full-screen focused room/chat routes or suitable sheets rather than squeezed desktop panels.
 - Use dynamic viewport units with appropriate fallback, safe-area insets, logical CSS, and flex/grid children with `min-width: 0` / `min-height: 0` where needed. Test keyboard opening and closing; sticky composers must not cover input, content or errors.
-- Prefer one primary scrolling region. Rooms and conversations may have independently scrolling message regions when necessary. Preserve scroll position and avoid nested scroll traps.
-- Dialogs: content-driven width/height with a sensible max-width and viewport max-height. Avoid forced two-column layouts, unnecessary empty space and multiple stacked overlays. Restore focus to the trigger.
+- The application shell owns mobile navigation and minimized-player clearance. Feature pages must not add a second bottom spacer.
+- Prefer one primary scrolling region. Keep the live-room composer and microphone dock outside the scrolling message list. In short rooms, let the stage yield height first; the stage can scroll independently when its content cannot fit. Preserve scroll position and audio continuity. Do not replace a focus, reflow or overflow fix with document-level clipping.
+- Use the shared People list row, page header and empty state rather than feature copies. The Alerts filter group stays equal-width by default, with a two-row fallback when the actual drawer or page width is too narrow for readable labels.
+- Dialogs: use Material dialogs for consequential decisions, a bottom sheet for activities and suitable touch-first quick selections, and a page for complex forms. Use content-driven dimensions, avoid stacking overlays, and restore focus to the trigger.
 - Minimized room: visible title/status, restore action, permitted microphone action and explicit leave. Remains accessible on relevant routes. Distinguish minimize, leave and host close-room actions.
 
 ## 7. Feature design patterns

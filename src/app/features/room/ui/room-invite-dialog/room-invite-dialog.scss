@@ -140,6 +140,23 @@
   --user-list-item-radius: var(--r-l-inc);
 }
 
+@media (max-width: 47.99rem) {
+  // The dialog content is the only vertical scroller on touch layouts.
+  .room-invite-content {
+    overscroll-behavior-block: contain;
+    scroll-padding-block-end: var(--sp-l);
+  }
+
+  .room-invite-people-section {
+    flex: 0 0 auto;
+  }
+
+  .room-invite-results {
+    max-block-size: none;
+    overflow: visible;
+  }
+}
+
 @media (max-width: 23rem) {
   .room-invite-header {
     padding-inline: var(--sp-m);

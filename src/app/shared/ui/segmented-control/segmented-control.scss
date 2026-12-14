@@ -34,7 +34,7 @@
 
 .segmented-control.is-full-width {
   display: grid;
-  grid-auto-flow: column;
+  grid-auto-flow: var(--segmented-flow, column);
   grid-auto-columns: minmax(0, 1fr);
   grid-template-columns: var(--segmented-columns, none);
   inline-size: 100%;

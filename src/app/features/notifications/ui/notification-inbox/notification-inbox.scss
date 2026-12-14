@@ -5,12 +5,14 @@
 }
 
 .notifications-page-panel {
+  container: alerts-inbox / inline-size;
   inline-size: min(100%, 48rem);
   margin-inline: auto;
 }
 
 .notifications-drawer-panel {
   position: relative;
+  container: alerts-inbox / inline-size;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -122,12 +124,19 @@
   margin-block-end: var(--sp-m);
 }
 
-@media (max-width: 25rem) {
+@container alerts-inbox (max-width: 24rem) {
   .notifications-filter-bar {
     // Leave enough room for the count without widening the other segments.
     --segmented-columns: minmax(0, 0.9fr) minmax(0, 1.6fr) repeat(2, minmax(0, 1fr));
     --segmented-label-size: var(--type-size-label);
     --segmented-count-gap: 0.125rem;
+  }
+}
+
+@container alerts-inbox (max-width: 17.5rem) {
+  .notifications-filter-bar {
+    --segmented-columns: repeat(2, minmax(0, 1fr));
+    --segmented-flow: row;
   }
 }
 
@@ -356,6 +365,14 @@
   text-align: start;
   cursor: pointer;
 }
+@container alerts-inbox (max-width: 24rem) {
+  .notifications-group-head {
+    gap: var(--sp-s);
+    min-block-size: var(--touch-min);
+    padding: var(--sp-s) var(--sp-m);
+  }
+}
+
 .notifications-group-avatar-wrap {
   position: relative;
   flex: 0 0 auto;
