@@ -10,7 +10,7 @@
 >
   @for (option of options(); track option.value) {
     <mat-button-toggle
-      [id]="option.id ?? null"
+      [id]="segmentId(option)"
       [value]="option.value"
       [disabled]="option.disabled ?? false"
     >

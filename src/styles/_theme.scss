@@ -74,6 +74,12 @@ html {
       inverse-primary: light-dark(#78d5da, #006a70),
       scrim: #000000,
       shadow: #000000,
+      corner-extra-small: 4px,
+      corner-small: 8px,
+      corner-medium: 12px,
+      corner-large: 16px,
+      corner-extra-large: 28px,
+      corner-full: 9999px,
     )
   );
 }

@@ -38,6 +38,9 @@ export interface SegmentedOption<T extends string = string> {
   styleUrl: './segmented-control.scss',
 })
 export class SegmentedControl<T extends string = string> {
+  private static nextId = 0;
+  private readonly uid = SegmentedControl.nextId++;
+
   readonly options = input.required<readonly SegmentedOption<T>[]>();
   readonly value = input.required<T | null>();
   readonly ariaLabel = input<string>();
@@ -50,6 +53,10 @@ export class SegmentedControl<T extends string = string> {
     if (value !== null) {
       this.valueChange.emit(value);
     }
+  }
+
+  segmentId(option: SegmentedOption<T>): string {
+    return option.id ?? `app-segmented-${this.uid}-${option.value.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
   }
 
   countLabel(count: number | string): string {

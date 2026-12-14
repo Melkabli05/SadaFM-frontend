@@ -3,7 +3,7 @@
 > Less effort. More connection.
 
 **Scope:** responsive Angular web application, mobile browsers, tablet and desktop. Not Flutter or Ionic.  
-**Status:** proposed repository design standard, based on the existing SadaFM web references and supplied palette. Reconcile with the checked-in theme before changing tokens; this document does not assert that every component or feature is already implemented.  
+**Status:** SadaFM Design System v1 — Ocean & Coral. This document is the design authority for the web app; where code and this document disagree, fix the code (or amend this document in the same reviewed change). Exact semantic color values live only in `src/styles/_theme.scss`; typography, spacing, shape and motion tokens live only in `src/styles/_tokens.scss`.  
 **Audience:** designers, frontend engineers and coding agents (including Codex). Read alongside `AGENTS.md`, the actual theme source and feature/API specifications.
 
 ## 1. Product and design intent
@@ -83,9 +83,9 @@ Initial sRGB relative-luminance checks of the defined foreground/background pair
 
 ## 4. Typography, spacing and shape
 
-Use the existing application font stack and Material typography tokens. Do not bundle new fonts without checking script coverage, licensing, loading performance and actual need. Ensure Arabic glyph shaping and fallback are legible. The following are **proposed web starting targets**, not an assertion of existing token values; prefer existing compatible tokens and relative units.
+Use the existing application font stack and Material typography tokens. Do not bundle new fonts without checking script coverage, licensing, loading performance and actual need. Ensure Arabic glyph shaping and fallback are legible. These are the v1 type targets; central tokens (`--type-*`, Material type scale) must stay inside them.
 
-| Type role            | Suggested size / line height | Weight  |
+| Type role            | Size / line height | Weight  |
 | -------------------- | ---------------------------- | ------- |
 | Landing display      | 36–48 / 1.15                 | 650–700 |
 | Page heading         | 28–36 / 1.2                  | 600–700 |
@@ -97,9 +97,9 @@ Use the existing application font stack and Material typography tokens. Do not b
 
 Use semantic headings in logical order. Do not shrink essential text to fit. Avoid uppercase paragraphs, unnecessary bold and fixed heights that clip long names or translated text.
 
-**Spacing:** proposed 4px base, common steps 4/8/12/16/20/24/32/40/48. Mobile content gutters 16–20px; desktop 24–32px as space permits. Internal groups typically 8–16px, section separation 20–32px. Prefer logical spacing and existing tokens.
+**Spacing:** 4px base, common steps 4/8/12/16/20/24/32/40/48. Mobile content gutters 16–20px; desktop 24–32px as space permits. Internal groups typically 8–16px, section separation 20–32px. Prefer logical spacing and existing tokens.
 
-**Shape:** suggested small 8px, medium 12px, large 16–20px, extra large 24–28px, full for avatars and appropriate pill controls. Use contrasting shapes intentionally. Do not apply a single radius to every component. Keep elevation restrained; use surface contrast before heavy shadows and borders.
+**Shape:** small 8px, medium 12px, large 16–20px, extra large 24–28px, full for avatars and appropriate pill controls. Use contrasting shapes intentionally. Do not apply a single radius to every component. Keep elevation restrained; use surface contrast before heavy shadows and borders.
 
 **Icons:** use existing Material icon family and consistent optical size (typically 20–24px). Use filled/outlined selection variants only if consistent. Icon-only controls require accessible names and tooltips when helpful. Do not decorate every label with an icon.
 
@@ -187,7 +187,7 @@ If implemented, use contextual Save actions, private saved items, compact vocabu
 - Preserve prior content during refresh; distinguish loading, empty, offline, error, permission denied, stale and reconnecting states. Empty states explain the next action without blame.
 - Retry safe reads when appropriate; never blindly retry non-idempotent mutations. Preserve input and use actual server responses for success/rollback.
 - Avoid confirmations for ordinary reversible actions when undo is supported and safe; confirm irreversible or sensitive operations. Do not silently auto-follow, publish, share, unmute or join.
-- Use CSS/Material motion for meaningful state transitions. Proposed short feedback 120–180ms, layout transitions 180–300ms; respect `prefers-reduced-motion`. No perpetual decorative animations, layout jumps or large motion for routine operations.
+- Use CSS/Material motion for meaningful state transitions. Short feedback 120–180ms (`--motion-fast`/`--motion-effects`), layout transitions 180–300ms (`--motion-standard`/`--motion-spatial`); respect `prefers-reduced-motion`. No perpetual decorative animations, layout jumps or large motion for routine operations.
 - Use concise, localized, human copy. Prefer “Couldn’t join the room. Try again.” over internal error codes. Show helpful details without leaking implementation or private data.
 
 ## 9. Accessibility and localization
@@ -210,6 +210,8 @@ Use feature-specific components only when they represent real product concepts (
 
 For each changed feature, verify actual browser rendering and behavior, not just compilation or a static mockup:
 
+- [ ] Ocean & Coral semantic colors exact vs §3.1 in light and dark; raw hex only in `_theme.scss`/`_tokens.scss`, none in feature styles.
+- [ ] Typography, spacing, shape and motion come from the central tokens in §4/§8; no local one-off values.
 - [ ] Existing theme and components reused; no unnecessary dependencies or duplicate tokens.
 - [ ] One clear primary action; no redundant labels or unsupported controls.
 - [ ] User journey minimizes steps while preserving consent and authorization.
