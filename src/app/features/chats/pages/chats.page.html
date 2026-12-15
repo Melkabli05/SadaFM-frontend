@@ -434,7 +434,8 @@
                   @let showTimestamp = !row.connectsAfter && msg.delivery === 'sent';
                   @let mediaMessage =
                     !msg.deletedAt &&
-                    (msg.kind === 'GIF' || (msg.kind === 'VOICE' && msg.voice && msg.id));
+                    (msg.kind === 'GIF' ||
+                      (msg.kind === 'VOICE' && msg.voice && (msg.id || msg.recording)));
                   @if (row.startsDay) {
                     <li class="message-date">
                       <time [attr.datetime]="msg.createdAt">{{
@@ -479,14 +480,26 @@
                             <span>GIF</span>
                           }
                         </div>
-                      } @else if (!msg.deletedAt && msg.kind === 'VOICE' && msg.voice && msg.id) {
+                      } @else if (
+                        !msg.deletedAt &&
+                        msg.kind === 'VOICE' &&
+                        msg.voice &&
+                        (msg.id || msg.recording)
+                      ) {
                         <div class="bubble media-bubble voice-bubble">
                           <app-chat-voice-note
                             [conversationId]="msg.conversationId"
                             [messageId]="msg.id"
+                            [recording]="msg.recording"
                             [durationMs]="msg.voice.durationMs"
                             [waveform]="msg.voice.waveform || []"
                           />
+                          @if (msg.delivery === 'uploading') {
+                            <mat-progress-bar
+                              mode="indeterminate"
+                              aria-label="Uploading voice note"
+                            />
+                          }
                         </div>
                       } @else {
                         <div class="bubble" dir="auto">
@@ -562,13 +575,23 @@
                           @case ('pending') {
                             <span role="status">Sending…</span>
                           }
+                          @case ('uploading') {
+                            <span role="status">Uploading voice note…</span>
+                          }
+                          @case ('unknown')
                           @case ('failed') {
-                            <span class="failed-preview" role="status">Message not sent</span>
+                            <span [class.failed-preview]="msg.delivery === 'failed'" role="status">
+                              {{
+                                msg.delivery === 'unknown'
+                                  ? 'Delivery not confirmed'
+                                  : 'Message not sent'
+                              }}
+                            </span>
                             <button
                               mat-button
                               type="button"
-                              [disabled]="offline()"
-                              (click)="store.retry(msg.clientMessageId)"
+                              [disabled]="!canRetryOutgoing(msg)"
+                              (click)="retryOutgoing(msg)"
                             >
                               Retry
                             </button>
@@ -621,14 +644,16 @@
                   [maxLength]="maxLength"
                   [charCountThreshold]="maxLength - 100"
                   [value]="store.draft()"
+                  gifSelection="preview"
                   [gifEnabled]="media()?.gif === true && !offline()"
                   [gifResults]="gifs.results()"
                   [gifLoading]="gifs.loading()"
                   [gifError]="gifs.error()"
-                  [voiceEnabled]="media()?.voice === true && !roomMicInUse()"
-                  [voiceMaxDuration]="media()?.maxVoiceDurationMs ?? 60000"
-                  [voiceMaxBytes]="media()?.maxVoiceBytes ?? 1048576"
-                  [voiceSending]="voiceUpload() === scope"
+                  [voiceEnabled]="!!voiceLimits() && !roomMicInUse() && store.canKeepVoiceDraft()"
+                  [voiceMaxDuration]="voiceLimits()?.duration ?? 0"
+                  [voiceMaxBytes]="voiceLimits()?.bytes ?? 0"
+                  [voiceDraft]="store.voiceDraft()"
+                  (voiceDraftChange)="changeVoiceDraft(scope, $event)"
                   (gifSearch)="gifs.search($event)"
                   (gifSelect)="sendGif($event)"
                   (submitVoice)="sendVoice($event, threadComposer)"
@@ -639,6 +664,10 @@
               }
               @if (media()?.voice && roomMicInUse() && !store.draft().trim()) {
                 <p class="voice-room-note">Leave the voice room to record a private voice note.</p>
+              } @else if (voiceLimits() && !store.canKeepVoiceDraft() && !store.draft().trim()) {
+                <p class="voice-room-note">
+                  Send or discard a voice note in another chat to record here.
+                </p>
               }
             } @else if (!store.loadingHistory()) {
               @switch (store.activeStatus()) {

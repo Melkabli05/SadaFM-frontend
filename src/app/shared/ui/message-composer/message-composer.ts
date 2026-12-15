@@ -16,7 +16,11 @@ import { form, FormField, maxLength, readonly } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import type { GifItem } from '../../models/gif.model';
-import { VoiceRecorder, type VoiceDraft } from '../voice-message/voice-recorder';
+import {
+  isVoiceRecordingSupported,
+  VoiceRecorder,
+  type VoiceDraft,
+} from '../voice-message/voice-recorder';
 import {
   blockDroppedImage,
   blockPastedImage,
@@ -64,6 +68,9 @@ export class MessageComposer {
   readonly sendIcon = input('arrow_upward');
   readonly voiceEnabled = input(false);
   readonly voiceSending = input(false);
+  readonly voiceSendAllowed = input<boolean | null>(null);
+  readonly voiceDraft = input<VoiceDraft | null>(null);
+  readonly voiceDraftChange = output<VoiceDraft | null>();
   readonly voiceMaxDuration = input(60_000);
   readonly voiceMaxBytes = input(1_048_576);
 
@@ -75,11 +82,11 @@ export class MessageComposer {
       !this.sending() &&
       !this.submitDisabled() &&
       !this.value().trim() &&
-      typeof navigator !== 'undefined' &&
-      !!navigator.mediaDevices?.getUserMedia &&
-      typeof MediaRecorder !== 'undefined',
+      isVoiceRecordingSupported(),
   );
-  private readonly primary = viewChild<ElementRef<HTMLButtonElement>>('primaryAction');
+  private readonly primary = viewChild('primaryAction', {
+    read: ElementRef,
+  });
   private readonly injector = inject(Injector);
   readonly submitVoice = output<VoiceDraft>();
 
@@ -89,6 +96,7 @@ export class MessageComposer {
 
   finishVoice(): void {
     this.voiceOpen.set(false);
+    if (this.voiceDraft()) this.voiceDraftChange.emit(null);
     afterNextRender(() => this.primary()?.nativeElement.focus(), { injector: this.injector });
   }
 
@@ -99,6 +107,22 @@ export class MessageComposer {
   readonly contextDismissAriaLabel = input('Cancel reply');
 
   readonly gifEnabled = input(false);
+  readonly gifSelection = input<'immediate' | 'preview'>('immediate');
+  readonly selectedGif = signal<GifItem | null>(null);
+
+  selectGif(item: GifItem): void {
+    if (!this.gifEnabled() || this.disabled()) return;
+    if (this.gifSelection() === 'immediate') this.gifSelect.emit(item);
+    else this.selectedGif.set(item);
+  }
+
+  sendSelectedGif(): void {
+    const item = this.selectedGif();
+    if (!item || !this.gifEnabled() || this.disabled() || this.submitDisabled()) return;
+    this.gifSelect.emit(item);
+    this.selectedGif.set(null);
+    this.focus();
+  }
   readonly gifResults = input<readonly GifItem[]>([]);
   readonly gifLoading = input(false);
   readonly gifError = input(false);

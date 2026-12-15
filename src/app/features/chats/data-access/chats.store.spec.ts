@@ -153,21 +153,124 @@ describe('ChatsStore', () => {
     await expect(retry).resolves.toBe(false);
   });
 
-  it('sends binary voice via an uncached authenticated HTTP call and allows the same ID on upload failure', async () => {
+  it('moves voice into the shared outbox immediately and retries identical bytes and metadata', async () => {
     await connected();
-    const voice = new Blob(['fixture audio'], { type: 'audio/webm' });
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const result = store.sendVoice('same-voice-uuid', voice, 1500);
-      const post = http.expectOne({ method: 'POST', url: url + '/voice' });
-      const body = post.request.body as FormData;
-      expect(post.request.transferCache).toBe(false);
-      expect(body.get('clientMessageId')).toBe('same-voice-uuid');
-      expect(body.get('durationMs')).toBe('1500');
-      expect((body.get('file') as File).type).toBe('audio/webm');
-      post.flush(null, { status: 503, statusText: 'Unavailable' });
-      await expect(result).resolves.toBe(false);
-      expect(store.activeStatus()).toBe('ACTIVE');
+    const recording = new Blob(['fixture audio'], { type: 'audio/webm' });
+    const draft = { recording, durationMs: 1500, waveform: [0.2, 1, 0.5] };
+    store.setDraft('Text remains');
+    store.setVoiceDraft(draft);
+    expect(store.enqueueVoice(draft, true)).toBe(true);
+    expect(store.voiceDraft()).toBeNull();
+    expect(store.draft()).toBe('Text remains');
+    const item = store.messages().at(-1)!;
+    expect(item).toMatchObject({
+      kind: 'VOICE',
+      delivery: 'uploading',
+      voice: { durationMs: 1500 },
+    });
+    expect(item.recording).toBe(recording);
+
+    const post = http.expectOne({ method: 'POST', url: url + '/voice' });
+    const body = post.request.body as FormData;
+    expect(post.request.transferCache).toBe(false);
+    expect(body.get('clientMessageId')).toBe(item.clientMessageId);
+    expect(body.get('durationMs')).toBe('1500');
+    expect(body.get('waveform')).toBe('[0.2,1,0.5]');
+    expect((body.get('file') as File).type).toBe('audio/webm');
+    post.flush(null, { status: 503, statusText: 'Unavailable' });
+    await Promise.resolve();
+    expect(store.messages().at(-1)?.delivery).toBe('failed');
+
+    await store.open(null);
+    const reopened = store.open('room');
+    http.expectOne(url).flush({ messages: [], nextBeforeSequence: null });
+    await reopened;
+    expect(store.messages().at(-1)?.recording).toBe(recording);
+    const retry = store.retry(item.clientMessageId);
+    const second = http.expectOne({ method: 'POST', url: url + '/voice' });
+    const retriedForm = second.request.body as FormData;
+    for (const field of ['clientMessageId', 'durationMs', 'waveform']) {
+      expect(retriedForm.get(field)).toBe(body.get(field));
     }
+    const readBytes = (file: Blob) =>
+      new Promise<Uint8Array>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+        reader.onerror = reject;
+        reader.readAsArrayBuffer(file);
+      });
+    expect(await readBytes(retriedForm.get('file') as File)).toEqual(
+      await readBytes(body.get('file') as File),
+    );
+    second.flush({
+      conversationId: 'room',
+      status: 'ACTIVE',
+      message: {
+        ...message(3, item.clientMessageId),
+        kind: 'VOICE',
+        text: null,
+        voice: item.voice,
+      },
+    });
+    await expect(retry).resolves.toBe(true);
+    expect(store.messages().filter((msg) => msg.key === item.key)).toHaveLength(1);
+    expect(store.messages().at(-1)?.delivery).toBe('sent');
+    expect(store.messages().at(-1)?.recording).toBeUndefined();
+    lists();
+    http.expectOne(url).flush({ messages: [] });
+  });
+
+  it('recovers a committed voice note after a lost response and keeps old servers waveform-compatible', async () => {
+    await connected();
+    const recording = new Blob(['fixture audio'], { type: 'audio/ogg' });
+    expect(store.enqueueVoice({ recording, durationMs: 1400, waveform: [0.2] }, false)).toBe(true);
+    const item = store.messages().at(-1)!;
+    const post = http.expectOne({ method: 'POST', url: url + '/voice' });
+    expect(post.request.body.has('waveform')).toBe(false);
+    post.error(new ProgressEvent('error'));
+    await Promise.resolve();
+    expect(store.messages().at(-1)?.delivery).toBe('unknown');
+    await Promise.resolve();
+    lists();
+    http.expectOne(url).flush({
+      messages: [
+        {
+          ...message(3, item.clientMessageId),
+          kind: 'VOICE',
+          text: null,
+          voice: { durationMs: 1400, mediaType: 'audio/ogg' },
+        },
+      ],
+    });
+    await Promise.resolve();
+    expect(store.messages().filter((msg) => msg.key === item.key)).toHaveLength(1);
+    expect(store.messages().at(-1)?.delivery).toBe('sent');
+    expect(store.messages().at(-1)?.recording).toBeUndefined();
+  });
+
+  it('keeps completed recording previews per chat and releases them and uploads on account switch', async () => {
+    await connected();
+    const preview = {
+      recording: new Blob(['audio'], { type: 'audio/webm' }),
+      durationMs: 1000,
+      waveform: [],
+    };
+    store.setVoiceDraft(preview);
+    await store.open(null);
+    expect(store.voiceDraft()).toBeNull();
+    const open = store.open('room');
+    http.expectOne(url).flush({ messages: [] });
+    await open;
+    expect(store.voiceDraft()).toBe(preview);
+    expect(store.enqueueVoice(preview, false)).toBe(true);
+    const post = http.expectOne(url + '/voice');
+    store.setVoiceDraft(preview);
+    store.setAccount('another');
+    expect(post.cancelled).toBe(true);
+    expect(store.voiceDraft()).toBeNull();
+    expect(store.messages()).toEqual([]);
+    lists();
+    await Promise.resolve();
   });
 
   it('keeps new-message drafts per recipient and clears them on account switch', async () => {

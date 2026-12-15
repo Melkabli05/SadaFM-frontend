@@ -80,14 +80,14 @@ import { SearchField } from '../search-field/search-field';
     .gif-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 6px;
-      padding: 3px;
+      gap: var(--sp-s);
+      padding: var(--sp-xs);
     }
 
     .gif-tile {
       border: none;
       padding: 0;
-      border-radius: 12px;
+      border-radius: var(--r-m);
       overflow: hidden;
       cursor: pointer;
       background: var(--mat-sys-surface-container);
@@ -164,7 +164,13 @@ import { SearchField } from '../search-field/search-field';
                 (click)="onSelect(item)"
               >
                 @if (previewFor(item); as preview) {
-                  <img [src]="preview" alt="" loading="lazy" referrerpolicy="no-referrer" />
+                  <img
+                    [src]="preview"
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    referrerpolicy="no-referrer"
+                  />
                 } @else {
                   <span>{{ item.title || 'GIF' }}</span>
                 }

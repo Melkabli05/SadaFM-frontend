@@ -347,8 +347,22 @@ export class ChatsPage {
   readonly composerScope = computed(() =>
     this.canSend() ? `${this.store.accountId()}:${this.id()}` : '',
   );
-  readonly voiceUpload = signal<string | null>(null);
-  private readonly voiceRetries = new WeakMap<Blob, string>();
+  readonly voiceLimits = computed(() => {
+    const capabilities = this.media();
+    if (
+      !capabilities?.voice ||
+      !Number.isFinite(capabilities.maxVoiceDurationMs) ||
+      !Number.isFinite(capabilities.maxVoiceBytes) ||
+      capabilities.maxVoiceDurationMs <= 0 ||
+      capabilities.maxVoiceBytes <= 0
+    )
+      return null;
+    return {
+      duration: capabilities.maxVoiceDurationMs,
+      bytes: capabilities.maxVoiceBytes,
+      waveform: capabilities.voiceWaveform === true,
+    };
+  });
   readonly reducesMotion = toSignal(this.breakpoints.observe('(prefers-reduced-motion: reduce)'));
   private previous: string | null = null;
   private newest: string | undefined;
@@ -615,7 +629,13 @@ export class ChatsPage {
     if (!this.canSend() || this.offline() || !this.media()?.gif || !gif.providerId) return;
     this.docking = true;
     this.unseen.set(false);
-    void this.store.sendGif(gif.providerId);
+    void this.store.sendGif(gif.providerId, {
+      providerId: gif.providerId,
+      url: gif.stillUrl || gif.previewUrl,
+      previewUrl: gif.previewUrl,
+      stillUrl: gif.stillUrl,
+      altText: gif.title,
+    });
   }
 
   gifDisplayUrl(gif: ChatGif): string | null {
@@ -631,27 +651,37 @@ export class ChatsPage {
     }
   }
 
-  async sendVoice(draft: VoiceDraft, composer: MessageComposer): Promise<void> {
-    const scope = this.composerScope();
-    const media = this.media();
-    if (!scope || !media?.voice || this.roomMicInUse() || this.voiceUpload() === scope) return;
+  sendVoice(draft: VoiceDraft, composer: MessageComposer): void {
+    const limits = this.voiceLimits();
+    if (!this.canSend() || !limits || this.roomMicInUse()) return;
     if (this.offline()) {
       this.store.actionError.set('You’re offline. Your voice note is ready to retry.');
       return;
     }
-    const key = this.voiceRetries.get(draft.recording) ?? globalThis.crypto.randomUUID();
-    this.voiceRetries.set(draft.recording, key);
-    this.voiceUpload.set(scope);
-    try {
-      const sent = await this.store.sendVoice(key, draft.recording, draft.durationMs);
-      if (sent && scope === this.composerScope() && !this.destroyRef.destroyed) {
-        this.docking = true;
-        this.unseen.set(false);
-        composer.finishVoice();
-      }
-    } finally {
-      if (this.voiceUpload() === scope) this.voiceUpload.set(null);
+    if (draft.recording.size > limits.bytes || draft.durationMs > limits.duration) {
+      this.store.actionError.set('This voice note exceeds the available size or duration limit.');
+      return;
     }
+    this.docking = true;
+    this.unseen.set(false);
+    if (this.store.enqueueVoice(draft, limits.waveform)) composer.finishVoice();
+  }
+
+  changeVoiceDraft(scope: string, draft: VoiceDraft | null): void {
+    if (scope && this.composerScope() === scope) this.store.setVoiceDraft(draft);
+  }
+
+  canRetryOutgoing(item: { kind?: string }): boolean {
+    return (
+      this.canSend() &&
+      !this.offline() &&
+      (item.kind !== 'GIF' || this.media()?.gif === true) &&
+      (item.kind !== 'VOICE' || !!this.voiceLimits())
+    );
+  }
+
+  retryOutgoing(item: { kind?: string; clientMessageId: string }): void {
+    if (this.canRetryOutgoing(item)) void this.store.retry(item.clientMessageId);
   }
 
   async start(text: string): Promise<void> {

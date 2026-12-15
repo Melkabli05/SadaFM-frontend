@@ -89,6 +89,102 @@ describe('MessageComposer', () => {
     }
   });
 
+  it('keeps quick-send as the default and optionally previews a GIF without replacing text', () => {
+    const fixture = TestBed.createComponent(MessageComposer);
+    const composer = fixture.componentInstance;
+    const sends = vi.fn();
+    const item: GifItem = {
+      id: 'wave',
+      title: 'Wave',
+      previewUrl: 'https://static.klipy.com/wave.gif',
+      stillUrl: 'https://static.klipy.com/wave.jpg',
+      url: 'https://static.klipy.com/wave.gif',
+    };
+    fixture.componentRef.setInput('gifEnabled', true);
+    composer.gifSelect.subscribe(sends);
+    composer.value.set('Unsent words');
+    fixture.detectChanges();
+    composer.selectGif(item);
+    expect(sends).toHaveBeenCalledOnce();
+    fixture.componentRef.setInput('gifSelection', 'preview');
+    fixture.detectChanges();
+    composer.selectGif(item);
+    fixture.detectChanges();
+    expect(sends).toHaveBeenCalledOnce();
+    expect(fixture.nativeElement.textContent).toContain('GIF ready to send');
+    fixture.nativeElement.querySelector('[aria-label="Send GIF"]').click();
+    expect(sends).toHaveBeenCalledTimes(2);
+    expect(composer.value()).toBe('Unsent words');
+  });
+
+  it('reopens a completed voice draft without requesting microphone access or clearing it on destroy', () => {
+    const original = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+    const request = vi.fn();
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: request },
+    });
+    try {
+      const fixture = TestBed.createComponent(MessageComposer);
+      const draftChange = vi.fn();
+      fixture.componentInstance.voiceDraftChange.subscribe(draftChange);
+      fixture.componentRef.setInput('voiceDraft', {
+        recording: new Blob(['voice'], { type: 'audio/webm' }),
+        durationMs: 2000,
+        waveform: [0.2, 0.8],
+      });
+      fixture.detectChanges();
+      expect(
+        fixture.nativeElement.querySelector('[aria-label="Send voice message"]'),
+      ).not.toBeNull();
+      expect(request).not.toHaveBeenCalled();
+      fixture.destroy();
+      expect(draftChange).not.toHaveBeenCalled();
+    } finally {
+      if (original) Object.defineProperty(navigator, 'mediaDevices', original);
+      else Reflect.deleteProperty(navigator, 'mediaDevices');
+    }
+  });
+
+  it('releases audio when late permission arrives after voice becomes unavailable', async () => {
+    const original = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+    let ready!: (stream: MediaStream) => void;
+    const request = vi.fn(
+      () =>
+        new Promise<MediaStream>((resolve) => {
+          ready = resolve;
+        }),
+    );
+    const stop = vi.fn();
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: request },
+    });
+    vi.stubGlobal(
+      'MediaRecorder',
+      class {
+        static isTypeSupported = () => true;
+      },
+    );
+    try {
+      const fixture = TestBed.createComponent(MessageComposer);
+      fixture.componentRef.setInput('voiceEnabled', true);
+      fixture.detectChanges();
+      fixture.componentInstance.openVoice();
+      fixture.detectChanges();
+      fixture.componentRef.setInput('voiceEnabled', false);
+      fixture.detectChanges();
+      ready({ getTracks: () => [{ stop }] } as unknown as MediaStream);
+      await Promise.resolve();
+      expect(stop).toHaveBeenCalledOnce();
+      expect(fixture.nativeElement.textContent).toContain('Leave the voice room');
+    } finally {
+      if (original) Object.defineProperty(navigator, 'mediaDevices', original);
+      else Reflect.deleteProperty(navigator, 'mediaDevices');
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('emits emptySubmit when submitting blank or blocked image content', () => {
     const fixture = TestBed.createComponent(MessageComposer);
     const submitSpy = vi.fn();

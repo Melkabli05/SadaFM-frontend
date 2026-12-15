@@ -183,3 +183,10 @@
     animation: none;
   }
 }
+
+.gif-preview img {
+  inline-size: var(--touch-min);
+  block-size: var(--touch-min);
+  border-radius: var(--r-m);
+  object-fit: cover;
+}

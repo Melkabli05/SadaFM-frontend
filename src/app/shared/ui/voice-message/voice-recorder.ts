@@ -32,6 +32,7 @@ export function isVoiceRecordingSupported(): boolean {
   selector: 'app-voice-recorder',
   imports: [MatIconModule, VoicePlayer],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:visibilitychange)': 'visibilityChanged()' },
   template: `
     <div class="recorder" [class.preview]="draft()">
       @if (draft(); as preview) {
@@ -52,7 +53,7 @@ export function isVoiceRecordingSupported(): boolean {
         <button
           type="button"
           class="primary"
-          [disabled]="sending() || !mayRecord()"
+          [disabled]="sending() || !(maySend() ?? mayRecord())"
           aria-label="Send voice message"
           (click)="submit(preview)"
         >
@@ -107,9 +108,9 @@ export function isVoiceRecordingSupported(): boolean {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 4px;
-      padding: 4px;
-      border-radius: 24px;
+      gap: var(--sp-xs);
+      padding: var(--sp-xs);
+      border-radius: var(--r-l-max);
       background: var(--mat-sys-surface-container);
       color: var(--mat-sys-on-surface);
     }
@@ -123,15 +124,15 @@ export function isVoiceRecordingSupported(): boolean {
     button {
       display: grid;
       place-items: center;
-      inline-size: 48px;
-      block-size: 48px;
+      inline-size: var(--touch-min);
+      block-size: var(--touch-min);
       flex: none;
       border: 0;
-      border-radius: 50%;
+      border-radius: var(--r-full);
       cursor: pointer;
     }
     .primary {
-      border-radius: 16px;
+      border-radius: var(--r-m);
       background: var(--mat-sys-primary);
       color: var(--mat-sys-on-primary);
     }
@@ -159,7 +160,7 @@ export function isVoiceRecordingSupported(): boolean {
     .wave {
       flex: 1;
       display: flex;
-      gap: 2px;
+      gap: var(--sp-xxs);
       align-items: center;
       block-size: 32px;
       justify-content: center;
@@ -169,13 +170,16 @@ export function isVoiceRecordingSupported(): boolean {
       flex: 1;
       min-inline-size: 1px;
       max-inline-size: 4px;
-      border-radius: 100px;
+      border-radius: var(--r-full);
       background: var(--mat-sys-primary);
     }
   `,
 })
 export class VoiceRecorder implements OnDestroy {
   readonly mayRecord = input(false);
+  readonly maySend = input<boolean | null>(null);
+  readonly initialDraft = input<VoiceDraft | null>(null);
+  readonly draftReady = output<VoiceDraft>();
   readonly sending = input(false);
   readonly maxDurationMs = input(60_000);
   readonly maxBytes = input(2_000_000);
@@ -198,6 +202,7 @@ export class VoiceRecorder implements OnDestroy {
   );
 
   private started = false;
+  private destroyed = false;
   private generation = 0;
   private stream?: MediaStream;
   private media?: MediaRecorder;
@@ -212,7 +217,9 @@ export class VoiceRecorder implements OnDestroy {
     effect(() => {
       if (!this.started) {
         this.started = true;
-        void this.start();
+        const restored = this.initialDraft();
+        if (restored) this.showPreview(restored);
+        else void this.start();
       } else if (
         !this.mayRecord() &&
         ['requesting', 'recording', 'stopping'].includes(this.state())
@@ -223,8 +230,9 @@ export class VoiceRecorder implements OnDestroy {
   }
 
   async start(): Promise<void> {
+    if (this.destroyed) return;
     this.cleanup();
-    if (!this.mayRecord()) {
+    if (!this.mayRecord() || this.maxBytes() <= 0 || this.maxDurationMs() <= 0) {
       this.fail('Leave the voice room to record privately.');
       return;
     }
@@ -246,7 +254,7 @@ export class VoiceRecorder implements OnDestroy {
       }
       this.stream = stream;
       const mimeType = formats.find((value) => MediaRecorder.isTypeSupported(value));
-      const recorder = new MediaRecorder(stream, { mimeType });
+      const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 64_000 });
       this.media = recorder;
       let analyser: AnalyserNode | undefined;
       try {
@@ -267,6 +275,7 @@ export class VoiceRecorder implements OnDestroy {
           return;
         }
         chunks.push(data);
+        if (bytes >= 0.9 * this.maxBytes()) this.stop();
       };
       recorder.onstop = () => {
         if (token !== this.generation) return;
@@ -282,9 +291,9 @@ export class VoiceRecorder implements OnDestroy {
           this.fail('No audio recorded. Try again.');
           return;
         }
-        this.previewUrl.set(URL.createObjectURL(blob));
-        this.draft.set({ recording: blob, durationMs: ms, waveform });
-        this.state.set('preview');
+        const draft = { recording: blob, durationMs: ms, waveform };
+        this.showPreview(draft);
+        this.draftReady.emit(draft);
       };
       recorder.onerror = () => {
         if (token === this.generation) this.fail('Couldn’t finish recording. Try again.');
@@ -322,6 +331,12 @@ export class VoiceRecorder implements OnDestroy {
     }
   }
 
+  visibilityChanged(): void {
+    if (document.visibilityState !== 'hidden') return;
+    if (this.state() === 'recording') this.stop();
+    else if (this.state() === 'requesting') this.fail('Recording paused when you left this tab.');
+  }
+
   stop(): void {
     if (this.state() !== 'recording' || this.media?.state !== 'recording') return;
     this.refreshTime();
@@ -332,7 +347,7 @@ export class VoiceRecorder implements OnDestroy {
   }
 
   submit(draft: VoiceDraft): void {
-    if (!this.sending() && this.mayRecord()) this.sendVoice.emit(draft);
+    if (!this.sending() && (this.maySend() ?? this.mayRecord())) this.sendVoice.emit(draft);
   }
 
   dismiss(): void {
@@ -343,11 +358,21 @@ export class VoiceRecorder implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
     this.cleanup();
     const url = this.previewUrl();
     if (url) URL.revokeObjectURL(url);
     this.previewUrl.set(null);
     this.draft.set(null);
+  }
+
+  private showPreview(draft: VoiceDraft): void {
+    const priorUrl = this.previewUrl();
+    if (priorUrl) URL.revokeObjectURL(priorUrl);
+    this.previewUrl.set(URL.createObjectURL(draft.recording));
+    this.draft.set(draft);
+    this.state.set('preview');
   }
 
   private compactSamples(): readonly number[] {
@@ -360,7 +385,7 @@ export class VoiceRecorder implements OnDestroy {
   }
 
   private limit(): number {
-    return Math.max(1000, Math.min(60_000, this.maxDurationMs()));
+    return this.maxDurationMs();
   }
 
   private refreshTime(): void {

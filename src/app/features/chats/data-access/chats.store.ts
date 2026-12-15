@@ -13,6 +13,7 @@ import { firstValueFrom, type Observable, Subject, takeUntil } from 'rxjs';
 import {
   ChatsApi,
   type ChatMessage,
+  type ChatGif,
   type ConversationDetails,
   type InboxFilter,
   type ConversationStatus,
@@ -26,12 +27,16 @@ import {
   type RequestPage,
 } from './chats.api';
 
+import type { VoiceDraft } from '../../../shared/ui/voice-message/voice-recorder';
+
 export type ChatItem = Omit<ChatMessage, 'sequence' | 'id'> & {
   id: string | null;
   sequence: number | null;
   key: string;
-  delivery: 'pending' | 'failed' | 'sent';
+  delivery: 'pending' | 'uploading' | 'unknown' | 'failed' | 'sent';
   gifProviderId?: string;
+  recording?: Blob;
+  uploadWaveform?: readonly number[];
 };
 
 export type InboxPreview =
@@ -43,6 +48,7 @@ export type InboxPreview =
 const MAX_LIST = 300;
 const MAX_HISTORY = 300;
 const MAX_PENDING = 30;
+const MAX_BACKGROUND_RECORDINGS = 8;
 const keyOf = (item: Pick<ChatMessage, 'senderId' | 'clientMessageId'>) =>
   `${item.senderId}:${item.clientMessageId}`;
 
@@ -113,6 +119,7 @@ export class ChatsStore {
   private dirty = false;
   private refreshing = false;
   private readonly drafts = signal(new Map<string, string>());
+  private readonly voiceDrafts = signal(new Map<string, VoiceDraft>());
   private readonly recipientDrafts = signal(new Map<string, string>());
   private readonly readingPositions = new Map<string, number>();
   private readonly inboxPositions = new Map<string, number>();
@@ -163,7 +170,7 @@ export class ChatsStore {
     const pending = new Set<string>();
     for (const item of this.outbox().values()) {
       if (item.delivery === 'failed') failed.add(item.conversationId);
-      else if (item.delivery === 'pending') pending.add(item.conversationId);
+      else if (item.delivery !== 'sent') pending.add(item.conversationId);
     }
     const previews = new Map<string, InboxPreview>();
     for (const item of this.inbox()) {
@@ -198,6 +205,10 @@ export class ChatsStore {
   readonly hasMoreRequests = computed(() => Boolean(this.requestsCursor()));
   readonly hasOlder = computed(() => this.olderCursor() !== null);
   readonly draft = computed(() => this.drafts().get(this.active() ?? '') ?? '');
+  readonly voiceDraft = computed(() => this.voiceDrafts().get(this.active() ?? '') ?? null);
+  readonly canKeepVoiceDraft = computed(
+    () => this.voiceDraft() !== null || this.voiceDrafts().size < MAX_BACKGROUND_RECORDINGS,
+  );
   readonly activeConversation = computed(() =>
     this.inbox().find((item) => item.conversationId === this.active()),
   );
@@ -251,6 +262,7 @@ export class ChatsStore {
     this.requestItems.set([]);
     this.history.set([]);
     this.drafts.set(new Map());
+    this.voiceDrafts.set(new Map());
     this.recipientDrafts.set(new Map());
     this.readingPositions.clear();
     this.inboxPositions.clear();
@@ -595,6 +607,21 @@ export class ChatsStore {
     });
   }
 
+  setVoiceDraft(draft: VoiceDraft | null): void {
+    const id = this.active();
+    if (!id || !this.account() || (draft && this.activeStatus() !== 'ACTIVE')) return;
+    if (draft && !this.canKeepVoiceDraft()) {
+      this.actionError.set('Send or discard a voice note in another chat to make room.');
+      return;
+    }
+    this.voiceDrafts.update((drafts) => {
+      const updated = new Map(drafts);
+      updated.delete(id);
+      if (draft) updated.set(id, draft);
+      return updated;
+    });
+  }
+
   private putOutbox(item: ChatItem): void {
     this.outbox.update((items) => new Map(items).set(item.key, item));
   }
@@ -615,6 +642,12 @@ export class ChatsStore {
       this.olderCursor.set(null);
     }
     this.removeOutbox(id);
+    this.voiceDrafts.update((drafts) => {
+      if (!drafts.has(id)) return drafts;
+      const updated = new Map(drafts);
+      updated.delete(id);
+      return updated;
+    });
     this.readingPositions.delete(id);
   }
 
@@ -642,46 +675,68 @@ export class ChatsStore {
     return this.deliver(item);
   }
 
-  async sendGif(providerId: string): Promise<boolean> {
+  async sendGif(providerId: string, preview?: ChatGif): Promise<boolean> {
     const id = this.active();
     const account = this.account();
     if (!id || !account || !providerId || this.activeStatus() !== 'ACTIVE') return false;
     const item = this.queueMessage(
-      { text: null, kind: 'GIF', gifProviderId: providerId },
+      { text: null, kind: 'GIF', gifProviderId: providerId, gif: preview },
       id,
       account,
     );
     return item ? this.deliver(item) : false;
   }
 
-  async sendVoice(clientMessageId: string, recording: Blob, durationMs: number): Promise<boolean> {
-    const id = this.active();
-    if (!id || !this.account() || this.activeStatus() !== 'ACTIVE') return false;
-    const epoch = this.epoch;
-    this.actionError.set(null);
-    try {
-      const result = await this.call(
-        this.api.sendVoice(id, clientMessageId, recording, durationMs),
-      );
-      if (epoch !== this.epoch) return false;
-      this.acceptDelivery(result);
-      return true;
-    } catch (error) {
-      if (epoch !== this.epoch) return false;
-      // Preserve the draft in the shared recorder for retryable failures.
-      if (this.active() === id) {
-        this.actionError.set(safeError(error, 'Voice note not sent. Try again when you’re ready.'));
-      }
-      if ([401, 403].includes(status(error))) {
-        this.denyConversation(id);
-        this.onSync();
-      }
+  enqueueVoice(draft: VoiceDraft, sendWaveform: boolean): boolean {
+    const id = this.active(),
+      account = this.account();
+    if (
+      !id ||
+      !account ||
+      this.activeStatus() !== 'ACTIVE' ||
+      !draft.recording.size ||
+      !Number.isFinite(draft.durationMs) ||
+      draft.durationMs <= 0
+    )
+      return false;
+
+    if (
+      [...this.outbox().values()].filter((item) => item.recording).length >=
+      MAX_BACKGROUND_RECORDINGS
+    ) {
+      this.actionError.set('Retry or discard an unsent voice note before sending more.');
       return false;
     }
+
+    const waveform = draft.waveform
+      .slice(0, 32)
+      .map((value) => (Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0));
+    const item = this.queueMessage(
+      {
+        kind: 'VOICE',
+        text: null,
+        voice: {
+          durationMs: Math.round(draft.durationMs),
+          waveform,
+          mediaType: draft.recording.type,
+        },
+        recording: draft.recording,
+        uploadWaveform: sendWaveform ? waveform : undefined,
+      },
+      id,
+      account,
+    );
+    if (!item) return false;
+    this.setVoiceDraft(null);
+    void this.deliver(item);
+    return true;
   }
 
   private queueMessage(
-    content: Pick<ChatItem, 'text' | 'kind' | 'gifProviderId'>,
+    content: Pick<
+      ChatItem,
+      'text' | 'kind' | 'gifProviderId' | 'gif' | 'voice' | 'recording' | 'uploadWaveform'
+    >,
     id: string,
     account: string,
   ): ChatItem | null {
@@ -700,7 +755,7 @@ export class ChatsStore {
       createdAt: new Date().toISOString(),
       editedAt: null,
       deletedAt: null,
-      delivery: 'pending',
+      delivery: content.recording ? 'uploading' : 'pending',
       sequence: null,
     };
     this.putOutbox(item);
@@ -713,12 +768,13 @@ export class ChatsStore {
       ? this.outbox().get(keyOf({ senderId: account, clientMessageId }))
       : undefined;
     if (
-      item?.delivery !== 'failed' ||
+      !item ||
+      (item.delivery !== 'failed' && item.delivery !== 'unknown') ||
       item.conversationId !== this.active() ||
       this.activeStatus() !== 'ACTIVE'
     )
       return Promise.resolve(false);
-    const pending = { ...item, delivery: 'pending' } as const;
+    const pending: ChatItem = { ...item, delivery: item.recording ? 'uploading' : 'pending' };
     this.putOutbox(pending);
     return this.deliver(pending);
   }
@@ -728,7 +784,12 @@ export class ChatsStore {
     if (!account) return;
     const key = keyOf({ senderId: account, clientMessageId });
     const item = this.outbox().get(key);
-    if (item?.delivery !== 'failed' || item.conversationId !== this.active()) return;
+    if (
+      !item ||
+      (item.delivery !== 'failed' && item.delivery !== 'unknown') ||
+      item.conversationId !== this.active()
+    )
+      return;
     this.outbox.update((items) => {
       const next = new Map(items);
       next.delete(key);
@@ -740,28 +801,39 @@ export class ChatsStore {
     const epoch = this.epoch;
     this.actionError.set(null);
     try {
-      const result = await this.call(
-        item.gifProviderId
-          ? this.api.sendGif(item.conversationId, item.clientMessageId, item.gifProviderId)
-          : this.api.send(item.conversationId, {
-              clientMessageId: item.clientMessageId,
-              text: item.text ?? '',
-            }),
-      );
+      const op =
+        item.recording && item.voice
+          ? this.api.sendVoice(
+              item.conversationId,
+              item.clientMessageId,
+              item.recording,
+              item.voice.durationMs,
+              item.uploadWaveform,
+            )
+          : item.gifProviderId
+            ? this.api.sendGif(item.conversationId, item.clientMessageId, item.gifProviderId)
+            : this.api.send(item.conversationId, {
+                clientMessageId: item.clientMessageId,
+                text: item.text ?? '',
+              });
+      const result = await this.call(op);
       if (epoch !== this.epoch) return false;
       this.acceptDelivery(result);
       return true;
     } catch (error) {
       if (epoch !== this.epoch) return false;
       if (!this.outbox().has(item.key)) return true;
-      if (this.active() === item.conversationId) {
-        this.actionError.set(safeError(error, 'Message not sent. Retry when you’re ready.'));
-      }
-      if ([401, 403].includes(status(error)) || (!item.gifProviderId && status(error) === 404)) {
+      const code = status(error);
+      if ([401, 403].includes(code) || (!item.gifProviderId && code === 404)) {
+        if (this.active() === item.conversationId) {
+          this.actionError.set(safeError(error, 'You can’t send messages in this conversation.'));
+        }
         this.denyConversation(item.conversationId);
         this.onSync();
       } else {
-        this.putOutbox({ ...item, delivery: 'failed' });
+        const uncertain = code === 0 || code === 502 || code === 504;
+        this.putOutbox({ ...item, delivery: uncertain ? 'unknown' : 'failed' });
+        if (uncertain) this.onSync();
       }
       return false;
     }

@@ -60,6 +60,7 @@ export interface MediaCapabilities {
   maxVoiceBytes: number;
   conversationLookup?: boolean;
   inboxFilters?: boolean;
+  voiceWaveform?: boolean;
 }
 
 export interface ChatMessage {
@@ -179,15 +180,23 @@ export class ChatsApi {
     );
   }
 
-  sendVoice(id: string, clientMessageId: string, recording: Blob, durationMs: number) {
+  sendVoice(
+    id: string,
+    clientMessageId: string,
+    recording: Blob,
+    durationMs: number,
+    waveform?: readonly number[],
+  ) {
     const body = new FormData();
     body.set('clientMessageId', clientMessageId);
     body.set('durationMs', String(Math.round(durationMs)));
+    if (waveform?.length) body.set('waveform', JSON.stringify(waveform));
     const format = recording.type.toLowerCase();
     const extension = format.includes('mp4') ? 'm4a' : format.includes('ogg') ? 'ogg' : 'webm';
     body.set('file', recording, `voice-note.${extension}`);
     return this.http.post<MessageResult>(`${this.conversation(id)}/messages/voice`, body, {
       transferCache: false,
+      timeout: 60_000,
     });
   }
 

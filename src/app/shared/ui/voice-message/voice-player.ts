@@ -122,7 +122,7 @@ export function voiceTime(seconds: number): string {
       display: grid;
       grid-template-columns: 48px minmax(0, 1fr);
       align-items: start;
-      gap: 8px;
+      gap: var(--sp-s);
     }
     button {
       border: 0;
@@ -134,13 +134,13 @@ export function voiceTime(seconds: number): string {
       min-block-size: 48px;
     }
     .play {
-      border-radius: 50%;
+      border-radius: var(--r-full);
       background: var(--mat-sys-primary);
       color: var(--mat-sys-on-primary);
-      transition: border-radius 160ms ease;
+      transition: border-radius var(--motion-effects) var(--motion-standard-easing);
     }
     .play.playing {
-      border-radius: 14px;
+      border-radius: var(--r-m);
     }
     button:disabled {
       opacity: 0.55;
@@ -157,7 +157,7 @@ export function voiceTime(seconds: number): string {
     }
     .wave {
       display: flex;
-      gap: 2px;
+      gap: var(--sp-xxs);
       align-items: center;
       block-size: 32px;
       pointer-events: none;
@@ -165,7 +165,7 @@ export function voiceTime(seconds: number): string {
     .wave span {
       flex: 1;
       min-inline-size: 1px;
-      border-radius: 100px;
+      border-radius: var(--r-full);
       background: var(--mat-sys-outline);
     }
     .wave .elapsed {
@@ -193,12 +193,12 @@ export function voiceTime(seconds: number): string {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 4px;
+      gap: var(--sp-xs);
       font-size: 0.8rem;
       color: var(--mat-sys-on-surface-variant);
     }
     .rate {
-      border-radius: 50%;
+      border-radius: var(--r-full);
       padding: 0 6px;
       background: var(--mat-sys-surface-container-low);
       color: var(--mat-sys-on-surface);

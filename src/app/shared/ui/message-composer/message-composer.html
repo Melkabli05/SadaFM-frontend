@@ -24,10 +24,38 @@
   </div>
 }
 
-@if (voiceOpen()) {
+@if (selectedGif(); as selection) {
+  <div class="reply-banner gif-preview">
+    @if (selection.stillUrl; as still) {
+      <img [src]="still" alt="" referrerpolicy="no-referrer" />
+    }
+    <span class="reply-banner-copy" role="status">GIF ready to send</span>
+    <button
+      matIconButton
+      type="button"
+      aria-label="Remove GIF"
+      (click)="selectedGif.set(null); focus()"
+    >
+      <mat-icon aria-hidden="true">close</mat-icon>
+    </button>
+    <button
+      matIconButton
+      type="button"
+      aria-label="Send GIF"
+      [disabled]="disabled() || submitDisabled() || !gifEnabled()"
+      (click)="sendSelectedGif()"
+    >
+      <mat-icon aria-hidden="true">arrow_upward</mat-icon>
+    </button>
+  </div>
+}
+@if (voiceOpen() || voiceDraft()) {
   <app-voice-recorder
     [mayRecord]="voiceEnabled() && !disabled()"
     [sending]="voiceSending()"
+    [maySend]="(voiceSendAllowed() ?? voiceEnabled()) && !disabled() && !submitDisabled()"
+    [initialDraft]="voiceDraft()"
+    (draftReady)="voiceDraftChange.emit($event)"
     [maxDurationMs]="voiceMaxDuration()"
     [maxBytes]="voiceMaxBytes()"
     (sendVoice)="submitVoice.emit($event)"
@@ -77,7 +105,7 @@
           [loading]="gifLoading()"
           [error]="gifError()"
           (queryChange)="gifSearch.emit($event)"
-          (selectGif)="gifSelect.emit($event)"
+          (selectGif)="selectGif($event)"
         />
       }
 
