@@ -1,6 +1,6 @@
 @if (availability.checking()) {
   <mat-progress-bar mode="indeterminate" aria-label="Checking messaging access" />
-} @else if (!availability.available() || store.privacy()?.eligible === false) {
+} @else if (!availability.available()) {
   <div class="notice">
     <h1>Chats</h1>
     <p>Messaging isn’t available for this account right now.</p>
@@ -9,78 +9,19 @@
   </div>
 } @else {
   <div class="workspace" [class.focused]="focused()">
-    <mat-menu #chatPrivacy="matMenu" aria-label="Who can message me">
-      @for (choice of contactChoices; track choice.value) {
-        <button
-          mat-menu-item
-          type="button"
-          role="menuitemradio"
-          [attr.aria-checked]="contactPolicy() === choice.value"
-          (click)="changeContactPolicy(choice.value)"
-        >
-          <mat-icon aria-hidden="true">{{
-            contactPolicy() === choice.value ? 'check' : 'radio_button_unchecked'
-          }}</mat-icon>
-          <span class="privacy-choice"
-            ><strong>{{ choice.label }}</strong
-            ><small>{{ choice.detail }}</small></span
-          >
-        </button>
-      }
-    </mat-menu>
-    @if (privacyNotice()) {
-      <p class="sr-only" role="status">{{ privacyNotice() }}</p>
-    }
-
     <aside class="inbox" aria-label="Chats inbox">
       <header class="inbox-header">
         <h1>Chats</h1>
-        <div class="inbox-actions">
-          @if (contactPolicy() && contactPolicy() !== 'OFF') {
-            <button
-              mat-icon-button
-              type="button"
-              aria-label="Who can message me"
-              [matMenuTriggerFor]="chatPrivacy"
-              [disabled]="savingPrivacy()"
-            >
-              <mat-icon aria-hidden="true">lock_outline</mat-icon>
-            </button>
-          }
-          <button
-            mat-icon-button
-            type="button"
-            class="mobile-settings"
-            aria-label="Chats settings"
-            [matMenuTriggerFor]="mobileInboxMenu"
-          >
-            <mat-icon aria-hidden="true">more_vert</mat-icon>
-          </button>
-          <mat-menu #mobileInboxMenu="matMenu" aria-label="Chats settings">
-            @if (contactPolicy()) {
-              <button
-                mat-menu-item
-                type="button"
-                [matMenuTriggerFor]="chatPrivacy"
-                [disabled]="savingPrivacy()"
-              >
-                <mat-icon aria-hidden="true">lock_outline</mat-icon> Who can message me
-              </button>
-            }
-            <button mat-menu-item type="button" (click)="store.refresh()">
-              <mat-icon aria-hidden="true">refresh</mat-icon> Refresh chats
-            </button>
-          </mat-menu>
-          <button
-            mat-icon-button
-            type="button"
-            class="new-chat desktop-compose"
-            aria-label="New message"
-            (click)="chooseRecipient()"
-          >
-            <mat-icon aria-hidden="true">edit_square</mat-icon>
-          </button>
-        </div>
+        <button
+          mat-icon-button
+          type="button"
+          class="new-chat"
+          aria-label="New message"
+          aria-haspopup="dialog"
+          (click)="chooseRecipient()"
+        >
+          <mat-icon aria-hidden="true">edit</mat-icon>
+        </button>
       </header>
       <div class="inbox-controls">
         <app-segmented-control
@@ -112,22 +53,6 @@
           >
           <mat-icon class="request-chevron" aria-hidden="true">chevron_right</mat-icon>
         </a>
-      }
-      @if (contactPolicy() === 'OFF' && contactLabel(); as label) {
-        <div class="privacy-bar">
-          <button
-            mat-button
-            class="privacy-entry"
-            type="button"
-            [matMenuTriggerFor]="chatPrivacy"
-            [disabled]="savingPrivacy()"
-          >
-            <mat-icon aria-hidden="true">lock_outline</mat-icon>
-            <span class="privacy-copy"
-              ><span>Who can message me</span><span class="privacy-value">{{ label }}</span></span
-            >
-          </button>
-        </div>
       }
       @if (!focused() && store.actionError()) {
         <p class="notice" role="alert">{{ store.actionError() }}</p>
@@ -318,19 +243,6 @@
             </button>
           }
         }
-      </div>
-      <div class="mobile-compose">
-        <button
-          matButton="filled"
-          type="button"
-          class="compose-fab"
-          aria-label="New message"
-          [class.is-compact]="composeCompact()"
-          (click)="chooseRecipient()"
-        >
-          <mat-icon aria-hidden="true">edit_square</mat-icon>
-          <span class="compose-copy">New message</span>
-        </button>
       </div>
     </aside>
     <section class="thread" aria-label="Conversation">
@@ -641,20 +553,6 @@
               </button>
             }
             @if (canSend()) {
-              @if (contactPolicy() === 'OFF') {
-                <div class="reply-notice">
-                  <span>Incoming messages are off.</span>
-                  <button
-                    type="button"
-                    mat-button
-                    [matMenuTriggerFor]="chatPrivacy"
-                    [disabled]="savingPrivacy()"
-                  >
-                    Change
-                    <span class="sr-only"> who can message you</span>
-                  </button>
-                </div>
-              }
               @for (scope of [composerScope()]; track scope) {
                 <app-message-composer
                   #threadComposer
@@ -754,21 +652,7 @@
                 </div>
               }
             </section>
-            @if (store.privacy()?.eligible) {
-              @if (contactPolicy() === 'OFF') {
-                <div class="reply-notice">
-                  <span>Incoming messages are off.</span>
-                  <button
-                    type="button"
-                    mat-button
-                    [matMenuTriggerFor]="chatPrivacy"
-                    [disabled]="savingPrivacy()"
-                  >
-                    Change
-                    <span class="sr-only"> who can message you</span>
-                  </button>
-                </div>
-              }
+            @if (availability.available()) {
               <app-message-composer
                 #startComposer
                 class="composer"

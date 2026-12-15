@@ -4,7 +4,6 @@ import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 
 export const MESSAGE_MAX_LENGTH = 4000;
 export type ConversationStatus = 'ACTIVE' | 'PENDING' | 'CLOSED' | 'RESTRICTED';
-export type ContactPolicy = 'OFF' | 'MUTUALS' | 'ALLOW_REQUESTS';
 export type ReportReason = 'SPAM' | 'HARASSMENT' | 'UNSAFE_CONTENT' | 'OTHER';
 
 export interface Participant {
@@ -91,11 +90,6 @@ export interface PendingRequest {
   initialMessage: ChatMessage;
 }
 
-export interface MessagingPrivacy {
-  eligible: boolean;
-  contactPolicy: ContactPolicy;
-}
-
 export interface InboxPage {
   items: InboxItem[];
   nextBeforeActivityAt: string | null;
@@ -156,20 +150,6 @@ export class ChatsApi {
       transferCache: false,
       params: afterExpiresAt && afterConversationId ? { afterExpiresAt, afterConversationId } : {},
     });
-  }
-
-  privacy() {
-    return this.http.get<MessagingPrivacy>(`${this.conversations}/privacy`, {
-      transferCache: false,
-    });
-  }
-
-  updatePrivacy(contactPolicy: ContactPolicy) {
-    return this.http.put<void>(
-      `${this.conversations}/privacy`,
-      { contactPolicy },
-      { transferCache: false },
-    );
   }
 
   history(id: string, beforeSequence?: number) {

@@ -1,12 +1,4 @@
-.mobile-compose,
-.inbox-actions .mobile-settings {
-  display: none;
-}
-
 @media (width < 800px) {
-  .inbox {
-    container: chats-inbox / inline-size;
-  }
   .inbox-header {
     min-block-size: var(--touch-min);
     padding-block: 0;
@@ -15,13 +7,8 @@
   .inbox-header h1 {
     font-size: 1.375rem;
   }
-  .inbox-actions .desktop-compose,
-  .requests-entry,
-  .privacy-bar {
+  .requests-entry {
     display: none;
-  }
-  .inbox-actions .mobile-settings {
-    display: inline-flex;
   }
   .inbox-scroll {
     padding: var(--sp-xxs) var(--sp-s) var(--sp-s);
@@ -46,73 +33,16 @@
   .row.unread-row .meta time {
     color: var(--mat-sys-primary);
   }
-  .mobile-compose {
-    display: flex;
-    flex: none;
-    justify-content: flex-end;
-    padding: var(--sp-xs) var(--sp-s) var(--sp-s);
-    background: var(--mat-sys-surface);
-  }
-  .compose-fab {
-    --compose-copy-limit: 12em;
-    --compose-gap: var(--sp-xs);
-    min-inline-size: 56px;
-    min-block-size: 56px;
-    align-items: center;
-    justify-content: center;
-    padding-inline: var(--sp-m);
-    border-radius: var(--r-l-inc);
-    transition: border-radius var(--motion-standard) var(--motion-standard-easing);
-  }
-  .compose-fab mat-icon {
-    margin: 0;
-    inline-size: 1.25rem;
-    block-size: 1.25rem;
-    font-size: 1.25rem;
-  }
-  .compose-copy {
-    display: inline-block;
-    max-inline-size: var(--compose-copy-limit);
-    margin-inline-start: var(--compose-gap);
-    overflow: hidden;
-    white-space: nowrap;
-    vertical-align: middle;
-    transition:
-      max-inline-size var(--motion-emphasized, var(--motion-standard)) var(--motion-standard-easing),
-      margin-inline-start var(--motion-standard) var(--motion-standard-easing);
-  }
-  .compose-fab.is-compact {
-    --compose-copy-limit: 0;
-    --compose-gap: 0;
-    border-radius: var(--r-m);
-  }
-
-  @container chats-inbox (inline-size < 22.5rem) {
-    .compose-fab {
-      --compose-copy-limit: 0;
-      --compose-gap: 0;
-      border-radius: var(--r-m);
-    }
-  }
-
   @media (orientation: landscape) and (height < 420px) {
     @media (width >= 520px) {
       .inbox-controls:has(.inbox-search) {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
-    .inbox-actions .desktop-compose {
-      display: inline-flex;
-    }
-    .mobile-compose {
-      display: none;
-    }
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .compose-fab,
-  .compose-copy,
   .row {
     transition: none;
   }

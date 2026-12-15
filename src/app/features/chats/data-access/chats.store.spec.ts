@@ -46,9 +46,6 @@ describe('ChatsStore', () => {
       .expectOne(conversation)
       .flush({ items, nextBeforeActivityAt: null, nextBeforeConversationId: null });
     http.expectOne(requests).flush({ items: [], nextExpiresAt: null, nextConversationId: null });
-    http
-      .expectOne(`${conversation}/privacy`)
-      .flush({ eligible: true, contactPolicy: 'ALLOW_REQUESTS' });
   }
 
   async function connected() {
@@ -80,7 +77,6 @@ describe('ChatsStore', () => {
     store.setAccount('me');
     http.expectOne(conversation).flush({});
     http.expectOne(requests).flush({});
-    http.expectOne(`${conversation}/privacy`).flush({ eligible: true, contactPolicy: 'OFF' });
     await Promise.resolve();
     expect(store.inbox()).toEqual([]);
     expect(store.requests()).toEqual([]);
@@ -101,7 +97,6 @@ describe('ChatsStore', () => {
     store.setAccount('me');
     http.expectOne(conversation).flush({ items: [row] });
     http.expectOne(requests).flush({ items: 'unexpected' });
-    http.expectOne(`${conversation}/privacy`).flush({ eligible: true, contactPolicy: 'OFF' });
     await Promise.resolve();
     expect(store.inbox()).toEqual([row]);
     expect(store.requests()).toEqual([]);
