@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import {
   ChangeDetectionStrategy,
@@ -11,7 +12,12 @@ import {
   viewChildren,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import {
+  MAT_DIALOG_DATA,
+  MatDialog,
+  MatDialogModule,
+  MatDialogRef,
+} from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import type { UserSummaryResponse } from '../../../core/auth/auth.models';
 import { IdentityStore } from '../../../core/auth/identity';
@@ -28,11 +34,20 @@ import {
 } from '../../people/constants/people.constants';
 
 export type ChatsRecipient = Pick<UserSummaryResponse, 'id' | 'displayName' | 'avatarUrl'>;
+type PickerRecipient = ChatsRecipient & Partial<Pick<UserSummaryResponse, 'username'>>;
 
-export function openChatsRecipientPicker(dialog: MatDialog, breakpoints: BreakpointObserver) {
+const RECENT_LIMIT = 6;
+const FOLLOWING_LIMIT = 12;
+
+export function openChatsRecipientPicker(
+  dialog: MatDialog,
+  breakpoints: BreakpointObserver,
+  recent: readonly ChatsRecipient[] = [],
+) {
   const compact = breakpoints.isMatched('(max-width: 47.99rem)');
   return dialog
-    .open<ChatsRecipientPicker, undefined, ChatsRecipient>(ChatsRecipientPicker, {
+    .open<ChatsRecipientPicker, readonly ChatsRecipient[], ChatsRecipient>(ChatsRecipientPicker, {
+      data: recent,
       width: compact ? '100%' : 'min(460px, 92vw)',
       maxWidth: compact ? '100%' : '92vw',
       maxHeight: compact ? '86dvh' : '82dvh',
@@ -51,6 +66,7 @@ export function openChatsRecipientPicker(dialog: MatDialog, breakpoints: Breakpo
     MatButtonModule,
     MatDialogModule,
     MatProgressSpinnerModule,
+    NgTemplateOutlet,
     SearchField,
     UserAvatar,
   ],
@@ -61,7 +77,9 @@ export class ChatsRecipientPicker {
   private readonly dialogRef = inject(MatDialogRef<ChatsRecipientPicker, ChatsRecipient>);
   private readonly identity = inject(IdentityStore);
   private readonly relationships = inject(SocialRelationshipStore);
-  private readonly resultButtons = viewChildren('resultButton', { read: ElementRef });
+  private readonly resultButtons = viewChildren('resultButton', {
+    read: ElementRef,
+  });
   private readonly accountId = this.identity.userId();
   private readonly sameAccount = computed(
     () =>
@@ -85,7 +103,35 @@ export class ChatsRecipientPicker {
       ? this.term()
       : undefined,
   );
-  private readonly search = inject(UsersApi).searchResource(this.queryToRequest);
+  private readonly usersApi = inject(UsersApi);
+  private readonly prepassedRecent = inject<readonly ChatsRecipient[]>(MAT_DIALOG_DATA, {
+    optional: true,
+  });
+  private readonly following = this.usersApi.connectionsResource(() => {
+    const userId = this.accountId;
+    return userId && this.sameAccount()
+      ? { userId, list: 'following', page: 0, size: FOLLOWING_LIMIT }
+      : undefined;
+  });
+  protected readonly recent = computed(() =>
+    this.sameAccount()
+      ? this.visibleRecipients(this.prepassedRecent ?? []).slice(0, RECENT_LIMIT)
+      : [],
+  );
+  protected readonly followed = computed(() => {
+    if (!this.sameAccount() || !this.following.hasValue()) return [];
+    const result = this.following.value();
+    if (!result || !('content' in result)) return [];
+    return this.visibleRecipients(
+      [...result.content].sort(
+        (first, second) => Number(second.followsMe) - Number(first.followsMe),
+      ),
+      this.recent().map(({ id }) => id),
+    ).slice(0, FOLLOWING_LIMIT);
+  });
+  protected readonly loadingSuggestions = computed(() => this.following.isLoading());
+  protected readonly suggestionsFailed = computed(() => Boolean(this.following.error()));
+  private readonly search = this.usersApi.searchResource(this.queryToRequest);
   protected readonly loading = computed(
     () =>
       this.sameAccount() && this.canSearch() && (!this.queryToRequest() || this.search.isLoading()),
@@ -93,9 +139,7 @@ export class ChatsRecipientPicker {
   protected readonly failed = computed(() => Boolean(this.queryToRequest() && this.search.error()));
   protected readonly recipients = computed(() =>
     this.queryToRequest() && this.search.hasValue()
-      ? this.search
-          .value()
-          .filter(({ id }) => id !== this.identity.userId() && !this.relationships.isBlocked(id))
+      ? this.visibleRecipients(this.search.value())
       : [],
   );
 
@@ -103,6 +147,20 @@ export class ChatsRecipientPicker {
     effect(() => {
       if (!this.sameAccount()) this.dialogRef.close();
     });
+  }
+
+  private visibleRecipients(results: readonly PickerRecipient[], excluded: readonly string[] = []) {
+    const seen = new Set(excluded);
+    return results.filter(({ id }) => {
+      if (!id || id === this.accountId || seen.has(id) || this.relationships.isBlocked(id))
+        return false;
+      seen.add(id);
+      return true;
+    });
+  }
+
+  protected retrySuggestions(): void {
+    this.following.reload();
   }
 
   protected retry(): void {
@@ -117,6 +175,8 @@ export class ChatsRecipientPicker {
   }
 
   protected select({ id, displayName, avatarUrl }: ChatsRecipient): void {
-    if (this.sameAccount()) this.dialogRef.close({ id, displayName, avatarUrl });
+    if (this.sameAccount() && id !== this.accountId && !this.relationships.isBlocked(id)) {
+      this.dialogRef.close({ id, displayName, avatarUrl });
+    }
   }
 }

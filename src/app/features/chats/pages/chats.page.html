@@ -35,12 +35,75 @@
     <aside class="inbox" aria-label="Chats inbox">
       <header class="inbox-header">
         <h1>Chats</h1>
-        <button mat-icon-button type="button" aria-label="New message" (click)="chooseRecipient()">
-          <mat-icon aria-hidden="true">edit</mat-icon>
-        </button>
+        <div class="inbox-actions">
+          @if (media()?.inboxFilters && !requestsView()) {
+            <button
+              mat-icon-button
+              type="button"
+              [attr.aria-expanded]="searchOpen()"
+              aria-label="Search chats"
+              (click)="toggleInboxSearch()"
+            >
+              <mat-icon aria-hidden="true">{{ searchOpen() ? 'close' : 'search' }}</mat-icon>
+            </button>
+          }
+          @if (contactPolicy() && contactPolicy() !== 'OFF') {
+            <button
+              mat-icon-button
+              type="button"
+              aria-label="Who can message me"
+              [matMenuTriggerFor]="chatPrivacy"
+              [disabled]="savingPrivacy()"
+            >
+              <mat-icon aria-hidden="true">lock_outline</mat-icon>
+            </button>
+          }
+          <button
+            mat-icon-button
+            type="button"
+            class="new-chat"
+            aria-label="New message"
+            (click)="chooseRecipient()"
+          >
+            <mat-icon aria-hidden="true">edit_square</mat-icon>
+          </button>
+        </div>
       </header>
+      @if (searchOpen() && !requestsView()) {
+        <div class="inbox-search">
+          <app-search-field
+            #inboxSearchField
+            [value]="inboxSearch()"
+            placeholder="Search by name"
+            ariaLabel="Search chats by name"
+            (valueChange)="inboxSearch.set($event)"
+          />
+        </div>
+      }
+      @if (!requestsView() && store.requests().length) {
+        <a class="requests-entry" routerLink="/chats" [queryParams]="{ view: 'requests' }">
+          <span class="request-icon"><mat-icon aria-hidden="true">mail_outline</mat-icon></span>
+          <span
+            ><strong>Message requests</strong
+            ><small
+              >{{ store.requests().length }}{{ store.hasMoreRequests() ? '+' : '' }} pending</small
+            ></span
+          >
+          <mat-icon class="request-chevron" aria-hidden="true">chevron_right</mat-icon>
+        </a>
+      }
       <nav class="filters" aria-label="Chat views">
-        <a routerLink="/chats" [attr.aria-current]="requestsView() ? null : 'page'">All</a>
+        <a routerLink="/chats" [attr.aria-current]="requestsView() || unreadView() ? null : 'page'"
+          >All</a
+        >
+        @if (media()?.inboxFilters) {
+          <a
+            routerLink="/chats"
+            [queryParams]="{ view: 'unread' }"
+            [attr.aria-current]="unreadView() ? 'page' : null"
+            >Unread</a
+          >
+        }
         <a
           routerLink="/chats"
           [queryParams]="{ view: 'requests' }"
@@ -48,7 +111,7 @@
           >Requests</a
         >
       </nav>
-      @if (contactLabel(); as label) {
+      @if (contactPolicy() === 'OFF' && contactLabel(); as label) {
         <div class="privacy-bar">
           <button
             mat-button
@@ -173,14 +236,32 @@
                       <span>{{ preview?.source === 'request' ? 'Request sent' : 'Sending…' }}</span>
                     }
                     @case ('latest') {
-                      <span dir="auto">{{ preview?.text }}</span>
+                      @if (row.lastMessageKind === 'GIF') {
+                        <span class="media-preview"
+                          ><mat-icon aria-hidden="true">gif_box</mat-icon> GIF</span
+                        >
+                      } @else if (row.lastMessageKind === 'VOICE') {
+                        <span class="media-preview">
+                          <mat-icon aria-hidden="true">graphic_eq</mat-icon> Voice note
+                          @if (row.lastMessageDurationMs; as duration) {
+                            · {{ durationLabel(duration) }}
+                          }
+                        </span>
+                      } @else {
+                        <span dir="auto">{{ preview?.text }}</span>
+                      }
                     }
                   }
                 </span>
-                <span class="meta"
-                  ><time [attr.datetime]="row.lastActivityAt">{{
-                    row.lastActivityAt | date: 'shortTime'
-                  }}</time>
+                <span class="meta">
+                  @if (timestamp(row.lastActivityAt); as stamp) {
+                    <time
+                      [attr.datetime]="stamp.dateTime"
+                      [attr.aria-label]="stamp.accessibleLabel"
+                      [title]="stamp.accessibleLabel"
+                      >{{ stamp.label }}</time
+                    >
+                  }
                   @if (row.unreadCount && preview?.kind !== 'restricted') {
                     <app-count-badge
                       [count]="row.unreadCount"
@@ -193,14 +274,32 @@
               </a>
             } @empty {
               @if (!store.loadingInbox() && !store.inboxError()) {
-                <app-empty-state
-                  class="first-chat"
-                  icon="forum"
-                  title="Start a conversation"
-                  message="Find a language partner and say hello."
-                >
-                  <a matButton="filled" routerLink="/people">Explore people</a>
-                </app-empty-state>
+                @if (store.inboxFilter().query) {
+                  <app-empty-state
+                    icon="search"
+                    title="No matching chats"
+                    message="Try another name."
+                  >
+                    <button matButton="outlined" type="button" (click)="inboxSearch.set('')">
+                      Clear search
+                    </button>
+                  </app-empty-state>
+                } @else if (unreadView()) {
+                  <app-empty-state
+                    icon="done_all"
+                    title="All caught up"
+                    message="No unread conversations."
+                  />
+                } @else {
+                  <app-empty-state
+                    class="first-chat"
+                    icon="forum"
+                    title="Start a conversation"
+                    message="Find a language partner and say hello."
+                  >
+                    <a matButton="filled" routerLink="/people">Explore people</a>
+                  </app-empty-state>
+                }
               }
             }
           </div>
@@ -223,7 +322,7 @@
             aria-label="Back to chats"
             ><mat-icon class="back-icon">arrow_back</mat-icon></a
           >
-          @let person = conversation()?.participant || recipientProfile();
+          @let person = threadParticipant();
           @if (person) {
             <app-user-avatar
               class="thread-avatar"
@@ -252,6 +351,39 @@
               <span class="thread-language">Speaks {{ language }}</span>
             }
           </div>
+          @if (person) {
+            <button
+              mat-icon-button
+              type="button"
+              aria-label="Conversation settings"
+              [matMenuTriggerFor]="threadActions"
+            >
+              <mat-icon aria-hidden="true">more_vert</mat-icon>
+            </button>
+            <mat-menu #threadActions="matMenu" aria-label="Conversation settings">
+              <button mat-menu-item type="button" (click)="previewProfile()">
+                <mat-icon aria-hidden="true">person_outline</mat-icon> View profile
+              </button>
+              @if (id() && store.activeStatus() !== 'RESTRICTED') {
+                <button
+                  mat-menu-item
+                  type="button"
+                  class="destructive"
+                  (click)="confirmBlock(blockConfirmation)"
+                >
+                  <mat-icon aria-hidden="true">block</mat-icon> Block user
+                </button>
+              }
+            </mat-menu>
+            <ng-template #blockConfirmation>
+              <h2 mat-dialog-title>Block {{ person.displayName }}?</h2>
+              <mat-dialog-content>You won’t be able to message each other.</mat-dialog-content>
+              <mat-dialog-actions align="end">
+                <button mat-button [mat-dialog-close]="false">Cancel</button>
+                <button matButton="filled" [mat-dialog-close]="true">Block</button>
+              </mat-dialog-actions>
+            </ng-template>
+          }
         </header>
         @if (offline()) {
           <p class="notice" role="status">
@@ -345,6 +477,9 @@
                       }}</time>
                     </li>
                   }
+                  @if (firstUnreadMessage() === msg.key) {
+                    <li class="unread-divider">Unread messages</li>
+                  }
                   <li
                     class="message"
                     [class.mine]="own"
@@ -361,32 +496,82 @@
                       }}:
                     </span>
                     <div class="message-main">
-                      @if (!own && msg.delivery === 'sent' && msg.id && msg.text) {
-                        <button
-                          class="bubble bubble-action"
-                          type="button"
-                          dir="auto"
-                          [matMenuTriggerFor]="reportOptions"
-                        >
-                          <span class="sr-only">Message actions: </span>{{ msg.text }}
-                        </button>
-                        <mat-menu #reportOptions="matMenu" aria-label="Message actions">
-                          <button mat-menu-item (click)="report(msg.id, 'SPAM')">
-                            Report spam
-                          </button>
-                          <button mat-menu-item (click)="report(msg.id, 'HARASSMENT')">
-                            Report harassment
-                          </button>
-                          <button mat-menu-item (click)="report(msg.id, 'UNSAFE_CONTENT')">
-                            Report unsafe content
-                          </button>
-                          <button mat-menu-item (click)="report(msg.id, 'OTHER')">
-                            Report another issue
-                          </button>
-                        </mat-menu>
+                      @if (!msg.deletedAt && msg.kind === 'GIF') {
+                        <div class="bubble media-bubble">
+                          @if (msg.gif; as gif) {
+                            @if (gifDisplayUrl(gif); as url) {
+                              <img
+                                [src]="url"
+                                [alt]="gif.altText || 'GIF'"
+                                loading="lazy"
+                                decoding="async"
+                                referrerpolicy="no-referrer"
+                              />
+                            } @else {
+                              <span>{{ gif.altText || 'GIF' }}</span>
+                            }
+                          } @else {
+                            <span>GIF</span>
+                          }
+                        </div>
+                      } @else if (!msg.deletedAt && msg.kind === 'VOICE' && msg.voice && msg.id) {
+                        <div class="bubble media-bubble voice-bubble">
+                          <app-chat-voice-note
+                            [conversationId]="msg.conversationId"
+                            [messageId]="msg.id"
+                            [durationMs]="msg.voice.durationMs"
+                            [waveform]="msg.voice.waveform || []"
+                          />
+                        </div>
                       } @else {
-                        <div class="bubble" dir="auto">{{ msg.text || 'Message unavailable' }}</div>
+                        <div class="bubble" dir="auto">
+                          {{
+                            msg.deletedAt ? 'Message deleted' : msg.text || 'Message unavailable'
+                          }}
+                        </div>
                       }
+                      @if (
+                        !msg.deletedAt && (msg.text || (!own && msg.delivery === 'sent' && msg.id))
+                      ) {
+                        <button
+                          mat-icon-button
+                          type="button"
+                          class="media-actions"
+                          [matMenuTriggerFor]="messageActions"
+                          aria-label="Message actions"
+                        >
+                          <mat-icon aria-hidden="true">more_horiz</mat-icon>
+                        </button>
+                        <mat-menu #messageActions="matMenu" aria-label="Message actions">
+                          @if (msg.text) {
+                            <button mat-menu-item type="button" (click)="copyMessage(msg.text)">
+                              <mat-icon aria-hidden="true">content_copy</mat-icon> Copy text
+                            </button>
+                          }
+                          @if (!own && msg.delivery === 'sent' && msg.id) {
+                            <button
+                              mat-menu-item
+                              type="button"
+                              class="destructive"
+                              [matMenuTriggerFor]="reportOptions"
+                            >
+                              <mat-icon aria-hidden="true">flag</mat-icon> Report message
+                            </button>
+                          }
+                        </mat-menu>
+                      }
+                      <mat-menu #reportOptions="matMenu" aria-label="Message actions">
+                        <button mat-menu-item (click)="report(msg.id, 'SPAM')">Report spam</button>
+                        <button mat-menu-item (click)="report(msg.id, 'HARASSMENT')">
+                          Report harassment
+                        </button>
+                        <button mat-menu-item (click)="report(msg.id, 'UNSAFE_CONTENT')">
+                          Report unsafe content
+                        </button>
+                        <button mat-menu-item (click)="report(msg.id, 'OTHER')">
+                          Report another issue
+                        </button>
+                      </mat-menu>
                     </div>
                     @if (!row.connectsAfter || msg.delivery !== 'sent') {
                       <div class="message-meta">
@@ -448,33 +633,38 @@
                   </button>
                 </div>
               }
-              <form class="composer" (submit)="$event.preventDefault(); send()">
-                <label class="sr-only" for="chat-draft">Message</label
-                ><textarea
-                  id="chat-draft"
-                  cdkTextareaAutosize
-                  [cdkAutosizeMinRows]="1"
-                  [cdkAutosizeMaxRows]="5"
-                  rows="1"
+              @for (scope of [composerScope()]; track scope) {
+                <app-message-composer
+                  #threadComposer
+                  class="composer"
+                  appearance="tonal"
+                  inputId="chat-draft"
+                  ariaLabel="Message"
+                  sendIcon="send"
+                  [autosize]="true"
+                  [blockImages]="false"
                   [maxLength]="maxLength"
-                  placeholder="Write a message"
-                  dir="auto"
+                  [charCountThreshold]="maxLength - 100"
                   [value]="store.draft()"
-                  (input)="store.setDraft($any($event.target).value)"
-                  (keydown)="key($event)"
-                  (compositionstart)="setComposing(true)"
-                  (compositionend)="setComposing(false)"
-                ></textarea
-                ><button
-                  type="submit"
-                  mat-icon-button
-                  [class.enabled]="store.draft().trim()"
-                  [disabled]="offline() || !store.draft().trim()"
-                  aria-label="Send message"
-                >
-                  <mat-icon aria-hidden="true">send</mat-icon>
-                </button>
-              </form>
+                  [gifEnabled]="media()?.gif === true && !offline()"
+                  [gifResults]="gifs.results()"
+                  [gifLoading]="gifs.loading()"
+                  [gifError]="gifs.error()"
+                  [voiceEnabled]="media()?.voice === true && !roomMicInUse()"
+                  [voiceMaxDuration]="media()?.maxVoiceDurationMs ?? 60000"
+                  [voiceMaxBytes]="media()?.maxVoiceBytes ?? 1048576"
+                  [voiceSending]="voiceUpload() === scope"
+                  (gifSearch)="gifs.search($event)"
+                  (gifSelect)="sendGif($event)"
+                  (submitVoice)="sendVoice($event, threadComposer)"
+                  [submitDisabled]="offline()"
+                  (valueChange)="store.setDraft($event)"
+                  (submitMessage)="send($event)"
+                />
+              }
+              @if (media()?.voice && roomMicInUse() && !store.draft().trim()) {
+                <p class="voice-room-note">Leave the voice room to record a private voice note.</p>
+              }
             } @else if (!store.loadingHistory()) {
               @if (store.activeStatus() === 'PENDING') {
                 <div class="request request-outgoing" role="status">
@@ -506,74 +696,81 @@
             }
           }
         } @else if (recipient()) {
-          <section class="intro-scroll" aria-label="Start a conversation">
-            @if (showStarters()) {
-              <div class="request intro">
-                <div class="request-heading">
-                  <span class="request-icon" aria-hidden="true"><mat-icon>forum</mat-icon></span>
-                  <div>
-                    <h3>Say hello</h3>
-                    <span>Use a starter or write your own.</span>
+          @if (recipientLookup() === 'loading' || recipientLookup() === 'found') {
+            <mat-progress-bar
+              mode="indeterminate"
+              aria-label="Checking for an existing conversation"
+            />
+          } @else if (recipientLookup() === 'error') {
+            <app-empty-state
+              variant="error"
+              icon="error_outline"
+              title="Couldn’t check your conversation"
+            >
+              <button matButton="outlined" type="button" (click)="retryRecipientLookup()">
+                Try again
+              </button>
+            </app-empty-state>
+          } @else {
+            <section class="intro-scroll" aria-label="Start a conversation">
+              @if (showStarters()) {
+                <div class="request intro">
+                  <div class="request-heading">
+                    <span class="request-icon" aria-hidden="true"><mat-icon>forum</mat-icon></span>
+                    <div>
+                      <h3>Say hello</h3>
+                      <span>Use a starter or write your own.</span>
+                    </div>
+                  </div>
+                  <div class="starter-list">
+                    @for (starter of conversationStarters(); track starter) {
+                      <button matButton="tonal" type="button" (click)="useStarter(starter)">
+                        {{ starter }} <mat-icon aria-hidden="true">arrow_downward</mat-icon>
+                      </button>
+                    }
                   </div>
                 </div>
-                <div class="starter-list">
-                  @for (starter of conversationStarters; track starter) {
-                    <button matButton="tonal" type="button" (click)="useStarter(starter)">
-                      {{ starter }} <mat-icon aria-hidden="true">arrow_downward</mat-icon>
-                    </button>
-                  }
+              }
+            </section>
+            @if (store.privacy()?.eligible) {
+              @if (contactPolicy() === 'OFF') {
+                <div class="reply-notice">
+                  <span>Incoming messages are off.</span>
+                  <button
+                    type="button"
+                    mat-button
+                    [matMenuTriggerFor]="chatPrivacy"
+                    [disabled]="savingPrivacy()"
+                  >
+                    Change
+                    <span class="sr-only"> who can message you</span>
+                  </button>
                 </div>
-              </div>
-            }
-          </section>
-          @if (store.privacy()?.eligible) {
-            @if (contactPolicy() === 'OFF') {
-              <div class="reply-notice">
-                <span>Incoming messages are off.</span>
-                <button
-                  type="button"
-                  mat-button
-                  [matMenuTriggerFor]="chatPrivacy"
-                  [disabled]="savingPrivacy()"
-                >
-                  Change
-                  <span class="sr-only"> who can message you</span>
-                </button>
-              </div>
-            }
-            <form class="composer" (submit)="$event.preventDefault(); start()">
-              <label class="sr-only" for="chat-first-message">First message</label
-              ><textarea
+              }
+              <app-message-composer
                 #startComposer
-                id="chat-first-message"
-                cdkTextareaAutosize
-                [cdkAutosizeMinRows]="1"
-                [cdkAutosizeMaxRows]="5"
-                rows="1"
+                class="composer"
+                appearance="tonal"
+                inputId="chat-first-message"
+                ariaLabel="First message"
+                sendAriaLabel="Send first message"
+                sendIcon="send"
+                [autosize]="true"
+                [blockImages]="false"
                 [maxLength]="maxLength"
-                placeholder="Write a message"
-                dir="auto"
+                [charCountThreshold]="maxLength - 100"
                 [value]="draftStart()"
-                (input)="setStartDraft($any($event.target).value)"
-                (keydown)="key($event, true)"
-                (compositionstart)="setComposing(true)"
-                (compositionend)="setComposing(false)"
-              ></textarea
-              ><button
-                type="submit"
-                mat-icon-button
-                [class.enabled]="draftStart().trim()"
-                [disabled]="offline() || !draftStart().trim() || starting()"
-                aria-label="Send first message"
-              >
-                <mat-icon aria-hidden="true">send</mat-icon>
-              </button>
-            </form>
-          } @else {
-            <p class="notice">Messaging isn’t available for this account.</p>
-          }
-          @if (store.startError()) {
-            <p role="alert" class="notice">{{ store.startError() }}</p>
+                [submitDisabled]="offline()"
+                [sending]="starting()"
+                (valueChange)="setStartDraft($event)"
+                (submitMessage)="start($event)"
+              />
+            } @else {
+              <p class="notice">Messaging isn’t available for this account.</p>
+            }
+            @if (store.startError()) {
+              <p role="alert" class="notice">{{ store.startError() }}</p>
+            }
           }
         }
         @if (store.actionError()) {

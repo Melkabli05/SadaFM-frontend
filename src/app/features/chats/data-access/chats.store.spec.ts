@@ -109,6 +109,70 @@ describe('ChatsStore', () => {
     expect(preview()).toEqual({ kind: 'draft', text: 'New draft' });
   });
 
+  it('retries the same GIF provider ID without clearing a text draft', async () => {
+    await connected();
+    store.setDraft('Keep this');
+    const initial = store.sendGif('gif-example-slug');
+    const post = http.expectOne({ method: 'POST', url: url + '/gif' });
+    expect(post.request.body.providerId).toBe('gif-example-slug');
+    expect(post.request.body.url).toBeUndefined();
+    post.flush(null, { status: 503, statusText: 'Unavailable' });
+    await expect(initial).resolves.toBe(false);
+    const retry = store.retry(post.request.body.clientMessageId);
+    const second = http.expectOne({ method: 'POST', url: url + '/gif' });
+    expect(second.request.body).toEqual(post.request.body);
+    expect(store.draft()).toBe('Keep this');
+    second.flush(null, { status: 503, statusText: 'Unavailable' });
+    await expect(retry).resolves.toBe(false);
+  });
+
+  it('sends binary voice via an uncached authenticated HTTP call and allows the same ID on upload failure', async () => {
+    await connected();
+    const voice = new Blob(['fixture audio'], { type: 'audio/webm' });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const result = store.sendVoice('same-voice-uuid', voice, 1500);
+      const post = http.expectOne({ method: 'POST', url: url + '/voice' });
+      const body = post.request.body as FormData;
+      expect(post.request.transferCache).toBe(false);
+      expect(body.get('clientMessageId')).toBe('same-voice-uuid');
+      expect(body.get('durationMs')).toBe('1500');
+      expect((body.get('file') as File).type).toBe('audio/webm');
+      post.flush(null, { status: 503, statusText: 'Unavailable' });
+      await expect(result).resolves.toBe(false);
+      expect(store.activeStatus()).toBe('ACTIVE');
+    }
+  });
+
+  it('keeps new-message drafts per recipient and clears them on account switch', async () => {
+    await connected();
+    store.setRecipientDraft('alice', 'Draft for Alice');
+    store.setRecipientDraft('bob', 'Draft for Bob');
+    expect(store.getRecipientDraft('alice')).toBe('Draft for Alice');
+    expect(store.getRecipientDraft('bob')).toBe('Draft for Bob');
+    store.setAccount(null);
+    expect(store.getRecipientDraft('alice')).toBe('');
+    expect(store.getRecipientDraft('bob')).toBe('');
+  });
+
+  it('cancels old inbox filters and keeps recent chats from the unfiltered page', async () => {
+    await connected();
+    expect(store.recentInbox()).toEqual([row]);
+    store.setInboxFilter({ query: 'First' });
+    const first = http.expectOne(
+      (req) => req.url === conversation && req.params.get('query') === 'First',
+    );
+    store.setInboxFilter({ query: 'Peer', unreadOnly: true });
+    const second = http.expectOne(
+      (req) => req.url === conversation && req.params.get('query') === 'Peer',
+    );
+    expect(first.cancelled).toBe(true);
+    expect(second.request.params.get('unreadOnly')).toBe('true');
+    second.flush({ items: [], nextBeforeActivityAt: null, nextBeforeConversationId: null });
+    await Promise.resolve();
+    expect(store.inbox()).toEqual([]);
+    expect(store.recentInbox()).toEqual([row]);
+  });
+
   it('does not expose local or server text after history access is denied during an inbox refresh', async () => {
     await connected();
     store.setDraft('Private draft');

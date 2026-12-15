@@ -32,6 +32,63 @@ describe('MessageComposer', () => {
     expect(submitSpy).toHaveBeenCalledWith('Hello friend!');
   });
 
+  it('does not send Enter during IME composition', () => {
+    const fixture = TestBed.createComponent(MessageComposer);
+    const submit = vi.fn();
+    fixture.componentInstance.submitMessage.subscribe(submit);
+    fixture.componentInstance.value.set('こんにちは');
+    fixture.detectChanges();
+    const input = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true }));
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('only mounts the recorder after an explicit mic click and hides it when voice is unavailable', async () => {
+    const original = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+    const request = vi.fn(() => new Promise<MediaStream>(() => undefined));
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: request },
+    });
+    vi.stubGlobal(
+      'MediaRecorder',
+      class {
+        static isTypeSupported(): boolean {
+          return true;
+        }
+      },
+    );
+    try {
+      const fixture = TestBed.createComponent(MessageComposer);
+      fixture.componentRef.setInput('voiceEnabled', true);
+      fixture.detectChanges();
+      const primary = () => fixture.nativeElement.querySelector('.send-btn') as HTMLButtonElement;
+      expect(request).not.toHaveBeenCalled();
+      expect(primary().ariaLabel).toBe('Record voice note');
+
+      fixture.componentInstance.value.set('Hi');
+      fixture.detectChanges();
+      expect(primary().ariaLabel).toBe('Send message');
+      fixture.componentInstance.value.set('');
+      fixture.componentRef.setInput('voiceEnabled', false);
+      fixture.detectChanges();
+      expect(primary().disabled).toBe(true);
+      expect(request).not.toHaveBeenCalled();
+
+      fixture.componentRef.setInput('voiceEnabled', true);
+      fixture.detectChanges();
+      primary().click();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('app-voice-recorder')).not.toBeNull();
+      expect(request).toHaveBeenCalledTimes(1);
+      fixture.destroy();
+    } finally {
+      if (original) Object.defineProperty(navigator, 'mediaDevices', original);
+      else Reflect.deleteProperty(navigator, 'mediaDevices');
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('emits emptySubmit when submitting blank or blocked image content', () => {
     const fixture = TestBed.createComponent(MessageComposer);
     const submitSpy = vi.fn();
@@ -135,8 +192,8 @@ describe('MessageComposer', () => {
     fixture.detectChanges();
 
     const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
-    expect(textarea.getAttribute('role')).toBe('combobox');
-    expect(textarea.getAttribute('aria-expanded')).toBe('true');
+    expect(textarea.getAttribute('role')).toBeNull();
+    expect(textarea.getAttribute('aria-expanded')).toBeNull();
     expect(textarea.getAttribute('aria-controls')).toBe('mentionList');
     expect(textarea.getAttribute('aria-activedescendant')).toBe('opt-1');
 

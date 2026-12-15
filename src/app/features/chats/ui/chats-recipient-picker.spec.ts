@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { vi } from 'vitest';
 import { IdentityStore } from '../../../core/auth/identity';
 import { SocialRelationshipStore } from '../../../core/auth/social-relationship.store';
@@ -24,7 +24,19 @@ describe('ChatsRecipientPicker', () => {
         provideHttpClientTesting(),
         { provide: API_BASE_URL, useValue: '/api' },
         { provide: MatDialogRef, useValue: { close } },
-        { provide: IdentityStore, useValue: { isAuthenticated: () => true, userId } },
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: [
+            { id: 'recent', displayName: 'Recent' },
+            { id: 'me', displayName: 'Me' },
+            { id: 'blocked', displayName: 'Blocked' },
+            { id: 'recent', displayName: 'Duplicate recent' },
+          ],
+        },
+        {
+          provide: IdentityStore,
+          useValue: { isAuthenticated: () => true, userId },
+        },
         {
           provide: SocialRelationshipStore,
           useValue: { isBlocked: (id: string) => id === 'blocked' },
@@ -40,6 +52,51 @@ describe('ChatsRecipientPicker', () => {
     userId.set('another-account');
     fixture.detectChanges();
     expect(close).toHaveBeenCalledWith();
+  });
+
+  it('suggests recent chats and real follows without typing, with no duplicates', async () => {
+    const fixture = TestBed.createComponent(ChatsRecipientPicker);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    TestBed.tick();
+    const follows = http.expectOne((request) => request.url === '/api/v1/users/me/following');
+    expect(follows.request.params.get('page')).toBe('0');
+    expect(follows.request.transferCache).toBe(false);
+    follows.flush({
+      content: [
+        { id: 'recent', displayName: 'Duplicate recent' },
+        { id: 'other', displayName: 'Other', username: 'other' },
+        { id: 'other', displayName: 'Duplicate other' },
+        { id: 'blocked', displayName: 'Blocked' },
+      ],
+    });
+    await vi.waitFor(() => {
+      TestBed.tick();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('People you follow');
+    });
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect([...host.querySelectorAll('h3')].map((heading) => heading.textContent?.trim())).toEqual([
+      'Recent chats',
+      'People you follow',
+    ]);
+    const rows = [...host.querySelectorAll<HTMLButtonElement>('.recipient-row')];
+    expect(rows.map((row) => row.querySelector('strong')?.textContent?.trim())).toEqual([
+      'Recent',
+      'Other',
+    ]);
+    host
+      .querySelector('input')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(document.activeElement).toBe(rows[0]);
+    rows[1]?.click();
+    expect(close).toHaveBeenCalledWith({
+      id: 'other',
+      displayName: 'Other',
+      avatarUrl: undefined,
+    });
+    http.verify();
   });
 
   async function settleSearch() {
@@ -61,6 +118,10 @@ describe('ChatsRecipientPicker', () => {
         TestBed.tick();
       };
 
+      TestBed.tick();
+      http
+        .expectOne((request) => request.url === '/api/v1/users/me/following')
+        .flush({ content: [] });
       type('ج');
       await settleSearch();
       http.expectNone(() => true);
@@ -77,7 +138,12 @@ describe('ChatsRecipientPicker', () => {
       current.flush([
         { id: 'me', displayName: 'Me' },
         { id: 'blocked', displayName: 'Blocked' },
-        { id: 'other', displayName: 'جميل', username: 'jamil', avatarUrl: null },
+        {
+          id: 'other',
+          displayName: 'جميل',
+          username: 'jamil',
+          avatarUrl: null,
+        },
       ]);
       fixture.detectChanges();
       await vi.advanceTimersByTimeAsync(1);
@@ -89,7 +155,11 @@ describe('ChatsRecipientPicker', () => {
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
       expect(document.activeElement).toBe(results[0]);
       results.item(0).click();
-      expect(close).toHaveBeenCalledWith({ id: 'other', displayName: 'جميل', avatarUrl: null });
+      expect(close).toHaveBeenCalledWith({
+        id: 'other',
+        displayName: 'جميل',
+        avatarUrl: null,
+      });
       http.verify();
     } finally {
       vi.useRealTimers();

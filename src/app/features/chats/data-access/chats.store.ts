@@ -14,6 +14,8 @@ import {
   ChatsApi,
   type ChatMessage,
   type ContactPolicy,
+  type ConversationDetails,
+  type InboxFilter,
   type ConversationStatus,
   type DraftPayload,
   type InboxItem,
@@ -31,6 +33,7 @@ export type ChatItem = Omit<ChatMessage, 'sequence' | 'id'> & {
   sequence: number | null;
   key: string;
   delivery: 'pending' | 'failed' | 'sent';
+  gifProviderId?: string;
 };
 
 export type InboxPreview =
@@ -105,6 +108,12 @@ export class ChatsStore {
   private dirty = false;
   private refreshing = false;
   private readonly drafts = signal(new Map<string, string>());
+  private readonly recipientDrafts = signal(new Map<string, string>());
+  private readonly readingPositions = new Map<string, number>();
+  private readonly detailValue = signal<ConversationDetails | null>(null);
+  private readonly inboxFilterValue = signal<InboxFilter>({});
+  private inboxGeneration = 0;
+  private readonly cancelInbox$ = new Subject<void>();
   private readonly outbox = signal(new Map<string, ChatItem>());
   // A stale inbox refresh must not override an explicit permission failure in history/send.
   private readonly denied = signal(new Map<string, symbol>());
@@ -127,11 +136,19 @@ export class ChatsStore {
   private readonly account = signal<string | null>(null);
   private readonly active = signal<string | null>(null);
   private readonly inboxItems = signal<InboxItem[]>([]);
+  private readonly recentInboxValue = signal<InboxItem[]>([]);
   private readonly requestItems = signal<PendingRequest[]>([]);
   private readonly privacyValue = signal<MessagingPrivacy | null>(null);
   readonly accountId = this.account.asReadonly();
   readonly activeId = this.active.asReadonly();
   readonly inbox = this.inboxItems.asReadonly();
+  readonly recentInbox = this.recentInboxValue.asReadonly();
+  readonly activeDetails = computed(() => {
+    const detail = this.detailValue();
+    const id = this.active();
+    return detail?.conversationId === id && !this.denied().has(id ?? '') ? detail : null;
+  });
+  readonly inboxFilter = this.inboxFilterValue.asReadonly();
   readonly inboxPreviews = computed<ReadonlyMap<string, InboxPreview>>(() => {
     const drafts = this.drafts();
     const denied = this.denied();
@@ -182,7 +199,9 @@ export class ChatsStore {
   readonly activeStatus = computed(() => {
     const known = this.knownStatus();
     if (this.denied().has(this.active() ?? '')) return 'RESTRICTED';
-    return known?.id === this.active() ? known?.status : this.activeConversation()?.status;
+    return known?.id === this.active()
+      ? known?.status
+      : (this.activeDetails()?.status ?? this.activeConversation()?.status);
   });
   readonly messages = computed(() => {
     const history = this.history();
@@ -223,10 +242,17 @@ export class ChatsStore {
     this.account.set(id);
     this.active.set(null);
     this.inboxItems.set([]);
+    this.recentInboxValue.set([]);
     this.requestItems.set([]);
     this.history.set([]);
     this.privacyValue.set(null);
     this.drafts.set(new Map());
+    this.recipientDrafts.set(new Map());
+    this.readingPositions.clear();
+    this.detailValue.set(null);
+    this.inboxFilterValue.set({});
+    this.inboxGeneration++;
+    this.cancelInbox$.next();
     this.outbox.set(new Map());
     this.denied.set(new Map());
     this.knownStatus.set(null);
@@ -312,18 +338,24 @@ export class ChatsStore {
     const cursor = appendPage ? this.inboxCursor() : null;
     if (appendPage && !cursor) return;
     const epoch = this.epoch;
+    const generation = this.inboxGeneration;
     this.loadingInbox.set(true);
     this.inboxError.set(null);
     try {
       const page = await this.call(
-        this.api.inbox(
-          cursor?.nextBeforeActivityAt ?? undefined,
-          cursor?.nextBeforeConversationId ?? undefined,
-        ),
+        this.api
+          .inbox(
+            cursor?.nextBeforeActivityAt ?? undefined,
+            cursor?.nextBeforeConversationId ?? undefined,
+            this.inboxFilter(),
+          )
+          .pipe(takeUntil(this.cancelInbox$)),
       );
-      if (epoch !== this.epoch) return;
+      if (epoch !== this.epoch || generation !== this.inboxGeneration) return;
       const updated = appendPage ? append(this.inbox(), page.items) : page.items;
       this.inboxItems.set(updated);
+      if (!appendPage && !this.inboxFilter().query && !this.inboxFilter().unreadOnly)
+        this.recentInboxValue.set(updated);
       if (page.items.some((item) => item.conversationId === this.knownStatus()?.id))
         this.knownStatus.set(null);
       this.inboxCursor.set(
@@ -335,15 +367,16 @@ export class ChatsStore {
           : null,
       );
     } catch (error) {
-      if (epoch !== this.epoch) return;
+      if (epoch !== this.epoch || generation !== this.inboxGeneration) return;
       this.inboxError.set(safeError(error, 'Couldn’t load chats. Try again.'));
       if ([401, 403, 404].includes(status(error))) {
         this.inboxItems.set([]);
+        this.recentInboxValue.set([]);
         this.inboxCursor.set(null);
         this.knownStatus.set(null);
       }
     } finally {
-      if (epoch === this.epoch) this.loadingInbox.set(false);
+      if (epoch === this.epoch && generation === this.inboxGeneration) this.loadingInbox.set(false);
     }
   }
 
@@ -384,6 +417,71 @@ export class ChatsStore {
     }
   }
 
+  setInboxFilter(filter: InboxFilter): void {
+    const current = this.inboxFilter();
+    if (
+      Boolean(current.unreadOnly) === Boolean(filter.unreadOnly) &&
+      (current.query ?? '') === (filter.query ?? '')
+    )
+      return;
+    this.inboxFilterValue.set(filter);
+    this.inboxGeneration++;
+    this.cancelInbox$.next();
+    this.loadingInbox.set(false);
+    this.inboxCursor.set(null);
+    this.inboxItems.set([]);
+    void this.fetchInbox(false);
+  }
+
+  adoptDetails(accountId: string, detail: ConversationDetails): void {
+    if (
+      this.account() !== accountId ||
+      this.active() !== detail.conversationId ||
+      this.denied().has(detail.conversationId)
+    )
+      return;
+    this.detailValue.set(detail);
+  }
+
+  applyBlock(conversationId: string): void {
+    this.denyConversation(conversationId);
+    this.onSync();
+  }
+
+  rememberReadingPosition(conversationId: string, distanceFromBottom: number): void {
+    if (!this.account() || this.active() !== conversationId) return;
+    this.readingPositions.delete(conversationId);
+    if (distanceFromBottom > 64) {
+      this.readingPositions.set(conversationId, distanceFromBottom);
+      if (this.readingPositions.size > 30) {
+        const first = this.readingPositions.keys().next().value;
+        if (first) this.readingPositions.delete(first);
+      }
+    }
+  }
+
+  readingPosition(conversationId: string): number | undefined {
+    return this.readingPositions.get(conversationId);
+  }
+
+  getRecipientDraft(recipientId: string | null): string {
+    return recipientId ? (this.recipientDrafts().get(recipientId) ?? '') : '';
+  }
+
+  setRecipientDraft(recipientId: string, text: string): void {
+    if (!this.account()) return;
+    this.recipientDrafts.update((drafts) => {
+      const next = new Map(drafts);
+      next.delete(recipientId);
+      if (text) next.set(recipientId, text.slice(0, MESSAGE_MAX_LENGTH));
+      if (next.size > 30) {
+        const first = next.keys().next().value;
+        if (first) next.delete(first);
+      }
+      return next;
+    });
+  }
+
   loadMoreInbox() {
     return this.fetchInbox(true);
   }
@@ -398,6 +496,7 @@ export class ChatsStore {
     if (!this.account() || id === this.active()) return;
     this.historyEpoch++;
     this.active.set(id);
+    this.detailValue.set(null);
     this.actionError.set(null);
     this.loadingHistory.set(false);
     this.loadingOlder.set(false);
@@ -498,6 +597,7 @@ export class ChatsStore {
       this.olderCursor.set(null);
     }
     this.removeOutbox(id);
+    this.readingPositions.delete(id);
   }
 
   private removeOutbox(id: string): void {
@@ -506,23 +606,79 @@ export class ChatsStore {
     );
   }
 
-  async send(): Promise<boolean> {
+  async send(value = this.draft()): Promise<boolean> {
     const id = this.active();
     const account = this.account();
-    const text = this.draft().trim();
-    if (!id || !account || !text || this.activeStatus() !== 'ACTIVE') return false;
+    const text = value.trim();
+    if (
+      !id ||
+      !account ||
+      !text ||
+      text.length > MESSAGE_MAX_LENGTH ||
+      this.activeStatus() !== 'ACTIVE'
+    )
+      return false;
+    const item = this.queueMessage({ text }, id, account);
+    if (!item) return false;
+    this.setDraft('');
+    return this.deliver(item);
+  }
+
+  async sendGif(providerId: string): Promise<boolean> {
+    const id = this.active();
+    const account = this.account();
+    if (!id || !account || !providerId || this.activeStatus() !== 'ACTIVE') return false;
+    const item = this.queueMessage(
+      { text: null, kind: 'GIF', gifProviderId: providerId },
+      id,
+      account,
+    );
+    return item ? this.deliver(item) : false;
+  }
+
+  async sendVoice(clientMessageId: string, recording: Blob, durationMs: number): Promise<boolean> {
+    const id = this.active();
+    if (!id || !this.account() || this.activeStatus() !== 'ACTIVE') return false;
+    const epoch = this.epoch;
+    this.actionError.set(null);
+    try {
+      const result = await this.call(
+        this.api.sendVoice(id, clientMessageId, recording, durationMs),
+      );
+      if (epoch !== this.epoch) return false;
+      this.acceptDelivery(result);
+      return true;
+    } catch (error) {
+      if (epoch !== this.epoch) return false;
+      // Preserve the draft in the shared recorder for retryable failures.
+      if (this.active() === id) {
+        this.actionError.set(safeError(error, 'Voice note not sent. Try again when you’re ready.'));
+      }
+      if ([401, 403].includes(status(error))) {
+        this.denyConversation(id);
+        this.onSync();
+      }
+      return false;
+    }
+  }
+
+  private queueMessage(
+    content: Pick<ChatItem, 'text' | 'kind' | 'gifProviderId'>,
+    id: string,
+    account: string,
+  ): ChatItem | null {
     if (this.outbox().size >= MAX_PENDING) {
       this.actionError.set('Retry an unsent message before sending more.');
-      return false;
+      return null;
     }
     const clientMessageId = globalThis.crypto.randomUUID();
     const item: ChatItem = {
+      ...content,
       id: null,
       key: keyOf({ senderId: account, clientMessageId }),
       conversationId: id,
       clientMessageId,
       senderId: account,
-      text,
       createdAt: new Date().toISOString(),
       editedAt: null,
       deletedAt: null,
@@ -530,8 +686,7 @@ export class ChatsStore {
       sequence: null,
     };
     this.putOutbox(item);
-    this.setDraft('');
-    return this.deliver(item);
+    return item;
   }
 
   retry(clientMessageId: string): Promise<boolean> {
@@ -568,20 +723,15 @@ export class ChatsStore {
     this.actionError.set(null);
     try {
       const result = await this.call(
-        this.api.send(item.conversationId, {
-          clientMessageId: item.clientMessageId,
-          text: item.text ?? '',
-        }),
+        item.gifProviderId
+          ? this.api.sendGif(item.conversationId, item.clientMessageId, item.gifProviderId)
+          : this.api.send(item.conversationId, {
+              clientMessageId: item.clientMessageId,
+              text: item.text ?? '',
+            }),
       );
       if (epoch !== this.epoch) return false;
-      if (this.active() === item.conversationId && !this.denied().has(item.conversationId)) {
-        this.history.update((items) =>
-          mergeChatMessages(items, [result.message]).slice(-MAX_HISTORY),
-        );
-        this.knownStatus.set({ id: result.conversationId, status: result.status });
-      }
-      this.acknowledge([result.message]);
-      this.onSync();
+      this.acceptDelivery(result);
       return true;
     } catch (error) {
       if (epoch !== this.epoch) return false;
@@ -589,7 +739,7 @@ export class ChatsStore {
       if (this.active() === item.conversationId) {
         this.actionError.set(safeError(error, 'Message not sent. Retry when you’re ready.'));
       }
-      if ([401, 403, 404].includes(status(error))) {
+      if ([401, 403].includes(status(error)) || (!item.gifProviderId && status(error) === 404)) {
         this.denyConversation(item.conversationId);
         this.onSync();
       } else {
@@ -597,6 +747,17 @@ export class ChatsStore {
       }
       return false;
     }
+  }
+
+  private acceptDelivery(result: MessageResult): void {
+    if (this.active() === result.conversationId && !this.denied().has(result.conversationId)) {
+      this.history.update((items) =>
+        mergeChatMessages(items, [result.message]).slice(-MAX_HISTORY),
+      );
+      this.knownStatus.set({ id: result.conversationId, status: result.status });
+    }
+    this.acknowledge([result.message]);
+    this.onSync();
   }
 
   async start(recipientId: string, value: string): Promise<MessageResult | null> {

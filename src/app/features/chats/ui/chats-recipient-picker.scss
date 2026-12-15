@@ -66,3 +66,17 @@ app-search-field {
 .recipient-label > span {
   color: var(--mat-sys-on-surface-variant);
 }
+
+.picker-group-title {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.875rem;
+  margin-block: 0.75rem 0.35rem;
+}
+
+.picker-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  color: var(--mat-sys-on-surface-variant);
+}

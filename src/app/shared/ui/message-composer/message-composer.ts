@@ -1,8 +1,22 @@
-import { Component, computed, ElementRef, input, model, output, viewChild } from '@angular/core';
+import { CdkTextareaAutosize } from '@angular/cdk/text-field';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  model,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { form, FormField, maxLength, readonly } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import type { GifItem } from '../../models/voice-room.model';
+import type { GifItem } from '../../models/gif.model';
+import { VoiceRecorder, type VoiceDraft } from '../voice-message/voice-recorder';
 import {
   blockDroppedImage,
   blockPastedImage,
@@ -18,7 +32,14 @@ export interface MessageComposerInputEvent {
 
 @Component({
   selector: 'app-message-composer',
-  imports: [FormField, GifPickerMenu, MatButtonModule, MatIconModule],
+  imports: [
+    CdkTextareaAutosize,
+    FormField,
+    GifPickerMenu,
+    MatButtonModule,
+    MatIconModule,
+    VoiceRecorder,
+  ],
   templateUrl: './message-composer.html',
   styleUrl: './message-composer.scss',
 })
@@ -39,6 +60,37 @@ export class MessageComposer {
   readonly maxLength = input(500);
   readonly charCountThreshold = input(400);
   readonly blockImages = input(true);
+  readonly autosize = input(false);
+  readonly sendIcon = input('arrow_upward');
+  readonly voiceEnabled = input(false);
+  readonly voiceSending = input(false);
+  readonly voiceMaxDuration = input(60_000);
+  readonly voiceMaxBytes = input(1_048_576);
+
+  readonly voiceOpen = signal(false);
+  readonly canStartVoice = computed(
+    () =>
+      this.voiceEnabled() &&
+      !this.disabled() &&
+      !this.sending() &&
+      !this.submitDisabled() &&
+      !this.value().trim() &&
+      typeof navigator !== 'undefined' &&
+      !!navigator.mediaDevices?.getUserMedia &&
+      typeof MediaRecorder !== 'undefined',
+  );
+  private readonly primary = viewChild<ElementRef<HTMLButtonElement>>('primaryAction');
+  private readonly injector = inject(Injector);
+  readonly submitVoice = output<VoiceDraft>();
+
+  openVoice(): void {
+    if (this.canStartVoice()) this.voiceOpen.set(true);
+  }
+
+  finishVoice(): void {
+    this.voiceOpen.set(false);
+    afterNextRender(() => this.primary()?.nativeElement.focus(), { injector: this.injector });
+  }
 
   readonly contextLabel = input<string | null>(null);
   readonly contextTarget = input<string | null>(null);
@@ -112,7 +164,7 @@ export class MessageComposer {
   }
 
   onKeydown(event: KeyboardEvent): void {
-    if (event.isComposing) return;
+    if (event.isComposing || event.keyCode === 229) return;
     this.inputKeydown.emit(event);
     if (event.defaultPrevented) return;
 

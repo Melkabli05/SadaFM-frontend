@@ -16,13 +16,51 @@ export interface Participant {
   nativeLanguage: string | null;
 }
 
+export interface ConversationDetails {
+  conversationId: string;
+  participant: Participant;
+  status: ConversationStatus;
+  canSend: boolean;
+  lastReadSequence?: number | null;
+}
+
+export interface InboxFilter {
+  unreadOnly?: boolean;
+  query?: string;
+}
+
 export interface InboxItem {
   conversationId: string;
   status: ConversationStatus;
   participant: Participant;
   lastMessagePreview: string | null;
+  lastMessageKind?: 'TEXT' | 'GIF' | 'VOICE' | null;
+  lastMessageDurationMs?: number | null;
   lastActivityAt: string;
   unreadCount: number;
+}
+
+export interface ChatGif {
+  providerId: string;
+  url: string;
+  previewUrl?: string | null;
+  stillUrl?: string | null;
+  altText?: string | null;
+}
+
+export interface ChatVoice {
+  durationMs: number;
+  mediaType: string;
+  waveform?: readonly number[] | null;
+}
+
+export interface MediaCapabilities {
+  gif: boolean;
+  voice: boolean;
+  maxVoiceDurationMs: number;
+  maxVoiceBytes: number;
+  conversationLookup?: boolean;
+  inboxFilters?: boolean;
 }
 
 export interface ChatMessage {
@@ -32,6 +70,9 @@ export interface ChatMessage {
   senderId: string;
   clientMessageId: string;
   text: string | null;
+  kind?: 'TEXT' | 'GIF' | 'VOICE';
+  gif?: ChatGif | null;
+  voice?: ChatVoice | null;
   createdAt: string;
   editedAt: string | null;
   deletedAt: string | null;
@@ -88,12 +129,26 @@ export class ChatsApi {
     return `${this.conversations}/${encodeURIComponent(id)}`;
   }
 
-  inbox(beforeActivityAt?: string, beforeConversationId?: string) {
-    return this.http.get<InboxPage>(this.conversations, {
-      transferCache: false,
-      params:
-        beforeActivityAt && beforeConversationId ? { beforeActivityAt, beforeConversationId } : {},
-    });
+  inbox(beforeActivityAt?: string, beforeConversationId?: string, filter: InboxFilter = {}) {
+    const params: Record<string, string> = {};
+    if (beforeActivityAt && beforeConversationId) {
+      params['beforeActivityAt'] = beforeActivityAt;
+      params['beforeConversationId'] = beforeConversationId;
+    }
+    if (filter.unreadOnly) params['unreadOnly'] = 'true';
+    if (filter.query) params['query'] = filter.query;
+    return this.http.get<InboxPage>(this.conversations, { transferCache: false, params });
+  }
+
+  details(id: string) {
+    return this.http.get<ConversationDetails>(this.conversation(id), { transferCache: false });
+  }
+
+  existingWith(recipientId: string) {
+    return this.http.get<ConversationDetails>(
+      `${this.conversations}/with/${encodeURIComponent(recipientId)}`,
+      { transferCache: false },
+    );
   }
 
   pending(afterExpiresAt?: string, afterConversationId?: string) {
@@ -128,6 +183,39 @@ export class ChatsApi {
     return this.http.post<MessageResult>(`${this.conversation(id)}/messages`, payload, {
       transferCache: false,
     });
+  }
+
+  mediaCapabilities() {
+    return this.http.get<MediaCapabilities>(`${this.conversations}/media-capabilities`, {
+      transferCache: false,
+    });
+  }
+
+  sendGif(id: string, clientMessageId: string, providerId: string) {
+    return this.http.post<MessageResult>(
+      `${this.conversation(id)}/messages/gif`,
+      { clientMessageId, providerId },
+      { transferCache: false },
+    );
+  }
+
+  sendVoice(id: string, clientMessageId: string, recording: Blob, durationMs: number) {
+    const body = new FormData();
+    body.set('clientMessageId', clientMessageId);
+    body.set('durationMs', String(Math.round(durationMs)));
+    const format = recording.type.toLowerCase();
+    const extension = format.includes('mp4') ? 'm4a' : format.includes('ogg') ? 'ogg' : 'webm';
+    body.set('file', recording, `voice-note.${extension}`);
+    return this.http.post<MessageResult>(`${this.conversation(id)}/messages/voice`, body, {
+      transferCache: false,
+    });
+  }
+
+  voice(id: string, messageId: string) {
+    return this.http.get(
+      `${this.conversation(id)}/messages/${encodeURIComponent(messageId)}/voice`,
+      { responseType: 'blob', transferCache: false },
+    );
   }
 
   start(recipientId: string, payload: DraftPayload) {

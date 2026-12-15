@@ -7,15 +7,7 @@ export type CommentType = 'TEXT' | 'CORRECTION' | 'GIF';
 /** Where a suggested correction stands with the person it corrects; absent on older corrections means PENDING. */
 export type CorrectionStatus = 'PENDING' | 'ACCEPTED' | 'DISMISSED';
 
-export interface GifItem {
-  readonly id: string;
-  readonly previewUrl: string;
-  readonly url: string;
-  readonly title: string;
-  /** Feed rendition size, so the chat can reserve space and avoid layout shift. */
-  readonly width?: number;
-  readonly height?: number;
-}
+export type { GifItem } from './gif.model';
 
 export const BACKEND_REACTIONS = [
   'HEART',
@@ -593,4 +585,3 @@ export interface ChatRealtimeEvent {
   /** For CORRECTION_RESOLVED: the correction's new status (commentId is the correction). */
   readonly correctionStatus?: CorrectionStatus | null;
 }
-

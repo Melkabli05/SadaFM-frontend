@@ -24,58 +24,83 @@
   </div>
 }
 
-<form
-  class="composer"
-  [class.is-tonal]="appearance() === 'tonal'"
-  [attr.id]="formId()"
-  [attr.aria-label]="formAriaLabel()"
-  (submit)="onSubmit($event)"
->
-  <textarea
-    #composerInput
-    dir="auto"
-    rows="1"
-    (input)="onInput($event)"
-    (click)="onSyncCaret()"
-    (keyup)="onSyncCaret()"
-    (keydown)="onKeydown($event)"
-    (paste)="onPaste($event)"
-    (drop)="onDrop($event)"
-    (dragover)="$event.preventDefault()"
-    [attr.id]="inputId()"
-    [formField]="messageField"
-    [placeholder]="placeholder()"
-    [attr.aria-label]="ariaLabel()"
-    [attr.aria-controls]="comboboxControlsId() && comboboxExpanded() ? comboboxControlsId() : null"
-    [attr.aria-activedescendant]="comboboxControlsId() ? comboboxActiveDescendant() : null"
-    [attr.aria-autocomplete]="comboboxControlsId() ? 'list' : null"
-    autocomplete="off"
-    enterkeyhint="send"
-  ></textarea>
+@if (voiceOpen()) {
+  <app-voice-recorder
+    [mayRecord]="voiceEnabled() && !disabled()"
+    [sending]="voiceSending()"
+    [maxDurationMs]="voiceMaxDuration()"
+    [maxBytes]="voiceMaxBytes()"
+    (sendVoice)="submitVoice.emit($event)"
+    (closed)="finishVoice()"
+  />
+} @else {
+  <form
+    class="composer"
+    [class.is-tonal]="appearance() === 'tonal'"
+    [attr.id]="formId()"
+    [attr.aria-label]="formAriaLabel()"
+    (submit)="onSubmit($event)"
+  >
+    <textarea
+      #composerInput
+      dir="auto"
+      rows="1"
+      cdkTextareaAutosize
+      [cdkTextareaAutosize]="autosize()"
+      [cdkAutosizeMinRows]="1"
+      [cdkAutosizeMaxRows]="5"
+      [class.is-autosized]="autosize()"
+      (input)="onInput($event)"
+      (click)="onSyncCaret()"
+      (keyup)="onSyncCaret()"
+      (keydown)="onKeydown($event)"
+      (paste)="onPaste($event)"
+      (drop)="onDrop($event)"
+      (dragover)="$event.preventDefault()"
+      [attr.id]="inputId()"
+      [formField]="messageField"
+      [placeholder]="placeholder()"
+      [attr.aria-label]="ariaLabel()"
+      [attr.aria-controls]="
+        comboboxControlsId() && comboboxExpanded() ? comboboxControlsId() : null
+      "
+      [attr.aria-activedescendant]="comboboxControlsId() ? comboboxActiveDescendant() : null"
+      [attr.aria-autocomplete]="comboboxControlsId() ? 'list' : null"
+      autocomplete="off"
+      enterkeyhint="send"
+    ></textarea>
 
-  <div class="composer-actions">
-    @if (!disabled() && gifEnabled()) {
-      <app-gif-picker-menu
-        [results]="gifResults()"
-        [loading]="gifLoading()"
-        [error]="gifError()"
-        (queryChange)="gifSearch.emit($event)"
-        (selectGif)="gifSelect.emit($event)"
-      />
-    }
+    <div class="composer-actions">
+      @if (!disabled() && gifEnabled()) {
+        <app-gif-picker-menu
+          [results]="gifResults()"
+          [loading]="gifLoading()"
+          [error]="gifError()"
+          (queryChange)="gifSearch.emit($event)"
+          (selectGif)="gifSelect.emit($event)"
+        />
+      }
 
-    <button
-      matMiniFab
-      class="send-btn"
-      type="submit"
-      [disabled]="!canSubmit()"
-      [attr.aria-label]="sending() ? 'Sending message' : sendAriaLabel()"
-      [attr.aria-busy]="sending()"
-    >
-      <mat-icon aria-hidden="true">{{ sending() ? 'progress_activity' : 'arrow_upward' }}</mat-icon>
-    </button>
-  </div>
-</form>
+      <button
+        #primaryAction
+        matMiniFab
+        class="send-btn"
+        [class.is-record]="canStartVoice()"
+        [type]="canStartVoice() ? 'button' : 'submit'"
+        [disabled]="!canStartVoice() && !canSubmit()"
+        [attr.aria-label]="
+          canStartVoice() ? 'Record voice note' : sending() ? 'Sending message' : sendAriaLabel()
+        "
+        [attr.aria-busy]="sending()"
+        (click)="canStartVoice() && openVoice()"
+      >
+        <mat-icon aria-hidden="true">{{
+          canStartVoice() ? 'mic' : sending() ? 'progress_activity' : sendIcon()
+        }}</mat-icon>
+      </button>
+    </div>
+  </form>
+}
 
 <ng-content select="[composerExtra]" />
 

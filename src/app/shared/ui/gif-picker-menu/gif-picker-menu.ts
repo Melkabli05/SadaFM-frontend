@@ -1,13 +1,27 @@
-import { Component, input, output, signal, viewChild } from '@angular/core';
+import { Dialog, DialogModule, type DialogRef } from '@angular/cdk/dialog';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { Overlay } from '@angular/cdk/overlay';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  input,
+  output,
+  signal,
+  TemplateRef,
+  viewChild,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import type { GifItem } from '../../models/voice-room.model';
+import { map } from 'rxjs';
+import type { GifItem } from '../../models/gif.model';
 import { SearchField } from '../search-field/search-field';
 
 @Component({
   selector: 'app-gif-picker-menu',
-  imports: [MatButtonModule, MatMenuModule, MatTooltipModule, SearchField],
+  imports: [DialogModule, MatButtonModule, MatTooltipModule, SearchField],
   styles: `
     :host {
       display: contents;
@@ -28,30 +42,66 @@ import { SearchField } from '../search-field/search-field';
     }
 
     .gif-picker {
-      width: 280px;
-      padding: 8px 10px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: var(--sp-s);
+      inline-size: min(348px, calc(100dvw - 24px));
+      max-block-size: min(440px, 85dvh);
+      overflow-y: auto;
+      padding: var(--sp-m);
+      border-radius: var(--r-xl, 24px);
+      border: 1px solid var(--mat-sys-outline-variant);
+      background: var(--mat-sys-surface-container-low);
+      color: var(--mat-sys-on-surface);
+    }
+
+    .gif-picker.is-sheet {
+      inline-size: min(100dvw, 36rem);
+      padding-block-end: max(var(--sp-m), env(safe-area-inset-bottom));
+      border-end-start-radius: 0;
+      border-end-end-radius: 0;
+    }
+
+    .gif-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-s);
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 1rem;
+    }
+    .gif-heading button {
+      min-block-size: var(--touch-min);
     }
 
     .gif-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 6px;
-      padding: 2px;
-      max-height: 240px;
-      overflow-y: auto;
+      padding: 3px;
     }
 
     .gif-tile {
       border: none;
       padding: 0;
-      border-radius: 8px;
+      border-radius: 12px;
       overflow: hidden;
       cursor: pointer;
       background: var(--mat-sys-surface-container);
-      height: 92px;
+      min-block-size: 72px;
+      aspect-ratio: 1.6;
+      color: var(--mat-sys-on-surface-variant);
+      overflow-wrap: anywhere;
+      display: grid;
+      place-items: center;
+    }
+
+    .gif-tile:focus-visible {
+      outline: 2px solid var(--mat-sys-primary);
+      outline-offset: 2px;
     }
 
     .gif-tile img {
@@ -60,60 +110,50 @@ import { SearchField } from '../search-field/search-field';
       object-fit: cover;
       display: block;
     }
-
-
     .gif-status {
       margin: 12px 0;
       text-align: center;
-      font-size: 0.82rem;
       color: var(--mat-sys-on-surface-variant);
-    }
-
-    @media (max-width: 47.99rem) {
-      .gif-picker {
-        width: auto;
-      }
-
-      .gif-grid {
-        grid-template-columns: repeat(3, 1fr);
-        max-height: min(48dvh, 360px);
-      }
     }
   `,
   template: `
     <button
-      #gifMenuTrigger="matMenuTrigger"
+      #anchor
       matButton="text"
       type="button"
       class="gif-trigger-btn"
       aria-label="Send a GIF"
+      aria-haspopup="dialog"
+      [attr.aria-expanded]="isOpen()"
       matTooltip="Send GIF"
-      [matMenuTriggerFor]="gifPickerMenu"
-      (menuOpened)="onOpen()"
+      (click)="open()"
     >
       GIF
     </button>
 
-    <mat-menu #gifPickerMenu="matMenu" class="SadaFM-gif-menu" yPosition="above">
-      <div
-        class="gif-picker"
-        tabindex="-1"
-        (click)="$event.stopPropagation()"
-        (keydown)="onKeydown($event)"
-      >
+    <ng-template #panel>
+      <section class="gif-picker" [class.is-sheet]="isSheet()">
+        <header class="gif-heading">
+          <h2>GIFs</h2>
+          <button type="button" matButton="text" (click)="close()">Close</button>
+        </header>
         <app-search-field
-          #gifSearchField
           placeholder="Search GIFs"
           ariaLabel="Search GIFs"
           [value]="query()"
           (valueChange)="onQueryChange($event)"
         />
         @if (loading()) {
-          <p class="gif-status">Loading GIFs…</p>
-        } @else if (error() && results().length === 0) {
-          <p class="gif-status">Couldn't load GIFs.</p>
+          <p class="gif-status" role="status">Loading GIFs…</p>
+        } @else if (error()) {
+          <div class="gif-status">
+            <p role="status">Couldn't load GIFs.</p>
+            <button type="button" matButton="outlined" (click)="queryChange.emit(query())">
+              Try again
+            </button>
+          </div>
         } @else if (results().length === 0) {
-          <p class="gif-status">No GIFs found.</p>
+          <p class="gif-status" role="status">No GIFs found.</p>
         } @else {
           <div class="gif-grid">
             @for (item of results(); track item.id) {
@@ -123,38 +163,96 @@ import { SearchField } from '../search-field/search-field';
                 [attr.aria-label]="item.title || 'GIF'"
                 (click)="onSelect(item)"
               >
-                <img
-                  [src]="item.previewUrl"
-                  [alt]="item.title || 'GIF'"
-                  loading="lazy"
-                  referrerpolicy="no-referrer"
-                />
+                @if (previewFor(item); as preview) {
+                  <img [src]="preview" alt="" loading="lazy" referrerpolicy="no-referrer" />
+                } @else {
+                  <span>{{ item.title || 'GIF' }}</span>
+                }
               </button>
             }
           </div>
         }
-      </div>
-    </mat-menu>
+      </section>
+    </ng-template>
   `,
 })
 export class GifPickerMenu {
-  private readonly trigger = viewChild<MatMenuTrigger>('gifMenuTrigger');
-  private readonly searchFieldRef = viewChild<SearchField>('gifSearchField');
+  private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('anchor');
+  private readonly panel = viewChild.required<TemplateRef<unknown>>('panel');
+  private readonly dialog = inject(Dialog);
+  private readonly overlay = inject(Overlay);
+  private readonly breakpoints = inject(BreakpointObserver);
+  private readonly reduceMotion = toSignal(
+    this.breakpoints
+      .observe('(prefers-reduced-motion: reduce)')
+      .pipe(map((state) => state.matches)),
+    { initialValue: true },
+  );
+  private ref?: DialogRef;
 
   readonly results = input<readonly GifItem[]>([]);
   readonly loading = input(false);
   readonly error = input(false);
-
   readonly queryChange = output<string>();
   readonly selectGif = output<GifItem>();
-
   readonly query = signal('');
+  readonly isOpen = signal(false);
+  readonly isSheet = signal(false);
 
-  onOpen(): void {
-    if (this.results().length === 0 && this.query().length === 0) {
-      this.queryChange.emit('');
-    }
-    this.searchFieldRef()?.focus();
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.close());
+  }
+
+  open(): void {
+    if (this.ref) return;
+    const isSheet = this.breakpoints.isMatched('(max-width: 47.99rem)');
+    this.isSheet.set(isSheet);
+    const position = this.overlay.position();
+    const positionStrategy = isSheet
+      ? position.global().centerHorizontally().bottom()
+      : position
+          .flexibleConnectedTo(this.trigger())
+          .withViewportMargin(8)
+          .withPush(true)
+          .withPositions([
+            {
+              originX: 'end',
+              originY: 'top',
+              overlayX: 'end',
+              overlayY: 'bottom',
+              offsetY: -8,
+            },
+            {
+              originX: 'end',
+              originY: 'bottom',
+              overlayX: 'end',
+              overlayY: 'top',
+              offsetY: 8,
+            },
+          ]);
+    this.ref = this.dialog.open(this.panel(), {
+      ariaLabel: 'Choose a GIF',
+      ariaModal: true,
+      autoFocus: isSheet ? 'dialog' : 'input',
+      backdropClass: isSheet ? 'cdk-overlay-dark-backdrop' : 'cdk-overlay-transparent-backdrop',
+      maxWidth: '100dvw',
+      positionStrategy,
+      restoreFocus: this.trigger().nativeElement,
+    });
+    this.isOpen.set(true);
+    this.ref.closed.subscribe(() => {
+      this.ref = undefined;
+      this.isOpen.set(false);
+    });
+    if (this.results().length === 0 && !this.loading()) this.queryChange.emit(this.query());
+  }
+
+  close(): void {
+    this.ref?.close();
+  }
+
+  previewFor(item: GifItem): string | undefined {
+    return this.reduceMotion() ? item.stillUrl : item.previewUrl;
   }
 
   onQueryChange(value: string): void {
@@ -163,15 +261,7 @@ export class GifPickerMenu {
   }
 
   onSelect(item: GifItem): void {
+    this.close();
     this.selectGif.emit(item);
-    this.trigger()?.closeMenu();
-  }
-
-  onKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
-      this.trigger()?.closeMenu();
-      return;
-    }
-    event.stopPropagation();
   }
 }
