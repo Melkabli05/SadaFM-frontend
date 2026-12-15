@@ -154,7 +154,6 @@ describe('ChatsStore', () => {
   it('keeps inbox search and scroll scoped to the signed-in account and view', async () => {
     await connected();
     store.inboxSearchText.set('Amine');
-    store.inboxSearchOpen.set(true);
     store.rememberInboxPosition('all:Amine', 220);
     store.rememberInboxPosition('unread:Amine', 140);
     expect(store.inboxPosition('all:Amine')).toBe(220);
@@ -162,7 +161,6 @@ describe('ChatsStore', () => {
     expect(store.inboxPosition('requests')).toBe(0);
     store.setAccount(null);
     expect(store.inboxSearchText()).toBe('');
-    expect(store.inboxSearchOpen()).toBe(false);
     expect(store.inboxPosition('all:Amine')).toBe(0);
   });
 

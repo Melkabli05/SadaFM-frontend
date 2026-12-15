@@ -13,17 +13,6 @@
       <header class="inbox-header">
         <h1>Chats</h1>
         <div class="inbox-actions">
-          @if (media()?.inboxFilters && !requestsView()) {
-            <button
-              mat-icon-button
-              type="button"
-              [attr.aria-expanded]="searchOpen()"
-              aria-label="Search chats"
-              (click)="toggleInboxSearch()"
-            >
-              <mat-icon aria-hidden="true">{{ searchOpen() ? 'close' : 'search' }}</mat-icon>
-            </button>
-          }
           <button
             mat-icon-button
             type="button"
@@ -44,17 +33,25 @@
           </button>
         </div>
       </header>
-      @if (searchOpen() && !requestsView()) {
-        <div class="inbox-search">
+      <div class="inbox-controls">
+        <app-segmented-control
+          class="inbox-views"
+          ariaLabel="Chat views"
+          [options]="inboxViews()"
+          [value]="inboxView()"
+          [slidingIndicator]="true"
+          (valueChange)="selectInboxView($event)"
+        />
+        @if (media()?.inboxFilters && !requestsView()) {
           <app-search-field
-            #inboxSearchField
+            class="inbox-search search-field--pill"
             [value]="inboxSearch()"
-            placeholder="Search by name"
+            placeholder="Search chats"
             ariaLabel="Search chats by name"
             (valueChange)="inboxSearch.set($event)"
           />
-        </div>
-      }
+        }
+      </div>
       @if (!requestsView() && store.requests().length) {
         <a class="requests-entry" routerLink="/chats" [queryParams]="{ view: 'requests' }">
           <span class="request-icon"><mat-icon aria-hidden="true">mail_outline</mat-icon></span>
@@ -67,31 +64,6 @@
           <mat-icon class="request-chevron" aria-hidden="true">chevron_right</mat-icon>
         </a>
       }
-      <nav class="filters" aria-label="Chat views">
-        <a routerLink="/chats" [attr.aria-current]="requestsView() || unreadView() ? null : 'page'"
-          ><mat-icon class="filter-check" aria-hidden="true">check</mat-icon>All</a
-        >
-        @if (media()?.inboxFilters) {
-          <a
-            routerLink="/chats"
-            [queryParams]="{ view: 'unread' }"
-            [attr.aria-current]="unreadView() ? 'page' : null"
-            ><mat-icon class="filter-check" aria-hidden="true">check</mat-icon>Unread</a
-          >
-        }
-        <a
-          routerLink="/chats"
-          [queryParams]="{ view: 'requests' }"
-          [attr.aria-current]="requestsView() ? 'page' : null"
-          [attr.aria-label]="requestBadgeLabel()"
-          >Requests
-          @if (store.requests().length) {
-            <span class="requests-badge" aria-hidden="true"
-              >{{ store.requests().length }}{{ store.hasMoreRequests() ? '+' : '' }}</span
-            >
-          }
-        </a>
-      </nav>
       @if (!focused() && store.actionError()) {
         <p class="notice" role="alert">{{ store.actionError() }}</p>
       }

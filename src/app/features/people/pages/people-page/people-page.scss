@@ -41,15 +41,6 @@
   margin: 0;
 }
 
-.people-search-field {
-  @include mat.form-field-overrides(
-    (
-      outlined-container-shape: var(--r-xl),
-      outlined-outline-color: var(--mat-sys-outline),
-    )
-  );
-}
-
 .people-applied-filters {
   display: flex;
   flex-wrap: wrap;

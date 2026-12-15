@@ -1,3 +1,5 @@
+@use '@angular/material' as mat;
+
 :host {
   display: block;
   min-inline-size: 0;
@@ -19,4 +21,13 @@
   &::-webkit-search-cancel-button {
     display: none;
   }
+}
+
+:host(.search-field--pill) {
+  @include mat.form-field-overrides(
+    (
+      outlined-container-shape: var(--r-xl),
+      outlined-outline-color: var(--mat-sys-outline),
+    )
+  );
 }

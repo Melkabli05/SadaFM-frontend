@@ -57,28 +57,6 @@
   font-size: 1.125rem;
   font-weight: 550;
 }
-.filters {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 12px 8px;
-  flex-wrap: wrap;
-}
-.filters a {
-  min-block-size: 48px;
-  display: inline-flex;
-  align-items: center;
-  padding-inline: 16px;
-  border-radius: 999px;
-  background: var(--mat-sys-surface-container);
-  color: var(--mat-sys-on-surface-variant);
-  font-weight: 550;
-  text-decoration: none;
-}
-.filters a[aria-current] {
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
-}
 .inbox-scroll,
 .history {
   flex: 1;
@@ -496,8 +474,12 @@ button[mat-icon-button] {
   background: var(--mat-sys-primary);
   color: var(--mat-sys-on-primary);
 }
-.inbox-search {
-  padding: 0 var(--sp-s) var(--sp-xs);
+.inbox-controls {
+  display: grid;
+  align-items: center;
+  gap: var(--sp-s);
+  margin: 0 var(--sp-s) var(--sp-s);
+  flex: none;
 }
 .requests-entry {
   display: flex;
