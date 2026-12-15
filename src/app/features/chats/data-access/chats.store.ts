@@ -68,6 +68,13 @@ function append<T extends { conversationId: string }>(
   );
 }
 
+function pageList<T>(items: T[] | null | undefined): T[] {
+  // Empty collections can be omitted from the JSON response.
+  if (items == null) return [];
+  if (!Array.isArray(items)) throw new TypeError('Invalid chat page');
+  return items;
+}
+
 function status(error: unknown): number {
   return typeof error === 'object' &&
     error !== null &&
@@ -341,11 +348,12 @@ export class ChatsStore {
           .pipe(takeUntil(this.cancelInbox$)),
       );
       if (epoch !== this.epoch || generation !== this.inboxGeneration) return;
-      const updated = appendPage ? append(this.inbox(), page.items) : page.items;
+      const items = pageList(page.items);
+      const updated = appendPage ? append(this.inbox(), items) : items;
       this.inboxItems.set(updated);
       if (!appendPage && !this.inboxFilter().query && !this.inboxFilter().unreadOnly)
         this.recentInboxValue.set(updated);
-      if (page.items.some((item) => item.conversationId === this.knownStatus()?.id))
+      if (items.some((item) => item.conversationId === this.knownStatus()?.id))
         this.knownStatus.set(null);
       this.inboxCursor.set(
         page.nextBeforeActivityAt && page.nextBeforeConversationId && updated.length < MAX_LIST
@@ -384,7 +392,8 @@ export class ChatsStore {
         ),
       );
       if (epoch !== this.epoch) return;
-      const updated = appendPage ? append(this.requests(), page.items) : page.items;
+      const items = pageList(page.items);
+      const updated = appendPage ? append(this.requests(), items) : items;
       this.requestItems.set(updated);
       this.requestsCursor.set(
         page.nextExpiresAt && page.nextConversationId && updated.length < MAX_LIST
@@ -526,6 +535,7 @@ export class ChatsStore {
         this.api.history(id, mode === 'older' ? (cursor ?? undefined) : undefined),
       );
       if (epoch !== this.historyEpoch || this.denied().get(id) !== denial) return;
+      const messages = pageList(page.messages);
       if (denial !== undefined) {
         this.denied.update((entries) => {
           const updated = new Map(entries);
@@ -534,23 +544,23 @@ export class ChatsStore {
         });
       }
       const prior = this.history();
-      const stitched = mergeChatMessages(prior, page.messages);
+      const stitched = mergeChatMessages(prior, messages);
       // A missed reconnect window can leave an unknown gap. Avoid showing non-contiguous history.
-      const oldest = page.messages.reduce(
+      const oldest = messages.reduce(
         (n, item) => Math.min(n, item.sequence),
         Number.POSITIVE_INFINITY,
       );
       const newest = prior.at(-1)?.sequence ?? 0;
       const reset =
-        mode === 'refresh' &&
-        prior.length > 0 &&
-        (page.messages.length === 0 || oldest > newest + 1);
-      const updated = (reset ? mergeChatMessages([], page.messages) : stitched).slice(-MAX_HISTORY);
+        mode === 'refresh' && prior.length > 0 && (messages.length === 0 || oldest > newest + 1);
+      const updated = (reset ? mergeChatMessages([], messages) : stitched).slice(-MAX_HISTORY);
       this.history.set(updated);
       if (mode !== 'refresh' || cursor === null || reset) {
-        this.olderCursor.set(updated.length >= MAX_HISTORY ? null : page.nextBeforeSequence);
+        this.olderCursor.set(
+          updated.length >= MAX_HISTORY ? null : (page.nextBeforeSequence ?? null),
+        );
       }
-      this.acknowledge(page.messages);
+      this.acknowledge(messages);
     } catch (error) {
       if (epoch !== this.historyEpoch) return;
       this.historyError.set(safeError(error, 'Couldn’t load messages. Try again.'));
