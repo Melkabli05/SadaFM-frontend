@@ -32,6 +32,8 @@ describe('RoomToolbar', () => {
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('#roomAudioAnnouncement')).toBe(status);
       expect(status.textContent).toContain(message);
+      expect(fixture.nativeElement.querySelector('.room-live-dot')).toBeNull();
+      expect(fixture.nativeElement.querySelector('#inviteRoomBtn')).not.toBeNull();
       expect(document.activeElement).toBe(back);
     }
   });

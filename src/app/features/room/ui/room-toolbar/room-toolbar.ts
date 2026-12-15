@@ -85,23 +85,6 @@ export class RoomToolbar {
   readonly toggleMiniPlayer = output<void>();
   readonly openMicroMicSettings = output<void>();
 
-  readonly liveDotState = computed<'live' | 'connecting' | 'failed' | 'muted' | 'idle'>(() => {
-    const session = this.audioSessionState();
-    const status = this.audioStatus();
-    if (session.status === 'failed' || status === 'failed') return 'failed';
-    if (
-      session.status === 'connecting' ||
-      session.status === 'reconnecting' ||
-      status === 'connecting' ||
-      status === 'reconnecting'
-    ) {
-      return 'connecting';
-    }
-    if (this.deafened()) return 'muted';
-    if (session.status === 'live' || status === 'connected') return 'live';
-    return 'idle';
-  });
-
   readonly audioPill = computed<RoomAudioPillConfig | null>(() => {
     const session = this.audioSessionState();
     const status = this.audioStatus();

@@ -19,31 +19,6 @@
   background: var(--mat-sys-surface-container-lowest);
 }
 
-.room-live-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: var(--r-full);
-  background: var(--positive);
-  flex: 0 0 auto;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--positive) 20%, transparent);
-}
-
-.room-live-dot[data-state='connecting'] {
-  background: var(--mat-sys-tertiary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mat-sys-tertiary) 20%, transparent);
-}
-
-.room-live-dot[data-state='failed'] {
-  background: var(--mat-sys-error);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mat-sys-error) 20%, transparent);
-}
-
-.room-live-dot[data-state='muted'],
-.room-live-dot[data-state='idle'] {
-  background: var(--muted);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--muted) 20%, transparent);
-}
-
 .room-audio-pill {
   flex: 0 0 auto;
   display: inline-flex;

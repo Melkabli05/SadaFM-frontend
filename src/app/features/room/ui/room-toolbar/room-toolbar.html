@@ -9,12 +9,6 @@
   backTooltip="Back to rooms"
   (back)="backToRooms.emit()"
 >
-  <span
-    headerLeading
-    class="room-live-dot"
-    [attr.data-state]="liveDotState()"
-    aria-hidden="true"
-  ></span>
   @if (audioPill(); as pill) {
     @if (pill.action === 'none') {
       <span
