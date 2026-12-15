@@ -67,11 +67,12 @@
 
   @include mat.button-toggle-overrides(
     (
-      selected-state-background-color: transparent,
+      selected-state-background-color: var(--segmented-indicator-fallback, transparent),
     )
   );
 
   &::before {
+    display: var(--segmented-indicator-display, block);
     content: '';
     position: absolute;
     inset-block: var(--segmented-padding);

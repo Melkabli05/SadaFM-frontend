@@ -44,7 +44,6 @@ const FORCE_RECONCILE_MIN_GAP_MS = 1_500;
 const PAGE_SAFETY_POLL_MS = 15_000;
 const DEGRADED_PAGE_POLL_MS = 4_000;
 const DEGRADED_BG_POLL_MS = 15_000;
-const RECENT_LIVE_GRACE_MS = 12_000;
 const MIN_PEOPLE_SEARCH_LENGTH = 2;
 
 function mergeDeduplicated(
@@ -216,7 +215,6 @@ export class NotificationsStore {
   private readonly hasMoreState = signal(true);
   private readonly liveRoomIdsState = signal<ReadonlySet<string>>(new Set());
   private readonly closedRoomIdsState = signal<ReadonlySet<string>>(new Set());
-  private readonly recentlyLiveRoomsState = signal<ReadonlyMap<string, number>>(new Map());
   private readonly activeRoomIdState = signal<string | null>(null);
   private readonly notificationsPageActiveState = signal(false);
   private readonly pageVisibleState = signal(
@@ -597,41 +595,20 @@ export class NotificationsStore {
     rooms: readonly { readonly id: string }[],
     closedRoomIds: ReadonlySet<string> = new Set(),
   ): void {
-    const liveIds = new Set(rooms.map((room) => room.id));
-    this.liveRoomIdsState.set(liveIds);
+    this.liveRoomIdsState.set(new Set(rooms.map((room) => room.id)));
     this.closedRoomIdsState.set(new Set(closedRoomIds));
-
-    const recent = this.recentlyLiveRoomsState();
-    if (recent.size > 0) {
-      const now = Date.now();
-      const next = new Map<string, number>();
-      let changed = false;
-      for (const [id, expiresAt] of recent.entries()) {
-        if (liveIds.has(id) || expiresAt <= now) {
-          changed = true;
-        } else {
-          next.set(id, expiresAt);
-        }
-      }
-      if (changed) {
-        this.recentlyLiveRoomsState.set(next);
-      }
-    }
   }
 
   roomStatusFor(item: NotificationDto): NotificationRoomStatus {
-    if (item.type === 'NEW_FOLLOWER' || !item.referenceId) {
+    const roomId = item.referenceId?.trim();
+    if (item.type === 'NEW_FOLLOWER' || !roomId) {
       return 'unknown';
     }
-    if (this.liveRoomIdsState().has(item.referenceId)) {
+    if (this.liveRoomIdsState().has(roomId)) {
       return 'live';
     }
-    if (this.closedRoomIdsState().has(item.referenceId)) {
+    if (this.closedRoomIdsState().has(roomId)) {
       return 'ended';
-    }
-    const recentExpiry = this.recentlyLiveRoomsState().get(item.referenceId);
-    if (recentExpiry !== undefined && recentExpiry > Date.now()) {
-      return 'live';
     }
     return 'unknown';
   }
@@ -1018,16 +995,20 @@ export class NotificationsStore {
       this.openActorProfile(item);
       return;
     }
-    if (item.referenceId && roomStatus === 'ended') {
-      this.toast?.show('That room has ended.');
-      void this.router.navigate(['/rooms']);
-      return;
-    }
-    if (item.referenceId) {
-      void this.router.navigate(['/room', item.referenceId]);
+    const roomId = item.referenceId?.trim();
+    if (roomId) {
+      void this.router.navigate(['/room', roomId]);
       return;
     }
     void this.router.navigate(['/rooms']);
+  }
+
+  browseAfterEnded(item: NotificationDto): boolean {
+    if (item.type === 'NEW_FOLLOWER' || this.roomStatusFor(item) !== 'ended') return false;
+    this.markRead(item.id);
+    this.toast?.show('That room has ended.');
+    void this.router.navigate(['/rooms']);
+    return true;
   }
 
   enablePushFromClick(onDone?: (ok: boolean) => void): void {
@@ -1125,17 +1106,6 @@ export class NotificationsStore {
         this.attemptedAvatarLookupIds.add(item.actorId);
         this.identity.resolveUsers([item.actorId], true);
       }
-    }
-
-    if (
-      isRoomNotification(item.type) &&
-      item.referenceId &&
-      !this.liveRoomIdsState().has(item.referenceId)
-    ) {
-      const roomId = item.referenceId;
-      this.recentlyLiveRoomsState.update((prev) =>
-        new Map(prev).set(roomId, Date.now() + RECENT_LIVE_GRACE_MS),
-      );
     }
 
     if (item.type === 'NEW_FOLLOWER') {
@@ -1312,7 +1282,6 @@ export class NotificationsStore {
     this.hasMoreState.set(true);
     this.liveRoomIdsState.set(new Set());
     this.closedRoomIdsState.set(new Set());
-    this.recentlyLiveRoomsState.set(new Map());
     this.activeRoomIdState.set(null);
     this.pendingReadIds.clear();
     this.pendingDeleteIds.clear();

@@ -142,6 +142,12 @@ export function formatNotificationBody(item: NotificationDto): string | null {
     return null;
   }
   const normalizedRaw = raw.toLowerCase();
+  if (
+    item.type === 'NEW_FOLLOWER' &&
+    /^(?:started following|followed) you[.!]?$/.test(normalizedRaw)
+  ) {
+    return null;
+  }
   const normalizedTitle = formatNotificationTitle(item).trim().toLowerCase();
   if (normalizedRaw === normalizedTitle || normalizedTitle.endsWith(normalizedRaw)) {
     return null;
@@ -400,7 +406,7 @@ function groupFeedEntries(
       followerRun.forEach((entry) => consumed.add(entry.id));
       entries.push({
         kind: 'followers',
-        key: `followers:${followerRun.map((follower) => follower.id).join(':')}`,
+        key: `followers:${followerRun.at(-1)?.id ?? item.id}`,
         items: followerRun,
       });
       continue;
@@ -410,9 +416,7 @@ function groupFeedEntries(
       repeatRun.forEach((entry) => consumed.add(entry.id));
       entries.push({
         kind: item.type === 'HOST_WENT_LIVE' ? 'host-live' : 'comments',
-        key: `${item.type === 'HOST_WENT_LIVE' ? 'host-live' : 'comments'}:${repeatRun
-          .map((entry) => entry.id)
-          .join(':')}`,
+        key: `${item.type === 'HOST_WENT_LIVE' ? 'host-live' : 'comments'}:${repeatRun.at(-1)?.id ?? item.id}`,
         items: repeatRun,
       });
       continue;
@@ -437,7 +441,13 @@ function recentFollowerRun(
   const actorIds = new Set([item.actorId || item.id]);
   for (let cursor = start + 1; cursor < items.length; cursor++) {
     const candidate = items[cursor];
-    if (!candidate || consumed.has(candidate.id) || candidate.type !== 'NEW_FOLLOWER' || candidate.read) continue;
+    if (
+      !candidate ||
+      consumed.has(candidate.id) ||
+      candidate.type !== 'NEW_FOLLOWER' ||
+      candidate.read
+    )
+      continue;
     const candidateTimestamp = Date.parse(candidate.createdAt);
     const actorId = candidate.actorId || candidate.id;
     if (
@@ -487,7 +497,7 @@ function repeatRunFor(
 
 /** Nested grouped-row label: the room title (body), not the actor headline. */
 export function formatGroupedItemTitle(item: NotificationDto): string {
-  return formatNotificationBody(item) ?? formatNotificationTitle(item);
+  return formatNotificationBody(item) ?? notificationTypeLabel(item.type);
 }
 
 export function formatHostLiveGroupTitle(items: readonly NotificationDto[]): string {

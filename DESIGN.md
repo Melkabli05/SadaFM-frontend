@@ -209,7 +209,7 @@ Calm list/detail experience on desktop, full-screen conversation on mobile. Inbo
 
 ### 7.10 Notifications and settings
 
-Notifications are a readable activity feed, not a card dashboard. Clear unread indicator and actionable live-room/follow events only when valid. Mark read differs from delete. Avoid duplicate push/toast/sound feedback; synchronize unread state. Keep filters aligned with supported API semantics. Settings use grouped native controls, concise labels, accessible switches and clear distinction between device and account preferences. Confirm irreversible deletion/reset. Do not show unsupported switches.
+Alerts use connected date groups, with neutral read rows, tonal unread rows, a small status dot and explicit screen-reader status. The labelled segmented filter bar shares the authoritative unread count with navigation. Expand room-start and comment digests to show compact item details, and expand recent follower digests to act on each follower separately; disclosure itself never marks alerts as read. Invitations remain independent. Only show Join for available room references, keep unknown availability distinct, and offer Browse rooms for a confirmed ended room. Remove alert is not an invitation decline. Mark read differs from delete. Avoid duplicate push/toast/sound feedback; synchronize unread state. Keep filters aligned with supported API semantics. Settings use grouped native controls, concise labels, accessible switches and clear distinction between device and account preferences. Confirm irreversible deletion/reset. Do not show unsupported switches.
 
 ### 7.11 Learning notebook, scheduled rooms, progress and circles (proposed)
 

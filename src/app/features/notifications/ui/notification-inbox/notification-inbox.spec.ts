@@ -111,7 +111,9 @@ describe('NotificationInbox', () => {
           },
         },
       ],
-    }).overrideProvider(MatDialog, { useValue: { open: dialogOpen } }).compileComponents();
+    })
+      .overrideProvider(MatDialog, { useValue: { open: dialogOpen } })
+      .compileComponents();
   });
 
   it('recovers focus only when a user action removes the focused alert', async () => {
@@ -120,7 +122,9 @@ describe('NotificationInbox', () => {
     items.set([first, next]);
     filter.set('unread');
     markRead.mockImplementation((id: string) => {
-      items.update((value) => value.map((item) => item.id === id ? { ...item, read: true } : item));
+      items.update((value) =>
+        value.map((item) => (item.id === id ? { ...item, read: true } : item)),
+      );
     });
     deleteNotification.mockImplementation((id: string) => {
       items.update((value) => value.filter((item) => item.id !== id));
@@ -139,6 +143,58 @@ describe('NotificationInbox', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(document.activeElement?.id).toBe('notifications-h');
+  });
+
+  it('keeps repeat groups expanded when a new alert arrives without marking them read', () => {
+    const first = { ...SAMPLE_ITEMS[0]!, id: 'first', body: 'First conversation' };
+    const second = {
+      ...first,
+      id: 'second',
+      referenceId: 'r2',
+      body: 'Second conversation',
+      read: true,
+    };
+    items.set([first, second]);
+    const fixture = TestBed.createComponent(NotificationInbox);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const summary = root.querySelector<HTMLButtonElement>('.notifications-group-head')!;
+    expect(summary.getAttribute('aria-expanded')).toBe('false');
+    summary.click();
+    fixture.detectChanges();
+    expect(summary.getAttribute('aria-expanded')).toBe('true');
+    expect(root.querySelectorAll('.notifications-group-item').length).toBe(2);
+    expect(root.querySelectorAll('.notifications-group-item.unread').length).toBe(1);
+    expect(markRead).not.toHaveBeenCalled();
+
+    items.set([{ ...first, id: 'new', referenceId: 'r3', body: 'New room' }, first, second]);
+    fixture.detectChanges();
+    expect(root.querySelector('.notifications-group-head')).toBe(summary);
+    expect(root.querySelectorAll('.notifications-group-item').length).toBe(3);
+    expect(markRead).not.toHaveBeenCalled();
+  });
+
+  it('exposes individual follower actions without treating group expansion as read', () => {
+    const first = { ...SAMPLE_ITEMS[0]!, type: 'NEW_FOLLOWER' as const, title: null, body: null };
+    const second = { ...first, id: 'n2', actorId: 'u2', actorName: 'Sara' };
+    items.set([first, second]);
+    const fixture = TestBed.createComponent(NotificationInbox);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    root.querySelector<HTMLButtonElement>('.notifications-group-head')?.click();
+    fixture.detectChanges();
+    expect(root.querySelectorAll('.notifications-group-nested app-notification-row').length).toBe(
+      2,
+    );
+    expect(markRead).not.toHaveBeenCalled();
+    expect(routerNavigate).not.toHaveBeenCalled();
+  });
+
+  it('uses the authoritative unread count even if the page has fewer loaded alerts', () => {
+    unreadCount.set(7);
+    const fixture = TestBed.createComponent(NotificationInbox);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.segmented-count')?.textContent).toContain('7');
   });
 
   it('renders a unified drawer header and actionable live rows', () => {
@@ -246,6 +302,7 @@ describe('NotificationInbox', () => {
     fixture.detectChanges();
     expect(filter()).toBe('social');
 
+    unreadCount.set(0);
     items.update((current) => current.map((item) => ({ ...item, read: true })));
     fixture.detectChanges();
     expect(segments[1]?.querySelector('.segmented-count')).toBeNull();

@@ -87,9 +87,11 @@ describe('NotificationsStore', () => {
     streamHealthySig.set(true);
     relationshipBusyIds.set(new Set());
     relationshipState.clear();
-    getSocialStatsSpy.mockReset().mockImplementation(() =>
-      of({ followerCount: 0, followingCount: 0, followedByMe: false, followsMe: true }),
-    );
+    getSocialStatsSpy
+      .mockReset()
+      .mockImplementation(() =>
+        of({ followerCount: 0, followingCount: 0, followedByMe: false, followsMe: true }),
+      );
 
     TestBed.configureTestingModule({
       providers: [
@@ -277,6 +279,10 @@ describe('NotificationsStore', () => {
     http.expectNone('/api/v1/notifications/n-ended/read');
     http.expectNone('/api/v1/notifications/n-ended-live/read');
     expect(navigateSpy).not.toHaveBeenCalled();
+    expect(store.browseAfterEnded(endedItem)).toBe(true);
+    http.expectOne('/api/v1/notifications/n-ended/read').flush(null);
+    expect(navigateSpy).toHaveBeenCalledWith(['/rooms']);
+    expect(showToastSpy).toHaveBeenCalledWith('That room has ended.');
 
     // Clicking a follower notification or any actor avatar opens the existing profile modal
     loadPreviewSpy.mockImplementation(({ onReady }) => {
@@ -377,7 +383,7 @@ describe('NotificationsStore', () => {
     });
   });
 
-  it('auto-clears same-room alerts in active room, keeps fresh live grace status, and marks clicked push read', async () => {
+  it('auto-clears same-room alerts in active room, requires confirmed live status, and marks clicked push read', async () => {
     const store = TestBed.inject(NotificationsStore);
     const http = TestBed.inject(HttpTestingController);
     TestBed.tick();
@@ -395,6 +401,9 @@ describe('NotificationsStore', () => {
       referenceId: 'room-fresh',
     };
     handlers?.onNotification(freshLive, false);
+    expect(store.roomStatusFor(freshLive)).toBe('unknown');
+    expect(store.browseAfterEnded(freshLive)).toBe(false);
+    store.syncLiveRooms([{ id: 'room-fresh' }], new Set(['room-1', 'room-dead']));
     expect(store.roomStatusFor(freshLive)).toBe('live');
 
     // Entering the active room suppresses toast & marks alert read automatically

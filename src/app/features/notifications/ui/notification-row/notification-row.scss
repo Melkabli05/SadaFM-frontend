@@ -1,5 +1,8 @@
+@use '@angular/material' as mat;
+
 :host {
   display: block;
+  container-type: inline-size;
 }
 
 @keyframes notifSlideIn {
@@ -14,29 +17,31 @@
 }
 
 .notif-row {
-  --_ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --_av: 48px;
+  --_ease: var(--motion-standard-easing);
+  --_av: 40px;
   --_badge: 20px;
   --_badge-icon: 12px;
-  --_av-ml: var(--sp-m);
-  --_av-my: var(--sp-m);
+
   --_pad-y: var(--sp-m);
   --_pad-l: var(--sp-s);
   --_btn: 36px;
 
-  display: flex;
-  align-items: center;
-  gap: var(--sp-xs);
-  border-radius: var(--segment-start) var(--segment-start) var(--segment-end) var(--segment-end);
-  background: var(--mat-sys-surface-container-low);
-  transition: background-color 180ms var(--_ease);
+  display: grid;
+  grid-template-columns: var(--touch-min) minmax(0, 1fr) var(--touch-min);
+  grid-template-areas: 'avatar copy menu' '. actions .';
+  align-items: start;
+  column-gap: var(--sp-xs);
+  padding-inline: var(--sp-xs);
+  border-radius: var(--alert-row-radius, var(--r-l-inc));
+  background: var(--mat-sys-surface);
+  transition: background-color var(--motion-effects) var(--_ease);
 
   &:not(.is-unclickable):hover {
     background: var(--mat-sys-surface-container);
   }
 
   &.is-new {
-    animation: notifSlideIn 200ms var(--_ease) both;
+    animation: notifSlideIn var(--motion-spatial) var(--_ease) both;
   }
 
   &.is-ended {
@@ -55,21 +60,38 @@
     }
   }
 
+  &.is-invitation,
+  &.is-invitation:hover,
+  &.is-invitation.unread,
+  &.is-invitation.unread:hover {
+    background: var(--mat-sys-tertiary-container);
+    color: var(--mat-sys-on-tertiary-container);
+
+    .notif-invite-action {
+      @include mat.button-overrides(
+        (
+          filled-container-color: var(--mat-sys-tertiary),
+          filled-label-text-color: var(--mat-sys-on-tertiary),
+          filled-state-layer-color: var(--mat-sys-on-tertiary),
+        )
+      );
+    }
+  }
+
   &.is-compact {
     --_av: 40px;
     --_badge: 18px;
     --_badge-icon: 11px;
-    --_av-ml: var(--sp-s);
+
     --_pad-l: var(--sp-m);
     --_btn: 32px;
-    --_dot-btn: 32px;
 
     gap: 0;
   }
 }
 
 .notif-row-trigger {
-  flex: 1;
+  grid-area: copy;
   min-width: 0;
   min-height: 52px;
   display: flex;
@@ -86,7 +108,6 @@
   &:disabled {
     cursor: default;
   }
-
 }
 
 .notif-avatar-btn {
@@ -96,9 +117,10 @@
   justify-content: center;
   flex-shrink: 0;
   align-self: flex-start;
-  width: var(--_av);
-  height: var(--_av);
-  margin: var(--_av-my) 0 var(--_av-my) var(--_av-ml);
+  grid-area: avatar;
+  inline-size: var(--touch-min);
+  block-size: var(--touch-min);
+  margin-block: var(--sp-xs);
   padding: 0;
   border: 0;
   border-radius: var(--r-full);
@@ -106,7 +128,7 @@
   color: inherit;
   font: inherit;
   cursor: pointer;
-  transition: transform 160ms var(--_ease);
+  transition: transform var(--motion-effects) var(--_ease);
 
   &.is-static {
     cursor: default;
@@ -115,7 +137,6 @@
   &:not(.is-static):hover {
     transform: scale(1.05);
   }
-
 }
 
 .notif-avatar-img,
@@ -125,7 +146,7 @@
   flex-basis: var(--_av);
   font-size: 0.9375rem;
   font-weight: 560;
-  transition: box-shadow 180ms var(--_ease);
+  transition: box-shadow var(--motion-effects) var(--_ease);
 
   .notif-row.is-live & {
     box-shadow:
@@ -136,8 +157,8 @@
 
 .notif-type-badge {
   position: absolute;
-  inset-inline-end: -3px;
-  bottom: -3px;
+  inset-inline-end: 0;
+  inset-block-end: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -285,12 +306,25 @@
   overflow-wrap: anywhere;
 }
 
+.notif-row-actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-xs);
+  min-inline-size: 0;
+  padding-block-end: var(--sp-s);
+}
+
 .notif-row-aside {
+  grid-area: menu;
+  position: relative;
   display: inline-flex;
+  justify-content: center;
   align-items: center;
   gap: var(--sp-xxs);
   flex-shrink: 0;
-  padding-inline-end: var(--sp-xs);
+  padding: 0;
 
   .is-compact & {
     gap: var(--sp-xxs);
@@ -304,23 +338,30 @@
   min-height: var(--touch-min);
   flex-shrink: 0;
   --mat-button-tonal-container-height: var(--touch-min);
+  --mat-button-filled-container-height: var(--touch-min);
+  --mat-button-filled-container-shape: var(--r-full);
+  max-inline-size: 100%;
+  white-space: normal;
   --mat-button-tonal-horizontal-padding: 12px;
   --mat-button-tonal-label-text-size: 0.8125rem;
   --mat-button-tonal-container-shape: var(--r-full);
 }
 
 .notif-unread-dot {
-  flex-shrink: 0;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  pointer-events: none;
 }
 
 .notif-more-btn {
-  width: var(--_btn) !important;
-  height: var(--_btn) !important;
+  inline-size: var(--touch-min) !important;
+  block-size: var(--touch-min) !important;
   --mat-icon-button-state-layer-size: var(--_btn);
   --mat-icon-button-touch-target-size: var(--touch-min);
   color: var(--muted);
   flex-shrink: 0;
-  transition: color 160ms var(--_ease);
+  transition: color var(--motion-effects) var(--_ease);
 
   mat-icon {
     font-size: var(--icon-s);
@@ -334,25 +375,16 @@
   }
 }
 
-
-@media (hover: hover) and (pointer: fine) {
-  .notif-row.is-compact .notif-row-aside {
-    padding-inline-end: var(--sp-s);
-  }
-}
-
-@media (max-width: 36rem) {
+@container (max-width: 36rem) {
   .notif-row {
     --_av: 36px;
     --_badge: 18px;
     --_badge-icon: 11px;
-    --_av-ml: var(--sp-s);
-    --_av-my: var(--sp-s);
+
     --_pad-y: var(--sp-s);
     --_pad-l: var(--sp-s);
     --_btn: 34px;
     gap: var(--sp-xxs);
-    border-radius: var(--r-m);
   }
 
   .notif-row-trigger {
@@ -371,7 +403,7 @@
   .notif-body {
     font-size: 0.8rem;
     line-height: 1.3;
-    -webkit-line-clamp: 1;
+    -webkit-line-clamp: 2;
   }
 
   .notif-comment-quote {

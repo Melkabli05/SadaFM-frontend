@@ -25,6 +25,7 @@
   role="listitem"
   [attr.data-type]="n.type"
   [class.unread]="!n.read"
+  [class.is-invitation]="isInviteAction() && status === 'live'"
   [class.is-live]="status === 'live'"
   [class.is-ended]="status === 'ended'"
   [class.is-unclickable]="!canClick"
@@ -70,14 +71,7 @@
           <span class="notif-time">{{ time }}</span>
         }
         @if (!n.read) {
-          <span aria-hidden="true">·</span>
-          <app-count-badge
-            class="notif-unread-label"
-            status="unread"
-            [dot]="false"
-            variant="inline"
-            tone="muted"
-          />
+          <span class="sr-only">Unread notification</span>
         }
         @if (status === 'live') {
           <span aria-hidden="true">·</span>
@@ -90,57 +84,74 @@
     </span>
   </button>
 
-  <div class="notif-row-aside">
-    @if (isLiveRoomAction()) {
-      <app-button
-        variant="tonal"
-        size="compact"
-        buttonClass="notif-quick-action-btn"
-        (clicked)="onRowClick()"
-      >
-        Join
-      </app-button>
-    }
-    @if (isInviteAction()) {
-      <app-button
-        variant="tonal"
-        size="compact"
-        buttonClass="notif-quick-action-btn"
-        (clicked)="onRowClick()"
-      >
-        View
-      </app-button>
-    }
-    @if (isReplyAction()) {
-      <app-button
-        variant="tonal"
-        size="compact"
-        buttonClass="notif-quick-action-btn"
-        (clicked)="onRowClick()"
-      >
-        View
-      </app-button>
-    }
-    @if (isFollowerAction()) {
-      @if (following()) {
-        <span class="notif-following-state">Following</span>
-      } @else if (followBackAvailable()) {
-        <app-follow-button
-          state="follow-back"
-          [busy]="followBusy()"
-          [name]="actorLabel"
-          busyLabel="Following…"
-          (clicked)="onFollowBackClick($event)"
-        />
+  @if (
+    isLiveRoomAction() ||
+    isInviteAction() ||
+    isReplyAction() ||
+    isBrowseRoomsAction() ||
+    (isFollowerAction() && (following() || followBackAvailable()))
+  ) {
+    <div class="notif-row-actions">
+      @if (isLiveRoomAction()) {
+        <app-button
+          variant="tonal"
+          size="compact"
+          buttonClass="notif-quick-action-btn"
+          (clicked)="onRowClick()"
+        >
+          Join
+        </app-button>
       }
-    }
+      @if (isInviteAction()) {
+        <app-button
+          [variant]="status === 'live' ? 'primary' : 'tonal'"
+          class="notif-invite-action"
+          size="compact"
+          buttonClass="notif-quick-action-btn"
+          (clicked)="onRowClick()"
+        >
+          {{ status === 'live' ? 'Join room' : 'View invitation' }}
+        </app-button>
+      }
+      @if (isReplyAction()) {
+        <app-button
+          variant="tonal"
+          size="compact"
+          buttonClass="notif-quick-action-btn"
+          (clicked)="onRowClick()"
+        >
+          View
+        </app-button>
+      }
+      @if (isBrowseRoomsAction()) {
+        <app-button variant="tonal" size="compact" (clicked)="onBrowseRoomsClick()">
+          Browse rooms
+        </app-button>
+      }
+      @if (isFollowerAction()) {
+        @if (following()) {
+          <app-follow-button
+            state="following"
+            [busy]="followBusy()"
+            [name]="actorLabel"
+            (clicked)="onFollowBackClick($event)"
+          />
+        } @else if (followBackAvailable()) {
+          <app-follow-button
+            state="follow-back"
+            [busy]="followBusy()"
+            [name]="actorLabel"
+            busyLabel="Following…"
+            (clicked)="onFollowBackClick($event)"
+          />
+        }
+      }
+    </div>
+  }
+
+  <div class="notif-row-aside">
     @if (!n.read) {
-      <app-count-badge
-        class="notif-unread-dot"
-        status="unread"
-        variant="dot"
-        ariaLabel="Unread notification"
-      />
+      <app-count-badge class="notif-unread-dot" status="unread" variant="dot" aria-hidden="true" />
     }
     <button
       matIconButton
@@ -180,7 +191,7 @@
       }
       <button mat-menu-item class="menu-item-danger" type="button" (click)="onRemoveClick($event)">
         <mat-icon aria-hidden="true">delete_outline</mat-icon>
-        <span>Delete notification</span>
+        <span>Remove alert</span>
       </button>
     </mat-menu>
   </div>

@@ -62,8 +62,19 @@ export class NotificationRow {
     () => this.roomStatus() === 'live' && this.item().type === 'HOST_WENT_LIVE',
   );
   readonly isInviteAction = computed(
-    () => this.item().type === 'ROOM_DIRECT_INVITE' && this.roomStatus() !== 'ended',
+    () =>
+      this.item().type === 'ROOM_DIRECT_INVITE' &&
+      this.clickable() &&
+      Boolean(this.item().referenceId?.trim()),
   );
+  readonly isBrowseRoomsAction = computed(() => {
+    const { type, referenceId } = this.item();
+    return (
+      this.roomStatus() === 'ended' &&
+      Boolean(referenceId?.trim()) &&
+      (type === 'HOST_WENT_LIVE' || type === 'ROOM_DIRECT_INVITE' || this.isCommentType())
+    );
+  });
   readonly isFollowerAction = computed(
     () => this.item().type === 'NEW_FOLLOWER' && Boolean(this.item().actorId?.trim()),
   );
@@ -89,6 +100,10 @@ export class NotificationRow {
   onRowClick(): void {
     if (!this.clickable()) return;
     this.open.emit(this.item());
+  }
+
+  onBrowseRoomsClick(): void {
+    if (this.isBrowseRoomsAction()) this.open.emit(this.item());
   }
 
   onAvatarClick(event: Event): void {

@@ -4,7 +4,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -23,7 +22,6 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
-import { CountBadge } from '../../../../shared/ui/count-badge/count-badge';
 import { AppButton } from '../../../../shared/ui/app-button/app-button';
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { PageHeader } from '../../../../shared/ui/page-header/page-header';
@@ -33,7 +31,11 @@ import {
 } from '../../../../shared/ui/segmented-control/segmented-control';
 import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
-import type { NotificationDto, NotificationFilter } from '../../models/notification.model';
+import type {
+  NotificationDto,
+  NotificationFeedEntry,
+  NotificationFilter,
+} from '../../models/notification.model';
 import { NotificationsStore } from '../../store/notifications.store';
 import {
   formatCommentGroupTitle,
@@ -50,7 +52,6 @@ import { NotificationRow } from '../notification-row/notification-row';
 import { ClearNotificationsDialog } from './clear-notifications-dialog';
 
 const RELATIVE_TIME_TICK_MS = 30_000;
-const FRESH_ARRIVAL_HIGHLIGHT_MS = 3_000;
 
 @Component({
   selector: 'app-notification-inbox',
@@ -65,7 +66,6 @@ const FRESH_ARRIVAL_HIGHLIGHT_MS = 3_000;
     AppButton,
     EmptyState,
     PageHeader,
-    CountBadge,
     SkeletonLoader,
     UserAvatar,
     NotificationRow,
@@ -80,7 +80,6 @@ export class NotificationInbox {
   private readonly router = inject(Router);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly document = inject(DOCUMENT);
-  private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
 
   readonly variant = input<'page' | 'drawer'>('page');
@@ -94,21 +93,19 @@ export class NotificationInbox {
 
   private readonly knownIds = new Set<string>();
   private baselineReady = false;
-  private readonly highlightTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   readonly nowMs = signal(Date.now());
-  readonly freshArrivalIds = signal<ReadonlySet<string>>(new Set());
-  readonly expandedGroupKeys = signal<ReadonlySet<string>>(new Set());
+  private readonly expandedItemIds = signal<ReadonlySet<string>>(new Set());
   readonly liveAnnouncement = signal('');
 
   readonly showPushPrompt = computed(() => this.store.showInboxPushBanner());
 
   readonly filterOptions = computed<readonly SegmentedOption<NotificationFilter>[]>(() => {
-    const counts = this.store.filterCounts();
+    const unread = this.store.unreadCount();
     return [
       { value: 'all', label: 'All' },
       // Only the unread count is shown, and only when there is one.
-      { value: 'unread', label: 'Unread', count: counts.unread > 0 ? counts.unread : undefined },
+      { value: 'unread', label: 'Unread', count: unread > 0 ? unread : undefined },
       { value: 'live', label: 'Rooms' },
       { value: 'social', label: 'Social' },
     ];
@@ -127,11 +124,14 @@ export class NotificationInbox {
 
   readonly emptyState = computed(() => {
     const filter = this.store.filter();
-    if (filter === 'unread' && this.store.items().length > 0) {
+    if (filter === 'unread') {
+      const caughtUp = this.store.unreadCount() === 0;
       return {
-        icon: 'done_all',
-        title: "You're all caught up",
-        message: '',
+        icon: caughtUp ? 'done_all' : 'notifications_none',
+        title: caughtUp ? 'All caught up' : 'No unread alerts loaded',
+        message: caughtUp
+          ? 'You’ve read all your alerts.'
+          : 'Try refreshing or loading more alerts.',
         action: 'View all',
         route: '/notifications',
       };
@@ -157,15 +157,15 @@ export class NotificationInbox {
     if (this.store.items().length === 0) {
       return {
         icon: 'notifications_none',
-        title: 'No alerts yet',
-        message: 'Activity from your connections will appear here.',
+        title: 'All quiet here',
+        message: 'New alerts will appear here.',
         action: 'Find people',
         route: '/people',
       };
     }
     return {
       icon: 'done_all',
-      title: "You're all caught up",
+      title: 'All caught up',
       message: '',
       action: 'Explore rooms',
       route: '/rooms',
@@ -187,13 +187,13 @@ export class NotificationInbox {
           }
           return;
         }
-        const incoming = items.filter((item) => !this.knownIds.has(item.id));
+        const previousTop = items.findIndex((item) => this.knownIds.has(item.id));
+        const incoming = items
+          .slice(0, previousTop === -1 ? items.length : previousTop)
+          .filter((item) => !this.knownIds.has(item.id));
+        for (const item of items) this.knownIds.add(item.id);
         if (incoming.length === 0) {
           return;
-        }
-        for (const item of incoming) {
-          this.knownIds.add(item.id);
-          this.markFreshArrival(item.id);
         }
         const latest = incoming[0];
         if (latest) {
@@ -236,13 +236,6 @@ export class NotificationInbox {
           win?.removeEventListener('focus', onWindowFocus);
         });
       });
-
-      this.destroyRef.onDestroy(() => {
-        for (const handle of this.highlightTimers.values()) {
-          clearTimeout(handle);
-        }
-        this.highlightTimers.clear();
-      });
     }
   }
 
@@ -274,24 +267,15 @@ export class NotificationInbox {
     void this.router.navigate([this.emptyState().route]);
   }
 
-  openFollowerGroup(items: readonly NotificationDto[]): void {
-    for (const item of items) this.store.markRead(item.id);
-    void this.router.navigate(['/profile/connections'], {
-      queryParams: { list: 'followers' },
-    });
-  }
-
-  followerGroupTitle(items: readonly NotificationDto[]): string {
-    return formatFollowerGroupTitle(items);
-  }
-
-  collapsedGroupTitle(entry: {
-    readonly kind: 'host-live' | 'comments';
-    readonly items: readonly NotificationDto[];
-  }): string {
+  collapsedGroupTitle(entry: Exclude<NotificationFeedEntry, { kind: 'notification' }>): string {
+    if (entry.kind === 'followers') return formatFollowerGroupTitle(entry.items);
     return entry.kind === 'host-live'
       ? formatHostLiveGroupTitle(entry.items)
       : formatCommentGroupTitle(entry.items);
+  }
+
+  groupPanelId(key: string): string {
+    return `${this.headingId()}-group-${encodeURIComponent(key)}`;
   }
 
   collapsedGroupTime(items: readonly NotificationDto[]): string {
@@ -303,13 +287,16 @@ export class NotificationInbox {
     return items.filter((item) => !item.read).length;
   }
 
-  isGroupExpanded(key: string): boolean {
-    return this.expandedGroupKeys().has(key);
+  isGroupExpanded(items: readonly NotificationDto[]): boolean {
+    const expanded = this.expandedItemIds();
+    return items.some((item) => expanded.has(item.id));
   }
 
   updateAlert(id: string, action: 'read' | 'remove'): void {
     const menus = Array.from(
-      this.scrollRegion()?.nativeElement.querySelectorAll<HTMLButtonElement>('[data-alert-menu-id]') ?? [],
+      this.scrollRegion()?.nativeElement.querySelectorAll<HTMLButtonElement>(
+        '[data-alert-menu-id]',
+      ) ?? [],
     );
     const index = menus.findIndex((button) => button.dataset['alertMenuId'] === id);
     const trigger = menus[index];
@@ -317,32 +304,44 @@ export class NotificationInbox {
     else this.store.deleteNotification(id);
 
     if (!trigger) return;
-    afterNextRender(() => {
-      const active = this.document.activeElement;
-      if (trigger.isConnected || (active && active !== this.document.body && active.isConnected)) return;
-      const next = menus.slice(index + 1).find((button) => button.isConnected);
-      const previous = menus.slice(0, index).reverse().find((button) => button.isConnected);
-      (next ?? previous ?? this.document.getElementById(this.headingId()))?.focus();
-    }, { injector: this.injector });
+    const groupKey = trigger
+      .closest('.notifications-collapsed-group')
+      ?.querySelector<HTMLButtonElement>('[data-alert-group-head]')?.dataset['alertGroupHead'];
+    const candidateIds = [...menus.slice(index + 1), ...menus.slice(0, index).reverse()]
+      .map((button) => button.dataset['alertMenuId'])
+      .filter((value): value is string => Boolean(value));
+    afterNextRender(
+      () => {
+        const active = this.document.activeElement;
+        if (trigger.isConnected || (active && active !== this.document.body && active.isConnected))
+          return;
+        const region = this.scrollRegion()?.nativeElement;
+        const current = Array.from(
+          region?.querySelectorAll<HTMLButtonElement>('[data-alert-menu-id]') ?? [],
+        );
+        const next = candidateIds
+          .map((candidate) => current.find((button) => button.dataset['alertMenuId'] === candidate))
+          .find((button) => button !== undefined);
+        const group = Array.from(
+          region?.querySelectorAll<HTMLButtonElement>('[data-alert-group-head]') ?? [],
+        ).find((button) => button.dataset['alertGroupHead'] === groupKey);
+        (next ?? group ?? this.document.getElementById(this.headingId()))?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
-  toggleGroupExpanded(key: string): void {
-    this.expandedGroupKeys.update((current) => {
-      const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
+  toggleGroupExpanded(items: readonly NotificationDto[]): void {
+    const expanded = this.isGroupExpanded(items);
+    this.expandedItemIds.update((current) => {
+      const available = new Set(this.store.items().map(({ id }) => id));
+      const next = new Set([...current].filter((id) => available.has(id)));
+      for (const item of items) {
+        if (expanded) next.delete(item.id);
+        else next.add(item.id);
+      }
       return next;
     });
-  }
-
-  followerGroupTime(items: readonly NotificationDto[]): string {
-    const oldest = items.reduce((value, item) => {
-      const timestamp = Date.parse(item.createdAt);
-      return Number.isNaN(timestamp) ? value : Math.min(value, timestamp);
-    }, Number.POSITIVE_INFINITY);
-    if (!Number.isFinite(oldest)) return 'In the last few minutes';
-    const minutes = Math.max(1, Math.ceil((this.nowMs() - oldest) / 60_000));
-    return `In the last ${minutes} minute${minutes === 1 ? '' : 's'}`;
   }
 
   groupedItemTitle(item: NotificationDto): string {
@@ -355,15 +354,16 @@ export class NotificationInbox {
 
   groupedItemStatus(item: NotificationDto): string {
     const status = this.store.roomStatusFor(item);
-    if (status === 'live') return 'Live now';
-    if (status === 'ended') return 'Room ended';
-    return formatNotificationTime(item.createdAt, this.nowMs());
+    const time = formatNotificationTime(item.createdAt, this.nowMs());
+    return status === 'ended' ? [time, 'Room ended'].filter(Boolean).join(' · ') : time;
   }
 
   groupedItemAction(item: NotificationDto): string | null {
     const status = this.store.roomStatusFor(item);
+    if (!item.referenceId?.trim()) return null;
+    if (status === 'ended') return 'Browse rooms';
     if (!isNotificationClickable(item, status)) return null;
-    return item.type === 'HOST_WENT_LIVE' && status === 'live' ? 'Join' : 'View';
+    return item.type === 'HOST_WENT_LIVE' && status === 'live' ? 'Join room' : 'View room';
   }
 
   groupActorInitial(items: readonly NotificationDto[]): string {
@@ -383,10 +383,12 @@ export class NotificationInbox {
 
   onOpenNotification(item: NotificationDto): void {
     const status = this.store.roomStatusFor(item);
-    this.store.openNotification(item);
-    if (isNotificationClickable(item, status)) {
-      this.itemActivated.emit();
+    if (status === 'ended') {
+      if (this.store.browseAfterEnded(item)) this.itemActivated.emit();
+      return;
     }
+    this.store.openNotification(item);
+    if (isNotificationClickable(item, status)) this.itemActivated.emit();
   }
 
   onOpenActorProfile(item: NotificationDto): void {
@@ -397,23 +399,5 @@ export class NotificationInbox {
 
   onEnablePush(): void {
     this.store.enablePushWithFeedback();
-  }
-
-  private markFreshArrival(id: string): void {
-    this.freshArrivalIds.update((prev) => new Set(prev).add(id));
-    const existing = this.highlightTimers.get(id);
-    if (existing) {
-      clearTimeout(existing);
-    }
-    const handle = setTimeout(() => {
-      this.highlightTimers.delete(id);
-      this.freshArrivalIds.update((prev) => {
-        if (!prev.has(id)) return prev;
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
-      });
-    }, FRESH_ARRIVAL_HIGHLIGHT_MS);
-    this.highlightTimers.set(id, handle);
   }
 }

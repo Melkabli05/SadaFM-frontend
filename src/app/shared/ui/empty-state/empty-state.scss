@@ -22,8 +22,8 @@
   inline-size: 3.5rem;
   block-size: 3.5rem;
   border-radius: var(--r-l-inc);
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
+  background: var(--empty-state-icon-bg, var(--mat-sys-primary-container));
+  color: var(--empty-state-icon-ink, var(--mat-sys-on-primary-container));
 }
 
 :host(.is-error) .empty-state-icon {

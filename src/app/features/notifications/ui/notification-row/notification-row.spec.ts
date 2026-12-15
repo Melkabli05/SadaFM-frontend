@@ -182,13 +182,52 @@ describe('NotificationRow', () => {
       expect(fixture.nativeElement.querySelector('.notif-ended-note')).toBeNull();
       expect(fixture.nativeElement.querySelector('.notif-row-aside-arrow')).toBeNull();
       expect(fixture.nativeElement.querySelector('.notif-ended-cue')?.textContent).toContain(
-        'Ended',
+        'Room ended',
       );
 
       expect(fixture.nativeElement.querySelector('.notif-unread-dot')).toBeTruthy();
       expect(fixture.nativeElement.querySelector('.notif-more-btn')).toBeTruthy();
       expect(markReadSpy).not.toHaveBeenCalled();
     }
+  });
+
+  it('offers only View invitation for a room reference and does not imply it is live', () => {
+    const fixture = TestBed.createComponent(NotificationRow);
+    const invite = { ...SAMPLE, type: 'ROOM_DIRECT_INVITE' as const };
+    fixture.componentRef.setInput('item', invite);
+    const openSpy = vi.fn();
+    fixture.componentInstance.open.subscribe(openSpy);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.notif-row.is-invitation')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.notif-live-cue')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.sr-only')?.textContent).toContain('Unread');
+    const action: HTMLButtonElement =
+      fixture.nativeElement.querySelector('.notif-quick-action-btn');
+    expect(action.textContent).toContain('View invitation');
+    expect(fixture.nativeElement.textContent).not.toContain('Decline');
+    action.click();
+    expect(openSpy).toHaveBeenCalledWith(invite);
+
+    fixture.componentRef.setInput('roomStatus', 'live');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.notif-row.is-invitation')).toBeTruthy();
+    expect(action.textContent).toContain('Join room');
+
+    fixture.componentRef.setInput('roomStatus', 'ended');
+    fixture.detectChanges();
+    const browse: HTMLButtonElement | undefined = Array.from<Element>(
+      fixture.nativeElement.querySelectorAll('.notif-row-actions button'),
+    ).find((button) => button.textContent?.includes('Browse rooms')) as
+      HTMLButtonElement | undefined;
+    browse?.click();
+    expect(openSpy).toHaveBeenCalledTimes(2);
+
+    fixture.componentRef.setInput('roomStatus', 'unknown');
+    fixture.componentRef.setInput('item', { ...invite, referenceId: null, read: true });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.notif-quick-action-btn')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.notif-unread-dot')).toBeNull();
   });
 
   it('renders overflow actions on read and unread notifications', () => {
