@@ -22,6 +22,7 @@
       class="dialog-header-close"
       type="button"
       [attr.aria-label]="closeLabel()"
+      [disabled]="closeDisabled()"
       (click)="onClose()"
     >
       <mat-icon aria-hidden="true">close</mat-icon>

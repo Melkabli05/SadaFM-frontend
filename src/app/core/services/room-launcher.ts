@@ -84,14 +84,35 @@ export class RoomLauncher {
     this.openingRoomForm = true;
     void import('../../layout/ui/start-room-dialog/start-room-dialog').then(
       (dialogModule) => {
-        if (destroyRef?.destroyed || this.creatingRoom || this.dialog.getDialogById(dialogId)) {
+        if (
+          destroyRef?.destroyed ||
+          this.creatingRoom ||
+          this.dialog.getDialogById(dialogId)
+        ) {
           this.openingRoomForm = false;
           return;
         }
-        const defaults = this.resolveDefaults(preferredTargetLanguage, suggestedTitle);
+        const defaults = this.resolveDefaults(
+          preferredTargetLanguage,
+          suggestedTitle,
+        );
         let handledInDialog = false;
+        const profile = this.identity.me();
+        const preferredLanguageCodes = [
+          ...new Set(
+            [
+              profile?.nativeLanguage,
+              ...(profile?.learningLanguages ?? []).map(
+                (entry) => entry.languageCode,
+              ),
+            ]
+              .map(normalizeCatalogCode)
+              .filter((code): code is string => code !== null),
+          ),
+        ];
         const data: StartRoomDialogData = {
           defaults,
+          preferredLanguageCodes,
           submit: async (config) => {
             handledInDialog = true;
             return this.submitRoom(config, destroyRef);
@@ -99,7 +120,13 @@ export class RoomLauncher {
         };
         const onClosed = (config: CreateVoiceRoomPayload | undefined): void => {
           this.openingRoomForm = false;
-          if (handledInDialog || !config || destroyRef?.destroyed || this.creatingRoom) return;
+          if (
+            handledInDialog ||
+            !config ||
+            destroyRef?.destroyed ||
+            this.creatingRoom
+          )
+            return;
           void this.submitRoom(config, destroyRef).then((err) => {
             if (err && !destroyRef?.destroyed) {
               this.toast.show(err);
@@ -114,6 +141,7 @@ export class RoomLauncher {
             CreateVoiceRoomPayload
           >(dialogModule.StartRoomDialog, {
             ariaLabel: 'Start a room',
+            panelClass: 'sada-room-creation-sheet',
             autoFocus: 'dialog',
             data,
             maxHeight: 'min(92dvh, 48rem)',
@@ -128,6 +156,7 @@ export class RoomLauncher {
           CreateVoiceRoomPayload
         >(dialogModule.StartRoomDialog, {
           id: dialogId,
+          panelClass: 'sada-room-creation-dialog',
           width: '560px',
           maxWidth: 'calc(100vw - 24px)',
           autoFocus: 'first-tabbable',
@@ -157,7 +186,9 @@ export class RoomLauncher {
     const userId = this.identity.userId();
     const savedTitle = userId ? this.readSavedRoomTitle(userId) : null;
     const me = this.identity.me();
-    const profileLearn = normalizeCatalogCode(me?.learningLanguages[0]?.languageCode);
+    const profileLearn = normalizeCatalogCode(
+      me?.learningLanguages[0]?.languageCode,
+    );
     const profileNative = normalizeCatalogCode(me?.nativeLanguage);
     const preferredTarget = normalizeCatalogCode(preferredTargetLanguage);
     const nativeCandidate = saved?.nativeLanguage ?? profileNative ?? 'en';
@@ -173,7 +204,11 @@ export class RoomLauncher {
           : 'en'
         : nativeCandidate;
     return {
-      ...(suggestedTitle?.trim() ? { title: suggestedTitle.trim().slice(0, 80) } : savedTitle ? { title: savedTitle } : {}),
+      ...(suggestedTitle?.trim()
+        ? { title: suggestedTitle.trim().slice(0, 80) }
+        : savedTitle
+          ? { title: savedTitle }
+          : {}),
       targetLanguage,
       nativeLanguage,
       maxStageSeats: saved?.maxStageSeats ?? 8,
@@ -201,7 +236,8 @@ export class RoomLauncher {
       // the user already had open instead of creating one.
       if (!reusedExisting) {
         const learning = this.identity.me()?.learningLanguages ?? [];
-        const base = (code: string): string => code.split('-')[0]?.toLowerCase() ?? '';
+        const base = (code: string): string =>
+          code.split('-')[0]?.toLowerCase() ?? '';
         this.analytics.sendEvent('room_created', {
           language: config.targetLanguage,
           native_language: config.nativeLanguage,

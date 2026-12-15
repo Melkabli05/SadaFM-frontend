@@ -1,6 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialogModule, MatDialogRef, MatDialogState } from '@angular/material/dialog';
+import {
+  MatDialogModule,
+  MatDialogRef,
+  MatDialogState,
+} from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 
 let nextTitleId = 0;
@@ -38,6 +49,7 @@ export class DialogHeader {
   readonly title = input.required<string>();
   readonly subtitle = input<string | null>(null);
   readonly showClose = input(false);
+  readonly closeDisabled = input(false);
   readonly closeLabel = input('Close');
   readonly titleId = input<string | null>(null);
   readonly focusInitial = input(false);
@@ -45,12 +57,17 @@ export class DialogHeader {
 
   readonly closed = output<void>();
 
-  private readonly dialogRef = inject(MatDialogRef<unknown, unknown>, { optional: true });
+  private readonly dialogRef = inject(MatDialogRef<unknown, unknown>, {
+    optional: true,
+  });
   private readonly fallbackTitleId = `dialog-header-title-${++nextTitleId}`;
 
-  readonly resolvedTitleId = computed(() => this.titleId() ?? this.fallbackTitleId);
+  readonly resolvedTitleId = computed(
+    () => this.titleId() ?? this.fallbackTitleId,
+  );
 
   onClose(): void {
+    if (this.closeDisabled()) return;
     this.closed.emit();
     if (this.dialogRef?.getState() === MatDialogState.OPEN) {
       this.dialogRef.close();

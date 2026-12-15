@@ -1,7 +1,8 @@
 @let part = partition();
-@let hasOptions = part.mode === 'browse'
-  ? data.allowClear || part.popular.length > 0 || part.rest.length > 0
-  : part.results.length > 0;
+@let hasOptions =
+  part.mode === "browse"
+    ? data.allowClear || part.popular.length > 0 || part.rest.length > 0
+    : part.results.length > 0;
 
 <app-dialog-header
   titleId="pickerDialogTitle"
@@ -23,7 +24,9 @@
     (arrowDown)="onSearchArrowDown($event)"
   />
 
-  <p class="spd-sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
+  <p class="spd-sr-only" role="status" aria-live="polite">
+    {{ announcement() }}
+  </p>
 </div>
 
 <mat-dialog-content class="spd-content">
@@ -33,7 +36,7 @@
     [attr.role]="hasOptions ? 'listbox' : null"
     [attr.aria-label]="hasOptions ? data.title : null"
   >
-    @if (data.allowClear && part.mode === 'browse') {
+    @if (data.allowClear && part.mode === "browse") {
       <button
         type="button"
         role="option"
@@ -45,9 +48,13 @@
         (keydown)="onOptionKeydown($event)"
       >
         <span class="spd-option-main">
-          <mat-icon class="spd-fallback-icon" aria-hidden="true">public_off</mat-icon>
+          <mat-icon class="spd-fallback-icon" aria-hidden="true"
+            >public_off</mat-icon
+          >
           <span class="spd-option-copy">
-            <span class="spd-option-label">{{ data.clearLabel ?? 'Not set' }}</span>
+            <span class="spd-option-label">{{
+              data.clearLabel ?? "Not set"
+            }}</span>
           </span>
         </span>
         @if (!data.selectedValue) {
@@ -55,11 +62,12 @@
         }
       </button>
     }
-
-    @if (part.mode === 'browse') {
+    @if (part.mode === "browse") {
       @if (part.popular.length > 0) {
         <div class="spd-group" role="group" aria-labelledby="spdPopularHeading">
-          <div class="spd-group-heading" id="spdPopularHeading">Popular</div>
+          <div class="spd-group-heading" id="spdPopularHeading">
+            {{ groupLabel }}
+          </div>
           @for (opt of part.popular; track opt.value) {
             @let selected = isSelected(opt.value);
             <button
@@ -74,10 +82,14 @@
             >
               <span class="spd-option-main">
                 @if (opt.flagCode; as cc) {
-                  <span class="spd-flag" [class]="'fi fi-' + cc" aria-hidden="true"></span>
+                  <span
+                    class="spd-flag"
+                    [class]="'fi fi-' + cc"
+                    aria-hidden="true"
+                  ></span>
                 } @else {
                   <mat-icon class="spd-fallback-icon" aria-hidden="true">{{
-                    data.fallbackIcon ?? 'translate'
+                    data.fallbackIcon ?? "translate"
                   }}</mat-icon>
                 }
                 <span class="spd-option-copy">
@@ -100,14 +112,14 @@
           }
         </div>
       }
-
       @if (part.popular.length > 0 && part.rest.length > 0) {
         <mat-divider />
       }
-
       @if (part.rest.length > 0) {
         <div class="spd-group" role="group" aria-labelledby="spdAllHeading">
-          <div class="spd-group-heading" id="spdAllHeading">{{ data.allGroupLabel ?? 'All' }}</div>
+          <div class="spd-group-heading" id="spdAllHeading">
+            {{ data.allGroupLabel ?? "All" }}
+          </div>
           @for (opt of part.rest; track opt.value) {
             @let selected = isSelected(opt.value);
             <button
@@ -122,10 +134,14 @@
             >
               <span class="spd-option-main">
                 @if (opt.flagCode; as cc) {
-                  <span class="spd-flag" [class]="'fi fi-' + cc" aria-hidden="true"></span>
+                  <span
+                    class="spd-flag"
+                    [class]="'fi fi-' + cc"
+                    aria-hidden="true"
+                  ></span>
                 } @else {
                   <mat-icon class="spd-fallback-icon" aria-hidden="true">{{
-                    data.fallbackIcon ?? 'translate'
+                    data.fallbackIcon ?? "translate"
                   }}</mat-icon>
                 }
                 <span class="spd-option-copy">
@@ -165,10 +181,14 @@
             >
               <span class="spd-option-main">
                 @if (opt.flagCode; as cc) {
-                  <span class="spd-flag" [class]="'fi fi-' + cc" aria-hidden="true"></span>
+                  <span
+                    class="spd-flag"
+                    [class]="'fi fi-' + cc"
+                    aria-hidden="true"
+                  ></span>
                 } @else {
                   <mat-icon class="spd-fallback-icon" aria-hidden="true">{{
-                    data.fallbackIcon ?? 'translate'
+                    data.fallbackIcon ?? "translate"
                   }}</mat-icon>
                 }
                 <span class="spd-option-copy">
@@ -194,7 +214,9 @@
         <div class="spd-empty" id="pickerEmptyState">
           <mat-icon aria-hidden="true">search_off</mat-icon>
           <p>No matches for “{{ query().trim() }}”</p>
-          <button matButton="tonal" type="button" (click)="clearSearch()">Clear search</button>
+          <button matButton="tonal" type="button" (click)="clearSearch()">
+            Clear search
+          </button>
         </div>
       }
     }

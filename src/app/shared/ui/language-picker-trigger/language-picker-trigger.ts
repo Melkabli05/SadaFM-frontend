@@ -16,6 +16,8 @@ export class LanguagePickerTrigger {
   readonly nativeName = input<string | null>(null);
   readonly rtlNativeName = input(false);
   readonly fallbackIcon = input('translate');
+  readonly presentation = input<'plain' | 'practice' | 'speaker'>('plain');
+  readonly motionRevision = input(0);
   readonly placeholder = input(false);
   readonly required = input(false);
   readonly invalid = input(false);

@@ -34,6 +34,7 @@ export interface SearchablePickerDialogData {
   readonly allGroupLabel?: string;
   readonly emptyNoun?: string;
   readonly options: readonly IndexedPickerOption[];
+  readonly preferredValues?: readonly string[];
   readonly selectedValue?: string | null;
   readonly excludedValues?: ReadonlySet<string>;
   readonly allowClear?: boolean;
@@ -66,30 +67,55 @@ export function openSearchablePicker(
       };
 
   return dialog
-    .open<SearchablePickerDialog, SearchablePickerDialogData, string | undefined>(
+    .open<
       SearchablePickerDialog,
-      config,
-    )
+      SearchablePickerDialogData,
+      string | undefined
+    >(SearchablePickerDialog, config)
     .afterClosed();
 }
 
 @Component({
   selector: 'app-searchable-picker-dialog',
-  imports: [MatButtonModule, MatDialogModule, MatDividerModule, MatIconModule, DialogHeader, SearchField],
+  imports: [
+    MatButtonModule,
+    MatDialogModule,
+    MatDividerModule,
+    MatIconModule,
+    DialogHeader,
+    SearchField,
+  ],
   templateUrl: './searchable-picker-dialog.html',
   styleUrl: './searchable-picker-dialog.scss',
 })
 export class SearchablePickerDialog {
-  private readonly dialogRef = inject(MatDialogRef<SearchablePickerDialog, string | undefined>);
+  private readonly dialogRef = inject(
+    MatDialogRef<SearchablePickerDialog, string | undefined>,
+  );
   readonly data = inject<SearchablePickerDialogData>(MAT_DIALOG_DATA);
 
   private readonly searchFieldRef = viewChild<SearchField>('searchField');
-  private readonly listboxRef = viewChild<ElementRef<HTMLDivElement>>('listbox');
+  private readonly listboxRef =
+    viewChild<ElementRef<HTMLDivElement>>('listbox');
 
   readonly query = signal('');
 
+  private readonly preferredRanks = new Map(
+    (this.data.preferredValues ?? []).map((code, index) => [code, index]),
+  );
+  private readonly roomOptions = this.preferredRanks.size
+    ? this.data.options.map((entry) => ({
+        ...entry,
+        item: {
+          ...entry.item,
+          popularRank: this.preferredRanks.get(entry.item.value),
+        },
+      }))
+    : this.data.options;
+
+  readonly groupLabel = this.preferredRanks.size ? 'Your languages' : 'Popular';
   readonly partition = computed(() =>
-    partitionPickerOptions(this.data.options, this.query(), {
+    partitionPickerOptions(this.roomOptions, this.query(), {
       excludedValues: this.data.excludedValues,
       maxSearchResults: 80,
     }),
@@ -99,7 +125,9 @@ export class SearchablePickerDialog {
     const q = this.query().trim();
     const part = this.partition();
     if (!q) {
-      return `Showing ${part.popular.length} popular options first, out of ${part.totalCount} total.`;
+      return this.preferredRanks.size
+        ? `Your languages: ${part.popular.length} of ${part.totalCount} options shown first.`
+        : `Showing ${part.popular.length} popular options first, out of ${part.totalCount} total.`;
     }
     if (part.totalCount === 0) {
       return `No ${this.data.emptyNoun ?? 'options'} match ${q}.`;
@@ -111,13 +139,17 @@ export class SearchablePickerDialog {
 
   constructor() {
     afterNextRender(() => {
-      if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: fine)').matches) {
+      if (
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(pointer: fine)').matches
+      ) {
         this.searchFieldRef()?.focus();
       }
       if (this.data.selectedValue) {
-        const selectedEl = this.listboxRef()?.nativeElement.querySelector<HTMLElement>(
-          'button[aria-selected="true"]',
-        );
+        const selectedEl =
+          this.listboxRef()?.nativeElement.querySelector<HTMLElement>(
+            'button[aria-selected="true"]',
+          );
         selectedEl?.scrollIntoView?.({ block: 'nearest' });
       }
     });
@@ -145,9 +177,10 @@ export class SearchablePickerDialog {
   }
 
   onSearchArrowDown(event: Event): void {
-    const first = this.listboxRef()?.nativeElement.querySelector<HTMLButtonElement>(
-      'button[role="option"]',
-    );
+    const first =
+      this.listboxRef()?.nativeElement.querySelector<HTMLButtonElement>(
+        'button[role="option"]',
+      );
     if (first) {
       event.preventDefault();
       first.focus();
@@ -157,7 +190,9 @@ export class SearchablePickerDialog {
   onOptionKeydown(event: KeyboardEvent): void {
     const listEl = this.listboxRef()?.nativeElement;
     if (!listEl) return;
-    const buttons = Array.from(listEl.querySelectorAll<HTMLButtonElement>('button[role="option"]'));
+    const buttons = Array.from(
+      listEl.querySelectorAll<HTMLButtonElement>('button[role="option"]'),
+    );
     const idx = buttons.indexOf(event.currentTarget as HTMLButtonElement);
     if (idx < 0) return;
 

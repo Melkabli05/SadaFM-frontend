@@ -146,3 +146,15 @@
     _mat-bottom-sheet-exit 375ms cubic-bezier(0.4, 0, 1, 1) backwards,
     sadafm-bottom-sheet-exit 375ms cubic-bezier(0.4, 0, 1, 1) forwards;
 }
+
+/* Match the room creation surfaces without changing other overlays. */
+.sada-room-creation-dialog {
+  --mat-dialog-container-shape: var(--r-xl);
+}
+
+.mat-mdc-bottom-sheet-container.sada-room-creation-sheet {
+  padding: 0;
+  overflow: hidden;
+  border-start-start-radius: var(--r-xl);
+  border-start-end-radius: var(--r-xl);
+}

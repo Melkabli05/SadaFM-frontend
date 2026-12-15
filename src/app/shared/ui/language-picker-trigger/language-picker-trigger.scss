@@ -116,3 +116,90 @@
     display: none;
   }
 }
+
+.lpt-trigger.is-card {
+  @include mat.button-overrides(
+    (
+      outlined-container-shape: var(--r-l-inc),
+      outlined-outline-color: transparent,
+      outlined-label-text-color: var(--lpt-card-ink),
+      outlined-state-layer-color: var(--lpt-card-ink),
+    )
+  );
+  block-size: 100%;
+  min-block-size: 7.5rem;
+  justify-content: space-between;
+  gap: var(--sp-s);
+  padding: var(--sp-m);
+  background-color: var(--lpt-card-surface);
+  color: var(--lpt-card-ink);
+
+  .lpt-label,
+  .lpt-value,
+  .lpt-fallback,
+  .lpt-chevron {
+    color: inherit;
+  }
+
+  .lpt-label {
+    font-size: var(--mat-sys-label-medium-size);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .lpt-value-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .lpt-fallback {
+    grid-column: 1 / -1;
+  }
+
+  .lpt-value {
+    font-size: var(--mat-sys-title-medium-size);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--lpt-card-ink);
+    outline-offset: -3px;
+  }
+
+  &:disabled {
+    opacity: 0.65;
+  }
+}
+
+.lpt-trigger.is-practice {
+  --lpt-card-surface: var(--mat-sys-primary-container);
+  --lpt-card-ink: var(--mat-sys-on-primary-container);
+}
+
+.lpt-trigger.is-speaker {
+  --lpt-card-surface: var(--mat-sys-secondary-container);
+  --lpt-card-ink: var(--mat-sys-on-secondary-container);
+}
+
+@each $state in enter, repeat {
+  .lpt-value-#{$state} {
+    animation: lpt-value-#{$state}
+      var(--motion-effects)
+      var(--motion-standard-easing);
+  }
+
+  @keyframes lpt-value-#{$state} {
+    from {
+      opacity: 0.7;
+      transform: translateY(3px);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lpt-value-enter,
+  .lpt-value-repeat {
+    animation: none;
+  }
+}

@@ -1,7 +1,10 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { form, FormField, FormRoot, maxLength } from '@angular/forms/signals';
-import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
+import {
+  MAT_BOTTOM_SHEET_DATA,
+  MatBottomSheetRef,
+} from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -12,6 +15,7 @@ import {
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { LANGUAGE_CATALOG } from '../../../core/utils/language-codes';
@@ -29,12 +33,18 @@ import {
 
 export interface StartRoomDialogData {
   readonly defaults?: Partial<
-    Pick<CreateVoiceRoomPayload, 'title' | 'targetLanguage' | 'nativeLanguage' | 'maxStageSeats'>
+    Pick<
+      CreateVoiceRoomPayload,
+      'title' | 'targetLanguage' | 'nativeLanguage' | 'maxStageSeats'
+    >
   >;
+  readonly preferredLanguageCodes?: readonly string[];
   readonly submit?: (payload: CreateVoiceRoomPayload) => Promise<string | null>;
 }
 
 const DEFAULT_MAX_STAGE_SEATS = 8;
+const MIN_STAGE_SEATS = 2;
+const MAX_STAGE_SEATS = 12;
 
 export function defaultRoomTitleForLanguage(code: string): string {
   const match = LANGUAGE_CATALOG.find((lang) => lang.code === code);
@@ -50,6 +60,7 @@ export function defaultRoomTitleForLanguage(code: string): string {
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    MatProgressSpinnerModule,
     MatButtonModule,
     MatIconModule,
     MatTooltipModule,
@@ -63,23 +74,35 @@ export class StartRoomDialog {
   private readonly dialog = inject(MatDialog);
   private readonly analytics = inject(GoogleAnalyticsService);
   private readonly breakpoints = inject(BreakpointObserver);
-  private readonly dialogRef = inject(MatDialogRef<StartRoomDialog, CreateVoiceRoomPayload>, {
-    optional: true,
-  });
+  private readonly dialogRef = inject(
+    MatDialogRef<StartRoomDialog, CreateVoiceRoomPayload>,
+    {
+      optional: true,
+    },
+  );
   private readonly bottomSheetRef = inject(
     MatBottomSheetRef<StartRoomDialog, CreateVoiceRoomPayload>,
     { optional: true },
   );
   private readonly data =
     inject<StartRoomDialogData | null>(MAT_DIALOG_DATA, { optional: true }) ??
-    inject<StartRoomDialogData | null>(MAT_BOTTOM_SHEET_DATA, { optional: true });
+    inject<StartRoomDialogData | null>(MAT_BOTTOM_SHEET_DATA, {
+      optional: true,
+    });
 
   private readonly indexedLanguages = getIndexedLanguageOptions();
   private readonly languageByCode = new Map(
     this.indexedLanguages.map((entry) => [entry.item.value, entry.item]),
   );
 
-  readonly seatOptions = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  readonly minSeats = MIN_STAGE_SEATS;
+  readonly maxSeats = MAX_STAGE_SEATS;
+  readonly seatOptions = Array.from(
+    { length: MAX_STAGE_SEATS - MIN_STAGE_SEATS + 1 },
+    (_, index) => MIN_STAGE_SEATS + index,
+  );
+  readonly seatPresets = [4, 6, 8, 12];
+  readonly swapRevision = signal(0);
   readonly submitError = signal<string | null>(null);
   readonly showMoreOptions = signal(false);
 
@@ -93,7 +116,8 @@ export class StartRoomDialog {
     topic: 'Just chatting',
     targetLanguage: this.initialTarget,
     nativeLanguage: this.initialNative,
-    maxStageSeats: this.data?.defaults?.maxStageSeats ?? DEFAULT_MAX_STAGE_SEATS,
+    maxStageSeats:
+      this.data?.defaults?.maxStageSeats ?? DEFAULT_MAX_STAGE_SEATS,
   });
 
   readonly targetLanguageOption = computed(
@@ -107,7 +131,8 @@ export class StartRoomDialog {
   readonly moreSummary = computed(() => {
     const { topic, maxStageSeats } = this.model();
     const cleanTopic = sanitizeUserText(topic) || 'Just chatting';
-    const shortTopic = cleanTopic.length > 26 ? `${cleanTopic.slice(0, 25)}…` : cleanTopic;
+    const shortTopic =
+      cleanTopic.length > 26 ? `${cleanTopic.slice(0, 25)}…` : cleanTopic;
     return `${shortTopic} · ${maxStageSeats} seats`;
   });
 
@@ -144,11 +169,35 @@ export class StartRoomDialog {
     },
   );
 
+  constructor() {
+    const dialogInitiallyLocked = this.dialogRef?.disableClose;
+    const sheetInitiallyLocked = this.bottomSheetRef?.disableClose;
+    effect(() => {
+      const saving = this.roomForm().submitting();
+      if (this.dialogRef)
+        this.dialogRef.disableClose = saving || !!dialogInitiallyLocked;
+      if (this.bottomSheetRef)
+        this.bottomSheetRef.disableClose = saving || !!sheetInitiallyLocked;
+    });
+  }
+
+  setSeats(seats: number): void {
+    if (
+      !this.roomForm().submitting() &&
+      Number.isInteger(seats) &&
+      seats >= MIN_STAGE_SEATS &&
+      seats <= MAX_STAGE_SEATS
+    ) {
+      this.model.update((value) => ({ ...value, maxStageSeats: seats }));
+    }
+  }
+
   onTitleInput(): void {
     this.titleCustomized.set(true);
   }
 
   pickLanguage(field: 'targetLanguage' | 'nativeLanguage'): void {
+    if (this.roomForm().submitting()) return;
     const isTarget = field === 'targetLanguage';
     const current = this.model()[field];
     openSearchablePicker(this.dialog, this.breakpoints, {
@@ -158,6 +207,7 @@ export class StartRoomDialog {
       allGroupLabel: 'All languages',
       emptyNoun: 'languages',
       options: this.indexedLanguages,
+      preferredValues: this.data?.preferredLanguageCodes,
       selectedValue: current,
     }).subscribe((selected) => {
       if (!selected) return;
@@ -179,11 +229,15 @@ export class StartRoomDialog {
     this.model.update((prev) => ({
       ...prev,
       targetLanguage: nextTarget,
-      title: this.titleCustomized() ? prev.title : defaultRoomTitleForLanguage(nextTarget),
+      title: this.titleCustomized()
+        ? prev.title
+        : defaultRoomTitleForLanguage(nextTarget),
     }));
   }
 
   swapLanguages(): void {
+    if (this.roomForm().submitting()) return;
+    this.swapRevision.update((revision) => revision + 1);
     this.model.update((prev) => {
       const nextTarget = prev.nativeLanguage;
       const nextNative = prev.targetLanguage;
@@ -191,7 +245,9 @@ export class StartRoomDialog {
         ...prev,
         targetLanguage: nextTarget,
         nativeLanguage: nextNative,
-        title: this.titleCustomized() ? prev.title : defaultRoomTitleForLanguage(nextTarget),
+        title: this.titleCustomized()
+          ? prev.title
+          : defaultRoomTitleForLanguage(nextTarget),
       };
     });
   }

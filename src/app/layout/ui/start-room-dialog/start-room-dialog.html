@@ -1,21 +1,32 @@
+@let opening = roomForm().submitting();
 <app-dialog-header
   title="Start a room"
   titleId="startRoomTitle"
   [showClose]="true"
+  [closeDisabled]="opening"
   (closed)="close()"
 />
 
-<form id="startRoomForm" [formRoot]="roomForm">
+<form
+  id="startRoomForm"
+  [formRoot]="roomForm"
+  [attr.aria-busy]="opening ? 'true' : null"
+>
   <mat-dialog-content class="sr-content">
-    <div class="dialog-form-stack">
-      <mat-form-field class="full-width">
-        <mat-label>Title</mat-label>
+    <div class="sr-form-stack">
+      <mat-form-field
+        class="full-width sr-title-field"
+        appearance="outline"
+        subscriptSizing="dynamic"
+      >
+        <mat-label>Room title</mat-label>
         <input
           matInput
           id="srTitleInput"
           type="text"
           dir="auto"
           [formField]="roomForm.title"
+          [readOnly]="opening"
           (input)="onTitleInput()"
           cdkFocusInitial
         />
@@ -26,15 +37,15 @@
 
       @let targetOpt = targetLanguageOption();
       @let nativeOpt = nativeLanguageOption();
-
-      <div class="sr-lang-row">
+      <div class="sr-lang-row" role="group" aria-label="Room languages">
         <app-language-picker-trigger
-          [buttonId]="'srTargetLanguageBtn'"
+          buttonId="srTargetLanguageBtn"
           label="I want to practise"
+          presentation="practice"
+          fallbackIcon="graphic_eq"
+          [motionRevision]="swapRevision()"
           [value]="targetOpt?.label ?? model().targetLanguage"
-          [nativeName]="targetOpt?.sublabel ?? null"
-          [rtlNativeName]="targetOpt?.rtlSublabel ?? false"
-          [flagCode]="targetOpt?.flagCode ?? null"
+          [disabled]="opening"
           (activate)="pickLanguage('targetLanguage')"
         />
 
@@ -45,61 +56,166 @@
           id="srSwapLangsBtn"
           aria-label="Swap languages"
           matTooltip="Swap languages"
+          [disabled]="opening"
           (click)="swapLanguages()"
         >
-          <mat-icon aria-hidden="true">swap_horiz</mat-icon>
+          <mat-icon
+            aria-hidden="true"
+            [class.sr-swap-enter]="swapRevision() % 2 === 1"
+            [class.sr-swap-repeat]="
+              swapRevision() > 0 && swapRevision() % 2 === 0
+            "
+            >swap_horiz</mat-icon
+          >
         </button>
 
         <app-language-picker-trigger
-          [buttonId]="'srNativeLanguageBtn'"
+          buttonId="srNativeLanguageBtn"
           label="For speakers of"
-          [alignEnd]="true"
+          presentation="speaker"
+          fallbackIcon="people_outline"
+          [motionRevision]="swapRevision()"
           [value]="nativeOpt?.label ?? model().nativeLanguage"
-          [nativeName]="nativeOpt?.sublabel ?? null"
-          [rtlNativeName]="nativeOpt?.rtlSublabel ?? false"
-          [flagCode]="nativeOpt?.flagCode ?? null"
+          [disabled]="opening"
           (activate)="pickLanguage('nativeLanguage')"
         />
       </div>
+      <span class="sr-only" role="status">
+        Practise {{ targetOpt?.label ?? model().targetLanguage }} with
+        {{ nativeOpt?.label ?? model().nativeLanguage }} speakers.
+      </span>
 
-      <button
-        matButton="text"
-        type="button"
-        id="srMoreOptionsBtn"
-        class="sr-more-toggle"
-        [attr.aria-expanded]="showMoreOptions()"
-        (click)="toggleMoreOptions()"
+      <section
+        class="sr-settings"
+        [class.is-open]="showMoreOptions()"
+        aria-label="Room settings"
       >
-        <mat-icon aria-hidden="true">{{ showMoreOptions() ? 'expand_less' : 'tune' }}</mat-icon>
-        <span>{{
-          showMoreOptions() ? 'Hide topic & seats' : 'Topic & seats · ' + moreSummary()
-        }}</span>
-      </button>
-
-      @if (showMoreOptions()) {
-        <div class="sr-more-panel">
-          <mat-form-field class="full-width">
-            <mat-label>Topic</mat-label>
-            <input matInput id="srTopicInput" type="text" [formField]="roomForm.topic" />
-            @for (error of roomForm.topic().errors(); track error.kind) {
-              <mat-error>{{ error.message }}</mat-error>
-            }
-          </mat-form-field>
-
-          <mat-form-field class="full-width">
-            <mat-label>Stage seats (including you)</mat-label>
-            <mat-select
-              hideSingleSelectionIndicator
-              [formField]="roomForm.maxStageSeats"
-              aria-label="Stage seats (including you)"
+        <button
+          matButton="text"
+          type="button"
+          id="srMoreOptionsBtn"
+          class="sr-more-toggle"
+          aria-controls="srMoreOptionsPanel"
+          [attr.aria-expanded]="showMoreOptions()"
+          [attr.aria-describedby]="
+            !showMoreOptions() && roomForm.topic().invalid()
+              ? 'srTopicErrorSummary'
+              : null
+          "
+          [disabled]="opening"
+          (click)="toggleMoreOptions()"
+        >
+          <span class="sr-more-toggle-layout">
+            <mat-icon class="sr-settings-icon" aria-hidden="true"
+              >tune</mat-icon
             >
-              @for (seat of seatOptions; track seat) {
-                <mat-option [value]="seat">{{ seat }}</mat-option>
+            <span class="sr-settings-copy">
+              <span class="sr-settings-label">Room settings</span>
+              @if (!showMoreOptions()) {
+                <span class="sr-settings-summary" dir="auto">{{
+                  moreSummary()
+                }}</span>
               }
-            </mat-select>
-          </mat-form-field>
+            </span>
+            <mat-icon aria-hidden="true">{{
+              showMoreOptions() ? "expand_less" : "expand_more"
+            }}</mat-icon>
+          </span>
+        </button>
+
+        <div
+          id="srMoreOptionsPanel"
+          class="sr-panel-fold"
+          [inert]="!showMoreOptions()"
+        >
+          <div class="sr-panel-clip">
+            <div class="sr-more-panel">
+              <mat-form-field
+                class="full-width"
+                appearance="outline"
+                subscriptSizing="dynamic"
+              >
+                <mat-label>Topic</mat-label>
+                <input
+                  matInput
+                  id="srTopicInput"
+                  type="text"
+                  dir="auto"
+                  [formField]="roomForm.topic"
+                  [readOnly]="opening"
+                />
+                @for (error of roomForm.topic().errors(); track error.kind) {
+                  <mat-error>{{ error.message }}</mat-error>
+                }
+              </mat-form-field>
+
+              <fieldset class="sr-seat-settings">
+                <legend>
+                  Stage seats <span class="sr-seat-hint">Including you</span>
+                </legend>
+                <div class="sr-seat-stepper">
+                  <button
+                    matIconButton
+                    type="button"
+                    aria-label="Remove a stage seat"
+                    [disabled]="opening || model().maxStageSeats <= minSeats"
+                    (click)="setSeats(model().maxStageSeats - 1)"
+                  >
+                    <mat-icon aria-hidden="true">remove</mat-icon>
+                  </button>
+                  <mat-form-field
+                    class="sr-seat-field"
+                    subscriptSizing="dynamic"
+                  >
+                    <mat-select
+                      hideSingleSelectionIndicator
+                      [formField]="roomForm.maxStageSeats"
+                      aria-label="Stage seats (including you)"
+                    >
+                      @for (seat of seatOptions; track seat) {
+                        <mat-option [value]="seat">{{ seat }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                  <button
+                    matIconButton
+                    type="button"
+                    aria-label="Add a stage seat"
+                    [disabled]="opening || model().maxStageSeats >= maxSeats"
+                    (click)="setSeats(model().maxStageSeats + 1)"
+                  >
+                    <mat-icon aria-hidden="true">add</mat-icon>
+                  </button>
+                </div>
+                <div class="sr-seat-presets">
+                  @for (seat of seatPresets; track seat) {
+                    <button
+                      matButton="text"
+                      type="button"
+                      [disabled]="opening"
+                      [class.is-selected]="model().maxStageSeats === seat"
+                      [attr.aria-pressed]="model().maxStageSeats === seat"
+                      [attr.aria-label]="seat + ' stage seats'"
+                      (click)="setSeats(seat)"
+                    >
+                      {{ seat }}
+                    </button>
+                  }
+                </div>
+              </fieldset>
+            </div>
+          </div>
         </div>
-      }
+        @if (!showMoreOptions() && roomForm.topic().invalid()) {
+          <p
+            class="dialog-submit-error sr-settings-error"
+            id="srTopicErrorSummary"
+            role="alert"
+          >
+            Check the room topic in settings.
+          </p>
+        }
+      </section>
 
       @if (submitError(); as error) {
         <p class="dialog-submit-error" role="alert">{{ error }}</p>
@@ -107,13 +223,23 @@
     </div>
   </mat-dialog-content>
 
-  <mat-dialog-actions class="sr-actions" align="end">
+  <mat-dialog-actions class="sr-actions">
     <button
       matButton="filled"
       type="submit"
-      [disabled]="roomForm().invalid() || roomForm().submitting()"
+      id="srOpenRoomBtn"
+      [attr.aria-label]="opening ? 'Opening…' : 'Open room'"
+      [disabled]="roomForm().invalid() || opening"
     >
-      {{ roomForm().submitting() ? 'Opening…' : 'Open room' }}
+      <span class="sr-action-content">
+        @if (opening) {
+          <mat-spinner diameter="18" aria-hidden="true" />
+          Opening…
+        } @else {
+          <mat-icon aria-hidden="true">graphic_eq</mat-icon>
+          Open room
+        }
+      </span>
     </button>
   </mat-dialog-actions>
 </form>

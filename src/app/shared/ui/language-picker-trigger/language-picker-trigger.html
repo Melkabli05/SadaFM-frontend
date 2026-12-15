@@ -7,6 +7,9 @@
   aria-haspopup="dialog"
   [attr.aria-invalid]="invalid() ? 'true' : null"
   [attr.aria-describedby]="describedBy()"
+  [class.is-card]="presentation() !== 'plain'"
+  [class.is-practice]="presentation() === 'practice'"
+  [class.is-speaker]="presentation() === 'speaker'"
   [class.is-invalid]="invalid()"
   [class.is-align-end]="alignEnd()"
   (click)="activate.emit($event)"
@@ -19,14 +22,35 @@
     }
   </span>
   <span class="lpt-value-row">
-    @if (flagCode(); as code) {
-      <span class="lpt-flag fi fi-{{ code }}" aria-hidden="true"></span>
+    @if (presentation() === "plain") {
+      @if (flagCode(); as code) {
+        <span class="lpt-flag fi fi-{{ code }}" aria-hidden="true"></span>
+      } @else {
+        <mat-icon class="lpt-fallback" aria-hidden="true">{{
+          fallbackIcon()
+        }}</mat-icon>
+      }
+      <span class="lpt-value" [class.is-placeholder]="placeholder()">{{
+        value()
+      }}</span>
     } @else {
-      <mat-icon class="lpt-fallback" aria-hidden="true">{{ fallbackIcon() }}</mat-icon>
+      <mat-icon class="lpt-fallback" aria-hidden="true">{{
+        fallbackIcon()
+      }}</mat-icon>
+      <span
+        class="lpt-value"
+        dir="auto"
+        [class.lpt-value-enter]="motionRevision() % 2 === 1"
+        [class.lpt-value-repeat]="
+          motionRevision() > 0 && motionRevision() % 2 === 0
+        "
+        >{{ value() }}</span
+      >
     }
-    <span class="lpt-value" [class.is-placeholder]="placeholder()">{{ value() }}</span>
     @if (nativeName(); as native) {
-      <span class="lpt-native" [attr.dir]="rtlNativeName() ? 'rtl' : 'auto'">{{ native }}</span>
+      <span class="lpt-native" [attr.dir]="rtlNativeName() ? 'rtl' : 'auto'">{{
+        native
+      }}</span>
     }
     <mat-icon class="lpt-chevron" aria-hidden="true">expand_more</mat-icon>
   </span>
