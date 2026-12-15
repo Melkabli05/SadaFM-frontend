@@ -1,4 +1,4 @@
-@use "@angular/material" as mat;
+@use '@angular/material' as mat;
 
 :host {
   display: flex;
@@ -45,6 +45,23 @@ app-dialog-header {
   font-size: var(--mat-sys-body-large-size);
 }
 
+.sr-language-pair {
+  display: grid;
+  gap: var(--sp-s);
+  min-inline-size: 0;
+  padding: var(--sp-s);
+  border-radius: var(--r-l-max);
+  background: var(--mat-sys-surface-container-low);
+}
+
+.sr-language-summary {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
 .sr-lang-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--touch-min) minmax(0, 1fr);
@@ -65,6 +82,17 @@ app-dialog-header {
   border-radius: var(--r-full);
   color: var(--mat-sys-on-surface);
   background: var(--mat-sys-surface-container-high);
+}
+
+.sr-swap-btn:not(:disabled) {
+  color: var(--mat-sys-on-primary);
+  background: var(--mat-sys-primary);
+}
+
+.sr-swap-btn mat-icon {
+  inline-size: var(--icon-l);
+  block-size: var(--icon-l);
+  font-size: var(--icon-l);
 }
 
 .sr-settings {
@@ -164,34 +192,89 @@ app-dialog-header {
   border-block-start: 1px solid var(--mat-sys-outline-variant);
 }
 
+.sr-topic {
+  @include mat.form-field-overrides(
+    (
+      outlined-container-shape: var(--mat-sys-corner-extra-large),
+      outlined-outline-color: var(--mat-sys-outline),
+    )
+  );
+  display: grid;
+  gap: var(--sp-xs);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-title-small);
+}
+
 .sr-seat-settings {
   display: grid;
   gap: var(--sp-s);
   min-inline-size: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
 }
 
-.sr-seat-settings legend {
+.sr-seat-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-s);
+}
+
+.sr-seat-copy {
+  display: grid;
+  gap: var(--sp-xxs);
   color: var(--mat-sys-on-surface);
   font: var(--mat-sys-title-small);
-}
-
-.sr-seat-hint {
-  margin-inline-start: var(--sp-xs);
 }
 
 .sr-seat-stepper,
 .sr-seat-presets {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--sp-xs);
+  gap: var(--sp-xxs);
 }
 
-.sr-seat-field {
-  inline-size: 5rem;
+.sr-seat-stepper {
+  padding: var(--sp-xxs);
+  border-radius: var(--r-full);
+  background: var(--mat-sys-surface-container-lowest);
+}
+
+.sr-seat-presets {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.sr-seat-select {
+  appearance: none;
+  box-sizing: border-box;
+  min-inline-size: var(--touch-min);
+  min-block-size: var(--touch-min);
+  padding-inline: var(--sp-xxs);
+  border: 0;
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-title-large);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  text-align-last: center;
+  cursor: pointer;
+
+  option {
+    background: var(--mat-sys-surface-container-lowest);
+    color: var(--mat-sys-on-surface);
+    font: var(--mat-sys-body-large);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
 }
 
 .sr-seat-stepper button,
@@ -238,6 +321,9 @@ app-dialog-header {
   @include mat.button-overrides(
     (
       filled-container-shape: var(--r-full),
+      filled-container-color: var(--mat-sys-inverse-surface),
+      filled-label-text-color: var(--mat-sys-inverse-on-surface),
+      filled-state-layer-color: var(--mat-sys-inverse-on-surface),
     )
   );
   display: inline-flex;
@@ -262,7 +348,7 @@ app-dialog-header {
   }
 }
 
-@container room-creation (width < 17.5rem) {
+@container room-creation (width < 16rem) {
   .sr-lang-row {
     grid-template-columns: 1fr;
   }

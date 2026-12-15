@@ -9,9 +9,14 @@ import {
 } from '@angular/material/dialog';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
-import { MatSelectHarness } from '@angular/material/select/testing';
 import { vi } from 'vitest';
 import { StartRoomDialog, type StartRoomDialogData } from './start-room-dialog';
+
+function selectSeat(element: HTMLElement, seats: number): void {
+  const select = element.querySelector<HTMLSelectElement>('#srSeatSelect')!;
+  select.value = String(seats);
+  select.dispatchEvent(new Event('change'));
+}
 
 describe('StartRoomDialog', () => {
   const closeSpy = vi.fn();
@@ -38,9 +43,8 @@ describe('StartRoomDialog', () => {
   });
 
   it('submits trimmed room settings from the Material controls', async () => {
-    const loader = TestbedHarnessEnvironment.loader(
-      TestBed.createComponent(StartRoomDialog),
-    );
+    const fixture = TestBed.createComponent(StartRoomDialog);
+    const loader = TestbedHarnessEnvironment.loader(fixture);
     await (
       await loader.getHarness(
         MatInputHarness.with({ selector: '#srTitleInput' }),
@@ -56,12 +60,7 @@ describe('StartRoomDialog', () => {
         MatInputHarness.with({ selector: '#srTopicInput' }),
       )
     ).setValue('  Travel stories  ');
-    const seats = await loader.getHarness(
-      MatSelectHarness.with({
-        selector: '[aria-label="Stage seats (including you)"]',
-      }),
-    );
-    await seats.clickOptions({ text: '4' });
+    selectSeat(fixture.nativeElement, 4);
     await (
       await loader.getHarness(
         MatButtonHarness.with({ selector: '#srOpenRoomBtn' }),
@@ -223,7 +222,7 @@ describe('StartRoomDialog', () => {
     expect(
       await (
         await loader.getHarness(
-          MatFormFieldHarness.with({ floatingLabelText: 'Topic' }),
+          MatFormFieldHarness.with({ selector: '.sr-topic mat-form-field' }),
         )
       ).getTextErrors(),
     ).toContain('Max 255 characters.');
@@ -300,12 +299,13 @@ describe('StartRoomDialog', () => {
     ).click();
     expect(fixture.componentInstance.model().maxStageSeats).toBe(12);
     expect(await add.isDisabled()).toBe(true);
-    const direct = await loader.getHarness(
-      MatSelectHarness.with({
-        selector: '[aria-label="Stage seats (including you)"]',
-      }),
-    );
-    await direct.clickOptions({ text: '11' });
+    const select = fixture.nativeElement.querySelector(
+      '#srSeatSelect',
+    ) as HTMLSelectElement;
+    expect(Array.from(select.options, (option) => +option.value)).toEqual([
+      2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+    ]);
+    selectSeat(fixture.nativeElement, 11);
     expect(fixture.componentInstance.model().maxStageSeats).toBe(11);
   });
 
@@ -329,5 +329,21 @@ describe('StartRoomDialog', () => {
     expect(
       element.querySelector('#srNativeLanguageBtn.is-speaker')?.textContent,
     ).toContain('Spanish');
+    expect(
+      element
+        .querySelector('#srTargetLanguageBtn .lpt-language-code')
+        ?.textContent?.trim(),
+    ).toBe('EN');
+    expect(
+      element
+        .querySelector('#srNativeLanguageBtn .lpt-language-code')
+        ?.textContent?.trim(),
+    ).toBe('ES');
+    expect(
+      element
+        .querySelector('.sr-language-summary')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim(),
+    ).toBe('Practise English with Spanish speakers');
   });
 });

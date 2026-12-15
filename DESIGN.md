@@ -169,7 +169,7 @@ Reuse one compact daily discovery banner. With no suitable live rooms, show a cu
 
 #### Start a room
 
-Keep room creation single-step. Use the same Angular Material sheet on mobile and dialog on desktop. Make the full practice and speaker language cards interactive, using primary and secondary container roles respectively; colors stay with the roles when swapped. Reuse the searchable catalog and prioritize confirmed profile language choices when available. Settings are collapsed by default and progressively expose topic and all 2–12 host-inclusive stage seats. Provide +/- controls, presets and direct selection. Keep the primary action reachable while content scrolls, retain the draft on errors, and honor reduced motion.
+Keep room creation single-step. Use the same Angular Material sheet on mobile and dialog on desktop. Make the full practice and speaker language cards interactive, using primary and secondary container roles respectively; colors stay with the roles when swapped. Show the language code above its full name and a short pairing summary below the cards. Reuse the searchable catalog and prioritize confirmed profile language choices when available. Settings are collapsed by default and progressively expose topic and all 2–12 host-inclusive stage seats. Provide +/- controls, presets and direct selection. Keep the primary action reachable while content scrolls, retain the draft on errors, and honor reduced motion.
 
 ### 7.3 Voice rooms
 

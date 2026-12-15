@@ -37,53 +37,56 @@
 
       @let targetOpt = targetLanguageOption();
       @let nativeOpt = nativeLanguageOption();
-      <div class="sr-lang-row" role="group" aria-label="Room languages">
-        <app-language-picker-trigger
-          buttonId="srTargetLanguageBtn"
-          label="I want to practise"
-          presentation="practice"
-          fallbackIcon="graphic_eq"
-          [motionRevision]="swapRevision()"
-          [value]="targetOpt?.label ?? model().targetLanguage"
-          [disabled]="opening"
-          (activate)="pickLanguage('targetLanguage')"
-        />
+      <div class="sr-language-pair">
+        <div class="sr-lang-row" role="group" aria-label="Room languages">
+          <app-language-picker-trigger
+            buttonId="srTargetLanguageBtn"
+            label="I want to practise"
+            presentation="practice"
+            [languageCode]="model().targetLanguage.toUpperCase()"
+            [motionRevision]="swapRevision()"
+            [value]="targetOpt?.label ?? model().targetLanguage.toUpperCase()"
+            [disabled]="opening"
+            (activate)="pickLanguage('targetLanguage')"
+          />
 
-        <button
-          matIconButton
-          type="button"
-          class="sr-swap-btn"
-          id="srSwapLangsBtn"
-          aria-label="Swap languages"
-          matTooltip="Swap languages"
-          [disabled]="opening"
-          (click)="swapLanguages()"
-        >
-          <mat-icon
-            aria-hidden="true"
-            [class.sr-swap-enter]="swapRevision() % 2 === 1"
-            [class.sr-swap-repeat]="
-              swapRevision() > 0 && swapRevision() % 2 === 0
-            "
-            >swap_horiz</mat-icon
+          <button
+            matIconButton
+            type="button"
+            class="sr-swap-btn"
+            id="srSwapLangsBtn"
+            aria-label="Swap languages"
+            matTooltip="Swap languages"
+            [disabled]="opening"
+            (click)="swapLanguages()"
           >
-        </button>
+            <mat-icon
+              aria-hidden="true"
+              [class.sr-swap-enter]="swapRevision() % 2 === 1"
+              [class.sr-swap-repeat]="
+                swapRevision() > 0 && swapRevision() % 2 === 0
+              "
+              >swap_horiz</mat-icon
+            >
+          </button>
 
-        <app-language-picker-trigger
-          buttonId="srNativeLanguageBtn"
-          label="For speakers of"
-          presentation="speaker"
-          fallbackIcon="people_outline"
-          [motionRevision]="swapRevision()"
-          [value]="nativeOpt?.label ?? model().nativeLanguage"
-          [disabled]="opening"
-          (activate)="pickLanguage('nativeLanguage')"
-        />
+          <app-language-picker-trigger
+            buttonId="srNativeLanguageBtn"
+            label="For speakers of"
+            presentation="speaker"
+            [languageCode]="model().nativeLanguage.toUpperCase()"
+            [motionRevision]="swapRevision()"
+            [value]="nativeOpt?.label ?? model().nativeLanguage.toUpperCase()"
+            [disabled]="opening"
+            (activate)="pickLanguage('nativeLanguage')"
+          />
+        </div>
+        <p class="sr-language-summary" role="status">
+          Practise
+          <bdi>{{ targetOpt?.label ?? model().targetLanguage }}</bdi> with
+          <bdi>{{ nativeOpt?.label ?? model().nativeLanguage }}</bdi> speakers
+        </p>
       </div>
-      <span class="sr-only" role="status">
-        Practise {{ targetOpt?.label ?? model().targetLanguage }} with
-        {{ nativeOpt?.label ?? model().nativeLanguage }} speakers.
-      </span>
 
       <section
         class="sr-settings"
@@ -118,7 +121,7 @@
               }
             </span>
             <mat-icon aria-hidden="true">{{
-              showMoreOptions() ? "expand_less" : "expand_more"
+              showMoreOptions() ? 'expand_less' : 'expand_more'
             }}</mat-icon>
           </span>
         </button>
@@ -130,62 +133,78 @@
         >
           <div class="sr-panel-clip">
             <div class="sr-more-panel">
-              <mat-form-field
-                class="full-width"
-                appearance="outline"
-                subscriptSizing="dynamic"
-              >
-                <mat-label>Topic</mat-label>
-                <input
-                  matInput
-                  id="srTopicInput"
-                  type="text"
-                  dir="auto"
-                  [formField]="roomForm.topic"
-                  [readOnly]="opening"
-                />
-                @for (error of roomForm.topic().errors(); track error.kind) {
-                  <mat-error>{{ error.message }}</mat-error>
-                }
-              </mat-form-field>
+              <div class="sr-topic">
+                <label for="srTopicInput">Topic</label>
+                <mat-form-field
+                  class="full-width"
+                  appearance="outline"
+                  subscriptSizing="dynamic"
+                >
+                  <input
+                    matInput
+                    id="srTopicInput"
+                    type="text"
+                    dir="auto"
+                    [formField]="roomForm.topic"
+                    [readOnly]="opening"
+                  />
+                  @for (error of roomForm.topic().errors(); track error.kind) {
+                    <mat-error>{{ error.message }}</mat-error>
+                  }
+                </mat-form-field>
+              </div>
 
-              <fieldset class="sr-seat-settings">
-                <legend>
-                  Stage seats <span class="sr-seat-hint">Including you</span>
-                </legend>
-                <div class="sr-seat-stepper">
-                  <button
-                    matIconButton
-                    type="button"
-                    aria-label="Remove a stage seat"
-                    [disabled]="opening || model().maxStageSeats <= minSeats"
-                    (click)="setSeats(model().maxStageSeats - 1)"
-                  >
-                    <mat-icon aria-hidden="true">remove</mat-icon>
-                  </button>
-                  <mat-form-field
-                    class="sr-seat-field"
-                    subscriptSizing="dynamic"
-                  >
-                    <mat-select
-                      hideSingleSelectionIndicator
-                      [formField]="roomForm.maxStageSeats"
-                      aria-label="Stage seats (including you)"
+              <div
+                class="sr-seat-settings"
+                role="group"
+                aria-labelledby="srSeatLabel"
+              >
+                <div class="sr-seat-row">
+                  <div class="sr-seat-copy">
+                    <label id="srSeatLabel" for="srSeatSelect"
+                      >Stage seats</label
+                    >
+                    <span class="sr-seat-hint" id="srSeatHint"
+                      >Including you</span
+                    >
+                  </div>
+                  <div class="sr-seat-stepper">
+                    <button
+                      matIconButton
+                      type="button"
+                      aria-label="Remove a stage seat"
+                      [disabled]="opening || model().maxStageSeats <= minSeats"
+                      (click)="setSeats(model().maxStageSeats - 1)"
+                    >
+                      <mat-icon aria-hidden="true">remove</mat-icon>
+                    </button>
+                    <select
+                      #seatSelect
+                      id="srSeatSelect"
+                      class="sr-seat-select"
+                      aria-describedby="srSeatHint"
+                      [disabled]="opening"
+                      (change)="setSeats(+seatSelect.value)"
                     >
                       @for (seat of seatOptions; track seat) {
-                        <mat-option [value]="seat">{{ seat }}</mat-option>
+                        <option
+                          [value]="seat"
+                          [selected]="model().maxStageSeats === seat"
+                        >
+                          {{ seat }}
+                        </option>
                       }
-                    </mat-select>
-                  </mat-form-field>
-                  <button
-                    matIconButton
-                    type="button"
-                    aria-label="Add a stage seat"
-                    [disabled]="opening || model().maxStageSeats >= maxSeats"
-                    (click)="setSeats(model().maxStageSeats + 1)"
-                  >
-                    <mat-icon aria-hidden="true">add</mat-icon>
-                  </button>
+                    </select>
+                    <button
+                      matIconButton
+                      type="button"
+                      aria-label="Add a stage seat"
+                      [disabled]="opening || model().maxStageSeats >= maxSeats"
+                      (click)="setSeats(model().maxStageSeats + 1)"
+                    >
+                      <mat-icon aria-hidden="true">add</mat-icon>
+                    </button>
+                  </div>
                 </div>
                 <div class="sr-seat-presets">
                   @for (seat of seatPresets; track seat) {
@@ -202,7 +221,7 @@
                     </button>
                   }
                 </div>
-              </fieldset>
+              </div>
             </div>
           </div>
         </div>

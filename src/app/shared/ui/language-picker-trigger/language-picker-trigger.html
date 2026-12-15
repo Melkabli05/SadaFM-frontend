@@ -22,7 +22,7 @@
     }
   </span>
   <span class="lpt-value-row">
-    @if (presentation() === "plain") {
+    @if (presentation() === 'plain') {
       @if (flagCode(); as code) {
         <span class="lpt-flag fi fi-{{ code }}" aria-hidden="true"></span>
       } @else {
@@ -34,24 +34,30 @@
         value()
       }}</span>
     } @else {
-      <mat-icon class="lpt-fallback" aria-hidden="true">{{
-        fallbackIcon()
-      }}</mat-icon>
       <span
-        class="lpt-value"
-        dir="auto"
+        class="lpt-card-language"
         [class.lpt-value-enter]="motionRevision() % 2 === 1"
         [class.lpt-value-repeat]="
           motionRevision() > 0 && motionRevision() % 2 === 0
         "
-        >{{ value() }}</span
       >
+        @if (languageCode(); as code) {
+          <span class="lpt-language-code" dir="ltr" aria-hidden="true">{{
+            code
+          }}</span>
+        }
+        <span class="lpt-value"
+          ><bdi>{{ value() }}</bdi></span
+        >
+      </span>
     }
     @if (nativeName(); as native) {
       <span class="lpt-native" [attr.dir]="rtlNativeName() ? 'rtl' : 'auto'">{{
         native
       }}</span>
     }
-    <mat-icon class="lpt-chevron" aria-hidden="true">expand_more</mat-icon>
+    @if (presentation() === 'plain') {
+      <mat-icon class="lpt-chevron" aria-hidden="true">expand_more</mat-icon>
+    }
   </span>
 </button>

@@ -152,7 +152,8 @@
   --mat-dialog-container-shape: var(--r-xl);
 }
 
-.mat-mdc-bottom-sheet-container.sada-room-creation-sheet {
+.sada-room-creation-sheet .mat-bottom-sheet-container {
+  max-block-size: none;
   padding: 0;
   overflow: hidden;
   border-start-start-radius: var(--r-xl);

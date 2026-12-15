@@ -120,7 +120,7 @@
 .lpt-trigger.is-card {
   @include mat.button-overrides(
     (
-      outlined-container-shape: var(--r-l-inc),
+      outlined-container-shape: var(--r-l-max),
       outlined-outline-color: transparent,
       outlined-label-text-color: var(--lpt-card-ink),
       outlined-state-layer-color: var(--lpt-card-ink),
@@ -130,7 +130,7 @@
   min-block-size: 7.5rem;
   justify-content: space-between;
   gap: var(--sp-s);
-  padding: var(--sp-m);
+  padding: var(--sp-m) var(--sp-s);
   background-color: var(--lpt-card-surface);
   color: var(--lpt-card-ink);
 
@@ -147,13 +147,19 @@
     overflow-wrap: anywhere;
   }
 
-  .lpt-value-row {
+  .lpt-card-language {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--sp-xxs);
+    min-inline-size: 0;
   }
 
-  .lpt-fallback {
-    grid-column: 1 / -1;
+  .lpt-language-code {
+    font: var(--mat-sys-headline-small);
+    font-weight: 700;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: match-parent;
+    unicode-bidi: isolate;
   }
 
   .lpt-value {
