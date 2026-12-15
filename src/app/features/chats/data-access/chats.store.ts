@@ -111,7 +111,6 @@ export class ChatsStore {
   private readonly recipientDrafts = signal(new Map<string, string>());
   private readonly readingPositions = new Map<string, number>();
   private readonly inboxPositions = new Map<string, number>();
-  readonly inboxSearchOpen = signal(false);
   readonly inboxSearchText = signal('');
   private readonly detailValue = signal<ConversationDetails | null>(null);
   private readonly inboxFilterValue = signal<InboxFilter>({});
@@ -254,7 +253,6 @@ export class ChatsStore {
     this.readingPositions.clear();
     this.inboxPositions.clear();
     this.inboxSearchText.set('');
-    this.inboxSearchOpen.set(false);
     this.detailValue.set(null);
     this.inboxFilterValue.set({});
     this.inboxGeneration++;

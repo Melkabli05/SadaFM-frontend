@@ -1,6 +1,5 @@
 import { DOCUMENT, DatePipe, isPlatformBrowser } from '@angular/common';
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
@@ -12,7 +11,6 @@ import {
   computed,
   effect,
   inject,
-  Injector,
   signal,
   untracked,
   viewChild,
@@ -51,10 +49,16 @@ import { SocialRelationshipStore } from '../../../core/auth/social-relationship.
 import { ProfilePreviewService } from '../../../shared/services/profile-preview';
 import { openHostProfileDialog } from '../../../shared/ui/host-profile-dialog/host-profile-dialog';
 import { SearchField } from '../../../shared/ui/search-field/search-field';
+import {
+  SegmentedControl,
+  type SegmentedOption,
+} from '../../../shared/ui/segmented-control/segmented-control';
 import { createInboxTimestampFormatter } from '../utils/inbox-timestamp';
 import { KlipyGifSearch } from '../../../shared/data-access/klipy-gifs';
 import type { GifItem } from '../../../shared/models/gif.model';
 import type { VoiceDraft } from '../../../shared/ui/voice-message/voice-recorder';
+
+type InboxView = 'all' | 'unread' | 'requests';
 
 @Component({
   selector: 'app-chats-page',
@@ -72,6 +76,7 @@ import type { VoiceDraft } from '../../../shared/ui/voice-message/voice-recorder
     MatMenuModule,
     MatDialogModule,
     SearchField,
+    SegmentedControl,
   ],
   providers: [KlipyGifSearch],
   templateUrl: './chats.page.html',
@@ -106,7 +111,6 @@ export class ChatsPage {
     () => this.contactChoices.find((choice) => choice.value === this.contactPolicy())?.label,
   );
   private readonly dialog = inject(MatDialog);
-  private readonly injector = inject(Injector);
   private readonly bottomSheet = inject(MatBottomSheet);
   private readonly profiles = inject(ProfilePreviewService);
   private readonly relations = inject(SocialRelationshipStore);
@@ -114,8 +118,6 @@ export class ChatsPage {
   private readonly formatTimestamp = createInboxTimestampFormatter(inject(LOCALE_ID));
   private readonly now = signal(Date.now());
   readonly timestamp = (value: string) => this.formatTimestamp(value, this.now());
-  readonly searchOpen = this.store.inboxSearchOpen;
-  private readonly searchField = viewChild<SearchField>('inboxSearchField');
   readonly inboxSearch = this.store.inboxSearchText;
   private readonly debouncedSearch = toSignal(
     toObservable(this.inboxSearch).pipe(debounceTime(300)),
@@ -215,10 +217,17 @@ export class ChatsPage {
       ? 'requests'
       : this.inboxView() + ':' + this.debouncedSearch().trim(),
   );
-  readonly requestBadgeLabel = computed(() => {
+  readonly inboxViews = computed<readonly SegmentedOption<InboxView>[]>(() => {
     const count = this.store.requests().length;
-    if (!count) return 'Requests';
-    return `Requests, ${this.store.hasMoreRequests() ? 'at least ' : ''}${count} pending`;
+    return [
+      { value: 'all', label: 'All' },
+      ...(this.media()?.inboxFilters ? [{ value: 'unread' as const, label: 'Unread' }] : []),
+      {
+        value: 'requests',
+        label: 'Requests',
+        count: count ? (this.store.hasMoreRequests() ? `${count}+` : count) : null,
+      },
+    ];
   });
   readonly conversation = this.store.activeConversation;
   readonly incoming = computed(() =>
@@ -667,17 +676,11 @@ export class ChatsPage {
       });
     }
   }
-  toggleInboxSearch(): void {
-    if (this.searchOpen()) this.clearInboxSearch();
-    else {
-      this.searchOpen.set(true);
-      afterNextRender(() => this.searchField()?.focus(), { injector: this.injector });
-    }
-  }
-
-  clearInboxSearch(): void {
-    this.inboxSearch.set('');
-    this.searchOpen.set(false);
+  selectInboxView(view: InboxView): void {
+    if (view === this.inboxView() && !this.focused()) return;
+    void this.router.navigate(['/chats'], {
+      queryParams: view === 'all' ? {} : { view },
+    });
   }
 
   retryRecipientLookup(): void {

@@ -1,7 +1,5 @@
 .mobile-compose,
-.inbox-actions .mobile-settings,
-.filter-check,
-.requests-badge {
+.inbox-actions .mobile-settings {
   display: none;
 }
 
@@ -24,55 +22,6 @@
   }
   .inbox-actions .mobile-settings {
     display: inline-flex;
-  }
-  .filters {
-    display: grid;
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
-    align-items: stretch;
-    gap: var(--sp-xxs);
-    padding: var(--sp-xs) var(--sp-s);
-  }
-  .filters a {
-    justify-content: center;
-    gap: var(--sp-xxs);
-    min-inline-size: 0;
-    padding-inline: var(--sp-xxs);
-    border-radius: var(--r-xs);
-    font-size: 0.875rem;
-    font-weight: 500;
-    transition:
-      border-radius var(--motion-standard) var(--motion-standard-easing),
-      background-color var(--motion-standard) var(--motion-standard-easing);
-  }
-  .filters a:first-child {
-    border-start-start-radius: var(--r-full);
-    border-end-start-radius: var(--r-full);
-  }
-  .filters a:last-child {
-    border-start-end-radius: var(--r-full);
-    border-end-end-radius: var(--r-full);
-  }
-  .filters a[aria-current] {
-    border-radius: var(--r-full);
-  }
-  .filters a[aria-current] .filter-check {
-    display: block;
-    font-size: 0.875rem;
-    inline-size: 0.875rem;
-    block-size: 0.875rem;
-  }
-  .requests-badge {
-    display: inline-grid;
-    place-items: center;
-    border-radius: var(--r-full);
-    padding-inline: var(--sp-xxs);
-    min-inline-size: 1.125rem;
-    min-block-size: 1.125rem;
-    background: var(--mat-sys-secondary-container);
-    color: var(--mat-sys-on-secondary-container);
-    font-size: 0.75rem;
-    font-variant-numeric: tabular-nums;
   }
   .inbox-scroll {
     padding: var(--sp-xxs) var(--sp-s) var(--sp-s);
@@ -144,12 +93,14 @@
       --compose-gap: 0;
       border-radius: var(--r-m);
     }
-    .filters a[aria-current] .filter-check {
-      display: none;
-    }
   }
 
   @media (orientation: landscape) and (height < 420px) {
+    @media (width >= 520px) {
+      .inbox-controls:has(.inbox-search) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
     .inbox-actions .desktop-compose {
       display: inline-flex;
     }
@@ -162,7 +113,6 @@
 @media (prefers-reduced-motion: reduce) {
   .compose-fab,
   .compose-copy,
-  .filters a,
   .row {
     transition: none;
   }
