@@ -1,0 +1,49 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: inline-flex;
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-xs);
+  min-inline-size: var(--touch-min);
+  min-block-size: var(--touch-min);
+  padding-inline: var(--sp-s);
+  border-radius: var(--r-full);
+  transition:
+    border-radius var(--motion-effects) var(--motion-standard-easing),
+    background-color var(--motion-effects) var(--motion-standard-easing);
+
+  @include mat.button-overrides(
+    (
+      tonal-container-color: var(--mat-sys-primary-container),
+      tonal-label-text-color: var(--mat-sys-on-primary-container),
+      tonal-state-layer-color: var(--mat-sys-on-primary-container),
+    )
+  );
+
+  mat-icon {
+    margin: 0;
+  }
+
+  &.has-filters {
+    padding-inline: var(--sp-m);
+    border-radius: var(--r-l-inc);
+    @include mat.button-overrides(
+      (
+        tonal-container-color: var(--mat-sys-primary),
+        tonal-label-text-color: var(--mat-sys-on-primary),
+        tonal-state-layer-color: var(--mat-sys-on-primary),
+      )
+    );
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
+}

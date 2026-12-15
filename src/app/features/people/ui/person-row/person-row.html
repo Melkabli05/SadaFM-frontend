@@ -64,7 +64,6 @@
 
   <section
     class="person-exchange"
-    [class.is-reciprocal]="exchange.learning.visible.length > 0"
     aria-label="Language exchange"
   >
     <div class="person-language-group person-spoken-language">
@@ -82,9 +81,6 @@
     </div>
 
     @if (exchange.learning.visible.length) {
-    <mat-icon class="person-exchange-arrow" aria-hidden="true"
-      >sync_alt</mat-icon
-    >
     <div class="person-language-group person-learning-language">
       <span class="person-language-label">Learning</span>
       <span class="person-language-names" dir="auto">
@@ -110,12 +106,10 @@
       [excludeLanguageReasons]="true"
       [showScore]="false"
     />
-    <span
-      class="person-fit-badge"
-      [attr.aria-label]="'Partner fit ' + match.score + ' percent'"
-    >
+    <details class="person-match-info">
+      <summary>Match details</summary>
       <bdi dir="ltr">{{ match.score }}% fit</bdi>
-    </span>
+    </details>
   </div>
   }
 

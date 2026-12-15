@@ -48,7 +48,7 @@ describe('ProfileAccount', () => {
     expect(prefSpy).toHaveBeenCalledWith('dark');
   });
 
-  it('marks the active dark theme preview as selected', () => {
+  it('marks only the active theme card as selected', () => {
     const fixture = TestBed.createComponent(ProfileAccount);
     fixture.componentRef.setInput('category', 'appearance');
     fixture.componentRef.setInput('themePreference', 'dark');
@@ -58,9 +58,10 @@ describe('ProfileAccount', () => {
       'button[aria-label="Dark theme"]',
     ) as HTMLButtonElement;
     expect(darkCard.getAttribute('aria-pressed')).toBe('true');
-    expect(darkCard.querySelector('.pa-theme-preview')?.classList.contains('theme-dark')).toBe(
-      true,
-    );
+    expect(darkCard.querySelector('.pa-theme-selected')?.textContent).toBe('check_circle');
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll('.pa-theme-card')).toHaveLength(3);
+    expect(host.querySelectorAll('.pa-theme-card[aria-pressed="true"]')).toHaveLength(1);
   });
 
   it('shows App section and Install SadaFM app only when canInstall or iOS hint applies, and emits signOutClicked', () => {

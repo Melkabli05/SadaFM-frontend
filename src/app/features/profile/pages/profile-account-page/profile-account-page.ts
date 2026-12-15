@@ -2,6 +2,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
+import { MatRippleModule } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
@@ -15,7 +16,7 @@ import { ProfileAccount } from '../../ui/profile-account/profile-account';
 import { ProfilePreferences } from '../../ui/profile-preferences/profile-preferences';
 
 const SETTINGS_CATEGORIES = [
-  { id: 'appearance', title: 'Appearance', summary: 'Theme and display', icon: 'palette' },
+  { id: 'appearance', title: 'Appearance', summary: 'Light, Dark or System', icon: 'palette' },
   {
     id: 'notifications',
     title: 'Notifications',
@@ -35,8 +36,10 @@ const SETTINGS_CATEGORIES = [
     summary: 'Personalized game suggestions',
     icon: 'sports_esports',
   },
-  { id: 'account', title: 'Account', summary: 'Email and account management', icon: 'person' },
+  { id: 'account', title: 'Account', summary: 'Email, sign-out and deletion', icon: 'person' },
 ] as const;
+
+const SETTINGS_GROUPS = [SETTINGS_CATEGORIES.slice(0, 3), SETTINGS_CATEGORIES.slice(3)];
 
 type SettingsCategory = (typeof SETTINGS_CATEGORIES)[number]['id'];
 type AccountCategory = Extract<SettingsCategory, 'appearance' | 'voice' | 'account'>;
@@ -48,7 +51,7 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
 
 @Component({
   selector: 'app-profile-account-page',
-  imports: [MatIconModule, RouterLink, PageHeader, ProfileAccount, ProfilePreferences],
+  imports: [MatRippleModule, MatIconModule, RouterLink, PageHeader, ProfileAccount, ProfilePreferences],
   styles: `
     :host {
       display: block;
@@ -67,62 +70,64 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
       --page-header-gap: var(--sp-s);
     }
 
-    .settings-nav a,
-    .settings-mobile-index a {
-      min-block-size: var(--touch-min);
-    }
-
     .settings-layout {
       display: grid;
       grid-template-columns: minmax(13rem, 0.32fr) minmax(0, 1fr);
       align-items: start;
-      gap: var(--sp-m);
-      padding: var(--card-pad);
-      border-radius: var(--r-xl-inc);
-      background: var(--mat-sys-surface-container-low);
+      gap: var(--sp-l);
     }
 
-    .settings-nav,
-    .settings-mobile-index {
+    .settings-nav {
       display: grid;
-      gap: var(--sp-xs);
+      gap: var(--sp-l);
       min-width: 0;
-      padding: var(--sp-s);
-      border-radius: var(--r-xl);
-      background: var(--mat-sys-surface);
     }
 
-    .settings-nav a,
-    .settings-mobile-index a {
+    .settings-group {
       display: grid;
-      grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+      gap: var(--sp-xxs);
+    }
+
+    .settings-nav a {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr) auto;
       align-items: center;
       gap: var(--sp-m);
-      padding-inline: var(--sp-s);
-      min-block-size: 4rem;
-      border-radius: var(--r-l);
-      background: var(--mat-sys-surface);
+      padding: var(--sp-s) var(--sp-m);
+      min-block-size: 4.5rem;
+      box-sizing: border-box;
+      border-radius: var(--r-xs);
+      background: var(--mat-sys-surface-container-low);
       color: var(--mat-sys-on-surface);
       text-decoration: none;
+      overflow-wrap: anywhere;
     }
 
-    .settings-nav a:hover,
-    .settings-mobile-index a:hover {
-      background: var(--mat-sys-surface-container-low);
+    .settings-group a:first-child {
+      border-start-start-radius: var(--mat-sys-corner-extra-large);
+      border-start-end-radius: var(--mat-sys-corner-extra-large);
+    }
+
+    .settings-group a:last-child {
+      border-end-start-radius: var(--mat-sys-corner-extra-large);
+      border-end-end-radius: var(--mat-sys-corner-extra-large);
+    }
+
+    .settings-nav a:hover {
+      background: var(--mat-sys-surface-container);
     }
 
     .settings-nav a[aria-current='page'] {
       background: var(--mat-sys-primary-container);
       color: var(--mat-sys-on-primary-container);
-      font-weight: var(--mat-sys-title-small-weight);
     }
 
     .settings-icon {
       display: grid;
       place-items: center;
-      inline-size: 2.5rem;
-      block-size: 2.5rem;
-      border-radius: var(--r-m);
+      inline-size: 44px;
+      block-size: 44px;
+      border-radius: var(--r-l);
       background: var(--mat-sys-surface);
       color: var(--mat-sys-on-surface-variant);
     }
@@ -186,14 +191,12 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
       color: var(--mat-sys-on-primary-container);
     }
 
-    .settings-nav a:focus-visible,
-    .settings-mobile-index a:focus-visible {
+    .settings-nav a:focus-visible {
       outline: 2px solid var(--focus-ring);
-      outline-offset: 2px;
+      outline-offset: -2px;
     }
 
-    :host-context([dir='rtl']) .settings-nav a > mat-icon,
-    :host-context([dir='rtl']) .settings-mobile-index a > mat-icon {
+    :host-context([dir='rtl']) .settings-nav a > mat-icon {
       transform: scaleX(-1);
     }
 
@@ -212,43 +215,15 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
       min-height: var(--touch-min);
     }
 
-    .settings-mobile-index {
-      display: none;
-    }
-
     @media (max-width: 55.99rem) {
-      .settings-page.is-mobile-detail .settings-page-head {
+      .settings-page.is-mobile-detail .settings-page-head,
+      .settings-page.is-mobile-detail .settings-nav,
+      .settings-page.is-mobile-index .settings-content {
         display: none;
       }
 
       .settings-layout {
         grid-template-columns: minmax(0, 1fr);
-      }
-
-      .settings-page.is-mobile-detail .settings-layout {
-        gap: 0;
-        padding: 0;
-        border-radius: 0;
-        background: transparent;
-      }
-
-      .settings-nav {
-        display: none;
-      }
-
-      .settings-mobile-index {
-        display: grid;
-      }
-
-      .settings-mobile-index a {
-        grid-template-columns: 3.5rem minmax(0, 1fr) auto;
-        gap: var(--sp-s);
-        min-block-size: 4.5rem;
-      }
-
-      .settings-icon {
-        inline-size: 3.5rem;
-        block-size: 3.5rem;
       }
 
       .settings-brand {
@@ -257,14 +232,6 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
 
       .settings-category-head {
         --page-header-back-display: inline-flex;
-      }
-
-      .settings-page.is-mobile-detail .settings-mobile-index {
-        display: none;
-      }
-
-      .settings-page.is-mobile-index .settings-content {
-        display: none;
       }
     }
   `,
@@ -287,35 +254,27 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
 
           <div class="settings-layout">
             <nav class="settings-nav" aria-label="Settings categories">
-              @for (item of categories; track item.id) {
-                <a
-                  [routerLink]="['/profile', 'account', item.id]"
-                  [attr.aria-current]="selectedCategory().id === item.id ? 'page' : null"
-                >
-                  <span [class]="'settings-icon category-' + item.id"
-                    ><mat-icon aria-hidden="true">{{ item.icon }}</mat-icon></span
-                  >
-                  <span class="settings-copy">
-                    <strong>{{ item.title }}</strong>
-                    <span>{{ item.summary }}</span>
-                  </span>
-                  <mat-icon aria-hidden="true">chevron_right</mat-icon>
-                </a>
-              }
-            </nav>
-
-            <nav class="settings-mobile-index" aria-label="Settings categories">
-              @for (item of categories; track item.id) {
-                <a [routerLink]="['/profile', 'account', item.id]">
-                  <span [class]="'settings-icon category-' + item.id"
-                    ><mat-icon aria-hidden="true">{{ item.icon }}</mat-icon></span
-                  >
-                  <span class="settings-copy">
-                    <strong>{{ item.title }}</strong>
-                    <span>{{ item.summary }}</span>
-                  </span>
-                  <mat-icon aria-hidden="true">chevron_right</mat-icon>
-                </a>
+              @for (group of groups; track $index) {
+                <div class="settings-group">
+                  @for (item of group; track item.id) {
+                    <a
+                      matRipple
+                      [routerLink]="['/profile', 'account', item.id]"
+                      [attr.aria-current]="
+                        !mobileIndex() && selectedCategory().id === item.id ? 'page' : null
+                      "
+                    >
+                      <span [class]="'settings-icon category-' + item.id">
+                        <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
+                      </span>
+                      <span class="settings-copy">
+                        <strong>{{ item.title }}</strong>
+                        <span>{{ item.summary }}</span>
+                      </span>
+                      <mat-icon aria-hidden="true">chevron_right</mat-icon>
+                    </a>
+                  }
+                </div>
               }
               <p class="settings-brand">SadaFM</p>
             </nav>
@@ -379,7 +338,7 @@ export class ProfileAccountPage {
   readonly preferences = inject(PreferencesStore);
   readonly store = inject(ProfileStore);
   readonly push = inject(PushNotificationsService);
-  readonly categories = SETTINGS_CATEGORIES;
+  readonly groups = SETTINGS_GROUPS;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastNotifier, { optional: true });

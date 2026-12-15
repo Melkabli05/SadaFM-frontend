@@ -1,12 +1,15 @@
 <mat-button-toggle-group
   class="segmented-control"
   [class.is-full-width]="fullWidth()"
+  [class.is-sliding]="slidingIndicator() && fullWidth() && selectedIndex() >= 0"
+  [style.--segment-count]="options().length"
+  [style.--segment-active]="selectedIndex()"
   hideSingleSelectionIndicator
   [attr.aria-label]="ariaLabel() ?? null"
   [attr.aria-labelledby]="ariaLabelledBy() ?? null"
   [value]="value()"
   [disabled]="disabled()"
-  (valueChange)="onValueChange($event)"
+  (change)="onValueChange($event.value)"
 >
   @for (option of options(); track option.value) {
     <mat-button-toggle
@@ -17,7 +20,7 @@
       @if (option.icon; as icon) {
         <mat-icon class="segmented-icon" aria-hidden="true">{{ icon }}</mat-icon>
       }
-      {{ option.label }}
+      <span class="segmented-label">{{ option.label }}</span>
       @if (option.count !== undefined && option.count !== null) {
         <span class="segmented-count">· {{ countLabel(option.count) }}</span>
       }

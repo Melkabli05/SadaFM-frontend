@@ -59,3 +59,45 @@
   color: inherit;
   font-variant-numeric: tabular-nums;
 }
+
+.segmented-control.is-sliding {
+  position: relative;
+  isolation: isolate;
+  --segment-size: calc((100% - 2 * var(--segmented-padding)) / var(--segment-count));
+
+  @include mat.button-toggle-overrides(
+    (
+      selected-state-background-color: transparent,
+    )
+  );
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block: var(--segmented-padding);
+    inset-inline-start: calc(
+      var(--segmented-padding) + var(--segment-active) * var(--segment-size)
+    );
+    inline-size: var(--segment-size);
+    border-radius: var(--segmented-radius);
+    background: var(--segmented-selected-bg);
+    pointer-events: none;
+    transition: inset-inline-start var(--motion-spatial) var(--motion-standard-easing);
+  }
+
+  mat-button-toggle {
+    z-index: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::before {
+      transition: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    &::before {
+      border: 2px solid Highlight;
+    }
+  }
+}

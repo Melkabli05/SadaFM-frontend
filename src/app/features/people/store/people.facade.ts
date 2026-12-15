@@ -42,6 +42,8 @@ export class PeopleFacade {
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly router = inject(Router, { optional: true });
 
+  private exploreQuery = '';
+
   readonly query: Signal<string> = this.store.query;
   readonly view: Signal<PeopleView> = this.store.view;
   readonly searching: Signal<boolean> = this.store.searching;
@@ -83,6 +85,7 @@ export class PeopleFacade {
   setQuery(raw: string): void {
     const cleaned = sanitizeUserText(raw);
     this.store.setQuery(cleaned);
+    if (this.store.view() === 'explore') this.exploreQuery = cleaned;
     if (this.route && this.router) {
       void this.router.navigate([], {
         relativeTo: this.route,
@@ -98,17 +101,27 @@ export class PeopleFacade {
 
   selectView(view: PeopleView): void {
     if (this.store.view() === view) return;
-    this.store.setView(view);
+    if (this.store.view() === 'explore') this.exploreQuery = this.store.query();
+    const q = view === 'explore' ? this.exploreQuery : '';
+    this.store.setView(view, q);
     if (!this.route || !this.router) return;
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: view === 'explore' ? { view } : { view: null, q: null },
+      queryParams: { view: view === 'explore' && !q ? view : null, q: q || null },
       queryParamsHandling: 'merge',
     });
   }
 
   openConnections(): void {
-    void this.router?.navigate(['/profile/connections'], { queryParams: { from: 'people' } });
+    void this.router?.navigate(['/profile/connections'], {
+      queryParams: {
+        from: 'people',
+        view: this.view() === 'explore' && !this.query() ? 'explore' : null,
+        q: this.query() || null,
+        speaks: this.spokenLanguageFilter(),
+        learns: this.learningLanguageFilter(),
+      },
+    });
   }
 
   refresh(): void {
@@ -131,12 +144,12 @@ export class PeopleFacade {
     this.setLanguageFilters(null, null);
   }
 
-  rememberScrollPosition(position: PeopleScrollPosition): void {
-    this.store.rememberScrollPosition(position);
+  rememberScrollPosition(position: PeopleScrollPosition, view = this.view()): void {
+    this.store.rememberScrollPosition(position, view);
   }
 
-  takeScrollPosition(): PeopleScrollPosition | null {
-    return this.store.takeScrollPosition();
+  takeScrollPosition(view = this.view()): PeopleScrollPosition | null {
+    return this.store.takeScrollPosition(view);
   }
 
   toggleFollow(person: DiscoveredUserResponse): void {
@@ -210,7 +223,7 @@ export class PeopleFacade {
     });
   }
 
-  private setLanguageFilters(spoken: string | null, learning: string | null): void {
+  setLanguageFilters(spoken: string | null, learning: string | null): void {
     this.store.setLanguageFilters(spoken, learning);
     if (!this.route || !this.router) return;
     void this.router.navigate([], {

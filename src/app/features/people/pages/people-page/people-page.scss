@@ -1,3 +1,5 @@
+@use '@angular/material' as mat;
+
 :host {
   display: block;
 }
@@ -39,88 +41,41 @@
   margin: 0;
 }
 
-.people-filter-trigger {
-  position: relative;
-  flex: 0 0 auto;
-  min-block-size: var(--button-height);
+.people-search-field {
+  @include mat.form-field-overrides(
+    (
+      outlined-container-shape: var(--r-xl),
+      outlined-outline-color: var(--mat-sys-outline),
+    )
+  );
 }
 
-/* Mobile: icon-only Filters button (aria-label names it); the count
-   badge overlays the corner. Desktop keeps icon + label. */
-@media (max-width: 47.99rem) {
-  .people-filter-trigger {
-    inline-size: var(--button-height);
-    min-inline-size: var(--button-height);
-    padding-inline: 0;
-  }
-
-  .people-filter-trigger-label {
-    display: none;
-  }
-
-  .people-filter-count {
-    position: absolute;
-    inset-block-start: -0.25rem;
-    inset-inline-end: -0.25rem;
-    margin-inline-start: 0;
-  }
-}
-
-.people-filter-count {
-  margin-inline-start: var(--sp-xs);
-  --count-badge-padding-inline: var(--sp-xs);
-  --count-badge-font-size: 0.6875rem;
-}
-
-/* Label/value rows in the Filters menu: the panel is wide enough for
-   "They are learning" + value on one line, and the value always keeps a
-   real gap instead of running into the label ("They speakAny language"). */
-.people-filter-menu-item {
-  min-inline-size: min(17.5rem, calc(100vw - 56px));
-}
-
-.people-filter-menu-item ::ng-deep .mat-mdc-menu-item-text {
+.people-applied-filters {
   display: flex;
-  align-items: center;
-  gap: var(--sp-l);
-  inline-size: 100%;
-  min-inline-size: 0;
-}
-
-.people-filter-label {
-  flex: 0 1 auto;
-  min-inline-size: 0;
-  white-space: nowrap;
-}
-
-.people-filter-current {
-  flex: 0 0 auto;
-  margin-inline-start: auto;
-  padding-inline-start: var(--sp-s);
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-body-small);
-  white-space: nowrap;
-}
-
-/* Panel element is created by Material in the overlay (no ngcontent attr),
-   so its width needs ::ng-deep; the class is unique to this menu. */
-::ng-deep .people-filter-menu {
-  min-width: min(19rem, calc(100vw - 24px)) !important;
-  max-width: min(22rem, calc(100vw - 24px)) !important;
-}
-
-/* Scrolling lives in app-filter-chip-row; this only spaces it. */
-.people-quick-filters {
+  flex-wrap: wrap;
+  gap: var(--sp-xs);
   margin-block-end: var(--sp-s);
+
+  button {
+    min-block-size: var(--touch-min);
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
+  }
+
+  .people-applied-learning {
+    @include mat.button-overrides(
+      (
+        tonal-container-color: var(--mat-sys-secondary-container),
+        tonal-label-text-color: var(--mat-sys-on-secondary-container),
+      )
+    );
+  }
 }
 
-.people-menu-check-spacer {
-  display: inline-block;
-  inline-size: 24px;
-}
-
-.people-results-head {
-  margin-block: var(--sp-m) var(--sp-s);
+.people-quick-filters {
+  margin-block-end: var(--sp-m);
 }
 
 .people-grid {
@@ -191,14 +146,5 @@
 
   .people-search-field {
     min-inline-size: 0;
-  }
-
-  .people-filter-trigger {
-    padding-inline: var(--sp-s);
-  }
-
-  .people-results-head {
-    --page-header-title-size: var(--mat-sys-title-medium-size);
-    --page-header-title-line-height: var(--mat-sys-title-medium-line-height);
   }
 }

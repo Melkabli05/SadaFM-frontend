@@ -1,15 +1,6 @@
 <div class="view view-people">
   <section class="people-directory" aria-labelledby="people-h">
-    <app-page-header
-      class="people-panel-head"
-      title="People"
-      titleId="people-h"
-      [subtitle]="
-        facade.view() === 'explore'
-          ? 'Find people by name or username'
-          : 'Find someone to practise with'
-      "
-    >
+    <app-page-header class="people-panel-head" title="People" titleId="people-h">
       <div headerActions class="people-page-actions">
         <button
           matIconButton
@@ -37,6 +28,7 @@
       class="people-view-nav"
       ariaLabel="People sections"
       [options]="peopleSections"
+      [slidingIndicator]="true"
       [value]="facade.view()"
       (valueChange)="selectPeopleSection($event)"
     />
@@ -44,127 +36,57 @@
     <div class="people-controls">
       <app-search-field
         class="people-search-field"
-        label="Search name or @username"
-        placeholder="Name or @username"
+        ariaLabel="Search people by name or username"
+        placeholder="Search people"
         [maxLength]="50"
         [value]="facade.query()"
-        (valueChange)="facade.setQuery($event)"
+        (valueChange)="searchPeople($event)"
       />
 
-      @if (facade.view() === 'for-you') {
-        <button
-          matButton="tonal"
-          class="people-filter-trigger"
-          type="button"
-          [matMenuTriggerFor]="languageFilters"
+      @if (!facade.hasQuery()) {
+        <app-filter-trigger
+          [count]="facade.languageFilterCount()"
           [disabled]="
-            !facade.spokenLanguageOptions().length && !facade.learningLanguageOptions().length
+            !facade.spokenLanguageOptions().length &&
+            !facade.learningLanguageOptions().length &&
+            !facade.hasLanguageFilters()
           "
-          [attr.aria-label]="
-            facade.languageFilterCount()
-              ? 'Filters, ' + facade.languageFilterCount() + ' selected'
-              : 'Filters'
-          "
-        >
-          <mat-icon aria-hidden="true">tune</mat-icon>
-          <span class="people-filter-trigger-label">Filters</span>
-          @if (facade.languageFilterCount()) {
-            <app-count-badge
-              class="people-filter-count"
-              [count]="facade.languageFilterCount()"
-              tone="primary"
-              aria-hidden="true"
-            />
-          }
-        </button>
+          (opened)="openFilters()"
+        />
       }
-
-      <mat-menu #languageFilters="matMenu" class="people-filter-menu">
-        <button
-          mat-menu-item
-          class="people-filter-menu-item"
-          type="button"
-          [matMenuTriggerFor]="spokenLanguages"
-        >
-          <mat-icon aria-hidden="true">record_voice_over</mat-icon>
-          <span class="people-filter-label">They speak</span>
-          <span class="people-filter-current">{{ facade.spokenLanguageFilterLabel() }}</span>
-        </button>
-        <button
-          mat-menu-item
-          class="people-filter-menu-item"
-          type="button"
-          [matMenuTriggerFor]="learningLanguages"
-        >
-          <mat-icon aria-hidden="true">translate</mat-icon>
-          <span class="people-filter-label">They are learning</span>
-          <span class="people-filter-current">{{ facade.learningLanguageFilterLabel() }}</span>
-        </button>
-        @if (facade.hasLanguageFilters()) {
-          <button mat-menu-item type="button" (click)="facade.clearLanguageFilters()">
-            <mat-icon aria-hidden="true">filter_alt_off</mat-icon>
-            <span>Clear language filters</span>
-          </button>
-        }
-      </mat-menu>
-
-      <mat-menu #spokenLanguages="matMenu">
-        <button mat-menu-item type="button" (click)="facade.setSpokenLanguageFilter(null)">
-          @if (!facade.spokenLanguageFilter()) {
-            <mat-icon aria-hidden="true">check</mat-icon>
-          } @else {
-            <span class="people-menu-check-spacer"></span>
-          }
-          <span>Any language</span>
-        </button>
-        @for (language of facade.spokenLanguageOptions(); track language.code) {
-          <button
-            mat-menu-item
-            type="button"
-            [attr.aria-label]="
-              language.label + (facade.spokenLanguageFilter() === language.code ? ', selected' : '')
-            "
-            (click)="facade.setSpokenLanguageFilter(language.code)"
-          >
-            @if (facade.spokenLanguageFilter() === language.code) {
-              <mat-icon aria-hidden="true">check</mat-icon>
-            } @else {
-              <span class="people-menu-check-spacer"></span>
-            }
-            <span>{{ language.label }}</span>
-          </button>
-        }
-      </mat-menu>
-
-      <mat-menu #learningLanguages="matMenu">
-        <button mat-menu-item type="button" (click)="facade.setLearningLanguageFilter(null)">
-          @if (!facade.learningLanguageFilter()) {
-            <mat-icon aria-hidden="true">check</mat-icon>
-          } @else {
-            <span class="people-menu-check-spacer"></span>
-          }
-          <span>Any language</span>
-        </button>
-        @for (language of facade.learningLanguageOptions(); track language.code) {
-          <button
-            mat-menu-item
-            type="button"
-            [attr.aria-label]="
-              language.label +
-              (facade.learningLanguageFilter() === language.code ? ', selected' : '')
-            "
-            (click)="facade.setLearningLanguageFilter(language.code)"
-          >
-            @if (facade.learningLanguageFilter() === language.code) {
-              <mat-icon aria-hidden="true">check</mat-icon>
-            } @else {
-              <span class="people-menu-check-spacer"></span>
-            }
-            <span>{{ language.label }}</span>
-          </button>
-        }
-      </mat-menu>
     </div>
+
+    @if (!facade.hasQuery() && facade.hasLanguageFilters()) {
+      <div class="people-applied-filters" role="group" aria-label="Applied language filters">
+        @if (facade.spokenLanguageFilter()) {
+          <button
+            matButton="tonal"
+            type="button"
+            [attr.aria-label]="
+              'Remove spoken language filter: ' + facade.spokenLanguageFilterLabel()
+            "
+            (click)="removeFilter('spoken')"
+          >
+            Speaks <bdi>{{ facade.spokenLanguageFilterLabel() }}</bdi>
+            <mat-icon iconPositionEnd aria-hidden="true">close</mat-icon>
+          </button>
+        }
+        @if (facade.learningLanguageFilter()) {
+          <button
+            matButton="tonal"
+            class="people-applied-learning"
+            type="button"
+            [attr.aria-label]="
+              'Remove learning language filter: ' + facade.learningLanguageFilterLabel()
+            "
+            (click)="removeFilter('learning')"
+          >
+            Learning <bdi>{{ facade.learningLanguageFilterLabel() }}</bdi>
+            <mat-icon iconPositionEnd aria-hidden="true">close</mat-icon>
+          </button>
+        }
+      </div>
+    }
 
     @if (facade.view() === 'for-you' && facade.quickSpokenLanguageOptions().length) {
       <app-filter-chip-row
@@ -176,11 +98,6 @@
       />
     }
 
-    <app-section-header
-      class="people-results-head"
-      [title]="facade.view() === 'explore' ? 'Explore people' : 'For you'"
-    />
-
     @let status = facade.status();
     @let people = facade.people();
     @switch (status) {
@@ -188,9 +105,9 @@
       @case ('reloading') {
         @if (people.length === 0) {
           <div class="people-loading" role="status">
-              <mat-progress-spinner mode="indeterminate" [diameter]="32" aria-hidden="true" />
-              <span class="sr-only">Loading people…</span>
-            </div>
+            <mat-progress-spinner mode="indeterminate" [diameter]="32" aria-hidden="true" />
+            <span class="sr-only">Loading people…</span>
+          </div>
         } @else {
           <ng-container [ngTemplateOutlet]="peopleList" />
         }
@@ -252,7 +169,7 @@
           }
         </div>
       } @else {
-        @if (facade.view() === 'explore' && !facade.hasQuery()) {
+        @if (facade.view() === 'explore' && !facade.hasQuery() && !facade.hasLanguageFilters()) {
           <app-empty-state message="No people yet." />
         } @else if (facade.hasQuery() && !facade.searching()) {
           <app-empty-state message="Enter at least 2 characters to search." />
@@ -266,7 +183,7 @@
           </app-empty-state>
         } @else {
           <app-empty-state message="No partners found.">
-            <button matButton="tonal" type="button" (click)="facade.selectView('explore')">
+            <button matButton="tonal" type="button" (click)="selectPeopleSection('explore')">
               Explore people
               <mat-icon aria-hidden="true">arrow_forward</mat-icon>
             </button>

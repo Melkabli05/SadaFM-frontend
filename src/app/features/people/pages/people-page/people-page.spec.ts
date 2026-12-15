@@ -111,6 +111,10 @@ describe('PeoplePage', () => {
     page.facade.selectView('for-you');
     await vi.waitFor(() => expect(router.url).toBe('/people'));
     expect(page.facade.view()).toBe('for-you');
+
+    page.facade.selectView('explore');
+    await vi.waitFor(() => expect(router.url).toBe('/people?q=amira'));
+    expect(page.facade.query()).toBe('amira');
   });
 
   it('does not request personalized matches when opened directly on Explore', async () => {
@@ -133,6 +137,9 @@ describe('PeoplePage', () => {
     page.facade.setLearningLanguageFilter('fr');
 
     await vi.waitFor(() => expect(router.url).toBe('/people?q=amira&speaks=ar&learns=fr'));
+
+    page.facade.setLanguageFilters('en', 'ar');
+    await vi.waitFor(() => expect(router.url).toBe('/people?q=amira&speaks=en&learns=ar'));
   });
 
   it('does not show recommendations as results for a one-character search', async () => {

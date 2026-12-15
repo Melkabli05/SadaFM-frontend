@@ -159,3 +159,11 @@
   border-start-start-radius: var(--r-xl);
   border-start-end-radius: var(--r-xl);
 }
+
+.sada-people-filters-sheet .mat-bottom-sheet-container {
+  max-block-size: none;
+  padding: 0;
+  overflow: hidden;
+  border-start-start-radius: var(--r-xl);
+  border-start-end-radius: var(--r-xl);
+}

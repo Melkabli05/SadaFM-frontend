@@ -10,6 +10,7 @@
     <div class="pa-theme-grid" role="group" aria-label="Theme preference">
       @for (option of themeOptions; track option.value) {
         <button
+          matButton="tonal"
           class="pa-theme-card"
           type="button"
           [class.is-selected]="themePreference() === option.value"
@@ -17,17 +18,6 @@
           [attr.aria-label]="option.label + ' theme'"
           (click)="themePreferenceChange.emit(option.value)"
         >
-          <span
-            class="pa-theme-preview"
-            [class]="'pa-theme-preview theme-' + option.value"
-            aria-hidden="true"
-          >
-            <span class="pa-theme-preview-banner"></span>
-            <span class="pa-theme-preview-row"></span>
-            <span class="pa-theme-preview-row"></span>
-            <span class="pa-theme-preview-row"></span>
-            <span class="pa-theme-preview-action"></span>
-          </span>
           <span class="pa-theme-label">
             <mat-icon aria-hidden="true">{{ option.icon }}</mat-icon>
             {{ option.label }}

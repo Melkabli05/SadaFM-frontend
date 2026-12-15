@@ -62,11 +62,22 @@
 .pp-engagement-categories {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-  gap: var(--sp-xs) var(--sp-m);
+  gap: var(--sp-xxs);
 
   mat-checkbox {
     min-height: var(--touch-min);
     align-content: center;
+    padding-inline: var(--sp-s);
+    border-radius: var(--r-s);
+    background: var(--mat-sys-surface-container-low);
+
+    &:first-child {
+      border-start-start-radius: var(--r-l);
+    }
+
+    &:last-child {
+      border-end-end-radius: var(--r-l);
+    }
   }
 }
 

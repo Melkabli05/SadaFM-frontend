@@ -132,14 +132,14 @@
   min-inline-size: 0;
 }
 
-.person-exchange.is-reciprocal {
-  flex-wrap: nowrap;
-}
-
 .person-language-group {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: baseline;
+  padding: var(--sp-xs) var(--sp-s);
+  border-radius: var(--r-m);
+  background: var(--language-role-surface);
+  color: var(--language-role-ink);
   column-gap: var(--sp-xs);
   row-gap: 0;
   max-inline-size: 100%;
@@ -148,21 +148,18 @@
   line-height: 1.3;
 }
 
-.person-exchange.is-reciprocal .person-language-group {
-  max-inline-size: calc((100% - 2.5rem) / 2);
+.person-spoken-language {
+  --language-role-surface: var(--mat-sys-primary-container);
+  --language-role-ink: var(--mat-sys-on-primary-container);
 }
 
-.person-spoken-language .person-language-names {
-  color: var(--mat-sys-primary);
-}
-
-.person-learning-language .person-language-names {
-  color: var(--mat-sys-secondary);
+.person-learning-language {
+  --language-role-surface: var(--mat-sys-secondary-container);
+  --language-role-ink: var(--mat-sys-on-secondary-container);
 }
 
 .person-language-label {
-  color: var(--mat-sys-on-surface-variant);
-  font-size: 0.75rem;
+  font: var(--mat-sys-label-small);
 }
 
 .person-language-names {
@@ -179,7 +176,7 @@
 .person-language-more summary {
   display: inline-flex;
   align-items: center;
-  min-block-size: 1.5rem;
+  min-block-size: var(--touch-min);
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 0.14em;
@@ -189,11 +186,6 @@
   display: block;
   padding-block: var(--sp-xs);
   overflow-wrap: anywhere;
-}
-
-.person-exchange-arrow {
-  flex: 0 0 1.25rem;
-  color: var(--mat-sys-on-surface-variant);
 }
 
 .person-match-row {
@@ -213,13 +205,24 @@
   font: var(--mat-sys-body-small);
 }
 
-.person-fit-badge {
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 auto;
+.person-match-info {
   color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-label-small);
-  white-space: nowrap;
+  font: var(--mat-sys-body-small);
+}
+
+.person-match-info summary {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--touch-min);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.14em;
+}
+
+.person-match-info summary:focus-visible,
+.person-language-more summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 :host([data-layout='row']) {
@@ -256,7 +259,7 @@
     gap: 0;
   }
 
-  .person-exchange.is-reciprocal .person-language-group {
+  .person-language-group {
     column-gap: var(--sp-xxs);
     padding-inline: var(--sp-xs);
   }

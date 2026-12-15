@@ -33,7 +33,7 @@
 
 .pa-theme-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr));
   gap: var(--sp-s);
 }
 
@@ -68,7 +68,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-m);
-  background: var(--mat-sys-surface-container-low);
+  background: var(--mat-sys-error-container);
 }
 
 .pa-danger-copy {
@@ -79,22 +79,21 @@
 .pa-theme-card {
   position: relative;
   display: grid;
-  gap: var(--sp-s);
+  place-items: center;
+  gap: var(--sp-xs);
   min-width: 0;
-  min-height: var(--touch-min);
+  min-height: 5.5rem;
+  height: auto;
   padding: var(--sp-s);
-  border: 1px solid var(--mat-sys-outline-variant);
   border-radius: var(--r-l);
-  background: var(--mat-sys-surface);
+  background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
+  white-space: normal;
 }
 
 .pa-theme-card.is-selected {
-  border: 2px solid var(--mat-sys-primary);
-  padding: calc(var(--sp-s) - 1px);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
 }
 
 .pa-theme-card:focus-visible {
@@ -102,87 +101,27 @@
   outline-offset: 2px;
 }
 
-.pa-theme-preview {
-  position: relative;
-  display: grid;
-  align-content: start;
-  gap: 0.3rem;
-  overflow: hidden;
-  min-block-size: 7rem;
-  padding: 0.65rem;
-  border-radius: var(--r-m);
-  background: var(--mat-sys-surface-container-low);
-}
-
-.pa-theme-preview.theme-dark {
-  background: var(--mat-sys-inverse-surface);
-}
-
-.pa-theme-preview.theme-system::after {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: 0;
-  inline-size: 28%;
-  background: var(--mat-sys-inverse-surface);
-  content: '';
-}
-
-.pa-theme-preview-banner,
-.pa-theme-preview-row,
-.pa-theme-preview-action {
-  position: relative;
-  z-index: 1;
-  display: block;
-  block-size: 0.75rem;
-  border-radius: var(--r-s);
-  background: var(--mat-sys-surface-container-highest);
-}
-
-.pa-theme-preview-banner {
-  block-size: 1.5rem;
-  margin-block-end: 0.15rem;
-  border-radius: var(--r-m);
-  background: var(--mat-sys-primary-container);
-}
-
-.theme-dark .pa-theme-preview-row {
-  background: var(--mat-sys-surface-container-high);
-}
-
-.pa-theme-preview-action {
-  block-size: 1rem;
-  margin-block-start: auto;
-  background: var(--mat-sys-primary);
-}
-
-.theme-dark .pa-theme-preview-action {
-  background: var(--mat-sys-primary-container);
-}
-
 .pa-theme-label {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-s);
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-xs);
+  overflow-wrap: anywhere;
   font-weight: var(--mat-sys-title-small-weight);
 }
 
-.pa-theme-label mat-icon,
 .pa-theme-selected {
+  position: absolute;
+  inset-block-start: var(--sp-s);
+  inset-inline-end: var(--sp-s);
+  color: inherit;
   inline-size: var(--icon-s);
   block-size: var(--icon-s);
   font-size: var(--icon-s);
 }
 
-.pa-theme-selected {
-  position: absolute;
-  inset-block-end: var(--sp-m);
-  inset-inline-end: var(--sp-m);
-  color: var(--mat-sys-primary);
-}
-
 .pa-delete-btn {
   min-block-size: var(--touch-min);
-  color: var(--mat-sys-error);
+  color: var(--mat-sys-on-error-container);
 }
 
 .pa-delete-btn:hover:not(:disabled) {
@@ -192,10 +131,6 @@
 
 .pa-delete-btn[disabled] {
   color: var(--mat-sys-on-surface-variant);
-}
-
-.pa-theme-preview.theme-light {
-  background: var(--mat-sys-surface-container-low);
 }
 
 @media (max-width: 37.5rem) {

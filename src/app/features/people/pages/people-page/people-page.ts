@@ -1,3 +1,4 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { DOCUMENT, isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
@@ -6,25 +7,38 @@ import {
   DestroyRef,
   inject,
   PLATFORM_ID,
+  Injector,
+  effect,
+  signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
-import { CountBadge } from '../../../../shared/ui/count-badge/count-badge';
+import { FilterTrigger } from '../../../../shared/ui/filter-trigger/filter-trigger';
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { SearchField } from '../../../../shared/ui/search-field/search-field';
 import { PageHeader } from '../../../../shared/ui/page-header/page-header';
-import { SectionHeader } from '../../../../shared/ui/section-header/section-header';
 import {
   FilterChipRow,
   type FilterChipOption,
 } from '../../../../shared/ui/filter-chip-row/filter-chip-row';
-import { SegmentedControl, type SegmentedOption } from '../../../../shared/ui/segmented-control/segmented-control';
+import {
+  SegmentedControl,
+  type SegmentedOption,
+} from '../../../../shared/ui/segmented-control/segmented-control';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { PeopleFacade } from '../../store/people.facade';
+import { type PeopleView } from '../../store/people.store';
+import {
+  PeopleLanguageFilters,
+  type PeopleLanguageFiltersData,
+  type PeopleLanguageFiltersValue,
+} from '../../ui/people-language-filters/people-language-filters';
 import { MatchInfoDialog } from '../../ui/match-info-dialog/match-info-dialog';
 import { PersonRow } from '../../ui/person-row/person-row';
 
@@ -37,14 +51,12 @@ import { PersonRow } from '../../ui/person-row/person-row';
     SegmentedControl,
     FilterChipRow,
     MatIconModule,
-    MatMenuModule,
     MatTooltipModule,
     PersonRow,
     EmptyState,
     SearchField,
     PageHeader,
-    SectionHeader,
-    CountBadge,
+    FilterTrigger,
     MatProgressSpinnerModule,
   ],
   templateUrl: './people-page.html',
@@ -66,6 +78,12 @@ export class PeoplePage {
       .map((language) => ({ value: language.code, label: language.label })),
   ]);
   private readonly dialog = inject(MatDialog);
+  private readonly bottomSheet = inject(MatBottomSheet);
+  private readonly breakpoints = inject(BreakpointObserver);
+  private readonly injector = inject(Injector);
+  private readonly filterTrigger = viewChild(FilterTrigger);
+  private readonly restorePending = signal(true);
+  private previousView = this.facade.view();
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private readonly platformId = inject(PLATFORM_ID);
@@ -73,29 +91,114 @@ export class PeoplePage {
   constructor() {
     if (!isPlatformBrowser(this.platformId)) return;
 
-    afterNextRender(() => {
-      const position = this.facade.takeScrollPosition();
-      if (!position) return;
-      if (position.target === 'main') this.mainScroller()?.scrollTo({ top: position.top });
-      else this.document.defaultView?.scrollTo(0, position.top);
-    });
-
-    this.destroyRef.onDestroy(() => {
-      const scroller = this.mainScroller();
-      const overflow = scroller && this.document.defaultView?.getComputedStyle(scroller).overflowY;
-      if (
-        scroller &&
-        (overflow === 'auto' || overflow === 'scroll') &&
-        scroller.scrollHeight > scroller.clientHeight
-      ) {
-        this.facade.rememberScrollPosition({ target: 'main', top: scroller.scrollTop });
-        return;
+    effect(() => {
+      const view = this.facade.view();
+      if (this.previousView !== view) {
+        untracked(() => this.rememberScroll(this.previousView));
+        this.previousView = view;
+        this.restorePending.set(true);
       }
-      this.facade.rememberScrollPosition({
-        target: 'viewport',
-        top: this.document.defaultView?.scrollY ?? 0,
-      });
+      if (!this.restorePending() || this.facade.loading()) return;
+      afterNextRender(
+        () => {
+          if (this.destroyRef.destroyed || this.facade.view() !== view || !this.restorePending()) {
+            return;
+          }
+          this.restorePending.set(false);
+          const position = this.facade.takeScrollPosition(view);
+          if (!position && !this.mainScroller()) return;
+          if (position?.target !== 'viewport' && this.mainScroller()) {
+            this.mainScroller()?.scrollTo({ top: position?.top ?? 0 });
+          } else {
+            this.document.defaultView?.scrollTo(0, position?.top ?? 0);
+          }
+        },
+        { injector: this.injector },
+      );
     });
+    this.destroyRef.onDestroy(() => this.rememberScroll(this.facade.view()));
+  }
+
+  private rememberScroll(view: PeopleView): void {
+    const scroller = this.mainScroller();
+    const overflow = scroller && this.document.defaultView?.getComputedStyle(scroller).overflowY;
+    if (scroller && (overflow === 'auto' || overflow === 'scroll')) {
+      this.facade.rememberScrollPosition({ target: 'main', top: scroller.scrollTop }, view);
+      return;
+    }
+    this.facade.rememberScrollPosition(
+      { target: 'viewport', top: this.document.defaultView?.scrollY ?? 0 },
+      view,
+    );
+  }
+
+  searchPeople(query: string): void {
+    this.facade.setQuery(query);
+  }
+
+  openFilters(): void {
+    const data: PeopleLanguageFiltersData = {
+      value: {
+        spoken: this.facade.spokenLanguageFilter(),
+        learning: this.facade.learningLanguageFilter(),
+      },
+      spokenOptions: this.filterOptions(
+        this.facade.spokenLanguageOptions(),
+        this.facade.spokenLanguageFilter(),
+        this.facade.spokenLanguageFilterLabel(),
+      ),
+      learningOptions: this.filterOptions(
+        this.facade.learningLanguageOptions(),
+        this.facade.learningLanguageFilter(),
+        this.facade.learningLanguageFilterLabel(),
+      ),
+    };
+    const mobile = this.breakpoints.isMatched('(max-width: 47.99rem)');
+    const result = mobile
+      ? this.bottomSheet
+          .open<PeopleLanguageFilters, PeopleLanguageFiltersData, PeopleLanguageFiltersValue>(
+            PeopleLanguageFilters,
+            {
+              data,
+              ariaLabel: 'Filters',
+              autoFocus: 'dialog',
+              panelClass: 'sada-people-filters-sheet',
+            },
+          )
+          .afterDismissed()
+      : this.dialog
+          .open<PeopleLanguageFilters, PeopleLanguageFiltersData, PeopleLanguageFiltersValue>(
+            PeopleLanguageFilters,
+            {
+              data,
+              ariaLabelledBy: 'peopleFiltersTitle',
+              autoFocus: 'dialog',
+              width: '440px',
+              maxWidth: 'calc(100vw - 32px)',
+            },
+          )
+          .afterClosed();
+    result.subscribe((value) => {
+      if (value && !this.destroyRef.destroyed && !this.facade.hasQuery()) {
+        this.facade.setLanguageFilters(value.spoken, value.learning);
+      }
+    });
+  }
+
+  removeFilter(role: keyof PeopleLanguageFiltersValue): void {
+    if (role === 'spoken') this.facade.setSpokenLanguageFilter(null);
+    else this.facade.setLearningLanguageFilter(null);
+    afterNextRender(() => this.filterTrigger()?.focus(), { injector: this.injector });
+  }
+
+  private filterOptions(
+    options: readonly { code: string; label: string }[],
+    current: string | null,
+    label: string,
+  ) {
+    return current && !options.some(({ code }) => code === current)
+      ? [...options, { code: current, label }]
+      : options;
   }
 
   openMatchInfo(): void {

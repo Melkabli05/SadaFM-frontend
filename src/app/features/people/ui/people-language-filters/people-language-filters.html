@@ -1,0 +1,71 @@
+<app-dialog-header
+  title="Filters"
+  titleId="peopleFiltersTitle"
+  [showClose]="true"
+  (closed)="close()"
+/>
+<form class="filter-form" (submit)="$event.preventDefault(); close(value())">
+  <div class="filter-content">
+    @for (group of groups(); track group.key; let first = $first) {
+      @if (!first) {
+        <hr class="filter-divider" aria-hidden="true" />
+      }
+      <fieldset class="filter-group" [class.filter-group-learning]="group.key === 'learning'">
+        <legend>
+          <mat-icon aria-hidden="true">{{ group.icon }}</mat-icon>
+          {{ group.label }}
+        </legend>
+        @if (group.searchable) {
+          <app-search-field
+            [ariaLabel]="'Search languages: ' + group.label"
+            placeholder="Search languages"
+            [value]="group.query"
+            (valueChange)="setQuery(group.key, $event)"
+          />
+        }
+        <div class="filter-options">
+          <label class="filter-option">
+            <input
+              class="sr-only"
+              type="radio"
+              [name]="group.key"
+              [checked]="value()[group.key] === null"
+              (change)="select(group.key, null)"
+            />
+            <span><mat-icon aria-hidden="true">check</mat-icon>Any language</span>
+          </label>
+          @for (language of group.results; track language.code) {
+            <label class="filter-option">
+              <input
+                class="sr-only"
+                type="radio"
+                [name]="group.key"
+                [checked]="value()[group.key] === language.code"
+                (change)="select(group.key, language.code)"
+              />
+              <span
+                ><mat-icon aria-hidden="true">check</mat-icon><bdi>{{ language.label }}</bdi></span
+              >
+            </label>
+          }
+        </div>
+        @if (!group.results.length && group.searchable && group.query) {
+          <p class="filter-empty" role="status">No matching languages</p>
+        }
+      </fieldset>
+    }
+  </div>
+  <div class="filter-actions">
+    <button
+      matButton="outlined"
+      type="button"
+      (click)="reset()"
+      [disabled]="
+        !value().spoken && !value().learning && !groups()[0]?.query && !groups()[1]?.query
+      "
+    >
+      Reset
+    </button>
+    <button matButton="filled" type="submit">Apply filters</button>
+  </div>
+</form>

@@ -214,9 +214,7 @@ export class PeopleStore {
       ? {
           size: String(PEOPLE_EXPLORE_PAGE_SIZE),
           ...(this.spokenLanguageFilter() ? { spokenLang: this.spokenLanguageFilter() } : {}),
-          ...(this.learningLanguageFilter()
-            ? { learningLang: this.learningLanguageFilter() }
-            : {}),
+          ...(this.learningLanguageFilter() ? { learningLang: this.learningLanguageFilter() } : {}),
           ...this.exploreCursor(),
         }
       : undefined,
@@ -375,13 +373,13 @@ export class PeopleStore {
   setQuery(raw: string): void {
     if (this.view() === 'for-you' || !raw.trim()) this.matchmakingStarted.set(true);
     this.queryState.set(raw);
-    this.viewState.set(raw.trim() ? 'explore' : 'for-you');
+    if (raw.trim()) this.viewState.set('explore');
   }
 
-  setView(view: PeopleView): void {
+  setView(view: PeopleView, query = view === 'for-you' ? '' : this.query()): void {
     if (view === 'for-you') this.matchmakingStarted.set(true);
     this.viewState.set(view);
-    if (view === 'for-you') this.queryState.set('');
+    this.queryState.set(query);
   }
 
   refresh(): void {
@@ -390,8 +388,7 @@ export class PeopleStore {
     else if (this.view() === 'explore') {
       if (this.exploreCursor()) this.exploreCursor.set(null);
       else this.explore.reload();
-    }
-    else if (this.cursor()) this.cursor.set(null);
+    } else if (this.cursor()) this.cursor.set(null);
     else this.matches.reload();
   }
 
@@ -400,15 +397,15 @@ export class PeopleStore {
     this.learningLanguageFilterState.set(learning ?? '');
   }
 
-  private scrollPosition: PeopleScrollPosition | null = null;
+  private readonly scrollPositions = new Map<PeopleView, PeopleScrollPosition>();
 
-  rememberScrollPosition(position: PeopleScrollPosition): void {
-    this.scrollPosition = position;
+  rememberScrollPosition(position: PeopleScrollPosition, view = this.view()): void {
+    this.scrollPositions.set(view, position);
   }
 
-  takeScrollPosition(): PeopleScrollPosition | null {
-    const position = this.scrollPosition;
-    this.scrollPosition = null;
+  takeScrollPosition(view = this.view()): PeopleScrollPosition | null {
+    const position = this.scrollPositions.get(view) ?? null;
+    this.scrollPositions.delete(view);
     return position;
   }
 

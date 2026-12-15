@@ -393,3 +393,15 @@
     )
   );
 }
+
+// The equal-width expressive segments keep all labels readable at large text sizes.
+.segmented-control.is-sliding .mat-button-toggle-label-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--segmented-height);
+  padding: var(--sp-xs);
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

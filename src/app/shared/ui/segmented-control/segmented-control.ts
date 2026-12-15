@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 
@@ -47,6 +47,10 @@ export class SegmentedControl<T extends string = string> {
   readonly ariaLabelledBy = input<string>();
   readonly disabled = input(false);
   readonly fullWidth = input(true);
+  readonly slidingIndicator = input(false);
+  protected readonly selectedIndex = computed(() =>
+    this.options().findIndex(({ value }) => value === this.value()),
+  );
   readonly valueChange = output<T>();
 
   onValueChange(value: T | null): void {

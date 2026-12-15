@@ -1,0 +1,181 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  max-block-size: min(84dvh, 38rem);
+}
+
+app-dialog-header {
+  flex: none;
+  --dialog-header-title-weight: 600;
+  --dialog-header-title-size: var(--mat-sys-headline-small-size);
+}
+
+.filter-form {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+.filter-content {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--sp-xs) var(--dialog-pad, var(--sp-l)) var(--sp-s);
+  scroll-padding-block: var(--sp-s);
+}
+
+.filter-group {
+  --filter-selected: var(--mat-sys-primary-container);
+  --filter-ink: var(--mat-sys-on-primary-container);
+  --filter-role: var(--mat-sys-primary);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0 0 var(--sp-m);
+  border: 0;
+}
+
+.filter-divider {
+  margin: 0 0 var(--sp-m);
+  border: 0;
+  border-block-start: 1px solid var(--mat-sys-outline-variant);
+}
+
+.filter-group-learning {
+  --filter-selected: var(--mat-sys-secondary-container);
+  --filter-ink: var(--mat-sys-on-secondary-container);
+  --filter-role: var(--mat-sys-secondary);
+}
+
+legend {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-s);
+  max-inline-size: 100%;
+  padding: 0 0 var(--sp-xs);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-title-medium);
+  overflow-wrap: anywhere;
+}
+
+legend mat-icon {
+  flex: none;
+  color: var(--filter-role);
+}
+
+.filter-group app-search-field {
+  margin-block: var(--sp-xs);
+}
+.filter-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-xs);
+}
+
+.filter-option {
+  display: inline-flex;
+  position: relative;
+  min-inline-size: min(var(--touch-min), 100%);
+  max-inline-size: 100%;
+  min-block-size: var(--touch-min);
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sp-xs);
+    padding: var(--sp-xs) var(--sp-s);
+    inline-size: 100%;
+    border-radius: var(--r-full);
+    background: var(--mat-sys-surface-container);
+    color: var(--mat-sys-on-surface);
+    font: var(--mat-sys-label-large);
+    overflow-wrap: anywhere;
+    transition:
+      background-color var(--motion-effects) var(--motion-standard-easing),
+      border-radius var(--motion-effects) var(--motion-standard-easing);
+  }
+
+  mat-icon {
+    display: none;
+    flex: none;
+    inline-size: 1em;
+    block-size: 1em;
+    font-size: 1em;
+  }
+
+  input:checked + span {
+    border-radius: var(--r-l-inc);
+    background: var(--filter-selected);
+    color: var(--filter-ink);
+
+    mat-icon {
+      display: inline-block;
+    }
+  }
+
+  input:focus-visible + span {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+
+  @media (hover: hover) {
+    &:hover input:not(:checked) + span {
+      background: var(--mat-sys-surface-container-high);
+    }
+  }
+}
+
+.filter-empty {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-s);
+  padding: var(--sp-s) var(--dialog-pad, var(--sp-l))
+    max(var(--sp-l), env(safe-area-inset-bottom, 0px));
+
+  button {
+    min-block-size: var(--touch-min);
+    max-inline-size: 100%;
+    white-space: normal;
+  }
+
+  button[type='submit'] {
+    flex: 1 1 auto;
+    @include mat.button-overrides(
+      (
+        filled-container-color: var(--mat-sys-inverse-surface),
+        filled-label-text-color: var(--mat-sys-inverse-on-surface),
+        filled-state-layer-color: var(--mat-sys-inverse-on-surface),
+      )
+    );
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filter-option span {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .filter-option span {
+    border: 1px solid ButtonText;
+  }
+  .filter-option input:checked + span {
+    border: 2px solid Highlight;
+  }
+}

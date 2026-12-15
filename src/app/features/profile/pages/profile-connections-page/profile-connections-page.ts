@@ -211,7 +211,19 @@ export class ProfileConnectionsPage {
   }
 
   backToOrigin(): void {
-    void this.router.navigate([this.fromPeople() ? '/people' : '/profile']);
+    if (!this.fromPeople()) {
+      void this.router.navigate(['/profile']);
+      return;
+    }
+    const params = this.queryParams();
+    void this.router.navigate(['/people'], {
+      queryParams: {
+        view: params.get('view') === 'explore' ? 'explore' : null,
+        q: params.get('q'),
+        speaks: params.get('speaks'),
+        learns: params.get('learns'),
+      },
+    });
   }
 
   retryConnections(): void {
