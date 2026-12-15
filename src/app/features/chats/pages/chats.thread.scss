@@ -1,0 +1,205 @@
+.thread-header {
+  min-block-size: 64px;
+  flex: none;
+  padding-inline: var(--sp-s);
+  border: 0;
+  border-radius: var(--r-l-max);
+  background: var(--mat-sys-surface-container-low);
+}
+
+.thread-header h2 {
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+.thread-header > button,
+.thread-header > a {
+  flex: none;
+}
+
+.thread-profile {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-s);
+  inline-size: 100%;
+  min-block-size: var(--touch-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-m);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.thread-profile:focus-visible,
+.starter-list button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.thread-profile-copy {
+  display: grid;
+  gap: var(--sp-xxs);
+  min-inline-size: 0;
+}
+
+.thread-state {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-s);
+  flex: none;
+  margin: var(--sp-xs) var(--sp-m);
+  padding: var(--sp-m);
+  border-radius: var(--r-l-inc);
+  background: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.thread-state strong,
+.thread-state div > span {
+  display: block;
+}
+
+.thread-state strong {
+  color: var(--mat-sys-on-surface);
+  font-weight: 500;
+}
+
+.thread-state mat-icon {
+  flex: none;
+  font-size: 1.125rem;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+}
+
+.thread-room-player {
+  display: block;
+  flex: none;
+  margin: auto var(--sp-m) 0;
+}
+
+.bubble-timestamp {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-xxs);
+  margin-block-start: var(--sp-xxs);
+  color: var(--mat-sys-on-surface-variant);
+  font-size: var(--type-size-caption, 0.75rem);
+  line-height: 1.33;
+}
+
+.mine .bubble .bubble-timestamp {
+  color: inherit;
+}
+
+.intro-scroll {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-block-size: 0;
+  flex: 1 1 0;
+  padding: var(--sp-m);
+}
+
+.intro-identity {
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-s);
+  flex: none;
+  inline-size: 100%;
+  margin: auto 0;
+  padding-block: var(--sp-l);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.intro-identity h3,
+.intro-identity p {
+  margin: 0;
+}
+
+.intro-identity h3 {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.intro-identity p {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.intro-avatar {
+  inline-size: clamp(72px, 22vw, 100px);
+  block-size: clamp(72px, 22vw, 100px);
+  border-radius: var(--r-l-max);
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  font-size: 2.25rem;
+}
+
+.starter-panel {
+  flex: none;
+  inline-size: min(100%, 38rem);
+  margin-inline: auto;
+}
+
+.starter-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.starter-heading h3 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--type-size-supporting);
+  font-weight: 500;
+}
+
+.starter-heading > mat-icon {
+  color: var(--mat-sys-secondary);
+  font-size: 1.125rem;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+}
+
+.starter-list {
+  display: grid;
+  gap: var(--sp-xxs);
+  border-radius: var(--r-l-inc);
+  overflow: clip;
+}
+
+.starter-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-s);
+  min-block-size: var(--touch-min);
+  border: 0;
+  border-radius: var(--r-xs);
+  padding: var(--sp-s) var(--sp-m);
+  background: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface);
+  font: inherit;
+  font-size: var(--type-size-supporting);
+  text-align: start;
+  cursor: pointer;
+}
+
+.starter-list button mat-icon {
+  flex: none;
+  color: var(--mat-sys-primary);
+  font-size: 1.125rem;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+}
+
+.starter-list button:hover,
+.starter-list button:active {
+  background: var(--mat-sys-surface-container-high);
+}

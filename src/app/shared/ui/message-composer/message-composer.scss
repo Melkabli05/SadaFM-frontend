@@ -93,6 +93,13 @@
   min-block-size: var(--touch-min);
 }
 
+.is-tonal .send-btn {
+  transition:
+    border-radius var(--motion-standard) var(--motion-standard-easing),
+    background-color var(--motion-effects) var(--motion-standard-easing),
+    color var(--motion-effects) var(--motion-standard-easing);
+}
+
 .send-btn.is-record {
   border-radius: var(--r-full);
   background: var(--mat-sys-primary);

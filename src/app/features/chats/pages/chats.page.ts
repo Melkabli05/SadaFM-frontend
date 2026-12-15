@@ -1,4 +1,4 @@
-import { DOCUMENT, DatePipe, isPlatformBrowser } from '@angular/common';
+import { DOCUMENT, DatePipe, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,6 +11,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -43,6 +44,8 @@ import { ChatsAvailability } from '../../../core/services/chats-availability';
 import { NotificationStreamService } from '../../notifications/data-access/notification-stream.service';
 import { ChatsStore } from '../data-access/chats.store';
 import { ChatVoiceNote } from '../ui/chat-voice-note';
+import { BrowserStorage } from '../../../core/services/browser-storage';
+import { InRoomBanner } from '../../../layout/ui/inroom-banner/inroom-banner';
 import { AppStore } from '../../../core/store/app.store';
 import { SocialRelationshipStore } from '../../../core/auth/social-relationship.store';
 import { ProfilePreviewService } from '../../../shared/services/profile-preview';
@@ -63,6 +66,8 @@ type InboxView = 'all' | 'unread' | 'requests';
   selector: 'app-chats-page',
   imports: [
     DatePipe,
+    NgTemplateOutlet,
+    InRoomBanner,
     EmptyState,
     MessageComposer,
     ChatVoiceNote,
@@ -79,7 +84,7 @@ type InboxView = 'all' | 'unread' | 'requests';
   ],
   providers: [KlipyGifSearch],
   templateUrl: './chats.page.html',
-  styleUrls: ['./chats.page.scss', './chats.mobile.scss'],
+  styleUrls: ['./chats.page.scss', './chats.thread.scss', './chats.mobile.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(window:online)': 'updateConnectivity()',
@@ -104,7 +109,7 @@ export class ChatsPage {
     { initialValue: this.inboxSearch() },
   );
   private readonly breakpoints = inject(BreakpointObserver);
-  private readonly destroyRef = inject(DestroyRef);
+  readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly doc = inject(DOCUMENT);
@@ -151,7 +156,9 @@ export class ChatsPage {
       'What language are you working on?',
     ];
   });
-  readonly messageRows = computed(() => groupMessages(this.store.messages()));
+  readonly messageRows = computed(() =>
+    groupMessages(this.store.messages(), this.firstUnreadMessage()),
+  );
   private readonly unreadSnapshot = signal<{
     thread: string;
     account: string;
@@ -245,10 +252,17 @@ export class ChatsPage {
   readonly starting = this.store.starting;
   readonly deciding = signal(false);
   readonly reportNotice = signal('');
-  private readonly starterDraft = signal<string | null>(null);
-  readonly showStarters = computed(
-    () => !this.draftStart().trim() || this.draftStart() === this.starterDraft(),
-  );
+  private readonly storage = inject(BrowserStorage);
+  private readonly starterKey = computed(() => {
+    const owner = this.store.accountId();
+    const recipient = this.recipient();
+    return owner && recipient ? `SadaFM:chat-starters-dismissed:${owner}:${recipient}` : null;
+  });
+  private readonly startersDismissed = linkedSignal(() => {
+    const key = this.starterKey();
+    return !!key && this.storage.getString('local', key) === '1';
+  });
+  readonly showStarters = computed(() => !this.startersDismissed() && this.draftStart() === '');
   readonly unseen = signal(false);
   readonly offline = signal(this.doc.defaultView?.navigator.onLine === false);
   readonly maxLength = MESSAGE_MAX_LENGTH;
@@ -258,11 +272,11 @@ export class ChatsPage {
       this.id() === this.store.activeId() &&
       this.store.accountId() === this.availability.accountId() &&
       this.store.activeStatus() === 'ACTIVE' &&
-      this.store.activeDetails()?.canSend !== false &&
+      this.store.activeDetails()?.canSend === true &&
       this.availability.available(),
   );
   readonly gifs = inject(KlipyGifSearch);
-  private readonly app = inject(AppStore);
+  readonly app = inject(AppStore);
   private readonly api = inject(ChatsApi);
   private readonly capabilityResource = rxResource({
     params: () => this.store.accountId() ?? undefined,
@@ -344,7 +358,6 @@ export class ChatsPage {
     effect(() => {
       this.recipient();
       this.store.accountId();
-      this.starterDraft.set(null);
       this.reportNotice.set('');
     });
     if (this.supportBrowser) {
@@ -561,8 +574,15 @@ export class ChatsPage {
     if (recipient) this.store.setRecipientDraft(recipient, value);
   }
 
+  dismissStarters(): void {
+    const key = this.starterKey();
+    if (key) this.storage.setString('local', key, '1');
+    this.startersDismissed.set(true);
+    this.startComposer()?.focus();
+  }
+
   useStarter(value: string): void {
-    this.starterDraft.set(value);
+    if (!this.showStarters() || !this.conversationStarters().includes(value)) return;
     this.setStartDraft(value);
     this.startComposer()?.focus();
   }
@@ -650,6 +670,16 @@ export class ChatsPage {
     void this.router.navigate(['/chats'], {
       queryParams: view === 'all' ? {} : { view },
     });
+  }
+
+  readonly checkingPermission = computed(
+    () => this.capabilityResource.isLoading() || this.details.isLoading(),
+  );
+
+  retryConversation(): void {
+    this.capabilityResource.reload();
+    this.details.reload();
+    void this.store.refresh();
   }
 
   retryRecipientLookup(): void {

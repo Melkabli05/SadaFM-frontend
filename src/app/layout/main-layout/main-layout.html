@@ -65,7 +65,7 @@
 
     <mat-sidenav-content class="app-drawer-content">
       <main #mainContent id="main-content" class="main" tabindex="-1">
-        @if (!mobileChatInbox) {
+        @if (!mobileChatInbox && !(focusedChat() && chats.available())) {
           <ng-container [ngTemplateOutlet]="roomPlayer" />
         }
         @if (!isRoomView) {

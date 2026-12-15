@@ -39,6 +39,22 @@ describe('groupMessages', () => {
     ]);
   });
 
+  it('starts a separate bubble group at the unread divider', () => {
+    const first = message('1', 'A', '2026-07-12T08:00:00');
+    const second = message('2', 'A', '2026-07-12T08:00:30');
+    const third = message('3', 'A', '2026-07-12T08:01:00');
+    expect(
+      groupMessages([first, second, third], '2').map((row) => [
+        row.connectsBefore,
+        row.connectsAfter,
+      ]),
+    ).toEqual([
+      [false, false],
+      [false, true],
+      [true, false],
+    ]);
+  });
+
   it('starts a new group at a local date boundary even for adjacent messages', () => {
     const first = message('1', 'A', '2026-07-12T23:59:00');
     const second = message('2', 'A', '2026-07-13T00:01:00');

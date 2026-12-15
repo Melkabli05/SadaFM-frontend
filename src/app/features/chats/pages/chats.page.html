@@ -257,33 +257,38 @@
             ><mat-icon class="back-icon">arrow_back</mat-icon></a
           >
           @let person = threadParticipant();
-          @if (person) {
-            <app-user-avatar
-              class="thread-avatar"
-              aria-hidden="true"
-              size="md"
-              [src]="person.avatarUrl"
-              [name]="person.displayName"
-            />
-          } @else if (incoming()) {
-            <span class="avatar request-icon" aria-hidden="true"
-              ><mat-icon>mail_outline</mat-icon></span
-            >
-          }
           <div class="thread-identity">
-            <h2 tabindex="-1" #threadHeading dir="auto">
-              {{
-                person?.displayName ||
-                  (incoming()
+            <h2 tabindex="-1" #threadHeading>
+              @if (person) {
+                <button
+                  class="thread-profile"
+                  type="button"
+                  [attr.aria-label]="'View profile: ' + person.displayName"
+                  (click)="previewProfile()"
+                >
+                  <app-user-avatar
+                    class="thread-avatar"
+                    aria-hidden="true"
+                    [src]="person.avatarUrl"
+                    [name]="person.displayName"
+                  />
+                  <span class="thread-profile-copy">
+                    <bdi>{{ person.displayName }}</bdi>
+                    @if (spokenLanguage(); as language) {
+                      <span class="thread-language">Speaks {{ language }}</span>
+                    }
+                  </span>
+                </button>
+              } @else {
+                <bdi>{{
+                  incoming()
                     ? requestName(incoming()!.requesterId)
                     : recipient()
                       ? recipientName()
-                      : 'Conversation')
-              }}
+                      : 'Conversation'
+                }}</bdi>
+              }
             </h2>
-            @if (spokenLanguage(); as language) {
-              <span class="thread-language">Speaks {{ language }}</span>
-            }
           </div>
           @if (person) {
             <button
@@ -404,6 +409,10 @@
                 @for (row of messageRows(); track row.message.key) {
                   @let msg = row.message;
                   @let own = msg.senderId === store.accountId();
+                  @let showTimestamp = !row.connectsAfter && msg.delivery === 'sent';
+                  @let mediaMessage =
+                    !msg.deletedAt &&
+                    (msg.kind === 'GIF' || (msg.kind === 'VOICE' && msg.voice && msg.id));
                   @if (row.startsDay) {
                     <li class="message-date">
                       <time [attr.datetime]="msg.createdAt">{{
@@ -462,6 +471,9 @@
                           {{
                             msg.deletedAt ? 'Message deleted' : msg.text || 'Message unavailable'
                           }}
+                          @if (showTimestamp) {
+                            <ng-container [ngTemplateOutlet]="messageTimestamp" />
+                          }
                         </div>
                       }
                       @if (
@@ -507,7 +519,7 @@
                         </button>
                       </mat-menu>
                     </div>
-                    @if (!row.connectsAfter || msg.delivery !== 'sent') {
+                    @if (msg.delivery !== 'sent' || (mediaMessage && showTimestamp)) {
                       <div class="message-meta">
                         @switch (msg.delivery) {
                           @case ('pending') {
@@ -532,17 +544,22 @@
                             </button>
                           }
                           @default {
-                            <time [attr.datetime]="msg.createdAt">{{
-                              msg.createdAt | date: 'shortTime'
-                            }}</time>
-                            @if (own) {
-                              <mat-icon class="sent-icon" aria-hidden="true">check</mat-icon
-                              ><span class="sr-only">Sent</span>
-                            }
+                            <ng-container [ngTemplateOutlet]="messageTimestamp" />
                           }
                         }
                       </div>
                     }
+                    <ng-template #messageTimestamp>
+                      <span class="bubble-timestamp">
+                        <time [attr.datetime]="msg.createdAt">{{
+                          msg.createdAt | date: 'shortTime'
+                        }}</time>
+                        @if (own) {
+                          <mat-icon class="sent-icon" aria-hidden="true">check</mat-icon>
+                          <span class="sr-only">Sent</span>
+                        }
+                      </span>
+                    </ng-template>
                   </li>
                 }
               </ol>
@@ -552,6 +569,7 @@
                 New messages <mat-icon>arrow_downward</mat-icon>
               </button>
             }
+            <ng-container [ngTemplateOutlet]="threadRoomPlayer" />
             @if (canSend()) {
               @for (scope of [composerScope()]; track scope) {
                 <app-message-composer
@@ -560,7 +578,7 @@
                   appearance="tonal"
                   inputId="chat-draft"
                   ariaLabel="Message"
-                  sendIcon="send"
+                  sendIcon="arrow_upward"
                   [autosize]="true"
                   [blockImages]="false"
                   [maxLength]="maxLength"
@@ -586,32 +604,48 @@
                 <p class="voice-room-note">Leave the voice room to record a private voice note.</p>
               }
             } @else if (!store.loadingHistory()) {
-              @if (store.activeStatus() === 'PENDING') {
-                <div class="request request-outgoing" role="status">
-                  <div class="request-heading">
-                    <span class="request-icon" aria-hidden="true"
-                      ><mat-icon>mark_email_read</mat-icon></span
-                    >
+              @switch (store.activeStatus()) {
+                @case ('PENDING') {
+                  <div class="thread-state" role="status">
+                    <mat-icon aria-hidden="true">schedule</mat-icon>
                     <div>
-                      <h3>Request sent</h3>
-                      <span>You can message again once it’s accepted.</span>
+                      <strong>Request sent</strong
+                      ><span>You can continue chatting if they accept.</span>
                     </div>
                   </div>
-                </div>
-              } @else {
-                <p class="notice">
-                  @switch (store.activeStatus()) {
-                    @case ('RESTRICTED') {
-                      You can’t send messages in this conversation.
-                    }
-                    @case ('CLOSED') {
-                      This conversation is closed.
-                    }
-                    @default {
-                      Sending isn’t available here.
-                    }
+                }
+                @case ('RESTRICTED') {
+                  <div class="thread-state" role="status">
+                    <mat-icon aria-hidden="true">lock_outline</mat-icon>
+                    <span>You can’t send messages in this conversation.</span>
+                  </div>
+                }
+                @case ('CLOSED') {
+                  <div class="thread-state" role="status">
+                    <mat-icon aria-hidden="true">chat_bubble_outline</mat-icon>
+                    <span>This conversation is closed.</span>
+                  </div>
+                }
+                @default {
+                  @if (checkingPermission()) {
+                    <mat-progress-bar
+                      mode="indeterminate"
+                      aria-label="Checking messaging permissions"
+                    />
+                  } @else if (store.activeDetails()?.canSend === false) {
+                    <div class="thread-state" role="status">
+                      <mat-icon aria-hidden="true">lock_outline</mat-icon>
+                      <span>You can’t send messages in this conversation.</span>
+                    </div>
+                  } @else if (!store.historyError()) {
+                    <div class="thread-state" role="status">
+                      <span>Couldn’t check whether you can send messages.</span>
+                      <button mat-button type="button" (click)="retryConversation()">
+                        Try again
+                      </button>
+                    </div>
                   }
-                </p>
+                }
               }
             }
           }
@@ -633,25 +667,45 @@
             </app-empty-state>
           } @else {
             <section class="intro-scroll" aria-label="Start a conversation">
+              <div class="intro-identity">
+                @if (threadParticipant(); as participant) {
+                  <app-user-avatar
+                    class="intro-avatar"
+                    aria-hidden="true"
+                    [src]="participant.avatarUrl"
+                    [name]="participant.displayName"
+                  />
+                  <h3 dir="auto">{{ participant.displayName }}</h3>
+                }
+                <p>Every conversation starts with a hello.</p>
+              </div>
+
               @if (showStarters()) {
-                <div class="request intro">
-                  <div class="request-heading">
-                    <span class="request-icon" aria-hidden="true"><mat-icon>forum</mat-icon></span>
-                    <div>
-                      <h3>Say hello</h3>
-                      <span>Use a starter or write your own.</span>
-                    </div>
+                <section class="starter-panel" aria-label="Conversation starters">
+                  <div class="starter-heading">
+                    <mat-icon aria-hidden="true">auto_awesome</mat-icon>
+                    <h3>Say hello</h3>
+                    <button
+                      mat-icon-button
+                      type="button"
+                      aria-label="Dismiss conversation starters"
+                      (click)="dismissStarters()"
+                    >
+                      <mat-icon aria-hidden="true">close</mat-icon>
+                    </button>
                   </div>
                   <div class="starter-list">
                     @for (starter of conversationStarters(); track starter) {
-                      <button matButton="tonal" type="button" (click)="useStarter(starter)">
-                        {{ starter }} <mat-icon aria-hidden="true">arrow_downward</mat-icon>
+                      <button type="button" (click)="useStarter(starter)">
+                        <span dir="auto">{{ starter }}</span>
+                        <mat-icon aria-hidden="true">arrow_downward</mat-icon>
                       </button>
                     }
                   </div>
-                </div>
+                </section>
               }
             </section>
+            <ng-container [ngTemplateOutlet]="threadRoomPlayer" />
             @if (availability.available()) {
               <app-message-composer
                 #startComposer
@@ -660,7 +714,7 @@
                 inputId="chat-first-message"
                 ariaLabel="First message"
                 sendAriaLabel="Send first message"
-                sendIcon="send"
+                sendIcon="arrow_upward"
                 [autosize]="true"
                 [blockImages]="false"
                 [maxLength]="maxLength"
@@ -679,6 +733,9 @@
             }
           }
         }
+        @if (incoming() || (!id() && recipient() && recipientLookup() !== 'new')) {
+          <ng-container [ngTemplateOutlet]="threadRoomPlayer" />
+        }
         @if (store.actionError()) {
           <p role="alert" class="notice">{{ store.actionError() }}</p>
         }
@@ -694,3 +751,25 @@
     </section>
   </div>
 }
+
+<ng-template #threadRoomPlayer>
+  @if (app.inRoom()) {
+    <app-inroom-banner
+      class="thread-room-player"
+      [visible]="true"
+      [compact]="true"
+      [roomTitle]="app.activeRoomTitle()"
+      [hostUserId]="app.activeRoomHostId()"
+      [hostName]="app.activeRoomHostName()"
+      [hostAvatarUrl]="app.activeRoomHostAvatarUrl()"
+      [micOn]="app.activeRoomMicOn()"
+      [canPublish]="app.activeRoomCanPublish()"
+      [mutedByHost]="app.activeRoomMutedByHost()"
+      [audioStatus]="app.activeRoomAudioStatus()"
+      (backToRoom)="app.backToRoom(destroyRef)"
+      (openHostProfile)="app.openActiveRoomHostProfile(destroyRef)"
+      (toggleMic)="app.toggleActiveRoomMic()"
+      (leaveRoom)="app.leaveActiveRoom(destroyRef)"
+    />
+  }
+</ng-template>

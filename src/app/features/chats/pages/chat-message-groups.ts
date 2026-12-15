@@ -2,7 +2,7 @@ import type { ChatItem } from '../data-access/chats.store';
 
 const GROUP_GAP_MS = 5 * 60 * 1000;
 
-export function groupMessages(messages: readonly ChatItem[]) {
+export function groupMessages(messages: readonly ChatItem[], firstUnread: string | null = null) {
   const dates = messages.map((message) => new Date(message.createdAt));
   const days = dates.map((date) => date.toDateString());
   const connected = (a: number, b: number) => {
@@ -10,7 +10,15 @@ export function groupMessages(messages: readonly ChatItem[]) {
     const second = messages[b];
     const firstDate = dates[a];
     const secondDate = dates[b];
-    if (!first || !second || !firstDate || !secondDate || days[a] !== days[b]) return false;
+    if (
+      !first ||
+      !second ||
+      second.key === firstUnread ||
+      !firstDate ||
+      !secondDate ||
+      days[a] !== days[b]
+    )
+      return false;
     const gap = +secondDate - +firstDate;
     return gap >= 0 && gap <= GROUP_GAP_MS && first.senderId === second.senderId;
   };
