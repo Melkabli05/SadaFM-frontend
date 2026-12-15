@@ -186,8 +186,17 @@ export class VoiceRoomApi {
     return this.mutate('POST', roomId, 'activity/word-chain/next', { id: activityId });
   }
 
-  submitStoryLine(roomId: string, text: string): Observable<EngagementUpdate> {
-    return this.mutate('POST', roomId, 'activity/story-line', { text });
+  submitStoryLine(
+    roomId: string,
+    text: string,
+    id?: string,
+    expectedTurn?: number,
+  ): Observable<EngagementUpdate> {
+    return this.mutate('POST', roomId, 'activity/story-line', {
+      text,
+      ...(id ? { id } : {}),
+      ...(expectedTurn === undefined ? {} : { expectedTurn }),
+    });
   }
 
   completeStory(roomId: string, id: string): Observable<EngagementUpdate> {
@@ -202,8 +211,8 @@ export class VoiceRoomApi {
     return this.mutate('POST', roomId, 'activity/story-consent', { id, consent });
   }
 
-  submitWordGuess(roomId: string, guess: string): Observable<EngagementUpdate> {
-    return this.mutate('POST', roomId, 'activity/word-guess', { guess });
+  submitWordGuess(roomId: string, guess: string, id?: string): Observable<EngagementUpdate> {
+    return this.mutate('POST', roomId, 'activity/word-guess', { guess, ...(id ? { id } : {}) });
   }
 
   stopWordChain(roomId: string, activityId: string): Observable<EngagementUpdate> {
@@ -222,10 +231,12 @@ export class VoiceRoomApi {
     roomId: string,
     id: string,
     speakerUserId?: string,
+    expectedTurn?: number,
   ): Observable<EngagementUpdate> {
     return this.mutate('POST', roomId, 'activity/next-turn', {
       id,
       ...(speakerUserId ? { speakerUserId } : {}),
+      ...(expectedTurn !== undefined ? { expectedTurn } : {}),
     });
   }
 
@@ -272,10 +283,15 @@ export class VoiceRoomApi {
   }
 
   joinMicroMic(roomId: string, payload?: QueueJoinPayload): Observable<void> {
-    return this.mutate('POST', roomId, 'stage/micro-mic/join', queueJoinBody({
-      ...payload,
-      requestedMode: 'MICRO_MIC',
-    }));
+    return this.mutate(
+      'POST',
+      roomId,
+      'stage/micro-mic/join',
+      queueJoinBody({
+        ...payload,
+        requestedMode: 'MICRO_MIC',
+      }),
+    );
   }
 
   promoteMicroMic(roomId: string, targetUserId: string): Observable<void> {

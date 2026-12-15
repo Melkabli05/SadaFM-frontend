@@ -220,8 +220,12 @@
               @if (visiblePollCard.resultsHidden) {
                 <span>Poll · hidden results</span>
               } @else {
-                <span>Poll · {{ visiblePollCard.countA + visiblePollCard.countB }}
-                  {{ visiblePollCard.countA + visiblePollCard.countB === 1 ? 'vote' : 'votes' }}</span>
+                <span
+                  >Poll · {{ visiblePollCard.countA + visiblePollCard.countB }}
+                  {{
+                    visiblePollCard.countA + visiblePollCard.countB === 1 ? 'vote' : 'votes'
+                  }}</span
+                >
               }
               @if (visiblePollCard.status === 'OPEN' && !snapshot()?.myPollVote) {
                 <span class="mobile-tab-cue">· Vote</span>
@@ -396,7 +400,10 @@
               </div>
             </header>
 
-            @if (active.type !== 'QUIZ_ROUND' && !(active.type === 'WORD_CHALLENGE' && isWordChallengeRevealed())) {
+            @if (
+              active.type !== 'QUIZ_ROUND' &&
+              !(active.type === 'WORD_CHALLENGE' && isWordChallengeRevealed())
+            ) {
               @if (activityStatusCue(); as cue) {
                 @if (cue.statusText || cue.nextActionText) {
                   <div
@@ -435,6 +442,8 @@
                 [nextChainSpeaker]="nextChainSpeaker()"
                 [currentUserId]="currentUserId()"
                 [canContribute]="canContributeStory()"
+                [draft]="activityDraft()"
+                (draftChange)="saveActivityDraft($event)"
                 [storyLineSubmitted]="!!active.storyLineSubmitted"
                 [continuations]="storyContinuations()"
                 [status]="storyStatus()"
@@ -443,7 +452,7 @@
                 [myConsent]="myStoryConsent()"
                 [consents]="active.storyConsents ?? {}"
                 [authorId]="active.authorId"
-                (appendLine)="appendStoryLine.emit($event)"
+                (appendLine)="onAppendStoryDraft(active.id, active.turn ?? 0, $event)"
                 (finishStory)="completeStory.emit(active.id)"
                 (consentChange)="storyConsent.emit({ activityId: active.id, consent: $event })"
                 (suggestTwist)="suggestStoryTwist.emit($event)"
@@ -461,12 +470,14 @@
                 [isAuthor]="isWordAuthor()"
                 [hasSolved]="hasCurrentUserSolvedWord()"
                 [feedback]="myWordGuessFeedback()"
+                [draft]="activityDraft()"
+                (draftChange)="saveActivityDraft($event)"
                 [chainProgress]="wordChainProgress()"
                 [chainCompletionMessage]="wordChainCompletionMessage()"
                 [autopilotActive]="autopilotActive()"
                 [currentUserId]="currentUserId()"
                 [languageCode]="targetLanguageCode()"
-                (submitGuess)="onSubmitWordGuess($event)"
+                (submitGuess)="onSubmitWordGuess($event, active.id, active.startedAt)"
               />
             } @else if (active.type === 'QUIZ_ROUND' || active.type === 'TWO_TRUTHS') {
               <app-engagement-choice-card
@@ -569,7 +580,9 @@
                     matButton="tonal"
                     type="button"
                     class="btn-banner-pill engage-primary-cta"
-                    (click)="nextTurn.emit({ activityId: active.id })"
+                    (click)="
+                      nextTurn.emit({ activityId: active.id, expectedTurn: active.turn ?? 0 })
+                    "
                   >
                     {{
                       nextSpeaker && nextSpeaker.id !== active.speakerUserId
@@ -584,7 +597,9 @@
                     type="button"
                     class="btn-banner-pill engage-primary-cta"
                     id="finishHotSeatTurnBtn"
-                    (click)="nextTurn.emit({ activityId: active.id })"
+                    (click)="
+                      nextTurn.emit({ activityId: active.id, expectedTurn: active.turn ?? 0 })
+                    "
                   >
                     I’m done
                   </button>
@@ -610,7 +625,9 @@
                     type="button"
                     class="btn-banner-pill engage-primary-cta"
                     id="passStoryTurnBtn"
-                    (click)="nextTurn.emit({ activityId: active.id })"
+                    (click)="
+                      nextTurn.emit({ activityId: active.id, expectedTurn: active.turn ?? 0 })
+                    "
                   >
                     Pass turn
                   </button>
@@ -697,10 +714,14 @@
             <strong>Time's up</strong>
             <span>Finish your thought, or add 30 seconds.</span>
           } @else {
-            <strong>Your 30-second turn · {{ microMicSeconds() }}
-              {{ microMicSeconds() === 1 ? 'second' : 'seconds' }} left</strong>
+            <strong
+              >Your 30-second turn · {{ microMicSeconds() }}
+              {{ microMicSeconds() === 1 ? 'second' : 'seconds' }} left</strong
+            >
             @if (upNextInQueue(); as upNext) {
-              <span>Up next: <bdi>{{ upNext.name }}</bdi></span>
+              <span
+                >Up next: <bdi>{{ upNext.name }}</bdi></span
+              >
             }
             <span>Turn type</span>
             <div class="micro-mic-intent-row" role="group" aria-label="Turn type">
@@ -747,8 +768,10 @@
           @if (invite.note) {
             <span dir="auto">{{ invite.note }}</span>
           }
-          <span class="invite-timer-copy">Answer within {{ inviteSeconds() }}
-            {{ inviteSeconds() === 1 ? 'second' : 'seconds' }}</span>
+          <span class="invite-timer-copy"
+            >Answer within {{ inviteSeconds() }}
+            {{ inviteSeconds() === 1 ? 'second' : 'seconds' }}</span
+          >
         </div>
       </div>
       <div class="floating-banner-actions">

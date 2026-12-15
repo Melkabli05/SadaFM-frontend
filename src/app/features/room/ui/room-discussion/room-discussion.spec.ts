@@ -864,6 +864,32 @@ describe('RoomDiscussion', () => {
     expect(document.activeElement).toBe(fixture.nativeElement.querySelector('#discMessages'));
   });
 
+  it('keeps an in-progress comment when a story turn arrives', () => {
+    const fixture = TestBed.createComponent(RoomDiscussion);
+    const discussion = fixture.componentInstance;
+    const comment = vi.fn();
+    const story = vi.fn();
+    discussion.sendMessage.subscribe(comment);
+    discussion.submitStoryLine.subscribe(story);
+    fixture.componentRef.setInput('messages', sampleMessages);
+    fixture.componentRef.setInput('chatError', false);
+    fixture.componentRef.setInput('canSend', true);
+    fixture.detectChanges();
+    discussion.draftMessage.set('An unfinished comment');
+    fixture.detectChanges();
+
+    fixture.componentRef.setInput('activeActivityMode', 'FINISH_SENTENCE');
+    fixture.componentRef.setInput('isStoryTurn', true);
+    fixture.componentRef.setInput('storyRoundKey', 'story:4');
+    fixture.detectChanges();
+
+    expect(discussion.effectiveStoryComposerMode()).toBe(false);
+    expect(discussion.draftMessage()).toBe('An unfinished comment');
+    discussion.onSubmitMessage('An unfinished comment');
+    expect(comment).toHaveBeenCalledWith('An unfinished comment');
+    expect(story).not.toHaveBeenCalled();
+  });
+
   it('toggles Story composer mode during FINISH_SENTENCE and submits story lines separately', () => {
     const fixture = TestBed.createComponent(RoomDiscussion);
     const storyLineSpy = vi.fn();

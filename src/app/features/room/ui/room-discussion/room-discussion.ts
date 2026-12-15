@@ -114,6 +114,7 @@ export class RoomDiscussion {
   readonly sending = input(false);
   readonly activeActivityMode = input<EngagementMode | null>(null);
   readonly isStoryTurn = input(false);
+  readonly storyRoundKey = input<string | null>(null);
 
   readonly topicChange = output<string>();
   readonly searchGifs = output<string>();
@@ -268,6 +269,8 @@ export class RoomDiscussion {
       return `reply:${this.replyTargetCommentId() ?? this.replyTarget()}`;
     }
     if (this.topicReplyPreview()) return `topic:${this.pinnedTopic()?.trim() ?? ''}`;
+    const round = this.storyRoundKey();
+    if (round && this.effectiveStoryComposerMode()) return `story:${round}`;
     return 'normal';
   });
 
@@ -407,7 +410,7 @@ export class RoomDiscussion {
         Boolean(this.replyTarget())
       ) {
         this.storyComposerMode.set(false);
-      } else {
+      } else if (!untracked(() => this.draftMessage().trim())) {
         this.storyComposerMode.set(true);
       }
     });
@@ -667,7 +670,7 @@ export class RoomDiscussion {
   }
 
   onSubmitMessage(text: string): void {
-    if (this.correctionIsUnchanged()) return;
+    if (this.correctionIsUnchanged() || this.draftContextKey() !== this.activeDraftContext) return;
     this.expandActiveReplyThread();
     this.scroller.markForceScrollBottom();
     if (this.effectiveStoryComposerMode()) {

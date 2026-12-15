@@ -216,7 +216,14 @@
           (advanceWordChain)="facade.advanceWordChain(id())"
           (endWordChain)="facade.stopWordChain(id())"
           (revealActivity)="facade.revealActivity(id(), $event)"
-          (nextTurn)="facade.nextActivityTurn(id(), $event.activityId, $event.speakerUserId)"
+          (nextTurn)="
+            facade.nextActivityTurn(
+              id(),
+              $event.activityId,
+              $event.speakerUserId,
+              $event.expectedTurn
+            )
+          "
           (submitStatements)="
             facade.submitStatements(
               id(),
@@ -303,6 +310,7 @@
           [roomParticipants]="facade.roomParticipants()"
           [activeActivityMode]="activeActivityMode()"
           [isStoryTurn]="isMyStoryTurn()"
+          [storyRoundKey]="storyComposerRoundKey()"
           (searchGifs)="facade.searchGifs($event)"
           (sendGif)="facade.sendGif(id(), $event)"
           (retryChat)="facade.retryChat()"

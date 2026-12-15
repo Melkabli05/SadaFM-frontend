@@ -6,10 +6,7 @@ import type {
   EngagementSnapshot,
 } from '../../../../shared/models/voice-room.model';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
-import {
-  RoomLeaderboardDialog,
-  type RoomLeaderboardDialogData,
-} from './room-leaderboard-dialog';
+import { RoomLeaderboardDialog, type RoomLeaderboardDialogData } from './room-leaderboard-dialog';
 
 function makePlayer(
   userId: string,
@@ -141,10 +138,55 @@ describe('RoomLeaderboardDialog', () => {
     return { ref, snapshot, speakerState, listenerState };
   }
 
+  it('summarizes the completed story without exposing story lines or room-wide totals', () => {
+    openLeaderboard({
+      presentation: 'GAME_RESULTS',
+      completedActivity: {
+        id: 'story-complete',
+        type: 'FINISH_SENTENCE',
+        authorId: 'u-1',
+        startedAt: 0,
+        status: 'COMPLETED',
+        storySummary: {
+          lineCount: 3,
+          targetBeats: 5,
+          progressPercent: 60,
+          goalReached: false,
+          contributorCount: 2,
+          totalPoints: 60,
+          contributors: [],
+        },
+      },
+    });
+
+    expect(document.querySelector('.leaderboard-status')?.textContent?.trim()).toBe(
+      '3 lines · 2 contributors',
+    );
+  });
+
+  it('labels quiz accuracy as the final question rather than the whole game', () => {
+    openLeaderboard({
+      presentation: 'QUIZ_RESULTS',
+      completedActivity: {
+        id: 'quiz-complete',
+        type: 'QUIZ_ROUND',
+        authorId: 'u-1',
+        startedAt: 0,
+        roundSummary: { totalVotes: 5, correctCount: 4, wrongCount: 1, accuracyPercent: 80 },
+      },
+    });
+
+    expect(document.querySelector('.leaderboard-status')?.textContent?.trim()).toBe(
+      'Final question: 4 of 5 correct',
+    );
+  });
+
   it('shows frozen final room totals without duplicating the player row', () => {
     const { snapshot } = openLeaderboard({ presentation: 'GAME_RESULTS' });
 
-    expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain('Room standings');
+    expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain(
+      'Room standings',
+    );
 
     const podiumCards = Array.from(document.querySelectorAll('.leaderboard-podium-player'));
     expect(podiumCards.length).toBe(3);
@@ -161,7 +203,8 @@ describe('RoomLeaderboardDialog', () => {
 
     expect(document.querySelector('.leaderboard-awards')?.textContent).toContain('Fastest solve');
     expect(
-      document.querySelectorAll('.leaderboard-podium-player.is-you, .leaderboard-row.is-you').length,
+      document.querySelectorAll('.leaderboard-podium-player.is-you, .leaderboard-row.is-you')
+        .length,
     ).toBe(1);
 
     snapshot.set({
@@ -179,7 +222,8 @@ describe('RoomLeaderboardDialog', () => {
     TestBed.tick();
 
     expect(
-      document.querySelectorAll('.leaderboard-podium-player.is-you, .leaderboard-row.is-you').length,
+      document.querySelectorAll('.leaderboard-podium-player.is-you, .leaderboard-row.is-you')
+        .length,
     ).toBe(1);
     const finalPodiumLabels = Array.from(
       document.querySelectorAll('.leaderboard-podium-player'),
@@ -221,8 +265,18 @@ describe('RoomLeaderboardDialog', () => {
   it('supports all 5 mode tabs with Arrow/Home/End keyboard navigation, mode subtitles, and outside-top-10 personal separator', () => {
     const twelvePlayers: EngagementPlayerStats[] = [
       makePlayer('u-2', { points: 240, quizPoints: 240, quizCorrectCount: 3, quizBestStreak: 3 }),
-      makePlayer('u-3', { points: 230, wordPoints: 230, wordSolvesCount: 3, wordFastestSolveSec: 2 }),
-      makePlayer('u-4', { points: 210, truthsPoints: 210, truthsSpottedCount: 2, truthsBluffWinsCount: 1 }),
+      makePlayer('u-3', {
+        points: 230,
+        wordPoints: 230,
+        wordSolvesCount: 3,
+        wordFastestSolveSec: 2,
+      }),
+      makePlayer('u-4', {
+        points: 210,
+        truthsPoints: 210,
+        truthsSpottedCount: 2,
+        truthsBluffWinsCount: 1,
+      }),
       makePlayer('u-5', { points: 190, quizPoints: 190 }),
       makePlayer('u-6', { points: 180, quizPoints: 180 }),
       makePlayer('u-7', { points: 170, quizPoints: 170 }),
@@ -302,12 +356,16 @@ describe('RoomLeaderboardDialog', () => {
       },
     });
 
-    expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain('Quiz standings');
+    expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain(
+      'Quiz standings',
+    );
     // Pre-selected Quiz tab when opened for QUIZ_RESULTS with colored SVG emblem
     expect(document.querySelector('#leaderboardTab-quiz')?.getAttribute('aria-selected')).toBe(
       'true',
     );
-    expect(document.querySelectorAll('app-room-leaderboard-dialog app-engagement-icon').length).toBeGreaterThanOrEqual(6);
+    expect(
+      document.querySelectorAll('app-room-leaderboard-dialog app-engagement-icon').length,
+    ).toBeGreaterThanOrEqual(6);
 
     const podium = document.querySelector('.leaderboard-podium');
     expect(podium?.getAttribute('data-count')).toBe('1');
@@ -445,20 +503,18 @@ describe('RoomLeaderboardDialog', () => {
     expect(banner?.textContent).toContain('=1');
     expect(banner?.textContent).toContain('Tied');
 
-    const podiumSteps = Array.from(
-      document.querySelectorAll('.leaderboard-podium-step'),
-    ).map((el) => el.textContent ?? '');
+    const podiumSteps = Array.from(document.querySelectorAll('.leaderboard-podium-step')).map(
+      (el) => el.textContent ?? '',
+    );
     expect(podiumSteps.filter((text) => text.includes('=1') && text.includes('Tied')).length).toBe(
       2,
     );
 
-    const rowRanks = Array.from(document.querySelectorAll('.leaderboard-row .leaderboard-rank')).map(
-      (el) => el.textContent?.trim(),
-    );
+    const rowRanks = Array.from(
+      document.querySelectorAll('.leaderboard-row .leaderboard-rank'),
+    ).map((el) => el.textContent?.trim());
     expect(rowRanks).toEqual(['=4', '=4']);
-    expect(
-      document.querySelectorAll('.leaderboard-row .leaderboard-tie-tag').length,
-    ).toBe(2);
+    expect(document.querySelectorAll('.leaderboard-row .leaderboard-tie-tag').length).toBe(2);
   });
 
   it('shows players outside the top 10 in results', () => {

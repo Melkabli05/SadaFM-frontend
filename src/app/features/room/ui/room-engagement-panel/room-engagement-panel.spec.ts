@@ -276,6 +276,7 @@ describe('RoomEngagementPanel', () => {
       microMicEnabled: false,
       activity: {
         id: 'hot-seat-turn',
+        turn: 2,
         type: 'HOT_SEAT',
         authorId: 'host-1',
         speakerUserId: 'sp-2',
@@ -290,7 +291,7 @@ describe('RoomEngagementPanel', () => {
     ) as HTMLButtonElement | null;
     expect(finishButton).not.toBeNull();
     finishButton?.click();
-    expect(nextTurns).toEqual([{ activityId: 'hot-seat-turn' }]);
+    expect(nextTurns).toEqual([{ activityId: 'hot-seat-turn', expectedTurn: 2 }]);
 
     fixture.componentRef.setInput('currentUserId', 'l-1');
     fixture.detectChanges();
@@ -1584,6 +1585,7 @@ describe('RoomEngagementPanel', () => {
         microMicEnabled: false,
         activity: {
           id: 'hot-auto-1',
+          turn: 3,
           type: 'HOT_SEAT',
           authorId: 'host-1',
           speakerUserId: 'host-1',
@@ -1598,7 +1600,11 @@ describe('RoomEngagementPanel', () => {
       );
 
       vi.advanceTimersByTime(6_600);
-      expect(nextTurns[0]).toEqual({ activityId: 'hot-auto-1', speakerUserId: 'sp-2' });
+      expect(nextTurns[0]).toEqual({
+        activityId: 'hot-auto-1',
+        expectedTurn: 3,
+        speakerUserId: 'sp-2',
+      });
 
       // 2. Story Chain idle rotation
       fixture.componentRef.setInput('storyTurnAutoAdvanceMs', 6_000);
@@ -1618,7 +1624,7 @@ describe('RoomEngagementPanel', () => {
       });
       fixture.detectChanges();
       vi.advanceTimersByTime(6_100);
-      expect(nextTurns).toContainEqual({ activityId: 'story-auto-1' });
+      expect(nextTurns).toContainEqual({ activityId: 'story-auto-1', expectedTurn: 1 });
 
       // 3. Quiz progression is server-owned; the room autopilot still closes the poll.
       fixture.componentRef.setInput('quizChainProgress', {
@@ -2588,6 +2594,7 @@ describe('RoomEngagementPanel', () => {
         microMicEnabled: false,
         activity: {
           id: 'hs-1',
+          turn: 4,
           type: 'HOT_SEAT',
           authorId: 'host-1',
           speakerUserId: 'host-1',
@@ -2638,7 +2645,7 @@ describe('RoomEngagementPanel', () => {
       ]);
       fixture.detectChanges();
       vi.advanceTimersByTime(500);
-      expect(nextTurns).toEqual([{ activityId: 'hs-1', speakerUserId: 'sp-1' }]);
+      expect(nextTurns).toEqual([{ activityId: 'hs-1', expectedTurn: 4, speakerUserId: 'sp-1' }]);
 
       // Pass turn to sp-1 (current user).
       fixture.componentRef.setInput('snapshot', {

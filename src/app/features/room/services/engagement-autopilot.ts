@@ -41,7 +41,7 @@ export interface EngagementAutopilotContext {
   readonly closedPollAutoDismissMs: Signal<number>;
   readonly onClosePoll: (pollId: string) => void;
   readonly onDismissClosedPoll: (pollId: string) => void;
-  readonly onNextTurn: (activityId: string, speakerUserId?: string) => void;
+  readonly onNextTurn: (activityId: string, expectedTurn: number, speakerUserId?: string) => void;
   readonly onRevealChoiceGame: (activityId: string) => void;
   readonly onRevealWordChallenge: (activityId: string) => void;
   readonly onRevealNextWordLetter: () => void;
@@ -137,7 +137,7 @@ export class EngagementAutopilot {
         const next = ctx.nextChainSpeaker();
         if (!next || next.id === currentSpotId) return;
 
-        const actionKey = `hotseat:${active.id}:${currentSpotId ?? ''}`;
+        const actionKey = `hotseat:${active.id}:${active.turn ?? 0}:${currentSpotId ?? ''}`;
         if (this.autoActedKeys.has(actionKey)) return;
 
         const isSpeaking = Boolean(currentSpot?.speaking);
@@ -157,7 +157,7 @@ export class EngagementAutopilot {
         const timer = setTimeout(() => {
           if (this.autoActedKeys.has(actionKey)) return;
           this.autoActedKeys.add(actionKey);
-          ctx.onNextTurn(active.id, next.id);
+          ctx.onNextTurn(active.id, active.turn ?? 0, next.id);
         }, delay);
         onCleanup(() => clearTimeout(timer));
         return;
@@ -186,7 +186,7 @@ export class EngagementAutopilot {
         const timer = setTimeout(() => {
           if (this.autoActedKeys.has(actionKey)) return;
           this.autoActedKeys.add(actionKey);
-          ctx.onNextTurn(active.id);
+          ctx.onNextTurn(active.id, active.turn ?? 0);
         }, delay);
         onCleanup(() => clearTimeout(timer));
       }

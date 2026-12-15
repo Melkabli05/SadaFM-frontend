@@ -1,4 +1,4 @@
-import { Component, effect, inject, input, output, signal } from '@angular/core';
+import { Component, effect, inject, input, model, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import type { WordChainProgress } from '../../../../shared/models/voice-room.model';
@@ -138,15 +138,11 @@ export class EngagementWordCard {
 
   readonly submitGuess = output<string>();
 
-  readonly draft = signal('');
+  readonly draft = model('');
   readonly savedToNotebook = signal(false);
   private readonly wordNotebook = inject(WordNotebookStorage);
 
   constructor() {
-    effect(() => {
-      this.activityId();
-      this.draft.set('');
-    });
     effect(() => {
       const answer = this.answerText();
       this.savedToNotebook.set(
@@ -184,8 +180,7 @@ export class EngagementWordCard {
     event?.preventDefault();
     if (this.revealed()) return;
     const cleaned = this.draft().trim();
-    if (!cleaned || !this.canSendChat()) return;
+    if (!cleaned || !this.canSendChat() || this.isAuthor() || this.hasSolved()) return;
     this.submitGuess.emit(cleaned);
-    this.draft.set('');
   }
 }

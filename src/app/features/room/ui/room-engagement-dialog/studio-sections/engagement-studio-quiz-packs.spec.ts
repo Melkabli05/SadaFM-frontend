@@ -49,4 +49,29 @@ describe('EngagementStudioQuizPacks', () => {
     button?.click();
     expect(opened).toBe(true);
   });
+  it('prioritizes the room suggestion and combines catalog topics with search', () => {
+    TestBed.configureTestingModule({ imports: [EngagementStudioQuizPacks] });
+    const fixture = TestBed.createComponent(EngagementStudioQuizPacks);
+    fixture.componentRef.setInput('packs', [
+      {
+        ...pack('geography', 'Flags and countries'),
+        categoryId: 'geography',
+        categoryLabel: 'Travel',
+      },
+      { ...pack('food', 'Food traditions'), categoryId: 'food', categoryLabel: 'Food' },
+    ] satisfies PrebuiltQuizPack[]);
+    fixture.componentRef.setInput('selectedLanguage', 'en');
+    fixture.componentRef.setInput('selectedPackId', 'geography');
+    fixture.componentRef.setInput('suggestedPackId', 'food');
+    fixture.detectChanges();
+
+    const picker = fixture.componentInstance;
+    expect(picker.visiblePacks().map(({ id }) => id)).toEqual(['food', 'geography']);
+    expect(picker.topicOptions()[0]?.label).toBe('For this room');
+    picker.topic.set('geography');
+    expect(picker.visiblePacks().map(({ id }) => id)).toEqual(['geography']);
+    picker.query.set('food');
+    expect(picker.visiblePacks()).toEqual([]);
+    expect(picker.selectedPack()?.id).toBe('geography');
+  });
 });

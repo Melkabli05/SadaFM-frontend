@@ -1,4 +1,4 @@
-import { Component, effect, ElementRef, inject, input, output, signal } from '@angular/core';
+import { Component, ElementRef, inject, input, model, output, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import type { RoomListener, RoomSpeaker } from '../../models/live-room.model';
 import type { StoryConsent, StoryStatus } from '../../../../shared/models/voice-room.model';
@@ -304,14 +304,8 @@ export class EngagementStoryCard {
 
   readonly copiedShared = signal(false);
 
-  readonly draft = signal('');
+  readonly draft = model('');
   readonly showContributors = signal(false);
-
-  constructor() {
-    effect(() => {
-      if (!this.canContribute()) this.draft.set('');
-    });
-  }
 
   /** Shared/export copy: drops EXCLUDE and never-asked lines, hides ANONYMOUS names. */
   sharedStoryText(): string {

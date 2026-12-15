@@ -55,8 +55,12 @@ export interface RoomLeaderboardDialogData {
               {{ heading() }}
             </h2>
             <p class="leaderboard-status">
-              {{ statusPrefix() }} · {{ currentView.totalPlayers }}
-              {{ currentView.totalPlayers === 1 ? 'player' : 'players' }}
+              @if (completedSummary(); as summary) {
+                {{ summary }}
+              } @else {
+                {{ statusPrefix() }} · {{ currentView.totalPlayers }}
+                {{ currentView.totalPlayers === 1 ? 'player' : 'players' }}
+              }
             </p>
           </div>
         </div>
@@ -405,6 +409,33 @@ export class RoomLeaderboardDialog {
       case 'LIVE':
         return 'Room standings';
     }
+  });
+
+  readonly completedSummary = computed(() => {
+    const activity = this.data.completedActivity;
+    if (this.data.presentation === 'LIVE' || !activity) return null;
+
+    if (activity.type === 'FINISH_SENTENCE' && activity.storySummary) {
+      const { lineCount, contributorCount } = activity.storySummary;
+      return `${lineCount} ${lineCount === 1 ? 'line' : 'lines'} · ${contributorCount} ${contributorCount === 1 ? 'contributor' : 'contributors'}`;
+    }
+    if (activity.type === 'QUIZ_ROUND' && activity.roundSummary) {
+      const { correctCount, totalVotes } = activity.roundSummary;
+      if (totalVotes > 0) return `Final question: ${correctCount} of ${totalVotes} correct`;
+    }
+    if (activity.type === 'WORD_CHALLENGE' && activity.outcomes?.length) {
+      const solvers = new Set(
+        activity.outcomes
+          .filter(
+            (outcome) =>
+              outcome.activityId === activity.id && outcome.role === 'GUESSER' && outcome.correct,
+          )
+          .map(({ userId }) => userId),
+      ).size;
+      if (solvers > 0)
+        return `${solvers} ${solvers === 1 ? 'person solved' : 'people solved'} the last word`;
+    }
+    return null;
   });
 
   readonly activeIconKind = computed(() => this.modeIconKind(this.selectedMode()));

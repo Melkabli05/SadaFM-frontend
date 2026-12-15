@@ -1059,10 +1059,11 @@ export class RoomFacade {
   }
 
   appendStoryLine(roomId: string, line: string, onSent?: () => void): void {
+    const activity = this.engagement()?.activity;
     const cleaned = line.trim();
-    if (!cleaned) return;
+    if (!cleaned || activity?.type !== 'FINISH_SENTENCE' || activity.storyLineSubmitted) return;
     this.runEngagement(
-      this.voiceRoomApi.submitStoryLine(roomId, cleaned),
+      this.voiceRoomApi.submitStoryLine(roomId, cleaned, activity.id, activity.turn ?? 0),
       () => {
         this.recap.recordStoryLine();
         onSent?.();
@@ -1088,9 +1089,10 @@ export class RoomFacade {
   }
 
   submitWordGuess(roomId: string, guess: string): void {
+    const activity = this.engagement()?.activity;
     const cleaned = guess.trim().replace(/\s+/g, ' ').slice(0, 120);
-    if (!cleaned) return;
-    this.runEngagement(this.voiceRoomApi.submitWordGuess(roomId, cleaned));
+    if (!cleaned || activity?.type !== 'WORD_CHALLENGE' || activity.answerText) return;
+    this.runEngagement(this.voiceRoomApi.submitWordGuess(roomId, cleaned, activity.id));
   }
 
   practiceWordOutLoud(roomId: string, word: string): void {
@@ -1127,8 +1129,33 @@ export class RoomFacade {
     this.runEngagement(this.voiceRoomApi.revealWordHint(roomId, activityId));
   }
 
-  nextActivityTurn(roomId: string, activityId: string, speakerUserId?: string): void {
-    this.runEngagement(this.voiceRoomApi.nextActivityTurn(roomId, activityId, speakerUserId));
+  nextActivityTurn(
+    roomId: string,
+    activityId: string,
+    speakerUserId?: string,
+    expectedTurn?: number,
+  ): void {
+    this.runEngagement(
+      this.voiceRoomApi.nextActivityTurn(roomId, activityId, speakerUserId, expectedTurn),
+      undefined,
+      undefined,
+      () => {
+        if (this.roomId() !== roomId) return;
+        this.voiceRoomApi.getSnapshot(roomId).subscribe({
+          next: ({ snapshot }) => {
+            if (this.roomId() !== roomId) return;
+            if (snapshot.engagement) this.stageStore.applyEngagementUpdate(snapshot.engagement);
+            if (
+              snapshot.engagement?.activity?.id === activityId &&
+              (snapshot.engagement.activity.turn ?? 0) === expectedTurn
+            ) {
+              this.toast.show("Couldn't pass the turn. Try again.");
+            }
+          },
+          error: () => this.toast.show("Couldn't refresh the current turn. Try again."),
+        });
+      },
+    );
   }
 
   submitStatements(

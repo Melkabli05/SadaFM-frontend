@@ -110,6 +110,10 @@ export class RoomPage {
       (this.keyboardOffset() > 0 ||
         (Boolean(this.facade.engagement()?.activity) && !this.engagementCardsCollapsed())),
   );
+  readonly storyComposerRoundKey = computed(() => {
+    const activity = this.facade.engagement()?.activity;
+    return activity?.type === 'FINISH_SENTENCE' ? `${activity.id}:${activity.turn ?? 0}` : null;
+  });
   readonly isMyStoryTurn = computed(() => {
     const act = this.facade.engagement()?.activity;
     const uid = this.facade.currentUserId();

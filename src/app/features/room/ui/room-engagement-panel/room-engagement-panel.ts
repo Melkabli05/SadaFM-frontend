@@ -195,7 +195,11 @@ export class RoomEngagementPanel {
   readonly endWordChain = output<void>();
   readonly requestContent = output<EngagementContentFetchOptions | undefined>();
   readonly revealActivity = output<string>();
-  readonly nextTurn = output<{ readonly activityId: string; readonly speakerUserId?: string }>();
+  readonly nextTurn = output<{
+    readonly activityId: string;
+    readonly expectedTurn: number;
+    readonly speakerUserId?: string;
+  }>();
   readonly submitStatements = output<{
     readonly activityId: string;
     readonly statements: readonly string[];
@@ -277,6 +281,39 @@ export class RoomEngagementPanel {
   }
   readonly rawActivity = computed(() => this.snapshot()?.activity ?? null);
   readonly activity = this.rawActivity;
+  private readonly activityDraftState = signal<{ key: string; value: string } | null>(null);
+  private readonly activityDraftKey = computed(() => {
+    const activity = this.activity();
+    if (activity?.type !== 'WORD_CHALLENGE' && activity?.type !== 'FINISH_SENTENCE') return null;
+    return JSON.stringify([
+      this.currentUserId(),
+      activity.id,
+      activity.type,
+      activity.startedAt,
+      activity.turn ?? 0,
+    ]);
+  });
+  readonly activityDraft = computed(() => {
+    const draft = this.activityDraftState();
+    return draft && draft.key === this.activityDraftKey() ? draft.value : '';
+  });
+
+  saveActivityDraft(value: string): void {
+    const key = this.activityDraftKey();
+    if (key !== null) this.activityDraftState.set({ key, value });
+  }
+
+  onAppendStoryDraft(activityId: string, turn: number, line: string): void {
+    const active = this.activity();
+    if (
+      active?.id === activityId &&
+      (active.turn ?? 0) === turn &&
+      this.canContributeStory() &&
+      line.trim()
+    ) {
+      this.appendStoryLine.emit(line);
+    }
+  }
   readonly poll = computed(() => this.snapshot()?.poll ?? null);
   readonly visiblePoll = computed(() => {
     const activePoll = this.poll();
@@ -358,17 +395,15 @@ export class RoomEngagementPanel {
       this.activity()?.status !== 'COMPLETED',
   );
   readonly storyStatus = computed(() =>
-    this.activity()?.type === 'FINISH_SENTENCE'
-      ? (this.activity()?.status ?? 'ACTIVE')
-      : 'ACTIVE',
+    this.activity()?.type === 'FINISH_SENTENCE' ? (this.activity()?.status ?? 'ACTIVE') : 'ACTIVE',
   );
   readonly canFinishStory = computed(() => {
     const active = this.activity();
     return Boolean(
       this.isHost() &&
-        active?.type === 'FINISH_SENTENCE' &&
-        active.status !== 'COMPLETED' &&
-        (active.storyLines?.length ?? 0) > 0,
+      active?.type === 'FINISH_SENTENCE' &&
+      active.status !== 'COMPLETED' &&
+      (active.storyLines?.length ?? 0) > 0,
     );
   });
   readonly isStoryContributor = computed(() => {
@@ -376,9 +411,8 @@ export class RoomEngagementPanel {
     const myId = this.currentUserId();
     return Boolean(
       active?.type === 'FINISH_SENTENCE' &&
-        myId &&
-        (active.authorId === myId ||
-          (active.storyLines ?? []).some((line) => line.userId === myId)),
+      myId &&
+      (active.authorId === myId || (active.storyLines ?? []).some((line) => line.userId === myId)),
     );
   });
   readonly myStoryConsent = computed<StoryConsent | null>(() => {
@@ -483,8 +517,7 @@ export class RoomEngagementPanel {
 
   /** Who is on a 30s mic right now (not me), with their countdown. */
   readonly nowSpeakingMicroMic = computed(() => {
-    const speaker =
-      this.speakers().find((s) => s.seatMode === 'MICRO_MIC' && !s.isYou) ?? null;
+    const speaker = this.speakers().find((s) => s.seatMode === 'MICRO_MIC' && !s.isYou) ?? null;
     return speaker ? { speaker, secondsLeft: this.remaining(speaker.softExpiresAt) } : null;
   });
 
@@ -1042,8 +1075,12 @@ export class RoomEngagementPanel {
       closedPollAutoDismissMs: this.closedPollAutoDismissMs,
       onClosePoll: (pollId) => this.closePoll.emit(pollId),
       onDismissClosedPoll: (pollId) => this.dismissPoll(pollId),
-      onNextTurn: (activityId, speakerUserId) =>
-        this.nextTurn.emit(speakerUserId ? { activityId, speakerUserId } : { activityId }),
+      onNextTurn: (activityId, expectedTurn, speakerUserId) =>
+        this.nextTurn.emit({
+          activityId,
+          expectedTurn,
+          ...(speakerUserId ? { speakerUserId } : {}),
+        }),
       onRevealChoiceGame: (activityId) => this.onRevealTruths(activityId),
       onRevealWordChallenge: (activityId) => this.revealActivity.emit(activityId),
       onRevealNextWordLetter: () => this.revealNextWordLetter(),
@@ -1353,9 +1390,10 @@ export class RoomEngagementPanel {
         prevInviteId = '';
       }
 
-      const speaking = this.showTurnStatusStrip() && !this.myMicroMic()
-        ? this.nowSpeakingMicroMic()?.speaker
-        : undefined;
+      const speaking =
+        this.showTurnStatusStrip() && !this.myMicroMic()
+          ? this.nowSpeakingMicroMic()?.speaker
+          : undefined;
       if (speaking && speaking.id !== prevSpeakingMicroMicId) {
         announcements.push(`${speaking.name} has the mic.`);
       }
@@ -1645,7 +1683,11 @@ export class RoomEngagementPanel {
   passHotSeatTo(speaker: RoomSpeaker): void {
     const active = this.activity();
     if (!active || active.type !== 'HOT_SEAT' || !this.canModerate()) return;
-    this.nextTurn.emit({ activityId: active.id, speakerUserId: speaker.id });
+    this.nextTurn.emit({
+      activityId: active.id,
+      expectedTurn: active.turn ?? 0,
+      speakerUserId: speaker.id,
+    });
   }
 
   onSelectActivityOption(activityId: string, choice: number): void {
@@ -1667,19 +1709,21 @@ export class RoomEngagementPanel {
     this.guess.emit({ activityId, choice });
   }
 
-  onSubmitWordGuess(guess: string): void {
+  onSubmitWordGuess(guess: string, activityId: string, startedAt: number): void {
     const active = this.activity();
     if (
       guess.trim() &&
       active?.type === 'WORD_CHALLENGE' &&
+      active.id === activityId &&
+      active.startedAt === startedAt &&
       !this.isWordChallengeRevealed() &&
       this.canSendChat() &&
       !this.isWordAuthor() &&
       !this.hasCurrentUserSolvedWord()
     ) {
       untracked(() => this.soundEffects.playAnswerSubmitted());
+      this.submitWordGuess.emit(guess);
     }
-    this.submitWordGuess.emit(guess);
   }
 
   onRevealTruths(activityId: string): void {

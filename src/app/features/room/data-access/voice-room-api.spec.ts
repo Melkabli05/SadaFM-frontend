@@ -258,6 +258,19 @@ describe('VoiceRoomApi HTTP contract', () => {
       },
       {
         method: 'POST',
+        path: 'activity/word-guess',
+        body: { guess: 'espresso', id: 'word-a' },
+        invoke: (client) => client.submitWordGuess(ROOM_ID, 'espresso', 'word-a'),
+      },
+      {
+        method: 'POST',
+        path: 'activity/story-line',
+        body: { text: 'The train arrived late.', id: 'story-a', expectedTurn: 4 },
+        invoke: (client) =>
+          client.submitStoryLine(ROOM_ID, 'The train arrived late.', 'story-a', 4),
+      },
+      {
+        method: 'POST',
         path: 'activity/reveal',
         body: { id: 'activity-1' },
         invoke: (client) => client.revealActivity(ROOM_ID, 'activity-1'),
@@ -271,8 +284,8 @@ describe('VoiceRoomApi HTTP contract', () => {
       {
         method: 'POST',
         path: 'activity/next-turn',
-        body: { id: 'activity-1', speakerUserId: TARGET_USER_ID },
-        invoke: (client) => client.nextActivityTurn(ROOM_ID, 'activity-1', TARGET_USER_ID),
+        body: { id: 'activity-1', speakerUserId: TARGET_USER_ID, expectedTurn: 3 },
+        invoke: (client) => client.nextActivityTurn(ROOM_ID, 'activity-1', TARGET_USER_ID, 3),
       },
       {
         method: 'POST',

@@ -2,6 +2,10 @@ import { ChangeDetectionStrategy, Component, computed, input, output, signal } f
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import type { PrebuiltQuizPack, QuizPackLanguageCode } from '../../../data-access/quiz-packs';
+import {
+  FilterChipRow,
+  type FilterChipOption,
+} from '../../../../../shared/ui/filter-chip-row/filter-chip-row';
 import { SearchField } from '../../../../../shared/ui/search-field/search-field';
 import { QUIZ_PACK_LANGUAGES } from '../../../utils/engagement-studio-content.utils';
 import { EngagementIcon, type EngagementIconKind } from '../../engagement-icon/engagement-icon';
@@ -17,7 +21,7 @@ const PACK_ICON_KINDS: Readonly<Record<string, EngagementIconKind>> = {
 
 @Component({
   selector: 'app-engagement-studio-quiz-packs',
-  imports: [EngagementIcon, MatButtonToggleModule, MatIconModule, SearchField],
+  imports: [EngagementIcon, MatButtonToggleModule, MatIconModule, SearchField, FilterChipRow],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (selectedOnly()) {
@@ -61,6 +65,14 @@ const PACK_ICON_KINDS: Readonly<Record<string, EngagementIconKind>> = {
             }
           </mat-button-toggle-group>
         </div>
+        @if (topicOptions().length > 2) {
+          <app-filter-chip-row
+            [options]="topicOptions()"
+            [value]="activeTopic()"
+            ariaLabel="Question pack topics"
+            (valueChange)="topic.set($event)"
+          />
+        }
         <div
           class="studio-mode-grid studio-quiz-pack-grid"
           [attr.dir]="selectedLanguage() === 'ar' ? 'rtl' : 'ltr'"
@@ -119,15 +131,37 @@ export class EngagementStudioQuizPacks {
 
   readonly languages = QUIZ_PACK_LANGUAGES;
   readonly query = signal('');
+  readonly topic = signal('');
+  readonly topicOptions = computed<readonly FilterChipOption[]>(() => {
+    const packs = this.packs();
+    const byCategory = new Map<string, string>();
+    for (const pack of packs) {
+      if (!byCategory.has(pack.categoryId)) byCategory.set(pack.categoryId, pack.categoryLabel);
+    }
+    const suggested = packs.some((pack) => pack.id === this.suggestedPackId());
+    return [
+      { value: '', label: suggested ? 'For this room' : 'All topics' },
+      ...Array.from(byCategory, ([value, label]) => ({ value, label })),
+    ];
+  });
+  readonly activeTopic = computed(() => {
+    const topic = this.topic();
+    const options = this.topicOptions();
+    return options.length > 2 && options.some(({ value }) => value === topic) ? topic : '';
+  });
   readonly visiblePacks = computed(() => {
     const query = this.query().trim().toLocaleLowerCase();
-    return !query
-      ? this.packs()
-      : this.packs().filter((pack) =>
+    const topic = this.activeTopic();
+    const matches = this.packs().filter(
+      (pack) =>
+        (!topic || pack.categoryId === topic) &&
+        (!query ||
           [pack.title, pack.categoryLabel, pack.description].some((text) =>
             text.toLocaleLowerCase().includes(query),
-          ),
-        );
+          )),
+    );
+    const suggested = matches.find((pack) => pack.id === this.suggestedPackId());
+    return suggested ? [suggested, ...matches.filter((pack) => pack !== suggested)] : matches;
   });
 
   selectedPack(): PrebuiltQuizPack | null {
