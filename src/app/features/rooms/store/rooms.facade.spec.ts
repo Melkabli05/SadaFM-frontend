@@ -533,4 +533,71 @@ describe('RoomsFacade', () => {
     await expect(store.joinRoom(room.id)).resolves.toBe(false);
     expect(navigate).toHaveBeenCalledTimes(1);
   });
+
+  it('updates only the targeted room, discards late activity revisions, and never resurrects a closed card', () => {
+    const facade = TestBed.inject(RoomsFacade);
+    const other = { ...room, id: 'other', title: 'Other room' };
+    facade.applyFeedEvent({ type: 'SNAPSHOT', rooms: [room, other] });
+    facade.applyFeedEvent({
+      type: 'ROOM_ENGAGEMENT',
+      roomId: room.id,
+      engagement: { revision: 3, activity: 'QUIZ_ROUND', pollOpen: true, pollEndsAt: 5000 },
+    });
+    expect(facade.rooms()[1]).toBe(other);
+    expect(facade.rooms()[0]?.engagement?.activity).toBe('QUIZ_ROUND');
+
+    facade.applyFeedEvent({ type: 'ROOM_UPDATED', room: { ...room, title: 'Updated room title' } });
+    expect(facade.rooms()[0]?.engagement?.revision).toBe(3);
+    facade.applyFeedEvent({
+      type: 'ROOM_ENGAGEMENT',
+      roomId: room.id,
+      engagement: { revision: 4, pollOpen: false },
+    });
+    facade.applyFeedEvent({
+      type: 'ROOM_ENGAGEMENT',
+      roomId: room.id,
+      engagement: { revision: 3, activity: 'QUIZ_ROUND', pollOpen: true },
+    });
+    expect(facade.rooms()[0]?.engagement).toEqual({ revision: 4, pollOpen: false });
+    facade.applyFeedEvent({ type: 'ROOM_CLOSED', roomId: room.id });
+    facade.applyFeedEvent({
+      type: 'ROOM_ENGAGEMENT',
+      roomId: room.id,
+      engagement: { revision: 5, activity: 'HOT_SEAT', pollOpen: false },
+    });
+    expect(facade.rooms()).toEqual([other]);
+  });
+
+  it('decodes engagement events on the existing room SSE and ignores malformed payloads', async () => {
+    const facade = TestBed.inject(RoomsFacade);
+    const http = TestBed.inject(HttpTestingController);
+    facade.ensureLoaded();
+    await flushResources();
+    const feed = http.expectOne(feedUrl);
+    let partialText = '';
+    const event = async (value: Record<string, unknown>) => {
+      partialText += `data: ${JSON.stringify(value)}\n\n`;
+      feed.event({ type: HttpEventType.DownloadProgress, loaded: partialText.length, partialText });
+      await flushResources();
+    };
+    await event({ type: 'SNAPSHOT', rooms: [room] });
+    await event({
+      type: 'ROOM_ENGAGEMENT',
+      roomId: room.id,
+      engagement: { revision: 2, pollOpen: 'bad' },
+    });
+    expect(facade.rooms()[0]?.engagement).toBeUndefined();
+    await event({
+      type: 'ROOM_ENGAGEMENT',
+      roomId: room.id,
+      engagement: { revision: 2, activity: 'HOT_SEAT', pollOpen: false },
+    });
+    expect(facade.rooms()[0]?.engagement?.activity).toBe('HOT_SEAT');
+    await event({
+      type: 'ROOM_ENGAGEMENT',
+      roomId: room.id,
+      engagement: { revision: 3, pollOpen: false },
+    });
+    expect(facade.rooms()[0]?.engagement?.activity).toBeUndefined();
+  });
 });

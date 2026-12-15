@@ -115,6 +115,7 @@
             [availabilityUnknown]="availabilityUnknown"
             [canRetry]="roomConnectionAvailable() && !isLoading"
             [recommendation]="recommendationByRoomId().get(room.id) ?? null"
+            [currentActivity]="roomActivities().get(room.id) ?? null"
             [joining]="joiningRoomId() === room.id"
             [pinned]="facade.pinnedIdsSet().has(room.id)"
             (join)="joinRoom($event)"

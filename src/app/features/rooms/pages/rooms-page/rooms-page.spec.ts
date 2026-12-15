@@ -315,4 +315,39 @@ describe('RoomsPage', () => {
     expect(join).not.toHaveBeenCalled();
     expect(document.activeElement?.classList.contains('rooms-directory')).toBe(true);
   });
+
+  it('updates the activity chip in place from the live directory, then hides it when activity ends', async () => {
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/rooms', RoomsPage);
+    page.facade.applyFeedEvent({
+      type: 'SNAPSHOT',
+      rooms: [{
+        id: 'quiz-room', title: 'Guess together', hostId: 'host',
+        targetLanguage: 'fr', nativeLanguage: 'en', maxStageSeats: 6,
+        speakers: ['host'], participantCount: 3, handRaiseCount: 0,
+      }],
+    });
+    harness.detectChanges();
+    const card = harness.routeNativeElement?.querySelector('app-room-card');
+    expect(card?.querySelector('.room-activity')).toBeNull();
+    page.facade.applyFeedEvent({
+      type: 'ROOM_ENGAGEMENT', roomId: 'quiz-room',
+      engagement: { revision: 1, activity: 'QUIZ_ROUND', pollOpen: true },
+    });
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.querySelector('app-room-card')).toBe(card);
+    expect(card?.querySelector('.room-activity')?.textContent).toContain('Quick quiz');
+
+    page.facade.applyFeedEvent({
+      type: 'ROOM_ENGAGEMENT', roomId: 'quiz-room', engagement: { revision: 2, pollOpen: true },
+    });
+    harness.detectChanges();
+    expect(card?.querySelector('.room-activity')?.textContent).toContain('Poll');
+    page.facade.applyFeedEvent({
+      type: 'ROOM_ENGAGEMENT', roomId: 'quiz-room', engagement: { revision: 3, pollOpen: false },
+    });
+    harness.detectChanges();
+    expect(card?.querySelector('.room-activity')).toBeNull();
+  });
+
 });

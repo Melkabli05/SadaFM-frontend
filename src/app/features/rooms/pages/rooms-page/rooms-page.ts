@@ -58,6 +58,7 @@ import {
   type LanguageFilterChip,
   type RoomLangFilter,
 } from '../../constants/rooms.constants';
+import { directoryActivityFor, nextDirectoryPollDeadline } from '../../utils/room-directory-activity';
 import { stableDirectoryOrder } from '../../utils/stable-directory-order';
 import { RoomsFacade } from '../../store/rooms.facade';
 import { LanguageChips } from '../../ui/language-chips/language-chips';
@@ -249,6 +250,23 @@ export class RoomsPage {
   });
   readonly displayedRooms = this.directoryOrder.asReadonly();
 
+  private readonly activityClock = signal(Date.now());
+  private readonly activityClockReady = signal(false);
+  private readonly nextPollDeadline = computed(() =>
+    this.roomAvailabilityUnknown() ? null : nextDirectoryPollDeadline(this.facade.rooms(), this.activityClock()),
+  );
+  readonly roomActivities = computed(() => {
+    const byRoom = new Map<string, NonNullable<ReturnType<typeof directoryActivityFor>>>();
+    if (this.roomAvailabilityUnknown()) return byRoom;
+    const now = Math.max(this.activityClock(), Date.now());
+    for (const room of this.displayedRooms()) {
+      const activity = directoryActivityFor(room.engagement, now);
+      if (activity) byRoom.set(room.id, activity);
+    }
+    return byRoom;
+  });
+
+
   readonly bannerPreference = signal<BannerPreference>('smart');
   private readonly bannerDate = signal(new Date());
   private readonly curatedDay = computed(() => {
@@ -411,6 +429,27 @@ export class RoomsPage {
   private readonly reportedListFilters = new Set<string>();
 
   constructor() {
+    // Polls carry an authoritative end time, including when nobody votes after the deadline.
+    // One timer for the next expiration; no background tick per card or network polling.
+    afterNextRender(() => {
+      const syncClock = (): void => this.activityClock.set(Date.now());
+      syncClock();
+      this.activityClockReady.set(true);
+      const onVisibility = (): void => { if (!document.hidden) syncClock(); };
+      document.addEventListener('visibilitychange', onVisibility);
+      this.destroyRef.onDestroy(() => document.removeEventListener('visibilitychange', onVisibility));
+    });
+    effect((onCleanup) => {
+      if (!this.activityClockReady()) return;
+      const deadline = this.nextPollDeadline();
+      if (deadline === null) return;
+      const timer = setTimeout(
+        () => this.activityClock.set(Date.now()),
+        Math.max(0, Math.min(2_147_483_647, deadline - Date.now())),
+      );
+      onCleanup(() => clearTimeout(timer));
+    });
+
     afterNextRender(() => {
       let timer: ReturnType<typeof setTimeout>;
       const updateDay = () => {

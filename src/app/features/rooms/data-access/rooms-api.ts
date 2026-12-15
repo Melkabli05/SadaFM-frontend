@@ -41,6 +41,22 @@ function isRoomFeedEvent(value: unknown): value is RoomFeedEvent {
       return isObjectRecord(Reflect.get(value, 'room'));
     case 'ROOM_CLOSED':
       return typeof Reflect.get(value, 'roomId') === 'string';
+    case 'ROOM_ENGAGEMENT': {
+      const engagement: unknown = Reflect.get(value, 'engagement');
+      if (typeof Reflect.get(value, 'roomId') !== 'string' || !isObjectRecord(engagement))
+        return false;
+      const revision: unknown = Reflect.get(engagement, 'revision');
+      const activity: unknown = Reflect.get(engagement, 'activity');
+      const deadline: unknown = Reflect.get(engagement, 'pollEndsAt');
+      return (
+        typeof revision === 'number' &&
+        Number.isSafeInteger(revision) &&
+        revision >= 0 &&
+        (activity == null || typeof activity === 'string') &&
+        typeof Reflect.get(engagement, 'pollOpen') === 'boolean' &&
+        (deadline == null || (typeof deadline === 'number' && Number.isFinite(deadline)))
+      );
+    }
     case 'ROOM_STATS':
       return (
         typeof Reflect.get(value, 'roomId') === 'string' &&

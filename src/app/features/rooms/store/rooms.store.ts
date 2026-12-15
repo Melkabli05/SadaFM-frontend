@@ -37,6 +37,20 @@ import type { RoomFeedEvent } from '../models/room-feed.model';
  * Rooms feature store: owns live rooms state, SSE feed subscription, polling fallback,
  * pinning, hiding, and language filter state.
  */
+/** Settings updates and late list responses must not erase a newer engagement event. */
+function preserveDirectoryEngagement(
+  incoming: VoiceRoomDto,
+  current: VoiceRoomDto | undefined,
+  keepWhenMissing = true,
+): VoiceRoomDto {
+  const known = current?.engagement;
+  if (!known) return incoming;
+  if (!incoming.engagement ? keepWhenMissing : known.revision > incoming.engagement.revision) {
+    return { ...incoming, engagement: known };
+  }
+  return incoming;
+}
+
 @Service()
 export class RoomsStore {
   private readonly platformId = inject(PLATFORM_ID);
@@ -312,7 +326,10 @@ export class RoomsStore {
           return next;
         });
         this.rawRooms.update((list): readonly VoiceRoomDto[] => [
-          event.room,
+          preserveDirectoryEngagement(
+            event.room,
+            list?.find((room) => room.id === event.room.id),
+          ),
           ...(list ?? []).filter((room) => room.id !== event.room.id),
         ]);
         return;
@@ -326,7 +343,9 @@ export class RoomsStore {
         this.rawRooms.update((list): readonly VoiceRoomDto[] => {
           const current = list ?? [];
           return current.some((room) => room.id === event.room.id)
-            ? current.map((room) => (room.id === event.room.id ? event.room : room))
+            ? current.map((room) =>
+                room.id === event.room.id ? preserveDirectoryEngagement(event.room, room) : room,
+              )
             : [event.room, ...current];
         });
         return;
@@ -335,6 +354,22 @@ export class RoomsStore {
         this.rawRooms.update((list): readonly VoiceRoomDto[] =>
           (list ?? []).filter((room) => room.id !== event.roomId),
         );
+        return;
+      case 'ROOM_ENGAGEMENT':
+        this.rawRooms.update((list) => {
+          if (!list || this.closedRoomIdsState().has(event.roomId)) return list;
+          const index = list.findIndex((room) => room.id === event.roomId);
+          const current = list[index];
+          if (
+            !current ||
+            (current.engagement && current.engagement.revision >= event.engagement.revision)
+          ) {
+            return list;
+          }
+          const next = [...list];
+          next[index] = { ...current, engagement: event.engagement };
+          return next;
+        });
         return;
       case 'ROOM_STATS':
         this.rawRooms.update((list): readonly VoiceRoomDto[] =>
@@ -402,7 +437,12 @@ export class RoomsStore {
             onDone?.(false);
             return;
           }
-          this.rawRooms.set(rooms);
+          this.rawRooms.update((current) => {
+            const known = new Map((current ?? []).map((room) => [room.id, room]));
+            return rooms.map((room) =>
+              preserveDirectoryEngagement(room, known.get(room.id), false),
+            );
+          });
           this.availabilityFresh.set(true);
           this.switchingFilterState.set(false);
           if (ensureFeed) this.ensureLoaded();

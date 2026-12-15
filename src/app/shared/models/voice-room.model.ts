@@ -76,6 +76,14 @@ export interface RoomSpeakerSummary {
   readonly nativeLanguage?: string | null;
 }
 
+/** The discovery feed discloses only what is running, never game or poll content. */
+export interface RoomDirectoryEngagement {
+  readonly revision: number;
+  readonly activity?: string | null;
+  readonly pollOpen: boolean;
+  readonly pollEndsAt?: number | null;
+}
+
 export interface VoiceRoomDto {
   readonly id: string;
   readonly title: string;
@@ -91,6 +99,7 @@ export interface VoiceRoomDto {
   readonly host?: RoomSpeakerSummary | null;
   readonly speakerProfiles?: readonly RoomSpeakerSummary[] | null;
   readonly participantProfiles?: readonly RoomSpeakerSummary[] | null;
+  readonly engagement?: RoomDirectoryEngagement | null;
 }
 
 export interface RoomSessionDto {
@@ -584,3 +593,4 @@ export interface ChatRealtimeEvent {
   /** For CORRECTION_RESOLVED: the correction's new status (commentId is the correction). */
   readonly correctionStatus?: CorrectionStatus | null;
 }
+

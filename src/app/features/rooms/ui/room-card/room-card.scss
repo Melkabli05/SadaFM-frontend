@@ -131,9 +131,21 @@
 }
 
 .room-foot {
-  justify-content: space-between;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   gap: var(--sp-xs);
+}
+
+.room-foot .room-activity {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-self: start;
+}
+
+.room-foot .join-btn {
+  grid-column: 2;
+  grid-row: 1;
 }
 
 .room-context {
@@ -162,7 +174,7 @@
 .room-activity {
   gap: var(--sp-xs);
   max-inline-size: 100%;
-  padding: var(--sp-xs) var(--sp-s);
+  padding: var(--sp-xxs) var(--sp-s);
   border-radius: var(--r-full);
   background: var(--room-activity-container, var(--mat-sys-tertiary-container));
   color: var(--room-activity-on-container, var(--mat-sys-on-tertiary-container));
@@ -241,4 +253,20 @@
 .room-menu-btn {
   min-inline-size: var(--touch-min);
   min-block-size: var(--touch-min);
+}
+
+$directory-activity-colors: (
+  hot-seat: hot-seat,
+  quiz: quiz,
+  word-clue: word,
+  two-truths: truths,
+  story-chain: story,
+  poll: poll,
+);
+
+@each $class, $role in $directory-activity-colors {
+  .room-activity.activity-#{$class} {
+    --room-activity-container: var(--activity-#{$role}-container);
+    --room-activity-on-container: var(--activity-#{$role}-on-container);
+  }
 }
