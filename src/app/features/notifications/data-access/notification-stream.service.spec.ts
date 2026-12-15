@@ -12,17 +12,14 @@ import {
 
 describe('NotificationStreamService & SSE parser', () => {
   it('parses complete SSE frames, retains incomplete tails, and skips heartbeat comments', () => {
-    const chunk1 = ':ping\n\nid: evt-1\nevent: notification\ndata: {"id":"1"}\n\nid: evt-2\ndata: {"id":"2"';
+    const chunk1 =
+      ':ping\n\nid: evt-1\nevent: notification\ndata: {"id":"1"}\n\nid: evt-2\ndata: {"id":"2"';
     const first = parseSseFrames(chunk1);
-    expect(first.events).toEqual([
-      { id: 'evt-1', event: 'notification', data: '{"id":"1"}' },
-    ]);
+    expect(first.events).toEqual([{ id: 'evt-1', event: 'notification', data: '{"id":"1"}' }]);
     expect(first.remainder).toBe('id: evt-2\ndata: {"id":"2"');
 
     const second = parseSseFrames(`${first.remainder}}\n\n`);
-    expect(second.events).toEqual([
-      { id: 'evt-2', event: null, data: '{"id":"2"}' },
-    ]);
+    expect(second.events).toEqual([{ id: 'evt-2', event: null, data: '{"id":"2"}' }]);
     expect(second.remainder).toBe('');
   });
 
@@ -37,14 +34,17 @@ describe('NotificationStreamService & SSE parser', () => {
     expect(parseRetryAfterMs(null)).toBeNull();
   });
 
-  it('connects with Bearer headers, broadcasts eventId, and adopts sibling cursor on leader handoff', async () => {
+  it('connects with account-scoped DPoP headers, broadcasts eventId, and adopts sibling cursor on leader handoff', async () => {
     const originalFetch = globalThis.fetch;
     const originalBc = globalThis.BroadcastChannel;
     const posted: unknown[] = [];
+    const channels: string[] = [];
     const listeners = new Map<string, (ev: MessageEvent) => void>();
 
     class FakeBroadcastChannel {
-      constructor(public readonly name: string) {}
+      constructor(public readonly name: string) {
+        channels.push(name);
+      }
       addEventListener(type: string, cb: (ev: MessageEvent) => void): void {
         listeners.set(type, cb);
       }
@@ -65,12 +65,13 @@ describe('NotificationStreamService & SSE parser', () => {
       const encoder = new TextEncoder();
       const body =
         calls === 1
-          ? 'id: 2026-12-02T00:00:00Z|n1\ndata: {"id":"n1","actorId":"a1","actorName":"Alice","actorAvatar":null,"type":"HOST_WENT_LIVE","referenceId":"r1","title":"Live","body":"Join","read":false,"createdAt":"2026-12-02T00:00:00Z"}\n\n'
+          ? 'id: 2026-12-02T00:00:00Z|n1\ndata: {"id":"n1","actorId":"a1","actorName":"Alice","actorAvatar":null,"type":"HOST_WENT_LIVE","referenceId":"r1","title":"Live","body":"Join","read":false,"createdAt":"2026-12-02T00:00:00Z"}\n\nevent: messaging.refresh\ndata: 9007199254740993\n\nevent: messaging.refresh\ndata: 9007199254740993\n\n'
           : '';
       const stream = new ReadableStream<Uint8Array>({
         start(controller) {
           if (body) controller.enqueue(encoder.encode(body));
-          controller.close();
+          if (!body) controller.close();
+          else init?.signal?.addEventListener('abort', () => controller.close(), { once: true });
         },
       });
       return new Response(stream, { status: 200 });
@@ -83,7 +84,7 @@ describe('NotificationStreamService & SSE parser', () => {
         {
           provide: AuthService,
           useValue: {
-            getAccessTokenSilently: () => from(['jwt-1']),
+            getAccessTokenSilently: () => from([{ access_token: 'jwt-1', token_type: 'DPoP' }]),
             generateDpopProof: () => from(['proof-1']),
           },
         },
@@ -94,20 +95,30 @@ describe('NotificationStreamService & SSE parser', () => {
     const received: string[] = [];
     const openSpy = vi.fn();
     const reconnectSpy = vi.fn();
-    const stop = service.start({
-      onNotification: (item) => received.push(item.id),
-      onMarkOneRead: vi.fn(),
-      onMarkAllRead: vi.fn(),
-      onOpen: openSpy,
-      onReconnect: reconnectSpy,
-    });
+    let current = true;
+    const stop = service.start(
+      {
+        onNotification: (item) => received.push(item.id),
+        onMarkOneRead: vi.fn(),
+        onMarkAllRead: vi.fn(),
+        onOpen: openSpy,
+        onReconnect: reconnectSpy,
+      },
+      'account-1',
+      () => current,
+    );
 
     try {
       await vi.waitFor(() => expect(received).toEqual(['n1']));
+      expect(channels).toEqual(['sadafm-notifications:account-1']);
+      expect(service.messagingRefresh()).toBe(1);
+      expect(
+        posted.filter((event) => (event as { type: string }).type === 'MESSAGING_REFRESH'),
+      ).toEqual([{ type: 'MESSAGING_REFRESH', revision: '9007199254740993' }]);
       expect(openSpy).toHaveBeenCalledTimes(1);
       expect(service.streamHealthy()).toBe(true);
-      expect(capturedHeaders[0]?.['Authorization']).toBe('Bearer jwt-1');
-      expect(capturedHeaders[0]?.['DPoP']).toBeUndefined();
+      expect(capturedHeaders[0]?.['Authorization']).toBe('DPoP jwt-1');
+      expect(capturedHeaders[0]?.['DPoP']).toBe('proof-1');
       expect(posted).toEqual(
         expect.arrayContaining([
           { type: 'LEADER_HEARTBEAT' },
@@ -138,6 +149,11 @@ describe('NotificationStreamService & SSE parser', () => {
         },
       } as MessageEvent);
       expect(received).toEqual(['n1', 'n2']);
+      current = false;
+      listeners.get('message')?.({
+        data: { type: 'MESSAGING_REFRESH', revision: '9007199254740994' },
+      } as MessageEvent);
+      expect(service.messagingRefresh()).toBe(1);
     } finally {
       stop();
       expect(service.streamHealthy()).toBe(false);

@@ -2,6 +2,7 @@ import { HttpErrorResponse, type HttpInterceptorFn } from '@angular/common/http'
 import { inject } from '@angular/core';
 import { catchError } from 'rxjs';
 import { GoogleAnalyticsService } from '../services/google-analytics';
+import { isPrivateMessagingPath } from './private-messaging-path';
 import { SessionExpiryHandler } from './session-expiry';
 
 const problemMessages = new Map<string, string>([
@@ -156,7 +157,7 @@ export const httpErrorInterceptor: HttpInterceptorFn = (request, next) => {
       // into an interceptor risks a Router/HttpClient cycle — so the page
       // path comes from location instead. Never the error detail/message:
       // those can contain user text.
-      if (error instanceof HttpErrorResponse && (error.status === 0 || error.status >= 500)) {
+      if (error instanceof HttpErrorResponse && (error.status === 0 || error.status >= 500) && !isPrivateMessagingPath(request.url)) {
         const apiError = new ApiError(error);
         const pagePath = typeof window !== 'undefined' ? window.location.pathname : '';
         analytics.sendEvent('app_error', {

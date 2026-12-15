@@ -1,0 +1,276 @@
+import { DOCUMENT, DatePipe } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  afterRenderEffect,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import {
+  MESSAGE_MAX_LENGTH,
+  type ReportReason,
+  type ContactPolicy,
+} from '../data-access/chats.api';
+import { CountBadge } from '../../../shared/ui/count-badge/count-badge';
+import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
+import { ChatsAvailability } from '../../../core/services/chats-availability';
+import { NotificationStreamService } from '../../notifications/data-access/notification-stream.service';
+import { ChatsStore } from '../data-access/chats.store';
+
+@Component({
+  selector: 'app-chats-page',
+  imports: [
+    DatePipe,
+    CountBadge,
+    UserAvatar,
+    RouterLink,
+    MatButtonModule,
+    MatIconModule,
+    MatMenuModule,
+  ],
+  templateUrl: './chats.page.html',
+  styleUrl: './chats.page.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(window:online)': 'updateConnectivity()',
+    '(window:offline)': 'updateConnectivity()',
+  },
+})
+export class ChatsPage {
+  readonly store = inject(ChatsStore);
+  readonly availability = inject(ChatsAvailability);
+  private readonly stream = inject(NotificationStreamService);
+  readonly savingPrivacy = signal(false);
+  readonly privacyNotice = signal('');
+  readonly contactChoices: readonly { value: ContactPolicy; label: string }[] = [
+    { value: 'OFF', label: 'No one' },
+    { value: 'MUTUALS', label: 'People you follow who follow you' },
+    { value: 'ALLOW_REQUESTS', label: 'Allow message requests' },
+  ];
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly doc = inject(DOCUMENT);
+  private readonly params = toSignal(this.route.paramMap);
+  private readonly query = toSignal(this.route.queryParamMap);
+  private readonly log = viewChild<ElementRef<HTMLElement>>('history');
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('threadHeading');
+  readonly id = computed(() => this.params()?.get('conversationId') ?? null);
+  readonly recipient = computed(() => this.query()?.get('recipientId') ?? null);
+  readonly recipientName = signal('New message');
+  readonly requestsView = computed(() => this.query()?.get('view') === 'requests');
+  readonly focused = computed(() => Boolean(this.id() || this.recipient()));
+  readonly conversation = this.store.activeConversation;
+  readonly incoming = computed(() =>
+    this.store.requests().find((x) => x.conversationId === this.id()),
+  );
+  readonly draftStart = signal('');
+  readonly starting = this.store.starting;
+  readonly deciding = signal(false);
+  readonly reportNotice = signal('');
+  readonly unseen = signal(false);
+  readonly offline = signal(this.doc.defaultView?.navigator.onLine === false);
+  readonly maxLength = MESSAGE_MAX_LENGTH;
+  readonly canSend = computed(
+    () => this.store.activeStatus() === 'ACTIVE' && this.store.privacy()?.eligible === true,
+  );
+  private composing = false;
+  private previous: string | null = null;
+  private newest: string | undefined;
+  private anchor: { element: HTMLElement; top: number } | null = null;
+  private docking = true;
+
+  constructor() {
+    this.store.bindAccount(this.availability.accountId);
+    effect(() => {
+      const revision = this.stream.messagingRefresh();
+      if (revision > 0 && this.availability.accountId()) {
+        untracked(() => this.store.onSync());
+      }
+    });
+    effect(() => {
+      const id = this.store.accountId() ? this.id() : null;
+      untracked(() => this.store.open(id));
+    });
+    effect(() => {
+      this.recipient();
+      this.store.accountId();
+      this.draftStart.set('');
+      this.reportNotice.set('');
+    });
+    afterRenderEffect(() => {
+      const current = this.id() ?? this.recipient();
+      const entries = this.store.messages(),
+        el = this.log()?.nativeElement;
+      if (current !== this.previous) {
+        this.previous = current;
+        this.docking = true;
+        this.newest = undefined;
+        this.anchor = null;
+        this.unseen.set(false);
+        this.heading()?.nativeElement.focus({ preventScroll: true });
+      }
+      if (!el || !this.id()) return;
+      if (this.anchor && !this.store.loadingOlder()) {
+        const { element, top } = this.anchor;
+        if (el.contains(element)) el.scrollTop += element.getBoundingClientRect().top - top;
+        this.anchor = null;
+      }
+      const newest = entries.at(-1)?.key;
+      if (this.docking) this.bottom(el);
+      else if (this.newest && newest && newest !== this.newest) this.unseen.set(true);
+      this.newest = newest;
+      if (!this.store.loadingHistory()) this.markVisible(el);
+    });
+  }
+
+  requestName(id: string): string {
+    return (
+      this.store.inbox().find((row) => row.participant.id === id)?.participant.displayName ??
+      'Message request'
+    );
+  }
+  onScroll(el: HTMLElement): void {
+    this.docking = el.scrollHeight - el.clientHeight - el.scrollTop <= 64;
+    if (this.docking) this.unseen.set(false);
+    this.markVisible(el);
+  }
+  older(el: HTMLElement): void {
+    const top = el.getBoundingClientRect().top;
+    const first = Array.from(el.querySelectorAll<HTMLElement>('[data-sequence]')).find(
+      (row) => row.getBoundingClientRect().bottom > top,
+    );
+    this.anchor = first ? { element: first, top: first.getBoundingClientRect().top } : null;
+    this.docking = false;
+    void this.store.loadOlder();
+  }
+  jump(el: HTMLElement): void {
+    this.docking = true;
+    this.bottom(el);
+    this.onScroll(el);
+  }
+  private bottom(el: HTMLElement): void {
+    el.scrollTop = el.scrollHeight;
+  }
+  private markVisible(el: HTMLElement): void {
+    if (!this.docking || this.doc.visibilityState !== 'visible' || !this.canSend()) return;
+    const messages = this.store.messages(),
+      account = this.store.accountId();
+    let seq: number | null = null;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const row = messages[i];
+      if (row?.sequence != null && row.senderId !== account) {
+        seq = row.sequence;
+        break;
+      }
+    }
+    if (!seq) return;
+    const lastEl = el.querySelector<HTMLElement>('[data-sequence="' + seq + '"]');
+    if (!lastEl) return;
+    const rect = lastEl.getBoundingClientRect(),
+      region = el.getBoundingClientRect();
+    if (rect.bottom <= region.bottom + 1 && rect.bottom > region.top) void this.store.markRead(seq);
+  }
+  updateConnectivity(): void {
+    this.offline.set(this.doc.defaultView?.navigator.onLine === false);
+    if (!this.offline()) void this.store.refresh();
+  }
+  setComposing(value: boolean): void {
+    this.composing = value;
+  }
+  key(event: KeyboardEvent, isStart = false): void {
+    if (
+      event.key !== 'Enter' ||
+      event.shiftKey ||
+      this.composing ||
+      event.isComposing ||
+      event.keyCode === 229
+    )
+      return;
+    event.preventDefault();
+    if (isStart) void this.start();
+    else this.send();
+  }
+  send(): void {
+    if (this.offline() || !this.canSend() || this.composing || !this.store.draft().trim()) return;
+    this.docking = true;
+    this.unseen.set(false);
+    void this.store.send();
+  }
+  async start(): Promise<void> {
+    const recipient = this.recipient(),
+      text = this.draftStart().trim(),
+      account = this.store.accountId();
+    if (
+      this.offline() ||
+      !recipient ||
+      !text ||
+      this.starting() ||
+      this.composing ||
+      this.store.privacy()?.eligible !== true
+    )
+      return;
+    const result = await this.store.start(recipient, text);
+    if (result && this.recipient() === recipient && this.store.accountId() === account) {
+      void this.router.navigate(['/chats', result.conversationId]);
+    }
+  }
+  async decide(choice: 'accept' | 'decline'): Promise<void> {
+    const row = this.incoming(),
+      account = this.store.accountId();
+    if (!row || this.deciding()) return;
+    this.deciding.set(true);
+    try {
+      if (
+        (await this.store.decide(row.conversationId, choice)) &&
+        choice === 'decline' &&
+        this.id() === row.conversationId &&
+        this.store.accountId() === account
+      ) {
+        void this.router.navigate(['/chats'], {
+          queryParams: { view: 'requests' },
+        });
+      }
+    } finally {
+      this.deciding.set(false);
+    }
+  }
+  async changeContactPolicy(policy: ContactPolicy): Promise<void> {
+    if (
+      this.savingPrivacy() ||
+      !this.store.privacy() ||
+      this.store.privacy()?.contactPolicy === policy
+    )
+      return;
+    this.savingPrivacy.set(true);
+    this.privacyNotice.set('');
+    try {
+      if (await this.store.updatePrivacy(policy)) this.privacyNotice.set('Privacy settings saved.');
+    } finally {
+      this.savingPrivacy.set(false);
+    }
+  }
+
+  async report(messageId: string | null, reason: ReportReason): Promise<void> {
+    const id = this.id(),
+      account = this.store.accountId();
+    if (!id || !messageId) return;
+    this.reportNotice.set('');
+    if (
+      (await this.store.report(id, messageId, reason)) &&
+      id === this.id() &&
+      account === this.store.accountId()
+    ) {
+      this.reportNotice.set('Report sent.');
+    }
+  }
+}

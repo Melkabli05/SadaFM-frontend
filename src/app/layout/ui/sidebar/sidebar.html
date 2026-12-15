@@ -73,6 +73,18 @@
     <span matListItemTitle class="tab-label">People</span>
   </a>
 
+  @if (chatsAvailable()) {
+    <a mat-list-item class="nav-pill-item" [disableRipple]="true" data-view="chats"
+       routerLink="/chats" routerLinkActive="route-active" #chatsRla="routerLinkActive"
+       [class.active]="!notificationsOpen() && chatsRla.isActive"
+       [activated]="!notificationsOpen() && chatsRla.isActive"
+       ariaCurrentWhenActive="page" matTooltip="Chats" matTooltipPosition="right"
+       [matTooltipDisabled]="!collapsed()" (click)="closeNotifications.emit()">
+      <mat-icon matListItemIcon class="icon-20" aria-hidden="true">chat_bubble_outline</mat-icon>
+      <span matListItemTitle class="tab-label">Chats</span>
+    </a>
+  }
+
   <button
     mat-list-item
     type="button"

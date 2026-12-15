@@ -35,6 +35,22 @@
       "destination": "https://SadaFM-user-service.onrender.com/api/v1/notifications/:path"
     },
     {
+      "source": "/api/v1/conversations",
+      "destination": "https://SadaFM-user-service.onrender.com/api/v1/conversations"
+    },
+    {
+      "source": "/api/v1/conversations/:path*",
+      "destination": "https://SadaFM-user-service.onrender.com/api/v1/conversations/:path*"
+    },
+    {
+      "source": "/api/v1/message-requests",
+      "destination": "https://SadaFM-user-service.onrender.com/api/v1/message-requests"
+    },
+    {
+      "source": "/api/v1/message-requests/:path*",
+      "destination": "https://SadaFM-user-service.onrender.com/api/v1/message-requests/:path*"
+    },
+    {
       "source": "/api/:path((?!v1/notifications/internal(?:/|$)).*)",
       "destination": "https://live-communication-service.onrender.com/api/:path"
     },
@@ -68,6 +84,14 @@
     },
     {
       "source": "/notifications/:path*",
+      "destination": "/index.csr.html"
+    },
+    {
+      "source": "/chats",
+      "destination": "/index.csr.html"
+    },
+    {
+      "source": "/chats/:path*",
       "destination": "/index.csr.html"
     },
     {
@@ -107,7 +131,7 @@
       ]
     },
     {
-      "source": "/(rooms|room|people|notifications|profile)(/.*)?",
+      "source": "/(rooms|room|people|notifications|profile|chats)(/.*)?",
       "headers": [
         {
           "key": "Cache-Control",

@@ -165,3 +165,37 @@
     --inroom-player-inline-start: calc(var(--sidebar-full-width) + var(--page-pad-x));
   }
 }
+
+.app.chats-active {
+  height: var(--chats-viewport-height, 100dvh);
+  min-height: 0;
+  --inroom-player-position: static;
+}
+.app.chats-active .app-drawer-container,
+.app.chats-active .app-drawer-content,
+.app.chats-active .main {
+  min-height: 0;
+}
+.app.chats-active .app-drawer-content {
+  height: 100%;
+}
+.app.chats-active.banner-visible .main {
+  padding-bottom: var(--mobile-tabbar-clearance);
+}
+.app.chats-active .main > app-chats-page {
+  display: block;
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+}
+@media (max-width: 47.99rem) {
+  .app.chat-focused .main {
+    padding-block: 0 max(var(--sp-s), env(safe-area-inset-bottom, 0px));
+    padding-inline: max(var(--sp-s), env(safe-area-inset-left, 0px)) max(var(--sp-s), env(safe-area-inset-right, 0px));
+  }
+}
+@media (min-width: 48rem) {
+  .app.chats-active.banner-visible .main {
+    padding-bottom: var(--page-pad-y);
+  }
+}

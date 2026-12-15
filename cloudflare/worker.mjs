@@ -10,7 +10,7 @@ const SECURITY_HEADERS = {
 };
 
 const PRIVATE_HEADERS = { ...SECURITY_HEADERS, 'Cache-Control': 'private, no-store' };
-const USER_ROUTE = /^\/api\/v1\/(users|notifications)(?:\/|$)/;
+const USER_ROUTE = /^\/api\/v1\/(users|notifications|conversations|message-requests)(?:\/|$)/;
 const INTERNAL_ROUTE = /^\/api\/v1\/notifications\/internal(?:\/|$)/i;
 const LEGACY_CRON = /^\/api\/keep-alive\/?$/i;
 const ORIGIN_CACHE_ROUTE = /^\/api\/v1\/users\/(?:[^/]+\/avatar\/|me\/preferences(?:\/|$))/;

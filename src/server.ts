@@ -48,7 +48,13 @@ const voiceServiceOrigin = resolveUpstreamOrigin(
   DEFAULT_VOICE_SERVICE_URL,
 );
 
-async function proxyToUpstream(req: Request, res: Response, upstreamOrigin: string): Promise<void> {
+async function proxyToUpstream(
+  req: Request,
+  res: Response,
+  upstreamOrigin: string,
+  privateResponse = false,
+): Promise<void> {
+  if (privateResponse) res.setHeader('Cache-Control', 'private, no-store');
   const targetUrl = new URL(req.originalUrl, upstreamOrigin);
   const controller = new AbortController();
 
@@ -86,7 +92,8 @@ async function proxyToUpstream(req: Request, res: Response, upstreamOrigin: stri
     res.status(upstream.status);
     upstream.headers.forEach((value, key) => {
       const lower = key.toLowerCase();
-      if (HOP_BY_HOP_HEADERS.has(lower) || lower === 'content-encoding') return;
+      if (HOP_BY_HOP_HEADERS.has(lower) || lower === 'content-encoding' ||
+          (privateResponse && lower === 'cache-control')) return;
       res.setHeader(key, value);
     });
 
@@ -117,7 +124,7 @@ async function proxyToUpstream(req: Request, res: Response, upstreamOrigin: stri
       return;
     }
     const detail =
-      err instanceof Error ? err.message : 'Unable to reach the SadaFM backend service.';
+      !privateResponse && err instanceof Error ? err.message : 'Unable to reach the SadaFM backend service.';
     res.status(502).type('application/problem+json').json({
       type: 'urn:SadaFM:proxy:problem:upstream-unavailable',
       title: 'Backend service unavailable',
@@ -160,6 +167,10 @@ app.use('/api/v1/users', (req, res) => {
 
 app.use('/api/v1/notifications', (req, res) => {
   void proxyToUpstream(req, res, userServiceOrigin);
+});
+
+app.use(['/api/v1/conversations', '/api/v1/message-requests'], (req, res) => {
+  void proxyToUpstream(req, res, userServiceOrigin, true);
 });
 
 app.use('/api', (req, res) => {

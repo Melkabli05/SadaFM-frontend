@@ -13,6 +13,11 @@ test('routes user, notification and live requests without altering query strings
     ['/api/v1/users/me/preferences', USER],
     ['/api/v1/notifications?cursor=a%2Fb', USER],
     ['/api/v1/notifications/stream', USER],
+    ['/api/v1/conversations', USER],
+    ['/api/v1/conversations/id/messages?before=30', USER],
+    ['/api/v1/message-requests/page', USER],
+    ['/api/v1/message-requests/id/accept', USER],
+    ['/api/v1/conversations-other', LIVE],
     ['/api/v1/rooms?limit=20', LIVE],
     ['/api/v1/users-other', LIVE],
   ]) {
@@ -104,4 +109,13 @@ test('defers other paths to the static asset binding', async () => {
   const asset = new Response('asset');
   const env = { ASSETS: { fetch(value) { assert.equal(value, request); return asset; } } };
   assert.equal(await worker.fetch(request, env), asset);
+});
+
+test('messages never inherit cacheable upstream headers', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (_, options) => {
+    assert.equal(options.cache, 'no-store');
+    return Response.json([], { headers: { 'Cache-Control': 'public, max-age=60' } });
+  });
+  const result = await worker.fetch(new Request(APP + '/api/v1/conversations'), {});
+  assert.equal(result.headers.get('Cache-Control'), 'private, no-store');
 });

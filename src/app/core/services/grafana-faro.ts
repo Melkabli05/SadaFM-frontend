@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '@auth0/auth0-angular';
 import type { Faro, TransportItem } from '@grafana/faro-web-sdk';
 import { environment } from '../../../environments/environment';
+import { isPrivateMessagingPath, PRIVATE_MESSAGING_API } from '../http/private-messaging-path';
 import { SadaFM_USER_ID_CLAIM } from '../auth/auth.constants';
 
 /**
@@ -287,8 +288,9 @@ export class GrafanaFaroService {
         persistent: true,
         samplingRate: 1,
       },
-      ignoreUrls: [/auth0\.com/, /google-analytics\.com/, /klipy\.com/],
-      beforeSend: scrubFaroItem,
+      ignoreUrls: [/auth0\.com/, /google-analytics\.com/, /klipy\.com/, PRIVATE_MESSAGING_API],
+      beforeSend: (item) => isPrivateMessagingPath(item.meta.page?.url ?? '') ||
+        isPrivateMessagingPath(this.document.location.pathname) ? null : scrubFaroItem(item),
     });
 
     this.faro = faro;

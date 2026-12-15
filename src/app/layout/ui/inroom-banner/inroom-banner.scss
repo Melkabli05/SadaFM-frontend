@@ -40,7 +40,7 @@
 }
 
 .inroom-banner {
-  position: fixed;
+  position: var(--inroom-player-position, fixed);
   inset-inline-start: var(--inroom-player-inline-start);
   inset-inline-end: var(--inroom-player-inline-end);
   inset-block-end: var(--inroom-player-block-end);

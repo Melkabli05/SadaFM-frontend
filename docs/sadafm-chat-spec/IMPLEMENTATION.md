@@ -1,0 +1,18 @@
+# Chats frontend implementation
+
+Private Chats extends the existing room shell. Navigating into Chats does not change the LiveKit session or replace the return-to-room controls. The mobile thread has its own focused view; desktop keeps the inbox visible. Inbox previews, consent, restrictions, timestamps and per-thread unread counts come from User Service.
+
+## Contract and activation
+
+- The matching User Service candidate is `review/messaging-hardening` at `b43896246aff81669ad8f0eeb3acf12c9dbc2e52`. This client uses the existing conversation API and the keyset `/api/v1/message-requests/page` route.
+- The frontend build setting is `NG_APP_MESSAGING_ENABLED=true`. The app also requires an authenticated `GET /api/v1/conversations/privacy` response with `eligible: true`. A disabled backend, denial, account change or unavailable endpoint never enables navigation based on a client guess.
+- The deployment should keep the backend's default-off policy until the trusted adult eligibility source, rate limits and moderation ownership are approved and configured. Validate two eligible accounts and one ineligible account in staging before exposing Chats. Verify reconnect, block, report, logout and receipt behavior on physical Safari/iOS and Chrome/Android; the local Chromium fixture is not a substitute.
+- Reverting either flag removes access, with the backend remaining authoritative. Do not remove Flyway migrations to rollback access. Confirm the application no longer exposes Chats after the frontend asset rollout.
+
+## Data handling
+
+A message is keyed by sender and client message ID across optimistic, HTTP and SSE-reconciled states. Retries reuse the original immutable payload. History and drafts are bounded and held in memory only. Account changes cancel outstanding requests and clear drafts, history, unread previews and request data. The existing authenticated, account-scoped notification stream carries revision-only `messaging.refresh` signals; HTTP returns the authoritative content. Reconnect refreshes the current bounded pages; it is not content replay. Cloudflare, Vercel, local development and the Node proxy direct messaging requests to User Service. Private routes are client-rendered, and private payloads are excluded from SSR transfer caching, service-worker data caches and telemetry.
+
+## Intentionally unavailable
+
+The backend does not expose a global unread summary, full inbox search, a direct conversation/permissions lookup, or full requester profiles in the request DTO. Chats therefore does not invent an app-wide unread number or search filter. Unresolved deep links may show authorized history with the composer withheld until active state is known. Request names use existing matching participant data when available. Starting a message does not claim delivery, presence or direct-send eligibility. Attachments, editing, receipts, typing and reactions remain off. The older proposed mockups are illustrative; the implementation uses the active Ocean & Coral Material roles in `DESIGN.md`.

@@ -881,6 +881,7 @@ export class GoogleAnalyticsService {
    */
   private templatePath(path: string): string {
     const clean = (path || '/').split(/[?#]/)[0] || '/';
+    if (clean === '/chats' || clean.startsWith('/chats/')) return '/chats';
     const segments = clean.split('/').filter(Boolean);
     const templated = segments.map((segment, index) => {
       const previous = segments[index - 1] ?? '';

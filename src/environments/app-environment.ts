@@ -1,5 +1,6 @@
 export interface AppEnvironment {
   readonly production: boolean;
+  readonly messagingEnabled?: boolean;
   readonly cloudflareWebAnalyticsToken?: string;
   readonly apiBaseUrl: string;
   readonly userServiceOrigin: string;

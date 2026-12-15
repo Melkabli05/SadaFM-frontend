@@ -351,6 +351,7 @@ export class NotificationsStore {
       untracked(() => {
         void this.push.syncIfGranted?.(true);
       });
+      const accountId = this.identity.userId?.() ?? null;
       const stop = this.stream.start({
         onNotification: (item, fromSiblingTab) =>
           untracked(() => this.handleIncoming(item, fromSiblingTab)),
@@ -393,7 +394,7 @@ export class NotificationsStore {
             this.relationshipRetry.update((value) => value + 1);
             this.reconcileOnResume(true);
           }),
-      });
+      }, accountId ?? undefined, () => !accountId || this.identity.userId?.() === accountId);
       onCleanup(stop);
     });
 

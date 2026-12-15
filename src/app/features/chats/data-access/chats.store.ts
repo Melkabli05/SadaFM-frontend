@@ -1,0 +1,660 @@
+import {
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  Injector,
+  Service,
+  signal,
+  type Signal,
+  untracked,
+} from '@angular/core';
+import { firstValueFrom, type Observable, Subject, takeUntil } from 'rxjs';
+import {
+  ChatsApi,
+  type ChatMessage,
+  type ContactPolicy,
+  type ConversationStatus,
+  type DraftPayload,
+  type InboxItem,
+  type InboxPage,
+  MESSAGE_MAX_LENGTH,
+  type MessageResult,
+  type MessagingPrivacy,
+  type PendingRequest,
+  type ReportReason,
+  type RequestPage,
+} from './chats.api';
+
+export type ChatItem = Omit<ChatMessage, 'sequence' | 'id'> & {
+  id: string | null;
+  sequence: number | null;
+  key: string;
+  delivery: 'pending' | 'failed' | 'sent';
+};
+
+const MAX_LIST = 300;
+const MAX_HISTORY = 300;
+const MAX_PENDING = 30;
+const keyOf = (item: Pick<ChatMessage, 'senderId' | 'clientMessageId'>) =>
+  `${item.senderId}:${item.clientMessageId}`;
+
+export function mergeChatMessages(existing: readonly ChatItem[], incoming: readonly ChatMessage[]) {
+  const keyed = new Map<string, ChatItem>(existing.map((item) => [item.key, item]));
+  for (const message of incoming) {
+    const key = keyOf(message);
+    keyed.set(key, { ...message, key, delivery: 'sent' });
+  }
+  return [...keyed.values()].sort(
+    (a, b) => (a.sequence ?? Number.MAX_SAFE_INTEGER) - (b.sequence ?? Number.MAX_SAFE_INTEGER),
+  );
+}
+
+function append<T extends { conversationId: string }>(
+  current: readonly T[],
+  incoming: readonly T[],
+) {
+  const seen = new Set(current.map((item) => item.conversationId));
+  return [...current, ...incoming.filter((item) => !seen.has(item.conversationId))].slice(
+    0,
+    MAX_LIST,
+  );
+}
+
+function status(error: unknown): number {
+  return typeof error === 'object' &&
+    error !== null &&
+    'status' in error &&
+    typeof error.status === 'number'
+    ? error.status
+    : -1;
+}
+
+function safeError(error: unknown, fallback: string): string {
+  switch (status(error)) {
+    case 0:
+      return 'Connection lost. Try again.';
+    case 401:
+      return 'Sign in to continue.';
+    case 403:
+      return 'Messaging isn’t available for this account or conversation.';
+    case 404:
+      return 'This conversation or messaging feature isn’t available.';
+    case 409:
+      return 'This conversation changed. Refresh and try again.';
+    case 429:
+      return 'Too many attempts. Try again in a bit.';
+    default:
+      return fallback;
+  }
+}
+
+@Service()
+export class ChatsStore {
+  private readonly api = inject(ChatsApi);
+  private readonly cancel$ = new Subject<void>();
+  private epoch = 0;
+  private historyEpoch = 0;
+  private refreshQueued = false;
+  private dirty = false;
+  private refreshing = false;
+  private readonly drafts = signal(new Map<string, string>());
+  private readonly outbox = signal(new Map<string, ChatItem>());
+  private readonly history = signal<ChatItem[]>([]);
+  private readonly advancePending = new Map<string, number>();
+  private readonly advanceQueued = new Map<string, number>();
+  private readonly advanced = new Map<string, number>();
+  private startRetry: { recipientId: string; payload: DraftPayload } | null = null;
+  private readonly knownStatus = signal<{ id: string; status: ConversationStatus } | null>(null);
+  private readonly inboxCursor = signal<Pick<
+    InboxPage,
+    'nextBeforeActivityAt' | 'nextBeforeConversationId'
+  > | null>(null);
+  private readonly requestsCursor = signal<Pick<
+    RequestPage,
+    'nextExpiresAt' | 'nextConversationId'
+  > | null>(null);
+  private readonly olderCursor = signal<number | null>(null);
+
+  private readonly account = signal<string | null>(null);
+  private readonly active = signal<string | null>(null);
+  private readonly inboxItems = signal<InboxItem[]>([]);
+  private readonly requestItems = signal<PendingRequest[]>([]);
+  private readonly privacyValue = signal<MessagingPrivacy | null>(null);
+  readonly accountId = this.account.asReadonly();
+  readonly activeId = this.active.asReadonly();
+  readonly inbox = this.inboxItems.asReadonly();
+  readonly requests = this.requestItems.asReadonly();
+  readonly privacy = this.privacyValue.asReadonly();
+  readonly loadingInbox = signal(false);
+  readonly loadingRequests = signal(false);
+  readonly loadingHistory = signal(false);
+  readonly loadingOlder = signal(false);
+  readonly starting = signal(false);
+  readonly inboxError = signal<string | null>(null);
+  readonly requestsError = signal<string | null>(null);
+  readonly historyError = signal<string | null>(null);
+  readonly startError = signal<string | null>(null);
+  readonly actionError = signal<string | null>(null);
+  readonly hasMoreInbox = computed(() => Boolean(this.inboxCursor()));
+  readonly hasMoreRequests = computed(() => Boolean(this.requestsCursor()));
+  readonly hasOlder = computed(() => this.olderCursor() !== null);
+  readonly draft = computed(() => this.drafts().get(this.active() ?? '') ?? '');
+  readonly activeConversation = computed(() =>
+    this.inbox().find((item) => item.conversationId === this.active()),
+  );
+  readonly activeStatus = computed(() => {
+    const known = this.knownStatus();
+    return known?.id === this.active() ? known?.status : this.activeConversation()?.status;
+  });
+  readonly messages = computed(() => {
+    const history = this.history();
+    const seen = new Set(history.map((message) => message.key));
+    return [
+      ...history,
+      ...[...this.outbox().values()].filter(
+        (item) => item.conversationId === this.active() && !seen.has(item.key),
+      ),
+    ];
+  });
+
+  private readonly injector = inject(Injector);
+  private bound = false;
+
+  /** After the route is first loaded, keep clearing state on future account changes. */
+  bindAccount(account: Signal<string | null>): void {
+    if (this.bound) return;
+    this.bound = true;
+    effect(
+      () => {
+        const accountId = account();
+        untracked(() => this.setAccount(accountId));
+      },
+      { injector: this.injector },
+    );
+  }
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.setAccount(null));
+  }
+
+  setAccount(id: string | null): void {
+    if (id === this.account()) return;
+    this.epoch++;
+    this.historyEpoch++;
+    this.cancel$.next();
+    this.account.set(id);
+    this.active.set(null);
+    this.inboxItems.set([]);
+    this.requestItems.set([]);
+    this.history.set([]);
+    this.privacyValue.set(null);
+    this.drafts.set(new Map());
+    this.outbox.set(new Map());
+    this.knownStatus.set(null);
+    this.inboxCursor.set(null);
+    this.requestsCursor.set(null);
+    this.olderCursor.set(null);
+    this.advancePending.clear();
+    this.advanceQueued.clear();
+    this.advanced.clear();
+    this.startRetry = null;
+    this.refreshQueued = this.refreshing = this.dirty = false;
+    for (const flag of [
+      this.loadingInbox,
+      this.loadingRequests,
+      this.loadingHistory,
+      this.loadingOlder,
+      this.starting,
+    ])
+      flag.set(false);
+    for (const error of [
+      this.inboxError,
+      this.requestsError,
+      this.historyError,
+      this.startError,
+      this.actionError,
+    ])
+      error.set(null);
+    if (id) void this.refresh();
+  }
+
+  private call<T>(operation: Observable<T>): Promise<T> {
+    return firstValueFrom(operation.pipe(takeUntil(this.cancel$)));
+  }
+
+  async refresh(): Promise<void> {
+    if (!this.account()) return;
+    if (this.refreshing) {
+      this.dirty = true;
+      return;
+    }
+    const epoch = this.epoch;
+    this.refreshing = true;
+    try {
+      await Promise.all([
+        this.fetchInbox(false),
+        this.fetchRequests(false),
+        this.fetchPrivacy(epoch),
+        this.fetchHistory('refresh'),
+      ]);
+    } finally {
+      if (epoch === this.epoch) {
+        this.refreshing = false;
+        if (this.dirty) {
+          this.dirty = false;
+          this.onSync();
+        }
+      }
+    }
+  }
+
+  onSync(): void {
+    if (this.refreshQueued || !this.account()) return;
+    const epoch = this.epoch;
+    this.refreshQueued = true;
+    queueMicrotask(() => {
+      if (epoch !== this.epoch) return;
+      this.refreshQueued = false;
+      void this.refresh();
+    });
+  }
+
+  private async fetchPrivacy(epoch: number) {
+    try {
+      const result = await this.call(this.api.privacy());
+      if (epoch === this.epoch) this.privacyValue.set(result);
+    } catch {
+      if (epoch === this.epoch) this.privacyValue.set(null);
+    }
+  }
+
+  private async fetchInbox(appendPage: boolean): Promise<void> {
+    if (!this.account() || this.loadingInbox()) return;
+    const cursor = appendPage ? this.inboxCursor() : null;
+    if (appendPage && !cursor) return;
+    const epoch = this.epoch;
+    this.loadingInbox.set(true);
+    this.inboxError.set(null);
+    try {
+      const page = await this.call(
+        this.api.inbox(
+          cursor?.nextBeforeActivityAt ?? undefined,
+          cursor?.nextBeforeConversationId ?? undefined,
+        ),
+      );
+      if (epoch !== this.epoch) return;
+      const updated = appendPage ? append(this.inbox(), page.items) : page.items;
+      this.inboxItems.set(updated);
+      if (page.items.some((item) => item.conversationId === this.knownStatus()?.id))
+        this.knownStatus.set(null);
+      this.inboxCursor.set(
+        page.nextBeforeActivityAt && page.nextBeforeConversationId && updated.length < MAX_LIST
+          ? {
+              nextBeforeActivityAt: page.nextBeforeActivityAt,
+              nextBeforeConversationId: page.nextBeforeConversationId,
+            }
+          : null,
+      );
+    } catch (error) {
+      if (epoch !== this.epoch) return;
+      this.inboxError.set(safeError(error, 'Couldn’t load chats. Try again.'));
+      if ([401, 403, 404].includes(status(error))) {
+        this.inboxItems.set([]);
+        this.inboxCursor.set(null);
+        this.knownStatus.set(null);
+      }
+    } finally {
+      if (epoch === this.epoch) this.loadingInbox.set(false);
+    }
+  }
+
+  private async fetchRequests(appendPage: boolean): Promise<void> {
+    if (!this.account() || this.loadingRequests()) return;
+    const cursor = appendPage ? this.requestsCursor() : null;
+    if (appendPage && !cursor) return;
+    const epoch = this.epoch;
+    this.loadingRequests.set(true);
+    this.requestsError.set(null);
+    try {
+      const page = await this.call(
+        this.api.pending(
+          cursor?.nextExpiresAt ?? undefined,
+          cursor?.nextConversationId ?? undefined,
+        ),
+      );
+      if (epoch !== this.epoch) return;
+      const updated = appendPage ? append(this.requests(), page.items) : page.items;
+      this.requestItems.set(updated);
+      this.requestsCursor.set(
+        page.nextExpiresAt && page.nextConversationId && updated.length < MAX_LIST
+          ? {
+              nextExpiresAt: page.nextExpiresAt,
+              nextConversationId: page.nextConversationId,
+            }
+          : null,
+      );
+    } catch (error) {
+      if (epoch !== this.epoch) return;
+      this.requestsError.set(safeError(error, 'Couldn’t load requests. Try again.'));
+      if ([401, 403, 404].includes(status(error))) {
+        this.requestItems.set([]);
+        this.requestsCursor.set(null);
+      }
+    } finally {
+      if (epoch === this.epoch) this.loadingRequests.set(false);
+    }
+  }
+
+  loadMoreInbox() {
+    return this.fetchInbox(true);
+  }
+  loadMoreRequests() {
+    return this.fetchRequests(true);
+  }
+  loadOlder() {
+    return this.fetchHistory('older');
+  }
+
+  async open(id: string | null): Promise<void> {
+    if (!this.account() || id === this.active()) return;
+    this.historyEpoch++;
+    this.active.set(id);
+    this.actionError.set(null);
+    this.loadingHistory.set(false);
+    this.loadingOlder.set(false);
+    this.historyError.set(null);
+    this.history.set([]);
+    this.olderCursor.set(null);
+    if (id) await this.fetchHistory('initial');
+  }
+
+  private async fetchHistory(mode: 'initial' | 'refresh' | 'older') {
+    const id = this.active();
+    if (!id || this.loadingHistory() || this.loadingOlder()) return;
+    const cursor = this.olderCursor();
+    if (mode === 'older' && cursor === null) return;
+    const epoch = this.historyEpoch;
+    const busy = mode === 'older' ? this.loadingOlder : this.loadingHistory;
+    busy.set(true);
+    this.historyError.set(null);
+    try {
+      const page = await this.call(
+        this.api.history(id, mode === 'older' ? (cursor ?? undefined) : undefined),
+      );
+      if (epoch !== this.historyEpoch) return;
+      const prior = this.history();
+      const stitched = mergeChatMessages(prior, page.messages);
+      // A missed reconnect window can leave an unknown gap. Avoid showing non-contiguous history.
+      const oldest = page.messages.reduce(
+        (n, item) => Math.min(n, item.sequence),
+        Number.POSITIVE_INFINITY,
+      );
+      const newest = prior.at(-1)?.sequence ?? 0;
+      const reset =
+        mode === 'refresh' &&
+        prior.length > 0 &&
+        (page.messages.length === 0 || oldest > newest + 1);
+      const updated = (reset ? mergeChatMessages([], page.messages) : stitched).slice(-MAX_HISTORY);
+      this.history.set(updated);
+      if (mode !== 'refresh' || cursor === null || reset) {
+        this.olderCursor.set(updated.length >= MAX_HISTORY ? null : page.nextBeforeSequence);
+      }
+      this.acknowledge(page.messages);
+    } catch (error) {
+      if (epoch !== this.historyEpoch) return;
+      this.historyError.set(safeError(error, 'Couldn’t load messages. Try again.'));
+      if ([401, 403, 404].includes(status(error))) {
+        this.history.set([]);
+        this.olderCursor.set(null);
+        this.removeOutbox(id);
+        this.knownStatus.set({ id, status: 'RESTRICTED' });
+      }
+    } finally {
+      if (epoch === this.historyEpoch) busy.set(false);
+    }
+  }
+
+  setDraft(text: string): void {
+    const id = this.active();
+    if (!id) return;
+    this.drafts.update((drafts) => {
+      const next = new Map(drafts);
+      if (!text) next.delete(id);
+      else {
+        next.delete(id);
+        next.set(id, text.slice(0, MESSAGE_MAX_LENGTH));
+        if (next.size > 30) {
+          const first = next.keys().next().value;
+          if (first) next.delete(first);
+        }
+      }
+      return next;
+    });
+  }
+
+  private putOutbox(item: ChatItem): void {
+    this.outbox.update((items) => new Map(items).set(item.key, item));
+  }
+
+  private acknowledge(messages: readonly ChatMessage[]): void {
+    if (!messages.some((item) => this.outbox().has(keyOf(item)))) return;
+    this.outbox.update((items) => {
+      const next = new Map(items);
+      for (const item of messages) next.delete(keyOf(item));
+      return next;
+    });
+  }
+
+  private removeOutbox(id: string): void {
+    this.outbox.update(
+      (items) => new Map([...items].filter(([, item]) => item.conversationId !== id)),
+    );
+  }
+
+  async send(): Promise<boolean> {
+    const id = this.active();
+    const account = this.account();
+    const text = this.draft().trim();
+    if (!id || !account || !text || this.activeStatus() !== 'ACTIVE') return false;
+    if (this.outbox().size >= MAX_PENDING) {
+      this.actionError.set('Retry an unsent message before sending more.');
+      return false;
+    }
+    const clientMessageId = globalThis.crypto.randomUUID();
+    const item: ChatItem = {
+      id: null,
+      key: keyOf({ senderId: account, clientMessageId }),
+      conversationId: id,
+      clientMessageId,
+      senderId: account,
+      text,
+      createdAt: new Date().toISOString(),
+      editedAt: null,
+      deletedAt: null,
+      delivery: 'pending',
+      sequence: null,
+    };
+    this.putOutbox(item);
+    this.setDraft('');
+    return this.deliver(item);
+  }
+
+  retry(clientMessageId: string): Promise<boolean> {
+    const account = this.account();
+    const item = account
+      ? this.outbox().get(keyOf({ senderId: account, clientMessageId }))
+      : undefined;
+    if (
+      item?.delivery !== 'failed' ||
+      item.conversationId !== this.active() ||
+      this.activeStatus() !== 'ACTIVE'
+    )
+      return Promise.resolve(false);
+    const pending = { ...item, delivery: 'pending' } as const;
+    this.putOutbox(pending);
+    return this.deliver(pending);
+  }
+
+  dismissFailed(clientMessageId: string): void {
+    const account = this.account();
+    if (!account) return;
+    const key = keyOf({ senderId: account, clientMessageId });
+    const item = this.outbox().get(key);
+    if (item?.delivery !== 'failed' || item.conversationId !== this.active()) return;
+    this.outbox.update((items) => {
+      const next = new Map(items);
+      next.delete(key);
+      return next;
+    });
+  }
+
+  private async deliver(item: ChatItem): Promise<boolean> {
+    const epoch = this.epoch;
+    this.actionError.set(null);
+    try {
+      const result = await this.call(
+        this.api.send(item.conversationId, {
+          clientMessageId: item.clientMessageId,
+          text: item.text ?? '',
+        }),
+      );
+      if (epoch !== this.epoch) return false;
+      if (this.active() === item.conversationId) {
+        this.history.update((items) =>
+          mergeChatMessages(items, [result.message]).slice(-MAX_HISTORY),
+        );
+        this.knownStatus.set({ id: result.conversationId, status: result.status });
+      }
+      this.acknowledge([result.message]);
+      this.onSync();
+      return true;
+    } catch (error) {
+      if (epoch !== this.epoch) return false;
+      if (!this.outbox().has(item.key)) return true;
+      this.putOutbox({ ...item, delivery: 'failed' });
+      if (this.active() === item.conversationId) {
+        this.actionError.set(safeError(error, 'Message not sent. Retry when you’re ready.'));
+        if ([401, 403, 404].includes(status(error))) {
+          this.knownStatus.set({ id: item.conversationId, status: 'RESTRICTED' });
+          this.onSync();
+        }
+      }
+      return false;
+    }
+  }
+
+  async start(recipientId: string, value: string): Promise<MessageResult | null> {
+    const text = value.trim();
+    if (!this.account() || this.starting() || !text || text.length > MESSAGE_MAX_LENGTH)
+      return null;
+    const epoch = this.epoch;
+    const previous = this.startRetry;
+    const payload =
+      previous?.recipientId === recipientId && previous.payload.text === text
+        ? previous.payload
+        : {
+            clientMessageId: globalThis.crypto.randomUUID(),
+            text,
+          };
+    this.startRetry = { recipientId, payload };
+    this.starting.set(true);
+    this.startError.set(null);
+    try {
+      const result = await this.call(this.api.start(recipientId, payload));
+      if (epoch !== this.epoch) return null;
+      this.startRetry = null;
+      this.knownStatus.set({ id: result.conversationId, status: result.status });
+      this.onSync();
+      return result;
+    } catch (error) {
+      if (epoch === this.epoch)
+        this.startError.set(safeError(error, 'Couldn’t start a chat. Try again.'));
+      return null;
+    } finally {
+      if (epoch === this.epoch) this.starting.set(false);
+    }
+  }
+
+  async decide(id: string, action: 'accept' | 'decline'): Promise<boolean> {
+    const success = await this.perform(
+      () => this.api.decide(id, action),
+      'Couldn’t update the request. Try again.',
+    );
+    if (success) {
+      this.requestItems.update((items) => items.filter((item) => item.conversationId !== id));
+      this.knownStatus.set({ id, status: action === 'accept' ? 'ACTIVE' : 'CLOSED' });
+    }
+    this.onSync();
+    return success;
+  }
+
+  report(conversationId: string, messageId: string, reason: ReportReason): Promise<boolean> {
+    return this.perform(
+      () => this.api.report(conversationId, messageId, reason),
+      'Couldn’t send the report. Try again.',
+    );
+  }
+
+  async updatePrivacy(contactPolicy: ContactPolicy): Promise<boolean> {
+    const epoch = this.epoch;
+    const success = await this.perform(
+      () => this.api.updatePrivacy(contactPolicy),
+      'Couldn’t save privacy settings. Try again.',
+    );
+    if (success && epoch === this.epoch) await this.fetchPrivacy(epoch);
+    return success && epoch === this.epoch;
+  }
+
+  private async perform(operation: () => Observable<void>, fallback: string) {
+    if (!this.account()) return false;
+    const epoch = this.epoch;
+    this.actionError.set(null);
+    try {
+      await this.call(operation());
+      return epoch === this.epoch;
+    } catch (error) {
+      if (epoch === this.epoch) this.actionError.set(safeError(error, fallback));
+      return false;
+    }
+  }
+
+  async markRead(throughSequence: number): Promise<void> {
+    const id = this.active();
+    const account = this.account();
+    if (
+      !id ||
+      !account ||
+      this.activeStatus() !== 'ACTIVE' ||
+      !Number.isSafeInteger(throughSequence) ||
+      throughSequence <= (this.advanced.get(id) ?? 0) ||
+      !this.history().some((item) => item.sequence === throughSequence && item.senderId !== account)
+    )
+      return;
+    const epoch = this.epoch;
+    const pending = this.advancePending.get(id);
+    if (pending !== undefined) {
+      if (throughSequence > pending) {
+        this.advanceQueued.set(id, Math.max(this.advanceQueued.get(id) ?? 0, throughSequence));
+      }
+      return;
+    }
+    this.advancePending.set(id, throughSequence);
+    try {
+      const { lastReadSequence } = await this.call(this.api.advanceRead(id, throughSequence));
+      if (epoch !== this.epoch) return;
+      if (this.advanced.size >= MAX_LIST) this.advanced.clear();
+      this.advanced.set(id, lastReadSequence);
+      await this.fetchInbox(false);
+    } catch {
+      // A failure leaves unread counts unchanged; a later visibility/reconnect can retry.
+    } finally {
+      if (epoch === this.epoch) {
+        this.advancePending.delete(id);
+        const queued = this.advanceQueued.get(id);
+        this.advanceQueued.delete(id);
+        if (queued !== undefined && this.active() === id) void this.markRead(queued);
+      }
+    }
+  }
+}

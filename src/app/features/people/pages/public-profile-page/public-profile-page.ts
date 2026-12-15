@@ -8,6 +8,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
+import { ChatsAvailability } from '../../../../core/services/chats-availability';
 import { IdentityStore } from '../../../../core/auth/identity';
 import { SocialRelationshipStore } from '../../../../core/auth/social-relationship.store';
 import type { HostProfileDialogData } from '../../../../shared/models/profile-preview.model';
@@ -51,6 +52,7 @@ type ProfileLoadState = 'loading' | 'ready' | 'error';
 export class PublicProfilePage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  readonly chats = inject(ChatsAvailability);
   private readonly destroyRef = inject(DestroyRef);
   private readonly identity = inject(IdentityStore);
   private readonly relationships = inject(SocialRelationshipStore);
@@ -203,6 +205,11 @@ export class PublicProfilePage {
 
   retry(): void {
     this.retryVersion.update((version) => version + 1);
+  }
+
+  openChat(recipientId: string): void {
+    if (!this.chats.available() || !recipientId || recipientId === this.identity.userId()) return;
+    void this.router.navigate(['/chats'], { queryParams: { recipientId } });
   }
 
   async toggleFollow(): Promise<void> {

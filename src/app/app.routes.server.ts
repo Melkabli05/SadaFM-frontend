@@ -41,6 +41,16 @@ export const serverRoutes: ServerRoute[] = [
     headers: PRIVATE_NOINDEX_HEADERS,
   },
   {
+    path: 'chats',
+    renderMode: RenderMode.Client,
+    headers: PRIVATE_NOINDEX_HEADERS,
+  },
+  {
+    path: 'chats/**',
+    renderMode: RenderMode.Client,
+    headers: PRIVATE_NOINDEX_HEADERS,
+  },
+  {
     path: 'notifications',
     renderMode: RenderMode.Client,
     headers: PRIVATE_NOINDEX_HEADERS,

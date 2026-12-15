@@ -21,6 +21,12 @@
     </span>
     <span class="mobile-tab-label">People</span>
   </a>
+  @if (chatsAvailable()) {
+    <a class="mobile-tab" routerLink="/chats" routerLinkActive="active" ariaCurrentWhenActive="page">
+      <span class="mobile-tab-icon" aria-hidden="true"><mat-icon>chat_bubble_outline</mat-icon></span>
+      <span class="mobile-tab-label">Chats</span>
+    </a>
+  }
   <a
     class="mobile-tab"
     routerLink="/notifications"

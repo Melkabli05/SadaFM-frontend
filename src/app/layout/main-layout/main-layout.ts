@@ -17,6 +17,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
+import { ChatsAvailability } from '../../core/services/chats-availability';
 import { AppStore } from '../../core/store/app.store';
 import { GoogleAnalyticsService } from '../../core/services/google-analytics';
 import { ensureFlagIconsStylesheet } from '../../core/utils/flag-icons-loader';
@@ -46,6 +47,7 @@ import { Sidebar } from '../ui/sidebar/sidebar';
 })
 export class MainLayout {
   readonly app = inject(AppStore);
+  readonly chats = inject(ChatsAvailability);
   readonly roomsStore = inject(RoomsStore);
   readonly notificationsStore = inject(NotificationsStore);
   private readonly document = inject(DOCUMENT);
@@ -55,6 +57,8 @@ export class MainLayout {
   private readonly analytics = inject(GoogleAnalyticsService);
   private readonly mainContent = viewChild<ElementRef<HTMLElement>>('mainContent');
   private tutorialBeginReported = false;
+
+  readonly chatViewportHeight = signal<string | null>(null);
 
   readonly isPhoneViewport = toSignal(
     this.breakpointObserver.observe('(max-width: 767px)').pipe(map((state) => state.matches)),
@@ -78,12 +82,18 @@ export class MainLayout {
   );
   readonly notificationsDrawerHasBackdrop = computed(() => !this.isWideDesktopViewport());
 
-  readonly activeView = computed<AppView>(() => {
+  private readonly currentUrl = computed(() => {
     const finalUrl = this.router.lastSuccessfulNavigation()?.finalUrl;
-    const url = finalUrl ? this.router.serializeUrl(finalUrl) : this.router.url;
-    const path = (url.split('?')[0] ?? '').split('#')[0] ?? '';
-    const seg = path.replace(/^\/+/, '').split('/')[0] ?? '';
-    return seg === 'room' || seg === 'people' || seg === 'notifications' || seg === 'profile'
+    return finalUrl ? this.router.serializeUrl(finalUrl) : this.router.url;
+  });
+  private readonly routePath = computed(() => this.currentUrl().split(/[?#]/, 1)[0] ?? '');
+  readonly focusedChat = computed(() =>
+    this.routePath().startsWith('/chats/') ||
+    (this.routePath() === '/chats' && this.router.parseUrl(this.currentUrl()).queryParamMap.has('recipientId')),
+  );
+  readonly activeView = computed<AppView>(() => {
+    const seg = this.routePath().replace(/^\/+/, '').split('/')[0] ?? '';
+    return seg === 'room' || seg === 'people' || seg === 'chats' || seg === 'notifications' || seg === 'profile'
       ? seg
       : 'rooms';
   });
@@ -91,6 +101,15 @@ export class MainLayout {
   constructor() {
     afterNextRender(() => {
       ensureFlagIconsStylesheet(this.document);
+      const viewport = this.document.defaultView?.visualViewport;
+      if (viewport) {
+        const resizeChatViewport = () => this.chatViewportHeight.set(
+          viewport.scale === 1 ? `${Math.round(viewport.height)}px` : null,
+        );
+        resizeChatViewport();
+        viewport.addEventListener('resize', resizeChatViewport, { passive: true });
+        this.destroyRef.onDestroy(() => viewport.removeEventListener('resize', resizeChatViewport));
+      }
       this.roomsStore.ensureLoaded();
       let previousPath = this.router.url.split(/[?#]/, 1)[0];
       this.router.events

@@ -4,6 +4,8 @@
 
 Private messaging extends SadaFM's voice-room and language-exchange experience. This specification consolidates the preceding design proposal; it is not an audit of the actual repositories. All limits, policies, API names and deployment choices are proposed until validated. The accompanying SVGs are editable vector mockups, not screenshots of implemented software. Open `index.html` in a browser; diagrams and mockups also have PNG exports. `schema.sql` is an illustrative PostgreSQL starting point, not a production migration.
 
+For the implemented frontend, the actual backend contract and rollout gates, see [Chats implementation](IMPLEMENTATION.md).
+
 ## 1. Product scope and priorities
 
 The product loop is discover a room → meet people → follow → continue privately → practise languages → return to rooms. Do not build a generic messenger or replace voice rooms.
@@ -38,14 +40,17 @@ Group adjacent messages by sender/time; date separators and first-unread marker.
 
 ### Design tokens
 
-| Semantic role | Light | Dark |
-|---|---|---|
-| Background | #f8f7f4 | #131314 |
-| Surface | #ffffff | #0f0f0f |
-| Incoming | #f0eee9 | #1e1f20 |
-| Outgoing | #d3e3fd | #33496a (proposed) |
-| Primary | #0b57d0 | #a8c7fa |
-| Text | #1f1f1f | #e3e3e3 |
+| Role | Active Material token |
+|---|---|
+| Background | `--mat-sys-background` |
+| Surface | `--mat-sys-surface` |
+| Incoming bubble | `--mat-sys-surface-container-high` |
+| Outgoing bubble | `--mat-sys-primary-container` |
+| Outgoing ink | `--mat-sys-on-primary-container` |
+| Primary action | `--mat-sys-primary` |
+| Text | `--mat-sys-on-surface` |
+
+The mockups in this folder predate Ocean & Coral. Use [DESIGN.md](../../DESIGN.md) and the theme tokens for implementation.
 
 Use Material public theme APIs, semantic tokens, 16px mobile padding, 44–48px avatars, 48px action targets, content-driven bubbles max 70–80% with readable width, tonal surfaces, restrained borders, short interruptible motion and reduced-motion support. Test contrast, keyboard focus, screen reader labels, large text, narrow screens and RTL. No Ionic or extra UI framework.
 

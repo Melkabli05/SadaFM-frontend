@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { environment } from '../environments/environment';
 import { authGuard } from './core/auth/auth.guards';
 
 export const routes: Routes = [
@@ -27,6 +28,11 @@ export const routes: Routes = [
       {
         path: 'people',
         loadChildren: () => import('./features/people/people.routes').then((m) => m.PEOPLE_ROUTES),
+      },
+      {
+        path: 'chats',
+        canMatch: [() => environment.messagingEnabled === true],
+        loadChildren: () => import('./features/chats/chats.routes').then((m) => m.CHATS_ROUTES),
       },
       {
         path: 'notifications',

@@ -1,0 +1,186 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { API_BASE_URL } from '../../../core/http/api-base-url.token';
+import type { ChatMessage, DraftPayload, InboxItem } from './chats.api';
+import { ChatsStore, mergeChatMessages } from './chats.store';
+
+const conversation = '/api/v1/conversations';
+const requests = '/api/v1/message-requests/page';
+const url = `${conversation}/room/messages`;
+const row: InboxItem = {
+  conversationId: 'room',
+  status: 'ACTIVE',
+  participant: {
+    id: 'peer',
+    username: null,
+    displayName: 'Peer',
+    avatarUrl: null,
+    countryCode: null,
+    nativeLanguage: null,
+  },
+  lastMessagePreview: null,
+  lastActivityAt: '2026-12-15T20:01:00Z',
+  unreadCount: 1,
+};
+function message(sequence: number, clientMessageId: string, senderId = 'me'): ChatMessage {
+  return {
+    id: `msg-${sequence}`,
+    conversationId: 'room',
+    sequence,
+    senderId,
+    clientMessageId,
+    text: 'Hello',
+    createdAt: '2026-12-15T20:01:00Z',
+    editedAt: null,
+    deletedAt: null,
+  };
+}
+
+describe('ChatsStore', () => {
+  let store: ChatsStore;
+  let http: HttpTestingController;
+
+  function lists() {
+    http
+      .expectOne(conversation)
+      .flush({ items: [row], nextBeforeActivityAt: null, nextBeforeConversationId: null });
+    http.expectOne(requests).flush({ items: [], nextExpiresAt: null, nextConversationId: null });
+    http
+      .expectOne(`${conversation}/privacy`)
+      .flush({ eligible: true, contactPolicy: 'ALLOW_REQUESTS' });
+  }
+
+  async function connected() {
+    store.setAccount('me');
+    lists();
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    const opened = store.open('room');
+    const request = http.expectOne(url);
+    expect(request.request.transferCache).toBe(false);
+    request.flush({ messages: [message(2, 'existing', 'peer')], nextBeforeSequence: 2 });
+    await opened;
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_BASE_URL, useValue: '/api' },
+      ],
+    });
+    store = TestBed.inject(ChatsStore);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify({ ignoreCancelled: true }));
+
+  it('sorts authoritative sequence, reconciles duplicates and scopes client IDs to the sender', () => {
+    const all = mergeChatMessages([], [message(3, 'a'), message(1, 'a', 'peer'), message(3, 'a')]);
+    expect(all.map((m) => m.sequence)).toEqual([1, 3]);
+    expect(new Set(all.map((m) => m.key)).size).toBe(2);
+  });
+
+  it('preserves immutable retry payload and accepts server order for concurrent sends', async () => {
+    await connected();
+    store.setDraft('First');
+    const first = store.send();
+    const firstPost = http.expectOne({ method: 'POST', url });
+    const firstPayload = firstPost.request.body as DraftPayload;
+    store.setDraft('Second');
+    const second = store.send();
+    const secondPost = http.expectOne({ method: 'POST', url });
+    const secondPayload = secondPost.request.body as DraftPayload;
+    expect(firstPayload.clientMessageId).not.toBe(secondPayload.clientMessageId);
+    expect(store.messages().filter((m) => m.delivery === 'pending')).toHaveLength(2);
+    firstPost.flush('private error', { status: 503, statusText: 'Unavailable' });
+    expect(await first).toBe(false);
+    store.setDraft('Unsaved words');
+    const retry = store.retry(firstPayload.clientMessageId);
+    const retryPost = http.expectOne({ method: 'POST', url });
+    expect(retryPost.request.body).toEqual(firstPayload);
+    expect(store.draft()).toBe('Unsaved words');
+    secondPost.flush({
+      conversationId: 'room',
+      status: 'ACTIVE',
+      message: message(4, secondPayload.clientMessageId),
+    });
+    retryPost.flush({
+      conversationId: 'room',
+      status: 'ACTIVE',
+      message: message(3, firstPayload.clientMessageId),
+    });
+    await Promise.all([second, retry]);
+    expect(store.messages().map((m) => m.sequence)).toEqual([2, 3, 4]);
+    lists();
+    http.expectOne(url).flush({ messages: [], nextBeforeSequence: null });
+  });
+
+  it('reconciles an incoming refresh before its pending HTTP acknowledgement', async () => {
+    await connected();
+    store.setDraft('Text');
+    const sending = store.send();
+    const post = http.expectOne({ method: 'POST', url });
+    const body = post.request.body as DraftPayload;
+    const saved = message(3, body.clientMessageId);
+    const refresh = store.refresh();
+    lists();
+    http.expectOne({ method: 'GET', url }).flush({
+      messages: [saved, message(2, 'existing', 'peer')],
+      nextBeforeSequence: null,
+    });
+    await refresh;
+    expect(
+      store.messages().filter((item) => item.clientMessageId === body.clientMessageId),
+    ).toHaveLength(1);
+    expect(store.messages().at(-1)?.delivery).toBe('sent');
+    post.flush({ conversationId: 'room', status: 'ACTIVE', message: saved });
+    expect(await sending).toBe(true);
+    expect(
+      store.messages().filter((item) => item.clientMessageId === body.clientMessageId),
+    ).toHaveLength(1);
+    lists();
+    http.expectOne(url).flush({ messages: [saved], nextBeforeSequence: null });
+  });
+
+  it('cancels account-specific requests and clears drafts and history during account switch', async () => {
+    await connected();
+    store.setDraft('Private draft');
+    const older = store.loadOlder();
+    const page = http.expectOne(`${url}?beforeSequence=2`);
+    store.setAccount('different-account');
+    expect(page.cancelled).toBe(true);
+    await older;
+    expect(store.draft()).toBe('');
+    expect(store.messages()).toEqual([]);
+    expect(store.inbox()).toEqual([]);
+    expect(store.activeId()).toBeNull();
+    lists();
+  });
+
+  it('loads older messages using a server cursor and never marks inbox browsing read', async () => {
+    await connected();
+    http.expectNone(`${conversation}/room/read`);
+    const older = store.loadOlder();
+    http.expectOne(`${url}?beforeSequence=2`).flush({
+      messages: [message(1, 'old', 'peer')],
+      nextBeforeSequence: null,
+    });
+    await older;
+    expect(store.hasOlder()).toBe(false);
+    expect(store.messages().map((m) => m.sequence)).toEqual([1, 2]);
+    const reading = store.markRead(2);
+    const request = http.expectOne(`${conversation}/room/read`);
+    expect(request.request.body).toEqual({ throughSequence: 2 });
+    request.flush({ lastReadSequence: 2 });
+    await Promise.resolve();
+    http.expectOne(conversation).flush({
+      items: [{ ...row, unreadCount: 0 }],
+      nextBeforeActivityAt: null,
+      nextBeforeConversationId: null,
+    });
+    await reading;
+    expect(store.inbox()[0]?.unreadCount).toBe(0);
+  });
+});

@@ -80,6 +80,7 @@ const values = {
   auth0ClientId: get('NG_APP_AUTH0_CLIENT_ID'),
   auth0Audience: get('NG_APP_AUTH0_AUDIENCE'),
   apiBaseUrl: get('NG_APP_API_BASE_URL') || '/api',
+  messagingEnabled: get('NG_APP_MESSAGING_ENABLED') === 'true',
   notificationsStreamUrl: get('NG_APP_NOTIFICATIONS_STREAM_URL'),
   firebaseApiKey: get('NG_APP_FIREBASE_API_KEY'),
   firebaseAuthDomain: get('NG_APP_FIREBASE_AUTH_DOMAIN'),
@@ -149,6 +150,7 @@ function render(production) {
     `\n` +
     `export const environment: AppEnvironment = {\n` +
     `  production: ${production},\n` +
+    `  messagingEnabled: ${values.messagingEnabled},\n` +
     `  cloudflareWebAnalyticsToken: ${JSON.stringify(production ? values.cloudflareWebAnalyticsToken : '')},\n` +
     `  apiBaseUrl: '${values.apiBaseUrl}',\n` +
     `  userServiceOrigin: '${userServiceOrigin}',\n` +

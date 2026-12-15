@@ -1,0 +1,405 @@
+@if (availability.checking()) {
+  <p class="notice" role="status">Checking messaging access…</p>
+} @else if (!availability.available() || store.privacy()?.eligible === false) {
+  <div class="notice">
+    <h1>Chats</h1>
+    <p>Messaging isn’t available for this account right now.</p>
+    <button mat-button type="button" (click)="availability.retry()">Try again</button>
+    <a mat-button routerLink="/people">Back to People</a>
+  </div>
+} @else {
+  <div class="workspace" [class.focused]="focused()">
+    <aside class="inbox" aria-label="Chats inbox">
+      <header class="inbox-header">
+        <h1>Chats</h1>
+        <a mat-icon-button routerLink="/people" aria-label="Find someone to message"
+          ><mat-icon>edit</mat-icon></a
+        >
+      </header>
+      <nav class="filters" aria-label="Chat views">
+        <a routerLink="/chats" [attr.aria-current]="requestsView() ? null : 'page'">All</a>
+        <a
+          routerLink="/chats"
+          [queryParams]="{ view: 'requests' }"
+          [attr.aria-current]="requestsView() ? 'page' : null"
+          >Requests</a
+        >
+      </nav>
+      @if (store.privacy(); as privacy) {
+        <div class="privacy-bar">
+          <button
+            mat-button
+            type="button"
+            [matMenuTriggerFor]="chatPrivacy"
+            [disabled]="savingPrivacy()"
+          >
+            <mat-icon aria-hidden="true">lock_outline</mat-icon> Messaging privacy
+          </button>
+          <mat-menu #chatPrivacy="matMenu" aria-label="Who can start a chat with you">
+            @for (choice of contactChoices; track choice.value) {
+              <button
+                mat-menu-item
+                type="button"
+                role="menuitemradio"
+                [attr.aria-checked]="privacy.contactPolicy === choice.value"
+                (click)="changeContactPolicy(choice.value)"
+              >
+                @if (privacy.contactPolicy === choice.value) {
+                  <mat-icon aria-hidden="true">check</mat-icon>
+                }
+                {{ choice.label }}
+              </button>
+            }
+          </mat-menu>
+          @if (privacyNotice()) {
+            <p class="sr-only" role="status">{{ privacyNotice() }}</p>
+          }
+          @if (!focused() && store.actionError()) {
+            <p class="notice" role="alert">{{ store.actionError() }}</p>
+          }
+        </div>
+      }
+      <div class="inbox-scroll">
+        @if (requestsView()) {
+          @if (store.loadingRequests()) {
+            <p role="status">Loading requests…</p>
+          }
+          @if (store.requestsError()) {
+            <p role="alert">{{ store.requestsError() }}</p>
+            <button mat-button (click)="store.refresh()">Try again</button>
+          }
+          <div class="rows">
+            @for (request of store.requests(); track request.conversationId) {
+              <a
+                class="row"
+                [routerLink]="['/chats', request.conversationId]"
+                [queryParams]="{ view: 'requests' }"
+                [attr.aria-current]="id() === request.conversationId ? 'page' : null"
+              >
+                <span class="avatar" aria-hidden="true"><mat-icon>person</mat-icon></span>
+                <span class="summary"
+                  ><strong>{{ requestName(request.requesterId) }}</strong
+                  ><span dir="auto">{{ request.initialMessage.text }}</span></span
+                >
+              </a>
+            } @empty {
+              @if (!store.loadingRequests() && !store.requestsError()) {
+                <p>No message requests.</p>
+              }
+            }
+          </div>
+          @if (store.hasMoreRequests()) {
+            <button
+              mat-button
+              [disabled]="store.loadingRequests()"
+              (click)="store.loadMoreRequests()"
+            >
+              More requests
+            </button>
+          }
+        } @else {
+          @if (store.loadingInbox()) {
+            <p role="status">Loading chats…</p>
+          }
+          @if (store.inboxError()) {
+            <p role="alert">{{ store.inboxError() }}</p>
+            <button mat-button (click)="store.refresh()">Try again</button>
+          }
+          <div class="rows">
+            @for (row of store.inbox(); track row.conversationId) {
+              <a
+                class="row"
+                [routerLink]="['/chats', row.conversationId]"
+                [attr.aria-current]="id() === row.conversationId ? 'page' : null"
+              >
+                <app-user-avatar
+                  class="avatar"
+                  aria-hidden="true"
+                  loading="lazy"
+                  [src]="row.participant.avatarUrl"
+                  [name]="row.participant.displayName"
+                />
+                <span class="summary"
+                  ><strong dir="auto">{{ row.participant.displayName }}</strong
+                  ><span dir="auto">{{ row.lastMessagePreview }}</span></span
+                >
+                <span class="meta"
+                  ><time [attr.datetime]="row.lastActivityAt">{{
+                    row.lastActivityAt | date: 'shortTime'
+                  }}</time>
+                  @if (row.unreadCount) {
+                    <app-count-badge
+                      [count]="row.unreadCount"
+                      tone="primary"
+                      size="sm"
+                      [ariaLabel]="row.unreadCount + ' unread messages'"
+                    />
+                  }
+                </span>
+              </a>
+            } @empty {
+              @if (!store.loadingInbox() && !store.inboxError()) {
+                <p>No conversations yet.</p>
+                <a mat-button routerLink="/people">Find someone to message</a>
+              }
+            }
+          </div>
+          @if (store.hasMoreInbox()) {
+            <button mat-button [disabled]="store.loadingInbox()" (click)="store.loadMoreInbox()">
+              More chats
+            </button>
+          }
+        }
+      </div>
+    </aside>
+    <section class="thread" aria-label="Conversation">
+      @if (focused()) {
+        <header class="thread-header">
+          <a
+            mat-icon-button
+            class="back"
+            routerLink="/chats"
+            [queryParams]="requestsView() ? { view: 'requests' } : {}"
+            aria-label="Back to chats"
+            ><mat-icon class="back-icon">arrow_back</mat-icon></a
+          >
+          <h2 tabindex="-1" #threadHeading dir="auto">
+            {{
+              conversation()?.participant?.displayName ||
+                (incoming()
+                  ? requestName(incoming()!.requesterId)
+                  : recipient()
+                    ? recipientName()
+                    : 'Conversation')
+            }}
+          </h2>
+        </header>
+        @if (offline()) {
+          <p class="notice" role="status">
+            You’re offline. Your draft will stay here while this tab is open.
+          </p>
+        }
+        @if (id()) {
+          @if (incoming(); as request) {
+            <div class="request">
+              <h3>Message request</h3>
+              <p dir="auto">{{ request.initialMessage.text }}</p>
+              <div class="request-actions">
+                <button mat-flat-button [disabled]="deciding()" (click)="decide('accept')">
+                  Accept</button
+                ><button mat-stroked-button [disabled]="deciding()" (click)="decide('decline')">
+                  Decline</button
+                ><button
+                  mat-icon-button
+                  [matMenuTriggerFor]="requestReport"
+                  aria-label="Report request"
+                >
+                  <mat-icon>more_vert</mat-icon>
+                </button>
+              </div>
+              <mat-menu #requestReport="matMenu"
+                ><button mat-menu-item (click)="report(request.initialMessage.id, 'SPAM')">
+                  Report spam</button
+                ><button mat-menu-item (click)="report(request.initialMessage.id, 'HARASSMENT')">
+                  Report harassment</button
+                ><button
+                  mat-menu-item
+                  (click)="report(request.initialMessage.id, 'UNSAFE_CONTENT')"
+                >
+                  Report unsafe content</button
+                ><button mat-menu-item (click)="report(request.initialMessage.id, 'OTHER')">
+                  Report another issue
+                </button></mat-menu
+              >
+            </div>
+          } @else {
+            <div
+              class="history"
+              #history
+              (scroll)="onScroll(history)"
+              (document:visibilitychange)="onScroll(history)"
+              role="region"
+              aria-label="Message history"
+              tabindex="0"
+            >
+              @if (store.hasOlder()) {
+                <button
+                  mat-button
+                  class="older"
+                  (click)="older(history)"
+                  [disabled]="store.loadingOlder()"
+                >
+                  Earlier messages
+                </button>
+              }
+              @if (store.loadingHistory()) {
+                <p role="status">Loading messages…</p>
+              }
+              @if (store.historyError()) {
+                <p role="alert">{{ store.historyError() }}</p>
+                <button mat-button (click)="store.refresh()">Try again</button>
+              }
+              <ol class="messages">
+                @for (msg of store.messages(); track msg.key; let i = $index) {
+                  <li
+                    class="message"
+                    [class.mine]="msg.senderId === store.accountId()"
+                    [class.connected]="store.messages()[i - 1]?.senderId === msg.senderId"
+                    [attr.data-sequence]="msg.sequence"
+                  >
+                    <div class="message-main">
+                      <div class="bubble" dir="auto">
+                        {{ msg.text || 'Message unavailable' }}
+                      </div>
+                      @if (
+                        msg.senderId !== store.accountId() &&
+                        msg.delivery === 'sent' &&
+                        msg.id &&
+                        msg.text
+                      ) {
+                        <button
+                          mat-icon-button
+                          class="message-menu"
+                          [matMenuTriggerFor]="reportOptions"
+                          aria-label="Report message"
+                        >
+                          <mat-icon>more_vert</mat-icon>
+                        </button>
+                        <mat-menu #reportOptions="matMenu"
+                          ><button mat-menu-item (click)="report(msg.id, 'SPAM')">
+                            Report spam</button
+                          ><button mat-menu-item (click)="report(msg.id, 'HARASSMENT')">
+                            Report harassment</button
+                          ><button mat-menu-item (click)="report(msg.id, 'UNSAFE_CONTENT')">
+                            Report unsafe content</button
+                          ><button mat-menu-item (click)="report(msg.id, 'OTHER')">
+                            Report another issue
+                          </button></mat-menu
+                        >
+                      }
+                    </div>
+                    <span class="message-meta"
+                      ><span class="sr-only"
+                        >{{
+                          msg.senderId === store.accountId()
+                            ? 'You'
+                            : conversation()?.participant?.displayName || 'Other participant'
+                        }}, </span
+                      ><time [attr.datetime]="msg.createdAt">{{
+                        msg.createdAt | date: 'shortTime'
+                      }}</time>
+                      @if (msg.delivery === 'pending') {
+                        <span role="status">Sending…</span>
+                      }
+                      @if (msg.delivery === 'failed') {
+                        <button mat-button (click)="store.retry(msg.clientMessageId)">Retry</button
+                        ><button mat-button (click)="store.dismissFailed(msg.clientMessageId)">
+                          Discard
+                        </button>
+                      }
+                    </span>
+                  </li>
+                }
+              </ol>
+            </div>
+            @if (unseen()) {
+              <button class="jump" mat-stroked-button (click)="jump(history)">
+                New messages <mat-icon>arrow_downward</mat-icon>
+              </button>
+            }
+            @if (canSend()) {
+              <form class="composer" (submit)="$event.preventDefault(); send()">
+                <label class="sr-only" for="chat-draft">Message</label
+                ><textarea
+                  id="chat-draft"
+                  rows="2"
+                  [maxLength]="maxLength"
+                  placeholder="Write a message"
+                  dir="auto"
+                  [value]="store.draft()"
+                  (input)="store.setDraft($any($event.target).value)"
+                  (keydown)="key($event)"
+                  (compositionstart)="setComposing(true)"
+                  (compositionend)="setComposing(false)"
+                ></textarea
+                ><button
+                  type="submit"
+                  mat-icon-button
+                  [class.enabled]="store.draft().trim()"
+                  [disabled]="offline() || !store.draft().trim()"
+                  aria-label="Send message"
+                >
+                  <mat-icon>send</mat-icon>
+                </button>
+              </form>
+            } @else if (!store.loadingHistory()) {
+              <p class="notice">
+                @switch (store.activeStatus()) {
+                  @case ('PENDING') {
+                    Request sent. You can message once it’s accepted.
+                  }
+                  @case ('RESTRICTED') {
+                    You can’t send messages in this conversation.
+                  }
+                  @case ('CLOSED') {
+                    This conversation is closed.
+                  }
+                  @default {
+                    Sending isn’t available here.
+                  }
+                }
+              </p>
+            }
+          }
+        } @else if (recipient()) {
+          <div class="request">
+            <h3>Start a conversation</h3>
+            <p>They may need to accept your request before you can chat.</p>
+          </div>
+          @if (store.privacy()?.eligible) {
+            <form class="composer" (submit)="$event.preventDefault(); start()">
+              <label class="sr-only" for="chat-first-message">First message</label
+              ><textarea
+                id="chat-first-message"
+                rows="2"
+                [maxLength]="maxLength"
+                placeholder="Write a message"
+                dir="auto"
+                [value]="draftStart()"
+                (input)="draftStart.set($any($event.target).value)"
+                (keydown)="key($event, true)"
+                (compositionstart)="setComposing(true)"
+                (compositionend)="setComposing(false)"
+              ></textarea
+              ><button
+                type="submit"
+                mat-icon-button
+                [class.enabled]="draftStart().trim()"
+                [disabled]="offline() || !draftStart().trim() || starting()"
+                aria-label="Send first message"
+              >
+                <mat-icon>send</mat-icon>
+              </button>
+            </form>
+          } @else {
+            <p class="notice">Messaging isn’t available for this account.</p>
+          }
+          @if (store.startError()) {
+            <p role="alert" class="notice">{{ store.startError() }}</p>
+          }
+        }
+        @if (store.actionError()) {
+          <p role="alert" class="notice">{{ store.actionError() }}</p>
+        }
+        @if (reportNotice()) {
+          <p role="status" class="notice">{{ reportNotice() }}</p>
+        }
+      } @else {
+        <div class="select-thread">
+          <mat-icon aria-hidden="true">chat_bubble_outline</mat-icon>
+          <p>Choose a chat to read or reply.</p>
+        </div>
+      }
+    </section>
+  </div>
+}

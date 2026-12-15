@@ -12,12 +12,16 @@
   [class.in-room]="inRoom"
   [class.banner-visible]="bannerVisible"
   [class.room-active]="isRoomView"
+  [style.--chats-viewport-height]="chatViewportHeight()"
+  [class.chats-active]="activeView() === 'chats'"
+  [class.chat-focused]="focusedChat()"
   [class.onboarding-active]="onboardingActive"
 >
   <a class="skip-link" href="#main-content" (click)="skipToMain($event)">Skip to main content</a>
 
   <app-sidebar
     [collapsed]="app.sidebarCollapsed()"
+    [chatsAvailable]="chats.available()"
     [unreadNotificationsCount]="notificationsStore.unreadCount()"
     [profileName]="profileName"
     [avatarUrl]="profileAvatarUrl"
@@ -96,11 +100,12 @@
   </mat-sidenav-container>
 </div>
 
-@if (!isRoomView && !onboardingActive) {
+@if (!isRoomView && !onboardingActive && !focusedChat()) {
   <app-mobile-tabbar
     [profileName]="profileName"
     [avatarUrl]="profileAvatarUrl"
     [inRoom]="inRoom"
+    [chatsAvailable]="chats.available()"
     [unreadNotificationsCount]="notificationsStore.unreadCount()"
     (startRoom)="onOpenStartRoom()"
   />

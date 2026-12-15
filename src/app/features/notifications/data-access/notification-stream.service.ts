@@ -110,6 +110,7 @@ export interface StreamHandlers {
   readonly onSyncInbox?: () => void;
   readonly onOpen?: () => void;
   readonly onReconnect?: () => void;
+  readonly isCurrent?: () => boolean;
 }
 
 /**
@@ -125,6 +126,10 @@ export class NotificationStreamService {
 
   private readonly streamHealthyState = signal(false);
   readonly streamHealthy = this.streamHealthyState.asReadonly();
+
+  private readonly messagingRefreshState = signal(0);
+  readonly messagingRefresh = this.messagingRefreshState.asReadonly();
+  private messagingRevision: bigint | null = null;
 
   private sessionController: AbortController | null = null;
   private lockController: AbortController | null = null;
@@ -147,18 +152,20 @@ export class NotificationStreamService {
   private hiddenSinceMs: number | null = null;
   private running = false;
 
-  start(handlers: StreamHandlers): () => void {
+  start(handlers: StreamHandlers, accountId?: string, isCurrent?: () => boolean): () => void {
     if (!isPlatformBrowser(this.platformId) || this.running) {
       return () => undefined;
     }
     this.running = true;
+    handlers = { ...handlers, isCurrent };
     const sessionController = new AbortController();
     this.sessionController = sessionController;
 
-    if (typeof BroadcastChannel !== 'undefined') {
-      const bc = new BroadcastChannel(CHANNEL_NAME);
+    if (accountId && typeof BroadcastChannel !== 'undefined') {
+      const bc = new BroadcastChannel(`${CHANNEL_NAME}:${accountId}`);
       this.channel = bc;
       bc.addEventListener('message', (event: MessageEvent<NotificationBroadcastMessage>) => {
+        if (sessionController.signal.aborted || handlers.isCurrent?.() === false) return;
         const msg = event.data;
         if (!msg || typeof msg !== 'object') return;
         this.sawSiblingActivity = true;
@@ -184,6 +191,8 @@ export class NotificationStreamService {
           handlers.onClearFilter?.(msg.filter);
         } else if (msg.type === 'RELATIONSHIP_CHANGED') {
           handlers.onRelationshipChanged?.(msg.item);
+        } else if (msg.type === 'MESSAGING_REFRESH') {
+          this.acceptMessagingRevision(msg.revision);
         } else if (msg.type === 'SYNC_INBOX') {
           handlers.onSyncInbox?.();
         }
@@ -201,7 +210,7 @@ export class NotificationStreamService {
       return this.connectLoop(sessionController.signal, handlers);
     };
 
-    if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+    if (this.channel && accountId && typeof navigator !== 'undefined' && navigator.locks?.request) {
       const lockController = new AbortController();
       this.lockController = lockController;
       sessionController.signal.addEventListener('abort', () => lockController.abort(), {
@@ -211,8 +220,10 @@ export class NotificationStreamService {
       this.scheduleLockWatchdog(startDirectLoop);
 
       void navigator.locks
-        .request(LOCK_NAME, { mode: 'exclusive', signal: lockController.signal }, () =>
-          startDirectLoop(),
+        .request(
+          `${LOCK_NAME}:${accountId}`,
+          { mode: 'exclusive', signal: lockController.signal },
+          () => startDirectLoop(),
         )
         .catch(() => {
           // AbortError on stop/unmount or lock starvation takeover is expected.
@@ -221,7 +232,9 @@ export class NotificationStreamService {
       void startDirectLoop();
     }
 
-    return () => this.stop();
+    return () => {
+      if (this.sessionController === sessionController) this.stop();
+    };
   }
 
   broadcast(message: NotificationBroadcastMessage): void {
@@ -249,6 +262,7 @@ export class NotificationStreamService {
     this.channel?.close();
     this.channel = null;
     this.lastEventId = null;
+    this.messagingRevision = null;
     this.retryAttempt = 0;
     this.retryAfterOverrideMs = null;
     this.streamUrlIndex = 0;
@@ -260,6 +274,19 @@ export class NotificationStreamService {
     this.lastLeaderHeartbeatMs = 0;
     this.lastBroadcastHeartbeatMs = 0;
     this.hiddenSinceMs = null;
+  }
+
+  private acceptMessagingRevision(revision: string): boolean {
+    if (typeof revision !== 'string' || !/^\d{1,19}$/.test(revision)) return false;
+    const value = BigInt(revision);
+    if (this.messagingRevision !== null && value <= this.messagingRevision) return false;
+    this.messagingRevision = value;
+    this.messagingRefreshState.update((current) => current + 1);
+    return true;
+  }
+
+  private reconcileMessaging(): void {
+    this.messagingRefreshState.update((current) => current + 1);
   }
 
   private scheduleLockWatchdog(startDirectLoop: () => Promise<void>): void {
@@ -327,11 +354,12 @@ export class NotificationStreamService {
       this.attemptController?.abort();
     };
     const onOnline = (): void => {
-      if (!this.running) return;
+      if (!this.running || handlers.isCurrent?.() === false) return;
       this.retryAttempt = 0;
       this.retryAfterOverrideMs = null;
       this.wakeBackoff?.();
       if (this.hasOpenedOnce || this.sawSiblingActivity) {
+        this.reconcileMessaging();
         handlers.onReconnect?.();
       }
     };
@@ -349,6 +377,7 @@ export class NotificationStreamService {
         this.wakeBackoff?.();
       }
       if (hiddenDuration >= RESUME_RECONCILE_THRESHOLD_MS) {
+        this.reconcileMessaging();
         handlers.onReconnect?.();
       }
     };
@@ -389,8 +418,10 @@ export class NotificationStreamService {
       } catch {
         // Reconnect below with jittered exponential backoff unless stopped.
       } finally {
-        this.streamConnected = false;
-        this.streamHealthyState.set(this.hasFreshSiblingHeartbeat());
+        if (!sessionSignal.aborted) {
+          this.streamConnected = false;
+          this.streamHealthyState.set(this.hasFreshSiblingHeartbeat());
+        }
         sessionSignal.removeEventListener('abort', onSessionAbort);
         if (this.attemptController === attemptController) {
           this.attemptController = null;
@@ -430,6 +461,7 @@ export class NotificationStreamService {
     const headersMap = await firstValueFrom(
       buildAuthHeaders$(this.auth, refresh, { method: 'GET', url: streamUrl }),
     );
+    if (signal.aborted || handlers.isCurrent?.() === false) return false;
     if (!headersMap.Authorization) {
       this.forceTokenRefresh = true;
       throw new Error('Missing access token for notification stream');
@@ -448,6 +480,10 @@ export class NotificationStreamService {
       cache: 'no-store',
       signal,
     });
+    if (signal.aborted || handlers.isCurrent?.() === false) {
+      await response.body?.cancel();
+      return false;
+    }
     if (!response.ok || !response.body) {
       if (response.status === 401 || response.status === 403) {
         this.forceTokenRefresh = true;
@@ -468,6 +504,7 @@ export class NotificationStreamService {
     this.emitLeaderHeartbeat(true);
 
     if (reconnecting) {
+      this.reconcileMessaging();
       handlers.onReconnect?.();
     } else {
       handlers.onOpen?.();
@@ -480,7 +517,7 @@ export class NotificationStreamService {
     try {
       while (!signal.aborted) {
         const { done, value } = await this.readChunkWithIdleTimeout(reader, attemptController);
-        if (done) {
+        if (done || signal.aborted || handlers.isCurrent?.() === false) {
           break;
         }
         this.emitLeaderHeartbeat();
@@ -489,6 +526,12 @@ export class NotificationStreamService {
         buffer = parsed.remainder;
 
         for (const frame of parsed.events) {
+          if (frame.event === 'messaging.refresh') {
+            if (this.acceptMessagingRevision(frame.data)) {
+              this.broadcast({ type: 'MESSAGING_REFRESH', revision: frame.data });
+            }
+            continue;
+          }
           if (frame.id) {
             this.lastEventId = frame.id;
           }
