@@ -30,7 +30,6 @@ import {
   ChatsApi,
   MESSAGE_MAX_LENGTH,
   type ReportReason,
-  type ContactPolicy,
   type ChatGif,
   type Participant,
 } from '../data-access/chats.api';
@@ -91,25 +90,6 @@ export class ChatsPage {
   readonly store = inject(ChatsStore);
   readonly availability = inject(ChatsAvailability);
   private readonly stream = inject(NotificationStreamService);
-  readonly savingPrivacy = signal(false);
-  readonly privacyNotice = signal('');
-  readonly contactChoices: readonly { value: ContactPolicy; label: string; detail: string }[] = [
-    { value: 'OFF', label: 'No one', detail: 'You can still write to others.' },
-    {
-      value: 'MUTUALS',
-      label: 'Mutual followers',
-      detail: 'People you follow who follow you back.',
-    },
-    {
-      value: 'ALLOW_REQUESTS',
-      label: 'Anyone can request',
-      detail: 'People who aren’t mutual followers need your approval.',
-    },
-  ];
-  readonly contactPolicy = computed(() => this.store.privacy()?.contactPolicy);
-  readonly contactLabel = computed(
-    () => this.contactChoices.find((choice) => choice.value === this.contactPolicy())?.label,
-  );
   private readonly dialog = inject(MatDialog);
   private readonly bottomSheet = inject(MatBottomSheet);
   private readonly profiles = inject(ProfilePreviewService);
@@ -281,7 +261,7 @@ export class ChatsPage {
       this.store.accountId() === this.availability.accountId() &&
       this.store.activeStatus() === 'ACTIVE' &&
       this.store.activeDetails()?.canSend !== false &&
-      this.store.privacy()?.eligible === true,
+      this.availability.available(),
   );
   readonly gifs = inject(KlipyGifSearch);
   private readonly app = inject(AppStore);
@@ -659,7 +639,8 @@ export class ChatsPage {
       !text ||
       this.starting() ||
       this.recipientLookup() !== 'new' ||
-      this.store.privacy()?.eligible !== true
+      !account ||
+      account !== this.availability.accountId()
     )
       return;
     const original = this.draftStart();
@@ -783,22 +764,6 @@ export class ChatsPage {
       this.deciding.set(false);
     }
   }
-  async changeContactPolicy(policy: ContactPolicy): Promise<void> {
-    if (
-      this.savingPrivacy() ||
-      !this.store.privacy() ||
-      this.store.privacy()?.contactPolicy === policy
-    )
-      return;
-    this.savingPrivacy.set(true);
-    this.privacyNotice.set('');
-    try {
-      if (await this.store.updatePrivacy(policy)) this.privacyNotice.set('Privacy settings saved.');
-    } finally {
-      this.savingPrivacy.set(false);
-    }
-  }
-
   async report(messageId: string | null, reason: ReportReason): Promise<void> {
     const id = this.id(),
       account = this.store.accountId();

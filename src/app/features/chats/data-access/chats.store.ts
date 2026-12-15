@@ -13,7 +13,6 @@ import { firstValueFrom, type Observable, Subject, takeUntil } from 'rxjs';
 import {
   ChatsApi,
   type ChatMessage,
-  type ContactPolicy,
   type ConversationDetails,
   type InboxFilter,
   type ConversationStatus,
@@ -22,7 +21,6 @@ import {
   type InboxPage,
   MESSAGE_MAX_LENGTH,
   type MessageResult,
-  type MessagingPrivacy,
   type PendingRequest,
   type ReportReason,
   type RequestPage,
@@ -147,7 +145,6 @@ export class ChatsStore {
   private readonly inboxItems = signal<InboxItem[]>([]);
   private readonly recentInboxValue = signal<InboxItem[]>([]);
   private readonly requestItems = signal<PendingRequest[]>([]);
-  private readonly privacyValue = signal<MessagingPrivacy | null>(null);
   readonly accountId = this.account.asReadonly();
   readonly activeId = this.active.asReadonly();
   readonly inbox = this.inboxItems.asReadonly();
@@ -187,7 +184,6 @@ export class ChatsStore {
     return previews;
   });
   readonly requests = this.requestItems.asReadonly();
-  readonly privacy = this.privacyValue.asReadonly();
   readonly loadingInbox = signal(false);
   readonly loadingRequests = signal(false);
   readonly loadingHistory = signal(false);
@@ -254,7 +250,6 @@ export class ChatsStore {
     this.recentInboxValue.set([]);
     this.requestItems.set([]);
     this.history.set([]);
-    this.privacyValue.set(null);
     this.drafts.set(new Map());
     this.recipientDrafts.set(new Map());
     this.readingPositions.clear();
@@ -310,7 +305,6 @@ export class ChatsStore {
       await Promise.all([
         this.fetchInbox(false),
         this.fetchRequests(false),
-        this.fetchPrivacy(epoch),
         this.fetchHistory('refresh'),
       ]);
     } finally {
@@ -333,15 +327,6 @@ export class ChatsStore {
       this.refreshQueued = false;
       void this.refresh();
     });
-  }
-
-  private async fetchPrivacy(epoch: number) {
-    try {
-      const result = await this.call(this.api.privacy());
-      if (epoch === this.epoch) this.privacyValue.set(result);
-    } catch {
-      if (epoch === this.epoch) this.privacyValue.set(null);
-    }
   }
 
   private async fetchInbox(appendPage: boolean): Promise<void> {
@@ -840,16 +825,6 @@ export class ChatsStore {
       () => this.api.report(conversationId, messageId, reason),
       'Couldn’t send the report. Try again.',
     );
-  }
-
-  async updatePrivacy(contactPolicy: ContactPolicy): Promise<boolean> {
-    const epoch = this.epoch;
-    const success = await this.perform(
-      () => this.api.updatePrivacy(contactPolicy),
-      'Couldn’t save privacy settings. Try again.',
-    );
-    if (success && epoch === this.epoch) await this.fetchPrivacy(epoch);
-    return success && epoch === this.epoch;
   }
 
   private async perform(operation: () => Observable<void>, fallback: string) {

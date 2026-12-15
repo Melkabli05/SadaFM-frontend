@@ -180,16 +180,137 @@
   color: var(--mat-sys-error);
 }
 
-.pp-invite-block {
-  display: flex;
-  flex-direction: column;
+.pp-privacy {
+  --privacy-option-surface: var(--mat-sys-surface);
+  display: grid;
   gap: var(--sp-m);
 }
 
+.pp-privacy-card {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--sp-m);
+  padding: var(--sp-m);
+  border-radius: var(--r-l-max);
+  background: var(--mat-sys-surface-container);
+}
+
+.pp-privacy-line,
+.pp-blocked-people-content {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--sp-s);
+  min-inline-size: 0;
+}
+
+.pp-privacy-icon {
+  display: grid;
+  place-items: center;
+  inline-size: var(--touch-min);
+  block-size: var(--touch-min);
+  border-radius: var(--r-m);
+  background: var(--privacy-option-surface);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.pp-icon-messages {
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+}
+
+.pp-icon-invites {
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.pp-icon-visibility {
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+}
+
+.pp-privacy-copy {
+  display: grid;
+  gap: var(--sp-xxs);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.pp-privacy-copy h3,
+.pp-privacy-copy strong,
+.pp-privacy-title {
+  margin: 0;
+  font-weight: 500;
+  color: var(--mat-sys-on-surface);
+}
+
+.pp-privacy-copy h3 {
+  font-size: 1.0625rem;
+}
+
+.pp-privacy-copy p,
+.pp-privacy-copy > span:not(.pp-privacy-title) {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.pp-message-options {
+  display: grid;
+  gap: var(--sp-xxs);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pp-message-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--sp-m);
+  padding: var(--sp-s) var(--sp-m);
+  min-block-size: var(--touch-min);
+  border-radius: var(--r-xs);
+  background: var(--privacy-option-surface);
+  cursor: pointer;
+}
+
+.pp-message-choice:first-child {
+  border-start-start-radius: var(--r-l-inc);
+  border-start-end-radius: var(--r-l-inc);
+}
+
+.pp-message-choice:last-child {
+  border-end-start-radius: var(--r-l-inc);
+  border-end-end-radius: var(--r-l-inc);
+}
+
+.pp-message-choice:has(input:checked) {
+  border-radius: var(--r-l-inc);
+  background: var(--mat-sys-primary-container);
+}
+
+.pp-message-choice:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.pp-message-choice mat-icon {
+  color: var(--mat-sys-outline);
+}
+
+.pp-message-choice:has(input:checked) mat-icon {
+  color: var(--mat-sys-primary);
+}
+
+.pp-message-options:disabled .pp-message-choice {
+  cursor: default;
+  opacity: 0.72;
+}
+
 .pp-invite-choices {
-  align-self: flex-start;
-  flex-wrap: wrap;
-  max-inline-size: 100%;
+  --segmented-track: var(--privacy-option-surface);
 }
 
 .pp-blocked-people {
@@ -197,20 +318,18 @@
   justify-content: flex-start;
   inline-size: 100%;
   min-block-size: var(--touch-min);
+  padding: 0;
 }
 
 .pp-blocked-people-content {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--sp-s);
   inline-size: 100%;
-  min-width: 0;
   text-align: start;
+  color: var(--mat-sys-on-surface);
 }
 
-.pp-blocked-people-content mat-icon:last-child {
-  justify-self: end;
+:host-context([dir='rtl']) .pp-privacy-chevron {
+  transform: scaleX(-1);
 }
 
 .pp-skeleton-row {

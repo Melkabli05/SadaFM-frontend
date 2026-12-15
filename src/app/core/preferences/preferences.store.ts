@@ -36,6 +36,8 @@ interface QuietHours {
   readonly timezone: string;
 }
 
+export type MessagingContactPolicy = 'OFF' | 'MUTUALS' | 'ALLOW_REQUESTS';
+
 export interface UserPreferences {
   readonly theme: 'SYSTEM' | 'LIGHT' | 'DARK';
   readonly uiLanguage: 'en' | 'fr' | 'ar';
@@ -53,6 +55,8 @@ export interface UserPreferences {
   readonly privacy: {
     readonly allowRoomInvites: 'EVERYONE' | 'FOLLOWING' | 'NOBODY';
     readonly showOnlineStatus: boolean;
+    // Omitted by older user-service revisions during staggered releases.
+    readonly messagingContactPolicy?: MessagingContactPolicy;
   };
   readonly engagement: {
     readonly personalizationEnabled: boolean;
