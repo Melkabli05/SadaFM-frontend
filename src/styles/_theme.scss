@@ -1,6 +1,17 @@
+@use 'sass:map';
 @use '@angular/material' as mat;
 
 $font-family: (system-ui, -apple-system, 'Segoe UI', 'Noto Sans Arabic', sans-serif);
+
+// On the root so the authenticated shell and CDK overlays inherit the same typography.
+$app-typography-root: "html:has(app-main-layout [data-sada-typography='app'])";
+$typography: (
+  brand-family: $font-family,
+  plain-family: $font-family,
+  bold-weight: 700,
+  medium-weight: 600,
+  regular-weight: 400,
+);
 
 html {
   color-scheme: light dark;
@@ -12,13 +23,7 @@ html {
         tertiary: mat.$violet-palette,
         theme-type: color-scheme,
       ),
-      typography: (
-        brand-family: $font-family,
-        plain-family: $font-family,
-        bold-weight: 700,
-        medium-weight: 600,
-        regular-weight: 400,
-      ),
+      typography: $typography,
       density: 0,
     )
   );
@@ -82,4 +87,8 @@ html {
       corner-full: 9999px,
     )
   );
+}
+
+#{$app-typography-root} {
+  @include mat.theme((typography: map.merge($typography, (medium-weight: 500))));
 }

@@ -74,7 +74,7 @@
   color: var(--page-header-title-color, var(--mat-sys-on-surface));
   font-size: var(--page-header-title-size, var(--type-page-title));
   font-weight: var(--page-header-title-weight, var(--type-headline-emphasized));
-  line-height: var(--page-header-title-line-height, 1.15);
+  line-height: var(--page-header-title-line-height, var(--type-page-title-line, 1.15));
   letter-spacing: var(--page-header-title-letter-spacing, normal);
   overflow-wrap: anywhere;
   display: var(--page-header-title-display, block);
@@ -84,9 +84,9 @@
 }
 
 :host(.is-section) .page-header-title {
-  font-size: var(--page-header-title-size, var(--mat-sys-title-large-size));
+  font-size: var(--page-header-title-size, var(--type-section-title, var(--mat-sys-title-large-size)));
   font-weight: var(--page-header-title-weight, var(--type-title-emphasized));
-  line-height: var(--page-header-title-line-height, var(--mat-sys-title-large-line-height));
+  line-height: var(--page-header-title-line-height, var(--type-section-title-line, var(--mat-sys-title-large-line-height)));
 }
 
 .page-header-subtitle {

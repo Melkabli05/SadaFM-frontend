@@ -99,18 +99,24 @@ Keep new activity colors out of generic selection, notification rows, language l
 
 ## 4. Typography, spacing and shape
 
-Use the existing application font stack and Material typography tokens. Do not bundle new fonts without checking script coverage, licensing, loading performance and actual need. Ensure Arabic glyph shaping and fallback are legible. These are the v1 type targets; central tokens (`--type-*`, Material type scale) must stay inside them.
+Use the existing system font stack and Material typography tokens. Keep editorial display type on public and welcome screens. The signed-in app uses 400 (regular), 500 (medium), 600 (semibold), and 700 only for brand or exceptional emphasis. The app scope includes its overlays and leaves onboarding typography unchanged.
 
-| Type role            | Size / line height | Weight  |
-| -------------------- | ---------------------------- | ------- |
-| Shared page heading       | 24–28 mobile, 28–32 expanded / 1.15 (`--type-page-title`) | 700     |
-| Headline (h2)               | 28 / 1.2 (`--type-size-headline`)    | 650     |
-| Title (h3)                  | 22 / 1.3 (`--type-size-title`)       | 600     |
-| Body / chat (h4)            | 16 / 1.5 (`--type-size-body`)        | 400–600 |
-| Supporting text (h5)        | 14 / 1.4 (`--type-size-supporting`)  | 400–500 |
-| Labels / metadata (h6)      | 12 / 1.4 (`--type-size-label`)       | 400–500 |
+| Signed-in role | Mobile size / line height | Weight |
+| --- | --- | --- |
+| Shared page heading | 24px / 1.25 | 600 |
+| Discovery banner headline | 22px / 1.25 | 600 |
+| Section heading | 20px / 1.3 | 600 |
+| Dialog title | 20px / 1.3 | 500 |
+| Room title | 18px / 1.35 | 500 |
+| Profile heading | 18px / 1.3 | 600 |
+| Settings title | 16px | 500 |
+| Alert title | 14–15px / 1.4 | 500 (600 unread) |
+| Body and inputs | 16px minimum for inputs / 1.5 | 400 |
+| Supporting text | 14px / 1.45 | 400 |
+| Controls and navigation | 14px / 1.4 | 500 |
+| Conversation text and timestamps | 14–15px / 1.5; 12–13px metadata | 400 |
 
-The shared page header uses the adaptive `--type-page-title`. Reserve the display scale for intentional editorial moments such as the public home headline; it is not the default for in-app pages.
+Sizes are expressed with relative units, not as zoom limits. Keep the input-size floor and interactive targets independent of typography, and allow Arabic and mixed-script content to grow rather than clipping it.
 
 Use semantic headings in logical order. Do not shrink essential text to fit. Avoid uppercase paragraphs, unnecessary bold and fixed heights that clip long names or translated text.
 

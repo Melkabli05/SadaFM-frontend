@@ -33,7 +33,7 @@
   padding: 0;
   font-size: var(--dialog-header-title-size, var(--type-dialog-title));
   line-height: 1.3;
-  font-weight: var(--dialog-header-title-weight, 380);
+  font-weight: var(--dialog-header-title-weight, var(--type-dialog-title-weight, 380));
   overflow-wrap: anywhere;
 }
 

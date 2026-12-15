@@ -163,7 +163,7 @@
 
 .notifications-push-title {
   margin: 0;
-  font-weight: 560;
+  font-weight: var(--type-weight-medium);
   font-size: 0.9375rem;
   line-height: 1.3;
   color: var(--on-surface);
@@ -222,7 +222,7 @@
   margin: 0;
   padding: var(--sp-xs) var(--sp-m) var(--sp-xxs);
   font-size: 0.8125rem;
-  font-weight: 560;
+  font-weight: var(--type-weight-medium);
   color: var(--muted);
 }
 
@@ -352,7 +352,7 @@ button.notifications-group-item-main:focus-visible {
 
 .unread > .notifications-group-head .notifications-group-title,
 .unread .notifications-group-item-title {
-  font-weight: 650;
+  font-weight: var(--type-weight-semibold);
 }
 
 .notifications-group-meta,

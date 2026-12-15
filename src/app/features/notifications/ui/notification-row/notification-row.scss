@@ -145,7 +145,7 @@
   height: var(--_av);
   flex-basis: var(--_av);
   font-size: 0.9375rem;
-  font-weight: 560;
+  font-weight: var(--type-weight-medium);
   transition: box-shadow var(--motion-effects) var(--_ease);
 
   .notif-row.is-live & {
@@ -255,18 +255,18 @@
 }
 
 .notif-live-cue {
-  --count-badge-font-weight: 560;
+  --count-badge-font-weight: var(--type-weight-medium);
 }
 
 .notif-title {
   font: var(--type-title-small);
-  line-height: 1.35;
-  font-weight: 450;
+  line-height: var(--type-line-label);
+  font-weight: var(--type-weight-medium);
   color: var(--on-surface);
   overflow-wrap: anywhere;
 
   .unread & {
-    font-weight: 560;
+    font-weight: var(--type-weight-semibold);
   }
 
   .is-compact & {
@@ -396,8 +396,8 @@
   }
 
   .notif-title {
-    font-size: 0.875rem;
-    line-height: 1.3;
+    font-size: var(--type-size-supporting);
+    line-height: var(--type-line-label);
   }
 
   .notif-body {

@@ -24,8 +24,9 @@
 
 .msg-identity {
   --user-identity-avatar-size: 32px;
-  --user-identity-avatar-font-weight: 540;
+  --user-identity-avatar-font-weight: var(--type-weight-medium);
   --user-identity-name-line-height: 1.125rem;
+  --user-identity-name-weight: var(--type-weight-medium);
   min-width: 0;
 }
 
@@ -110,7 +111,7 @@
   background: transparent;
   color: var(--mat-sys-primary);
   font: inherit;
-  font-weight: 540;
+  font-weight: var(--type-weight-medium);
   line-height: inherit;
   unicode-bidi: isolate;
   overflow-wrap: anywhere;
@@ -165,7 +166,7 @@
   height: 32px !important;
   flex: 0 0 32px;
   font-size: 0.75rem !important;
-  font-weight: 540;
+  font-weight: var(--type-weight-medium);
   margin-top: 2px;
 }
 
@@ -214,7 +215,7 @@
   max-width: 100%;
   font-size: 0.8125rem;
   line-height: 1.125rem;
-  font-weight: 540;
+  font-weight: var(--type-weight-medium);
   color: var(--mat-sys-on-surface);
   white-space: nowrap;
   overflow: hidden;
@@ -239,7 +240,7 @@
 
 .msg-role-label.is-system {
   color: var(--mat-sys-on-surface-variant);
-  font-weight: 560;
+  font-weight: var(--type-weight-medium);
 }
 
 .msg-time {
@@ -273,8 +274,9 @@
 
 .msg-text {
   margin: 3px 0 0;
-  font-size: 0.875rem;
-  line-height: 1.35;
+  font-size: var(--type-size-supporting);
+  line-height: var(--type-line-body);
+  font-weight: var(--type-weight-regular);
   color: var(--mat-sys-on-surface);
   overflow-wrap: anywhere;
 }

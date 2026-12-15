@@ -39,8 +39,8 @@
   border-radius: var(--r-full);
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.875rem;
-  font-weight: 600;
-  line-height: 1.2;
+  font-weight: var(--type-weight-medium);
+  line-height: var(--type-line-label);
   text-decoration: none;
   transition:
     flex-grow var(--motion-spatial) var(--motion-standard-easing),

@@ -53,7 +53,7 @@
   }
 
   <section #directory tabindex="-1" class="rooms-directory" aria-labelledby="live-h">
-    <app-page-header class="section-head" title="Happening now" titleId="live-h" [headingLevel]="2">
+    <app-page-header variant="section" class="section-head" title="Happening now" titleId="live-h" [headingLevel]="2">
       @if (!availabilityUnknown && visibleRooms.length > 0) {
         <span headerTitleMeta class="rooms-live-count">{{ visibleRooms.length }} live</span>
       }

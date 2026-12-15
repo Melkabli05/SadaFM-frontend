@@ -7,6 +7,7 @@
 <div
   class="app"
   id="app"
+  [attr.data-sada-typography]="onboardingActive ? null : 'app'"
   [class.sidebar-collapsed]="app.sidebarCollapsed()"
   [class.in-room]="inRoom"
   [class.banner-visible]="bannerVisible"

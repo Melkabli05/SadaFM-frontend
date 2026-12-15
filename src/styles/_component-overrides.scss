@@ -38,12 +38,12 @@
     (
       tonal-container-height: var(--button-height),
       tonal-horizontal-padding: 24px,
-      tonal-label-text-size: 1.0625rem,
-      tonal-label-text-weight: 650,
+      tonal-label-text-size: var(--type-control-label-size, 1.0625rem),
+      tonal-label-text-weight: var(--type-control-label-weight, 650),
       filled-container-height: var(--button-height),
       filled-horizontal-padding: 24px,
-      filled-label-text-size: 1.0625rem,
-      filled-label-text-weight: 650,
+      filled-label-text-size: var(--type-control-label-size, 1.0625rem),
+      filled-label-text-weight: var(--type-control-label-weight, 650),
     )
   );
 }

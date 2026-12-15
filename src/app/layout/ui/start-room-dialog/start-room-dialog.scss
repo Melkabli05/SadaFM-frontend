@@ -13,11 +13,6 @@ app-dialog-header,
   flex: none;
 }
 
-app-dialog-header {
-  --dialog-header-title-size: var(--mat-sys-headline-small-size);
-  --dialog-header-title-weight: 600;
-}
-
 #startRoomForm {
   display: flex;
   flex-direction: column;

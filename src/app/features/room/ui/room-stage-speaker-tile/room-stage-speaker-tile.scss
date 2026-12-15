@@ -72,7 +72,7 @@
   align-items: center;
   justify-content: center;
   font-size: 1rem;
-  font-weight: 540;
+  font-weight: var(--type-weight-medium);
   letter-spacing: -0.01em;
   overflow: hidden;
   border: 2px solid var(--mat-sys-surface);
@@ -227,7 +227,7 @@
 
 .speaker-name-muted {
   color: var(--muted);
-  font-weight: 450;
+  font-weight: var(--type-weight-regular);
 }
 
 .speaker-role-tag {

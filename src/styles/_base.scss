@@ -218,7 +218,7 @@ mat-icon.icon-20 {
 :where(h2) {
   font-size: var(--type-size-headline);
   line-height: var(--type-line-headline);
-  font-weight: 650;
+  font-weight: var(--type-title-emphasized);
 }
 
 :where(h3) {
