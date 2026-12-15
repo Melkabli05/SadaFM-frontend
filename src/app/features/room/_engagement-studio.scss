@@ -10,15 +10,6 @@
   background: var(--mat-sys-surface-container);
 }
 
-.studio-sheet-handle {
-  align-self: center;
-  width: 36px;
-  height: 4px;
-  border-radius: var(--r-full);
-  background: var(--mat-sys-outline-variant);
-  display: none;
-}
-
 .studio-title-group {
   --page-header-gap: 10px;
   --page-header-wrap: wrap;
@@ -903,10 +894,6 @@
     min-height: 44px;
   }
 
-  .studio-sheet-handle {
-    display: block;
-  }
-
   .studio-difficulty-bar {
     flex-direction: column;
     align-items: stretch;
@@ -1299,5 +1286,141 @@ app-room-engagement-dialog:dir(rtl) :is(.catalog-chevron, .studio-selected-pack-
   .studio-disclosure-icon,
   app-room-engagement-dialog .studio-connected-toggle > mat-button-toggle {
     transition: none;
+  }
+}
+
+/* Setup uses one scrollable middle region; the title and launch action stay in view. */
+app-room-engagement-dialog {
+  .studio-sheet-head {
+    padding: var(--sp-s) var(--sp-l);
+  }
+
+  .studio-content {
+    min-block-size: 0;
+    min-inline-size: 0;
+    max-block-size: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: var(--sp-m);
+  }
+
+  .studio-launch-actions {
+    min-block-size: 0;
+    margin: 0;
+    column-gap: var(--sp-s);
+    padding: var(--sp-s) var(--sp-l);
+    padding-block-end: max(var(--sp-s), env(safe-area-inset-bottom, 0px));
+
+    button {
+      min-block-size: var(--touch-min);
+      white-space: normal;
+    }
+
+    button:only-of-type {
+      inline-size: 100%;
+    }
+  }
+
+  .studio-content-action {
+    min-block-size: var(--touch-min);
+  }
+
+  .studio-inline-status,
+  .studio-submit-error {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .studio-submit-error {
+    inline-size: 100%;
+    color: var(--mat-sys-error);
+  }
+
+  .studio-word-preview {
+    display: grid;
+    gap: var(--sp-s);
+    padding: var(--sp-m);
+    border-radius: var(--r-xl);
+    background: var(--activity-word-container);
+    color: var(--activity-word-on-container);
+
+    h3 {
+      margin: 0;
+      font-size: var(--mat-sys-body-medium-size);
+      font-weight: 500;
+    }
+  }
+
+  .studio-feature-prompt {
+    margin: 0;
+    font-size: var(--mat-sys-title-medium-size);
+    font-weight: 650;
+    overflow-wrap: anywhere;
+  }
+
+  .studio-word-preview-board,
+  .studio-word-preview-group {
+    display: flex;
+    flex-wrap: wrap;
+    min-inline-size: 0;
+    gap: var(--sp-xs);
+  }
+
+  .studio-word-preview-board {
+    column-gap: var(--sp-s);
+  }
+
+  .studio-word-preview-group > span {
+    display: block;
+    inline-size: clamp(0.75rem, 4vw, 1.5rem);
+    block-size: 1.75rem;
+    border-radius: var(--r-s);
+    background: var(--mat-sys-surface-container-low);
+  }
+
+  .studio-feature-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-xs);
+    flex-wrap: wrap;
+
+    button {
+      color: inherit;
+    }
+  }
+
+  .studio-truths-inspiration {
+    inline-size: 100%;
+    min-block-size: var(--touch-min);
+    block-size: auto;
+    justify-content: space-between;
+    padding: var(--sp-m);
+    border-radius: var(--r-l);
+    background: var(--activity-truths-container);
+    color: var(--activity-truths-on-container);
+    text-align: start;
+    white-space: normal;
+
+    strong,
+    small {
+      display: block;
+    }
+    small {
+      margin-block-start: var(--sp-xs);
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  app-room-engagement-dialog .studio-word-preview-group > span {
+    border: 1px solid CanvasText;
+  }
+}
+
+@media (max-width: 47.99rem) and (max-height: 28rem) {
+  .spd-sheet-panel.engagement-studio-panel {
+    bottom: max(var(--sp-xs), env(safe-area-inset-bottom, 0px)) !important;
+    max-height: calc(100dvh - var(--sp-m) - env(safe-area-inset-bottom, 0px)) !important;
   }
 }

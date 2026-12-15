@@ -11,7 +11,7 @@ describe('EngagementStudioTruthsSection', () => {
     const root = fixture.nativeElement as HTMLElement;
     const rows = [...root.querySelectorAll('.truth-row')];
     expect(rows.length).toBe(3);
-    expect(rows[1]?.querySelector('input[maxlength]')?.getAttribute('maxlength')).toBe('140');
+    expect(rows[1]?.querySelector('textarea[maxlength]')?.getAttribute('maxlength')).toBe('140');
     expect(rows[1]?.textContent).toContain('Selected as the lie');
 
     const radio = rows[2]?.querySelector<HTMLInputElement>('input[type="radio"]');

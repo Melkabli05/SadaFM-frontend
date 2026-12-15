@@ -41,12 +41,14 @@ export interface StartQuizChainRequest {
 }
 
 export interface StartWordChainRequest {
+  readonly onComplete?: (confirmed: boolean) => void;
   readonly items: readonly WordChainItem[];
   readonly categoryLabel: string;
   readonly durationSeconds?: number;
 }
 
 export interface SubmitTruthsRequest {
+  readonly onComplete?: (confirmed: boolean) => void;
   readonly activityId: string;
   readonly statements: readonly string[];
   readonly oddIndex: number;
@@ -54,6 +56,7 @@ export interface SubmitTruthsRequest {
 }
 
 export interface OpenPollRequest {
+  readonly onComplete?: (confirmed: boolean) => void;
   readonly question: string;
   readonly optionA: string;
   readonly optionB: string;

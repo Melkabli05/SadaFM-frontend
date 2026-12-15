@@ -2,8 +2,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding: 12px 14px;
+  gap: var(--sp-m);
+  padding: var(--sp-m);
+  flex-wrap: wrap;
   border-radius: var(--r-l);
   background: var(--mat-sys-surface-container-low);
 }
@@ -24,13 +25,13 @@
 .studio-sublist {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sp-s);
 }
 
 .studio-people-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-2xs, 4px);
 }
 
 .studio-person-row {
@@ -38,7 +39,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 10px;
+  padding: var(--sp-s);
   border-radius: 6px;
   background: var(--mat-sys-surface-container);
 }
@@ -51,7 +52,7 @@
 .studio-person-identity {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: var(--sp-s);
   min-width: 0;
 }
 
@@ -148,9 +149,16 @@
 }
 
 .studio-invite-note[open] .studio-chip-row {
-  margin-block-end: 8px;
+  margin-block-end: var(--sp-s);
 }
 
 .studio-invite-note .studio-preset-chip {
   min-block-size: var(--touch-min, 48px);
+}
+
+.studio-toggle-card mat-slide-toggle {
+  display: inline-flex;
+  min-block-size: var(--touch-min, 48px);
+  align-items: center;
+  margin-inline-start: auto;
 }

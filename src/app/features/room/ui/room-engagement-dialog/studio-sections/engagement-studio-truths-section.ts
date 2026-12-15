@@ -10,7 +10,9 @@ import { readTextInputValue } from '../../../utils/input-event.utils';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h3 id="truthsStatementGroupTitle">Your three statements</h3>
-    <p id="truthsStatementGroupHint">Choose which statement is the lie.</p>
+    <p id="truthsStatementGroupHint">
+      Write two things that are true and one that isn’t. Mark the lie.
+    </p>
     <mat-radio-group
       aria-labelledby="truthsStatementGroupTitle"
       aria-describedby="truthsStatementGroupHint"
@@ -21,14 +23,15 @@ import { readTextInputValue } from '../../../utils/input-event.utils';
         <div class="truth-row" [class.is-lie]="lieIndex() === index">
           <mat-form-field subscriptSizing="dynamic">
             <mat-label>Statement {{ index + 1 }}</mat-label>
-            <input
+            <textarea
               matInput
+              rows="2"
               dir="auto"
               maxlength="140"
               enterkeyhint="next"
               [value]="statement"
               (input)="editStatement(index, $event)"
-            />
+            ></textarea>
           </mat-form-field>
           <mat-radio-button
             [value]="index"
@@ -44,7 +47,9 @@ import { readTextInputValue } from '../../../utils/input-event.utils';
       <p class="studio-error-note" role="alert">Make sure all three lines are different.</p>
     }
     <details>
-      <summary>Add an explanation (optional)</summary>
+      <summary>
+        {{ explanation() ? 'Edit explanation' : 'Add an explanation (optional)' }}
+      </summary>
       <mat-form-field subscriptSizing="dynamic">
         <mat-label>Why it’s the lie</mat-label>
         <input
@@ -103,6 +108,9 @@ import { readTextInputValue } from '../../../utils/input-event.utils';
     }
     mat-form-field {
       width: 100%;
+    }
+    .truth-row textarea {
+      resize: vertical;
     }
     mat-radio-button {
       min-inline-size: var(--touch-min, 48px);

@@ -76,6 +76,8 @@ import { EngagementWordCard } from '../engagement-word-card/engagement-word-card
 import { openEngagementStudio } from '../room-engagement-dialog/room-engagement-dialog';
 import type {
   EngagementStudioTab,
+  OpenPollRequest,
+  SubmitTruthsRequest,
   StartActivityRequest,
   StartQuizChainRequest,
   StartWordChainRequest,
@@ -200,22 +202,10 @@ export class RoomEngagementPanel {
     readonly expectedTurn: number;
     readonly speakerUserId?: string;
   }>();
-  readonly submitStatements = output<{
-    readonly activityId: string;
-    readonly statements: readonly string[];
-    readonly oddIndex: number;
-    readonly oddExplanation?: string;
-  }>();
+  readonly submitStatements = output<SubmitTruthsRequest>();
   readonly guess = output<{ readonly activityId: string; readonly choice: number }>();
   readonly clearActivity = output<void>();
-  readonly openPoll = output<{
-    readonly question: string;
-    readonly optionA: string;
-    readonly optionB: string;
-    readonly anonymous?: boolean;
-    readonly hideResultsUntilClose?: boolean;
-    readonly durationSeconds?: number;
-  }>();
+  readonly openPoll = output<OpenPollRequest>();
   readonly votePoll = output<{ readonly pollId: string; readonly choice: PollChoice }>();
   readonly closePoll = output<string>();
   readonly toggleMicroMic = output<boolean>();
@@ -1467,7 +1457,7 @@ export class RoomEngagementPanel {
         ? active.id
         : undefined;
 
-    openEngagementStudio(this.dialog, this.breakpoints, {
+    const dialogRef = openEngagementStudio(this.dialog, this.breakpoints, {
       initialTab,
       canModerate: this.canModerate,
       isHost: this.isHost,
@@ -1491,20 +1481,15 @@ export class RoomEngagementPanel {
       },
       onStartQuizChain: (payload) => this.startQuizChain.emit(payload),
       onStartWordChain: (payload) => this.startWordChain.emit(payload),
-      onSubmitStatements: (payload) => {
-        this.submitStatements.emit({
-          activityId: payload.activityId,
-          statements: payload.statements,
-          oddIndex: payload.oddIndex,
-          ...(payload.oddExplanation ? { oddExplanation: payload.oddExplanation } : {}),
-        });
-      },
+      onSubmitStatements: (payload) => this.submitStatements.emit(payload),
       onOpenPoll: (payload) => this.openPoll.emit(payload),
       onToggleMicroMic: (enabled) => this.toggleMicroMic.emit(enabled),
       onInviteToMic: (payload) => this.inviteToMic.emit(payload),
       onPromoteMicroMic: (userId) => this.promoteMicroMic.emit(userId),
       onExtendMicroMic: (userId) => this.extendMicroMic.emit(userId),
     });
+    const unregister = this.destroyRef.onDestroy(() => dialogRef.close());
+    dialogRef.afterClosed().subscribe(() => unregister());
   }
 
   toggleAutopilot(): void {

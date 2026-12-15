@@ -1,21 +1,20 @@
 <div class="studio-sheet-head">
-  <span class="studio-sheet-handle" aria-hidden="true"></span>
   <app-section-header
     class="studio-title-group"
     [title]="dialogTitle()"
     titleId="engagementStudioTitle"
     [dialogTitle]="true"
-    [showBack]="showStudioBack() && !quizStarting()"
+    [showBack]="showStudioBack() && !setupSubmitting()"
     [backLabel]="null"
     [backAriaLabel]="studioBackLabel()"
     (back)="backFromCurrentView()"
   >
-    @if (showStudioBack() && !quizFocused()) {
+    @if (studioView() === 'setup' && !replacementConfirmation()) {
       @if (activeTab() === 'mic') {
-        <app-engagement-icon headerLeading kind="MIC" size="md" [bare]="true" />
+        <app-engagement-icon headerActions kind="MIC" size="md" [bare]="true" />
       } @else {
         <app-engagement-icon
-          headerLeading
+          headerActions
           [kind]="selectedActivityMode()"
           size="md"
           [bare]="true"
@@ -33,23 +32,44 @@
         smart().contextLabel
       }}</span>
     }
-    <button
-      headerActions
-      matIconButton
-      type="button"
-      mat-dialog-close
-      aria-label="Close activities"
-    >
-      <mat-icon aria-hidden="true">close</mat-icon>
-    </button>
+    @if (studioView() === 'packs' || studioView() === 'prompts') {
+      <button
+        headerActions
+        matIconButton
+        type="button"
+        aria-label="Close browser"
+        (click)="backFromCurrentView()"
+      >
+        <mat-icon aria-hidden="true">close</mat-icon>
+      </button>
+    } @else {
+      <button
+        headerActions
+        matIconButton
+        type="button"
+        mat-dialog-close
+        aria-label="Close activities"
+      >
+        <mat-icon aria-hidden="true">close</mat-icon>
+      </button>
+    }
   </app-section-header>
 </div>
 
-<mat-dialog-content class="studio-content" [attr.inert]="quizStarting() ? '' : null">
+<mat-dialog-content class="studio-content" [attr.inert]="setupSubmitting() ? '' : null">
   <span class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{
     shuffleAnnouncement()
   }}</span>
-  @if (replacementConfirmation(); as confirmation) {
+  @if (moderationLost()) {
+    <p class="studio-inline-status" role="status">
+      You can no longer manage activities in this room.
+    </p>
+  } @else if (contentReplacement()) {
+    <section class="studio-replace-confirmation" aria-labelledby="studioDraftReplaceTitle">
+      <h3 id="studioDraftReplaceTitle" tabindex="-1">Replace your draft?</h3>
+      <p>Your current edits will be replaced by the new content.</p>
+    </section>
+  } @else if (replacementConfirmation(); as confirmation) {
     <section
       class="studio-replace-confirmation"
       role="group"
@@ -442,19 +462,12 @@
             <div class="studio-field-stack" data-mode="QUIZ_ROUND">
               @if (quizSource() === 'packs') {
                 <div class="studio-quiz-ready-made-content">
-                  <section class="quiz-pack-start" aria-labelledby="quizReadyTitle">
-                    <div class="quiz-ready-heading">
-                      <app-engagement-icon kind="QUIZ_ROUND" size="lg" [selected]="true" />
-                      <div>
-                        <h3 id="quizReadyTitle">Ready to play?</h3>
-                        <p>
-                          {{ quizChainCount() }} questions
-                          @if (isHost()) {
-                            · {{ quizDurationSeconds() }}s each
-                          }
-                        </p>
-                      </div>
-                    </div>
+                  <section class="quiz-pack-start" aria-label="Quiz content">
+                    @if (!selectedQuizPack()) {
+                      <button matButton="text" type="button" (click)="openPackBrowser()">
+                        Browse question packs
+                      </button>
+                    }
                     <app-engagement-studio-quiz-packs
                       [packs]="prebuiltQuizPacks()"
                       [selectedLanguage]="quizPackLanguageCode()"
@@ -484,7 +497,7 @@
                     @if (selectedQuizPackPreview(); as preview) {
                       @if (preview.filteredQuestionCount < quizChainCount()) {
                         <p class="quiz-pack-availability" role="status">
-                          {{ preview.filteredQuestionCount }} available for this difficulty.
+                          Only {{ preview.filteredQuestionCount }} questions match this difficulty.
                         </p>
                         @if (shorterQuizCount(); as count) {
                           <button
@@ -600,91 +613,18 @@
                 </div>
 
                 @if (quizCustomMode()) {
-                  <mat-form-field class="full-width">
-                    <mat-label>Quiz question</mat-label>
-                    <input
-                      matInput
-                      id="customQuizQuestionInput"
-                      dir="auto"
-                      maxlength="180"
-                      enterkeyhint="next"
-                      [value]="customQuizQuestion()"
-                      (input)="onTextInput($event, customQuizQuestion)"
-                      placeholder="What does “break a leg” actually mean?"
-                    />
-                  </mat-form-field>
-
-                  <div class="studio-poll-pair">
-                    @for (option of customQuizOptions(); track $index) {
-                      <mat-form-field>
-                        <mat-label>Option {{ $index + 1 }}</mat-label>
-                        <input
-                          matInput
-                          dir="auto"
-                          maxlength="80"
-                          [value]="option"
-                          [attr.aria-label]="'Quiz option ' + ($index + 1)"
-                          (input)="onCustomQuizOptionInput($index, $event)"
-                        />
-                      </mat-form-field>
-                    }
-                  </div>
-                  <div class="studio-custom-quiz-controls">
-                    @if (customQuizOptions().length < 4) {
-                      <button
-                        matButton="text"
-                        type="button"
-                        id="addCustomQuizOptionBtn"
-                        (click)="addCustomQuizOption()"
-                      >
-                        <mat-icon aria-hidden="true">add</mat-icon>
-                        Add option
-                      </button>
-                    }
-                    @if (customQuizOptions().length > 2) {
-                      <button
-                        matButton="text"
-                        type="button"
-                        id="removeCustomQuizOptionBtn"
-                        (click)="removeCustomQuizOption()"
-                      >
-                        <mat-icon aria-hidden="true">remove</mat-icon>
-                        Remove last
-                      </button>
-                    }
-                  </div>
-
-                  @if (customQuizHasDuplicate()) {
-                    <p class="studio-error-note" role="alert">
-                      Each choice needs a different answer.
-                    </p>
-                  }
-
-                  <div class="studio-duration-row">
-                    <span class="studio-field-label">Correct option</span>
-                    <div class="studio-custom-quiz-controls">
-                      <mat-button-toggle-group
-                        [value]="customQuizAnswerIndex()"
-                        (change)="customQuizAnswerIndex.set($event.value)"
-                        aria-label="Select the correct quiz option"
-                        hideSingleSelectionIndicator
-                      >
-                        @for (option of customQuizOptions(); track $index) {
-                          <mat-button-toggle [value]="$index">{{ $index + 1 }}</mat-button-toggle>
-                        }
-                      </mat-button-toggle-group>
-                      <button
-                        type="button"
-                        class="studio-inline-btn"
-                        id="shuffleCustomQuizOptionsBtn"
-                        [disabled]="customQuizOptions().some((opt) => !opt.trim())"
-                        (click)="shuffleCustomQuizOptions()"
-                      >
-                        <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
-                        <span>Mix order</span>
-                      </button>
-                    </div>
-                  </div>
+                  <app-engagement-studio-custom-quiz
+                    [question]="customQuizQuestion()"
+                    [options]="customQuizOptions()"
+                    [answerIndex]="customQuizAnswerIndex()"
+                    [hasDuplicate]="customQuizHasDuplicate()"
+                    (questionInput)="onTextInput($event, customQuizQuestion)"
+                    (optionInput)="onCustomQuizOptionInput($event.index, $event.event)"
+                    (answerIndexChange)="customQuizAnswerIndex.set($event)"
+                    (addOption)="addCustomQuizOption()"
+                    (removeOption)="removeCustomQuizOption()"
+                    (shuffleOptions)="shuffleCustomQuizOptions()"
+                  />
                 } @else {
                   @if (isHost()) {
                     <details class="studio-saved-decks">
@@ -851,9 +791,14 @@
                           (change)="onQuizChainCountChange($event.value)"
                           aria-labelledby="browseQuizRoundLengthLabel"
                           hideSingleSelectionIndicator
+                          class="studio-connected-toggle"
                         >
                           @for (count of quizChainCounts; track count) {
-                            <mat-button-toggle [value]="count">{{ count }}</mat-button-toggle>
+                            <mat-button-toggle [value]="count"
+                              ><span class="studio-option-label">{{
+                                count
+                              }}</span></mat-button-toggle
+                            >
                           }
                         </mat-button-toggle-group>
                       </div>
@@ -866,9 +811,14 @@
                           (change)="quizDurationSeconds.set($event.value)"
                           aria-labelledby="quizQuestionTimerLabel"
                           hideSingleSelectionIndicator
+                          class="studio-connected-toggle"
                         >
                           @for (seconds of quizDurationChoices; track seconds) {
-                            <mat-button-toggle [value]="seconds">{{ seconds }}s</mat-button-toggle>
+                            <mat-button-toggle [value]="seconds"
+                              ><span class="studio-option-label"
+                                >{{ seconds }}s</span
+                              ></mat-button-toggle
+                            >
                           }
                         </mat-button-toggle-group>
                       </div>
@@ -880,113 +830,95 @@
           }
           @if (canModerate() && activeTab() !== 'submit-truths' && mode() === 'WORD_CHALLENGE') {
             <div class="studio-field-stack" data-mode="WORD_CHALLENGE">
-              <div class="studio-quick-bar">
-                <span class="studio-step-label">Pick a clue</span>
-                <div class="studio-quick-tools">
-                  @if (!wordCustomMode()) {
-                    <button
-                      type="button"
-                      class="studio-inline-btn"
-                      aria-label="Choose a different word clue"
-                      [disabled]="!canShuffleWordClue()"
-                      (click)="shuffleWordClue()"
-                    >
-                      <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
-                      <span>New clue</span>
-                    </button>
-                  }
-                  @if (gameSource() === 'suggestions') {
-                    <button
-                      type="button"
-                      class="studio-inline-btn"
-                      [class.is-active]="!wordCustomMode()"
-                      [attr.aria-pressed]="!wordCustomMode()"
-                      (click)="wordCustomMode.set(false)"
-                    >
-                      Clues
-                    </button>
-                    <button
-                      type="button"
-                      class="studio-inline-btn"
-                      id="customWordToggleBtn"
-                      [class.is-active]="wordCustomMode()"
-                      [attr.aria-pressed]="wordCustomMode()"
-                      (click)="enableCustomWord()"
-                    >
-                      Write your own
-                    </button>
-                  }
-                </div>
-              </div>
-
-              @if (wordCustomMode() && gameSource() === 'suggestions') {
-                <mat-form-field class="full-width">
+              @if (wordCustomMode()) {
+                <mat-form-field class="full-width" subscriptSizing="dynamic">
                   <mat-label>Clue for the room</mat-label>
-                  <input
+                  <textarea
                     matInput
                     id="customWordClueInput"
                     dir="auto"
+                    rows="2"
                     maxlength="180"
-                    enterkeyhint="next"
                     [value]="customWordClue()"
                     (input)="onTextInput($event, customWordClue)"
-                    placeholder="A tiny bold shot of coffee brewed under pressure"
-                  />
+                  ></textarea>
                 </mat-form-field>
-
-                <mat-form-field class="full-width">
-                  <mat-label>Answer (hidden until reveal)</mat-label>
+                <mat-form-field class="full-width" subscriptSizing="dynamic">
+                  <mat-label>Private answer</mat-label>
                   <input
                     matInput
                     id="customWordAnswerInput"
                     dir="auto"
                     maxlength="60"
-                    enterkeyhint="done"
+                    autocomplete="off"
                     [value]="customWordAnswer()"
                     (input)="onTextInput($event, customWordAnswer)"
-                    placeholder="espresso"
                   />
+                  <mat-hint>Hidden from players until reveal.</mat-hint>
                 </mat-form-field>
+                <button
+                  matButton="text"
+                  class="studio-content-action"
+                  type="button"
+                  (click)="wordCustomMode.set(false)"
+                >
+                  Use a suggested clue
+                </button>
               } @else {
-                @if (gameSource() === 'suggestions' && wordChainCount() > 1) {
-                  <div class="studio-chain-summary" role="status">
-                    <app-engagement-icon kind="WORD_CHALLENGE" size="xs" />
-                    <span>
-                      {{ queuedWordItems().length }} {{ selectedCategoryLabel().toLowerCase() }}
-                      {{ queuedWordItems().length === 1 ? 'word' : 'words' }} queued back-to-back.
-                    </span>
-                  </div>
-                }
-                @if (gameSource() === 'packs') {
-                  <app-engagement-studio-game-packs
-                    heading="Ready-made clue packs"
-                    itemUnit="clues"
-                    languageLabelId="wordPackLanguageLabel"
-                    [packs]="wordCluePacks()"
-                    [selectedLanguage]="quizPackLanguageCode()"
-                    [selectedPackId]="selectedWordCluePackId()"
-                    [suggestedPackId]="suggestedWordCluePackId()"
-                    [selectedOnly]="true"
-                    (browseRequested)="openPackBrowser()"
-                    (languageChange)="selectStudioLanguage($event)"
-                    (packSelect)="selectWordCluePack($event)"
-                  />
-
-                  @if (selectedWordPackItem(); as item) {
-                    <div class="studio-live-prompt-preview" [attr.dir]="quizPackDirection()">
-                      <span class="studio-preview-kicker">Current clue</span>
-                      <p class="studio-live-prompt-text" dir="auto">{{ item.clue }}</p>
-                    </div>
+                <section class="studio-word-preview" aria-labelledby="studioWordPreviewLabel">
+                  <h3 id="studioWordPreviewLabel">Clue preview</h3>
+                  @if (previewWordSuggestion(); as clue) {
+                    <p class="studio-feature-prompt" dir="auto">{{ clue.text }}</p>
+                    @if (wordSetupPreviewGroups().length) {
+                      <div
+                        class="studio-word-preview-board"
+                        aria-hidden="true"
+                        [attr.dir]="quizPackDirection()"
+                      >
+                        @for (size of wordSetupPreviewGroups(); track $index) {
+                          <span class="studio-word-preview-group">
+                            @for (tile of size; track $index) {
+                              <span></span>
+                            }
+                          </span>
+                        }
+                      </div>
+                    }
                   }
-                }
-              }
-              @if (gameSource() === 'suggestions' && !wordCustomMode()) {
-                @if (previewWordSuggestion(); as currentClue) {
-                  <div class="studio-live-prompt-preview">
-                    <span class="studio-preview-kicker">Current clue</span>
-                    <p class="studio-live-prompt-text" dir="auto">{{ currentClue.text }}</p>
+                  <div class="studio-feature-actions">
+                    <button
+                      matButton="text"
+                      class="studio-content-action"
+                      type="button"
+                      (click)="openPackBrowser()"
+                    >
+                      <span dir="auto">{{
+                        gameSource() === 'packs'
+                          ? (selectedWordCluePack()?.title ?? 'Clue packs')
+                          : 'Clue packs'
+                      }}</span>
+                      <mat-icon class="rtl-flip-icon" aria-hidden="true">chevron_right</mat-icon>
+                    </button>
+                    <button
+                      matButton="text"
+                      class="studio-content-action"
+                      type="button"
+                      (click)="openPromptBrowser()"
+                    >
+                      Browse clues
+                    </button>
+                    <button
+                      matIconButton
+                      class="studio-content-action"
+                      type="button"
+                      aria-label="Shuffle clue"
+                      [disabled]="!canShuffleWordClue()"
+                      (click)="shuffleWordClue()"
+                    >
+                      <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
+                    </button>
                   </div>
-                }
+                </section>
               }
               @if (!wordCustomMode() || isHost()) {
                 <details class="studio-optional-disclosure" id="wordTimerDisclosure">
@@ -1056,66 +988,58 @@
                   </div>
                 </details>
               }
+              @if (!wordCustomMode()) {
+                <button
+                  matButton="text"
+                  class="studio-content-action"
+                  type="button"
+                  id="customWordToggleBtn"
+                  (click)="showCustomWordSetup()"
+                >
+                  <mat-icon aria-hidden="true">edit</mat-icon>Write your own
+                </button>
+              }
             </div>
           }
           @if (canModerate() && activeTab() !== 'submit-truths' && mode() === 'HOT_SEAT') {
             <div class="studio-field-stack" data-mode="HOT_SEAT">
-              <div class="studio-quick-bar">
-                <span class="studio-step-label">Prompt</span>
-                <div class="studio-quick-tools">
-                  <button
-                    type="button"
-                    class="studio-inline-btn"
-                    id="shuffleHotSeatBtn"
-                    aria-label="Choose another Hot Seat question"
-                    [disabled]="!canShuffleHotSeatPrompt()"
-                    (click)="shuffleHotSeatPrompt()"
-                  >
-                    <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
-                    <span>Shuffle</span>
-                  </button>
-                </div>
-              </div>
-
-              <mat-form-field class="full-width">
-                <mat-label>Question for the mic</mat-label>
-                <input
-                  matInput
-                  id="hotSeatPromptInput"
-                  dir="auto"
-                  maxlength="200"
-                  enterkeyhint="done"
-                  [value]="prompt()"
-                  (input)="onHotSeatPromptInput($event)"
-                  placeholder="Order your favorite street snack like you are starving"
-                />
-                <mat-hint align="end">{{ prompt().length }}/200</mat-hint>
-              </mat-form-field>
-
-              @if (selectedHotSeatPackItem(); as hotSeatItem) {
-                @if (hotSeatItem.followUps?.length || hotSeatItem.vocabHint) {
-                  <div class="studio-hot-seat-guidance" [attr.dir]="quizPackDirection()">
-                    @if (hotSeatItem.followUps?.length) {
-                      <details class="studio-optional-disclosure">
-                        <summary class="studio-optional-summary">
-                          <span class="studio-optional-title">Follow-up questions</span>
-                          <mat-icon class="studio-disclosure-icon" aria-hidden="true"
-                            >expand_more</mat-icon
-                          >
-                        </summary>
+              <app-engagement-studio-prompt-editor
+                tone="hot-seat"
+                fieldId="hotSeatPromptInput"
+                label="Speaking prompt"
+                editLabel="Edit prompt"
+                shuffleLabel="Shuffle prompt"
+                emptyText="Choose what the room will talk about."
+                [maxLength]="200"
+                [value]="prompt()"
+                [canShuffle]="canShuffleHotSeatPrompt()"
+                (valueChange)="editHotSeatPrompt($event)"
+                (shuffle)="shuffleHotSeatPrompt()"
+              />
+              @if (selectedHotSeatPackItem(); as item) {
+                @if (item.followUps?.length || item.vocabHint) {
+                  <details class="studio-optional-disclosure">
+                    <summary class="studio-optional-summary">
+                      <span>Speaking help</span>
+                      <mat-icon class="studio-disclosure-icon" aria-hidden="true"
+                        >expand_more</mat-icon
+                      >
+                    </summary>
+                    <div class="studio-optional-body" [attr.dir]="quizPackDirection()">
+                      @if (item.followUps?.length) {
                         <ul class="studio-follow-up-list">
-                          @for (followUp of hotSeatItem.followUps; track followUp) {
+                          @for (followUp of item.followUps; track followUp) {
                             <li dir="auto">{{ followUp }}</li>
                           }
                         </ul>
-                      </details>
-                    }
-                    @if (hotSeatItem.vocabHint) {
-                      <p class="studio-vocab-hint" dir="auto">
-                        Useful words: {{ hotSeatItem.vocabHint }}
-                      </p>
-                    }
-                  </div>
+                      }
+                      @if (item.vocabHint) {
+                        <p class="studio-vocab-hint" dir="auto">
+                          Useful words: {{ item.vocabHint }}
+                        </p>
+                      }
+                    </div>
+                  </details>
                 }
               }
               @if (gameSource() === 'packs') {
@@ -1171,47 +1095,19 @@
           }
           @if (canModerate() && activeTab() !== 'submit-truths' && mode() === 'FINISH_SENTENCE') {
             <div class="studio-field-stack" data-mode="FINISH_SENTENCE">
-              <div class="studio-quick-bar">
-                <span class="studio-step-label">Opening line</span>
-                <div class="studio-quick-tools">
-                  <button
-                    type="button"
-                    class="studio-inline-btn"
-                    aria-label="Choose a different story opening"
-                    [disabled]="!canShuffleStoryOpening()"
-                    (click)="shuffleStoryOpening()"
-                  >
-                    <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
-                    <span>New opening</span>
-                  </button>
-                  @if (stem()) {
-                    <button
-                      type="button"
-                      class="studio-inline-btn"
-                      aria-label="Clear opening sentence"
-                      (click)="clearStoryStem()"
-                    >
-                      Clear
-                    </button>
-                  }
-                </div>
-              </div>
-
-              <mat-form-field class="full-width">
-                <mat-label>Story starter</mat-label>
-                <input
-                  matInput
-                  id="finishSentenceInput"
-                  dir="auto"
-                  maxlength="160"
-                  enterkeyhint="done"
-                  [value]="stem()"
-                  (input)="onTextInput($event, stem)"
-                  placeholder="One rainy evening, Maya found a key under the door…"
-                />
-                <mat-hint align="end">{{ stem().length }}/160</mat-hint>
-              </mat-form-field>
-
+              <app-engagement-studio-prompt-editor
+                tone="story"
+                fieldId="finishSentenceInput"
+                label="Opening line"
+                editLabel="Edit opening"
+                shuffleLabel="New opening"
+                emptyText="Give the room a first line to build on."
+                [maxLength]="160"
+                [value]="stem()"
+                [canShuffle]="canShuffleStoryOpening()"
+                (valueChange)="editStoryOpening($event)"
+                (shuffle)="shuffleStoryOpening()"
+              />
               @if (gameSource() === 'packs') {
                 <app-engagement-studio-game-packs
                   heading="Story packs"
@@ -1231,90 +1127,71 @@
           }
           @if (mode() === 'TWO_TRUTHS' || !canModerate() || activeTab() === 'submit-truths') {
             <div class="studio-field-stack" data-mode="TWO_TRUTHS">
-              <div class="studio-quick-bar">
-                <div class="studio-quick-tools">
-                  @if (canModerate() && activeTab() !== 'submit-truths') {
-                    <button
-                      type="button"
-                      class="studio-inline-btn"
-                      aria-label="Choose a different two truths set"
-                      [disabled]="!canShuffleTwoTruthsStarter()"
-                      (click)="shuffleTwoTruthsStarter()"
-                    >
-                      <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
-                      <span>New set</span>
-                    </button>
-                  }
-                  @if (statementOne() || statementTwo() || statementThree()) {
-                    <button
-                      type="button"
-                      class="studio-inline-btn"
-                      aria-label="Clear statements"
-                      (click)="clearTruths()"
-                    >
-                      Clear
-                    </button>
-                  }
-                </div>
-              </div>
-
-              <app-engagement-studio-game-packs
-                heading="Ready-made two truths packs"
-                itemUnit="sets"
-                languageLabelId="twoTruthsPackLanguageLabel"
-                [packs]="twoTruthsPacks()"
-                [selectedLanguage]="quizPackLanguageCode()"
-                [selectedPackId]="selectedTwoTruthsPackId()"
-                [suggestedPackId]="suggestedTwoTruthsPackId()"
-                [selectedOnly]="true"
-                (browseRequested)="openPackBrowser()"
-                (languageChange)="selectStudioLanguage($event)"
-                (packSelect)="selectTwoTruthsPack($event)"
-              />
-
-              <div class="studio-icebreaker-row" role="group" aria-label="Ideas for your own lines">
-                <span class="studio-field-label">Need an idea? Tap one, then finish the line:</span>
-                <div class="studio-icebreaker-chips" [attr.dir]="quizPackDirection()">
-                  @for (icebreaker of twoTruthsIcebreakers(); track icebreaker.id) {
-                    <button
-                      type="button"
-                      class="studio-inline-btn studio-icebreaker-chip"
-                      [title]="icebreaker.starter"
-                      (click)="applyTwoTruthsIcebreaker(icebreaker)"
-                    >
-                      {{ icebreaker.prompt }}
-                    </button>
-                  }
-                </div>
-              </div>
-
+              <button
+                type="button"
+                matButton="tonal"
+                class="studio-truths-inspiration"
+                (click)="openPackBrowser()"
+              >
+                <span><strong>Need inspiration?</strong><small>Browse ready-made sets</small></span>
+                <mat-icon class="rtl-flip-icon" aria-hidden="true">chevron_right</mat-icon>
+              </button>
               <app-engagement-studio-truths-section
                 [statements]="[statementOne(), statementTwo(), statementThree()]"
                 [lieIndex]="oddIndex()"
                 [explanation]="oddExplanation()"
                 [hasDuplicate]="truthsHasDuplicate()"
-                (statementChange)="
-                  $event.index === 0
-                    ? statementOne.set($event.value)
-                    : $event.index === 1
-                      ? statementTwo.set($event.value)
-                      : statementThree.set($event.value)
-                "
-                (lieIndexChange)="oddIndex.set($event)"
-                (explanationChange)="oddExplanation.set($event)"
+                (statementChange)="editTruthStatement($event.index, $event.value)"
+                (lieIndexChange)="editTruthLieIndex($event)"
+                (explanationChange)="editTruthExplanation($event)"
               />
+              <details class="studio-optional-disclosure">
+                <summary class="studio-optional-summary">
+                  <span>Writing ideas</span
+                  ><mat-icon class="studio-disclosure-icon" aria-hidden="true"
+                    >expand_more</mat-icon
+                  >
+                </summary>
+                <div class="studio-optional-body">
+                  <div class="studio-icebreaker-chips" [attr.dir]="quizPackDirection()">
+                    @for (icebreaker of twoTruthsIcebreakers(); track icebreaker.id) {
+                      <button
+                        matButton="tonal"
+                        type="button"
+                        class="studio-content-action"
+                        (click)="applyTwoTruthsIcebreaker(icebreaker)"
+                      >
+                        {{ icebreaker.prompt }}
+                      </button>
+                    }
+                  </div>
+                  @if (canModerate() && activeTab() !== 'submit-truths') {
+                    <button
+                      matButton="text"
+                      type="button"
+                      class="studio-content-action"
+                      [disabled]="!canShuffleTwoTruthsStarter()"
+                      (click)="requestShuffleTruths()"
+                    >
+                      <mat-icon aria-hidden="true">shuffle</mat-icon> New set
+                    </button>
+                  }
+                  @if (statementOne() || statementTwo() || statementThree()) {
+                    <button
+                      matButton="text"
+                      type="button"
+                      class="studio-content-action"
+                      (click)="requestClearTruths()"
+                    >
+                      Clear statements
+                    </button>
+                  }
+                </div>
+              </details>
             </div>
           }
         }
         @if (activeTab() === 'poll' && canModerate()) {
-          @if (studioView() === 'setup') {
-            <div class="studio-quick-bar" role="group" aria-label="Choose poll content">
-              <button matButton="tonal" type="button" (click)="openPromptBrowser()">
-                <mat-icon aria-hidden="true">search</mat-icon>
-                Browse poll ideas
-              </button>
-            </div>
-          }
           <app-engagement-studio-poll-section
             [packs]="pollPacks()"
             [selectedLanguage]="quizPackLanguageCode()"
@@ -1326,13 +1203,15 @@
             [optionA]="pollOptionA()"
             [optionB]="pollOptionB()"
             [hasDuplicate]="pollHasDuplicate()"
+            [showIdeaBrowser]="studioView() === 'setup'"
+            (ideasRequested)="openPromptBrowser()"
             (languageChange)="selectStudioLanguage($event)"
             (packSelect)="selectPollPack($event)"
             (browseRequested)="openPackBrowser()"
-            (shuffle)="shufflePollPreset()"
-            (questionChange)="pollQuestion.set($event)"
-            (optionAChange)="pollOptionA.set($event)"
-            (optionBChange)="pollOptionB.set($event)"
+            (shuffle)="requestShufflePollPreset()"
+            (questionChange)="editPollContent('question', $event)"
+            (optionAChange)="editPollContent('a', $event)"
+            (optionBChange)="editPollContent('b', $event)"
           />
           <details class="studio-optional-disclosure">
             <summary class="studio-optional-summary">
@@ -1417,43 +1296,60 @@
   }
 </mat-dialog-content>
 
-<mat-dialog-actions class="studio-actions" align="end">
-  @if (replacementConfirmation(); as confirmation) {
-    <button matButton="text" type="button" (click)="cancelReplacement()">Cancel</button>
-    <button matButton="filled" type="button" (click)="confirmReplacement()">
-      {{ confirmation.confirmLabel }}
-    </button>
-  } @else {
-    @if (quizFocused() && quizStartError()) {
-      <p class="quiz-start-error" role="alert">
-        Couldn’t start the quiz. Your settings are still here.
-      </p>
-    }
-    @if (
-      studioView() === 'setup' && (activeTab() === 'warmup' || activeTab() === 'submit-truths')
-    ) {
-      <button
-        matButton="filled"
-        type="button"
-        id="launchEngagementBtn"
-        [disabled]="!canLaunchWarmup()"
-        (click)="launchWarmup()"
-      >
-        @if (quizFocused()) {
-          <mat-icon aria-hidden="true">play_circle_outline</mat-icon>
-        }
-        {{ quizStarting() ? 'Starting quiz…' : primaryLaunchLabel() }}
+@if (
+  !moderationLost() &&
+  (contentReplacement() ||
+    replacementConfirmation() ||
+    (studioView() === 'setup' && activeTab() !== 'mic'))
+) {
+  <mat-dialog-actions class="studio-actions studio-launch-actions" align="end">
+    @if (contentReplacement()) {
+      <button matButton="text" type="button" (click)="contentReplacement.set(null)">
+        Keep editing
       </button>
-    } @else if (studioView() === 'setup' && activeTab() === 'poll' && canModerate()) {
-      <button
-        matButton="filled"
-        type="button"
-        id="launchPollBtn"
-        [disabled]="!canOpenPoll()"
-        (click)="launchPoll()"
-      >
-        Start poll
+      <button matButton="filled" type="button" (click)="confirmContentReplacement()">
+        Replace draft
       </button>
+    } @else if (replacementConfirmation(); as confirmation) {
+      <button matButton="text" type="button" (click)="cancelReplacement()">Cancel</button>
+      <button matButton="filled" type="button" (click)="confirmReplacement()">
+        {{ confirmation.confirmLabel }}
+      </button>
+    } @else {
+      @if (setupSubmitError()) {
+        <p class="studio-submit-error" role="alert">
+          Couldn’t save this activity. Your draft is still here.
+        </p>
+      }
+      @if (activeTab() === 'poll') {
+        <button
+          matButton="filled"
+          type="button"
+          id="launchPollBtn"
+          [disabled]="!canOpenPoll()"
+          [attr.aria-busy]="setupSubmitting()"
+          (click)="launchPoll()"
+        >
+          {{ setupSubmitting() ? 'Starting…' : 'Start poll' }}
+        </button>
+      } @else {
+        <button
+          matButton="filled"
+          type="button"
+          id="launchEngagementBtn"
+          [disabled]="!canLaunchWarmup()"
+          [attr.aria-busy]="setupSubmitting()"
+          (click)="launchWarmup()"
+        >
+          {{
+            setupSubmitting()
+              ? isSubmittingPendingTruths()
+                ? 'Submitting…'
+                : 'Starting…'
+              : primaryLaunchLabel()
+          }}
+        </button>
+      }
     }
-  }
-</mat-dialog-actions>
+  </mat-dialog-actions>
+}

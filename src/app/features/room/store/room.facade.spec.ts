@@ -82,6 +82,47 @@ describe('RoomFacade', () => {
 
   afterEach(() => TestBed.inject(LiveRoomStore).rememberRoom(null));
 
+  it('settles Studio forms only after the backend responds and keeps callbacks off the wire', () => {
+    const facade = TestBed.inject(RoomFacade);
+    const http = TestBed.inject(HttpTestingController);
+    const complete = vi.fn<(confirmed: boolean) => void>();
+    const confirm = { revision: 1, serverNow: Date.now() };
+
+    facade.openPoll('room-1', 'Tea or coffee?', 'Tea', 'Coffee', {
+      anonymous: true,
+      onComplete: complete,
+    });
+    const poll = http.expectOne((request) => request.url.endsWith('/activity/poll'));
+    expect(poll.request.body).toEqual({
+      question: 'Tea or coffee?',
+      optionA: 'Tea',
+      optionB: 'Coffee',
+      anonymous: true,
+    });
+    expect(complete).not.toHaveBeenCalled();
+    poll.flush({ detail: 'Could not start' }, { status: 409, statusText: 'Conflict' });
+    expect(complete).toHaveBeenLastCalledWith(false);
+
+    facade.startWordChain('room-1', {
+      items: [{ id: 'one', prompt: 'A green fruit', answerText: 'apple' }],
+      categoryLabel: 'Food',
+      onComplete: complete,
+    });
+    const chain = http.expectOne((request) => request.url.endsWith('/activity'));
+    expect(chain.request.body).not.toHaveProperty('onComplete');
+    expect(complete).toHaveBeenCalledTimes(1);
+    chain.flush(confirm);
+    expect(complete).toHaveBeenLastCalledWith(true);
+
+    facade.submitStatements('room-1', 'activity-1', ['A', 'B', 'C'], 1, undefined, complete);
+    const statements = http.expectOne((request) => request.url.endsWith('/activity/statements'));
+    expect(statements.request.body).not.toHaveProperty('onComplete');
+    expect(complete).toHaveBeenCalledTimes(2);
+    statements.flush({ detail: 'Round changed' }, { status: 409, statusText: 'Conflict' });
+    expect(complete).toHaveBeenLastCalledWith(false);
+    expect(toastSpy.show).not.toHaveBeenCalled();
+  });
+
   it('joins a room, updates room settings, sends chat, and handles errors', async () => {
     const facade = TestBed.inject(RoomFacade);
     const http = TestBed.inject(HttpTestingController);

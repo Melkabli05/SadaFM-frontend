@@ -1,4 +1,6 @@
 import { Component, input, output, type OutputEmitterRef } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import type { PollGamePack } from '../../../data-access/game-packs';
@@ -10,12 +12,28 @@ import { readTextInputValue } from '../../../utils/input-event.utils';
 
 @Component({
   selector: 'app-engagement-studio-poll-section',
-  imports: [EngagementIcon, EngagementStudioGamePacks, MatFormFieldModule, MatInputModule],
+  imports: [
+    EngagementIcon,
+    EngagementStudioGamePacks,
+    MatButtonModule,
+    MatIconModule,
+    MatFormFieldModule,
+    MatInputModule,
+  ],
   styles: `
     .poll-question-field {
       --mat-form-field-container-text-size: var(--mat-sys-title-medium-size);
     }
-    .studio-quick-bar button {
+    .poll-content-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--sp-xs);
+    }
+    .poll-question-field textarea {
+      resize: vertical;
+    }
+    .poll-content-actions button {
+      color: var(--activity-poll-accent, var(--mat-sys-primary));
       min-block-size: var(--touch-min, 48px);
     }
     .studio-poll-pair {
@@ -58,30 +76,41 @@ import { readTextInputValue } from '../../../utils/input-event.utils';
 
       <div class="studio-quick-bar">
         <span class="studio-step-label">Poll question</span>
-        <button
-          type="button"
-          class="studio-inline-btn"
-          aria-label="Choose a different poll"
-          [disabled]="presets().length < 2"
-          (click)="shuffle.emit()"
-        >
-          <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
-          <span>New idea</span>
-        </button>
       </div>
 
-      <mat-form-field class="full-width poll-question-field">
+      <div class="poll-content-actions" role="group" aria-label="Poll ideas">
+        @if (showIdeaBrowser()) {
+          <button matButton="text" type="button" (click)="ideasRequested.emit()">
+            <mat-icon aria-hidden="true">search</mat-icon>
+            Browse ideas
+          </button>
+        }
+        @if (presets().length >= 2) {
+          <button
+            matButton="text"
+            type="button"
+            aria-label="Choose a different poll"
+            (click)="shuffle.emit()"
+          >
+            <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
+            <span>New idea</span>
+          </button>
+        }
+      </div>
+
+      <mat-form-field class="full-width poll-question-field" subscriptSizing="dynamic">
         <mat-label>Ask the room</mat-label>
-        <input
+        <textarea
           matInput
+          rows="2"
           id="pollQuestionInput"
           dir="auto"
           maxlength="140"
           enterkeyhint="next"
           [value]="question()"
           (input)="onTextInput($event, questionChange)"
-          placeholder="Which vibe should we lean into?"
-        />
+          placeholder="What should we talk about next?"
+        ></textarea>
       </mat-form-field>
 
       <div class="studio-poll-pair">
@@ -124,6 +153,8 @@ export class EngagementStudioPollSection {
   readonly selectedPackId = input<string | null>(null);
   readonly suggestedPackId = input<string | null>(null);
   readonly selectedOnly = input(false);
+  readonly showIdeaBrowser = input(false);
+  readonly ideasRequested = output<void>();
   readonly presets = input<readonly SmartPollPreset[]>([]);
   readonly question = input('');
   readonly optionA = input('');

@@ -48,13 +48,13 @@ export interface StudioMicPerson {
           <app-engagement-icon kind="MIC" size="md" />
           <div class="studio-toggle-copy">
             <strong>30-second mic</strong>
-            <span>Let listeners take a short speaking turn.</span>
+            <span>Give listeners a short turn to speak.</span>
           </div>
         </div>
         <mat-slide-toggle
           [checked]="enabled()"
           (change)="enabledChange.emit($event.checked)"
-          aria-label="Allow 30-second Micro-Mic turns"
+          aria-label="Allow 30-second mic turns"
         />
       </div>
 
@@ -96,7 +96,9 @@ export interface StudioMicPerson {
         <div class="studio-sublist">
           <span class="studio-step-label">Listeners</span>
           @if (isStageFull()) {
-            <p class="studio-hint-note">The stage is full. You can still invite listeners.</p>
+            <p class="studio-hint-note">
+              The stage is full. You can send invitations, but listeners need a free spot to join.
+            </p>
           }
 
           <details class="studio-invite-note">
@@ -110,7 +112,7 @@ export interface StudioMicPerson {
                 enterkeyhint="done"
                 [value]="inviteNote()"
                 (input)="onTextInput($event, inviteNoteChange)"
-                placeholder="Great point in chat — want to hop on mic?"
+                placeholder="Want to share your take?"
               />
             </mat-form-field>
 
@@ -140,6 +142,7 @@ export interface StudioMicPerson {
                 [value]="query()"
                 (input)="onTextInput($event, queryChange)"
                 placeholder="Type a name"
+                maxlength="100"
               />
             </mat-form-field>
           }
@@ -212,7 +215,7 @@ export interface StudioMicPerson {
             <p class="studio-hint-note">
               {{
                 participantCount() > 0
-                  ? 'No listeners match that name.'
+                  ? 'No matches. Try another name.'
                   : 'Listeners will show up here once they join.'
               }}
             </p>

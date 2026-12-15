@@ -230,7 +230,8 @@
               $event.activityId,
               $event.statements,
               $event.oddIndex,
-              $event.oddExplanation
+              $event.oddExplanation,
+              $event.onComplete
             )
           "
           (guess)="facade.guessActivity(id(), $event.activityId, $event.choice)"

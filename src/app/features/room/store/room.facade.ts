@@ -947,13 +947,17 @@ export class RoomFacade {
   startWordChain(
     roomId: string,
     payload: {
+      readonly onComplete?: (confirmed: boolean) => void;
       readonly items: readonly WordChainItem[];
       readonly categoryLabel: string;
       readonly durationSeconds?: number;
     },
   ): void {
     const [firstItem, ...remainingItems] = payload.items;
-    if (!firstItem) return;
+    if (!firstItem) {
+      payload.onComplete?.(false);
+      return;
+    }
     this.voiceRoomApi
       .startActivity(roomId, {
         type: 'WORD_CHALLENGE',
@@ -972,10 +976,13 @@ export class RoomFacade {
       .subscribe({
         next: (update) => {
           this.stageStore.applyEngagementUpdate(update);
+          payload.onComplete?.(true);
           this.trackActivityStarted('word_challenge', payload.categoryLabel);
         },
-        error: (error: unknown) =>
-          this.toast.show(errorMessage(error, 'Could not start word clue chain.')),
+        error: (error: unknown) => {
+          if (payload.onComplete) payload.onComplete(false);
+          else this.toast.show(errorMessage(error, 'Could not start word clue chain.'));
+        },
       });
   }
 
@@ -1164,6 +1171,7 @@ export class RoomFacade {
     statements: readonly string[],
     oddIndex: number,
     oddExplanation?: string,
+    onComplete?: (confirmed: boolean) => void,
   ): void {
     this.runEngagement(
       this.voiceRoomApi.submitStatements(roomId, {
@@ -1172,6 +1180,9 @@ export class RoomFacade {
         oddIndex,
         ...(oddExplanation ? { oddExplanation } : {}),
       }),
+      onComplete ? () => onComplete(true) : undefined,
+      undefined,
+      onComplete ? () => onComplete(false) : undefined,
     );
   }
 
@@ -1257,12 +1268,23 @@ export class RoomFacade {
     question: string,
     optionA: string,
     optionB: string,
-    options?: PollOpenOptions,
+    options?: PollOpenOptions & { readonly onComplete?: (confirmed: boolean) => void },
   ): void {
+    const { onComplete, ...requestOptions } = options ?? {};
     this.runEngagement(
-      this.voiceRoomApi.openPoll(roomId, question, optionA, optionB, options),
-      () => this.trackActivityStarted('poll'),
+      this.voiceRoomApi.openPoll(
+        roomId,
+        question,
+        optionA,
+        optionB,
+        options ? requestOptions : undefined,
+      ),
+      () => {
+        onComplete?.(true);
+        this.trackActivityStarted('poll');
+      },
       "Couldn't start the poll. Try again.",
+      onComplete ? () => onComplete(false) : undefined,
     );
   }
 
