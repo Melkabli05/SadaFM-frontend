@@ -1,29 +1,26 @@
 <nav class="mobile-tab-nav" aria-label="Primary">
-  <a
-    class="mobile-tab"
-    routerLink="/rooms"
-    routerLinkActive="active"
-    ariaCurrentWhenActive="page"
-  >
+  <a class="mobile-tab" routerLink="/rooms" routerLinkActive="active" ariaCurrentWhenActive="page">
     <span class="mobile-tab-icon" aria-hidden="true">
       <mat-icon>graphic_eq</mat-icon>
     </span>
     <span class="mobile-tab-label">Rooms</span>
   </a>
-  <a
-    class="mobile-tab"
-    routerLink="/people"
-    routerLinkActive="active"
-    ariaCurrentWhenActive="page"
-  >
+  <a class="mobile-tab" routerLink="/people" routerLinkActive="active" ariaCurrentWhenActive="page">
     <span class="mobile-tab-icon" aria-hidden="true">
       <mat-icon>people_outline</mat-icon>
     </span>
     <span class="mobile-tab-label">People</span>
   </a>
   @if (chatsAvailable()) {
-    <a class="mobile-tab" routerLink="/chats" routerLinkActive="active" ariaCurrentWhenActive="page">
-      <span class="mobile-tab-icon" aria-hidden="true"><mat-icon>chat_bubble_outline</mat-icon></span>
+    <a
+      class="mobile-tab"
+      routerLink="/chats"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+    >
+      <span class="mobile-tab-icon" aria-hidden="true"
+        ><mat-icon>chat_bubble_outline</mat-icon></span
+      >
       <span class="mobile-tab-label">Chats</span>
     </a>
   }
@@ -36,18 +33,18 @@
     <span class="mobile-tab-icon" aria-hidden="true">
       <mat-icon>notifications_none</mat-icon>
       @if (unreadNotificationsCount() > 0) {
-      <app-count-badge
-        class="mobile-tab-badge"
-        [count]="unreadNotificationsCount()"
-        tone="error"
-        size="sm"
-        aria-hidden="true"
-      />
+        <app-count-badge
+          class="mobile-tab-badge"
+          [count]="unreadNotificationsCount()"
+          tone="error"
+          size="sm"
+          aria-hidden="true"
+        />
       }
     </span>
     <span class="mobile-tab-label">Alerts</span>
     @if (unreadNotificationsCount() > 0) {
-    <span class="sr-only">{{ unreadNotificationsCount() }} unread</span>
+      <span class="sr-only">{{ unreadNotificationsCount() }} unread</span>
     }
   </a>
   <a
@@ -58,27 +55,23 @@
   >
     <span class="mobile-tab-icon" aria-hidden="true">
       @if (avatarUrl(); as photo) {
-      <app-user-avatar
-        class="mobile-tab-avatar"
-        [avatarUrl]="photo"
-        [name]="profileName()"
-      />
+        <app-user-avatar class="mobile-tab-avatar" [avatarUrl]="photo" [name]="profileName()" />
       } @else {
-      <mat-icon>person_outline</mat-icon>
+        <mat-icon>person_outline</mat-icon>
       }
     </span>
     <span class="mobile-tab-label">Profile</span>
   </a>
 </nav>
-@if (!inRoom()) {
-<button
-  matMiniFab
-  class="mobile-golive-fab"
-  type="button"
-  aria-label="Start a room"
-  matTooltip="Start a room"
-  (click)="startRoom.emit()"
->
-  <mat-icon aria-hidden="true">add</mat-icon>
-</button>
+@if (showRoomAction() && !inRoom()) {
+  <button
+    matMiniFab
+    class="mobile-golive-fab"
+    type="button"
+    aria-label="Start a room"
+    matTooltip="Start a room"
+    (click)="startRoom.emit()"
+  >
+    <mat-icon aria-hidden="true">add</mat-icon>
+  </button>
 }

@@ -154,6 +154,21 @@ describe('ChatsStore', () => {
     expect(store.getRecipientDraft('bob')).toBe('');
   });
 
+  it('keeps inbox search and scroll scoped to the signed-in account and view', async () => {
+    await connected();
+    store.inboxSearchText.set('Amine');
+    store.inboxSearchOpen.set(true);
+    store.rememberInboxPosition('all:Amine', 220);
+    store.rememberInboxPosition('unread:Amine', 140);
+    expect(store.inboxPosition('all:Amine')).toBe(220);
+    expect(store.inboxPosition('unread:Amine')).toBe(140);
+    expect(store.inboxPosition('requests')).toBe(0);
+    store.setAccount(null);
+    expect(store.inboxSearchText()).toBe('');
+    expect(store.inboxSearchOpen()).toBe(false);
+    expect(store.inboxPosition('all:Amine')).toBe(0);
+  });
+
   it('cancels old inbox filters and keeps recent chats from the unfiltered page', async () => {
     await connected();
     expect(store.recentInbox()).toEqual([row]);

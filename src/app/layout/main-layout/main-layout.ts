@@ -1,5 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -34,6 +34,7 @@ import { Sidebar } from '../ui/sidebar/sidebar';
   selector: 'app-main-layout',
   imports: [
     RouterOutlet,
+    NgTemplateOutlet,
     MatIconModule,
     MatSidenavModule,
     Sidebar,
@@ -87,13 +88,19 @@ export class MainLayout {
     return finalUrl ? this.router.serializeUrl(finalUrl) : this.router.url;
   });
   private readonly routePath = computed(() => this.currentUrl().split(/[?#]/, 1)[0] ?? '');
-  readonly focusedChat = computed(() =>
-    this.routePath().startsWith('/chats/') ||
-    (this.routePath() === '/chats' && this.router.parseUrl(this.currentUrl()).queryParamMap.has('recipientId')),
+  readonly focusedChat = computed(
+    () =>
+      this.routePath().startsWith('/chats/') ||
+      (this.routePath() === '/chats' &&
+        this.router.parseUrl(this.currentUrl()).queryParamMap.has('recipientId')),
   );
   readonly activeView = computed<AppView>(() => {
     const seg = this.routePath().replace(/^\/+/, '').split('/')[0] ?? '';
-    return seg === 'room' || seg === 'people' || seg === 'chats' || seg === 'notifications' || seg === 'profile'
+    return seg === 'room' ||
+      seg === 'people' ||
+      seg === 'chats' ||
+      seg === 'notifications' ||
+      seg === 'profile'
       ? seg
       : 'rooms';
   });
@@ -103,11 +110,14 @@ export class MainLayout {
       ensureFlagIconsStylesheet(this.document);
       const viewport = this.document.defaultView?.visualViewport;
       if (viewport) {
-        const resizeChatViewport = () => this.chatViewportHeight.set(
-          viewport.scale === 1 ? `${Math.round(viewport.height)}px` : null,
-        );
+        const resizeChatViewport = () =>
+          this.chatViewportHeight.set(
+            viewport.scale === 1 ? `${Math.round(viewport.height)}px` : null,
+          );
         resizeChatViewport();
-        viewport.addEventListener('resize', resizeChatViewport, { passive: true });
+        viewport.addEventListener('resize', resizeChatViewport, {
+          passive: true,
+        });
         this.destroyRef.onDestroy(() => viewport.removeEventListener('resize', resizeChatViewport));
       }
       this.roomsStore.ensureLoaded();

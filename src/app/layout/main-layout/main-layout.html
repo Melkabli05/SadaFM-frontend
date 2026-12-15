@@ -1,9 +1,8 @@
-@let profileName = app.displayNameFallback();
-@let profileAvatarUrl = app.me()?.avatarUrl ?? null;
-@let inRoom = app.inRoom();
-@let isRoomView = activeView() === 'room';
-@let bannerVisible = inRoom && !isRoomView;
-@let onboardingActive = app.needsOnboarding();
+@let profileName = app.displayNameFallback(); @let profileAvatarUrl = app.me()?.avatarUrl ?? null;
+@let inRoom = app.inRoom(); @let isRoomView = activeView() === 'room';
+@let bannerVisible = inRoom && !isRoomView; @let onboardingActive = app.needsOnboarding();
+@let mobileChatInbox =
+  activeView() === 'chats' && isPhoneViewport() && !focusedChat() && !onboardingActive;
 <div
   class="app"
   id="app"
@@ -15,6 +14,7 @@
   [style.--chats-viewport-height]="chatViewportHeight()"
   [class.chats-active]="activeView() === 'chats'"
   [class.chat-focused]="focusedChat()"
+  [class.mobile-chat-inbox]="mobileChatInbox"
   [class.onboarding-active]="onboardingActive"
 >
   <a class="skip-link" href="#main-content" (click)="skipToMain($event)">Skip to main content</a>
@@ -65,22 +65,9 @@
 
     <mat-sidenav-content class="app-drawer-content">
       <main #mainContent id="main-content" class="main" tabindex="-1">
-        <app-inroom-banner
-          [visible]="bannerVisible"
-          [compact]="activeView() === 'chats'"
-          [roomTitle]="app.activeRoomTitle()"
-          [hostUserId]="app.activeRoomHostId()"
-          [hostName]="app.activeRoomHostName()"
-          [hostAvatarUrl]="app.activeRoomHostAvatarUrl()"
-          [micOn]="app.activeRoomMicOn()"
-          [canPublish]="app.activeRoomCanPublish()"
-          [mutedByHost]="app.activeRoomMutedByHost()"
-          [audioStatus]="app.activeRoomAudioStatus()"
-          (backToRoom)="onBackToRoom()"
-          (openHostProfile)="onOpenHostProfile()"
-          (toggleMic)="onToggleActiveMic()"
-          (leaveRoom)="onLeaveActiveRoom()"
-        />
+        @if (!mobileChatInbox) {
+          <ng-container [ngTemplateOutlet]="roomPlayer" />
+        }
         @if (!isRoomView) {
           @if (!app.isOnline()) {
             <div class="offline-banner" role="status" aria-live="polite">
@@ -96,18 +83,50 @@
           }
         }
         <router-outlet />
+        @if (mobileChatInbox) {
+          <div class="chat-bottom-stack">
+            @if (bannerVisible) {
+              <ng-container [ngTemplateOutlet]="roomPlayer" />
+            }
+            <ng-container [ngTemplateOutlet]="mobileNavigation" />
+          </div>
+        }
       </main>
     </mat-sidenav-content>
   </mat-sidenav-container>
 </div>
 
-@if (!isRoomView && !onboardingActive && !focusedChat()) {
+@if (!isRoomView && !onboardingActive && !focusedChat() && !mobileChatInbox) {
+  <ng-container [ngTemplateOutlet]="mobileNavigation" />
+}
+
+<ng-template #roomPlayer>
+  <app-inroom-banner
+    [visible]="bannerVisible"
+    [compact]="activeView() === 'chats'"
+    [roomTitle]="app.activeRoomTitle()"
+    [hostUserId]="app.activeRoomHostId()"
+    [hostName]="app.activeRoomHostName()"
+    [hostAvatarUrl]="app.activeRoomHostAvatarUrl()"
+    [micOn]="app.activeRoomMicOn()"
+    [canPublish]="app.activeRoomCanPublish()"
+    [mutedByHost]="app.activeRoomMutedByHost()"
+    [audioStatus]="app.activeRoomAudioStatus()"
+    (backToRoom)="onBackToRoom()"
+    (openHostProfile)="onOpenHostProfile()"
+    (toggleMic)="onToggleActiveMic()"
+    (leaveRoom)="onLeaveActiveRoom()"
+  />
+</ng-template>
+
+<ng-template #mobileNavigation>
   <app-mobile-tabbar
     [profileName]="profileName"
     [avatarUrl]="profileAvatarUrl"
     [inRoom]="inRoom"
+    [showRoomAction]="!mobileChatInbox"
     [chatsAvailable]="chats.available()"
     [unreadNotificationsCount]="notificationsStore.unreadCount()"
     (startRoom)="onOpenStartRoom()"
   />
-}
+</ng-template>

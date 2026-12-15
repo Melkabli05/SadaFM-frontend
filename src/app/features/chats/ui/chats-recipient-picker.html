@@ -14,7 +14,10 @@
       @if (recent().length) {
         <h3 class="picker-group-title">Recent chats</h3>
         <ng-container
-          *ngTemplateOutlet="recipientList; context: { $implicit: recent(), label: 'Recent chats' }"
+          *ngTemplateOutlet="
+            recipientList;
+            context: { $implicit: recent(), label: 'Recent chats', recent: true }
+          "
         />
       }
       @if (followed().length) {
@@ -72,8 +75,8 @@
   </div>
 </mat-dialog-content>
 
-<ng-template #recipientList let-people let-label>
-  <ul class="recipient-list" [attr.aria-label]="label">
+<ng-template #recipientList let-people let-label="label" let-recent="recent">
+  <ul class="recipient-list" [class.recipient-list--recent]="recent" [attr.aria-label]="label">
     @for (person of people; track person.id) {
       <li>
         <button

@@ -50,7 +50,7 @@ export function openChatsRecipientPicker(
       data: recent,
       width: compact ? '100%' : 'min(460px, 92vw)',
       maxWidth: compact ? '100%' : '92vw',
-      maxHeight: compact ? '86dvh' : '82dvh',
+      maxHeight: compact ? '90dvh' : '82dvh',
       autoFocus: compact ? 'dialog' : 'input[type="search"]',
       ...(compact ? { panelClass: 'spd-sheet-panel', position: { bottom: '0px' } } : {}),
     })

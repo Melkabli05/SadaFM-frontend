@@ -56,6 +56,8 @@ describe('MainLayout', () => {
         provideHttpClientTesting(),
         provideRouter([
           { path: 'rooms', component: TestStubPage },
+          { path: 'chats', component: TestStubPage },
+          { path: 'chats/:id', component: TestStubPage },
           { path: 'notifications', component: TestStubPage },
         ]),
         {
@@ -86,6 +88,43 @@ describe('MainLayout', () => {
     expect(fixture.nativeElement.querySelector('app-inroom-banner')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('app-mobile-tabbar')).toBeTruthy();
     expect(fixture.componentInstance.isPhoneViewport()).toBe(false);
+  });
+
+  it('places mobile inbox navigation beneath the outlet, retaining only the top player slot in a thread', async () => {
+    phoneBreakpoint$.next({ matches: true, breakpoints: {} });
+    const fixture = TestBed.createComponent(MainLayout);
+    const router = TestBed.inject(Router);
+    fixture.detectChanges();
+
+    await router.navigateByUrl('/chats');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll('app-mobile-tabbar')).toHaveLength(1);
+    expect(host.querySelector('.chat-bottom-stack app-mobile-tabbar')).toBeTruthy();
+    expect(host.querySelector('.chat-bottom-stack .mobile-golive-fab')).toBeNull();
+    expect(host.querySelector('.chat-bottom-stack app-inroom-banner')).toBeFalsy();
+
+    room.set({
+      id: 'room',
+      title: 'Practice',
+      topic: '',
+      hostId: 'host',
+      targetLanguage: 'fr',
+      nativeLanguage: 'en',
+      maxStageSeats: 6,
+      speakers: ['host'],
+      participantCount: 1,
+      handRaiseCount: 0,
+    });
+    fixture.detectChanges();
+    expect(host.querySelectorAll('app-inroom-banner')).toHaveLength(1);
+    expect(host.querySelector('.chat-bottom-stack app-inroom-banner')).toBeTruthy();
+
+    await router.navigateByUrl('/chats/thread-1');
+    fixture.detectChanges();
+    expect(host.querySelector('.chat-bottom-stack')).toBeFalsy();
+    expect(host.querySelectorAll('app-inroom-banner')).toHaveLength(1);
+    expect(host.querySelector('app-mobile-tabbar')).toBeFalsy();
   });
 
   it('moves keyboard focus to main without changing the URL when using the skip link', () => {

@@ -1,14 +1,15 @@
+import type { BreakpointObserver } from '@angular/cdk/layout';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, type MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { vi } from 'vitest';
 import { IdentityStore } from '../../../core/auth/identity';
 import { SocialRelationshipStore } from '../../../core/auth/social-relationship.store';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import { PEOPLE_SEARCH_DEBOUNCE_MS } from '../../people/constants/people.constants';
-import { ChatsRecipientPicker } from './chats-recipient-picker';
+import { ChatsRecipientPicker, openChatsRecipientPicker } from './chats-recipient-picker';
 
 describe('ChatsRecipientPicker', () => {
   const close = vi.fn();
@@ -45,6 +46,31 @@ describe('ChatsRecipientPicker', () => {
     });
   });
 
+  it('does not open the keyboard automatically on the mobile sheet', () => {
+    const open = vi.fn(() => ({ afterClosed: vi.fn() }));
+    const dialog = { open } as unknown as MatDialog;
+    const compact = { isMatched: () => true } as unknown as BreakpointObserver;
+    const desktop = { isMatched: () => false } as unknown as BreakpointObserver;
+
+    openChatsRecipientPicker(dialog, compact);
+    expect(open).toHaveBeenLastCalledWith(
+      ChatsRecipientPicker,
+      expect.objectContaining({
+        autoFocus: 'dialog',
+        panelClass: 'spd-sheet-panel',
+        position: { bottom: '0px' },
+      }),
+    );
+    openChatsRecipientPicker(dialog, desktop);
+    expect(open).toHaveBeenLastCalledWith(
+      ChatsRecipientPicker,
+      expect.objectContaining({
+        autoFocus: 'input[type="search"]',
+        width: 'min(460px, 92vw)',
+      }),
+    );
+  });
+
   it('closes on a direct account switch while authentication stays true', () => {
     const fixture = TestBed.createComponent(ChatsRecipientPicker);
     fixture.detectChanges();
@@ -77,6 +103,16 @@ describe('ChatsRecipientPicker', () => {
     });
 
     const host = fixture.nativeElement as HTMLElement;
+    expect(
+      host
+        .querySelector('ul[aria-label="Recent chats"]')
+        ?.classList.contains('recipient-list--recent'),
+    ).toBe(true);
+    expect(
+      host
+        .querySelector('ul[aria-label="People you follow"]')
+        ?.classList.contains('recipient-list--recent'),
+    ).toBe(false);
     expect([...host.querySelectorAll('h3')].map((heading) => heading.textContent?.trim())).toEqual([
       'Recent chats',
       'People you follow',

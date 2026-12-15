@@ -80,3 +80,37 @@ app-search-field {
   gap: 0.25rem 0.5rem;
   color: var(--mat-sys-on-surface-variant);
 }
+
+@media (max-width: 47.99rem) {
+  .recipient-picker {
+    // Let short content breathe without forcing tall layouts on short screens.
+    min-block-size: min(20rem, 40dvh);
+    overscroll-behavior: contain;
+  }
+
+  .recipient-list--recent {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--sp-xs);
+  }
+
+  .recipient-list--recent .recipient-row {
+    justify-content: center;
+    block-size: 100%;
+    min-block-size: 4.5rem;
+    padding: var(--sp-s) var(--sp-2xs, 4px);
+    border-radius: var(--r-l, 16px);
+    text-align: center;
+  }
+
+  .recipient-list--recent .recipient-content {
+    flex-direction: column;
+    gap: var(--sp-2xs, 4px);
+    min-inline-size: 0;
+    inline-size: 100%;
+  }
+
+  .recipient-list--recent .recipient-label {
+    align-items: center;
+    margin-inline-start: 0;
+  }
+}

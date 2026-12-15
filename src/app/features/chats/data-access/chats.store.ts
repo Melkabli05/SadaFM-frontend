@@ -110,6 +110,9 @@ export class ChatsStore {
   private readonly drafts = signal(new Map<string, string>());
   private readonly recipientDrafts = signal(new Map<string, string>());
   private readonly readingPositions = new Map<string, number>();
+  private readonly inboxPositions = new Map<string, number>();
+  readonly inboxSearchOpen = signal(false);
+  readonly inboxSearchText = signal('');
   private readonly detailValue = signal<ConversationDetails | null>(null);
   private readonly inboxFilterValue = signal<InboxFilter>({});
   private inboxGeneration = 0;
@@ -249,6 +252,9 @@ export class ChatsStore {
     this.drafts.set(new Map());
     this.recipientDrafts.set(new Map());
     this.readingPositions.clear();
+    this.inboxPositions.clear();
+    this.inboxSearchText.set('');
+    this.inboxSearchOpen.set(false);
     this.detailValue.set(null);
     this.inboxFilterValue.set({});
     this.inboxGeneration++;
@@ -462,6 +468,22 @@ export class ChatsStore {
 
   readingPosition(conversationId: string): number | undefined {
     return this.readingPositions.get(conversationId);
+  }
+
+  rememberInboxPosition(key: string, top: number): void {
+    if (!this.account()) return;
+    this.inboxPositions.delete(key);
+    if (top > 0) {
+      this.inboxPositions.set(key, top);
+      if (this.inboxPositions.size > 12) {
+        const first = this.inboxPositions.keys().next().value;
+        if (first) this.inboxPositions.delete(first);
+      }
+    }
+  }
+
+  inboxPosition(key: string): number {
+    return this.inboxPositions.get(key) ?? 0;
   }
 
   getRecipientDraft(recipientId: string | null): string {

@@ -61,7 +61,31 @@
           <button
             mat-icon-button
             type="button"
-            class="new-chat"
+            class="mobile-settings"
+            aria-label="Chats settings"
+            [matMenuTriggerFor]="mobileInboxMenu"
+          >
+            <mat-icon aria-hidden="true">more_vert</mat-icon>
+          </button>
+          <mat-menu #mobileInboxMenu="matMenu" aria-label="Chats settings">
+            @if (contactPolicy()) {
+              <button
+                mat-menu-item
+                type="button"
+                [matMenuTriggerFor]="chatPrivacy"
+                [disabled]="savingPrivacy()"
+              >
+                <mat-icon aria-hidden="true">lock_outline</mat-icon> Who can message me
+              </button>
+            }
+            <button mat-menu-item type="button" (click)="store.refresh()">
+              <mat-icon aria-hidden="true">refresh</mat-icon> Refresh chats
+            </button>
+          </mat-menu>
+          <button
+            mat-icon-button
+            type="button"
+            class="new-chat desktop-compose"
             aria-label="New message"
             (click)="chooseRecipient()"
           >
@@ -94,22 +118,28 @@
       }
       <nav class="filters" aria-label="Chat views">
         <a routerLink="/chats" [attr.aria-current]="requestsView() || unreadView() ? null : 'page'"
-          >All</a
+          ><mat-icon class="filter-check" aria-hidden="true">check</mat-icon>All</a
         >
         @if (media()?.inboxFilters) {
           <a
             routerLink="/chats"
             [queryParams]="{ view: 'unread' }"
             [attr.aria-current]="unreadView() ? 'page' : null"
-            >Unread</a
+            ><mat-icon class="filter-check" aria-hidden="true">check</mat-icon>Unread</a
           >
         }
         <a
           routerLink="/chats"
           [queryParams]="{ view: 'requests' }"
           [attr.aria-current]="requestsView() ? 'page' : null"
-          >Requests</a
-        >
+          [attr.aria-label]="requestBadgeLabel()"
+          >Requests
+          @if (store.requests().length) {
+            <span class="requests-badge" aria-hidden="true"
+              >{{ store.requests().length }}{{ store.hasMoreRequests() ? '+' : '' }}</span
+            >
+          }
+        </a>
       </nav>
       @if (contactPolicy() === 'OFF' && contactLabel(); as label) {
         <div class="privacy-bar">
@@ -125,12 +155,18 @@
               ><span>Who can message me</span><span class="privacy-value">{{ label }}</span></span
             >
           </button>
-          @if (!focused() && store.actionError()) {
-            <p class="notice" role="alert">{{ store.actionError() }}</p>
-          }
         </div>
       }
-      <div class="inbox-scroll">
+      @if (!focused() && store.actionError()) {
+        <p class="notice" role="alert">{{ store.actionError() }}</p>
+      }
+      <div
+        class="inbox-scroll"
+        #inboxScroll
+        (scroll)="onInboxScroll(inboxScroll)"
+        tabindex="0"
+        aria-label="Conversation list"
+      >
         @if (requestsView()) {
           @if (store.loadingRequests() && !store.requests().length) {
             <mat-progress-bar mode="indeterminate" aria-label="Loading requests" />
@@ -206,6 +242,7 @@
                 class="row"
                 [class.unread-row]="row.unreadCount > 0 && preview?.kind !== 'restricted'"
                 [routerLink]="['/chats', row.conversationId]"
+                [queryParams]="inboxParams()"
                 [attr.aria-current]="id() === row.conversationId ? 'page' : null"
               >
                 <app-user-avatar
@@ -310,6 +347,19 @@
           }
         }
       </div>
+      <div class="mobile-compose">
+        <button
+          matButton="filled"
+          type="button"
+          class="compose-fab"
+          aria-label="New message"
+          [class.is-compact]="composeCompact()"
+          (click)="chooseRecipient()"
+        >
+          <mat-icon aria-hidden="true">edit_square</mat-icon>
+          <span class="compose-copy">New message</span>
+        </button>
+      </div>
     </aside>
     <section class="thread" aria-label="Conversation">
       @if (focused()) {
@@ -318,7 +368,7 @@
             mat-icon-button
             class="back"
             routerLink="/chats"
-            [queryParams]="requestsView() ? { view: 'requests' } : {}"
+            [queryParams]="inboxParams()"
             aria-label="Back to chats"
             ><mat-icon class="back-icon">arrow_back</mat-icon></a
           >

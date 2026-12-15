@@ -75,7 +75,7 @@ import type { VoiceDraft } from '../../../shared/ui/voice-message/voice-recorder
   ],
   providers: [KlipyGifSearch],
   templateUrl: './chats.page.html',
-  styleUrl: './chats.page.scss',
+  styleUrls: ['./chats.page.scss', './chats.mobile.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(window:online)': 'updateConnectivity()',
@@ -114,12 +114,12 @@ export class ChatsPage {
   private readonly formatTimestamp = createInboxTimestampFormatter(inject(LOCALE_ID));
   private readonly now = signal(Date.now());
   readonly timestamp = (value: string) => this.formatTimestamp(value, this.now());
-  readonly searchOpen = signal(false);
+  readonly searchOpen = this.store.inboxSearchOpen;
   private readonly searchField = viewChild<SearchField>('inboxSearchField');
-  readonly inboxSearch = signal('');
+  readonly inboxSearch = this.store.inboxSearchText;
   private readonly debouncedSearch = toSignal(
     toObservable(this.inboxSearch).pipe(debounceTime(300)),
-    { initialValue: '' },
+    { initialValue: this.inboxSearch() },
   );
   private readonly breakpoints = inject(BreakpointObserver);
   private readonly destroyRef = inject(DestroyRef);
@@ -129,6 +129,10 @@ export class ChatsPage {
   private readonly params = toSignal(this.route.paramMap);
   private readonly query = toSignal(this.route.queryParamMap);
   private readonly log = viewChild<ElementRef<HTMLElement>>('history');
+  private readonly inboxScroll = viewChild<ElementRef<HTMLElement>>('inboxScroll');
+  readonly composeCompact = signal(false);
+  private restoredInboxKey: string | null = null;
+  private lastInboxScrollTop = 0;
   private readonly heading = viewChild<ElementRef<HTMLElement>>('threadHeading');
   readonly id = computed(() => this.params()?.get('conversationId') ?? null);
   readonly recipient = computed(() => this.query()?.get('recipientId') ?? null);
@@ -199,6 +203,23 @@ export class ChatsPage {
     () => this.media()?.inboxFilters === true && this.query()?.get('view') === 'unread',
   );
   readonly focused = computed(() => Boolean(this.id() || this.recipient()));
+  readonly inboxView = computed(() =>
+    this.requestsView() ? 'requests' : this.unreadView() ? 'unread' : 'all',
+  );
+  readonly inboxParams = computed(() => {
+    const view = this.inboxView();
+    return view === 'all' ? {} : { view };
+  });
+  private readonly inboxPositionKey = computed(() =>
+    this.inboxView() === 'requests'
+      ? 'requests'
+      : this.inboxView() + ':' + this.debouncedSearch().trim(),
+  );
+  readonly requestBadgeLabel = computed(() => {
+    const count = this.store.requests().length;
+    if (!count) return 'Requests';
+    return `Requests, ${this.store.hasMoreRequests() ? 'at least ' : ''}${count} pending`;
+  });
   readonly conversation = this.store.activeConversation;
   readonly incoming = computed(() =>
     this.store.requests().find((x) => x.conversationId === this.id()),
@@ -344,10 +365,6 @@ export class ChatsPage {
       this.destroyRef.onDestroy(() => clearInterval(clock));
     }
     effect(() => {
-      this.store.accountId();
-      untracked(() => this.clearInboxSearch());
-    });
-    effect(() => {
       const supported = this.media()?.inboxFilters === true;
       const requests = this.requestsView();
       const query = this.debouncedSearch().trim();
@@ -362,6 +379,7 @@ export class ChatsPage {
           () =>
             void this.router.navigate(['/chats', match.details.conversationId], {
               replaceUrl: true,
+              queryParams: this.inboxParams(),
             }),
         );
       }
@@ -385,6 +403,32 @@ export class ChatsPage {
           }
         });
       }
+    });
+    afterRenderEffect(() => {
+      const account = this.store.accountId();
+      const pane = this.inboxScroll()?.nativeElement;
+      const key = this.inboxPositionKey();
+      const requests = this.requestsView();
+      const loading = requests ? this.store.loadingRequests() : this.store.loadingInbox();
+      if (!pane || !account || this.focused()) {
+        this.restoredInboxKey = null;
+        return;
+      }
+      const signature = account + ':' + key;
+      if (loading || this.restoredInboxKey === signature) return;
+      const filter = this.store.inboxFilter();
+      if (
+        !requests &&
+        this.media()?.inboxFilters &&
+        ((filter.query ?? '') !== this.debouncedSearch().trim() ||
+          Boolean(filter.unreadOnly) !== this.unreadView())
+      )
+        return;
+      // Restore only on entry or view changes, not when new messages reorder the inbox.
+      this.restoredInboxKey = signature;
+      pane.scrollTop = this.store.inboxPosition(key);
+      this.lastInboxScrollTop = Math.max(0, pane.scrollTop);
+      this.composeCompact.set(this.lastInboxScrollTop > 24);
     });
     afterRenderEffect(() => {
       const current = this.id() ?? this.recipient();
@@ -441,11 +485,13 @@ export class ChatsPage {
       .inbox()
       .find((row) => row.participant.id === person.id && row.status !== 'RESTRICTED');
     if (existing) {
-      void this.router.navigate(['/chats', existing.conversationId]);
+      void this.router.navigate(['/chats', existing.conversationId], {
+        queryParams: this.inboxParams(),
+      });
       return;
     }
     void this.router.navigate(['/chats'], {
-      queryParams: { recipientId: person.id },
+      queryParams: { ...this.inboxParams(), recipientId: person.id },
       info: { chatRecipient: person },
     });
   }
@@ -457,6 +503,21 @@ export class ChatsPage {
       'Message request'
     );
   }
+  onInboxScroll(pane: HTMLElement): void {
+    if (this.focused()) return;
+    const key = this.inboxPositionKey();
+    if (this.restoredInboxKey !== this.store.accountId() + ':' + key) return;
+    const top = Math.max(0, pane.scrollTop);
+    if (top <= 12) {
+      this.composeCompact.set(false);
+      this.lastInboxScrollTop = top;
+    } else if (Math.abs(top - this.lastInboxScrollTop) >= 12) {
+      this.composeCompact.set(top > this.lastInboxScrollTop);
+      this.lastInboxScrollTop = top;
+    }
+    this.store.rememberInboxPosition(key, top);
+  }
+
   onScroll(el: HTMLElement): void {
     const distance = el.scrollHeight - el.clientHeight - el.scrollTop;
     this.docking = distance <= 64;
@@ -601,7 +662,9 @@ export class ChatsPage {
     )
       this.store.setRecipientDraft(recipient, '');
     if (result && this.recipient() === recipient && this.store.accountId() === account) {
-      void this.router.navigate(['/chats', result.conversationId]);
+      void this.router.navigate(['/chats', result.conversationId], {
+        queryParams: this.inboxParams(),
+      });
     }
   }
   toggleInboxSearch(): void {

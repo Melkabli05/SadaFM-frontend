@@ -190,6 +190,45 @@
   height: auto;
 }
 @media (max-width: 47.99rem) {
+  .app.chats-active {
+    // The dynamic viewport caps a stale visualViewport measurement during rotation.
+    max-block-size: 100dvh;
+  }
+
+  .app.chats-active.mobile-chat-inbox .main {
+    padding-block-end: calc(var(--mobile-tabbar-offset) + env(safe-area-inset-bottom, 0px));
+    padding-inline: max(var(--sp-s), env(safe-area-inset-left, 0px))
+      max(var(--sp-s), env(safe-area-inset-right, 0px));
+  }
+
+  .chat-bottom-stack {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--sp-xs);
+  }
+
+  .chat-bottom-stack app-mobile-tabbar {
+    position: static;
+    inline-size: 100%;
+  }
+
+  @media (orientation: landscape) and (height < 420px) {
+    .app.chats-active.mobile-chat-inbox .main {
+      padding-block-start: var(--sp-xs);
+    }
+
+    .chat-bottom-stack:has(app-inroom-banner) {
+      flex-direction: row;
+      align-items: center;
+    }
+
+    .chat-bottom-stack:has(app-inroom-banner) app-mobile-tabbar {
+      flex: 0 1 58%;
+      min-inline-size: min(100%, 15rem);
+    }
+  }
+
   .app.chats-active.chat-focused .main {
     padding-block: 0 max(var(--sp-s), env(safe-area-inset-bottom, 0px));
     padding-inline: max(var(--sp-s), env(safe-area-inset-left, 0px))
