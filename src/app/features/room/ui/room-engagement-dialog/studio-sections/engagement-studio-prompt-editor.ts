@@ -50,6 +50,7 @@ import { MatInputModule } from '@angular/material/input';
     .prompt-copy {
       margin: 0;
       overflow-wrap: anywhere;
+      font-weight: var(--type-title-emphasized);
       font-size: var(--mat-sys-title-medium-size);
       line-height: var(--mat-sys-title-medium-line-height);
     }
@@ -100,9 +101,11 @@ import { MatInputModule } from '@angular/material/input';
         </div>
       } @else {
         <span class="prompt-label">{{ label() }}</span>
-        <p class="prompt-copy" dir="auto">{{ value().trim() || emptyText() }}</p>
+        <p class="prompt-copy" dir="auto">
+          {{ value().trim() || emptyText() }}
+        </p>
         <div class="prompt-actions">
-          <button #editButton type="button" matButton="tonal" (click)="startEdit()">
+          <button #editButton type="button" matButton="text" (click)="startEdit()">
             <mat-icon aria-hidden="true">edit</mat-icon>
             {{ editLabel() }}
           </button>
@@ -153,7 +156,9 @@ export class EngagementStudioPromptEditor {
   protected startEdit(): void {
     this.confirmingReplacement.set(false);
     this.editing.set(true);
-    afterNextRender(() => this.editor()?.nativeElement.focus(), { injector: this.injector });
+    afterNextRender(() => this.editor()?.nativeElement.focus(), {
+      injector: this.injector,
+    });
   }
 
   protected finishEdit(): void {
@@ -173,7 +178,9 @@ export class EngagementStudioPromptEditor {
       return;
     }
     this.confirmingReplacement.set(true);
-    afterNextRender(() => this.keepButton()?.nativeElement.focus(), { injector: this.injector });
+    afterNextRender(() => this.keepButton()?.nativeElement.focus(), {
+      injector: this.injector,
+    });
   }
 
   protected keepEdits(): void {
@@ -190,6 +197,8 @@ export class EngagementStudioPromptEditor {
   }
 
   private focusEditButton(): void {
-    afterNextRender(() => this.editButton()?.nativeElement.focus(), { injector: this.injector });
+    afterNextRender(() => this.editButton()?.nativeElement.focus(), {
+      injector: this.injector,
+    });
   }
 }

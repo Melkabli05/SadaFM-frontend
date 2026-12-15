@@ -1,6 +1,7 @@
 <div
   class="view view-room"
   [class.is-keyboard-open]="keyboardOffset() > 0"
+  [class.has-expanded-activity]="hasExpandedActivity()"
   [style.--room-kb-offset.px]="keyboardOffset()"
 >
   @if (!isCurrentRoom() && (!facade.roomError() || facade.roomLoading())) {
@@ -154,7 +155,12 @@
             <span class="room-waiting-icon" aria-hidden="true"><mat-icon>group_add</mat-icon></span>
             <div class="room-waiting-copy">
               <h2 id="roomWaitingTitle">
-                {{ facade.isHost() ? 'Your room is ready' : "You're the first one here" }}
+                {{
+                  facade.isHost()
+                    ? 'Your room is ready'
+                    : "You're the first one
+            here"
+                }}
               </h2>
             </div>
             <div class="room-waiting-actions">
@@ -204,11 +210,9 @@
           [practiseLang]="facade.practiseLangLabel()"
           [targetLanguageCode]="facade.targetLanguageCode()"
           [keyboardOpen]="isCompactMobile() && keyboardOffset() > 0"
-          [externalPeekHost]="isCompactMobile()"
           [hideBarStandings]="isCompactMobile()"
           (cardsCollapsedChange)="engagementCardsCollapsed.set($event)"
           (mobileFocusChange)="mobilePeekFocus.set($event)"
-          (pollDismissed)="dismissedPeekPollId.set($event)"
           (requestContent)="facade.loadEngagementContent($event)"
           (startActivity)="facade.startActivity(id(), $event)"
           (startQuizChain)="facade.startQuizChain(id(), $event)"
@@ -322,29 +326,7 @@
           (commentAction)="onCommentAction($event)"
           (openProfile)="onOpenCommentProfile($event)"
           (openMentionProfile)="onOpenParticipantProfile($event)"
-        >
-          @if (showMobileDiscussionPeek()) {
-            <app-room-engagement-peek
-              discussionPeek
-              [workspace]="true"
-              [forceMinimized]="keyboardOffset() > 0"
-              [canExpand]="keyboardOffset() === 0"
-              [snapshot]="peekEngagementSnapshot()"
-              [visiblePoll]="peekVisiblePoll()"
-              [focus]="mobilePeekFocus()"
-              [chainMeta]="facade.quizChainProgress()"
-              [wordMeta]="peekWordMeta()"
-              [quizMeta]="peekQuizMeta()"
-              [truthsMeta]="peekTruthsMeta()"
-              [storyMeta]="peekStoryMeta()"
-              [hotSeatMeta]="peekHotSeatMeta()"
-              (guess)="onPeekGuess($event)"
-              (votePoll)="facade.votePoll(id(), $event.pollId, $event.choice)"
-              (focusChange)="onPeekFocusChange($event)"
-              (expand)="onExpandEngagementPeek()"
-            />
-          }
-        </app-room-discussion>
+        />
       </div>
 
       <div class="room-dock-col">

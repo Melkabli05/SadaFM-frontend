@@ -152,12 +152,26 @@
     order: 3;
   }
 
+  .engage-clue-box:not(.is-revealed) {
+    background: color-mix(in srgb, var(--activity-word-container) 45%, var(--mat-sys-surface));
+  }
+
   .engage-clue-box > .engage-prompt {
     order: 0;
   }
 
   .engage-auto-caption {
     order: 7;
+  }
+
+  .engage-word-group {
+    gap: var(--sp-xxs);
+  }
+
+  .engage-word-tile:not(.is-punct) {
+    min-inline-size: 1.25rem;
+    min-block-size: 2rem;
+    padding-inline: var(--sp-xxs);
   }
 }
 

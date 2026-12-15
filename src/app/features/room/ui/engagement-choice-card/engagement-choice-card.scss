@@ -214,12 +214,24 @@
 
 @media (max-width: 47.99rem) {
   :host([data-mode='QUIZ_ROUND']) .truth-options {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
     gap: var(--sp-xs);
   }
 
   :host([data-mode='QUIZ_ROUND']) .truth-option {
     min-height: var(--touch-min);
+  }
+
+  .engage-flag-frame {
+    order: 4;
+    min-block-size: auto;
+    padding: var(--sp-s);
+    border: 0;
+    background: var(--engage-selection);
+  }
+
+  .engage-flag-frame .fi {
+    font-size: clamp(2.75rem, 13vw, 4rem);
   }
 
   .truth-options,

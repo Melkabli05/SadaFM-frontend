@@ -128,9 +128,44 @@ describe('RoomEngagementPanel', () => {
       imports: [RoomEngagementPanel],
       providers: [
         provideZonelessChangeDetection(),
-        { provide: PreferencesStore, useValue: { preferences: () => undefined } },
+        {
+          provide: PreferencesStore,
+          useValue: { preferences: () => undefined },
+        },
       ],
     }).compileComponents();
+  });
+
+  it('shows the full first activity and only minimizes it when asked', () => {
+    const fixture = createPanelFixture();
+    const now = Date.now();
+    fixture.componentRef.setInput('snapshot', {
+      revision: 1,
+      serverNow: now,
+      microMicEnabled: false,
+      activity: {
+        id: 'round-one',
+        authorId: 'host',
+        type: 'QUIZ_ROUND',
+        startedAt: now,
+        prompt: 'Which country does this flag belong to?',
+        options: ['Belgium', 'Senegal', 'China', 'Philippines'],
+      },
+    } satisfies EngagementSnapshot);
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelectorAll('#activityEngagementCard .truth-option'),
+    ).toHaveLength(4);
+    const minimize = fixture.nativeElement.querySelector('[aria-label="Minimize activity card"]');
+    minimize.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#activityEngagementCard')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.engagement-collapsed-bar')).not.toBeNull();
+    fixture.componentInstance.expandCards();
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelectorAll('#activityEngagementCard .truth-option'),
+    ).toHaveLength(4);
   });
 
   it('renders nothing intrusive for passive listeners when no activities, polls, or bridges are active', () => {
@@ -158,7 +193,12 @@ describe('RoomEngagementPanel', () => {
       fixture.componentRef.setInput('canModerate', false);
       fixture.componentRef.setInput('currentUserId', 'l-1');
       fixture.componentRef.setInput('speakers', [
-        { ...speakers[0]!, seatMode: 'MICRO_MIC', isYou: false, softExpiresAt: Date.now() + 20000 },
+        {
+          ...speakers[0]!,
+          seatMode: 'MICRO_MIC',
+          isYou: false,
+          softExpiresAt: Date.now() + 20000,
+        },
       ]);
       fixture.detectChanges();
 
@@ -501,7 +541,7 @@ describe('RoomEngagementPanel', () => {
     TestBed.inject(MatDialog).closeAll();
   });
 
-  it('uses a non-spamming screen-reader live region, auto-collapses on mobile keyboardOpen, and previews next chain speaker', () => {
+  it('uses a non-spamming screen-reader live region, shows a quiet inline summary on mobile keyboardOpen, and previews next chain speaker', () => {
     const now = Date.now();
     const baseSnapshot: EngagementSnapshot = {
       revision: 2,
@@ -566,27 +606,13 @@ describe('RoomEngagementPanel', () => {
     (document.querySelector('.cdk-overlay-backdrop') as HTMLElement | null)?.click();
     fixture.detectChanges();
 
-    // Opening mobile soft keyboard automatically swaps cards for the interactive live peek strip.
+    // A soft keyboard temporarily replaces the card with a quiet inline summary.
     fixture.componentRef.setInput('keyboardOpen', true);
     fixture.detectChanges();
     const collapsedBar = fixture.nativeElement.querySelector('.engagement-collapsed-bar');
     expect(collapsedBar?.textContent).toContain('Two truths');
-    expect(collapsedBar?.textContent).toContain('Poll');
-    const peekChoiceBtns = collapsedBar?.querySelectorAll(
-      '.live-peek-choice-btn',
-    ) as NodeListOf<HTMLButtonElement>;
-    expect(peekChoiceBtns.length).toBe(3);
-    peekChoiceBtns[0]?.click();
-    expect(guesses).toEqual([
-      { activityId: 'act-1', choice: 2 },
-      { activityId: 'act-1', choice: 0 },
-    ]);
-
-    // When externalPeekHost is enabled (hosted in mobile chat footer), the top collapsed bar hides cleanly.
-    fixture.componentRef.setInput('externalPeekHost', true);
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.engagement-collapsed-bar')).toBeNull();
-    fixture.componentRef.setInput('externalPeekHost', false);
+    expect(collapsedBar?.querySelector('.live-peek-choice-btn')).toBeNull();
+    expect(fixture.componentInstance.cardsCollapsed()).toBe(false);
 
     // Closing keyboard restores cards unless chat is scrolled away.
     fixture.componentRef.setInput('keyboardOpen', false);
@@ -950,7 +976,11 @@ describe('RoomEngagementPanel', () => {
     expect(launchedChains).toHaveLength(1);
     expect((launchedChains[0] as { items: unknown[] }).items).toHaveLength(5);
     expect(
-      (launchedChains[0] as { items: { options: unknown[]; answerIndex: number }[] }).items[0],
+      (
+        launchedChains[0] as {
+          items: { options: unknown[]; answerIndex: number }[];
+        }
+      ).items[0],
     ).toMatchObject({ options: expect.any(Array), answerIndex: 0 });
 
     (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
@@ -1060,7 +1090,11 @@ describe('RoomEngagementPanel', () => {
     fixture.detectChanges();
 
     expect(suggestionRequests).toContainEqual(
-      expect.objectContaining({ categoryId: 'science', query: 'electric', refresh: true }),
+      expect.objectContaining({
+        categoryId: 'science',
+        query: 'electric',
+        refresh: true,
+      }),
     );
 
     // Clear search so all science quizzes are eligible for chaining
@@ -1624,7 +1658,10 @@ describe('RoomEngagementPanel', () => {
       });
       fixture.detectChanges();
       vi.advanceTimersByTime(6_100);
-      expect(nextTurns).toContainEqual({ activityId: 'story-auto-1', expectedTurn: 1 });
+      expect(nextTurns).toContainEqual({
+        activityId: 'story-auto-1',
+        expectedTurn: 1,
+      });
 
       // 3. Quiz progression is server-owned; the room autopilot still closes the poll.
       fixture.componentRef.setInput('quizChainProgress', {
@@ -1839,7 +1876,10 @@ describe('RoomEngagementPanel', () => {
 
     // 2. Active Word Clue with backend wordMask, hint button, and live solvers
     const firstWordChain = startedWordChains[0] as {
-      readonly items: readonly { readonly prompt: string; readonly answerText: string }[];
+      readonly items: readonly {
+        readonly prompt: string;
+        readonly answerText: string;
+      }[];
     };
     const round1Prompt = firstWordChain.items[0]!.prompt;
     const round1Answer = firstWordChain.items[0]!.answerText;
@@ -2234,7 +2274,12 @@ describe('RoomEngagementPanel', () => {
         answerIndex: 0,
         quizReviewEndsAt: t0 + 12_000,
         counts: [1, 0],
-        roundSummary: { totalVotes: 1, correctCount: 1, wrongCount: 0, accuracyPercent: 100 },
+        roundSummary: {
+          totalVotes: 1,
+          correctCount: 1,
+          wrongCount: 0,
+          accuracyPercent: 100,
+        },
       },
       gamification: {
         players: [
@@ -2314,7 +2359,12 @@ describe('RoomEngagementPanel', () => {
             accuracyPercent: 25,
           },
         ],
-        roundSummary: { totalVotes: 4, correctCount: 1, wrongCount: 3, accuracyPercent: 25 },
+        roundSummary: {
+          totalVotes: 4,
+          correctCount: 1,
+          wrongCount: 3,
+          accuracyPercent: 25,
+        },
       },
       gamification: {
         players: [
@@ -2410,7 +2460,12 @@ describe('RoomEngagementPanel', () => {
             elapsedSeconds: 2,
           },
         ],
-        roundSummary: { totalVotes: 4, correctCount: 2, wrongCount: 2, accuracyPercent: 50 },
+        roundSummary: {
+          totalVotes: 4,
+          correctCount: 2,
+          wrongCount: 2,
+          accuracyPercent: 50,
+        },
       },
     });
     guesserFixture.detectChanges();
@@ -2775,7 +2830,12 @@ describe('RoomEngagementPanel', () => {
             elapsedSeconds: 5.586,
           },
         ],
-        roundSummary: { totalVotes: 1, correctCount: 1, wrongCount: 0, accuracyPercent: 100 },
+        roundSummary: {
+          totalVotes: 1,
+          correctCount: 1,
+          wrongCount: 0,
+          accuracyPercent: 100,
+        },
       },
     });
     fixture.detectChanges();

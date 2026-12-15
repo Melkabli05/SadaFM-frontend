@@ -41,7 +41,6 @@ import { RoomAudience } from '../../ui/room-audience/room-audience';
 import { RoomControls } from '../../ui/room-controls/room-controls';
 import { RoomDiscussion } from '../../ui/room-discussion/room-discussion';
 import { RoomEngagementPanel } from '../../ui/room-engagement-panel/room-engagement-panel';
-import { RoomEngagementPeek } from '../../ui/room-engagement-peek/room-engagement-peek';
 import { openRoomRecapDialog } from '../../ui/room-recap-dialog/room-recap-dialog';
 import { RoomStage } from '../../ui/room-stage/room-stage';
 import { RoomToolbar } from '../../ui/room-toolbar/room-toolbar';
@@ -64,7 +63,6 @@ import {
     RoomControls,
     RoomDiscussion,
     RoomEngagementPanel,
-    RoomEngagementPeek,
     SkeletonLoader,
   ],
   templateUrl: './room-page.html',
@@ -83,12 +81,13 @@ export class RoomPage {
   private readonly roomStageRef = viewChild<RoomStage>('roomStage');
   private readonly discussion = viewChild(RoomDiscussion);
   private readonly engagementPanel = viewChild(RoomEngagementPanel);
-  private readonly engagementPanelElement = viewChild(RoomEngagementPanel, { read: ElementRef });
+  private readonly engagementPanelElement = viewChild(RoomEngagementPanel, {
+    read: ElementRef,
+  });
 
   readonly keyboardOffset = signal(0);
   readonly engagementCardsCollapsed = signal(false);
   readonly mobilePeekFocus = signal<'activity' | 'poll'>('activity');
-  readonly dismissedPeekPollId = signal<string | null>(null);
   readonly activeTurnSpeakerId = signal<string | null>(null);
   readonly nextTurnSpeakerId = signal<string | null>(null);
   readonly selfMicroMicIntent = signal<MicroMicIntent | null>(null);
@@ -97,18 +96,9 @@ export class RoomPage {
     this.breakpoints.observe('(max-width: 47.99rem)').pipe(map((state) => state.matches)),
     { initialValue: false },
   );
-  readonly peekEngagementSnapshot = this.facade.engagement;
-  readonly peekWordMeta = computed(() => this.engagementPanel()?.wordPeekMeta() ?? null);
-  readonly peekQuizMeta = computed(() => this.engagementPanel()?.quizPeekMeta() ?? null);
-  readonly peekTruthsMeta = computed(() => this.engagementPanel()?.truthsPeekMeta() ?? null);
-  readonly peekStoryMeta = computed(() => this.engagementPanel()?.storyPeekMeta() ?? null);
-  readonly peekHotSeatMeta = computed(() => this.engagementPanel()?.hotSeatPeekMeta() ?? null);
   readonly activeActivityMode = computed(() => this.facade.engagement()?.activity?.type ?? null);
   readonly compactMobileStage = computed(
-    () =>
-      this.isCompactMobile() &&
-      (this.keyboardOffset() > 0 ||
-        (Boolean(this.facade.engagement()?.activity) && !this.engagementCardsCollapsed())),
+    () => this.isCompactMobile() && (this.keyboardOffset() > 0 || this.hasExpandedActivity()),
   );
   readonly storyComposerRoundKey = computed(() => {
     const activity = this.facade.engagement()?.activity;
@@ -125,24 +115,15 @@ export class RoomPage {
       this.isCurrentUserOnStage(),
     );
   });
-  readonly peekVisiblePoll = computed(() => {
-    const activePoll = this.facade.engagement()?.poll ?? null;
-    return activePoll?.status === 'CLOSED' && this.dismissedPeekPollId() === activePoll.id
-      ? null
-      : activePoll;
-  });
   readonly liveDockActivity = computed<'activity' | 'poll' | null>(() => {
-    const hasActivity = Boolean(this.facade.engagement()?.activity);
-    const hasPoll = this.peekVisiblePoll()?.status === 'OPEN';
-    if (hasActivity && hasPoll) return this.mobilePeekFocus();
-    if (hasActivity) return 'activity';
+    const snapshot = this.facade.engagement();
+    const hasPoll = snapshot?.poll?.status === 'OPEN';
+    if (snapshot?.activity && hasPoll) return this.mobilePeekFocus();
+    if (snapshot?.activity) return 'activity';
     return hasPoll ? 'poll' : null;
   });
-  readonly showMobileDiscussionPeek = computed(
-    () =>
-      this.isCompactMobile() &&
-      Boolean(this.peekEngagementSnapshot()?.activity || this.peekVisiblePoll()) &&
-      (this.keyboardOffset() > 0 || this.engagementCardsCollapsed()),
+  readonly hasExpandedActivity = computed(
+    () => Boolean(this.liveDockActivity()) && !this.engagementCardsCollapsed(),
   );
   readonly isCurrentRoom = computed(() => this.facade.roomId() === this.id());
   readonly stageSpeakerIds = computed<ReadonlySet<string>>(
@@ -257,7 +238,9 @@ export class RoomPage {
   openSessionRecap(): void {
     const recap = this.facade.getLiveRecapSnapshot();
     if (!recap) return;
-    openRoomRecapDialog(this.dialog, this.breakpoints, recap, this.toast, { isLive: true });
+    openRoomRecapDialog(this.dialog, this.breakpoints, recap, this.toast, {
+      isLive: true,
+    });
   }
 
   toggleMiniPlayer(): void {
@@ -356,35 +339,16 @@ export class RoomPage {
     this.facade.sendStageReaction(this.id(), reaction);
   }
 
-  onPeekFocusChange(focus: 'activity' | 'poll'): void {
-    this.mobilePeekFocus.set(focus);
-    this.engagementPanel()?.selectMobileCard(focus);
-  }
-
-  onPeekGuess(event: { readonly activityId: string; readonly choice: number }): void {
-    const panel = this.engagementPanel();
-    if (panel) {
-      panel.onSelectActivityOption(event.activityId, event.choice);
-      return;
-    }
-    this.facade.guessActivity(this.id(), event.activityId, event.choice);
-  }
-
-  onExpandEngagementPeek(): void {
-    this.engagementPanel()?.expandCards();
-    if (this.keyboardOffset() > 0 && typeof document !== 'undefined') {
-      const activeEl = document.activeElement;
-      if (activeEl instanceof HTMLElement) {
-        activeEl.blur();
-      }
-    }
-  }
-
   prepareRoomActivity(): void {
     const live = this.liveDockActivity();
     if (live) {
-      this.onPeekFocusChange(live);
-      this.onExpandEngagementPeek();
+      const panel = this.engagementPanel();
+      panel?.selectMobileCard(live);
+      panel?.expandCards();
+      if (this.keyboardOffset() > 0 && typeof document !== 'undefined') {
+        const active = document.activeElement;
+        if (active instanceof HTMLElement) active.blur();
+      }
       const element = this.engagementPanelElement()?.nativeElement as HTMLElement | undefined;
       element?.scrollIntoView?.({ block: 'nearest' });
     } else if (this.facade.canModerate()) {

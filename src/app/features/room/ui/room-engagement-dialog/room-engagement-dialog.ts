@@ -220,15 +220,17 @@ export class RoomEngagementDialog implements OnInit {
     }),
   );
 
-  readonly topicFilters: readonly { readonly id: EngagementCategoryId; readonly label: string }[] =
-    [
-      { id: 'all', label: 'For this room' },
-      { id: 'geography', label: 'Travel' },
-      { id: 'history', label: 'Culture' },
-      { id: 'food', label: 'Food' },
-      { id: 'daily_life', label: 'Life' },
-      { id: 'work_study', label: 'Work' },
-    ];
+  readonly topicFilters: readonly {
+    readonly id: EngagementCategoryId;
+    readonly label: string;
+  }[] = [
+    { id: 'all', label: 'For this room' },
+    { id: 'geography', label: 'Travel' },
+    { id: 'history', label: 'Culture' },
+    { id: 'food', label: 'Food' },
+    { id: 'daily_life', label: 'Life' },
+    { id: 'work_study', label: 'Work' },
+  ];
   readonly suggestionResultLimit = ENGAGEMENT_SUGGESTION_RESULT_LIMIT;
   readonly quizChainCounts = QUIZ_CHAIN_COUNT_OPTIONS;
   private readonly studioLanguageOverride = signal<QuizPackLanguageCode | null>(null);
@@ -664,7 +666,9 @@ export class RoomEngagementDialog implements OnInit {
   readonly wordSetupPreviewGroups = computed(() => {
     const answer = this.previewWordSuggestion()?.answerText?.trim();
     if (!answer || typeof Intl.Segmenter !== 'function') return [];
-    const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+    const segmenter = new Intl.Segmenter(undefined, {
+      granularity: 'grapheme',
+    });
     return answer.split(/\s+/u).map((word) => Array.from(segmenter.segment(word), () => null));
   });
 
@@ -882,12 +886,26 @@ export class RoomEngagementDialog implements OnInit {
       .at(-1);
   });
 
+  readonly promptBrowserTitle = computed(() => {
+    if (this.activeTab() === 'poll') return 'Poll ideas';
+    switch (this.mode()) {
+      case 'HOT_SEAT':
+        return 'Speaking prompts';
+      case 'FINISH_SENTENCE':
+        return 'Story openings';
+      case 'WORD_CHALLENGE':
+        return 'Browse clues';
+      default:
+        return 'Find a question';
+    }
+  });
+
   readonly dialogTitle = computed(() => {
     const replacement = this.replacementConfirmation();
     if (replacement) return replacement.title;
     if (this.studioView() === 'activities') return 'Activities';
     if (this.studioView() === 'prompts') {
-      return this.activeTab() === 'poll' ? 'Poll ideas' : 'Find a question';
+      return this.promptBrowserTitle();
     }
     if (this.studioView() === 'packs')
       return this.quizFocused() ? 'Question packs' : 'Choose a pack';
@@ -2030,7 +2048,10 @@ export class RoomEngagementDialog implements OnInit {
       keyOf,
       groupOf,
       currentKey: current ? keyOf(current) : null,
-      history: this.shuffleHistory.get(historyKey) ?? { itemKeys: [], groupKeys: [] },
+      history: this.shuffleHistory.get(historyKey) ?? {
+        itemKeys: [],
+        groupKeys: [],
+      },
     });
     this.shuffleHistory.delete(historyKey);
     this.shuffleHistory.set(historyKey, selection.history);

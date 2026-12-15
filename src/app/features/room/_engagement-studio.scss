@@ -1390,24 +1390,29 @@ app-room-engagement-dialog {
     }
   }
 
+  .studio-browse-prompts {
+    justify-self: start;
+  }
+
   .studio-truths-inspiration {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-s);
     inline-size: 100%;
     min-block-size: var(--touch-min);
-    block-size: auto;
-    justify-content: space-between;
-    padding: var(--sp-m);
+    padding: var(--sp-s) var(--sp-m);
+    border: 0;
     border-radius: var(--r-l);
     background: var(--activity-truths-container);
     color: var(--activity-truths-on-container);
+    font: var(--mat-sys-label-large);
     text-align: start;
-    white-space: normal;
+    cursor: pointer;
 
-    strong,
-    small {
-      display: block;
-    }
-    small {
-      margin-block-start: var(--sp-xs);
+    &:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
     }
   }
 }

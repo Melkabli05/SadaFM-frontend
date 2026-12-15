@@ -10,9 +10,7 @@ import { readTextInputValue } from '../../../utils/input-event.utils';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h3 id="truthsStatementGroupTitle">Your three statements</h3>
-    <p id="truthsStatementGroupHint">
-      Write two things that are true and one that isn’t. Mark the lie.
-    </p>
+    <p id="truthsStatementGroupHint">Write two truths and mark the lie.</p>
     <mat-radio-group
       aria-labelledby="truthsStatementGroupTitle"
       aria-describedby="truthsStatementGroupHint"
@@ -25,7 +23,7 @@ import { readTextInputValue } from '../../../utils/input-event.utils';
             <mat-label>Statement {{ index + 1 }}</mat-label>
             <textarea
               matInput
-              rows="2"
+              rows="3"
               dir="auto"
               maxlength="140"
               enterkeyhint="next"
@@ -110,7 +108,15 @@ import { readTextInputValue } from '../../../utils/input-event.utils';
       width: 100%;
     }
     .truth-row textarea {
+      font: var(--mat-sys-body-large);
       resize: vertical;
+    }
+    @supports (field-sizing: content) {
+      .truth-row textarea {
+        field-sizing: content;
+        min-block-size: 2lh;
+        resize: none;
+      }
     }
     mat-radio-button {
       min-inline-size: var(--touch-min, 48px);

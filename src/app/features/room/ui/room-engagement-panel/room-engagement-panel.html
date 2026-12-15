@@ -31,7 +31,6 @@
                 <span>{{ pick.label }}</span>
               </button>
             }
-
             @if (showActivityLauncher()) {
               <button
                 type="button"
@@ -63,7 +62,6 @@
           </button>
         </div>
       }
-
       @if (showQuietSpark()) {
         @let spark = activeSmartSpark();
         <div
@@ -113,7 +111,6 @@
           </div>
         </div>
       }
-
       @if (canJoinMicroMic() && !isCurrentUserOnStage()) {
         <div class="micro-mic-bridge" role="region" aria-label="30-second mic is open">
           <div class="micro-mic-bridge-main">
@@ -156,39 +153,43 @@
             id="joinMicroMicBtn"
             (click)="joinQueue()"
           >
-            {{ isStageFull() ? 'Join the 30-second mic queue' : 'Try a 30-second turn' }}
+            {{
+              isStageFull()
+                ? 'Join the 30-second mic queue'
+                : 'Try a 30-second
+        turn'
+            }}
           </button>
         </div>
       }
     </div>
   }
-
   @if (hasActiveCards()) {
     @if (effectiveCardsCollapsed()) {
-      @if (!externalPeekHost()) {
-        <div
-          class="engagement-collapsed-bar is-live-peek"
-          role="region"
-          aria-label="Live activity bar"
-        >
-          <app-room-engagement-peek
-            [snapshot]="peekSnapshot()"
-            [visiblePoll]="visiblePoll()"
-            [focus]="effectiveMobileCardFocus()"
-            [canExpand]="!keyboardOpen() && !chatScrolled()"
-            [chainMeta]="quizChainProgress()"
-            [wordMeta]="wordPeekMeta()"
-            [quizMeta]="quizPeekMeta()"
-            [truthsMeta]="truthsPeekMeta()"
-            [storyMeta]="storyPeekMeta()"
-            [hotSeatMeta]="hotSeatPeekMeta()"
-            (guess)="onSelectActivityOption($event.activityId, $event.choice)"
-            (votePoll)="votePoll.emit($event)"
-            (focusChange)="selectMobileCard($event)"
-            (expand)="expandCards()"
-          />
-        </div>
-      }
+      <div
+        class="engagement-collapsed-bar is-live-peek"
+        role="region"
+        aria-label="Live activity bar"
+      >
+        <app-room-engagement-peek
+          [snapshot]="peekSnapshot()"
+          [visiblePoll]="visiblePoll()"
+          [focus]="effectiveMobileCardFocus()"
+          [canExpand]="!keyboardOpen() && !chatScrolled()"
+          [workspace]="keyboardOpen()"
+          [forceMinimized]="keyboardOpen()"
+          [chainMeta]="quizChainProgress()"
+          [wordMeta]="wordPeekMeta()"
+          [quizMeta]="quizPeekMeta()"
+          [truthsMeta]="truthsPeekMeta()"
+          [storyMeta]="storyPeekMeta()"
+          [hotSeatMeta]="hotSeatPeekMeta()"
+          (guess)="onSelectActivityOption($event.activityId, $event.choice)"
+          (votePoll)="votePoll.emit($event)"
+          (focusChange)="selectMobileCard($event)"
+          (expand)="expandCards()"
+        />
+      </div>
     } @else {
       @if (hasTwoActiveCards()) {
         <div class="engagement-mobile-switcher" role="group" aria-label="Switch room cards">
@@ -373,14 +374,22 @@
                             autopilotActive() ? 'pause_circle' : 'play_circle'
                           }}</mat-icon>
                           <span>
-                            {{ autopilotActive() ? 'Pause auto-pacing' : 'Resume auto-pacing' }}
+                            {{
+                              autopilotActive()
+                                ? 'Pause auto-pacing'
+                                : 'Resume
+                auto-pacing'
+                            }}
                           </span>
                         </button>
                       }
                       <button mat-menu-item type="button" (click)="clearActivity.emit()">
                         <mat-icon aria-hidden="true">stop_circle</mat-icon>
                         <span>{{
-                          isUnrevealedGuessGame() ? 'End without revealing' : 'End game'
+                          isUnrevealedGuessGame()
+                            ? 'End without revealing'
+                            : 'End
+                game'
                         }}</span>
                       </button>
                     }
@@ -425,7 +434,6 @@
                 }
               }
             }
-
             @if (active.type === 'HOT_SEAT') {
               <app-engagement-hot-seat-view
                 [prompt]="active.prompt ?? null"
@@ -498,7 +506,6 @@
                 (openSubmitTruths)="openStudio('submit-truths')"
               />
             }
-
             @let hasNextChainWord =
               canModerate() &&
               active.type === 'WORD_CHALLENGE' &&
@@ -521,8 +528,7 @@
               isMyHotSeatTurn() ||
               (!canModerate() && isCurrentUserStoryTurn())
             ) {
-              @let nextSpeaker = nextChainSpeaker();
-              @let currentSpotId = activeTurnSpeaker()?.id;
+              @let nextSpeaker = nextChainSpeaker(); @let currentSpotId = activeTurnSpeaker()?.id;
               <footer class="engage-card-actions">
                 @if (
                   canModerate() && active.type === 'WORD_CHALLENGE' && canRevealAnotherWordLetter()
@@ -636,7 +642,6 @@
             }
           </article>
         }
-
         @if (visiblePoll(); as activePoll) {
           <app-engagement-poll-card
             [poll]="activePoll"
@@ -658,7 +663,6 @@
       </div>
     }
   }
-
   @if (showTurnStatusStrip() && !myMicroMic()) {
     <div class="micro-mic-turn-strip" role="group" aria-label="Turn status">
       @if (myQueuePosition(); as position) {
@@ -699,7 +703,6 @@
       }
     </div>
   }
-
   @if (myMicroMic(); as microSpeaker) {
     <div
       class="engagement-floating-banner micro-mic-banner"
@@ -751,7 +754,6 @@
       </div>
     </div>
   }
-
   @if (visibleMicInvite(); as invite) {
     <div
       class="engagement-floating-banner mic-invite-banner"

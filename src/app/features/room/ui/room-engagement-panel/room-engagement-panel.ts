@@ -171,7 +171,6 @@ export class RoomEngagementPanel {
   readonly targetLanguageCode = input('en');
   readonly keyboardOpen = input(false);
   readonly chatScrolled = input(false);
-  readonly externalPeekHost = input(false);
   readonly hideBarStandings = input(false);
   readonly quietSparkDelayMs = input(16_000);
   readonly truthsAutoRevealMs = input(22_000);
@@ -203,16 +202,28 @@ export class RoomEngagementPanel {
     readonly speakerUserId?: string;
   }>();
   readonly submitStatements = output<SubmitTruthsRequest>();
-  readonly guess = output<{ readonly activityId: string; readonly choice: number }>();
+  readonly guess = output<{
+    readonly activityId: string;
+    readonly choice: number;
+  }>();
   readonly clearActivity = output<void>();
   readonly openPoll = output<OpenPollRequest>();
-  readonly votePoll = output<{ readonly pollId: string; readonly choice: PollChoice }>();
+  readonly votePoll = output<{
+    readonly pollId: string;
+    readonly choice: PollChoice;
+  }>();
   readonly closePoll = output<string>();
   readonly toggleMicroMic = output<boolean>();
   readonly joinMicroMic = output<QueueJoinPayload>();
   readonly microMicIntentChange = output<MicroMicIntent | null>();
-  readonly inviteToMic = output<{ readonly userId: string; readonly note: string }>();
-  readonly respondToMicInvite = output<{ readonly inviteId: string; readonly accept: boolean }>();
+  readonly inviteToMic = output<{
+    readonly userId: string;
+    readonly note: string;
+  }>();
+  readonly respondToMicInvite = output<{
+    readonly inviteId: string;
+    readonly accept: boolean;
+  }>();
   readonly promoteMicroMic = output<string>();
   readonly extendMicroMic = output<string>();
   readonly leaveStage = output<void>();
@@ -252,7 +263,6 @@ export class RoomEngagementPanel {
   private readonly pendingSuggestionStart = signal<PendingSuggestionStart | null>(null);
   private readonly failedAvatarKeys = signal<ReadonlySet<string>>(new Set());
   private lastResultsActivityId: string | null = null;
-  private hasSeenActiveCards = false;
 
   readonly microMicIntents = MICRO_MIC_INTENTS;
   /** Opt-in: only then is my intent broadcast to the room. Default off. */
@@ -271,7 +281,10 @@ export class RoomEngagementPanel {
   }
   readonly rawActivity = computed(() => this.snapshot()?.activity ?? null);
   readonly activity = this.rawActivity;
-  private readonly activityDraftState = signal<{ key: string; value: string } | null>(null);
+  private readonly activityDraftState = signal<{
+    key: string;
+    value: string;
+  } | null>(null);
   private readonly activityDraftKey = computed(() => {
     const activity = this.activity();
     if (activity?.type !== 'WORD_CHALLENGE' && activity?.type !== 'FINISH_SENTENCE') return null;
@@ -764,7 +777,10 @@ export class RoomEngagementPanel {
     const active = this.activity();
     if (!active || active.type !== 'WORD_CHALLENGE') return [];
     if (this.isWordChallengeRevealed() && active.answerText) {
-      return buildWordTileGroups({ answerText: active.answerText, revealAll: true });
+      return buildWordTileGroups({
+        answerText: active.answerText,
+        revealAll: true,
+      });
     }
     const pattern = active.wordMask;
     return pattern ? buildWordTileGroups({ hintPattern: pattern }) : [];
@@ -1003,26 +1019,10 @@ export class RoomEngagementPanel {
   });
 
   readonly hasVisibleEngagementContent = computed(
-    () =>
-      this.showLauncherBar() ||
-      (this.hasActiveCards() && (!this.effectiveCardsCollapsed() || !this.externalPeekHost())),
+    () => this.showLauncherBar() || this.hasActiveCards(),
   );
 
   constructor() {
-    effect(() => {
-      const hasActiveCards = this.hasActiveCards();
-      if (!hasActiveCards) {
-        this.hasSeenActiveCards = false;
-        return;
-      }
-
-      if (this.externalPeekHost() && !this.hasSeenActiveCards) {
-        this.cardsCollapsed.set(true);
-        this.cardsCollapsedChange.emit(true);
-      }
-      this.hasSeenActiveCards = true;
-    });
-
     let synchronizedTimerKey: string | null | undefined;
     let previousActivity: RoomActivity | null | undefined;
     let previousSoundState: {
@@ -1610,7 +1610,10 @@ export class RoomEngagementPanel {
     const suggestion = suggestions[Math.floor(Math.random() * suggestions.length)];
     if (!suggestion) return;
     if (action.mode === 'FINISH_SENTENCE') {
-      this.startActivity.emit({ type: 'FINISH_SENTENCE', stem: suggestion.text });
+      this.startActivity.emit({
+        type: 'FINISH_SENTENCE',
+        stem: suggestion.text,
+      });
       return;
     }
     this.startActivity.emit({

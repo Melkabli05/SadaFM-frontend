@@ -11,10 +11,10 @@
   >
     @if (studioView() === 'setup' && !replacementConfirmation()) {
       @if (activeTab() === 'mic') {
-        <app-engagement-icon headerActions kind="MIC" size="md" [bare]="true" />
+        <app-engagement-icon headerLeading kind="MIC" size="md" [bare]="true" />
       } @else {
         <app-engagement-icon
-          headerActions
+          headerLeading
           [kind]="selectedActivityMode()"
           size="md"
           [bare]="true"
@@ -133,14 +133,8 @@
       </section>
     </section>
   } @else if (studioView() === 'prompts') {
-    <section class="studio-field-stack" aria-labelledby="studioPromptBrowserHeading">
+    <section class="studio-field-stack" aria-label="Browse activity ideas">
       <div class="studio-quick-bar">
-        <div>
-          <span class="studio-step-label">For this room</span>
-          <h3 id="studioPromptBrowserHeading">
-            {{ activeTab() === 'poll' ? 'Poll ideas' : 'Find a question' }}
-          </h3>
-        </div>
         <button matButton="tonal" type="button" (click)="openPackBrowser()">
           <mat-icon aria-hidden="true">style</mat-icon>
           Browse packs
@@ -431,28 +425,21 @@
   } @else {
     <div class="studio-layout-grid">
       <div class="studio-builder-col">
-        @if (canModerate() && studioView() === 'setup' && activeTab() === 'warmup') {
-          <div class="studio-quick-bar" role="group" aria-label="Choose activity content">
-            @if (
-              mode() !== 'TWO_TRUTHS' && !(mode() === 'QUIZ_ROUND' && quizSource() === 'packs')
-            ) {
-              <button matButton="tonal" type="button" (click)="openPromptBrowser()">
-                <mat-icon aria-hidden="true">search</mat-icon>
-                Find a question
-              </button>
-            }
-            @if (
-              (mode() === 'QUIZ_ROUND' && quizSource() === 'browse') ||
-              ((mode() === 'HOT_SEAT' ||
-                mode() === 'WORD_CHALLENGE' ||
-                mode() === 'FINISH_SENTENCE') &&
-                gameSource() === 'suggestions')
-            ) {
-              <button matButton="text" type="button" (click)="openPackBrowser()">
-                <mat-icon aria-hidden="true">style</mat-icon>
-                Browse packs
-              </button>
-            }
+        @if (
+          canModerate() &&
+          mode() === 'QUIZ_ROUND' &&
+          quizSource() === 'browse' &&
+          activeTab() === 'warmup'
+        ) {
+          <div class="studio-quick-bar" role="group" aria-label="Choose quiz content">
+            <button matButton="text" type="button" (click)="openPromptBrowser()">
+              <mat-icon aria-hidden="true">search</mat-icon>
+              Find a question
+            </button>
+            <button matButton="text" type="button" (click)="openPackBrowser()">
+              <mat-icon aria-hidden="true">style</mat-icon>
+              Question packs
+            </button>
           </div>
         }
         @if (
@@ -726,7 +713,9 @@
                           <p class="studio-hint-note">Save a question chain to use it again.</p>
                         }
                         @if (quizDeckNotice()) {
-                          <p class="studio-deck-notice" role="status">{{ quizDeckNotice() }}</p>
+                          <p class="studio-deck-notice" role="status">
+                            {{ quizDeckNotice() }}
+                          </p>
                         }
                       </div>
                     </details>
@@ -1056,7 +1045,25 @@
                   (languageChange)="selectStudioLanguage($event)"
                   (packSelect)="selectHotSeatPack($event)"
                 />
+              } @else {
+                <button
+                  matButton="text"
+                  type="button"
+                  class="studio-content-action"
+                  (click)="openPackBrowser()"
+                >
+                  Prompt packs
+                </button>
               }
+              <button
+                matButton="text"
+                type="button"
+                class="studio-content-action studio-browse-prompts"
+                (click)="openPromptBrowser()"
+              >
+                <mat-icon aria-hidden="true">search</mat-icon>
+                Speaking prompts
+              </button>
               @if (isHost()) {
                 <details class="studio-optional-disclosure" id="hotSeatTimerDisclosure">
                   <summary class="studio-optional-summary">
@@ -1122,18 +1129,31 @@
                   (languageChange)="selectStudioLanguage($event)"
                   (packSelect)="selectStoryChainPack($event)"
                 />
+              } @else {
+                <button
+                  matButton="text"
+                  type="button"
+                  class="studio-content-action"
+                  (click)="openPackBrowser()"
+                >
+                  Story packs
+                </button>
               }
+              <button
+                matButton="text"
+                type="button"
+                class="studio-content-action studio-browse-prompts"
+                (click)="openPromptBrowser()"
+              >
+                <mat-icon aria-hidden="true">search</mat-icon>
+                Story openings
+              </button>
             </div>
           }
           @if (mode() === 'TWO_TRUTHS' || !canModerate() || activeTab() === 'submit-truths') {
             <div class="studio-field-stack" data-mode="TWO_TRUTHS">
-              <button
-                type="button"
-                matButton="tonal"
-                class="studio-truths-inspiration"
-                (click)="openPackBrowser()"
-              >
-                <span><strong>Need inspiration?</strong><small>Browse ready-made sets</small></span>
+              <button type="button" class="studio-truths-inspiration" (click)="openPackBrowser()">
+                <span>Browse ready-made sets</span>
                 <mat-icon class="rtl-flip-icon" aria-hidden="true">chevron_right</mat-icon>
               </button>
               <app-engagement-studio-truths-section

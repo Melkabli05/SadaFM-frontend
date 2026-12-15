@@ -22,9 +22,9 @@ const GAME_PACK_LANGUAGES: readonly {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="studio-game-packs-block" [class.studio-pack-catalog]="!selectedOnly()">
-      <div class="studio-quick-bar">
-        <span class="studio-step-label">{{ heading() }}</span>
-        @if (!selectedOnly()) {
+      @if (!selectedOnly()) {
+        <div class="studio-quick-bar">
+          <span class="studio-step-label">{{ heading() }}</span>
           <div class="studio-quiz-language-control studio-quiz-language-control--connected">
             <span class="studio-field-label" [attr.id]="languageLabelId()">Language</span>
             <mat-button-toggle-group
@@ -45,8 +45,8 @@ const GAME_PACK_LANGUAGES: readonly {
               }
             </mat-button-toggle-group>
           </div>
-        }
-      </div>
+        </div>
+      }
 
       @if (selectedOnly()) {
         @if (selectedPack(); as pack) {
