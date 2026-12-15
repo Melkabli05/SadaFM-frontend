@@ -23,7 +23,11 @@ const defaults: UserPreferences = {
     stageHandRaiseSound: true,
     stageHandRaiseVibration: false,
   },
-  privacy: { allowRoomInvites: 'EVERYONE', showOnlineStatus: true },
+  privacy: {
+    allowRoomInvites: 'EVERYONE',
+    showOnlineStatus: true,
+    messagingContactPolicy: 'ALLOW_REQUESTS',
+  },
   engagement: { personalizationEnabled: false, preferredCategories: [] },
 };
 
@@ -65,15 +69,19 @@ it('batches optimistic changes and restores the saved preferences after a failed
   expect(document.documentElement.dir).toBe('ltr');
   expect(store.update({ notifications: { newFollower: false } })).toBe(true);
   expect(store.update({ notifications: { hostWentLive: false } })).toBe(true);
+  expect(store.update({ privacy: { messagingContactPolicy: 'MUTUALS' } })).toBe(true);
+  expect(store.preferences()?.privacy.messagingContactPolicy).toBe('MUTUALS');
   expect(store.preferences()?.notifications.newFollower).toBe(false);
   await vi.advanceTimersByTimeAsync(300);
 
   const write = http.expectOne({ method: 'PATCH', url });
   expect(write.request.body).toEqual({
     notifications: { newFollower: false, hostWentLive: false },
+    privacy: { messagingContactPolicy: 'MUTUALS' },
   });
   write.flush(null, { status: 503, statusText: 'Unavailable' });
   expect(store.preferences()?.notifications).toEqual(defaults.notifications);
+  expect(store.preferences()?.privacy).toEqual(defaults.privacy);
   expect(showAction).toHaveBeenCalledOnce();
   http.verify();
 });

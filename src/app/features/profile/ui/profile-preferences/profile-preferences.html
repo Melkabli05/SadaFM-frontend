@@ -266,63 +266,101 @@
   }
 
   @if (category() === 'privacy') {
-    <section class="pa-surface" aria-labelledby="pref-privacy-h">
-      <app-section-header
-        class="pp-card-head"
-        title="Privacy &amp; safety"
-        titleId="pref-privacy-h"
-      />
-
-      <div class="pp-invite-block">
-        <div class="pa-setting-copy">
-          <span class="pa-setting-title" id="invites-policy-label"
-            >Who can invite you to rooms?</span
+    <section class="pp-privacy" aria-label="Privacy controls">
+      @if (prefs.privacy.messagingContactPolicy; as messagePolicy) {
+        <section class="pp-privacy-card" aria-labelledby="messaging-policy-label">
+          <div class="pp-privacy-line">
+            <span class="pp-privacy-icon pp-icon-messages" aria-hidden="true">
+              <mat-icon>chat_bubble_outline</mat-icon>
+            </span>
+            <div class="pp-privacy-copy">
+              <h3 id="messaging-policy-label">Who can message me?</h3>
+              <p>Choose who can send you private messages.</p>
+            </div>
+          </div>
+          <fieldset
+            class="pp-message-options"
+            aria-labelledby="messaging-policy-label"
+            [disabled]="!preferencesOnline()"
           >
-          <span class="pa-setting-sub">{{ invitePolicyDescription() }}</span>
-        </div>
+            @for (option of messagePolicyOptions; track option.value) {
+              <label class="pp-message-choice">
+                <input
+                  class="sr-only"
+                  type="radio"
+                  name="messaging-policy"
+                  [value]="option.value"
+                  [checked]="messagePolicy === option.value"
+                  [attr.aria-labelledby]="'messaging-option-' + option.value"
+                  [attr.aria-describedby]="'messaging-detail-' + option.value"
+                  (change)="setMessagePolicy(option.value)"
+                />
+                <span class="pp-privacy-copy">
+                  <strong [id]="'messaging-option-' + option.value">{{ option.label }}</strong>
+                  <span [id]="'messaging-detail-' + option.value">{{ option.description }}</span>
+                </span>
+                <mat-icon aria-hidden="true">{{
+                  messagePolicy === option.value ? 'check_circle_outline' : 'circle'
+                }}</mat-icon>
+              </label>
+            }
+          </fieldset>
+        </section>
+      }
 
+      <section class="pp-privacy-card" aria-labelledby="invites-policy-label">
+        <div class="pp-privacy-line">
+          <span class="pp-privacy-icon pp-icon-invites" aria-hidden="true"
+            ><mat-icon>headphones</mat-icon></span
+          >
+          <div class="pp-privacy-copy">
+            <h3 id="invites-policy-label">Who can invite you to rooms?</h3>
+            <p>Control incoming room invitations.</p>
+          </div>
+        </div>
         <app-segmented-control
           class="pp-invite-choices"
           ariaLabelledBy="invites-policy-label"
-          [fullWidth]="false"
           [options]="invitePolicyOptions"
           [value]="prefs.privacy.allowRoomInvites"
           [disabled]="!preferencesOnline()"
           (valueChange)="setInvitePolicy($event)"
         />
-      </div>
+      </section>
 
-      <mat-divider />
-
-      <div class="pa-setting-row">
-        <div class="pa-setting-copy">
-          <span class="pa-setting-title" id="online-status-label">Show when I’m in a room</span>
-          <span class="pa-setting-sub">
-            Room hosts and listeners can still see you inside rooms.
-          </span>
+      <section class="pp-privacy-card" aria-label="Visibility and blocked people">
+        <div class="pp-privacy-line">
+          <span class="pp-privacy-icon pp-icon-visibility" aria-hidden="true"
+            ><mat-icon>visibility</mat-icon></span
+          >
+          <div class="pp-privacy-copy">
+            <span class="pp-privacy-title" id="online-status-label">Show when I’m in a room</span>
+            <p id="online-status-note">Control your activity visibility.</p>
+          </div>
+          <mat-slide-toggle
+            id="showOnlineStatusToggle"
+            aria-labelledby="online-status-label"
+            aria-describedby="online-status-note"
+            [checked]="prefs.privacy.showOnlineStatus"
+            [disabled]="!preferencesOnline()"
+            (change)="preferencesChange.emit({ privacy: { showOnlineStatus: $event.checked } })"
+          />
         </div>
-        <mat-slide-toggle
-          id="showOnlineStatusToggle"
-          aria-labelledby="online-status-label"
-          [checked]="prefs.privacy.showOnlineStatus"
-          [disabled]="!preferencesOnline()"
-          (change)="preferencesChange.emit({ privacy: { showOnlineStatus: $event.checked } })"
-        />
-      </div>
-      <mat-divider />
-      <button
-        matButton="text"
-        type="button"
-        class="pp-blocked-people"
-        id="blockedPeopleBtn"
-        (click)="blockedAccountsClicked.emit()"
-      >
-        <span class="pp-blocked-people-content">
-          <mat-icon aria-hidden="true">block</mat-icon>
-          <span>Blocked people</span>
-          <mat-icon aria-hidden="true">chevron_right</mat-icon>
-        </span>
-      </button>
+        <mat-divider />
+        <button
+          matButton="text"
+          type="button"
+          class="pp-blocked-people"
+          id="blockedPeopleBtn"
+          (click)="blockedAccountsClicked.emit()"
+        >
+          <span class="pp-blocked-people-content">
+            <span class="pp-privacy-icon" aria-hidden="true"><mat-icon>block</mat-icon></span>
+            <span>Blocked people</span>
+            <mat-icon class="pp-privacy-chevron" aria-hidden="true">chevron_right</mat-icon>
+          </span>
+        </button>
+      </section>
     </section>
   }
 } @else if (!preferencesError() && preferencesOnline()) {

@@ -17,6 +17,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTimepickerModule } from '@angular/material/timepicker';
 import type {
+  MessagingContactPolicy,
   PreferencesPatch,
   UserPreferences,
 } from '../../../../core/preferences/preferences.store';
@@ -34,7 +35,6 @@ import {
   computeQuietWindowInfo,
   DEFAULT_QUIET_END,
   DEFAULT_QUIET_START,
-  describeInvitePolicy,
   formatTimeOfDay,
   formatTimezoneCity,
   matchQuietPreset,
@@ -95,9 +95,27 @@ const NOTIFICATION_OPTIONS: readonly NotificationPreferenceOption[] = [
 
 const INVITE_POLICY_OPTIONS: readonly InvitePolicyOption[] = [
   { value: 'EVERYONE', label: 'Everyone' },
-  { value: 'FOLLOWING', label: 'People I follow' },
-  { value: 'NOBODY', label: 'Nobody' },
+  { value: 'FOLLOWING', label: 'Following' },
+  { value: 'NOBODY', label: 'No one' },
 ] as const;
+
+const MESSAGE_POLICY_OPTIONS: readonly {
+  value: MessagingContactPolicy;
+  label: string;
+  description: string;
+}[] = [
+  { value: 'OFF', label: 'No one', description: 'You can still start conversations.' },
+  {
+    value: 'MUTUALS',
+    label: 'Mutual followers',
+    description: 'People you follow who follow you back.',
+  },
+  {
+    value: 'ALLOW_REQUESTS',
+    label: 'Everyone',
+    description: 'Other people must send a message request first.',
+  },
+];
 
 @Component({
   selector: 'app-profile-preferences',
@@ -140,6 +158,7 @@ export class ProfilePreferences {
   );
   readonly engagementCategories = ENGAGEMENT_PREFERENCE_CATEGORIES;
   readonly invitePolicyOptions = INVITE_POLICY_OPTIONS;
+  readonly messagePolicyOptions = MESSAGE_POLICY_OPTIONS;
   readonly quietPresets = QUIET_HOURS_PRESETS;
   readonly deviceTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
@@ -206,11 +225,6 @@ export class ProfilePreferences {
     }
     if (count === 0) return 'No social alert preferences enabled';
     return `${count} of ${total} alert preferences enabled`;
-  });
-
-  readonly invitePolicyDescription = computed(() => {
-    const policy = this.preferences()?.privacy.allowRoomInvites ?? 'EVERYONE';
-    return describeInvitePolicy(policy);
   });
 
   readonly pushToggleDisabled = computed(() => {
@@ -337,6 +351,12 @@ export class ProfilePreferences {
     const end = this.endValue();
     if (!this.preferencesOnline() || !start || !end || start === end) return;
     this.preferencesChange.emit({ notifications: { quietHours: { start, end, timezone } } });
+  }
+
+  setMessagePolicy(messagingContactPolicy: MessagingContactPolicy): void {
+    const current = this.preferences()?.privacy.messagingContactPolicy;
+    if (!this.preferencesOnline() || !current || current === messagingContactPolicy) return;
+    this.preferencesChange.emit({ privacy: { messagingContactPolicy } });
   }
 
   setInvitePolicy(allowRoomInvites: AllowRoomInvitesPolicy): void {

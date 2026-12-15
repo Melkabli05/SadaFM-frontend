@@ -46,9 +46,6 @@ describe('ChatsStore', () => {
       .expectOne(conversation)
       .flush({ items, nextBeforeActivityAt: null, nextBeforeConversationId: null });
     http.expectOne(requests).flush({ items: [], nextExpiresAt: null, nextConversationId: null });
-    http
-      .expectOne(`${conversation}/privacy`)
-      .flush({ eligible: true, contactPolicy: 'ALLOW_REQUESTS' });
   }
 
   async function connected() {

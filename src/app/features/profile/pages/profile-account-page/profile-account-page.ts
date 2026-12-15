@@ -27,7 +27,7 @@ const SETTINGS_CATEGORIES = [
   {
     id: 'privacy',
     title: 'Privacy & safety',
-    summary: 'Visibility, invitations and blocked people',
+    summary: 'Messages, room invites and blocked people',
     icon: 'shield',
   },
   {
@@ -51,7 +51,14 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
 
 @Component({
   selector: 'app-profile-account-page',
-  imports: [MatRippleModule, MatIconModule, RouterLink, PageHeader, ProfileAccount, ProfilePreferences],
+  imports: [
+    MatRippleModule,
+    MatIconModule,
+    RouterLink,
+    PageHeader,
+    ProfileAccount,
+    ProfilePreferences,
+  ],
   styles: `
     :host {
       display: block;
@@ -210,6 +217,13 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
       display: none !important;
     }
 
+    .settings-content.is-privacy {
+      padding: var(--sp-m);
+      border: 1px solid var(--mat-sys-outline-variant);
+      border-radius: var(--r-l-max);
+      background: var(--mat-sys-surface);
+    }
+
     .settings-category-head {
       --page-header-back-display: none;
       min-height: var(--touch-min);
@@ -281,6 +295,7 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
 
             <section
               class="settings-content"
+              [class.is-privacy]="preferencesCategory() === 'privacy'"
               [hidden]="mobileIndex()"
               aria-labelledby="settingsCategoryTitle"
             >

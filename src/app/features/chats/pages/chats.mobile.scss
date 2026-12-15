@@ -1,5 +1,5 @@
 .mobile-compose,
-.inbox-actions .mobile-settings,
+.inbox-actions .mobile-refresh,
 .filter-check,
 .requests-badge {
   display: none;
@@ -18,11 +18,10 @@
     font-size: 1.375rem;
   }
   .inbox-actions .desktop-compose,
-  .requests-entry,
-  .privacy-bar {
+  .requests-entry {
     display: none;
   }
-  .inbox-actions .mobile-settings {
+  .inbox-actions .mobile-refresh {
     display: inline-flex;
   }
   .filters {
