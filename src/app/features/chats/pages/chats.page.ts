@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  DestroyRef,
   afterRenderEffect,
   computed,
   effect,
@@ -11,9 +12,14 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { MatDialog } from '@angular/material/dialog';
+import { catchError, firstValueFrom, of } from 'rxjs';
+import { CdkTextareaAutosize } from '@angular/cdk/text-field';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatMenuModule } from '@angular/material/menu';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
@@ -21,8 +27,12 @@ import {
   type ReportReason,
   type ContactPolicy,
 } from '../data-access/chats.api';
+import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
+import { displayLanguageName } from '../../profile/utils/profile-format.utils';
+import { groupMessages } from './chat-message-groups';
 import { CountBadge } from '../../../shared/ui/count-badge/count-badge';
 import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
+import { UsersApi } from '../../../core/auth/users-api';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
 import { NotificationStreamService } from '../../notifications/data-access/notification-stream.service';
 import { ChatsStore } from '../data-access/chats.store';
@@ -31,6 +41,9 @@ import { ChatsStore } from '../data-access/chats.store';
   selector: 'app-chats-page',
   imports: [
     DatePipe,
+    EmptyState,
+    CdkTextareaAutosize,
+    MatProgressBarModule,
     CountBadge,
     UserAvatar,
     RouterLink,
@@ -69,6 +82,9 @@ export class ChatsPage {
   readonly contactLabel = computed(
     () => this.contactChoices.find((choice) => choice.value === this.contactPolicy())?.label,
   );
+  private readonly dialog = inject(MatDialog);
+  private readonly breakpoints = inject(BreakpointObserver);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly doc = inject(DOCUMENT);
@@ -78,17 +94,67 @@ export class ChatsPage {
   private readonly heading = viewChild<ElementRef<HTMLElement>>('threadHeading');
   readonly id = computed(() => this.params()?.get('conversationId') ?? null);
   readonly recipient = computed(() => this.query()?.get('recipientId') ?? null);
-  readonly recipientName = signal('New message');
+  readonly recipientProfile = computed(() => {
+    const id = this.recipient();
+    if (!id) return undefined;
+    const info = this.router.lastSuccessfulNavigation()?.extras.info as
+      | {
+          chatRecipient?: {
+            id: string;
+            displayName: string;
+            avatarUrl?: string | null;
+            nativeLanguage?: string | null;
+          };
+        }
+      | undefined;
+    const recipient = info?.chatRecipient;
+    return recipient?.id === id
+      ? recipient
+      : this.store.inbox().find((row) => row.participant.id === id)?.participant;
+  });
+  readonly recipientName = computed(() => this.recipientProfile()?.displayName || 'New message');
+  readonly spokenLanguage = computed(() =>
+    displayLanguageName(
+      this.conversation()?.participant?.nativeLanguage ?? this.recipientProfile()?.nativeLanguage,
+    ),
+  );
+  readonly conversationStarters = [
+    'Hi! Would you like to practise together?',
+    'What language are you working on?',
+  ];
+  readonly messageRows = computed(() => groupMessages(this.store.messages()));
+  readonly enteringMessage = signal<string | null>(null);
   readonly requestsView = computed(() => this.query()?.get('view') === 'requests');
   readonly focused = computed(() => Boolean(this.id() || this.recipient()));
   readonly conversation = this.store.activeConversation;
   readonly incoming = computed(() =>
     this.store.requests().find((x) => x.conversationId === this.id()),
   );
+  private readonly users = inject(UsersApi);
+  private readonly requesterBatch = computed(() => {
+    const account = this.availability.accountId();
+    if (!account || account !== this.store.accountId()) return undefined;
+    const ids = this.requestsView()
+      ? this.store.requests().map((request) => request.requesterId)
+      : this.incoming()
+        ? [this.incoming()!.requesterId]
+        : [];
+    return ids.length ? account + ':' + [...new Set(ids)].sort().join(',') : undefined;
+  });
+  private readonly requesterLookup = rxResource({
+    params: () => this.requesterBatch(),
+    stream: ({ params }) =>
+      this.users.getBatch(params.split(':', 2)[1]?.split(',') ?? []).pipe(catchError(() => of([]))),
+  });
+  readonly requesterProfiles = computed(
+    () => new Map((this.requesterLookup.value() ?? []).map((person) => [person.id, person])),
+  );
   readonly draftStart = signal('');
   readonly starting = this.store.starting;
   readonly deciding = signal(false);
   readonly reportNotice = signal('');
+  private starterDraft: string | null = null;
+  readonly showStarters = signal(true);
   readonly unseen = signal(false);
   readonly offline = signal(this.doc.defaultView?.navigator.onLine === false);
   readonly maxLength = MESSAGE_MAX_LENGTH;
@@ -117,6 +183,8 @@ export class ChatsPage {
       this.recipient();
       this.store.accountId();
       this.draftStart.set('');
+      this.starterDraft = null;
+      this.showStarters.set(true);
       this.reportNotice.set('');
     });
     afterRenderEffect(() => {
@@ -127,6 +195,7 @@ export class ChatsPage {
         this.previous = current;
         this.docking = true;
         this.newest = undefined;
+        this.enteringMessage.set(null);
         this.anchor = null;
         this.unseen.set(false);
         this.heading()?.nativeElement.focus({ preventScroll: true });
@@ -138,15 +207,42 @@ export class ChatsPage {
         this.anchor = null;
       }
       const newest = entries.at(-1)?.key;
-      if (this.docking) this.bottom(el);
-      else if (this.newest && newest && newest !== this.newest) this.unseen.set(true);
+      if (this.docking) {
+        this.bottom(el);
+        if (this.newest && newest && newest !== this.newest && !this.anchor) {
+          this.enteringMessage.set(newest);
+        }
+      } else if (this.newest && newest && newest !== this.newest) {
+        this.unseen.set(true);
+      }
       this.newest = newest;
       if (!this.store.loadingHistory()) this.markVisible(el);
     });
   }
 
+  async chooseRecipient(): Promise<void> {
+    const account = this.store.accountId();
+    if (!account) return;
+    const { openChatsRecipientPicker } = await import('../ui/chats-recipient-picker');
+    if (this.destroyRef.destroyed || account !== this.store.accountId()) return;
+    const person = await firstValueFrom(openChatsRecipientPicker(this.dialog, this.breakpoints));
+    if (!person || this.destroyRef.destroyed || account !== this.store.accountId()) return;
+    const existing = this.store
+      .inbox()
+      .find((row) => row.participant.id === person.id && row.status !== 'RESTRICTED');
+    if (existing) {
+      void this.router.navigate(['/chats', existing.conversationId]);
+      return;
+    }
+    void this.router.navigate(['/chats'], {
+      queryParams: { recipientId: person.id },
+      info: { chatRecipient: person },
+    });
+  }
+
   requestName(id: string): string {
     return (
+      this.requesterProfiles().get(id)?.displayName ??
       this.store.inbox().find((row) => row.participant.id === id)?.participant.displayName ??
       'Message request'
     );
@@ -212,6 +308,19 @@ export class ChatsPage {
     if (isStart) void this.start();
     else this.send();
   }
+  setStartDraft(value: string): void {
+    this.draftStart.set(value);
+    this.showStarters.set(!value.trim() || value === this.starterDraft);
+  }
+
+  useStarter(value: string): void {
+    this.starterDraft = value;
+    this.setStartDraft(value);
+    this.startComposer()?.nativeElement.focus();
+  }
+
+  private readonly startComposer = viewChild<ElementRef<HTMLTextAreaElement>>('startComposer');
+
   send(): void {
     if (this.offline() || !this.canSend() || this.composing || !this.store.draft().trim()) return;
     this.docking = true;
@@ -244,13 +353,14 @@ export class ChatsPage {
     try {
       if (
         (await this.store.decide(row.conversationId, choice)) &&
-        choice === 'decline' &&
         this.id() === row.conversationId &&
         this.store.accountId() === account
       ) {
-        void this.router.navigate(['/chats'], {
-          queryParams: { view: 'requests' },
-        });
+        if (choice === 'decline') {
+          void this.router.navigate(['/chats'], { queryParams: { view: 'requests' } });
+        } else {
+          this.heading()?.nativeElement.focus({ preventScroll: true });
+        }
       }
     } finally {
       this.deciding.set(false);

@@ -92,7 +92,7 @@
 .rows {
   display: grid;
   gap: 3px;
-  border-radius: 24px;
+  border-radius: var(--r-l-max);
   overflow: clip;
 }
 .row {
@@ -105,7 +105,7 @@
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
   text-decoration: none;
-  border-radius: 5px;
+  border-radius: var(--r-xs);
 }
 .row[aria-current],
 .row:hover {
@@ -153,15 +153,6 @@
 .meta {
   justify-items: end;
 }
-.count {
-  min-inline-size: 20px;
-  min-block-size: 20px;
-  padding: 2px 6px;
-  border-radius: 12px;
-  background: var(--mat-sys-primary);
-  color: var(--mat-sys-on-primary);
-  text-align: center;
-}
 .history {
   padding: 12px;
   overflow-anchor: none;
@@ -177,49 +168,68 @@
   inline-size: min(100%, 720px);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sp-m);
 }
 .message {
   align-self: start;
   display: grid;
   justify-items: start;
   gap: 2px;
-  max-inline-size: min(100%, 560px);
+  max-inline-size: min(85%, 35rem);
   min-inline-size: 0;
 }
 .message.mine {
   align-self: end;
   justify-items: end;
 }
-.message.connected {
-  margin-block-start: -7px;
+.message.connects-before {
+  margin-block-start: calc(-1 * var(--sp-s));
 }
 .message-main {
   display: flex;
   align-items: center;
   min-inline-size: 0;
+  max-inline-size: 100%;
 }
 .bubble {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   min-inline-size: 0;
   unicode-bidi: isolate;
-  border-radius: 20px;
+  border-radius: var(--r-l-inc);
   background: var(--mat-sys-surface-container-high);
-  padding: 10px 13px;
-  font-size: 1rem;
-  line-height: 1.4;
+  padding: var(--sp-s) var(--sp-m);
+  font-size: var(--type-size-body);
+  line-height: 1.5;
 }
 .mine .bubble {
   background: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
 }
-.connected .bubble {
-  border-start-start-radius: 7px;
+.message:not(.mine).connects-before .bubble {
+  border-start-start-radius: var(--r-xs);
 }
-.mine.connected .bubble {
-  border-start-start-radius: 20px;
-  border-start-end-radius: 7px;
+.message:not(.mine).connects-after .bubble {
+  border-end-start-radius: var(--r-xs);
+}
+.mine.connects-before .bubble {
+  border-start-end-radius: var(--r-xs);
+}
+.mine.connects-after .bubble {
+  border-end-end-radius: var(--r-xs);
+}
+.message.entering .bubble {
+  animation: chat-message-arrive var(--motion-standard) var(--motion-standard-easing) both;
+}
+@keyframes chat-message-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 :host-context([dir='rtl']) .back-icon {
   transform: scaleX(-1);
@@ -231,7 +241,6 @@
   margin-inline: 8px;
   flex-wrap: wrap;
 }
-.message-menu,
 .composer button {
   flex: none;
 }
@@ -249,7 +258,7 @@
 .request {
   padding: 16px;
   margin: 12px;
-  border-radius: 24px;
+  border-radius: var(--r-l-max);
   background: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);
   overflow-wrap: anywhere;
@@ -282,9 +291,9 @@
   min-inline-size: 0;
   max-block-size: 33dvh;
   min-block-size: 48px;
-  resize: vertical;
-  padding: 10px 12px;
-  border-radius: 18px;
+  resize: none;
+  padding: var(--sp-s) var(--sp-m);
+  border-radius: var(--r-l-inc);
   border: 1px solid var(--mat-sys-outline);
   color: inherit;
   background: var(--mat-sys-surface-container-low);
@@ -292,18 +301,21 @@
   font-size: 1rem;
 }
 .composer button {
-  border-radius: 18px;
+  border-radius: var(--r-full);
+  background: var(--mat-sys-surface-container);
   transition:
     background-color var(--motion-effects, 180ms),
-    border-radius var(--motion-fast, 120ms);
+    border-radius var(--motion-fast, 120ms),
+    transform var(--motion-fast) var(--motion-standard-easing);
 }
 .composer button.enabled:not(:disabled) {
   background: var(--mat-sys-primary);
   color: var(--mat-sys-on-primary);
-  border-radius: 16px;
+  border-radius: var(--r-l);
 }
 .composer button.enabled:active {
-  border-radius: 26px;
+  border-radius: var(--r-l-inc);
+  transform: scale(0.94);
 }
 a[mat-icon-button],
 button[mat-icon-button] {
@@ -347,6 +359,12 @@ button[mat-icon-button] {
   .composer button {
     transition: none;
   }
+  .composer button.enabled:active {
+    transform: none;
+  }
+  .message.entering .bubble {
+    animation: none;
+  }
 }
 
 .privacy-bar {
@@ -360,16 +378,6 @@ button[mat-icon-button] {
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
-@media (hover: hover) and (pointer: fine) {
-  .message-menu {
-    opacity: 0;
-  }
-  .message:hover .message-menu,
-  .message:focus-within .message-menu,
-  .message-menu[aria-expanded='true'] {
-    opacity: 1;
-  }
-}
 
 .privacy-entry {
   border-radius: var(--r-l);
@@ -377,9 +385,14 @@ button[mat-icon-button] {
   max-inline-size: 100%;
   white-space: normal;
   text-align: start;
+  block-size: auto;
+  padding-block: var(--sp-xs);
+}
+.privacy-copy {
+  display: grid;
+  gap: var(--sp-2xs, 2px);
 }
 .privacy-value {
-  margin-inline-start: var(--sp-xs);
   font-size: 0.75rem;
   color: var(--mat-sys-on-surface-variant);
 }
@@ -407,4 +420,133 @@ button[mat-icon-button] {
 }
 .reply-notice + .composer {
   margin-block-start: 0;
+}
+
+.first-chat {
+  --empty-state-icon-bg: var(--mat-sys-secondary-container);
+  --empty-state-icon-ink: var(--mat-sys-on-secondary-container);
+}
+.row.unread-row {
+  background: var(--mat-sys-surface-container);
+}
+.row.unread-row strong {
+  font-weight: var(--type-weight-semibold, 600);
+}
+.row.request-row {
+  background: var(--mat-sys-secondary-container);
+}
+.request-icon {
+  display: grid;
+  place-items: center;
+  inline-size: var(--touch-min);
+  block-size: var(--touch-min);
+  flex: none;
+  border-radius: var(--r-l) var(--r-l) var(--r-l-inc) var(--r-xs);
+  color: var(--mat-sys-on-secondary);
+  background: var(--mat-sys-secondary);
+}
+.request-row .request-icon {
+  inline-size: 44px;
+  block-size: 44px;
+}
+.summary .draft-preview {
+  color: var(--mat-sys-primary);
+}
+.summary .failed-preview,
+.message-meta .failed-preview {
+  color: var(--mat-sys-error);
+}
+.failed-preview mat-icon {
+  vertical-align: text-bottom;
+  font-size: 1rem;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+.thread-identity {
+  min-inline-size: 0;
+}
+.thread-language {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: var(--type-size-supporting);
+  overflow-wrap: anywhere;
+}
+.thread-avatar {
+  flex: none;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+}
+.message-date {
+  align-self: center;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: var(--type-size-label);
+  padding-block: var(--sp-s);
+}
+.sent-icon {
+  inline-size: 1rem;
+  block-size: 1rem;
+  font-size: 1rem;
+  color: var(--mat-sys-primary);
+}
+.request-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-m);
+  margin-block-end: var(--sp-m);
+}
+.request-heading h3 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.request-heading span {
+  font-size: var(--type-size-supporting);
+}
+.request-message {
+  background: var(--mat-sys-surface-container-lowest);
+  color: var(--mat-sys-on-surface);
+  border-radius: var(--r-l-inc);
+  padding: var(--sp-m);
+}
+.request-outgoing {
+  background: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface);
+}
+.request-outgoing .request-heading {
+  margin-block-end: 0;
+}
+.request-outgoing .request-icon {
+  color: var(--mat-sys-on-primary-container);
+  background: var(--mat-sys-primary-container);
+}
+.intro-scroll {
+  overflow: auto;
+  min-block-size: 0;
+  flex: 1 1 0;
+}
+.starter-list {
+  display: grid;
+  gap: var(--sp-s);
+}
+.starter-list button {
+  min-block-size: var(--touch-min);
+  height: auto;
+  white-space: normal;
+  text-align: start;
+}
+
+.bubble-action {
+  min-block-size: var(--touch-min);
+  border: 0;
+  color: inherit;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.bubble-action:hover,
+.bubble-action[aria-expanded='true'] {
+  background: var(--mat-sys-surface-container-highest);
+}
+.bubble-action:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }

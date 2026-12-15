@@ -1,0 +1,62 @@
+<app-dialog-header title="New message" [showClose]="true" />
+<mat-dialog-content class="recipient-picker">
+  <app-search-field
+    ariaLabel="Search people by name or username"
+    placeholder="Search people"
+    [value]="query()"
+    [maxLength]="80"
+    (valueChange)="query.set($event)"
+    (arrowDown)="focusResults($event)"
+  />
+
+  <div class="picker-results">
+    @if (!canSearch()) {
+      <p class="picker-hint">Enter at least 2 characters.</p>
+    } @else if (loading()) {
+      <div class="picker-loading" role="status">
+        <mat-spinner diameter="22" aria-hidden="true" />
+        <span>Searching people…</span>
+      </div>
+    } @else if (failed()) {
+      <app-empty-state
+        icon="wifi_off"
+        title="Couldn't search people"
+        variant="error"
+        [headingLevel]="3"
+      >
+        <button matButton type="button" (click)="retry()">Try again</button>
+      </app-empty-state>
+    } @else if (recipients().length === 0) {
+      <app-empty-state
+        icon="search"
+        title="No matching people"
+        message="Try another name or username."
+        [headingLevel]="3"
+      />
+    } @else {
+      <ul class="recipient-list" aria-label="People found">
+        @for (person of recipients(); track person.id) {
+          <li>
+            <button
+              #resultButton
+              class="recipient-row"
+              matButton
+              type="button"
+              (click)="select(person)"
+            >
+              <span class="recipient-content">
+                <app-user-avatar [src]="person.avatarUrl" [name]="person.displayName" size="md" />
+                <span class="recipient-label">
+                  <strong dir="auto">{{ person.displayName }}</strong>
+                  @if (person.username) {
+                    <span dir="auto">{{ person.username }}</span>
+                  }
+                </span>
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+</mat-dialog-content>

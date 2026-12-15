@@ -78,7 +78,8 @@
   flex-direction: column;
   width: 100%;
   min-width: 0;
-  padding-block: var(--page-pad-y) var(--mobile-tabbar-clearance);
+  padding-block: var(--page-pad-y)
+    calc(var(--mobile-tabbar-clearance) + var(--mobile-tabbar-extra-clearance, 0px));
   padding-left: max(var(--page-pad-x), env(safe-area-inset-left, 0px));
   padding-right: max(var(--page-pad-x), env(safe-area-inset-right, 0px));
 }
@@ -179,8 +180,8 @@
 .app.chats-active .app-drawer-content {
   height: 100%;
 }
-.app.chats-active.banner-visible .main {
-  padding-bottom: var(--mobile-tabbar-clearance);
+.app.chats-active.banner-visible:not(.chat-focused) .main {
+  padding-bottom: calc(var(--mobile-tabbar-clearance) + var(--mobile-tabbar-extra-clearance, 0px));
 }
 .app.chats-active .main > app-chats-page {
   display: block;
@@ -189,13 +190,20 @@
   height: auto;
 }
 @media (max-width: 47.99rem) {
-  .app.chat-focused .main {
+  .app.chats-active.chat-focused .main {
     padding-block: 0 max(var(--sp-s), env(safe-area-inset-bottom, 0px));
-    padding-inline: max(var(--sp-s), env(safe-area-inset-left, 0px)) max(var(--sp-s), env(safe-area-inset-right, 0px));
+    padding-inline: max(var(--sp-s), env(safe-area-inset-left, 0px))
+      max(var(--sp-s), env(safe-area-inset-right, 0px));
   }
 }
 @media (min-width: 48rem) {
   .app.chats-active.banner-visible .main {
     padding-bottom: var(--page-pad-y);
+  }
+}
+
+@media (max-width: 20rem) {
+  .app:not(.in-room):has(~ app-mobile-tabbar.with-chats) {
+    --mobile-tabbar-extra-clearance: calc(var(--touch-min) + var(--sp-xs));
   }
 }

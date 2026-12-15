@@ -41,10 +41,10 @@ describe('ChatsStore', () => {
   let store: ChatsStore;
   let http: HttpTestingController;
 
-  function lists() {
+  function lists(items = [row]) {
     http
       .expectOne(conversation)
-      .flush({ items: [row], nextBeforeActivityAt: null, nextBeforeConversationId: null });
+      .flush({ items, nextBeforeActivityAt: null, nextBeforeConversationId: null });
     http.expectOne(requests).flush({ items: [], nextExpiresAt: null, nextConversationId: null });
     http
       .expectOne(`${conversation}/privacy`)
@@ -80,6 +80,57 @@ describe('ChatsStore', () => {
     const all = mergeChatMessages([], [message(3, 'a'), message(1, 'a', 'peer'), message(3, 'a')]);
     expect(all.map((m) => m.sequence)).toEqual([1, 3]);
     expect(new Set(all.map((m) => m.key)).size).toBe(2);
+  });
+
+  it('prioritizes failed over draft over sending over the server preview without changing rows', async () => {
+    await connected();
+    const server = { ...row, lastMessagePreview: 'From the server' };
+    const refresh = store.refresh();
+    lists([server]);
+    http.expectOne(url).flush({ messages: [], nextBeforeSequence: null });
+    await refresh;
+    const preview = () => store.inboxPreviews().get('room');
+    expect(preview()).toEqual({ kind: 'latest', text: 'From the server' });
+
+    store.setDraft('  First draft  ');
+    expect(preview()).toEqual({ kind: 'draft', text: 'First draft' });
+    const sending = store.send();
+    const post = http.expectOne({ method: 'POST', url });
+    expect(preview()).toEqual({ kind: 'pending', source: 'send' });
+
+    store.setDraft('New draft');
+    expect(preview()).toEqual({ kind: 'draft', text: 'New draft' });
+    post.flush(null, { status: 503, statusText: 'Unavailable' });
+    await sending;
+    expect(preview()).toEqual({ kind: 'failed' });
+    expect(store.inbox()).toEqual([server]);
+
+    store.dismissFailed((post.request.body as DraftPayload).clientMessageId);
+    expect(preview()).toEqual({ kind: 'draft', text: 'New draft' });
+  });
+
+  it('does not expose local or server text after history access is denied during an inbox refresh', async () => {
+    await connected();
+    store.setDraft('Private draft');
+    const refresh = store.refresh();
+    http.expectOne(url).flush(null, { status: 404, statusText: 'Not Found' });
+    await Promise.resolve();
+    lists([{ ...row, lastMessagePreview: 'Stale server text' }]);
+    await refresh;
+    expect(store.inboxPreviews().get('room')).toEqual({ kind: 'restricted' });
+    expect(store.activeStatus()).toBe('RESTRICTED');
+    expect(store.messages()).toEqual([]);
+  });
+
+  it('does not display preview text supplied with a restricted row', async () => {
+    store.setAccount('me');
+    lists([
+      { ...row, status: 'RESTRICTED', lastMessagePreview: 'Private' },
+      { ...row, conversationId: 'pending', status: 'PENDING', lastMessagePreview: 'Private' },
+    ]);
+    await Promise.resolve();
+    expect(store.inboxPreviews().get('room')).toEqual({ kind: 'restricted' });
+    expect(store.inboxPreviews().get('pending')).toEqual({ kind: 'pending', source: 'request' });
   });
 
   it('preserves immutable retry payload and accepts server order for concurrent sends', async () => {

@@ -13,6 +13,7 @@ import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
 })
 export class InRoomBanner {
   readonly visible = input.required<boolean>();
+  readonly compact = input(false);
   readonly roomTitle = input.required<string>();
   readonly hostUserId = input<string | null>(null);
   readonly hostName = input('Host');

@@ -1,5 +1,5 @@
 @if (availability.checking()) {
-  <p class="notice" role="status">Checking messaging access…</p>
+  <mat-progress-bar mode="indeterminate" aria-label="Checking messaging access" />
 } @else if (!availability.available() || store.privacy()?.eligible === false) {
   <div class="notice">
     <h1>Chats</h1>
@@ -35,9 +35,9 @@
     <aside class="inbox" aria-label="Chats inbox">
       <header class="inbox-header">
         <h1>Chats</h1>
-        <a mat-icon-button routerLink="/people" aria-label="Find someone to message"
-          ><mat-icon>edit</mat-icon></a
-        >
+        <button mat-icon-button type="button" aria-label="New message" (click)="chooseRecipient()">
+          <mat-icon aria-hidden="true">edit</mat-icon>
+        </button>
       </header>
       <nav class="filters" aria-label="Chat views">
         <a routerLink="/chats" [attr.aria-current]="requestsView() ? null : 'page'">All</a>
@@ -58,7 +58,9 @@
             [disabled]="savingPrivacy()"
           >
             <mat-icon aria-hidden="true">lock_outline</mat-icon>
-            Who can message me <span class="privacy-value">{{ label }}</span>
+            <span class="privacy-copy"
+              ><span>Who can message me</span><span class="privacy-value">{{ label }}</span></span
+            >
           </button>
           @if (!focused() && store.actionError()) {
             <p class="notice" role="alert">{{ store.actionError() }}</p>
@@ -67,22 +69,37 @@
       }
       <div class="inbox-scroll">
         @if (requestsView()) {
-          @if (store.loadingRequests()) {
-            <p role="status">Loading requests…</p>
+          @if (store.loadingRequests() && !store.requests().length) {
+            <mat-progress-bar mode="indeterminate" aria-label="Loading requests" />
           }
           @if (store.requestsError()) {
-            <p role="alert">{{ store.requestsError() }}</p>
-            <button mat-button (click)="store.refresh()">Try again</button>
+            <app-empty-state variant="error" icon="error_outline" title="Couldn’t load requests">
+              <button matButton="outlined" type="button" (click)="store.refresh()">
+                Try again
+              </button>
+            </app-empty-state>
           }
           <div class="rows">
             @for (request of store.requests(); track request.conversationId) {
               <a
-                class="row"
+                class="row request-row"
                 [routerLink]="['/chats', request.conversationId]"
                 [queryParams]="{ view: 'requests' }"
                 [attr.aria-current]="id() === request.conversationId ? 'page' : null"
               >
-                <span class="avatar" aria-hidden="true"><mat-icon>person</mat-icon></span>
+                @if (requesterProfiles().get(request.requesterId); as sender) {
+                  <app-user-avatar
+                    class="avatar"
+                    aria-hidden="true"
+                    loading="lazy"
+                    [src]="sender.avatarUrl"
+                    [name]="sender.displayName"
+                  />
+                } @else {
+                  <span class="avatar request-icon" aria-hidden="true"
+                    ><mat-icon>mail_outline</mat-icon></span
+                  >
+                }
                 <span class="summary"
                   ><strong>{{ requestName(request.requesterId) }}</strong
                   ><span dir="auto">{{ request.initialMessage.text }}</span></span
@@ -90,7 +107,7 @@
               </a>
             } @empty {
               @if (!store.loadingRequests() && !store.requestsError()) {
-                <p>No message requests.</p>
+                <app-empty-state icon="done_all" title="No message requests" />
               }
             }
           </div>
@@ -104,17 +121,27 @@
             </button>
           }
         } @else {
-          @if (store.loadingInbox()) {
-            <p role="status">Loading chats…</p>
+          @if (store.loadingInbox() && !store.inbox().length) {
+            <mat-progress-bar mode="indeterminate" aria-label="Loading chats" />
           }
           @if (store.inboxError()) {
-            <p role="alert">{{ store.inboxError() }}</p>
-            <button mat-button (click)="store.refresh()">Try again</button>
+            <app-empty-state
+              variant="error"
+              [icon]="offline() ? 'wifi_off' : 'error_outline'"
+              title="Couldn’t load chats"
+              [message]="offline() ? 'You’re offline. Try again when you’re connected.' : null"
+            >
+              <button matButton="outlined" type="button" (click)="store.refresh()">
+                Try again
+              </button>
+            </app-empty-state>
           }
           <div class="rows">
             @for (row of store.inbox(); track row.conversationId) {
+              @let preview = store.inboxPreviews().get(row.conversationId);
               <a
                 class="row"
+                [class.unread-row]="row.unreadCount > 0 && preview?.kind !== 'restricted'"
                 [routerLink]="['/chats', row.conversationId]"
                 [attr.aria-current]="id() === row.conversationId ? 'page' : null"
               >
@@ -125,15 +152,36 @@
                   [src]="row.participant.avatarUrl"
                   [name]="row.participant.displayName"
                 />
-                <span class="summary"
-                  ><strong dir="auto">{{ row.participant.displayName }}</strong
-                  ><span dir="auto">{{ row.lastMessagePreview }}</span></span
-                >
+                <span class="summary">
+                  <strong dir="auto">{{ row.participant.displayName }}</strong>
+                  @switch (preview?.kind) {
+                    @case ('restricted') {
+                      <span>Messaging unavailable</span>
+                    }
+                    @case ('failed') {
+                      <span class="failed-preview"
+                        ><mat-icon aria-hidden="true">error_outline</mat-icon> Message not
+                        sent</span
+                      >
+                    }
+                    @case ('draft') {
+                      <span class="draft-preview"
+                        >Draft: <bdi>{{ preview?.text }}</bdi></span
+                      >
+                    }
+                    @case ('pending') {
+                      <span>{{ preview?.source === 'request' ? 'Request sent' : 'Sending…' }}</span>
+                    }
+                    @case ('latest') {
+                      <span dir="auto">{{ preview?.text }}</span>
+                    }
+                  }
+                </span>
                 <span class="meta"
                   ><time [attr.datetime]="row.lastActivityAt">{{
                     row.lastActivityAt | date: 'shortTime'
                   }}</time>
-                  @if (row.unreadCount) {
+                  @if (row.unreadCount && preview?.kind !== 'restricted') {
                     <app-count-badge
                       [count]="row.unreadCount"
                       tone="primary"
@@ -145,8 +193,14 @@
               </a>
             } @empty {
               @if (!store.loadingInbox() && !store.inboxError()) {
-                <p>No conversations yet.</p>
-                <a mat-button routerLink="/people">Find someone to message</a>
+                <app-empty-state
+                  class="first-chat"
+                  icon="forum"
+                  title="Start a conversation"
+                  message="Find a language partner and say hello."
+                >
+                  <a matButton="filled" routerLink="/people">Explore people</a>
+                </app-empty-state>
               }
             }
           </div>
@@ -169,16 +223,35 @@
             aria-label="Back to chats"
             ><mat-icon class="back-icon">arrow_back</mat-icon></a
           >
-          <h2 tabindex="-1" #threadHeading dir="auto">
-            {{
-              conversation()?.participant?.displayName ||
-                (incoming()
-                  ? requestName(incoming()!.requesterId)
-                  : recipient()
-                    ? recipientName()
-                    : 'Conversation')
-            }}
-          </h2>
+          @let person = conversation()?.participant || recipientProfile();
+          @if (person) {
+            <app-user-avatar
+              class="thread-avatar"
+              aria-hidden="true"
+              size="md"
+              [src]="person.avatarUrl"
+              [name]="person.displayName"
+            />
+          } @else if (incoming()) {
+            <span class="avatar request-icon" aria-hidden="true"
+              ><mat-icon>mail_outline</mat-icon></span
+            >
+          }
+          <div class="thread-identity">
+            <h2 tabindex="-1" #threadHeading dir="auto">
+              {{
+                person?.displayName ||
+                  (incoming()
+                    ? requestName(incoming()!.requesterId)
+                    : recipient()
+                      ? recipientName()
+                      : 'Conversation')
+              }}
+            </h2>
+            @if (spokenLanguage(); as language) {
+              <span class="thread-language">Speaks {{ language }}</span>
+            }
+          </div>
         </header>
         @if (offline()) {
           <p class="notice" role="status">
@@ -187,9 +260,17 @@
         }
         @if (id()) {
           @if (incoming(); as request) {
-            <div class="request">
-              <h3>Message request</h3>
-              <p dir="auto">{{ request.initialMessage.text }}</p>
+            <div class="request request-incoming">
+              <div class="request-heading">
+                <span class="request-icon" aria-hidden="true"
+                  ><mat-icon>mail_outline</mat-icon></span
+                >
+                <div>
+                  <h3>Message request</h3>
+                  <span>Accept to let them keep messaging you.</span>
+                </div>
+              </div>
+              <p class="request-message" dir="auto">{{ request.initialMessage.text }}</p>
               <div class="request-actions">
                 <button mat-flat-button [disabled]="deciding()" (click)="decide('accept')">
                   Accept</button
@@ -238,72 +319,111 @@
                   Earlier messages
                 </button>
               }
-              @if (store.loadingHistory()) {
-                <p role="status">Loading messages…</p>
+              @if (store.loadingHistory() && !store.messages().length) {
+                <mat-progress-bar mode="indeterminate" aria-label="Loading messages" />
               }
               @if (store.historyError()) {
-                <p role="alert">{{ store.historyError() }}</p>
-                <button mat-button (click)="store.refresh()">Try again</button>
+                <app-empty-state
+                  variant="error"
+                  [headingLevel]="3"
+                  icon="error_outline"
+                  [title]="store.historyError()"
+                >
+                  <button matButton="outlined" type="button" (click)="store.refresh()">
+                    Try again
+                  </button>
+                </app-empty-state>
               }
               <ol class="messages">
-                @for (msg of store.messages(); track msg.key; let i = $index) {
+                @for (row of messageRows(); track row.message.key) {
+                  @let msg = row.message;
+                  @let own = msg.senderId === store.accountId();
+                  @if (row.startsDay) {
+                    <li class="message-date">
+                      <time [attr.datetime]="msg.createdAt">{{
+                        msg.createdAt | date: 'mediumDate'
+                      }}</time>
+                    </li>
+                  }
                   <li
                     class="message"
-                    [class.mine]="msg.senderId === store.accountId()"
-                    [class.connected]="store.messages()[i - 1]?.senderId === msg.senderId"
+                    [class.mine]="own"
+                    [class.connects-before]="row.connectsBefore"
+                    [class.connects-after]="row.connectsAfter"
+                    [class.entering]="enteringMessage() === msg.key"
                     [attr.data-sequence]="msg.sequence"
                   >
+                    <span class="sr-only"
+                      >{{
+                        own
+                          ? 'You'
+                          : conversation()?.participant?.displayName || 'Other participant'
+                      }}:
+                    </span>
                     <div class="message-main">
-                      <div class="bubble" dir="auto">
-                        {{ msg.text || 'Message unavailable' }}
-                      </div>
-                      @if (
-                        msg.senderId !== store.accountId() &&
-                        msg.delivery === 'sent' &&
-                        msg.id &&
-                        msg.text
-                      ) {
+                      @if (!own && msg.delivery === 'sent' && msg.id && msg.text) {
                         <button
-                          mat-icon-button
-                          class="message-menu"
+                          class="bubble bubble-action"
+                          type="button"
+                          dir="auto"
                           [matMenuTriggerFor]="reportOptions"
-                          aria-label="Report message"
                         >
-                          <mat-icon>more_vert</mat-icon>
+                          <span class="sr-only">Message actions: </span>{{ msg.text }}
                         </button>
-                        <mat-menu #reportOptions="matMenu"
-                          ><button mat-menu-item (click)="report(msg.id, 'SPAM')">
-                            Report spam</button
-                          ><button mat-menu-item (click)="report(msg.id, 'HARASSMENT')">
-                            Report harassment</button
-                          ><button mat-menu-item (click)="report(msg.id, 'UNSAFE_CONTENT')">
-                            Report unsafe content</button
-                          ><button mat-menu-item (click)="report(msg.id, 'OTHER')">
+                        <mat-menu #reportOptions="matMenu" aria-label="Message actions">
+                          <button mat-menu-item (click)="report(msg.id, 'SPAM')">
+                            Report spam
+                          </button>
+                          <button mat-menu-item (click)="report(msg.id, 'HARASSMENT')">
+                            Report harassment
+                          </button>
+                          <button mat-menu-item (click)="report(msg.id, 'UNSAFE_CONTENT')">
+                            Report unsafe content
+                          </button>
+                          <button mat-menu-item (click)="report(msg.id, 'OTHER')">
                             Report another issue
-                          </button></mat-menu
-                        >
+                          </button>
+                        </mat-menu>
+                      } @else {
+                        <div class="bubble" dir="auto">{{ msg.text || 'Message unavailable' }}</div>
                       }
                     </div>
-                    <span class="message-meta"
-                      ><span class="sr-only"
-                        >{{
-                          msg.senderId === store.accountId()
-                            ? 'You'
-                            : conversation()?.participant?.displayName || 'Other participant'
-                        }}, </span
-                      ><time [attr.datetime]="msg.createdAt">{{
-                        msg.createdAt | date: 'shortTime'
-                      }}</time>
-                      @if (msg.delivery === 'pending') {
-                        <span role="status">Sending…</span>
-                      }
-                      @if (msg.delivery === 'failed') {
-                        <button mat-button (click)="store.retry(msg.clientMessageId)">Retry</button
-                        ><button mat-button (click)="store.dismissFailed(msg.clientMessageId)">
-                          Discard
-                        </button>
-                      }
-                    </span>
+                    @if (!row.connectsAfter || msg.delivery !== 'sent') {
+                      <div class="message-meta">
+                        @switch (msg.delivery) {
+                          @case ('pending') {
+                            <span role="status">Sending…</span>
+                          }
+                          @case ('failed') {
+                            <span class="failed-preview" role="status">Message not sent</span>
+                            <button
+                              mat-button
+                              type="button"
+                              [disabled]="offline()"
+                              (click)="store.retry(msg.clientMessageId)"
+                            >
+                              Retry
+                            </button>
+                            <button
+                              mat-button
+                              type="button"
+                              (click)="store.dismissFailed(msg.clientMessageId)"
+                            >
+                              Discard
+                            </button>
+                          }
+                          @default {
+                            <time [attr.datetime]="msg.createdAt">{{
+                              msg.createdAt | date: 'shortTime'
+                            }}</time>
+                            @if (own) {
+                              <mat-icon class="sent-icon" aria-hidden="true">check</mat-icon
+                              ><span class="sr-only">Sent</span>
+                            }
+                          }
+                        }
+                      </div>
+                    }
                   </li>
                 }
               </ol>
@@ -332,7 +452,10 @@
                 <label class="sr-only" for="chat-draft">Message</label
                 ><textarea
                   id="chat-draft"
-                  rows="2"
+                  cdkTextareaAutosize
+                  [cdkAutosizeMinRows]="1"
+                  [cdkAutosizeMaxRows]="5"
+                  rows="1"
                   [maxLength]="maxLength"
                   placeholder="Write a message"
                   dir="auto"
@@ -349,33 +472,60 @@
                   [disabled]="offline() || !store.draft().trim()"
                   aria-label="Send message"
                 >
-                  <mat-icon>send</mat-icon>
+                  <mat-icon aria-hidden="true">send</mat-icon>
                 </button>
               </form>
             } @else if (!store.loadingHistory()) {
-              <p class="notice">
-                @switch (store.activeStatus()) {
-                  @case ('PENDING') {
-                    Request sent. You can message once it’s accepted.
+              @if (store.activeStatus() === 'PENDING') {
+                <div class="request request-outgoing" role="status">
+                  <div class="request-heading">
+                    <span class="request-icon" aria-hidden="true"
+                      ><mat-icon>mark_email_read</mat-icon></span
+                    >
+                    <div>
+                      <h3>Request sent</h3>
+                      <span>You can message again once it’s accepted.</span>
+                    </div>
+                  </div>
+                </div>
+              } @else {
+                <p class="notice">
+                  @switch (store.activeStatus()) {
+                    @case ('RESTRICTED') {
+                      You can’t send messages in this conversation.
+                    }
+                    @case ('CLOSED') {
+                      This conversation is closed.
+                    }
+                    @default {
+                      Sending isn’t available here.
+                    }
                   }
-                  @case ('RESTRICTED') {
-                    You can’t send messages in this conversation.
-                  }
-                  @case ('CLOSED') {
-                    This conversation is closed.
-                  }
-                  @default {
-                    Sending isn’t available here.
-                  }
-                }
-              </p>
+                </p>
+              }
             }
           }
         } @else if (recipient()) {
-          <div class="request">
-            <h3>Start a conversation</h3>
-            <p>They may need to accept your request before you can chat.</p>
-          </div>
+          <section class="intro-scroll" aria-label="Start a conversation">
+            @if (showStarters()) {
+              <div class="request intro">
+                <div class="request-heading">
+                  <span class="request-icon" aria-hidden="true"><mat-icon>forum</mat-icon></span>
+                  <div>
+                    <h3>Say hello</h3>
+                    <span>Use a starter or write your own.</span>
+                  </div>
+                </div>
+                <div class="starter-list">
+                  @for (starter of conversationStarters; track starter) {
+                    <button matButton="tonal" type="button" (click)="useStarter(starter)">
+                      {{ starter }} <mat-icon aria-hidden="true">arrow_downward</mat-icon>
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </section>
           @if (store.privacy()?.eligible) {
             @if (contactPolicy() === 'OFF') {
               <div class="reply-notice">
@@ -394,13 +544,17 @@
             <form class="composer" (submit)="$event.preventDefault(); start()">
               <label class="sr-only" for="chat-first-message">First message</label
               ><textarea
+                #startComposer
                 id="chat-first-message"
-                rows="2"
+                cdkTextareaAutosize
+                [cdkAutosizeMinRows]="1"
+                [cdkAutosizeMaxRows]="5"
+                rows="1"
                 [maxLength]="maxLength"
                 placeholder="Write a message"
                 dir="auto"
                 [value]="draftStart()"
-                (input)="draftStart.set($any($event.target).value)"
+                (input)="setStartDraft($any($event.target).value)"
                 (keydown)="key($event, true)"
                 (compositionstart)="setComposing(true)"
                 (compositionend)="setComposing(false)"
@@ -412,7 +566,7 @@
                 [disabled]="offline() || !draftStart().trim() || starting()"
                 aria-label="Send first message"
               >
-                <mat-icon>send</mat-icon>
+                <mat-icon aria-hidden="true">send</mat-icon>
               </button>
             </form>
           } @else {

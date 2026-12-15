@@ -2,6 +2,7 @@
   class="inroom-banner"
   id="inRoomBanner"
   [hidden]="!visible()"
+  [class.inroom-banner-compact]="compact()"
   role="region"
   [attr.aria-label]="'In room: ' + roomTitle()"
 >
@@ -9,7 +10,7 @@
     <span class="banner-audio-icon" aria-hidden="true">
       <mat-icon>graphic_eq</mat-icon>
     </span>
-    @if (hostUserId()) {
+    @if (hostUserId() && !compact()) {
       <button
         type="button"
         class="banner-host-btn"
@@ -35,7 +36,7 @@
         matTooltip="Back to room"
         (click)="backToRoom.emit()"
       >
-        {{ roomTitle() }}
+        <span>{{ roomTitle() }}</span>
       </button>
       <span
         class="banner-room-status"

@@ -1,13 +1,11 @@
-@use "@angular/material" as mat;
+@use '@angular/material' as mat;
 
 :host {
   position: fixed;
   z-index: 50;
   left: max(var(--sp-m), env(safe-area-inset-left, 0px));
   right: max(var(--sp-m), env(safe-area-inset-right, 0px));
-  inset-block-end: calc(
-    var(--mobile-tabbar-offset) + env(safe-area-inset-bottom, 0px)
-  );
+  inset-block-end: calc(var(--mobile-tabbar-offset) + env(safe-area-inset-bottom, 0px));
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -24,6 +22,7 @@
   align-self: stretch;
   min-block-size: var(--mobile-tabbar-height);
   padding: var(--sp-xs);
+  min-inline-size: 0;
   border-radius: var(--r-full);
   background: var(--mat-sys-surface-container);
   pointer-events: auto;
@@ -212,5 +211,20 @@
   :host(.with-chats) {
     left: max(var(--sp-s), env(safe-area-inset-left, 0px));
     right: max(var(--sp-s), env(safe-area-inset-right, 0px));
+  }
+}
+
+// The labelled fallback must fit five full hit targets even with safe-area
+// gutters. If the FAB no longer fits beside it, give it its own grid row.
+@container mobile-navigation (width <= 19rem) {
+  :host(.with-chats:has(.mobile-golive-fab)) .mobile-tab-nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  :host(.with-chats) .mobile-golive-fab {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-self: end;
   }
 }

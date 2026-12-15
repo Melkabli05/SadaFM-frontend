@@ -150,3 +150,46 @@
     padding: var(--sp-s) var(--sp-m);
   }
 }
+
+.inroom-banner-compact {
+  box-sizing: border-box;
+  width: 100%;
+  min-block-size: 0;
+  max-width: none;
+  padding: var(--sp-xs);
+  margin-block-end: var(--sp-xs);
+  border: 0;
+  border-radius: var(--r-l);
+  background: var(--mat-sys-primary-container);
+  box-shadow: none;
+
+  .banner-audio-icon {
+    background: var(--mat-sys-surface-container-low);
+    color: var(--mat-sys-primary);
+  }
+
+  .banner-room-name,
+  .banner-room-status {
+    color: var(--mat-sys-on-primary-container);
+  }
+
+  .banner-room-name {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    min-block-size: var(--touch-min);
+  }
+
+  .banner-room-name span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    width: 100%;
+  }
+
+  .banner-actions button {
+    inline-size: var(--touch-min);
+    block-size: var(--touch-min);
+  }
+}

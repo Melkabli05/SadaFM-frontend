@@ -17,3 +17,7 @@ A message is keyed by sender and client message ID across optimistic, HTTP and S
 ## Intentionally unavailable
 
 The backend does not expose a global unread summary, full inbox search, a direct conversation/permissions lookup, or full requester profiles in the request DTO. Chats therefore does not invent an app-wide unread number or search filter. Unresolved deep links may show authorized history with the composer withheld until active state is known. Request names use existing matching participant data when available. Starting a message does not claim delivery, presence or direct-send eligibility. Attachments, editing, receipts, typing and reactions remain off. The older proposed mockups are illustrative; the implementation uses the active Ocean & Coral Material roles in `DESIGN.md`.
+
+## Expressive UI
+
+The inbox uses one preview per row: restriction, failed send, draft, pending state, then the server preview. Unread counts and ordering stay with the server. New message uses authenticated People search, and optional starters only fill the draft. Confirmed message groups, contextual reporting, a growing composer, and the existing compact room player share the same Ocean & Coral theme. Search applies to People in the picker; Chats still does not expose a server-backed inbox search or total unread count. Corrections, translation, reactions and embedded room shares are not enabled by these design changes.

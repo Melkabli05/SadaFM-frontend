@@ -1,0 +1,68 @@
+.recipient-picker {
+  padding-block-end: max(1rem, env(safe-area-inset-bottom));
+}
+
+app-search-field {
+  display: block;
+}
+
+.picker-results {
+  min-block-size: 4.5rem;
+  padding-block-start: 0.75rem;
+}
+
+.picker-hint,
+.picker-loading {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.picker-loading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-block-size: 3rem;
+}
+
+.recipient-list {
+  display: grid;
+  gap: 0.25rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.recipient-row {
+  display: flex;
+  justify-content: flex-start;
+  inline-size: 100%;
+  min-block-size: 3.5rem;
+  block-size: auto;
+  border-radius: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--mat-sys-surface-container-low);
+  color: var(--mat-sys-on-surface);
+  text-align: start;
+}
+
+.recipient-content {
+  display: flex;
+  align-items: center;
+}
+
+.recipient-content app-user-avatar {
+  flex-shrink: 0;
+}
+
+.recipient-label {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-inline-start: 0.75rem;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.recipient-label > span {
+  color: var(--mat-sys-on-surface-variant);
+}

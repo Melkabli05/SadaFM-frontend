@@ -49,6 +49,32 @@ describe('InRoomBanner', () => {
     expect(backSpy).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the existing room, mute and leave actions in the compact Chats player', () => {
+    const fixture = TestBed.createComponent(InRoomBanner);
+    fixture.componentRef.setInput('visible', true);
+    fixture.componentRef.setInput('compact', true);
+    fixture.componentRef.setInput('roomTitle', 'French Bistro');
+    fixture.componentRef.setInput('hostUserId', 'host-id');
+    fixture.componentRef.setInput('canPublish', true);
+    fixture.componentRef.setInput('audioStatus', 'connected');
+    fixture.detectChanges();
+
+    const player: HTMLElement = fixture.nativeElement.querySelector('.inroom-banner-compact');
+    expect(player.querySelector('.banner-host-btn')).toBeNull();
+    expect(player.querySelector('.banner-room-name')?.getAttribute('aria-label')).toBe(
+      'Back to room: French Bistro',
+    );
+    expect(player.querySelector('.banner-mic-btn')?.getAttribute('aria-label')).toBe('Unmute mic');
+    expect(player.querySelector('.banner-leave-btn')?.getAttribute('aria-label')).toBe(
+      'Leave room',
+    );
+
+    fixture.componentRef.setInput('micOn', true);
+    fixture.detectChanges();
+
+    expect(player.querySelector('.banner-mic-btn')?.getAttribute('aria-label')).toBe('Mute mic');
+  });
+
   it('hides mic button for listeners and disables it when muted by host', () => {
     const fixture = TestBed.createComponent(InRoomBanner);
     fixture.componentRef.setInput('visible', true);

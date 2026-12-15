@@ -33,6 +33,12 @@ export type ChatItem = Omit<ChatMessage, 'sequence' | 'id'> & {
   delivery: 'pending' | 'failed' | 'sent';
 };
 
+export type InboxPreview =
+  | { kind: 'restricted' | 'failed' }
+  | { kind: 'draft'; text: string }
+  | { kind: 'pending'; source: 'request' | 'send' }
+  | { kind: 'latest'; text: string | null };
+
 const MAX_LIST = 300;
 const MAX_HISTORY = 300;
 const MAX_PENDING = 30;
@@ -100,6 +106,8 @@ export class ChatsStore {
   private refreshing = false;
   private readonly drafts = signal(new Map<string, string>());
   private readonly outbox = signal(new Map<string, ChatItem>());
+  // A stale inbox refresh must not override an explicit permission failure in history/send.
+  private readonly denied = signal(new Map<string, symbol>());
   private readonly history = signal<ChatItem[]>([]);
   private readonly advancePending = new Map<string, number>();
   private readonly advanceQueued = new Map<string, number>();
@@ -124,6 +132,34 @@ export class ChatsStore {
   readonly accountId = this.account.asReadonly();
   readonly activeId = this.active.asReadonly();
   readonly inbox = this.inboxItems.asReadonly();
+  readonly inboxPreviews = computed<ReadonlyMap<string, InboxPreview>>(() => {
+    const drafts = this.drafts();
+    const denied = this.denied();
+    const known = this.knownStatus();
+    const failed = new Set<string>();
+    const pending = new Set<string>();
+    for (const item of this.outbox().values()) {
+      if (item.delivery === 'failed') failed.add(item.conversationId);
+      else if (item.delivery === 'pending') pending.add(item.conversationId);
+    }
+    const previews = new Map<string, InboxPreview>();
+    for (const item of this.inbox()) {
+      const id = item.conversationId;
+      const status = known?.id === id ? known.status : item.status;
+      const draft = drafts.get(id)?.trim();
+      let preview: InboxPreview;
+      if (denied.has(id) || item.status === 'RESTRICTED' || status === 'RESTRICTED')
+        preview = { kind: 'restricted' };
+      else if (status === 'ACTIVE' && failed.has(id)) preview = { kind: 'failed' };
+      else if (status === 'ACTIVE' && draft) preview = { kind: 'draft', text: draft };
+      else if (status === 'PENDING') preview = { kind: 'pending', source: 'request' };
+      else if (status === 'ACTIVE' && pending.has(id))
+        preview = { kind: 'pending', source: 'send' };
+      else preview = { kind: 'latest', text: item.lastMessagePreview };
+      previews.set(id, preview);
+    }
+    return previews;
+  });
   readonly requests = this.requestItems.asReadonly();
   readonly privacy = this.privacyValue.asReadonly();
   readonly loadingInbox = signal(false);
@@ -145,6 +181,7 @@ export class ChatsStore {
   );
   readonly activeStatus = computed(() => {
     const known = this.knownStatus();
+    if (this.denied().has(this.active() ?? '')) return 'RESTRICTED';
     return known?.id === this.active() ? known?.status : this.activeConversation()?.status;
   });
   readonly messages = computed(() => {
@@ -191,6 +228,7 @@ export class ChatsStore {
     this.privacyValue.set(null);
     this.drafts.set(new Map());
     this.outbox.set(new Map());
+    this.denied.set(new Map());
     this.knownStatus.set(null);
     this.inboxCursor.set(null);
     this.requestsCursor.set(null);
@@ -375,6 +413,7 @@ export class ChatsStore {
     const cursor = this.olderCursor();
     if (mode === 'older' && cursor === null) return;
     const epoch = this.historyEpoch;
+    const denial = this.denied().get(id);
     const busy = mode === 'older' ? this.loadingOlder : this.loadingHistory;
     busy.set(true);
     this.historyError.set(null);
@@ -382,7 +421,14 @@ export class ChatsStore {
       const page = await this.call(
         this.api.history(id, mode === 'older' ? (cursor ?? undefined) : undefined),
       );
-      if (epoch !== this.historyEpoch) return;
+      if (epoch !== this.historyEpoch || this.denied().get(id) !== denial) return;
+      if (denial !== undefined) {
+        this.denied.update((entries) => {
+          const updated = new Map(entries);
+          updated.delete(id);
+          return updated;
+        });
+      }
       const prior = this.history();
       const stitched = mergeChatMessages(prior, page.messages);
       // A missed reconnect window can leave an unknown gap. Avoid showing non-contiguous history.
@@ -407,8 +453,7 @@ export class ChatsStore {
       if ([401, 403, 404].includes(status(error))) {
         this.history.set([]);
         this.olderCursor.set(null);
-        this.removeOutbox(id);
-        this.knownStatus.set({ id, status: 'RESTRICTED' });
+        this.denyConversation(id);
       }
     } finally {
       if (epoch === this.historyEpoch) busy.set(false);
@@ -444,6 +489,15 @@ export class ChatsStore {
       for (const item of messages) next.delete(keyOf(item));
       return next;
     });
+  }
+
+  private denyConversation(id: string): void {
+    this.denied.update((entries) => new Map(entries).set(id, Symbol()));
+    if (this.active() === id) {
+      this.history.set([]);
+      this.olderCursor.set(null);
+    }
+    this.removeOutbox(id);
   }
 
   private removeOutbox(id: string): void {
@@ -520,7 +574,7 @@ export class ChatsStore {
         }),
       );
       if (epoch !== this.epoch) return false;
-      if (this.active() === item.conversationId) {
+      if (this.active() === item.conversationId && !this.denied().has(item.conversationId)) {
         this.history.update((items) =>
           mergeChatMessages(items, [result.message]).slice(-MAX_HISTORY),
         );
@@ -532,13 +586,14 @@ export class ChatsStore {
     } catch (error) {
       if (epoch !== this.epoch) return false;
       if (!this.outbox().has(item.key)) return true;
-      this.putOutbox({ ...item, delivery: 'failed' });
       if (this.active() === item.conversationId) {
         this.actionError.set(safeError(error, 'Message not sent. Retry when you’re ready.'));
-        if ([401, 403, 404].includes(status(error))) {
-          this.knownStatus.set({ id: item.conversationId, status: 'RESTRICTED' });
-          this.onSync();
-        }
+      }
+      if ([401, 403, 404].includes(status(error))) {
+        this.denyConversation(item.conversationId);
+        this.onSync();
+      } else {
+        this.putOutbox({ ...item, delivery: 'failed' });
       }
       return false;
     }

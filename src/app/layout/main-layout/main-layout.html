@@ -67,6 +67,7 @@
       <main #mainContent id="main-content" class="main" tabindex="-1">
         <app-inroom-banner
           [visible]="bannerVisible"
+          [compact]="activeView() === 'chats'"
           [roomTitle]="app.activeRoomTitle()"
           [hostUserId]="app.activeRoomHostId()"
           [hostName]="app.activeRoomHostName()"

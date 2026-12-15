@@ -209,7 +209,21 @@ export class PublicProfilePage {
 
   openChat(recipientId: string): void {
     if (!this.chats.available() || !recipientId || recipientId === this.identity.userId()) return;
-    void this.router.navigate(['/chats'], { queryParams: { recipientId } });
+    const profile = this.profileData()?.profile;
+    void this.router.navigate(['/chats'], {
+      queryParams: { recipientId },
+      info:
+        profile?.id === recipientId
+          ? {
+              chatRecipient: {
+                id: profile.id,
+                displayName: profile.displayName,
+                avatarUrl: profile.avatarUrl,
+                nativeLanguage: profile.nativeLanguage,
+              },
+            }
+          : undefined,
+    });
   }
 
   async toggleFollow(): Promise<void> {
