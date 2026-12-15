@@ -1,4 +1,4 @@
-@use "@angular/material" as mat;
+@use '@angular/material' as mat;
 
 :host {
   display: flex;
@@ -41,3 +41,25 @@
   );
 }
 
+.chips-scroll {
+  --segmented-height: var(--touch-min);
+}
+
+.more-languages {
+  min-block-size: var(--touch-min);
+}
+
+@media (max-width: 26rem) {
+  .more-languages {
+    min-inline-size: var(--touch-min);
+    padding-inline: 0;
+  }
+
+  .more-languages mat-icon {
+    margin-inline: 0;
+  }
+
+  .browse-copy {
+    display: none;
+  }
+}

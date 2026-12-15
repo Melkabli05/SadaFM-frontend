@@ -1,6 +1,8 @@
 @let isLoading = facade.loading();
 @let hasLoaded = facade.hasLoaded();
-@let visibleRooms = facade.rooms();
+@let visibleRooms = displayedRooms();
+@let availabilityUnknown = roomAvailabilityUnknown();
+@let bannerStartsRoom = banner()?.state.ctaLabel === 'Start a room';
 <div class="view view-rooms">
   <h1 class="sr-only">Rooms</h1>
   @if (banner(); as currentBanner) {
@@ -50,19 +52,23 @@
     </section>
   }
 
-  <section class="rooms-directory" aria-labelledby="live-h">
+  <section #directory tabindex="-1" class="rooms-directory" aria-labelledby="live-h">
     <app-page-header class="section-head" title="Happening now" titleId="live-h" [headingLevel]="2">
-      <span headerTitleMeta class="rooms-audio-only">Audio only</span>
-      <button
-        headerActions
-        matButton="filled"
-        class="rooms-start-btn"
-        type="button"
-        (click)="startRoom()"
-      >
-        <mat-icon aria-hidden="true">add</mat-icon>
-        Start a room
-      </button>
+      @if (!availabilityUnknown && visibleRooms.length > 0) {
+        <span headerTitleMeta class="rooms-live-count">{{ visibleRooms.length }} live</span>
+      }
+      @if (!bannerStartsRoom && visibleRooms.length > 0) {
+        <button
+          headerActions
+          matButton="filled"
+          class="rooms-start-btn"
+          type="button"
+          (click)="startRoom()"
+        >
+          <mat-icon aria-hidden="true">add</mat-icon>
+          Start a room
+        </button>
+      }
     </app-page-header>
 
     <app-language-chips
@@ -74,24 +80,19 @@
 
     <div class="cards" [attr.aria-busy]="isLoading">
       @if (isLoading && !hasLoaded) {
-        <section class="rooms-state-card" role="status" aria-live="polite">
-          <span class="rooms-state-icon">
-            <mat-progress-spinner
-              mode="indeterminate"
-              [diameter]="36"
-              [strokeWidth]="4"
-              aria-hidden="true"
-            />
-          </span>
-          <p>Loading rooms…</p>
+        <section class="rooms-state-card" role="status">
+          <span class="sr-only">Loading rooms…</span>
+          <app-skeleton-loader width="40%" />
+          <app-skeleton-loader width="80%" height="20px" />
+          <app-skeleton-loader width="60%" />
         </section>
       } @else {
-        @if ((facade.error() || !roomConnectionAvailable()) && visibleRooms.length > 0) {
+        @if (availabilityUnknown && !isLoading && visibleRooms.length > 0) {
           <div class="rooms-availability-notice" id="roomsErrorHint" role="alert">
             <mat-icon aria-hidden="true">wifi_off</mat-icon>
             <p>
               @if (roomConnectionAvailable()) {
-                Couldn't refresh. Room availability may have changed.
+                Room availability couldn’t be confirmed.
               } @else {
                 You're offline. These rooms may have ended.
               }
@@ -108,16 +109,12 @@
           </div>
         }
         @for (room of displayedRooms(); track room.id) {
-          @if (room.id === firstRecommendedRoomId()) {
-            <h3 class="rooms-list-label">For you</h3>
-          }
-          @if (room.id === firstOtherRoomId() && firstRecommendedRoomId()) {
-            <h3 class="rooms-list-label">More happening now</h3>
-          }
           <app-room-card
             [room]="room"
             [currentRoomId]="facade.activeRoomId()"
-            [availabilityUnknown]="roomAvailabilityUnknown()"
+            [availabilityUnknown]="availabilityUnknown"
+            [canRetry]="roomConnectionAvailable() && !isLoading"
+            [recommendation]="recommendationByRoomId().get(room.id) ?? null"
             [joining]="joiningRoomId() === room.id"
             [pinned]="facade.pinnedIdsSet().has(room.id)"
             (join)="joinRoom($event)"
@@ -128,12 +125,14 @@
           />
         }
         @if (visibleRooms.length === 0) {
-          @if (facade.error() || !roomConnectionAvailable()) {
+          @if (isLoading) {
+            <app-skeleton-loader ariaLabel="Loading rooms…" width="70%" />
+          } @else if (availabilityUnknown) {
             <app-empty-state
               variant="error"
               id="roomsErrorHint"
               icon="wifi_off"
-              title="Couldn't load rooms"
+              [title]="roomConnectionAvailable() ? 'Couldn’t load rooms' : 'You’re offline'"
               [headingLevel]="3"
             >
               <button
@@ -161,9 +160,13 @@
             <app-empty-state
               id="roomsEmptyHint"
               icon="mic"
-              title="Rooms will appear here"
+              title="It’s quiet right now"
               [headingLevel]="3"
-            />
+            >
+              @if (!bannerStartsRoom) {
+                <button matButton="tonal" type="button" (click)="startRoom()">Start a room</button>
+              }
+            </app-empty-state>
           }
         }
       }

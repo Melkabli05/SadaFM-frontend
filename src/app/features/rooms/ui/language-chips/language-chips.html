@@ -2,6 +2,7 @@
   class="chips-scroll"
   [options]="chips()"
   [value]="selected()"
+  [showSelectionIndicator]="true"
   ariaLabel="Filter by language"
   (valueChange)="onSelectionChange($event)"
 />
@@ -9,8 +10,9 @@
   matButton="tonal"
   type="button"
   class="more-languages"
+  aria-label="Browse languages"
   (click)="browseLanguages.emit()"
 >
-  More<span class="sr-only"> languages</span>
-  <mat-icon aria-hidden="true">expand_more</mat-icon>
+  <mat-icon aria-hidden="true">translate</mat-icon>
+  <span class="browse-copy">Languages</span>
 </button>

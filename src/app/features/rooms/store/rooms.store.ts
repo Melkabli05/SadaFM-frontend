@@ -163,10 +163,20 @@ export class RoomsStore {
   });
   readonly closedRoomIds: Signal<ReadonlySet<string>> = this.closedRoomIdsState.asReadonly();
 
+  readonly directoryConfirmed = computed(() => this.availabilityFresh() && this.isOnline());
+
   /** Server-visible rooms before personal hide/pin preferences, only while confirmed. */
   readonly alertLiveRooms = computed(() =>
-    this.availabilityFresh() && this.isOnline() ? (this.rawRooms() ?? []) : [],
+    this.directoryConfirmed() ? (this.rawRooms() ?? []) : [],
   );
+
+  private readonly confirmedRoomIds = computed(
+    () => new Set(this.alertLiveRooms().map(({ id }) => id)),
+  );
+
+  canJoinRoom(id: string): boolean {
+    return !this.closedRoomIds().has(id) && this.confirmedRoomIds().has(id);
+  }
 
   readonly liveCount: Signal<number> = computed((): number => this.rooms().length);
 

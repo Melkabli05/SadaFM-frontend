@@ -2,6 +2,7 @@ import { HttpEventType, provideHttpClient, withInterceptors } from '@angular/com
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
@@ -515,5 +516,21 @@ describe('RoomsFacade', () => {
       }),
     );
     expect(dialogOpenSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not request navigation for an unknown, stale, or closed room', async () => {
+    const navigate = vi.fn().mockResolvedValue(true);
+    TestBed.configureTestingModule({ providers: [{ provide: Router, useValue: { navigate } }] });
+    const store = TestBed.inject(RoomsFacade);
+    await expect(store.joinRoom(room.id)).resolves.toBe(false);
+    store.applyFeedEvent({ type: 'SNAPSHOT', rooms: [room] });
+    await expect(store.joinRoom(room.id)).resolves.toBe(true);
+    expect(navigate).toHaveBeenCalledTimes(1);
+    store.setTargetLanguage('ar');
+    await expect(store.joinRoom(room.id)).resolves.toBe(false);
+    store.applyFeedEvent({ type: 'SNAPSHOT', rooms: [room] });
+    store.applyFeedEvent({ type: 'ROOM_CLOSED', roomId: room.id });
+    await expect(store.joinRoom(room.id)).resolves.toBe(false);
+    expect(navigate).toHaveBeenCalledTimes(1);
   });
 });

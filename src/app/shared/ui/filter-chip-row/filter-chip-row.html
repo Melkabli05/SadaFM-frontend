@@ -1,7 +1,7 @@
 <mat-chip-listbox
   class="filter-chip-listbox"
   [attr.aria-label]="ariaLabel()"
-  [hideSingleSelectionIndicator]="true"
+  [hideSingleSelectionIndicator]="!showSelectionIndicator()"
   [value]="value()"
   (change)="onSelectionChange($event)"
 >

@@ -7,9 +7,9 @@
 .room-card {
   display: grid;
   align-content: start;
-  gap: var(--sp-m);
+  gap: var(--sp-xs);
   min-inline-size: 0;
-  padding: var(--sp-l);
+  padding: var(--sp-m);
   border-radius: var(--r-l-max);
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
@@ -31,18 +31,15 @@
 
 .room-top {
   justify-content: space-between;
+  align-items: flex-start;
   gap: var(--sp-xs);
 }
 
 .room-status {
   flex-wrap: wrap;
   gap: var(--sp-xs);
-  color: var(--positive-ink);
-  font: var(--mat-sys-label-large);
-}
-
-.room-meta-divider {
   color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-large);
 }
 
 .room-menu-btn {
@@ -52,6 +49,7 @@
 
 .room-title {
   margin: 0;
+  padding-block-start: var(--sp-xs);
   font: var(--mat-sys-title-large);
   font-weight: var(--type-title-emphasized);
   line-height: 1.3;
@@ -122,8 +120,8 @@
 }
 
 .room-host-avatar .avatar-visual {
-  inline-size: 44px;
-  block-size: 44px;
+  inline-size: 36px;
+  block-size: 36px;
   font: var(--mat-sys-title-small);
   font-weight: var(--type-title-emphasized);
 }
@@ -135,10 +133,11 @@
 .room-foot {
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: var(--sp-s);
+  gap: var(--sp-xs);
 }
 
 .room-context {
+  display: contents;
   flex: 1 1 auto;
   flex-wrap: wrap;
   gap: var(--sp-xs) var(--sp-s);
@@ -197,11 +196,6 @@
 }
 
 @container room-card (max-width: 22rem) {
-  .room-card {
-    gap: var(--sp-s);
-    padding: var(--sp-m);
-  }
-
   .room-title {
     font: var(--mat-sys-title-medium);
     font-weight: var(--type-title-emphasized);
@@ -210,8 +204,41 @@
   .room-host {
     flex-basis: 100%;
   }
+}
 
-  .room-context {
-    flex-basis: 8rem;
-  }
+.room-reason,
+.room-distinct-status,
+.room-pinned {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-xxs);
+  max-inline-size: 100%;
+  font: var(--mat-sys-label-medium);
+  overflow-wrap: anywhere;
+}
+
+.room-reason {
+  border-radius: var(--r-full);
+  padding: var(--sp-xxs) var(--sp-s);
+  background: var(--spoken-container);
+  color: var(--on-spoken-container);
+}
+
+.room-reason[data-kind='followed-host'] {
+  background: var(--social-container);
+  color: var(--on-social-container);
+}
+
+.room-distinct-status {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.room-pinned {
+  color: var(--mat-sys-primary);
+}
+
+.room-menu-btn {
+  min-inline-size: var(--touch-min);
+  min-block-size: var(--touch-min);
 }

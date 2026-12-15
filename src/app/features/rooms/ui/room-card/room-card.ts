@@ -1,4 +1,4 @@
-import { Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -60,6 +60,7 @@ function toAvatarBadge(
 
 @Component({
   selector: 'app-room-card',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     MatButtonModule,
     MatCardModule,
@@ -77,6 +78,8 @@ function toAvatarBadge(
 export class RoomCard {
   readonly room = input.required<VoiceRoomDto>();
   readonly currentRoomId = input<string | null>(null);
+  readonly recommendation = input<RoomRecommendation | null>(null);
+  readonly canRetry = input(true);
   readonly currentActivity = input<RoomCardActivity | null>(null);
   readonly availabilityUnknown = input(false);
   readonly joining = input(false);
@@ -102,7 +105,7 @@ export class RoomCard {
   readonly statusLabel = computed(() => {
     if (this.isCurrentRoom()) return 'In this room';
     if (this.hasUnknownAvailability()) return 'Live status unknown';
-    return 'Live';
+    return null;
   });
 
   readonly statusIcon = computed(() => {
@@ -118,7 +121,7 @@ export class RoomCard {
       case 'current':
         return 'Return';
       case 'unknown':
-        return 'Try again';
+        return this.canRetry() ? 'Try again' : 'Unavailable';
       case 'join':
         return 'Join';
     }
@@ -199,7 +202,7 @@ export class RoomCard {
       case 'joining':
         return;
       case 'unknown':
-        this.retry.emit(this.room());
+        if (this.canRetry()) this.retry.emit(this.room());
         return;
       case 'current':
       case 'join':

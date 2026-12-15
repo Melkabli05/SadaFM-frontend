@@ -1,5 +1,6 @@
 @let item = room(); @let state = roomState(); @let unknown = hasUnknownAvailability();
 @let activity = currentActivity();
+@let reason = recommendation();
 
 <mat-card
   class="room-card"
@@ -11,22 +12,7 @@
   [class.is-availability-unknown]="unknown"
 >
   <div class="room-top">
-    <div class="room-status">
-      <mat-icon aria-hidden="true">{{ statusIcon() }}</mat-icon>
-      <app-count-badge
-        [label]="statusLabel()"
-        [tone]="unknown ? 'muted' : 'positive'"
-        variant="inline"
-      />
-      <span class="room-meta-divider" aria-hidden="true">·</span>
-      <app-language-chip
-        [code]="item.targetLanguage"
-        tone="neutral"
-        variant="inline"
-        [showFlag]="true"
-      />
-    </div>
-
+    <h3 class="room-title" dir="auto">{{ item.title }}</h3>
     <button
       matIconButton
       class="room-menu-btn"
@@ -42,6 +28,12 @@
         <mat-icon aria-hidden="true">push_pin</mat-icon>
         <span>{{ pinned() ? 'Unpin room' : 'Pin room' }}</span>
       </button>
+      @if (hostAvatar(); as host) {
+        <button mat-menu-item type="button" (click)="openProfile.emit(host.userId)">
+          <mat-icon aria-hidden="true">person</mat-icon>
+          <span>View host</span>
+        </button>
+      }
       <button mat-menu-item type="button" (click)="notInterested.emit(item)">
         <mat-icon aria-hidden="true">visibility_off</mat-icon>
         <span>Not interested</span>
@@ -49,7 +41,21 @@
     </mat-menu>
   </div>
 
-  <h3 class="room-title" dir="auto">{{ item.title }}</h3>
+  <div class="room-status">
+    <app-language-chip [code]="item.targetLanguage" tone="neutral" variant="inline" />
+    @if (statusLabel(); as label) {
+      <span class="room-distinct-status">
+        <mat-icon aria-hidden="true">{{ statusIcon() }}</mat-icon>{{ label }}
+      </span>
+    } @else if (reason) {
+      <span class="room-reason" [attr.data-kind]="reason.kind">{{ reason.label }}</span>
+    }
+    @if (pinned()) {
+      <span class="room-pinned" aria-label="Pinned room" role="img">
+        <mat-icon aria-hidden="true">push_pin</mat-icon>
+      </span>
+    }
+  </div>
 
   <div class="room-people">
     @if (hostAvatar(); as host) {
@@ -73,11 +79,15 @@
         </button>
         <div class="room-host-copy">
           <strong dir="auto">{{ host.displayName }}</strong>
-          <span>Host</span>
+          <span>Host · {{ unknown ? 'Last known: ' : '' }}{{ participantsLabel() }}</span>
         </div>
       </div>
+    } @else {
+      <p class="room-count">{{ unknown ? 'Last known: ' : '' }}{{ participantsLabel() }}</p>
     }
+  </div>
 
+  <div class="room-foot">
     <div class="room-participants" role="group" aria-label="Participant preview">
       @for (avatar of avatars(); track avatar.userId) {
         <button
@@ -98,7 +108,7 @@
           />
         </button>
       }
-      @if (moreCount(); as more) {
+      @if (avatars().length > 0 && moreCount(); as more) {
         <app-count-badge
           class="room-avatar-more"
           [count]="more"
@@ -108,20 +118,7 @@
         />
       }
     </div>
-  </div>
-
-  <div class="room-foot">
     <div class="room-context">
-      <p class="room-count">
-        <mat-icon aria-hidden="true">group</mat-icon>
-        <span>
-          @if (unknown) {
-            Last known:
-          }
-          {{ participantsLabel() }}
-        </span>
-      </p>
-
       @if (!unknown && activity) {
         <span class="room-activity" [class]="activity.colorClass">
           <mat-icon aria-hidden="true">{{ activity.icon }}</mat-icon>
@@ -135,6 +132,7 @@
       [variant]="actionVariant()"
       [icon]="actionIcon()"
       [busy]="state === 'joining'"
+      [disabled]="state === 'unknown' && !canRetry()"
       [ariaLabel]="actionLabel() + ': ' + item.title"
       (clicked)="onPrimaryAction()"
     >

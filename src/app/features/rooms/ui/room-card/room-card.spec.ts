@@ -38,7 +38,7 @@ describe('RoomCard', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Coffee in Paris');
-    expect(fixture.nativeElement.textContent).toContain('Live');
+    expect(fixture.nativeElement.querySelector('.room-distinct-status')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('French');
     expect(fixture.nativeElement.textContent).toContain('6 people');
     expect(fixture.componentInstance.hostAvatar()?.displayName).toBe('Camille');
@@ -47,7 +47,8 @@ describe('RoomCard', () => {
       fixture.nativeElement.querySelector('img[src="/avatars/nadia.jpg"][alt=""]'),
     ).toBeTruthy();
 
-    const joinBtn: HTMLButtonElement | null = fixture.nativeElement.querySelector('.join-btn');
+    const joinBtn: HTMLButtonElement | null =
+      fixture.nativeElement.querySelector('.join-btn button');
     joinBtn?.click();
     expect(spy).toHaveBeenCalledWith(sampleRoom);
   });
@@ -126,8 +127,33 @@ describe('RoomCard', () => {
       'In this room',
     );
     expect(fixture.nativeElement.querySelector('.join-btn')?.textContent).toContain('Return');
-    fixture.nativeElement.querySelector('.join-btn')?.click();
+    fixture.nativeElement.querySelector('.join-btn button')?.click();
 
     expect(joinSpy).toHaveBeenCalledWith(sampleRoom);
+  });
+
+  it('does not attempt a join or retry while offline, but keeps Return for the current room', () => {
+    const fixture = TestBed.createComponent(RoomCard);
+    fixture.componentRef.setInput('room', sampleRoom);
+    fixture.componentRef.setInput('availabilityUnknown', true);
+    fixture.componentRef.setInput('canRetry', false);
+    const join = vi.fn();
+    const retry = vi.fn();
+    fixture.componentInstance.join.subscribe(join);
+    fixture.componentInstance.retry.subscribe(retry);
+    fixture.detectChanges();
+    const action: HTMLButtonElement = fixture.nativeElement.querySelector('.join-btn button');
+    expect(action.textContent).toContain('Unavailable');
+    expect(action.disabled).toBe(true);
+    fixture.componentInstance.onPrimaryAction();
+    expect(retry).not.toHaveBeenCalled();
+    expect(join).not.toHaveBeenCalled();
+
+    fixture.componentRef.setInput('currentRoomId', sampleRoom.id);
+    fixture.detectChanges();
+    expect(action.textContent).toContain('Return');
+    expect(action.disabled).toBe(false);
+    action.click();
+    expect(join).toHaveBeenCalledWith(sampleRoom);
   });
 });

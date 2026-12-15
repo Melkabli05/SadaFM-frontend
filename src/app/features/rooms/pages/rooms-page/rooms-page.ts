@@ -4,17 +4,19 @@ import {
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   effect,
   inject,
   linkedSignal,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { SkeletonLoader } from '../../../../shared/ui/skeleton-loader/skeleton-loader';
 import { ActivatedRoute, Router } from '@angular/router';
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { PageHeader } from '../../../../shared/ui/page-header/page-header';
@@ -56,10 +58,14 @@ import {
   type LanguageFilterChip,
   type RoomLangFilter,
 } from '../../constants/rooms.constants';
+import { stableDirectoryOrder } from '../../utils/stable-directory-order';
 import { RoomsFacade } from '../../store/rooms.facade';
 import { LanguageChips } from '../../ui/language-chips/language-chips';
 import { RoomCard, type RoomRecommendation } from '../../ui/room-card/room-card';
-import { DiscoveryBanner, type DiscoveryBannerState } from '../../ui/discovery-banner/discovery-banner';
+import {
+  DiscoveryBanner,
+  type DiscoveryBannerState,
+} from '../../ui/discovery-banner/discovery-banner';
 
 const MAX_DIRECT_LANGUAGE_FILTERS = 6;
 
@@ -77,7 +83,7 @@ function stableBannerRoom(source: () => readonly VoiceRoomDto[]) {
   imports: [
     MatButtonModule,
     MatIconModule,
-    MatProgressSpinnerModule,
+    SkeletonLoader,
     DiscoveryBanner,
     EmptyState,
     PageHeader,
@@ -89,6 +95,7 @@ function stableBannerRoom(source: () => readonly VoiceRoomDto[]) {
 })
 export class RoomsPage {
   readonly facade = inject(RoomsFacade);
+  private readonly directory = viewChild<ElementRef<HTMLElement>>('directory');
   private readonly identity = inject(IdentityStore);
   private readonly relationships = inject(SocialRelationshipStore);
   private readonly preferences = inject(PreferencesStore);
@@ -146,14 +153,14 @@ export class RoomsPage {
     const available = new Set(
       this.facade.rooms().map((room) => parseRoomLangFilter(room.targetLanguage)),
     );
-    const chips: LanguageFilterChip[] = [{ value: 'all', label: 'All languages' }];
+    const chips: LanguageFilterChip[] = [{ value: 'all', label: 'All' }];
     const included = new Set<string>(['all']);
     const visibleCodes = [
-      ...learningLanguages,
-      preferred,
       selected,
-      ...LANGUAGE_FILTER_CHIPS.slice(1).map((chip) => chip.value),
+      preferred,
+      ...learningLanguages,
       ...[...available].sort((a, b) => a.localeCompare(b)),
+      ...LANGUAGE_FILTER_CHIPS.slice(1).map((chip) => chip.value),
     ];
 
     for (const code of visibleCodes) {
@@ -162,11 +169,7 @@ export class RoomsPage {
       const label = this.languageLabelByCode.get(code);
       if (!label) continue;
       included.add(code);
-      chips.push({
-        value: code,
-        label:
-          code === preferred || learningLanguages.includes(code) ? `For you · ${label}` : label,
-      });
+      chips.push({ value: code, label });
     }
 
     return chips;
@@ -183,7 +186,7 @@ export class RoomsPage {
   );
   readonly roomConnectionAvailable = computed(() => this.pwa?.isOnline() ?? true);
   readonly roomAvailabilityUnknown = computed(
-    () => this.facade.error() !== null || !this.roomConnectionAvailable(),
+    () => !this.facade.directoryConfirmed() || !this.roomConnectionAvailable(),
   );
   readonly joiningRoomId = signal<string | null>(null);
 
@@ -195,17 +198,16 @@ export class RoomsPage {
       if (this.relationships.relationship(room.hostId)?.following) {
         recommendations.set(room.id, {
           kind: 'followed-host',
-          label: 'Someone you follow is hosting',
+          label: 'Someone you follow',
         });
         continue;
       }
 
       const targetLanguage = parseRoomLangFilter(room.targetLanguage);
       if (learningLanguages.has(targetLanguage)) {
-        const label = this.languageLabelByCode.get(targetLanguage) ?? targetLanguage;
         recommendations.set(room.id, {
           kind: 'learning-language',
-          label: `Practise ${label}, a language you're learning`,
+          label: 'Your learning language',
         });
       }
     }
@@ -213,25 +215,47 @@ export class RoomsPage {
     return recommendations;
   });
 
-  readonly recommendedRooms = computed(() => {
-    const recommendations = this.recommendationByRoomId();
-    return this.facade.rooms().filter((room) => recommendations.has(room.id));
+  private readonly directoryOrder = linkedSignal({
+    source: () => ({
+      filter: this.selectedFilter(),
+      pins: this.facade.pinnedIdsSet(),
+      rooms: this.facade.rooms(),
+      recommendations: this.recommendationByRoomId(),
+    }),
+    computation: (state, previous): readonly VoiceRoomDto[] => {
+      const matching = state.rooms.filter(
+        (room) =>
+          state.filter === 'all' || parseRoomLangFilter(room.targetLanguage) === state.filter,
+      );
+      if (
+        previous?.value.length &&
+        previous.source.filter === state.filter &&
+        previous.source.pins === state.pins
+      ) {
+        return stableDirectoryOrder(previous.value, matching);
+      }
+      // Initial view, a selected language or an explicit Pin can apply a new order.
+      const ranked: VoiceRoomDto[] = [];
+      const remaining: VoiceRoomDto[] = [];
+      for (const room of matching) {
+        if (state.pins.has(room.id)) ranked.push(room);
+        else if (!state.recommendations.has(room.id)) remaining.push(room);
+      }
+      for (const room of matching) {
+        if (!state.pins.has(room.id) && state.recommendations.has(room.id)) ranked.push(room);
+      }
+      return [...ranked, ...remaining];
+    },
   });
-
-  readonly otherRooms = computed(() => {
-    const recommendations = this.recommendationByRoomId();
-    return this.facade.rooms().filter((room) => !recommendations.has(room.id));
-  });
-
-  readonly displayedRooms = computed(() => [...this.recommendedRooms(), ...this.otherRooms()]);
-  readonly firstRecommendedRoomId = computed(() => this.recommendedRooms()[0]?.id ?? null);
-  readonly firstOtherRoomId = computed(() => this.otherRooms()[0]?.id ?? null);
+  readonly displayedRooms = this.directoryOrder.asReadonly();
 
   readonly bannerPreference = signal<BannerPreference>('smart');
   private readonly bannerDate = signal(new Date());
   private readonly curatedDay = computed(() => {
     const content = this.identity.me()?.dailyDiscovery;
-    const localDate = new Date(localDayIndex(this.bannerDate()) * 86_400_000).toISOString().slice(0, 10);
+    const localDate = new Date(localDayIndex(this.bannerDate()) * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
     return content?.localDate === localDate ? content : null;
   });
 
@@ -251,19 +275,24 @@ export class RoomsPage {
 
   private readonly bannerRooms = computed(() => {
     const filter = this.selectedFilter();
-    return this.facade.rooms()
+    return this.facade
+      .rooms()
       .filter((room) => filter === 'all' || parseRoomLangFilter(room.targetLanguage) === filter)
       .sort((a, b) => a.id.localeCompare(b.id));
   });
 
   private readonly followedBannerRoom = stableBannerRoom(() => {
     const recommendations = this.recommendationByRoomId();
-    return this.bannerRooms().filter((room) => recommendations.get(room.id)?.kind === 'followed-host');
+    return this.bannerRooms().filter(
+      (room) => recommendations.get(room.id)?.kind === 'followed-host',
+    );
   });
 
   private readonly learningBannerRoom = stableBannerRoom(() => {
     const recommendations = this.recommendationByRoomId();
-    return this.bannerRooms().filter((room) => recommendations.get(room.id)?.kind === 'learning-language');
+    return this.bannerRooms().filter(
+      (room) => recommendations.get(room.id)?.kind === 'learning-language',
+    );
   });
 
   readonly banner = computed<{ state: DiscoveryBannerState; room: VoiceRoomDto | null } | null>(() => {
@@ -289,7 +318,7 @@ export class RoomsPage {
       const host = followed.host?.displayName?.trim() || followed.host?.username?.trim() || 'Someone you follow';
       return { room: followed, state: { ...time, variant, eyebrow: 'From your connections',
         headline: `${host} is live`,
-        meta: langLabel(followed.targetLanguage),
+        meta: `${langLabel(followed.targetLanguage)} · ${followed.title}`,
         ctaLabel: 'Join room', icon: 'groups', language: followed.targetLanguage } };
     }
     if (variant === 'for-you' && learning) {
@@ -306,7 +335,7 @@ export class RoomsPage {
     }
     if (variant === 'greeting') {
       const g = TIME_GREETINGS[period];
-      return { room: rooms[0] ?? null, state: { ...time, variant, eyebrow: period[0]!.toUpperCase() + period.slice(1),
+      return { room: null, state: { ...time, variant, eyebrow: period[0]!.toUpperCase() + period.slice(1),
         headline: g.headline, meta: g.meta, ctaLabel: rooms.length ? 'Browse rooms' : 'Start a room',
         icon: g.icon } };
     }
@@ -471,9 +500,12 @@ export class RoomsPage {
   joinRoom(room: VoiceRoomDto): void {
     if (this.joiningRoomId()) return;
     this.joiningRoomId.set(room.id);
-    void this.facade.joinRoom(room.id).finally(() => {
-      if (this.joiningRoomId() === room.id) this.joiningRoomId.set(null);
-    });
+    void this.facade
+      .joinRoom(room.id)
+      .catch(() => false)
+      .finally(() => {
+        if (this.joiningRoomId() === room.id) this.joiningRoomId.set(null);
+      });
   }
 
   retryRooms(): void {
@@ -526,8 +558,9 @@ export class RoomsPage {
       this.facade.startRoomWithTopic(banner.state.topic, banner.state.language, this.destroyRef);
       return;
     }
-    if (banner.state.variant === 'greeting' && !banner.room) {
-      this.facade.startRoom(this.destroyRef);
+    if (banner.state.variant === 'greeting') {
+      if (this.displayedRooms().length) this.directory()?.nativeElement.focus();
+      else this.facade.startRoom(this.destroyRef);
       return;
     }
     if (banner.room) this.joinRoom(banner.room);

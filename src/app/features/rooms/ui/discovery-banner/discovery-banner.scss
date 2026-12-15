@@ -5,34 +5,46 @@
   --banner-on-accent: var(--on-spoken-container);
 }
 
-:host([data-variant='social']),
-:host([data-variant='activity']),
-:host([data-category='friendship']),
-:host([data-category='food']),
-:host([data-category='travel']) {
+/* Tone follows the suggestion, not its decorative icon or topic category. */
+:host([data-variant='social']) {
   --banner-accent: var(--social-container);
   --banner-on-accent: var(--on-social-container);
+  --banner-surface: color-mix(
+    in srgb,
+    var(--social-container) 75%,
+    var(--mat-sys-surface-container-low)
+  );
+}
+
+:host([data-variant='for-you']),
+:host([data-variant='welcome']) {
+  --banner-surface: color-mix(
+    in srgb,
+    var(--spoken-container) 75%,
+    var(--mat-sys-surface-container-low)
+  );
 }
 
 :host([data-variant='language']),
-:host([data-variant='welcome']),
-:host([data-category='culture']),
-:host([data-category='education']),
-:host([data-category='music']),
-:host([data-category='entertainment']) {
+:host([data-variant='activity']) {
   --banner-accent: var(--learning-container);
   --banner-on-accent: var(--on-learning-container);
+  --banner-surface: color-mix(
+    in srgb,
+    var(--learning-container) 75%,
+    var(--mat-sys-surface-container-low)
+  );
 }
 
 .banner-card {
-  --mat-card-filled-container-color: var(--mat-sys-surface-container-low);
+  --mat-card-filled-container-color: var(--banner-surface, var(--mat-sys-surface-container-low));
   --mat-card-filled-container-shape: var(--r-xl);
 
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   gap: var(--sp-s);
-  padding: var(--sp-l);
+  padding: var(--sp-m) var(--sp-l);
   color: var(--mat-sys-on-surface);
 }
 
@@ -87,11 +99,17 @@ app-button {
 }
 
 @media (min-width: 48rem) {
-  .banner-card { padding: var(--sp-xl); }
+  .banner-card {
+    padding: var(--sp-xl);
+  }
 }
 
 // At high text zoom, keep the full text column before decorative art.
 @container (max-width: 17rem) {
-  .banner-card { grid-template-columns: minmax(0, 1fr); }
-  .banner-art { display: none; }
+  .banner-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .banner-art {
+    display: none;
+  }
 }

@@ -38,6 +38,7 @@ export class RoomsFacade {
   readonly pinnedIdsSet: Signal<ReadonlySet<string>> = this.store.pinnedIdsSet;
   readonly loading: Signal<boolean> = this.store.loading;
   readonly rooms: Signal<readonly VoiceRoomDto[]> = this.store.rooms;
+  readonly directoryConfirmed = this.store.directoryConfirmed;
   readonly liveCount: Signal<number> = this.store.liveCount;
   readonly activeRoomId: Signal<string | null> = computed(
     () => this.liveRoomStore?.roomId() ?? null,
@@ -76,6 +77,9 @@ export class RoomsFacade {
   }
 
   joinRoom(roomId: string): Promise<boolean> {
+    if (roomId !== this.activeRoomId() && !this.store.canJoinRoom(roomId)) {
+      return Promise.resolve(false);
+    }
     this.analytics.sendEvent('select_content', { content_type: 'room', content_id: roomId });
     return this.router?.navigate(['/room', roomId]) ?? Promise.resolve(false);
   }

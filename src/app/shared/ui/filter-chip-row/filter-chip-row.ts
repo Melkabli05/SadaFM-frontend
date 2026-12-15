@@ -27,7 +27,7 @@ export interface FilterChipOption<T extends string = string> {
  * Material reports as a deselection) emits the first option's value,
  * matching the reset-to-"All" behaviour every consumer had locally.
  * Put the reset/all option first. The single-selection checkmark is
- * hidden; the selected chip's container colour carries the state.
+ * hidden by default, or visible when the consumer opts in.
  *
  * Multi-select chip groups (e.g. profile interests/objectives, which
  * cap and disable options) and display-only chip sets are deliberately
@@ -43,6 +43,7 @@ export interface FilterChipOption<T extends string = string> {
 export class FilterChipRow<T extends string = string> {
   readonly options = input.required<readonly FilterChipOption<T>[]>();
   readonly value = input.required<T>();
+  readonly showSelectionIndicator = input(false);
   readonly ariaLabel = input.required<string>();
   readonly valueChange = output<T>();
 

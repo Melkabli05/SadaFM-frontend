@@ -24,26 +24,19 @@
   gap: var(--sp-m);
 }
 
-.rooms-list-label {
-  grid-column: 1 / -1;
-  margin: var(--sp-s) 0 0;
-  color: var(--mat-sys-on-surface-variant);
-  font-size: var(--mat-sys-title-small-size);
-  line-height: var(--mat-sys-title-small-line-height);
-  font-weight: var(--mat-sys-title-small-weight);
-}
-
 .rooms-recap-banner {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  margin-bottom: 18px;
+  gap: var(--sp-s);
+  padding: var(--sp-xs) var(--sp-m);
   border-radius: var(--r-xl);
-  border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 26%, var(--mat-sys-outline-variant));
-  background: var(--mat-sys-surface-container-low);
+  background: color-mix(
+    in srgb,
+    var(--learning-container) 55%,
+    var(--mat-sys-surface-container-low)
+  );
 }
 
 .rooms-recap-copy {
@@ -55,7 +48,7 @@
 }
 
 .rooms-recap-copy mat-icon {
-  color: var(--mat-sys-primary);
+  color: var(--on-learning-container);
   flex: 0 0 auto;
 }
 
@@ -88,12 +81,12 @@
 }
 
 .rooms-recap-actions button {
-  min-height: 44px;
+  min-height: var(--touch-min);
 }
 
 .rooms-recap-dismiss-btn {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
 }
 
 .view-rooms > section {
@@ -146,32 +139,12 @@
 
 .rooms-state-card {
   display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: var(--sp-s);
+  justify-items: start;
+  align-content: start;
+  gap: var(--sp-m);
   width: 100%;
-  min-height: 13rem;
-  padding: var(--sp-xl);
-  margin-inline: 0;
-  text-align: center;
-  color: var(--mat-sys-on-surface);
-}
-
-.rooms-state-icon {
-  display: flex;
-  width: 3.5rem;
-  height: 3.5rem;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--r-l-inc);
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
-}
-
-.rooms-state-icon mat-progress-spinner {
-  display: block;
-  flex: 0 0 auto;
-  line-height: 0;
+  padding: var(--sp-l);
+  min-block-size: 8rem;
 }
 
 /* Full directory width so the card edges line up with the banner and
@@ -197,16 +170,15 @@ app-empty-state {
 
   .rooms-recap-banner {
     gap: var(--sp-s);
-    margin-block-end: var(--sp-m);
-    padding: var(--sp-m);
+    padding: var(--sp-s) var(--sp-m);
     border: 0;
     border-radius: var(--r-l);
   }
 }
 
-.rooms-audio-only {
+.rooms-live-count {
   color: var(--mat-sys-on-surface-variant);
-  font-size: 1rem;
+  font: var(--mat-sys-label-large);
 }
 
 /* The shell owns bottom clearance. Keep these scroll targets clear on focus. */

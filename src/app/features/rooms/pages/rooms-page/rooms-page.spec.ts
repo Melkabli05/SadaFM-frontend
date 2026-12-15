@@ -140,20 +140,16 @@ describe('RoomsPage', () => {
     });
     harness.detectChanges();
 
-    expect(page.filterChips()).toContainEqual({ value: 'fr', label: 'For you · French' });
-    expect(page.recommendedRooms().map((room) => room.id)).toEqual([
+    expect(page.filterChips()).toContainEqual({ value: 'fr', label: 'French' });
+    expect(page.displayedRooms().map((room) => room.id)).toEqual([
       'followed-room',
       'learning-room',
+      'other-room',
     ]);
-    expect(page.otherRooms().map((room) => room.id)).toEqual(['other-room']);
-    expect(page.recommendationByRoomId().get('followed-room')).toEqual({
-      kind: 'followed-host',
-      label: 'Someone you follow is hosting',
-    });
-    expect(page.recommendationByRoomId().get('learning-room')).toEqual({
-      kind: 'learning-language',
-      label: "Practise French, a language you're learning",
-    });
+    const cards = harness.routeNativeElement?.querySelectorAll('app-room-card');
+    expect(cards?.[0]?.textContent).toContain('Someone you follow');
+    expect(cards?.[1]?.textContent).toContain('Your learning language');
+    expect(cards?.[2]?.querySelector('.room-reason')).toBeNull();
     const banner = harness.routeNativeElement?.querySelector('app-discovery-banner');
     expect(banner?.textContent).toContain('From your connections');
     expect(banner?.textContent).toContain('Someone you follow is live');
@@ -162,9 +158,23 @@ describe('RoomsPage', () => {
     const oldRooms = page.facade.rooms();
     page.facade.applyFeedEvent({
       type: 'SNAPSHOT',
-      rooms: [...oldRooms].reverse().map((room) => ({ ...room, participantCount: room.participantCount + 4 })),
+      rooms: [...oldRooms]
+        .reverse()
+        .map((room) => ({ ...room, participantCount: room.participantCount + 4 })),
     });
     expect(page.banner()?.state).toEqual(selected);
+    expect(page.displayedRooms().map(({ id }) => id)).toEqual([
+      'followed-room',
+      'learning-room',
+      'other-room',
+    ]);
+    TestBed.inject(SocialRelationshipStore).applyRemote('third-host', { following: true });
+    expect(page.recommendationByRoomId().get('other-room')?.kind).toBe('followed-host');
+    expect(page.displayedRooms().map(({ id }) => id)).toEqual([
+      'followed-room',
+      'learning-room',
+      'other-room',
+    ]);
   });
 
   it('reacts to room openings, closings and follow changes without replacing an eligible live card', async () => {
@@ -276,5 +286,33 @@ describe('RoomsPage', () => {
     await harness.navigateByUrl('/rooms?action=start', RoomsPage);
     await vi.waitFor(() => expect(router.url).toBe('/rooms'));
     expect(startSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('browses the directory without joining from the minimal banner', async () => {
+    const harness = await RouterTestingHarness.create();
+    const page = await harness.navigateByUrl('/rooms', RoomsPage);
+    page.bannerPreference.set('minimal');
+    page.facade.applyFeedEvent({
+      type: 'SNAPSHOT',
+      rooms: [
+        {
+          id: 'open-room',
+          title: 'French conversation',
+          hostId: 'host',
+          targetLanguage: 'fr',
+          nativeLanguage: 'ar',
+          maxStageSeats: 6,
+          speakers: ['host'],
+          participantCount: 4,
+          handRaiseCount: 0,
+        },
+      ],
+    });
+    const join = vi.spyOn(page.facade, 'joinRoom');
+    harness.detectChanges();
+    expect(page.banner()?.state.ctaLabel).toBe('Browse rooms');
+    page.onBannerAction();
+    expect(join).not.toHaveBeenCalled();
+    expect(document.activeElement?.classList.contains('rooms-directory')).toBe(true);
   });
 });
