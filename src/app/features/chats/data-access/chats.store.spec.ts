@@ -76,6 +76,38 @@ describe('ChatsStore', () => {
 
   afterEach(() => http.verify({ ignoreCancelled: true }));
 
+  it('treats omitted empty collections and cursors as empty chats, requests and history', async () => {
+    store.setAccount('me');
+    http.expectOne(conversation).flush({});
+    http.expectOne(requests).flush({});
+    http.expectOne(`${conversation}/privacy`).flush({ eligible: true, contactPolicy: 'OFF' });
+    await Promise.resolve();
+    expect(store.inbox()).toEqual([]);
+    expect(store.requests()).toEqual([]);
+    expect(store.inboxError()).toBeNull();
+    expect(store.requestsError()).toBeNull();
+    expect(store.hasMoreInbox()).toBe(false);
+    expect(store.hasMoreRequests()).toBe(false);
+
+    const opened = store.open('room');
+    http.expectOne(url).flush({});
+    await opened;
+    expect(store.messages()).toEqual([]);
+    expect(store.historyError()).toBeNull();
+    expect(store.hasOlder()).toBe(false);
+  });
+
+  it('keeps chats usable when the pending requests response has a malformed list', async () => {
+    store.setAccount('me');
+    http.expectOne(conversation).flush({ items: [row] });
+    http.expectOne(requests).flush({ items: 'unexpected' });
+    http.expectOne(`${conversation}/privacy`).flush({ eligible: true, contactPolicy: 'OFF' });
+    await Promise.resolve();
+    expect(store.inbox()).toEqual([row]);
+    expect(store.requests()).toEqual([]);
+    expect(store.requestsError()).toBeTruthy();
+  });
+
   it('sorts authoritative sequence, reconciles duplicates and scopes client IDs to the sender', () => {
     const all = mergeChatMessages([], [message(3, 'a'), message(1, 'a', 'peer'), message(3, 'a')]);
     expect(all.map((m) => m.sequence)).toEqual([1, 3]);
