@@ -497,10 +497,6 @@ button.notifications-group-item-main:focus-visible {
   text-align: start;
 }
 
-button.notifications-group-item-main {
-  cursor: pointer;
-}
-
 .notifications-group-item-icon {
   color: var(--mat-sys-primary);
   inline-size: var(--icon-m);
@@ -510,12 +506,6 @@ button.notifications-group-item-main {
   &.is-comments {
     color: var(--mat-sys-secondary);
   }
-}
-
-.notifications-browse-label {
-  grid-column: 2 / -1;
-  color: var(--mat-sys-primary);
-  font: var(--mat-sys-label-small);
 }
 
 .notifications-group-item-menu {
@@ -541,4 +531,24 @@ button.notifications-group-item-main {
 .notifications-caught-up {
   --empty-state-icon-bg: var(--mat-sys-tertiary-container);
   --empty-state-icon-ink: var(--mat-sys-on-tertiary-container);
+}
+
+.notifications-group-shortcut {
+  display: flex;
+  justify-content: flex-end;
+  padding-inline: var(--sp-m);
+  padding-block-end: var(--sp-xs);
+}
+
+.notifications-group-item > app-button {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  justify-self: end;
+  margin-inline-end: var(--sp-s);
+  padding-block-end: var(--sp-xs);
+}
+
+.notifications-group-disclosure {
+  min-block-size: var(--touch-min);
+  white-space: normal;
 }

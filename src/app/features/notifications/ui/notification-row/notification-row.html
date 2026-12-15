@@ -1,4 +1,5 @@
 @let n = item(); @let status = roomStatus(); @let canClick = clickable();
+@let primary = action();
 @let actorLabel = n.actorName?.trim() || 'user';
 <ng-template #avatarContent>
   @if (n.actorId?.trim() || n.actorName?.trim() || n.actorAvatar) {
@@ -25,14 +26,14 @@
   role="listitem"
   [attr.data-type]="n.type"
   [class.unread]="!n.read"
-  [class.is-invitation]="isInviteAction() && status === 'live'"
+  [class.is-invitation]="n.type === 'ROOM_DIRECT_INVITE' && primary?.kind === 'join'"
   [class.is-live]="status === 'live'"
   [class.is-ended]="status === 'ended'"
   [class.is-unclickable]="!canClick"
   [class.is-new]="isNew()"
   [class.is-compact]="compact()"
 >
-  @if (n.actorId?.trim()) {
+  @if (canOpenProfile()) {
     <button
       type="button"
       class="notif-avatar-btn"
@@ -76,6 +77,8 @@
         @if (status === 'live') {
           <span aria-hidden="true">·</span>
           <app-count-badge class="notif-live-cue" status="live" variant="inline" />
+        } @else if (status === 'unavailable') {
+          <span>Room unavailable</span>
         } @else if (status === 'ended') {
           <span aria-hidden="true">·</span>
           <app-count-badge class="notif-ended-cue" status="ended" variant="inline" />
@@ -84,59 +87,19 @@
     </span>
   </button>
 
-  @if (
-    isLiveRoomAction() ||
-    isInviteAction() ||
-    isReplyAction() ||
-    isBrowseRoomsAction() ||
-    (isFollowerAction() && (following() || followBackAvailable()))
-  ) {
+  @if (primary) {
     <div class="notif-row-actions">
-      @if (isLiveRoomAction()) {
-        <app-button
-          variant="tonal"
-          size="compact"
-          buttonClass="notif-quick-action-btn"
-          (clicked)="onRowClick()"
-        >
-          Join
-        </app-button>
-      }
-      @if (isInviteAction()) {
-        <app-button
-          [variant]="status === 'live' ? 'primary' : 'tonal'"
-          class="notif-invite-action"
-          size="compact"
-          buttonClass="notif-quick-action-btn"
-          (clicked)="onRowClick()"
-        >
-          {{ status === 'live' ? 'Join room' : 'View invitation' }}
-        </app-button>
-      }
-      @if (isReplyAction()) {
-        <app-button
-          variant="tonal"
-          size="compact"
-          buttonClass="notif-quick-action-btn"
-          (clicked)="onRowClick()"
-        >
-          View
-        </app-button>
-      }
-      @if (isBrowseRoomsAction()) {
-        <app-button variant="tonal" size="compact" (clicked)="onBrowseRoomsClick()">
-          Browse rooms
-        </app-button>
-      }
-      @if (isFollowerAction()) {
-        @if (following()) {
-          <app-follow-button
-            state="following"
-            [busy]="followBusy()"
-            [name]="actorLabel"
-            (clicked)="onFollowBackClick($event)"
-          />
-        } @else if (followBackAvailable()) {
+      @switch (primary.kind) {
+        @case ('following') {
+          @if (followBusy()) {
+            <app-button variant="tonal" size="compact" [loading]="true">Following…</app-button>
+          } @else {
+            <span class="notif-following-state"
+              ><mat-icon aria-hidden="true">check</mat-icon> Following</span
+            >
+          }
+        }
+        @case ('followBack') {
           <app-follow-button
             state="follow-back"
             [busy]="followBusy()"
@@ -144,6 +107,19 @@
             busyLabel="Following…"
             (clicked)="onFollowBackClick($event)"
           />
+        }
+        @default {
+          <app-button
+            [variant]="
+              n.type === 'ROOM_DIRECT_INVITE' && primary.kind === 'join' ? 'primary' : 'tonal'
+            "
+            size="compact"
+            buttonClass="notif-quick-action-btn"
+            [icon]="primary.icon"
+            [loading]="primary.kind === 'joining'"
+            (clicked)="onRowClick()"
+            >{{ primary.label }}</app-button
+          >
         }
       }
     </div>
@@ -160,6 +136,7 @@
       [attr.data-alert-menu-id]="n.id"
       [attr.aria-label]="'More actions for notification: ' + displayTitle()"
       [matMenuTriggerFor]="notificationMenu"
+      (menuOpened)="menuOpened.emit(n)"
     >
       <mat-icon aria-hidden="true">more_horiz</mat-icon>
     </button>
@@ -170,7 +147,7 @@
           <span>Mark as read</span>
         </button>
       }
-      @if (n.actorId?.trim()) {
+      @if (canOpenProfile()) {
         <button mat-menu-item type="button" (click)="onAvatarClick($event)">
           <mat-icon aria-hidden="true">person</mat-icon>
           <span>View profile</span>
@@ -187,6 +164,12 @@
             liveMuted() ? 'notifications_active' : 'notifications_off'
           }}</mat-icon>
           <span>{{ liveMuted() ? 'Unmute live alerts' : 'Mute live alerts' }}</span>
+        </button>
+      }
+      @if (primary?.kind === 'following') {
+        <button mat-menu-item type="button" [disabled]="followBusy()" (click)="onUnfollowClick()">
+          <mat-icon aria-hidden="true">person_remove</mat-icon>
+          <span>Unfollow</span>
         </button>
       }
       <button mat-menu-item class="menu-item-danger" type="button" (click)="onRemoveClick($event)">

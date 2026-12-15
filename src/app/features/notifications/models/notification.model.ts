@@ -34,7 +34,7 @@ export type PushCapability =
 
 export type NotificationFilter = 'all' | 'unread' | 'live' | 'social';
 
-export type NotificationRoomStatus = 'live' | 'ended' | 'unknown';
+export type NotificationRoomStatus = 'live' | 'ended' | 'unknown' | 'unavailable';
 
 export interface NotificationGroup {
   readonly key: 'today' | 'yesterday' | 'earlier';
@@ -77,6 +77,7 @@ export type NotificationBroadcastMessage =
       readonly item: NotificationDto;
       readonly eventId?: string | null;
     }
+  | { readonly type: 'LIVE_MUTE_CHANGED'; readonly actorId: string; readonly muted: boolean }
   | { readonly type: 'MARK_ONE_READ'; readonly id: string }
   | { readonly type: 'ROLLBACK_ONE_READ'; readonly id: string }
   | { readonly type: 'MARK_ALL_READ' }

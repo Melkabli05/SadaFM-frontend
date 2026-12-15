@@ -101,6 +101,7 @@ export function parseRetryAfterMs(header: string | null, nowMs = Date.now()): nu
 export interface StreamHandlers {
   readonly onNotification: (item: NotificationDto, fromSiblingTab: boolean) => void;
   readonly onRelationshipChanged?: (item: RelationshipChangedDto) => void;
+  readonly onLiveMuteChanged?: (actorId: string, muted: boolean) => void;
   readonly onMarkOneRead: (id: string) => void;
   readonly onMarkAllRead: () => void;
   readonly onRollbackOneRead?: (id: string) => void;
@@ -169,6 +170,8 @@ export class NotificationStreamService {
           handlers.onNotification(msg.item, true);
         } else if (msg.type === 'LEADER_HEARTBEAT') {
           this.noteSiblingHeartbeat();
+        } else if (msg.type === 'LIVE_MUTE_CHANGED') {
+          handlers.onLiveMuteChanged?.(msg.actorId, msg.muted);
         } else if (msg.type === 'MARK_ONE_READ') {
           handlers.onMarkOneRead(msg.id);
         } else if (msg.type === 'ROLLBACK_ONE_READ') {
@@ -338,8 +341,7 @@ export class NotificationStreamService {
         this.hiddenSinceMs = Date.now();
         return;
       }
-      const hiddenDuration =
-        this.hiddenSinceMs !== null ? Date.now() - this.hiddenSinceMs : 0;
+      const hiddenDuration = this.hiddenSinceMs !== null ? Date.now() - this.hiddenSinceMs : 0;
       this.hiddenSinceMs = null;
       if (!this.streamConnected) {
         this.retryAttempt = 0;
@@ -383,11 +385,7 @@ export class NotificationStreamService {
       let openedThisAttempt = false;
 
       try {
-        openedThisAttempt = await this.openSingleConnection(
-          targetUrl,
-          attemptController,
-          handlers,
-        );
+        openedThisAttempt = await this.openSingleConnection(targetUrl, attemptController, handlers);
       } catch {
         // Reconnect below with jittered exponential backoff unless stopped.
       } finally {
@@ -412,8 +410,7 @@ export class NotificationStreamService {
         continue;
       }
 
-      const delayMs =
-        this.retryAfterOverrideMs ?? computeBackoffWithJitterMs(this.retryAttempt++);
+      const delayMs = this.retryAfterOverrideMs ?? computeBackoffWithJitterMs(this.retryAttempt++);
       this.retryAfterOverrideMs = null;
       await this.sleepOrWake(delayMs, sessionSignal);
     }
@@ -455,7 +452,9 @@ export class NotificationStreamService {
       if (response.status === 401 || response.status === 403) {
         this.forceTokenRefresh = true;
       } else if (response.status === 429) {
-        this.retryAfterOverrideMs = parseRetryAfterMs(response.headers?.get?.('Retry-After') ?? null);
+        this.retryAfterOverrideMs = parseRetryAfterMs(
+          response.headers?.get?.('Retry-After') ?? null,
+        );
       }
       throw new Error(`Notification SSE stream returned ${response.status}`);
     }

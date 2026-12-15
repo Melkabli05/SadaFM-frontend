@@ -423,3 +423,15 @@
     transition: none;
   }
 }
+
+.notif-following-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-xs);
+  min-block-size: 36px;
+  padding-inline: var(--sp-s);
+  border-radius: var(--r-full);
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  font: var(--mat-sys-label-medium);
+}

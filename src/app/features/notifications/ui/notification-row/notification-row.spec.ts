@@ -191,43 +191,49 @@ describe('NotificationRow', () => {
     }
   });
 
-  it('offers only View invitation for a room reference and does not imply it is live', () => {
+  it('never offers Join for an unconfirmed invitation and removes it when the room ends', () => {
     const fixture = TestBed.createComponent(NotificationRow);
     const invite = { ...SAMPLE, type: 'ROOM_DIRECT_INVITE' as const };
     fixture.componentRef.setInput('item', invite);
-    const openSpy = vi.fn();
-    fixture.componentInstance.open.subscribe(openSpy);
     fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelector('.notif-row.is-invitation')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.notif-live-cue')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.sr-only')?.textContent).toContain('Unread');
-    const action: HTMLButtonElement =
-      fixture.nativeElement.querySelector('.notif-quick-action-btn');
-    expect(action.textContent).toContain('View invitation');
-    expect(fixture.nativeElement.textContent).not.toContain('Decline');
-    action.click();
-    expect(openSpy).toHaveBeenCalledWith(invite);
+    expect(fixture.nativeElement.querySelector('.notif-quick-action-btn')).toBeNull();
 
     fixture.componentRef.setInput('roomStatus', 'live');
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.notif-row.is-invitation')).toBeTruthy();
-    expect(action.textContent).toContain('Join room');
+    expect(fixture.nativeElement.querySelector('.notif-quick-action-btn')?.textContent).toContain(
+      'Join room',
+    );
+    expect(fixture.nativeElement.textContent).not.toContain('Decline');
 
     fixture.componentRef.setInput('roomStatus', 'ended');
     fixture.detectChanges();
-    const browse: HTMLButtonElement | undefined = Array.from<Element>(
-      fixture.nativeElement.querySelectorAll('.notif-row-actions button'),
-    ).find((button) => button.textContent?.includes('Browse rooms')) as
-      HTMLButtonElement | undefined;
-    browse?.click();
-    expect(openSpy).toHaveBeenCalledTimes(2);
-
-    fixture.componentRef.setInput('roomStatus', 'unknown');
-    fixture.componentRef.setInput('item', { ...invite, referenceId: null, read: true });
-    fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.notif-quick-action-btn')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.notif-unread-dot')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Room ended');
+  });
+
+  it('transitions from join to joining to return and back to join in-place', () => {
+    const fixture = TestBed.createComponent(NotificationRow);
+    fixture.componentRef.setInput('item', SAMPLE);
+    fixture.componentRef.setInput('roomStatus', 'live');
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const quick = () => root.querySelector<HTMLButtonElement>('.notif-quick-action-btn');
+    expect(quick()?.textContent).toContain('Join room');
+
+    fixture.componentRef.setInput('joiningRoom', true);
+    fixture.detectChanges();
+    expect(quick()?.textContent).toContain('Joining…');
+    expect(quick()?.disabled).toBe(true);
+
+    fixture.componentRef.setInput('joiningRoom', false);
+    fixture.componentRef.setInput('inRoom', true);
+    fixture.detectChanges();
+    expect(quick()?.textContent).toContain('Return to room');
+
+    fixture.componentRef.setInput('inRoom', false);
+    fixture.detectChanges();
+    expect(quick()?.textContent).toContain('Join room');
   });
 
   it('renders overflow actions on read and unread notifications', () => {
@@ -284,6 +290,7 @@ describe('NotificationRow', () => {
       referenceId: null,
     };
     fixture.componentRef.setInput('item', follower);
+    fixture.componentRef.setInput('following', false);
     fixture.componentRef.setInput('followBackAvailable', true);
     const followSpy = vi.fn();
     fixture.componentInstance.followBack.subscribe(followSpy);
@@ -297,25 +304,18 @@ describe('NotificationRow', () => {
     expect(followSpy).toHaveBeenCalledWith(follower);
   });
 
-  it('shows shared tonal Following with check when already following', () => {
+  it('shows Following as status, not an unfollow button', () => {
     const fixture = TestBed.createComponent(NotificationRow);
-    const follower = { ...SAMPLE, type: 'NEW_FOLLOWER' as const, referenceId: null };
-    fixture.componentRef.setInput('item', follower);
+    fixture.componentRef.setInput('item', { ...SAMPLE, type: 'NEW_FOLLOWER', referenceId: null });
     fixture.componentRef.setInput('following', true);
-    const followSpy = vi.fn();
-    fixture.componentInstance.followBack.subscribe(followSpy);
     fixture.detectChanges();
-
-    const button: HTMLButtonElement | null = fixture.nativeElement.querySelector(
-      'app-follow-button button',
-    );
-    expect(button?.textContent).toContain('Following');
-    expect(button?.querySelector('mat-icon')?.textContent).toContain('check');
-    expect(fixture.nativeElement.querySelector('.notif-following-state')).toBeNull();
-    button?.click();
-    expect(followSpy).toHaveBeenCalledWith(follower);
+    const status = fixture.nativeElement.querySelector('.notif-following-state');
+    expect(status?.textContent).toContain('Following');
+    expect(status?.querySelector('button')).toBeNull();
+    expect(status?.querySelector('mat-icon')?.textContent).toContain('check');
   });
-  it('shows an inline View action for comment notifications in open rooms', () => {
+
+  it('shows an inline Open conversation action for comment notifications in open rooms', () => {
     const fixture = TestBed.createComponent(NotificationRow);
     const reply = {
       ...SAMPLE,
@@ -330,7 +330,7 @@ describe('NotificationRow', () => {
 
     const button: HTMLButtonElement | null =
       fixture.nativeElement.querySelector('.notif-quick-action-btn');
-    expect(button?.textContent).toContain('View');
+    expect(button?.textContent).toContain('Open conversation');
     button?.click();
     expect(openSpy).toHaveBeenCalledWith(reply);
   });

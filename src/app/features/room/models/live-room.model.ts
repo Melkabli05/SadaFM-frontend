@@ -34,9 +34,21 @@ export type RoomConnectionState =
   | { readonly status: 'idle' }
   | { readonly status: 'joining'; readonly roomId: string }
   | { readonly status: 'connected'; readonly roomId: string }
-  | { readonly status: 'ended'; readonly message: string }
-  | { readonly status: 'kicked'; readonly message: string }
-  | { readonly status: 'error'; readonly message: string };
+  | {
+      readonly status: 'ended';
+      readonly message: string;
+      readonly unavailableRoomId?: string;
+    }
+  | {
+      readonly status: 'kicked';
+      readonly message: string;
+      readonly unavailableRoomId?: string;
+    }
+  | {
+      readonly status: 'error';
+      readonly message: string;
+      readonly unavailableRoomId?: string;
+    };
 
 export type ListenerMenuAction =
   | 'invite'
@@ -235,7 +247,11 @@ export interface CommentMention {
 
 export type CommentTextSegment =
   | { readonly kind: 'text'; readonly text: string }
-  | { readonly kind: 'mention'; readonly text: string; readonly mention: CommentMention };
+  | {
+      readonly kind: 'mention';
+      readonly text: string;
+      readonly mention: CommentMention;
+    };
 
 export interface RoomMentionCandidate {
   readonly userId: string;

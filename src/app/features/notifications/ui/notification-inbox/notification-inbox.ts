@@ -46,12 +46,13 @@ import {
   formatNotificationTitle,
   notificationTypeIcon,
   groupNotificationsByDay,
-  isNotificationClickable,
 } from '../../utils/notification.utils';
 import { NotificationRow } from '../notification-row/notification-row';
 import { ClearNotificationsDialog } from './clear-notifications-dialog';
 
 const RELATIVE_TIME_TICK_MS = 30_000;
+
+import { groupRoomActions } from '../../utils/notification-action';
 
 @Component({
   selector: 'app-notification-inbox',
@@ -355,15 +356,19 @@ export class NotificationInbox {
   groupedItemStatus(item: NotificationDto): string {
     const status = this.store.roomStatusFor(item);
     const time = formatNotificationTime(item.createdAt, this.nowMs());
-    return status === 'ended' ? [time, 'Room ended'].filter(Boolean).join(' · ') : time;
+    const label =
+      status === 'ended'
+        ? 'Room ended'
+        : status === 'unavailable'
+          ? 'Room unavailable'
+          : status === 'live'
+            ? 'Live now'
+            : '';
+    return [time, label].filter(Boolean).join(' · ');
   }
 
-  groupedItemAction(item: NotificationDto): string | null {
-    const status = this.store.roomStatusFor(item);
-    if (!item.referenceId?.trim()) return null;
-    if (status === 'ended') return 'Browse rooms';
-    if (!isNotificationClickable(item, status)) return null;
-    return item.type === 'HOST_WENT_LIVE' && status === 'live' ? 'Join room' : 'View room';
+  groupRoomActions(items: readonly NotificationDto[]) {
+    return groupRoomActions(items, (item) => this.store.actionFor(item));
   }
 
   groupActorInitial(items: readonly NotificationDto[]): string {
@@ -382,16 +387,11 @@ export class NotificationInbox {
   }
 
   onOpenNotification(item: NotificationDto): void {
-    const status = this.store.roomStatusFor(item);
-    if (status === 'ended') {
-      if (this.store.browseAfterEnded(item)) this.itemActivated.emit();
-      return;
-    }
-    this.store.openNotification(item);
-    if (isNotificationClickable(item, status)) this.itemActivated.emit();
+    if (this.store.openNotification(item)) this.itemActivated.emit();
   }
 
   onOpenActorProfile(item: NotificationDto): void {
+    if (!this.store.canOpenActor(item)) return;
     this.store.markRead(item.id);
     this.store.openActorProfile(item);
     this.itemActivated.emit();

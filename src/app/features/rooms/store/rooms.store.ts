@@ -69,6 +69,7 @@ export class RoomsStore {
   });
   private readonly listLoading = signal(false);
   private readonly switchingFilterState = signal(false);
+  private readonly availabilityFresh = signal(false);
   private readonly feedActive = signal(false);
   private readonly feedRequested = signal(false);
   private readonly closedRoomIdsState = signal<ReadonlySet<string>>(new Set());
@@ -162,6 +163,11 @@ export class RoomsStore {
   });
   readonly closedRoomIds: Signal<ReadonlySet<string>> = this.closedRoomIdsState.asReadonly();
 
+  /** Server-visible rooms before personal hide/pin preferences, only while confirmed. */
+  readonly alertLiveRooms = computed(() =>
+    this.availabilityFresh() && this.isOnline() ? (this.rawRooms() ?? []) : [],
+  );
+
   readonly liveCount: Signal<number> = computed((): number => this.rooms().length);
 
   constructor() {
@@ -179,6 +185,7 @@ export class RoomsStore {
       if (!online) {
         this.wasOffline = true;
         untracked(() => {
+          this.availabilityFresh.set(false);
           this.feedRequested.set(false);
           if (this.reconnectTimer !== null) {
             clearTimeout(this.reconnectTimer);
@@ -220,6 +227,7 @@ export class RoomsStore {
 
   setTargetLanguage(filter: RoomLangFilter): void {
     if (filter === this.targetLanguageState()) return;
+    this.availabilityFresh.set(false);
     this.targetLanguageState.set(filter);
     this.feedRevision++;
     this.errorState.set(null);
@@ -276,6 +284,7 @@ export class RoomsStore {
     this.feedRevision++;
     switch (event.type) {
       case 'SNAPSHOT':
+        this.availabilityFresh.set(true);
         this.rawRooms.set(event.rooms);
         this.closedRoomIdsState.update((closedIds) => {
           const liveIds = new Set(event.rooms.map((room) => room.id));
@@ -345,6 +354,7 @@ export class RoomsStore {
   private handleFeedDisconnect(): void {
     if (!this.feedRequested() || !this.canFetch()) return;
 
+    this.availabilityFresh.set(false);
     this.feedRequested.set(false);
     this.switchingFilterState.set(false);
     if (!this.isOnline()) return;
@@ -383,6 +393,7 @@ export class RoomsStore {
             return;
           }
           this.rawRooms.set(rooms);
+          this.availabilityFresh.set(true);
           this.switchingFilterState.set(false);
           if (ensureFeed) this.ensureLoaded();
           onDone?.(true);
@@ -390,6 +401,7 @@ export class RoomsStore {
         error: (err: unknown) => {
           if (this.identity.isAuthenticated() && revision === this.feedRevision) {
             this.switchingFilterState.set(false);
+            if (!this.feedRequested()) this.availabilityFresh.set(false);
             this.errorState.set(errorMessage(err, "Couldn't load rooms right now."));
           }
           onDone?.(false);
@@ -414,7 +426,9 @@ export class RoomsStore {
   }
 
   private stopLiveFeed(): void {
+    this.availabilityFresh.set(false);
     this.feedActive.set(false);
+    this.availabilityFresh.set(false);
     this.feedRequested.set(false);
     this.switchingFilterState.set(false);
     this.feedRevision++;

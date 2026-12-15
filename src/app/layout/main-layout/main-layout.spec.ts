@@ -18,7 +18,10 @@ import { MainLayout } from './main-layout';
 class TestStubPage {}
 
 describe('MainLayout', () => {
-  const phoneBreakpoint$ = new BehaviorSubject({ matches: false, breakpoints: {} });
+  const phoneBreakpoint$ = new BehaviorSubject({
+    matches: false,
+    breakpoints: {},
+  });
   const breakpointStub = {
     observe: () => phoneBreakpoint$.asObservable(),
     isMatched: () => false,
@@ -30,6 +33,7 @@ describe('MainLayout', () => {
   const toastSpy = { show: vi.fn() };
   const room = signal<VoiceRoomDto | null>(null);
   const roomStore = {
+    connectionState: signal({ status: 'idle' } as const),
     room: room.asReadonly(),
     roomId: computed(() => room()?.id ?? null),
     practiseLangLabel: signal('French'),

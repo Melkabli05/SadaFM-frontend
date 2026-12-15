@@ -3,8 +3,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
-import { of } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import type { UserSummaryResponse } from '../../../core/auth/auth.models';
 import { IdentityStore } from '../../../core/auth/identity';
@@ -22,6 +23,7 @@ import {
   PushNotificationsService,
 } from '../data-access/push-notifications.service';
 import type { NotificationDto } from '../models/notification.model';
+import type { NotificationToastData } from '../ui/notification-toast';
 import { NotificationsStore } from './notifications.store';
 
 function makeNotification(
@@ -47,6 +49,8 @@ describe('NotificationsStore', () => {
   let handlers: StreamHandlers | null = null;
   let routerUrl = '/rooms';
   const showActionSpy = vi.fn();
+  const versions = new Map<string, object>();
+  const setFollowingSpy = vi.fn().mockResolvedValue(true);
   const showToastSpy = vi.fn();
   const broadcastSpy = vi.fn();
   const navigateSpy = vi.fn().mockResolvedValue(true);
@@ -64,7 +68,12 @@ describe('NotificationsStore', () => {
   const relationshipBusyIds = signal<ReadonlySet<string>>(new Set());
   const relationshipState = new Map<string, { following: boolean; followsMe?: boolean }>();
   const getSocialStatsSpy = vi.fn(() =>
-    of({ followerCount: 0, followingCount: 0, followedByMe: false, followsMe: true }),
+    of({
+      followerCount: 0,
+      followingCount: 0,
+      followedByMe: false,
+      followsMe: true,
+    }),
   );
 
   beforeEach(() => {
@@ -87,11 +96,16 @@ describe('NotificationsStore', () => {
     streamHealthySig.set(true);
     relationshipBusyIds.set(new Set());
     relationshipState.clear();
-    getSocialStatsSpy
-      .mockReset()
-      .mockImplementation(() =>
-        of({ followerCount: 0, followingCount: 0, followedByMe: false, followsMe: true }),
-      );
+    versions.clear();
+    setFollowingSpy.mockReset().mockResolvedValue(true);
+    getSocialStatsSpy.mockReset().mockImplementation(() =>
+      of({
+        followerCount: 0,
+        followingCount: 0,
+        followedByMe: false,
+        followsMe: true,
+      }),
+    );
 
     TestBed.configureTestingModule({
       providers: [
@@ -121,11 +135,17 @@ describe('NotificationsStore', () => {
             followedByMe: (_userId: string, serverValue: boolean) =>
               relationshipState.get(_userId)?.following ?? serverValue,
             relationship: (userId: string) => relationshipState.get(userId),
-            remember: (userId: string, state: { following: boolean; followsMe?: boolean }) =>
-              relationshipState.set(userId, state),
-            applyRemote: (userId: string, state: { following: boolean; followsMe?: boolean }) =>
-              relationshipState.set(userId, state),
-            setFollowing: vi.fn().mockResolvedValue(true),
+            confirmRelationship: (
+              userId: string,
+              state: { following: boolean; followsMe?: boolean },
+            ) => relationshipState.set(userId, state),
+            applyRemote: (userId: string, state: { following: boolean; followsMe?: boolean }) => {
+              versions.set(userId, {});
+              relationshipState.set(userId, state);
+            },
+            relationshipRevision: (userId: string) => versions.get(userId),
+            isBlocked: () => false,
+            setFollowing: setFollowingSpy,
           },
         },
         {
@@ -137,9 +157,10 @@ describe('NotificationsStore', () => {
           useValue: { loadPreview: loadPreviewSpy },
         },
         {
-          provide: ToastNotifier,
-          useValue: { showAction: showActionSpy, show: showToastSpy },
+          provide: MatSnackBar,
+          useValue: { openFromComponent: showActionSpy },
         },
+        { provide: ToastNotifier, useValue: { show: showToastSpy } },
         {
           provide: Router,
           useValue: {
@@ -216,13 +237,21 @@ describe('NotificationsStore', () => {
     store.markRead('n3');
     http.expectOne('/api/v1/notifications/n3/read').flush(null);
     expect(store.unreadCount()).toBe(2);
-    expect(broadcastSpy).toHaveBeenCalledWith({ type: 'MARK_ONE_READ', id: 'n3' });
+    expect(broadcastSpy).toHaveBeenCalledWith({
+      type: 'MARK_ONE_READ',
+      id: 'n3',
+    });
 
     // markAllRead clears unread count
     store.markAllRead();
-    http.expectOne('/api/v1/notifications/mark-all-read').flush(null);
+    http
+      .expectOne((req) => req.url.startsWith('/api/v1/notifications/mark-read-through/'))
+      .flush(null);
     expect(store.unreadCount()).toBe(0);
-    expect(broadcastSpy).toHaveBeenCalledWith({ type: 'MARK_ALL_READ' });
+    expect(broadcastSpy).toHaveBeenCalledWith({ type: 'SYNC_INBOX' });
+    TestBed.tick();
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 0 });
+    http.expectOne('/api/v1/notifications?size=20').flush({ content: store.items() });
   });
 
   it('filters categories, tracks live vs ended room status, deep-links followers, and overlays actor updates', async () => {
@@ -260,7 +289,12 @@ describe('NotificationsStore', () => {
     expect(store.roomStatusFor(endedMention)).toBe('ended');
     expect(store.roomStatusFor(socialItem)).toBe('unknown');
 
-    expect(store.filterCounts()).toEqual({ all: 4, unread: 3, live: 2, social: 2 });
+    expect(store.filterCounts()).toEqual({
+      all: 4,
+      unread: 3,
+      live: 2,
+      social: 2,
+    });
     store.setFilter('social');
     expect(store.filteredItems().map((i) => i.id)).toEqual(['n-mention', 'n-social']);
     store.setFilter('unread');
@@ -284,6 +318,8 @@ describe('NotificationsStore', () => {
     expect(navigateSpy).toHaveBeenCalledWith(['/rooms']);
     expect(showToastSpy).toHaveBeenCalledWith('That room has ended.');
 
+    navigateSpy.mockClear();
+
     // Clicking a follower notification or any actor avatar opens the existing profile modal
     loadPreviewSpy.mockImplementation(({ onReady }) => {
       onReady({
@@ -295,11 +331,17 @@ describe('NotificationsStore', () => {
           nativeLanguages: ['en'],
           learningLanguages: [],
         },
-        stats: { followerCount: 4, followingCount: 2, followedByMe: false, followsMe: true },
+        stats: {
+          followerCount: 4,
+          followingCount: 2,
+          followedByMe: false,
+          followsMe: true,
+        },
         target: { kind: 'member' },
         isYou: false,
       });
     });
+    await vi.waitFor(() => expect(store.actionFor(socialItem)?.kind).toBe('followBack'));
     store.openNotification(socialItem);
     expect(loadPreviewSpy).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -359,7 +401,10 @@ describe('NotificationsStore', () => {
       .flush('fail', { status: 500, statusText: 'Server Error' });
     expect(store.unreadCount()).toBe(2);
     expect(store.items()[0]?.read).toBe(false);
-    expect(broadcastSpy).toHaveBeenCalledWith({ type: 'ROLLBACK_ONE_READ', id: 'n1' });
+    expect(broadcastSpy).toHaveBeenCalledWith({
+      type: 'ROLLBACK_ONE_READ',
+      id: 'n1',
+    });
     TestBed.tick();
     http.expectOne('/api/v1/notifications/unread-count').flush({ count: 2 });
     await vi.waitFor(() => expect(store.unreadCount()).toBe(2));
@@ -368,7 +413,7 @@ describe('NotificationsStore', () => {
     store.markAllRead();
     expect(store.unreadCount()).toBe(0);
     http
-      .expectOne('/api/v1/notifications/mark-all-read')
+      .expectOne((req) => req.url.startsWith('/api/v1/notifications/mark-read-through/'))
       .flush('fail', { status: 500, statusText: 'Server Error' });
     expect(store.unreadCount()).toBe(2);
     expect(store.items().every((i) => !i.read)).toBe(true);
@@ -414,7 +459,7 @@ describe('NotificationsStore', () => {
     };
     handlers?.onNotification(sameRoomInvite, false);
     http.expectOne('/api/v1/notifications/n-same/read').flush(null);
-    expect(showActionSpy).toHaveBeenCalledTimes(1); // Only n-fresh toasted, NOT n-same
+    expect(showActionSpy).not.toHaveBeenCalled(); // Repeated host digest and current-room invite both stay silent.
     expect(store.items().find((i) => i.id === 'n-same')?.read).toBe(true);
 
     // Clicking an OS push notification marks it read
@@ -557,9 +602,9 @@ describe('NotificationsStore', () => {
     TestBed.tick();
 
     http.expectOne('/api/v1/notifications/unread-count').flush({ count: 1 });
-    http
-      .expectOne('/api/v1/notifications?size=20')
-      .flush({ content: [makeNotification('n-missed', 'NEW_FOLLOWER', false)] });
+    http.expectOne('/api/v1/notifications?size=20').flush({
+      content: [makeNotification('n-missed', 'NEW_FOLLOWER', false)],
+    });
 
     await vi.waitFor(() => expect(store.unreadCount()).toBe(1));
     expect(store.items().map((item) => item.id)).toEqual(['n-missed']);
@@ -582,9 +627,9 @@ describe('NotificationsStore', () => {
       TestBed.tick();
 
       http.expectOne('/api/v1/notifications/unread-count').flush({ count: 1 });
-      http
-        .expectOne('/api/v1/notifications?size=20')
-        .flush({ content: [makeNotification('n-entry', 'NEW_FOLLOWER', false)] });
+      http.expectOne('/api/v1/notifications?size=20').flush({
+        content: [makeNotification('n-entry', 'NEW_FOLLOWER', false)],
+      });
       await vi.waitFor(() => expect(store.items().map((i) => i.id)).toEqual(['n-entry']));
 
       vi.advanceTimersByTime(4_000);
@@ -621,9 +666,9 @@ describe('NotificationsStore', () => {
     TestBed.tick();
 
     http.expectOne('/api/v1/notifications/unread-count').flush({ count: 1 });
-    http
-      .expectOne('/api/v1/notifications?size=20')
-      .flush({ content: [makeNotification('n-new-fol', 'NEW_FOLLOWER', false)] });
+    http.expectOne('/api/v1/notifications?size=20').flush({
+      content: [makeNotification('n-new-fol', 'NEW_FOLLOWER', false)],
+    });
 
     await vi.waitFor(() => expect(store.unreadFollowerNotifications()).toHaveLength(1));
     expect(refreshSocialStatsSpy).toHaveBeenCalledTimes(1);
@@ -648,7 +693,10 @@ describe('NotificationsStore', () => {
     store.deleteNotification('n-del-1');
     expect(store.items().map((i) => i.id)).toEqual(['n-del-2']);
     expect(store.unreadCount()).toBe(0);
-    expect(broadcastSpy).toHaveBeenCalledWith({ type: 'DELETE_ONE', id: 'n-del-1' });
+    expect(broadcastSpy).toHaveBeenCalledWith({
+      type: 'DELETE_ONE',
+      id: 'n-del-1',
+    });
     http
       .expectOne((req) => req.method === 'DELETE' && req.url === '/api/v1/notifications/n-del-1')
       .flush(null);
@@ -684,7 +732,10 @@ describe('NotificationsStore', () => {
     store.clearNotifications('live');
     expect(store.items().map((i) => i.id)).toEqual(['n-soc', 'n-rep']);
     expect(store.unreadCount()).toBe(1);
-    expect(broadcastSpy).toHaveBeenCalledWith({ type: 'CLEAR_FILTER', filter: 'live' });
+    expect(broadcastSpy).toHaveBeenCalledWith({
+      type: 'CLEAR_FILTER',
+      filter: 'live',
+    });
     http
       .expectOne(
         (req) =>
@@ -737,7 +788,12 @@ describe('NotificationsStore', () => {
 
   it('hydrates follow relationship on load so already-followed actors show Following, once per actor', async () => {
     getSocialStatsSpy.mockImplementation(() =>
-      of({ followerCount: 1, followingCount: 1, followedByMe: true, followsMe: true }),
+      of({
+        followerCount: 1,
+        followingCount: 1,
+        followedByMe: true,
+        followsMe: true,
+      }),
     );
     const store = TestBed.inject(NotificationsStore);
     const http = TestBed.inject(HttpTestingController);
@@ -750,9 +806,110 @@ describe('NotificationsStore', () => {
       ],
     });
     // Unknown until hydrated: no wrong "Follow back" flash.
-    expect(store.canFollowActorBack('actor-1')).toBe(false);
+    expect(store.actionFor(makeNotification('n-fol-1', 'NEW_FOLLOWER'))).toBeNull();
     await vi.waitFor(() => expect(store.isFollowingActor('actor-1')).toBe(true));
     expect(getSocialStatsSpy).toHaveBeenCalledTimes(1);
     expect(getSocialStatsSpy).toHaveBeenCalledWith('actor-1');
+  });
+  it('keeps join and toast in sync across open, joining, connected, and closed room state', async () => {
+    const store = TestBed.inject(NotificationsStore);
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.tick();
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 0 });
+    http.expectOne('/api/v1/notifications?size=20').flush({ content: [] });
+    const item = makeNotification('n-room');
+    handlers?.onNotification(item, false);
+    const data = showActionSpy.mock.calls[0]?.[1]?.data as NotificationToastData;
+    expect(data.label()).toBe('Open alerts');
+    store.syncLiveRooms([{ id: 'room-1' }]);
+    expect(data.label()).toBe('Join room');
+    store.syncRoomTransition('room-1', null);
+    expect(store.actionFor(item)?.kind).toBe('joining');
+    expect(store.openNotification(item)).toBe(false);
+    store.syncRoomTransition(null, null);
+    store.syncActiveRoom('room-1');
+    expect(store.actionFor(item)?.kind).toBe('return');
+    store.syncActiveRoom(null);
+    store.syncLiveRooms([], new Set(['room-1']));
+    expect(data.label()).toBe('Open alerts');
+    data.activate();
+    expect(navigateSpy).toHaveBeenCalledWith(['/notifications']);
+    expect(navigateSpy).not.toHaveBeenCalledWith(['/room', 'room-1']);
+  });
+
+  it('leaves an unverified historical follower neutral when stats fail', async () => {
+    getSocialStatsSpy.mockImplementation(() => throwError(() => new Error('offline')));
+    const store = TestBed.inject(NotificationsStore);
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.tick();
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 0 });
+    const item = makeNotification('n-failed', 'NEW_FOLLOWER', true);
+    http.expectOne('/api/v1/notifications?size=20').flush({ content: [item] });
+    await vi.waitFor(() => expect(getSocialStatsSpy).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+    expect(store.actionFor(item)).toBeNull();
+    await store.followBack(item);
+    expect(setFollowingSpy).not.toHaveBeenCalled();
+  });
+
+  it('never lets an older relationship response overwrite a newer unfollow event', async () => {
+    const pending = new Subject<{
+      followerCount: number;
+      followingCount: number;
+      followedByMe: boolean;
+      followsMe: boolean;
+    }>();
+    getSocialStatsSpy.mockReturnValue(pending);
+    const store = TestBed.inject(NotificationsStore);
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.tick();
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 0 });
+    const item = makeNotification('n-race', 'NEW_FOLLOWER', true);
+    http.expectOne('/api/v1/notifications?size=20').flush({ content: [item] });
+    await vi.waitFor(() => expect(getSocialStatsSpy).toHaveBeenCalledTimes(1));
+    handlers?.onRelationshipChanged?.({
+      userId: item.actorId,
+      following: false,
+      followsMe: false,
+    });
+    pending.next({
+      followerCount: 1,
+      followingCount: 0,
+      followedByMe: false,
+      followsMe: true,
+    });
+    await Promise.resolve();
+    expect(store.actionFor(item)?.kind).toBe('profile');
+  });
+
+  it('does not clear a new SSE alert when mark all is in flight', async () => {
+    const store = TestBed.inject(NotificationsStore);
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.tick();
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 1 });
+    const older = { ...makeNotification('older'), createdAt: '2026-12-02T09:00:00.100Z' };
+    http.expectOne('/api/v1/notifications?size=20').flush({ content: [older] });
+    await vi.waitFor(() => expect(store.unreadCount()).toBe(1));
+    const anchor = { ...makeNotification('anchor'), createdAt: '2026-12-02T09:00:00.100001Z' };
+    handlers?.onNotification(anchor, true);
+    store.markAllRead();
+    const request = http.expectOne('/api/v1/notifications/mark-read-through/anchor');
+    store.markAllRead();
+    http.expectNone('/api/v1/notifications/mark-read-through/anchor');
+    const incoming = {
+      ...makeNotification('new'),
+      createdAt: '2026-12-02T09:00:01Z',
+    };
+    handlers?.onNotification(incoming, true);
+    expect(store.unreadCount()).toBe(1);
+    expect(store.items().find((row) => row.id === incoming.id)?.read).toBe(false);
+    request.flush(null);
+    TestBed.tick();
+    http.expectOne('/api/v1/notifications/unread-count').flush({ count: 1 });
+    http.expectOne('/api/v1/notifications?size=20').flush({
+      content: [incoming, { ...anchor, read: true }, { ...older, read: true }],
+    });
+    await vi.waitFor(() => expect(store.unreadCount()).toBe(1));
+    expect(store.items().find((row) => row.id === incoming.id)?.read).toBe(false);
   });
 });

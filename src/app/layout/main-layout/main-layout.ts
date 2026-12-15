@@ -145,12 +145,17 @@ export class MainLayout {
     });
     effect(() => {
       this.notificationsStore.syncLiveRooms(
-        this.roomsStore.rooms(),
+        this.roomsStore.alertLiveRooms(),
         this.roomsStore.closedRoomIds(),
       );
     });
     effect(() => {
       this.notificationsStore.syncActiveRoom(this.app.activeRoomId());
+      const state = this.app.voiceRoomConnection();
+      this.notificationsStore.syncRoomTransition(
+        state.status === 'joining' ? state.roomId : null,
+        'unavailableRoomId' in state ? (state.unavailableRoomId ?? null) : null,
+      );
     });
   }
 

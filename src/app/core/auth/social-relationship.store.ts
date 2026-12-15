@@ -27,7 +27,9 @@ export class SocialRelationshipStore {
   private readonly usersApi = inject(UsersApi);
   private readonly identity = inject(IdentityStore);
   private readonly toast = inject(ToastNotifier, { optional: true });
-  private readonly pushNotifications = inject(PushNotificationsService, { optional: true });
+  private readonly pushNotifications = inject(PushNotificationsService, {
+    optional: true,
+  });
   private readonly analytics = inject(GoogleAnalyticsService);
 
   private readonly followedOverrides = signal<ReadonlyMap<string, boolean>>(new Map());
@@ -36,6 +38,9 @@ export class SocialRelationshipStore {
     ReadonlyMap<string, { following: boolean; followsMe?: boolean }>
   >(new Map());
   private readonly busyIdsState = signal<ReadonlySet<string>>(new Set());
+  // Tokens are scoped to the actor so a request for A isn't discarded by an event for B.
+  private readonly revisions = new Map<string, object>();
+  private readonly blockedIds = signal<ReadonlySet<string>>(new Set());
   private activeAccountId: string | null;
   private sessionVersion = 0;
   readonly busyIds = this.busyIdsState.asReadonly();
@@ -47,9 +52,29 @@ export class SocialRelationshipStore {
       if (this.activeAccountId === accountId) return;
       this.activeAccountId = accountId;
       this.sessionVersion += 1;
+      this.revisions.clear();
+      this.blockedIds.set(new Set());
       this.followedOverrides.set(new Map());
       this.knownRelationships.set(new Map());
       this.busyIdsState.set(new Set());
+    });
+  }
+
+  relationshipRevision(userId: string): object | undefined {
+    return this.revisions.get(userId);
+  }
+
+  isBlocked(userId: string): boolean {
+    return this.blockedIds().has(userId);
+  }
+
+  clearAfterUnblock(userId: string): void {
+    if (!this.isBlocked(userId)) return;
+    this.revisions.set(userId, {});
+    this.blockedIds.update((ids) => {
+      const next = new Set(ids);
+      next.delete(userId);
+      return next;
     });
   }
 
@@ -65,30 +90,39 @@ export class SocialRelationshipStore {
     const known = this.knownRelationships().get(userId);
     const override = this.followedOverrides().get(userId);
     if (!known && override === undefined) return undefined;
-    return { following: override ?? known?.following ?? false, followsMe: known?.followsMe };
+    return {
+      following: override ?? known?.following ?? false,
+      followsMe: known?.followsMe,
+    };
   }
 
   /** Seed/refresh server truth (hydration, stats fetch). Optimistic overrides still win. */
   remember(userId: string, state: { following: boolean; followsMe?: boolean }): void {
     this.knownRelationships.update((current) => {
       const prev = current.get(userId);
-      const next = { following: state.following, followsMe: state.followsMe ?? prev?.followsMe };
+      const next = {
+        following: state.following,
+        followsMe: state.followsMe ?? prev?.followsMe,
+      };
       return prev?.following === next.following && prev?.followsMe === next.followsMe
         ? current
         : new Map(current).set(userId, next);
     });
   }
 
+  /** Reconcile a fresh server lookup once no local mutation is in flight. */
+  confirmRelationship(userId: string, state: { following: boolean; followsMe: boolean }): void {
+    if (this.isBlocked(userId) || this.busyIdsState().has(userId)) return;
+    this.remember(userId, state);
+    this.dropOverride(userId);
+  }
+
   /** Realtime event from another session/device: server truth, drop stale override. */
   applyRemote(userId: string, state: { following: boolean; followsMe?: boolean }): void {
+    this.revisions.set(userId, {});
+    if (this.isBlocked(userId)) return;
     this.remember(userId, state);
-    if (this.followedOverrides().has(userId)) {
-      this.followedOverrides.update((current) => {
-        const next = new Map(current);
-        next.delete(userId);
-        return next;
-      });
-    }
+    this.dropOverride(userId);
     this.identity.refreshSocialStats?.();
   }
 
@@ -101,15 +135,20 @@ export class SocialRelationshipStore {
     if (current === next) return true;
     const accountId = this.currentAccountId();
     const sessionVersion = this.sessionVersion;
-    if (!accountId) return false;
+    if (!accountId || this.isBlocked(userId)) return false;
     if (this.busyIdsState().has(userId)) return false;
 
     this.setBusy(userId, true);
+    const version = {};
+    this.revisions.set(userId, version);
     this.setOverride(userId, next);
     try {
       await firstValueFrom(next ? this.usersApi.follow(userId) : this.usersApi.unfollow(userId));
       if (!this.isCurrentSession(accountId, sessionVersion)) return false;
-      this.remember(userId, { following: next });
+      if (version === this.relationshipRevision(userId)) {
+        this.remember(userId, { following: next });
+        this.revisions.set(userId, {});
+      }
       this.analytics.sendEvent(next ? 'follow' : 'unfollow', { source });
       this.identity.adjustFollowingCount?.(next ? 1 : -1);
       this.identity.refreshSocialStats?.();
@@ -117,7 +156,10 @@ export class SocialRelationshipStore {
       return true;
     } catch (error: unknown) {
       if (!this.isCurrentSession(accountId, sessionVersion)) return false;
-      this.setOverride(userId, current);
+      if (version === this.relationshipRevision(userId)) {
+        this.setOverride(userId, current);
+        this.revisions.set(userId, {});
+      }
       this.toast?.show(errorMessage(error, "Couldn't update follow."));
       return false;
     } finally {
@@ -126,6 +168,8 @@ export class SocialRelationshipStore {
   }
 
   clearAfterBlock(userId: string, wasFollowing: boolean): void {
+    this.revisions.set(userId, {});
+    this.blockedIds.update((ids) => new Set(ids).add(userId));
     this.followedOverrides.update((current) => {
       if (!current.has(userId)) return current;
       const next = new Map(current);
@@ -140,6 +184,15 @@ export class SocialRelationshipStore {
     });
     if (wasFollowing) this.identity.adjustFollowingCount?.(-1);
     this.identity.refreshSocialStats?.();
+  }
+
+  private dropOverride(userId: string): void {
+    if (!this.followedOverrides().has(userId)) return;
+    this.followedOverrides.update((current) => {
+      const next = new Map(current);
+      next.delete(userId);
+      return next;
+    });
   }
 
   private setOverride(userId: string, followed: boolean): void {

@@ -37,7 +37,9 @@ export class AppStore {
   private readonly roomLauncher = inject(RoomLauncher);
   private readonly dialog = inject(MatDialog);
   private readonly bottomSheet = inject(MatBottomSheet);
-  private readonly profilePreviews = inject(ProfilePreviewService, { optional: true });
+  private readonly profilePreviews = inject(ProfilePreviewService, {
+    optional: true,
+  });
   private readonly toast = inject(ToastNotifier);
   private readonly router = inject(Router);
 
@@ -71,6 +73,7 @@ export class AppStore {
   readonly isIosInstallable = this.pwa.isIosInstallable;
 
   // ---- Active Room Summary ------------------------------------------------
+  readonly voiceRoomConnection = this.roomStore.connectionState;
   readonly activeRoomId = this.roomStore.roomId;
   readonly activeRoom = this.roomStore.room;
   readonly inRoom = computed(() => this.activeRoom() !== null);

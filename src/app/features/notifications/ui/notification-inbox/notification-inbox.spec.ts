@@ -6,6 +6,7 @@ import { of } from 'rxjs';
 import { vi } from 'vitest';
 import type { NotificationDto, NotificationFilter } from '../../models/notification.model';
 import { NotificationsStore } from '../../store/notifications.store';
+import { resolveNotificationAction } from '../../utils/notification-action';
 import { matchesNotificationFilter } from '../../utils/notification.utils';
 import { NotificationInbox } from './notification-inbox';
 
@@ -48,7 +49,7 @@ describe('NotificationInbox', () => {
     refreshing.set(false);
     showInboxPushBanner.set(false);
     showPushSoftAsk.set(false);
-    openNotification.mockClear();
+    openNotification.mockReset().mockReturnValue(true);
     openActorProfile.mockClear();
     markRead.mockReset();
     deleteNotification.mockReset();
@@ -91,9 +92,13 @@ describe('NotificationInbox', () => {
             showPushSoftAsk: showPushSoftAsk.asReadonly(),
             setFilter: (f: NotificationFilter) => filter.set(f),
             roomStatusFor: () => 'live' as const,
+            canOpenActor: () => true,
+            actionContextFor: () => ({ room: 'live' as const, following: false, followsMe: true }),
+            actionFor: (item: NotificationDto) => resolveNotificationAction(item, { room: 'live' }),
             canFollowActorBack: () => true,
             isFollowingActor: () => false,
             isFollowingActorBusy: () => false,
+            verifyLiveMute: vi.fn(),
             liveMutedFor: () => false,
             isLiveMuteBusy: () => false,
             refresh: vi.fn(),

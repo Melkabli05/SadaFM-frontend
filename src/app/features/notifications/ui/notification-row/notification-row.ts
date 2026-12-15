@@ -13,9 +13,10 @@ import {
   formatNotificationBody,
   formatNotificationTime,
   formatNotificationTitle,
-  isNotificationClickable,
   notificationTypeIcon,
 } from '../../utils/notification.utils';
+
+import { canOpenNotification, resolveNotificationAction } from '../../utils/notification-action';
 
 @Component({
   selector: 'app-notification-row',
@@ -40,9 +41,12 @@ export class NotificationRow {
   readonly nowMs = input(Date.now());
   readonly isNew = input(false);
   readonly compact = input(false);
-  readonly following = input(false);
+  readonly following = input<boolean | undefined>(undefined);
+  readonly inRoom = input(false);
+  readonly joiningRoom = input(false);
+  readonly actorAccessible = input(true);
   readonly followBusy = input(false);
-  readonly followBackAvailable = input(true);
+  readonly followBackAvailable = input<boolean | undefined>(undefined);
   /** Per-host live-alert mute; null while unknown/not applicable. */
   readonly liveMuted = input<boolean | null>(null);
   readonly liveMuteBusy = input(false);
@@ -50,44 +54,36 @@ export class NotificationRow {
   readonly open = output<NotificationDto>();
   readonly openProfile = output<NotificationDto>();
   readonly followBack = output<NotificationDto>();
+  readonly unfollow = output<NotificationDto>();
   readonly toggleLiveMute = output<NotificationDto>();
+  readonly menuOpened = output<NotificationDto>();
   readonly markRead = output<string>();
   readonly remove = output<string>();
 
   readonly typeIcon = computed(() => notificationTypeIcon(this.item().type));
   readonly displayTitle = computed(() => formatNotificationTitle(this.item()));
   readonly displayBody = computed(() => formatNotificationBody(this.item()));
-  readonly clickable = computed(() => isNotificationClickable(this.item(), this.roomStatus()));
-  readonly isLiveRoomAction = computed(
-    () => this.roomStatus() === 'live' && this.item().type === 'HOST_WENT_LIVE',
+  readonly action = computed(() =>
+    resolveNotificationAction(this.item(), {
+      room: this.roomStatus(),
+      inRoom: this.inRoom(),
+      joiningRoom: this.joiningRoom(),
+      following: this.following(),
+      followsMe: this.followBackAvailable(),
+      actorAccessible: this.actorAccessible(),
+    }),
   );
-  readonly isInviteAction = computed(
-    () =>
-      this.item().type === 'ROOM_DIRECT_INVITE' &&
-      this.clickable() &&
-      Boolean(this.item().referenceId?.trim()),
-  );
-  readonly isBrowseRoomsAction = computed(() => {
-    const { type, referenceId } = this.item();
-    return (
-      this.roomStatus() === 'ended' &&
-      Boolean(referenceId?.trim()) &&
-      (type === 'HOST_WENT_LIVE' || type === 'ROOM_DIRECT_INVITE' || this.isCommentType())
-    );
-  });
-  readonly isFollowerAction = computed(
-    () => this.item().type === 'NEW_FOLLOWER' && Boolean(this.item().actorId?.trim()),
+  readonly clickable = computed(() => canOpenNotification(this.action()));
+  readonly canOpenProfile = computed(
+    () => this.actorAccessible() && Boolean(this.item().actorId?.trim()),
   );
   readonly isCommentType = computed(() => {
     const type = this.item().type;
     return type === 'COMMENT_MENTION' || type === 'COMMENT_REPLY';
   });
-  /** Inline reply: jumps into the room (comment thread lives there). */
-  readonly isReplyAction = computed(
-    () => this.isCommentType() && this.roomStatus() !== 'ended' && Boolean(this.item().referenceId),
-  );
   readonly canToggleLiveMute = computed(
-    () => this.item().type === 'HOST_WENT_LIVE' && Boolean(this.item().actorId?.trim()),
+    () =>
+      this.item().type === 'HOST_WENT_LIVE' && this.canOpenProfile() && this.liveMuted() !== null,
   );
   readonly timeLabel = computed(() => formatNotificationTime(this.item().createdAt, this.nowMs()));
   readonly avatarInitial = computed(() => {
@@ -99,16 +95,16 @@ export class NotificationRow {
 
   onRowClick(): void {
     if (!this.clickable()) return;
+    if (this.item().type === 'NEW_FOLLOWER') {
+      this.openProfile.emit(this.item());
+      return;
+    }
     this.open.emit(this.item());
-  }
-
-  onBrowseRoomsClick(): void {
-    if (this.isBrowseRoomsAction()) this.open.emit(this.item());
   }
 
   onAvatarClick(event: Event): void {
     event.stopPropagation();
-    if (!this.item().actorId?.trim()) return;
+    if (!this.canOpenProfile()) return;
     this.openProfile.emit(this.item());
   }
 
@@ -119,11 +115,16 @@ export class NotificationRow {
 
   onFollowBackClick(event: Event): void {
     event.stopPropagation();
-    this.followBack.emit(this.item());
+    if (!this.followBusy() && this.action()?.kind === 'followBack')
+      this.followBack.emit(this.item());
+  }
+
+  onUnfollowClick(): void {
+    if (!this.followBusy() && this.action()?.kind === 'following') this.unfollow.emit(this.item());
   }
 
   onToggleLiveMuteClick(): void {
-    if (this.liveMuteBusy()) return;
+    if (this.liveMuteBusy() || !this.canToggleLiveMute()) return;
     this.toggleLiveMute.emit(this.item());
   }
 }

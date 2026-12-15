@@ -12,12 +12,13 @@ import {
   untracked,
 } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import type { NewFollowerNotice, UserSummaryResponse } from '../../../core/auth/auth.models';
 import { IdentityStore } from '../../../core/auth/identity';
 import { SocialRelationshipStore } from '../../../core/auth/social-relationship.store';
 import { UsersApi } from '../../../core/auth/users-api';
-import { errorMessage } from '../../../core/http/http-error.interceptor';
+import { ApiError, errorMessage } from '../../../core/http/http-error.interceptor';
 import { ToastNotifier } from '../../../core/services/toast-notifier';
 import { GoogleAnalyticsService } from '../../../core/services/google-analytics';
 import { ProfilePreviewService } from '../../../shared/services/profile-preview';
@@ -33,11 +34,18 @@ import type {
 } from '../models/notification.model';
 import {
   formatNotificationTitle,
-  isNotificationClickable,
   isRoomNotification,
   isSocialNotification,
   matchesNotificationFilter,
 } from '../utils/notification.utils';
+
+import { NotificationToast, type NotificationToastData } from '../ui/notification-toast';
+import {
+  canOpenNotification,
+  resolveNotificationAction,
+  type NotificationAction,
+  type NotificationActionContext,
+} from '../utils/notification-action';
 
 const RECONCILE_MIN_GAP_MS = 10_000;
 const FORCE_RECONCILE_MIN_GAP_MS = 1_500;
@@ -61,6 +69,12 @@ function mergeDeduplicated(
     const tb = Date.parse(b.createdAt);
     if (!Number.isNaN(ta) && !Number.isNaN(tb) && ta !== tb) {
       return tb - ta;
+    }
+    if (!Number.isNaN(ta) && ta === tb) {
+      // Java's Instant can carry sub-millisecond precision. Match the server cursor's
+      // (created_at, id) ordering even when Date.parse collapses the timestamps.
+      const fraction = (value: string) => (/\.(\d+)/.exec(value)?.[1] ?? '').padEnd(9, '0');
+      return fraction(b.createdAt).localeCompare(fraction(a.createdAt)) || b.id.localeCompare(a.id);
     }
     return b.createdAt.localeCompare(a.createdAt);
   });
@@ -135,10 +149,13 @@ export class NotificationsStore {
   private readonly api = inject(NotificationsApi);
   private readonly stream = inject(NotificationStreamService);
   private readonly push = inject(PushNotificationsService);
+  private readonly snackbar = inject(MatSnackBar, { optional: true });
   private readonly toast = inject(ToastNotifier, { optional: true });
   private readonly dialog = inject(MatDialog, { optional: true });
   private readonly bottomSheet = inject(MatBottomSheet, { optional: true });
-  private readonly profilePreviews = inject(ProfilePreviewService, { optional: true });
+  private readonly profilePreviews = inject(ProfilePreviewService, {
+    optional: true,
+  });
   private readonly router = inject(Router);
   private readonly analytics = inject(GoogleAnalyticsService);
 
@@ -152,6 +169,7 @@ export class NotificationsStore {
   private readonly pendingReadIds = new Set<string>();
   private readonly pendingDeleteIds = new Set<string>();
   private readonly followBackPendingIds = signal<ReadonlySet<string>>(new Set());
+  private readonly relationshipAttempted = new Map<string, number>();
   private readonly followerRelationshipInFlight = new Set<string>();
   /** Per-host live-alert mute (server: follows.live_notifications_muted). */
   private readonly liveMutedHostIds = signal<ReadonlySet<string>>(new Set());
@@ -159,20 +177,23 @@ export class NotificationsStore {
   private readonly liveMutePendingIds = signal<ReadonlySet<string>>(new Set());
   private readonly liveMuteHydrationInFlight = new Set<string>();
   private markAllReadInFlight = false;
+  private readonly markAllPendingIds = new Set<string>();
   private pendingClearFilter: NotificationFilter | null = null;
 
-  private readonly unreadState = linkedSignal<number | undefined, number>({
-    source: () => (this.unreadResource.hasValue() ? this.unreadResource.value().count : undefined),
+  private readonly unreadState = linkedSignal<{ count: number } | undefined, number>({
+    source: () => (this.unreadResource.hasValue() ? this.unreadResource.value() : undefined),
     computation: (fetched, previous) => {
       if (!this.enabled()) return 0;
-      if (this.markAllReadInFlight) return 0;
       if (this.pendingClearFilter === 'all' || this.pendingClearFilter === 'unread') return 0;
-      if (fetched === undefined) return previous?.value ?? 0;
-      const base = Math.max(0, fetched);
+      if (fetched === undefined || this.markAllReadInFlight) return previous?.value ?? 0;
+      const base = Math.max(0, fetched.count);
       if (this.pendingReadIds.size === 0 && this.pendingDeleteIds.size === 0) return base;
-      const pendingInList = this.itemsState().filter(
-        (item) => this.pendingReadIds.has(item.id) || this.pendingDeleteIds.has(item.id),
-      ).length;
+      const pendingInList = untracked(
+        () =>
+          this.itemsState().filter(
+            (item) => this.pendingReadIds.has(item.id) || this.pendingDeleteIds.has(item.id),
+          ).length,
+      );
       return Math.max(0, base - pendingInList);
     },
   });
@@ -182,7 +203,7 @@ export class NotificationsStore {
     readonly NotificationDto[]
   >({
     source: () => {
-      if (!this.inboxResource.hasValue()) return undefined;
+      if (this.inboxResource.isLoading() || !this.inboxResource.hasValue()) return undefined;
       const page = this.inboxResource.value();
       return Array.isArray(page?.content) ? page.content : [];
     },
@@ -197,12 +218,11 @@ export class NotificationsStore {
         const activeClear = this.pendingClearFilter;
         merged = merged.filter((item) => !matchesNotificationFilter(item, activeClear));
       }
-      if (this.markAllReadInFlight) {
-        return merged.map((item) => (item.read ? item : { ...item, read: true }));
-      }
-      if (this.pendingReadIds.size > 0) {
+      if (this.markAllPendingIds.size > 0 || this.pendingReadIds.size > 0) {
         return merged.map((item) =>
-          !item.read && this.pendingReadIds.has(item.id) ? { ...item, read: true } : item,
+          !item.read && (this.pendingReadIds.has(item.id) || this.markAllPendingIds.has(item.id))
+            ? { ...item, read: true }
+            : item,
         );
       }
       return merged;
@@ -215,6 +235,11 @@ export class NotificationsStore {
   private readonly hasMoreState = signal(true);
   private readonly liveRoomIdsState = signal<ReadonlySet<string>>(new Set());
   private readonly closedRoomIdsState = signal<ReadonlySet<string>>(new Set());
+  private readonly navigationPendingRoom = signal<string | null>(null);
+  private readonly joiningRoomId = signal<string | null>(null);
+  private readonly deniedRoomId = signal<string | null>(null);
+  private readonly relationshipRetry = signal(0);
+  private readonly inaccessibleActors = signal<ReadonlySet<string>>(new Set());
   private readonly activeRoomIdState = signal<string | null>(null);
   private readonly notificationsPageActiveState = signal(false);
   private readonly pageVisibleState = signal(
@@ -240,10 +265,7 @@ export class NotificationsStore {
   >({
     source: () => ({
       count: this.unreadState(),
-      settling:
-        this.unreadResource.isLoading() ||
-        this.inboxResource.isLoading() ||
-        (!this.enabled() && (this.identity.isAuthenticated?.() ?? false)),
+      settling: !this.enabled() && (this.identity.isAuthenticated?.() ?? false),
     }),
     computation: ({ count, settling }, previous) =>
       settling && count === 0 ? (previous?.value ?? 0) : count,
@@ -333,25 +355,44 @@ export class NotificationsStore {
         onNotification: (item, fromSiblingTab) =>
           untracked(() => this.handleIncoming(item, fromSiblingTab)),
         onRelationshipChanged: (rel) =>
-          untracked(() =>
+          untracked(() => {
             this.relationships.applyRemote(rel.userId, {
               following: rel.following,
               followsMe: rel.followsMe,
-            }),
-          ),
+            });
+            if (this.inaccessibleActors().has(rel.userId)) {
+              this.inaccessibleActors.update((known) => {
+                const next = new Set(known);
+                next.delete(rel.userId);
+                return next;
+              });
+            }
+          }),
+        onLiveMuteChanged: (actorId, muted) =>
+          untracked(() => this.rememberLiveMute(actorId, muted)),
         onMarkOneRead: (id) => untracked(() => this.applyLocalMarkRead(id)),
         onRollbackOneRead: (id) => untracked(() => this.applyLocalMarkUnread(id)),
         onMarkAllRead: () => untracked(() => this.applyLocalMarkAllRead()),
         onDeleteOne: (id) => untracked(() => this.applyLocalDeleteOne(id)),
         onClearFilter: (filter) => untracked(() => this.applyLocalClearFilter(filter)),
-        onSyncInbox: () => untracked(() => this.reconcileOnResume(true)),
+        onSyncInbox: () =>
+          untracked(() => {
+            if (!this.enabled()) return;
+            this.unreadResource.reload();
+            this.inboxResource.reload();
+          }),
         onOpen: () =>
           untracked(() => {
             if (this.inboxResource.hasValue()) {
               this.reconcileOnResume(true);
             }
           }),
-        onReconnect: () => untracked(() => this.reconcileOnResume(true)),
+        onReconnect: () =>
+          untracked(() => {
+            this.inaccessibleActors.set(new Set());
+            this.relationshipRetry.update((value) => value + 1);
+            this.reconcileOnResume(true);
+          }),
       });
       onCleanup(stop);
     });
@@ -517,6 +558,7 @@ export class NotificationsStore {
       });
     });
 
+    let lastRelationshipRefresh = 0;
     // Hydrate the real follow relationship for NEW_FOLLOWER actors. The
     // notification payload carries no following flag, so without this the
     // row defaulted to "Follow back" even when already following (state
@@ -528,6 +570,9 @@ export class NotificationsStore {
       if (!this.enabled()) return;
       const items = this.itemsState();
       const me = this.identity.userId();
+      const revision = this.relationshipRetry();
+      const revalidate = revision !== lastRelationshipRefresh;
+      lastRelationshipRefresh = revision;
       const unknown = new Set<string>();
       for (const item of items) {
         const actorId = item.actorId?.trim();
@@ -535,7 +580,10 @@ export class NotificationsStore {
           item.type === 'NEW_FOLLOWER' &&
           actorId &&
           actorId !== me &&
-          !this.relationships.relationship(actorId) &&
+          (revalidate || !this.relationships.relationship(actorId)) &&
+          !this.inaccessibleActors().has(actorId) &&
+          !this.relationships.isBlocked?.(actorId) &&
+          this.relationshipAttempted.get(actorId) !== revision &&
           !this.followerRelationshipInFlight.has(actorId)
         ) {
           unknown.add(actorId);
@@ -543,33 +591,10 @@ export class NotificationsStore {
       }
       if (unknown.size === 0) return;
       untracked(() => {
-        for (const actorId of unknown) void this.hydrateFollowerRelationship(actorId, me);
-      });
-    });
-
-    // Hydrate per-host live-alert mute for HOST_WENT_LIVE actors so the row
-    // menu can say Mute/Unmute correctly. One request per distinct host.
-    effect(() => {
-      if (!this.enabled()) return;
-      const items = this.itemsState();
-      const me = this.identity.userId();
-      const known = this.liveMuteKnownHostIds();
-      const unknown = new Set<string>();
-      for (const item of items) {
-        const actorId = item.actorId?.trim();
-        if (
-          item.type === 'HOST_WENT_LIVE' &&
-          actorId &&
-          actorId !== me &&
-          !known.has(actorId) &&
-          !this.liveMuteHydrationInFlight.has(actorId)
-        ) {
-          unknown.add(actorId);
+        for (const actorId of unknown) {
+          this.relationshipAttempted.set(actorId, revision);
+          void this.hydrateFollowerRelationship(actorId, me);
         }
-      }
-      if (unknown.size === 0) return;
-      untracked(() => {
-        for (const actorId of unknown) void this.hydrateLiveMute(actorId, me);
       });
     });
 
@@ -589,6 +614,12 @@ export class NotificationsStore {
 
   syncActiveRoom(roomId: string | null): void {
     this.activeRoomIdState.set(roomId);
+    if (roomId && roomId === this.deniedRoomId()) this.deniedRoomId.set(null);
+  }
+
+  syncRoomTransition(joining: string | null, denied: string | null): void {
+    this.joiningRoomId.set(joining);
+    if (denied) this.deniedRoomId.set(denied);
   }
 
   syncLiveRooms(
@@ -604,18 +635,47 @@ export class NotificationsStore {
     if (item.type === 'NEW_FOLLOWER' || !roomId) {
       return 'unknown';
     }
-    if (this.liveRoomIdsState().has(roomId)) {
-      return 'live';
-    }
-    if (this.closedRoomIdsState().has(roomId)) {
-      return 'ended';
-    }
+    if (this.closedRoomIdsState().has(roomId)) return 'ended';
+    if (item.type === 'HOST_WENT_LIVE' && this.relationships.isBlocked?.(item.actorId))
+      return 'unavailable';
+    if (this.deniedRoomId() === roomId) return 'unavailable';
+    if (this.liveRoomIdsState().has(roomId)) return 'live';
     return 'unknown';
+  }
+
+  actionContextFor(item: NotificationDto): NotificationActionContext {
+    if (item.type === 'NEW_FOLLOWER') {
+      const relationship = this.relationships.relationship(item.actorId);
+      return {
+        following: relationship?.following,
+        followsMe: relationship?.followsMe,
+        actorAccessible: this.canOpenActor(item),
+      };
+    }
+    return {
+      room: this.roomStatusFor(item),
+      inRoom: this.activeRoomIdState() === item.referenceId?.trim(),
+      joiningRoom:
+        this.joiningRoomId() === item.referenceId?.trim() ||
+        this.navigationPendingRoom() === item.referenceId?.trim(),
+    };
+  }
+
+  actionFor(item: NotificationDto): NotificationAction | null {
+    return resolveNotificationAction(item, this.actionContextFor(item));
+  }
+
+  canOpenActor(item: NotificationDto): boolean {
+    const id = item.actorId?.trim();
+    return Boolean(id && !this.inaccessibleActors().has(id) && !this.relationships.isBlocked?.(id));
   }
 
   refresh(): void {
     if (!this.enabled()) return;
     this.lastReconcileMs = Date.now();
+    this.inaccessibleActors.set(new Set());
+    this.relationshipRetry.update((value) => value + 1);
+    this.deniedRoomId.set(null);
     this.hasMoreState.set(true);
     this.unreadResource.reload();
     this.inboxResource.reload();
@@ -678,22 +738,36 @@ export class NotificationsStore {
   }
 
   markAllRead(): void {
+    if (this.markAllReadInFlight) return;
     const items = this.itemsState();
     if (this.unreadState() === 0 && items.every((item) => item.read)) {
       return;
     }
+    const newest = items[0];
+    if (!newest) {
+      this.refresh();
+      return;
+    }
+    const accountId = this.identity.userId();
     const unreadIdsBefore = new Set(items.filter((item) => !item.read).map((item) => item.id));
     const unreadCountBefore = this.unreadState();
 
     this.markAllReadInFlight = true;
+    for (const id of unreadIdsBefore) this.markAllPendingIds.add(id);
     this.applyLocalMarkAllRead();
-    this.stream.broadcast({ type: 'MARK_ALL_READ' });
-    this.api.markAllRead().subscribe({
+    this.api.markReadThrough(newest.id).subscribe({
       next: () => {
+        if (this.identity.userId() !== accountId) return;
         this.markAllReadInFlight = false;
+        this.markAllPendingIds.clear();
+        this.stream.broadcast({ type: 'SYNC_INBOX' });
+        this.unreadResource.reload();
+        this.inboxResource.reload();
       },
       error: () => {
+        if (this.identity.userId() !== accountId) return;
         this.markAllReadInFlight = false;
+        this.markAllPendingIds.clear();
         this.restoreUnreadBatch(unreadIdsBefore, unreadCountBefore);
         this.stream.broadcast({ type: 'SYNC_INBOX' });
         this.unreadResource.reload();
@@ -715,14 +789,10 @@ export class NotificationsStore {
   }
 
   isFollowingActorBusy(actorId: string): boolean {
-    return Boolean(actorId && this.followBackPendingIds().has(actorId));
-  }
-
-  canFollowActorBack(actorId: string): boolean {
-    // Unknown until hydrated: hide the button rather than flash a wrong
-    // "Follow back" for someone already followed. A follow override from
-    // elsewhere still shows "Following" via isFollowingActor().
-    return this.relationships.relationship(actorId)?.followsMe ?? false;
+    return Boolean(
+      actorId &&
+      (this.followBackPendingIds().has(actorId) || this.relationships.busyIds().has(actorId)),
+    );
   }
 
   private async hydrateFollowerRelationship(
@@ -732,77 +802,85 @@ export class NotificationsStore {
     if (this.followerRelationshipInFlight.has(actorId)) return;
     this.followerRelationshipInFlight.add(actorId);
     try {
-      const stats = await firstValueFrom(this.usersApi.getSocialStats(actorId));
-      if (!this.enabled() || this.identity.userId() !== accountId) return;
-      this.relationships.remember(actorId, {
-        followsMe: stats.followsMe,
-        following: stats.followedByMe,
-      });
+      await this.readFollowerRelationship(actorId, accountId);
     } catch {
-      // Stats unavailable: fall back to showing "Follow back" (the
-      // notification itself says they followed you); followBack()
-      // re-checks before acting.
-      if (!this.enabled() || this.identity.userId() !== accountId) return;
-      this.relationships.remember(actorId, { followsMe: true, following: false });
+      // Leave an unverified relationship unknown.
     } finally {
       this.followerRelationshipInFlight.delete(actorId);
     }
   }
 
-  /** Follow back, or unfollow when already following (shared Following button). */
-  async followBack(item: NotificationDto): Promise<void> {
+  private async readFollowerRelationship(actorId: string, accountId: string | null): Promise<void> {
+    const latest = this.relationships.relationshipRevision?.(actorId);
+    try {
+      const stats = await firstValueFrom(this.usersApi.getSocialStats(actorId));
+      if (!this.enabled() || this.identity.userId() !== accountId) return;
+      if (
+        latest === this.relationships.relationshipRevision?.(actorId) &&
+        !this.relationships.isBlocked?.(actorId)
+      ) {
+        this.relationships.confirmRelationship(actorId, {
+          followsMe: stats.followsMe,
+          following: stats.followedByMe,
+        });
+      }
+    } catch (error: unknown) {
+      if (
+        error instanceof ApiError &&
+        (error.status === 403 || error.status === 404) &&
+        this.enabled() &&
+        this.identity.userId() === accountId &&
+        latest === this.relationships.relationshipRevision?.(actorId)
+      ) {
+        this.inaccessibleActors.update((ids) => new Set(ids).add(actorId));
+      }
+      throw error;
+    }
+  }
+
+  followBack(item: NotificationDto): Promise<void> {
+    return this.changeFollowing(item, true);
+  }
+
+  unfollow(item: NotificationDto): Promise<void> {
+    return this.changeFollowing(item, false);
+  }
+
+  private async changeFollowing(item: NotificationDto, next: boolean): Promise<void> {
     const actorId = item.actorId?.trim();
+    const accountId = this.identity.userId();
+    const expected = next ? 'followBack' : 'following';
     if (
       !actorId ||
-      actorId === this.identity.userId() ||
+      actorId === accountId ||
       this.isFollowingActorBusy(actorId) ||
-      this.relationships.busyIds().has(actorId)
-    ) {
+      this.actionFor(item)?.kind !== expected
+    )
       return;
-    }
 
     this.followBackPendingIds.update((current) => new Set(current).add(actorId));
     try {
-      const stats = await firstValueFrom(this.usersApi.getSocialStats(actorId));
-      const following = this.relationships.followedByMe(actorId, stats.followedByMe);
-      this.relationships.remember(actorId, { followsMe: stats.followsMe, following });
-      if (!stats.followsMe) {
-        this.markRead(item.id);
-        this.toast?.show('This person no longer follows you.');
-        return;
-      }
-      if (following) {
-        const updated = await this.relationships.setFollowing(
-          actorId,
-          true,
-          false,
-          'notification_unfollow',
-        );
-        if (updated) {
-          this.relationships.remember(actorId, { followsMe: stats.followsMe, following: false });
-          this.markRead(item.id);
-        }
-        return;
-      }
-
+      await this.readFollowerRelationship(actorId, accountId);
+      if (this.identity.userId() !== accountId || this.actionFor(item)?.kind !== expected) return;
       const updated = await this.relationships.setFollowing(
         actorId,
-        false,
-        true,
-        'notification_follow_back',
+        !next,
+        next,
+        next ? 'notification_follow_back' : 'notification_unfollow',
       );
-      if (updated) {
-        this.relationships.remember(actorId, { followsMe: true, following: true });
-        this.markRead(item.id);
-      }
+      if (updated && this.identity.userId() === accountId) this.markRead(item.id);
     } catch (error: unknown) {
-      this.toast?.show(errorMessage(error, "Couldn't follow this person back."));
+      if (this.identity.userId() === accountId) {
+        this.toast?.show(errorMessage(error, "Couldn't update follow."));
+      }
     } finally {
-      this.followBackPendingIds.update((current) => {
-        const next = new Set(current);
-        next.delete(actorId);
-        return next;
-      });
+      if (this.identity.userId() === accountId) {
+        this.followBackPendingIds.update((current) => {
+          const ids = new Set(current);
+          ids.delete(actorId);
+          return ids;
+        });
+      }
     }
   }
 
@@ -821,13 +899,25 @@ export class NotificationsStore {
     if (!actorId || actorId === this.identity.userId() || this.isLiveMuteBusy(actorId)) {
       return;
     }
+    const expected = this.liveMutedFor(actorId);
+    const accountId = this.identity.userId();
+    if (expected === null || !this.canOpenActor(item)) return;
     this.liveMutePendingIds.update((current) => new Set(current).add(actorId));
     try {
       // Re-read server truth first: mute may have been set from the profile.
       const current = await firstValueFrom(this.usersApi.getFollowLiveNotifications(actorId));
-      const next = !current.muted;
+      if (this.identity.userId() !== accountId) return;
+      this.rememberLiveMute(actorId, current.muted);
+      if (current.muted !== expected) return;
+      const next = !expected;
       await firstValueFrom(this.usersApi.updateFollowLiveNotifications(actorId, next));
+      if (this.identity.userId() !== accountId) return;
       this.rememberLiveMute(actorId, next);
+      this.stream.broadcast({
+        type: 'LIVE_MUTE_CHANGED',
+        actorId,
+        muted: next,
+      });
       const actor = item.actorName?.trim() || 'this host';
       this.toast?.show(
         next ? `Live alerts from ${actor} muted.` : `Live alerts from ${actor} unmuted.`,
@@ -849,15 +939,26 @@ export class NotificationsStore {
     }
   }
 
+  verifyLiveMute(item: NotificationDto): void {
+    if (
+      item.type !== 'HOST_WENT_LIVE' ||
+      !this.canOpenActor(item) ||
+      this.isLiveMuteBusy(item.actorId)
+    )
+      return;
+    void this.hydrateLiveMute(item.actorId, this.identity.userId());
+  }
+
   private async hydrateLiveMute(actorId: string, accountId: string | null): Promise<void> {
     if (this.liveMuteHydrationInFlight.has(actorId)) return;
     this.liveMuteHydrationInFlight.add(actorId);
     try {
       const state = await firstValueFrom(this.usersApi.getFollowLiveNotifications(actorId));
-      if (!this.enabled() || this.identity.userId() !== accountId) return;
+      if (!this.enabled() || this.identity.userId() !== accountId || this.isLiveMuteBusy(actorId))
+        return;
       this.rememberLiveMute(actorId, state.muted);
     } catch {
-      // Leave unknown: the menu still offers Mute and toggle re-reads first.
+      // Leave unknown rather than offering an unverified mute action.
     } finally {
       this.liveMuteHydrationInFlight.delete(actorId);
     }
@@ -946,6 +1047,7 @@ export class NotificationsStore {
   }
 
   openActorProfile(item: NotificationDto): void {
+    if (!this.canOpenActor(item)) return;
     const targetUserId =
       item.actorId?.trim() || (item.type === 'NEW_FOLLOWER' ? item.referenceId?.trim() : '') || '';
     if (targetUserId && this.dialog && this.profilePreviews) {
@@ -981,26 +1083,28 @@ export class NotificationsStore {
     );
   }
 
-  openNotification(item: NotificationDto): void {
-    const roomStatus = this.roomStatusFor(item);
-    if (!isNotificationClickable(item, roomStatus)) {
-      return;
-    }
+  openNotification(item: NotificationDto, source = 'inbox'): boolean {
+    const action = this.actionFor(item);
+    if (!canOpenNotification(action)) return false;
     this.analytics.sendEvent('notification_opened', {
       notification_type: item.type,
-      source: 'inbox',
+      source,
     });
-    this.markRead(item.id);
     if (item.type === 'NEW_FOLLOWER') {
+      this.markRead(item.id);
       this.openActorProfile(item);
-      return;
+      return true;
     }
     const roomId = item.referenceId?.trim();
-    if (roomId) {
-      void this.router.navigate(['/room', roomId]);
-      return;
-    }
-    void this.router.navigate(['/rooms']);
+    if (!roomId || this.joiningRoomId() === roomId || this.navigationPendingRoom()) return false;
+    this.markRead(item.id);
+    // Block double activation before route or voice-store state catches up.
+    this.navigationPendingRoom.set(roomId);
+    const clearPending = () => {
+      if (this.navigationPendingRoom() === roomId) this.navigationPendingRoom.set(null);
+    };
+    void this.router.navigate(['/room', roomId]).then(clearPending, clearPending);
+    return true;
   }
 
   browseAfterEnded(item: NotificationDto): boolean {
@@ -1163,7 +1267,7 @@ export class NotificationsStore {
   }
 
   private maybeShowInAppBanner(item: NotificationDto): void {
-    if (!this.toast) return;
+    if (!this.snackbar && !this.toast) return;
     if (this.document.visibilityState === 'hidden') {
       return;
     }
@@ -1185,9 +1289,38 @@ export class NotificationsStore {
     if (inRoom && item.type !== 'ROOM_DIRECT_INVITE' && item.type !== 'COMMENT_MENTION') {
       return;
     }
-    const label = formatNotificationTitle(item);
-    const action = isRoomNotification(item.type) && item.referenceId ? 'Join' : 'View';
-    this.toast.showAction(label, action, () => this.openNotification(item));
+    const action = computed(() => {
+      const current = this.itemsState().find((entry) => entry.id === item.id);
+      const result = current && this.actionFor(current);
+      // Leave social mutations to the inbox; a transient banner is not a follow control.
+      return result &&
+        result.kind !== 'followBack' &&
+        result.kind !== 'following' &&
+        canOpenNotification(result)
+        ? result
+        : null;
+    });
+    const data: NotificationToastData = {
+      title: formatNotificationTitle(item),
+      label: computed(() => action()?.label ?? 'Open alerts'),
+      activate: () => {
+        if (action() && this.openNotification(item, 'toast')) return;
+        void this.router.navigate(['/notifications']);
+      },
+    };
+    if (this.snackbar) {
+      this.snackbar.openFromComponent(NotificationToast, {
+        data,
+        duration: 4500,
+        horizontalPosition: 'center',
+        verticalPosition: 'bottom',
+        panelClass: ['SadaFM-snackbar'],
+      });
+    } else {
+      this.toast?.showAction(data.title, 'Open alerts', () => {
+        void this.router.navigate(['/notifications']);
+      });
+    }
   }
 
   private applyLocalMarkRead(id: string): void {
@@ -1230,7 +1363,7 @@ export class NotificationsStore {
         ),
       );
     }
-    this.unreadState.set(Math.max(unreadCount, unreadIds.size));
+    this.unreadState.update((count) => count + Math.max(unreadCount, unreadIds.size));
   }
 
   private applyLocalMarkAllRead(): void {
@@ -1286,6 +1419,12 @@ export class NotificationsStore {
     this.pendingReadIds.clear();
     this.pendingDeleteIds.clear();
     this.followerRelationshipInFlight.clear();
+    this.relationshipAttempted.clear();
+    this.navigationPendingRoom.set(null);
+    this.inaccessibleActors.set(new Set());
+    this.joiningRoomId.set(null);
+    this.deniedRoomId.set(null);
+    this.markAllPendingIds.clear();
     this.followBackPendingIds.set(new Set());
     this.liveMutedHostIds.set(new Set());
     this.liveMuteKnownHostIds.set(new Set());

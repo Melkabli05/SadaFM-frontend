@@ -1,20 +1,26 @@
 @let isDrawer = variant() === 'drawer';
 
 <ng-template #standardRow let-item let-compact="compact">
+  @let context = store.actionContextFor(item);
   <app-notification-row
     [item]="item"
     [roomStatus]="store.roomStatusFor(item)"
     [nowMs]="nowMs()"
     [compact]="compact"
-    [following]="store.isFollowingActor(item.actorId)"
+    [following]="context.following"
+    [inRoom]="context.inRoom ?? false"
+    [joiningRoom]="context.joiningRoom ?? false"
+    [actorAccessible]="store.canOpenActor(item)"
     [followBusy]="store.isFollowingActorBusy(item.actorId)"
-    [followBackAvailable]="store.canFollowActorBack(item.actorId)"
+    [followBackAvailable]="context.followsMe"
     [liveMuted]="store.liveMutedFor(item.actorId)"
     [liveMuteBusy]="store.isLiveMuteBusy(item.actorId)"
     (open)="onOpenNotification($event)"
     (openProfile)="onOpenActorProfile($event)"
     (followBack)="store.followBack($event)"
+    (unfollow)="store.unfollow($event)"
     (toggleLiveMute)="store.toggleLiveMute($event)"
+    (menuOpened)="store.verifyLiveMute($event)"
     (markRead)="updateAlert($event, 'read')"
     (remove)="updateAlert($event, 'remove')"
   />
@@ -255,6 +261,38 @@
                           >expand_more</mat-icon
                         >
                       </button>
+                      @if (entry.kind === 'host-live') {
+                        @let live = groupRoomActions(entry.items);
+                        @if (live.length) {
+                          <div class="notifications-group-shortcut">
+                            @if (live.length === 1 && live[0]; as only) {
+                              <app-button
+                                size="regular"
+                                variant="tonal"
+                                [icon]="only.action.icon"
+                                [loading]="only.action.kind === 'joining'"
+                                (clicked)="onOpenNotification(only.item)"
+                                >{{ only.action.label }}</app-button
+                              >
+                            } @else {
+                              <button
+                                matButton="tonal"
+                                type="button"
+                                class="notifications-group-disclosure"
+                                [attr.aria-controls]="groupPanelId(entry.key)"
+                                [attr.aria-expanded]="isGroupExpanded(entry.items)"
+                                (click)="toggleGroupExpanded(entry.items)"
+                              >
+                                {{
+                                  isGroupExpanded(entry.items)
+                                    ? 'Hide room details'
+                                    : 'View live rooms'
+                                }}
+                              </button>
+                            }
+                          </div>
+                        }
+                      }
                       <div [id]="groupPanelId(entry.key)" [hidden]="!isGroupExpanded(entry.items)">
                         @if (isGroupExpanded(entry.items)) {
                           <div class="notifications-reveal">
@@ -301,25 +339,18 @@
                                         aria-hidden="true"
                                       ></span>
                                     </ng-template>
-                                    @if (groupedItemAction(item); as action) {
-                                      <button
-                                        type="button"
-                                        class="notifications-group-item-main"
-                                        (click)="onOpenNotification(item)"
+                                    <span class="notifications-group-item-main">
+                                      <ng-container *ngTemplateOutlet="nestedCopy" />
+                                    </span>
+                                    @if (store.actionFor(item); as action) {
+                                      <app-button
+                                        size="regular"
+                                        variant="tonal"
+                                        [loading]="action.kind === 'joining'"
+                                        [ariaLabel]="action.label + ': ' + groupedItemTitle(item)"
+                                        (clicked)="onOpenNotification(item)"
+                                        >{{ action.label }}</app-button
                                       >
-                                        <ng-container *ngTemplateOutlet="nestedCopy" />
-                                        @if (action === 'Browse rooms') {
-                                          <span class="notifications-browse-label">{{
-                                            action
-                                          }}</span>
-                                        } @else {
-                                          <span class="sr-only">{{ action }}</span>
-                                        }
-                                      </button>
-                                    } @else {
-                                      <span class="notifications-group-item-main">
-                                        <ng-container *ngTemplateOutlet="nestedCopy" />
-                                      </span>
                                     }
                                     <button
                                       matIconButton
@@ -328,6 +359,7 @@
                                       [attr.data-alert-menu-id]="item.id"
                                       [attr.aria-label]="'More actions: ' + groupedItemTitle(item)"
                                       [matMenuTriggerFor]="groupItemMenu"
+                                      (menuOpened)="store.verifyLiveMute(item)"
                                     >
                                       <mat-icon aria-hidden="true">more_horiz</mat-icon>
                                     </button>
@@ -342,7 +374,7 @@
                                           <span>Mark as read</span>
                                         </button>
                                       }
-                                      @if (item.actorId?.trim()) {
+                                      @if (store.canOpenActor(item)) {
                                         <button
                                           mat-menu-item
                                           type="button"
@@ -352,7 +384,11 @@
                                           <span>View profile</span>
                                         </button>
                                       }
-                                      @if (item.type === 'HOST_WENT_LIVE' && item.actorId?.trim()) {
+                                      @if (
+                                        item.type === 'HOST_WENT_LIVE' &&
+                                        store.canOpenActor(item) &&
+                                        store.liveMutedFor(item.actorId) !== null
+                                      ) {
                                         <button
                                           mat-menu-item
                                           type="button"
@@ -366,8 +402,7 @@
                                           }}</mat-icon>
                                           <span>{{
                                             store.liveMutedFor(item.actorId)
-                                              ? 'Unmute live
-                      alerts'
+                                              ? 'Unmute live alerts'
                                               : 'Mute live alerts'
                                           }}</span>
                                         </button>

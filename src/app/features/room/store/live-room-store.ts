@@ -33,13 +33,7 @@ import { RoomChatStore } from './room-chat-store';
 import { RoomStageStore } from './room-stage-store';
 
 type RoomLeaveReason =
-  | 'user_left'
-  | 'room_switch'
-  | 'sign_out'
-  | 'pagehide'
-  | 'kicked'
-  | 'host_ended'
-  | 'host_absent';
+  'user_left' | 'room_switch' | 'sign_out' | 'pagehide' | 'kicked' | 'host_ended' | 'host_absent';
 
 /** Per-room analytics accounting. Internal only: roomId is never sent. */
 interface RoomAnalyticsSession {
@@ -73,7 +67,9 @@ export class LiveRoomStore {
   private readonly mediaSession = inject(MediaSessionService);
   private readonly recovery = inject(VoiceRecoveryService);
   private readonly analytics = inject(GoogleAnalyticsService);
-  private readonly pushNotifications = inject(PushNotificationsService, { optional: true });
+  private readonly pushNotifications = inject(PushNotificationsService, {
+    optional: true,
+  });
 
   readonly stage = inject(RoomStageStore);
   readonly chat = inject(RoomChatStore);
@@ -109,7 +105,9 @@ export class LiveRoomStore {
   private readonly focusStageTickState = signal(0);
   readonly focusStageTick = this.focusStageTickState.asReadonly();
 
-  private readonly connectionStateSignal = signal<RoomConnectionState>({ status: 'idle' });
+  private readonly connectionStateSignal = signal<RoomConnectionState>({
+    status: 'idle',
+  });
   readonly connectionState = this.connectionStateSignal.asReadonly();
 
   readonly room = this.stage.room;
@@ -436,9 +434,7 @@ export class LiveRoomStore {
    * finalizes (and sends) once the exit is confirmed, so a failed leave
    * keeps accounting. Role/language are read before teardown wipes them.
    */
-  private snapshotExitParams(
-    leaveReason: RoomLeaveReason,
-  ): Record<string, string | number> | null {
+  private snapshotExitParams(leaveReason: RoomLeaveReason): Record<string, string | number> | null {
     const session = this.analyticsSession;
     if (!session) {
       return this.joinedAtMs === null
@@ -530,13 +526,14 @@ export class LiveRoomStore {
           }
           this.recovery.syncConnectionResult(connected);
           if (connected && !snapshot) this.resyncRoomSnapshot(id);
-          onDone?.(
-            connected ? { ok: true } : { ok: false, message: "Couldn't reconnect audio." },
-          );
+          onDone?.(connected ? { ok: true } : { ok: false, message: "Couldn't reconnect audio." });
         });
       },
       error: (err: unknown) => {
-        onDone?.({ ok: false, message: errorMessage(err, "Couldn't reconnect audio.") });
+        onDone?.({
+          ok: false,
+          message: errorMessage(err, "Couldn't reconnect audio."),
+        });
       },
     });
   }
@@ -576,7 +573,10 @@ export class LiveRoomStore {
       },
       error: (err: unknown) => {
         this.endingRoom = false;
-        onDone?.({ ok: false, message: errorMessage(err, "Couldn't end the room.") });
+        onDone?.({
+          ok: false,
+          message: errorMessage(err, "Couldn't end the room."),
+        });
       },
     });
   }
@@ -594,7 +594,10 @@ export class LiveRoomStore {
         onDone?.({ ok: true });
       },
       error: (err: unknown) => {
-        onDone?.({ ok: false, message: errorMessage(err, "Couldn't update the room.") });
+        onDone?.({
+          ok: false,
+          message: errorMessage(err, "Couldn't update the room."),
+        });
       },
     });
   }
@@ -619,7 +622,10 @@ export class LiveRoomStore {
       return;
     }
     if (this.audio.status() !== 'connected') {
-      onDone?.({ ok: false, message: 'Audio is still connecting. Give it a second.' });
+      onDone?.({
+        ok: false,
+        message: 'Audio is still connecting. Give it a second.',
+      });
       return;
     }
     this.audio.toggleMic((ok) => {
@@ -633,9 +639,7 @@ export class LiveRoomStore {
       } else if ((this.audio.micError() ?? '').toLowerCase().includes('blocked')) {
         this.trackMicPermissionDenied('mic_toggle');
       }
-      onDone?.(
-        ok ? { ok: true } : { ok: false, message: this.audio.micError() ?? 'Mic error.' },
-      );
+      onDone?.(ok ? { ok: true } : { ok: false, message: this.audio.micError() ?? 'Mic error.' });
     });
   }
 
@@ -698,7 +702,10 @@ export class LiveRoomStore {
             }
             this.recovery.syncConnectionResult(connected);
             if (connected) {
-              this.connectionStateSignal.set({ status: 'connected', roomId: session.room.id });
+              this.connectionStateSignal.set({
+                status: 'connected',
+                roomId: session.room.id,
+              });
             } else {
               this.connectionStateSignal.set({
                 status: 'error',
@@ -708,12 +715,13 @@ export class LiveRoomStore {
             const language = session.room.targetLanguage?.trim() ?? '';
             this.beginAnalyticsSession(session.room.id, language);
             if (!connected) {
-              this.analytics.sendEvent('room_join_failed', { reason: 'audio_connect' });
+              this.analytics.sendEvent('room_join_failed', {
+                reason: 'audio_connect',
+              });
             }
             const profile = this.identity.me();
             const learning = profile?.learningLanguages ?? [];
-            const base = (code: string): string =>
-              code.split('-')[0]?.toLowerCase() ?? '';
+            const base = (code: string): string => code.split('-')[0]?.toLowerCase() ?? '';
             const params: Record<string, string> = {};
             if (language) {
               params['language'] = language;
@@ -762,6 +770,10 @@ export class LiveRoomStore {
               // A removed user joins again: reuse the 'kicked' flow (toast + back to /rooms)
               // instead of stranding them on the room page's dead-end error screen.
               status: kicked ? 'kicked' : missing ? 'ended' : 'error',
+              unavailableRoomId:
+                kicked || missing || (err instanceof ApiError && err.status === 403)
+                  ? roomId
+                  : undefined,
               message: errorMessage(
                 err,
                 missing ? "This room doesn't exist anymore." : "Couldn't join this room.",
@@ -831,10 +843,7 @@ export class LiveRoomStore {
         error: (err: unknown) =>
           onDone({
             ok: false,
-            message: errorMessage(
-              err,
-              "Audio off — couldn't confirm you left.",
-            ),
+            message: errorMessage(err, "Audio off — couldn't confirm you left."),
           }),
       });
     });
@@ -915,8 +924,10 @@ export class LiveRoomStore {
         this.analytics.sendEvent('connection_dropped');
       },
       onMediaDeviceError: (message) => {
-        if (message.toLowerCase().includes('blocked') ||
-            message.toLowerCase().includes('permission')) {
+        if (
+          message.toLowerCase().includes('blocked') ||
+          message.toLowerCase().includes('permission')
+        ) {
           this.trackMicPermissionDenied('media_device');
         }
       },

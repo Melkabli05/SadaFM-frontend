@@ -192,7 +192,12 @@ export class ProfileStore {
   private readonly connectionsRes = this.usersApi.connectionsResource(() => {
     const req = this.connectionsRequest();
     return req
-      ? { userId: req.userId, list: req.list, page: req.page, size: PROFILE_CONNECTIONS_PAGE_SIZE }
+      ? {
+          userId: req.userId,
+          list: req.list,
+          page: req.page,
+          size: PROFILE_CONNECTIONS_PAGE_SIZE,
+        }
       : undefined;
   });
 
@@ -588,15 +593,16 @@ export class ProfileStore {
   async block(id: string, displayName: string): Promise<boolean> {
     if (this.blockingIdsState().has(id)) return false;
     this.setBlocking(id, true);
+    const wasFollowing = this.relationships.followedByMe(id, false);
     try {
       await firstValueFrom(this.usersApi.block(id));
       if (!this.destroyRef.destroyed) {
+        this.relationships.clearAfterBlock(id, wasFollowing);
         this.toast?.show(`Blocked ${displayName}.`);
         const list = this.connectionList();
         if (list === 'followers' || list === 'following') {
           this.loadConnections(list);
         }
-        this.identity.refreshSocialStats();
       }
       return true;
     } catch (err: unknown) {
@@ -613,8 +619,9 @@ export class ProfileStore {
     this.setUnblocking(id, true);
     try {
       await firstValueFrom(this.usersApi.unblock(id));
-      if (!this.destroyRef.destroyed && this.connectionList() === 'blocks') {
-        this.loadConnections('blocks');
+      if (!this.destroyRef.destroyed) {
+        this.relationships.clearAfterUnblock(id);
+        if (this.connectionList() === 'blocks') this.loadConnections('blocks');
       }
       return true;
     } catch (err: unknown) {
@@ -638,7 +645,10 @@ export class ProfileStore {
   uploadAvatar$(blob: Blob): Observable<ProfileSaveResult> {
     const current = this.me();
     if (!current) {
-      return of({ ok: false, error: 'Load your profile before adding a photo.' });
+      return of({
+        ok: false,
+        error: 'Load your profile before adding a photo.',
+      });
     }
     return this.usersApi.uploadAvatar(blob).pipe(
       map((updated): ProfileSaveResult => {
@@ -658,7 +668,10 @@ export class ProfileStore {
   syncLanguages(draftRows: readonly ProfileLanguageDraft[]): Observable<ProfileSaveResult> {
     const current = this.me();
     if (!current) {
-      return of({ ok: false, error: 'Load your profile before editing languages.' });
+      return of({
+        ok: false,
+        error: 'Load your profile before editing languages.',
+      });
     }
     if (draftRows.filter((row) => row.role === 'LEARNING').length > MAX_LEARNING_LANGUAGES) {
       return of({ ok: false, error: LEARNING_LANGUAGE_LIMIT_MESSAGE });
@@ -928,7 +941,9 @@ export class ProfileStore {
   }
 
   openConnectionsDialog(list: ProfileConnectionList): void {
-    void this.router?.navigate(['/profile/connections'], { queryParams: { list } });
+    void this.router?.navigate(['/profile/connections'], {
+      queryParams: { list },
+    });
   }
 
   private setBlocking(id: string, busy: boolean): void {

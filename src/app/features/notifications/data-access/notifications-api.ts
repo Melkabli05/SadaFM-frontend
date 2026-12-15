@@ -49,8 +49,8 @@ export class NotificationsApi {
     return this.http.patch<void>(`${this.base}/${encodeURIComponent(id)}/read`, {});
   }
 
-  markAllRead(): Observable<void> {
-    return this.http.post<void>(`${this.base}/mark-all-read`, {});
+  markReadThrough(id: string): Observable<void> {
+    return this.http.post<void>(`${this.base}/mark-read-through/${encodeURIComponent(id)}`, {});
   }
 
   deleteOne(id: string): Observable<void> {
@@ -58,10 +58,7 @@ export class NotificationsApi {
   }
 
   clearFilter(filter: NotificationFilter = 'all'): Observable<void> {
-    return this.http.delete<void>(
-      this.base,
-      filter === 'all' ? undefined : { params: { filter } },
-    );
+    return this.http.delete<void>(this.base, filter === 'all' ? undefined : { params: { filter } });
   }
 
   registerPushDeviceToken(payload: PushDeviceTokenPayload): Observable<void> {

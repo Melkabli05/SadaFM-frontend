@@ -95,10 +95,48 @@ describe('SocialRelationshipStore', () => {
     expect(store.relationship('alice')).toBeUndefined();
     store.remember('alice', { following: true, followsMe: true });
     expect(store.followedByMe('alice', false)).toBe(true);
-    expect(store.relationship('alice')).toEqual({ following: true, followsMe: true });
+    expect(store.relationship('alice')).toEqual({
+      following: true,
+      followsMe: true,
+    });
     // Another device unfollows: realtime event wins everywhere.
     store.applyRemote('alice', { following: false, followsMe: true });
     expect(store.followedByMe('alice', true)).toBe(false);
     expect(identity.refreshSocialStats).toHaveBeenCalled();
+  });
+  it('does not restore older follow intent after a newer realtime event', async () => {
+    const store = TestBed.inject(SocialRelationshipStore);
+    const http = TestBed.inject(HttpTestingController);
+    const following = store.setFollowing('alice', false, true);
+    store.applyRemote('alice', { following: false, followsMe: false });
+    http.expectOne({ method: 'POST', url: '/api/v1/users/alice/follow' }).flush(null);
+    expect(await following).toBe(true);
+    expect(store.relationship('alice')).toEqual({
+      following: false,
+      followsMe: false,
+    });
+  });
+
+  it('lets a verified refresh replace an old optimistic override after reconnect', async () => {
+    const store = TestBed.inject(SocialRelationshipStore);
+    const http = TestBed.inject(HttpTestingController);
+    const first = store.setFollowing('alice', false, true);
+    http.expectOne({ method: 'POST', url: '/api/v1/users/alice/follow' }).flush(null);
+    await first;
+    store.confirmRelationship('alice', { following: false, followsMe: false });
+    expect(store.relationship('alice')).toEqual({
+      following: false,
+      followsMe: false,
+    });
+  });
+
+  it('keeps blocked actors unavailable until the block is removed', () => {
+    const store = TestBed.inject(SocialRelationshipStore);
+    store.clearAfterBlock('alice', false);
+    store.applyRemote('alice', { following: false, followsMe: true });
+    expect(store.isBlocked('alice')).toBe(true);
+    expect(store.relationship('alice')).toBeUndefined();
+    store.clearAfterUnblock('alice');
+    expect(store.isBlocked('alice')).toBe(false);
   });
 });
