@@ -42,9 +42,11 @@ describe('ChatsStore', () => {
   let http: HttpTestingController;
 
   function lists(items = [row]) {
-    http
-      .expectOne(conversation)
-      .flush({ items, nextBeforeActivityAt: null, nextBeforeConversationId: null });
+    http.expectOne(conversation).flush({
+      items,
+      nextBeforeActivityAt: null,
+      nextBeforeConversationId: null,
+    });
     http.expectOne(requests).flush({ items: [], nextExpiresAt: null, nextConversationId: null });
   }
 
@@ -55,7 +57,10 @@ describe('ChatsStore', () => {
     const opened = store.open('room');
     const request = http.expectOne(url);
     expect(request.request.transferCache).toBe(false);
-    request.flush({ messages: [message(2, 'existing', 'peer')], nextBeforeSequence: 2 });
+    request.flush({
+      messages: [message(2, 'existing', 'peer')],
+      nextBeforeSequence: 2,
+    });
     await opened;
   }
 
@@ -310,7 +315,11 @@ describe('ChatsStore', () => {
     );
     expect(first.cancelled).toBe(true);
     expect(second.request.params.get('unreadOnly')).toBe('true');
-    second.flush({ items: [], nextBeforeActivityAt: null, nextBeforeConversationId: null });
+    second.flush({
+      items: [],
+      nextBeforeActivityAt: null,
+      nextBeforeConversationId: null,
+    });
     await Promise.resolve();
     expect(store.inbox()).toEqual([]);
     expect(store.recentInbox()).toEqual([row]);
@@ -348,6 +357,93 @@ describe('ChatsStore', () => {
     http.expectOne(url).flush(null, { status: 403, statusText: 'Forbidden' });
   });
 
+  it('retains readable history, voice bytes and the remaining draft after a send refusal', async () => {
+    await connected();
+    const participant = row.participant;
+    if (!participant) throw new Error('Missing fixture participant');
+    store.adoptDetails('me', {
+      conversationId: 'room',
+      participant,
+      status: 'ACTIVE',
+      canSend: true,
+      lastReadSequence: 0,
+    });
+    const recording = new Blob(['recording'], { type: 'audio/webm' });
+    const preview = { recording, durationMs: 1200, waveform: [1, 2] };
+    store.setDraft('Another unsent draft');
+    expect(store.enqueueVoice(preview, false)).toBe(true);
+    const post = http.expectOne(url + '/voice');
+    store.setVoiceDraft(preview);
+    post.flush(null, { status: 403, statusText: 'Forbidden' });
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    lists();
+    http.expectOne({ method: 'GET', url }).flush({
+      messages: [message(2, 'existing', 'peer')],
+    });
+    await Promise.resolve();
+    expect(store.messages().map((item) => item.delivery)).toEqual(['sent', 'failed']);
+    expect(store.messages()[1]?.recording).toBe(recording);
+    expect(store.voiceDraft()).toBe(preview);
+    expect(store.draft()).toBe('Another unsent draft');
+    expect(store.activeStatus()).toBe('ACTIVE');
+    expect(store.activeDetails()?.canSend).toBe(false);
+    expect(store.sendPermissionsChanged()).toBe(1);
+
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    const denied = store.refresh();
+    lists();
+    http.expectOne({ method: 'GET', url }).flush(null, { status: 403, statusText: 'Forbidden' });
+    await denied;
+    expect(store.messages()).toEqual([]);
+    expect(store.draft()).toBe('');
+    expect(store.voiceDraft()).toBeNull();
+    expect(store.activeStatus()).toBe('RESTRICTED');
+  });
+
+  it('coalesces sync while older history loads and preserves the older cursor', async () => {
+    await connected();
+    const older = store.loadOlder();
+    const olderRequest = http.expectOne(
+      (req) => req.url === url && req.params.get('beforeSequence') === '2',
+    );
+    store.onSync();
+    store.onSync();
+    await Promise.resolve();
+    lists();
+    http.expectNone(url);
+    olderRequest.flush({
+      messages: [message(1, 'older', 'peer')],
+      nextBeforeSequence: 1,
+    });
+    await older;
+    http.expectOne(url).flush({ messages: [message(3, 'newest', 'peer')] });
+    await Promise.resolve();
+    expect(store.messages().map((item) => item.sequence)).toEqual([1, 2, 3]);
+    const next = store.loadOlder();
+    http
+      .expectOne((req) => req.url === url && req.params.get('beforeSequence') === '1')
+      .flush({ messages: [] });
+    await next;
+  });
+
+  it('runs a queued sync after the initial response and drops dirty state on navigation', async () => {
+    await connected();
+    await store.open(null);
+    const first = store.open('room');
+    const initial = http.expectOne(url);
+    const syncing = store.refresh();
+    lists();
+    await syncing;
+    initial.flush({ messages: [message(2, 'existing', 'peer')] });
+    await first;
+    const queued = http.expectOne(url);
+    await store.open(null);
+    queued.flush({ messages: [message(3, 'not active', 'peer')] });
+    await Promise.resolve();
+    expect(store.messages()).toEqual([]);
+    http.expectNone(url);
+  });
+
   it('does not expose local or server text after history access is denied during an inbox refresh', async () => {
     await connected();
     store.setDraft('Private draft');
@@ -365,11 +461,19 @@ describe('ChatsStore', () => {
     store.setAccount('me');
     lists([
       { ...row, status: 'RESTRICTED', lastMessagePreview: 'Private' },
-      { ...row, conversationId: 'pending', status: 'PENDING', lastMessagePreview: 'Private' },
+      {
+        ...row,
+        conversationId: 'pending',
+        status: 'PENDING',
+        lastMessagePreview: 'Private',
+      },
     ]);
     await Promise.resolve();
     expect(store.inboxPreviews().get('room')).toEqual({ kind: 'restricted' });
-    expect(store.inboxPreviews().get('pending')).toEqual({ kind: 'pending', source: 'request' });
+    expect(store.inboxPreviews().get('pending')).toEqual({
+      kind: 'pending',
+      source: 'request',
+    });
   });
 
   it('preserves immutable retry payload and accepts server order for concurrent sends', async () => {
@@ -384,7 +488,10 @@ describe('ChatsStore', () => {
     const secondPayload = secondPost.request.body as DraftPayload;
     expect(firstPayload.clientMessageId).not.toBe(secondPayload.clientMessageId);
     expect(store.messages().filter((m) => m.delivery === 'pending')).toHaveLength(2);
-    firstPost.flush('private error', { status: 503, statusText: 'Unavailable' });
+    firstPost.flush('private error', {
+      status: 503,
+      statusText: 'Unavailable',
+    });
     expect(await first).toBe(false);
     store.setDraft('Unsaved words');
     const retry = store.retry(firstPayload.clientMessageId);

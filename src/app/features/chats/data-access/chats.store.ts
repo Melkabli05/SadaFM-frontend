@@ -90,6 +90,13 @@ function status(error: unknown): number {
     : -1;
 }
 
+function withoutDraft<T>(drafts: Map<string, T>, id: string): Map<string, T> {
+  if (!drafts.has(id)) return drafts;
+  const updated = new Map(drafts);
+  updated.delete(id);
+  return updated;
+}
+
 function safeError(error: unknown, fallback: string): string {
   switch (status(error)) {
     case 0:
@@ -118,6 +125,7 @@ export class ChatsStore {
   private refreshQueued = false;
   private dirty = false;
   private refreshing = false;
+  private historyDirty = false;
   private readonly drafts = signal(new Map<string, string>());
   private readonly voiceDrafts = signal(new Map<string, VoiceDraft>());
   private readonly recipientDrafts = signal(new Map<string, string>());
@@ -125,18 +133,23 @@ export class ChatsStore {
   private readonly inboxPositions = new Map<string, number>();
   readonly inboxSearchText = signal('');
   private readonly detailValue = signal<ConversationDetails | null>(null);
+  private readonly permissionRevision = signal(0);
+  readonly sendPermissionsChanged = this.permissionRevision.asReadonly();
   private readonly inboxFilterValue = signal<InboxFilter>({});
   private inboxGeneration = 0;
   private readonly cancelInbox$ = new Subject<void>();
   private readonly outbox = signal(new Map<string, ChatItem>());
-  // A stale inbox refresh must not override an explicit permission failure in history/send.
+  // A stale inbox refresh must not override an explicit read denial or confirmed block.
   private readonly denied = signal(new Map<string, symbol>());
   private readonly history = signal<ChatItem[]>([]);
   private readonly advancePending = new Map<string, number>();
   private readonly advanceQueued = new Map<string, number>();
   private readonly advanced = new Map<string, number>();
   private startRetry: { recipientId: string; payload: DraftPayload } | null = null;
-  private readonly knownStatus = signal<{ id: string; status: ConversationStatus } | null>(null);
+  private readonly knownStatus = signal<{
+    id: string;
+    status: ConversationStatus;
+  } | null>(null);
   private readonly inboxCursor = signal<Pick<
     InboxPage,
     'nextBeforeActivityAt' | 'nextBeforeConversationId'
@@ -256,6 +269,7 @@ export class ChatsStore {
     this.historyEpoch++;
     this.cancel$.next();
     this.account.set(id);
+    this.permissionRevision.set(0);
     this.active.set(null);
     this.inboxItems.set([]);
     this.recentInboxValue.set([]);
@@ -281,7 +295,7 @@ export class ChatsStore {
     this.advanceQueued.clear();
     this.advanced.clear();
     this.startRetry = null;
-    this.refreshQueued = this.refreshing = this.dirty = false;
+    this.refreshQueued = this.refreshing = this.dirty = this.historyDirty = false;
     for (const flag of [
       this.loadingInbox,
       this.loadingRequests,
@@ -524,6 +538,7 @@ export class ChatsStore {
   async open(id: string | null): Promise<void> {
     if (!this.account() || id === this.active()) return;
     this.historyEpoch++;
+    this.historyDirty = false;
     this.active.set(id);
     this.detailValue.set(null);
     this.actionError.set(null);
@@ -537,7 +552,12 @@ export class ChatsStore {
 
   private async fetchHistory(mode: 'initial' | 'refresh' | 'older') {
     const id = this.active();
-    if (!id || this.loadingHistory() || this.loadingOlder()) return;
+    if (!id) return;
+    if (this.loadingHistory() || this.loadingOlder()) {
+      if (mode === 'refresh') this.historyDirty = true;
+      return;
+    }
+    this.historyDirty = false;
     const cursor = this.olderCursor();
     if (mode === 'older' && cursor === null) return;
     const epoch = this.historyEpoch;
@@ -577,15 +597,14 @@ export class ChatsStore {
       }
       this.acknowledge(messages);
     } catch (error) {
-      if (epoch !== this.historyEpoch) return;
+      if (epoch !== this.historyEpoch || this.denied().get(id) !== denial) return;
       this.historyError.set(safeError(error, 'Couldn’t load messages. Try again.'));
-      if ([401, 403, 404].includes(status(error))) {
-        this.history.set([]);
-        this.olderCursor.set(null);
-        this.denyConversation(id);
-      }
+      if ([403, 404].includes(status(error))) this.denyConversation(id);
     } finally {
-      if (epoch === this.historyEpoch) busy.set(false);
+      if (epoch === this.historyEpoch) {
+        busy.set(false);
+        if (this.historyDirty) void this.fetchHistory('refresh');
+      }
     }
   }
 
@@ -642,12 +661,8 @@ export class ChatsStore {
       this.olderCursor.set(null);
     }
     this.removeOutbox(id);
-    this.voiceDrafts.update((drafts) => {
-      if (!drafts.has(id)) return drafts;
-      const updated = new Map(drafts);
-      updated.delete(id);
-      return updated;
-    });
+    this.drafts.update((drafts) => withoutDraft(drafts, id));
+    this.voiceDrafts.update((drafts) => withoutDraft(drafts, id));
     this.readingPositions.delete(id);
   }
 
@@ -774,7 +789,10 @@ export class ChatsStore {
       this.activeStatus() !== 'ACTIVE'
     )
       return Promise.resolve(false);
-    const pending: ChatItem = { ...item, delivery: item.recording ? 'uploading' : 'pending' };
+    const pending: ChatItem = {
+      ...item,
+      delivery: item.recording ? 'uploading' : 'pending',
+    };
     this.putOutbox(pending);
     return this.deliver(pending);
   }
@@ -824,17 +842,20 @@ export class ChatsStore {
       if (epoch !== this.epoch) return false;
       if (!this.outbox().has(item.key)) return true;
       const code = status(error);
-      if ([401, 403].includes(code) || (!item.gifProviderId && code === 404)) {
-        if (this.active() === item.conversationId) {
-          this.actionError.set(safeError(error, 'You can’t send messages in this conversation.'));
+      const uncertain = code === 0 || code === 502 || code === 504;
+      this.putOutbox({ ...item, delivery: uncertain ? 'unknown' : 'failed' });
+      // A refused write doesn't establish that the account may no longer read this chat.
+      // Keep local bytes/text and reconcile against the history endpoint.
+      const deniedWrite = code === 401 || code === 403 || (!item.gifProviderId && code === 404);
+      if (deniedWrite && this.active() === item.conversationId) {
+        this.actionError.set(safeError(error, 'You can’t send messages in this conversation.'));
+        const detail = this.activeDetails();
+        if (code === 403 && detail?.canSend) {
+          this.detailValue.set({ ...detail, canSend: false });
         }
-        this.denyConversation(item.conversationId);
-        this.onSync();
-      } else {
-        const uncertain = code === 0 || code === 502 || code === 504;
-        this.putOutbox({ ...item, delivery: uncertain ? 'unknown' : 'failed' });
-        if (uncertain) this.onSync();
+        this.permissionRevision.update((revision) => revision + 1);
       }
+      if (uncertain || deniedWrite) this.onSync();
       return false;
     }
   }
@@ -844,7 +865,10 @@ export class ChatsStore {
       this.history.update((items) =>
         mergeChatMessages(items, [result.message]).slice(-MAX_HISTORY),
       );
-      this.knownStatus.set({ id: result.conversationId, status: result.status });
+      this.knownStatus.set({
+        id: result.conversationId,
+        status: result.status,
+      });
     }
     this.acknowledge([result.message]);
     this.onSync();
@@ -870,7 +894,10 @@ export class ChatsStore {
       const result = await this.call(this.api.start(recipientId, payload));
       if (epoch !== this.epoch) return null;
       this.startRetry = null;
-      this.knownStatus.set({ id: result.conversationId, status: result.status });
+      this.knownStatus.set({
+        id: result.conversationId,
+        status: result.status,
+      });
       this.onSync();
       return result;
     } catch (error) {
@@ -889,7 +916,10 @@ export class ChatsStore {
     );
     if (success) {
       this.requestItems.update((items) => items.filter((item) => item.conversationId !== id));
-      this.knownStatus.set({ id, status: action === 'accept' ? 'ACTIVE' : 'CLOSED' });
+      this.knownStatus.set({
+        id,
+        status: action === 'accept' ? 'ACTIVE' : 'CLOSED',
+      });
     }
     this.onSync();
     return success;

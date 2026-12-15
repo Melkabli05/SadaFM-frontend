@@ -384,6 +384,11 @@ export class ChatsPage {
       }
     });
     effect(() => {
+      if (this.store.sendPermissionsChanged() > 0) {
+        untracked(() => this.details.reload());
+      }
+    });
+    effect(() => {
       const id = this.store.accountId() ? this.id() : null;
       untracked(() => this.store.open(id));
     });
