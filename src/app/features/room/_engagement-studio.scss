@@ -1,3 +1,5 @@
+@use '@angular/material' as mat;
+
 .studio-sheet-head {
   display: flex;
   flex: 0 0 auto;
@@ -925,5 +927,240 @@
 @media (min-width: 48rem) {
   .studio-mode-grid:not(.studio-quiz-pack-grid) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+// Quick Quiz only: one connected selection treatment shared by all three settings.
+.studio-quiz-focused {
+  --quiz-inner-corner: var(--sp-xs);
+  --quiz-shape-motion: var(--motion-standard) var(--motion-easing-standard);
+
+  .quiz-connected-toggle {
+    @include mat.button-toggle-overrides(
+      (
+        height: var(--touch-min),
+        selected-state-background-color: var(--activity-quiz-container),
+        selected-state-text-color: var(--activity-quiz-on-container),
+        text-color: var(--mat-sys-on-surface),
+        divider-color: transparent,
+        background-color: var(--mat-sys-surface-container-lowest),
+        shape: var(--quiz-inner-corner),
+        label-text-size: var(--segmented-label-size),
+        label-text-weight: var(--segmented-label-weight),
+      )
+    );
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: minmax(var(--touch-min), auto);
+    gap: var(--sp-xs);
+    inline-size: 100%;
+    flex: none;
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+    background: transparent;
+
+    > mat-button-toggle {
+      --quiz-start-radius: var(--quiz-inner-corner);
+      --quiz-end-radius: var(--quiz-inner-corner);
+      min-inline-size: 0;
+      border: 0;
+      border-start-start-radius: var(--quiz-start-radius);
+      border-end-start-radius: var(--quiz-start-radius);
+      border-start-end-radius: var(--quiz-end-radius);
+      border-end-end-radius: var(--quiz-end-radius);
+      transition:
+        border-radius var(--quiz-shape-motion),
+        background-color var(--motion-effects) var(--motion-easing-standard);
+    }
+
+    > mat-button-toggle:first-child {
+      --quiz-start-radius: var(--r-full);
+    }
+    > mat-button-toggle:last-child {
+      --quiz-end-radius: var(--r-full);
+    }
+
+    > mat-button-toggle.mat-button-toggle-checked {
+      --quiz-start-radius: var(--r-full);
+      --quiz-end-radius: var(--r-full);
+    }
+
+    button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-block-size: var(--touch-min);
+      block-size: 100%;
+      border-radius: inherit;
+    }
+
+    // Reserve the check space in every cell so toggling never moves siblings.
+    .mat-button-toggle-checkbox-wrapper {
+      position: static;
+      margin: 0;
+      flex: 0 0 var(--sp-s);
+    }
+
+    .mat-button-toggle-label-content {
+      padding-inline: var(--sp-xs);
+      line-height: 1.3;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .studio-optional-body {
+    container-type: inline-size;
+  }
+
+  @container (inline-size < 17rem) {
+    .quiz-connected-toggle {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      > mat-button-toggle:nth-child(odd) {
+        --quiz-start-radius: var(--r-full);
+      }
+      > mat-button-toggle:nth-child(even) {
+        --quiz-end-radius: var(--r-full);
+      }
+    }
+  }
+
+  .studio-selected-pack {
+    justify-content: flex-start;
+    text-align: start;
+    border: 0;
+    background: var(--mat-sys-surface-container-lowest);
+
+    .studio-selected-pack-action {
+      margin-inline-start: auto;
+      color: var(--activity-quiz-accent);
+    }
+  }
+
+  .studio-quiz-pack-card.is-selected {
+    background: var(--activity-quiz-container);
+    color: var(--activity-quiz-on-container);
+  }
+}
+
+.studio-quiz-focused {
+  .studio-sheet-head {
+    background: var(--mat-sys-surface-container-low);
+    border: 0;
+    padding-inline: var(--sp-l);
+  }
+
+  .studio-title-group {
+    --page-header-title-size: 1.375rem;
+    --page-header-title-weight: 600;
+    --page-header-wrap: nowrap;
+  }
+
+  .studio-content {
+    min-block-size: 0;
+    max-block-size: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-inline: var(--sp-l);
+    padding-block-end: var(--sp-l);
+    scroll-padding-block-end: var(--sp-l);
+  }
+
+  .studio-actions {
+    margin: 0;
+    border: 0;
+    padding: var(--sp-m) var(--sp-l);
+    padding-block-end: max(var(--sp-l), env(safe-area-inset-bottom, 0px));
+
+    &:empty {
+      display: none;
+    }
+
+    #launchEngagementBtn {
+      inline-size: 100%;
+      min-block-size: var(--touch-min);
+      font-size: 1rem;
+      font-weight: 500;
+    }
+  }
+
+  .studio-quiz-ready-made-content {
+    gap: var(--sp-l);
+  }
+
+  .quiz-pack-start {
+    display: grid;
+    gap: var(--sp-s);
+    padding: var(--sp-m);
+    border-radius: var(--r-xl);
+    background: var(--activity-quiz-container);
+    color: var(--activity-quiz-on-container);
+  }
+
+  .quiz-ready-heading,
+  .quiz-content-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--sp-s);
+  }
+
+  .quiz-ready-heading h3 {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+
+  .quiz-ready-heading p,
+  .quiz-pack-availability {
+    margin: var(--sp-xs) 0 0;
+    font-size: 0.875rem;
+  }
+
+  .quiz-content-actions {
+    justify-content: space-between;
+
+    button {
+      min-block-size: var(--touch-min);
+    }
+  }
+
+  .studio-optional-summary {
+    justify-content: flex-start;
+    min-block-size: var(--touch-min);
+
+    .quiz-options-copy {
+      display: grid;
+      flex: 1;
+      min-inline-size: 0;
+      gap: var(--sp-xs);
+    }
+  }
+
+  .studio-optional-title {
+    font-size: 1rem;
+    font-weight: 500;
+  }
+
+  .studio-optional-meta {
+    display: block;
+    white-space: normal;
+  }
+
+  .studio-quiz-timer-row,
+  .studio-quiz-pack-length-row {
+    border: 0;
+    padding: 0;
+
+    .quiz-connected-toggle {
+      display: grid;
+    }
+  }
+
+  .quiz-start-error {
+    inline-size: 100%;
+    margin: 0;
+    color: var(--mat-sys-error);
   }
 }

@@ -1,7 +1,8 @@
-import { Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import type { PrebuiltQuizPack, QuizPackLanguageCode } from '../../../data-access/quiz-packs';
+import { SearchField } from '../../../../../shared/ui/search-field/search-field';
 import { QUIZ_PACK_LANGUAGES } from '../../../utils/engagement-studio-content.utils';
 import { EngagementIcon, type EngagementIconKind } from '../../engagement-icon/engagement-icon';
 
@@ -16,7 +17,8 @@ const PACK_ICON_KINDS: Readonly<Record<string, EngagementIconKind>> = {
 
 @Component({
   selector: 'app-engagement-studio-quiz-packs',
-  imports: [EngagementIcon, MatButtonToggleModule, MatIconModule],
+  imports: [EngagementIcon, MatButtonToggleModule, MatIconModule, SearchField],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (selectedOnly()) {
       @if (selectedPack(); as pack) {
@@ -30,11 +32,19 @@ const PACK_ICON_KINDS: Readonly<Record<string, EngagementIconKind>> = {
             <strong [attr.lang]="pack.languageCode" dir="auto">{{ pack.title }}</strong>
             <small>{{ pack.items.length }} questions · {{ pack.languageCode.toUpperCase() }}</small>
           </span>
-          <span class="studio-selected-pack-action">Change</span>
+          <mat-icon class="studio-selected-pack-action" aria-hidden="true">chevron_right</mat-icon>
         </button>
       }
     } @else {
       <div class="studio-quiz-pack-browser">
+        <app-search-field
+          label="Search question packs"
+          placeholder="Search question packs"
+          inputId="quizPackSearch"
+          [maxLength]="60"
+          [value]="query()"
+          (valueChange)="query.set($event)"
+        />
         <div class="studio-quiz-language-control">
           <span class="studio-field-label" id="quizPackBrowserLanguageLabel">Language</span>
           <mat-button-toggle-group
@@ -56,7 +66,7 @@ const PACK_ICON_KINDS: Readonly<Record<string, EngagementIconKind>> = {
           role="group"
           aria-label="Ready-made quizzes"
         >
-          @for (pack of packs(); track pack.id) {
+          @for (pack of visiblePacks(); track pack.id) {
             @let isSelected = selectedPackId() === pack.id;
             <button
               type="button"
@@ -88,6 +98,8 @@ const PACK_ICON_KINDS: Readonly<Record<string, EngagementIconKind>> = {
                 </small>
               </span>
             </button>
+          } @empty {
+            <p class="studio-hint-note" role="status">No question packs match.</p>
           }
         </div>
       </div>
@@ -105,6 +117,17 @@ export class EngagementStudioQuizPacks {
   readonly browseRequested = output<void>();
 
   readonly languages = QUIZ_PACK_LANGUAGES;
+  readonly query = signal('');
+  readonly visiblePacks = computed(() => {
+    const query = this.query().trim().toLocaleLowerCase();
+    return !query
+      ? this.packs()
+      : this.packs().filter((pack) =>
+          [pack.title, pack.categoryLabel, pack.description].some((text) =>
+            text.toLocaleLowerCase().includes(query),
+          ),
+        );
+  });
 
   selectedPack(): PrebuiltQuizPack | null {
     return this.packs().find((pack) => pack.id === this.selectedPackId()) ?? null;

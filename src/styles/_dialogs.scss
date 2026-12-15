@@ -167,3 +167,26 @@
   border-start-start-radius: var(--r-xl);
   border-start-end-radius: var(--r-xl);
 }
+
+.cdk-overlay-pane.mat-mdc-dialog-panel:has(app-room-engagement-dialog.studio-quiz-focused) {
+  .mat-mdc-dialog-surface {
+    overflow: hidden;
+  }
+
+  app-room-engagement-dialog.studio-quiz-focused {
+    max-block-size: min(90dvh, 50rem);
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .cdk-overlay-pane.mat-mdc-dialog-panel:has(app-room-engagement-dialog.studio-quiz-focused)
+    app-room-engagement-dialog.studio-quiz-focused {
+    max-block-size: min(90dvh, calc(100dvh - var(--mobile-tabbar-clearance) - var(--sp-m)));
+  }
+}
+
+@media (min-width: 48rem) {
+  .cdk-overlay-pane.mat-mdc-dialog-panel:has(app-room-engagement-dialog.studio-quiz-focused) {
+    inline-size: min(35rem, calc(100vw - 32px)) !important;
+  }
+}

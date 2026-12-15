@@ -808,6 +808,7 @@ export class RoomFacade {
   startActivity(
     roomId: string,
     payload: {
+      readonly onComplete?: (confirmed: boolean) => void;
       readonly type: EngagementMode;
       readonly prompt?: string;
       readonly stem?: string;
@@ -828,8 +829,15 @@ export class RoomFacade {
       readonly vocabHint?: string;
     },
   ): void {
-    this.runEngagement(this.voiceRoomApi.startActivity(roomId, payload), () =>
-      this.trackActivityStarted(String(payload.type)),
+    const { onComplete, ...request } = payload;
+    this.runEngagement(
+      this.voiceRoomApi.startActivity(roomId, request),
+      () => {
+        onComplete?.(true);
+        this.trackActivityStarted(String(request.type));
+      },
+      undefined,
+      onComplete ? () => onComplete(false) : undefined,
     );
   }
 
@@ -855,6 +863,7 @@ export class RoomFacade {
   startQuizChain(
     roomId: string,
     payload: {
+      readonly onComplete?: (confirmed: boolean) => void;
       readonly items: readonly QuizChainItem[];
       readonly categoryLabel: string;
       readonly packId?: string;
@@ -862,7 +871,10 @@ export class RoomFacade {
     },
   ): void {
     const [firstItem, ...remainingItems] = payload.items;
-    if (!firstItem) return;
+    if (!firstItem) {
+      payload.onComplete?.(false);
+      return;
+    }
     if (payload.packId) {
       this.voiceRoomApi
         .startActivity(roomId, {
@@ -876,10 +888,13 @@ export class RoomFacade {
         .subscribe({
           next: (update) => {
             this.stageStore.applyEngagementUpdate(update);
+            payload.onComplete?.(true);
             this.trackQuizChainStarted(payload.categoryLabel);
           },
-          error: (error: unknown) =>
-            this.toast.show(errorMessage(error, 'Could not start quiz chain.')),
+          error: (error: unknown) => {
+            if (payload.onComplete) payload.onComplete(false);
+            else this.toast.show(errorMessage(error, 'Could not start quiz chain.'));
+          },
         });
       return;
     }
@@ -912,10 +927,13 @@ export class RoomFacade {
       .subscribe({
         next: (update) => {
           this.stageStore.applyEngagementUpdate(update);
+          payload.onComplete?.(true);
           this.trackQuizChainStarted(payload.categoryLabel);
         },
-        error: (error: unknown) =>
-          this.toast.show(errorMessage(error, 'Could not start quiz chain.')),
+        error: (error: unknown) => {
+          if (payload.onComplete) payload.onComplete(false);
+          else this.toast.show(errorMessage(error, 'Could not start quiz chain.'));
+        },
       });
   }
 
@@ -1296,13 +1314,17 @@ export class RoomFacade {
     request: Observable<EngagementUpdate>,
     onSuccess?: () => void,
     failureMessage = "Couldn't update the activity. Try again.",
+    onFailure?: () => void,
   ): void {
     request.subscribe({
       next: (update) => {
         this.stageStore.applyEngagementUpdate(update);
         onSuccess?.();
       },
-      error: (error: unknown) => this.toast.show(errorMessage(error, failureMessage)),
+      error: (error: unknown) => {
+        if (onFailure) onFailure();
+        else this.toast.show(errorMessage(error, failureMessage));
+      },
     });
   }
 

@@ -459,3 +459,10 @@
   margin: 6px 0 0;
   opacity: 0.85;
 }
+
+:host(.studio-quiz-focused) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-block-size: min(90dvh, 50rem);
+  min-block-size: 0;
+}

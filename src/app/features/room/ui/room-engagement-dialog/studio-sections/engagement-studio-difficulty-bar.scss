@@ -29,28 +29,51 @@
   font-weight: var(--segmented-label-weight);
 }
 
-.studio-difficulty-toggle [data-difficulty-filter='easy'] {
-  @include mat.button-toggle-overrides((
-    selected-state-background-color: var(--positive-container),
-    selected-state-text-color: var(--on-positive-container),
-  ));
+.studio-difficulty-bar:not(.is-expressive)
+  .studio-difficulty-toggle
+  [data-difficulty-filter='easy'] {
+  @include mat.button-toggle-overrides(
+    (
+      selected-state-background-color: var(--positive-container),
+      selected-state-text-color: var(--on-positive-container),
+    )
+  );
 }
 
-.studio-difficulty-toggle [data-difficulty-filter='medium'] {
-  @include mat.button-toggle-overrides((
-    selected-state-background-color: var(--mat-sys-tertiary-container),
-    selected-state-text-color: var(--mat-sys-on-tertiary-container),
-  ));
+.studio-difficulty-bar:not(.is-expressive)
+  .studio-difficulty-toggle
+  [data-difficulty-filter='medium'] {
+  @include mat.button-toggle-overrides(
+    (
+      selected-state-background-color: var(--mat-sys-tertiary-container),
+      selected-state-text-color: var(--mat-sys-on-tertiary-container),
+    )
+  );
 }
 
-.studio-difficulty-toggle [data-difficulty-filter='hard'] {
-  @include mat.button-toggle-overrides((
-    selected-state-background-color: var(--mat-sys-error-container),
-    selected-state-text-color: var(--mat-sys-on-error-container),
-  ));
+.studio-difficulty-bar:not(.is-expressive)
+  .studio-difficulty-toggle
+  [data-difficulty-filter='hard'] {
+  @include mat.button-toggle-overrides(
+    (
+      selected-state-background-color: var(--mat-sys-error-container),
+      selected-state-text-color: var(--mat-sys-on-error-container),
+    )
+  );
 }
 
-.studio-difficulty-toggle .mat-button-toggle-checked .studio-difficulty-btn-inner {
+.studio-difficulty-bar:not(.is-expressive)
+  .studio-difficulty-toggle
+  .mat-button-toggle-checked
+  .studio-difficulty-btn-inner {
   text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+
+.studio-difficulty-bar.is-expressive {
+  display: grid;
+  gap: var(--sp-xs);
+  padding: 0;
+  border: 0;
+  background: transparent;
 }

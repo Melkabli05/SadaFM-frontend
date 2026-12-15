@@ -12,6 +12,7 @@ export type EngagementStudioTab = 'warmup' | 'poll' | 'mic' | 'submit-truths';
 export type SignalInput<T> = T | Signal<T>;
 
 export interface StartActivityRequest {
+  readonly onComplete?: (confirmed: boolean) => void;
   readonly type: EngagementMode;
   readonly prompt?: string;
   readonly stem?: string;
@@ -32,6 +33,7 @@ export interface StartActivityRequest {
 }
 
 export interface StartQuizChainRequest {
+  readonly onComplete?: (confirmed: boolean) => void;
   readonly items: readonly QuizChainItem[];
   readonly categoryLabel: string;
   readonly packId?: string;

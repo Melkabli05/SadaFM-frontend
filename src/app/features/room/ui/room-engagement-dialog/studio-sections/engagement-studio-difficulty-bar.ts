@@ -22,14 +22,15 @@ const DIFFICULTY_OPTIONS: readonly DifficultyOption[] = [
   imports: [MatButtonToggleModule],
   styleUrl: './engagement-studio-difficulty-bar.scss',
   template: `
-    <div class="studio-difficulty-bar">
+    <div class="studio-difficulty-bar" [class.is-expressive]="expressive()">
       <span class="studio-field-label" [attr.id]="labelId()">Difficulty</span>
       <mat-button-toggle-group
         class="studio-difficulty-toggle"
+        [class.quiz-connected-toggle]="expressive()"
         [value]="selected()"
         (change)="difficultyChange.emit($event.value)"
         [attr.aria-labelledby]="labelId()"
-        hideSingleSelectionIndicator
+        [hideSingleSelectionIndicator]="!expressive()"
       >
         @for (option of options; track option.value) {
           <mat-button-toggle
@@ -50,6 +51,7 @@ export class EngagementStudioDifficultyBar {
   readonly selected = input.required<DifficultyFilter>();
   readonly counts = input<Readonly<Record<EngagementDifficulty, number>> | null>(null);
   readonly labelId = input('studioDifficultyLabel');
+  readonly expressive = input(false);
   readonly difficultyChange = output<DifficultyFilter>();
 
   readonly options = DIFFICULTY_OPTIONS;

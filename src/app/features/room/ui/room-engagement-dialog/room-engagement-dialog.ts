@@ -135,7 +135,7 @@ export function openEngagementStudio(
     autoFocus: 'first-tabbable',
     maxWidth: isMobile ? '100vw' : 'calc(100vw - 32px)',
     width: isMobile ? '100vw' : 'min(720px, calc(100vw - 32px))',
-    ...(isMobile ? { panelClass: 'spd-sheet-panel' } : {}),
+    ...(isMobile ? { panelClass: 'spd-sheet-panel', position: { bottom: '0px' } } : {}),
   });
 }
 
@@ -160,6 +160,7 @@ export function openEngagementStudio(
     EngagementStudioMicSection,
     EngagementStudioPollSection,
   ],
+  host: { '[class.studio-quiz-focused]': 'quizFocused()' },
   templateUrl: './room-engagement-dialog.html',
   styleUrl: './room-engagement-dialog.scss',
 })
@@ -768,6 +769,25 @@ export class RoomEngagementDialog implements OnInit {
     () => this.activeTab() === 'submit-truths' && Boolean(this.data.pendingSubmitActivityId),
   );
 
+  readonly quizStarting = signal(false);
+  readonly quizStartError = signal(false);
+  readonly quizFocused = computed(
+    () =>
+      this.activeTab() === 'warmup' &&
+      this.mode() === 'QUIZ_ROUND' &&
+      this.studioView() !== 'activities',
+  );
+  readonly quizDifficultyLabel = computed(() => {
+    const value = this.selectedDifficulty();
+    return value === 'all' ? 'All difficulties' : value.charAt(0).toUpperCase() + value.slice(1);
+  });
+  readonly shorterQuizCount = computed(() => {
+    const available = this.selectedQuizPackPreview()?.filteredQuestionCount ?? 0;
+    return this.quizChainCounts
+      .filter((count) => count < this.quizChainCount() && count <= available)
+      .at(-1);
+  });
+
   readonly dialogTitle = computed(() => {
     const replacement = this.replacementConfirmation();
     if (replacement) return replacement.title;
@@ -777,7 +797,8 @@ export class RoomEngagementDialog implements OnInit {
     if (this.studioView() === 'prompts') {
       return this.activeTab() === 'poll' ? 'Poll ideas' : 'Find a question';
     }
-    if (this.studioView() === 'packs') return 'Choose a pack';
+    if (this.studioView() === 'packs')
+      return this.quizFocused() ? 'Question packs' : 'Choose a pack';
     switch (this.activeTab()) {
       case 'poll':
         return 'Poll';
@@ -840,6 +861,7 @@ export class RoomEngagementDialog implements OnInit {
   );
 
   readonly canLaunchWarmup = computed(() => {
+    if (this.quizStarting() || (this.quizFocused() && !this.canModerate())) return false;
     if (this.isSubmittingPendingTruths()) return this.hasThreeDistinctStatements();
     if (!this.canModerate() || this.mode() === 'TWO_TRUTHS') {
       return this.hasThreeDistinctStatements();
@@ -1140,7 +1162,13 @@ export class RoomEngagementDialog implements OnInit {
       return;
     }
 
-    this.pendingReplacementAction = onConfirm;
+    this.pendingReplacementAction = () => {
+      if (this.snapshot()?.activity?.id !== active?.id) {
+        this.confirmActiveGameReplacement(onConfirm);
+      } else {
+        onConfirm();
+      }
+    };
     this.replacementConfirmation.set(copy);
   }
 
@@ -1219,10 +1247,7 @@ export class RoomEngagementDialog implements OnInit {
   openPromptBrowser(): void {
     this.studioView.set('prompts');
     if (this.activeTab() === 'poll') return;
-    if (this.mode() === 'QUIZ_ROUND') {
-      this.quizSource.set('browse');
-      this.resetQuizPackPreview();
-    } else if (
+    if (
       this.mode() === 'HOT_SEAT' ||
       this.mode() === 'WORD_CHALLENGE' ||
       this.mode() === 'FINISH_SENTENCE'
@@ -1235,6 +1260,7 @@ export class RoomEngagementDialog implements OnInit {
   usePromptSuggestion(suggestion: EngagementSuggestion): void {
     switch (suggestion.mode) {
       case 'QUIZ_ROUND':
+        this.quizSource.set('browse');
         this.applyQuizSuggestion(suggestion);
         break;
       case 'HOT_SEAT':
@@ -1258,7 +1284,10 @@ export class RoomEngagementDialog implements OnInit {
   }
 
   writeOwnPrompt(): void {
-    if (this.mode() === 'QUIZ_ROUND') this.enableCustomQuiz();
+    if (this.mode() === 'QUIZ_ROUND') {
+      this.quizSource.set('browse');
+      this.enableCustomQuiz();
+    }
     if (this.mode() === 'WORD_CHALLENGE') this.enableCustomWord();
     this.studioView.set('setup');
   }
@@ -1972,6 +2001,21 @@ export class RoomEngagementDialog implements OnInit {
     return null;
   }
 
+  private beginQuizStart(): void {
+    this.quizStarting.set(true);
+    this.quizStartError.set(false);
+  }
+
+  private readonly completeQuizStart = (confirmed: boolean): void => {
+    if (this.destroyRef.destroyed) return;
+    this.quizStarting.set(false);
+    if (confirmed) {
+      this.dialogRef.close();
+    } else {
+      this.quizStartError.set(true);
+    }
+  };
+
   launchWarmup(confirmedReplacement = false): void {
     if (!this.canLaunchWarmup()) return;
 
@@ -2032,80 +2076,86 @@ export class RoomEngagementDialog implements OnInit {
       if (this.quizSource() === 'packs') {
         const pack = this.selectedQuizPack();
         const preparedItems = this.randomizedQuizPackItems();
+        const difficulty = this.selectedDifficulty();
+        const userId = this.currentUserId();
         const items = pack
           ? preparedItems?.length === this.quizChainCount()
-            ? this.quizPackRotationStorage.commitSelection(
-                this.currentUserId(),
-                pack,
-                preparedItems,
-                this.selectedDifficulty(),
-              )
-            : this.quizPackRotationStorage.pick(
-                this.currentUserId(),
-                pack,
-                this.quizChainCount(),
-                this.selectedDifficulty(),
-              )
+            ? preparedItems
+            : this.quizPackRotationStorage.preview(userId, pack, this.quizChainCount(), difficulty)
           : [];
         if (!pack || items.length !== this.quizChainCount() || !this.data.onStartQuizChain) return;
+        this.randomizedQuizPackItems.set(items);
+        this.beginQuizStart();
         this.data.onStartQuizChain({
           items,
+          onComplete: (confirmed) => {
+            try {
+              if (confirmed) {
+                this.quizPackRotationStorage.commitSelection(userId, pack, items, difficulty);
+              }
+            } finally {
+              this.completeQuizStart(confirmed);
+            }
+          },
           categoryLabel: pack.title,
           packId: pack.id,
           ...(this.isHost() ? { durationSeconds: this.quizDurationSeconds() } : {}),
         });
-        this.dialogRef.close();
         return;
       }
 
       if (this.quizCustomMode()) {
+        this.beginQuizStart();
         this.data.onStartActivity({
+          onComplete: this.completeQuizStart,
           type: 'QUIZ_ROUND',
           prompt: this.customQuizQuestion().trim(),
           options: this.customQuizOptions().map((opt) => opt.trim()),
           answerIndex: this.customQuizAnswerIndex(),
           ...(this.isHost() ? { durationSeconds: this.quizDurationSeconds() } : {}),
         });
-        this.dialogRef.close();
         return;
       }
 
       if (this.quizChainCount() > 1 && this.data.onStartQuizChain) {
         const chainItems = this.queuedQuizItems();
         if (chainItems.length > 1) {
+          this.beginQuizStart();
           this.data.onStartQuizChain({
             items: chainItems,
+            onComplete: this.completeQuizStart,
             categoryLabel: this.selectedCategoryLabel(),
             ...(this.isHost() ? { durationSeconds: this.quizDurationSeconds() } : {}),
           });
-          this.dialogRef.close();
           return;
         }
       }
 
       const selectedSuggestion = this.activeQuizSuggestion();
       if (selectedSuggestion?.options && selectedSuggestion.answerIndex !== undefined) {
+        this.beginQuizStart();
         this.data.onStartActivity({
+          onComplete: this.completeQuizStart,
           type: 'QUIZ_ROUND',
           prompt: selectedSuggestion.text,
           options: selectedSuggestion.options,
           answerIndex: selectedSuggestion.answerIndex,
           ...(this.isHost() ? { durationSeconds: this.quizDurationSeconds() } : {}),
         });
-        this.dialogRef.close();
         return;
       }
 
       const fallbackQuiz = this.queuedQuizItems()[0];
       if (!fallbackQuiz) return;
+      this.beginQuizStart();
       this.data.onStartActivity({
+        onComplete: this.completeQuizStart,
         type: 'QUIZ_ROUND',
         prompt: fallbackQuiz.prompt,
         options: fallbackQuiz.options,
         answerIndex: fallbackQuiz.answerIndex,
         ...(this.isHost() ? { durationSeconds: this.quizDurationSeconds() } : {}),
       });
-      this.dialogRef.close();
       return;
     }
 
