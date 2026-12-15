@@ -35,6 +35,7 @@ import {
   type Participant,
 } from '../data-access/chats.api';
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
+import { PageHeader } from '../../../shared/ui/page-header/page-header';
 import { displayLanguageName } from '../../profile/utils/profile-format.utils';
 import { groupMessages } from './chat-message-groups';
 import { CountBadge } from '../../../shared/ui/count-badge/count-badge';
@@ -69,6 +70,7 @@ type InboxView = 'all' | 'unread' | 'requests';
     NgTemplateOutlet,
     InRoomBanner,
     EmptyState,
+    PageHeader,
     MessageComposer,
     ChatVoiceNote,
     MatProgressBarModule,

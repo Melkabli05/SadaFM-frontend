@@ -10,19 +10,18 @@
 } @else {
   <div class="workspace" [class.focused]="focused()">
     <aside class="inbox" aria-label="Chats inbox">
-      <header class="inbox-header">
-        <h1>Chats</h1>
+      <app-page-header class="inbox-header" title="Chats">
         <button
-          mat-icon-button
+          headerActions
+          matIconButton
           type="button"
-          class="new-chat"
           aria-label="New message"
           aria-haspopup="dialog"
           (click)="chooseRecipient()"
         >
           <mat-icon aria-hidden="true">edit</mat-icon>
         </button>
-      </header>
+      </app-page-header>
       <div class="inbox-controls">
         <app-segmented-control
           class="inbox-views"

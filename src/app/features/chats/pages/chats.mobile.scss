@@ -1,12 +1,4 @@
 @media (width < 800px) {
-  .inbox-header {
-    min-block-size: var(--touch-min);
-    padding-block: 0;
-    padding-inline: var(--sp-m) var(--sp-s);
-  }
-  .inbox-header h1 {
-    font-size: 1.375rem;
-  }
   .requests-entry {
     display: none;
   }

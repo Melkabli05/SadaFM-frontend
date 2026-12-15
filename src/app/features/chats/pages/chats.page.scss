@@ -29,7 +29,6 @@
 .focused .inbox {
   display: none;
 }
-.inbox-header,
 .thread-header {
   display: flex;
   align-items: center;
@@ -39,19 +38,13 @@
   border-block-end: 1px solid var(--mat-sys-outline-variant);
 }
 .inbox-header {
-  justify-content: space-between;
-  border: 0;
-  padding-inline: 16px;
+  flex: none;
+  margin: 0 var(--sp-s) var(--sp-m);
 }
-.inbox-header h1,
 .thread-header h2 {
   margin: 0;
   overflow-wrap: anywhere;
   line-height: 1.28;
-}
-.inbox-header h1 {
-  font-size: 1.5rem;
-  font-weight: 600;
 }
 .inbox-scroll,
 .history {
@@ -437,14 +430,6 @@ button[mat-icon-button] {
   font-size: 0.75rem;
 }
 
-.new-chat {
-  flex: none;
-  inline-size: 48px;
-  block-size: 48px;
-  border-radius: var(--r-l);
-  background: var(--mat-sys-primary);
-  color: var(--mat-sys-on-primary);
-}
 .inbox-controls {
   display: grid;
   align-items: center;
