@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth/auth.guards';
+import { environment } from '../environments/environment';
 
 export const routes: Routes = [
   {
@@ -28,6 +29,16 @@ export const routes: Routes = [
         path: 'people',
         loadChildren: () => import('./features/people/people.routes').then((m) => m.PEOPLE_ROUTES),
       },
+      ...(environment.production
+        ? []
+        : [
+            {
+              path: 'chats/preview',
+              title: 'Chats preview',
+              loadComponent: () =>
+                import('./features/chats/preview/chat-preview').then((m) => m.ChatPreview),
+            },
+          ]),
       {
         path: 'notifications',
         loadChildren: () =>
@@ -56,7 +67,6 @@ export const routes: Routes = [
         includeCanonical: false,
       },
     },
-    loadComponent: () =>
-      import('./features/not-found/not-found-page').then((m) => m.NotFoundPage),
+    loadComponent: () => import('./features/not-found/not-found-page').then((m) => m.NotFoundPage),
   },
 ];

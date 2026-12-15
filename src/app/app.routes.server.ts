@@ -1,4 +1,5 @@
 import { RenderMode, ServerRoute } from '@angular/ssr';
+import { environment } from '../environments/environment';
 
 const PRIVATE_NOINDEX_HEADERS = {
   'X-Robots-Tag': 'noindex, nofollow',
@@ -40,6 +41,15 @@ export const serverRoutes: ServerRoute[] = [
     renderMode: RenderMode.Client,
     headers: PRIVATE_NOINDEX_HEADERS,
   },
+  ...(environment.production
+    ? []
+    : [
+        {
+          path: 'chats/preview',
+          renderMode: RenderMode.Client,
+          headers: PRIVATE_NOINDEX_HEADERS,
+        },
+      ]),
   {
     path: 'notifications',
     renderMode: RenderMode.Client,

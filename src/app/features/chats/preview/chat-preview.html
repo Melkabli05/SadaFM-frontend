@@ -1,0 +1,240 @@
+<section
+  class="chat-workspace"
+  [class.conversation-open]="active() || requestedId()"
+  aria-label="Chats preview"
+>
+  <aside class="inbox" aria-label="Inbox">
+    <header class="inbox-header">
+      <div class="eyebrow"><span aria-hidden="true"></span> Local preview</div>
+      <h1 #inboxHeading tabindex="-1">Chats</h1>
+      <p>Keep the conversation going.</p>
+    </header>
+
+    <label class="inbox-search">
+      <mat-icon aria-hidden="true">search</mat-icon>
+      <input
+        type="search"
+        aria-label="Search preview chats by name"
+        placeholder="Search by name"
+        [value]="search()"
+        (input)="search.set($any($event.target).value)"
+      />
+    </label>
+
+    <mat-button-toggle-group
+      class="inbox-filters"
+      aria-label="Filter chats"
+      [value]="filter()"
+      (change)="selectFilter($event.value)"
+    >
+      <mat-button-toggle value="all">All</mat-button-toggle>
+      <mat-button-toggle value="unread"
+        >Unread @if (unreadCount()) {
+        <span class="filter-count">{{ unreadCount() }}</span> }</mat-button-toggle
+      >
+      <mat-button-toggle value="requests"
+        >Requests @if (requestCount()) {
+        <span class="filter-count">{{ requestCount() }}</span> }</mat-button-toggle
+      >
+    </mat-button-toggle-group>
+
+    <div class="inbox-list">
+      @for (entry of entries(); track entry.id) {
+      <button
+        type="button"
+        class="conversation-row"
+        [class.selected]="active()?.id === entry.id"
+        [attr.aria-current]="active()?.id === entry.id ? 'true' : null"
+        [id]="'preview-inbox-' + entry.id"
+        (click)="open(entry.id)"
+      >
+        <span class="avatar" [attr.data-tone]="entry.tone" aria-hidden="true"
+          >{{ entry.monogram }}</span
+        >
+        <span class="row-copy">
+          <bdi class="person-name">{{ entry.name }}</bdi>
+          <bdi class="snippet">{{ entry.snippet }}</bdi>
+        </span>
+        <span class="row-meta">
+          <span class="time">{{ entry.time }}</span>
+          @if (entry.unread) {
+          <span class="unread-count" [attr.aria-label]="entry.unread + ' unread messages'"
+            >{{ entry.unread }}</span
+          >
+          }
+        </span>
+      </button>
+      } @empty {
+      <div class="inbox-empty">
+        @if (search().trim()) { No matches in this preview. } @else if (filter() === 'requests') {
+        No message requests. } @else if (filter() === 'unread') { You’re all caught up. } @else { No
+        conversations yet. }
+      </div>
+      }
+    </div>
+    <footer class="inbox-footer">
+      <mat-icon aria-hidden="true">science</mat-icon> Sample chats only. Nothing leaves this page.
+    </footer>
+  </aside>
+
+  @if (active(); as thread) {
+  <section class="conversation" aria-labelledby="preview-thread-title">
+    <header class="conversation-header">
+      <button
+        mat-icon-button
+        type="button"
+        class="back-button"
+        aria-label="Back to inbox"
+        (click)="close()"
+      >
+        <mat-icon aria-hidden="true">arrow_back</mat-icon>
+      </button>
+      <span class="avatar" [attr.data-tone]="thread.tone" aria-hidden="true"
+        >{{ thread.monogram }}</span
+      >
+      <div class="conversation-title">
+        <h2 id="preview-thread-title" #threadHeading tabindex="-1"><bdi>{{ thread.name }}</bdi></h2>
+        <p>{{ thread.context }}</p>
+      </div>
+      <button
+        mat-icon-button
+        type="button"
+        aria-label="Preview options"
+        [matMenuTriggerFor]="options"
+      >
+        <mat-icon aria-hidden="true">more_horiz</mat-icon>
+      </button>
+      <mat-menu #options="matMenu">
+        <button mat-menu-item type="button" (click)="failNextSend.set(!failNextSend())">
+          {{ failNextSend() ? 'Cancel simulated send failure' : 'Simulate a send failure' }}
+        </button>
+      </mat-menu>
+    </header>
+
+    <div class="message-history" #history tabindex="0" role="region" aria-label="Message history">
+      <div class="reading-column">
+        <p class="date-separator"><span>Today · Preview</span></p>
+        <ol class="message-list" aria-label="Sample messages">
+          @for (message of thread.messages; track message.id; let i = $index) {
+          <li
+            class="message-row"
+            [class.outgoing]="message.author === 'self'"
+            [class.joins-before]="connected(message, thread.messages[i - 1])"
+            [class.joins-after]="connected(message, thread.messages[i + 1])"
+          >
+            <div class="bubble" [class.room-share]="message.content.kind === 'room'">
+              <span class="visually-hidden"
+                >{{ message.author === 'self' ? 'You: ' : thread.name + ': ' }}</span
+              >
+              @if (message.reply) {
+              <blockquote dir="auto">{{ message.reply }}</blockquote>
+              } @if (message.content.kind === 'text') {
+              <p class="body" dir="auto">{{ message.content.text }}</p>
+              } @else {
+              <div class="room-eyebrow">
+                <mat-icon aria-hidden="true">graphic_eq</mat-icon> Shared room
+              </div>
+              <p class="room-title" dir="auto">{{ message.content.title }}</p>
+              <p class="room-detail">{{ message.content.language }} · Sample room</p>
+              }
+              <div class="bubble-meta">
+                <span class="time">{{ message.time }}</span>
+                @if (message.state === 'pending') { <span>Adding…</span> } @if (message.state ===
+                'local') { <span>Preview only</span> }
+              </div>
+            </div>
+            @if (message.state === 'failed') {
+            <button mat-button class="retry" type="button" (click)="retry(thread.id, message.id)">
+              Try again
+            </button>
+            } @else if (message.author === 'contact' && !thread.request && message.content.kind ===
+            'text') {
+            <button
+              mat-icon-button
+              class="reply-button"
+              type="button"
+              [attr.aria-label]="'Reply to ' + thread.name + '’s message at ' + message.time"
+              (click)="reply(message, thread.id)"
+            >
+              <mat-icon aria-hidden="true">reply</mat-icon>
+            </button>
+            }
+          </li>
+          }
+        </ol>
+      </div>
+    </div>
+
+    @if (thread.request) {
+    <section class="request-panel" aria-label="Message request">
+      <div class="request-copy">
+        <mat-icon aria-hidden="true">person_add</mat-icon>
+        <div>
+          <h3>Message request</h3>
+          <p>Accept to reply in this preview.</p>
+        </div>
+      </div>
+      <div class="request-actions">
+        <button mat-stroked-button type="button" (click)="decline(thread.id)">Decline</button>
+        <button mat-flat-button type="button" (click)="accept(thread.id)">Accept</button>
+      </div>
+    </section>
+    } @else {
+    <form class="composer" (submit)="$event.preventDefault(); send()" aria-label="Preview composer">
+      @if (currentReply(); as previous) {
+      <div class="reply-preview">
+        <div><span>Replying to {{ thread.name }}</span><bdi>{{ previous }}</bdi></div>
+        <button
+          mat-icon-button
+          type="button"
+          aria-label="Cancel reply"
+          (click)="clearReply(thread.id)"
+        >
+          <mat-icon aria-hidden="true">close</mat-icon>
+        </button>
+      </div>
+      }
+      <div class="composer-line">
+        <textarea
+          #composeInput
+          rows="1"
+          dir="auto"
+          aria-label="Message"
+          placeholder="Write a message…"
+          [formField]="composer.text"
+          (input)="updateDraft($event)"
+          (keydown)="onComposerKeydown($event)"
+        ></textarea>
+        <button
+          mat-icon-button
+          class="send-button"
+          type="submit"
+          aria-label="Add message to preview"
+          [disabled]="!draft().text.trim() || composer.text().invalid()"
+        >
+          <mat-icon aria-hidden="true">send</mat-icon>
+        </button>
+      </div>
+    </form>
+    }
+  </section>
+  } @else {
+  <section
+    class="conversation-empty"
+    [class.invalid-thread]="requestedId()"
+    aria-label="Conversation"
+  >
+    <span class="empty-art"><mat-icon aria-hidden="true">forum</mat-icon></span>
+    @if (requestedId()) {
+    <h2>Conversation unavailable</h2>
+    <p>That conversation isn’t part of this preview.</p>
+    <button mat-stroked-button type="button" (click)="close()">Back to inbox</button>
+    } @else {
+    <h2>Keep talking.</h2>
+    <p>Choose a conversation to see how Chats will feel.</p>
+    }
+  </section>
+  }
+
+  <p class="visually-hidden" role="status">{{ notice() }}</p>
+</section>
