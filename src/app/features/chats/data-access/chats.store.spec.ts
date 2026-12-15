@@ -213,6 +213,38 @@ describe('ChatsStore', () => {
     expect(store.recentInbox()).toEqual([row]);
   });
 
+  it('immediately hides a blocked request and disables the open conversation', async () => {
+    await connected();
+    const refresh = store.refresh();
+    http.expectOne(conversation).flush({ items: [row] });
+    http.expectOne(requests).flush({
+      items: [
+        {
+          conversationId: 'room',
+          requesterId: 'peer',
+          expiresAt: '2026-12-22T20:01:00Z',
+          initialMessage: message(2, 'existing', 'peer'),
+        },
+      ],
+    });
+    http.expectOne(url).flush({ messages: [message(2, 'existing', 'peer')] });
+    await refresh;
+    expect(store.requests()).toHaveLength(1);
+    expect(store.messages()).toHaveLength(1);
+
+    store.applyBlock('room');
+    expect(store.requests()).toEqual([]);
+    expect(store.messages()).toEqual([]);
+    expect(store.activeStatus()).toBe('RESTRICTED');
+    expect(store.inboxPreviews().get('room')).toEqual({ kind: 'restricted' });
+    await expect(store.send('Not sent')).resolves.toBe(false);
+
+    await Promise.resolve();
+    http.expectOne(conversation).flush({ items: [] });
+    http.expectOne(requests).flush({ items: [] });
+    http.expectOne(url).flush(null, { status: 403, statusText: 'Forbidden' });
+  });
+
   it('does not expose local or server text after history access is denied during an inbox refresh', async () => {
     await connected();
     store.setDraft('Private draft');

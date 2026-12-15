@@ -443,6 +443,9 @@ export class ChatsStore {
 
   applyBlock(conversationId: string): void {
     this.denyConversation(conversationId);
+    this.requestItems.update((items) =>
+      items.filter((item) => item.conversationId !== conversationId),
+    );
     this.onSync();
   }
 

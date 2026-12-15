@@ -42,13 +42,13 @@
           />
         }
       </div>
-      @if (!requestsView() && store.requests().length) {
+      @if (!requestsView() && visibleRequests().length) {
         <a class="requests-entry" routerLink="/chats" [queryParams]="{ view: 'requests' }">
           <span class="request-icon"><mat-icon aria-hidden="true">mail_outline</mat-icon></span>
           <span
             ><strong>Message requests</strong
             ><small
-              >{{ store.requests().length }}{{ store.hasMoreRequests() ? '+' : '' }} pending</small
+              >{{ visibleRequests().length }}{{ store.hasMoreRequests() ? '+' : '' }} pending</small
             ></span
           >
           <mat-icon class="request-chevron" aria-hidden="true">chevron_right</mat-icon>
@@ -65,7 +65,7 @@
         aria-label="Conversation list"
       >
         @if (requestsView()) {
-          @if (store.loadingRequests() && !store.requests().length) {
+          @if (store.loadingRequests() && !visibleRequests().length) {
             <mat-progress-bar mode="indeterminate" aria-label="Loading requests" />
           }
           @if (store.requestsError()) {
@@ -76,7 +76,7 @@
             </app-empty-state>
           }
           <div class="rows">
-            @for (request of store.requests(); track request.conversationId) {
+            @for (request of visibleRequests(); track request.conversationId) {
               <a
                 class="row request-row"
                 [routerLink]="['/chats', request.conversationId]"
@@ -303,25 +303,18 @@
               <button mat-menu-item type="button" (click)="previewProfile()">
                 <mat-icon aria-hidden="true">person_outline</mat-icon> View profile
               </button>
-              @if (id() && store.activeStatus() !== 'RESTRICTED') {
+              @if (blockTarget()) {
                 <button
                   mat-menu-item
                   type="button"
                   class="destructive"
+                  [disabled]="blocking() || offline() || deciding()"
                   (click)="confirmBlock(blockConfirmation)"
                 >
                   <mat-icon aria-hidden="true">block</mat-icon> Block user
                 </button>
               }
             </mat-menu>
-            <ng-template #blockConfirmation>
-              <h2 mat-dialog-title>Block {{ person.displayName }}?</h2>
-              <mat-dialog-content>You won’t be able to message each other.</mat-dialog-content>
-              <mat-dialog-actions align="end">
-                <button mat-button [mat-dialog-close]="false">Cancel</button>
-                <button matButton="filled" [mat-dialog-close]="true">Block</button>
-              </mat-dialog-actions>
-            </ng-template>
           }
         </header>
         @if (offline()) {
@@ -343,32 +336,61 @@
               </div>
               <p class="request-message" dir="auto">{{ request.initialMessage.text }}</p>
               <div class="request-actions">
-                <button mat-flat-button [disabled]="deciding()" (click)="decide('accept')">
+                <button
+                  mat-flat-button
+                  [disabled]="deciding() || blocking()"
+                  (click)="decide('accept')"
+                >
                   Accept</button
-                ><button mat-stroked-button [disabled]="deciding()" (click)="decide('decline')">
+                ><button
+                  mat-stroked-button
+                  [disabled]="deciding() || blocking()"
+                  (click)="decide('decline')"
+                >
                   Decline</button
                 ><button
                   mat-icon-button
-                  [matMenuTriggerFor]="requestReport"
-                  aria-label="Report request"
+                  [matMenuTriggerFor]="requestActionsMenu"
+                  aria-label="Message request actions"
                 >
                   <mat-icon>more_vert</mat-icon>
                 </button>
               </div>
-              <mat-menu #requestReport="matMenu"
-                ><button mat-menu-item (click)="report(request.initialMessage.id, 'SPAM')">
-                  Report spam</button
-                ><button mat-menu-item (click)="report(request.initialMessage.id, 'HARASSMENT')">
-                  Report harassment</button
-                ><button
+              <mat-menu #requestActionsMenu="matMenu" aria-label="Message request actions">
+                <button
                   mat-menu-item
-                  (click)="report(request.initialMessage.id, 'UNSAFE_CONTENT')"
+                  type="button"
+                  class="destructive"
+                  [matMenuTriggerFor]="requestReport"
                 >
-                  Report unsafe content</button
-                ><button mat-menu-item (click)="report(request.initialMessage.id, 'OTHER')">
+                  <mat-icon aria-hidden="true">flag</mat-icon> Report request
+                </button>
+                @if (blockTarget()) {
+                  <button
+                    mat-menu-item
+                    type="button"
+                    class="destructive"
+                    [disabled]="blocking() || offline() || deciding()"
+                    (click)="confirmBlock(blockConfirmation, request.requesterId)"
+                  >
+                    <mat-icon aria-hidden="true">block</mat-icon> Block user
+                  </button>
+                }
+              </mat-menu>
+              <mat-menu #requestReport="matMenu" aria-label="Report request">
+                <button mat-menu-item (click)="report(request.initialMessage.id, 'SPAM')">
+                  Report spam
+                </button>
+                <button mat-menu-item (click)="report(request.initialMessage.id, 'HARASSMENT')">
+                  Report harassment
+                </button>
+                <button mat-menu-item (click)="report(request.initialMessage.id, 'UNSAFE_CONTENT')">
+                  Report unsafe content
+                </button>
+                <button mat-menu-item (click)="report(request.initialMessage.id, 'OTHER')">
                   Report another issue
-                </button></mat-menu
-              >
+                </button>
+              </mat-menu>
             </div>
           } @else {
             <div
@@ -502,6 +524,21 @@
                               [matMenuTriggerFor]="reportOptions"
                             >
                               <mat-icon aria-hidden="true">flag</mat-icon> Report message
+                            </button>
+                          }
+                          @if (
+                            !own &&
+                            msg.delivery === 'sent' &&
+                            blockTarget()?.userId === msg.senderId
+                          ) {
+                            <button
+                              mat-menu-item
+                              type="button"
+                              class="destructive"
+                              [disabled]="blocking() || offline()"
+                              (click)="confirmBlock(blockConfirmation, msg.senderId)"
+                            >
+                              <mat-icon aria-hidden="true">block</mat-icon> Block user
                             </button>
                           }
                         </mat-menu>
@@ -772,4 +809,15 @@
       (leaveRoom)="app.leaveActiveRoom(destroyRef)"
     />
   }
+</ng-template>
+
+<ng-template #blockConfirmation let-name>
+  <h2 mat-dialog-title>Block {{ name }}?</h2>
+  <mat-dialog-content
+    >You won’t be able to message each other. You can unblock them in Settings.</mat-dialog-content
+  >
+  <mat-dialog-actions align="end">
+    <button mat-button [mat-dialog-close]="false">Cancel</button>
+    <button matButton="filled" [mat-dialog-close]="true">Block</button>
+  </mat-dialog-actions>
 </ng-template>

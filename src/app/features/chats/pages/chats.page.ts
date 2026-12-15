@@ -203,7 +203,7 @@ export class ChatsPage {
       : this.inboxView() + ':' + this.debouncedSearch().trim(),
   );
   readonly inboxViews = computed<readonly SegmentedOption<InboxView>[]>(() => {
-    const count = this.store.requests().length;
+    const count = this.visibleRequests().length;
     return [
       { value: 'all', label: 'All' },
       ...(this.media()?.inboxFilters ? [{ value: 'unread' as const, label: 'Unread' }] : []),
@@ -214,16 +214,19 @@ export class ChatsPage {
       },
     ];
   });
+  readonly visibleRequests = computed(() =>
+    this.store.requests().filter(({ requesterId }) => !this.relations.isBlocked(requesterId)),
+  );
   readonly conversation = this.store.activeConversation;
   readonly incoming = computed(() =>
-    this.store.requests().find((x) => x.conversationId === this.id()),
+    this.visibleRequests().find((x) => x.conversationId === this.id()),
   );
   private readonly users = inject(UsersApi);
   private readonly requesterBatch = computed(() => {
     const account = this.availability.accountId();
     if (!account || account !== this.store.accountId()) return undefined;
     const ids = this.requestsView()
-      ? this.store.requests().map((request) => request.requesterId)
+      ? this.visibleRequests().map((request) => request.requesterId)
       : this.incoming()
         ? [this.incoming()!.requesterId]
         : [];
@@ -249,6 +252,19 @@ export class ChatsPage {
       this.recipientProfile() ??
       (this.incoming() ? this.requesterProfiles().get(this.incoming()!.requesterId) : undefined),
   );
+  readonly blocking = signal(false);
+  readonly blockTarget = computed(() => {
+    const conversation = this.id();
+    const account = this.store.accountId();
+    if (!conversation || !account || account !== this.availability.accountId()) return null;
+
+    const person = this.threadParticipant();
+    const request = this.incoming();
+    const userId = request?.requesterId ?? person?.id;
+    if (!userId || userId === account || this.relations.isBlocked(userId)) return null;
+
+    return { conversation, account, userId, name: person?.displayName || 'this user' };
+  });
   readonly starting = this.store.starting;
   readonly deciding = signal(false);
   readonly reportNotice = signal('');
@@ -721,38 +737,52 @@ export class ChatsPage {
     });
   }
 
-  async confirmBlock(template: TemplateRef<unknown>): Promise<void> {
-    const person = this.threadParticipant(),
-      account = this.store.accountId(),
-      conversation = this.id();
-    if (!person || !account || !conversation || this.relations.isBlocked(person.id)) return;
-    const confirmed = await firstValueFrom(
-      this.dialog
-        .open<unknown, unknown, boolean>(template, { autoFocus: 'first-tabbable' })
-        .afterClosed(),
-    );
-    if (
-      !confirmed ||
-      account !== this.store.accountId() ||
-      conversation !== this.id() ||
-      this.destroyRef.destroyed
-    )
-      return;
+  async confirmBlock(template: TemplateRef<unknown>, senderId?: string): Promise<void> {
+    const target = this.blockTarget();
+    if (!target || this.blocking() || this.deciding() || this.offline()) return;
+    if (senderId !== undefined && senderId !== target.userId) return;
+
+    this.blocking.set(true);
+    this.reportNotice.set('');
+    const currentConversation = () =>
+      this.store.accountId() === target.account &&
+      this.id() === target.conversation &&
+      !this.destroyRef.destroyed;
+
     try {
-      const wasFollowing = this.relations.followedByMe(person.id, false);
-      await firstValueFrom(this.users.block(person.id).pipe(takeUntilDestroyed(this.destroyRef)));
-      if (this.store.accountId() !== account || this.destroyRef.destroyed) return;
-      this.relations.clearAfterBlock(person.id, wasFollowing);
-      this.store.applyBlock(conversation);
-      this.reportNotice.set('User blocked');
-    } catch {
+      const confirmed = await firstValueFrom(
+        this.dialog
+          .open<unknown, string, boolean>(template, {
+            data: target.name,
+            autoFocus: 'first-tabbable',
+          })
+          .afterClosed(),
+      );
       if (
-        this.store.accountId() === account &&
-        conversation === this.id() &&
-        !this.destroyRef.destroyed
-      ) {
+        !confirmed ||
+        !currentConversation() ||
+        this.offline() ||
+        this.blockTarget()?.userId !== target.userId
+      )
+        return;
+
+      const wasFollowing = this.relations.followedByMe(target.userId, false);
+      await firstValueFrom(
+        this.users.block(target.userId).pipe(takeUntilDestroyed(this.destroyRef)),
+      );
+      if (this.store.accountId() !== target.account || this.destroyRef.destroyed) return;
+      this.relations.clearAfterBlock(target.userId, wasFollowing);
+      this.store.applyBlock(target.conversation);
+      if (currentConversation()) {
+        this.reportNotice.set('User blocked. You can no longer message each other.');
+        this.heading()?.nativeElement.focus({ preventScroll: true });
+      }
+    } catch {
+      if (currentConversation()) {
         this.reportNotice.set('Couldn’t block this user. Try again.');
       }
+    } finally {
+      if (!this.destroyRef.destroyed) this.blocking.set(false);
     }
   }
 
@@ -764,7 +794,7 @@ export class ChatsPage {
   async decide(choice: 'accept' | 'decline'): Promise<void> {
     const row = this.incoming(),
       account = this.store.accountId();
-    if (!row || this.deciding()) return;
+    if (!row || this.deciding() || this.blocking()) return;
     this.deciding.set(true);
     try {
       if (
