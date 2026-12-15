@@ -9,6 +9,29 @@
   </div>
 } @else {
   <div class="workspace" [class.focused]="focused()">
+    <mat-menu #chatPrivacy="matMenu" aria-label="Who can message me">
+      @for (choice of contactChoices; track choice.value) {
+        <button
+          mat-menu-item
+          type="button"
+          role="menuitemradio"
+          [attr.aria-checked]="contactPolicy() === choice.value"
+          (click)="changeContactPolicy(choice.value)"
+        >
+          <mat-icon aria-hidden="true">{{
+            contactPolicy() === choice.value ? 'check' : 'radio_button_unchecked'
+          }}</mat-icon>
+          <span class="privacy-choice"
+            ><strong>{{ choice.label }}</strong
+            ><small>{{ choice.detail }}</small></span
+          >
+        </button>
+      }
+    </mat-menu>
+    @if (privacyNotice()) {
+      <p class="sr-only" role="status">{{ privacyNotice() }}</p>
+    }
+
     <aside class="inbox" aria-label="Chats inbox">
       <header class="inbox-header">
         <h1>Chats</h1>
@@ -25,35 +48,18 @@
           >Requests</a
         >
       </nav>
-      @if (store.privacy(); as privacy) {
+      @if (contactLabel(); as label) {
         <div class="privacy-bar">
           <button
             mat-button
+            class="privacy-entry"
             type="button"
             [matMenuTriggerFor]="chatPrivacy"
             [disabled]="savingPrivacy()"
           >
-            <mat-icon aria-hidden="true">lock_outline</mat-icon> Messaging privacy
+            <mat-icon aria-hidden="true">lock_outline</mat-icon>
+            Who can message me <span class="privacy-value">{{ label }}</span>
           </button>
-          <mat-menu #chatPrivacy="matMenu" aria-label="Who can start a chat with you">
-            @for (choice of contactChoices; track choice.value) {
-              <button
-                mat-menu-item
-                type="button"
-                role="menuitemradio"
-                [attr.aria-checked]="privacy.contactPolicy === choice.value"
-                (click)="changeContactPolicy(choice.value)"
-              >
-                @if (privacy.contactPolicy === choice.value) {
-                  <mat-icon aria-hidden="true">check</mat-icon>
-                }
-                {{ choice.label }}
-              </button>
-            }
-          </mat-menu>
-          @if (privacyNotice()) {
-            <p class="sr-only" role="status">{{ privacyNotice() }}</p>
-          }
           @if (!focused() && store.actionError()) {
             <p class="notice" role="alert">{{ store.actionError() }}</p>
           }
@@ -308,6 +314,20 @@
               </button>
             }
             @if (canSend()) {
+              @if (contactPolicy() === 'OFF') {
+                <div class="reply-notice">
+                  <span>Incoming messages are off.</span>
+                  <button
+                    type="button"
+                    mat-button
+                    [matMenuTriggerFor]="chatPrivacy"
+                    [disabled]="savingPrivacy()"
+                  >
+                    Change
+                    <span class="sr-only"> who can message you</span>
+                  </button>
+                </div>
+              }
               <form class="composer" (submit)="$event.preventDefault(); send()">
                 <label class="sr-only" for="chat-draft">Message</label
                 ><textarea
@@ -357,6 +377,20 @@
             <p>They may need to accept your request before you can chat.</p>
           </div>
           @if (store.privacy()?.eligible) {
+            @if (contactPolicy() === 'OFF') {
+              <div class="reply-notice">
+                <span>Incoming messages are off.</span>
+                <button
+                  type="button"
+                  mat-button
+                  [matMenuTriggerFor]="chatPrivacy"
+                  [disabled]="savingPrivacy()"
+                >
+                  Change
+                  <span class="sr-only"> who can message you</span>
+                </button>
+              </div>
+            }
             <form class="composer" (submit)="$event.preventDefault(); start()">
               <label class="sr-only" for="chat-first-message">First message</label
               ><textarea

@@ -5,8 +5,9 @@ Private Chats extends the existing room shell. Navigating into Chats does not ch
 ## Contract and activation
 
 - The matching User Service candidate is `review/messaging-hardening` at `b43896246aff81669ad8f0eeb3acf12c9dbc2e52`. This client uses the existing conversation API and the keyset `/api/v1/message-requests/page` route.
-- The frontend build setting is `NG_APP_MESSAGING_ENABLED=true`. The app also requires an authenticated `GET /api/v1/conversations/privacy` response with `eligible: true`. A disabled backend, denial, account change or unavailable endpoint never enables navigation based on a client guess.
-- The deployment should keep the backend's default-off policy until the trusted adult eligibility source, rate limits and moderation ownership are approved and configured. Validate two eligible accounts and one ineligible account in staging before exposing Chats. Verify reconnect, block, report, logout and receipt behavior on physical Safari/iOS and Chrome/Android; the local Chromium fixture is not a substitute.
+- The frontend build setting is `NG_APP_MESSAGING_ENABLED=true`. The app also requires an authenticated `GET /api/v1/conversations/privacy` response with `eligible: true`. Active accounts are eligible regardless of their incoming preference. A disabled backend, suspended account, account change or unavailable endpoint never enables navigation based on a client guess.
+- Incoming messages are off by default. People can choose No one, Mutual followers, or Anyone can request from Chats. The selection applies to incoming messages only; Auth0 authentication, account restrictions, blocks and abuse limits still apply. The label and replies notice explain the active preference.
+- Before a wide rollout, verify with real devices and synthetic accounts that new users can set the policy, nonmutual requests need acceptance, and block, logout and reconnect remain reliable. Local Chromium fixtures do not replace physical Safari/iOS and Chrome/Android checks.
 - Reverting either flag removes access, with the backend remaining authoritative. Do not remove Flyway migrations to rollback access. Confirm the application no longer exposes Chats after the frontend asset rollout.
 
 ## Data handling

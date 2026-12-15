@@ -370,3 +370,41 @@ button[mat-icon-button] {
     opacity: 1;
   }
 }
+
+.privacy-entry {
+  border-radius: var(--r-l);
+  background: var(--mat-sys-surface-container-low);
+  max-inline-size: 100%;
+  white-space: normal;
+  text-align: start;
+}
+.privacy-value {
+  margin-inline-start: var(--sp-xs);
+  font-size: 0.75rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+.privacy-choice {
+  display: grid;
+  padding-block: var(--sp-xs);
+  white-space: normal;
+}
+.privacy-choice small {
+  color: var(--mat-sys-on-surface-variant);
+}
+.reply-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--sp-s);
+  padding-inline: var(--sp-m);
+  margin-block-start: auto;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.875rem;
+}
+.reply-notice button {
+  min-block-size: var(--touch-min);
+}
+.reply-notice + .composer {
+  margin-block-start: 0;
+}

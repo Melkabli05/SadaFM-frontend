@@ -52,11 +52,23 @@ export class ChatsPage {
   private readonly stream = inject(NotificationStreamService);
   readonly savingPrivacy = signal(false);
   readonly privacyNotice = signal('');
-  readonly contactChoices: readonly { value: ContactPolicy; label: string }[] = [
-    { value: 'OFF', label: 'No one' },
-    { value: 'MUTUALS', label: 'People you follow who follow you' },
-    { value: 'ALLOW_REQUESTS', label: 'Allow message requests' },
+  readonly contactChoices: readonly { value: ContactPolicy; label: string; detail: string }[] = [
+    { value: 'OFF', label: 'No one', detail: 'You can still write to others.' },
+    {
+      value: 'MUTUALS',
+      label: 'Mutual followers',
+      detail: 'People you follow who follow you back.',
+    },
+    {
+      value: 'ALLOW_REQUESTS',
+      label: 'Anyone can request',
+      detail: 'People who aren’t mutual followers need your approval.',
+    },
   ];
+  readonly contactPolicy = computed(() => this.store.privacy()?.contactPolicy);
+  readonly contactLabel = computed(
+    () => this.contactChoices.find((choice) => choice.value === this.contactPolicy())?.label,
+  );
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly doc = inject(DOCUMENT);
