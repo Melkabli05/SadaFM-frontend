@@ -4,10 +4,10 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 11px 12px;
+  padding: var(--sp-m);
   border: 0;
-  border-radius: var(--r-m);
-  background: var(--mat-sys-surface-container);
+  border-radius: var(--r-xl);
+  background: var(--mat-sys-surface-container-low);
 }
 
 .engage-clue-box.is-revealed {
@@ -31,7 +31,8 @@
 .engage-word-group {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 4px;
+  max-inline-size: 100%;
 }
 
 .engage-word-tile {
@@ -39,16 +40,14 @@
   align-items: center;
   justify-content: center;
   min-inline-size: 1.75rem;
-  min-block-size: 2.125rem;
+  min-block-size: 2.5rem;
   padding-inline: var(--sp-xs);
-  border: 1px solid var(--mat-sys-outline);
-  border-radius: var(--r-s);
-  background: var(--mat-sys-surface);
+  border: 1px solid transparent;
+  border-radius: var(--r-xs, 4px);
+  background: var(--mat-sys-surface-container-high);
   color: var(--mat-sys-on-surface);
   font-size: 0.9375rem;
   font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
   transition:
     transform var(--motion-fast) var(--motion-standard-easing),
     background-color var(--motion-effects) var(--motion-standard-easing);
@@ -84,7 +83,7 @@
 .engage-word-guess-input {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 44px;
+  min-height: var(--touch-min, 48px);
   padding: 0 12px;
   border: 1px solid var(--mat-sys-outline);
   border-radius: var(--r-m);
@@ -101,6 +100,7 @@
 
 .engage-word-guess-send {
   flex: 0 0 auto;
+  min-block-size: var(--touch-min, 48px);
 
   @include mat.button-overrides(
     (
@@ -164,5 +164,25 @@
 @media (prefers-reduced-motion: reduce) {
   .engage-word-tile {
     transition: none;
+  }
+}
+
+.engage-word-tile:first-child {
+  border-start-start-radius: var(--r-l);
+  border-end-start-radius: var(--r-l);
+}
+
+.engage-word-tile:last-child {
+  border-start-end-radius: var(--r-l);
+  border-end-end-radius: var(--r-l);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .engage-word-tile {
+    transition: none;
+  }
+
+  .engage-word-tile.is-revealed {
+    transform: none;
   }
 }

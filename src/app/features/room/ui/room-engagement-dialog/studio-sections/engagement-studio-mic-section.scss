@@ -4,7 +4,6 @@
   justify-content: space-between;
   gap: 14px;
   padding: 12px 14px;
-  border: 1px solid var(--mat-sys-outline-variant);
   border-radius: var(--r-l);
   background: var(--mat-sys-surface-container-low);
 }
@@ -31,9 +30,7 @@
 .studio-people-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  max-height: 220px;
-  overflow-y: auto;
+  gap: 4px;
 }
 
 .studio-person-row {
@@ -42,14 +39,13 @@
   justify-content: space-between;
   gap: 10px;
   padding: 8px 10px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: var(--r-m);
-  background: var(--mat-sys-surface);
+  border-radius: 6px;
+  background: var(--mat-sys-surface-container);
 }
 
 .studio-person-row.is-highlighted {
-  border-color: var(--mat-sys-primary);
-  background: color-mix(in srgb, var(--primary-btn) 28%, var(--mat-sys-surface));
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
 }
 
 .studio-person-identity {
@@ -90,7 +86,71 @@
 
 .studio-person-actions {
   display: inline-flex;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+}
+
+.studio-people-list .studio-person-row:first-child {
+  border-start-start-radius: var(--r-l);
+  border-start-end-radius: var(--r-l);
+}
+
+.studio-people-list .studio-person-row:last-child {
+  border-end-start-radius: var(--r-l);
+  border-end-end-radius: var(--r-l);
+}
+
+.studio-speaker-row {
+  border-radius: var(--r-l);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.studio-person-row {
+  flex-wrap: wrap;
+  min-block-size: var(--touch-min, 48px);
+}
+
+.studio-person-meta {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.studio-person-identity strong {
+  display: block;
+  white-space: normal;
+}
+
+.studio-person-status {
+  display: block;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.studio-speaker-row .studio-person-status {
+  color: inherit;
+}
+
+.studio-person-row button,
+.studio-invite-note summary {
+  min-block-size: var(--touch-min, 48px);
+}
+
+.studio-person-actions button[matIconButton] {
+  min-inline-size: var(--touch-min, 48px);
+}
+
+.studio-invite-note summary {
+  align-content: center;
+  cursor: pointer;
+}
+
+.studio-invite-note[open] .studio-chip-row {
+  margin-block-end: 8px;
+}
+
+.studio-invite-note .studio-preset-chip {
+  min-block-size: var(--touch-min, 48px);
 }

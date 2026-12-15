@@ -40,8 +40,27 @@ export interface StorySummaryView {
   imports: [EngagementIcon, MatIconModule, UserAvatar],
   template: `
     <div class="engage-story-stem-box">
-      <span class="engage-story-label">Story starter</span>
-      <p class="engage-story-stem">“{{ prompt() }}”</p>
+      <span class="engage-story-label">The story so far</span>
+      <p class="engage-story-stem" dir="auto">“{{ prompt() }}”</p>
+      @if (entries().length > 0) {
+        <ol class="engage-story-chain" aria-label="Story continuations">
+          @for (entry of entries(); track entry.id) {
+            <li class="engage-story-line">
+              <span class="engage-story-line-copy">
+                <strong
+                  ><bdi>{{ entry.author }}</bdi></strong
+                >
+                <span dir="auto">{{ entry.text }}</span>
+              </span>
+              @if (showContributors()) {
+                <span class="engage-story-line-pts" [class.is-twist]="entry.usedTwist">
+                  {{ entry.usedTwist ? 'Twist +' : '+' }}{{ entry.points }} pts
+                </span>
+              }
+            </li>
+          }
+        </ol>
+      }
     </div>
 
     @let sum = summary();
@@ -62,11 +81,6 @@ export interface StorySummaryView {
             {{ sum.lineCount }} {{ sum.lineCount === 1 ? 'line' : 'lines' }} so far
           }
         </span>
-        @if (sum.totalPoints > 0) {
-          <span class="engage-hud-stat" id="storyTotalPointsStat">
-            {{ sum.totalPoints }} points
-          </span>
-        }
       </div>
       <div
         class="engage-story-meter"
@@ -81,21 +95,6 @@ export interface StorySummaryView {
       </div>
     </div>
 
-    @if (entries().length > 0) {
-      <ol class="engage-story-chain" aria-label="Story continuations">
-        @for (entry of entries(); track entry.id) {
-          <li class="engage-story-line">
-            <span class="engage-story-line-copy">
-              <strong>{{ entry.author }}: </strong><span>{{ entry.text }}</span>
-            </span>
-            <span class="engage-story-line-pts" [class.is-twist]="entry.usedTwist">
-              {{ entry.usedTwist ? 'Twist +' : '+' }}{{ entry.points }} pts
-            </span>
-          </li>
-        }
-      </ol>
-    }
-
     @if (sum.contributors.length > 0) {
       <div class="engage-word-leaderboard">
         <button
@@ -107,18 +106,16 @@ export interface StorySummaryView {
         >
           <span class="engage-word-lb-summary">
             <mat-icon class="engage-inline-icon" aria-hidden="true">leaderboard</mat-icon>
-            <span>
-              Contributors ·
-              {{ sum.contributors[0]!.isYou ? 'You' : sum.contributors[0]!.author }}
-              ({{ sum.contributors[0]!.points }}
-              points)
-            </span>
+            <span>Contributor details</span>
           </span>
           <mat-icon aria-hidden="true">{{
             showContributors() ? 'expand_less' : 'expand_more'
           }}</mat-icon>
         </button>
         @if (showContributors()) {
+          @if (sum.totalPoints > 0) {
+            <p class="engage-story-label" id="storyTotalPointsStat">{{ sum.totalPoints }} points</p>
+          }
           <ol class="engage-word-lb-list" aria-label="Story contributors">
             @for (person of sum.contributors; track person.key) {
               <li class="engage-word-lb-row" [class.is-you]="person.isYou">
@@ -257,6 +254,7 @@ export interface StorySummaryView {
           enterkeyhint="send"
           [value]="draft()"
           (input)="draft.set($any($event.target).value)"
+          dir="auto"
           placeholder="What happens next?"
           aria-label="Add a sentence to the story"
           autocomplete="off"
@@ -267,7 +265,7 @@ export interface StorySummaryView {
           class="engage-story-send"
           [disabled]="!draft().trim()"
         >
-          Add line
+          Add to story
         </button>
       </form>
     } @else if (storyLineSubmitted()) {

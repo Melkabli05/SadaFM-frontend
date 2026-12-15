@@ -1,8 +1,9 @@
-import { Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import type { AnyGamePack } from '../../../data-access/game-packs';
 import type { QuizPackLanguageCode } from '../../../data-access/quiz-packs';
+import { SearchField } from '../../../../../shared/ui/search-field/search-field';
 import { EngagementIcon } from '../../engagement-icon/engagement-icon';
 
 const GAME_PACK_LANGUAGES: readonly {
@@ -17,16 +18,17 @@ const GAME_PACK_LANGUAGES: readonly {
 
 @Component({
   selector: 'app-engagement-studio-game-packs',
-  imports: [EngagementIcon, MatButtonToggleModule, MatIconModule],
+  imports: [EngagementIcon, MatButtonToggleModule, MatIconModule, SearchField],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="studio-game-packs-block">
+    <div class="studio-game-packs-block" [class.studio-pack-catalog]="!selectedOnly()">
       <div class="studio-quick-bar">
         <span class="studio-step-label">{{ heading() }}</span>
         @if (!selectedOnly()) {
-          <div class="studio-quiz-language-control">
+          <div class="studio-quiz-language-control studio-quiz-language-control--connected">
             <span class="studio-field-label" [attr.id]="languageLabelId()">Language</span>
             <mat-button-toggle-group
-              class="studio-pack-lang-toggle"
+              class="studio-pack-lang-toggle studio-connected-toggle studio-connected-toggle--three"
               [value]="selectedLanguage()"
               (change)="languageChange.emit($event.value)"
               [attr.aria-labelledby]="languageLabelId()"
@@ -36,9 +38,9 @@ const GAME_PACK_LANGUAGES: readonly {
                 <mat-button-toggle
                   [value]="language.code"
                   [attr.data-pack-lang]="language.code"
-                  [attr.aria-label]="language.label"
+                  [aria-label]="language.label"
                 >
-                  {{ language.shortLabel }}
+                  <span class="studio-option-label">{{ language.shortLabel }}</span>
                 </mat-button-toggle>
               }
             </mat-button-toggle-group>
@@ -62,17 +64,26 @@ const GAME_PACK_LANGUAGES: readonly {
                 {{ pack.languageCode.toUpperCase() }}</small
               >
             </span>
-            <span class="studio-selected-pack-action">Change</span>
+            <mat-icon class="studio-selected-pack-action" aria-hidden="true"
+              >chevron_right</mat-icon
+            >
           </button>
         }
       } @else {
+        <app-search-field
+          label="Search packs"
+          [inputId]="languageLabelId() + '-search'"
+          [maxLength]="60"
+          [value]="query()"
+          (valueChange)="query.set($event)"
+        />
         <div
           class="studio-mode-grid studio-quiz-pack-grid"
           [attr.dir]="selectedLanguage() === 'ar' ? 'rtl' : 'ltr'"
           role="group"
           [attr.aria-label]="heading()"
         >
-          @for (pack of packs(); track pack.id) {
+          @for (pack of visiblePacks(); track pack.id) {
             @let isSelected = selectedPackId() === pack.id;
             <button
               type="button"
@@ -106,6 +117,8 @@ const GAME_PACK_LANGUAGES: readonly {
                 </small>
               </span>
             </button>
+          } @empty {
+            <p class="studio-hint-note" role="status">No packs match.</p>
           }
         </div>
       }
@@ -127,6 +140,15 @@ export class EngagementStudioGamePacks {
   readonly browseRequested = output<void>();
 
   readonly languages = GAME_PACK_LANGUAGES;
+  readonly query = signal('');
+  readonly visiblePacks = computed(() => {
+    const query = this.query().trim().toLocaleLowerCase();
+    return query
+      ? this.packs().filter((pack) =>
+          [pack.title, pack.description].some((text) => text.toLocaleLowerCase().includes(query)),
+        )
+      : this.packs();
+  });
 
   selectedPack(): AnyGamePack | null {
     return this.packs().find((pack) => pack.id === this.selectedPackId()) ?? null;

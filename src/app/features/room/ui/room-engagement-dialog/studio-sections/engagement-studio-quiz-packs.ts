@@ -36,7 +36,7 @@ const PACK_ICON_KINDS: Readonly<Record<string, EngagementIconKind>> = {
         </button>
       }
     } @else {
-      <div class="studio-quiz-pack-browser">
+      <div class="studio-quiz-pack-browser studio-pack-catalog">
         <app-search-field
           label="Search question packs"
           placeholder="Search question packs"
@@ -45,17 +45,18 @@ const PACK_ICON_KINDS: Readonly<Record<string, EngagementIconKind>> = {
           [value]="query()"
           (valueChange)="query.set($event)"
         />
-        <div class="studio-quiz-language-control">
+        <div class="studio-quiz-language-control studio-quiz-language-control--connected">
           <span class="studio-field-label" id="quizPackBrowserLanguageLabel">Language</span>
           <mat-button-toggle-group
+            class="studio-connected-toggle studio-connected-toggle--three"
             [value]="selectedLanguage()"
             (change)="languageChange.emit($event.value)"
             aria-labelledby="quizPackBrowserLanguageLabel"
             hideSingleSelectionIndicator
           >
             @for (language of languages; track language.code) {
-              <mat-button-toggle [value]="language.code" [attr.aria-label]="language.label">
-                {{ language.shortLabel }}
+              <mat-button-toggle [value]="language.code" [aria-label]="language.label">
+                <span class="studio-option-label">{{ language.shortLabel }}</span>
               </mat-button-toggle>
             }
           </mat-button-toggle-group>

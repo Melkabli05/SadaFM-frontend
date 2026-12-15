@@ -119,6 +119,7 @@ import {
   type StudioMicPerson,
 } from './studio-sections/engagement-studio-mic-section';
 import { EngagementStudioPollSection } from './studio-sections/engagement-studio-poll-section';
+import { EngagementStudioTruthsSection } from './studio-sections/engagement-studio-truths-section';
 
 function readSignalInput<T>(value: SignalInput<T>): T {
   return isSignal(value) ? value() : value;
@@ -159,6 +160,7 @@ export function openEngagementStudio(
     EngagementStudioQuizPacks,
     EngagementStudioMicSection,
     EngagementStudioPollSection,
+    EngagementStudioTruthsSection,
   ],
   host: { '[class.studio-quiz-focused]': 'quizFocused()' },
   templateUrl: './room-engagement-dialog.html',
@@ -237,17 +239,22 @@ export class RoomEngagementDialog implements OnInit {
   readonly pollDurationChoices = [30, 60, 120] as const;
   readonly wordDurationChoices = [15, 30, 45, 60] as const;
 
-  readonly orderedGameOptions = computed(() => {
-    const recommended = this.smart().recommendedMode;
-    return [...STUDIO_GAME_OPTIONS].sort((a, b) => {
-      if (a.mode === recommended) return -1;
-      if (b.mode === recommended) return 1;
-      return 0;
-    });
-  });
   readonly suggestedActivity = computed(() =>
     STUDIO_GAME_OPTIONS.find((activity) => activity.mode === this.smart().recommendedMode)!,
   );
+  readonly suggestedActivityDetail = computed(() => {
+    const activity = this.suggestedActivity();
+    if (activity.mode !== 'QUIZ_ROUND' || this.quizSource() !== 'packs') return activity.tagline;
+    const pack = this.selectedQuizPack();
+    const available = this.selectedQuizPackPreview()?.filteredQuestionCount ?? 0;
+    return pack && available >= this.quizChainCount()
+      ? `${this.quizChainCount()} questions · ${pack.title}`
+      : activity.tagline;
+  });
+  readonly hasActivityToReplace = computed(() => {
+    const activity = this.snapshot()?.activity;
+    return activity ? Boolean(getActiveGameReplacementCopy(activity)) : false;
+  });
 
   readonly activeTab = signal<EngagementStudioTab>(
     this.data.initialTab === 'submit-truths'
@@ -791,8 +798,8 @@ export class RoomEngagementDialog implements OnInit {
   readonly dialogTitle = computed(() => {
     const replacement = this.replacementConfirmation();
     if (replacement) return replacement.title;
-    if (this.isSubmittingPendingTruths()) return 'Write 3 lines';
-    if (!this.canModerate()) return 'Two truths';
+    if (this.isSubmittingPendingTruths()) return 'Two truths & a lie';
+    if (!this.canModerate()) return 'Two truths & a lie';
     if (this.studioView() === 'activities') return 'Activities';
     if (this.studioView() === 'prompts') {
       return this.activeTab() === 'poll' ? 'Poll ideas' : 'Find a question';
@@ -1302,6 +1309,7 @@ export class RoomEngagementDialog implements OnInit {
   }
 
   quickStartSuggestedActivity(): void {
+    if (!this.canModerate() || this.hasActivityToReplace()) return;
     this.selectActivity(this.smart().recommendedMode);
     this.launchWarmup();
   }

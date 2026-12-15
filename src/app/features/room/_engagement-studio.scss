@@ -40,12 +40,14 @@
 }
 
 .studio-step-label {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.8125rem;
-  font-weight: 640;
+  font-weight: 600;
   letter-spacing: 0.01em;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .studio-content {
@@ -66,10 +68,10 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-s);
-  min-height: 44px;
-  padding: 8px 12px;
-  font-size: 0.84375rem;
-  font-weight: 560;
+  min-block-size: var(--touch-min);
+  padding: var(--sp-s) var(--sp-m);
+  font-size: 1rem;
+  font-weight: 500;
   color: var(--mat-sys-on-surface);
   cursor: pointer;
   touch-action: manipulation;
@@ -79,7 +81,7 @@
 .studio-disclosure-icon {
   flex: 0 0 auto;
   color: var(--mat-sys-on-surface-variant);
-  transition: transform 160ms ease;
+  transition: transform var(--motion-effects) var(--motion-easing-standard);
 }
 
 .studio-optional-disclosure[open] > .studio-optional-summary .studio-disclosure-icon {
@@ -114,6 +116,18 @@
   font-size: 0.78125rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+}
+
+.studio-options-copy {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+  gap: var(--sp-xs);
+}
+
+.studio-options-copy .studio-optional-meta {
+  display: block;
+  white-space: normal;
 }
 
 .studio-optional-body {
@@ -930,21 +944,21 @@
   }
 }
 
-// Quick Quiz only: one connected selection treatment shared by all three settings.
-.studio-quiz-focused {
-  --quiz-inner-corner: var(--sp-xs);
-  --quiz-shape-motion: var(--motion-standard) var(--motion-easing-standard);
+// Connected Material selections: consistent shape and aqua selection across activities.
+app-room-engagement-dialog {
+  --studio-connected-inner-corner: var(--sp-xs);
+  --studio-connected-shape-motion: var(--motion-standard) var(--motion-easing-standard);
 
-  .quiz-connected-toggle {
+  .studio-connected-toggle {
     @include mat.button-toggle-overrides(
       (
         height: var(--touch-min),
-        selected-state-background-color: var(--activity-quiz-container),
-        selected-state-text-color: var(--activity-quiz-on-container),
+        selected-state-background-color: var(--selected-bg),
+        selected-state-text-color: var(--selected-ink),
         text-color: var(--mat-sys-on-surface),
         divider-color: transparent,
         background-color: var(--mat-sys-surface-container-lowest),
-        shape: var(--quiz-inner-corner),
+        shape: var(--studio-connected-inner-corner),
         label-text-size: var(--segmented-label-size),
         label-text-weight: var(--segmented-label-weight),
       )
@@ -961,29 +975,29 @@
     background: transparent;
 
     > mat-button-toggle {
-      --quiz-start-radius: var(--quiz-inner-corner);
-      --quiz-end-radius: var(--quiz-inner-corner);
+      --studio-connected-start-radius: var(--studio-connected-inner-corner);
+      --studio-connected-end-radius: var(--studio-connected-inner-corner);
       min-inline-size: 0;
       border: 0;
-      border-start-start-radius: var(--quiz-start-radius);
-      border-end-start-radius: var(--quiz-start-radius);
-      border-start-end-radius: var(--quiz-end-radius);
-      border-end-end-radius: var(--quiz-end-radius);
+      border-start-start-radius: var(--studio-connected-start-radius);
+      border-end-start-radius: var(--studio-connected-start-radius);
+      border-start-end-radius: var(--studio-connected-end-radius);
+      border-end-end-radius: var(--studio-connected-end-radius);
       transition:
-        border-radius var(--quiz-shape-motion),
+        border-radius var(--studio-connected-shape-motion),
         background-color var(--motion-effects) var(--motion-easing-standard);
     }
 
     > mat-button-toggle:first-child {
-      --quiz-start-radius: var(--r-full);
+      --studio-connected-start-radius: var(--r-full);
     }
     > mat-button-toggle:last-child {
-      --quiz-end-radius: var(--r-full);
+      --studio-connected-end-radius: var(--r-full);
     }
 
     > mat-button-toggle.mat-button-toggle-checked {
-      --quiz-start-radius: var(--r-full);
-      --quiz-end-radius: var(--r-full);
+      --studio-connected-start-radius: var(--r-full);
+      --studio-connected-end-radius: var(--r-full);
     }
 
     button {
@@ -995,18 +1009,37 @@
       border-radius: inherit;
     }
 
-    // Reserve the check space in every cell so toggling never moves siblings.
-    .mat-button-toggle-checkbox-wrapper {
-      position: static;
-      margin: 0;
-      flex: 0 0 var(--sp-s);
+    // The check belongs to our authored label, not Material's animated indicator.
+    // Keep an equal slot per option so changing selection does not resize it.
+    .studio-option-label {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--sp-xs);
+      padding-block: var(--sp-xs);
+      font-size: var(--segmented-label-size);
+      font-weight: var(--segmented-label-weight);
+      line-height: 1.25;
+      white-space: normal;
+    }
+
+    .studio-option-label::before {
+      content: '';
+      flex: 0 0 auto;
+      inline-size: 0.45em;
+      block-size: 0.7em;
+      border: solid currentColor;
+      border-width: 0 0.12em 0.12em 0;
+      transform: translateY(-0.1em) rotate(45deg);
+      visibility: hidden;
+    }
+
+    .mat-button-toggle-checked .studio-option-label::before {
+      visibility: visible;
     }
 
     .mat-button-toggle-label-content {
       padding-inline: var(--sp-xs);
-      line-height: 1.3;
-      white-space: normal;
-      overflow-wrap: anywhere;
     }
   }
 
@@ -1014,18 +1047,78 @@
     container-type: inline-size;
   }
 
-  @container (inline-size < 17rem) {
-    .quiz-connected-toggle {
+  @container (inline-size < 24rem) {
+    .studio-connected-toggle {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       > mat-button-toggle:nth-child(odd) {
-        --quiz-start-radius: var(--r-full);
+        --studio-connected-start-radius: var(--r-full);
       }
       > mat-button-toggle:nth-child(even) {
-        --quiz-end-radius: var(--r-full);
+        --studio-connected-end-radius: var(--r-full);
       }
     }
   }
 
+  .studio-quiz-language-control--connected {
+    display: grid;
+    gap: var(--sp-xs);
+    inline-size: 100%;
+    max-inline-size: 19rem;
+  }
+
+  .studio-pack-catalog {
+    display: grid;
+    gap: var(--sp-s);
+    min-inline-size: 0;
+
+    .studio-quiz-pack-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--sp-2xs, 3px);
+    }
+
+    .studio-quiz-pack-card {
+      align-items: center;
+      min-block-size: var(--touch-min);
+      gap: var(--sp-s);
+      padding: var(--sp-s) var(--sp-m);
+      border: 0;
+      border-radius: var(--sp-xs);
+      background: var(--mat-sys-surface-container);
+    }
+
+    .studio-quiz-pack-card:first-of-type {
+      border-start-start-radius: var(--r-l);
+      border-start-end-radius: var(--r-l);
+    }
+
+    .studio-quiz-pack-card:last-of-type {
+      border-end-start-radius: var(--r-l);
+      border-end-end-radius: var(--r-l);
+    }
+
+    .studio-quiz-pack-card.is-selected {
+      background: var(--selected-bg);
+      color: var(--selected-ink);
+    }
+
+    .studio-mode-title-row {
+      flex-wrap: wrap;
+    }
+
+    .studio-mode-copy,
+    .studio-quiz-pack-meta {
+      min-inline-size: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .studio-connected-toggle.studio-connected-toggle--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.studio-quiz-focused {
   .studio-selected-pack {
     justify-content: flex-start;
     text-align: start;
@@ -1036,11 +1129,6 @@
       margin-inline-start: auto;
       color: var(--activity-quiz-accent);
     }
-  }
-
-  .studio-quiz-pack-card.is-selected {
-    background: var(--activity-quiz-container);
-    color: var(--activity-quiz-on-container);
   }
 }
 
@@ -1126,34 +1214,12 @@
     }
   }
 
-  .studio-optional-summary {
-    justify-content: flex-start;
-    min-block-size: var(--touch-min);
-
-    .quiz-options-copy {
-      display: grid;
-      flex: 1;
-      min-inline-size: 0;
-      gap: var(--sp-xs);
-    }
-  }
-
-  .studio-optional-title {
-    font-size: 1rem;
-    font-weight: 500;
-  }
-
-  .studio-optional-meta {
-    display: block;
-    white-space: normal;
-  }
-
   .studio-quiz-timer-row,
   .studio-quiz-pack-length-row {
     border: 0;
     padding: 0;
 
-    .quiz-connected-toggle {
+    .studio-connected-toggle {
       display: grid;
     }
   }
@@ -1162,5 +1228,76 @@
     inline-size: 100%;
     margin: 0;
     color: var(--mat-sys-error);
+  }
+}
+
+.studio-game-catalog {
+  display: grid;
+  gap: var(--sp-2xs, 3px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.studio-game-catalog-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-s);
+  inline-size: 100%;
+  min-block-size: var(--touch-min);
+  padding: var(--sp-s) var(--sp-m);
+  border: 0;
+  border-radius: var(--sp-xs);
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface-container-low);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--motion-effects) var(--motion-easing-standard);
+
+  &:hover {
+    background: var(--mat-sys-surface-container);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+
+  .studio-mode-copy {
+    min-inline-size: 0;
+  }
+
+  small {
+    color: var(--mat-sys-on-surface-variant);
+    font-size: var(--mat-sys-body-small-size);
+  }
+
+  .catalog-chevron {
+    flex: none;
+    margin-inline-start: auto;
+    color: var(--mat-sys-on-surface-variant);
+  }
+}
+
+.studio-game-catalog li:first-child .studio-game-catalog-row {
+  border-start-start-radius: var(--r-l);
+  border-start-end-radius: var(--r-l);
+}
+
+.studio-game-catalog li:last-child .studio-game-catalog-row {
+  border-end-start-radius: var(--r-l);
+  border-end-end-radius: var(--r-l);
+}
+
+app-room-engagement-dialog:dir(rtl) :is(.catalog-chevron, .studio-selected-pack-action) {
+  scale: -1 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-game-catalog-row,
+  .studio-disclosure-icon,
+  app-room-engagement-dialog .studio-connected-toggle > mat-button-toggle {
+    transition: none;
   }
 }

@@ -317,6 +317,9 @@
           @if (showMobileDiscussionPeek()) {
             <app-room-engagement-peek
               discussionPeek
+              [workspace]="true"
+              [forceMinimized]="keyboardOffset() > 0"
+              [canExpand]="keyboardOffset() === 0"
               [snapshot]="peekEngagementSnapshot()"
               [visiblePoll]="peekVisiblePoll()"
               [focus]="mobilePeekFocus()"

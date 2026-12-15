@@ -162,8 +162,12 @@ describe('RoomEngagementPanel', () => {
       ]);
       fixture.detectChanges();
 
-      const timer = fixture.nativeElement.querySelector('.micro-mic-turn-strip [role="timer"]') as HTMLElement;
-      const live = fixture.nativeElement.querySelector('.engagement-shell [aria-live="polite"]') as HTMLElement;
+      const timer = fixture.nativeElement.querySelector(
+        '.micro-mic-turn-strip [role="timer"]',
+      ) as HTMLElement;
+      const live = fixture.nativeElement.querySelector(
+        '.engagement-shell [aria-live="polite"]',
+      ) as HTMLElement;
       expect(timer.closest('[role="status"], [aria-live="polite"]')).toBeNull();
       expect(live.textContent).toContain(speakers[0]!.name + ' has the mic');
       const initialAnnouncement = live.textContent;
@@ -370,8 +374,8 @@ describe('RoomEngagementPanel', () => {
 
     (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
     fixture.detectChanges();
-    const quizMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
-      button.textContent?.includes('Quick quiz'),
+    const quizMode = Array.from(document.querySelectorAll('.studio-game-catalog-row')).find(
+      (button) => button.textContent?.includes('Quick quiz'),
     ) as HTMLButtonElement | undefined;
     quizMode?.click();
     fixture.detectChanges();
@@ -427,8 +431,8 @@ describe('RoomEngagementPanel', () => {
 
     (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
     fixture.detectChanges();
-    const wordMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
-      button.textContent?.includes('Word clue'),
+    const wordMode = Array.from(document.querySelectorAll('.studio-game-catalog-row')).find(
+      (button) => button.textContent?.includes('Word clue'),
     ) as HTMLButtonElement | undefined;
     wordMode?.click();
     fixture.detectChanges();
@@ -469,7 +473,9 @@ describe('RoomEngagementPanel', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('.engage-word-tile').length).toBe(5);
     expect(fixture.nativeElement.textContent).not.toContain('5 letters');
-    expect(fixture.nativeElement.querySelector('.engage-word-board')?.getAttribute('aria-label')).toBe('5-letter word puzzle');
+    expect(
+      fixture.nativeElement.querySelector('.engage-word-board')?.getAttribute('aria-label'),
+    ).toBe('5-letter word puzzle');
     expect(fixture.nativeElement.textContent).not.toContain('Answer: train');
     expect(fixture.nativeElement.textContent).not.toContain('train');
 
@@ -487,7 +493,9 @@ describe('RoomEngagementPanel', () => {
       },
     } satisfies EngagementSnapshot);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.engage-word-board')?.getAttribute('aria-label')).toBe('Revealed word: train');
+    expect(
+      fixture.nativeElement.querySelector('.engage-word-board')?.getAttribute('aria-label'),
+    ).toBe('Revealed word: train');
     expect(fixture.nativeElement.textContent).not.toContain('Answer: train');
     TestBed.inject(MatDialog).closeAll();
   });
@@ -842,8 +850,10 @@ describe('RoomEngagementPanel', () => {
     });
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.engage-story-chain')?.textContent).toContain(
-      'Tariq: the train doors opened just as I sprinted.',
+    const storyLine = fixture.nativeElement.querySelector('.engage-story-chain li');
+    expect(storyLine?.querySelector('bdi')?.textContent).toBe('Tariq');
+    expect(storyLine?.querySelector('[dir="auto"]')?.textContent).toBe(
+      'the train doors opened just as I sprinted.',
     );
 
     const storyTwist = fixture.nativeElement.querySelector(
@@ -921,8 +931,8 @@ describe('RoomEngagementPanel', () => {
     (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    const quizMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
-      button.textContent?.includes('Quick quiz'),
+    const quizMode = Array.from(document.querySelectorAll('.studio-game-catalog-row')).find(
+      (button) => button.textContent?.includes('Quick quiz'),
     ) as HTMLButtonElement;
     quizMode.click();
     fixture.detectChanges();
@@ -938,13 +948,14 @@ describe('RoomEngagementPanel', () => {
 
     expect(launchedChains).toHaveLength(1);
     expect((launchedChains[0] as { items: unknown[] }).items).toHaveLength(5);
-    expect((launchedChains[0] as { items: { options: unknown[]; answerIndex: number }[] }).items[0])
-      .toMatchObject({ options: expect.any(Array), answerIndex: 0 });
+    expect(
+      (launchedChains[0] as { items: { options: unknown[]; answerIndex: number }[] }).items[0],
+    ).toMatchObject({ options: expect.any(Array), answerIndex: 0 });
 
     (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
     fixture.detectChanges();
-    const wordMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
-      button.textContent?.includes('Word clue'),
+    const wordMode = Array.from(document.querySelectorAll('.studio-game-catalog-row')).find(
+      (button) => button.textContent?.includes('Word clue'),
     ) as HTMLButtonElement;
     wordMode.click();
     fixture.detectChanges();
@@ -1012,8 +1023,8 @@ describe('RoomEngagementPanel', () => {
     (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    const quizMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
-      button.textContent?.includes('Quick quiz'),
+    const quizMode = Array.from(document.querySelectorAll('.studio-game-catalog-row')).find(
+      (button) => button.textContent?.includes('Quick quiz'),
     ) as HTMLButtonElement;
     quizMode.click();
     fixture.detectChanges();
@@ -1070,8 +1081,7 @@ describe('RoomEngagementPanel', () => {
       '20 questions',
     ]);
     const fiveOpt = countOptions.find((opt) => opt.textContent?.includes('5 questions')) as
-      | HTMLElement
-      | undefined;
+      HTMLElement | undefined;
     expect(fiveOpt).toBeDefined();
     fiveOpt?.click();
     fixture.detectChanges();
@@ -1800,17 +1810,17 @@ describe('RoomEngagementPanel', () => {
       hostFixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement
     ).click();
     hostFixture.detectChanges();
-    const wordMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
-      button.textContent?.includes('Word clue'),
+    const wordMode = Array.from(document.querySelectorAll('.studio-game-catalog-row')).find(
+      (button) => button.textContent?.includes('Word clue'),
     ) as HTMLButtonElement;
     wordMode.click();
     hostFixture.detectChanges();
 
-    (document.querySelector('#wordChainCountSelect') as HTMLElement).click();
+    (document.querySelector('#wordTimerDisclosure summary') as HTMLElement).click();
     hostFixture.detectChanges();
-    const threeWordsOpt = Array.from(document.querySelectorAll('mat-option')).find((opt) =>
-      opt.textContent?.includes('3 words in a row'),
-    ) as HTMLElement;
+    const threeWordsOpt = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('#wordChainCountSelect button'),
+    ).find((option) => option.textContent?.trim() === '3')!;
     threeWordsOpt.click();
     hostFixture.detectChanges();
 
@@ -2057,7 +2067,16 @@ describe('RoomEngagementPanel', () => {
     fixture.componentRef.setInput('isHost', true);
     fixture.componentRef.setInput('currentUserId', 'u-1');
     fixture.componentRef.setInput('speakers', [
-      { id: 'u-1', name: 'Me', initial: 'M', chipClass: 'c1', role: 'host', muted: false, speaking: false, isYou: true },
+      {
+        id: 'u-1',
+        name: 'Me',
+        initial: 'M',
+        chipClass: 'c1',
+        role: 'host',
+        muted: false,
+        speaking: false,
+        isYou: true,
+      },
     ]);
     fixture.componentRef.setInput('quizChainProgress', {
       currentNumber: 1,
@@ -2088,7 +2107,9 @@ describe('RoomEngagementPanel', () => {
     ) as HTMLButtonElement | null;
     expect(nextBeforeReveal).toBeNull();
     expect(fixture.nativeElement.querySelector('#revealActivityBtn')).toBeNull();
-    const firstOption = fixture.nativeElement.querySelector('.truth-option.is-interactive') as HTMLButtonElement;
+    const firstOption = fixture.nativeElement.querySelector(
+      '.truth-option.is-interactive',
+    ) as HTMLButtonElement;
     firstOption.click();
     fixture.detectChanges();
     expect(guesses).toEqual([{ activityId: 'quiz-g-1', choice: 0 }]);
@@ -2178,7 +2199,9 @@ describe('RoomEngagementPanel', () => {
     expect(standingsBtn).not.toBeNull();
     standingsBtn?.click();
     fixture.detectChanges();
-    expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain('Room standings');
+    expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain(
+      'Room standings',
+    );
     TestBed.inject(MatDialog).closeAll();
     TestBed.tick();
     await vi.waitFor(() => expect(document.querySelector('#roomLeaderboardHeading')).toBeNull());
@@ -2241,7 +2264,9 @@ describe('RoomEngagementPanel', () => {
       activity: null,
     });
     fixture.detectChanges();
-    expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain('Quiz standings');
+    expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain(
+      'Quiz standings',
+    );
     TestBed.inject(MatDialog).closeAll();
   });
 
@@ -2312,11 +2337,14 @@ describe('RoomEngagementPanel', () => {
     });
     authorFixture.detectChanges();
 
-    const authorFeedback = authorFixture.nativeElement.querySelector('.truth-feedback')?.textContent ?? '';
+    const authorFeedback =
+      authorFixture.nativeElement.querySelector('.truth-feedback')?.textContent ?? '';
     expect(authorFeedback).toContain('Fooled 3 of 4');
     expect(authorFeedback).toContain('+45');
     expect(authorFeedback).toContain('bluff pts');
-    expect(authorFixture.nativeElement.querySelector('#truthsHudStat')?.textContent).toContain('Score 45');
+    expect(authorFixture.nativeElement.querySelector('#truthsHudStat')?.textContent).toContain(
+      'Score 45',
+    );
 
     // Guesser perspective
     const guesserFixture = createPanelFixture();
@@ -2336,7 +2364,11 @@ describe('RoomEngagementPanel', () => {
       },
     });
     guesserFixture.detectChanges();
-    (guesserFixture.nativeElement.querySelectorAll('.truth-option.is-interactive')[1] as HTMLButtonElement).click();
+    (
+      guesserFixture.nativeElement.querySelectorAll(
+        '.truth-option.is-interactive',
+      )[1] as HTMLButtonElement
+    ).click();
 
     guesserFixture.componentRef.setInput('snapshot', {
       revision: 2,
@@ -2380,10 +2412,12 @@ describe('RoomEngagementPanel', () => {
     expect(guesserFixture.nativeElement.querySelector('.truth-feedback')?.textContent).toContain(
       'Nailed it — you spotted the lie!',
     );
-    expect(guesserFixture.nativeElement.querySelector('#truthsRoundSummary')?.textContent).toContain(
-      '2 of 4 spotted the lie',
+    expect(
+      guesserFixture.nativeElement.querySelector('#truthsRoundSummary')?.textContent,
+    ).toContain('2 of 4 spotted the lie');
+    expect(/\p{Extended_Pictographic}/u.test(guesserFixture.nativeElement.textContent ?? '')).toBe(
+      false,
     );
-    expect(/\p{Extended_Pictographic}/u.test(guesserFixture.nativeElement.textContent ?? '')).toBe(false);
   });
 
   it('tracks Story Chain beat progress, equal line points, contributor leaderboard, and continuations', () => {
@@ -2408,11 +2442,51 @@ describe('RoomEngagementPanel', () => {
         prompt: 'The train stopped right before...',
         turn: 5,
         storyLines: [
-          { id: 's1', userId: 'host-1', author: 'Nadia', text: 'Suddenly, the lights went out.', points: 20, usedTwist: true, createdAt: startedAt + 100 },
-          { id: 's2', userId: 'sp-2', author: 'Tariq', text: 'Nobody checked the last car.', points: 20, usedTwist: false, createdAt: startedAt + 200 },
-          { id: 's3', userId: 'host-1', author: 'Nadia', text: 'Plot twist: a suitcase began ringing.', points: 20, usedTwist: true, createdAt: startedAt + 300 },
-          { id: 's4', userId: 'l-1', author: 'Maya', text: 'The conductor smiled calmly.', points: 20, usedTwist: false, createdAt: startedAt + 400 },
-          { id: 's5', userId: 'host-1', author: 'Nadia', text: 'And the station appeared ahead.', points: 20, usedTwist: false, createdAt: startedAt + 500 },
+          {
+            id: 's1',
+            userId: 'host-1',
+            author: 'Nadia',
+            text: 'Suddenly, the lights went out.',
+            points: 20,
+            usedTwist: true,
+            createdAt: startedAt + 100,
+          },
+          {
+            id: 's2',
+            userId: 'sp-2',
+            author: 'Tariq',
+            text: 'Nobody checked the last car.',
+            points: 20,
+            usedTwist: false,
+            createdAt: startedAt + 200,
+          },
+          {
+            id: 's3',
+            userId: 'host-1',
+            author: 'Nadia',
+            text: 'Plot twist: a suitcase began ringing.',
+            points: 20,
+            usedTwist: true,
+            createdAt: startedAt + 300,
+          },
+          {
+            id: 's4',
+            userId: 'l-1',
+            author: 'Maya',
+            text: 'The conductor smiled calmly.',
+            points: 20,
+            usedTwist: false,
+            createdAt: startedAt + 400,
+          },
+          {
+            id: 's5',
+            userId: 'host-1',
+            author: 'Nadia',
+            text: 'And the station appeared ahead.',
+            points: 20,
+            usedTwist: false,
+            createdAt: startedAt + 500,
+          },
         ],
         storySummary: {
           lineCount: 5,
@@ -2434,24 +2508,31 @@ describe('RoomEngagementPanel', () => {
     expect(fixture.nativeElement.querySelector('#storyProgressLabel')?.textContent).toContain(
       'Goal reached · 5 lines · 3 contributors',
     );
-    expect(fixture.nativeElement.querySelector('#storyTotalPointsStat')?.textContent).toContain(
-      '100 points',
-    );
     expect(fixture.nativeElement.querySelector('.engage-story-meter.is-complete')).not.toBeNull();
-
-    const twistTags = fixture.nativeElement.querySelectorAll('.engage-story-line-pts.is-twist');
-    expect(twistTags.length).toBe(2);
-    expect(twistTags[0]?.textContent?.replace(/\s+/g, ' ').trim()).toContain('Twist +20 pts');
-    expect(fixture.nativeElement.querySelector('.engage-story-line-pts:not(.is-twist)')?.textContent).toContain('20 pts');
 
     const contributorsToggle = fixture.nativeElement.querySelector(
       '#toggleStoryContributorsBtn',
-    ) as HTMLButtonElement | null;
-    expect(contributorsToggle).not.toBeNull();
-    expect(contributorsToggle?.getAttribute('aria-expanded')).toBe('false');
+    ) as HTMLButtonElement;
+    expect(contributorsToggle.getAttribute('aria-expanded')).toBe('false');
     expect(fixture.nativeElement.querySelectorAll('.engage-word-lb-row').length).toBe(0);
+    expect(fixture.nativeElement.querySelector('#storyTotalPointsStat')).toBeNull();
+    contributorsToggle.click();
+    fixture.detectChanges();
+    expect(contributorsToggle.getAttribute('aria-expanded')).toBe('true');
+    expect(fixture.nativeElement.querySelectorAll('.engage-word-lb-row').length).toBe(3);
+    expect(fixture.nativeElement.querySelector('#storyTotalPointsStat')?.textContent).toContain(
+      '100 points',
+    );
+    const twistTags = fixture.nativeElement.querySelectorAll('.engage-story-line-pts.is-twist');
+    expect(twistTags.length).toBe(2);
+    expect(twistTags[0]?.textContent?.replace(/\s+/g, ' ').trim()).toContain('Twist +20 pts');
+    expect(
+      fixture.nativeElement.querySelector('.engage-story-line-pts:not(.is-twist)')?.textContent,
+    ).toContain('20 pts');
 
-    const quickLineBtn = fixture.nativeElement.querySelector('.engage-story-quick-btn') as HTMLButtonElement;
+    const quickLineBtn = fixture.nativeElement.querySelector(
+      '.engage-story-quick-btn',
+    ) as HTMLButtonElement;
     expect(quickLineBtn).not.toBeNull();
     quickLineBtn.click();
     expect(appendedLines.length).toBe(1);
@@ -2469,9 +2550,34 @@ describe('RoomEngagementPanel', () => {
       fixture.componentRef.setInput('isHost', true);
       fixture.componentRef.setInput('currentUserId', 'sp-1');
       fixture.componentRef.setInput('speakers', [
-        { id: 'host-1', name: 'Host', initial: 'H', chipClass: 'c1', role: 'host', muted: false, speaking: true },
-        { id: 'sp-1', name: 'Noor', initial: 'N', chipClass: 'c2', role: 'speaker', muted: false, speaking: false, isYou: true },
-        { id: 'sp-2', name: 'Omar', initial: 'O', chipClass: 'c3', role: 'speaker', muted: false, speaking: false },
+        {
+          id: 'host-1',
+          name: 'Host',
+          initial: 'H',
+          chipClass: 'c1',
+          role: 'host',
+          muted: false,
+          speaking: true,
+        },
+        {
+          id: 'sp-1',
+          name: 'Noor',
+          initial: 'N',
+          chipClass: 'c2',
+          role: 'speaker',
+          muted: false,
+          speaking: false,
+          isYou: true,
+        },
+        {
+          id: 'sp-2',
+          name: 'Omar',
+          initial: 'O',
+          chipClass: 'c3',
+          role: 'speaker',
+          muted: false,
+          speaking: false,
+        },
       ]);
 
       const t0 = Date.now();
@@ -2493,7 +2599,7 @@ describe('RoomEngagementPanel', () => {
       fixture.detectChanges();
 
       expect(fixture.nativeElement.querySelector('#hotSeatQueueStat')?.textContent).toContain(
-        'Turn 1 of 3',
+        '1 of 3',
       );
       // While host-1 is actively speaking, Hot Seat holds before passing the mic at endsAt + 1.5s
       vi.advanceTimersByTime(4_600);
@@ -2501,9 +2607,34 @@ describe('RoomEngagementPanel', () => {
 
       // When host-1 stops speaking, turn passes cleanly with next speakerUserId
       fixture.componentRef.setInput('speakers', [
-        { id: 'host-1', name: 'Host', initial: 'H', chipClass: 'c1', role: 'host', muted: false, speaking: false },
-        { id: 'sp-1', name: 'Noor', initial: 'N', chipClass: 'c2', role: 'speaker', muted: false, speaking: false, isYou: true },
-        { id: 'sp-2', name: 'Omar', initial: 'O', chipClass: 'c3', role: 'speaker', muted: false, speaking: false },
+        {
+          id: 'host-1',
+          name: 'Host',
+          initial: 'H',
+          chipClass: 'c1',
+          role: 'host',
+          muted: false,
+          speaking: false,
+        },
+        {
+          id: 'sp-1',
+          name: 'Noor',
+          initial: 'N',
+          chipClass: 'c2',
+          role: 'speaker',
+          muted: false,
+          speaking: false,
+          isYou: true,
+        },
+        {
+          id: 'sp-2',
+          name: 'Omar',
+          initial: 'O',
+          chipClass: 'c3',
+          role: 'speaker',
+          muted: false,
+          speaking: false,
+        },
       ]);
       fixture.detectChanges();
       vi.advanceTimersByTime(500);
@@ -2664,8 +2795,12 @@ describe('RoomEngagementPanel', () => {
     const fixture = createPanelFixture();
     const now = Date.now();
     const activity = {
-      id: 'word-compact', type: 'WORD_CHALLENGE' as const, authorId: 'host-1',
-      startedAt: now - 5000, endsAt: now + 25000, prompt: 'A type of coffee',
+      id: 'word-compact',
+      type: 'WORD_CHALLENGE' as const,
+      authorId: 'host-1',
+      startedAt: now - 5000,
+      endsAt: now + 25000,
+      prompt: 'A type of coffee',
       wordMask: '_ _ _ _ _ _ _ _',
     };
     const snapshot = { revision: 1, serverNow: now, microMicEnabled: false };
@@ -2673,20 +2808,32 @@ describe('RoomEngagementPanel', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     const progress = host.querySelector('.engage-card-progress[role="progressbar"]');
-    expect(progress?.getAttribute('aria-valuetext')).toBe(fixture.componentInstance.formatTimer(fixture.componentInstance.activitySeconds()));
+    expect(progress?.getAttribute('aria-valuetext')).toBe(
+      fixture.componentInstance.formatTimer(fixture.componentInstance.activitySeconds()),
+    );
     expect(host.querySelector('.engage-timer')).toBeNull();
-    expect(host.querySelector('.engage-word-board')?.getAttribute('aria-label')).toBe('8-letter word puzzle');
+    expect(host.querySelector('.engage-word-board')?.getAttribute('aria-label')).toBe(
+      '8-letter word puzzle',
+    );
     expect(host.textContent).not.toContain('8 letters');
     expect(host.textContent).not.toContain('espresso');
 
     fixture.componentRef.setInput('snapshot', {
-      ...snapshot, revision: 2, activity: { ...activity, answerText: 'espresso' },
+      ...snapshot,
+      revision: 2,
+      activity: { ...activity, answerText: 'espresso' },
     });
     fixture.detectChanges();
     expect(host.querySelector('.engage-card-progress')).toBeNull();
     expect(host.querySelector('#activityStatusBar')).toBeNull();
-    expect(host.querySelector('.engage-word-board')?.getAttribute('aria-label')).toBe('Revealed word: espresso');
-    expect(Array.from(host.querySelectorAll('.engage-word-tile'), tile => tile.textContent?.trim()).join('')).toBe('espresso');
+    expect(host.querySelector('.engage-word-board')?.getAttribute('aria-label')).toBe(
+      'Revealed word: espresso',
+    );
+    expect(
+      Array.from(host.querySelectorAll('.engage-word-tile'), (tile) =>
+        tile.textContent?.trim(),
+      ).join(''),
+    ).toBe('espresso');
     expect(host.querySelector('#saveWordToNotebookBtn')).not.toBeNull();
     expect(host.textContent).not.toContain('Answer: espresso');
   });
@@ -2741,7 +2888,7 @@ describe('RoomEngagementPanel', () => {
     (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    const quizBtn = Array.from(document.querySelectorAll('.studio-mode-card')).find((el) =>
+    const quizBtn = Array.from(document.querySelectorAll('.studio-game-catalog-row')).find((el) =>
       el.textContent?.includes('Quick quiz'),
     ) as HTMLButtonElement;
     expect(quizBtn).toBeDefined();
@@ -2802,8 +2949,8 @@ describe('RoomEngagementPanel', () => {
 
     (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
     fixture.detectChanges();
-    const quizMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
-      button.textContent?.includes('Quick quiz'),
+    const quizMode = Array.from(document.querySelectorAll('.studio-game-catalog-row')).find(
+      (button) => button.textContent?.includes('Quick quiz'),
     ) as HTMLButtonElement;
     quizMode.click();
     fixture.detectChanges();
@@ -2838,8 +2985,8 @@ describe('RoomEngagementPanel', () => {
     (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    const quizMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
-      button.textContent?.includes('Quick quiz'),
+    const quizMode = Array.from(document.querySelectorAll('.studio-game-catalog-row')).find(
+      (button) => button.textContent?.includes('Quick quiz'),
     ) as HTMLButtonElement;
     quizMode.click();
     fixture.detectChanges();
@@ -2894,8 +3041,8 @@ describe('RoomEngagementPanel', () => {
     (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    const quizMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
-      button.textContent?.includes('Quick quiz'),
+    const quizMode = Array.from(document.querySelectorAll('.studio-game-catalog-row')).find(
+      (button) => button.textContent?.includes('Quick quiz'),
     ) as HTMLButtonElement;
     quizMode.click();
     fixture.detectChanges();
@@ -2951,14 +3098,20 @@ describe('RoomEngagementPanel', () => {
     });
     fixture.detectChanges();
 
-    const activityBar = fixture.nativeElement.querySelector('#activityStatusBar') as HTMLElement | null;
+    const activityBar = fixture.nativeElement.querySelector(
+      '#activityStatusBar',
+    ) as HTMLElement | null;
     expect(activityBar?.getAttribute('data-phase')).toBe('waiting');
     expect(activityBar?.textContent).toContain('Type your guess below');
 
     expect(fixture.nativeElement.querySelector('#pollStatusBar')).toBeNull();
-    expect(fixture.nativeElement.querySelector('#poll-result-a')?.textContent).toContain('100% · 1');
+    expect(fixture.nativeElement.querySelector('#poll-result-a')?.textContent).toContain(
+      '100% · 1',
+    );
 
-    const wordBoard = fixture.nativeElement.querySelector('.engage-word-board') as HTMLElement | null;
+    const wordBoard = fixture.nativeElement.querySelector(
+      '.engage-word-board',
+    ) as HTMLElement | null;
     expect(wordBoard?.getAttribute('dir')).toBe('rtl');
 
     // Host sees moderation status cue on active Two Truths round
@@ -2995,8 +3148,14 @@ describe('RoomEngagementPanel', () => {
       '2 guesses submitted',
     );
     expect(fixture.nativeElement.querySelector('#pollStatusBar')).toBeNull();
-    expect(fixture.nativeElement.querySelector('[aria-labelledby="poll-option-a"]')?.getAttribute('aria-pressed')).toBe('true');
-    expect(fixture.nativeElement.querySelector('#poll-result-a')?.textContent).toContain('100% · 2');
+    expect(
+      fixture.nativeElement
+        .querySelector('[aria-labelledby="poll-option-a"]')
+        ?.getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(fixture.nativeElement.querySelector('#poll-result-a')?.textContent).toContain(
+      '100% · 2',
+    );
   });
 
   it('omits #openRoomLeaderboardBtn and collapses empty engagement bar on compact mobile while still opening standings programmatically', () => {
@@ -3063,7 +3222,9 @@ describe('RoomEngagementPanel', () => {
     // Standings dialog still opens via openStandings()
     fixture.componentInstance.openStandings();
     fixture.detectChanges();
-    expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain('Room standings');
+    expect(document.querySelector('#roomLeaderboardHeading')?.textContent).toContain(
+      'Room standings',
+    );
     TestBed.inject(MatDialog).closeAll();
   });
 
@@ -3095,7 +3256,9 @@ describe('RoomEngagementPanel', () => {
     (document.querySelector('[data-pack-lang="fr"] button') as HTMLButtonElement | null)?.click();
     fixture.detectChanges();
     expect(document.querySelector('[data-game-pack$="-fr"]')).not.toBeNull();
-    (document.querySelector('[data-difficulty-filter="hard"] button') as HTMLButtonElement | null)?.click();
+    (
+      document.querySelector('[data-difficulty-filter="hard"] button') as HTMLButtonElement | null
+    )?.click();
     fixture.detectChanges();
     expect(
       Array.from(document.querySelectorAll('.studio-difficulty-group-head')).map((el) =>
@@ -3103,8 +3266,8 @@ describe('RoomEngagementPanel', () => {
       ),
     ).toEqual(['Hard']);
 
-    const storyMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
-      button.textContent?.includes('Story chain'),
+    const storyMode = Array.from(document.querySelectorAll('.studio-game-catalog-row')).find(
+      (button) => button.textContent?.includes('Story chain'),
     ) as HTMLButtonElement;
     storyMode.click();
     fixture.detectChanges();
@@ -3113,16 +3276,16 @@ describe('RoomEngagementPanel', () => {
       /conscience|miroir|pardon|inconnu|nuit/i,
     );
 
-    const truthsMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
-      button.textContent?.includes('Two truths'),
+    const truthsMode = Array.from(document.querySelectorAll('.studio-game-catalog-row')).find(
+      (button) => button.textContent?.includes('Two truths'),
     ) as HTMLButtonElement;
     truthsMode.click();
     fixture.detectChanges();
     expect(document.querySelectorAll('.studio-game-pack-card')).toHaveLength(4);
 
-    const pollTab = Array.from(document.querySelectorAll('.studio-tabs mat-button-toggle button')).find(
-      (btn) => btn.textContent?.includes('Poll'),
-    ) as HTMLButtonElement | undefined;
+    const pollTab = Array.from(
+      document.querySelectorAll('.studio-tabs mat-button-toggle button'),
+    ).find((btn) => btn.textContent?.includes('Poll')) as HTMLButtonElement | undefined;
     pollTab?.click();
     fixture.detectChanges();
     expect(document.querySelectorAll('.studio-game-pack-card')).toHaveLength(4);
@@ -3136,7 +3299,9 @@ describe('RoomEngagementPanel', () => {
   it('launches Quick Quiz ready-made packs filtered to Hard difficulty', () => {
     const fixture = createPanelFixture();
     const launchedQuizChains: unknown[] = [];
-    fixture.componentInstance.startQuizChain.subscribe((payload) => launchedQuizChains.push(payload));
+    fixture.componentInstance.startQuizChain.subscribe((payload) =>
+      launchedQuizChains.push(payload),
+    );
 
     fixture.componentRef.setInput('canModerate', true);
     fixture.componentRef.setInput('isHost', true);
@@ -3151,14 +3316,18 @@ describe('RoomEngagementPanel', () => {
     (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    const quizMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
-      button.textContent?.includes('Quick quiz'),
+    const quizMode = Array.from(document.querySelectorAll('.studio-game-catalog-row')).find(
+      (button) => button.textContent?.includes('Quick quiz'),
     ) as HTMLButtonElement;
     quizMode.click();
     fixture.detectChanges();
-    (document.querySelector('[data-difficulty-filter="hard"] button') as HTMLButtonElement | null)?.click();
+    (
+      document.querySelector('[data-difficulty-filter="hard"] button') as HTMLButtonElement | null
+    )?.click();
     fixture.detectChanges();
-    expect(document.querySelector('.studio-preview-card')?.textContent).toContain('5 of 33 hard questions');
+    expect(document.querySelector('.studio-preview-card')?.textContent).toContain(
+      '5 of 33 hard questions',
+    );
     (document.querySelector('#launchEngagementBtn') as HTMLButtonElement).click();
     fixture.detectChanges();
 
@@ -3173,7 +3342,9 @@ describe('RoomEngagementPanel', () => {
   it('launches Word Clue Arabic pack 3-word chain filtered to Medium difficulty', () => {
     const fixture = createPanelFixture();
     const launchedWordChains: unknown[] = [];
-    fixture.componentInstance.startWordChain.subscribe((payload) => launchedWordChains.push(payload));
+    fixture.componentInstance.startWordChain.subscribe((payload) =>
+      launchedWordChains.push(payload),
+    );
 
     fixture.componentRef.setInput('canModerate', true);
     fixture.componentRef.setInput('isHost', true);
@@ -3188,20 +3359,22 @@ describe('RoomEngagementPanel', () => {
     (fixture.nativeElement.querySelector('#openActivitiesStudioBtn') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    const wordMode = Array.from(document.querySelectorAll('.studio-mode-card')).find((button) =>
-      button.textContent?.includes('Word clue'),
+    const wordMode = Array.from(document.querySelectorAll('.studio-game-catalog-row')).find(
+      (button) => button.textContent?.includes('Word clue'),
     ) as HTMLButtonElement;
     wordMode.click();
     fixture.detectChanges();
     (document.querySelector('[data-pack-lang="ar"] button') as HTMLButtonElement | null)?.click();
     fixture.detectChanges();
-    (document.querySelector('[data-difficulty-filter="medium"] button') as HTMLButtonElement | null)?.click();
+    (
+      document.querySelector('[data-difficulty-filter="medium"] button') as HTMLButtonElement | null
+    )?.click();
     fixture.detectChanges();
-    (document.querySelector('#wordChainCountSelect') as HTMLElement).click();
+    (document.querySelector('#wordTimerDisclosure summary') as HTMLElement).click();
     fixture.detectChanges();
-    const threeWordsOpt = Array.from(document.querySelectorAll('mat-option')).find((opt) =>
-      opt.textContent?.includes('3 words in a row'),
-    ) as HTMLElement;
+    const threeWordsOpt = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('#wordChainCountSelect button'),
+    ).find((option) => option.textContent?.trim() === '3')!;
     threeWordsOpt.click();
     fixture.detectChanges();
     (document.querySelector('#launchEngagementBtn') as HTMLButtonElement).click();

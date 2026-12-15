@@ -1,5 +1,5 @@
 .truth-options {
-  gap: var(--sp-xs);
+  gap: 4px;
 }
 
 .truth-option {
@@ -11,9 +11,9 @@
   min-height: 50px;
   padding: var(--sp-s) var(--sp-m);
   overflow: hidden;
-  border: 1px solid var(--mat-sys-outline-variant);
+  border: 1px solid transparent;
   border-radius: var(--segment-start) var(--segment-start) var(--segment-end) var(--segment-end);
-  background: var(--mat-sys-surface-container-low);
+  background: var(--mat-sys-surface-container);
   color: var(--mat-sys-on-surface);
   font: inherit;
   font-size: var(--mat-sys-body-medium-size);
@@ -28,7 +28,6 @@
 }
 
 .truth-option.is-interactive {
-  border-color: var(--mat-sys-outline);
   cursor: pointer;
 }
 
@@ -49,14 +48,14 @@
 .truth-option.is-selected,
 .truth-option.is-selected:hover {
   border-color: var(--engage-accent);
-  background: var(--engage-selection);
-  color: var(--engage-on-selection);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
 }
 
 .truth-option.is-revealed.is-odd {
-  border-color: var(--mat-sys-tertiary);
-  background: var(--mat-sys-tertiary-container);
-  color: var(--mat-sys-on-tertiary-container);
+  border-color: var(--engage-accent, var(--mat-sys-tertiary));
+  background: var(--engage-selection, var(--mat-sys-tertiary-container));
+  color: var(--engage-on-selection, var(--mat-sys-on-tertiary-container));
 }
 
 .truth-picked-mark {
@@ -247,5 +246,16 @@
   .truth-option.is-selected,
   .truth-option.is-selected:hover {
     border-color: Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .truth-option,
+  .truth-fill-bar {
+    transition: none;
+  }
+
+  .truth-option.is-interactive:active {
+    transform: none;
   }
 }

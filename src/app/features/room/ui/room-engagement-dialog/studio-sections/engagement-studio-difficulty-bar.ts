@@ -26,11 +26,11 @@ const DIFFICULTY_OPTIONS: readonly DifficultyOption[] = [
       <span class="studio-field-label" [attr.id]="labelId()">Difficulty</span>
       <mat-button-toggle-group
         class="studio-difficulty-toggle"
-        [class.quiz-connected-toggle]="expressive()"
+        [class.studio-connected-toggle]="expressive()"
         [value]="selected()"
         (change)="difficultyChange.emit($event.value)"
         [attr.aria-labelledby]="labelId()"
-        [hideSingleSelectionIndicator]="!expressive()"
+        hideSingleSelectionIndicator
       >
         @for (option of options; track option.value) {
           <mat-button-toggle
@@ -38,7 +38,7 @@ const DIFFICULTY_OPTIONS: readonly DifficultyOption[] = [
             [attr.data-difficulty-filter]="option.value"
             [disabled]="option.value !== 'all' && counts()?.[option.value] === 0"
           >
-            <span class="studio-difficulty-btn-inner">
+            <span class="studio-difficulty-btn-inner" [class.studio-option-label]="expressive()">
               <span>{{ option.label }}</span>
             </span>
           </mat-button-toggle>

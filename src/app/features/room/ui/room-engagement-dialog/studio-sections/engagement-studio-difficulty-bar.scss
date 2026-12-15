@@ -1,5 +1,10 @@
 @use '@angular/material' as mat;
 
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+
 .studio-difficulty-bar {
   display: flex;
   flex-wrap: wrap;
@@ -12,7 +17,7 @@
   background: var(--mat-sys-surface-container-low);
 }
 
-.studio-difficulty-toggle {
+.studio-difficulty-toggle:not(.studio-connected-toggle) {
   display: flex;
   flex-wrap: wrap;
   max-width: 100%;
@@ -72,6 +77,8 @@
 
 .studio-difficulty-bar.is-expressive {
   display: grid;
+  inline-size: 100%;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sp-xs);
   padding: 0;
   border: 0;

@@ -1,6 +1,14 @@
-import { Component, input, output, type OutputEmitterRef } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  input,
+  output,
+  type OutputEmitterRef,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatInputModule } from '@angular/material/input';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { UserAvatar } from '../../../../../shared/ui/user-avatar/user-avatar';
@@ -21,11 +29,14 @@ export interface StudioMicPerson {
 
 @Component({
   selector: 'app-engagement-studio-mic-section',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     EngagementIcon,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
+    MatIconModule,
+    MatMenuModule,
     MatSlideToggleModule,
     UserAvatar,
   ],
@@ -37,7 +48,7 @@ export interface StudioMicPerson {
           <app-engagement-icon kind="MIC" size="md" />
           <div class="studio-toggle-copy">
             <strong>30-second mic</strong>
-            <span>Let listeners hop on stage for 30 seconds.</span>
+            <span>Let listeners take a short speaking turn.</span>
           </div>
         </div>
         <mat-slide-toggle
@@ -49,9 +60,9 @@ export interface StudioMicPerson {
 
       @if (speakers().length > 0) {
         <div class="studio-sublist">
-          <span class="studio-step-label">On the 30s mic now</span>
+          <span class="studio-step-label">Speaking turns</span>
           @for (speaker of speakers(); track speaker.id) {
-            <div class="studio-person-row">
+            <div class="studio-person-row studio-speaker-row">
               <span class="studio-person-identity">
                 <app-user-avatar
                   class="studio-person-avatar"
@@ -83,35 +94,41 @@ export interface StudioMicPerson {
 
       @if (participantCount() > 0) {
         <div class="studio-sublist">
-          <span class="studio-step-label">Invite from listeners</span>
+          <span class="studio-step-label">Listeners</span>
+          @if (isStageFull()) {
+            <p class="studio-hint-note">The stage is full. You can still invite listeners.</p>
+          }
 
-          <mat-form-field class="full-width">
-            <mat-label>Invite note</mat-label>
-            <input
-              matInput
-              dir="auto"
-              maxlength="100"
-              enterkeyhint="done"
-              [value]="inviteNote()"
-              (input)="onTextInput($event, inviteNoteChange)"
-              placeholder="Great point in chat — want to hop on mic?"
-            />
-          </mat-form-field>
-
-          <div class="studio-chip-row" role="group" aria-label="Quick invite notes">
-            @for (note of inviteNotes(); track note) {
-              <button
-                type="button"
-                class="studio-preset-chip"
+          <details class="studio-invite-note">
+            <summary>Invite note (optional)</summary>
+            <mat-form-field class="full-width">
+              <mat-label>Invite note</mat-label>
+              <input
+                matInput
                 dir="auto"
-                [class.is-chosen]="inviteNote() === note"
-                [attr.aria-pressed]="inviteNote() === note"
-                (click)="inviteNoteChange.emit(note)"
-              >
-                {{ note }}
-              </button>
-            }
-          </div>
+                maxlength="100"
+                enterkeyhint="done"
+                [value]="inviteNote()"
+                (input)="onTextInput($event, inviteNoteChange)"
+                placeholder="Great point in chat — want to hop on mic?"
+              />
+            </mat-form-field>
+
+            <div class="studio-chip-row" role="group" aria-label="Quick invite notes">
+              @for (note of inviteNotes(); track note) {
+                <button
+                  type="button"
+                  class="studio-preset-chip"
+                  dir="auto"
+                  [class.is-chosen]="inviteNote() === note"
+                  [attr.aria-pressed]="inviteNote() === note"
+                  (click)="inviteNoteChange.emit(note)"
+                >
+                  {{ note }}
+                </button>
+              }
+            </div>
+          </details>
 
           @if (participantCount() > 4) {
             <mat-form-field class="full-width">
@@ -146,14 +163,18 @@ export interface StudioMicPerson {
                     />
                     <span class="studio-person-meta">
                       <strong dir="auto">{{ listener.name }}</strong>
-                      @if (listener.statusLabel) {
-                        <small class="studio-person-status">{{ listener.statusLabel }}</small>
-                      }
+                      <small class="studio-person-status">
+                        {{
+                          listener.invited
+                            ? 'Invitation pending'
+                            : listener.statusLabel || 'Listening'
+                        }}
+                      </small>
                     </span>
                   </span>
                   <div class="studio-person-actions">
                     <button
-                      matButton="outlined"
+                      matButton="tonal"
                       type="button"
                       [disabled]="listener.invited"
                       [attr.aria-label]="
@@ -163,15 +184,26 @@ export interface StudioMicPerson {
                     >
                       {{ listener.invited ? 'Invited' : 'Invite' }}
                     </button>
-                    <button
-                      matButton="tonal"
-                      type="button"
-                      [disabled]="isStageFull()"
-                      [attr.aria-label]="'Give ' + listener.name + ' a 30-second turn'"
-                      (click)="promote.emit(listener.id)"
-                    >
-                      30s turn
-                    </button>
+                    @if (!isStageFull()) {
+                      <button
+                        matIconButton
+                        type="button"
+                        [matMenuTriggerFor]="listenerActions"
+                        [attr.aria-label]="'More actions for ' + listener.name"
+                      >
+                        <mat-icon aria-hidden="true">more_horiz</mat-icon>
+                      </button>
+                      <mat-menu #listenerActions="matMenu">
+                        <button
+                          mat-menu-item
+                          type="button"
+                          [disabled]="isStageFull()"
+                          (click)="promote.emit(listener.id)"
+                        >
+                          Give a 30-second turn
+                        </button>
+                      </mat-menu>
+                    }
                   </div>
                 </div>
               }

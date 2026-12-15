@@ -13,12 +13,12 @@ import type { RoomSpeaker } from '../../models/live-room.model';
     @if (queuePosition(); as pos) {
       <div class="engage-turn-strip">
         <span class="engage-turn-next" id="hotSeatQueueStat">
-          Turn {{ pos.index }} of {{ pos.total }}
+          {{ pos.index }} of {{ pos.total }}
         </span>
         @if (nextChainSpeaker(); as nextSpot) {
           @if (activeTurnSpeaker()?.id !== nextSpot.id) {
             <span class="engage-turn-next">
-              Next: <bdi>{{ nextSpot.isYou ? 'You' : nextSpot.name }}</bdi>
+              Up next: <bdi>{{ nextSpot.isYou ? 'You' : nextSpot.name }}</bdi>
             </span>
           }
         }
@@ -27,7 +27,7 @@ import type { RoomSpeaker } from '../../models/live-room.model';
       @if (activeTurnSpeaker()?.id !== nextSpot.id) {
         <div class="engage-turn-strip">
           <span class="engage-turn-next">
-            Next: <bdi>{{ nextSpot.isYou ? 'You' : nextSpot.name }}</bdi>
+            Up next: <bdi>{{ nextSpot.isYou ? 'You' : nextSpot.name }}</bdi>
           </span>
         </div>
       }

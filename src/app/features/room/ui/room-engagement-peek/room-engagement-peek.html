@@ -2,6 +2,8 @@
   <section
     class="live-peek-strip"
     [attr.data-kind]="card.iconKind"
+    [class.is-workspace]="workspace()"
+    [class.is-minimized]="workspace() && isMinimized()"
     [class.has-countdown]="card.timerPercent !== null"
     role="region"
     [attr.aria-label]="'Live ' + card.title + ' quick controls'"
@@ -36,16 +38,16 @@
         }
       </div>
 
-      @if (card.prompt) {
+      @if (card.prompt && (!workspace() || !isMinimized())) {
         <p class="live-peek-prompt" dir="auto">{{ card.prompt }}</p>
       }
-      @if (card.hint) {
+      @if (card.hint && (!workspace() || !isMinimized())) {
         <p class="live-peek-hint" dir="auto">{{ card.hint }}</p>
       }
     </div>
 
     <div class="live-peek-controls">
-      @if (card.buttons.length > 0) {
+      @if (!workspace() && card.buttons.length > 0) {
         <div
           class="live-peek-btn-group"
           role="group"
@@ -67,7 +69,34 @@
         </div>
       }
 
-      @if (canExpand()) {
+      @if (workspace() && !forceMinimized()) {
+        <button
+          matIconButton
+          type="button"
+          class="live-peek-expand-btn"
+          [attr.aria-label]="isMinimized() ? 'Show activity preview' : 'Minimize activity preview'"
+          (click)="togglePreview()"
+        >
+          <mat-icon aria-hidden="true">{{
+            isMinimized() ? 'expand_more' : 'expand_less'
+          }}</mat-icon>
+        </button>
+      }
+      @if (workspace() && !isMinimized() && canExpand()) {
+        <button
+          matButton="filled"
+          type="button"
+          class="live-peek-open-action"
+          (click)="expand.emit()"
+        >
+          @if (card.buttons.length > 0) {
+            {{ card.kind === 'poll' ? 'Vote in poll' : 'Answer question' }}
+          } @else {
+            Open activity
+          }
+        </button>
+      }
+      @if (!workspace() && canExpand()) {
         <button
           matIconButton
           type="button"

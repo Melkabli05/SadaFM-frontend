@@ -1,11 +1,19 @@
+.engage-prompt {
+  margin: 0;
+  padding: var(--sp-m);
+  border-radius: var(--r-xl);
+  background: var(--engage-selection, var(--mat-sys-surface-container));
+  color: var(--engage-on-selection, var(--mat-sys-on-surface));
+  font-size: var(--mat-sys-title-medium-size);
+  overflow-wrap: anywhere;
+}
+
 .engage-turn-strip {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-xs) var(--sp-m);
-  padding: var(--sp-xs);
-  border-radius: var(--r-l);
-  background: var(--mat-sys-surface-container-low);
+  padding-block: var(--sp-xs);
   font-size: var(--mat-sys-body-small-size);
   overflow-wrap: anywhere;
 }

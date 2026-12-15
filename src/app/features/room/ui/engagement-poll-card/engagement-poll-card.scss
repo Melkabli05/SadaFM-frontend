@@ -1,5 +1,5 @@
 .poll-choice-list {
-  gap: var(--sp-xs);
+  gap: var(--sp-2xs, 4px);
 }
 
 .poll-choice-btn {
@@ -12,9 +12,9 @@
   min-height: 48px;
   padding: var(--sp-s) var(--sp-m);
   overflow: hidden;
-  border: 1px solid var(--mat-sys-outline);
+  border: 1px solid transparent;
   border-radius: var(--segment-start) var(--segment-start) var(--segment-end) var(--segment-end);
-  background: var(--mat-sys-surface-container-low);
+  background: var(--mat-sys-surface-container);
   color: var(--mat-sys-on-surface);
   font: inherit;
   font-size: var(--mat-sys-body-medium-size);
@@ -24,9 +24,9 @@
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   transition:
-    border-color 0.16s ease,
-    background-color 0.16s ease,
-    transform 0.1s ease;
+    border-color var(--motion-effects, 180ms) ease,
+    background-color var(--motion-effects, 180ms) ease,
+    border-radius var(--motion-standard, 220ms) ease;
 }
 
 .poll-choice-btn:not([aria-disabled='true']):hover {
@@ -34,16 +34,12 @@
   background: var(--state-hover);
 }
 
-.poll-choice-btn:not([aria-disabled='true']):active {
-  transform: scale(0.99);
-}
-
-
 .poll-choice-btn.is-picked,
 .poll-choice-btn.is-picked:not([aria-disabled='true']):hover {
-  border-color: var(--engage-accent);
-  background: var(--engage-selection);
-  color: var(--engage-on-selection);
+  border-color: var(--mat-sys-primary);
+  border-radius: var(--r-xl);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
 }
 
 .poll-choice-btn.is-picked .poll-choice-stat,
@@ -104,6 +100,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .poll-choice-btn,
   .poll-choice-fill {
     transition: none;
   }

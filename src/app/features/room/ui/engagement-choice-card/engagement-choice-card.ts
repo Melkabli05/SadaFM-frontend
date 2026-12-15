@@ -1,5 +1,18 @@
 import { DOCUMENT } from '@angular/common';
-import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, type OnChanges, output, signal, type SimpleChanges } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  type OnChanges,
+  output,
+  signal,
+  type SimpleChanges,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import type { RoomActivity } from '../../../../shared/models/voice-room.model';
@@ -85,7 +98,8 @@ import { MAX_NOTEBOOK_PHRASE_LENGTH } from '../../utils/chat-learning.utils';
           @let elapsed = formatElapsed(outcome.elapsedSec);
           <p class="quiz-feedback" [class.is-miss]="outcome.isCorrect === false" role="status">
             @if (outcome.isCorrect) {
-              Correct — nice work!@if (outcome.points > 0) {
+              Correct — nice work!
+              @if (outcome.points > 0) {
                 (+{{ outcome.points }} pts{{ elapsed ? ' · ' + elapsed : '' }})
               }
               @if (outcome.streak >= 2) {
@@ -159,10 +173,9 @@ import { MAX_NOTEBOOK_PHRASE_LENGTH } from '../../utils/chat-learning.utils';
                 class="truth-option is-interactive"
                 [class.is-selected]="isPicked"
                 [attr.aria-pressed]="isPicked"
-                [attr.aria-label]="'Guess statement ' + ($index + 1) + ': ' + statement"
+                [attr.aria-label]="statement"
                 (click)="selectOption.emit($index)"
               >
-                <span class="truth-index">{{ $index + 1 }}</span>
                 <span class="truth-text" dir="auto">{{ statement }}</span>
                 @if (isPicked) {
                   <mat-icon class="truth-picked-mark" aria-hidden="true">check</mat-icon>
@@ -176,7 +189,6 @@ import { MAX_NOTEBOOK_PHRASE_LENGTH } from '../../utils/chat-learning.utils';
                 [class.is-selected]="isPicked"
               >
                 <span class="truth-fill-bar" [style.width.%]="pct" aria-hidden="true"></span>
-                <span class="truth-index">{{ $index + 1 }}</span>
                 <span class="truth-text" dir="auto">{{ statement }}</span>
                 @if (isOdd || isPicked || count > 0) {
                   <span class="truth-outcome">
@@ -214,7 +226,8 @@ import { MAX_NOTEBOOK_PHRASE_LENGTH } from '../../utils/chat-learning.utils';
             @let elapsed = formatElapsed(outcome.elapsedSec);
             <p class="truth-feedback" [class.is-miss]="outcome.isCorrect === false">
               @if (outcome.isCorrect) {
-                Nailed it — you spotted the lie!@if (outcome.points > 0) {
+                Nailed it — you spotted the lie!
+                @if (outcome.points > 0) {
                   (+{{ outcome.points }} pts{{ elapsed ? ' · ' + elapsed : '' }})
                 }
               } @else {
@@ -302,11 +315,18 @@ export class EngagementChoiceCard implements OnChanges {
     const list = choice.closest<HTMLElement>('.truth-options');
     if (!list || !this.host.nativeElement.contains(list)) return;
 
-    afterNextRender(() => {
-      if (!choice.isConnected && list.isConnected && this.document.activeElement === this.document.body) {
-        list.focus({ preventScroll: true });
-      }
-    }, { injector: this.injector });
+    afterNextRender(
+      () => {
+        if (
+          !choice.isConnected &&
+          list.isConnected &&
+          this.document.activeElement === this.document.body
+        ) {
+          list.focus({ preventScroll: true });
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   canSaveQuizExplanation(): boolean {

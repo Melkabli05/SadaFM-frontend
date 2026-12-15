@@ -80,7 +80,9 @@ describe('RoomEngagementPeek', () => {
     // Switching focus to Hot seat shows timer and urgent styling when <= 10s remain.
     fixture.componentRef.setInput('focus', 'activity');
     fixture.detectChanges();
-    const timerEl = fixture.nativeElement.querySelector('.live-peek-progress[role=progressbar]') as HTMLElement;
+    const timerEl = fixture.nativeElement.querySelector(
+      '.live-peek-progress[role=progressbar]',
+    ) as HTMLElement;
     expect(fixture.nativeElement.querySelector('.live-peek-timer')).toBeNull();
     expect(timerEl.classList.contains('is-ending')).toBe(true);
     expect(timerEl.getAttribute('aria-valuetext')).toMatch(/^(?:[1-9]|10)s$/);
@@ -119,5 +121,65 @@ describe('RoomEngagementPeek', () => {
 
     choiceBtns[0]?.click();
     expect(guesses).toEqual([{ activityId: 'truth-1', choice: 0 }]);
+  });
+  it('switches the mobile workspace and keeps only one compact game action', () => {
+    const now = Date.now();
+    const snapshot: EngagementSnapshot = {
+      revision: 1,
+      serverNow: now,
+      microMicEnabled: false,
+      activity: {
+        id: 'act-1',
+        type: 'HOT_SEAT',
+        authorId: 'host-1',
+        prompt: 'What coffee order never fails?',
+        startedAt: now,
+      },
+      poll: {
+        id: 'poll-1',
+        question: 'Morning or night practice?',
+        optionA: 'Morning',
+        optionB: 'Night',
+        status: 'OPEN',
+        countA: 0,
+        countB: 0,
+      },
+    };
+    const fixture = TestBed.createComponent(RoomEngagementPeek);
+    const focus: ('activity' | 'poll')[] = [];
+    let expanded = 0;
+    fixture.componentInstance.focusChange.subscribe((value) => focus.push(value));
+    fixture.componentInstance.expand.subscribe(() => {
+      expanded += 1;
+    });
+    fixture.componentRef.setInput('workspace', true);
+    fixture.componentRef.setInput('snapshot', snapshot);
+    fixture.componentRef.setInput('visiblePoll', snapshot.poll);
+    fixture.componentRef.setInput('focus', 'poll');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const find = (selector: string) => host.querySelector<HTMLButtonElement>(selector);
+    expect(host.querySelectorAll('.live-peek-switch')).toHaveLength(1);
+    expect(find('.live-peek-choice-btn')).toBeNull();
+    find('.live-peek-switch')?.click();
+    expect(focus).toEqual(['activity']);
+    find('.live-peek-open-action')?.click();
+    expect(expanded).toBe(1);
+
+    find('[aria-label="Minimize activity preview"]')?.click();
+    fixture.detectChanges();
+    expect(host.querySelector('.live-peek-prompt')).toBeNull();
+    expect(find('.live-peek-open-action')).toBeNull();
+    find('[aria-label="Show activity preview"]')?.click();
+    fixture.detectChanges();
+    expect(host.querySelector('.live-peek-prompt')).not.toBeNull();
+
+    fixture.componentRef.setInput('forceMinimized', true);
+    fixture.componentRef.setInput('canExpand', false);
+    fixture.detectChanges();
+    expect(find('.live-peek-expand-btn')).toBeNull();
+    expect(find('.live-peek-open-action')).toBeNull();
+    expect(host.querySelectorAll('.live-peek-switch')).toHaveLength(1);
   });
 });

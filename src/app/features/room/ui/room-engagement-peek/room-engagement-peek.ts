@@ -40,6 +40,10 @@ export class RoomEngagementPeek {
   readonly visiblePoll = input<RoomPoll | null>(null);
   readonly focus = input<'activity' | 'poll'>('activity');
   readonly canExpand = input(true);
+  readonly workspace = input(false);
+  readonly forceMinimized = input(false);
+  readonly minimized = signal(false);
+  readonly isMinimized = computed(() => this.forceMinimized() || this.minimized());
   readonly chainMeta = input<QuizChainPeekMeta | null>(null);
   readonly wordMeta = input<WordPeekMeta | null>(null);
   readonly quizMeta = input<QuizPeekMeta | null>(null);
@@ -79,6 +83,10 @@ export class RoomEngagementPeek {
 
     const timer = setInterval(() => this.now.set(Date.now()), 1000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  togglePreview(): void {
+    this.minimized.update((minimized) => !minimized);
   }
 
   keepFocus(event: MouseEvent): void {

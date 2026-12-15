@@ -11,6 +11,33 @@ import { readTextInputValue } from '../../../utils/input-event.utils';
 @Component({
   selector: 'app-engagement-studio-poll-section',
   imports: [EngagementIcon, EngagementStudioGamePacks, MatFormFieldModule, MatInputModule],
+  styles: `
+    .poll-question-field {
+      --mat-form-field-container-text-size: var(--mat-sys-title-medium-size);
+    }
+    .studio-quick-bar button {
+      min-block-size: var(--touch-min, 48px);
+    }
+    .studio-poll-pair {
+      display: grid;
+      gap: var(--sp-2xs, 4px);
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .studio-poll-pair mat-form-field {
+      min-inline-size: 0;
+      border-radius: var(--r-s);
+      background: var(--mat-sys-surface-container);
+      padding: var(--sp-xs);
+    }
+    .studio-poll-pair mat-form-field:first-child {
+      border-start-start-radius: var(--r-xl);
+      border-start-end-radius: var(--r-xl);
+    }
+    .studio-poll-pair mat-form-field:last-child {
+      border-end-start-radius: var(--r-xl);
+      border-end-end-radius: var(--r-xl);
+    }
+  `,
   template: `
     <div class="studio-field-stack" data-mode="POLL">
       @if (packs().length > 0) {
@@ -39,11 +66,11 @@ import { readTextInputValue } from '../../../utils/input-event.utils';
           (click)="shuffle.emit()"
         >
           <app-engagement-icon kind="SHUFFLE" size="xs" [bare]="true" />
-          <span>New poll</span>
+          <span>New idea</span>
         </button>
       </div>
 
-      <mat-form-field class="full-width">
+      <mat-form-field class="full-width poll-question-field">
         <mat-label>Ask the room</mat-label>
         <input
           matInput
@@ -58,7 +85,7 @@ import { readTextInputValue } from '../../../utils/input-event.utils';
       </mat-form-field>
 
       <div class="studio-poll-pair">
-        <mat-form-field>
+        <mat-form-field subscriptSizing="dynamic">
           <mat-label>Choice A</mat-label>
           <input
             matInput
@@ -71,7 +98,7 @@ import { readTextInputValue } from '../../../utils/input-event.utils';
           />
         </mat-form-field>
 
-        <mat-form-field>
+        <mat-form-field subscriptSizing="dynamic">
           <mat-label>Choice B</mat-label>
           <input
             matInput

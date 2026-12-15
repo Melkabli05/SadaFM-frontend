@@ -219,3 +219,95 @@
     transition: none;
   }
 }
+
+/* The mobile workspace uses existing activity roles, not a separate palette. */
+.is-workspace {
+  --peek-surface: var(--mat-sys-surface-container-low);
+  --peek-ink: var(--mat-sys-on-surface);
+  --peek-on-accent: var(--mat-sys-on-primary);
+  min-block-size: var(--touch-min, 48px);
+  border-radius: var(--r-xl);
+  background: var(--peek-surface);
+
+  .live-peek-title,
+  .live-peek-prompt {
+    color: var(--peek-ink);
+  }
+
+  .live-peek-switch,
+  .live-peek-expand-btn,
+  .live-peek-open-action {
+    min-block-size: var(--touch-min, 48px);
+  }
+
+  .live-peek-expand-btn {
+    min-inline-size: var(--touch-min, 48px);
+  }
+
+  &:not(.is-minimized) {
+    padding: var(--sp-s);
+    padding-block-start: var(--sp-m);
+
+    .live-peek-main {
+      flex-basis: 100%;
+    }
+
+    .live-peek-controls {
+      inline-size: 100%;
+    }
+  }
+
+  &.is-minimized {
+    --peek-surface: var(--mat-sys-surface-container-low);
+    --peek-ink: var(--mat-sys-on-surface);
+  }
+}
+
+.live-peek-open-action {
+  flex: 1;
+  max-inline-size: 100%;
+  white-space: normal;
+
+  @include mat.button-overrides(
+    (
+      filled-container-color: var(--peek-accent),
+      filled-label-text-color: var(--peek-on-accent),
+    )
+  );
+}
+
+.is-workspace:not(.is-minimized)[data-kind='HOT_SEAT'] {
+  --peek-surface: var(--activity-hot-seat-container);
+  --peek-ink: var(--activity-hot-seat-on-container);
+  --peek-on-accent: var(--activity-hot-seat-on-accent);
+}
+
+.is-workspace:not(.is-minimized)[data-kind='QUIZ_ROUND'] {
+  --peek-surface: var(--activity-quiz-container);
+  --peek-ink: var(--activity-quiz-on-container);
+  --peek-on-accent: var(--activity-quiz-on-accent);
+}
+
+.is-workspace:not(.is-minimized)[data-kind='POLL'] {
+  --peek-surface: var(--activity-poll-container);
+  --peek-ink: var(--activity-poll-on-container);
+  --peek-on-accent: var(--activity-poll-on-accent);
+}
+
+.is-workspace:not(.is-minimized)[data-kind='WORD_CHALLENGE'] {
+  --peek-surface: var(--activity-word-container);
+  --peek-ink: var(--activity-word-on-container);
+  --peek-on-accent: var(--activity-word-on-accent);
+}
+
+.is-workspace:not(.is-minimized)[data-kind='TWO_TRUTHS'] {
+  --peek-surface: var(--activity-truths-container);
+  --peek-ink: var(--activity-truths-on-container);
+  --peek-on-accent: var(--activity-truths-on-accent);
+}
+
+.is-workspace:not(.is-minimized)[data-kind='FINISH_SENTENCE'] {
+  --peek-surface: var(--activity-story-container);
+  --peek-ink: var(--activity-story-on-container);
+  --peek-on-accent: var(--activity-story-on-accent);
+}
