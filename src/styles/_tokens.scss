@@ -122,7 +122,7 @@
   --section-gap: clamp(1.25rem, 2.2vw, 1.75rem);
   --card-pad: clamp(1rem, 2vw, 1.5rem);
   --dialog-pad: clamp(1rem, 3vw, 1.5rem);
-  --mobile-tabbar-height: 60px;
+  --mobile-tabbar-height: max(56px, 3.5rem);
   --mobile-tabbar-offset: 12px;
   --mobile-tabbar-clearance: calc(
     var(--mobile-tabbar-height) + var(--mobile-tabbar-offset) + 28px +

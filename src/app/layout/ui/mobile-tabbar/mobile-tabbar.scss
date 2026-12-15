@@ -1,127 +1,175 @@
-@use '@angular/material' as mat;
+@use "@angular/material" as mat;
 
 :host {
   position: fixed;
   z-index: 50;
-  left: max(var(--sp-s), env(safe-area-inset-left, 0px));
-  right: max(var(--sp-s), env(safe-area-inset-right, 0px));
-  inset-block-end: calc(var(--mobile-tabbar-offset) + env(safe-area-inset-bottom, 0px));
+  left: max(var(--sp-m), env(safe-area-inset-left, 0px));
+  right: max(var(--sp-m), env(safe-area-inset-right, 0px));
+  inset-block-end: calc(
+    var(--mobile-tabbar-offset) + env(safe-area-inset-bottom, 0px)
+  );
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--sp-s);
   max-inline-size: 28rem;
   margin-inline: auto;
+  container: mobile-navigation / inline-size;
   pointer-events: none;
 }
 
 .mobile-tab-nav {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  box-sizing: border-box;
+  display: flex;
   align-self: stretch;
   min-block-size: var(--mobile-tabbar-height);
-  padding: var(--sp-xs) var(--sp-s);
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: var(--r-l-max);
-  background: var(--mat-sys-surface-container-lowest);
-  box-shadow: var(--elevation-1);
+  padding: var(--sp-xs);
+  border-radius: var(--r-full);
+  background: var(--mat-sys-surface-container);
   pointer-events: auto;
 }
 
 .mobile-tab {
   display: flex;
-  flex-direction: column;
+  flex: 1 0 var(--touch-min);
   align-items: center;
   justify-content: center;
-  gap: var(--sp-xxs);
+  min-inline-size: var(--touch-min);
   min-block-size: var(--touch-min);
-  padding-block: 2px;
-  border-radius: var(--r-m);
+  border-radius: var(--r-full);
   color: var(--mat-sys-on-surface-variant);
-  font-size: 0.75rem;
-  font-weight: 550;
-  line-height: 1.15;
-  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.2;
   text-decoration: none;
+  transition:
+    flex-grow var(--motion-spatial) var(--motion-standard-easing),
+    background-color var(--motion-effects) var(--motion-standard-easing),
+    color var(--motion-effects) var(--motion-standard-easing);
 }
 
 .mobile-tab.active {
-  color: var(--mat-sys-primary);
-  font-weight: 700;
+  flex-grow: 4;
+  color: var(--selected-ink);
+  background: var(--selected-bg);
 }
 
 @media (hover: hover) {
-  .mobile-tab:hover {
+  .mobile-tab:not(.active):hover {
     background: var(--state-hover);
   }
+}
+
+.mobile-tab:focus-visible,
+.mobile-golive-fab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.mobile-golive-fab:focus-visible {
+  outline-color: var(--mat-sys-on-primary);
+  outline-offset: -4px;
 }
 
 .mobile-tab-icon {
   position: relative;
   display: grid;
+  flex: none;
   place-items: center;
-  inline-size: min(100%, 2.75rem);
-  block-size: 1.75rem;
-  border-radius: var(--r-m);
-  transition:
-    background-color var(--motion-effects) var(--motion-standard-easing),
-    border-radius var(--motion-effects) var(--motion-standard-easing);
+  inline-size: var(--icon-l);
+  block-size: var(--icon-l);
 
   mat-icon {
-    inline-size: 1.375rem;
-    block-size: 1.375rem;
-    font-size: 1.375rem;
+    inline-size: var(--icon-l);
+    block-size: var(--icon-l);
+    font-size: var(--icon-l);
   }
 }
 
-.mobile-tab.active .mobile-tab-icon {
-  border-radius: var(--r-full);
-  background: var(--selected-bg);
-  color: var(--selected-ink);
+.mobile-tab-label {
+  max-inline-size: 0;
+  margin-inline-start: 0;
+  overflow: hidden;
+  opacity: 0;
+  white-space: nowrap;
+  transition:
+    max-inline-size var(--motion-spatial) var(--motion-standard-easing),
+    margin-inline-start var(--motion-spatial) var(--motion-standard-easing),
+    opacity var(--motion-effects) var(--motion-standard-easing);
 }
 
-.mobile-tab-label {
-  max-inline-size: 100%;
-  overflow-wrap: anywhere;
+.mobile-tab.active .mobile-tab-label {
+  max-inline-size: 6em;
+  margin-inline-start: var(--sp-xs);
+  opacity: 1;
 }
 
 .mobile-tab-avatar {
   display: grid;
-  inline-size: 1.375rem;
-  block-size: 1.375rem;
+  inline-size: var(--icon-l);
+  block-size: var(--icon-l);
   place-items: center;
   overflow: hidden;
-  border: 1px solid var(--mat-sys-outline);
   border-radius: var(--r-full);
-  background: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
-  font-weight: 650;
-
-  img {
-    inline-size: 100%;
-    block-size: 100%;
-    object-fit: cover;
-  }
 }
 
 .mobile-tab-badge {
   position: absolute;
   inset-block-start: -0.125rem;
   inset-inline-end: -0.125rem;
-  --count-badge-shadow: 0 0 0 2px var(--mat-sys-surface-container-lowest);
+  --count-badge-shadow: 0 0 0 2px var(--mat-sys-surface-container);
+}
+
+.mobile-tab.active .mobile-tab-badge {
+  --count-badge-shadow: 0 0 0 2px var(--selected-bg);
 }
 
 .mobile-golive-fab {
   @include mat.fab-overrides(
     (
       small-container-shape: var(--r-l-inc),
-      small-container-elevation-shadow: var(--elevation-1),
-      small-state-layer-color: var(--on-primary-btn),
+      small-container-color: var(--mat-sys-primary),
+      small-foreground-color: var(--mat-sys-on-primary),
+      small-container-elevation-shadow: none,
+      small-state-layer-color: var(--mat-sys-on-primary),
     )
   );
-  min-inline-size: 56px;
-  min-block-size: 56px;
+  inline-size: 56px;
+  block-size: 56px;
   pointer-events: auto;
+}
+
+// At 320px or with enlarged text, show all labels without shrinking targets.
+@container mobile-navigation (width < 19rem) {
+  .mobile-tab-nav {
+    border-radius: var(--r-l-max);
+  }
+
+  .mobile-tab,
+  .mobile-tab.active {
+    flex: 1 0 var(--touch-min);
+    flex-direction: column;
+    gap: 2px;
+    border-radius: var(--r-l-inc);
+  }
+
+  .mobile-tab-label,
+  .mobile-tab.active .mobile-tab-label {
+    max-inline-size: 100%;
+    margin-inline-start: 0;
+    overflow-wrap: anywhere;
+    opacity: 1;
+    white-space: normal;
+    font-size: 0.75rem;
+    text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-tab,
+  .mobile-tab-label {
+    transition: none;
+  }
 }
 
 @media (min-width: 48rem) {
