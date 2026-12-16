@@ -159,6 +159,14 @@ function escapeRegExp(value: string): string {
 }
 
 /**
+ * Faro matches resource URLs as regexes, even if a transport supplies a string.
+ * Exclude our own collector by origin and path, regardless of query parameters.
+ */
+export function faroCollectorIgnorePattern(collectorUrl: string): RegExp {
+  return new RegExp(`^${escapeRegExp(sanitizeFaroUrl(collectorUrl))}(?:[?#]|$)`);
+}
+
+/**
  * Bounded auth-funnel vocabulary. Stage/provider are the only attributes
  * ever sent -- no user id, email, error message or return URL -- so the
  * series count in Loki is capped at 3 stages x 4 providers.
@@ -300,7 +308,13 @@ export class GrafanaFaroService {
         persistent: true,
         samplingRate: 1,
       },
-      ignoreUrls: [/auth0\.com/, /google-analytics\.com/, /klipy\.com/, PRIVATE_MESSAGING_API],
+      ignoreUrls: [
+        faroCollectorIgnorePattern(collectorUrl),
+        /auth0\.com/,
+        /google-analytics\.com/,
+        /klipy\.com/,
+        PRIVATE_MESSAGING_API,
+      ],
       beforeSend: (item) => isPrivateMessagingPath(item.meta.page?.url ?? '') ||
         isPrivateMessagingPath(this.document.location.pathname) ? null : scrubFaroItem(item),
     });
@@ -340,3 +354,4 @@ export class GrafanaFaroService {
     });
   }
 }
+

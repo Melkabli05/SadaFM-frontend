@@ -1,6 +1,7 @@
 import type { TransportItem } from '@grafana/faro-web-sdk';
 import {
   authFunnelProvider,
+  faroCollectorIgnorePattern,
   hashFaroUserId,
   isAllowedFaroHost,
   resolveFaroCollectorUrl,
@@ -50,6 +51,21 @@ describe('Grafana Faro helpers', () => {
     expect(endpoint).toBe(
       'https://collector.example.com/collect/app-key?region=eu&ngsw-bypass=1',
     );
+  });
+
+  it('excludes collector timings without excluding other requests', () => {
+    const endpoint = 'https://collector.example.com/collect/a.b';
+    const collectorUrl = endpoint + '?region=eu&ngsw-bypass=1';
+    const ignored = faroCollectorIgnorePattern(collectorUrl);
+
+    // Faro's resource observer uses String.match, not string equality.
+    expect(collectorUrl.match(ignored)).not.toBeNull();
+    expect(endpoint.match(ignored)).not.toBeNull();
+    expect((endpoint + '?ngsw-bypass=1').match(ignored)).not.toBeNull();
+    expect((endpoint + '-other?ngsw-bypass=1').match(ignored)).toBeNull();
+    expect('https://collector.example.com/collect/axb'.match(ignored)).toBeNull();
+    expect('https://collector.example.com/api/v1/users'.match(ignored)).toBeNull();
+    expect('https://other.example.com/collect/a.b'.match(ignored)).toBeNull();
   });
 
   it('drops query strings and fragments from URLs', () => {
@@ -102,3 +118,4 @@ describe('Grafana Faro helpers', () => {
     expect(await hashFaroUserId('u-456')).not.toBe(hash);
   });
 });
+
