@@ -153,6 +153,34 @@ describe('ChatSocketService', () => {
     remove();
   });
 
+  it('accepts only revision-matched mutation frames and preserves gap recovery', async () => {
+    const socket = await connect();
+    const receive = vi.fn();
+    const remove = service.onRevision(receive);
+    const summary = { unreadMessages: 1, unreadConversations: 1, pendingRequests: 0, unseenRequests: 0 };
+    const item = { conversationId, status: 'ACTIVE', participant: { id: ticket },
+      lastActivityAt: '2026-12-16T18:00:00Z', unreadCount: 1 };
+    const mutation = { conversationId, messageId: ticket, hidden: true };
+    socket.frame({ type: 'revision', revision: 8, invalidateHistory: true, mutation,
+      inboxState: { revision: 8, unreadSummary: summary, item } });
+    expect(receive).toHaveBeenLastCalledWith(expect.objectContaining({ conversationId, invalidateHistory: false,
+      mutation: { conversationId, messageId: ticket, message: null } }));
+    socket.frame({ type: 'revision', revision: 10, invalidateHistory: true, mutation,
+      inboxState: { revision: 10, unreadSummary: summary, item } });
+    expect(receive).toHaveBeenLastCalledWith(expect.objectContaining({ conversationId: null, invalidateHistory: true }));
+    expect(receive.mock.lastCall?.[0].mutation).toBeUndefined();
+    remove();
+  });
+
+  it('rejects stale bootstrap unread totals', async () => {
+    await connect();
+    const summary = { unreadMessages: 2, unreadConversations: 1, pendingRequests: 0, unseenRequests: 0 };
+    expect(service.adoptUnreadSnapshot('user-1', 6, summary)).toBe(false);
+    expect(service.adoptUnreadSnapshot('other', 7, summary)).toBe(false);
+    expect(service.adoptUnreadSnapshot('user-1', 7, summary)).toBe(true);
+    expect(service.unreadSummary()).toEqual({ account: 'user-1', summary });
+  });
+
   it('recognizes scoped read events only when their cursor and projection match', async () => {
     const socket = await connect();
     const receive = vi.fn();
