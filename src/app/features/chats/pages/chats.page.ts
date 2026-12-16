@@ -1024,6 +1024,13 @@ export class ChatsPage {
     let lastAppliedRevision = 0;
     let lastHistoryRevision = 0;
     let lastRefreshRevision = 0;
+    let lastInboxAppliedRevision = 0;
+    this.destroyRef.onDestroy(this.stream.onInboxUpdate((event) => {
+      if (event.revision === Math.max(lastRefreshRevision, lastInboxAppliedRevision) + 1 &&
+          this.store.applyLiveInboxItem(event.account, event.item)) {
+        lastInboxAppliedRevision = event.revision;
+      }
+    }));
     this.destroyRef.onDestroy(this.stream.onMessageUpdates((event) => {
       const matchesWatch =
         this.store.accountId() === event.account &&
@@ -1055,7 +1062,11 @@ export class ChatsPage {
         lastRefreshRevision > 0 &&
         revision > lastRefreshRevision &&
         lastAppliedRevision === revision;
-      if (revision <= lastRefreshRevision) lastAppliedRevision = revision;
+      const inboxApplied = lastRefreshRevision > 0 && revision > lastRefreshRevision && lastInboxAppliedRevision === revision;
+      if (revision <= lastRefreshRevision) {
+        lastAppliedRevision = revision;
+        lastInboxAppliedRevision = revision;
+      }
       lastRefreshRevision = revision;
       const historyRevision = this.stream.messagingHistoryRevision();
       const refreshHistory = historyRevision !== lastHistoryRevision;
@@ -1081,9 +1092,10 @@ export class ChatsPage {
             !scopedConversationId && (needsDetails || this.requestsVisible());
           const includeHistory = !historyApplied && (!scopedConversationId || isActiveScope);
           if (live && !needsDetails && !includeRequests && !includeHistory) {
-            this.store.scheduleLiveInboxSync();
+            if (!inboxApplied) this.store.scheduleLiveInboxSync();
           } else {
             this.store.onSync({
+              includeInbox: !inboxApplied || needsDetails,
               announceIncoming: live,
               revalidateHistory: refreshHistory,
               includeRequests,
@@ -1406,7 +1418,8 @@ export class ChatsPage {
   }
   updateConnectivity(): void {
     this.offline.set(this.doc.defaultView?.navigator.onLine === false);
-    if (!this.offline()) void this.store.refresh();
+    // The socket's ready/PING revision recovery already owns reconnect refreshes.
+    if (!this.offline() && !this.stream.streamHealthy()) void this.store.refresh({ includeRequests: this.requestsVisible() });
   }
   setStartDraft(value: string): void {
     const recipient = this.recipient();
