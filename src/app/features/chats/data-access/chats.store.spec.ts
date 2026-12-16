@@ -681,6 +681,63 @@ describe('ChatsStore', () => {
     expect(store.incomingAnnouncement()).toEqual({ count: 1, revision: 1 });
   });
 
+  it('applies a complete watched append without an HTTP history read, deduplicating overlap', async () => {
+    await connected();
+    const peer = message(3, 'live-peer', 'peer');
+    expect(store.applyLiveUpdates('me', 'room', { messages: [peer], hasMore: false })).toBe(true);
+    expect(store.messages().map((entry) => entry.sequence)).toEqual([2, 3]);
+    expect(store.incomingAnnouncement().count).toBe(1);
+    expect(store.applyLiveUpdates('me', 'room', { messages: [peer], hasMore: false })).toBe(true);
+    expect(store.messages()).toHaveLength(2);
+    expect(store.incomingAnnouncement().revision).toBe(1);
+    http.expectNone(url);
+    http.expectNone(url + '/after?afterSequence=2');
+  });
+
+  it('rejects stale account, wrong conversation, malformed order and incomplete live windows', async () => {
+    await connected();
+    const peer = message(3, 'peer', 'peer');
+    expect(store.applyLiveUpdates('other', 'room', { messages: [peer], hasMore: false })).toBe(false);
+    expect(store.applyLiveUpdates('me', 'other', { messages: [peer], hasMore: false })).toBe(false);
+    expect(store.applyLiveUpdates('me', 'room', { messages: [peer], hasMore: true })).toBe(false);
+    expect(store.applyLiveUpdates('me', 'room', {
+      messages: [message(4, 'later'), peer], hasMore: false,
+    })).toBe(false);
+    expect(store.messages().map((entry) => entry.sequence)).toEqual([2]);
+  });
+
+  it('does not overwrite a newer acknowledgement with an overlapping watched window', async () => {
+    await connected();
+    store.setWatchReady('me', 'room', true);
+    store.setDraft('Text');
+    const sending = store.send();
+    const post = commands.expectOne('SEND');
+    const saved = message(4, (post.command.send as DraftPayload).clientMessageId);
+    post.flush({ conversationId: 'room', status: 'ACTIVE', message: saved,
+      inboxUpdate: { lastActivityAt: saved.createdAt, unreadCount: 0 } });
+    await sending;
+    await Promise.resolve();
+    http.expectNone(conversation);
+    http.expectNone(url);
+    const peer = message(3, 'peer', 'peer');
+    expect(store.applyLiveUpdates('me', 'room', {
+      messages: [peer, { ...saved, text: 'Stale snapshot' }], hasMore: false,
+    })).toBe(true);
+    expect(store.messages().map((entry) => entry.sequence)).toEqual([2, 3, 4]);
+    expect(store.messages().at(-1)?.text).toBe(saved.text);
+  });
+
+  it('cancels an in-flight history page immediately when switching conversations', async () => {
+    await connected();
+    const loading = store.loadOlder();
+    const old = http.expectOne(url + '?beforeSequence=2');
+    const opening = store.open('another');
+    expect(old.cancelled).toBe(true);
+    http.expectOne(conversation + '/another/messages').flush({ messages: [] });
+    await Promise.all([loading, opening]);
+    expect(store.messages()).toEqual([]);
+  });
+
   it('coalesces repeated hints for the same chat into a single incremental history request', async () => {
     await connected();
     store.onSync(true, false, false, true, 'room');
