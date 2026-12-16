@@ -6,7 +6,7 @@ import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import { environment } from '../../../../environments/environment';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
 import type { MessagingNoticeDto } from '../../notifications/models/notification.model';
-import type { ChatReactionEmoji, DraftPayload, InboxItem, MessageUpdates } from './chats.api';
+import type { ChatMessage, ChatReactionEmoji, DraftPayload, InboxItem, MessageUpdates } from './chats.api';
 
 const PROTOCOL = 'sadafm-chat-v1';
 const COMMAND_TIMEOUT_MS = 12_000;
@@ -61,6 +61,12 @@ export interface LiveInboxState {
   readonly lastReadSequence?: number;
 }
 
+export interface LiveMutation {
+  readonly conversationId: string;
+  readonly messageId: string;
+  readonly message: ChatMessage | null;
+}
+
 export interface ChatRevision {
   readonly account: string;
   readonly live: boolean;
@@ -68,6 +74,7 @@ export interface ChatRevision {
   readonly conversationId: string | null;
   readonly readOnly?: boolean;
   readonly updates?: MessageUpdates;
+  readonly mutation?: LiveMutation;
   readonly inboxState?: LiveInboxState;
 }
 
@@ -156,6 +163,20 @@ function inboxStateFrom(value: unknown, revision: number): LiveInboxState | unde
   };
 }
 
+function mutationFrom(value: unknown, inboxState: LiveInboxState | undefined): LiveMutation | undefined {
+  if (!isRecord(value)) return undefined;
+  const { conversationId, messageId, hidden, message } = value;
+  if (!isUuid(conversationId) || !isUuid(messageId) || inboxState?.item?.conversationId !== conversationId)
+    return undefined;
+  if (hidden === true && message == null) return { conversationId, messageId, message: null };
+  if (hidden !== false || !isRecord(message) || message['id'] !== messageId ||
+      message['conversationId'] !== conversationId || !isUuid(message['senderId']) ||
+      !isUuid(message['clientMessageId']) || !isRevision(message['sequence']) ||
+      typeof message['createdAt'] !== 'string' || !Number.isFinite(Date.parse(message['createdAt'])))
+    return undefined;
+  return { conversationId, messageId, message: message as unknown as ChatMessage };
+}
+
 function isAck(frame: Record<string, unknown>): frame is Record<string, unknown> & Ack {
   return frame['type'] === 'ack' &&
     isUuid(frame['requestId']) &&
@@ -185,6 +206,8 @@ export class ChatSocketService {
   private readonly base = inject(API_BASE_URL);
   private readonly readyState = signal(false);
   readonly streamHealthy = this.readyState.asReadonly();
+  private readonly directMutationState = signal(false);
+  readonly mutationUpdates = computed(() => this.readyState() && this.directMutationState());
   private readonly sync = signal<SyncState>({
     revision: 0, historyRevision: 0, live: false, conversationId: null,
   });
@@ -254,6 +277,7 @@ export class ChatSocketService {
         clearInterval(pingTimer);
         clearTimeout(typingTimer);
         this.readyState.set(false);
+        this.directMutationState.set(false);
         this.typingState.set(null);
         this.connectedAccount = null;
         const socket = this.socket;
@@ -329,6 +353,7 @@ export class ChatSocketService {
                 attempt = 0;
                 this.serverRevision = frame['revision'];
                 this.connectedAccount = account;
+                this.directMutationState.set(frame['mutationUpdates'] === true);
                 this.reconcile({ account, live: false, invalidateHistory: true, conversationId: null });
                 this.readyState.set(true);
                 pingTimer = setInterval(() => {
@@ -359,14 +384,16 @@ export class ChatSocketService {
                 const readId = frame['readConversationId'];
                 const readScope = isUuid(readId) && inboxState?.item?.conversationId === readId &&
                   inboxState?.lastReadSequence !== undefined ? readId : null;
-                const scope = !gap && !invalidated ? readScope ?? (isUuid(id) ? id : null) : null;
+                const mutation = !gap && invalidated ? mutationFrom(frame['mutation'], inboxState) : undefined;
+                const scope = !gap && (!invalidated || mutation) ?
+                  mutation?.conversationId ?? readScope ?? (isUuid(id) ? id : null) : null;
                 const readOnly = scope !== null && scope === readScope;
                 const updates = frame['updates'];
                 const window = scope && isRecord(updates) && Array.isArray(updates['messages']) &&
                   typeof updates['hasMore'] === 'boolean' ? updates as unknown as MessageUpdates : undefined;
                 this.reconcile({
-                  account, live: !gap, invalidateHistory: gap || invalidated,
-                  conversationId: scope, readOnly, updates: window, inboxState,
+                  account, live: !gap, invalidateHistory: gap || (invalidated && !mutation),
+                  conversationId: scope, readOnly, updates: window, mutation, inboxState,
                 });
                 if (scope && window) {
                   this.events.dispatchEvent(new CustomEvent<LiveMessageUpdates>('messages', {
