@@ -443,3 +443,58 @@
     transition: none;
   }
 }
+
+.pp-messaging {
+  margin-block: var(--sp-3, 12px);
+
+  h3 {
+    margin: 0 0 var(--sp-2, 8px);
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-title-small);
+  }
+}
+
+.pp-messaging-rows {
+  display: grid;
+  gap: var(--sp-1, 4px);
+}
+
+.pp-messaging-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-3, 12px);
+  padding: var(--sp-3, 12px);
+  min-block-size: 64px;
+  background: var(--mat-sys-surface-container);
+  border-radius: 4px;
+
+  &:first-child {
+    border-start-start-radius: 20px;
+    border-start-end-radius: 20px;
+  }
+  &:last-child {
+    border-end-start-radius: 20px;
+    border-end-end-radius: 20px;
+  }
+}
+
+.pp-messaging-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 42px;
+  block-size: 42px;
+  border-radius: 16px;
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+
+  &[data-tone='coral'] {
+    background: var(--mat-sys-secondary-container);
+    color: var(--mat-sys-on-secondary-container);
+  }
+
+  &[data-tone='lavender'] {
+    background: var(--mat-sys-tertiary-container);
+    color: var(--mat-sys-on-tertiary-container);
+  }
+}

@@ -1,10 +1,11 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { inject, PLATFORM_ID, Service, signal } from '@angular/core';
 import { AuthService } from '@auth0/auth0-angular';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, Subject } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { buildAuthHeaders$ } from '../../../core/auth/dpop-headers';
 import type {
+  MessagingNoticeDto,
   NotificationBroadcastMessage,
   NotificationDto,
   NotificationFilter,
@@ -20,6 +21,31 @@ const RESUME_RECONCILE_THRESHOLD_MS = 3_000;
 const SSE_IDLE_TIMEOUT_MS = 45_000;
 const LEADER_HEARTBEAT_INTERVAL_MS = 10_000;
 const LOCK_STARVATION_MS = 8_000;
+const NOTICES_SEEN_LIMIT = 256;
+
+function readMessagingNotice(raw: unknown): MessagingNoticeDto | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { id, messageId, conversationId, kind, mediaType, previewAllowed, soundAllowed } =
+    raw as Partial<MessagingNoticeDto>;
+  if (
+    typeof id !== 'string' ||
+    !id ||
+    id.length > 128 ||
+    typeof messageId !== 'string' ||
+    !messageId ||
+    messageId.length > 128 ||
+    typeof conversationId !== 'string' ||
+    !conversationId ||
+    conversationId.length > 128 ||
+    (kind !== 'MESSAGE' && kind !== 'REQUEST') ||
+    (mediaType !== 'TEXT' && mediaType !== 'GIF' && mediaType !== 'VOICE') ||
+    typeof previewAllowed !== 'boolean' ||
+    typeof soundAllowed !== 'boolean'
+  ) {
+    return null;
+  }
+  return { id, messageId, conversationId, kind, mediaType, previewAllowed, soundAllowed };
+}
 
 export interface ParsedSseResult {
   readonly events: readonly {
@@ -130,6 +156,9 @@ export class NotificationStreamService {
   private readonly messagingRefreshState = signal(0);
   readonly messagingRefresh = this.messagingRefreshState.asReadonly();
   private messagingRevision: bigint | null = null;
+  private readonly messagingNoticeEvents = new Subject<MessagingNoticeDto>();
+  readonly messagingNotices = this.messagingNoticeEvents.asObservable();
+  private readonly knownNotices = new Set<string>();
 
   private sessionController: AbortController | null = null;
   private lockController: AbortController | null = null;
@@ -193,6 +222,8 @@ export class NotificationStreamService {
           handlers.onRelationshipChanged?.(msg.item);
         } else if (msg.type === 'MESSAGING_REFRESH') {
           this.acceptMessagingRevision(msg.revision);
+        } else if (msg.type === 'MESSAGING_NOTICE') {
+          this.acceptMessagingNotice(readMessagingNotice(msg.item));
         } else if (msg.type === 'SYNC_INBOX') {
           handlers.onSyncInbox?.();
         }
@@ -263,6 +294,7 @@ export class NotificationStreamService {
     this.channel = null;
     this.lastEventId = null;
     this.messagingRevision = null;
+    this.knownNotices.clear();
     this.retryAttempt = 0;
     this.retryAfterOverrideMs = null;
     this.streamUrlIndex = 0;
@@ -274,6 +306,17 @@ export class NotificationStreamService {
     this.lastLeaderHeartbeatMs = 0;
     this.lastBroadcastHeartbeatMs = 0;
     this.hiddenSinceMs = null;
+  }
+
+  private acceptMessagingNotice(item: MessagingNoticeDto | null): boolean {
+    if (!item || this.knownNotices.has(item.id)) return false;
+    this.knownNotices.add(item.id);
+    if (this.knownNotices.size > NOTICES_SEEN_LIMIT) {
+      const oldest = this.knownNotices.values().next().value;
+      if (oldest !== undefined) this.knownNotices.delete(oldest);
+    }
+    this.messagingNoticeEvents.next(item);
+    return true;
   }
 
   private acceptMessagingRevision(revision: string): boolean {
@@ -526,6 +569,19 @@ export class NotificationStreamService {
         buffer = parsed.remainder;
 
         for (const frame of parsed.events) {
+          if (frame.event === 'messaging.notice') {
+            // Notices have no SSE cursor and the server never includes them in replay.
+            if (frame.id) continue;
+            try {
+              const item = readMessagingNotice(JSON.parse(frame.data));
+              if (item && this.acceptMessagingNotice(item) && !signal.aborted) {
+                this.broadcast({ type: 'MESSAGING_NOTICE', item });
+              }
+            } catch {
+              // Malformed notices cannot affect the Alerts stream.
+            }
+            continue;
+          }
           if (frame.event === 'messaging.refresh') {
             if (this.acceptMessagingRevision(frame.data)) {
               this.broadcast({ type: 'MESSAGING_REFRESH', revision: frame.data });

@@ -556,6 +556,122 @@ describe('ChatsStore', () => {
     lists();
   });
 
+  it('only acknowledges a pending request when its own thread is reviewed', async () => {
+    store.setAccount('me');
+    http.expectOne(conversation).flush({ items: [] });
+    http.expectOne(requests).flush({
+      items: [
+        {
+          conversationId: 'room',
+          requesterId: 'peer',
+          expiresAt: '2026-12-17T20:01:00Z',
+          initialMessage: message(2, 'request', 'peer'),
+          seenAt: null,
+        },
+      ],
+    });
+    await Promise.resolve();
+    await store.markRequestSeen('room');
+    http.expectNone('/api/v1/message-requests/room/seen');
+    const opened = store.open('room');
+    http.expectOne(url).flush({ messages: [message(2, 'request', 'peer')] });
+    await opened;
+    const review = store.markRequestSeen('room');
+    await store.markRequestSeen('room');
+    const request = http.expectOne('/api/v1/message-requests/room/seen');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toBeNull();
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    await review;
+    expect(store.requests()).toHaveLength(1);
+    expect(store.requests()[0]?.seenAt).toBeTruthy();
+    await store.markRequestSeen('room');
+    http.expectNone('/api/v1/message-requests/room/seen');
+  });
+
+  it('reviews a directly hydrated request without injecting it into the paginated list', async () => {
+    await connected();
+    store.adoptDetails('me', { ...row, status: 'PENDING', canSend: false });
+    const direct = {
+      conversationId: 'room',
+      requesterId: 'peer',
+      expiresAt: '2026-12-17T20:01:00Z',
+      initialMessage: message(2, 'request', 'peer'),
+    };
+    store.adoptPendingRequest('other-account', direct);
+    expect(store.activeRequest()).toBeNull();
+    store.adoptPendingRequest('me', direct);
+    expect(store.activeRequest()).toEqual(direct);
+    expect(store.requests()).toEqual([]);
+    const review = store.markRequestSeen('room');
+    http.expectOne('/api/v1/message-requests/room/seen').flush(null);
+    await review;
+    expect(store.activeRequest()?.seenAt).toBeTruthy();
+    store.adoptDetails('me', { ...row, status: 'ACTIVE', canSend: true });
+    expect(store.activeRequest()).toBeNull();
+  });
+
+  it('uses the server mute state without clearing unread counts', async () => {
+    await connected();
+    store.adoptDetails('me', { ...row, canSend: true, mutedUntil: null, mutedIndefinitely: false });
+    const saving = store.setMute('EIGHT_HOURS');
+    const req = http.expectOne(`${conversation}/room/mute`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ duration: 'EIGHT_HOURS' });
+    const until = '2026-12-16T04:01:00Z';
+    req.flush({ mutedUntil: until, mutedIndefinitely: false });
+    expect(await saving).toBe(true);
+    expect(store.activeDetails()?.mutedUntil).toBe(until);
+    expect(store.inbox()[0]?.unreadCount).toBe(1);
+    http.expectNone(`${conversation}/room/read`);
+  });
+
+  it('never applies an earlier thread’s mute response to the current thread', async () => {
+    await connected();
+    store.adoptDetails('me', { ...row, canSend: true, mutedUntil: null, mutedIndefinitely: false });
+    const saving = store.setMute('INDEFINITE');
+    const pending = http.expectOne(`${conversation}/room/mute`);
+    const opening = store.open('another');
+    http.expectOne(`${conversation}/another/messages`).flush({ messages: [] });
+    await opening;
+    pending.flush({ mutedUntil: null, mutedIndefinitely: true });
+    expect(await saving).toBe(false);
+    expect(store.activeDetails()).toBeNull();
+  });
+
+  it('announces new received messages without replaying initial or paged history', async () => {
+    await connected();
+    expect(store.incomingAnnouncement().revision).toBe(0);
+    const older = store.loadOlder();
+    http.expectOne(`${url}?beforeSequence=2`).flush({ messages: [message(1, 'old', 'peer')] });
+    await older;
+    expect(store.incomingAnnouncement().revision).toBe(0);
+    const refreshed = store.refresh();
+    lists();
+    http.expectOne(url).flush({
+      messages: [message(2, 'existing', 'peer'), message(3, 'mine'), message(4, 'new', 'peer')],
+    });
+    await refreshed;
+    expect(store.incomingAnnouncement()).toEqual({ revision: 1, count: 1 });
+  });
+
+  it('revokes an existing send allowance only for the matching account and conversation', async () => {
+    await connected();
+    store.adoptDetails('me', { ...row, canSend: true });
+    store.invalidateSendPermission('different-account', 'room');
+    store.invalidateSendPermission('me', 'elsewhere');
+    expect(store.activeDetails()?.canSend).toBe(true);
+    store.invalidateSendPermission('me', 'room');
+    expect(store.activeDetails()?.canSend).toBe(false);
+  });
+
+  it('does not resubmit a cursor already confirmed by details', async () => {
+    await connected();
+    store.adoptDetails('me', { ...row, canSend: true, lastReadSequence: 2 });
+    await store.markRead(2);
+    http.expectNone(`${conversation}/room/read`);
+  });
+
   it('loads older messages using a server cursor and never marks inbox browsing read', async () => {
     await connected();
     http.expectNone(`${conversation}/room/read`);

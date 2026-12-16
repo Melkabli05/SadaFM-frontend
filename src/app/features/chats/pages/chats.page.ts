@@ -16,6 +16,9 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { OverlayContainer } from '@angular/cdk/overlay';
+import { MatRadioModule } from '@angular/material/radio';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
@@ -31,6 +34,7 @@ import {
   ChatsApi,
   MESSAGE_MAX_LENGTH,
   type ReportReason,
+  type ConversationMuteDuration,
   type ChatGif,
   type Participant,
 } from '../data-access/chats.api';
@@ -45,6 +49,7 @@ import { ChatsAvailability } from '../../../core/services/chats-availability';
 import { NotificationStreamService } from '../../notifications/data-access/notification-stream.service';
 import { ChatsStore } from '../data-access/chats.store';
 import { ChatVoiceNote } from '../ui/chat-voice-note';
+import { PrivateChatAttention } from '../../../core/services/private-chat-attention';
 import { BrowserStorage } from '../../../core/services/browser-storage';
 import { InRoomBanner } from '../../../layout/ui/inroom-banner/inroom-banner';
 import { AppStore } from '../../../core/store/app.store';
@@ -81,6 +86,7 @@ type InboxView = 'all' | 'unread' | 'requests';
     MatIconModule,
     MatMenuModule,
     MatDialogModule,
+    MatRadioModule,
     SearchField,
     SegmentedControl,
   ],
@@ -91,12 +97,23 @@ type InboxView = 'all' | 'unread' | 'requests';
   host: {
     '(window:online)': 'updateConnectivity()',
     '(window:offline)': 'updateConnectivity()',
+    '(window:focus)': 'onWindowFocus()',
+    '(window:resize)': 'recheckRead()',
+    '(document:visibilitychange)': 'recheckRead()',
   },
 })
 export class ChatsPage {
   readonly store = inject(ChatsStore);
   readonly availability = inject(ChatsAvailability);
   private readonly stream = inject(NotificationStreamService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly privateAudio = signal<HTMLAudioElement | null>(null);
+  private readonly privateAttention = inject(PrivateChatAttention);
+  private readonly reviewingRequest = viewChild<ElementRef<HTMLElement>>('reviewingRequest');
+  private readonly threadComposer = viewChild<MessageComposer>('threadComposer');
+  private lastReviewedRequest = '';
+  private readonly liveAnnouncer = inject(LiveAnnouncer);
+  private readonly overlay = inject(OverlayContainer);
   private readonly dialog = inject(MatDialog);
   private readonly bottomSheet = inject(MatBottomSheet);
   private readonly profiles = inject(ProfilePreviewService);
@@ -220,9 +237,40 @@ export class ChatsPage {
     this.store.requests().filter(({ requesterId }) => !this.relations.isBlocked(requesterId)),
   );
   readonly conversation = this.store.activeConversation;
-  readonly incoming = computed(() =>
-    this.visibleRequests().find((x) => x.conversationId === this.id()),
-  );
+  readonly incoming = computed(() => {
+    const picked =
+      this.visibleRequests().find((x) => x.conversationId === this.id()) ??
+      this.store.activeRequest();
+    return picked && !this.relations.isBlocked(picked.requesterId) ? picked : undefined;
+  });
+  private readonly directRequestKey = computed(() => {
+    const account = this.store.accountId(),
+      conversation = this.id();
+    return account &&
+      account === this.availability.accountId() &&
+      conversation &&
+      conversation === this.store.activeId() &&
+      this.requestsView() &&
+      this.store.activeDetails()?.status === 'PENDING' &&
+      this.store.activeStatus() === 'PENDING' &&
+      !this.visibleRequests().some((item) => item.conversationId === conversation)
+      ? account + ':' + conversation
+      : undefined;
+  });
+  private readonly directRequest = rxResource({
+    params: () => {
+      const key = this.directRequestKey();
+      const cut = key?.indexOf(':') ?? -1;
+      return key && cut >= 0
+        ? { account: key.slice(0, cut), conversation: key.slice(cut + 1) }
+        : undefined;
+    },
+    stream: ({ params }) =>
+      this.api.pendingRequest(params.conversation).pipe(
+        map((request) => ({ account: params.account, request })),
+        catchError(() => of(null)),
+      ),
+  });
   private readonly users = inject(UsersApi);
   private readonly requesterBatch = computed(() => {
     const account = this.availability.accountId();
@@ -254,6 +302,26 @@ export class ChatsPage {
       this.recipientProfile() ??
       (this.incoming() ? this.requesterProfiles().get(this.incoming()!.requesterId) : undefined),
   );
+  readonly muteOptions: readonly { value: ConversationMuteDuration; label: string }[] = [
+    { value: 'ONE_HOUR', label: '1 hour' },
+    { value: 'EIGHT_HOURS', label: '8 hours' },
+    { value: 'TWENTY_FOUR_HOURS', label: '24 hours' },
+    { value: 'INDEFINITE', label: 'Until I unmute' },
+  ];
+  readonly muteChoice = signal<ConversationMuteDuration>('EIGHT_HOURS');
+  readonly savingMute = signal(false);
+  readonly canMute = computed(() => {
+    const detail = this.store.activeDetails();
+    return (
+      detail?.conversationId === this.id() &&
+      typeof detail?.mutedIndefinitely === 'boolean' &&
+      this.store.activeStatus() === 'ACTIVE'
+    );
+  });
+  readonly conversationMuted = computed(() => {
+    const detail = this.store.activeDetails();
+    return detail?.mutedIndefinitely === true || Date.parse(detail?.mutedUntil ?? '') > this.now();
+  });
   readonly blocking = signal(false);
   readonly blockTarget = computed(() => {
     const conversation = this.id();
@@ -339,7 +407,13 @@ export class ChatsPage {
     stream: ({ params }) =>
       this.api.details(params.conversation).pipe(
         map((detail) => ({ account: params.account, detail })),
-        catchError(() => of(null)),
+        catchError((error: { status?: number }) =>
+          of({
+            account: params.account,
+            conversation: params.conversation,
+            denied: error.status === 401 || error.status === 403 || error.status === 404,
+          }),
+        ),
       ),
   });
   readonly roomMicInUse = computed(() => {
@@ -371,15 +445,21 @@ export class ChatsPage {
   private anchor: { element: HTMLElement; top: number } | null = null;
   private docking = true;
   private restoreDistance: number | undefined;
+  private detailsRefreshTimer: ReturnType<typeof setTimeout> | undefined;
+  private lastDetailsRefresh = 0;
 
   constructor() {
     this.store.bindAccount(this.availability.accountId);
+    effect(() => {
+      const loaded = this.directRequest.value();
+      if (loaded) untracked(() => this.store.adoptPendingRequest(loaded.account, loaded.request));
+    });
     effect(() => {
       const revision = this.stream.messagingRefresh();
       if (revision > 0 && this.availability.accountId()) {
         untracked(() => {
           this.store.onSync();
-          if (this.store.activeDetails()?.canSend === false) this.details.reload();
+          this.scheduleDetailsRefresh();
         });
       }
     });
@@ -395,12 +475,103 @@ export class ChatsPage {
     effect(() => {
       this.recipient();
       this.store.accountId();
+      this.id();
       this.reportNotice.set('');
     });
     if (this.supportBrowser) {
       const clock = setInterval(() => this.now.set(Date.now()), 60_000);
-      this.destroyRef.onDestroy(() => clearInterval(clock));
+      const mediaListening = new AbortController();
+      const mediaEvent = (event: Event) => {
+        if (!(event.target instanceof HTMLAudioElement)) return;
+        const audio = event.target;
+        if (event.type === 'play' || event.type === 'playing') this.privateAudio.set(audio);
+        else if (this.privateAudio() === audio) this.privateAudio.set(null);
+      };
+      for (const event of ['play', 'playing', 'pause', 'ended', 'emptied', 'error']) {
+        this.host.nativeElement.addEventListener(event, mediaEvent, {
+          capture: true,
+          signal: mediaListening.signal,
+        });
+      }
+      effect(() => {
+        this.id();
+        this.store.accountId();
+        this.privateAudio.set(null);
+      });
+      afterRenderEffect(() => {
+        const audio = this.privateAudio();
+        this.store.messages();
+        if (audio && !this.host.nativeElement.contains(audio)) this.privateAudio.set(null);
+      });
+      this.privateAttention.bind(
+        this.destroyRef,
+        computed(
+          () =>
+            !!this.privateAudio() ||
+            this.threadComposer()?.voiceOpen() === true ||
+            this.store.voiceDraft() !== null,
+        ),
+      );
+      const overlays = new MutationObserver(() => this.recheckRead());
+      overlays.observe(this.overlay.getContainerElement(), { childList: true, subtree: true });
+      const viewport = this.doc.defaultView?.visualViewport;
+      const recheckRead = () => this.recheckRead();
+      viewport?.addEventListener('resize', recheckRead);
+      viewport?.addEventListener('scroll', recheckRead);
+      this.destroyRef.onDestroy(() => {
+        mediaListening.abort();
+        clearTimeout(this.detailsRefreshTimer);
+        viewport?.removeEventListener('resize', recheckRead);
+        viewport?.removeEventListener('scroll', recheckRead);
+        clearInterval(clock);
+        overlays.disconnect();
+      });
     }
+    let incomingRevision = this.store.incomingAnnouncement().revision;
+    let deliveryRevision = this.store.deliveryAnnouncement().revision;
+    let announcementTimer: ReturnType<typeof setTimeout> | undefined;
+    let count = 0;
+    let deliveryFailure: string | null = null;
+    effect((onCleanup) => {
+      const account = this.store.accountId();
+      const thread = this.id();
+      if (!account || !thread) return;
+      onCleanup(() => {
+        clearTimeout(announcementTimer);
+        announcementTimer = undefined;
+        count = 0;
+        deliveryFailure = null;
+      });
+    });
+    effect(() => {
+      const incoming = this.store.incomingAnnouncement();
+      const delivery = this.store.deliveryAnnouncement();
+      if (incoming.revision === incomingRevision && delivery.revision === deliveryRevision) return;
+      if (incoming.revision !== incomingRevision) count += incoming.count;
+      if (delivery.revision !== deliveryRevision) {
+        deliveryFailure = delivery.uncertain ? 'Delivery not confirmed' : 'Message not sent';
+      }
+      incomingRevision = incoming.revision;
+      deliveryRevision = delivery.revision;
+      const owner = untracked(() => this.store.accountId());
+      const thread = untracked(() => this.id());
+      if (!owner || !thread || announcementTimer !== undefined) return;
+      announcementTimer = setTimeout(() => {
+        const message = deliveryFailure ?? (count === 1 ? 'New message' : `${count} new messages`);
+        count = 0;
+        deliveryFailure = null;
+        announcementTimer = undefined;
+        if (
+          owner === this.store.accountId() &&
+          thread === this.id() &&
+          this.doc.hasFocus() &&
+          this.doc.visibilityState === 'visible' &&
+          !this.hasReadOverlay()
+        ) {
+          void this.liveAnnouncer.announce(message, 'polite', 1800);
+        }
+      }, 750);
+    });
     effect(() => {
       const supported = this.media()?.inboxFilters === true;
       const requests = this.requestsView();
@@ -427,7 +598,20 @@ export class ChatsPage {
         account = this.store.accountId();
       if (!thread || !account) {
         this.unreadSnapshot.set(null);
-      } else if (result && result.detail.conversationId === thread && result.account === account) {
+      } else if (
+        result &&
+        'denied' in result &&
+        result.denied &&
+        result.conversation === thread &&
+        result.account === account
+      ) {
+        untracked(() => this.store.invalidateSendPermission(account, thread));
+      } else if (
+        result &&
+        'detail' in result &&
+        result.detail.conversationId === thread &&
+        result.account === account
+      ) {
         untracked(() => {
           this.store.adoptDetails(account, result.detail);
           const prior = this.unreadSnapshot();
@@ -479,6 +663,7 @@ export class ChatsPage {
         this.unseen.set(false);
         this.heading()?.nativeElement.focus({ preventScroll: true });
       }
+      this.markReviewedRequest();
       if (!el || !this.id()) return;
       if (this.restoreDistance !== undefined && !this.store.loadingHistory() && entries.length) {
         el.scrollTop = Math.max(0, el.scrollHeight - el.clientHeight - this.restoreDistance);
@@ -572,35 +757,139 @@ export class ChatsPage {
   private bottom(el: HTMLElement): void {
     el.scrollTop = el.scrollHeight;
   }
+  onWindowFocus(): void {
+    this.scheduleDetailsRefresh();
+    this.recheckRead();
+  }
+
+  private scheduleDetailsRefresh(): void {
+    if (
+      !this.supportBrowser ||
+      !this.id() ||
+      this.offline() ||
+      this.detailsRefreshTimer !== undefined
+    )
+      return;
+    // The stream only exposes an opaque sequence. Revalidate either permission state,
+    // but collapse bursts of messages/read events instead of issuing a lookup per event.
+    this.detailsRefreshTimer = setTimeout(
+      () => {
+        this.detailsRefreshTimer = undefined;
+        this.lastDetailsRefresh = Date.now();
+        this.details.reload();
+      },
+      Math.max(1000, 10_000 - (Date.now() - this.lastDetailsRefresh)),
+    );
+  }
+
+  recheckRead(): void {
+    this.markReviewedRequest();
+    const el = this.log()?.nativeElement;
+    if (el) this.markVisible(el);
+  }
+
+  private markReviewedRequest(): void {
+    const panel = this.reviewingRequest()?.nativeElement;
+    const account = this.store.accountId();
+    const request = this.incoming();
+    if (!panel || !account || !request) {
+      this.lastReviewedRequest = '';
+      return;
+    }
+    const key = account + ':' + request.conversationId;
+    if (
+      !this.supportBrowser ||
+      request.seenAt ||
+      this.lastReviewedRequest === key ||
+      this.offline() ||
+      !this.doc.hasFocus() ||
+      this.doc.visibilityState !== 'visible' ||
+      this.hasReadOverlay() ||
+      this.store.activeId() !== request.conversationId
+    )
+      return;
+    const rect = panel.getBoundingClientRect();
+    if (rect.height === 0 || rect.bottom <= 0 || rect.top >= this.doc.documentElement.clientHeight)
+      return;
+    this.lastReviewedRequest = key;
+    void this.store.markRequestSeen(request.conversationId);
+  }
+
+  private hasReadOverlay(): boolean {
+    return (
+      this.overlay
+        .getContainerElement()
+        .querySelector(
+          '.cdk-overlay-backdrop-showing, [role="menu"], [role="dialog"], [role="alertdialog"]',
+        ) !== null
+    );
+  }
+
   private markVisible(el: HTMLElement): void {
     if (
-      !this.docking ||
-      this.capabilityResource.isLoading() ||
+      !this.supportBrowser ||
+      !this.doc.hasFocus() ||
       this.doc.visibilityState !== 'visible' ||
+      this.hasReadOverlay() ||
+      this.offline() ||
+      this.store.loadingHistory() ||
+      this.capabilityResource.isLoading() ||
+      this.id() !== this.store.activeId() ||
       this.store.activeStatus() !== 'ACTIVE'
     )
       return;
-    if (
-      this.media()?.conversationLookup &&
-      (this.details.isLoading() || this.details.value() === undefined)
-    )
-      return;
-    const messages = this.store.messages(),
-      account = this.store.accountId();
-    let seq: number | null = null;
-    for (let i = messages.length - 1; i >= 0; i--) {
-      const row = messages[i];
-      if (row?.sequence != null && row.senderId !== account) {
-        seq = row.sequence;
+    if (this.media()?.conversationLookup && !this.store.activeDetails()) return;
+
+    const region = el.getBoundingClientRect();
+    const viewport = this.doc.defaultView?.visualViewport;
+    const top = Math.max(region.top, viewport?.offsetTop ?? 0);
+    const bottom = Math.min(
+      region.bottom,
+      viewport ? viewport.offsetTop + viewport.height : this.doc.documentElement.clientHeight,
+    );
+    const account = this.store.accountId();
+    const rows = el.querySelectorAll<HTMLElement>('[data-sequence]:not(.mine)');
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const row = rows[i];
+      if (!row) continue;
+      const rect = row.getBoundingClientRect();
+      // The end of a long message must be exposed, but its start need not fit at the same time.
+      if (rect.bottom > top && rect.bottom <= bottom + 1) {
+        const seq = Number(row.dataset['sequence']);
+        if (account && Number.isSafeInteger(seq) && seq > 0) void this.store.markRead(seq);
         break;
       }
     }
-    if (!seq) return;
-    const lastEl = el.querySelector<HTMLElement>('[data-sequence="' + seq + '"]');
-    if (!lastEl) return;
-    const rect = lastEl.getBoundingClientRect(),
-      region = el.getBoundingClientRect();
-    if (rect.bottom <= region.bottom + 1 && rect.bottom > region.top) void this.store.markRead(seq);
+  }
+
+  async changeMute(template: TemplateRef<unknown>, unmute = false): Promise<void> {
+    const scope = { account: this.store.accountId(), id: this.id() };
+    if (!scope.account || !scope.id || !this.canMute() || this.savingMute() || this.offline())
+      return;
+    const current = () =>
+      !this.destroyRef.destroyed &&
+      this.store.accountId() === scope.account &&
+      this.id() === scope.id &&
+      this.canMute();
+    this.muteChoice.set('EIGHT_HOURS');
+    this.savingMute.set(true);
+    try {
+      const duration = unmute
+        ? 'OFF'
+        : await firstValueFrom(
+            this.dialog.open<unknown, unknown, ConversationMuteDuration>(template).afterClosed(),
+          );
+      if (!duration || !current() || this.offline()) return;
+      const saved = await this.store.setMute(duration);
+      if (saved && current()) {
+        this.reportNotice.set(unmute ? 'Conversation unmuted.' : 'Conversation muted.');
+      }
+    } catch {
+      if (current())
+        this.reportNotice.set('Couldn’t update conversation notifications. Try again.');
+    } finally {
+      if (!this.destroyRef.destroyed) this.savingMute.set(false);
+    }
   }
   updateConnectivity(): void {
     this.offline.set(this.doc.defaultView?.navigator.onLine === false);

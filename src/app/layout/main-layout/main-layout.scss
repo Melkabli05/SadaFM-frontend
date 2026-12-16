@@ -246,3 +246,27 @@
     --mobile-tabbar-extra-clearance: calc(var(--touch-min) + var(--sp-xs));
   }
 }
+
+// Keep chat attention above the measured tabbar (including enlarged labels)
+// and the existing stacked voice player, without covering either control.
+.app.banner-visible:not(.chats-active) {
+  --messaging-notice-offset: calc(
+    var(--inroom-player-block-end) + var(--inroom-banner-height) + var(--sp-s)
+  );
+}
+
+@media (max-width: 64rem) {
+  .app {
+    --messaging-notice-nav-floor: calc(
+      max(var(--chat-attention-tabbar-height, 0px), var(--mobile-tabbar-height)) +
+        var(--mobile-tabbar-offset) + env(safe-area-inset-bottom, 0px) + var(--sp-s)
+    );
+    --messaging-notice-offset: var(--messaging-notice-nav-floor);
+  }
+
+  .app.banner-visible:not(.chats-active) {
+    --messaging-notice-offset: calc(
+      var(--messaging-notice-nav-floor) + var(--inroom-banner-height) + var(--sp-s)
+    );
+  }
+}

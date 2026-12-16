@@ -15,12 +15,22 @@
     <a
       class="mobile-tab"
       routerLink="/chats"
+      [attr.aria-label]="chatsLabel()"
       routerLinkActive="active"
       ariaCurrentWhenActive="page"
     >
-      <span class="mobile-tab-icon" aria-hidden="true"
-        ><mat-icon>chat_bubble_outline</mat-icon></span
-      >
+      <span class="mobile-tab-icon" aria-hidden="true">
+        <mat-icon>chat_bubble_outline</mat-icon>
+        @if (chatsBadgeCount() > 0) {
+          <app-count-badge
+            class="mobile-tab-badge"
+            [count]="chatsBadgeCount()"
+            tone="primary"
+            size="sm"
+            aria-hidden="true"
+          />
+        }
+      </span>
       <span class="mobile-tab-label">Chats</span>
     </a>
   }

@@ -74,14 +74,35 @@
   </a>
 
   @if (chatsAvailable()) {
-    <a mat-list-item class="nav-pill-item" [disableRipple]="true" data-view="chats"
-       routerLink="/chats" routerLinkActive="route-active" #chatsRla="routerLinkActive"
-       [class.active]="!notificationsOpen() && chatsRla.isActive"
-       [activated]="!notificationsOpen() && chatsRla.isActive"
-       ariaCurrentWhenActive="page" matTooltip="Chats" matTooltipPosition="right"
-       [matTooltipDisabled]="!collapsed()" (click)="closeNotifications.emit()">
+    <a
+      mat-list-item
+      class="nav-pill-item"
+      [disableRipple]="true"
+      data-view="chats"
+      routerLink="/chats"
+      [attr.aria-label]="chatsLabel()"
+      routerLinkActive="route-active"
+      #chatsRla="routerLinkActive"
+      [class.active]="!notificationsOpen() && chatsRla.isActive"
+      [activated]="!notificationsOpen() && chatsRla.isActive"
+      ariaCurrentWhenActive="page"
+      matTooltip="Chats"
+      matTooltipPosition="right"
+      [matTooltipDisabled]="!collapsed()"
+      (click)="closeNotifications.emit()"
+    >
       <mat-icon matListItemIcon class="icon-20" aria-hidden="true">chat_bubble_outline</mat-icon>
       <span matListItemTitle class="tab-label">Chats</span>
+      @if (chatsBadgeCount() > 0) {
+        <app-count-badge
+          matListItemMeta
+          class="tab-count"
+          [count]="chatsBadgeCount()"
+          tone="primary"
+          size="sm"
+          aria-hidden="true"
+        />
+      }
     </a>
   }
 

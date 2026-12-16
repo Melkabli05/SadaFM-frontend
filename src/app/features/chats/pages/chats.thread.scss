@@ -203,3 +203,17 @@
 .starter-list button:active {
   background: var(--mat-sys-surface-container-high);
 }
+
+.mute-options {
+  display: grid;
+  gap: var(--sp-1);
+  min-inline-size: 0;
+  mat-radio-button {
+    background: var(--mat-sys-surface-container);
+    border-radius: var(--mat-sys-corner-small);
+    &:has(input:checked) {
+      background: var(--mat-sys-primary-container);
+      border-radius: var(--mat-sys-corner-large);
+    }
+  }
+}

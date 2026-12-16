@@ -55,6 +55,37 @@ interface InvitePolicyOption {
   readonly label: string;
 }
 
+const MESSAGING_NOTIFICATION_OPTIONS = [
+  {
+    key: 'privateMessages',
+    title: 'New messages',
+    description: 'Private conversations',
+    icon: 'chat_bubble_outline',
+    tone: 'aqua',
+  },
+  {
+    key: 'messageRequests',
+    title: 'Message requests',
+    description: 'People who want to chat',
+    icon: 'mail_outline',
+    tone: 'coral',
+  },
+  {
+    key: 'messagePreviews',
+    title: 'Show message previews',
+    description: 'Include sender and message information in push alerts',
+    icon: 'visibility',
+    tone: 'lavender',
+  },
+  {
+    key: 'messageSounds',
+    title: 'Message sounds',
+    description: 'When using SadaFM',
+    icon: 'volume_up',
+    tone: 'aqua',
+  },
+] as const satisfies readonly (NotificationPreferenceOption & { icon: string; tone: string })[];
+
 const NOTIFICATION_OPTIONS: readonly NotificationPreferenceOption[] = [
   {
     key: 'hostWentLive',
@@ -164,6 +195,14 @@ export class ProfilePreferences {
   readonly blockedAccountsClicked = output<void>();
 
   readonly notificationOptions = NOTIFICATION_OPTIONS;
+  readonly messagingNotificationOptions = MESSAGING_NOTIFICATION_OPTIONS;
+  private readonly alertKeys = [
+    ...NOTIFICATION_OPTIONS.filter(
+      ({ key }) => key !== 'stageHandRaiseSound' && key !== 'stageHandRaiseVibration',
+    ).map(({ key }) => key),
+    'privateMessages',
+    'messageRequests',
+  ] as const;
   readonly socialNotificationOptions = NOTIFICATION_OPTIONS.filter(
     ({ key }) => key !== 'stageHandRaiseSound' && key !== 'stageHandRaiseVibration',
   );
@@ -193,10 +232,7 @@ export class ProfilePreferences {
   readonly enabledAlertCount = computed(() => {
     const prefs = this.preferences();
     if (!prefs) return 0;
-    return this.socialNotificationOptions.reduce(
-      (count, option) => count + Number(prefs.notifications[option.key]),
-      0,
-    );
+    return this.alertKeys.reduce((count, key) => count + Number(prefs.notifications[key]), 0);
   });
 
   readonly resolvedTimezone = computed(
@@ -235,7 +271,7 @@ export class ProfilePreferences {
     const prefs = this.preferences();
     if (!prefs) return '';
     const count = this.enabledAlertCount();
-    const total = this.socialNotificationOptions.length;
+    const total = this.alertKeys.length;
     if (this.activeQuietInfo().activeNow && prefs.notifications.quietHours) {
       return `Quiet until ${prefs.notifications.quietHours.end.slice(0, 5)}`;
     }
@@ -334,6 +370,8 @@ export class ProfilePreferences {
         roomDirectInvite: enableAll,
         commentMentions: enableAll,
         commentReply: enableAll,
+        privateMessages: enableAll,
+        messageRequests: enableAll,
         newFollower: enableAll,
       },
     });

@@ -2,9 +2,11 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import type { MessagePayload } from 'firebase/messaging';
 import { vi } from 'vitest';
+import { of, Subject, throwError } from 'rxjs';
+import { ChatsApi } from '../../chats/data-access/chats.api';
 import { PwaService } from '../../../core/services/pwa';
 import { environment } from '../../../../environments/environment';
 import {
@@ -145,6 +147,129 @@ describe('PushNotificationsService', () => {
     restoreServiceWorker?.();
     restoreServiceWorker = null;
     TestBed.inject(HttpTestingController).verify();
+  });
+
+  describe('cold messaging push navigation', () => {
+    const handoffPath = '/__sadafm_messaging_push_handoff__';
+    const route = {
+      url: '/chats',
+      navigate: vi.fn().mockResolvedValue(true),
+      events: new Subject<NavigationEnd | NavigationStart>(),
+    };
+    const chats = { details: vi.fn(), pendingRequest: vi.fn() };
+    let pending: Record<string, unknown> | null;
+    let lockDescriptor: PropertyDescriptor | undefined;
+    let cacheRead: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      route.url = '/chats';
+      route.navigate.mockClear();
+      chats.details
+        .mockReset()
+        .mockReturnValue(of({ conversationId: 'thread-1', status: 'ACTIVE' }));
+      chats.pendingRequest.mockReset().mockReturnValue(
+        of({
+          conversationId: 'thread-1',
+          expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        }),
+      );
+      TestBed.overrideProvider(Router, { useValue: route });
+      TestBed.overrideProvider(ChatsApi, { useValue: chats });
+      pending = {
+        accountId: 'account-a',
+        conversationId: 'thread-1',
+        kind: 'MESSAGE',
+        expiresAt: Date.now() + 30_000,
+      };
+      cacheRead = vi.fn(async (key: URL) =>
+        pending && key.pathname === handoffPath ? new Response(JSON.stringify(pending)) : undefined,
+      );
+      vi.stubGlobal('caches', {
+        open: async () => ({
+          match: cacheRead,
+          put: async () => undefined,
+          delete: async (key: URL) => {
+            if (key.pathname === handoffPath) pending = null;
+            return true;
+          },
+        }),
+      });
+      lockDescriptor = Object.getOwnPropertyDescriptor(navigator, 'locks');
+      let queue: Promise<unknown> = Promise.resolve();
+      Object.defineProperty(navigator, 'locks', {
+        configurable: true,
+        value: {
+          request: <T>(_name: string, operation: () => Promise<T>) => {
+            const result = queue.then(operation);
+            queue = result.catch(() => undefined);
+            return result;
+          },
+        },
+      });
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      if (lockDescriptor) Object.defineProperty(navigator, 'locks', lockDescriptor);
+      else Reflect.deleteProperty(navigator, 'locks');
+    });
+
+    it('claims once for the signed-in account and opens the authorized active thread', async () => {
+      route.url = '/';
+      const push = TestBed.inject(PushNotificationsService);
+      push.setMessagingPushAccount('account-a');
+      expect(chats.details).not.toHaveBeenCalled();
+      route.events.next(new NavigationStart(1, '/chats'));
+      route.url = '/chats';
+      route.events.next(new NavigationEnd(1, '/chats', '/chats'));
+      push.setMessagingPushAccount('account-a');
+      await vi.waitFor(() => expect(route.navigate).toHaveBeenCalledWith(['/chats', 'thread-1']));
+      expect(chats.details).toHaveBeenCalledTimes(1);
+      expect(route.navigate).toHaveBeenCalledTimes(1);
+      expect(pending).toBeNull();
+    });
+
+    it('revalidates pending requests before opening the Requests view', async () => {
+      pending!['kind'] = 'REQUEST';
+      chats.details.mockReturnValue(of({ conversationId: 'thread-1', status: 'PENDING' }));
+      TestBed.inject(PushNotificationsService).setMessagingPushAccount('account-a');
+      await vi.waitFor(() =>
+        expect(route.navigate).toHaveBeenCalledWith(['/chats', 'thread-1'], {
+          queryParams: { view: 'requests' },
+        }),
+      );
+      expect(chats.pendingRequest).toHaveBeenCalledWith('thread-1');
+    });
+
+    it('stays in Chats if the request is no longer available', async () => {
+      pending!['kind'] = 'REQUEST';
+      chats.details.mockReturnValue(of({ conversationId: 'thread-1', status: 'PENDING' }));
+      chats.pendingRequest.mockReturnValue(throwError(() => new Error('Request expired')));
+      TestBed.inject(PushNotificationsService).setMessagingPushAccount('account-a');
+      await vi.waitFor(() => expect(chats.pendingRequest).toHaveBeenCalledWith('thread-1'));
+      expect(route.navigate).not.toHaveBeenCalled();
+    });
+
+    it.each(['expired', 'other account'])('ignores a handoff for %s', async (reason) => {
+      if (reason === 'expired') pending!['expiresAt'] = Date.now() - 1;
+      else pending!['accountId'] = 'account-b';
+      TestBed.inject(PushNotificationsService).setMessagingPushAccount('account-a');
+      await vi.waitFor(() => expect(pending).toBeNull());
+      expect(chats.details).not.toHaveBeenCalled();
+      expect(route.navigate).not.toHaveBeenCalled();
+    });
+
+    it('does not open a thread if the account switches while checking access', async () => {
+      const details = new Subject<{ conversationId: string; status: string }>();
+      chats.details.mockReturnValue(details);
+      const push = TestBed.inject(PushNotificationsService);
+      push.setMessagingPushAccount('account-a');
+      await vi.waitFor(() => expect(chats.details).toHaveBeenCalled());
+      push.setMessagingPushAccount('account-b');
+      details.next({ conversationId: 'thread-1', status: 'ACTIVE' });
+      await Promise.resolve();
+      expect(route.navigate).not.toHaveBeenCalled();
+    });
   });
 
   it('tracks high intent and permanent dismissal for soft-ask prompt', () => {

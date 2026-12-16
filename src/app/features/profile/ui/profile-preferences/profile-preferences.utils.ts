@@ -8,7 +8,11 @@ export type NotificationToggleKey =
   | 'commentReply'
   | 'newFollower'
   | 'stageHandRaiseSound'
-  | 'stageHandRaiseVibration';
+  | 'stageHandRaiseVibration'
+  | 'privateMessages'
+  | 'messageRequests'
+  | 'messagePreviews'
+  | 'messageSounds';
 
 export interface QuietHoursPreset {
   readonly id: 'night' | 'late' | 'focus';
@@ -131,10 +135,7 @@ export function computeQuietWindowInfo(
   };
 }
 
-export function matchQuietPreset(
-  start: string,
-  end: string,
-): QuietHoursPreset['id'] | 'custom' {
+export function matchQuietPreset(start: string, end: string): QuietHoursPreset['id'] | 'custom' {
   const s = start.trim().slice(0, 5);
   const e = end.trim().slice(0, 5);
   const match = QUIET_HOURS_PRESETS.find((preset) => preset.start === s && preset.end === e);

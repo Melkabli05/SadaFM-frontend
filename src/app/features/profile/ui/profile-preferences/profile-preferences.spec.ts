@@ -18,6 +18,10 @@ function makePrefs(overrides?: Partial<UserPreferences>): UserPreferences {
       newFollower: true,
       stageHandRaiseSound: true,
       stageHandRaiseVibration: false,
+      privateMessages: true,
+      messageRequests: true,
+      messagePreviews: false,
+      messageSounds: false,
       quietHours: null,
       ...overrides?.notifications,
     },
@@ -52,11 +56,27 @@ describe('ProfilePreferences', () => {
     const host = fixture.nativeElement as HTMLElement;
     const radios = Array.from(host.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
     expect(radios).toHaveLength(0);
-    expect(host.textContent).toContain('5 of 5 alert preferences enabled');
-    expect(host.querySelectorAll('[role="switch"][aria-checked="true"]')).toHaveLength(5);
+    expect(host.textContent).toContain('7 of 7 alert preferences enabled');
+    expect(host.querySelectorAll('[role="switch"][aria-checked="true"]')).toHaveLength(7);
     expect(
       host.querySelector('#quietHoursToggle button[role="switch"]')?.getAttribute('aria-checked'),
     ).toBe('false');
+  });
+
+  it('emits a messaging-only merge patch from the Notifications settings', () => {
+    const fixture = TestBed.createComponent(ProfilePreferences);
+    fixture.componentRef.setInput('preferences', makePrefs());
+    const changes = vi.fn();
+    fixture.componentInstance.preferencesChange.subscribe(changes);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const messaging = host.querySelector('[aria-labelledby="messaging-notifications-h"]')!;
+    expect(messaging.querySelectorAll('button[role="switch"]')).toHaveLength(4);
+    messaging
+      .querySelector<HTMLButtonElement>('button[aria-labelledby="messagePreviews-label"]')!
+      .click();
+    expect(changes).toHaveBeenCalledWith({ notifications: { messagePreviews: true } });
   });
 
   it('reflects invite privacy context and supports pausing social alerts', () => {
@@ -81,6 +101,8 @@ describe('ProfilePreferences', () => {
         commentMentions: false,
         commentReply: false,
         newFollower: false,
+        privateMessages: false,
+        messageRequests: false,
       },
     });
 
@@ -199,6 +221,10 @@ describe('ProfilePreferences', () => {
           newFollower: true,
           stageHandRaiseSound: true,
           stageHandRaiseVibration: false,
+          privateMessages: true,
+          messageRequests: true,
+          messagePreviews: false,
+          messageSounds: false,
           quietHours: { start: '22:00', end: '07:00', timezone: 'UTC' },
         },
       }),

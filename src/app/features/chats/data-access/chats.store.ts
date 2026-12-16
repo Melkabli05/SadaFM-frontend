@@ -15,6 +15,7 @@ import {
   type ChatMessage,
   type ChatGif,
   type ConversationDetails,
+  type ConversationMuteDuration,
   type InboxFilter,
   type ConversationStatus,
   type DraftPayload,
@@ -126,6 +127,7 @@ export class ChatsStore {
   private dirty = false;
   private refreshing = false;
   private historyDirty = false;
+  private historyEstablished = false;
   private readonly drafts = signal(new Map<string, string>());
   private readonly voiceDrafts = signal(new Map<string, VoiceDraft>());
   private readonly recipientDrafts = signal(new Map<string, string>());
@@ -165,6 +167,14 @@ export class ChatsStore {
   private readonly inboxItems = signal<InboxItem[]>([]);
   private readonly recentInboxValue = signal<InboxItem[]>([]);
   private readonly requestItems = signal<PendingRequest[]>([]);
+  private readonly selectedRequest = signal<PendingRequest | null>(null);
+  readonly activeRequest = computed(() => {
+    const current = this.selectedRequest();
+    return this.activeStatus() === 'PENDING' && current?.conversationId === this.active()
+      ? current
+      : null;
+  });
+  private readonly requestSeenPending = new Set<string>();
   readonly accountId = this.account.asReadonly();
   readonly activeId = this.active.asReadonly();
   readonly inbox = this.inboxItems.asReadonly();
@@ -213,6 +223,8 @@ export class ChatsStore {
   readonly requestsError = signal<string | null>(null);
   readonly historyError = signal<string | null>(null);
   readonly startError = signal<string | null>(null);
+  readonly incomingAnnouncement = signal({ count: 0, revision: 0 });
+  readonly deliveryAnnouncement = signal({ uncertain: false, revision: 0 });
   readonly actionError = signal<string | null>(null);
   readonly hasMoreInbox = computed(() => Boolean(this.inboxCursor()));
   readonly hasMoreRequests = computed(() => Boolean(this.requestsCursor()));
@@ -267,6 +279,7 @@ export class ChatsStore {
     if (id === this.account()) return;
     this.epoch++;
     this.historyEpoch++;
+    this.historyEstablished = false;
     this.cancel$.next();
     this.account.set(id);
     this.permissionRevision.set(0);
@@ -274,6 +287,8 @@ export class ChatsStore {
     this.inboxItems.set([]);
     this.recentInboxValue.set([]);
     this.requestItems.set([]);
+    this.selectedRequest.set(null);
+    this.requestSeenPending.clear();
     this.history.set([]);
     this.drafts.set(new Map());
     this.voiceDrafts.set(new Map());
@@ -465,6 +480,31 @@ export class ChatsStore {
     )
       return;
     this.detailValue.set(detail);
+    const cursor = detail.lastReadSequence;
+    if (cursor != null) this.rememberReadCursor(detail.conversationId, cursor);
+  }
+
+  invalidateSendPermission(account: string, id: string): void {
+    const detail = this.activeDetails();
+    if (account === this.account() && id === this.active() && detail?.canSend) {
+      this.detailValue.set({ ...detail, canSend: false });
+    }
+  }
+
+  async setMute(duration: ConversationMuteDuration): Promise<boolean> {
+    const id = this.active();
+    const account = this.account();
+    if (!id || !account || this.activeStatus() !== 'ACTIVE') return false;
+    const epoch = this.epoch;
+    const threadEpoch = this.historyEpoch;
+    const mute = await this.call(this.api.setMute(id, duration));
+    if (epoch !== this.epoch || threadEpoch !== this.historyEpoch || this.active() !== id) {
+      return false;
+    }
+    const detail = this.activeDetails();
+    if (!detail) return false;
+    this.detailValue.set({ ...detail, ...mute });
+    return true;
   }
 
   applyBlock(conversationId: string): void {
@@ -538,9 +578,11 @@ export class ChatsStore {
   async open(id: string | null): Promise<void> {
     if (!this.account() || id === this.active()) return;
     this.historyEpoch++;
+    this.historyEstablished = false;
     this.historyDirty = false;
     this.active.set(id);
     this.detailValue.set(null);
+    this.selectedRequest.set(null);
     this.actionError.set(null);
     this.loadingHistory.set(false);
     this.loadingOlder.set(false);
@@ -590,11 +632,20 @@ export class ChatsStore {
         mode === 'refresh' && prior.length > 0 && (messages.length === 0 || oldest > newest + 1);
       const updated = (reset ? mergeChatMessages([], messages) : stitched).slice(-MAX_HISTORY);
       this.history.set(updated);
+      if (mode === 'refresh' && !reset && this.historyEstablished) {
+        const account = this.account();
+        const count = messages.filter(
+          (entry) => entry.sequence > newest && entry.senderId !== account && !entry.deletedAt,
+        ).length;
+        if (count)
+          this.incomingAnnouncement.update(({ revision }) => ({ count, revision: revision + 1 }));
+      }
       if (mode !== 'refresh' || cursor === null || reset) {
         this.olderCursor.set(
           updated.length >= MAX_HISTORY ? null : (page.nextBeforeSequence ?? null),
         );
       }
+      if (mode !== 'older') this.historyEstablished = true;
       this.acknowledge(messages);
     } catch (error) {
       if (epoch !== this.historyEpoch || this.denied().get(id) !== denial) return;
@@ -855,6 +906,9 @@ export class ChatsStore {
         }
         this.permissionRevision.update((revision) => revision + 1);
       }
+      if (!deniedWrite && this.active() === item.conversationId) {
+        this.deliveryAnnouncement.update(({ revision }) => ({ uncertain, revision: revision + 1 }));
+      }
       if (uncertain || deniedWrite) this.onSync();
       return false;
     }
@@ -945,6 +999,54 @@ export class ChatsStore {
     }
   }
 
+  private rememberReadCursor(id: string, cursor: number): void {
+    if (!this.advanced.has(id) && this.advanced.size >= MAX_LIST) {
+      const oldest = this.advanced.keys().next().value;
+      if (oldest !== undefined) this.advanced.delete(oldest);
+    }
+    this.advanced.set(id, Math.max(this.advanced.get(id) ?? 0, cursor));
+  }
+
+  adoptPendingRequest(account: string, request: PendingRequest): void {
+    if (
+      account === this.account() &&
+      request.conversationId === this.active() &&
+      this.activeStatus() === 'PENDING'
+    ) {
+      this.selectedRequest.set(request);
+    }
+  }
+
+  async markRequestSeen(id: string): Promise<void> {
+    const row =
+      this.requestItems().find((item) => item.conversationId === id) ?? this.activeRequest();
+    if (
+      !this.account() ||
+      this.active() !== id ||
+      !row ||
+      row.seenAt ||
+      this.requestSeenPending.has(id)
+    )
+      return;
+    const epoch = this.epoch;
+    this.requestSeenPending.add(id);
+    try {
+      await this.call(this.api.markRequestSeen(id));
+      if (epoch !== this.epoch) return;
+      const mark = (item: PendingRequest) =>
+        item.conversationId === id
+          ? { ...item, seenAt: item.seenAt ?? new Date().toISOString() }
+          : item;
+      this.requestItems.update((items) => items.map(mark));
+      this.selectedRequest.update((item) => (item ? mark(item) : null));
+    } catch {
+      // A stale request or out-of-date service may reject this acknowledgement.
+      // Keep pending/Accept and Decline controls unchanged.
+    } finally {
+      if (epoch === this.epoch) this.requestSeenPending.delete(id);
+    }
+  }
+
   async markRead(throughSequence: number): Promise<void> {
     const id = this.active();
     const account = this.account();
@@ -969,8 +1071,7 @@ export class ChatsStore {
     try {
       const { lastReadSequence } = await this.call(this.api.advanceRead(id, throughSequence));
       if (epoch !== this.epoch) return;
-      if (this.advanced.size >= MAX_LIST) this.advanced.clear();
-      this.advanced.set(id, lastReadSequence);
+      this.rememberReadCursor(id, lastReadSequence);
       await this.fetchInbox(false);
     } catch {
       // A failure leaves unread counts unchanged; a later visibility/reconnect can retry.

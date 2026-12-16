@@ -302,6 +302,19 @@
               <button mat-menu-item type="button" (click)="previewProfile()">
                 <mat-icon aria-hidden="true">person_outline</mat-icon> View profile
               </button>
+              @if (canMute()) {
+                <button
+                  mat-menu-item
+                  type="button"
+                  [disabled]="savingMute() || offline()"
+                  (click)="changeMute(muteDialog, conversationMuted())"
+                >
+                  <mat-icon aria-hidden="true">{{
+                    conversationMuted() ? 'notifications_none' : 'notifications_off'
+                  }}</mat-icon>
+                  {{ conversationMuted() ? 'Unmute conversation' : 'Mute conversation' }}
+                </button>
+              }
               @if (blockTarget()) {
                 <button
                   mat-menu-item
@@ -323,7 +336,7 @@
         }
         @if (id()) {
           @if (incoming(); as request) {
-            <div class="request request-incoming">
+            <div class="request request-incoming" #reviewingRequest>
               <div class="request-heading">
                 <span class="request-icon" aria-hidden="true"
                   ><mat-icon>mail_outline</mat-icon></span
@@ -396,7 +409,6 @@
               class="history"
               #history
               (scroll)="onScroll(history)"
-              (document:visibilitychange)="onScroll(history)"
               role="region"
               aria-label="Message history"
               tabindex="0"
@@ -579,7 +591,7 @@
                           }
                           @case ('unknown')
                           @case ('failed') {
-                            <span [class.failed-preview]="msg.delivery === 'failed'" role="status">
+                            <span [class.failed-preview]="msg.delivery === 'failed'">
                               {{
                                 msg.delivery === 'unknown'
                                   ? 'Delivery not confirmed'
@@ -847,5 +859,26 @@
   <mat-dialog-actions align="end">
     <button mat-button [mat-dialog-close]="false">Cancel</button>
     <button matButton="filled" [mat-dialog-close]="true">Block</button>
+  </mat-dialog-actions>
+</ng-template>
+
+<ng-template #muteDialog>
+  <h2 mat-dialog-title>Mute conversation</h2>
+  <mat-dialog-content>
+    <p>You’ll still receive messages.</p>
+    <mat-radio-group
+      class="mute-options"
+      aria-label="Mute duration"
+      [value]="muteChoice()"
+      (change)="muteChoice.set($event.value)"
+    >
+      @for (option of muteOptions; track option.value) {
+        <mat-radio-button [value]="option.value">{{ option.label }}</mat-radio-button>
+      }
+    </mat-radio-group>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button mat-dialog-close>Cancel</button>
+    <button matButton="filled" [mat-dialog-close]="muteChoice()">Mute</button>
   </mat-dialog-actions>
 </ng-template>

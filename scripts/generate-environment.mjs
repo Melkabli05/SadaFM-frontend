@@ -213,6 +213,13 @@ importScripts('https://www.gstatic.com/firebasejs/12.19.0/firebase-messaging-com
 firebase.initializeApp(${JSON.stringify(firebaseConfig)});
 
 const messaging = firebase.messaging();
+const MESSAGING_PUSH_TYPE = 'MESSAGING_NOTICE';
+const MESSAGING_PUSH_CACHE = 'sadafm-messaging-push-v1';
+const MESSAGING_PUSH_ACCOUNT_PATH = '/__sadafm_messaging_push_account__';
+const MESSAGING_PUSH_HANDOFF_PATH = '/__sadafm_messaging_push_handoff__';
+const MESSAGING_PUSH_HANDOFF_LOCK = 'sadafm-messaging-push-handoff';
+const MESSAGING_PUSH_HANDOFF_TTL_MS = 60_000;
+let messagingPushQueue = Promise.resolve();
 
 function readNonEmptyString(obj, key) {
   if (!obj || typeof obj !== 'object') return null;
@@ -260,8 +267,53 @@ function resolvePushTargetUrl(data) {
   return '/notifications';
 }
 
+function readMessagingPush(data) {
+  const accountId = readNonEmptyString(data, 'accountId');
+  const eventId = readNonEmptyString(data, 'eventId');
+  const conversationId = readNonEmptyString(data, 'conversationId');
+  if (!accountId || !eventId || !conversationId ||
+      [accountId, eventId, conversationId].some((value) => value.length > 128)) return null;
+  const kind = readNonEmptyString(data, 'kind');
+  return {
+    type: MESSAGING_PUSH_TYPE, accountId, eventId, conversationId,
+    ...(kind === 'REQUEST' || kind === 'MESSAGE' ? { kind } : {}),
+  };
+}
+
+async function messagingPushAccount(cache) {
+  const key = new URL(MESSAGING_PUSH_ACCOUNT_PATH, self.location.origin);
+  return (await (await cache.match(key))?.text()) || null;
+}
+
+async function showMessagingPush(data) {
+  const notice = readMessagingPush(data);
+  if (!notice) return;
+  const cache = await caches.open(MESSAGING_PUSH_CACHE);
+  if (notice.accountId !== await messagingPushAccount(cache)) return;
+  const tag = 'sadafm-message:' + notice.accountId + ':' + notice.eventId;
+  const dedupPrefix = new URL('/__sadafm_messaging_push_seen__/', self.location.origin);
+  const eventKey = new URL(encodeURIComponent(tag), dedupPrefix);
+  if (await cache.match(eventKey)) return;
+  // No notification title/body from the payload is trusted for private messages.
+  await self.registration.showNotification('SadaFM', {
+    body: 'New chat activity',
+    icon: '/icons/icon-192x192.png',
+    tag,
+    silent: true,
+    data: notice,
+  });
+  await cache.put(eventKey, new Response('1'));
+  const keys = (await cache.keys()).filter((key) => key.url.startsWith(dedupPrefix.href));
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - 128)).map((key) => cache.delete(key)));
+}
+
 messaging.onBackgroundMessage((payload) => {
   const data = (payload && payload.data) || {};
+  if (readNonEmptyString(data, 'type') === MESSAGING_PUSH_TYPE) {
+    // Serialize the check/show/mark cycle for duplicate Firebase deliveries.
+    messagingPushQueue = messagingPushQueue.then(() => showMessagingPush(data)).catch(() => undefined);
+    return messagingPushQueue;
+  }
   const notification = (payload && payload.notification) || {};
   const url = resolvePushTargetUrl(data);
   const show = self.registration.showNotification(notification.title || 'SadaFM', {
@@ -284,6 +336,36 @@ messaging.onBackgroundMessage((payload) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = event.notification.data || {};
+  if (readNonEmptyString(data, 'type') === MESSAGING_PUSH_TYPE) {
+    event.waitUntil((async () => {
+      const notice = readMessagingPush(data);
+      const cache = await caches.open(MESSAGING_PUSH_CACHE);
+      if (!notice || notice.accountId !== await messagingPushAccount(cache)) return;
+      const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const existing = clientList.find((client) => 'focus' in client);
+      if (existing) {
+        await existing.focus();
+        existing.postMessage({ type: 'SADA_PUSH_CLICK', data: notice });
+      } else {
+        // Open a generic URL. Only the authenticated app can consume the one-time handoff.
+        const locks = self.navigator?.locks;
+        if (notice.kind && locks?.request) {
+          await locks.request(MESSAGING_PUSH_HANDOFF_LOCK, async () => {
+            if (notice.accountId !== await messagingPushAccount(cache)) return;
+            const key = new URL(MESSAGING_PUSH_HANDOFF_PATH, self.location.origin);
+            await cache.put(key, new Response(JSON.stringify({
+              accountId: notice.accountId,
+              conversationId: notice.conversationId,
+              kind: notice.kind,
+              expiresAt: Date.now() + MESSAGING_PUSH_HANDOFF_TTL_MS,
+            })));
+          }).catch(() => undefined);
+        }
+        await self.clients.openWindow('/chats');
+      }
+    })().catch(() => undefined));
+    return;
+  }
   const url = resolvePushTargetUrl(data);
   event.waitUntil(
     self.clients

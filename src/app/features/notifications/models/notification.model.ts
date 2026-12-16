@@ -71,6 +71,17 @@ export interface RelationshipChangedDto {
   readonly followsMe: boolean;
 }
 
+/** Ephemeral private-message hint. Never carries sender or message content. */
+export interface MessagingNoticeDto {
+  readonly id: string;
+  readonly messageId: string;
+  readonly conversationId: string;
+  readonly kind: 'MESSAGE' | 'REQUEST';
+  readonly mediaType: 'TEXT' | 'GIF' | 'VOICE';
+  readonly previewAllowed: boolean;
+  readonly soundAllowed: boolean;
+}
+
 export type NotificationBroadcastMessage =
   | {
       readonly type: 'NEW_NOTIFICATION';
@@ -86,4 +97,5 @@ export type NotificationBroadcastMessage =
   | { readonly type: 'RELATIONSHIP_CHANGED'; readonly item: RelationshipChangedDto }
   | { readonly type: 'SYNC_INBOX' }
   | { readonly type: 'MESSAGING_REFRESH'; readonly revision: string }
+  | { readonly type: 'MESSAGING_NOTICE'; readonly item: MessagingNoticeDto }
   | { readonly type: 'LEADER_HEARTBEAT' };

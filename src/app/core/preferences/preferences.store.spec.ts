@@ -22,6 +22,10 @@ const defaults: UserPreferences = {
     newFollower: true,
     stageHandRaiseSound: true,
     stageHandRaiseVibration: false,
+    privateMessages: true,
+    messageRequests: true,
+    messagePreviews: false,
+    messageSounds: false,
   },
   privacy: {
     allowRoomInvites: 'EVERYONE',

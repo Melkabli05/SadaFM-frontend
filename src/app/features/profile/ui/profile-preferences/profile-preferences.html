@@ -40,6 +40,34 @@
         </app-button>
       </app-section-header>
 
+      <section class="pp-messaging" aria-labelledby="messaging-notifications-h">
+        <h3 id="messaging-notifications-h">Messaging</h3>
+        <div class="pp-messaging-rows">
+          @for (option of messagingNotificationOptions; track option.key) {
+            <div class="pa-setting-row pp-messaging-row">
+              <mat-icon class="pp-messaging-icon" [attr.data-tone]="option.tone" aria-hidden="true">
+                {{ option.icon }}
+              </mat-icon>
+              <div class="pa-setting-copy">
+                <span class="pa-setting-title" [id]="option.key + '-label'">{{
+                  option.title
+                }}</span>
+                <span class="pa-setting-sub" [id]="option.key + '-description'">{{
+                  option.description
+                }}</span>
+              </div>
+              <mat-slide-toggle
+                [aria-labelledby]="option.key + '-label'"
+                [aria-describedby]="option.key + '-description'"
+                [checked]="prefs.notifications[option.key]"
+                [disabled]="!preferencesOnline()"
+                (change)="setNotificationPreference(option.key, $event.checked)"
+              />
+            </div>
+          }
+        </div>
+      </section>
+
       <div class="pp-rows">
         @for (option of socialNotificationOptions; track option.key; let last = $last) {
           @let dimmedInvite =

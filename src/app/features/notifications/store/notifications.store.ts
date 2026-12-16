@@ -345,13 +345,18 @@ export class NotificationsStore {
   constructor() {
     effect((onCleanup) => {
       if (!this.enabled()) {
-        untracked(() => this.resetEphemeralState());
+        const signedOut = this.identity.isLoading?.() === false &&
+          this.identity.isAuthenticated?.() === false;
+        untracked(() => {
+          this.resetEphemeralState();
+          if (signedOut) this.push.setMessagingPushAccount?.(null);
+        });
         return;
       }
-      untracked(() => {
-        void this.push.syncIfGranted?.(true);
-      });
       const accountId = this.identity.userId?.() ?? null;
+      untracked(() => {
+        void this.push.syncIfGranted?.(true, accountId);
+      });
       const stop = this.stream.start({
         onNotification: (item, fromSiblingTab) =>
           untracked(() => this.handleIncoming(item, fromSiblingTab)),

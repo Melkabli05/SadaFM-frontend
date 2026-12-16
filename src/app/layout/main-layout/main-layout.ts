@@ -11,6 +11,7 @@ import {
   signal,
   untracked,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
@@ -21,6 +22,8 @@ import { ChatsAvailability } from '../../core/services/chats-availability';
 import { AppStore } from '../../core/store/app.store';
 import { GoogleAnalyticsService } from '../../core/services/google-analytics';
 import { ensureFlagIconsStylesheet } from '../../core/utils/flag-icons-loader';
+import { MessagingAttentionService } from '../../features/notifications/data-access/messaging-attention.service';
+import { MessagingNoticeBanner } from '../../features/notifications/ui/messaging-notice-banner';
 import { NotificationsStore } from '../../features/notifications/store/notifications.store';
 import { NotificationInbox } from '../../features/notifications/ui/notification-inbox/notification-inbox';
 import { RoomsStore } from '../../features/rooms/store/rooms.store';
@@ -42,6 +45,7 @@ import { Sidebar } from '../ui/sidebar/sidebar';
     InRoomBanner,
     AudioRecoveryBanner,
     NotificationInbox,
+    MessagingNoticeBanner,
   ],
   templateUrl: './main-layout.html',
   styleUrl: './main-layout.scss',
@@ -51,6 +55,7 @@ export class MainLayout {
   readonly chats = inject(ChatsAvailability);
   readonly roomsStore = inject(RoomsStore);
   readonly notificationsStore = inject(NotificationsStore);
+  readonly attention = inject(MessagingAttentionService);
   private readonly document = inject(DOCUMENT);
   private readonly breakpointObserver = inject(BreakpointObserver);
   private readonly router = inject(Router);
@@ -59,6 +64,8 @@ export class MainLayout {
   private readonly mainContent = viewChild<ElementRef<HTMLElement>>('mainContent');
   private tutorialBeginReported = false;
 
+  private readonly navigationBars = viewChildren(MobileTabbar, { read: ElementRef<HTMLElement> });
+  readonly chatNavHeight = signal<string | null>(null);
   readonly chatViewportHeight = signal<string | null>(null);
 
   readonly isPhoneViewport = toSignal(
@@ -106,6 +113,17 @@ export class MainLayout {
   });
 
   constructor() {
+    effect((onCleanup) => {
+      const nav = this.navigationBars()[0]?.nativeElement;
+      if (!nav || typeof ResizeObserver === 'undefined') return;
+      const measure = () =>
+        this.chatNavHeight.set(`${Math.ceil(nav.getBoundingClientRect().height)}px`);
+      const observer = new ResizeObserver(measure);
+      observer.observe(nav);
+      measure();
+      onCleanup(() => observer.disconnect());
+    });
+    this.destroyRef.onDestroy(() => this.attention.updateContext(null));
     afterNextRender(() => {
       ensureFlagIconsStylesheet(this.document);
       const viewport = this.document.defaultView?.visualViewport;
@@ -171,6 +189,19 @@ export class MainLayout {
           void this.router.navigate(['/rooms'], { replaceUrl: true });
         });
       }
+    });
+    effect(() => {
+      if (this.app.needsOnboarding() || !this.chats.available()) {
+        this.attention.updateContext(null);
+        return;
+      }
+      const [, view, thread] = this.routePath().split('/');
+      const conversationId = view === 'chats' && thread ? thread : undefined;
+      this.attention.updateContext({
+        surface: view !== 'chats' ? 'OTHER' : this.focusedChat() ? 'CHAT' : 'INBOX',
+        ...(conversationId ? { conversationId } : {}),
+        voice: this.app.activeRoomMicOn() ? 'SPEAKING' : this.app.inRoom() ? 'LISTENING' : 'NONE',
+      });
     });
     effect(() => {
       this.notificationsStore.syncLiveRooms(

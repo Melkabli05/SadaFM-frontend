@@ -9,12 +9,13 @@ import {
   Service,
   signal,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { NavigationEnd, NavigationStart, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import type { FirebaseApp } from 'firebase/app';
 import { deleteToken, getMessaging, getToken, onMessage } from 'firebase/messaging';
 import type { MessagePayload, Messaging } from 'firebase/messaging';
-import { catchError, firstValueFrom, of } from 'rxjs';
+import { catchError, firstValueFrom, of, timeout } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { BrowserStorage } from '../../../core/services/browser-storage';
 import { GoogleAnalyticsService } from '../../../core/services/google-analytics';
@@ -36,6 +37,40 @@ import {
   resolvePushClickUrl,
 } from '../utils/notification.utils';
 import { NotificationsApi } from './notifications-api';
+import { ChatsApi } from '../../chats/data-access/chats.api';
+
+const MESSAGING_PUSH_TYPE = 'MESSAGING_NOTICE';
+const MESSAGING_PUSH_CACHE = 'sadafm-messaging-push-v1';
+const MESSAGING_PUSH_ACCOUNT_PATH = '/__sadafm_messaging_push_account__';
+const MESSAGING_PUSH_HANDOFF_PATH = '/__sadafm_messaging_push_handoff__';
+const MESSAGING_PUSH_HANDOFF_LOCK = 'sadafm-messaging-push-handoff';
+const MESSAGING_PUSH_HANDOFF_TTL_MS = 60_000;
+
+interface MessagingPushHandoff {
+  readonly accountId: string;
+  readonly conversationId: string;
+  readonly kind: 'MESSAGE' | 'REQUEST';
+  readonly expiresAt: number;
+}
+
+function readMessagingPushHandoff(value: unknown): MessagingPushHandoff | null {
+  if (!value || typeof value !== 'object') return null;
+  const { accountId, conversationId, kind, expiresAt } = value as Partial<MessagingPushHandoff>;
+  if (
+    typeof accountId !== 'string' ||
+    !accountId ||
+    accountId.length > 128 ||
+    typeof conversationId !== 'string' ||
+    !conversationId ||
+    conversationId.length > 128 ||
+    (kind !== 'MESSAGE' && kind !== 'REQUEST') ||
+    typeof expiresAt !== 'number' ||
+    !Number.isFinite(expiresAt)
+  ) {
+    return null;
+  }
+  return { accountId, conversationId, kind, expiresAt };
+}
 
 interface FirebasePushConfig {
   readonly apiKey: string;
@@ -141,6 +176,7 @@ export class PushNotificationsService {
   private readonly pwa = inject(PwaService);
   private readonly analytics = inject(GoogleAnalyticsService);
   private readonly api = inject(NotificationsApi);
+  private readonly chatsApi = inject(ChatsApi);
   private readonly storage = inject(BrowserStorage);
   private readonly router = inject(Router);
   private readonly sdk = inject(FIREBASE_MESSAGING_SDK);
@@ -163,8 +199,14 @@ export class PushNotificationsService {
   private clickSeq = 0;
   private pushSeq = 0;
   private syncedToken: string | null = null;
+  private syncedAccount: string | null = null;
   private syncInFlight = false;
   private profileReady = false;
+  private messagingPushAccount: string | null = null;
+  private messagingPushAccountSync = Promise.resolve();
+  private messagingPushAccountVersion = 0;
+  private messagingPushRouteVersion = 0;
+  private consumingMessagingPush = false;
   /** undefined = Firebase not attempted yet; null = unavailable/unconfigured. */
   private messaging: Messaging | null | undefined = undefined;
 
@@ -275,6 +317,10 @@ export class PushNotificationsService {
       }
     }
 
+    this.router.events?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
+      if (event instanceof NavigationStart) this.messagingPushRouteVersion++;
+      if (event instanceof NavigationEnd) void this.consumeMessagingPushHandoff();
+    });
     this.watchBrowserPermission();
 
     // Bounded push_state user property, kept current from the same signals
@@ -425,6 +471,21 @@ export class PushNotificationsService {
   }
 
   private handlePushClick(data: unknown, action?: string): void {
+    if (readPushDataString(data, 'type') === MESSAGING_PUSH_TYPE) {
+      // The worker can focus any app tab; only the intended signed-in recipient
+      // may open the private thread. Do not feed this into the Alerts store.
+      const accountId = readPushDataString(data, 'accountId');
+      const conversationId = readPushDataString(data, 'conversationId');
+      if (
+        !this.optedOutState() &&
+        accountId &&
+        accountId === this.messagingPushAccount &&
+        conversationId
+      ) {
+        void this.router.navigateByUrl('/chats/' + encodeURIComponent(conversationId));
+      }
+      return;
+    }
     const notificationId =
       readPushDataString(data, 'notificationId') ?? readPushDataString(data, 'id');
     const rawType = readPushDataString(data, 'type');
@@ -461,6 +522,11 @@ export class PushNotificationsService {
   }
 
   private handlePushMessage(payload: unknown): void {
+    const data = payload && typeof payload === 'object' ? Reflect.get(payload, 'data') : null;
+    // Firebase may forward data-only FCM to visible tabs. The SSE path is
+    // authoritative for in-app messaging; do not generate a second toast or
+    // reconcile the Alerts inbox for the same private event.
+    if (readPushDataString(data ?? payload, 'type') === MESSAGING_PUSH_TYPE) return;
     this.pushSeq += 1;
     const item = parseNotificationFromPushData(payload);
     this.incomingPushState.set({
@@ -489,8 +555,12 @@ export class PushNotificationsService {
    * without prompting. getToken returns the existing token when one is
    * already minted, and mints a fresh one after rotation.
    */
-  async syncIfGranted(hasProfile = this.profileReady): Promise<void> {
+  async syncIfGranted(
+    hasProfile = this.profileReady,
+    accountId = this.messagingPushAccount,
+  ): Promise<void> {
     this.profileReady = hasProfile;
+    this.setMessagingPushAccount(hasProfile ? accountId : null);
     if (
       !hasProfile ||
       this.optedOutState() ||
@@ -511,7 +581,8 @@ export class PushNotificationsService {
         this.subscribedState.set(false);
         return;
       }
-      if (token === this.syncedToken) {
+      if (accountId !== this.messagingPushAccount || this.optedOutState()) return;
+      if (token === this.syncedToken && accountId === this.syncedAccount) {
         this.subscribedState.set(true);
         return;
       }
@@ -521,13 +592,18 @@ export class PushNotificationsService {
           platform: isIosDevice() ? 'ios-pwa' : 'web',
         }),
       );
+      if (accountId !== this.messagingPushAccount || this.optedOutState()) return;
       this.syncedToken = token;
+      this.syncedAccount = accountId;
       this.storeToken(token);
       this.subscribedState.set(true);
     } catch {
       // Non-fatal: next trigger or manual opt-in retries registration.
     } finally {
       this.syncInFlight = false;
+      if (this.profileReady && this.messagingPushAccount !== accountId) {
+        void this.syncIfGranted();
+      }
     }
   }
 
@@ -562,6 +638,7 @@ export class PushNotificationsService {
         : Promise.resolve(typeof Notification !== 'undefined' ? Notification.permission : 'denied');
 
     let registeredToken: string | null = null;
+    const accountId = this.messagingPushAccount;
     // Bounded permission outcome for GA4, captured before the chain throws
     // so denied vs dismissed (prompt closed, still 'default') stay
     // distinct. 'error' covers a rejected requestPermission.
@@ -582,6 +659,9 @@ export class PushNotificationsService {
         return this.requestFcmToken();
       })
       .then((token) => {
+        if (accountId !== this.messagingPushAccount || this.optedOutState()) {
+          throw new Error('Push account changed');
+        }
         registeredToken = token;
         return firstValueFrom(
           this.api.registerPushDeviceToken({
@@ -592,7 +672,15 @@ export class PushNotificationsService {
       })
       .then(
         () => {
+          if (accountId !== this.messagingPushAccount || this.optedOutState()) {
+            this.subscribingState.set(false);
+            onDone?.(false);
+            void this.syncIfGranted();
+            return;
+          }
           this.syncedToken = registeredToken;
+          this.syncedAccount = accountId;
+          this.syncMessagingPushBinding();
           if (registeredToken) {
             this.storeToken(registeredToken);
           }
@@ -621,14 +709,127 @@ export class PushNotificationsService {
       );
   }
 
+  /** Bind the data-only messaging fallback to the signed-in account on this browser. */
+  setMessagingPushAccount(accountId: string | null): void {
+    if (this.messagingPushAccount !== accountId) this.messagingPushAccountVersion++;
+    this.messagingPushAccount = accountId;
+    this.syncMessagingPushBinding();
+    void this.consumeMessagingPushHandoff();
+  }
+
+  private syncMessagingPushBinding(): void {
+    if (!isPlatformBrowser(this.platformId) || typeof caches === 'undefined') return;
+    this.messagingPushAccountSync = this.messagingPushAccountSync
+      .then(async () => {
+        const current = this.optedOutState() ? null : this.messagingPushAccount;
+        const cache = await caches.open(MESSAGING_PUSH_CACHE);
+        const key = new URL(MESSAGING_PUSH_ACCOUNT_PATH, location.origin);
+        if (current) await cache.put(key, new Response(current));
+        else await cache.delete(key);
+        const locks = navigator.locks;
+        if (locks?.request) {
+          await locks.request(MESSAGING_PUSH_HANDOFF_LOCK, async () => {
+            const handoffKey = new URL(MESSAGING_PUSH_HANDOFF_PATH, location.origin);
+            const pending = await cache.match(handoffKey);
+            if (!pending) return;
+            const handoff = readMessagingPushHandoff(await pending.json().catch(() => null));
+            if (!handoff || handoff.accountId !== current || handoff.expiresAt <= Date.now()) {
+              await cache.delete(handoffKey);
+            }
+          });
+        }
+        const worker = await navigator.serviceWorker?.getRegistration(
+          '/firebase-cloud-messaging-push-scope',
+        );
+        for (const notification of (await worker?.getNotifications()) ?? []) {
+          if (
+            notification.data?.type === MESSAGING_PUSH_TYPE &&
+            notification.data.accountId !== current
+          )
+            notification.close();
+        }
+      })
+      .catch(() => undefined);
+  }
+
+  private async consumeMessagingPushHandoff(): Promise<void> {
+    const account = this.messagingPushAccount;
+    const accountVersion = this.messagingPushAccountVersion;
+    const routeVersion = this.messagingPushRouteVersion;
+    if (!account || !isPlatformBrowser(this.platformId) || typeof caches === 'undefined') return;
+    if (this.optedOutState() || this.router.url !== '/chats' || this.consumingMessagingPush) return;
+    const locks = navigator.locks;
+    if (!locks?.request) return;
+
+    const current = () =>
+      !this.destroyRef.destroyed &&
+      this.messagingPushAccountVersion === accountVersion &&
+      this.messagingPushRouteVersion === routeVersion &&
+      !this.optedOutState() &&
+      this.router.url === '/chats';
+    this.consumingMessagingPush = true;
+    try {
+      const handoff = await locks.request(MESSAGING_PUSH_HANDOFF_LOCK, async () => {
+        if (!current()) return null;
+        const cache = await caches.open(MESSAGING_PUSH_CACHE);
+        const key = new URL(MESSAGING_PUSH_HANDOFF_PATH, location.origin);
+        const pending = await cache.match(key);
+        if (!pending) return null;
+        const candidate = readMessagingPushHandoff(await pending.json().catch(() => null));
+        const now = Date.now();
+        if (
+          !candidate ||
+          candidate.expiresAt <= now ||
+          candidate.expiresAt > now + MESSAGING_PUSH_HANDOFF_TTL_MS
+        ) {
+          await cache.delete(key);
+          return null;
+        }
+        if (candidate.accountId !== account || !current()) return null;
+        await cache.delete(key); // Claim before any async authorization checks.
+        return candidate;
+      });
+      if (!handoff || !current()) return;
+      const { conversationId, kind, expiresAt } = handoff;
+      const detail = await firstValueFrom(
+        this.chatsApi.details(conversationId).pipe(timeout(8_000)),
+      );
+      if (!current() || expiresAt <= Date.now() || detail.conversationId !== conversationId) return;
+      if (detail.status === 'ACTIVE') {
+        await this.router.navigate(['/chats', conversationId]);
+      } else if (detail.status === 'PENDING' && kind === 'REQUEST') {
+        const request = await firstValueFrom(
+          this.chatsApi.pendingRequest(conversationId).pipe(timeout(8_000)),
+        );
+        if (
+          current() &&
+          expiresAt > Date.now() &&
+          request.conversationId === conversationId &&
+          Date.parse(request.expiresAt) > Date.now()
+        ) {
+          await this.router.navigate(['/chats', conversationId], {
+            queryParams: { view: 'requests' },
+          });
+        }
+      }
+    } catch {
+      // Unavailable storage, denied access, and expired requests stay in the Chats inbox.
+    } finally {
+      this.consumingMessagingPush = false;
+    }
+  }
+
   async disablePush(): Promise<boolean> {
     if (!isPlatformBrowser(this.platformId)) {
       return false;
     }
     this.optedOutState.set(true);
+    this.syncMessagingPushBinding();
+    await this.messagingPushAccountSync;
     this.storage.setString('local', PUSH_OPT_OUT_STORAGE_KEY, '1');
     const token = this.storedToken();
     this.syncedToken = null;
+    this.syncedAccount = null;
     this.subscribedState.set(false);
     this.clearStoredToken();
     try {
@@ -649,8 +850,11 @@ export class PushNotificationsService {
 
   async unsubscribeOnLogout(): Promise<void> {
     this.profileReady = false;
+    this.setMessagingPushAccount(null);
+    await this.messagingPushAccountSync;
     const token = this.storedToken();
     this.syncedToken = null;
+    this.syncedAccount = null;
     this.subscribedState.set(false);
     this.clearStoredToken();
     if (!isPlatformBrowser(this.platformId)) {

@@ -50,6 +50,10 @@ export interface UserPreferences {
     readonly newFollower: boolean;
     readonly stageHandRaiseSound: boolean;
     readonly stageHandRaiseVibration: boolean;
+    readonly privateMessages: boolean;
+    readonly messageRequests: boolean;
+    readonly messagePreviews: boolean;
+    readonly messageSounds: boolean;
     readonly quietHours?: QuietHours | null;
   };
   readonly privacy: {
@@ -79,13 +83,23 @@ type PreferencesResponse = Omit<
   readonly roomLanguages?: readonly string[] | null;
   readonly notifications: Omit<
     UserPreferences['notifications'],
-    'commentReply' | 'stageHandRaiseSound' | 'stageHandRaiseVibration'
+    | 'commentReply'
+    | 'stageHandRaiseSound'
+    | 'stageHandRaiseVibration'
+    | 'privateMessages'
+    | 'messageRequests'
+    | 'messagePreviews'
+    | 'messageSounds'
   > & {
     // Absent on preferences saved before the Mentions/Replies split:
     // inherit the old combined Mentions & replies value.
     readonly commentReply?: boolean | null;
     readonly stageHandRaiseSound?: boolean | null;
     readonly stageHandRaiseVibration?: boolean | null;
+    readonly privateMessages?: boolean | null;
+    readonly messageRequests?: boolean | null;
+    readonly messagePreviews?: boolean | null;
+    readonly messageSounds?: boolean | null;
   };
   readonly engagement?: Partial<UserPreferences['engagement']> | null;
 };
@@ -103,6 +117,10 @@ function normalizePreferences(response: PreferencesResponse): UserPreferences {
       commentReply: response.notifications.commentReply ?? response.notifications.commentMentions,
       stageHandRaiseSound: response.notifications.stageHandRaiseSound ?? true,
       stageHandRaiseVibration: response.notifications.stageHandRaiseVibration ?? false,
+      privateMessages: response.notifications.privateMessages ?? true,
+      messageRequests: response.notifications.messageRequests ?? true,
+      messagePreviews: response.notifications.messagePreviews ?? false,
+      messageSounds: response.notifications.messageSounds ?? false,
     },
   };
 }

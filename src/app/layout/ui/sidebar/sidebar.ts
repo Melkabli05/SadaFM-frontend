@@ -35,6 +35,8 @@ import { UserIdentity } from '../../../shared/ui/user-identity/user-identity';
 })
 export class Sidebar {
   readonly collapsed = input.required<boolean>();
+  readonly chatsBadgeCount = input(0);
+  readonly chatsLabel = input('Chats');
   readonly unreadNotificationsCount = input(0);
   readonly chatsAvailable = input(false);
   readonly profileName = input('Jilali');

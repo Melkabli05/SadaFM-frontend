@@ -11,6 +11,7 @@
   [class.in-room]="inRoom"
   [class.banner-visible]="bannerVisible"
   [class.room-active]="isRoomView"
+  [style.--chat-attention-tabbar-height]="chatNavHeight()"
   [style.--chats-viewport-height]="chatViewportHeight()"
   [class.chats-active]="activeView() === 'chats'"
   [class.chat-focused]="focusedChat()"
@@ -22,6 +23,8 @@
   <app-sidebar
     [collapsed]="app.sidebarCollapsed()"
     [chatsAvailable]="chats.available()"
+    [chatsBadgeCount]="attention.badgeCount()"
+    [chatsLabel]="attention.badgeLabel()"
     [unreadNotificationsCount]="notificationsStore.unreadCount()"
     [profileName]="profileName"
     [avatarUrl]="profileAvatarUrl"
@@ -94,6 +97,7 @@
       </main>
     </mat-sidenav-content>
   </mat-sidenav-container>
+  <app-messaging-notice-banner />
 </div>
 
 @if (!isRoomView && !onboardingActive && !focusedChat() && !mobileChatInbox) {
@@ -126,6 +130,8 @@
     [inRoom]="inRoom"
     [showRoomAction]="!mobileChatInbox"
     [chatsAvailable]="chats.available()"
+    [chatsBadgeCount]="attention.badgeCount()"
+    [chatsLabel]="attention.badgeLabel()"
     [unreadNotificationsCount]="notificationsStore.unreadCount()"
     (startRoom)="onOpenStartRoom()"
   />

@@ -15,7 +15,15 @@ export interface Participant {
   nativeLanguage: string | null;
 }
 
-export interface ConversationDetails {
+export type ConversationMuteDuration =
+  'ONE_HOUR' | 'EIGHT_HOURS' | 'TWENTY_FOUR_HOURS' | 'INDEFINITE' | 'OFF';
+
+export interface ConversationMute {
+  mutedUntil: string | null;
+  mutedIndefinitely: boolean;
+}
+
+export interface ConversationDetails extends Partial<ConversationMute> {
   conversationId: string;
   participant: Participant;
   status: ConversationStatus;
@@ -89,6 +97,7 @@ export interface PendingRequest {
   requesterId: string;
   expiresAt: string;
   initialMessage: ChatMessage;
+  seenAt?: string | null;
 }
 
 export interface InboxPage {
@@ -137,6 +146,10 @@ export class ChatsApi {
 
   details(id: string) {
     return this.http.get<ConversationDetails>(this.conversation(id), { transferCache: false });
+  }
+
+  setMute(id: string, duration: ConversationMuteDuration) {
+    return this.http.put<ConversationMute>(`${this.conversation(id)}/mute`, { duration });
   }
 
   existingWith(recipientId: string) {
@@ -221,6 +234,16 @@ export class ChatsApi {
       { throughSequence },
       { transferCache: false },
     );
+  }
+
+  pendingRequest(id: string) {
+    return this.http.get<PendingRequest>(`${this.requests}/${encodeURIComponent(id)}`, {
+      transferCache: false,
+    });
+  }
+
+  markRequestSeen(id: string) {
+    return this.http.put<void>(`${this.requests}/${encodeURIComponent(id)}/seen`, null);
   }
 
   decide(id: string, action: 'accept' | 'decline') {

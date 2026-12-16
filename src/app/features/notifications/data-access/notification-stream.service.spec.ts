@@ -57,6 +57,18 @@ describe('NotificationStreamService & SSE parser', () => {
     }
     Reflect.set(globalThis, 'BroadcastChannel', FakeBroadcastChannel);
 
+    const notice = {
+      id: 'notice-1',
+      messageId: 'message-1',
+      conversationId: 'thread-1',
+      kind: 'MESSAGE',
+      mediaType: 'VOICE',
+      previewAllowed: false,
+      soundAllowed: false,
+    };
+    const noticeData = JSON.stringify({ ...notice, body: 'must not escape transport' });
+    const framedNotice = `event: messaging.notice\ndata: ${noticeData}\n\n`;
+
     let calls = 0;
     const capturedHeaders: Record<string, string>[] = [];
     const fetchMock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
@@ -65,7 +77,10 @@ describe('NotificationStreamService & SSE parser', () => {
       const encoder = new TextEncoder();
       const body =
         calls === 1
-          ? 'id: 2026-12-02T00:00:00Z|n1\ndata: {"id":"n1","actorId":"a1","actorName":"Alice","actorAvatar":null,"type":"HOST_WENT_LIVE","referenceId":"r1","title":"Live","body":"Join","read":false,"createdAt":"2026-12-02T00:00:00Z"}\n\nevent: messaging.refresh\ndata: 9007199254740993\n\nevent: messaging.refresh\ndata: 9007199254740993\n\n'
+          ? 'id: 2026-12-02T00:00:00Z|n1\ndata: {"id":"n1","actorId":"a1","actorName":"Alice","actorAvatar":null,"type":"HOST_WENT_LIVE","referenceId":"r1","title":"Live","body":"Join","read":false,"createdAt":"2026-12-02T00:00:00Z"}\n\nevent: messaging.refresh\ndata: 9007199254740993\n\nevent: messaging.refresh\ndata: 9007199254740993\n\n' +
+            framedNotice +
+            framedNotice +
+            `id: stale-cursor\nevent: messaging.notice\ndata: ${JSON.stringify({ ...notice, id: 'replay' })}\n\n`
           : '';
       const stream = new ReadableStream<Uint8Array>({
         start(controller) {
@@ -93,6 +108,8 @@ describe('NotificationStreamService & SSE parser', () => {
 
     const service = TestBed.inject(NotificationStreamService);
     const received: string[] = [];
+    const messagingReceived = vi.fn();
+    const messagingSubscription = service.messagingNotices.subscribe(messagingReceived);
     const openSpy = vi.fn();
     const reconnectSpy = vi.fn();
     let current = true;
@@ -112,6 +129,10 @@ describe('NotificationStreamService & SSE parser', () => {
       await vi.waitFor(() => expect(received).toEqual(['n1']));
       expect(channels).toEqual(['sadafm-notifications:account-1']);
       expect(service.messagingRefresh()).toBe(1);
+      expect(messagingReceived.mock.calls).toEqual([[notice]]);
+      expect(
+        posted.filter((event) => (event as { type: string }).type === 'MESSAGING_NOTICE'),
+      ).toEqual([{ type: 'MESSAGING_NOTICE', item: notice }]);
       expect(
         posted.filter((event) => (event as { type: string }).type === 'MESSAGING_REFRESH'),
       ).toEqual([{ type: 'MESSAGING_REFRESH', revision: '9007199254740993' }]);
@@ -149,12 +170,22 @@ describe('NotificationStreamService & SSE parser', () => {
         },
       } as MessageEvent);
       expect(received).toEqual(['n1', 'n2']);
+      const siblingNotice = { ...notice, id: 'sibling' };
+      listeners.get('message')?.({
+        data: { type: 'MESSAGING_NOTICE', item: siblingNotice },
+      } as MessageEvent);
+      expect(messagingReceived.mock.calls).toEqual([[notice], [siblingNotice]]);
       current = false;
+      listeners.get('message')?.({
+        data: { type: 'MESSAGING_NOTICE', item: { ...notice, id: 'stale-account' } },
+      } as MessageEvent);
+      expect(messagingReceived).toHaveBeenCalledTimes(2);
       listeners.get('message')?.({
         data: { type: 'MESSAGING_REFRESH', revision: '9007199254740994' },
       } as MessageEvent);
       expect(service.messagingRefresh()).toBe(1);
     } finally {
+      messagingSubscription.unsubscribe();
       stop();
       expect(service.streamHealthy()).toBe(false);
       Reflect.set(globalThis, 'fetch', originalFetch);

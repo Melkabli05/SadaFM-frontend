@@ -1,17 +1,20 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { computed, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { Component } from '@angular/core';
-import { provideRouter, Router } from '@angular/router';
+import { NavigationEnd, provideRouter, Router } from '@angular/router';
 import { AuthService } from '@auth0/auth0-angular';
-import { BehaviorSubject, from } from 'rxjs';
+import { BehaviorSubject, filter, firstValueFrom, from, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { LiveRoomStore } from '../../features/room/store/live-room-store';
 import { VoiceRoomDto } from '../../shared/models/voice-room.model';
 import { ToastNotifier } from '../../core/services/toast-notifier';
+import { ChatsAvailability } from '../../core/services/chats-availability';
+import type { MessagingNoticeDto } from '../../features/notifications/models/notification.model';
+import { NotificationStreamService } from '../../features/notifications/data-access/notification-stream.service';
 import { MainLayout } from './main-layout';
 
 @Component({ selector: 'app-test-stub', template: '' })
@@ -125,6 +128,102 @@ describe('MainLayout', () => {
     expect(host.querySelector('.chat-bottom-stack')).toBeFalsy();
     expect(host.querySelectorAll('app-inroom-banner')).toHaveLength(1);
     expect(host.querySelector('app-mobile-tabbar')).toBeFalsy();
+  });
+
+  it('renders chat attention in both shell navigations and opens the chat only on activation', async () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    const notices = new Subject<MessagingNoticeDto>();
+    const accountId = signal<string | null>('u-1');
+    TestBed.overrideProvider(ChatsAvailability, {
+      useValue: { available: computed(() => !!accountId()), accountId },
+    });
+    TestBed.overrideProvider(NotificationStreamService, {
+      useValue: {
+        start: () => () => undefined,
+        stop: () => undefined,
+        messagingNotices: notices.asObservable(),
+        messagingRefresh: signal(0),
+        streamHealthy: signal(false),
+      },
+    });
+    const fixture = TestBed.createComponent(MainLayout);
+    const router = TestBed.inject(Router);
+    const http = TestBed.inject(HttpTestingController);
+    await router.navigateByUrl('/rooms');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    http.expectOne({ method: 'GET', url: '/api/v1/conversations/unread-summary' }).flush({
+      unreadMessages: 125,
+      unreadConversations: 124,
+      pendingRequests: 9,
+      unseenRequests: 2,
+    });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.componentInstance.attention.badgeCount()).toBe(126);
+    });
+    const links = [...host.querySelectorAll<HTMLAnchorElement>('a[href="/chats"]')];
+    expect(links).toHaveLength(2);
+    for (const link of links) {
+      expect(link.getAttribute('aria-label')).toBe(
+        'Chats, 124 unread conversations, 2 new requests',
+      );
+      expect(link.querySelector('app-count-badge')?.textContent?.trim()).toBe('99+');
+    }
+    const conversationId = '0265dcec-2633-4f90-b2d0-41729bdea014';
+    const messageId = 'e6965f27-3f6c-466f-ad65-2768ff609495';
+    host.querySelector('main')?.focus();
+    notices.next({
+      id: messageId,
+      messageId,
+      conversationId,
+      kind: 'MESSAGE',
+      mediaType: 'TEXT',
+      previewAllowed: false,
+      soundAllowed: false,
+    });
+    fixture.detectChanges();
+    const banner = host.querySelector('app-messaging-notice-banner')!;
+    await vi.waitFor(
+      () => {
+        fixture.detectChanges();
+        expect(banner.textContent).toContain('New private message');
+      },
+      { timeout: 1_500 },
+    );
+    expect(document.activeElement).toBe(host.querySelector('main'));
+    expect(router.url).toBe('/rooms');
+    const action = banner.querySelector<HTMLButtonElement>('.open')!;
+    expect(action.textContent?.trim()).toBe('Open chat');
+    const navigated = firstValueFrom(
+      router.events.pipe(filter((event) => event instanceof NavigationEnd)),
+    );
+    action.click();
+    http
+      .expectOne({ method: 'GET', url: `/api/v1/conversations/${conversationId}` })
+      .flush({ conversationId, status: 'ACTIVE' });
+    await navigated;
+    fixture.detectChanges();
+    expect(router.url).toBe(`/chats/${conversationId}`);
+    expect(banner.querySelector('.open')).toBeNull();
+
+    notices.next({
+      id: 'later',
+      messageId,
+      conversationId,
+      kind: 'MESSAGE',
+      mediaType: 'TEXT',
+      previewAllowed: false,
+      soundAllowed: false,
+    });
+    fixture.detectChanges();
+    expect(banner.querySelector('.open')).toBeNull();
+
+    accountId.set(null);
+    fixture.detectChanges();
+    expect(host.querySelector('a[href="/chats"]')).toBeNull();
+    vi.restoreAllMocks();
   });
 
   it('moves keyboard focus to main without changing the URL when using the skip link', () => {
