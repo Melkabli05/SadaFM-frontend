@@ -401,14 +401,15 @@ export class NotificationInbox {
 
   async onMessageActor(item: NotificationDto): Promise<void> {
     const recipientId = item.actorId?.trim();
-    if (!this.chats.available() || !recipientId || recipientId === this.chats.accountId() ||
+    const accountId = this.chats.accountId();
+    if (!accountId || !this.chats.available() || !recipientId || recipientId === accountId ||
         !this.store.canOpenActor(item)) return;
     if (await this.router.navigate(['/chats'], {
       queryParams: { recipientId },
       info: item.actorName ? {
         chatRecipient: { id: recipientId, displayName: item.actorName, avatarUrl: item.actorAvatar },
       } : undefined,
-    })) {
+    }) && accountId === this.chats.accountId()) {
       this.store.markRead(item.id);
       this.itemActivated.emit();
     }
