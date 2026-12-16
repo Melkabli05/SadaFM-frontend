@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { firstValueFrom, fromEvent, retry, takeUntil, throwError, timeout, TimeoutError, timer, type Observable } from 'rxjs';
+import { firstValueFrom, fromEvent, map, retry, takeUntil, throwError, timeout, timer, type Observable } from 'rxjs';
 import { inject, Service } from '@angular/core';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import { ChatSocketService } from './chat-socket.service';
@@ -175,9 +175,14 @@ export interface DraftPayload {
 
 interface ReadOptions {
   signal?: AbortSignal;
-  retry?: boolean;
   timeoutMs?: number;
-  onRetry?: () => void;
+}
+
+export interface HistoryQuery {
+  conversationId: string;
+  beforeSequence?: number;
+  afterSequence?: number;
+  retry: boolean;
 }
 
 const RETRY_DELAYS = [400, 1200, 3000] as const;
@@ -190,25 +195,10 @@ export class ChatsApi {
   private readonly conversations = `${this.base}/conversations`;
   private readonly requests = `${this.base}/message-requests`;
 
-  // HttpClient uses Observables internally; callers receive a single cancellable result.
-  private request<T>(source: Observable<T>, options: ReadOptions = {}): Promise<T> {
-    const { signal, retry: retryRead, timeoutMs, onRetry } = options;
+  // HttpClient's single-result boundary for existing mutations.
+  private request<T>(source: Observable<T>, { signal, timeoutMs }: ReadOptions = {}): Promise<T> {
     if (signal?.aborted) return Promise.reject(signal.reason);
-    let operation = timeoutMs || retryRead
-      ? source.pipe(timeout({ first: timeoutMs ?? 8000 }))
-      : source;
-    if (retryRead) {
-      operation = operation.pipe(retry({
-        count: RETRY_DELAYS.length,
-        delay: (error: unknown, attempt) => {
-          const transient = error instanceof TimeoutError ||
-            (error instanceof HttpErrorResponse && [0, 408, 500, 502, 503, 504].includes(error.status));
-          if (!transient || signal?.aborted) return throwError(() => error);
-          onRetry?.();
-          return timer(RETRY_DELAYS[attempt - 1]!);
-        },
-      }));
-    }
+    const operation = timeoutMs ? source.pipe(timeout({ first: timeoutMs })) : source;
     return firstValueFrom(signal ? operation.pipe(takeUntil(fromEvent(signal, 'abort'))) : operation);
   }
 
@@ -250,18 +240,28 @@ export class ChatsApi {
     return { url: `${this.requests}/page`, transferCache: false, params, timeout: 8000 };
   }
 
-  history(id: string, beforeSequence?: number, options?: ReadOptions) {
-    return this.request(this.http.get<HistoryPage>(`${this.conversation(id)}/messages`, {
-      transferCache: false,
-      params: beforeSequence === undefined ? {} : { beforeSequence },
-    }), options);
-  }
-
-  historyAfter(id: string, afterSequence: number, options?: ReadOptions) {
-    return this.request(this.http.get<MessageUpdates>(
-      `${this.conversation(id)}/messages/after`,
-      { transferCache: false, params: { afterSequence } },
-    ), options);
+  // Angular rxResource owns subscription, cancellation and read status.
+  historyPage(query: HistoryQuery) {
+    const { conversationId, beforeSequence, afterSequence } = query;
+    const base = `${this.conversation(conversationId)}/messages`;
+    const params: Record<string, number> = {};
+    if (afterSequence !== undefined) params['afterSequence'] = afterSequence;
+    else if (beforeSequence !== undefined) params['beforeSequence'] = beforeSequence;
+    let recovered = false;
+    const source = this.http.get<HistoryPage | MessageUpdates>(
+      afterSequence === undefined ? base : `${base}/after`,
+      { transferCache: false, params, timeout: 8000 },
+    );
+    const read = query.retry ? source.pipe(retry({
+      count: RETRY_DELAYS.length,
+      delay: (error: unknown, attempt) => {
+        if (!(error instanceof HttpErrorResponse) || ![0, 408, 500, 502, 503, 504].includes(error.status))
+          return throwError(() => error);
+        recovered = true;
+        return timer(RETRY_DELAYS[attempt - 1]!);
+      },
+    })) : source;
+    return read.pipe(map(page => ({ query, page, recovered })));
   }
 
   messageActionsRequest(conversationId: string, messageId: string) {
