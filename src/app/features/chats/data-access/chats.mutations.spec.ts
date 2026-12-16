@@ -77,6 +77,7 @@ describe('private chat mutations', () => {
     });
     api = TestBed.inject(ChatsApi);
     store = TestBed.inject(ChatsStore);
+    store.setRequestsVisible(true);
     http = TestBed.inject(HttpTestingController);
   });
 

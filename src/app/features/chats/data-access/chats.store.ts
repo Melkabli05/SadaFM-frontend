@@ -27,6 +27,7 @@ import {
   type DraftPayload,
   type InboxItem,
   type InboxPage,
+  type InboxBootstrap,
   type HistoryPage,
   type HistoryQuery,
   MESSAGE_MAX_LENGTH,
@@ -38,12 +39,13 @@ import {
   type RequestPage,
 } from './chats.api';
 
-import type { CommandResult } from './chat-socket.service';
+import type { ChatRevision, CommandResult, LiveMutation } from './chat-socket.service';
 import type { VoiceDraft } from '../../../shared/ui/voice-message/voice-recorder';
 
 type HistoryRefresh = string | true | null;
 
 interface RefreshOptions {
+  readonly includeInbox?: boolean;
   readonly includeRequests?: boolean;
   readonly includeHistory?: boolean;
   readonly deltaConversationId?: string | null;
@@ -56,6 +58,7 @@ interface SyncOptions extends Omit<RefreshOptions, 'retryTransient'> {
 }
 
 interface PendingRefresh {
+  readonly inbox: boolean;
   readonly requests: boolean;
   readonly history: HistoryRefresh;
   readonly live: boolean;
@@ -78,6 +81,7 @@ type HistoryMode = 'initial' | 'refresh' | 'older';
 
 interface HistoryOptions {
   readonly mode: HistoryMode;
+  readonly threadSnapshot?: boolean;
   readonly live?: boolean;
   readonly retry?: boolean;
   readonly deltaConversationId?: string | null;
@@ -160,6 +164,14 @@ function isCompleteLiveWindow(
       row.sequence > previousSequence
     );
   });
+}
+
+/** Java Instants can differ below JavaScript's millisecond Date precision. */
+function compareInstant(a: string, b: string): number {
+  const difference = Date.parse(a) - Date.parse(b);
+  if (difference !== 0) return difference;
+  const nanos = (value: string) => Number((value.match(/\.(\d+)Z$/)?.[1] ?? '').padEnd(9, '0'));
+  return nanos(a) - nanos(b);
 }
 
 function minimumSequence(messages: readonly ChatMessage[]): number {
@@ -283,6 +295,7 @@ export class ChatsStore {
   readonly sendPermissionsChanged = this.permissionRevision.asReadonly();
   private readonly inboxFilterValue = signal<InboxFilter>({});
   private inboxGeneration = 0;
+  private lastInboxRevision: number | null = null;
   private readonly outbox = signal(new Map<string, ChatItem>());
   // A stale inbox refresh must not override an explicit read denial or confirmed block.
   private readonly denied = signal(new Map<string, symbol>());
@@ -312,6 +325,7 @@ export class ChatsStore {
     id: string;
     status: ConversationStatus;
   } | null>(null);
+  private readonly snapshotReads = signal(false);
   private readonly inboxScope = computed(() => ({
     account: this.account(), filter: this.inboxFilterValue(),
   }));
@@ -319,6 +333,7 @@ export class ChatsStore {
     source: this.inboxScope,
     computation: (): Pick<InboxPage, 'nextBeforeActivityAt' | 'nextBeforeConversationId'> | null => null,
   });
+  private readonly requestsVisible = signal(false);
   private readonly requestsAfter = linkedSignal({
     source: this.account,
     computation: (): Pick<RequestPage, 'nextExpiresAt' | 'nextConversationId'> | null => null,
@@ -331,23 +346,27 @@ export class ChatsStore {
   });
   readonly olderLoaded = signal(0);
 
-  readonly inboxResource = httpResource<InboxPage>(() => {
+  readonly inboxResource = httpResource<InboxPage & { bootstrap?: InboxBootstrap }>(() => {
     const { account, filter } = this.inboxScope();
     const cursor = this.inboxBefore();
-    return account ? this.api.inboxRequest(
+    if (!account) return undefined;
+    if (!cursor && this.snapshotReads()) return this.api.bootstrapRequest(filter);
+    return this.api.inboxRequest(
       cursor?.nextBeforeActivityAt ?? undefined,
       cursor?.nextBeforeConversationId ?? undefined,
       filter,
-    ) : undefined;
+    );
   }, {
     parse: (raw) => {
-      const page = raw as InboxPage;
-      return { ...page, items: append([], pageList(page.items)) };
+      const response = raw as InboxPage | InboxBootstrap;
+      const bootstrap = 'conversations' in response ? response : undefined;
+      const page = bootstrap?.conversations ?? response as InboxPage;
+      return { ...page, items: append([], pageList(page.items)), bootstrap };
     },
   });
   readonly requestsResource = httpResource<RequestPage>(() => {
     const cursor = this.requestsAfter();
-    return this.account() ? this.api.pendingPageRequest(
+    return this.account() && this.requestsVisible() ? this.api.pendingPageRequest(
       cursor?.nextExpiresAt ?? undefined, cursor?.nextConversationId ?? undefined,
     ) : undefined;
   }, {
@@ -361,6 +380,7 @@ export class ChatsStore {
     this.inboxResource.status() === 'resolved' && this.inboxResource.hasValue()
       ? this.inboxResource.value() : undefined,
   );
+  readonly inboxBootstrap = computed(() => this.inboxPage()?.bootstrap);
   private readonly requestPage = computed(() =>
     this.requestsResource.status() === 'resolved' && this.requestsResource.hasValue()
       ? this.requestsResource.value() : undefined,
@@ -562,13 +582,14 @@ export class ChatsStore {
   private bound = false;
 
   /** After the route is first loaded, keep clearing state on future account changes. */
-  bindAccount(account: Signal<string | null>): void {
+  bindAccount(account: Signal<string | null>, snapshotReads?: Signal<boolean>): void {
     if (this.bound) return;
     this.bound = true;
     effect(
       () => {
         const accountId = account();
-        untracked(() => this.setAccount(accountId));
+        const snapshots = snapshotReads?.() === true;
+        untracked(() => this.setAccount(accountId, snapshots));
       },
       { injector: this.injector },
     );
@@ -595,6 +616,7 @@ export class ChatsStore {
       untracked(() => {
         this.pendingRefresh.set(null);
         this.refresh({
+          includeInbox: pending.inbox,
           includeRequests: pending.requests,
           includeHistory: pending.history !== null,
           deltaConversationId: typeof pending.history === 'string' ? pending.history : null,
@@ -609,13 +631,18 @@ export class ChatsStore {
       const result = this.historyResource.hasValue() ? this.historyResource.value() : undefined;
       const error = this.historyResource.error();
       untracked(() => {
-        if (result?.query === read.query) this.acceptHistoryPage(read, result.page, result.recovered);
-        else if (error) this.failHistoryRead(read, error);
+        if (result?.query === read.query) {
+          const account = this.account();
+          if (account && result.details && this.isCurrentRead(read))
+            this.adoptDetails(account, result.details);
+          this.acceptHistoryPage(read, result.page, result.recovered);
+        } else if (error) this.failHistoryRead(read, error);
       });
     });
   }
 
-  setAccount(id: string | null): void {
+  setAccount(id: string | null, snapshots = false): void {
+    this.snapshotReads.set(snapshots);
     if (id === this.account()) return;
     this.cancelLiveInboxSync();
     this.epoch++;
@@ -642,6 +669,7 @@ export class ChatsStore {
     this.detailValue.set(null);
     this.inboxFilterValue.set({});
     this.inboxGeneration++;
+    this.lastInboxRevision = null;
     this.outbox.set(new Map());
     this.denied.set(new Map());
     this.knownStatus.set(null);
@@ -666,10 +694,11 @@ export class ChatsStore {
     return pending;
   }
 
-  private queueRefresh({ requests, history, live, retry }: PendingRefresh): void {
+  private queueRefresh({ inbox, requests, history, live, retry }: PendingRefresh): void {
     this.pendingRefresh.update(pending => {
       const previousHistory = pending?.history ?? null;
       return {
+        inbox: inbox || !!pending?.inbox,
         requests: requests || !!pending?.requests,
         history: previousHistory === null ? history
           : history === null || previousHistory === history ? previousHistory : true,
@@ -684,6 +713,59 @@ export class ChatsStore {
     this.liveInboxTimer = undefined;
   }
 
+  /** Reconcile once if the global socket advanced while the chat route was absent. */
+  resumeInbox(revision: number): void {
+    if (!this.account()) return;
+    if (this.lastInboxRevision !== null && this.lastInboxRevision !== revision)
+      this.onSync({ includeRequests: false, includeHistory: false });
+    this.lastInboxRevision = revision;
+  }
+
+  /** Apply a single revision; recover only the state not covered by its payload. */
+  applyRevision(event: ChatRevision, revision: number): boolean {
+    if (event.account !== this.account()) return false;
+    this.lastInboxRevision = revision;
+
+    const active = this.active();
+    const scope = event.live && !event.invalidateHistory ? event.conversationId : null;
+    const activeScope = scope !== null && active === scope;
+    const needsDetails = !!active && (!scope || (activeScope && this.activeStatus() !== 'ACTIVE'));
+    if (event.invalidateHistory) this.clearWatch();
+
+    const item = event.inboxState?.item;
+    const inboxApplied = !!scope && !!item &&
+      this.applyLiveInbox(event.account, scope, item, event.inboxState?.lastReadSequence);
+    const readApplied = !!scope && event.readOnly === true &&
+      event.inboxState?.lastReadSequence !== undefined &&
+      this.applyLiveRead(event.account, scope, event.inboxState.lastReadSequence);
+    const mutationApplied = activeScope && !!event.mutation &&
+      this.applyLiveMutation(event.account, event.mutation);
+    const historyApplied = activeScope && (readApplied || mutationApplied ||
+      (!!event.updates && this.watchedConversationId() === scope &&
+        this.applyLiveUpdates(event.account, scope, event.updates)));
+
+    if (activeScope && !historyApplied) this.setWatchReady(event.account, scope, false);
+
+    const includeInbox = !inboxApplied;
+    const includeRequests = !scope && this.requestsVisible();
+    const includeHistory = !!active && (!scope || activeScope) && !historyApplied;
+    const revalidateHistory = includeHistory && (event.invalidateHistory || !!event.mutation);
+
+    if (includeInbox && !includeRequests && !includeHistory && !needsDetails && scope) {
+      this.scheduleLiveInboxSync();
+    } else if (includeInbox || includeRequests || includeHistory) {
+      this.onSync({
+        includeInbox,
+        includeRequests,
+        includeHistory,
+        announceIncoming: event.live,
+        revalidateHistory,
+        deltaConversationId: activeScope && !revalidateHistory ? scope : null,
+      });
+    }
+    return needsDetails;
+  }
+
   /** Coalesce ordinary inbox-only hints; history and permission recovery remain immediate. */
   scheduleLiveInboxSync(): void {
     if (!this.account() || this.liveInboxTimer !== undefined) return;
@@ -696,6 +778,7 @@ export class ChatsStore {
   }
 
   refresh({
+    includeInbox = true,
     includeRequests = true,
     includeHistory = true,
     deltaConversationId = null,
@@ -706,6 +789,7 @@ export class ChatsStore {
     this.cancelLiveInboxSync();
     if (this.historyRead()?.mode === 'refresh' || this.loadingInbox() || this.loadingRequests()) {
       this.queueRefresh({
+        inbox: includeInbox,
         requests: includeRequests,
         history: includeHistory ? deltaConversationId ?? true : null,
         live: announceIncoming,
@@ -713,7 +797,7 @@ export class ChatsStore {
       });
       return;
     }
-    this.fetchInbox(false);
+    if (includeInbox) this.fetchInbox(false);
     if (includeRequests) this.fetchRequests(false);
     if (includeHistory) {
       this.fetchHistory({
@@ -799,6 +883,7 @@ export class ChatsStore {
   onSync({
     announceIncoming = false,
     revalidateHistory = false,
+    includeInbox = true,
     includeRequests = true,
     includeHistory = true,
     deltaConversationId = null,
@@ -807,11 +892,85 @@ export class ChatsStore {
     this.cancelLiveInboxSync();
     this.revalidateHistoryPending ||= revalidateHistory;
     this.queueRefresh({
+      inbox: includeInbox,
       requests: includeRequests,
       history: includeHistory ? deltaConversationId ?? true : null,
       live: announceIncoming && includeHistory,
       retry: true,
     });
+  }
+
+  /** Apply a complete server projection to an already loaded unfiltered inbox.
+   * Search results and unfinished page reads retain authoritative REST recovery. */
+  applyLiveInbox(account: string, id: string, item: InboxItem, lastReadSequence?: number): boolean {
+    const filter = this.inboxFilter();
+    if (account !== this.account() || item.conversationId !== id ||
+        this.denied().has(id) || filter.query || filter.unreadOnly ||
+        (lastReadSequence !== undefined && lastReadSequence < (this.advanced.get(id) ?? 0)) ||
+        this.loadingInbox() || !this.inboxPage() || this.pendingRefresh()?.inbox ||
+        this.liveInboxTimer !== undefined) return false;
+
+    const timestamp = Date.parse(item.lastActivityAt);
+    const upsert = (items: InboxItem[]) => {
+      const current = items.find(row => row.conversationId === id);
+      if (current && Date.parse(current.lastActivityAt) > timestamp) return items;
+      const next = items.filter(row => row.conversationId !== id);
+      const index = next.findIndex(row => {
+        const previous = Date.parse(row.lastActivityAt);
+        return previous < timestamp || (previous === timestamp && row.conversationId < id);
+      });
+      next.splice(index < 0 ? next.length : index, 0, item);
+      return next.slice(0, MAX_LIST);
+    };
+    this.inboxItems.update(upsert);
+    this.recentInboxValue.update(upsert);
+    if (this.knownStatus()?.id === id) this.knownStatus.set(null);
+    return true;
+  }
+
+  /** Apply one viewer-authorized mutation to loaded rows and their quote previews.
+   * Never insert a message outside the loaded history or restore a locally deleted row. */
+  applyLiveMutation(account: string, mutation: LiveMutation): boolean {
+    const { conversationId: id, messageId, message } = mutation;
+    if (account !== this.account() || id !== this.active() || this.activeStatus() !== 'ACTIVE' ||
+        this.denied().has(id) || this.loadingHistory() || this.loadingOlder() ||
+        this.revalidateHistoryPending || this.pendingHistory || this.pendingRefresh()?.history === true)
+      return false;
+    const current = this.history().find(row => row.id === messageId);
+    if (message && current && !message.deletedAt &&
+        (current.deletedAt || current.locallyDeleted ||
+          (current.editedAt && (!message.editedAt || compareInstant(current.editedAt, message.editedAt) > 0))))
+      return false;
+
+    const removed = !message || !!message.deletedAt;
+    const patchQuote = (reply: ChatReply | null | undefined): ChatReply | null | undefined => {
+      if (reply?.messageId !== messageId) return reply;
+      if (removed) return { messageId, available: false };
+      if (!reply.available || message?.kind !== 'TEXT') return reply;
+      return { ...reply, text: Array.from(message.text ?? '').slice(0, 160).join('') };
+    };
+    const patchRow = (row: ChatItem): ChatItem => {
+      const reply = patchQuote(row.reply);
+      return reply === row.reply ? row : { ...row, reply: reply ?? null };
+    };
+    this.history.update(rows => rows.flatMap(row => {
+      if (row.id !== messageId) return [patchRow(row)];
+      if (!message) return [];
+      return [{ ...message, key: keyOf(message), delivery: 'sent' as const }];
+    }));
+    this.outbox.update(rows => new Map([...rows].map(([key, row]) =>
+      [key, row.conversationId === id ? patchRow(row) : row])));
+    if (removed) {
+      this.clearReactionIntent(messageId);
+      if (this.replyDraft()?.messageId === messageId) this.clearReply();
+    } else {
+      const draft = this.replyDraft();
+      const reply = patchQuote(draft);
+      if (reply && reply !== draft) this.replies.update(rows => new Map(rows).set(id, reply));
+    }
+    // An open isolated reply context has its own authorization and pagination window.
+    if (this.replyContextTarget()) this.replyContextResource.reload();
+    return true;
   }
 
   /** Apply only complete viewer-authorized append windows. Never replace newer local mutations
@@ -864,7 +1023,7 @@ export class ChatsStore {
   }
 
   private fetchRequests(appendPage: boolean): void {
-    if (!this.account() || this.loadingRequests()) return;
+    if (!this.account() || !this.requestsVisible() || this.loadingRequests()) return;
     if (appendPage) {
       const cursor = this.requestsCursor();
       if (cursor) this.requestsAfter.set(cursor);
@@ -991,8 +1150,14 @@ export class ChatsStore {
   loadMoreInbox() {
     return this.fetchInbox(true);
   }
+  setRequestsVisible(visible: boolean): void {
+    if (this.requestsVisible() === visible) return;
+    if (!visible) this.requestsAfter.set(null);
+    this.requestsVisible.set(visible);
+  }
+
   reloadRequests(): void {
-    return this.fetchRequests(false);
+    this.fetchRequests(false);
   }
 
   loadMoreRequests() {
@@ -1002,7 +1167,7 @@ export class ChatsStore {
     return this.fetchHistory({ mode: 'older' });
   }
 
-  open(id: string | null): void {
+  open(id: string | null, threadSnapshot = false): void {
     if (!this.account() || id === this.active()) return;
     this.historyEpoch++;
     this.historyRead.set(null);
@@ -1018,7 +1183,7 @@ export class ChatsStore {
     this.historyError.set(null);
     this.reactionIntents.set(new Map());
     this.olderCursor.set(null);
-    if (id) this.fetchHistory({ mode: 'initial' });
+    if (id) this.fetchHistory({ mode: 'initial', threadSnapshot });
   }
 
   acceptMessageEdit(
@@ -1028,6 +1193,7 @@ export class ChatsStore {
     text: string,
     expectedEditedAt: string | null,
     editedAt: string,
+    realtime = false,
   ): void {
     if (
       account !== this.account() ||
@@ -1048,11 +1214,11 @@ export class ChatsStore {
         item.id === messageId
           ? { ...item, text, editedAt }
           : item.reply?.messageId === messageId && item.reply.available
-            ? { ...item, reply: { ...item.reply, text } }
+            ? { ...item, reply: { ...item.reply, text: Array.from(text).slice(0, 160).join('') } }
             : item,
       );
     });
-    this.onSync({ revalidateHistory: true });
+    if (!realtime) this.onSync({ revalidateHistory: true });
   }
 
   acceptMessageDeletion(
@@ -1060,6 +1226,7 @@ export class ChatsStore {
     conversationId: string,
     messageId: string,
     scope: MessageDeleteScope,
+    realtime = false,
   ): void {
     if (
       account !== this.account() ||
@@ -1076,6 +1243,7 @@ export class ChatsStore {
       items.flatMap((item) => {
         if (item.id !== messageId) return [withoutQuote(item)];
         if (scope === 'for-me') return [];
+        if (item.deletedAt) return [item];
         // The server returns 204. Hide content immediately without inventing a server timestamp.
         return [
           {
@@ -1100,7 +1268,7 @@ export class ChatsStore {
         ),
     );
     if (this.replyDraft()?.messageId === messageId) this.clearReply();
-    this.onSync({ revalidateHistory: true });
+    if (!realtime) this.onSync({ revalidateHistory: true });
   }
 
   private fetchHistory({
@@ -1108,6 +1276,7 @@ export class ChatsStore {
     live = false,
     retry = false,
     deltaConversationId = null,
+    threadSnapshot = false,
   }: HistoryOptions): void {
     const id = this.active();
     if (!id) return;
@@ -1128,7 +1297,8 @@ export class ChatsStore {
     this.historyError.set(null);
     this.historyRead.set({
       query: after === null
-        ? { conversationId: id, beforeSequence: mode === 'older' ? cursor ?? undefined : undefined, retry }
+        ? { conversationId: id, beforeSequence: mode === 'older' ? cursor ?? undefined : undefined, retry,
+            ...(threadSnapshot && mode === 'initial' ? { threadSnapshot: true } : {}) }
         : { conversationId: id, afterSequence: after, retry: false },
       mode, epoch: this.historyEpoch, denial, before: this.history(), cursor, after,
       live, expand, retry, messages: [], newestServer: 0, pages: 0,
@@ -1722,6 +1892,16 @@ export class ChatsStore {
     });
   }
 
+  applyLiveRead(account: string, id: string, cursor: number): boolean {
+    if (account !== this.account() || this.denied().has(id) ||
+        !Number.isSafeInteger(cursor) || cursor < 0) return false;
+    this.rememberReadCursor(id, cursor);
+    const detail = this.activeDetails();
+    if (detail?.conversationId === id && cursor > (detail.lastReadSequence ?? 0))
+      this.detailValue.set({ ...detail, lastReadSequence: cursor });
+    return true;
+  }
+
   private rememberReadCursor(id: string, cursor: number): void {
     if (!this.advanced.has(id) && this.advanced.size >= MAX_LIST) {
       const oldest = this.advanced.keys().next().value;
@@ -1809,26 +1989,17 @@ export class ChatsStore {
             result.value.lastReadSequence < 0) return;
         const { lastReadSequence, unreadCount } = result.value;
         if (lastReadSequence < (this.advanced.get(id) ?? 0)) return;
-      this.rememberReadCursor(id, lastReadSequence);
-      // A newer inbox snapshot or search may include activity that this receipt did not see.
-      if (
-        unreadCount !== undefined &&
-        Number.isSafeInteger(unreadCount) &&
-        unreadCount >= 0 &&
-        !this.loadingInbox() &&
-        inboxGeneration === this.inboxGeneration &&
-        this.inbox() === inbox &&
-        this.recentInbox() === recent &&
-        !this.denied().has(id)
-      ) {
-        this.inboxItems.set(
-          this.withUnreadCount(inbox, id, unreadCount, this.inboxFilter().unreadOnly),
-        );
-        this.recentInboxValue.set(this.withUnreadCount(recent, id, unreadCount));
-      } else {
-        // Old backends omit the count. Keep the existing authoritative fallback.
-        this.fetchInbox(false);
-      }
+        this.applyLiveRead(account, id, lastReadSequence);
+        // A newer inbox snapshot or search may include activity that this receipt did not see.
+        const countKnown = unreadCount !== undefined && Number.isSafeInteger(unreadCount) && unreadCount >= 0;
+        if (countKnown && !this.loadingInbox() && inboxGeneration === this.inboxGeneration &&
+            this.inbox() === inbox && this.recentInbox() === recent && !this.denied().has(id)) {
+          this.inboxItems.set(this.withUnreadCount(inbox, id, unreadCount, this.inboxFilter().unreadOnly));
+          this.recentInboxValue.set(this.withUnreadCount(recent, id, unreadCount));
+        } else if (!countKnown || this.inbox().find(row => row.conversationId === id)?.unreadCount !== unreadCount) {
+          // A live read revision may have applied the same count before its acknowledgement.
+          this.fetchInbox(false);
+        }
       } finally {
         if (epoch === this.epoch) {
           this.readInFlight.delete(id);

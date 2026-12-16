@@ -93,12 +93,129 @@ describe('ChatsStore', () => {
       ],
     });
     store = TestBed.inject(ChatsStore);
+    store.setRequestsVisible(true);
     http = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => {
     commands.verify();
     http.verify({ ignoreCancelled: true });
+  });
+
+  it('updates loaded inbox rows in server order without a REST read', async () => {
+    store.setRequestsVisible(false);
+    store.setAccount('me');
+    const other = { ...row, conversationId: 'other', lastActivityAt: '2026-12-15T20:02:00Z' };
+    inbox([other, row]);
+    await settleResources();
+
+    const update = { ...row, lastMessagePreview: 'New message', lastActivityAt: '2026-12-15T20:03:00Z', unreadCount: 2 };
+    expect(store.applyLiveInbox('other-account', 'room', update)).toBe(false);
+    expect(store.applyLiveInbox('me', 'room', update)).toBe(true);
+    expect(store.inbox()).toEqual([update, other]);
+    expect(store.recentInbox()).toEqual([update, other]);
+    expect(store.applyLiveInbox('me', 'room', row)).toBe(true);
+    expect(store.inbox()).toEqual([update, other]);
+    await settleResources();
+    http.expectNone(conversation);
+    http.expectNone(requests);
+    http.expectNone(url);
+  });
+
+  it('loads a bootstrap snapshot instead of a separate first inbox page', async () => {
+    store.setRequestsVisible(false);
+    store.setAccount('me', true);
+    TestBed.tick();
+    const summary = { unreadMessages: 1, unreadConversations: 1, pendingRequests: 0, unseenRequests: 0 };
+    http.expectOne(`${conversation}/bootstrap`).flush({
+      revision: 7, unreadSummary: summary,
+      conversations: { items: [row], nextBeforeActivityAt: null, nextBeforeConversationId: null },
+    });
+    await settleResources();
+    expect(store.inbox()).toEqual([row]);
+    expect(store.inboxBootstrap()?.unreadSummary).toEqual(summary);
+    http.expectNone(conversation);
+    http.expectNone(requests);
+  });
+
+  it('applies visible edits, reactions and personal hides without reloading history', async () => {
+    await connected();
+    const edited = { ...message(2, 'existing', 'peer'), kind: 'TEXT' as const, text: 'Edited',
+      editedAt: '2026-12-16T18:00:00Z' };
+    const mutation = { conversationId: 'room', messageId: edited.id, message: edited };
+    expect(store.applyLiveMutation('another', mutation)).toBe(false);
+    expect(store.applyLiveMutation('me', mutation)).toBe(true);
+    expect(store.messages()[0]?.text).toBe('Edited');
+    expect(store.applyLiveMutation('me', { ...mutation, message: { ...edited,
+      reactions: [{ emoji: '👍', count: 1, reactedByMe: false }] } })).toBe(true);
+    expect(store.messages()[0]?.reactions).toEqual([{ emoji: '👍', count: 1, reactedByMe: false }]);
+    expect(store.applyLiveMutation('me', { ...mutation, message: null })).toBe(true);
+    expect(store.messages()).toEqual([]);
+    await settleResources();
+    http.expectNone(url);
+    http.expectNone(conversation);
+    http.expectNone(requests);
+  });
+
+  it('applies a complete scoped mutation revision without any messaging GET', async () => {
+    await connected();
+    const edited = { ...message(2, 'existing', 'peer'), kind: 'TEXT' as const, text: 'Changed',
+      editedAt: '2026-12-16T18:00:00Z' };
+    const item = { ...row, lastMessagePreview: 'Changed' };
+    expect(store.applyRevision({
+      account: 'me', live: true, invalidateHistory: false, conversationId: 'room',
+      mutation: { conversationId: 'room', messageId: edited.id, message: edited },
+      inboxState: { item, unreadSummary: { unreadMessages: 1, unreadConversations: 1,
+        pendingRequests: 0, unseenRequests: 0 } },
+    }, 8)).toBe(false);
+    await settleResources();
+    expect(store.messages()[0]?.text).toBe('Changed');
+    expect(store.inbox()[0]?.lastMessagePreview).toBe('Changed');
+    http.expectNone(req => req.url.startsWith(conversation) || req.url === requests);
+  });
+
+  it('opens a snapshot-capable thread with one read and adopts its permissions', async () => {
+    store.setRequestsVisible(false);
+    store.setAccount('me');
+    inbox();
+    await settleResources();
+
+    store.open('room', true);
+    TestBed.tick();
+    const snapshot = http.expectOne(`${conversation}/room/thread`);
+    expect(snapshot.request.transferCache).toBe(false);
+    snapshot.flush({
+      details: { conversationId: 'room', participant: row.participant, status: 'ACTIVE', canSend: true, lastReadSequence: 1 },
+      history: { messages: [message(2, 'existing', 'peer')], nextBeforeSequence: null },
+    });
+    await settleResources();
+    expect(store.messages().map(item => item.id)).toEqual(['msg-2']);
+    expect(store.activeDetails()?.canSend).toBe(true);
+    http.expectNone(url);
+    http.expectNone(`${conversation}/room`);
+    http.expectNone(requests);
+  });
+
+  it('loads pending requests only while the requests view is active', async () => {
+    store.setRequestsVisible(false);
+    store.setAccount('me');
+    inbox();
+    await settleResources();
+    http.expectNone(requests);
+
+    store.refresh({ includeRequests: true, includeHistory: false });
+    inbox();
+    await settleResources();
+    http.expectNone(requests);
+
+    store.setRequestsVisible(true);
+    TestBed.tick();
+    http.expectOne(requests).flush({ items: [], nextExpiresAt: null, nextConversationId: null });
+    await settleResources();
+
+    store.setRequestsVisible(false);
+    await settleResources();
+    http.expectNone(requests);
   });
 
   it('undoes reply selection without affecting the draft and preserves target through text retry', async () => {
@@ -1411,6 +1528,21 @@ describe('ChatsStore', () => {
     await settleResources();
     commands.expectNone('READ');
     expect(store.inbox()[0]?.unreadCount).toBe(0);
+  });
+
+  it('does not reload when a read revision reaches the inbox before its acknowledgement', async () => {
+    await connected();
+    store.adoptDetails('me', { ...row, canSend: true, lastReadSequence: 0 });
+    store.markRead(2);
+    const request = commands.expectOne('READ');
+    expect(store.applyLiveInbox('me', 'room', { ...row, unreadCount: 0 }, 2)).toBe(true);
+    expect(store.applyLiveRead('me', 'room', 2)).toBe(true);
+    request.flush({ lastReadSequence: 2, unreadCount: 0 });
+    await settleResources();
+    expect(store.activeDetails()?.lastReadSequence).toBe(2);
+    expect(store.inbox()[0]?.unreadCount).toBe(0);
+    http.expectNone(conversation);
+    http.expectNone(url);
   });
 
   it('uses the authoritative read acknowledgement without a second inbox GET', async () => {

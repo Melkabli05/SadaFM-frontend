@@ -34,14 +34,7 @@ import { ChatsAvailability } from '../../../core/services/chats-availability';
 import { PrivateChatAttention } from '../../../core/services/private-chat-attention';
 import { ChatsApi } from '../../chats/data-access/chats.api';
 import type { MessagingNoticeDto } from '../models/notification.model';
-import { ChatSocketService } from '../../chats/data-access/chat-socket.service';
-
-interface UnreadSummary {
-  readonly unreadMessages: number;
-  readonly unreadConversations: number;
-  readonly pendingRequests: number;
-  readonly unseenRequests: number;
-}
+import { ChatSocketService, type UnreadSummary } from '../../chats/data-access/chat-socket.service';
 
 export interface MessagingContext {
   readonly surface: 'CHAT' | 'INBOX' | 'OTHER';
@@ -117,16 +110,21 @@ export class MessagingAttentionService {
   private readonly foreground = signal(false);
   private readonly account = computed(() => (this.scope() ? this.availability.accountId() : null));
   private readonly summaryRevision = signal(0);
+  private readonly liveSummary = computed(() => {
+    const state = this.stream.unreadSummary();
+    return this.stream.streamHealthy() && state?.account === this.account() ? state.summary : null;
+  });
   // A refresh failure is not an authoritative empty inbox. Retain the last
   // server counts within this account only, independently of resource status.
   private readonly totals = linkedSignal<string | null, UnreadSummary | null>({
     source: this.account,
     computation: () => null,
   });
-  readonly unreadMessages = computed(() => count(this.totals()?.unreadMessages));
-  readonly unreadConversations = computed(() => count(this.totals()?.unreadConversations));
-  readonly pendingRequests = computed(() => count(this.totals()?.pendingRequests));
-  readonly unseenRequests = computed(() => count(this.totals()?.unseenRequests));
+  private readonly currentTotals = computed(() => this.liveSummary() ?? this.totals());
+  readonly unreadMessages = computed(() => count(this.currentTotals()?.unreadMessages));
+  readonly unreadConversations = computed(() => count(this.currentTotals()?.unreadConversations));
+  readonly pendingRequests = computed(() => count(this.currentTotals()?.pendingRequests));
+  readonly unseenRequests = computed(() => count(this.currentTotals()?.unseenRequests));
   readonly badgeCount = computed(() => this.unreadConversations() + this.unseenRequests());
   readonly badgeLabel = computed(() => {
     const unread = this.unreadConversations();
@@ -168,7 +166,7 @@ export class MessagingAttentionService {
     rxResource({
       params: () => {
         const account = this.account();
-        return account ? { account, revision: this.summaryRevision() } : undefined;
+        return account && !this.liveSummary() ? { account, revision: this.summaryRevision() } : undefined;
       },
       stream: ({ params }) =>
         this.http
@@ -193,7 +191,7 @@ export class MessagingAttentionService {
               },
             }),
             tap((summary) => {
-              if (params.account === this.account() && params.revision === this.summaryRevision())
+              if (params.account === this.account() && params.revision === this.summaryRevision() && !this.liveSummary())
                 this.totals.set(summary);
             }),
           ),
@@ -217,7 +215,9 @@ export class MessagingAttentionService {
       const wasForeground = this.foreground();
       const foreground = this.isForeground();
       this.foreground.set(foreground);
-      if (foreground && !wasForeground) this.invalidateUnread();
+      // A healthy socket already delivers revision changes and detects missed hints via PING.
+      // Only use foreground REST recovery when realtime is unavailable.
+      if (foreground && !wasForeground && !this.stream.streamHealthy()) this.invalidateUnread();
     };
     syncForeground();
     const lifecycle = new AbortController();
@@ -244,21 +244,32 @@ export class MessagingAttentionService {
     let previousAccount: string | null = null;
     let previousRevision = 0;
     let wasHealthy = false;
+    let hadLiveSummary = false;
     effect(() => {
       const account = this.account();
       const revision = this.stream.messagingRefresh();
       const healthy = this.stream.streamHealthy();
+      const summary = this.liveSummary();
       const changed = revision !== previousRevision || (healthy && !wasHealthy);
-      if (changed) {
-        untracked(() => {
-          if (account && account === previousAccount) this.invalidateUnread();
-          this.revalidateBanner();
-        });
-      }
+      untracked(() => {
+        if (summary) {
+          this.totals.set(summary);
+          clearTimeout(this.refreshTimer);
+          this.refreshTimer = undefined;
+        } else if (changed && account && account === previousAccount && !hadLiveSummary) {
+          this.invalidateUnread();
+        }
+      });
+      // A transition from live state to REST already activates the resource.
+      hadLiveSummary = summary !== null;
       previousRevision = revision;
       wasHealthy = healthy;
       previousAccount = account;
     });
+    this.destroyRef.onDestroy(this.stream.onRevision(event => {
+      if (event.account === this.account() && (!event.live || event.invalidateHistory || !event.conversationId))
+        this.revalidateBanner();
+    }));
     effect((onCleanup) => {
       const account = this.account();
       const context = this.scope();
@@ -327,10 +338,10 @@ export class MessagingAttentionService {
 
   invalidateUnread(): void {
     const account = this.account();
-    if (!account || this.refreshTimer !== undefined) return;
+    if (!account || this.liveSummary() || this.refreshTimer !== undefined) return;
     this.refreshTimer = setTimeout(() => {
       this.refreshTimer = undefined;
-      if (account === this.account()) this.summaryRevision.update((value) => value + 1);
+      if (account === this.account() && !this.liveSummary()) this.summaryRevision.update((value) => value + 1);
     }, SUMMARY_COALESCE_MS);
   }
 

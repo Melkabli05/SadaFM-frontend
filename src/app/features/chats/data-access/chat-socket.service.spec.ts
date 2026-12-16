@@ -99,11 +99,11 @@ describe('ChatSocketService', () => {
     socket.frame({ type: 'ack', requestId: sent.requestId, status: 200, body: { read: 4 } });
     expect(result).toHaveBeenCalledExactlyOnceWith({ ok: true, value: { read: 4 } });
     socket.frame({ type: 'revision', revision: 8, invalidateHistory: false, conversationId });
-    expect(service.messagingConversation()).toBe(conversationId);
+    expect(service.messagingRefresh()).toBe(2);
     const history = service.messagingHistoryRevision();
     socket.frame({ type: 'revision', revision: 10, invalidateHistory: false, conversationId });
     expect(service.messagingHistoryRevision()).toBe(history + 1);
-    expect(service.messagingConversation()).toBeNull();
+    expect(service.messagingRefresh()).toBe(3);
   });
 
   it('ignores malformed acknowledgements and settles only a valid matching response', async () => {
@@ -122,13 +122,77 @@ describe('ChatSocketService', () => {
   it('emits complete scoped updates only for consecutive non-invalidating revisions', async () => {
     const socket = await connect();
     const received = vi.fn();
-    const remove = service.onMessageUpdates(received);
+    const remove = service.onRevision(event => { if (event.updates) received(event); });
     const updates = { messages: [], hasMore: false };
     socket.frame({ type: 'revision', revision: 8, invalidateHistory: false, conversationId, updates });
     expect(received).toHaveBeenCalledWith(expect.objectContaining({ conversationId, updates }));
     socket.frame({ type: 'revision', revision: 10, invalidateHistory: false, conversationId, updates });
     socket.frame({ type: 'revision', revision: 11, invalidateHistory: true, conversationId, updates });
     expect(received).toHaveBeenCalledTimes(1);
+    remove();
+  });
+
+  it('delivers revision-consistent inbox state and rejects a mismatched snapshot', async () => {
+    const socket = await connect();
+    const receive = vi.fn();
+    const remove = service.onRevision(receive);
+    const unreadSummary = { unreadMessages: 2, unreadConversations: 1, pendingRequests: 0, unseenRequests: 0 };
+    const item = { conversationId, status: 'ACTIVE', participant: { id: ticket },
+      lastActivityAt: '2026-12-16T18:00:00Z', unreadCount: 2 };
+    socket.frame({ type: 'revision', revision: 8, invalidateHistory: false, conversationId,
+      inboxState: { revision: 8, unreadSummary, item } });
+    expect(receive).toHaveBeenCalledWith(expect.objectContaining({
+      conversationId, inboxState: { item, unreadSummary },
+    }));
+    expect(service.unreadSummary()).toEqual({ account: 'user-1', summary: unreadSummary });
+
+    socket.frame({ type: 'revision', revision: 9, invalidateHistory: false, conversationId,
+      inboxState: { revision: 8, unreadSummary, item } });
+    expect(service.unreadSummary()).toBeNull();
+    expect(receive.mock.lastCall?.[0].inboxState).toBeUndefined();
+    remove();
+  });
+
+  it('accepts only revision-matched mutation frames and preserves gap recovery', async () => {
+    const socket = await connect();
+    const receive = vi.fn();
+    const remove = service.onRevision(receive);
+    const summary = { unreadMessages: 1, unreadConversations: 1, pendingRequests: 0, unseenRequests: 0 };
+    const item = { conversationId, status: 'ACTIVE', participant: { id: ticket },
+      lastActivityAt: '2026-12-16T18:00:00Z', unreadCount: 1 };
+    const mutation = { conversationId, messageId: ticket, hidden: true };
+    socket.frame({ type: 'revision', revision: 8, invalidateHistory: true, mutation,
+      inboxState: { revision: 8, unreadSummary: summary, item } });
+    expect(receive).toHaveBeenLastCalledWith(expect.objectContaining({ conversationId, invalidateHistory: false,
+      mutation: { conversationId, messageId: ticket, message: null } }));
+    socket.frame({ type: 'revision', revision: 10, invalidateHistory: true, mutation,
+      inboxState: { revision: 10, unreadSummary: summary, item } });
+    expect(receive).toHaveBeenLastCalledWith(expect.objectContaining({ conversationId: null, invalidateHistory: true }));
+    expect(receive.mock.lastCall?.[0].mutation).toBeUndefined();
+    remove();
+  });
+
+  it('rejects stale bootstrap unread totals', async () => {
+    await connect();
+    const summary = { unreadMessages: 2, unreadConversations: 1, pendingRequests: 0, unseenRequests: 0 };
+    expect(service.adoptUnreadSnapshot('user-1', 6, summary)).toBe(false);
+    expect(service.adoptUnreadSnapshot('other', 7, summary)).toBe(false);
+    expect(service.adoptUnreadSnapshot('user-1', 7, summary)).toBe(true);
+    expect(service.unreadSummary()).toEqual({ account: 'user-1', summary });
+  });
+
+  it('recognizes scoped read events only when their cursor and projection match', async () => {
+    const socket = await connect();
+    const receive = vi.fn();
+    const remove = service.onRevision(receive);
+    const unreadSummary = { unreadMessages: 0, unreadConversations: 0, pendingRequests: 0, unseenRequests: 0 };
+    const item = { conversationId, status: 'ACTIVE', participant: { id: ticket },
+      lastActivityAt: '2026-12-16T18:00:00Z', unreadCount: 0 };
+    socket.frame({ type: 'revision', revision: 8, invalidateHistory: false, readConversationId: conversationId,
+      inboxState: { revision: 8, unreadSummary, item, lastReadSequence: 4 } });
+    expect(receive).toHaveBeenLastCalledWith(expect.objectContaining({ conversationId, readOnly: true }));
+    socket.frame({ type: 'revision', revision: 9, invalidateHistory: false, readConversationId: conversationId });
+    expect(receive).toHaveBeenLastCalledWith(expect.objectContaining({ conversationId: null, readOnly: false }));
     remove();
   });
 

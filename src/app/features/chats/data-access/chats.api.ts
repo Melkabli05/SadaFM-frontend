@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom, fromEvent, map, retry, takeUntil, throwError, timeout, timer, type Observable } from 'rxjs';
 import { inject, Injector, Service } from '@angular/core';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
-import { ChatSocketService, type CommandResult } from './chat-socket.service';
+import { ChatSocketService, type CommandResult, type UnreadSummary } from './chat-socket.service';
 
 export const MESSAGE_MAX_LENGTH = 4000;
 export type ConversationStatus = 'ACTIVE' | 'PENDING' | 'CLOSED' | 'RESTRICTED';
@@ -151,6 +151,12 @@ export interface InboxPage {
   nextBeforeConversationId: string | null;
 }
 
+export interface InboxBootstrap {
+  readonly revision: number;
+  readonly conversations: InboxPage;
+  readonly unreadSummary: UnreadSummary;
+}
+
 export interface RequestPage {
   items: PendingRequest[];
   nextExpiresAt: string | null;
@@ -160,6 +166,11 @@ export interface RequestPage {
 export interface HistoryPage {
   messages: ChatMessage[];
   nextBeforeSequence: number | null;
+}
+
+export interface ThreadSnapshot {
+  readonly details: ConversationDetails;
+  readonly history: HistoryPage;
 }
 
 export interface MessageUpdates {
@@ -182,6 +193,7 @@ interface ReadOptions {
 export type HistoryQuery = {
   readonly conversationId: string;
   readonly retry: boolean;
+  readonly threadSnapshot?: boolean;
 } & (
   | { readonly beforeSequence?: number; readonly afterSequence?: never }
   | { readonly afterSequence: number; readonly beforeSequence?: never }
@@ -248,6 +260,10 @@ export class ChatsApi {
     return { url: this.conversations, transferCache: false, params, timeout: READ_TIMEOUT_MS };
   }
 
+  bootstrapRequest(filter: InboxFilter = {}) {
+    return { ...this.inboxRequest(undefined, undefined, filter), url: `${this.conversations}/bootstrap` };
+  }
+
   detailsRequest(id: string) {
     return { url: this.conversation(id), transferCache: false };
   }
@@ -274,6 +290,11 @@ export class ChatsApi {
   // Angular rxResource owns subscription, cancellation and read status.
   historyPage(query: HistoryQuery) {
     const { conversationId, beforeSequence, afterSequence } = query;
+    if (query.threadSnapshot && beforeSequence === undefined && afterSequence === undefined) {
+      return this.http.get<ThreadSnapshot>(`${this.conversation(conversationId)}/thread`, {
+        transferCache: false, timeout: READ_TIMEOUT_MS,
+      }).pipe(map(({ details, history: page }) => ({ query, page, recovered: false, details })));
+    }
     const base = `${this.conversation(conversationId)}/messages`;
     const params: Record<string, number> = {};
     if (afterSequence !== undefined) params['afterSequence'] = afterSequence;
@@ -292,7 +313,7 @@ export class ChatsApi {
         return timer(RETRY_DELAYS_MS[attempt - 1] ?? RETRY_DELAYS_MS[2]);
       },
     })) : source;
-    return read.pipe(map(page => ({ query, page, recovered })));
+    return read.pipe(map(page => ({ query, page, recovered, details: undefined })));
   }
 
   messageActionsRequest(conversationId: string, messageId: string) {

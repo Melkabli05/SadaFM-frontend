@@ -6,7 +6,7 @@ import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import { environment } from '../../../../environments/environment';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
 import type { MessagingNoticeDto } from '../../notifications/models/notification.model';
-import type { ChatReactionEmoji, DraftPayload, MessageUpdates } from './chats.api';
+import type { ChatMessage, ChatReactionEmoji, DraftPayload, InboxItem, MessageUpdates } from './chats.api';
 
 const PROTOCOL = 'sadafm-chat-v1';
 const COMMAND_TIMEOUT_MS = 12_000;
@@ -41,11 +41,34 @@ interface Ack {
   retryAfter?: string | null;
 }
 
-export interface LiveMessageUpdates {
-  readonly revision: number;
-  readonly account: string;
+export interface UnreadSummary {
+  readonly unreadMessages: number;
+  readonly unreadConversations: number;
+  readonly pendingRequests: number;
+  readonly unseenRequests: number;
+}
+
+export interface LiveInboxState {
+  readonly item?: InboxItem | null;
+  readonly unreadSummary: UnreadSummary;
+  readonly lastReadSequence?: number;
+}
+
+export interface LiveMutation {
   readonly conversationId: string;
-  readonly updates: MessageUpdates;
+  readonly messageId: string;
+  readonly message: ChatMessage | null;
+}
+
+export interface ChatRevision {
+  readonly account: string;
+  readonly live: boolean;
+  readonly invalidateHistory: boolean;
+  readonly conversationId: string | null;
+  readonly readOnly?: boolean;
+  readonly updates?: MessageUpdates;
+  readonly mutation?: LiveMutation;
+  readonly inboxState?: LiveInboxState;
 }
 
 export interface ChatTypingEvent {
@@ -58,14 +81,6 @@ export interface ChatTypingEvent {
 interface SyncState {
   readonly revision: number;
   readonly historyRevision: number;
-  readonly live: boolean;
-  readonly conversationId: string | null;
-}
-
-interface ReconcileOptions {
-  readonly live: boolean;
-  readonly invalidateHistory: boolean;
-  readonly conversationId: string | null;
 }
 
 /** A single command outcome, never a state stream or a queued write. */
@@ -122,6 +137,37 @@ function parseFrame(data: string): Record<string, unknown> | null {
   }
 }
 
+function inboxStateFrom(value: unknown, revision: number): LiveInboxState | undefined {
+  if (!isRecord(value) || value['revision'] !== revision) return undefined;
+  const summary = value['unreadSummary'];
+  if (!isRecord(summary) || !['unreadMessages', 'unreadConversations', 'pendingRequests', 'unseenRequests']
+      .every(key => isRevision(summary[key]))) return undefined;
+  const item = value['item'];
+  const validItem = isRecord(item) && isUuid(item['conversationId']) &&
+    typeof item['lastActivityAt'] === 'string' && Number.isFinite(Date.parse(item['lastActivityAt'])) &&
+    isRevision(item['unreadCount']) && isRecord(item['participant']) && isUuid(item['participant']['id']) &&
+    (item['status'] === 'ACTIVE' || item['status'] === 'CLOSED');
+  return {
+    unreadSummary: summary as unknown as UnreadSummary,
+    item: validItem ? item as unknown as InboxItem : undefined,
+    ...(isRevision(value['lastReadSequence']) ? { lastReadSequence: value['lastReadSequence'] } : {}),
+  };
+}
+
+function mutationFrom(value: unknown, inboxState: LiveInboxState | undefined): LiveMutation | undefined {
+  if (!isRecord(value)) return undefined;
+  const { conversationId, messageId, hidden, message } = value;
+  if (!isUuid(conversationId) || !isUuid(messageId) || inboxState?.item?.conversationId !== conversationId)
+    return undefined;
+  if (hidden === true && message == null) return { conversationId, messageId, message: null };
+  if (hidden !== false || !isRecord(message) || message['id'] !== messageId ||
+      message['conversationId'] !== conversationId || !isUuid(message['senderId']) ||
+      !isUuid(message['clientMessageId']) || !isRevision(message['sequence']) ||
+      typeof message['createdAt'] !== 'string' || !Number.isFinite(Date.parse(message['createdAt'])))
+    return undefined;
+  return { conversationId, messageId, message: message as unknown as ChatMessage };
+}
+
 function isAck(frame: Record<string, unknown>): frame is Record<string, unknown> & Ack {
   return frame['type'] === 'ack' &&
     isUuid(frame['requestId']) &&
@@ -151,24 +197,35 @@ export class ChatSocketService {
   private readonly base = inject(API_BASE_URL);
   private readonly readyState = signal(false);
   readonly streamHealthy = this.readyState.asReadonly();
+  private readonly directMutationState = signal(false);
+  readonly mutationUpdates = computed(() => this.readyState() && this.directMutationState());
   private readonly sync = signal<SyncState>({
-    revision: 0, historyRevision: 0, live: false, conversationId: null,
+    revision: 0, historyRevision: 0,
   });
   readonly messagingRefresh = computed(() => this.sync().revision);
   readonly messagingHistoryRevision = computed(() => this.sync().historyRevision);
-  readonly messagingRefreshLive = computed(() => this.sync().live);
-  readonly messagingConversation = computed(() => this.sync().conversationId);
   private readonly events = new EventTarget();
+  private readonly unreadState = signal<{ account: string; summary: UnreadSummary } | null>(null);
+  readonly unreadSummary = this.unreadState.asReadonly();
+
+  /** A REST snapshot is only authoritative for the current authenticated socket revision. */
+  adoptUnreadSnapshot(account: string, revision: number, summary: UnreadSummary): boolean {
+    if (!this.readyState() || account !== this.connectedAccount || account !== this.availability.accountId() ||
+        revision !== this.serverRevision || !summary ||
+        ![summary.unreadMessages, summary.unreadConversations, summary.pendingRequests, summary.unseenRequests]
+          .every(isRevision)) return false;
+    this.unreadState.set({ account, summary });
+    return true;
+  }
+
+
+  onRevision(listener: (event: ChatRevision) => void): () => void {
+    const handler = (event: Event) => listener((event as CustomEvent<ChatRevision>).detail);
+    this.events.addEventListener('revision', handler);
+    return () => this.events.removeEventListener('revision', handler);
+  }
   private readonly typingState = signal<ChatTypingEvent | null>(null);
   readonly typing = this.typingState.asReadonly();
-
-  // Message windows and notices are lossless events, not UI state. Signal effects
-  // may coalesce multiple writes; native events deliver each frame synchronously.
-  onMessageUpdates(listener: (value: LiveMessageUpdates) => void): () => void {
-    const handler = (event: Event) => listener((event as CustomEvent<LiveMessageUpdates>).detail);
-    this.events.addEventListener('messages', handler);
-    return () => this.events.removeEventListener('messages', handler);
-  }
 
   onNotice(listener: (value: MessagingNoticeDto) => void): () => void {
     const handler = (event: Event) => listener((event as CustomEvent<MessagingNoticeDto>).detail);
@@ -201,6 +258,7 @@ export class ChatSocketService {
         clearInterval(pingTimer);
         clearTimeout(typingTimer);
         this.readyState.set(false);
+        this.directMutationState.set(false);
         this.typingState.set(null);
         this.connectedAccount = null;
         const socket = this.socket;
@@ -276,7 +334,8 @@ export class ChatSocketService {
                 attempt = 0;
                 this.serverRevision = frame['revision'];
                 this.connectedAccount = account;
-                this.reconcile({ live: false, invalidateHistory: true, conversationId: null });
+                this.directMutationState.set(frame['mutationUpdates'] === true);
+                this.reconcile({ account, live: false, invalidateHistory: true, conversationId: null });
                 this.readyState.set(true);
                 pingTimer = setInterval(() => {
                   this.command<{ revision: number }>({ operation: 'PING' }, (result) => {
@@ -285,7 +344,7 @@ export class ChatSocketService {
                     const revision = result.value?.revision;
                     if (isRevision(revision) && revision > (this.serverRevision ?? -1)) {
                       this.serverRevision = revision;
-                      this.reconcile({ live: false, invalidateHistory: true, conversationId: null });
+                      this.reconcile({ account, live: false, invalidateHistory: true, conversationId: null });
                     }
                   });
                 }, PING_INTERVAL_MS);
@@ -302,21 +361,21 @@ export class ChatSocketService {
                 const invalidated = frame['invalidateHistory'] !== false;
                 this.serverRevision = revision;
                 const id = frame['conversationId'];
-                const scope = !gap && !invalidated && isUuid(id) ? id : null;
-                this.reconcile({
-                  live: !gap,
-                  invalidateHistory: gap || invalidated,
-                  conversationId: scope,
-                });
+                const inboxState = inboxStateFrom(frame['inboxState'], revision);
+                const readId = frame['readConversationId'];
+                const readScope = isUuid(readId) && inboxState?.item?.conversationId === readId &&
+                  inboxState?.lastReadSequence !== undefined ? readId : null;
+                const mutation = !gap && invalidated ? mutationFrom(frame['mutation'], inboxState) : undefined;
+                const scope = !gap && (!invalidated || mutation) ?
+                  mutation?.conversationId ?? readScope ?? (isUuid(id) ? id : null) : null;
+                const readOnly = scope !== null && scope === readScope;
                 const updates = frame['updates'];
-                if (scope && updates && typeof updates === 'object' &&
-                    'messages' in updates && Array.isArray(updates.messages) &&
-                    'hasMore' in updates && typeof updates.hasMore === 'boolean') {
-                  this.events.dispatchEvent(new CustomEvent<LiveMessageUpdates>('messages', {
-                    detail: { revision: this.messagingRefresh(), account, conversationId: scope,
-                      updates: updates as MessageUpdates },
-                  }));
-                }
+                const window = scope && isRecord(updates) && Array.isArray(updates['messages']) &&
+                  typeof updates['hasMore'] === 'boolean' ? updates as unknown as MessageUpdates : undefined;
+                this.reconcile({
+                  account, live: !gap, invalidateHistory: gap || (invalidated && !mutation),
+                  conversationId: scope, readOnly, updates: window, mutation, inboxState,
+                });
               } else if (frame['type'] === 'typing') {
                 const { conversationId, senderId, expiresAt } = frame;
                 if (isUuid(conversationId) && isUuid(senderId) && senderId !== account &&
@@ -375,7 +434,8 @@ export class ChatSocketService {
         this.serverRevision = null;
         this.lastTypingAt = -Infinity;
         this.seen.clear();
-        this.sync.set({ revision: 0, historyRevision: 0, live: false, conversationId: null });
+        this.unreadState.set(null);
+        this.sync.set({ revision: 0, historyRevision: 0 });
       });
     });
   }
@@ -439,12 +499,13 @@ export class ChatSocketService {
     catch { abort(); }
   }
 
-  private reconcile({ live, invalidateHistory, conversationId }: ReconcileOptions): void {
+  private reconcile(event: ChatRevision): void {
+    const { account, invalidateHistory, inboxState } = event;
+    this.unreadState.set(inboxState ? { account, summary: inboxState.unreadSummary } : null);
     this.sync.update((state) => ({
       revision: state.revision + 1,
       historyRevision: state.historyRevision + Number(invalidateHistory),
-      live,
-      conversationId,
     }));
+    this.events.dispatchEvent(new CustomEvent<ChatRevision>('revision', { detail: event }));
   }
 }

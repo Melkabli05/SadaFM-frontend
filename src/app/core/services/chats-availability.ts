@@ -23,12 +23,12 @@ export class ChatsAvailability {
     params: () => this.currentAccount(),
     stream: ({ params }) =>
       this.http
-        .get<{ readonly eligible: boolean }>(`${this.api}/v1/conversations/privacy`, {
+        .get<{ readonly eligible: boolean; readonly readSnapshots?: boolean }>(`${this.api}/v1/conversations/privacy`, {
           transferCache: false,
         })
         .pipe(
-          map((privacy) => ({ account: params, allowed: privacy?.eligible === true })),
-          catchError(() => of({ account: params, allowed: false })),
+          map((privacy) => ({ account: params, allowed: privacy?.eligible === true, readSnapshots: privacy?.readSnapshots === true })),
+          catchError(() => of({ account: params, allowed: false, readSnapshots: false })),
         ),
   });
   readonly checking = this.capability.isLoading;
@@ -38,6 +38,7 @@ export class ChatsAvailability {
     return current && capability?.account === current && capability.allowed ? current : null;
   });
   readonly available = computed(() => this.accountId() !== null);
+  readonly readSnapshots = computed(() => this.available() && this.capability.value()?.readSnapshots === true);
 
   retry(): void {
     this.capability.reload();
