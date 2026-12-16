@@ -25,7 +25,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatBottomSheet, type MatBottomSheetRef } from '@angular/material/bottom-sheet';
-import { catchError, debounceTime, firstValueFrom, fromEvent, map, of, takeUntil } from 'rxjs';
+import { catchError, debounceTime, firstValueFrom, map, of } from 'rxjs';
 import { MessageComposer } from '../../../shared/ui/message-composer/message-composer';
 import { rxResource, takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -682,15 +682,15 @@ export class ChatsPage {
       if (!scope || seed === null) {
         if (!watchRequested) return;
         watchRequested = false;
-        void firstValueFrom(this.stream.command<void>({ operation: 'UNWATCH' })).catch(() => undefined);
+        void this.stream.command<void>({ operation: 'UNWATCH' }).catch(() => undefined);
         return;
       }
       watchRequested = true;
       const controller = new AbortController();
       const historyRevision = untracked(this.stream.messagingHistoryRevision);
-      void firstValueFrom(this.stream.command<MessageUpdates>({
+      void this.stream.command<MessageUpdates>({
         operation: 'WATCH', conversationId: scope.conversation, afterSequence: seed.afterSequence,
-      }).pipe(takeUntil(fromEvent(controller.signal, 'abort')))).then((updates) => {
+      }, controller.signal).then((updates) => {
         if (controller.signal.aborted || historyRevision !== this.stream.messagingHistoryRevision()) return;
         if (this.store.applyLiveUpdates(scope.account, scope.conversation, updates, false)) {
           watched = scope;
@@ -707,7 +707,7 @@ export class ChatsPage {
     });
     this.destroyRef.onDestroy(() => {
       if (this.stream.streamHealthy())
-        void firstValueFrom(this.stream.command<void>({ operation: 'UNWATCH' })).catch(() => undefined);
+        void this.stream.command<void>({ operation: 'UNWATCH' }).catch(() => undefined);
     });
     effect(() => {
       const revision = this.stream.messagingRefresh();
@@ -2259,11 +2259,7 @@ export class ChatsPage {
     this.reportNotice.set('');
     try {
       const target = edit.target;
-      const result = await firstValueFrom(
-        this.api
-          .editMessage(target.conversation, target.message, text, edit.expectedEditedAt)
-          .pipe(takeUntilDestroyed(this.destroyRef)),
-      );
+      const result = await this.api.editMessage(target.conversation, target.message, text, edit.expectedEditedAt);
       if (!this.mutationScopeCurrent(target)) return;
       if (!result?.editedAt) throw new Error('Missing edit confirmation');
       this.store.acceptMessageEdit(
@@ -2321,11 +2317,7 @@ export class ChatsPage {
       );
       if (!scope || !this.mutationScopeCurrent(target)) return;
       if (scope === 'for-me' ? !actions.canDeleteForMe : !actions.canDeleteForEveryone) return;
-      await firstValueFrom(
-        this.api
-          .deleteMessage(target.conversation, target.message, scope)
-          .pipe(takeUntilDestroyed(this.destroyRef)),
-      );
+      await this.api.deleteMessage(target.conversation, target.message, scope);
       if (!this.mutationScopeCurrent(target)) return;
       this.store.acceptMessageDeletion(target.account, target.conversation, target.message, scope);
       if (this.editMessage()?.target.message === target.message) this.editMessage.set(null);
