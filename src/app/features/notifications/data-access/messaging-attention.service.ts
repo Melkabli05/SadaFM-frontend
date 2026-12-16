@@ -37,9 +37,8 @@ import {
 } from '../../../core/preferences/preferences.store';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
 import { PrivateChatAttention } from '../../../core/services/private-chat-attention';
-import { ChatsApi } from '../../chats/data-access/chats.api';
+import { ChatsApi, ChatSocketService } from '../../chats/data-access/chats.api';
 import type { MessagingNoticeDto } from '../models/notification.model';
-import { ChatSocketService } from '../../chats/data-access/chat-socket.service';
 
 interface UnreadSummary {
   readonly unreadMessages: number;
