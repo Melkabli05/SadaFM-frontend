@@ -44,6 +44,7 @@ import type { VoiceDraft } from '../../../shared/ui/voice-message/voice-recorder
 type HistoryRefresh = string | true | null;
 
 interface RefreshOptions {
+  readonly includeInbox?: boolean;
   readonly includeRequests?: boolean;
   readonly includeHistory?: boolean;
   readonly deltaConversationId?: string | null;
@@ -56,6 +57,7 @@ interface SyncOptions extends Omit<RefreshOptions, 'retryTransient'> {
 }
 
 interface PendingRefresh {
+  readonly inbox: boolean;
   readonly requests: boolean;
   readonly history: HistoryRefresh;
   readonly live: boolean;
@@ -595,6 +597,7 @@ export class ChatsStore {
       untracked(() => {
         this.pendingRefresh.set(null);
         this.refresh({
+          includeInbox: pending.inbox,
           includeRequests: pending.requests,
           includeHistory: pending.history !== null,
           deltaConversationId: typeof pending.history === 'string' ? pending.history : null,
@@ -666,10 +669,11 @@ export class ChatsStore {
     return pending;
   }
 
-  private queueRefresh({ requests, history, live, retry }: PendingRefresh): void {
+  private queueRefresh({ inbox, requests, history, live, retry }: PendingRefresh): void {
     this.pendingRefresh.update(pending => {
       const previousHistory = pending?.history ?? null;
       return {
+        inbox: inbox || !!pending?.inbox,
         requests: requests || !!pending?.requests,
         history: previousHistory === null ? history
           : history === null || previousHistory === history ? previousHistory : true,
@@ -696,6 +700,7 @@ export class ChatsStore {
   }
 
   refresh({
+    includeInbox = true,
     includeRequests = true,
     includeHistory = true,
     deltaConversationId = null,
@@ -706,6 +711,7 @@ export class ChatsStore {
     this.cancelLiveInboxSync();
     if (this.historyRead()?.mode === 'refresh' || this.loadingInbox() || this.loadingRequests()) {
       this.queueRefresh({
+        inbox: includeInbox,
         requests: includeRequests,
         history: includeHistory ? deltaConversationId ?? true : null,
         live: announceIncoming,
@@ -713,7 +719,7 @@ export class ChatsStore {
       });
       return;
     }
-    this.fetchInbox(false);
+    if (includeInbox) this.fetchInbox(false);
     if (includeRequests) this.fetchRequests(false);
     if (includeHistory) {
       this.fetchHistory({
@@ -797,6 +803,7 @@ export class ChatsStore {
   }
 
   onSync({
+    includeInbox = true,
     announceIncoming = false,
     revalidateHistory = false,
     includeRequests = true,
@@ -807,6 +814,7 @@ export class ChatsStore {
     this.cancelLiveInboxSync();
     this.revalidateHistoryPending ||= revalidateHistory;
     this.queueRefresh({
+      inbox: includeInbox,
       requests: includeRequests,
       history: includeHistory ? deltaConversationId ?? true : null,
       live: announceIncoming && includeHistory,
@@ -847,6 +855,26 @@ export class ChatsStore {
     const count = additions.filter((message) => message.senderId !== this.account() && !message.deletedAt).length;
     if (announce && count)
       this.incomingAnnouncement.update(({ revision }) => ({ count, revision: revision + 1 }));
+    return true;
+  }
+
+  /** Only patch a settled, unfiltered inbox. Preserve cursor boundaries and
+   * never resurrect a row after local denial or an unresolved full refresh. */
+  applyLiveInboxItem(account: string, item: InboxItem): boolean {
+    const filter = this.inboxFilter();
+    if (account !== this.account() || item.status !== 'ACTIVE' ||
+        this.denied().has(item.conversationId) || this.loadingInbox() ||
+        this.inboxResource.error() || !this.inboxPage() || filter.query || filter.unreadOnly ||
+        this.pendingRefresh()?.inbox || this.liveInboxTimer !== undefined) return false;
+    const rows = this.inbox();
+    const previous = rows.find(row => row.conversationId === item.conversationId);
+    if (!previous && rows.length >= MAX_LIST) return false;
+    // Keep the existing page tail so keyset pagination cannot skip an evicted row.
+    const update = (items: InboxItem[]) => [item, ...items.filter(row => row.conversationId !== item.conversationId)]
+      .sort((a, b) => Date.parse(b.lastActivityAt) - Date.parse(a.lastActivityAt) ||
+        (a.conversationId < b.conversationId ? 1 : a.conversationId === b.conversationId ? 0 : -1));
+    this.inboxItems.update(update);
+    this.recentInboxValue.update(update);
     return true;
   }
 
