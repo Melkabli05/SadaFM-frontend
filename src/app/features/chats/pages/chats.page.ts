@@ -16,7 +16,6 @@ import {
   effect,
   inject,
   linkedSignal,
-  resource,
   signal,
   untracked,
   viewChild,
@@ -283,15 +282,11 @@ export class ChatsPage {
     source: this.activeThreadScope,
     computation: (): ReplyJump | undefined => undefined,
   });
-  private readonly replyLookup = resource({
-    params: this.replyJump,
-    loader: ({ params, abortSignal }) => this.store.loadReplyContext(params.messageId, abortSignal),
-  });
   readonly replyContext = linkedSignal({
     source: this.activeThreadScope,
     computation: (): { messages: ChatItem[]; returnTo: ReplyReturn } | null => null,
   });
-  readonly contextLoading = this.replyLookup.isLoading;
+  readonly contextLoading = this.store.replyContextLoading;
   private focusReplyTarget: string | null = null;
   private pendingFocusReturn: ReplyReturn | null = null;
   private readonly renderedMessages = computed(() => {
@@ -682,6 +677,7 @@ export class ChatsPage {
       });
     });
     this.destroyRef.onDestroy(() => {
+      this.store.selectReplyContext(null);
       if (this.stream.streamHealthy())
         void this.stream.command<void>({ operation: 'UNWATCH' }).catch(() => undefined);
     });
@@ -739,8 +735,8 @@ export class ChatsPage {
     effect(() => {
       const jump = this.replyJump();
       if (!jump) return;
-      const error = this.replyLookup.error();
-      const messages = this.replyLookup.hasValue() ? this.replyLookup.value() : undefined;
+      const error = this.store.replyContextError();
+      const messages = this.store.replyContextMessages();
       if (!error && !messages) return;
       untracked(() => this.finishReplyJump(jump, messages, error));
     });
@@ -1573,10 +1569,12 @@ export class ChatsPage {
     this.enteringMessages.set(new Set());
     this.fadingTombstones.set(new Set());
     this.replyJump.set({ messageId: reply.messageId, sourceKey });
+    this.store.selectReplyContext(reply.messageId);
   }
 
   private finishReplyJump(jump: ReplyJump, messages: ChatItem[] | undefined, error: unknown): void {
     this.replyJump.set(undefined);
+    this.store.selectReplyContext(null);
     if (!messages?.length) {
       const unavailable =
         !error ||
@@ -1601,6 +1599,7 @@ export class ChatsPage {
 
   backToLatest(restoreFocus = true): void {
     this.replyJump.set(undefined);
+    this.store.selectReplyContext(null);
     const context = this.replyContext();
     if (!context) return;
     this.pendingFocusReturn = restoreFocus ? context.returnTo : null;
