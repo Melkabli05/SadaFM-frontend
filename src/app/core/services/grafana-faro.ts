@@ -11,11 +11,9 @@ import { SadaFM_USER_ID_CLAIM } from '../auth/auth.constants';
  * Grafana Faro frontend observability (errors, Web Vitals, sessions,
  * navigation, user actions, frustration signals and fetch/XHR traces).
  *
- * Opt-in only: with NG_APP_GRAFANA_FARO_COLLECTOR_URL empty (the default)
- * init() returns before the SDK is even downloaded, so local dev, SSR and
- * any deploy without the Grafana vars behave exactly as before. The SDK is
- * loaded with a dynamic import for the same reason — a disabled deploy does
- * not pay its bundle cost in the initial chunk.
+ * Local development only: production and non-loopback hosts return before
+ * the SDK loads, even if a collector is configured. Local diagnostics opt in
+ * with NG_APP_GRAFANA_FARO_COLLECTOR_URL.
  *
  * Privacy rules, deliberately stricter than the SDK defaults:
  * - No session replay: ReplayInstrumentation is never added and the replay
@@ -29,21 +27,14 @@ import { SadaFM_USER_ID_CLAIM } from '../auth/auth.constants';
  * - beforeSend also drops URL query strings and fragments (the Auth0
  *   callback carries code/state there) and redacts emails, bearer tokens
  *   and JWT-shaped strings from payloads.
- * - Only the production hosts, the Vercel preview host and localhost may
- *   send; any other host (a fork, a stray preview) stays silent even if
- *   the collector URL is baked into its build.
+ * - Deployed browsers never send Faro data. This does not affect backend
+ *   observability.
  */
 
-const ALLOWED_HOSTS: ReadonlySet<string> = new Set([
-  'sadafm.com',
-  'www.sadafm.com',
-  'jtalk-mocha.vercel.app',
-  'localhost',
-  '127.0.0.1',
-]);
+const LOCAL_FARO_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1']);
 
 export function isAllowedFaroHost(hostname: string): boolean {
-  return ALLOWED_HOSTS.has(hostname.toLowerCase());
+  return LOCAL_FARO_HOSTS.has(hostname.toLowerCase());
 }
 
 /**
@@ -214,7 +205,7 @@ export class GrafanaFaroService {
   init(): void {
     if (this.initialized || !isPlatformBrowser(this.platformId)) return;
     const win = this.document.defaultView;
-    if (!win || !isAllowedFaroHost(win.location.hostname)) {
+    if (environment.production || !win || !isAllowedFaroHost(win.location.hostname)) {
       this.faroDisabled = true;
       this.pendingAuthEvents = [];
       return;

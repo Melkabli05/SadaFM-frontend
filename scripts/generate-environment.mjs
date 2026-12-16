@@ -14,7 +14,7 @@
 // NG_APP_FIREBASE_* (FCM push config) and NG_APP_GA_MEASUREMENT_ID (GA4 tag).
 // Optional: NG_APP_API_BASE_URL (defaults to '/api') and the Grafana Faro
 // pair NG_APP_GRAFANA_FARO_COLLECTOR_URL / NG_APP_GRAFANA_FARO_APP_KEY
-// (empty collector URL = Faro disabled, never a build failure).
+// (local development only; production builds always emit empty Faro config).
 //
 // On Vercel a missing required variable fails the build loudly, so a deploy
 // can never ship without Auth0 config. Locally it warns and writes
@@ -167,8 +167,8 @@ function render(production) {
     `  },\n` +
     `  gaMeasurementId: '${values.gaMeasurementId}',\n` +
     `  grafanaFaro: {\n` +
-    `    collectorUrl: '${values.grafanaFaroCollectorUrl}',\n` +
-    `    appKey: '${values.grafanaFaroAppKey}',\n` +
+    `    collectorUrl: ${JSON.stringify(production ? '' : values.grafanaFaroCollectorUrl)},\n` +
+    `    appKey: ${JSON.stringify(production ? '' : values.grafanaFaroAppKey)},\n` +
     `  },\n` +
     `  klipyApiKey: '${values.klipyApiKey}',\n` +
     `  auth0: {\n` +

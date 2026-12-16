@@ -10,10 +10,10 @@ import {
 } from './grafana-faro';
 
 describe('Grafana Faro helpers', () => {
-  it('only allows the production, preview and localhost hosts', () => {
-    expect(isAllowedFaroHost('sadafm.com')).toBe(true);
-    expect(isAllowedFaroHost('www.sadafm.com')).toBe(true);
-    expect(isAllowedFaroHost('jtalk-mocha.vercel.app')).toBe(true);
+  it('allows diagnostics on loopback only, not on deployed hosts', () => {
+    expect(isAllowedFaroHost('sadafm.com')).toBe(false);
+    expect(isAllowedFaroHost('www.sadafm.com')).toBe(false);
+    expect(isAllowedFaroHost('jtalk-mocha.vercel.app')).toBe(false);
     expect(isAllowedFaroHost('localhost')).toBe(true);
     expect(isAllowedFaroHost('127.0.0.1')).toBe(true);
     expect(isAllowedFaroHost('evil.example.com')).toBe(false);
