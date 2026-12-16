@@ -346,9 +346,10 @@ export class ChatSocketService {
                 const id = frame['conversationId'];
                 const inboxState = inboxStateFrom(frame['inboxState'], revision);
                 const readId = frame['readConversationId'];
-                const readOnly = !gap && !invalidated && isUuid(readId) &&
-                  inboxState?.item?.conversationId === readId && inboxState.lastReadSequence !== undefined;
-                const scope = !gap && !invalidated ? readOnly ? readId : isUuid(id) ? id : null : null;
+                const readScope = isUuid(readId) && inboxState?.item?.conversationId === readId &&
+                  inboxState?.lastReadSequence !== undefined ? readId : null;
+                const scope = !gap && !invalidated ? readScope ?? (isUuid(id) ? id : null) : null;
+                const readOnly = scope !== null && scope === readScope;
                 const updates = frame['updates'];
                 const window = scope && isRecord(updates) && Array.isArray(updates['messages']) &&
                   typeof updates['hasMore'] === 'boolean' ? updates as unknown as MessageUpdates : undefined;
