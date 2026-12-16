@@ -541,12 +541,28 @@ export class ChatsPage {
     const error = this.lookupRecipient.error();
     return error ? mutationStatus(error) === 404 ? 'new' : 'error' : 'loading';
   });
+  // A consolidated thread read supplies initial permissions. Only enable the
+  // separate details resource for legacy servers or explicit revalidation.
+  private readonly detailsRequested = linkedSignal({
+    source: this.threadScope,
+    computation: () => false,
+  });
   private readonly details = httpResource<ConversationDetails>(() => {
     const scope = this.threadScope();
-    return this.media()?.conversationLookup && scope
+    return this.media()?.conversationLookup && scope &&
+      (!this.availability.readSnapshots() || this.detailsRequested())
       ? this.api.detailsRequest(scope.conversation)
       : undefined;
   });
+
+  private refreshDetails(): void {
+    if (!this.threadScope()) return;
+    if (this.availability.readSnapshots() && !this.detailsRequested()) {
+      this.detailsRequested.set(true);
+    } else {
+      this.details.reload();
+    }
+  }
   readonly roomMicInUse = computed(() => {
     const status = this.app.voiceRoomConnection().status;
     return Boolean(this.app.activeRoomId()) || status === 'joining' || status === 'connected';
@@ -614,12 +630,13 @@ export class ChatsPage {
     this.bindRealtimeUpdates();
     effect(() => {
       if (this.store.sendPermissionsChanged() > 0) {
-        untracked(() => this.details.reload());
+        untracked(() => this.refreshDetails());
       }
     });
     effect(() => {
       const id = this.store.accountId() ? this.id() : null;
-      untracked(() => this.store.open(id));
+      const snapshot = this.availability.readSnapshots();
+      untracked(() => this.store.open(id, snapshot));
     });
     effect(() => {
       this.recipient();
@@ -830,8 +847,14 @@ export class ChatsPage {
       }
       const detail = this.details.hasValue() ? this.details.value() : undefined;
       if (detail?.conversationId !== thread) return;
+      untracked(() => this.store.adoptDetails(account, detail));
+    });
+    effect(() => {
+      const account = this.store.accountId();
+      const thread = this.store.activeId();
+      const detail = this.store.activeDetails();
+      if (!account || !thread || detail?.conversationId !== thread) return;
       untracked(() => {
-        this.store.adoptDetails(account, detail);
         const prior = this.unreadSnapshot();
         if (prior?.thread !== thread || prior.account !== account) {
           this.unreadSnapshot.set({ thread, account, cursor: detail.lastReadSequence ?? null });
@@ -1257,7 +1280,7 @@ export class ChatsPage {
     el.scrollTop = el.scrollHeight;
   }
   onWindowFocus(): void {
-    this.scheduleDetailsRefresh();
+    if (!this.stream.streamHealthy()) this.scheduleDetailsRefresh();
     this.recheckRead();
   }
 
@@ -1275,7 +1298,7 @@ export class ChatsPage {
       () => {
         this.detailsRefreshTimer = undefined;
         this.lastDetailsRefresh = Date.now();
-        this.details.reload();
+        this.refreshDetails();
       },
       Math.max(1000, 10_000 - (Date.now() - this.lastDetailsRefresh)),
     );
@@ -1516,12 +1539,13 @@ export class ChatsPage {
   }
 
   readonly checkingPermission = computed(
-    () => this.capabilityResource.isLoading() || this.details.isLoading(),
+    () => this.capabilityResource.isLoading() || this.details.isLoading() ||
+      (this.availability.readSnapshots() && this.store.loadingHistory() && !this.store.activeDetails()),
   );
 
   retryConversation(): void {
     this.capabilityResource.reload();
-    this.details.reload();
+    this.refreshDetails();
     void this.store.refresh();
   }
 
