@@ -837,13 +837,17 @@ export class ChatsStore {
         this.loadingInbox() || !this.inboxPage() || this.pendingRefresh()?.inbox ||
         this.liveInboxTimer !== undefined) return false;
 
+    const timestamp = Date.parse(item.lastActivityAt);
     const upsert = (items: InboxItem[]) => {
       const current = items.find(row => row.conversationId === id);
-      if (current && Date.parse(current.lastActivityAt) > Date.parse(item.lastActivityAt)) return items;
-      return [item, ...items.filter(row => row.conversationId !== id)]
-        .sort((a, b) => Date.parse(b.lastActivityAt) - Date.parse(a.lastActivityAt) ||
-          b.conversationId.localeCompare(a.conversationId))
-        .slice(0, MAX_LIST);
+      if (current && Date.parse(current.lastActivityAt) > timestamp) return items;
+      const next = items.filter(row => row.conversationId !== id);
+      const index = next.findIndex(row => {
+        const previous = Date.parse(row.lastActivityAt);
+        return previous < timestamp || (previous === timestamp && row.conversationId < id);
+      });
+      next.splice(index < 0 ? next.length : index, 0, item);
+      return next.slice(0, MAX_LIST);
     };
     this.inboxItems.update(upsert);
     this.recentInboxValue.update(upsert);
