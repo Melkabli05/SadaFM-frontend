@@ -196,6 +196,17 @@ export class ChatSocketService {
   private readonly unreadState = signal<{ account: string; summary: UnreadSummary } | null>(null);
   readonly unreadSummary = this.unreadState.asReadonly();
 
+  /** A REST snapshot is only authoritative for the current authenticated socket revision. */
+  adoptUnreadSnapshot(account: string, revision: number, summary: UnreadSummary): boolean {
+    if (!this.readyState() || account !== this.connectedAccount || account !== this.availability.accountId() ||
+        revision !== this.serverRevision || !summary ||
+        ![summary.unreadMessages, summary.unreadConversations, summary.pendingRequests, summary.unseenRequests]
+          .every(isRevision)) return false;
+    this.unreadState.set({ account, summary });
+    return true;
+  }
+
+
   onRevision(listener: (event: ChatRevision) => void): () => void {
     const handler = (event: Event) => listener((event as CustomEvent<ChatRevision>).detail);
     this.events.addEventListener('revision', handler);
