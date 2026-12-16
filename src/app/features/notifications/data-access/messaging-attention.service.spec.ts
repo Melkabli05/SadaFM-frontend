@@ -7,7 +7,7 @@ import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import { PreferencesStore } from '../../../core/preferences/preferences.store';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
 import { ChatsApi } from '../../chats/data-access/chats.api';
-import { ChatSocketService } from '../../chats/data-access/chat-socket.service';
+import { ChatSocketService, type UnreadSummary } from '../../chats/data-access/chat-socket.service';
 import {
   acceptsMessagingNotice,
   MessagingAttentionService,
@@ -58,11 +58,15 @@ describe('authoritative unread attention', () => {
   let http: HttpTestingController;
   const account = signal<string | null>('A');
   const revision = signal(0);
+  const healthy = signal(false);
+  const socketSummary = signal<{ account: string; summary: UnreadSummary } | null>(null);
 
   beforeEach(() => {
     vi.useFakeTimers();
     account.set('A');
     revision.set(0);
+    healthy.set(false);
+    socketSummary.set(null);
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -76,7 +80,9 @@ describe('authoritative unread attention', () => {
           provide: ChatSocketService,
           useValue: {
             messagingRefresh: revision,
-            streamHealthy: signal(false),
+            streamHealthy: healthy,
+            unreadSummary: socketSummary,
+            onRevision: () => () => undefined,
             onNotice: () => () => undefined,
           },
         },
@@ -107,6 +113,27 @@ describe('authoritative unread attention', () => {
     advance(200);
     http.expectNone(endpoint);
     expect(service.badgeCount()).toBe(3);
+  });
+
+  it('uses a matching socket summary without issuing another REST request', () => {
+    http.expectOne(endpoint).flush(totals(2));
+    healthy.set(true);
+    socketSummary.set({ account: 'A', summary: totals(3, 1) });
+    revision.set(1);
+    TestBed.tick();
+    advance(200);
+    expect(service.badgeCount()).toBe(4);
+    service.invalidateUnread();
+    advance(200);
+    http.expectNone(endpoint);
+
+    socketSummary.set(null);
+    revision.set(2);
+    TestBed.tick();
+    http.expectOne(endpoint).flush(totals(1));
+    advance(200);
+    http.expectNone(endpoint);
+    expect(service.badgeCount()).toBe(1);
   });
 
   it('retains the last badge on a failed invalidation and recovers without another event', () => {
