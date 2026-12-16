@@ -4,13 +4,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  debounced,
   effect,
   ElementRef,
   inject,
   signal,
   viewChildren,
 } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { debounceTime } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -91,18 +92,16 @@ export class ChatsRecipientPicker {
   readonly query = signal('');
   protected readonly term = computed(() => sanitizeUserText(this.query()));
   protected readonly canSearch = computed(() => this.term().length >= PEOPLE_MIN_SEARCH_LENGTH);
-  private readonly debouncedTerm = debounced(
-    () => (this.canSearch() ? this.term() : ''),
-    PEOPLE_SEARCH_DEBOUNCE_MS,
+  private readonly debouncedTerm = toSignal(
+    toObservable(this.term).pipe(debounceTime(PEOPLE_SEARCH_DEBOUNCE_MS)),
+    { initialValue: '' },
   );
-  private readonly queryToRequest = computed(() =>
-    this.sameAccount() &&
-    this.canSearch() &&
-    this.debouncedTerm.hasValue() &&
-    this.debouncedTerm.value() === this.term()
-      ? this.term()
-      : undefined,
-  );
+  private readonly queryToRequest = computed(() => {
+    const term = this.term();
+    return this.sameAccount() && this.canSearch() && term === this.debouncedTerm()
+      ? term
+      : undefined;
+  });
   private readonly usersApi = inject(UsersApi);
   private readonly prepassedRecent = inject<readonly ChatsRecipient[]>(MAT_DIALOG_DATA, {
     optional: true,

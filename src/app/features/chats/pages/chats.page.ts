@@ -112,6 +112,17 @@ type OpenMessageActions =
       ref: MatBottomSheetRef<MessageActionsSheet, MessageActionChoice>;
     };
 
+interface ReplyJump {
+  readonly messageId: string;
+  readonly sourceKey: string;
+}
+
+interface ReplyReturn {
+  readonly key: string;
+  readonly scrollTop: number;
+  readonly docking: boolean;
+}
+
 interface EditSession {
   readonly target: MutationTarget;
   readonly text: string;
@@ -244,14 +255,35 @@ export class ChatsPage {
       'What language are you working on?',
     ];
   });
-  readonly replyContext = signal<{ messages: ChatItem[]; target: string } | null>(null);
-  readonly contextLoading = signal(false);
-  private contextRequest = 0;
+  private readonly threadScope = computed(() => {
+    const account = this.store.accountId();
+    const conversation = this.id();
+    return account && account === this.availability.accountId() && conversation
+      ? { account, conversation }
+      : undefined;
+  });
+  private readonly storeThreadScope = computed(() => {
+    const scope = this.threadScope();
+    return scope?.conversation === this.store.activeId() ? scope : undefined;
+  });
+  private readonly activeThreadScope = computed(() =>
+    this.store.activeStatus() === 'ACTIVE' ? this.storeThreadScope() : undefined,
+  );
+  private readonly replyJump = linkedSignal({
+    source: this.activeThreadScope,
+    computation: (): ReplyJump | undefined => undefined,
+  });
+  private readonly replyLookup = rxResource({
+    params: this.replyJump,
+    stream: ({ params }) => this.store.loadReplyContext(params.messageId),
+  });
+  readonly replyContext = linkedSignal({
+    source: this.activeThreadScope,
+    computation: (): { messages: ChatItem[]; returnTo: ReplyReturn } | null => null,
+  });
+  readonly contextLoading = this.replyLookup.isLoading;
   private focusReplyTarget: string | null = null;
-  private returnReplyFocus: string | null = null;
-  private pendingFocusReturn: string | null = null;
-  private contextScrollPosition = 0;
-  private wasDocking = true;
+  private pendingFocusReturn: ReplyReturn | null = null;
   private readonly renderedMessages = computed(() => {
     const latest = this.store.messages();
     const context = this.replyContext();
@@ -346,26 +378,15 @@ export class ChatsPage {
       this.store.activeRequest();
     return picked && !this.relations.isBlocked(picked.requesterId) ? picked : undefined;
   });
-  private readonly directRequestKey = computed(() => {
-    const account = this.store.accountId(),
-      conversation = this.id();
-    return account &&
-      account === this.availability.accountId() &&
-      conversation &&
-      conversation === this.store.activeId() &&
-      this.requestsView() &&
-      this.store.activeDetails()?.status === 'PENDING' &&
-      this.store.activeStatus() === 'PENDING' &&
-      !this.visibleRequests().some((item) => item.conversationId === conversation)
-      ? account + ':' + conversation
-      : undefined;
-  });
   private readonly directRequest = rxResource({
     params: () => {
-      const key = this.directRequestKey();
-      const cut = key?.indexOf(':') ?? -1;
-      return key && cut >= 0
-        ? { account: key.slice(0, cut), conversation: key.slice(cut + 1) }
+      const scope = this.storeThreadScope();
+      return scope &&
+        this.requestsView() &&
+        this.store.activeDetails()?.status === 'PENDING' &&
+        this.store.activeStatus() === 'PENDING' &&
+        !this.visibleRequests().some((item) => item.conversationId === scope.conversation)
+        ? scope
         : undefined;
     },
     stream: ({ params }) =>
@@ -375,20 +396,31 @@ export class ChatsPage {
       ),
   });
   private readonly users = inject(UsersApi);
-  private readonly requesterBatch = computed(() => {
-    const account = this.availability.accountId();
-    if (!account || account !== this.store.accountId()) return undefined;
-    const ids = this.requestsView()
-      ? this.visibleRequests().map((request) => request.requesterId)
-      : this.incoming()
-        ? [this.incoming()!.requesterId]
-        : [];
-    return ids.length ? account + ':' + [...new Set(ids)].sort().join(',') : undefined;
-  });
+  private readonly requesterBatch = computed(
+    () => {
+      const account = this.availability.accountId();
+      if (!account || account !== this.store.accountId()) return undefined;
+      const request = this.incoming();
+      const ids = this.requestsView()
+        ? [...new Set(this.visibleRequests().map(({ requesterId }) => requesterId))].sort()
+        : request
+          ? [request.requesterId]
+          : [];
+      return ids.length ? { account, ids } : undefined;
+    },
+    {
+      equal: (a, b) =>
+        a === b ||
+        (!!a &&
+          !!b &&
+          a.account === b.account &&
+          a.ids.length === b.ids.length &&
+          a.ids.every((id, i) => id === b.ids[i])),
+    },
+  );
   private readonly requesterLookup = rxResource({
-    params: () => this.requesterBatch(),
-    stream: ({ params }) =>
-      this.users.getBatch(params.split(':', 2)[1]?.split(',') ?? []).pipe(catchError(() => of([]))),
+    params: this.requesterBatch,
+    stream: ({ params }) => this.users.getBatch(params.ids).pipe(catchError(() => of([]))),
   });
   readonly requesterProfiles = computed(
     () => new Map((this.requesterLookup.value() ?? []).map((person) => [person.id, person])),
@@ -482,13 +514,7 @@ export class ChatsPage {
   readonly offline = signal(this.doc.defaultView?.navigator.onLine === false);
   readonly maxLength = MESSAGE_MAX_LENGTH;
   readonly canSend = computed(
-    () =>
-      this.id() !== null &&
-      this.id() === this.store.activeId() &&
-      this.store.accountId() === this.availability.accountId() &&
-      this.store.activeStatus() === 'ACTIVE' &&
-      this.store.activeDetails()?.canSend === true &&
-      this.availability.available(),
+    () => !!this.activeThreadScope() && this.store.activeDetails()?.canSend === true,
   );
   readonly gifs = inject(KlipyGifSearch);
   readonly app = inject(AppStore);
@@ -523,16 +549,7 @@ export class ChatsPage {
     return this.lookupRecipient.value()?.kind ?? 'loading';
   });
   private readonly details = rxResource({
-    params: () => {
-      const account = this.store.accountId(),
-        conversation = this.id();
-      return this.media()?.conversationLookup &&
-        account &&
-        account === this.availability.accountId() &&
-        conversation
-        ? { account, conversation }
-        : undefined;
-    },
+    params: () => (this.media()?.conversationLookup ? this.threadScope() : undefined),
     stream: ({ params }) =>
       this.api.details(params.conversation).pipe(
         map((detail) => ({ account: params.account, detail })),
@@ -643,20 +660,19 @@ export class ChatsPage {
       this.id();
       this.reportNotice.set('');
       this.resetCopyFeedback();
-      this.replyContext.set(null);
-      this.contextLoading.set(false);
-      this.contextRequest++;
-      this.focusReplyTarget = this.returnReplyFocus = this.pendingFocusReturn = null;
+      this.focusReplyTarget = this.pendingFocusReturn = null;
       this.cancelMessageHold();
       this.deferredMenuAction = undefined;
       this.dismissMessageActions();
       this.openedReportPicker?.dismiss();
     });
     effect(() => {
-      if (this.store.activeStatus() !== 'ACTIVE') {
-        this.replyContext.set(null);
-        this.contextLoading.set(false);
-      }
+      const jump = this.replyJump();
+      if (!jump) return;
+      const error = this.replyLookup.error();
+      const messages = this.replyLookup.hasValue() ? this.replyLookup.value() : undefined;
+      if (!error && !messages) return;
+      untracked(() => this.finishReplyJump(jump, messages, error));
     });
     effect(() => {
       const active = this.hasMessageActions();
@@ -912,10 +928,10 @@ export class ChatsPage {
       }
       if (around) return;
       if (this.pendingFocusReturn) {
-        const key = this.pendingFocusReturn;
+        const { key, docking, scrollTop } = this.pendingFocusReturn;
         this.pendingFocusReturn = null;
-        this.docking = this.wasDocking;
-        el.scrollTop = this.contextScrollPosition;
+        this.docking = docking;
+        el.scrollTop = scrollTop;
         const source = Array.from(el.querySelectorAll<HTMLButtonElement>('[data-quote-key]')).find(
           (button) => button.dataset['quoteKey'] === key,
         );
@@ -1393,11 +1409,8 @@ export class ChatsPage {
     return reply.text?.trim() || 'Message';
   }
 
-  async goToReply(reply: ChatReply, sourceKey: string): Promise<void> {
-    if (!reply.available || this.contextLoading() || this.store.activeStatus() !== 'ACTIVE') return;
-    const thread = this.id(),
-      account = this.store.accountId();
-    if (!thread || !account) return;
+  goToReply(reply: ChatReply, sourceKey: string): void {
+    if (!reply.available || this.replyJump() || !this.activeThreadScope()) return;
     this.reportNotice.set('');
     const pane = this.log()?.nativeElement;
     const found = Array.from(pane?.querySelectorAll<HTMLElement>('[data-message-id]') ?? []).find(
@@ -1414,52 +1427,38 @@ export class ChatsPage {
       found.focus({ preventScroll: true });
       return;
     }
-    const request = ++this.contextRequest;
-    const current = () =>
-      !this.destroyRef.destroyed &&
-      request === this.contextRequest &&
-      thread === this.id() &&
-      account === this.store.accountId() &&
-      this.store.activeStatus() === 'ACTIVE';
-    this.contextLoading.set(true);
-    try {
-      const messages = await this.store.loadReplyContext(reply.messageId);
-      if (!current()) return;
-      if (!messages.length) {
-        this.reportNotice.set('Original message unavailable.');
-        return;
-      }
-      if (!this.replyContext()) {
-        this.contextScrollPosition = pane?.scrollTop ?? 0;
-        this.wasDocking = this.docking;
-        this.returnReplyFocus = sourceKey;
-      }
-      this.focusReplyTarget = reply.messageId;
-      this.replyContext.set({ messages, target: reply.messageId });
-    } catch (error) {
-      if (current()) {
-        this.reportNotice.set(
-          typeof error === 'object' &&
-            error &&
-            'status' in error &&
-            [403, 404].includes(Number(error.status))
-            ? 'Original message unavailable.'
-            : 'Couldn’t load the original message. Try again.',
-        );
-      }
-    } finally {
-      if (current()) this.contextLoading.set(false);
+    this.replyJump.set({ messageId: reply.messageId, sourceKey });
+  }
+
+  private finishReplyJump(jump: ReplyJump, messages: ChatItem[] | undefined, error: unknown): void {
+    this.replyJump.set(undefined);
+    if (!messages?.length) {
+      const unavailable =
+        !error ||
+        (typeof error === 'object' &&
+          'status' in error &&
+          [403, 404].includes(Number(error.status)));
+      this.reportNotice.set(
+        unavailable
+          ? 'Original message unavailable.'
+          : 'Couldn’t load the original message. Try again.',
+      );
+      return;
     }
+    const returnTo = this.replyContext()?.returnTo ?? {
+      key: jump.sourceKey,
+      scrollTop: this.log()?.nativeElement.scrollTop ?? 0,
+      docking: this.docking,
+    };
+    this.focusReplyTarget = jump.messageId;
+    this.replyContext.set({ messages, returnTo });
   }
 
   backToLatest(restoreFocus = true): void {
-    if (this.contextLoading()) {
-      this.contextRequest++;
-      this.contextLoading.set(false);
-    }
-    if (!this.replyContext()) return;
-    this.pendingFocusReturn = restoreFocus ? this.returnReplyFocus : null;
-    this.returnReplyFocus = null;
+    this.replyJump.set(undefined);
+    const context = this.replyContext();
+    if (!context) return;
+    this.pendingFocusReturn = restoreFocus ? context.returnTo : null;
     this.replyContext.set(null);
   }
 

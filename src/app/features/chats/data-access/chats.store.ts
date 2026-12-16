@@ -13,6 +13,8 @@ import {
   defer,
   EMPTY,
   firstValueFrom,
+  map,
+  of,
   type Observable,
   retry,
   Subject,
@@ -1162,22 +1164,27 @@ export class ChatsStore {
     if (id) this.replies.update((drafts) => withoutDraft(drafts, id));
   }
 
-  async loadReplyContext(messageId: string): Promise<ChatItem[]> {
-    const id = this.active();
-    const epoch = this.historyEpoch;
-    if (!id || !this.account() || this.activeStatus() !== 'ACTIVE') return [];
-    const result = await this.call(this.api.replyContext(id, messageId));
-    if (
-      epoch !== this.historyEpoch ||
-      id !== this.active() ||
-      this.activeStatus() !== 'ACTIVE' ||
-      result.anchorMessageId !== messageId ||
-      !Array.isArray(result.messages) ||
-      !result.messages.some((item) => item.id === messageId && !item.deletedAt) ||
-      result.messages.some((item) => item.conversationId !== id)
-    )
-      return [];
-    return mergeChatMessages([], result.messages);
+  loadReplyContext(messageId: string): Observable<ChatItem[]> {
+    return defer(() => {
+      const id = this.active();
+      const epoch = this.historyEpoch;
+      if (!id || !this.account() || this.activeStatus() !== 'ACTIVE') return of([]);
+      return this.api.replyContext(id, messageId).pipe(
+        takeUntil(this.cancel$),
+        map((result) => {
+          if (
+            epoch !== this.historyEpoch ||
+            this.activeStatus() !== 'ACTIVE' ||
+            result.anchorMessageId !== messageId ||
+            !Array.isArray(result.messages) ||
+            !result.messages.some((item) => item.id === messageId && !item.deletedAt) ||
+            result.messages.some((item) => item.conversationId !== id)
+          )
+            return [];
+          return mergeChatMessages([], result.messages);
+        }),
+      );
+    });
   }
 
   async send(value = this.draft()): Promise<boolean> {

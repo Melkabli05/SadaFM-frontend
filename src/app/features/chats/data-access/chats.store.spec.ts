@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import type { ChatMessage, DraftPayload, InboxItem } from './chats.api';
 import { ChatsStore, mergeChatMessages } from './chats.store';
@@ -127,17 +128,26 @@ describe('ChatsStore', () => {
 
   it('returns an exact authorized old window without mixing it into live history', async () => {
     await connected();
-    const read = store.loadReplyContext('msg-1');
+    const read = firstValueFrom(store.loadReplyContext('msg-1'));
     const context = http.expectOne({ method: 'GET', url: `${url}/msg-1/context` });
     context.flush({ messages: [message(1, 'target', 'peer')], anchorMessageId: 'msg-1' });
     expect((await read).map((item) => item.id)).toEqual(['msg-1']);
     expect(store.messages().map((item) => item.id)).toEqual(['msg-2']);
-    const wrong = store.loadReplyContext('msg-1');
+    const wrong = firstValueFrom(store.loadReplyContext('msg-1'));
     http.expectOne(`${url}/msg-1/context`).flush({
       messages: [{ ...message(1, 'target', 'peer'), conversationId: 'different' }],
       anchorMessageId: 'msg-1',
     });
     expect(await wrong).toEqual([]);
+  });
+
+  it('aborts an older reply lookup when the caller leaves the context', async () => {
+    await connected();
+    const subscription = store.loadReplyContext('msg-1').subscribe();
+    const pending = http.expectOne({ method: 'GET', url: `${url}/msg-1/context` });
+    subscription.unsubscribe();
+    expect(pending.cancelled).toBe(true);
+    expect(store.messages().map((item) => item.id)).toEqual(['msg-2']);
   });
 
   it('applies one optimistic reaction and serializes the latest rapid intent without changing inbox', async () => {
