@@ -222,8 +222,7 @@ export class ChatsStore {
     new Map<string, { token: symbol; desired: ChatReactionEmoji | null }>(),
   );
   readonly reactingTo = computed(() => new Set(this.reactionIntents().keys()));
-  private readonly advancePending = new Map<string, number>();
-  private readonly advanceQueued = new Map<string, number>();
+  private readonly readInFlight = new Map<string, { through: number; next?: number }>();
   private readonly advanced = new Map<string, number>();
   private startRetry: { recipientId: string; payload: DraftPayload } | null = null;
   private readonly knownStatus = signal<{
@@ -397,8 +396,7 @@ export class ChatsStore {
     this.inboxCursor.set(null);
     this.requestsCursor.set(null);
     this.olderCursor.set(null);
-    this.advancePending.clear();
-    this.advanceQueued.clear();
+    this.readInFlight.clear();
     this.advanced.clear();
     this.startRetry = null;
     this.refreshQueued = this.refreshing = this.dirty = this.historyDirty = false;
@@ -1547,17 +1545,16 @@ export class ChatsStore {
     )
       return;
     const epoch = this.epoch;
-    const pending = this.advancePending.get(id);
-    if (pending !== undefined) {
-      if (throughSequence > pending) {
-        this.advanceQueued.set(id, Math.max(this.advanceQueued.get(id) ?? 0, throughSequence));
-      }
+    const pending = this.readInFlight.get(id);
+    if (pending) {
+      if (throughSequence > (pending.next ?? pending.through)) pending.next = throughSequence;
       return;
     }
+    const read: { through: number; next?: number } = { through: throughSequence };
     const inbox = this.inbox();
     const recent = this.recentInbox();
     const inboxGeneration = this.inboxGeneration;
-    this.advancePending.set(id, throughSequence);
+    this.readInFlight.set(id, read);
     try {
       const { lastReadSequence, unreadCount } = await this.call(
         this.api.advanceRead(id, throughSequence),
@@ -1588,10 +1585,8 @@ export class ChatsStore {
       // A failure leaves unread counts unchanged; a later visibility/reconnect can retry.
     } finally {
       if (epoch === this.epoch) {
-        this.advancePending.delete(id);
-        const queued = this.advanceQueued.get(id);
-        this.advanceQueued.delete(id);
-        if (queued !== undefined && this.active() === id) void this.markRead(queued);
+        this.readInFlight.delete(id);
+        if (read.next !== undefined && this.active() === id) void this.markRead(read.next);
       }
     }
   }

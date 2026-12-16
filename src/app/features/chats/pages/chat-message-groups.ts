@@ -21,49 +21,59 @@ export function latestSentIndicator(
   return null;
 }
 
-export function groupMessages(messages: readonly ChatItem[], firstUnread: string | null = null) {
-  const dates = messages.map((message) => new Date(message.createdAt));
-  const days = dates.map((date) => date.toDateString());
-  const tombstones = messages.map(isTombstone);
-  const connected = (a: number, b: number) => {
-    const first = messages[a];
-    const second = messages[b];
-    const firstDate = dates[a];
-    const secondDate = dates[b];
-    if (
-      !first ||
-      !second ||
-      second.key === firstUnread ||
-      !firstDate ||
-      !secondDate ||
-      days[a] !== days[b]
-    )
-      return false;
-    if (tombstones[a] !== tombstones[b] || first.senderId !== second.senderId) return false;
-    // Uncommitted/failed bubbles keep their own progress and actions.
-    if (!tombstones[a] && (first.delivery !== 'sent' || second.delivery !== 'sent')) return false;
-    const gap = +secondDate - +firstDate;
-    return gap >= 0 && (tombstones[a] || gap <= GROUP_GAP_MS);
-  };
+interface MessageRow {
+  message: ChatItem;
+  deleted: boolean;
+  startsDay: boolean;
+  connectsBefore: boolean;
+  connectsAfter: boolean;
+  tombstone: { count: number; latest: ChatItem } | null;
+}
 
-  const links = messages.map((_, index) => connected(index, index + 1));
-  return messages.map((message, index) => {
-    const deleted = tombstones[index] ?? false;
-    const connectsBefore = links[index - 1] ?? false;
-    const connectsAfter = links[index] ?? false;
-    let tombstone: { count: number; latest: ChatItem } | null = null;
-    if (deleted && !connectsBefore) {
-      let end = index;
-      while (links[end]) end++;
-      tombstone = { count: end - index + 1, latest: messages[end] ?? message };
+export function groupMessages(
+  messages: readonly ChatItem[],
+  firstUnread: string | null = null,
+): MessageRow[] {
+  const rows: MessageRow[] = [];
+  let previousDate: Date | undefined;
+  let previousDay: string | undefined;
+  let deletedRun: MessageRow['tombstone'] = null;
+
+  for (const message of messages) {
+    const previous = rows.at(-1);
+    const date = new Date(message.createdAt);
+    const day = date.toDateString();
+    const startsDay = day !== previousDay;
+    const deleted = isTombstone(message);
+    const gap = previousDate ? +date - +previousDate : NaN;
+    const connectsBefore =
+      !!previous &&
+      !startsDay &&
+      message.key !== firstUnread &&
+      previous.message.senderId === message.senderId &&
+      previous.deleted === deleted &&
+      gap >= 0 &&
+      (deleted ||
+        (gap <= GROUP_GAP_MS &&
+          previous.message.delivery === 'sent' &&
+          message.delivery === 'sent'));
+
+    if (previous) previous.connectsAfter = connectsBefore;
+    if (!connectsBefore) deletedRun = deleted ? { count: 0, latest: message } : null;
+    if (deletedRun) {
+      deletedRun.count++;
+      deletedRun.latest = message;
     }
-    return {
+    rows.push({
       message,
       deleted,
-      startsDay: index === 0 || days[index] !== days[index - 1],
+      startsDay,
       connectsBefore,
-      connectsAfter,
-      tombstone,
-    };
-  });
+      connectsAfter: false,
+      tombstone: connectsBefore ? null : deletedRun,
+    });
+    previousDate = date;
+    previousDay = day;
+  }
+  return rows;
 }

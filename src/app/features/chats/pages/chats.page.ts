@@ -66,7 +66,7 @@ import {
   type MessageActionModel,
   type MessageStandardAction,
 } from '../ui/message-actions/message-actions';
-import { ReportMessageSheet, ReportMessageDialog } from '../ui/message-actions/report-message';
+import { ReportMessagePicker } from '../ui/message-actions/report-message';
 import { ChatVoiceNote } from '../ui/chat-voice-note';
 import { PrivateChatAttention } from '../../../core/services/private-chat-attention';
 import { BrowserStorage } from '../../../core/services/browser-storage';
@@ -104,6 +104,14 @@ interface MutationTarget {
   readonly conversation: string;
   readonly message: string;
 }
+type OpenMessageActions =
+  | { kind: 'menu'; key: string; trigger: MatMenuTrigger }
+  | {
+      kind: 'sheet';
+      key: string;
+      ref: MatBottomSheetRef<MessageActionsSheet, MessageActionChoice>;
+    };
+
 interface EditSession {
   readonly target: MutationTarget;
   readonly text: string;
@@ -464,12 +472,8 @@ export class ChatsPage {
     gifFrame: Element | null;
     swipe?: { message: ChatItem; rtl: boolean; row: HTMLElement; content: HTMLElement };
   };
-  private openedMessageMenu?: { key: string; trigger: MatMenuTrigger };
-  private openedMessageSheet?: {
-    key: string;
-    ref: MatBottomSheetRef<MessageActionsSheet, MessageActionChoice>;
-  };
-  private deferredMenuAction?: { key: string; stop: () => void };
+  private openedActions?: OpenMessageActions;
+  private deferredMenuAction?: { key: string; panel: HTMLElement; run: () => void };
   private openedReportPicker?: { dismiss: () => void; valid: () => boolean };
   readonly actionLabels = MESSAGE_ACTIONS;
   readonly isToday = (value: string) =>
@@ -644,10 +648,8 @@ export class ChatsPage {
       this.contextRequest++;
       this.focusReplyTarget = this.returnReplyFocus = this.pendingFocusReturn = null;
       this.cancelMessageHold();
-      this.deferredMenuAction?.stop();
       this.deferredMenuAction = undefined;
-      this.openedMessageMenu?.trigger.closeMenu();
-      this.openedMessageSheet?.ref.dismiss();
+      this.dismissMessageActions();
       this.openedReportPicker?.dismiss();
     });
     effect(() => {
@@ -659,15 +661,14 @@ export class ChatsPage {
     effect(() => {
       const active = this.hasMessageActions();
       const items = this.renderedMessages();
-      const menu = this.openedMessageMenu;
-      const sheet = this.openedMessageSheet;
-      const missing = (key: string) =>
-        !active || !items.some((msg) => msg.key === key && this.canActOnMessage(msg));
-      if (menu && missing(menu.key)) {
-        menu.trigger.closeMenu();
-        queueMicrotask(() => this.restoreMessageActionsFocus());
+      const opened = this.openedActions;
+      if (
+        opened &&
+        (!active || !items.some((msg) => msg.key === opened.key && this.canActOnMessage(msg)))
+      ) {
+        this.dismissMessageActions();
+        if (opened.kind === 'menu') queueMicrotask(() => this.restoreMessageActionsFocus());
       }
-      if (sheet && missing(sheet.key)) sheet.ref.dismiss();
       this.incoming();
       if (this.openedReportPicker && !this.openedReportPicker.valid()) {
         this.openedReportPicker.dismiss();
@@ -707,7 +708,14 @@ export class ChatsPage {
             this.store.voiceDraft() !== null,
         ),
       );
-      const overlays = new MutationObserver(() => this.recheckRead());
+      const overlays = new MutationObserver(() => {
+        const deferred = this.deferredMenuAction;
+        if (deferred && !deferred.panel.isConnected) {
+          this.deferredMenuAction = undefined;
+          deferred.run();
+        }
+        this.recheckRead();
+      });
       overlays.observe(this.overlay.getContainerElement(), { childList: true, subtree: true });
       const viewport = this.doc.defaultView?.visualViewport;
       const recheckRead = () => this.recheckRead();
@@ -715,8 +723,8 @@ export class ChatsPage {
       viewport?.addEventListener('scroll', recheckRead);
       this.destroyRef.onDestroy(() => {
         this.cancelMessageHold();
-        this.deferredMenuAction?.stop();
-        this.openedMessageSheet?.ref.dismiss();
+        this.deferredMenuAction = undefined;
+        this.dismissMessageActions();
         this.openedReportPicker?.dismiss();
         mediaListening.abort();
         clearTimeout(this.detailsRefreshTimer);
@@ -1543,14 +1551,19 @@ export class ChatsPage {
     choices[(index + offset + choices.length) % choices.length]?.focus();
   }
 
-  actionModel(message: ChatItem): MessageActionModel {
-    const actions: MessageStandardAction[] = [];
-    const other =
+  private canReportMessage(message: ChatItem): boolean {
+    return (
+      !this.offline() &&
       message.senderId !== this.store.accountId() &&
       message.delivery === 'sent' &&
       !!message.id &&
       !message.deletedAt &&
-      !message.locallyDeleted;
+      !message.locallyDeleted
+    );
+  }
+
+  actionModel(message: ChatItem): MessageActionModel {
+    const actions: MessageStandardAction[] = [];
     if (this.canReplyTo(message)) actions.push('reply');
     if (message.text) actions.push('copy');
     if (this.canBeginEdit(message)) actions.push('edit');
@@ -1558,7 +1571,7 @@ export class ChatsPage {
     if (!this.deletingMessage() && (deletion?.canDeleteForMe || deletion?.canDeleteForEveryone)) {
       actions.push('delete');
     }
-    if (other && !this.offline()) actions.push('report');
+    if (this.canReportMessage(message)) actions.push('report');
     return {
       reactions: this.canReactTo(message) && !this.offline() ? this.reactionOptions : [],
       selectedReaction: this.selectedReaction(message) ?? null,
@@ -1588,15 +1601,21 @@ export class ChatsPage {
     );
   }
 
+  private dismissMessageActions(): void {
+    const opened = this.openedActions;
+    if (opened?.kind === 'menu') opened.trigger.closeMenu();
+    if (opened?.kind === 'sheet') opened.ref.dismiss();
+  }
+
   setOpenedMessageMenu(message: ChatItem, trigger: MatMenuTrigger): void {
-    this.openedMessageMenu = { key: message.key, trigger };
+    this.openedActions = { kind: 'menu', key: message.key, trigger };
     this.selectMutationTarget(message);
   }
 
   openMessageActionSheet(event: MouseEvent, message: ChatItem): void {
     if (
       !this.useMessageActionSheet() ||
-      this.openedMessageSheet ||
+      this.openedActions ||
       this.hasReadOverlay() ||
       !this.canActOnMessage(message)
     )
@@ -1630,12 +1649,12 @@ export class ChatsPage {
         },
       },
     });
-    this.openedMessageSheet = { key: message.key, ref };
+    const opened: OpenMessageActions = { kind: 'sheet', key: message.key, ref };
+    this.openedActions = opened;
     void firstValueFrom(ref.afterDismissed()).then((choice) => {
-      if (this.openedMessageSheet?.ref === ref) {
-        this.openedMessageSheet = undefined;
-        this.selectedMessageActions.set(null);
-      }
+      if (this.openedActions !== opened) return;
+      this.openedActions = undefined;
+      this.selectedMessageActions.set(null);
       this.heldGifFrame = null;
       const current = currentMessage();
       if (choice && current && valid() && choice.kind !== 'copy') {
@@ -1670,31 +1689,7 @@ export class ChatsPage {
       callback();
       return;
     }
-    this.deferredMenuAction?.stop();
-    const finish = () => {
-      this.deferredMenuAction?.stop();
-      this.deferredMenuAction = undefined;
-      callback();
-    };
-    const observer = new MutationObserver(() => {
-      if (!panel.isConnected) finish();
-    });
-    observer.observe(this.overlay.getContainerElement(), { childList: true, subtree: true });
-    const deadline = setTimeout(() => {
-      if (!panel.isConnected) finish();
-      else {
-        this.deferredMenuAction?.stop();
-        this.deferredMenuAction = undefined;
-        this.mutationTarget.set(null);
-      }
-    }, 1000);
-    this.deferredMenuAction = {
-      key,
-      stop: () => {
-        observer.disconnect();
-        clearTimeout(deadline);
-      },
-    };
+    this.deferredMenuAction = { key, panel, run: callback };
     trigger.closeMenu();
   }
 
@@ -1726,7 +1721,7 @@ export class ChatsPage {
         const current = () =>
           valid() &&
           this.renderedMessages().some(
-            (row) => row.key === message.key && this.actionModel(row).actions.includes('report'),
+            (row) => row.key === message.key && this.canReportMessage(row),
           );
         await this.openReportPicker(message.id, message.text, current);
         break;
@@ -1756,29 +1751,24 @@ export class ChatsPage {
     if (!id || !valid()) return;
     const data = { preview };
     const config = { data, ariaLabel: 'Report message', autoFocus: 'first-heading' as const };
-    const sheet = this.useMessageActionSheet()
-      ? this.bottomSheet.open<ReportMessageSheet, typeof data, ReportReason>(
-          ReportMessageSheet,
+    const ref = this.useMessageActionSheet()
+      ? this.bottomSheet.open<ReportMessagePicker, typeof data, ReportReason>(
+          ReportMessagePicker,
           config,
         )
-      : null;
-    const dialog = sheet
-      ? null
-      : this.dialog.open<ReportMessageDialog, typeof data, ReportReason>(
-          ReportMessageDialog,
+      : this.dialog.open<ReportMessagePicker, typeof data, ReportReason>(
+          ReportMessagePicker,
           config,
         );
     const modal = {
       valid,
-      dismiss: () => {
-        sheet?.dismiss();
-        dialog?.close();
-      },
+      dismiss: () => ('dismiss' in ref ? ref.dismiss() : ref.close()),
     };
     this.openedReportPicker = modal;
     try {
-      const closed = sheet?.afterDismissed() ?? dialog?.afterClosed();
-      const reason = closed ? await firstValueFrom(closed) : undefined;
+      const reason = await firstValueFrom(
+        'afterDismissed' in ref ? ref.afterDismissed() : ref.afterClosed(),
+      );
       if (reason && valid()) await this.report(id, reason);
     } finally {
       if (this.openedReportPicker === modal) this.openedReportPicker = undefined;
@@ -1812,8 +1802,8 @@ export class ChatsPage {
   }
 
   clearOpenedMessageMenu(key: string): void {
-    if (this.openedMessageMenu?.key === key) {
-      this.openedMessageMenu = undefined;
+    if (this.openedActions?.kind === 'menu' && this.openedActions.key === key) {
+      this.openedActions = undefined;
       this.heldGifFrame = null;
       if (this.deferredMenuAction?.key !== key) this.mutationTarget.set(null);
     }
@@ -1831,8 +1821,7 @@ export class ChatsPage {
     const frame = this.gifHoldFrame(event.target);
     if (
       frame &&
-      (this.messageHold?.gifFrame === frame ||
-        (this.heldGifFrame === frame && (this.openedMessageMenu || this.openedMessageSheet)))
+      (this.messageHold?.gifFrame === frame || (this.heldGifFrame === frame && this.openedActions))
     ) {
       // Only a GIF touch hold that we are handling suppresses its competing image callout.
       event.preventDefault();

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -17,12 +17,13 @@ const REPORT_REASONS = [
 ] as const satisfies readonly { readonly value: ReportReason; readonly label: string }[];
 
 @Component({
-  selector: 'app-report-message-form',
+  selector: 'app-report-message-picker',
   imports: [MatButtonModule, MatRadioModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.sheet]': 'isSheet' },
   template: `
     <h2 tabindex="-1">Report message</h2>
-    @if (data().preview; as preview) {
+    @if (data.preview; as preview) {
       <blockquote dir="auto">{{ preview }}</blockquote>
     }
     <form (submit)="submit($event)">
@@ -32,7 +33,7 @@ const REPORT_REASONS = [
         }
       </mat-radio-group>
       <div class="controls">
-        <button matButton type="button" (click)="cancelled.emit()">Cancel</button>
+        <button matButton type="button" (click)="close()">Cancel</button>
         <button matButton="filled" type="submit" [disabled]="!selected()">Submit report</button>
       </div>
     </form>
@@ -41,6 +42,13 @@ const REPORT_REASONS = [
     :host {
       display: block;
       min-inline-size: 0;
+      overflow: auto;
+      padding: var(--sp-l);
+    }
+
+    :host(.sheet) {
+      overflow: visible;
+      padding: 0 0 env(safe-area-inset-bottom, 0px);
     }
 
     h2 {
@@ -87,53 +95,29 @@ const REPORT_REASONS = [
     }
   `,
 })
-export class ReportMessageForm {
-  readonly data = input.required<ReportMessageData>();
-  readonly send = output<ReportReason>();
-  readonly cancelled = output<void>();
+export class ReportMessagePicker {
+  private readonly sheet = inject<MatBottomSheetRef<ReportMessagePicker, ReportReason>>(
+    MatBottomSheetRef,
+    { optional: true },
+  );
+  private readonly dialog = inject<MatDialogRef<ReportMessagePicker, ReportReason>>(MatDialogRef, {
+    optional: true,
+  });
+  protected readonly isSheet = this.sheet !== null;
+  protected readonly data = this.isSheet
+    ? inject<ReportMessageData>(MAT_BOTTOM_SHEET_DATA)
+    : inject<ReportMessageData>(MAT_DIALOG_DATA);
   protected readonly reasons = REPORT_REASONS;
   protected readonly selected = signal<ReportReason | null>(null);
 
   protected submit(event: Event): void {
     event.preventDefault();
     const reason = this.selected();
-    if (reason && REPORT_REASONS.some((entry) => entry.value === reason)) this.send.emit(reason);
+    if (reason && REPORT_REASONS.some((entry) => entry.value === reason)) this.close(reason);
   }
-}
-
-@Component({
-  selector: 'app-report-message-sheet',
-  imports: [ReportMessageForm],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <app-report-message-form [data]="data" (cancelled)="close()" (send)="close($event)" />
-  `,
-  styles: ':host { display: block; padding-block-end: env(safe-area-inset-bottom, 0px); }',
-})
-export class ReportMessageSheet {
-  private readonly ref =
-    inject<MatBottomSheetRef<ReportMessageSheet, ReportReason>>(MatBottomSheetRef);
-  protected readonly data = inject<ReportMessageData>(MAT_BOTTOM_SHEET_DATA);
 
   protected close(reason?: ReportReason): void {
-    this.ref.dismiss(reason);
-  }
-}
-
-@Component({
-  selector: 'app-report-message-dialog',
-  imports: [ReportMessageForm],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <app-report-message-form [data]="data" (cancelled)="close()" (send)="close($event)" />
-  `,
-  styles: ':host { display: block; overflow: auto; padding: var(--sp-l); }',
-})
-export class ReportMessageDialog {
-  private readonly ref = inject<MatDialogRef<ReportMessageDialog, ReportReason>>(MatDialogRef);
-  protected readonly data = inject<ReportMessageData>(MAT_DIALOG_DATA);
-
-  protected close(reason?: ReportReason): void {
-    this.ref.close(reason);
+    if (this.sheet) this.sheet.dismiss(reason);
+    else this.dialog?.close(reason);
   }
 }

@@ -1,13 +1,10 @@
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
-import {
-  MessageActionsContent,
-  MessageActionsSheet,
-  type MessageActionModel,
-} from './message-actions';
-import { ReportMessageForm } from './report-message';
+import { MessageActionsSheet, type MessageActionModel } from './message-actions';
+import { ReportMessagePicker } from './report-message';
 
 const model: MessageActionModel = {
   reactions: [
@@ -24,14 +21,16 @@ const model: MessageActionModel = {
 
 describe('message action surfaces', () => {
   it('renders only permitted actions and exposes one named, pressed reaction', () => {
+    const dismiss = vi.fn();
     TestBed.configureTestingModule({
-      imports: [MessageActionsContent],
-      providers: [provideZonelessChangeDetection()],
+      imports: [MessageActionsSheet],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: MAT_BOTTOM_SHEET_DATA, useValue: { model: signal(model), copy: vi.fn() } },
+        { provide: MatBottomSheetRef, useValue: { dismiss } },
+      ],
     });
-    const fixture = TestBed.createComponent(MessageActionsContent);
-    fixture.componentRef.setInput('model', model);
-    const choose = vi.fn();
-    fixture.componentInstance.choose.subscribe(choose);
+    const fixture = TestBed.createComponent(MessageActionsSheet);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(
@@ -44,7 +43,7 @@ describe('message action surfaces', () => {
     expect(host.querySelector('.selected-mark')).toBeNull();
     expect(pressed[0]?.getAttribute('aria-label')).toBe('Thumbs up');
     pressed[0]?.click();
-    expect(choose).toHaveBeenCalledExactlyOnceWith({ kind: 'reaction', emoji: '👍' });
+    expect(dismiss).toHaveBeenCalledExactlyOnceWith({ kind: 'reaction', emoji: '👍' });
     expect(
       [...host.querySelectorAll('button.action')].map((item) =>
         item.textContent?.trim().split(' ').at(-1),
@@ -85,37 +84,47 @@ describe('message action surfaces', () => {
     expect(dismiss).toHaveBeenLastCalledWith({ kind: 'reaction', emoji: '❤️' });
   });
 
-  it('accepts a report only after selection and submits the actual backend reason', () => {
-    TestBed.configureTestingModule({
-      imports: [ReportMessageForm],
-      providers: [provideZonelessChangeDetection()],
-    });
-    const fixture = TestBed.createComponent(ReportMessageForm);
-    fixture.componentRef.setInput('data', { preview: 'A sample message' });
-    const send = vi.fn();
-    const cancel = vi.fn();
-    fixture.componentInstance.send.subscribe(send);
-    fixture.componentInstance.cancelled.subscribe(cancel);
-    fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
-    const submit = host.querySelector<HTMLButtonElement>('button[type=submit]')!;
-    expect(submit.disabled).toBe(true);
-    host.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
-    expect(send).not.toHaveBeenCalled();
-    const options = [...host.querySelectorAll<HTMLInputElement>('input[type=radio]')];
-    expect(options.map((option) => option.value)).toEqual([
-      'SPAM',
-      'HARASSMENT',
-      'UNSAFE_CONTENT',
-      'OTHER',
-    ]);
-    options[2]?.click();
-    fixture.detectChanges();
-    expect(submit.disabled).toBe(false);
-    host.querySelector<HTMLButtonElement>('button[type=button]')?.click();
-    expect(cancel).toHaveBeenCalledOnce();
-    expect(send).not.toHaveBeenCalled();
-    host.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
-    expect(send).toHaveBeenCalledExactlyOnceWith('UNSAFE_CONTENT');
-  });
+  it.each(['dialog', 'sheet'] as const)(
+    'submits an authorized backend report reason from the %s',
+    (surface) => {
+      const close = vi.fn();
+      const data = { preview: 'A sample message' };
+      TestBed.configureTestingModule({
+        imports: [ReportMessagePicker],
+        providers: [
+          provideZonelessChangeDetection(),
+          ...(surface === 'sheet'
+            ? [
+                { provide: MAT_BOTTOM_SHEET_DATA, useValue: data },
+                { provide: MatBottomSheetRef, useValue: { dismiss: close } },
+              ]
+            : [
+                { provide: MAT_DIALOG_DATA, useValue: data },
+                { provide: MatDialogRef, useValue: { close } },
+              ]),
+        ],
+      });
+      const fixture = TestBed.createComponent(ReportMessagePicker);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const submit = host.querySelector<HTMLButtonElement>('button[type=submit]')!;
+      expect(submit.disabled).toBe(true);
+      host.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+      expect(close).not.toHaveBeenCalled();
+      const options = [...host.querySelectorAll<HTMLInputElement>('input[type=radio]')];
+      expect(options.map((option) => option.value)).toEqual([
+        'SPAM',
+        'HARASSMENT',
+        'UNSAFE_CONTENT',
+        'OTHER',
+      ]);
+      options[2]?.click();
+      fixture.detectChanges();
+      expect(submit.disabled).toBe(false);
+      host.querySelector<HTMLButtonElement>('button[type=button]')?.click();
+      expect(close).toHaveBeenCalledExactlyOnceWith(undefined);
+      host.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+      expect(close).toHaveBeenLastCalledWith('UNSAFE_CONTENT');
+    },
+  );
 });

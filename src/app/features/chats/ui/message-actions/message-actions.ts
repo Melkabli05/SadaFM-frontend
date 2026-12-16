@@ -1,13 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  isSignal,
-  output,
-  type Signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, type Signal } from '@angular/core';
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -27,7 +18,7 @@ export interface MessageActionModel {
 }
 
 export interface MessageActionsSheetData {
-  readonly model: Signal<MessageActionModel> | MessageActionModel;
+  readonly model: Signal<MessageActionModel>;
   readonly copy: () => void;
 }
 
@@ -49,59 +40,90 @@ export const MESSAGE_ACTIONS = {
 >;
 
 @Component({
-  selector: 'app-message-actions-content',
+  selector: 'app-message-actions-sheet',
   imports: [MatButtonModule, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (model().reactions.length) {
-      <div class="reactions" role="group" aria-label="Reactions">
-        @for (reaction of model().reactions; track reaction.emoji) {
-          <button
-            matIconButton
-            type="button"
-            class="reaction"
-            [class.selected]="model().selectedReaction === reaction.emoji"
-            [attr.aria-label]="reaction.label"
-            [attr.aria-pressed]="model().selectedReaction === reaction.emoji"
-            (click)="choose.emit({ kind: 'reaction', emoji: reaction.emoji })"
-          >
-            <span class="emoji" aria-hidden="true">{{ reaction.emoji }}</span>
-          </button>
-        }
-      </div>
-    }
-    @if (model().actions.length) {
-      <ul class="actions">
-        @for (action of model().actions; track action; let index = $index) {
-          @let detail = labels[action];
-          <li
-            [class.first-destructive]="
-              detail.destructive && index > 0 && !labels[model().actions[index - 1]!].destructive
-            "
-          >
+    <div class="heading">
+      <h2 tabindex="-1">Message actions</h2>
+      <button matIconButton type="button" aria-label="Close message actions" (click)="close()">
+        <mat-icon aria-hidden="true">close</mat-icon>
+      </button>
+    </div>
+    <div class="choices">
+      @if (model().reactions.length) {
+        <div class="reactions" role="group" aria-label="Reactions">
+          @for (reaction of model().reactions; track reaction.emoji) {
             <button
-              matButton
+              matIconButton
               type="button"
-              class="action"
-              [class.destructive]="detail.destructive"
-              (click)="choose.emit({ kind: action })"
+              class="reaction"
+              [class.selected]="model().selectedReaction === reaction.emoji"
+              [attr.aria-label]="reaction.label"
+              [attr.aria-pressed]="model().selectedReaction === reaction.emoji"
+              (click)="chooseAction({ kind: 'reaction', emoji: reaction.emoji })"
             >
-              <mat-icon aria-hidden="true">{{ detail.icon }}</mat-icon>
-              {{ detail.label }}
+              <span class="emoji" aria-hidden="true">{{ reaction.emoji }}</span>
             </button>
-          </li>
-        }
-      </ul>
-    }
-    @if (model().loading) {
-      <p class="feedback" role="status">Checking message options…</p>
-    } @else if (!model().actions.length && !model().reactions.length) {
-      <p class="feedback">No actions available.</p>
-    }
+          }
+        </div>
+      }
+      @if (model().actions.length) {
+        <ul class="actions">
+          @for (action of model().actions; track action; let index = $index) {
+            @let detail = labels[action];
+            <li
+              [class.first-destructive]="
+                detail.destructive && index > 0 && !labels[model().actions[index - 1]!].destructive
+              "
+            >
+              <button
+                matButton
+                type="button"
+                class="action"
+                [class.destructive]="detail.destructive"
+                (click)="chooseAction({ kind: action })"
+              >
+                <mat-icon aria-hidden="true">{{ detail.icon }}</mat-icon>
+                {{ detail.label }}
+              </button>
+            </li>
+          }
+        </ul>
+      }
+      @if (model().loading) {
+        <p class="feedback" role="status">Checking message options…</p>
+      } @else if (!model().actions.length && !model().reactions.length) {
+        <p class="feedback">No actions available.</p>
+      }
+    </div>
   `,
   styles: `
     :host {
       display: block;
+      padding-block-end: env(safe-area-inset-bottom, 0px);
+    }
+
+    .heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-xs);
+      margin-block-end: var(--sp-xs);
+    }
+
+    h2 {
+      margin: 0;
+      font: var(--mat-sys-title-medium);
+    }
+
+    .heading button {
+      inline-size: var(--touch-min);
+      block-size: var(--touch-min);
+      flex: none;
+    }
+
+    .choices {
       min-inline-size: 0;
       container-type: inline-size;
     }
@@ -161,6 +183,14 @@ export const MESSAGE_ACTIONS = {
       color: var(--mat-sys-on-surface);
     }
 
+    .action mat-icon {
+      /* A missing icon font must not let a ligature wrap over other controls. */
+      block-size: 1em;
+      line-height: 1;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
     .action.destructive:not(:disabled) {
       color: var(--mat-sys-error);
     }
@@ -193,58 +223,12 @@ export const MESSAGE_ACTIONS = {
     }
   `,
 })
-export class MessageActionsContent {
-  readonly model = input.required<MessageActionModel>();
-  readonly choose = output<MessageActionChoice>();
-  protected readonly labels = MESSAGE_ACTIONS;
-}
-
-@Component({
-  selector: 'app-message-actions-sheet',
-  imports: [MatButtonModule, MatIconModule, MessageActionsContent],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <div class="heading">
-      <h2 tabindex="-1">Message actions</h2>
-      <button matIconButton type="button" aria-label="Close message actions" (click)="close()">
-        <mat-icon aria-hidden="true">close</mat-icon>
-      </button>
-    </div>
-    <app-message-actions-content [model]="model()" (choose)="chooseAction($event)" />
-  `,
-  styles: `
-    :host {
-      display: block;
-      padding-block-end: env(safe-area-inset-bottom, 0px);
-    }
-
-    .heading {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--sp-xs);
-      margin-block-end: var(--sp-xs);
-    }
-
-    h2 {
-      margin: 0;
-      font: var(--mat-sys-title-medium);
-    }
-
-    .heading button {
-      inline-size: var(--touch-min);
-      block-size: var(--touch-min);
-      flex: none;
-    }
-  `,
-})
 export class MessageActionsSheet {
   private readonly ref =
     inject<MatBottomSheetRef<MessageActionsSheet, MessageActionChoice>>(MatBottomSheetRef);
   private readonly data = inject<MessageActionsSheetData>(MAT_BOTTOM_SHEET_DATA);
-  protected readonly model = computed(() =>
-    isSignal(this.data.model) ? this.data.model() : this.data.model,
-  );
+  protected readonly model = this.data.model;
+  protected readonly labels = MESSAGE_ACTIONS;
 
   protected chooseAction(choice: MessageActionChoice): void {
     // Clipboard permission must use the original trusted activation, not afterDismissed.

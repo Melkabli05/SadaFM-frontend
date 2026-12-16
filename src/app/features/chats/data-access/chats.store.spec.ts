@@ -940,6 +940,34 @@ describe('ChatsStore', () => {
     http.expectNone(`${conversation}/room/read`);
   });
 
+  it('keeps only the greatest visible cursor while a read acknowledgment is pending', async () => {
+    await connected();
+    const refresh = store.refresh();
+    lists();
+    http.expectOne({ method: 'GET', url }).flush({
+      messages: [2, 3, 4, 5].map((sequence) => message(sequence, `peer-${sequence}`, 'peer')),
+    });
+    await refresh;
+
+    const first = store.markRead(2);
+    const endpoint = `${conversation}/room/read`;
+    const request = http.expectOne({ method: 'PUT', url: endpoint });
+    expect(request.request.body).toEqual({ throughSequence: 2 });
+    await store.markRead(5);
+    await store.markRead(3);
+    await store.markRead(4);
+    http.expectNone(endpoint);
+    request.flush({ lastReadSequence: 2, unreadCount: 3 });
+    await first;
+
+    const latest = http.expectOne({ method: 'PUT', url: endpoint });
+    expect(latest.request.body).toEqual({ throughSequence: 5 });
+    latest.flush({ lastReadSequence: 5, unreadCount: 0 });
+    await Promise.resolve();
+    http.expectNone(endpoint);
+    expect(store.inbox()[0]?.unreadCount).toBe(0);
+  });
+
   it('uses the authoritative read acknowledgement without a second inbox GET', async () => {
     await connected();
     const reading = store.markRead(2);
