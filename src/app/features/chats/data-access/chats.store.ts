@@ -41,11 +41,24 @@ import {
 import type { VoiceDraft } from '../../../shared/ui/voice-message/voice-recorder';
 
 type HistoryRefresh = string | true | null;
+
+interface RefreshOptions {
+  readonly includeRequests?: boolean;
+  readonly includeHistory?: boolean;
+  readonly deltaConversationId?: string | null;
+  readonly announceIncoming?: boolean;
+  readonly retryTransient?: boolean;
+}
+
+interface SyncOptions extends Omit<RefreshOptions, 'retryTransient'> {
+  readonly revalidateHistory?: boolean;
+}
+
 interface PendingRefresh {
-  requests: boolean;
-  history: HistoryRefresh;
-  live: boolean;
-  retry: boolean;
+  readonly requests: boolean;
+  readonly history: HistoryRefresh;
+  readonly live: boolean;
+  readonly retry: boolean;
 }
 
 
@@ -623,20 +636,31 @@ export class ChatsStore {
       if (this.historyRead()?.mode === 'refresh' || this.loadingInbox() || this.loadingRequests()) return;
       const pending = this.pendingRefresh;
       this.pendingRefresh = null;
-      if (pending) void this.refresh(pending.requests, pending.retry, pending.history !== null,
-        typeof pending.history === 'string' ? pending.history : null, pending.live);
+      if (pending) this.refresh({
+        includeRequests: pending.requests,
+        includeHistory: pending.history !== null,
+        deltaConversationId: typeof pending.history === 'string' ? pending.history : null,
+        announceIncoming: pending.live,
+        retryTransient: pending.retry,
+      });
     });
   }
 
-  refresh(includeRequests = true, retryTransient = false, includeHistory = true, delta: string | null = null, announceIncoming = false): void {
+  refresh({
+    includeRequests = true,
+    includeHistory = true,
+    deltaConversationId = null,
+    announceIncoming = false,
+    retryTransient = false,
+  }: RefreshOptions = {}): void {
     if (!this.account()) return;
     if (this.historyRead()?.mode === 'refresh' || this.loadingInbox() || this.loadingRequests()) {
-      this.queueRefresh(includeRequests, includeHistory ? delta ?? true : null, announceIncoming, retryTransient);
+      this.queueRefresh(includeRequests, includeHistory ? deltaConversationId ?? true : null, announceIncoming, retryTransient);
       return;
     }
     this.fetchInbox(false);
     if (includeRequests) this.fetchRequests(false);
-    if (includeHistory) this.fetchHistory('refresh', announceIncoming, retryTransient, delta);
+    if (includeHistory) this.fetchHistory('refresh', announceIncoming, retryTransient, deltaConversationId);
   }
 
   canReactToMessage(messageId: string): boolean {
@@ -701,10 +725,21 @@ export class ChatsStore {
     this.reactionIntents.update((intents) => withoutDraft(intents, messageId));
   }
 
-  onSync(live = false, refreshHistory = false, includeRequests = true, includeHistory = true, delta: string | null = null): void {
+  onSync({
+    announceIncoming = false,
+    revalidateHistory = false,
+    includeRequests = true,
+    includeHistory = true,
+    deltaConversationId = null,
+  }: SyncOptions = {}): void {
     if (!this.account()) return;
-    this.revalidateHistoryPending ||= refreshHistory;
-    this.queueRefresh(includeRequests, includeHistory ? delta ?? true : null, live && includeHistory, true);
+    this.revalidateHistoryPending ||= revalidateHistory;
+    this.queueRefresh(
+      includeRequests,
+      includeHistory ? deltaConversationId ?? true : null,
+      announceIncoming && includeHistory,
+      true,
+    );
   }
 
   /** Apply only complete viewer-authorized append windows. Never replace newer local mutations
@@ -945,7 +980,7 @@ export class ChatsStore {
             : item,
       );
     });
-    this.onSync(false, true);
+    this.onSync({ revalidateHistory: true });
   }
 
   acceptMessageDeletion(
@@ -993,7 +1028,7 @@ export class ChatsStore {
         ),
     );
     if (this.replyDraft()?.messageId === messageId) this.clearReply();
-    this.onSync(false, true);
+    this.onSync({ revalidateHistory: true });
   }
 
   private fetchHistory(mode: HistoryMode, live = false, retry = false, delta: string | null = null): void {
@@ -1535,7 +1570,7 @@ export class ChatsStore {
     // A fresh commit will arrive on the established watch and trigger one inbox reconciliation.
     // PING revision recovery covers a lost final hint. Without WATCH, retain the old fallback.
     if (delta && this.watchedConversation === delta) return;
-    this.onSync(false, false, !active, true, delta);
+    this.onSync({ includeRequests: !active, deltaConversationId: delta });
   }
 
   async start(recipientId: string, value: string): Promise<MessageResult | null> {
