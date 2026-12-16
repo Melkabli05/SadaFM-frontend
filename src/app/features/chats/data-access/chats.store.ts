@@ -208,7 +208,6 @@ export class ChatsStore {
   readonly sendPermissionsChanged = this.permissionRevision.asReadonly();
   private readonly inboxFilterValue = signal<InboxFilter>({});
   private inboxGeneration = 0;
-  private inboxRequests = new AbortController();
   private readonly outbox = signal(new Map<string, ChatItem>());
   // A stale inbox refresh must not override an explicit read denial or confirmed block.
   private readonly denied = signal(new Map<string, symbol>());
@@ -238,19 +237,101 @@ export class ChatsStore {
     id: string;
     status: ConversationStatus;
   } | null>(null);
-  private readonly inboxCursor = signal<Pick<
-    InboxPage,
-    'nextBeforeActivityAt' | 'nextBeforeConversationId'
-  > | null>(null);
-  private readonly requestsCursor = signal<Pick<
-    RequestPage,
-    'nextExpiresAt' | 'nextConversationId'
-  > | null>(null);
+  private readonly inboxScope = computed(() => ({
+    account: this.account(), filter: this.inboxFilterValue(),
+  }));
+  private readonly inboxBefore = linkedSignal({
+    source: this.inboxScope,
+    computation: (): Pick<InboxPage, 'nextBeforeActivityAt' | 'nextBeforeConversationId'> | null => null,
+  });
+  private readonly requestsAfter = linkedSignal({
+    source: this.account,
+    computation: (): Pick<RequestPage, 'nextExpiresAt' | 'nextConversationId'> | null => null,
+  });
   private readonly olderCursor = signal<number | null>(null);
 
-  private readonly inboxItems = signal<InboxItem[]>([]);
-  private readonly recentInboxValue = signal<InboxItem[]>([]);
-  private readonly requestItems = signal<PendingRequest[]>([]);
+  readonly inboxResource = httpResource<InboxPage>(() => {
+    const { account, filter } = this.inboxScope();
+    const cursor = this.inboxBefore();
+    return account ? this.api.inboxRequest(
+      cursor?.nextBeforeActivityAt ?? undefined,
+      cursor?.nextBeforeConversationId ?? undefined,
+      filter,
+    ) : undefined;
+  }, {
+    parse: (raw) => {
+      const page = raw as InboxPage;
+      return { ...page, items: pageList(page.items) };
+    },
+  });
+  readonly requestsResource = httpResource<RequestPage>(() => {
+    const cursor = this.requestsAfter();
+    return this.account() ? this.api.pendingPageRequest(
+      cursor?.nextExpiresAt ?? undefined, cursor?.nextConversationId ?? undefined,
+    ) : undefined;
+  }, {
+    parse: (raw) => {
+      const page = raw as RequestPage;
+      return { ...page, items: pageList(page.items) };
+    },
+  });
+
+  private readonly inboxPage = computed(() =>
+    this.inboxResource.status() === 'resolved' && this.inboxResource.hasValue()
+      ? this.inboxResource.value() : undefined,
+  );
+  private readonly requestPage = computed(() =>
+    this.requestsResource.status() === 'resolved' && this.requestsResource.hasValue()
+      ? this.requestsResource.value() : undefined,
+  );
+  private readonly inboxDenied = computed(() => [401, 403, 404].includes(status(this.inboxResource.error())));
+  private readonly requestsDenied = computed(() => [401, 403, 404].includes(status(this.requestsResource.error())));
+  private readonly inboxItems = linkedSignal({
+    source: () => ({
+      scope: this.inboxScope(), page: this.inboxPage(),
+      cursor: this.inboxBefore(), denied: this.inboxDenied(),
+    }),
+    computation: (current, previous): InboxItem[] => {
+      if (!current.scope.account || current.denied) return [];
+      const prior = previous?.source.scope === current.scope ? previous.value : [];
+      return current.page ? current.cursor ? append(prior, current.page.items) : current.page.items : prior;
+    },
+  });
+  private readonly recentInboxValue = linkedSignal({
+    source: () => {
+      const { account, filter } = this.inboxScope();
+      return {
+        account, denied: this.inboxDenied(),
+        page: !filter.query && !filter.unreadOnly && !this.inboxBefore() ? this.inboxPage() : undefined,
+      };
+    },
+    computation: (current, previous): InboxItem[] =>
+      !current.account || current.denied ? [] : current.page?.items ??
+        (previous?.source.account === current.account ? previous.value : []),
+  });
+  private readonly requestItems = linkedSignal({
+    source: () => ({
+      account: this.account(), cursor: this.requestsAfter(),
+      page: this.requestPage(), denied: this.requestsDenied(),
+    }),
+    computation: (current, previous): PendingRequest[] => {
+      if (!current.account || current.denied) return [];
+      const prior = previous?.source.account === current.account ? previous.value : [];
+      return current.page ? current.cursor ? append(prior, current.page.items) : current.page.items : prior;
+    },
+  });
+  private readonly inboxCursor = computed(() => {
+    const page = this.inboxPage();
+    return page?.nextBeforeActivityAt && page.nextBeforeConversationId && this.inboxItems().length < MAX_LIST
+      ? { nextBeforeActivityAt: page.nextBeforeActivityAt, nextBeforeConversationId: page.nextBeforeConversationId }
+      : null;
+  });
+  private readonly requestsCursor = computed(() => {
+    const page = this.requestPage();
+    return page?.nextExpiresAt && page.nextConversationId && this.requestItems().length < MAX_LIST
+      ? { nextExpiresAt: page.nextExpiresAt, nextConversationId: page.nextConversationId }
+      : null;
+  });
   private readonly selectedRequest = signal<PendingRequest | null>(null);
   readonly activeRequest = computed(() => {
     const current = this.selectedRequest();
@@ -298,13 +379,19 @@ export class ChatsStore {
     return previews;
   });
   readonly requests = this.requestItems.asReadonly();
-  readonly loadingInbox = signal(false);
-  readonly loadingRequests = signal(false);
+  readonly loadingInbox = this.inboxResource.isLoading;
+  readonly loadingRequests = this.requestsResource.isLoading;
   readonly loadingHistory = signal(false);
   readonly loadingOlder = signal(false);
   readonly starting = signal(false);
-  readonly inboxError = signal<string | null>(null);
-  readonly requestsError = signal<string | null>(null);
+  readonly inboxError = computed(() => {
+    const error = this.inboxResource.error();
+    return error ? safeError(error, 'Couldn’t load chats. Try again.') : null;
+  });
+  readonly requestsError = computed(() => {
+    const error = this.requestsResource.error();
+    return error ? safeError(error, 'Couldn’t load requests. Try again.') : null;
+  });
   readonly historyError = signal<string | null>(null);
   readonly startError = signal<string | null>(null);
   readonly incomingAnnouncement = signal({ count: 0, revision: 0 });
@@ -403,6 +490,18 @@ export class ChatsStore {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.setAccount(null));
+    effect(() => {
+      const page = this.inboxPage();
+      const denied = this.inboxDenied();
+      untracked(() => {
+        if (denied || page?.items.some((item) => item.conversationId === this.knownStatus()?.id))
+          this.knownStatus.set(null);
+      });
+    });
+    effect(() => {
+      if (!this.loadingInbox() && !this.loadingRequests())
+        untracked(() => this.scheduleRefresh());
+    });
   }
 
   setAccount(id: string | null): void {
@@ -436,13 +535,9 @@ export class ChatsStore {
     this.detailValue.set(null);
     this.inboxFilterValue.set({});
     this.inboxGeneration++;
-    this.inboxRequests.abort();
-    this.inboxRequests = new AbortController();
     this.outbox.set(new Map());
     this.denied.set(new Map());
     this.knownStatus.set(null);
-    this.inboxCursor.set(null);
-    this.requestsCursor.set(null);
     this.olderCursor.set(null);
     this.readInFlight.clear();
     this.advanced.clear();
@@ -450,22 +545,17 @@ export class ChatsStore {
     this.refreshScheduled = this.refreshing = this.revalidateHistoryPending = false;
     this.pendingRefresh = this.pendingHistory = null;
     for (const flag of [
-      this.loadingInbox,
-      this.loadingRequests,
       this.loadingHistory,
       this.loadingOlder,
       this.starting,
     ])
       flag.set(false);
     for (const error of [
-      this.inboxError,
-      this.requestsError,
       this.historyError,
       this.startError,
       this.actionError,
     ])
       error.set(null);
-    if (id) void this.refresh();
   }
 
   private revalidateHistoryPending = false;
@@ -490,13 +580,13 @@ export class ChatsStore {
   }
 
   private scheduleRefresh(): void {
-    if (this.refreshScheduled || this.refreshing || !this.pendingRefresh) return;
+    if (this.refreshScheduled || this.refreshing || !this.pendingRefresh || this.loadingInbox() || this.loadingRequests()) return;
     const epoch = this.epoch;
     this.refreshScheduled = true;
     queueMicrotask(() => {
       if (epoch !== this.epoch) return;
       this.refreshScheduled = false;
-      if (this.refreshing) return;
+      if (this.refreshing || this.loadingInbox() || this.loadingRequests()) return;
       const pending = this.pendingRefresh;
       this.pendingRefresh = null;
       if (pending) void this.refresh(pending.requests, pending.retry, pending.history !== null,
@@ -506,18 +596,16 @@ export class ChatsStore {
 
   async refresh(includeRequests = true, retryTransient = false, includeHistory = true, delta: string | null = null, announceIncoming = false): Promise<void> {
     if (!this.account()) return;
-    if (this.refreshing) {
+    if (this.refreshing || this.loadingInbox() || this.loadingRequests()) {
       this.queueRefresh(includeRequests, includeHistory ? delta ?? true : null, announceIncoming, retryTransient);
       return;
     }
     const epoch = this.epoch;
     this.refreshing = true;
     try {
-      await Promise.all([
-        this.fetchInbox(false, retryTransient),
-        includeRequests ? this.fetchRequests(false, retryTransient) : Promise.resolve(),
-        includeHistory ? this.fetchHistory('refresh', announceIncoming, retryTransient, delta) : Promise.resolve(),
-      ]);
+      this.fetchInbox(false);
+      if (includeRequests) this.fetchRequests(false);
+      if (includeHistory) await this.fetchHistory('refresh', announceIncoming, retryTransient, delta);
     } finally {
       if (epoch === this.epoch) {
         this.refreshing = false;
@@ -629,85 +717,27 @@ export class ChatsStore {
     return true;
   }
 
-  private async fetchInbox(appendPage: boolean, retryTransient = false): Promise<void> {
+  private fetchInbox(appendPage: boolean): void {
     if (!this.account() || this.loadingInbox()) return;
-    const cursor = appendPage ? this.inboxCursor() : null;
-    if (appendPage && !cursor) return;
-    const epoch = this.epoch;
-    const generation = this.inboxGeneration;
-    this.loadingInbox.set(true);
-    this.inboxError.set(null);
-    try {
-      const page = await this.api.inbox(
-        cursor?.nextBeforeActivityAt ?? undefined,
-        cursor?.nextBeforeConversationId ?? undefined,
-        this.inboxFilter(),
-        { retry: retryTransient, signal: this.inboxRequests.signal },
-      );
-      if (epoch !== this.epoch || generation !== this.inboxGeneration) return;
-      const items = pageList(page.items);
-      const updated = appendPage ? append(this.inbox(), items) : items;
-      this.inboxItems.set(updated);
-      if (!appendPage && !this.inboxFilter().query && !this.inboxFilter().unreadOnly)
-        this.recentInboxValue.set(updated);
-      if (items.some((item) => item.conversationId === this.knownStatus()?.id))
-        this.knownStatus.set(null);
-      this.inboxCursor.set(
-        page.nextBeforeActivityAt && page.nextBeforeConversationId && updated.length < MAX_LIST
-          ? {
-              nextBeforeActivityAt: page.nextBeforeActivityAt,
-              nextBeforeConversationId: page.nextBeforeConversationId,
-            }
-          : null,
-      );
-    } catch (error) {
-      if (epoch !== this.epoch || generation !== this.inboxGeneration) return;
-      this.inboxError.set(safeError(error, 'Couldn’t load chats. Try again.'));
-      if ([401, 403, 404].includes(status(error))) {
-        this.inboxItems.set([]);
-        this.recentInboxValue.set([]);
-        this.inboxCursor.set(null);
-        this.knownStatus.set(null);
-      }
-    } finally {
-      if (epoch === this.epoch && generation === this.inboxGeneration) this.loadingInbox.set(false);
+    if (appendPage) {
+      const cursor = this.inboxCursor();
+      if (cursor) this.inboxBefore.set(cursor);
+    } else if (this.inboxBefore()) {
+      this.inboxBefore.set(null);
+    } else {
+      this.inboxResource.reload();
     }
   }
 
-  private async fetchRequests(appendPage: boolean, retryTransient = false): Promise<void> {
+  private fetchRequests(appendPage: boolean): void {
     if (!this.account() || this.loadingRequests()) return;
-    const cursor = appendPage ? this.requestsCursor() : null;
-    if (appendPage && !cursor) return;
-    const epoch = this.epoch;
-    this.loadingRequests.set(true);
-    this.requestsError.set(null);
-    try {
-      const page = await this.api.pending(
-        cursor?.nextExpiresAt ?? undefined,
-        cursor?.nextConversationId ?? undefined,
-        { retry: retryTransient, signal: this.accountRequests.signal },
-      );
-      if (epoch !== this.epoch) return;
-      const items = pageList(page.items);
-      const updated = appendPage ? append(this.requests(), items) : items;
-      this.requestItems.set(updated);
-      this.requestsCursor.set(
-        page.nextExpiresAt && page.nextConversationId && updated.length < MAX_LIST
-          ? {
-              nextExpiresAt: page.nextExpiresAt,
-              nextConversationId: page.nextConversationId,
-            }
-          : null,
-      );
-    } catch (error) {
-      if (epoch !== this.epoch) return;
-      this.requestsError.set(safeError(error, 'Couldn’t load requests. Try again.'));
-      if ([401, 403, 404].includes(status(error))) {
-        this.requestItems.set([]);
-        this.requestsCursor.set(null);
-      }
-    } finally {
-      if (epoch === this.epoch) this.loadingRequests.set(false);
+    if (appendPage) {
+      const cursor = this.requestsCursor();
+      if (cursor) this.requestsAfter.set(cursor);
+    } else if (this.requestsAfter()) {
+      this.requestsAfter.set(null);
+    } else {
+      this.requestsResource.reload();
     }
   }
 
@@ -720,12 +750,7 @@ export class ChatsStore {
       return;
     this.inboxFilterValue.set(filter);
     this.inboxGeneration++;
-    this.inboxRequests.abort();
-    this.inboxRequests = new AbortController();
-    this.loadingInbox.set(false);
-    this.inboxCursor.set(null);
-    this.inboxItems.set([]);
-    void this.fetchInbox(false);
+    // The resource and linked list reset automatically when the filter changes.
   }
 
   adoptDetails(accountId: string, detail: ConversationDetails): void {
@@ -828,7 +853,7 @@ export class ChatsStore {
   loadMoreInbox() {
     return this.fetchInbox(true);
   }
-  reloadRequests(): Promise<void> {
+  reloadRequests(): void {
     return this.fetchRequests(false);
   }
 
@@ -1672,7 +1697,7 @@ export class ChatsStore {
         this.recentInboxValue.set(this.withUnreadCount(recent, id, unreadCount));
       } else {
         // Old backends omit the count. Keep the existing authoritative fallback.
-        await this.fetchInbox(false);
+        this.fetchInbox(false);
       }
     } catch {
       // A failure leaves unread counts unchanged; a later visibility/reconnect can retry.
