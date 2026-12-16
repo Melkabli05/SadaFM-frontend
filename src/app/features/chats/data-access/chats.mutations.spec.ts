@@ -75,13 +75,14 @@ describe('private chat mutations', () => {
   });
 
   it('uses REST capabilities and socket edit and personal/shared delete commands', async () => {
-    api.messageActions('thread', 'm1').subscribe();
+    const actions = api.messageActions('thread', 'm1');
     http.expectOne({ method: 'GET', url: `${url}/m1/actions` }).flush({
       canEdit: true,
       canDeleteForMe: true,
       canDeleteForEveryone: true,
       editedAt: serverTimestamp,
     });
+    await expect(actions).resolves.toMatchObject({ canEdit: true });
     const edited = api.editMessage('thread', 'm1', 'Revised', serverTimestamp);
     const update = commands.expectOne('EDIT');
     expect(update.command).toEqual({ operation: 'EDIT', conversationId: 'thread', messageId: 'm1', edit: { text: 'Revised', expectedEditedAt: serverTimestamp } });
