@@ -162,6 +162,11 @@ export interface HistoryPage {
   nextBeforeSequence: number | null;
 }
 
+export interface ThreadSnapshot {
+  readonly details: ConversationDetails;
+  readonly history: HistoryPage;
+}
+
 export interface MessageUpdates {
   readonly messages: readonly ChatMessage[];
   readonly hasMore: boolean;
@@ -182,6 +187,7 @@ interface ReadOptions {
 export type HistoryQuery = {
   readonly conversationId: string;
   readonly retry: boolean;
+  readonly threadSnapshot?: boolean;
 } & (
   | { readonly beforeSequence?: number; readonly afterSequence?: never }
   | { readonly afterSequence: number; readonly beforeSequence?: never }
@@ -274,6 +280,11 @@ export class ChatsApi {
   // Angular rxResource owns subscription, cancellation and read status.
   historyPage(query: HistoryQuery) {
     const { conversationId, beforeSequence, afterSequence } = query;
+    if (query.threadSnapshot && beforeSequence === undefined && afterSequence === undefined) {
+      return this.http.get<ThreadSnapshot>(`${this.conversation(conversationId)}/thread`, {
+        transferCache: false, timeout: READ_TIMEOUT_MS,
+      }).pipe(map(({ details, history: page }) => ({ query, page, recovered: false, details })));
+    }
     const base = `${this.conversation(conversationId)}/messages`;
     const params: Record<string, number> = {};
     if (afterSequence !== undefined) params['afterSequence'] = afterSequence;
@@ -292,7 +303,7 @@ export class ChatsApi {
         return timer(RETRY_DELAYS_MS[attempt - 1] ?? RETRY_DELAYS_MS[2]);
       },
     })) : source;
-    return read.pipe(map(page => ({ query, page, recovered })));
+    return read.pipe(map(page => ({ query, page, recovered, details: undefined })));
   }
 
   messageActionsRequest(conversationId: string, messageId: string) {
