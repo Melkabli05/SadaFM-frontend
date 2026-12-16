@@ -112,6 +112,7 @@ export type InboxPreview =
   | { kind: 'pending'; source: 'request' | 'send' }
   | { kind: 'latest'; text: string | null };
 
+const LIVE_INBOX_COALESCE_MS = 250;
 const MAX_LIST = 300;
 const MAX_HISTORY = 300;
 const MAX_HISTORY_REVALIDATION_PAGES = 7;
@@ -253,6 +254,7 @@ export class ChatsStore {
   private epoch = 0;
   private historyEpoch = 0;
   private readonly pendingRefresh = signal<PendingRefresh | null>(null);
+  private liveInboxTimer: ReturnType<typeof setTimeout> | undefined;
   private pendingHistory: { live: boolean; retry: boolean } | null = null;
   private serverSequence: number | null = null;
   // A stable seed for WATCH; live appends must not re-register the subscription.
@@ -615,6 +617,7 @@ export class ChatsStore {
 
   setAccount(id: string | null): void {
     if (id === this.account()) return;
+    this.cancelLiveInboxSync();
     this.epoch++;
     this.historyEpoch++;
     this.historyRead.set(null);
@@ -676,6 +679,22 @@ export class ChatsStore {
     });
   }
 
+  private cancelLiveInboxSync(): void {
+    clearTimeout(this.liveInboxTimer);
+    this.liveInboxTimer = undefined;
+  }
+
+  /** Coalesce ordinary inbox-only hints; history and permission recovery remain immediate. */
+  scheduleLiveInboxSync(): void {
+    if (!this.account() || this.liveInboxTimer !== undefined) return;
+    const account = this.account();
+    this.liveInboxTimer = setTimeout(() => {
+      this.liveInboxTimer = undefined;
+      if (account !== this.account()) return;
+      this.onSync({ includeRequests: false, includeHistory: false });
+    }, LIVE_INBOX_COALESCE_MS);
+  }
+
   refresh({
     includeRequests = true,
     includeHistory = true,
@@ -684,6 +703,7 @@ export class ChatsStore {
     retryTransient = false,
   }: RefreshOptions = {}): void {
     if (!this.account()) return;
+    this.cancelLiveInboxSync();
     if (this.historyRead()?.mode === 'refresh' || this.loadingInbox() || this.loadingRequests()) {
       this.queueRefresh({
         requests: includeRequests,
@@ -784,6 +804,7 @@ export class ChatsStore {
     deltaConversationId = null,
   }: SyncOptions = {}): void {
     if (!this.account()) return;
+    this.cancelLiveInboxSync();
     this.revalidateHistoryPending ||= revalidateHistory;
     this.queueRefresh({
       requests: includeRequests,
