@@ -99,11 +99,11 @@ describe('ChatSocketService', () => {
     socket.frame({ type: 'ack', requestId: sent.requestId, status: 200, body: { read: 4 } });
     expect(result).toHaveBeenCalledExactlyOnceWith({ ok: true, value: { read: 4 } });
     socket.frame({ type: 'revision', revision: 8, invalidateHistory: false, conversationId });
-    expect(service.messagingConversation()).toBe(conversationId);
+    expect(service.messagingRefresh()).toBe(2);
     const history = service.messagingHistoryRevision();
     socket.frame({ type: 'revision', revision: 10, invalidateHistory: false, conversationId });
     expect(service.messagingHistoryRevision()).toBe(history + 1);
-    expect(service.messagingConversation()).toBeNull();
+    expect(service.messagingRefresh()).toBe(3);
   });
 
   it('ignores malformed acknowledgements and settles only a valid matching response', async () => {
@@ -122,7 +122,7 @@ describe('ChatSocketService', () => {
   it('emits complete scoped updates only for consecutive non-invalidating revisions', async () => {
     const socket = await connect();
     const received = vi.fn();
-    const remove = service.onMessageUpdates(received);
+    const remove = service.onRevision(event => { if (event.updates) received(event); });
     const updates = { messages: [], hasMore: false };
     socket.frame({ type: 'revision', revision: 8, invalidateHistory: false, conversationId, updates });
     expect(received).toHaveBeenCalledWith(expect.objectContaining({ conversationId, updates }));
