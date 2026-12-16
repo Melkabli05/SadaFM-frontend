@@ -14,7 +14,11 @@
   (openProfile)="openProfile.emit(p)"
   (actionSelected)="followToggle.emit(p)"
   (blockSelected)="blockUser.emit(p)"
-/>
+>
+  @if (showMessage()) {
+    <ng-container userSecondaryAction [ngTemplateOutlet]="messageAction" />
+  }
+</app-user-list-item>
 } @else {
 <div class="person-card">
   <div class="person-identity">
@@ -61,6 +65,14 @@
       <mat-icon aria-hidden="true">more_vert</mat-icon>
     </button>
   </div>
+
+  @if (showMessage()) {
+    <div class="person-message-action">
+      <a matButton="tonal" routerLink="/chats" [queryParams]="{ recipientId: p.id }" [info]="chatInfo()">
+        <mat-icon aria-hidden="true">chat_bubble_outline</mat-icon> Message
+      </a>
+    </div>
+  }
 
   <section
     class="person-exchange"
@@ -127,3 +139,10 @@
   </mat-menu>
 </div>
 }
+
+<ng-template #messageAction>
+  <a matIconButton routerLink="/chats" [queryParams]="{ recipientId: p.id }" [info]="chatInfo()"
+     [attr.aria-label]="'Message ' + p.displayName">
+    <mat-icon aria-hidden="true">chat_bubble_outline</mat-icon>
+  </a>
+</ng-template>
