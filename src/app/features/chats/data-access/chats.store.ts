@@ -11,21 +11,6 @@ import {
   untracked,
 } from '@angular/core';
 import {
-  defer,
-  EMPTY,
-  firstValueFrom,
-  fromEvent,
-  map,
-  of,
-  type Observable,
-  retry,
-  takeUntil,
-  throwError,
-  timeout,
-  TimeoutError,
-  timer,
-} from 'rxjs';
-import {
   ChatsApi,
   type ChatMessage,
   type ChatReaction,
@@ -83,7 +68,6 @@ const MAX_HISTORY = 300;
 const MAX_HISTORY_REVALIDATION_PAGES = 7;
 const MAX_PENDING = 30;
 const MAX_BACKGROUND_RECORDINGS = 8;
-const RECONCILE_RETRY_MS = [400, 1200, 3000] as const;
 const keyOf = (item: Pick<ChatMessage, 'senderId' | 'clientMessageId'>) =>
   `${item.senderId}:${item.clientMessageId}`;
 
@@ -159,7 +143,7 @@ function status(error: unknown): number {
 
 function transientReadFailure(error: unknown): boolean {
   const code = status(error);
-  return error instanceof TimeoutError || [0, 408, 500, 502, 503, 504].includes(code);
+  return (error instanceof Error && error.name === 'TimeoutError') || [0, 408, 500, 502, 503, 504].includes(code);
 }
 
 function withoutDraft<T>(drafts: Map<string, T>, id: string): Map<string, T> {
@@ -451,36 +435,6 @@ export class ChatsStore {
     if (id) void this.refresh();
   }
 
-  private call<T>(operation: Observable<T>, scope = this.accountRequests.signal): Promise<T> {
-    return firstValueFrom(scope.aborted ? EMPTY : operation.pipe(takeUntil(fromEvent(scope, 'abort'))));
-  }
-
-  // Retry transient reads within
-  // the existing coalesced reconciliation; never retry a write, permission denial, or rate limit.
-  private reconcileRead<T>(
-    operation: Observable<T>,
-    current: () => boolean,
-    retryTransient: boolean,
-    onRetry?: () => void,
-    scope = this.accountRequests.signal,
-  ): Promise<T> {
-    let source = defer(() => (current() ? operation : EMPTY));
-    if (retryTransient) {
-      source = source.pipe(
-        timeout({ first: RECONCILE_READ_TIMEOUT_MS }),
-        retry({
-          count: RECONCILE_RETRY_MS.length,
-          delay: (error, attempt) => {
-            if (!current() || !transientReadFailure(error)) return throwError(() => error);
-            onRetry?.();
-            return timer(RECONCILE_RETRY_MS[attempt - 1]!);
-          },
-        }),
-      );
-    }
-    return this.call(source, scope);
-  }
-
   private revalidateHistoryPending = false;
 
   private takePendingHistory() {
@@ -651,16 +605,11 @@ export class ChatsStore {
     this.loadingInbox.set(true);
     this.inboxError.set(null);
     try {
-      const page = await this.reconcileRead(
-        this.api.inbox(
-          cursor?.nextBeforeActivityAt ?? undefined,
-          cursor?.nextBeforeConversationId ?? undefined,
-          this.inboxFilter(),
-        ),
-        () => epoch === this.epoch && generation === this.inboxGeneration,
-        retryTransient,
-        undefined,
-        this.inboxRequests.signal,
+      const page = await this.api.inbox(
+        cursor?.nextBeforeActivityAt ?? undefined,
+        cursor?.nextBeforeConversationId ?? undefined,
+        this.inboxFilter(),
+        { retry: retryTransient, signal: this.inboxRequests.signal },
       );
       if (epoch !== this.epoch || generation !== this.inboxGeneration) return;
       const items = pageList(page.items);
@@ -700,13 +649,10 @@ export class ChatsStore {
     this.loadingRequests.set(true);
     this.requestsError.set(null);
     try {
-      const page = await this.reconcileRead(
-        this.api.pending(
-          cursor?.nextExpiresAt ?? undefined,
-          cursor?.nextConversationId ?? undefined,
-        ),
-        () => epoch === this.epoch,
-        retryTransient,
+      const page = await this.api.pending(
+        cursor?.nextExpiresAt ?? undefined,
+        cursor?.nextConversationId ?? undefined,
+        { retry: retryTransient, signal: this.accountRequests.signal },
       );
       if (epoch !== this.epoch) return;
       const items = pageList(page.items);
@@ -774,7 +720,7 @@ export class ChatsStore {
     if (!id || !account || this.activeStatus() !== 'ACTIVE') return false;
     const epoch = this.epoch;
     const threadEpoch = this.historyEpoch;
-    const mute = await this.call(this.api.setMute(id, duration));
+    const mute = await this.api.setMute(id, duration, this.accountRequests.signal);
     if (epoch !== this.epoch || threadEpoch !== this.historyEpoch || this.active() !== id) {
       return false;
     }
@@ -1004,10 +950,9 @@ export class ChatsStore {
       const attemptDelta = delta === id && !expand && denial === undefined && after !== null;
       if (attemptDelta) {
         try {
-          const page = await this.call(
-            this.api.historyAfter(id, after).pipe(timeout({ first: RECONCILE_READ_TIMEOUT_MS })),
-            this.historyRequests.signal,
-          );
+          const page = await this.api.historyAfter(id, after, {
+            timeoutMs: RECONCILE_READ_TIMEOUT_MS, signal: this.historyRequests.signal,
+          });
           if (!historyCurrent()) return false;
           if (page?.hasMore === false && Array.isArray(page.messages) &&
               this.history() === before && !this.revalidateHistoryPending && !this.pendingHistory &&
@@ -1038,13 +983,10 @@ export class ChatsStore {
         expand = this.revalidateHistoryPending;
         this.revalidateHistoryPending = false;
       }
-      const page = await this.reconcileRead(
-        this.api.history(id, mode === 'older' ? (cursor ?? undefined) : undefined),
-        historyCurrent,
-        retryTransient,
-        silentRecovery,
-        this.historyRequests.signal,
-      );
+      const readOptions = {
+        retry: retryTransient, onRetry: silentRecovery, signal: this.historyRequests.signal,
+      };
+      const page = await this.api.history(id, mode === 'older' ? cursor ?? undefined : undefined, readOptions);
       let messages = pageList(page.messages);
       const newestServer = Math.max(0, ...messages.map((row) => row.sequence));
       let oldest = minimumSequence(messages);
@@ -1060,13 +1002,7 @@ export class ChatsStore {
         pages++
       ) {
         if (!historyCurrent()) return false;
-        const older = await this.reconcileRead(
-          this.api.history(id, next),
-          historyCurrent,
-          retryTransient,
-          silentRecovery,
-          this.historyRequests.signal,
-        );
+        const older = await this.api.history(id, next, readOptions);
         const batch = pageList(older.messages);
         if (pages === 1) messages = messages.slice();
         messages.push(...batch);
@@ -1293,27 +1229,21 @@ export class ChatsStore {
     if (id) this.replies.update((drafts) => withoutDraft(drafts, id));
   }
 
-  loadReplyContext(messageId: string): Observable<ChatItem[]> {
-    return defer(() => {
-      const id = this.active();
-      const epoch = this.historyEpoch;
-      if (!id || !this.account() || this.activeStatus() !== 'ACTIVE') return of([]);
-      return this.api.replyContext(id, messageId).pipe(
-        takeUntil(fromEvent(this.historyRequests.signal, 'abort')),
-        map((result) => {
-          if (
-            epoch !== this.historyEpoch ||
-            this.activeStatus() !== 'ACTIVE' ||
-            result.anchorMessageId !== messageId ||
-            !Array.isArray(result.messages) ||
-            !result.messages.some((item) => item.id === messageId && !item.deletedAt) ||
-            result.messages.some((item) => item.conversationId !== id)
-          )
-            return [];
-          return mergeChatMessages([], result.messages);
-        }),
-      );
-    });
+  async loadReplyContext(messageId: string, signal?: AbortSignal): Promise<ChatItem[]> {
+    const id = this.active();
+    const epoch = this.historyEpoch;
+    if (!id || !this.account() || this.activeStatus() !== 'ACTIVE') return [];
+    const scope = this.historyRequests.signal;
+    const result = await this.api.replyContext(id, messageId, signal ? AbortSignal.any([scope, signal]) : scope);
+    if (
+      epoch !== this.historyEpoch ||
+      this.activeStatus() !== 'ACTIVE' ||
+      result.anchorMessageId !== messageId ||
+      !Array.isArray(result.messages) ||
+      !result.messages.some((item) => item.id === messageId && !item.deletedAt) ||
+      result.messages.some((item) => item.conversationId !== id)
+    ) return [];
+    return mergeChatMessages([], result.messages);
   }
 
   async send(value = this.draft()): Promise<boolean> {
@@ -1471,21 +1401,23 @@ export class ChatsStore {
     try {
       const op =
         item.recording && item.voice
-          ? this.call(this.api.sendVoice(
+          ? this.api.sendVoice(
               item.conversationId,
               item.clientMessageId,
               item.recording,
               item.voice.durationMs,
               item.uploadWaveform,
               replyToMessageId,
-            ))
+              this.accountRequests.signal,
+            )
           : item.gifProviderId
-            ? this.call(this.api.sendGif(
+            ? this.api.sendGif(
                 item.conversationId,
                 item.clientMessageId,
                 item.gifProviderId,
                 replyToMessageId,
-              ))
+                this.accountRequests.signal,
+              )
             : this.api.send(item.conversationId, {
                 clientMessageId: item.clientMessageId,
                 text: item.text ?? '',
@@ -1584,7 +1516,7 @@ export class ChatsStore {
 
   async decide(id: string, action: 'accept' | 'decline'): Promise<boolean> {
     const success = await this.perform(
-      () => this.api.decide(id, action),
+      () => this.api.decide(id, action, this.accountRequests.signal),
       'Couldn’t update the request. Try again.',
     );
     if (success) {
@@ -1600,17 +1532,17 @@ export class ChatsStore {
 
   report(conversationId: string, messageId: string, reason: ReportReason): Promise<boolean> {
     return this.perform(
-      () => this.api.report(conversationId, messageId, reason),
+      () => this.api.report(conversationId, messageId, reason, this.accountRequests.signal),
       'Couldn’t send the report. Try again.',
     );
   }
 
-  private async perform(operation: () => Observable<void>, fallback: string) {
+  private async perform(operation: () => Promise<void>, fallback: string) {
     if (!this.account()) return false;
     const epoch = this.epoch;
     this.actionError.set(null);
     try {
-      await this.call(operation());
+      await operation();
       return epoch === this.epoch;
     } catch (error) {
       if (epoch === this.epoch) this.actionError.set(safeError(error, fallback));
@@ -1650,7 +1582,7 @@ export class ChatsStore {
     const epoch = this.epoch;
     this.requestSeenPending.add(id);
     try {
-      await this.call(this.api.markRequestSeen(id));
+      await this.api.markRequestSeen(id, this.accountRequests.signal);
       if (epoch !== this.epoch) return;
       const mark = (item: PendingRequest) =>
         item.conversationId === id
