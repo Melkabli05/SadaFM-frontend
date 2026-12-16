@@ -821,7 +821,8 @@ export class ChatsPage {
       }
       if (scope?.conversation !== thread || scope.account !== account) return;
       const error = this.details.error();
-      if (error && [401, 403, 404].includes(mutationStatus(error))) {
+      const code = mutationStatus(error);
+      if (code === 401 || code === 403 || code === 404) {
         untracked(() => this.store.invalidateSendPermission(account, thread));
         return;
       }
