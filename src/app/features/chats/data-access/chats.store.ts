@@ -78,6 +78,7 @@ type HistoryMode = 'initial' | 'refresh' | 'older';
 
 interface HistoryOptions {
   readonly mode: HistoryMode;
+  readonly threadSnapshot?: boolean;
   readonly live?: boolean;
   readonly retry?: boolean;
   readonly deltaConversationId?: string | null;
@@ -610,8 +611,12 @@ export class ChatsStore {
       const result = this.historyResource.hasValue() ? this.historyResource.value() : undefined;
       const error = this.historyResource.error();
       untracked(() => {
-        if (result?.query === read.query) this.acceptHistoryPage(read, result.page, result.recovered);
-        else if (error) this.failHistoryRead(read, error);
+        if (result?.query === read.query) {
+          const account = this.account();
+          if (account && result.details && this.isCurrentRead(read))
+            this.adoptDetails(account, result.details);
+          this.acceptHistoryPage(read, result.page, result.recovered);
+        } else if (error) this.failHistoryRead(read, error);
       });
     });
   }
@@ -1009,7 +1014,7 @@ export class ChatsStore {
     return this.fetchHistory({ mode: 'older' });
   }
 
-  open(id: string | null): void {
+  open(id: string | null, threadSnapshot = false): void {
     if (!this.account() || id === this.active()) return;
     this.historyEpoch++;
     this.historyRead.set(null);
@@ -1025,7 +1030,7 @@ export class ChatsStore {
     this.historyError.set(null);
     this.reactionIntents.set(new Map());
     this.olderCursor.set(null);
-    if (id) this.fetchHistory({ mode: 'initial' });
+    if (id) this.fetchHistory({ mode: 'initial', threadSnapshot });
   }
 
   acceptMessageEdit(
@@ -1115,6 +1120,7 @@ export class ChatsStore {
     live = false,
     retry = false,
     deltaConversationId = null,
+    threadSnapshot = false,
   }: HistoryOptions): void {
     const id = this.active();
     if (!id) return;
@@ -1135,7 +1141,8 @@ export class ChatsStore {
     this.historyError.set(null);
     this.historyRead.set({
       query: after === null
-        ? { conversationId: id, beforeSequence: mode === 'older' ? cursor ?? undefined : undefined, retry }
+        ? { conversationId: id, beforeSequence: mode === 'older' ? cursor ?? undefined : undefined, retry,
+            ...(threadSnapshot && mode === 'initial' ? { threadSnapshot: true } : {}) }
         : { conversationId: id, afterSequence: after, retry: false },
       mode, epoch: this.historyEpoch, denial, before: this.history(), cursor, after,
       live, expand, retry, messages: [], newestServer: 0, pages: 0,
