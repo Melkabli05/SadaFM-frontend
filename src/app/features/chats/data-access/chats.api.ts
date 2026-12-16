@@ -1,4 +1,5 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { firstValueFrom, fromEvent, retry, takeUntil, throwError, timeout, TimeoutError, timer, type Observable } from 'rxjs';
 import { inject, Service } from '@angular/core';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import { ChatSocketService } from './chat-socket.service';
@@ -172,6 +173,15 @@ export interface DraftPayload {
   readonly replyToMessageId?: string;
 }
 
+interface ReadOptions {
+  signal?: AbortSignal;
+  retry?: boolean;
+  timeoutMs?: number;
+  onRetry?: () => void;
+}
+
+const RETRY_DELAYS = [400, 1200, 3000] as const;
+
 @Service()
 export class ChatsApi {
   private readonly http = inject(HttpClient);
@@ -180,11 +190,33 @@ export class ChatsApi {
   private readonly conversations = `${this.base}/conversations`;
   private readonly requests = `${this.base}/message-requests`;
 
+  // HttpClient uses Observables internally; callers receive a single cancellable result.
+  private request<T>(source: Observable<T>, options: ReadOptions = {}): Promise<T> {
+    const { signal, retry: retryRead, timeoutMs, onRetry } = options;
+    if (signal?.aborted) return Promise.reject(signal.reason);
+    let operation = timeoutMs || retryRead
+      ? source.pipe(timeout({ first: timeoutMs ?? 8000 }))
+      : source;
+    if (retryRead) {
+      operation = operation.pipe(retry({
+        count: RETRY_DELAYS.length,
+        delay: (error: unknown, attempt) => {
+          const transient = error instanceof TimeoutError ||
+            (error instanceof HttpErrorResponse && [0, 408, 500, 502, 503, 504].includes(error.status));
+          if (!transient || signal?.aborted) return throwError(() => error);
+          onRetry?.();
+          return timer(RETRY_DELAYS[attempt - 1]!);
+        },
+      }));
+    }
+    return firstValueFrom(signal ? operation.pipe(takeUntil(fromEvent(signal, 'abort'))) : operation);
+  }
+
   private conversation(id: string) {
     return `${this.conversations}/${encodeURIComponent(id)}`;
   }
 
-  inbox(beforeActivityAt?: string, beforeConversationId?: string, filter: InboxFilter = {}) {
+  inbox(beforeActivityAt?: string, beforeConversationId?: string, filter: InboxFilter = {}, options?: ReadOptions) {
     const params: Record<string, string> = {};
     if (beforeActivityAt && beforeConversationId) {
       params['beforeActivityAt'] = beforeActivityAt;
@@ -192,45 +224,45 @@ export class ChatsApi {
     }
     if (filter.unreadOnly) params['unreadOnly'] = 'true';
     if (filter.query) params['query'] = filter.query;
-    return this.http.get<InboxPage>(this.conversations, { transferCache: false, params });
+    return this.request(this.http.get<InboxPage>(this.conversations, { transferCache: false, params }), options);
   }
 
   detailsRequest(id: string) {
     return { url: this.conversation(id), transferCache: false };
   }
 
-  details(id: string) {
-    const { url, ...options } = this.detailsRequest(id);
-    return this.http.get<ConversationDetails>(url, options);
+  details(id: string, options?: ReadOptions) {
+    const { url } = this.detailsRequest(id);
+    return this.request(this.http.get<ConversationDetails>(url, { transferCache: false }), options);
   }
 
-  setMute(id: string, duration: ConversationMuteDuration) {
-    return this.http.put<ConversationMute>(`${this.conversation(id)}/mute`, { duration });
+  setMute(id: string, duration: ConversationMuteDuration, signal?: AbortSignal) {
+    return this.request(this.http.put<ConversationMute>(`${this.conversation(id)}/mute`, { duration }), { signal });
   }
 
   existingWithRequest(recipientId: string) {
     return { url: `${this.conversations}/with/${encodeURIComponent(recipientId)}`, transferCache: false };
   }
 
-  pending(afterExpiresAt?: string, afterConversationId?: string) {
-    return this.http.get<RequestPage>(`${this.requests}/page`, {
+  pending(afterExpiresAt?: string, afterConversationId?: string, options?: ReadOptions) {
+    return this.request(this.http.get<RequestPage>(`${this.requests}/page`, {
       transferCache: false,
       params: afterExpiresAt && afterConversationId ? { afterExpiresAt, afterConversationId } : {},
-    });
+    }), options);
   }
 
-  history(id: string, beforeSequence?: number) {
-    return this.http.get<HistoryPage>(`${this.conversation(id)}/messages`, {
+  history(id: string, beforeSequence?: number, options?: ReadOptions) {
+    return this.request(this.http.get<HistoryPage>(`${this.conversation(id)}/messages`, {
       transferCache: false,
       params: beforeSequence === undefined ? {} : { beforeSequence },
-    });
+    }), options);
   }
 
-  historyAfter(id: string, afterSequence: number) {
-    return this.http.get<MessageUpdates>(
+  historyAfter(id: string, afterSequence: number, options?: ReadOptions) {
+    return this.request(this.http.get<MessageUpdates>(
       `${this.conversation(id)}/messages/after`,
       { transferCache: false, params: { afterSequence } },
-    );
+    ), options);
   }
 
   messageActionsRequest(conversationId: string, messageId: string) {
@@ -238,9 +270,9 @@ export class ChatsApi {
       transferCache: false, cache: 'no-store' as const };
   }
 
-  messageActions(conversationId: string, messageId: string) {
+  messageActions(conversationId: string, messageId: string, signal?: AbortSignal) {
     const { url, ...options } = this.messageActionsRequest(conversationId, messageId);
-    return this.http.get<MessageActionCapabilities>(url, options);
+    return this.request(this.http.get<MessageActionCapabilities>(url, options), { signal });
   }
 
   editMessage(
@@ -267,11 +299,11 @@ export class ChatsApi {
     return `${this.conversation(conversationId)}/messages/${encodeURIComponent(messageId)}`;
   }
 
-  replyContext(id: string, messageId: string) {
-    return this.http.get<ChatReplyContext>(
+  replyContext(id: string, messageId: string, signal?: AbortSignal) {
+    return this.request(this.http.get<ChatReplyContext>(
       `${this.conversation(id)}/messages/${encodeURIComponent(messageId)}/context`,
       { transferCache: false },
-    );
+    ), { signal });
   }
 
   send(id: string, payload: DraftPayload, signal?: AbortSignal) {
@@ -288,12 +320,12 @@ export class ChatsApi {
     return { url: `${this.conversations}/media-capabilities`, transferCache: false };
   }
 
-  sendGif(id: string, clientMessageId: string, providerId: string, replyToMessageId?: string) {
-    return this.http.post<MessageResult>(
+  sendGif(id: string, clientMessageId: string, providerId: string, replyToMessageId?: string, signal?: AbortSignal) {
+    return this.request(this.http.post<MessageResult>(
       `${this.conversation(id)}/messages/gif`,
       { clientMessageId, providerId, ...(replyToMessageId ? { replyToMessageId } : {}) },
       { transferCache: false },
-    );
+    ), { signal });
   }
 
   sendVoice(
@@ -303,6 +335,7 @@ export class ChatsApi {
     durationMs: number,
     waveform?: readonly number[],
     replyToMessageId?: string,
+    signal?: AbortSignal,
   ) {
     const body = new FormData();
     body.set('clientMessageId', clientMessageId);
@@ -312,17 +345,17 @@ export class ChatsApi {
     const format = recording.type.toLowerCase();
     const extension = format.includes('mp4') ? 'm4a' : format.includes('ogg') ? 'ogg' : 'webm';
     body.set('file', recording, `voice-note.${extension}`);
-    return this.http.post<MessageResult>(`${this.conversation(id)}/messages/voice`, body, {
+    return this.request(this.http.post<MessageResult>(`${this.conversation(id)}/messages/voice`, body, {
       transferCache: false,
       timeout: 60_000,
-    });
+    }), { signal });
   }
 
-  voice(id: string, messageId: string) {
-    return this.http.get(
+  voice(id: string, messageId: string, signal?: AbortSignal) {
+    return this.request(this.http.get(
       `${this.conversation(id)}/messages/${encodeURIComponent(messageId)}/voice`,
       { responseType: 'blob', transferCache: false },
-    );
+    ), { signal });
   }
 
   start(recipientId: string, payload: DraftPayload, signal?: AbortSignal) {
@@ -339,23 +372,28 @@ export class ChatsApi {
     return { url: `${this.requests}/${encodeURIComponent(id)}`, transferCache: false };
   }
 
-  markRequestSeen(id: string) {
-    return this.http.put<void>(`${this.requests}/${encodeURIComponent(id)}/seen`, null);
+  pendingRequest(id: string, options?: ReadOptions) {
+    const { url } = this.pendingRequestUrl(id);
+    return this.request(this.http.get<PendingRequest>(url, { transferCache: false }), options);
   }
 
-  decide(id: string, action: 'accept' | 'decline') {
-    return this.http.post<void>(
+  markRequestSeen(id: string, signal?: AbortSignal) {
+    return this.request(this.http.put<void>(`${this.requests}/${encodeURIComponent(id)}/seen`, null), { signal });
+  }
+
+  decide(id: string, action: 'accept' | 'decline', signal?: AbortSignal) {
+    return this.request(this.http.post<void>(
       `${this.requests}/${encodeURIComponent(id)}/${action}`,
       {},
       { transferCache: false },
-    );
+    ), { signal });
   }
 
-  report(conversationId: string, messageId: string, reason: ReportReason) {
-    return this.http.post<void>(
+  report(conversationId: string, messageId: string, reason: ReportReason, signal?: AbortSignal) {
+    return this.request(this.http.post<void>(
       `${this.conversation(conversationId)}/messages/${encodeURIComponent(messageId)}/report`,
       { reason },
       { transferCache: false },
-    );
+    ), { signal });
   }
 }
