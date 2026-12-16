@@ -72,6 +72,7 @@ import {
 } from '../ui/message-actions/message-actions';
 import { ReportMessagePicker } from '../ui/message-actions/report-message';
 import { ChatVoiceNote } from '../ui/chat-voice-note';
+import { ChatRoomInvite } from '../ui/chat-room-invite';
 import { PrivateChatAttention } from '../../../core/services/private-chat-attention';
 import { MessagingAttentionService } from '../../notifications/data-access/messaging-attention.service';
 import { BrowserStorage } from '../../../core/services/browser-storage';
@@ -153,6 +154,7 @@ interface EditSession {
     PageHeader,
     MessageComposer,
     ChatVoiceNote,
+    ChatRoomInvite,
     ChatGifMedia,
     MatProgressBarModule,
     CountBadge,
