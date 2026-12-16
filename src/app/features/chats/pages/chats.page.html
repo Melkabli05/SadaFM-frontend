@@ -20,14 +20,6 @@
         </button>
       </app-page-header>
       <div class="inbox-controls">
-        <app-segmented-control
-          class="inbox-views"
-          ariaLabel="Chat views"
-          [options]="inboxViews()"
-          [value]="inboxView()"
-          [slidingIndicator]="true"
-          (valueChange)="selectInboxView($event)"
-        />
         @if (media()?.inboxFilters && !requestsView()) {
           <app-search-field
             class="inbox-search search-field--pill"
@@ -37,6 +29,14 @@
             (valueChange)="inboxSearch.set($event)"
           />
         }
+        <app-segmented-control
+          class="inbox-views"
+          ariaLabel="Chat views"
+          [options]="inboxViews()"
+          [value]="inboxView()"
+          [slidingIndicator]="true"
+          (valueChange)="selectInboxView($event)"
+        />
       </div>
       @if (!requestsView() && pendingRequestCount()) {
         <a class="requests-entry" routerLink="/chats" [queryParams]="{ view: 'requests' }">
