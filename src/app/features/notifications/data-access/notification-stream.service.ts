@@ -1,11 +1,10 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { inject, PLATFORM_ID, Service, signal } from '@angular/core';
 import { AuthService } from '@auth0/auth0-angular';
-import { firstValueFrom, Subject, timeout } from 'rxjs';
+import { firstValueFrom, timeout } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { buildAuthHeaders$ } from '../../../core/auth/dpop-headers';
 import type {
-  MessagingNoticeDto,
   NotificationBroadcastMessage,
   NotificationDto,
   NotificationFilter,
@@ -25,42 +24,11 @@ const SSE_IDLE_TIMEOUT_MS = 45_000;
 const SSE_MAX_REMAINDER = 128 * 1024;
 const LEADER_HEARTBEAT_INTERVAL_MS = 10_000;
 const LOCK_STARVATION_MS = 8_000;
-const NOTICES_SEEN_LIMIT = 256;
-
-function readMessagingNotice(raw: unknown): MessagingNoticeDto | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const { id, messageId, conversationId, kind, mediaType, previewAllowed, soundAllowed } =
-    raw as Partial<MessagingNoticeDto>;
-  if (
-    typeof id !== 'string' ||
-    !id ||
-    id.length > 128 ||
-    typeof messageId !== 'string' ||
-    !messageId ||
-    messageId.length > 128 ||
-    typeof conversationId !== 'string' ||
-    !conversationId ||
-    conversationId.length > 128 ||
-    (kind !== 'MESSAGE' && kind !== 'REQUEST') ||
-    (mediaType !== 'TEXT' && mediaType !== 'GIF' && mediaType !== 'VOICE') ||
-    typeof previewAllowed !== 'boolean' ||
-    typeof soundAllowed !== 'boolean'
-  ) {
-    return null;
-  }
-  return { id, messageId, conversationId, kind, mediaType, previewAllowed, soundAllowed };
-}
-
-const CHAT_SCOPE = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
-
 export interface ParsedSseResult {
   readonly events: readonly {
     readonly id: string | null;
     readonly event: string | null;
     readonly data: string;
-    readonly live?: true;
-    readonly history?: true;
-    readonly conversationId?: string;
   }[];
   readonly remainder: string;
   readonly heartbeat: boolean;
@@ -77,9 +45,6 @@ export function parseSseFrames(buffer: string, final = false): ParsedSseResult {
     id: string | null;
     event: string | null;
     data: string;
-    live?: true;
-    history?: true;
-    conversationId?: string;
   }[] = [];
   let start = 0;
 
@@ -98,16 +63,10 @@ export function parseSseFrames(buffer: string, final = false): ParsedSseResult {
     let id: string | null = null;
     let event: string | null = null;
     const dataLines: string[] = [];
-    let live = false;
-    let history = false;
-    const conversationIds: string[] = [];
 
     for (const line of rawBlock.split('\n')) {
       if (line.startsWith(':')) {
         const comment = line.slice(1).trim();
-        live ||= comment === 'live' || comment === 'live history';
-        history ||= comment === 'live history';
-        if (comment.startsWith('live chat ')) conversationIds.push(comment.slice(10));
         heartbeat ||= comment === 'connected' || comment === 'ping';
         continue;
       }
@@ -123,16 +82,11 @@ export function parseSseFrames(buffer: string, final = false): ParsedSseResult {
       }
     }
 
-    const [conversationId] = conversationIds;
-    const scoped = !history && conversationIds.length === 1 && !!conversationId && CHAT_SCOPE.test(conversationId);
     if (dataLines.length > 0) {
       events.push({
         id,
         event,
         data: dataLines.join('\n'),
-        ...(event === 'messaging.refresh' && (live || scoped) ? { live: true as const } : {}),
-        ...(event === 'messaging.refresh' && scoped ? { conversationId } : {}),
-        ...(event === 'messaging.refresh' && history ? { history: true as const } : {}),
       });
     }
   }
@@ -195,19 +149,6 @@ export class NotificationStreamService {
   private readonly streamHealthyState = signal(false);
   readonly streamHealthy = this.streamHealthyState.asReadonly();
 
-  private readonly messagingRefreshState = signal(0);
-  readonly messagingRefresh = this.messagingRefreshState.asReadonly();
-  private readonly messagingRefreshLiveState = signal(false);
-  readonly messagingRefreshLive = this.messagingRefreshLiveState.asReadonly();
-  private readonly messagingHistoryRevisionState = signal(0);
-  readonly messagingHistoryRevision = this.messagingHistoryRevisionState.asReadonly();
-  private readonly messagingConversationState = signal<string | null>(null);
-  readonly messagingConversation = this.messagingConversationState.asReadonly();
-  private messagingRevision: bigint | null = null;
-  private readonly messagingNoticeEvents = new Subject<MessagingNoticeDto>();
-  readonly messagingNotices = this.messagingNoticeEvents.asObservable();
-  private readonly knownNotices = new Set<string>();
-
   private sessionController: AbortController | null = null;
   private lockController: AbortController | null = null;
   private attemptController: AbortController | null = null;
@@ -266,10 +207,6 @@ export class NotificationStreamService {
           handlers.onClearFilter?.(msg.filter);
         } else if (msg.type === 'RELATIONSHIP_CHANGED') {
           handlers.onRelationshipChanged?.(msg.item);
-        } else if (msg.type === 'MESSAGING_REFRESH') {
-          this.acceptMessagingRevision(msg.revision, msg.live === true, msg.history === true, msg.conversationId);
-        } else if (msg.type === 'MESSAGING_NOTICE') {
-          this.acceptMessagingNotice(readMessagingNotice(msg.item));
         } else if (msg.type === 'SYNC_INBOX') {
           handlers.onSyncInbox?.();
         }
@@ -340,11 +277,6 @@ export class NotificationStreamService {
     this.channel?.close();
     this.channel = null;
     this.lastEventId = null;
-    this.messagingRevision = null;
-    this.messagingConversationState.set(null);
-    this.messagingRefreshLiveState.set(false);
-    this.messagingHistoryRevisionState.update((revision) => revision + 1);
-    this.knownNotices.clear();
     this.retryAttempt = 0;
     this.retryAfterOverrideMs = null;
     this.streamUrlIndex = 0;
@@ -355,41 +287,6 @@ export class NotificationStreamService {
     this.lastSiblingHeartbeatMs = null;
     this.lastBroadcastHeartbeatMs = 0;
     this.hiddenSinceMs = null;
-  }
-
-  private acceptMessagingNotice(item: MessagingNoticeDto | null): boolean {
-    if (!item || this.knownNotices.has(item.id)) return false;
-    this.knownNotices.add(item.id);
-    if (this.knownNotices.size > NOTICES_SEEN_LIMIT) {
-      const oldest = this.knownNotices.values().next().value;
-      if (oldest !== undefined) this.knownNotices.delete(oldest);
-    }
-    this.messagingNoticeEvents.next(item);
-    return true;
-  }
-
-  private acceptMessagingRevision(revision: string, live: boolean, history: boolean, conversationId?: string): boolean {
-    if (typeof revision !== 'string' || !/^\d{1,19}$/.test(revision)) return false;
-    const value = BigInt(revision);
-    const previous = this.messagingRevision;
-    if (previous !== null && value <= previous) return false;
-    const gap = previous !== null && value > previous + 1n;
-    this.messagingRevision = value;
-    this.messagingRefreshLiveState.set(live && !gap);
-    this.messagingConversationState.set(
-      live && !gap && !history && previous !== null && typeof conversationId === 'string' && CHAT_SCOPE.test(conversationId)
-        ? conversationId : null,
-    );
-    if (history || !live || gap) this.messagingHistoryRevisionState.update((value) => value + 1);
-    this.messagingRefreshState.update((current) => current + 1);
-    return true;
-  }
-
-  private reconcileMessaging(): void {
-    this.messagingConversationState.set(null);
-    this.messagingRefreshLiveState.set(false);
-    this.messagingHistoryRevisionState.update((revision) => revision + 1);
-    this.messagingRefreshState.update((current) => current + 1);
   }
 
   private scheduleLockWatchdog(startDirectLoop: () => Promise<void>): void {
@@ -447,17 +344,7 @@ export class NotificationStreamService {
   private resolveStreamUrls(): readonly string[] {
     const configured = environment.notificationsStreamUrl?.trim() || DEFAULT_STREAM_PATH;
     const urls = configured !== DEFAULT_STREAM_PATH ? [configured, DEFAULT_STREAM_PATH] : [DEFAULT_STREAM_PATH];
-    return urls.map((url) => {
-      const target = url.split('#', 1)[0] ?? url;
-      try {
-        const parsed = new URL(target, this.document.baseURI);
-        parsed.searchParams.set('messagingScope', 'true');
-        return /^https?:/i.test(target) ? parsed.href : parsed.pathname + parsed.search;
-      } catch {
-        // Preserve the configured endpoint's existing failure/fallback behavior.
-        return url;
-      }
-    });
+    return urls.map((url) => url.split('#', 1)[0] ?? url);
   }
 
   private attachLifecycleListeners(handlers: StreamHandlers): void {
@@ -474,7 +361,6 @@ export class NotificationStreamService {
       this.retryAfterOverrideMs = null;
       this.wakeBackoff?.();
       if (this.hasOpenedOnce || this.sawSiblingActivity) {
-        this.reconcileMessaging();
         handlers.onReconnect?.();
       }
     };
@@ -492,7 +378,6 @@ export class NotificationStreamService {
         this.wakeBackoff?.();
       }
       if (hiddenDuration >= RESUME_RECONCILE_THRESHOLD_MS) {
-        this.reconcileMessaging();
         handlers.onReconnect?.();
       }
     };
@@ -622,7 +507,6 @@ export class NotificationStreamService {
         this.retryAttempt = 0;
         this.retryAfterOverrideMs = null;
         if (reconnecting) {
-          this.reconcileMessaging();
           handlers.onReconnect?.();
         } else {
           handlers.onOpen?.();
@@ -654,39 +538,8 @@ export class NotificationStreamService {
 
         for (const frame of parsed.events) {
           if (!current()) break;
-          if (frame.event === 'messaging.notice') {
-            // Notices have no SSE cursor and the server never includes them in replay.
-            if (frame.id) continue;
-            try {
-              const item = readMessagingNotice(JSON.parse(frame.data));
-              if (item) {
-                noteActivity();
-                if (current() && this.acceptMessagingNotice(item) && current())
-                  this.broadcast({ type: 'MESSAGING_NOTICE', item });
-              }
-            } catch {
-              // Malformed notices cannot affect the Alerts stream.
-            }
-            continue;
-          }
-          if (frame.event === 'messaging.refresh') {
-            if (!/^\d{1,19}$/.test(frame.data)) continue;
-            noteActivity();
-            if (
-              current() &&
-              this.acceptMessagingRevision(frame.data, frame.live === true, frame.history === true, frame.conversationId)
-            ) {
-              const conversationId = this.messagingConversation();
-              this.broadcast({
-                type: 'MESSAGING_REFRESH',
-                revision: frame.data,
-                ...(frame.live ? { live: true } : {}),
-                ...(frame.history ? { history: true } : {}),
-                ...(conversationId ? { conversationId } : {}),
-              });
-            }
-            continue;
-          }
+          // Private chat events now belong exclusively to the authenticated chat socket.
+          if (frame.event?.startsWith('messaging.')) continue;
           try {
             if (frame.event === 'relationship') {
               const rel = JSON.parse(frame.data) as RelationshipChangedDto;
