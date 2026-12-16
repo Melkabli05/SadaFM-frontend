@@ -307,9 +307,9 @@ export class MessagingAttentionService {
     if (account !== this.availability.accountId()) return;
     const request = new AbortController();
     this.leaseRequest = request;
-    void firstValueFrom(this.stream.command<void>({
+    void this.stream.command<void>({
       operation: 'ACTIVITY', activity: { clientId, ...context, foreground },
-    }).pipe(timeout(8_000), takeUntil(fromEvent(request.signal, 'abort'))))
+    }, request.signal)
       .catch(() => undefined)
       .finally(() => { if (this.leaseRequest === request) this.leaseRequest = undefined; });
   }
