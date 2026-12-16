@@ -150,7 +150,9 @@
 }
 
 @keyframes composer-context-enter {
-  from { opacity: 0; }
+  from {
+    opacity: 0;
+  }
 }
 
 .reply-banner-copy {
@@ -177,6 +179,11 @@
   inline-size: var(--icon-s);
   block-size: var(--icon-s);
   font-size: var(--icon-s);
+}
+
+.reply-banner > button {
+  min-inline-size: var(--touch-min);
+  min-block-size: var(--touch-min);
 }
 
 .reply-banner-close {
@@ -222,6 +229,10 @@
   padding: var(--sp-xs);
   gap: var(--sp-xs);
   border-radius: var(--r-xl);
+}
+
+.gif-preview .reply-banner-copy {
+  overflow-wrap: anywhere;
 }
 
 .gif-preview img {

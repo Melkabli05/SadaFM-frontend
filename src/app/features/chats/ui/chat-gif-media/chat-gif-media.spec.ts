@@ -72,8 +72,10 @@ describe('ChatGifMedia', () => {
     expect(view.image()?.getAttribute('height')).toBe('128');
     expect(view.frame()?.style.getPropertyValue('--gif-ratio')).toBe('2');
     expect(view.button()?.getAttribute('aria-label')).toContain('Pause GIF');
+    expect(view.host.querySelector('.playback-glyph.is-playing')).not.toBeNull();
     view.click();
     expect(view.image()?.src).toBe(poster);
+    expect(view.host.querySelector('.playback-glyph.is-playing')).toBeNull();
     expect(view.host.innerHTML).not.toContain(animation);
   });
 

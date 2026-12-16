@@ -151,6 +151,10 @@ export const MESSAGE_ACTIONS = {
       inline-size: var(--touch-min);
       block-size: var(--touch-min);
       padding: 0;
+      transition:
+        border-radius var(--motion-standard) var(--motion-standard-easing),
+        background-color var(--motion-effects) var(--motion-standard-easing),
+        color var(--motion-effects) var(--motion-standard-easing);
     }
 
     .reaction.selected {

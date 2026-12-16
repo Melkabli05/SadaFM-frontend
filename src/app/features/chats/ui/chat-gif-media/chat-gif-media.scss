@@ -77,6 +77,17 @@ img {
   color: var(--mat-sys-inverse-on-surface);
   background: var(--mat-sys-inverse-surface);
   pointer-events: none;
+  transition:
+    border-radius var(--motion-standard) var(--motion-standard-easing),
+    scale var(--motion-fast) var(--motion-standard-easing);
+
+  &.is-playing {
+    border-radius: var(--r-xs);
+  }
+
+  .playback-control:active & {
+    scale: 0.94;
+  }
 
   mat-icon {
     inline-size: var(--icon-s);

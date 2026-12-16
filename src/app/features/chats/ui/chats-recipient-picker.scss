@@ -1,5 +1,6 @@
 .recipient-picker {
-  padding-block-end: max(1rem, env(safe-area-inset-bottom));
+  padding-block-end: max(var(--sp-m), env(safe-area-inset-bottom));
+  container-type: inline-size;
 }
 
 app-search-field {
@@ -42,11 +43,21 @@ app-search-field {
   background: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
   text-align: start;
+  transition: background-color var(--motion-fast) var(--motion-standard-easing);
+}
+
+.recipient-row:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
 }
 
 .recipient-content {
   display: flex;
   align-items: center;
+  gap: var(--sp-s);
+  min-inline-size: 0;
 }
 
 .recipient-content app-user-avatar {
@@ -57,8 +68,7 @@ app-search-field {
   display: inline-flex;
   flex-direction: column;
   align-items: flex-start;
-  margin-inline-start: 0.75rem;
-  max-inline-size: 100%;
+  min-inline-size: 0;
   overflow-wrap: anywhere;
   white-space: normal;
 }
@@ -111,6 +121,10 @@ app-search-field {
 
   .recipient-list--recent .recipient-label {
     align-items: center;
-    margin-inline-start: 0;
+  }
+  @container (inline-size < 14rem) {
+    .recipient-list--recent {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 }

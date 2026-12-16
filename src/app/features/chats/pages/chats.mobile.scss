@@ -8,11 +8,7 @@
   .row {
     padding-inline: var(--sp-s);
     gap: var(--sp-s);
-    transition: background-color var(--motion-fast) var(--motion-standard-easing);
     -webkit-tap-highlight-color: transparent;
-  }
-  .row:active {
-    background: var(--mat-sys-surface-container-high);
   }
   .row .summary strong {
     white-space: normal;

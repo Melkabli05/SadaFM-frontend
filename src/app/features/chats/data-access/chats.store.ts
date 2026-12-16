@@ -1207,7 +1207,7 @@ export class ChatsStore {
     return this.deliver(item);
   }
 
-  async sendGif(providerId: string, preview?: ChatGif): Promise<boolean> {
+  enqueueGif(providerId: string, preview?: ChatGif): boolean {
     const id = this.active();
     const account = this.account();
     if (!id || !account || !providerId || this.activeStatus() !== 'ACTIVE') return false;
@@ -1216,7 +1216,9 @@ export class ChatsStore {
       id,
       account,
     );
-    return item ? this.deliver(item) : false;
+    if (!item) return false;
+    void this.deliver(item);
+    return true;
   }
 
   enqueueVoice(draft: VoiceDraft, sendWaveform: boolean): boolean {

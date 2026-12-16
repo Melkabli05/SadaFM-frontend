@@ -610,6 +610,7 @@ export class ChatsPage {
   private animatedIncomingRevision = 0;
   readonly fadingTombstones = signal<ReadonlySet<string>>(new Set());
   private anchor: { element: HTMLElement; top: number } | null = null;
+  private olderTrigger: HTMLButtonElement | null = null;
   private docking = true;
   private restoreDistance: number | undefined;
   private detailsRefreshTimer: ReturnType<typeof setTimeout> | undefined;
@@ -733,6 +734,18 @@ export class ChatsPage {
         this.recheckRead();
       });
       overlays.observe(this.overlay.getContainerElement(), { childList: true, subtree: true });
+      effect((onCleanup) => {
+        const history = this.log()?.nativeElement;
+        if (!history || typeof ResizeObserver === 'undefined') return;
+        // Composer expansion and viewport resize change the scrollport without a message update.
+        const observer = new ResizeObserver(() => {
+          if (this.docking && !this.replyContext() && this.restoreDistance === undefined) {
+            this.bottom(history);
+          }
+        });
+        observer.observe(history);
+        onCleanup(() => observer.disconnect());
+      });
       const viewport = this.doc.defaultView?.visualViewport;
       const recheckRead = () => this.recheckRead();
       viewport?.addEventListener('resize', recheckRead);
@@ -908,6 +921,7 @@ export class ChatsPage {
         this.enteringMessage.set(null);
         this.selectedMessageActions.set(null);
         this.anchor = null;
+        this.olderTrigger = null;
         this.unseen.set(false);
         this.heading()?.nativeElement.focus({ preventScroll: true });
       }
@@ -942,10 +956,19 @@ export class ChatsPage {
         el.scrollTop = Math.max(0, el.scrollHeight - el.clientHeight - this.restoreDistance);
         this.restoreDistance = undefined;
       }
-      if (this.anchor && !this.store.loadingOlder()) {
-        const { element, top } = this.anchor;
-        if (el.contains(element)) el.scrollTop += element.getBoundingClientRect().top - top;
-        this.anchor = null;
+      if (!this.store.loadingOlder()) {
+        if (this.anchor) {
+          const { element, top } = this.anchor;
+          if (el.contains(element)) el.scrollTop += element.getBoundingClientRect().top - top;
+          this.anchor = null;
+        }
+        const trigger = this.olderTrigger;
+        if (trigger) {
+          this.olderTrigger = null;
+          if (!trigger.isConnected && this.doc.activeElement === this.doc.body) {
+            el.focus({ preventScroll: true });
+          }
+        }
       }
       if (entries !== this.priorTimeline) {
         const previous = this.priorTimeline;
@@ -963,7 +986,10 @@ export class ChatsPage {
           !previous.some(({ key }) => key === newest.key)
         ) {
           if (this.docking) {
-            if (newLiveMessage || newest.delivery !== 'sent') {
+            if (
+              (newLiveMessage || newest.delivery !== 'sent') &&
+              !this.doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+            ) {
               this.enteringMessage.set(newest.key);
             }
           } else {
@@ -1049,6 +1075,7 @@ export class ChatsPage {
   onScroll(el: HTMLElement): void {
     this.cancelMessageHold();
     if (this.replyContext()) return;
+    if (this.store.loadingOlder()) this.anchor = this.readingAnchor(el);
     const distance = el.scrollHeight - el.clientHeight - el.scrollTop;
     this.docking = distance <= 64;
     const id = this.id();
@@ -1058,12 +1085,32 @@ export class ChatsPage {
     if (this.docking) this.unseen.set(false);
     this.markVisible(el);
   }
-  older(el: HTMLElement): void {
+  finishMessageEntrance(event: AnimationEvent): void {
+    const target = event.target;
+    if (
+      target instanceof HTMLElement &&
+      target.classList.contains('message-content') &&
+      target.closest('.message.entering')
+    ) {
+      this.enteringMessage.set(null);
+    }
+  }
+
+  private readingAnchor(el: HTMLElement): { element: HTMLElement; top: number } | null {
     const top = el.getBoundingClientRect().top;
-    const first = Array.from(
-      el.querySelectorAll<HTMLElement>('[data-sequence]:not([hidden])'),
-    ).find((row) => row.getBoundingClientRect().bottom > top);
-    this.anchor = first ? { element: first, top: first.getBoundingClientRect().top } : null;
+    for (const row of el.querySelectorAll<HTMLElement>('[data-sequence]:not([hidden])')) {
+      const rect = row.getBoundingClientRect();
+      if (rect.bottom > top) return { element: row, top: rect.top };
+    }
+    return null;
+  }
+
+  older(el: HTMLElement, event: MouseEvent): void {
+    if (this.store.loadingOlder()) return;
+    this.anchor = this.readingAnchor(el);
+    const trigger = event.currentTarget;
+    this.olderTrigger =
+      trigger instanceof HTMLButtonElement && this.doc.activeElement === trigger ? trigger : null;
     this.docking = false;
     const account = this.store.accountId();
     const conversation = this.id();
@@ -1083,6 +1130,7 @@ export class ChatsPage {
   jump(el: HTMLElement): void {
     this.docking = true;
     this.bottom(el);
+    el.focus({ preventScroll: true });
     this.onScroll(el);
   }
   private bottom(el: HTMLElement): void {
@@ -1179,19 +1227,25 @@ export class ChatsPage {
       region.bottom,
       viewport ? viewport.offsetTop + viewport.height : this.doc.documentElement.clientHeight,
     );
-    const account = this.store.accountId();
+    if (bottom <= top) return;
     const rows = el.querySelectorAll<HTMLElement>('[data-sequence]:not(.mine):not([hidden])');
-    for (let i = rows.length - 1; i >= 0; i--) {
-      const row = rows[i];
-      if (!row) continue;
-      const rect = row.getBoundingClientRect();
-      // The end of a long message must be exposed, but its start need not fit at the same time.
-      if (rect.bottom > top && rect.bottom <= bottom + 1) {
-        const seq = Number(row.dataset['sequence']);
-        if (account && Number.isSafeInteger(seq) && seq > 0) void this.store.markRead(seq);
-        break;
+    // Rows are in visual block order. Find the last one whose end is exposed,
+    // without reading every newer row's geometry when someone is far up the thread.
+    let low = 0;
+    let high = rows.length;
+    let visible: HTMLElement | undefined;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      const row = rows.item(mid);
+      const end = row.getBoundingClientRect().bottom;
+      if (end > bottom + 1) high = mid;
+      else {
+        if (end > top) visible = row;
+        low = mid + 1;
       }
     }
+    const sequence = Number(visible?.dataset['sequence']);
+    if (Number.isSafeInteger(sequence) && sequence > 0) void this.store.markRead(sequence);
   }
 
   async changeMute(template: TemplateRef<unknown>, unmute = false): Promise<void> {
@@ -1254,12 +1308,9 @@ export class ChatsPage {
     this.unseen.set(false);
     void this.store.send(text);
   }
-  sendGif(gif: GifItem): void {
+  sendGif(gif: GifItem, composer: MessageComposer): void {
     if (!this.canSend() || this.offline() || !this.media()?.gif || !gif.providerId) return;
-    this.backToLatest(false);
-    this.docking = true;
-    this.unseen.set(false);
-    void this.store.sendGif(gif.providerId, {
+    const queued = this.store.enqueueGif(gif.providerId, {
       providerId: gif.providerId,
       url: gif.stillUrl || gif.previewUrl,
       previewUrl: gif.previewUrl,
@@ -1269,6 +1320,11 @@ export class ChatsPage {
       previewWidth: gif.width,
       previewHeight: gif.height,
     });
+    if (!queued) return;
+    composer.clearSelectedGif();
+    this.backToLatest(false);
+    this.docking = true;
+    this.unseen.set(false);
   }
 
   sendVoice(draft: VoiceDraft, composer: MessageComposer): void {
@@ -1282,10 +1338,11 @@ export class ChatsPage {
       this.store.actionError.set('This voice note exceeds the available size or duration limit.');
       return;
     }
+    if (!this.store.enqueueVoice(draft, limits.waveform)) return;
+    composer.finishVoice();
     this.backToLatest(false);
     this.docking = true;
     this.unseen.set(false);
-    if (this.store.enqueueVoice(draft, limits.waveform)) composer.finishVoice();
   }
 
   changeVoiceDraft(scope: string, draft: VoiceDraft | null): void {
@@ -1427,6 +1484,7 @@ export class ChatsPage {
       found.focus({ preventScroll: true });
       return;
     }
+    this.enteringMessage.set(null);
     this.replyJump.set({ messageId: reply.messageId, sourceKey });
   }
 

@@ -97,7 +97,9 @@ export class MessageComposer {
   finishVoice(): void {
     this.voiceOpen.set(false);
     if (this.voiceDraft()) this.voiceDraftChange.emit(null);
-    afterNextRender(() => this.primary()?.nativeElement.focus(), { injector: this.injector });
+    afterNextRender(() => this.primary()?.nativeElement.focus({ preventScroll: true }), {
+      injector: this.injector,
+    });
   }
 
   readonly contextLabel = input<string | null>(null);
@@ -115,7 +117,9 @@ export class MessageComposer {
     if (this.gifSelection() === 'immediate') this.gifSelect.emit(item);
     else {
       this.selectedGif.set(item);
-      afterNextRender(() => this.primary()?.nativeElement.focus(), { injector: this.injector });
+      afterNextRender(() => this.primary()?.nativeElement.focus({ preventScroll: true }), {
+        injector: this.injector,
+      });
     }
   }
 
@@ -124,12 +128,13 @@ export class MessageComposer {
     if (!item || !this.gifEnabled() || this.disabled() || this.sending() || this.submitDisabled())
       return;
     this.gifSelect.emit(item);
-    this.clearSelectedGif();
   }
 
   clearSelectedGif(): void {
     this.selectedGif.set(null);
-    afterNextRender(() => this.focus(), { injector: this.injector });
+    afterNextRender(() => this.textareaRef()?.nativeElement.focus({ preventScroll: true }), {
+      injector: this.injector,
+    });
   }
   readonly gifResults = input<readonly GifItem[]>([]);
   readonly gifLoading = input(false);

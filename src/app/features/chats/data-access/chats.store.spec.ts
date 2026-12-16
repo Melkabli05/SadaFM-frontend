@@ -111,11 +111,11 @@ describe('ChatsStore', () => {
     const original = store.messages()[0]!;
     store.setDraft('Keep this');
     store.selectReply(original);
-    const gif = store.sendGif('gif-example-slug');
+    expect(store.enqueueGif('gif-example-slug')).toBe(true);
     const gifPost = http.expectOne({ method: 'POST', url: `${url}/gif` });
     expect(gifPost.request.body.replyToMessageId).toBe('msg-2');
     gifPost.flush(null, { status: 400, statusText: 'Bad Request' });
-    await gif;
+    await Promise.resolve();
     store.selectReply(original);
     expect(
       store.enqueueVoice(
@@ -306,18 +306,35 @@ describe('ChatsStore', () => {
   it('retries the same GIF provider ID without clearing a text draft', async () => {
     await connected();
     store.setDraft('Keep this');
-    const initial = store.sendGif('gif-example-slug');
+    expect(store.enqueueGif('gif-example-slug')).toBe(true);
     const post = http.expectOne({ method: 'POST', url: url + '/gif' });
     expect(post.request.body.providerId).toBe('gif-example-slug');
     expect(post.request.body.url).toBeUndefined();
     post.flush(null, { status: 503, statusText: 'Unavailable' });
-    await expect(initial).resolves.toBe(false);
+    await Promise.resolve();
+    expect(store.messages().at(-1)?.delivery).toBe('failed');
     const retry = store.retry(post.request.body.clientMessageId);
     const second = http.expectOne({ method: 'POST', url: url + '/gif' });
     expect(second.request.body).toEqual(post.request.body);
     expect(store.draft()).toBe('Keep this');
     second.flush(null, { status: 503, statusText: 'Unavailable' });
     await expect(retry).resolves.toBe(false);
+  });
+
+  it('rejects a GIF at the outbox limit without discarding a draft or reply', async () => {
+    await connected();
+    for (let n = 0; n < 30; n++) expect(store.enqueueGif('gif-example-slug')).toBe(true);
+    const accepted = http.match({ method: 'POST', url: `${url}/gif` });
+    expect(accepted).toHaveLength(30);
+    store.setDraft('Keep this text');
+    const source = store.messages()[0];
+    if (!source) throw new Error('Missing reply fixture');
+    expect(store.selectReply(source)).toBe(true);
+    expect(store.enqueueGif('another-gif')).toBe(false);
+    expect(store.draft()).toBe('Keep this text');
+    expect(store.replyDraft()?.messageId).toBe(source.id);
+    http.expectNone({ method: 'POST', url: `${url}/gif` });
+    for (const request of accepted) request.flush(null, { status: 400, statusText: 'Bad Request' });
   });
 
   it('moves voice into the shared outbox immediately and retries identical bytes and metadata', async () => {

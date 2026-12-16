@@ -32,7 +32,7 @@
       (pointerdown)="clearPointerHold()"
       (click)="toggle($event)"
     >
-      <span class="playback-glyph" aria-hidden="true">
+      <span class="playback-glyph" [class.is-playing]="playing()" aria-hidden="true">
         <mat-icon>{{ actionIcon() }}</mat-icon>
       </span>
     </button>

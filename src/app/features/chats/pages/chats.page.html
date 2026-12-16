@@ -410,6 +410,7 @@
               class="history"
               #history
               (scroll)="onScroll(history)"
+              (animationend)="finishMessageEntrance($event)"
               role="region"
               aria-label="Message history"
               tabindex="0"
@@ -423,8 +424,8 @@
                 <button
                   mat-button
                   class="older"
-                  (click)="older(history)"
-                  [disabled]="store.loadingOlder()"
+                  (click)="older(history, $event)"
+                  [attr.aria-disabled]="store.loadingOlder() || null"
                 >
                   Earlier messages
                 </button>
@@ -432,17 +433,24 @@
               @if (store.loadingHistory() && !store.messages().length) {
                 <mat-progress-bar mode="indeterminate" aria-label="Loading messages" />
               }
-              @if (store.historyError()) {
-                <app-empty-state
-                  variant="error"
-                  [headingLevel]="3"
-                  icon="error_outline"
-                  [title]="store.historyError()"
-                >
-                  <button matButton="outlined" type="button" (click)="store.refresh()">
-                    Try again
-                  </button>
-                </app-empty-state>
+              @if (store.historyError(); as error) {
+                @if (store.messages().length) {
+                  <div class="history-recovery">
+                    <p role="status">Couldn’t refresh messages.</p>
+                    <button matButton type="button" (click)="store.refresh()">Try again</button>
+                  </div>
+                } @else {
+                  <app-empty-state
+                    variant="error"
+                    [headingLevel]="3"
+                    icon="error_outline"
+                    [title]="error"
+                  >
+                    <button matButton="outlined" type="button" (click)="store.refresh()">
+                      Try again
+                    </button>
+                  </app-empty-state>
+                }
               }
               <ol class="messages">
                 @for (row of messageRows(); track row.message.key) {
@@ -820,7 +828,7 @@
                   [voiceDraft]="editMessage() ? null : store.voiceDraft()"
                   (voiceDraftChange)="changeVoiceDraft(scope, $event)"
                   (gifSearch)="gifs.search($event)"
-                  (gifSelect)="sendGif($event)"
+                  (gifSelect)="sendGif($event, threadComposer)"
                   (submitVoice)="sendVoice($event, threadComposer)"
                   [sending]="savingEdit()"
                   [submitDisabled]="offline() || !!editMessage()?.conflict"

@@ -41,6 +41,7 @@ import { MessagingAttentionService } from '../data-access/messaging-attention.se
           type="button"
           class="open"
           [attr.aria-disabled]="attention.opening()"
+          [attr.aria-busy]="attention.opening()"
           (click)="attention.activate()"
         >
           {{ action() }}
@@ -65,6 +66,7 @@ import { MessagingAttentionService } from '../data-access/messaging-attention.se
       inset-inline-end: var(--inroom-player-inline-end);
       inset-block-end: var(--messaging-notice-offset, var(--inroom-player-block-end));
       max-inline-size: 30rem;
+      container-type: inline-size;
       pointer-events: none;
     }
     :host-context(.room-active) {
@@ -84,6 +86,18 @@ import { MessagingAttentionService } from '../data-access/messaging-attention.se
       color: var(--mat-sys-on-primary-container);
       box-shadow: var(--mat-sys-level2);
       pointer-events: auto;
+      animation: notice-enter var(--motion-fast) var(--motion-standard-easing);
+    }
+    @keyframes notice-enter {
+      from {
+        opacity: 0;
+        transform: translateY(var(--sp-xxs));
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .notice {
+        animation: none;
+      }
     }
     .notice-copy {
       min-inline-size: 0;
@@ -104,16 +118,20 @@ import { MessagingAttentionService } from '../data-access/messaging-attention.se
       min-inline-size: var(--touch-min);
       align-content: center;
     }
-    @media (max-width: 24rem) {
+    .notice .open {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    @container (inline-size <= 24rem) {
       .notice {
         grid-template-columns: auto minmax(0, 1fr) auto;
       }
-      .notice .open {
-        grid-area: 2 / 2 / auto / 4;
-        justify-self: start;
+      .notice-copy {
+        grid-column: 2 / -1;
       }
-      .notice button:not(.open) {
-        grid-area: 1 / 3;
+      .notice .open {
+        grid-column: 2;
+        justify-self: start;
       }
     }
   `,
