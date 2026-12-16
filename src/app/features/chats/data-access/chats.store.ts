@@ -713,8 +713,49 @@ export class ChatsStore {
     this.lastInboxRevision = revision;
   }
 
-  noteInboxRevision(revision: number): void {
+  /** Apply a single revision; recover only the state not covered by its payload. */
+  applyRevision(event: ChatRevision, revision: number): boolean {
+    if (event.account !== this.account()) return false;
     this.lastInboxRevision = revision;
+
+    const active = this.active();
+    const scope = event.live && !event.invalidateHistory ? event.conversationId : null;
+    const activeScope = scope !== null && active === scope;
+    const needsDetails = !!active && (!scope || (activeScope && this.activeStatus() !== 'ACTIVE'));
+    if (event.invalidateHistory) this.clearWatch();
+
+    const item = event.inboxState?.item;
+    const inboxApplied = !!scope && !!item &&
+      this.applyLiveInbox(event.account, scope, item, event.inboxState?.lastReadSequence);
+    const readApplied = !!scope && event.readOnly === true &&
+      event.inboxState?.lastReadSequence !== undefined &&
+      this.applyLiveRead(event.account, scope, event.inboxState.lastReadSequence);
+    const mutationApplied = activeScope && !!event.mutation &&
+      this.applyLiveMutation(event.account, event.mutation);
+    const historyApplied = activeScope && (readApplied || mutationApplied ||
+      (!!event.updates && this.watchedConversationId() === scope &&
+        this.applyLiveUpdates(event.account, scope, event.updates)));
+
+    if (activeScope && !historyApplied) this.setWatchReady(event.account, scope, false);
+
+    const includeInbox = !inboxApplied;
+    const includeRequests = !scope && this.requestsVisible();
+    const includeHistory = !!active && (!scope || activeScope) && !historyApplied;
+    const revalidateHistory = includeHistory && (event.invalidateHistory || !!event.mutation);
+
+    if (includeInbox && !includeRequests && !includeHistory && !needsDetails && scope) {
+      this.scheduleLiveInboxSync();
+    } else if (includeInbox || includeRequests || includeHistory) {
+      this.onSync({
+        includeInbox,
+        includeRequests,
+        includeHistory,
+        announceIncoming: event.live,
+        revalidateHistory,
+        deltaConversationId: activeScope && !revalidateHistory ? scope : null,
+      });
+    }
+    return needsDetails;
   }
 
   /** Coalesce ordinary inbox-only hints; history and permission recovery remain immediate. */
