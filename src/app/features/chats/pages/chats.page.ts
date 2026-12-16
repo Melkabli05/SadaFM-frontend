@@ -57,8 +57,8 @@ import { ChatSocketService } from '../data-access/chat-socket.service';
 import { ChatsStore, type ChatItem } from '../data-access/chats.store';
 import { ChatGifPlayback } from '../ui/chat-gif-media/chat-gif-playback';
 import { ChatGifMedia } from '../ui/chat-gif-media/chat-gif-media';
-import { DeleteChatMessageDialog } from '../ui/delete-chat-message-dialog';
 import {
+  DeleteChatMessageDialog,
   MESSAGE_ACTIONS,
   MessageActionsSheet,
   type MessageActionChoice,
@@ -156,12 +156,7 @@ interface EditSession {
   ],
   providers: [KlipyGifSearch, ChatGifPlayback],
   templateUrl: './chats.page.html',
-  styleUrls: [
-    './chats.page.scss',
-    './chats.thread.scss',
-    './chats.mobile.scss',
-    './chats.message-actions.scss',
-  ],
+  styleUrl: './chats.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(window:online)': 'updateConnectivity()',
