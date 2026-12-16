@@ -5,10 +5,10 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, type MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { vi } from 'vitest';
-import { IdentityStore } from '../../../core/auth/identity';
-import { SocialRelationshipStore } from '../../../core/auth/social-relationship.store';
-import { API_BASE_URL } from '../../../core/http/api-base-url.token';
-import { PEOPLE_SEARCH_DEBOUNCE_MS } from '../../people/constants/people.constants';
+import { IdentityStore } from '../../../../core/auth/identity';
+import { SocialRelationshipStore } from '../../../../core/auth/social-relationship.store';
+import { API_BASE_URL } from '../../../../core/http/api-base-url.token';
+import { PEOPLE_SEARCH_DEBOUNCE_MS } from '../../../people/constants/people.constants';
 import { ChatsRecipientPicker, openChatsRecipientPicker } from './chats-recipient-picker';
 
 describe('ChatsRecipientPicker', () => {

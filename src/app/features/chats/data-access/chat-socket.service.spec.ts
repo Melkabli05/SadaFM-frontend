@@ -6,7 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
-import { ChatSocketService, chatSocketUrl } from './chat-socket.service';
+import { ChatsApi, ChatSocketService, chatSocketUrl } from './chats.api';
 
 class FakeSocket {
   static readonly OPEN = 1;
@@ -96,6 +96,47 @@ describe('ChatSocketService', () => {
     socket.frame({ type: 'revision', revision: 10, invalidateHistory: false, conversationId });
     expect(service.messagingHistoryRevision()).toBe(history + 1);
     expect(service.messagingConversation()).toBeNull();
+  });
+
+  it('uses the same socket for unfiltered inbox and incremental history', async () => {
+    const socket = connect();
+    const api = TestBed.inject(ChatsApi);
+    const inbox = firstValueFrom(api.inbox());
+    const history = firstValueFrom(api.historyAfter(conversationId, 7));
+    TestBed.tick();
+    const [inboxCommand, historyCommand] = socket.send.mock.calls.map(([data]) => JSON.parse(data));
+    expect(inboxCommand.operation).toBe('INBOX');
+    expect(historyCommand).toMatchObject({ operation: 'CATCH_UP', conversationId, afterSequence: 7 });
+    http.expectNone('/api/v1/conversations');
+    http.expectNone(`/api/v1/conversations/${conversationId}/messages/after?afterSequence=7`);
+    socket.frame({ type: 'ack', requestId: inboxCommand.requestId, status: 200, body: { items: [] } });
+    socket.frame({ type: 'ack', requestId: historyCommand.requestId, status: 200, body: { messages: [], hasMore: false } });
+    await expect(inbox).resolves.toEqual({ items: [] });
+    await expect(history).resolves.toEqual({ messages: [], hasMore: false });
+
+    const filtered = firstValueFrom(api.inbox(undefined, undefined, { unreadOnly: true }));
+    http.expectOne('/api/v1/conversations?unreadOnly=true').flush({ items: [] });
+    await expect(filtered).resolves.toEqual({ items: [] });
+    expect(socket.send).toHaveBeenCalledTimes(2);
+  });
+
+  it('falls back to HTTP on transport loss, not on a permission denial', async () => {
+    const socket = connect();
+    const api = TestBed.inject(ChatsApi);
+    const denied = firstValueFrom(api.historyAfter(conversationId, 7));
+    const rejected = expect(denied).rejects.toMatchObject({ status: 403 });
+    TestBed.tick();
+    const command = JSON.parse(socket.send.mock.calls[0]![0]);
+    socket.frame({ type: 'ack', requestId: command.requestId, status: 403 });
+    await rejected;
+    const url = `/api/v1/conversations/${conversationId}/messages/after?afterSequence=7`;
+    http.expectNone(url);
+
+    const recovering = firstValueFrom(api.historyAfter(conversationId, 7));
+    TestBed.tick();
+    socket.onclose?.();
+    http.expectOne(url).flush({ messages: [], hasMore: false });
+    await expect(recovering).resolves.toEqual({ messages: [], hasMore: false });
   });
 
   it('rejects pending writes on logout rather than replaying them', async () => {

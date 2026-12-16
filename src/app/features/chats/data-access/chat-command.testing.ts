@@ -1,9 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { Observable, type Subscriber } from 'rxjs';
-import type { ChatCommand } from './chat-socket.service';
+import type { ChatCommand } from './chats.api';
 
 /** Test the store's actual socket commands independently of browser networking. */
 export class ChatCommandTestTransport {
+  readonly streamHealthy = signal(false);
   private readonly requests: { command: ChatCommand; subscriber: Subscriber<unknown> }[] = [];
 
   command<T>(command: ChatCommand): Observable<T> {

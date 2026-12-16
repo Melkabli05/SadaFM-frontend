@@ -1,10 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { ChatSocketService } from './chat-socket.service';
 import { ChatCommandTestTransport } from './chat-command.testing';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
-import { ChatsApi, type ChatMessage } from './chats.api';
+import { ChatsApi, ChatSocketService, type ChatMessage } from './chats.api';
 import { ChatsStore } from './chats.store';
 
 const collection = '/api/v1/conversations';

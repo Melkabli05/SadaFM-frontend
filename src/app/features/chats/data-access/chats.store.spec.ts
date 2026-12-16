@@ -1,11 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { ChatSocketService } from './chat-socket.service';
 import { ChatCommandTestTransport } from './chat-command.testing';
 import { firstValueFrom } from 'rxjs';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
-import type { ChatMessage, DraftPayload, InboxItem } from './chats.api';
+import { ChatSocketService, type ChatMessage, type DraftPayload, type InboxItem } from './chats.api';
 import { ChatsStore, mergeChatMessages } from './chats.store';
 
 const conversation = '/api/v1/conversations';

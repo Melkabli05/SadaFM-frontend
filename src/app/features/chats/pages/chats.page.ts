@@ -1,4 +1,3 @@
-import { describeChatUpdate } from '../utils/chat-announcement';
 import { DOCUMENT, DatePipe, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -35,6 +34,7 @@ import { MatMenuModule, type MatMenuTrigger } from '@angular/material/menu';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   ChatsApi,
+  ChatSocketService,
   MESSAGE_MAX_LENGTH,
   type ReportReason,
   type ChatReactionEmoji,
@@ -48,17 +48,25 @@ import {
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 import { PageHeader } from '../../../shared/ui/page-header/page-header';
 import { displayLanguageName } from '../../profile/utils/profile-format.utils';
-import { groupMessages, latestSentIndicator } from './chat-message-groups';
+import {
+  createInboxTimestampFormatter,
+  describeChatUpdate,
+  gifRenditionSize,
+  groupMessages,
+  latestSentIndicator,
+  mayHoldMessage,
+  messageHoldMoved,
+  replySwipeDistance,
+} from '../chats.utils';
 import { CountBadge } from '../../../shared/ui/count-badge/count-badge';
 import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
 import { UsersApi } from '../../../core/auth/users-api';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
-import { ChatSocketService } from '../data-access/chat-socket.service';
 import { ChatsStore, type ChatItem } from '../data-access/chats.store';
 import { ChatGifPlayback } from '../ui/chat-gif-media/chat-gif-playback';
 import { ChatGifMedia } from '../ui/chat-gif-media/chat-gif-media';
-import { DeleteChatMessageDialog } from '../ui/delete-chat-message-dialog';
 import {
+  DeleteChatMessageDialog,
   MESSAGE_ACTIONS,
   MessageActionsSheet,
   type MessageActionChoice,
@@ -80,9 +88,6 @@ import {
   SegmentedControl,
   type SegmentedOption,
 } from '../../../shared/ui/segmented-control/segmented-control';
-import { mayHoldMessage, messageHoldMoved, replySwipeDistance } from './message-hold';
-import { gifRenditionSize } from '../utils/gif-rendition-size';
-import { createInboxTimestampFormatter } from '../utils/inbox-timestamp';
 import { KlipyGifSearch } from '../../../shared/data-access/klipy-gifs';
 import type { GifItem } from '../../../shared/models/gif.model';
 import type { VoiceDraft } from '../../../shared/ui/voice-message/voice-recorder';
@@ -156,12 +161,7 @@ interface EditSession {
   ],
   providers: [KlipyGifSearch, ChatGifPlayback],
   templateUrl: './chats.page.html',
-  styleUrls: [
-    './chats.page.scss',
-    './chats.thread.scss',
-    './chats.mobile.scss',
-    './chats.message-actions.scss',
-  ],
+  styleUrl: './chats.page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(window:online)': 'updateConnectivity()',
@@ -1062,7 +1062,7 @@ export class ChatsPage {
   async chooseRecipient(): Promise<void> {
     const account = this.store.accountId();
     if (!account) return;
-    const { openChatsRecipientPicker } = await import('../ui/chats-recipient-picker');
+    const { openChatsRecipientPicker } = await import('../ui/chats-recipient-picker/chats-recipient-picker');
     if (this.destroyRef.destroyed || account !== this.store.accountId()) return;
     const recent = this.store
       .recentInbox()

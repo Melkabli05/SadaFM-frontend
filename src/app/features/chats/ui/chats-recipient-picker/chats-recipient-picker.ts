@@ -20,19 +20,19 @@ import {
   MatDialogRef,
 } from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import type { UserSummaryResponse } from '../../../core/auth/auth.models';
-import { IdentityStore } from '../../../core/auth/identity';
-import { SocialRelationshipStore } from '../../../core/auth/social-relationship.store';
-import { UsersApi } from '../../../core/auth/users-api';
-import { DialogHeader } from '../../../shared/ui/dialog-header/dialog-header';
-import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
-import { SearchField } from '../../../shared/ui/search-field/search-field';
-import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
-import { sanitizeUserText } from '../../../shared/utils/form-validators';
+import type { UserSummaryResponse } from '../../../../core/auth/auth.models';
+import { IdentityStore } from '../../../../core/auth/identity';
+import { SocialRelationshipStore } from '../../../../core/auth/social-relationship.store';
+import { UsersApi } from '../../../../core/auth/users-api';
+import { DialogHeader } from '../../../../shared/ui/dialog-header/dialog-header';
+import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
+import { SearchField } from '../../../../shared/ui/search-field/search-field';
+import { UserAvatar } from '../../../../shared/ui/user-avatar/user-avatar';
+import { sanitizeUserText } from '../../../../shared/utils/form-validators';
 import {
   PEOPLE_MIN_SEARCH_LENGTH,
   PEOPLE_SEARCH_DEBOUNCE_MS,
-} from '../../people/constants/people.constants';
+} from '../../../people/constants/people.constants';
 
 export type ChatsRecipient = Pick<UserSummaryResponse, 'id' | 'displayName' | 'avatarUrl'>;
 type PickerRecipient = ChatsRecipient & Partial<Pick<UserSummaryResponse, 'username'>>;
