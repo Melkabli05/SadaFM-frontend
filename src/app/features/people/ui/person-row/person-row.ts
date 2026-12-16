@@ -2,6 +2,7 @@ import { Component, computed, input, output } from "@angular/core";
 import { MatButtonModule } from "@angular/material/button";
 import { MatIconModule } from "@angular/material/icon";
 import { MatMenuModule } from "@angular/material/menu";
+import { RouterLink } from "@angular/router";
 import { DiscoveredUserResponse } from "../../../../core/auth/auth.models";
 import {
   countryNameFor,
@@ -19,6 +20,7 @@ import { UserListItem } from "../../../../shared/ui/user-list-item/user-list-ite
     MatButtonModule,
     MatIconModule,
     MatMenuModule,
+    RouterLink,
     UserAvatar,
     FollowButton,
     MatchReasons,
@@ -35,6 +37,11 @@ export class PersonRow {
   readonly person = input.required<DiscoveredUserResponse>();
   readonly layout = input<"card" | "row">("card");
   readonly busy = input(false);
+  readonly showMessage = input(false);
+  readonly chatInfo = computed(() => {
+    const { id, displayName, avatarUrl, nativeLanguage } = this.person();
+    return { chatRecipient: { id, displayName, avatarUrl, nativeLanguage } };
+  });
   readonly followToggle = output<DiscoveredUserResponse>();
   readonly blockUser = output<DiscoveredUserResponse>();
   readonly openProfile = output<DiscoveredUserResponse>();
