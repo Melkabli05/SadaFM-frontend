@@ -216,7 +216,7 @@ export class ChatsApi {
     return `${this.conversations}/${encodeURIComponent(id)}`;
   }
 
-  inbox(beforeActivityAt?: string, beforeConversationId?: string, filter: InboxFilter = {}, options?: ReadOptions) {
+  inboxRequest(beforeActivityAt?: string, beforeConversationId?: string, filter: InboxFilter = {}) {
     const params: Record<string, string> = {};
     if (beforeActivityAt && beforeConversationId) {
       params['beforeActivityAt'] = beforeActivityAt;
@@ -224,7 +224,7 @@ export class ChatsApi {
     }
     if (filter.unreadOnly) params['unreadOnly'] = 'true';
     if (filter.query) params['query'] = filter.query;
-    return this.request(this.http.get<InboxPage>(this.conversations, { transferCache: false, params }), options);
+    return { url: this.conversations, transferCache: false, params, timeout: 8000 };
   }
 
   detailsRequest(id: string) {
@@ -244,11 +244,10 @@ export class ChatsApi {
     return { url: `${this.conversations}/with/${encodeURIComponent(recipientId)}`, transferCache: false };
   }
 
-  pending(afterExpiresAt?: string, afterConversationId?: string, options?: ReadOptions) {
-    return this.request(this.http.get<RequestPage>(`${this.requests}/page`, {
-      transferCache: false,
-      params: afterExpiresAt && afterConversationId ? { afterExpiresAt, afterConversationId } : {},
-    }), options);
+  pendingPageRequest(afterExpiresAt?: string, afterConversationId?: string) {
+    const params: Record<string, string> = afterExpiresAt && afterConversationId
+      ? { afterExpiresAt, afterConversationId } : {};
+    return { url: `${this.requests}/page`, transferCache: false, params, timeout: 8000 };
   }
 
   history(id: string, beforeSequence?: number, options?: ReadOptions) {
