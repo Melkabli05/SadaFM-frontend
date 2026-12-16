@@ -53,8 +53,8 @@ export interface InboxTimestamp {
   readonly accessibleLabel: string;
 }
 
-const minuteMs = 60_000;
-const dayMs = 86_400_000;
+const MINUTE_MS = 60_000;
+const DAY_MS = 86_400_000;
 
 /** Instantiate once per inbox; callers supply one shared, minute-level clock. */
 export function createInboxTimestampFormatter(locale?: string, timeZone?: string) {
@@ -87,7 +87,7 @@ export function createInboxTimestampFormatter(locale?: string, timeZone?: string
     const year = readPart('year');
     const day = new Date(0);
     day.setUTCFullYear(year, readPart('month') - 1, readPart('day'));
-    return [day.getTime() / dayMs, year];
+    return [day.getTime() / DAY_MS, year];
   };
   const standalone = (label: string) => label.charAt(0).toLocaleUpperCase(locale) + label.slice(1);
   let cachedNow: number | undefined;
@@ -106,10 +106,10 @@ export function createInboxTimestampFormatter(locale?: string, timeZone?: string
     const age = nowMs - instant;
     let label: string;
 
-    if (calendarDaysAgo === 0 && age >= -minuteMs && age < minuteMs) {
+    if (calendarDaysAgo === 0 && age >= -MINUTE_MS && age < MINUTE_MS) {
       label = standalone(relative.format(0, 'second'));
-    } else if (calendarDaysAgo === 0 && age >= minuteMs) {
-      const elapsedMinutes = Math.floor(age / minuteMs);
+    } else if (calendarDaysAgo === 0 && age >= MINUTE_MS) {
+      const elapsedMinutes = Math.floor(age / MINUTE_MS);
       label =
         elapsedMinutes < 60
           ? minutes.format(elapsedMinutes)
@@ -210,9 +210,9 @@ export function groupMessages(
   return rows;
 }
 
-type Start = Pick<PointerEvent, 'pointerType' | 'isPrimary' | 'button' | 'clientX'>;
+type MessageHoldStart = Pick<PointerEvent, 'pointerType' | 'isPrimary' | 'button' | 'clientX'>;
 
-export function mayHoldMessage(event: Start, width: number, noSelection: boolean): boolean {
+export function mayHoldMessage(event: MessageHoldStart, width: number, noSelection: boolean): boolean {
   return (
     noSelection &&
     event.isPrimary &&
