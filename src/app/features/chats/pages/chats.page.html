@@ -41,13 +41,13 @@
           />
         }
       </div>
-      @if (!requestsView() && visibleRequests().length) {
+      @if (!requestsView() && pendingRequestCount()) {
         <a class="requests-entry" routerLink="/chats" [queryParams]="{ view: 'requests' }">
           <span class="request-icon"><mat-icon aria-hidden="true">mail_outline</mat-icon></span>
           <span
             ><strong>Message requests</strong
             ><small
-              >{{ visibleRequests().length }}{{ store.hasMoreRequests() ? '+' : '' }} pending</small
+              >{{ pendingRequestCount() }} pending</small
             ></span
           >
           <mat-icon class="request-chevron" aria-hidden="true">chevron_right</mat-icon>
