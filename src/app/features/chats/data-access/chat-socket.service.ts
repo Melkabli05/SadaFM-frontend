@@ -58,6 +58,7 @@ export interface UnreadSummary {
 export interface LiveInboxState {
   readonly item?: InboxItem | null;
   readonly unreadSummary: UnreadSummary;
+  readonly lastReadSequence?: number;
 }
 
 export interface ChatRevision {
@@ -65,6 +66,7 @@ export interface ChatRevision {
   readonly live: boolean;
   readonly invalidateHistory: boolean;
   readonly conversationId: string | null;
+  readonly readOnly?: boolean;
   readonly updates?: MessageUpdates;
   readonly inboxState?: LiveInboxState;
 }
@@ -150,6 +152,7 @@ function inboxStateFrom(value: unknown, revision: number): LiveInboxState | unde
   return {
     unreadSummary: summary as unknown as UnreadSummary,
     item: validItem ? item as unknown as InboxItem : undefined,
+    ...(isRevision(value['lastReadSequence']) ? { lastReadSequence: value['lastReadSequence'] } : {}),
   };
 }
 
@@ -341,14 +344,17 @@ export class ChatSocketService {
                 const invalidated = frame['invalidateHistory'] !== false;
                 this.serverRevision = revision;
                 const id = frame['conversationId'];
-                const scope = !gap && !invalidated && isUuid(id) ? id : null;
+                const inboxState = inboxStateFrom(frame['inboxState'], revision);
+                const readId = frame['readConversationId'];
+                const readOnly = !gap && !invalidated && isUuid(readId) &&
+                  inboxState?.item?.conversationId === readId && inboxState.lastReadSequence !== undefined;
+                const scope = !gap && !invalidated ? readOnly ? readId : isUuid(id) ? id : null : null;
                 const updates = frame['updates'];
                 const window = scope && isRecord(updates) && Array.isArray(updates['messages']) &&
                   typeof updates['hasMore'] === 'boolean' ? updates as unknown as MessageUpdates : undefined;
                 this.reconcile({
                   account, live: !gap, invalidateHistory: gap || invalidated,
-                  conversationId: scope, updates: window,
-                  inboxState: inboxStateFrom(frame['inboxState'], revision),
+                  conversationId: scope, readOnly, updates: window, inboxState,
                 });
                 if (scope && window) {
                   this.events.dispatchEvent(new CustomEvent<LiveMessageUpdates>('messages', {
