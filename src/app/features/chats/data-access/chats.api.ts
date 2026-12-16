@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom, fromEvent, map, retry, takeUntil, throwError, timeout, timer, type Observable } from 'rxjs';
 import { inject, Injector, Service } from '@angular/core';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
-import { ChatSocketService, type CommandResult } from './chat-socket.service';
+import { ChatSocketService, type CommandResult, type UnreadSummary } from './chat-socket.service';
 
 export const MESSAGE_MAX_LENGTH = 4000;
 export type ConversationStatus = 'ACTIVE' | 'PENDING' | 'CLOSED' | 'RESTRICTED';
@@ -151,6 +151,12 @@ export interface InboxPage {
   nextBeforeConversationId: string | null;
 }
 
+export interface InboxBootstrap {
+  readonly revision: number;
+  readonly conversations: InboxPage;
+  readonly unreadSummary: UnreadSummary;
+}
+
 export interface RequestPage {
   items: PendingRequest[];
   nextExpiresAt: string | null;
@@ -252,6 +258,10 @@ export class ChatsApi {
     if (filter.unreadOnly) params['unreadOnly'] = 'true';
     if (filter.query) params['query'] = filter.query;
     return { url: this.conversations, transferCache: false, params, timeout: READ_TIMEOUT_MS };
+  }
+
+  bootstrapRequest(filter: InboxFilter = {}) {
+    return { ...this.inboxRequest(undefined, undefined, filter), url: `${this.conversations}/bootstrap` };
   }
 
   detailsRequest(id: string) {
