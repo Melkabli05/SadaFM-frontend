@@ -73,6 +73,7 @@ import {
 import { ReportMessagePicker } from '../ui/message-actions/report-message';
 import { ChatVoiceNote } from '../ui/chat-voice-note';
 import { PrivateChatAttention } from '../../../core/services/private-chat-attention';
+import { MessagingAttentionService } from '../../notifications/data-access/messaging-attention.service';
 import { BrowserStorage } from '../../../core/services/browser-storage';
 import { InRoomBanner } from '../../../layout/ui/inroom-banner/inroom-banner';
 import { AppStore } from '../../../core/store/app.store';
@@ -191,6 +192,7 @@ export class ChatsPage {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly privateAudio = signal<HTMLAudioElement | null>(null);
   private readonly privateAttention = inject(PrivateChatAttention);
+  readonly pendingRequestCount = inject(MessagingAttentionService).pendingRequests;
   private readonly reviewingRequest = viewChild<ElementRef<HTMLElement>>('reviewingRequest');
   private readonly threadComposer = viewChild<MessageComposer>('threadComposer');
   private lastReviewedRequest = '';
@@ -353,9 +355,6 @@ export class ChatsPage {
     () => this.media()?.inboxFilters === true && this.query()?.get('view') === 'unread',
   );
   readonly focused = computed(() => Boolean(this.id() || this.recipient()));
-  private readonly requestsVisible = computed(
-    () => this.requestsView() || !this.focused() || this.desktopLayout(),
-  );
   readonly inboxView = computed(() =>
     this.requestsView() ? 'requests' : this.unreadView() ? 'unread' : 'all',
   );
@@ -369,14 +368,14 @@ export class ChatsPage {
       : this.inboxView() + ':' + (this.debouncedSearch.value() ?? '').trim(),
   );
   readonly inboxViews = computed<readonly SegmentedOption<InboxView>[]>(() => {
-    const count = this.visibleRequests().length;
+    const count = this.pendingRequestCount();
     return [
       { value: 'all', label: 'All' },
       ...(this.media()?.inboxFilters ? [{ value: 'unread' as const, label: 'Unread' }] : []),
       {
         value: 'requests',
         label: 'Requests',
-        count: count ? (this.store.hasMoreRequests() ? `${count}+` : count) : null,
+        count: count || null,
       },
     ];
   });
@@ -607,13 +606,11 @@ export class ChatsPage {
           untracked(() => this.store.adoptPendingRequest(scope.account, request));
       }
     });
-    let requestPanelWasVisible = true;
     effect(() => {
-      const visible = this.requestsVisible();
-      const before = requestPanelWasVisible;
-      requestPanelWasVisible = visible;
-      if (visible && !before) untracked(() => void this.store.reloadRequests());
+      const visible = this.requestsView();
+      untracked(() => this.store.setRequestsVisible(visible));
     });
+    this.destroyRef.onDestroy(() => this.store.setRequestsVisible(false));
     this.bindRealtimeUpdates();
     effect(() => {
       if (this.store.sendPermissionsChanged() > 0) {
@@ -1078,7 +1075,7 @@ export class ChatsPage {
             isActiveScope &&
             this.store.watchedConversationId() === scopedConversationId;
           const includeRequests =
-            !scopedConversationId && (needsDetails || this.requestsVisible());
+            !scopedConversationId && this.requestsView();
           const includeHistory = !historyApplied && (!scopedConversationId || isActiveScope);
           if (live && !needsDetails && !includeRequests && !includeHistory) {
             this.store.scheduleLiveInboxSync();
@@ -1406,7 +1403,7 @@ export class ChatsPage {
   }
   updateConnectivity(): void {
     this.offline.set(this.doc.defaultView?.navigator.onLine === false);
-    if (!this.offline()) void this.store.refresh();
+    if (!this.offline() && !this.stream.streamHealthy()) this.store.refresh();
   }
   setStartDraft(value: string): void {
     const recipient = this.recipient();
