@@ -178,14 +178,17 @@ interface ReadOptions {
   timeoutMs?: number;
 }
 
-export interface HistoryQuery {
-  conversationId: string;
-  beforeSequence?: number;
-  afterSequence?: number;
-  retry: boolean;
-}
+/** A history read is either a backward page or a forward catch-up, never both. */
+export type HistoryQuery = {
+  readonly conversationId: string;
+  readonly retry: boolean;
+} & (
+  | { readonly beforeSequence?: number; readonly afterSequence?: never }
+  | { readonly afterSequence: number; readonly beforeSequence?: never }
+);
 
-const RETRY_DELAYS = [400, 1200, 3000] as const;
+const READ_TIMEOUT_MS = 8_000;
+const RETRY_DELAYS_MS = [400, 1_200, 3_000] as const;
 
 @Service()
 export class ChatsApi {
@@ -214,7 +217,7 @@ export class ChatsApi {
     }
     if (filter.unreadOnly) params['unreadOnly'] = 'true';
     if (filter.query) params['query'] = filter.query;
-    return { url: this.conversations, transferCache: false, params, timeout: 8000 };
+    return { url: this.conversations, transferCache: false, params, timeout: READ_TIMEOUT_MS };
   }
 
   detailsRequest(id: string) {
@@ -237,7 +240,7 @@ export class ChatsApi {
   pendingPageRequest(afterExpiresAt?: string, afterConversationId?: string) {
     const params: Record<string, string> = afterExpiresAt && afterConversationId
       ? { afterExpiresAt, afterConversationId } : {};
-    return { url: `${this.requests}/page`, transferCache: false, params, timeout: 8000 };
+    return { url: `${this.requests}/page`, transferCache: false, params, timeout: READ_TIMEOUT_MS };
   }
 
   // Angular rxResource owns subscription, cancellation and read status.
@@ -250,15 +253,15 @@ export class ChatsApi {
     let recovered = false;
     const source = this.http.get<HistoryPage | MessageUpdates>(
       afterSequence === undefined ? base : `${base}/after`,
-      { transferCache: false, params, timeout: 8000 },
+      { transferCache: false, params, timeout: READ_TIMEOUT_MS },
     );
     const read = query.retry ? source.pipe(retry({
-      count: RETRY_DELAYS.length,
+      count: RETRY_DELAYS_MS.length,
       delay: (error: unknown, attempt) => {
         if (!(error instanceof HttpErrorResponse) || ![0, 408, 500, 502, 503, 504].includes(error.status))
           return throwError(() => error);
         recovered = true;
-        return timer(RETRY_DELAYS[attempt - 1]!);
+        return timer(RETRY_DELAYS_MS[attempt - 1] ?? RETRY_DELAYS_MS[2]);
       },
     })) : source;
     return read.pipe(map(page => ({ query, page, recovered })));
@@ -349,7 +352,7 @@ export class ChatsApi {
 
   voice(id: string, messageId: string, signal?: AbortSignal) {
     return this.request(this.http.get(
-      `${this.conversation(id)}/messages/${encodeURIComponent(messageId)}/voice`,
+      `${this.message(id, messageId)}/voice`,
       { responseType: 'blob', transferCache: false },
     ), { signal });
   }
@@ -387,7 +390,7 @@ export class ChatsApi {
 
   report(conversationId: string, messageId: string, reason: ReportReason, signal?: AbortSignal) {
     return this.request(this.http.post<void>(
-      `${this.conversation(conversationId)}/messages/${encodeURIComponent(messageId)}/report`,
+      `${this.message(conversationId, messageId)}/report`,
       { reason },
       { transferCache: false },
     ), { signal });
