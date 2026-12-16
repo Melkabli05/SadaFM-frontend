@@ -3,6 +3,7 @@ import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http
 import { computed, effect, inject, Service, signal } from '@angular/core';
 import { fromEvent, takeUntil } from 'rxjs';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
+import { environment } from '../../../../environments/environment';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
 import type { MessagingNoticeDto } from '../../notifications/models/notification.model';
 import type { ChatReactionEmoji, DraftPayload, MessageUpdates } from './chats.api';
@@ -77,10 +78,18 @@ interface Pending {
   reject: (error: HttpErrorResponse) => void;
 }
 
-export function chatSocketUrl(apiBase: string, origin: string): string {
-  const url = new URL(apiBase, origin);
-  // Cloudflare forwards /api/ws/chat to the user service's /ws/chat.
-  // An explicit API origin (local development) connects directly to /ws/chat.
+export function chatSocketUrl(
+  apiBase: string,
+  origin: string,
+  userServiceOrigin = environment.userServiceOrigin,
+): string {
+  const api = new URL(apiBase, origin);
+  // The legacy Vercel deployment has no user-service WebSocket rewrite.
+  // Connect directly to Render there; retain the Cloudflare WebSocket proxy.
+  const url =
+    api.origin === origin && new URL(origin).hostname.endsWith('.vercel.app')
+      ? new URL(userServiceOrigin)
+      : api;
   url.pathname = url.origin === origin ? '/api/ws/chat' : '/ws/chat';
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   url.search = '';
@@ -230,7 +239,12 @@ export class ChatSocketService {
         // A ticket is minted once; never automatically reload a POST resource.
         this.http.post<{ ticket: string }>(
           `${this.base}/v1/conversations/socket-ticket`, null,
-          { transferCache: false, cache: 'no-store', timeout: COMMAND_TIMEOUT_MS },
+          {
+            transferCache: false,
+            cache: 'no-store',
+            params: { 'ngsw-bypass': 'true' },
+            timeout: COMMAND_TIMEOUT_MS,
+          },
         ).pipe(takeUntil(fromEvent(request.signal, 'abort'))).subscribe({
           next: (response) => {
             if (ticketRequest !== request) return;
