@@ -166,14 +166,36 @@ describe('authoritative unread attention', () => {
     http.expectNone(endpoint);
   });
 
-  it('does not drop an invalidation that arrives during an in-flight summary', () => {
-    const stale = http.expectOne(endpoint);
+  it('coalesces invalidations during an in-flight summary into one trailing read', () => {
+    const first = http.expectOne(endpoint);
+    revision.set(1);
+    TestBed.tick();
+    service.invalidateUnread();
+    revision.set(2);
+    TestBed.tick();
+    advance(200);
+    expect(first.cancelled).toBe(false);
+    http.expectNone(endpoint);
+    first.flush(totals(1));
+    TestBed.tick();
+    advance(200);
+    http.expectOne(endpoint).flush(totals(2));
+    advance(200);
+    http.expectNone(endpoint);
+    expect(service.badgeCount()).toBe(2);
+  });
+
+  it('uses the initial socket snapshot and drops pending fallback invalidations', () => {
+    const first = http.expectOne(endpoint);
+    service.invalidateUnread();
+    healthy.set(true);
+    socketSummary.set({ account: 'A', summary: totals(4, 1) });
     revision.set(1);
     TestBed.tick();
     advance(200);
-    expect(stale.cancelled).toBe(true);
-    http.expectOne(endpoint).flush(totals(2));
-    expect(service.badgeCount()).toBe(2);
+    expect(first.cancelled).toBe(true);
+    http.expectNone(endpoint);
+    expect(service.badgeCount()).toBe(5);
   });
 
   it('cancels the failed account retry and never reuses a different account badge', () => {

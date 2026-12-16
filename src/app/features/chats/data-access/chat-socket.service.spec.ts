@@ -73,6 +73,18 @@ describe('ChatSocketService', () => {
     return socket;
   }
 
+  it('adopts initial unread totals only from the ready frame revision', async () => {
+    accountId.set('user-1');
+    TestBed.tick();
+    http.expectOne('/api/v1/conversations/socket-ticket?ngsw-bypass=true').flush({ ticket });
+    await Promise.resolve();
+    const socket = FakeSocket.instances[0]!;
+    const summary = { unreadMessages: 2, unreadConversations: 1, pendingRequests: 0, unseenRequests: 0 };
+    socket.frame({ type: 'ready', revision: 7, inboxState: { revision: 7, unreadSummary: summary } });
+    expect(service.streamHealthy()).toBe(true);
+    expect(service.unreadSummary()).toEqual({ account: 'user-1', summary });
+  });
+
   it('uses a single-use subprotocol credential, not a URL token', async () => {
     http.expectNone('/api/v1/conversations/socket-ticket?ngsw-bypass=true');
     const socket = await connect();
