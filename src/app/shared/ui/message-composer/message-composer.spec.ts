@@ -140,10 +140,7 @@ describe('MessageComposer', () => {
     expect(fixture.nativeElement.querySelector('textarea')).toBeNull();
     fixture.nativeElement.querySelector('[aria-label="Send GIF"]').click();
     expect(sends).toHaveBeenCalledTimes(2);
-    fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('GIF ready to send');
-    // Only the chat accepting ownership should clear the preview.
-    composer.clearSelectedGif();
+    expect(composer.value()).toBe('Unsent words');
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('textarea')?.value).toBe('Unsent words');
   });

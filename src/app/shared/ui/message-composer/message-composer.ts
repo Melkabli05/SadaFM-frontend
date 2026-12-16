@@ -34,8 +34,6 @@ export interface MessageComposerInputEvent {
   readonly caretIndex: number;
 }
 
-type ComposerMode = { kind: 'text' } | { kind: 'gif'; item: GifItem } | { kind: 'voice' };
-
 @Component({
   selector: 'app-message-composer',
   imports: [
@@ -76,17 +74,10 @@ export class MessageComposer {
   readonly voiceMaxDuration = input(60_000);
   readonly voiceMaxBytes = input(1_048_576);
 
-  private readonly mode = signal<ComposerMode>({ kind: 'text' });
-  readonly voiceActive = computed(() => this.mode().kind === 'voice' || this.voiceDraft() !== null);
-  readonly selectedGif = computed(() => {
-    const mode = this.mode();
-    return !this.voiceActive() && mode.kind === 'gif' ? mode.item : null;
-  });
-  readonly mediaActive = computed(() => this.voiceActive() || this.selectedGif() !== null);
+  readonly voiceOpen = signal(false);
   readonly canStartVoice = computed(
     () =>
       this.voiceEnabled() &&
-      !this.mediaActive() &&
       !this.disabled() &&
       !this.sending() &&
       !this.submitDisabled() &&
@@ -100,11 +91,11 @@ export class MessageComposer {
   readonly submitVoice = output<VoiceDraft>();
 
   openVoice(): void {
-    if (this.canStartVoice()) this.mode.set({ kind: 'voice' });
+    if (this.canStartVoice()) this.voiceOpen.set(true);
   }
 
   finishVoice(): void {
-    if (this.mode().kind === 'voice') this.mode.set({ kind: 'text' });
+    this.voiceOpen.set(false);
     if (this.voiceDraft()) this.voiceDraftChange.emit(null);
     afterNextRender(() => this.primary()?.nativeElement.focus(), { injector: this.injector });
   }
@@ -117,12 +108,13 @@ export class MessageComposer {
 
   readonly gifEnabled = input(false);
   readonly gifSelection = input<'immediate' | 'preview'>('immediate');
+  readonly selectedGif = signal<GifItem | null>(null);
 
   selectGif(item: GifItem): void {
-    if (!this.gifEnabled() || this.disabled() || this.voiceActive()) return;
+    if (!this.gifEnabled() || this.disabled()) return;
     if (this.gifSelection() === 'immediate') this.gifSelect.emit(item);
     else {
-      this.mode.set({ kind: 'gif', item });
+      this.selectedGif.set(item);
       afterNextRender(() => this.primary()?.nativeElement.focus(), { injector: this.injector });
     }
   }
@@ -131,13 +123,12 @@ export class MessageComposer {
     const item = this.selectedGif();
     if (!item || !this.gifEnabled() || this.disabled() || this.sending() || this.submitDisabled())
       return;
-    // The preview stays until the consumer accepts it into its outbox.
     this.gifSelect.emit(item);
+    this.clearSelectedGif();
   }
 
   clearSelectedGif(): void {
-    if (this.mode().kind !== 'gif') return;
-    this.mode.set({ kind: 'text' });
+    this.selectedGif.set(null);
     afterNextRender(() => this.focus(), { injector: this.injector });
   }
   readonly gifResults = input<readonly GifItem[]>([]);

@@ -163,16 +163,6 @@ function withoutDraft<T>(drafts: Map<string, T>, id: string): Map<string, T> {
   return updated;
 }
 
-function rememberTextDraft(drafts: Map<string, string>, id: string, text: string) {
-  if (!text) return withoutDraft(drafts, id);
-  const next = new Map(drafts);
-  next.delete(id);
-  next.set(id, text.slice(0, MESSAGE_MAX_LENGTH));
-  const oldest = next.size > 30 ? next.keys().next().value : undefined;
-  if (oldest !== undefined) next.delete(oldest);
-  return next;
-}
-
 function safeError(error: unknown, fallback: string): string {
   switch (status(error)) {
     case 0:
@@ -201,7 +191,7 @@ export class ChatsStore {
   private refreshQueued = false;
   private dirty = false;
   private refreshing = false;
-  private queuedHistory: { announce: boolean; retry: boolean } | null = null;
+  private historyDirty = false;
   private historyEstablished = false;
   private readonly replies = signal(new Map<string, ChatReply>());
   private readonly drafts = signal(new Map<string, string>());
@@ -339,24 +329,19 @@ export class ChatsStore {
   });
   readonly messages = computed(() => {
     const history = this.history();
+    const seen = new Set(history.map((message) => message.key));
     const intents = this.reactionIntents();
-    const outbox = this.outbox();
-    const confirmed = intents.size
-      ? history.map((item) => {
-          const intent = item.id ? intents.get(item.id) : undefined;
-          return !intent || item.deletedAt || item.locallyDeleted
-            ? item
-            : { ...item, reactions: withReactionIntent(item.reactions, intent.desired) };
-        })
-      : history;
-    if (!outbox.size) return confirmed;
-
-    const active = this.active();
-    const pending = [...outbox.values()].filter((item) => item.conversationId === active);
-    if (!pending.length) return confirmed;
-
-    const seen = new Set(history.map((item) => item.key));
-    return [...confirmed, ...pending.filter((item) => !seen.has(item.key))];
+    return [
+      ...history.map((item) => {
+        const desired = item.id ? intents.get(item.id)?.desired : undefined;
+        return desired === undefined || item.deletedAt || item.locallyDeleted
+          ? item
+          : { ...item, reactions: withReactionIntent(item.reactions, desired) };
+      }),
+      ...[...this.outbox().values()].filter(
+        (item) => item.conversationId === this.active() && !seen.has(item.key),
+      ),
+    ];
   });
 
   private readonly injector = inject(Injector);
@@ -416,9 +401,12 @@ export class ChatsStore {
     this.advanceQueued.clear();
     this.advanced.clear();
     this.startRetry = null;
-    this.refreshQueued = this.refreshing = this.dirty = false;
-    this.queuedHistory = null;
-    this.liveRefreshPending = this.revalidateHistoryPending = false;
+    this.refreshQueued = this.refreshing = this.dirty = this.historyDirty = false;
+    this.liveRefreshPending =
+      this.liveHistoryPending =
+      this.revalidateHistoryPending =
+      this.historyRetryPending =
+        false;
     this.requestsRefreshPending = false;
     for (const flag of [
       this.loadingInbox,
@@ -471,6 +459,8 @@ export class ChatsStore {
 
   private liveRefreshPending = false;
   private revalidateHistoryPending = false;
+  private liveHistoryPending = false;
+  private historyRetryPending = false;
   private requestsRefreshPending = false;
 
   async refresh(includeRequests = true, retryTransient = false): Promise<void> {
@@ -772,7 +762,16 @@ export class ChatsStore {
 
   setRecipientDraft(recipientId: string, text: string): void {
     if (!this.account()) return;
-    this.recipientDrafts.update((drafts) => rememberTextDraft(drafts, recipientId, text));
+    this.recipientDrafts.update((drafts) => {
+      const next = new Map(drafts);
+      next.delete(recipientId);
+      if (text) next.set(recipientId, text.slice(0, MESSAGE_MAX_LENGTH));
+      if (next.size > 30) {
+        const first = next.keys().next().value;
+        if (first) next.delete(first);
+      }
+      return next;
+    });
   }
 
   loadMoreInbox() {
@@ -793,8 +792,11 @@ export class ChatsStore {
     if (!this.account() || id === this.active()) return;
     this.historyEpoch++;
     this.historyEstablished = false;
-    this.queuedHistory = null;
-    this.revalidateHistoryPending = false;
+    this.historyDirty =
+      this.liveHistoryPending =
+      this.revalidateHistoryPending =
+      this.historyRetryPending =
+        false;
     this.active.set(id);
     this.detailValue.set(null);
     this.selectedRequest.set(null);
@@ -899,13 +901,13 @@ export class ChatsStore {
     if (!id) return false;
     if (this.loadingHistory() || this.loadingOlder()) {
       if (mode === 'refresh') {
-        this.queuedHistory = {
-          announce: live || this.queuedHistory?.announce === true,
-          retry: retryTransient || this.queuedHistory?.retry === true,
-        };
+        this.historyDirty = true;
+        this.liveHistoryPending ||= live;
+        this.historyRetryPending ||= retryTransient;
       }
       return false;
     }
+    this.historyDirty = false;
     const cursor = this.olderCursor();
     if (mode === 'older' && cursor === null) return false;
     const epoch = this.historyEpoch;
@@ -916,8 +918,8 @@ export class ChatsStore {
       announceIncoming = false;
     };
     const busy = mode === 'older' ? this.loadingOlder : this.loadingHistory;
-    const beforeRead = this.history();
-    const oldestAtStart = beforeRead[0]?.sequence ?? null;
+    const before = new Map(this.history().map((item) => [item.id, item]));
+    const oldestAtStart = this.history()[0]?.sequence ?? null;
     const expand = mode === 'refresh' && this.revalidateHistoryPending;
     if (expand) this.revalidateHistoryPending = false;
     busy.set(true);
@@ -954,44 +956,39 @@ export class ChatsStore {
         next = following;
       }
       if (epoch !== this.historyEpoch || this.denied().get(id) !== denial) return false;
-      const prior = this.history();
-      const before = new Map(beforeRead.map((item) => [item.id, item]));
-      const current = prior === beforeRead ? before : new Map(prior.map((item) => [item.id, item]));
-      const messages =
-        prior === beforeRead
-          ? all
-          : all.flatMap((message) => {
-              const original = before.get(message.id);
-              const latest = current.get(message.id);
-              if (!original) return [message];
-              if (!latest) return [];
-              // Never expose previously redacted content from a read that raced a local commit.
-              if (latest.locallyDeleted && !message.deletedAt) {
-                return [
-                  {
-                    ...message,
-                    locallyDeleted: true as const,
-                    text: null,
-                    gif: null,
-                    voice: null,
-                    reply: null,
-                    reactions: [],
-                  },
-                ];
-              }
-              if (message.deletedAt) return [message];
-              return [
-                {
-                  ...message,
-                  ...(latest.editedAt !== original.editedAt && {
-                    text: latest.text,
-                    editedAt: latest.editedAt,
-                  }),
-                  ...(latest.reactions !== original.reactions && { reactions: latest.reactions }),
-                  ...(latest.reply !== original.reply && { reply: latest.reply }),
-                },
-              ];
-            });
+      const current = new Map(this.history().map((item) => [item.id, item]));
+      const messages = all.flatMap((message) => {
+        const original = before.get(message.id);
+        const latest = current.get(message.id);
+        if (!original) return [message];
+        if (!latest) return [];
+        // Never expose previously redacted content from a read that raced a local commit.
+        if (latest.locallyDeleted && !message.deletedAt) {
+          return [
+            {
+              ...message,
+              locallyDeleted: true as const,
+              text: null,
+              gif: null,
+              voice: null,
+              reply: null,
+              reactions: [],
+            },
+          ];
+        }
+        if (message.deletedAt) return [message];
+        return [
+          {
+            ...message,
+            ...(latest.editedAt !== original.editedAt && {
+              text: latest.text,
+              editedAt: latest.editedAt,
+            }),
+            ...(latest.reactions !== original.reactions && { reactions: latest.reactions }),
+            ...(latest.reply !== original.reply && { reply: latest.reply }),
+          },
+        ];
+      });
       if (denial !== undefined) {
         this.denied.update((entries) => {
           const updated = new Map(entries);
@@ -999,6 +996,11 @@ export class ChatsStore {
           return updated;
         });
       }
+      const prior = this.history();
+      const stitched =
+        mode === 'refresh'
+          ? reconcileNewestMessages(prior, messages, before, next != null)
+          : mergeChatMessages(prior, messages);
       // A missed reconnect window can leave an unknown gap. Avoid showing non-contiguous history.
       const oldest = messages.reduce(
         (n, item) => Math.min(n, item.sequence),
@@ -1011,11 +1013,7 @@ export class ChatsStore {
         (messages.length === 0 ||
           oldest > newest + 1 ||
           (expand && oldestAtStart !== null && next != null && oldest > oldestAtStart));
-      const reconciled =
-        mode === 'refresh' && !reset
-          ? reconcileNewestMessages(prior, messages, before, next != null)
-          : mergeChatMessages(reset ? [] : prior, messages);
-      const updated = reconciled.slice(-MAX_HISTORY);
+      const updated = (reset ? mergeChatMessages([], messages) : stitched).slice(-MAX_HISTORY);
       this.history.set(updated);
       if (announceIncoming && mode === 'refresh' && !reset && this.historyEstablished) {
         const account = this.account();
@@ -1040,9 +1038,12 @@ export class ChatsStore {
     } finally {
       if (epoch === this.historyEpoch) {
         busy.set(false);
-        const queued = this.queuedHistory;
-        this.queuedHistory = null;
-        if (queued) void this.fetchHistory('refresh', queued.announce, queued.retry);
+        if (this.historyDirty) {
+          const pendingLive = this.liveHistoryPending;
+          const retryPending = this.historyRetryPending;
+          this.liveHistoryPending = this.historyRetryPending = false;
+          void this.fetchHistory('refresh', pendingLive, retryPending);
+        }
       }
     }
     return false;
@@ -1051,7 +1052,19 @@ export class ChatsStore {
   setDraft(text: string): void {
     const id = this.active();
     if (!id) return;
-    this.drafts.update((drafts) => rememberTextDraft(drafts, id, text));
+    this.drafts.update((drafts) => {
+      const next = new Map(drafts);
+      if (!text) next.delete(id);
+      else {
+        next.delete(id);
+        next.set(id, text.slice(0, MESSAGE_MAX_LENGTH));
+        if (next.size > 30) {
+          const first = next.keys().next().value;
+          if (first) next.delete(first);
+        }
+      }
+      return next;
+    });
   }
 
   setVoiceDraft(draft: VoiceDraft | null): void {
@@ -1187,7 +1200,7 @@ export class ChatsStore {
     return this.deliver(item);
   }
 
-  enqueueGif(providerId: string, preview?: ChatGif): boolean {
+  async sendGif(providerId: string, preview?: ChatGif): Promise<boolean> {
     const id = this.active();
     const account = this.account();
     if (!id || !account || !providerId || this.activeStatus() !== 'ACTIVE') return false;
@@ -1196,9 +1209,7 @@ export class ChatsStore {
       id,
       account,
     );
-    if (!item) return false;
-    void this.deliver(item);
-    return true;
+    return item ? this.deliver(item) : false;
   }
 
   enqueueVoice(draft: VoiceDraft, sendWaveform: boolean): boolean {
@@ -1346,9 +1357,7 @@ export class ChatsStore {
               });
       const result = await this.call(op);
       if (epoch !== this.epoch) return false;
-      // A history refresh can confirm this send first. Its message (or later
-      // edits/deletion) is newer than the original send response.
-      if (this.outbox().has(item.key)) this.acceptDelivery(result);
+      this.acceptDelivery(result);
       return true;
     } catch (error) {
       if (epoch !== this.epoch) return false;

@@ -703,7 +703,7 @@ export class ChatsPage {
         computed(
           () =>
             !!this.privateAudio() ||
-            this.threadComposer()?.voiceActive() === true ||
+            this.threadComposer()?.voiceOpen() === true ||
             this.store.voiceDraft() !== null,
         ),
       );
@@ -1230,9 +1230,12 @@ export class ChatsPage {
     this.unseen.set(false);
     void this.store.send(text);
   }
-  sendGif(gif: GifItem, composer: MessageComposer): void {
+  sendGif(gif: GifItem): void {
     if (!this.canSend() || this.offline() || !this.media()?.gif || !gif.providerId) return;
-    const queued = this.store.enqueueGif(gif.providerId, {
+    this.backToLatest(false);
+    this.docking = true;
+    this.unseen.set(false);
+    void this.store.sendGif(gif.providerId, {
       providerId: gif.providerId,
       url: gif.stillUrl || gif.previewUrl,
       previewUrl: gif.previewUrl,
@@ -1242,11 +1245,6 @@ export class ChatsPage {
       previewWidth: gif.width,
       previewHeight: gif.height,
     });
-    if (!queued) return;
-    composer.clearSelectedGif();
-    this.backToLatest(false);
-    this.docking = true;
-    this.unseen.set(false);
   }
 
   sendVoice(draft: VoiceDraft, composer: MessageComposer): void {
@@ -2032,7 +2030,8 @@ export class ChatsPage {
       !!message.text &&
       (message.kind == null || message.kind === 'TEXT') &&
       !this.store.voiceDraft() &&
-      !composer?.mediaActive()
+      !composer?.voiceOpen() &&
+      !composer?.selectedGif()
     );
   }
 

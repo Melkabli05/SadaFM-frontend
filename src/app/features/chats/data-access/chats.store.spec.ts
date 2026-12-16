@@ -106,11 +106,11 @@ describe('ChatsStore', () => {
     const original = store.messages()[0]!;
     store.setDraft('Keep this');
     store.selectReply(original);
-    expect(store.enqueueGif('gif-example-slug')).toBe(true);
+    const gif = store.sendGif('gif-example-slug');
     const gifPost = http.expectOne({ method: 'POST', url: `${url}/gif` });
     expect(gifPost.request.body.replyToMessageId).toBe('msg-2');
     gifPost.flush(null, { status: 400, statusText: 'Bad Request' });
-    await Promise.resolve();
+    await gif;
     store.selectReply(original);
     expect(
       store.enqueueVoice(
@@ -292,39 +292,18 @@ describe('ChatsStore', () => {
   it('retries the same GIF provider ID without clearing a text draft', async () => {
     await connected();
     store.setDraft('Keep this');
-    expect(store.enqueueGif('gif-example-slug')).toBe(true);
+    const initial = store.sendGif('gif-example-slug');
     const post = http.expectOne({ method: 'POST', url: url + '/gif' });
     expect(post.request.body.providerId).toBe('gif-example-slug');
     expect(post.request.body.url).toBeUndefined();
     post.flush(null, { status: 503, statusText: 'Unavailable' });
-    await Promise.resolve();
-    expect(store.messages().at(-1)?.delivery).toBe('failed');
+    await expect(initial).resolves.toBe(false);
     const retry = store.retry(post.request.body.clientMessageId);
     const second = http.expectOne({ method: 'POST', url: url + '/gif' });
     expect(second.request.body).toEqual(post.request.body);
     expect(store.draft()).toBe('Keep this');
     second.flush(null, { status: 503, statusText: 'Unavailable' });
     await expect(retry).resolves.toBe(false);
-  });
-
-  it('refuses a GIF when the outbox is full without clearing draft or reply', async () => {
-    await connected();
-    for (let index = 0; index < 30; index++) {
-      expect(store.enqueueGif('gif-example-slug')).toBe(true);
-    }
-    const accepted = http.match({ method: 'POST', url: url + '/gif' });
-    expect(accepted).toHaveLength(30);
-    store.setDraft('Keep this');
-    store.selectReply(store.messages()[0]!);
-
-    expect(store.enqueueGif('another-gif')).toBe(false);
-    expect(store.draft()).toBe('Keep this');
-    expect(store.replyDraft()?.messageId).toBe('msg-2');
-    expect(store.actionError()).toBe('Retry an unsent message before sending more.');
-    http.expectNone({ method: 'POST', url: url + '/gif' });
-    for (const request of accepted) {
-      request.flush(null, { status: 400, statusText: 'Bad Request' });
-    }
   });
 
   it('moves voice into the shared outbox immediately and retries identical bytes and metadata', async () => {
@@ -819,24 +798,13 @@ describe('ChatsStore', () => {
       store.messages().filter((item) => item.clientMessageId === body.clientMessageId),
     ).toHaveLength(1);
     expect(store.messages().at(-1)?.delivery).toBe('sent');
-    const key = store.messages().at(-1)?.key;
-    const edited = { ...saved, text: 'Newer text', editedAt: '2026-12-15T20:01:02Z' };
-    const again = store.refresh();
-    lists();
-    http.expectOne({ method: 'GET', url }).flush({
-      messages: [edited, message(2, 'existing', 'peer')],
-      nextBeforeSequence: null,
-    });
-    await again;
-
     post.flush({ conversationId: 'room', status: 'ACTIVE', message: saved });
     expect(await sending).toBe(true);
-    expect(store.messages().filter((item) => item.key === key)).toEqual([
-      expect.objectContaining({ text: edited.text, editedAt: edited.editedAt, delivery: 'sent' }),
-    ]);
-    http.expectNone(conversation);
-    http.expectNone(requests);
-    http.expectNone(url);
+    expect(
+      store.messages().filter((item) => item.clientMessageId === body.clientMessageId),
+    ).toHaveLength(1);
+    lists();
+    http.expectOne(url).flush({ messages: [saved], nextBeforeSequence: null });
   });
 
   it('cancels account-specific requests and clears drafts and history during account switch', async () => {
