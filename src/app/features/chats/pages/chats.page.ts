@@ -274,9 +274,11 @@ export class ChatsPage {
   private readonly activeThreadScope = computed(() =>
     this.store.activeStatus() === 'ACTIVE' ? this.storeThreadScope() : undefined,
   );
-  readonly peerTyping = linkedSignal({
-    source: this.activeThreadScope,
-    computation: (): number | null => null,
+  readonly peerTyping = computed(() => {
+    const event = this.stream.typing();
+    const scope = this.activeThreadScope();
+    return event && scope?.account === event.account && scope.conversation === event.conversationId &&
+      this.threadParticipant()?.id === event.senderId ? event.expiresAt : null;
   });
   private readonly replyJump = linkedSignal({
     source: this.activeThreadScope,
@@ -607,7 +609,6 @@ export class ChatsPage {
       requestPanelWasVisible = visible;
       if (visible && !before) untracked(() => void this.store.reloadRequests());
     });
-    this.bindTypingIndicator();
     this.bindRealtimeUpdates();
     effect(() => {
       if (this.store.sendPermissionsChanged() > 0) {
@@ -1012,24 +1013,6 @@ export class ChatsPage {
     });
   }
 
-  private bindTypingIndicator(): void {
-    effect(() => {
-      const event = this.stream.typing();
-      const scope = this.activeThreadScope();
-      if (!event) this.peerTyping.set(null);
-      else if (scope?.account === event.account && scope.conversation === event.conversationId &&
-          this.threadParticipant()?.id === event.senderId && event.expiresAt * 1000 > Date.now())
-        this.peerTyping.set(event.expiresAt);
-    });
-    effect((onCleanup) => {
-      const expiresAt = this.peerTyping();
-      if (expiresAt === null) return;
-      const timer = setTimeout(() => this.peerTyping.set(null),
-        Math.max(0, Math.min(5000, expiresAt * 1000 - Date.now())));
-      onCleanup(() => clearTimeout(timer));
-    });
-  }
-
   private bindRealtimeUpdates(): void {
     // Consume every live append before the coalesced signal effect handles the inbox.
     let appliedRevision = 0;
@@ -1392,11 +1375,15 @@ export class ChatsPage {
 
   private readonly startComposer = viewChild<MessageComposer>('startComposer');
 
-  send(text: string): void {
-    if (this.offline() || !this.canSend() || !text) return;
+  private followOutgoingMessage(): void {
     this.backToLatest(false);
     this.docking = true;
     this.unseen.set(false);
+  }
+
+  send(text: string): void {
+    if (this.offline() || !this.canSend() || !text) return;
+    this.followOutgoingMessage();
     void this.store.send(text);
   }
   sendGif(gif: GifItem, composer: MessageComposer): void {
@@ -1413,9 +1400,7 @@ export class ChatsPage {
     });
     if (!queued) return;
     composer.clearSelectedGif();
-    this.backToLatest(false);
-    this.docking = true;
-    this.unseen.set(false);
+    this.followOutgoingMessage();
   }
 
   sendVoice(draft: VoiceDraft, composer: MessageComposer): void {
@@ -1431,9 +1416,7 @@ export class ChatsPage {
     }
     if (!this.store.enqueueVoice(draft, limits.waveform)) return;
     composer.finishVoice();
-    this.backToLatest(false);
-    this.docking = true;
-    this.unseen.set(false);
+    this.followOutgoingMessage();
   }
 
   changeVoiceDraft(scope: string, draft: VoiceDraft | null): void {
