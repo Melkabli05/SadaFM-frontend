@@ -433,7 +433,16 @@ button[mat-icon-button] {
   inset-inline-start: 100%;
   inset-block-start: 50%;
   transform: translateY(-50%);
+  inline-size: var(--touch-min);
+  block-size: var(--touch-min);
+  color: var(--mat-sys-on-surface-variant);
   opacity: 0;
+  pointer-events: none;
+}
+.media-actions mat-icon {
+  font-size: var(--icon-m);
+  inline-size: var(--icon-m);
+  block-size: var(--icon-m);
   pointer-events: none;
 }
 .mine .media-actions {
@@ -441,15 +450,21 @@ button[mat-icon-button] {
   inset-inline-end: 100%;
 }
 .message:focus-within .media-actions,
-.history.action-selection .media-actions,
 .media-actions[aria-expanded='true'] {
   opacity: 1;
   pointer-events: auto;
 }
-.history.action-selection .message.has-actions .message-main {
-  min-block-size: var(--touch-min);
+@media (hover: none), (any-pointer: coarse) {
+  // Gutter controls stay inline with their message and cannot overlap neighboring targets.
+  .message.has-actions .message-main {
+    min-block-size: var(--touch-min);
+  }
+  .media-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
-@media (hover: hover) {
+@media (any-hover: hover) {
   .message-main:hover .media-actions {
     opacity: 1;
     pointer-events: auto;
@@ -520,13 +535,6 @@ button[mat-icon-button] {
   content: '';
   flex: 1;
   border-block-start: 1px solid var(--mat-sys-outline-variant);
-}
-
-.message-actions-hint {
-  padding: var(--sp-xxs) var(--sp-m);
-  margin: 0;
-  color: var(--mat-sys-on-surface-variant);
-  font-size: var(--type-size-label);
 }
 
 .message-content {

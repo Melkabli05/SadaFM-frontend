@@ -1,8 +1,20 @@
-import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  linkedSignal,
+  PLATFORM_ID,
+} from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import type { ChatGif } from '../../data-access/chats.api';
 import { gifRenditionSize } from '../../utils/gif-rendition-size';
+import { ChatGifPlayback } from './chat-gif-playback';
 
 interface GifRendition {
   readonly url: string;
@@ -41,7 +53,7 @@ const ANIMATED_FORMAT = /\.gif$/i;
 
 @Component({
   selector: 'app-chat-gif-media',
-  imports: [MatButtonModule, MatIconModule],
+  imports: [MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './chat-gif-media.html',
   styleUrl: './chat-gif-media.scss',
@@ -62,32 +74,114 @@ export class ChatGifMedia {
     };
   });
 
-  // No animation is requested until someone chooses Play, regardless of the
-  // motion preference. Reusing the view for another attachment resets playback.
-  private readonly playback = linkedSignal({
-    source: this.media,
-    computation: () => ({ playing: false, failed: false, posterFailed: false }),
+  private readonly coordinator =
+    inject(ChatGifPlayback, { optional: true }) ?? new ChatGifPlayback();
+  private readonly owner = Symbol('gif');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly document = inject(DOCUMENT);
+
+  protected readonly frame = computed(() => {
+    const { animated, poster } = this.media();
+    // Prefer the playable rendition's true shape. A different-size poster is
+    // contained in the same frame but keeps its own intrinsic dimensions.
+    return [animated, poster].find((rendition) => rendition?.width && rendition.height) ?? null;
   });
 
-  protected readonly playing = computed(() => this.playback().playing);
-  protected readonly failed = computed(() => this.playback().failed);
+  private readonly errors = linkedSignal({
+    source: this.media,
+    computation: () => ({ animation: false, poster: false }),
+  });
+
+  protected readonly playing = computed(() => {
+    const active = this.coordinator.active();
+    return active?.owner === this.owner && active.url === this.media().animated?.url;
+  });
+  protected readonly failed = computed(() => this.errors().animation);
   protected readonly canPlay = computed(() => this.media().animated !== null);
+  protected readonly actionLabel = computed(() => {
+    const action = this.playing() ? 'Pause GIF' : this.failed() ? 'Retry GIF' : 'Play GIF';
+    const title = this.gif().altText?.trim();
+    return title && title !== 'GIF' ? `${action}: ${title}` : action;
+  });
+  protected readonly actionIcon = computed(() => {
+    if (this.playing()) return 'pause';
+    return this.failed() ? 'refresh' : 'play_arrow';
+  });
   protected readonly image = computed(() => {
     const { animated, poster } = this.media();
-    const playback = this.playback();
-    return playback.playing ? animated : playback.posterFailed ? null : poster;
+    return this.playing() ? animated : this.errors().poster ? null : poster;
   });
 
-  protected toggle(): void {
-    this.playback.update((state) => ({ ...state, playing: !state.playing, failed: false }));
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.coordinator.stop(this.owner));
+    if (!isPlatformBrowser(inject(PLATFORM_ID))) return;
+
+    // There is never one intersection observer per message: only a currently
+    // playing GIF watches its viewport. Scrolling back doesn't restart it.
+    effect((onCleanup) => {
+      if (!this.playing()) return;
+      const observer =
+        typeof IntersectionObserver === 'undefined'
+          ? null
+          : new IntersectionObserver(([entry]) => {
+              if (entry && !entry.isIntersecting) this.coordinator.stop(this.owner);
+            });
+      observer?.observe(this.host);
+      const stopWhenHidden = () => {
+        if (this.document.hidden) this.coordinator.stop(this.owner);
+      };
+      this.document.addEventListener('visibilitychange', stopWhenHidden);
+      onCleanup(() => {
+        observer?.disconnect();
+        this.document.removeEventListener('visibilitychange', stopWhenHidden);
+      });
+    });
+  }
+
+  private heldPointer: number | null = null;
+
+  protected onRecognizedHold(event: Event): void {
+    if (event instanceof CustomEvent && typeof event.detail === 'number') {
+      this.heldPointer = event.detail;
+    }
+  }
+
+  protected clearPointerHold(): void {
+    this.heldPointer = null;
+  }
+
+  protected toggle(event: MouseEvent): void {
+    if (event.detail > 0) {
+      const held = this.heldPointer;
+      this.heldPointer = null;
+      // Only a pointer click belonging to the recognized hold is consumed.
+      // Keyboard/assistive clicks are not blocked, and a new pointerdown
+      // clears this marker even if the previous up/click hit a menu backdrop.
+      if (
+        held !== null &&
+        (!('pointerId' in event) || event.pointerId === held || event.pointerId === 0)
+      )
+        return;
+    }
+    if (this.playing()) {
+      this.coordinator.stop(this.owner);
+      return;
+    }
+    const animated = this.media().animated;
+    if (!animated) return;
+    this.errors.update((state) => ({ ...state, animation: false }));
+    // This is the only path that selects an animated URL, including with
+    // prefers-reduced-motion. Focus, hover and visibility never start it.
+    this.coordinator.play(this.owner, animated.url);
   }
 
   protected onImageError(url: string): void {
     if (this.image()?.url !== url) return;
     if (this.playing()) {
-      this.playback.update((state) => ({ ...state, playing: false, failed: true }));
+      this.coordinator.stop(this.owner);
+      this.errors.update((state) => ({ ...state, animation: true }));
     } else {
-      this.playback.update((state) => ({ ...state, posterFailed: true }));
+      this.errors.update((state) => ({ ...state, poster: true }));
     }
   }
 }

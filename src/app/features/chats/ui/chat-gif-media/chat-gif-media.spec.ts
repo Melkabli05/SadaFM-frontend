@@ -1,5 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { afterEach, vi } from 'vitest';
+import { ChatGifPlayback } from './chat-gif-playback';
 import type { ChatGif } from '../../data-access/chats.api';
 import { ChatGifMedia } from './chat-gif-media';
 
@@ -17,11 +19,14 @@ const sample: ChatGif = {
 };
 
 describe('ChatGifMedia', () => {
-  function render(gif: ChatGif = sample) {
+  function setup() {
     TestBed.configureTestingModule({
       imports: [ChatGifMedia],
-      providers: [provideZonelessChangeDetection()],
+      providers: [provideZonelessChangeDetection(), ChatGifPlayback],
     });
+  }
+
+  function render(gif: ChatGif = sample) {
     const fixture = TestBed.createComponent(ChatGifMedia);
     const host: HTMLElement = fixture.nativeElement;
     const setGif = (item: ChatGif) => {
@@ -39,17 +44,24 @@ describe('ChatGifMedia', () => {
         fixture.detectChanges();
       },
       check: () => fixture.detectChanges(),
+      frame: () => host.querySelector<HTMLElement>('.gif-frame'),
+      destroy: () => fixture.destroy(),
     };
   }
+
+  beforeEach(setup);
+  afterEach(() => vi.unstubAllGlobals());
 
   it('only loads the static exact-size preview before Play and stops playback when paused', () => {
     const view = render();
     expect(view.image()?.src).toBe(poster);
     expect(view.image()?.getAttribute('width')).toBe('96');
     expect(view.image()?.getAttribute('height')).toBe('72');
+    expect(view.frame()?.style.getPropertyValue('--gif-width')).toBe('256px');
+    expect(view.frame()?.style.getPropertyValue('--gif-ratio')).toBe('2');
     expect(view.image()?.alt).toBe('A cat waves');
     expect(view.host.innerHTML).not.toContain(animation);
-    expect(view.button()?.textContent).toContain('Play GIF');
+    expect(view.button()?.getAttribute('aria-label')).toContain('Play GIF');
     const control = view.button();
     control?.focus();
     view.click();
@@ -57,7 +69,8 @@ describe('ChatGifMedia', () => {
     expect(view.image()?.src).toBe(animation);
     expect(view.image()?.getAttribute('width')).toBe('256');
     expect(view.image()?.getAttribute('height')).toBe('128');
-    expect(view.button()?.textContent).toContain('Pause GIF');
+    expect(view.frame()?.style.getPropertyValue('--gif-ratio')).toBe('2');
+    expect(view.button()?.getAttribute('aria-label')).toContain('Pause GIF');
     view.click();
     expect(view.image()?.src).toBe(poster);
     expect(view.host.innerHTML).not.toContain(animation);
@@ -66,7 +79,7 @@ describe('ChatGifMedia', () => {
   it('shows selectable descriptive text when there is no static rendition', () => {
     const view = render({ ...sample, previewUrl: animation });
     expect(view.image()).toBeNull();
-    expect(view.host.querySelector('.placeholder span')?.textContent).toBe('A cat waves');
+    expect(view.host.querySelector('.placeholder')?.textContent?.trim()).toBe('A cat waves');
     expect(view.host.innerHTML).not.toContain(animation);
     view.click();
     expect(view.image()?.src).toBe(animation);
@@ -101,11 +114,78 @@ describe('ChatGifMedia', () => {
     view.check();
     expect(view.image()?.src).toBe(poster);
     expect(view.host.querySelector('[role="status"]')?.textContent).toContain("Couldn't load GIF");
-    expect(view.button()?.textContent).toContain('Play GIF');
+    expect(view.button()?.getAttribute('aria-label')).toBe('Retry GIF: A cat waves');
     view.click();
     expect(view.image()?.src).toBe(animation);
     view.setGif({ ...sample, url: 'https://static.klipy.com/gifs/other.gif' });
     expect(view.image()?.src).toBe(poster);
-    expect(view.button()?.textContent).toContain('Play GIF');
+    expect(view.button()?.getAttribute('aria-label')).toContain('Play GIF');
+  });
+
+  it('stops the other playback automatically and only tracks visibility while playing', () => {
+    const observed = vi.fn();
+    const disconnect = vi.fn();
+    const callbacks: IntersectionObserverCallback[] = [];
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          callbacks.push(callback);
+        }
+        observe = observed;
+        disconnect = disconnect;
+      },
+    );
+
+    const first = render();
+    const second = render({ ...sample, url: 'https://static.klipy.com/gifs/second.gif' });
+    expect(observed).not.toHaveBeenCalled();
+    first.click();
+    expect(observed).toHaveBeenCalledTimes(1);
+    expect(first.image()?.src).toBe(animation);
+    second.click();
+    first.check();
+    expect(first.image()?.src).toBe(poster);
+    expect(first.button()?.getAttribute('aria-label')).toBe('Play GIF: A cat waves');
+    expect(observed).toHaveBeenCalledTimes(2);
+    expect(disconnect).toHaveBeenCalledTimes(1);
+
+    callbacks[1]?.(
+      [{ isIntersecting: false } as IntersectionObserverEntry],
+      {} as IntersectionObserver,
+    );
+    second.check();
+    expect(second.image()?.src).toBe(poster);
+    expect(disconnect).toHaveBeenCalledTimes(2);
+    expect(second.button()?.getAttribute('aria-label')).toBe('Play GIF: A cat waves');
+    second.click();
+    expect(observed).toHaveBeenCalledTimes(3);
+    second.destroy();
+    expect(disconnect).toHaveBeenCalledTimes(3);
+  });
+
+  it('only consumes the pointer click from an already-recognized hold', () => {
+    const view = render();
+    const button = view.button()!;
+    const hold = () => view.frame()?.dispatchEvent(new CustomEvent('chat-gif-hold', { detail: 8 }));
+    const pointerClick = () => {
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      view.check();
+    };
+
+    hold();
+    pointerClick();
+    expect(view.image()?.src).toBe(poster);
+    pointerClick();
+    expect(view.image()?.src).toBe(animation);
+    view.click();
+    expect(view.image()?.src).toBe(poster);
+
+    hold();
+    view.click(); // Keyboard activation dispatches a detail-0 click.
+    expect(view.image()?.src).toBe(animation);
+    button.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    pointerClick();
+    expect(view.image()?.src).toBe(poster);
   });
 });

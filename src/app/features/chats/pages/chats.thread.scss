@@ -214,3 +214,24 @@
     }
   }
 }
+
+// The history itself clips this transient confirmation. The zero-height
+// anchor does not participate in chat/composer sizing or intercept input.
+.copy-feedback-anchor {
+  position: sticky;
+  inset-block-start: var(--sp-xs);
+  block-size: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.copy-feedback {
+  position: absolute;
+  inset-inline-end: 0;
+  padding: var(--sp-xxs) var(--sp-s);
+  border: 1px solid transparent;
+  border-radius: var(--r-full);
+  background: var(--mat-sys-inverse-surface);
+  color: var(--mat-sys-inverse-on-surface);
+  font: var(--mat-sys-label-medium);
+}

@@ -291,9 +291,9 @@
               }
             </h2>
           </div>
-          @if (person || hasMessageActions()) {
+          @if (person) {
             <button
-              #messageActionsToggle="matMenuTrigger"
+              #conversationMenuTrigger="matMenuTrigger"
               mat-icon-button
               type="button"
               aria-label="Conversation settings"
@@ -305,18 +305,6 @@
               @if (person) {
                 <button mat-menu-item type="button" (click)="previewProfile()">
                   <mat-icon aria-hidden="true">person_outline</mat-icon> View profile
-                </button>
-              }
-              @if (hasMessageActions()) {
-                <button
-                  mat-menu-item
-                  type="button"
-                  (click)="messageActionsMode.set(!messageActionsMode())"
-                >
-                  <mat-icon aria-hidden="true">{{
-                    messageActionsMode() ? 'done' : 'touch_app'
-                  }}</mat-icon>
-                  {{ messageActionsMode() ? 'Done selecting' : 'Message actions' }}
                 </button>
               }
               @if (canMute()) {
@@ -422,9 +410,6 @@
               </mat-menu>
             </div>
           } @else {
-            @if (messageActionsMode()) {
-              <p class="message-actions-hint" role="status">Choose the actions beside a message.</p>
-            }
             @if (contextLoading()) {
               <mat-progress-bar mode="indeterminate" aria-label="Loading original message" />
             }
@@ -437,13 +422,17 @@
             <div
               class="history"
               #history
-              [class.action-selection]="messageActionsMode()"
               (keydown)="handleMessageActionKey($event)"
               (scroll)="onScroll(history)"
               role="region"
               aria-label="Message history"
               tabindex="0"
             >
+              @if (copyConfirmed()) {
+                <div class="copy-feedback-anchor" aria-hidden="true">
+                  <span class="copy-feedback">Copied</span>
+                </div>
+              }
               @if (store.hasOlder() && !replyContext()) {
                 <button
                   mat-button
@@ -500,6 +489,7 @@
                     [class.has-actions]="canAct"
                     [class.voice-message]="mediaMessage && msg.kind === 'VOICE'"
                     (pointerdown)="canAct && startMessageHold($event)"
+                    (contextmenu)="onMessageContextMenu($event)"
                     [attr.data-sequence]="msg.sequence"
                     [attr.data-message-id]="msg.id"
                     [attr.tabindex]="msg.id ? -1 : null"

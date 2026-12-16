@@ -1,61 +1,91 @@
 :host {
-  display: grid;
-  justify-items: start;
-  gap: var(--sp-xs);
+  display: block;
   min-inline-size: 0;
   max-inline-size: 100%;
 }
 
-img {
-  display: block;
-  inline-size: auto;
-  block-size: auto;
-  max-inline-size: min(100%, 13rem);
-  max-block-size: 13rem;
-  object-fit: contain;
+.gif-frame {
+  --gif-frame-limit: 13rem;
+  --gif-frame-ratio: var(--gif-ratio, 4 / 3);
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: min(
+    100%,
+    max(
+      var(--touch-min),
+      min(
+        var(--gif-width, var(--gif-frame-limit)),
+        var(--gif-frame-limit),
+        calc(var(--gif-frame-limit) * var(--gif-frame-ratio))
+      )
+    )
+  );
+  min-block-size: var(--touch-min);
+  aspect-ratio: var(--gif-frame-ratio);
   border-radius: var(--r-m);
+  overflow: clip;
+  color: var(--mat-sys-on-surface-variant);
+  background: var(--mat-sys-surface-container);
+}
 
-  &.sized {
-    inline-size: min(var(--gif-width), 13rem, calc(13rem * var(--gif-ratio)));
-    aspect-ratio: var(--gif-ratio);
-  }
+img {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
 }
 
 .placeholder {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-s);
-  padding: var(--sp-m) var(--sp-l);
-  max-inline-size: 100%;
-  color: var(--mat-sys-on-surface-variant);
-  background: var(--mat-sys-surface-container);
-  border-radius: var(--r-m);
+  position: absolute;
+  inset: 0;
+  padding: var(--sp-s);
+  overflow: hidden;
   overflow-wrap: anywhere;
+  font: var(--mat-sys-body-small);
   user-select: text;
+}
 
-  mat-icon {
-    flex: none;
+.playback-control {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: end;
+  border: 0;
+  padding: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+
+  &:focus-visible {
+    outline: none;
+    box-shadow:
+      inset 0 0 0 2px var(--mat-sys-surface),
+      inset 0 0 0 4px var(--mat-sys-on-surface);
   }
 }
 
-button {
-  min-block-size: var(--touch-min);
-  max-inline-size: 100%;
-  white-space: normal;
-
-  &:focus-visible {
-    outline: 2px solid var(--mat-sys-primary);
-    outline-offset: -2px;
-  }
+.playback-glyph {
+  display: grid;
+  place-items: center;
+  inline-size: min(100%, var(--touch-min));
+  block-size: min(100%, var(--touch-min));
+  border-radius: var(--r-full);
+  color: var(--mat-sys-inverse-on-surface);
+  background: var(--mat-sys-inverse-surface);
+  pointer-events: none;
 }
 
 @media (forced-colors: active) {
-  button:focus-visible {
-    outline-color: Highlight;
+  .playback-glyph {
+    border: 1px solid ButtonText;
   }
-}
 
-.error {
-  color: var(--mat-sys-on-surface-variant);
-  overflow-wrap: anywhere;
+  .playback-control:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
