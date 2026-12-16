@@ -93,12 +93,35 @@ describe('ChatsStore', () => {
       ],
     });
     store = TestBed.inject(ChatsStore);
+    store.setRequestsVisible(true);
     http = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => {
     commands.verify();
     http.verify({ ignoreCancelled: true });
+  });
+
+  it('loads pending requests only while the requests view is active', async () => {
+    store.setRequestsVisible(false);
+    store.setAccount('me');
+    inbox();
+    await settleResources();
+    http.expectNone(requests);
+
+    store.refresh({ includeRequests: true, includeHistory: false });
+    inbox();
+    await settleResources();
+    http.expectNone(requests);
+
+    store.setRequestsVisible(true);
+    TestBed.tick();
+    http.expectOne(requests).flush({ items: [], nextExpiresAt: null, nextConversationId: null });
+    await settleResources();
+
+    store.setRequestsVisible(false);
+    await settleResources();
+    http.expectNone(requests);
   });
 
   it('undoes reply selection without affecting the draft and preserves target through text retry', async () => {
