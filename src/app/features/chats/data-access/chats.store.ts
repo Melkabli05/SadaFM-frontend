@@ -40,6 +40,7 @@ import {
   type InboxPage,
   MESSAGE_MAX_LENGTH,
   type MessageResult,
+  type MessageUpdates,
   type MessageDeleteScope,
   type PendingRequest,
   type ReportReason,
@@ -189,6 +190,9 @@ export class ChatsStore {
   private historyDirty = false;
   private historyEstablished = false;
   private serverSequence: number | null = null;
+  // A stable seed for WATCH; live appends must not re-register the subscription.
+  private readonly watchSeed = signal<number | null>(null);
+  readonly watchAfter = this.watchSeed.asReadonly();
   private readonly replies = signal(new Map<string, ChatReply>());
   private readonly drafts = signal(new Map<string, string>());
   private readonly voiceDrafts = signal(new Map<string, VoiceDraft>());
@@ -371,6 +375,7 @@ export class ChatsStore {
     this.historyEpoch++;
     this.historyEstablished = false;
     this.serverSequence = null;
+    this.watchSeed.set(null);
     this.cancel$.next();
     this.account.set(id);
     this.permissionRevision.set(0);
@@ -584,6 +589,41 @@ export class ChatsStore {
       this.historyRefreshPending = null;
       void this.refresh(includeRequests, true, history !== null, typeof history === 'string' ? history : null);
     });
+  }
+
+  /** Apply only complete viewer-authorized append windows. Never replace newer local mutations
+   * with an overlapping WATCH acknowledgement. A gap or invalidation still uses normal recovery. */
+  applyLiveUpdates(account: string, id: string, page: MessageUpdates, announce = true): boolean {
+    const after = this.serverSequence;
+    if (account !== this.account() || id !== this.active() || this.activeStatus() !== 'ACTIVE' ||
+        after === null || !this.historyEstablished || this.denied().has(id) ||
+        this.loadingHistory() || this.loadingOlder() || this.revalidateHistoryPending ||
+        this.historyDirty || this.historyRefreshPending === true ||
+        page?.hasMore !== false || !Array.isArray(page.messages)) return false;
+
+    if (!page.messages.every((row, index, rows) => row?.conversationId === id &&
+        typeof row.id === 'string' && typeof row.senderId === 'string' &&
+        typeof row.clientMessageId === 'string' && typeof row.createdAt === 'string' &&
+        Number.isSafeInteger(row.sequence) && row.sequence > (rows[index - 1]?.sequence ?? 0)))
+      return false;
+    const incoming = page.messages.filter((message) => message.sequence > after);
+    if (!incoming.length) return true;
+    const history = this.history();
+    const existing = this.historyKeys();
+    // An acknowledged optimistic send may already be displayed ahead of this cursor.
+    // Preserve its newer edit/reaction state; the window still advances the server cursor.
+    const additions = incoming.filter((message) => !existing.has(keyOf(message)));
+    if (additions.length) {
+      const updated = mergeChatMessages(history, additions).slice(-MAX_HISTORY);
+      this.history.set(updated);
+      if (updated.length >= MAX_HISTORY) this.olderCursor.set(null);
+    }
+    this.serverSequence = incoming.at(-1)!.sequence;
+    this.acknowledge(incoming);
+    const count = additions.filter((message) => message.senderId !== account && !message.deletedAt).length;
+    if (announce && count)
+      this.incomingAnnouncement.update(({ revision }) => ({ count, revision: revision + 1 }));
+    return true;
   }
 
   private async fetchInbox(appendPage: boolean, retryTransient = false): Promise<void> {
@@ -808,6 +848,7 @@ export class ChatsStore {
     this.historyEpoch++;
     this.historyEstablished = false;
     this.serverSequence = null;
+    this.watchSeed.set(null);
     this.historyDirty =
       this.liveHistoryPending =
       this.revalidateHistoryPending =
@@ -1092,7 +1133,8 @@ export class ChatsStore {
       }
       if (mode !== 'older') {
         this.historyEstablished = true;
-        this.serverSequence = newestServer > 0 && Number.isSafeInteger(newestServer) ? newestServer : null;
+        this.serverSequence = Number.isSafeInteger(newestServer) && newestServer >= 0 ? newestServer : null;
+        this.watchSeed.set(this.serverSequence);
       }
       this.acknowledge(messages);
       return mode === 'older' && messages.length > 0;
