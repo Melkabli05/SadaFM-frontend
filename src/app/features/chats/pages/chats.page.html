@@ -291,7 +291,7 @@
               }
             </h2>
           </div>
-          @if (person) {
+          @if (person || blockTarget()) {
             <button
               #conversationMenuTrigger="matMenuTrigger"
               mat-icon-button
@@ -367,6 +367,7 @@
                   Decline</button
                 ><button
                   mat-icon-button
+                  #requestActionsTrigger="matMenuTrigger"
                   [matMenuTriggerFor]="requestActionsMenu"
                   aria-label="Message request actions"
                 >
@@ -378,34 +379,16 @@
                   mat-menu-item
                   type="button"
                   class="destructive"
-                  [matMenuTriggerFor]="requestReport"
+                  [disabled]="offline()"
+                  (click)="
+                    reportRequest(
+                      request.initialMessage.id,
+                      request.initialMessage.text,
+                      requestActionsTrigger
+                    )
+                  "
                 >
                   <mat-icon aria-hidden="true">flag</mat-icon> Report request
-                </button>
-                @if (blockTarget()) {
-                  <button
-                    mat-menu-item
-                    type="button"
-                    class="destructive"
-                    [disabled]="blocking() || offline() || deciding()"
-                    (click)="confirmBlock(blockConfirmation, request.requesterId)"
-                  >
-                    <mat-icon aria-hidden="true">block</mat-icon> Block user
-                  </button>
-                }
-              </mat-menu>
-              <mat-menu #requestReport="matMenu" aria-label="Report request">
-                <button mat-menu-item (click)="report(request.initialMessage.id, 'SPAM')">
-                  Report spam
-                </button>
-                <button mat-menu-item (click)="report(request.initialMessage.id, 'HARASSMENT')">
-                  Report harassment
-                </button>
-                <button mat-menu-item (click)="report(request.initialMessage.id, 'UNSAFE_CONTENT')">
-                  Report unsafe content
-                </button>
-                <button mat-menu-item (click)="report(request.initialMessage.id, 'OTHER')">
-                  Report another issue
                 </button>
               </mat-menu>
             </div>
@@ -576,7 +559,9 @@
                           type="button"
                           class="media-actions"
                           #messageActionTrigger="matMenuTrigger"
-                          [matMenuTriggerFor]="messageActions"
+                          [matMenuTriggerFor]="useMessageActionSheet() ? null : messageActions"
+                          [attr.aria-haspopup]="useMessageActionSheet() ? 'dialog' : 'menu'"
+                          (click)="openMessageActionSheet($event, msg)"
                           (menuOpened)="setOpenedMessageMenu(msg, messageActionTrigger)"
                           (menuClosed)="clearOpenedMessageMenu(msg.key)"
                           [attr.aria-label]="
@@ -595,120 +580,98 @@
                         </button>
                         <mat-menu
                           #messageActions="matMenu"
+                          class="thread-message-actions"
                           aria-label="Message actions"
                           (closed)="restoreClosedMessageMenu($event, messageActionTrigger)"
                         >
-                          @if (canReplyTo(msg)) {
-                            <button mat-menu-item type="button" (click)="beginReply(msg)">
-                              <mat-icon aria-hidden="true">reply</mat-icon> Reply
+                          @let model = actionModel(msg);
+                          @if (model.reactions.length) {
+                            <div
+                              class="message-action-reaction-strip"
+                              role="group"
+                              aria-label="Reactions"
+                              (keydown)="navigateReactionStrip($event)"
+                            >
+                              @for (option of model.reactions; track option.emoji) {
+                                <button
+                                  mat-menu-item
+                                  type="button"
+                                  role="menuitemcheckbox"
+                                  [attr.aria-label]="option.label"
+                                  [attr.aria-checked]="model.selectedReaction === option.emoji"
+                                  (click)="
+                                    chooseDesktopMessageAction(
+                                      { kind: 'reaction', emoji: option.emoji },
+                                      msg,
+                                      messageActionTrigger
+                                    )
+                                  "
+                                >
+                                  <span aria-hidden="true">{{ option.emoji }}</span>
+                                </button>
+                              }
+                            </div>
+                          }
+                          @for (action of model.actions; track action) {
+                            <button
+                              mat-menu-item
+                              type="button"
+                              [class.destructive]="actionLabels[action].destructive"
+                              (click)="
+                                chooseDesktopMessageAction(
+                                  { kind: action },
+                                  msg,
+                                  messageActionTrigger
+                                )
+                              "
+                            >
+                              <mat-icon aria-hidden="true">{{
+                                actionLabels[action].icon
+                              }}</mat-icon>
+                              {{ actionLabels[action].label }}
                             </button>
                           }
-                          @if (msg.text) {
-                            <button mat-menu-item type="button" (click)="copyMessage(msg.text)">
-                              <mat-icon aria-hidden="true">content_copy</mat-icon> Copy text
-                            </button>
-                          }
-                          @if (messageActionsLoading(msg)) {
-                            <button mat-menu-item type="button" disabled>
+                          @if (model.loading) {
+                            <p role="status" class="message-action-loading">
                               Loading message options…
-                            </button>
-                          }
-                          @if (canBeginEdit(msg)) {
-                            <button mat-menu-item type="button" (click)="beginEdit(msg)">
-                              <mat-icon aria-hidden="true">edit</mat-icon> Edit message
-                            </button>
-                          }
-                          @if (messageActionsFor(msg); as options) {
-                            @if (options.canDeleteForMe || options.canDeleteForEveryone) {
-                              <button
-                                mat-menu-item
-                                type="button"
-                                class="destructive"
-                                [disabled]="deletingMessage()"
-                                (click)="confirmMessageDeletion(msg)"
-                              >
-                                <mat-icon aria-hidden="true">delete_outline</mat-icon> Delete
-                                message
-                              </button>
-                            }
-                          }
-                          @if (canReactTo(msg)) {
-                            <button mat-menu-item type="button" [matMenuTriggerFor]="reactionMenu">
-                              <mat-icon aria-hidden="true">add_reaction</mat-icon> React
-                            </button>
-                          }
-                          @if (!own && msg.delivery === 'sent' && msg.id) {
-                            <button
-                              mat-menu-item
-                              type="button"
-                              class="destructive"
-                              [matMenuTriggerFor]="reportOptions"
-                            >
-                              <mat-icon aria-hidden="true">flag</mat-icon> Report message
-                            </button>
-                          }
-                          @if (
-                            !own &&
-                            msg.delivery === 'sent' &&
-                            blockTarget()?.userId === msg.senderId
-                          ) {
-                            <button
-                              mat-menu-item
-                              type="button"
-                              class="destructive"
-                              [disabled]="blocking() || offline()"
-                              (click)="confirmBlock(blockConfirmation, msg.senderId)"
-                            >
-                              <mat-icon aria-hidden="true">block</mat-icon> Block user
-                            </button>
+                            </p>
                           }
                         </mat-menu>
                       }
-                      <mat-menu #reactionMenu="matMenu" aria-label="React to message">
-                        @let selected = selectedReaction(msg);
-                        @for (option of reactionOptions; track option.emoji) {
-                          <button
-                            mat-menu-item
-                            type="button"
-                            role="menuitemcheckbox"
-                            [attr.aria-checked]="selected === option.emoji"
-                            [disabled]="offline() || !msg.id || store.reactingTo().has(msg.id)"
-                            (click)="reactTo(msg, option.emoji)"
-                          >
-                            <span class="reaction-menu-emoji" aria-hidden="true">{{
-                              option.emoji
-                            }}</span>
-                            {{ option.label }}
-                            @if (selected === option.emoji) {
-                              <mat-icon aria-hidden="true">check</mat-icon>
-                            }
-                          </button>
-                        }
-                      </mat-menu>
-                      <mat-menu #reportOptions="matMenu" aria-label="Message actions">
-                        <button mat-menu-item (click)="report(msg.id, 'SPAM')">Report spam</button>
-                        <button mat-menu-item (click)="report(msg.id, 'HARASSMENT')">
-                          Report harassment
-                        </button>
-                        <button mat-menu-item (click)="report(msg.id, 'UNSAFE_CONTENT')">
-                          Report unsafe content
-                        </button>
-                        <button mat-menu-item (click)="report(msg.id, 'OTHER')">
-                          Report another issue
-                        </button>
-                      </mat-menu>
                     </div>
                     @if (!deleted && msg.reactions?.length) {
                       <ul class="message-reactions" aria-label="Message reactions">
                         @for (reaction of msg.reactions; track reaction.emoji) {
                           <li [class.reacted-by-me]="reaction.reactedByMe">
-                            <span class="sr-only">
-                              {{ reactionLabel(reaction.emoji) }}, {{ reaction.count }}.
-                              {{ reaction.reactedByMe ? 'Includes your reaction.' : '' }}
-                            </span>
-                            <span aria-hidden="true"
-                              >{{ reaction.emoji }} {{ reaction.count }}</span
-                            >
+                            @if (canReactTo(msg) && !offline()) {
+                              <button
+                                type="button"
+                                class="reaction-chip"
+                                [attr.aria-label]="
+                                  reactionLabel(reaction.emoji) + ', ' + reaction.count
+                                "
+                                [attr.aria-pressed]="reaction.reactedByMe"
+                                (click)="
+                                  chooseReactionChip(
+                                    $event,
+                                    msg,
+                                    reaction.emoji,
+                                    reaction.reactedByMe
+                                  )
+                                "
+                              >
+                                <span aria-hidden="true"
+                                  >{{ reaction.emoji }} {{ reaction.count }}</span
+                                >
+                              </button>
+                            } @else {
+                              <span class="sr-only"
+                                >{{ reactionLabel(reaction.emoji) }}, {{ reaction.count }}.</span
+                              >
+                              <span aria-hidden="true"
+                                >{{ reaction.emoji }} {{ reaction.count }}</span
+                              >
+                            }
                           </li>
                         }
                       </ul>

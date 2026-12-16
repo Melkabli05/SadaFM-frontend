@@ -24,7 +24,7 @@ import { OverlayContainer } from '@angular/cdk/overlay';
 import { MatRadioModule } from '@angular/material/radio';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { MatBottomSheet, type MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { catchError, debounceTime, firstValueFrom, map, of } from 'rxjs';
 import { MessageComposer } from '../../../shared/ui/message-composer/message-composer';
 import { rxResource, takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -57,6 +57,15 @@ import { ChatsStore, type ChatItem } from '../data-access/chats.store';
 import { ChatGifPlayback } from '../ui/chat-gif-media/chat-gif-playback';
 import { ChatGifMedia } from '../ui/chat-gif-media/chat-gif-media';
 import { DeleteChatMessageDialog } from '../ui/delete-chat-message-dialog';
+import {
+  MESSAGE_ACTIONS,
+  MessageActionsSheet,
+  type MessageActionChoice,
+  type MessageActionsSheetData,
+  type MessageActionModel,
+  type MessageStandardAction,
+} from '../ui/message-actions/message-actions';
+import { ReportMessageSheet, ReportMessageDialog } from '../ui/message-actions/report-message';
 import { ChatVoiceNote } from '../ui/chat-voice-note';
 import { PrivateChatAttention } from '../../../core/services/private-chat-attention';
 import { BrowserStorage } from '../../../core/services/browser-storage';
@@ -126,7 +135,7 @@ interface EditSession {
   ],
   providers: [KlipyGifSearch, ChatGifPlayback],
   templateUrl: './chats.page.html',
-  styleUrls: ['./chats.page.scss', './chats.thread.scss', './chats.mobile.scss'],
+  styleUrls: ['./chats.page.scss', './chats.thread.scss', './chats.mobile.scss', './chats.message-actions.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(window:online)': 'updateConnectivity()',
@@ -164,6 +173,10 @@ export class ChatsPage {
     { initialValue: this.inboxSearch() },
   );
   private readonly breakpoints = inject(BreakpointObserver);
+  private readonly actionBreakpoint = toSignal(
+    this.breakpoints.observe('(max-width: 799px), (pointer: coarse)'),
+  );
+  readonly useMessageActionSheet = computed(() => this.actionBreakpoint()?.matches === true);
   readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -219,9 +232,13 @@ export class ChatsPage {
   private pendingFocusReturn: string | null = null;
   private contextScrollPosition = 0;
   private wasDocking = true;
-  private readonly renderedMessages = computed(
-    () => this.replyContext()?.messages ?? this.store.messages(),
-  );
+  private readonly renderedMessages = computed(() => {
+    const latest = this.store.messages();
+    const context = this.replyContext();
+    if (!context) return latest;
+    const current = new Map(latest.map((item) => [item.id, item]));
+    return context.messages.map((item) => current.get(item.id) ?? item);
+  });
   readonly messageRows = computed(() =>
     groupMessages(this.renderedMessages(), this.firstUnreadMessage()),
   );
@@ -417,6 +434,13 @@ export class ChatsPage {
     gifFrame: Element | null;
   };
   private openedMessageMenu?: { key: string; trigger: MatMenuTrigger };
+  private openedMessageSheet?: {
+    key: string;
+    ref: MatBottomSheetRef<MessageActionsSheet, MessageActionChoice>;
+  };
+  private deferredMenuAction?: { key: string; stop: () => void };
+  private openedReportPicker?: { dismiss: () => void; valid: () => boolean };
+  readonly actionLabels = MESSAGE_ACTIONS;
   readonly isToday = (value: string) =>
     new Date(value).toDateString() === new Date(this.now()).toDateString();
   readonly unseen = signal(false);
@@ -575,7 +599,11 @@ export class ChatsPage {
       this.contextRequest++;
       this.focusReplyTarget = this.returnReplyFocus = this.pendingFocusReturn = null;
       this.cancelMessageHold();
+      this.deferredMenuAction?.stop();
+      this.deferredMenuAction = undefined;
       this.openedMessageMenu?.trigger.closeMenu();
+      this.openedMessageSheet?.ref.dismiss();
+      this.openedReportPicker?.dismiss();
     });
     effect(() => {
       if (this.store.activeStatus() !== 'ACTIVE') {
@@ -587,12 +615,17 @@ export class ChatsPage {
       const active = this.hasMessageActions();
       const items = this.renderedMessages();
       const menu = this.openedMessageMenu;
-      if (
-        menu &&
-        (!active || !items.some((msg) => msg.key === menu.key && this.canActOnMessage(msg)))
-      ) {
+      const sheet = this.openedMessageSheet;
+      const missing = (key: string) =>
+        !active || !items.some((msg) => msg.key === key && this.canActOnMessage(msg));
+      if (menu && missing(menu.key)) {
         menu.trigger.closeMenu();
         queueMicrotask(() => this.restoreMessageActionsFocus());
+      }
+      if (sheet && missing(sheet.key)) sheet.ref.dismiss();
+      this.incoming();
+      if (this.openedReportPicker && !this.openedReportPicker.valid()) {
+        this.openedReportPicker.dismiss();
       }
     });
     if (this.supportBrowser) {
@@ -637,6 +670,9 @@ export class ChatsPage {
       viewport?.addEventListener('scroll', recheckRead);
       this.destroyRef.onDestroy(() => {
         this.cancelMessageHold();
+        this.deferredMenuAction?.stop();
+        this.openedMessageSheet?.ref.dismiss();
+        this.openedReportPicker?.dismiss();
         mediaListening.abort();
         clearTimeout(this.detailsRefreshTimer);
         clearTimeout(this.copyFeedbackTimer);
@@ -1314,7 +1350,8 @@ export class ChatsPage {
       !!msg.id &&
       !msg.deletedAt &&
       !msg.locallyDeleted &&
-      msg.delivery === 'sent'
+      msg.delivery === 'sent' &&
+      this.store.canReactToMessage(msg.id)
     );
   }
 
@@ -1374,14 +1411,277 @@ export class ChatsPage {
     button.click();
   }
 
-  setOpenedMessageMenu(message: ChatItem, trigger: MatMenuTrigger): void {
-    this.openedMessageMenu = { key: message.key, trigger };
+  navigateReactionStrip(event: KeyboardEvent): void {
+    if (
+      (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') ||
+      !(event.currentTarget instanceof HTMLElement)
+    )
+      return;
+    const strip = event.currentTarget;
+    const choices = Array.from(strip.querySelectorAll<HTMLButtonElement>('button:not([disabled])'));
+    const index = choices.findIndex((choice) => choice === this.doc.activeElement);
+    if (index < 0 || !choices.length) return;
+    const rtl = this.doc.defaultView?.getComputedStyle(strip).direction === 'rtl';
+    const offset = (event.key === 'ArrowRight' ? 1 : -1) * (rtl ? -1 : 1);
+    event.preventDefault();
+    event.stopPropagation();
+    choices[(index + offset + choices.length) % choices.length]?.focus();
+  }
+
+  actionModel(message: ChatItem): MessageActionModel {
+    const actions: MessageStandardAction[] = [];
+    const other =
+      message.senderId !== this.store.accountId() &&
+      message.delivery === 'sent' &&
+      !!message.id &&
+      !message.deletedAt &&
+      !message.locallyDeleted;
+    if (this.canReplyTo(message)) actions.push('reply');
+    if (message.text) actions.push('copy');
+    if (this.canBeginEdit(message)) actions.push('edit');
+    const deletion = this.messageActionsFor(message);
+    if (!this.deletingMessage() && (deletion?.canDeleteForMe || deletion?.canDeleteForEveryone)) {
+      actions.push('delete');
+    }
+    if (other && !this.offline()) actions.push('report');
+    return {
+      reactions: this.canReactTo(message) && !this.offline() ? this.reactionOptions : [],
+      selectedReaction: this.selectedReaction(message) ?? null,
+      actions,
+      loading: this.messageActionsLoading(message),
+    };
+  }
+
+  private scopeForMessage(message: ChatItem): () => boolean {
+    const account = this.store.accountId();
+    const conversation = this.id();
+    return () =>
+      !!account &&
+      conversation === message.conversationId &&
+      account === this.store.accountId() &&
+      conversation === this.id() &&
+      !this.destroyRef.destroyed &&
+      this.hasMessageActions();
+  }
+
+  private selectMutationTarget(message: ChatItem): void {
     const account = this.store.accountId();
     this.mutationTarget.set(
       account && message.id && this.canOfferMutation(message)
         ? { account, conversation: message.conversationId, message: message.id }
         : null,
     );
+  }
+
+  setOpenedMessageMenu(message: ChatItem, trigger: MatMenuTrigger): void {
+    this.openedMessageMenu = { key: message.key, trigger };
+    this.selectMutationTarget(message);
+  }
+
+  openMessageActionSheet(event: MouseEvent, message: ChatItem): void {
+    if (
+      !this.useMessageActionSheet() ||
+      this.openedMessageSheet ||
+      this.hasReadOverlay() ||
+      !this.canActOnMessage(message)
+    )
+      return;
+    const valid = this.scopeForMessage(message);
+    if (!valid()) return;
+    if (event.currentTarget instanceof HTMLElement)
+      event.currentTarget.focus({ preventScroll: true });
+    this.selectMutationTarget(message);
+    const currentMessage = () => this.renderedMessages().find(({ key }) => key === message.key);
+    const model = computed(() => {
+      const current = currentMessage();
+      return current && valid() && this.canActOnMessage(current)
+        ? this.actionModel(current)
+        : { reactions: [], selectedReaction: null, actions: [] };
+    });
+    const ref = this.bottomSheet.open<
+      MessageActionsSheet,
+      MessageActionsSheetData,
+      MessageActionChoice
+    >(MessageActionsSheet, {
+      ariaLabel: 'Message actions',
+      data: {
+        model,
+        copy: () => {
+          const current = currentMessage();
+          if (valid() && current?.text && !current.deletedAt && !current.locallyDeleted) {
+            void this.copyMessage(current.text);
+          }
+        },
+      },
+    });
+    this.openedMessageSheet = { key: message.key, ref };
+    void firstValueFrom(ref.afterDismissed()).then((choice) => {
+      if (this.openedMessageSheet?.ref === ref) this.openedMessageSheet = undefined;
+      this.heldGifFrame = null;
+      const current = currentMessage();
+      if (choice && current && valid() && choice.kind !== 'copy') {
+        void this.applyMessageAction(choice, current, valid);
+      }
+      this.mutationTarget.set(null);
+    });
+  }
+
+  chooseDesktopMessageAction(
+    choice: MessageActionChoice,
+    message: ChatItem,
+    trigger: MatMenuTrigger,
+  ): void {
+    const valid = this.scopeForMessage(message);
+    if (!valid()) return;
+    if (choice.kind !== 'delete' && choice.kind !== 'report') {
+      void this.applyMessageAction(choice, message, valid);
+      return;
+    }
+    this.afterMenuDetached(trigger, message.key, () => {
+      const current = this.renderedMessages().find(({ key }) => key === message.key);
+      if (current && valid()) void this.applyMessageAction(choice, current, valid);
+      this.mutationTarget.set(null);
+    });
+  }
+
+  private afterMenuDetached(trigger: MatMenuTrigger, key: string, callback: () => void): void {
+    // Defer a follow-up modal until the actual menu DOM and its focus trap have been removed.
+    const panel = this.doc.getElementById(trigger.menu?.panelId ?? '');
+    if (!panel?.isConnected) {
+      callback();
+      return;
+    }
+    this.deferredMenuAction?.stop();
+    const finish = () => {
+      this.deferredMenuAction?.stop();
+      this.deferredMenuAction = undefined;
+      callback();
+    };
+    const observer = new MutationObserver(() => {
+      if (!panel.isConnected) finish();
+    });
+    observer.observe(this.overlay.getContainerElement(), { childList: true, subtree: true });
+    const deadline = setTimeout(() => {
+      if (!panel.isConnected) finish();
+      else {
+        this.deferredMenuAction?.stop();
+        this.deferredMenuAction = undefined;
+        this.mutationTarget.set(null);
+      }
+    }, 1000);
+    this.deferredMenuAction = {
+      key,
+      stop: () => {
+        observer.disconnect();
+        clearTimeout(deadline);
+      },
+    };
+    trigger.closeMenu();
+  }
+
+  private async applyMessageAction(
+    choice: MessageActionChoice,
+    message: ChatItem,
+    valid: () => boolean,
+  ): Promise<void> {
+    if (!valid() || !this.canActOnMessage(message)) return;
+    if (choice.kind === 'reaction') {
+      this.reactTo(message, choice.emoji);
+      return;
+    }
+    if (!this.actionModel(message).actions.includes(choice.kind)) return;
+    switch (choice.kind) {
+      case 'reply':
+        this.beginReply(message);
+        break;
+      case 'copy':
+        if (message.text) await this.copyMessage(message.text);
+        break;
+      case 'edit':
+        this.beginEdit(message);
+        break;
+      case 'delete':
+        await this.confirmMessageDeletion(message);
+        break;
+      case 'report': {
+        const current = () =>
+          valid() &&
+          this.renderedMessages().some(
+            (row) => row.key === message.key && this.actionModel(row).actions.includes('report'),
+          );
+        await this.openReportPicker(message.id, message.text, current);
+        break;
+      }
+    }
+  }
+
+  reportRequest(id: string, text: string | null, trigger: MatMenuTrigger): void {
+    const account = this.store.accountId();
+    const thread = this.id();
+    const valid = () =>
+      !!account &&
+      account === this.store.accountId() &&
+      thread === this.id() &&
+      this.incoming()?.initialMessage.id === id &&
+      !this.offline() &&
+      !this.destroyRef.destroyed;
+    if (!valid()) return;
+    this.afterMenuDetached(trigger, id, () => void this.openReportPicker(id, text, valid));
+  }
+
+  private async openReportPicker(
+    id: string | null,
+    preview: string | null,
+    valid: () => boolean,
+  ): Promise<void> {
+    if (!id || !valid()) return;
+    const data = { preview };
+    const config = { data, ariaLabel: 'Report message', autoFocus: 'first-heading' as const };
+    const sheet = this.useMessageActionSheet()
+      ? this.bottomSheet.open<ReportMessageSheet, typeof data, ReportReason>(
+          ReportMessageSheet,
+          config,
+        )
+      : null;
+    const dialog = sheet
+      ? null
+      : this.dialog.open<ReportMessageDialog, typeof data, ReportReason>(
+          ReportMessageDialog,
+          config,
+        );
+    const modal = {
+      valid,
+      dismiss: () => {
+        sheet?.dismiss();
+        dialog?.close();
+      },
+    };
+    this.openedReportPicker = modal;
+    try {
+      const closed = sheet?.afterDismissed() ?? dialog?.afterClosed();
+      const reason = closed ? await firstValueFrom(closed) : undefined;
+      if (reason && valid()) await this.report(id, reason);
+    } finally {
+      if (this.openedReportPicker === modal) this.openedReportPicker = undefined;
+    }
+  }
+
+  chooseReactionChip(
+    event: MouseEvent,
+    message: ChatItem,
+    emoji: ChatReactionEmoji,
+    own: boolean,
+  ): void {
+    if (own) {
+      this.reactTo(message, emoji);
+      return;
+    }
+    if (!(event.currentTarget instanceof HTMLElement)) return;
+    const trigger = event.currentTarget
+      .closest('.message')
+      ?.querySelector<HTMLButtonElement>('.media-actions');
+    trigger?.focus({ preventScroll: true });
+    trigger?.click();
   }
 
   restoreClosedMessageMenu(
@@ -1396,7 +1696,7 @@ export class ChatsPage {
     if (this.openedMessageMenu?.key === key) {
       this.openedMessageMenu = undefined;
       this.heldGifFrame = null;
-      this.mutationTarget.set(null);
+      if (this.deferredMenuAction?.key !== key) this.mutationTarget.set(null);
     }
   }
 
@@ -1413,7 +1713,7 @@ export class ChatsPage {
     if (
       frame &&
       (this.messageHold?.gifFrame === frame ||
-        (this.heldGifFrame === frame && this.openedMessageMenu))
+        (this.heldGifFrame === frame && (this.openedMessageMenu || this.openedMessageSheet)))
     ) {
       // Only a GIF touch hold that we are handling suppresses its competing image callout.
       event.preventDefault();

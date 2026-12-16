@@ -190,3 +190,9 @@
     inline-size: min(35rem, calc(100vw - 32px)) !important;
   }
 }
+
+/* Let six full-size reaction targets share one row when the viewport allows. */
+.mat-mdc-menu-panel:has(.message-action-reaction-strip) {
+  min-width: min(calc(6 * var(--touch-min) + var(--sp-s)), 95vw);
+  max-width: min(22rem, 95vw);
+}

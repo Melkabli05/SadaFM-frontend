@@ -13,6 +13,7 @@ import { firstValueFrom, type Observable, Subject, takeUntil } from 'rxjs';
 import {
   ChatsApi,
   type ChatMessage,
+  type ChatReaction,
   type ChatReactionEmoji,
   type ChatReply,
   type ChatGif,
@@ -91,6 +92,25 @@ export function reconcileNewestMessages(
   );
   return mergeChatMessages(retained, incoming);
 }
+function withReactionIntent(
+  reactions: readonly ChatReaction[] | null | undefined,
+  desired: ChatReactionEmoji | null,
+): readonly ChatReaction[] {
+  const prior = reactions ?? [];
+  if ((prior.find((item) => item.reactedByMe)?.emoji ?? null) === desired) return prior;
+  const next = prior
+    .map((item) => ({
+      ...item,
+      count: item.count - Number(item.reactedByMe) + Number(item.emoji === desired),
+      reactedByMe: item.emoji === desired,
+    }))
+    .filter((item) => item.count > 0);
+  if (desired && !next.some((item) => item.emoji === desired)) {
+    next.push({ emoji: desired, count: 1, reactedByMe: true });
+  }
+  return next;
+}
+
 function append<T extends { conversationId: string }>(
   current: readonly T[],
   incoming: readonly T[],
@@ -172,8 +192,18 @@ export class ChatsStore {
   // A stale inbox refresh must not override an explicit read denial or confirmed block.
   private readonly denied = signal(new Map<string, symbol>());
   private readonly history = signal<ChatItem[]>([]);
-  private readonly pendingReactions = signal<ReadonlySet<string>>(new Set());
-  readonly reactingTo = this.pendingReactions.asReadonly();
+  private readonly visibleReactionMessages = computed(() => {
+    const rows = new Map<string, ChatItem>();
+    for (const row of this.history()) {
+      if (row.id && !row.deletedAt && !row.locallyDeleted) rows.set(row.id, row);
+    }
+    return rows;
+  });
+  // Only latest intent per committed message overlays authoritative history.
+  private readonly reactionIntents = signal(
+    new Map<string, { token: symbol; desired: ChatReactionEmoji | null }>(),
+  );
+  readonly reactingTo = computed(() => new Set(this.reactionIntents().keys()));
   private readonly advancePending = new Map<string, number>();
   private readonly advanceQueued = new Map<string, number>();
   private readonly advanced = new Map<string, number>();
@@ -282,8 +312,14 @@ export class ChatsStore {
   readonly messages = computed(() => {
     const history = this.history();
     const seen = new Set(history.map((message) => message.key));
+    const intents = this.reactionIntents();
     return [
-      ...history,
+      ...history.map((item) => {
+        const desired = item.id ? intents.get(item.id)?.desired : undefined;
+        return desired === undefined || item.deletedAt || item.locallyDeleted
+          ? item
+          : { ...item, reactions: withReactionIntent(item.reactions, desired) };
+      }),
       ...[...this.outbox().values()].filter(
         (item) => item.conversationId === this.active() && !seen.has(item.key),
       ),
@@ -324,7 +360,7 @@ export class ChatsStore {
     this.requestItems.set([]);
     this.selectedRequest.set(null);
     this.requestSeenPending.clear();
-    this.pendingReactions.set(new Set());
+    this.reactionIntents.set(new Map());
     this.history.set([]);
     this.drafts.set(new Map());
     this.replies.set(new Map());
@@ -403,55 +439,66 @@ export class ChatsStore {
     }
   }
 
+  canReactToMessage(messageId: string): boolean {
+    return (
+      !!this.active() &&
+      this.activeStatus() === 'ACTIVE' &&
+      this.visibleReactionMessages().has(messageId)
+    );
+  }
+
   async toggleReaction(messageId: string, emoji: ChatReactionEmoji): Promise<void> {
     const id = this.active();
-    const epoch = this.epoch;
+    if (!id || !this.canReactToMessage(messageId)) return;
     const historyEpoch = this.historyEpoch;
-    const message = this.history().find((item) => item.id === messageId);
-    if (
-      !id ||
-      this.activeStatus() !== 'ACTIVE' ||
-      !message ||
-      message.deletedAt ||
-      message.locallyDeleted ||
-      this.pendingReactions().has(messageId)
-    )
-      return;
-    const denial = this.denied().get(id);
+    const row = this.visibleReactionMessages().get(messageId);
+    const intents = this.reactionIntents();
+    const existing = intents.get(messageId);
+    const selected =
+      existing === undefined
+        ? (row?.reactions?.find((item) => item.reactedByMe)?.emoji ?? null)
+        : existing.desired;
+    const token = existing?.token ?? Symbol();
+    this.reactionIntents.set(
+      new Map(intents).set(messageId, {
+        token,
+        desired: selected === emoji ? null : emoji,
+      }),
+    );
+    if (existing) return; // A running request will apply the latest queued intent.
+
+    const activeIntent = () => this.reactionIntents().get(messageId);
     const current = () =>
-      this.epoch === epoch &&
       this.historyEpoch === historyEpoch &&
       this.active() === id &&
-      this.denied().get(id) === denial;
-    const selected = message.reactions?.find((item) => item.reactedByMe)?.emoji;
-    this.pendingReactions.update((pending) => new Set(pending).add(messageId));
+      activeIntent()?.token === token &&
+      this.canReactToMessage(messageId);
     this.actionError.set(null);
     try {
-      const result = await this.call(
-        this.api.react(id, messageId, selected === emoji ? null : emoji),
-      );
-      if (!current()) return;
-      const reactions = pageList(result.reactions);
-      // A reaction only changes this message's summary, not its sequence or inbox/read state.
-      this.history.update((items) =>
-        items.map((item) =>
-          item.id === messageId && !item.deletedAt && !item.locallyDeleted
-            ? { ...item, reactions }
-            : item,
-        ),
-      );
+      while (current()) {
+        const intent = activeIntent();
+        if (!intent) return;
+        const { desired } = intent;
+        const result = await this.call(this.api.react(id, messageId, desired));
+        if (!current()) return;
+        const reactions = pageList(result.reactions);
+        this.history.update((items) =>
+          items.map((item) => (item.id === messageId ? { ...item, reactions } : item)),
+        );
+        const confirmed = reactions.find((item) => item.reactedByMe)?.emoji ?? null;
+        const latest = activeIntent()?.desired;
+        if (latest === desired || latest === confirmed) return;
+      }
     } catch (error) {
       if (current())
         this.actionError.set(safeError(error, 'Couldn’t update your reaction. Try again.'));
     } finally {
-      if (this.epoch === epoch) {
-        this.pendingReactions.update((pending) => {
-          const remaining = new Set(pending);
-          remaining.delete(messageId);
-          return remaining;
-        });
-      }
+      if (activeIntent()?.token === token) this.clearReactionIntent(messageId);
     }
+  }
+
+  private clearReactionIntent(messageId: string): void {
+    this.reactionIntents.update((intents) => withoutDraft(intents, messageId));
   }
 
   onSync(live = false, refreshHistory = false): void {
@@ -685,6 +732,7 @@ export class ChatsStore {
     this.loadingHistory.set(false);
     this.loadingOlder.set(false);
     this.historyError.set(null);
+    this.reactionIntents.set(new Map());
     this.history.set([]);
     this.olderCursor.set(null);
     if (id) await this.fetchHistory('initial');
@@ -736,6 +784,7 @@ export class ChatsStore {
       this.denied().has(conversationId)
     )
       return;
+    this.clearReactionIntent(messageId);
     const withoutQuote = (item: ChatItem): ChatItem =>
       item.reply?.messageId === messageId
         ? { ...item, reply: { messageId, available: false } }
@@ -970,6 +1019,7 @@ export class ChatsStore {
   private denyConversation(id: string): void {
     this.denied.update((entries) => new Map(entries).set(id, Symbol()));
     if (this.active() === id) {
+      this.reactionIntents.set(new Map());
       this.history.set([]);
       this.olderCursor.set(null);
     }

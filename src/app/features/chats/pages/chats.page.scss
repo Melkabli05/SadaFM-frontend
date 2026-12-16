@@ -594,30 +594,3 @@ button.quote-preview {
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
-
-.message-reactions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-xxs);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--mat-sys-on-surface-variant);
-
-  li {
-    padding: var(--sp-xxs) var(--sp-xs);
-    border-radius: var(--r-full);
-    background: var(--mat-sys-surface-container);
-    font-size: var(--mat-sys-label-medium-size);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .reacted-by-me {
-    background: var(--mat-sys-primary-container);
-    color: var(--mat-sys-on-primary-container);
-  }
-}
-
-.reaction-menu-emoji {
-  margin-inline-end: var(--sp-s);
-}

@@ -15,3 +15,9 @@ Reply is available from the message menu by tap or keyboard. Swipe-to-reply is n
 Quoted content is short and evaluated for the viewer at read time, not copied into replies. Message edits, removals, and reactions cause an account-scoped history refresh on the existing authenticated stream, not a notification, new unread message, or bump in conversation order. Phone-level notifications that were already delivered cannot reliably be recalled.
 
 Translation, corrections, forwarding, and audio transcription are not part of this release. Device and assistive-technology checks are still required before claiming accessibility conformance.
+
+## Action presentation
+
+The direct message button, keyboard shortcut, and optional hold open the same actions: a compact bottom sheet on touch layouts and an anchored menu on desktop. Reactions are available in the first surface, not a submenu. The mobile strip wraps before it would reduce targets below 48 CSS px. Selecting a reaction only affects that message, and a refusal restores its confirmed state.
+
+Reporting opens a separate, focused confirmation with the server-supported reasons (Spam, Harassment, Inappropriate content, Other). The previous action surface closes before the report or deletion confirmation opens. Closing an action surface returns focus to the originating control when the message is still present.

@@ -140,7 +140,7 @@ describe('ChatsStore', () => {
     expect(await wrong).toEqual([]);
   });
 
-  it('sets, replaces and removes one reaction from server summaries without changing order or unread', async () => {
+  it('applies one optimistic reaction and serializes the latest rapid intent without changing inbox', async () => {
     await connected();
     const before = store.inbox();
     const target = `${url}/msg-2/reaction`;
@@ -148,24 +148,66 @@ describe('ChatsStore', () => {
     const first = store.toggleReaction('msg-2', '👍');
     const pending = http.expectOne({ method: 'PUT', url: target });
     expect(pending.request.body).toEqual({ emoji: '👍' });
-    expect(store.messages()[0]?.reactions).toBeUndefined();
+    expect(store.messages()[0]?.reactions).toEqual([{ emoji: '👍', count: 1, reactedByMe: true }]);
+
     await store.toggleReaction('msg-2', '🔥');
+    await store.toggleReaction('msg-2', '👏');
     http.expectNone(target);
+    expect(store.messages()[0]?.reactions).toEqual([{ emoji: '👏', count: 1, reactedByMe: true }]);
     pending.flush({ reactions: [{ emoji: '👍', count: 2, reactedByMe: true }] });
+    await Promise.resolve();
+    const latest = http.expectOne({ method: 'PUT', url: target });
+    expect(latest.request.body).toEqual({ emoji: '👏' });
+    expect(store.messages()[0]?.reactions).toEqual([
+      { emoji: '👍', count: 1, reactedByMe: false },
+      { emoji: '👏', count: 1, reactedByMe: true },
+    ]);
+    latest.flush({ reactions: [{ emoji: '👏', count: 3, reactedByMe: true }] });
     await first;
-    expect(store.messages()[0]?.reactions).toEqual([{ emoji: '👍', count: 2, reactedByMe: true }]);
 
-    const replace = store.toggleReaction('msg-2', '🔥');
-    const replacement = http.expectOne({ method: 'PUT', url: target });
-    expect(replacement.request.body).toEqual({ emoji: '🔥' });
-    replacement.flush({ reactions: [{ emoji: '🔥', count: 1, reactedByMe: true }] });
-    await replace;
-
-    const remove = store.toggleReaction('msg-2', '🔥');
+    const remove = store.toggleReaction('msg-2', '👏');
+    expect(store.messages()[0]?.reactions).toEqual([{ emoji: '👏', count: 2, reactedByMe: false }]);
     http.expectOne({ method: 'DELETE', url: target }).flush({});
     await remove;
     expect(store.messages()[0]).toMatchObject({ id: 'msg-2', sequence: 2, reactions: [] });
     expect(store.inbox()).toBe(before);
+  });
+
+  it('rolls back only the failed reaction and keeps newer peer totals', async () => {
+    await connected();
+    const pending = store.toggleReaction('msg-2', '❤️');
+    const mutation = http.expectOne({ method: 'PUT', url: `${url}/msg-2/reaction` });
+    const refreshing = store.refresh();
+    lists();
+    http.expectOne(url).flush({
+      messages: [
+        {
+          ...message(2, 'existing', 'peer'),
+          reactions: [{ emoji: '❤️', count: 4, reactedByMe: false }],
+        },
+      ],
+      nextBeforeSequence: 2,
+    });
+    await refreshing;
+    expect(store.messages()[0]?.reactions).toEqual([{ emoji: '❤️', count: 5, reactedByMe: true }]);
+    mutation.flush({}, { status: 503, statusText: 'Unavailable' });
+    await pending;
+    expect(store.messages()[0]?.reactions).toEqual([{ emoji: '❤️', count: 4, reactedByMe: false }]);
+    expect(store.actionError()).toBe('Couldn’t update your reaction. Try again.');
+  });
+
+  it('does not replay a queued reaction after leaving the conversation', async () => {
+    await connected();
+    const target = `${url}/msg-2/reaction`;
+    const inFlight = store.toggleReaction('msg-2', '👍');
+    const mutation = http.expectOne(target);
+    await store.toggleReaction('msg-2', '🔥');
+    await store.open(null);
+    mutation.flush({ reactions: [{ emoji: '👍', count: 1, reactedByMe: true }] });
+    await inFlight;
+    http.expectNone(target);
+    expect(store.reactingTo().size).toBe(0);
+    expect(store.messages()).toEqual([]);
   });
 
   it('does not replace a confirmed reaction with history requested before it was saved', async () => {
