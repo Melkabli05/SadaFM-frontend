@@ -150,7 +150,7 @@ describe('MainLayout', () => {
         },
         messagingRefresh: signal(0),
         streamHealthy: signal(false),
-        command: () => Promise.resolve(undefined),
+        command: (_command: unknown, complete?: (result: { ok: true; value: undefined }) => void) => complete?.({ ok: true, value: undefined }),
       },
     });
     const fixture = TestBed.createComponent(MainLayout);
