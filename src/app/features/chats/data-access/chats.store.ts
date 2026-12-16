@@ -579,7 +579,7 @@ export class ChatsStore {
         const intent = activeIntent();
         if (!intent) return;
         const { desired } = intent;
-        const result = await this.call(this.api.react(id, messageId, desired));
+        const result = await this.api.react(id, messageId, desired, this.accountRequests.signal);
         if (!current()) return;
         const reactions = pageList(result.reactions);
         this.history.update((items) =>
@@ -1471,27 +1471,27 @@ export class ChatsStore {
     try {
       const op =
         item.recording && item.voice
-          ? this.api.sendVoice(
+          ? this.call(this.api.sendVoice(
               item.conversationId,
               item.clientMessageId,
               item.recording,
               item.voice.durationMs,
               item.uploadWaveform,
               replyToMessageId,
-            )
+            ))
           : item.gifProviderId
-            ? this.api.sendGif(
+            ? this.call(this.api.sendGif(
                 item.conversationId,
                 item.clientMessageId,
                 item.gifProviderId,
                 replyToMessageId,
-              )
+              ))
             : this.api.send(item.conversationId, {
                 clientMessageId: item.clientMessageId,
                 text: item.text ?? '',
                 ...(replyToMessageId ? { replyToMessageId } : {}),
-              });
-      const result = await this.call(op);
+              }, this.accountRequests.signal);
+      const result = await op;
       if (epoch !== this.epoch) return false;
       // A history refresh can already have confirmed this send with newer message state.
       if (this.outbox().has(item.key)) this.acceptDelivery(result);
@@ -1564,7 +1564,7 @@ export class ChatsStore {
     this.starting.set(true);
     this.startError.set(null);
     try {
-      const result = await this.call(this.api.start(recipientId, payload));
+      const result = await this.api.start(recipientId, payload, this.accountRequests.signal);
       if (epoch !== this.epoch) return null;
       this.startRetry = null;
       this.knownStatus.set({
@@ -1703,9 +1703,7 @@ export class ChatsStore {
     const inboxGeneration = this.inboxGeneration;
     this.readInFlight.set(id, read);
     try {
-      const { lastReadSequence, unreadCount } = await this.call(
-        this.api.advanceRead(id, throughSequence),
-      );
+      const { lastReadSequence, unreadCount } = await this.api.advanceRead(id, throughSequence, this.accountRequests.signal);
       if (epoch !== this.epoch) return;
       if (lastReadSequence < (this.advanced.get(id) ?? 0)) return;
       this.rememberReadCursor(id, lastReadSequence);
