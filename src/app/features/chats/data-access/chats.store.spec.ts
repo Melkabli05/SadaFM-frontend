@@ -660,6 +660,41 @@ describe('ChatsStore', () => {
     expect(store.incomingAnnouncement()).toEqual({ count: 1, revision: 1 });
   });
 
+  it('coalesces repeated hints for the same chat into a single incremental history request', async () => {
+    await connected();
+    store.onSync(true, false, false, true, 'room');
+    store.onSync(true, false, false, true, 'room');
+    await Promise.resolve();
+    http.expectOne(conversation).flush({ items: [row] });
+    http.expectNone(requests);
+    http.expectNone(url);
+    http.expectOne(url + '/after?afterSequence=2').flush({
+      messages: [message(3, 'scoped', 'peer')], hasMore: false,
+    });
+    await Promise.resolve();
+    expect(store.messages().some((entry) => entry.sequence === 3)).toBe(true);
+  });
+
+  it('uses a fresh send acknowledgement to request only history after the server cursor', async () => {
+    await connected();
+    store.setDraft('Text');
+    const sending = store.send();
+    const post = http.expectOne({ method: 'POST', url });
+    const saved = message(4, (post.request.body as DraftPayload).clientMessageId);
+    post.flush({ conversationId: 'room', status: 'ACTIVE', message: saved,
+      inboxUpdate: { lastActivityAt: saved.createdAt, unreadCount: 0 } });
+    await sending;
+    await Promise.resolve();
+    http.expectOne(conversation).flush({ items: [row] });
+    http.expectNone(requests);
+    http.expectNone(url);
+    http.expectOne(url + '/after?afterSequence=2').flush({
+      messages: [message(3, 'peer-message', 'peer'), saved], hasMore: false,
+    });
+    await Promise.resolve();
+    expect(store.messages().map((entry) => entry.sequence)).toEqual([2, 3, 4]);
+  });
+
   it('uses the server cursor, not a newer optimistic acknowledgement', async () => {
     await connected();
     const scheduled = vi.spyOn(store, 'onSync').mockImplementation(() => undefined);

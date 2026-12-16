@@ -132,6 +132,7 @@ export interface MessageResult {
   conversationId: string;
   status: ConversationStatus;
   message: ChatMessage;
+  inboxUpdate?: { lastActivityAt: string; unreadCount: number } | null;
 }
 
 export interface PendingRequest {
