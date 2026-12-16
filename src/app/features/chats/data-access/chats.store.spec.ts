@@ -157,6 +157,23 @@ describe('ChatsStore', () => {
     http.expectNone(requests);
   });
 
+  it('applies a complete scoped mutation revision without any messaging GET', async () => {
+    await connected();
+    const edited = { ...message(2, 'existing', 'peer'), kind: 'TEXT' as const, text: 'Changed',
+      editedAt: '2026-12-16T18:00:00Z' };
+    const item = { ...row, lastMessagePreview: 'Changed' };
+    expect(store.applyRevision({
+      account: 'me', live: true, invalidateHistory: false, conversationId: 'room',
+      mutation: { conversationId: 'room', messageId: edited.id, message: edited },
+      inboxState: { item, unreadSummary: { unreadMessages: 1, unreadConversations: 1,
+        pendingRequests: 0, unseenRequests: 0 } },
+    }, 8)).toBe(false);
+    await settleResources();
+    expect(store.messages()[0]?.text).toBe('Changed');
+    expect(store.inbox()[0]?.lastMessagePreview).toBe('Changed');
+    http.expectNone(req => req.url.startsWith(conversation) || req.url === requests);
+  });
+
   it('opens a snapshot-capable thread with one read and adopts its permissions', async () => {
     store.setRequestsVisible(false);
     store.setAccount('me');
