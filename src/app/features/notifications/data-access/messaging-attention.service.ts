@@ -39,7 +39,7 @@ import { ChatsAvailability } from '../../../core/services/chats-availability';
 import { PrivateChatAttention } from '../../../core/services/private-chat-attention';
 import { ChatsApi } from '../../chats/data-access/chats.api';
 import type { MessagingNoticeDto } from '../models/notification.model';
-import { NotificationStreamService } from './notification-stream.service';
+import { ChatSocketService } from '../../chats/data-access/chat-socket.service';
 
 interface UnreadSummary {
   readonly unreadMessages: number;
@@ -116,7 +116,7 @@ export class MessagingAttentionService {
   private readonly overlayBusy = signal(false);
   private readonly endpoint = `${inject(API_BASE_URL)}/v1/conversations`;
   private readonly availability = inject(ChatsAvailability);
-  private readonly stream = inject(NotificationStreamService);
+  private readonly stream = inject(ChatSocketService);
   private readonly preferences = inject(PreferencesStore);
   private readonly scope = signal<MessagingContext | null>(null);
   private readonly foreground = signal(false);
@@ -252,12 +252,8 @@ export class MessagingAttentionService {
       .pipe(
         switchMap(({ account, clientId, context, foreground }) =>
           account && account === this.availability.accountId()
-            ? this.http
-                .put(
-                  `${this.endpoint}/notification-activity`,
-                  { clientId, ...context, foreground },
-                  { keepalive: true },
-                )
+            ? this.stream
+                .command<void>({ operation: 'ACTIVITY', activity: { clientId, ...context, foreground } })
                 .pipe(
                   timeout(8_000),
                   catchError(() => EMPTY),

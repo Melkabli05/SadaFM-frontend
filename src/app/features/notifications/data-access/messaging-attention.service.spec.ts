@@ -8,7 +8,7 @@ import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import { PreferencesStore } from '../../../core/preferences/preferences.store';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
 import { ChatsApi } from '../../chats/data-access/chats.api';
-import { NotificationStreamService } from './notification-stream.service';
+import { ChatSocketService } from '../../chats/data-access/chat-socket.service';
 import {
   acceptsMessagingNotice,
   MessagingAttentionService,
@@ -74,7 +74,7 @@ describe('authoritative unread attention', () => {
         { provide: ChatsAvailability, useValue: { accountId: account } },
         { provide: PreferencesStore, useValue: { preferences: signal(undefined) } },
         {
-          provide: NotificationStreamService,
+          provide: ChatSocketService,
           useValue: {
             messagingRefresh: revision,
             streamHealthy: signal(false),

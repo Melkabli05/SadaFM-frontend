@@ -119,3 +119,20 @@ test('messages never inherit cacheable upstream headers', async (t) => {
   const result = await worker.fetch(new Request(APP + '/api/v1/conversations'), {});
   assert.equal(result.headers.get('Cache-Control'), 'private, no-store');
 });
+
+test('forwards only the exact chat upgrade, preserving the 101 response and protocol', async (t) => {
+  const upgrade = { status: 101, webSocket: {} };
+  const fetch = t.mock.method(globalThis, 'fetch', async (request) => {
+    assert.equal(request.url, USER + '/ws/chat');
+    assert.equal(request.headers.get('Upgrade'), 'websocket');
+    assert.equal(request.headers.get('Sec-WebSocket-Protocol'), 'sadafm-chat-v1, ticket.synthetic');
+    return upgrade;
+  });
+  const request = new Request(APP + '/api/ws/chat', {
+    headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': 'sadafm-chat-v1, ticket.synthetic' },
+  });
+  assert.equal(await worker.fetch(request, {}), upgrade);
+  assert.equal((await worker.fetch(new Request(APP + '/api/ws/chat'), {})).status, 400);
+  assert.equal((await worker.fetch(new Request(APP + '/api/ws/chat?token=not-allowed', request), {})).status, 400);
+  assert.equal(fetch.mock.callCount(), 1);
+});

@@ -7,7 +7,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { Component } from '@angular/core';
 import { NavigationEnd, provideRouter, Router } from '@angular/router';
 import { AuthService } from '@auth0/auth0-angular';
-import { BehaviorSubject, filter, firstValueFrom, from, Subject } from 'rxjs';
+import { BehaviorSubject, EMPTY, filter, firstValueFrom, from, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { LiveRoomStore } from '../../features/room/store/live-room-store';
 import { VoiceRoomDto } from '../../shared/models/voice-room.model';
@@ -15,6 +15,7 @@ import { ToastNotifier } from '../../core/services/toast-notifier';
 import { ChatsAvailability } from '../../core/services/chats-availability';
 import type { MessagingNoticeDto } from '../../features/notifications/models/notification.model';
 import { NotificationStreamService } from '../../features/notifications/data-access/notification-stream.service';
+import { ChatSocketService } from '../../features/chats/data-access/chat-socket.service';
 import { MainLayout } from './main-layout';
 
 @Component({ selector: 'app-test-stub', template: '' })
@@ -139,12 +140,14 @@ describe('MainLayout', () => {
       useValue: { available: computed(() => !!accountId()), accountId },
     });
     TestBed.overrideProvider(NotificationStreamService, {
+      useValue: { start: () => () => undefined, stop: () => undefined },
+    });
+    TestBed.overrideProvider(ChatSocketService, {
       useValue: {
-        start: () => () => undefined,
-        stop: () => undefined,
         messagingNotices: notices.asObservable(),
         messagingRefresh: signal(0),
         streamHealthy: signal(false),
+        command: () => EMPTY,
       },
     });
     const fixture = TestBed.createComponent(MainLayout);

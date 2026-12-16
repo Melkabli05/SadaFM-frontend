@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
+import { ChatSocketService } from './chat-socket.service';
 
 export const MESSAGE_MAX_LENGTH = 4000;
 export type ConversationStatus = 'ACTIVE' | 'PENDING' | 'CLOSED' | 'RESTRICTED';
@@ -169,6 +170,7 @@ export interface DraftPayload {
 @Service()
 export class ChatsApi {
   private readonly http = inject(HttpClient);
+  private readonly socket = inject(ChatSocketService);
   private readonly base = `${inject(API_BASE_URL)}/v1`;
   private readonly conversations = `${this.base}/conversations`;
   private readonly requests = `${this.base}/message-requests`;
@@ -237,14 +239,17 @@ export class ChatsApi {
     text: string,
     expectedEditedAt: string | null,
   ) {
-    return this.http.patch<{ readonly editedAt: string }>(this.message(conversationId, messageId), {
-      text,
-      expectedEditedAt,
+    return this.socket.command<{ readonly editedAt: string }>({
+      operation: 'EDIT', conversationId, messageId, edit: { text, expectedEditedAt },
     });
   }
 
   deleteMessage(conversationId: string, messageId: string, scope: MessageDeleteScope) {
-    return this.http.delete<void>(`${this.message(conversationId, messageId)}/${scope}`);
+    return this.socket.command<void>({
+      operation: scope === 'for-me' ? 'DELETE_FOR_ME' : 'DELETE_FOR_EVERYONE',
+      conversationId,
+      messageId,
+    });
   }
 
   private message(conversationId: string, messageId: string): string {
@@ -259,16 +264,13 @@ export class ChatsApi {
   }
 
   send(id: string, payload: DraftPayload) {
-    return this.http.post<MessageResult>(`${this.conversation(id)}/messages`, payload, {
-      transferCache: false,
-    });
+    return this.socket.command<MessageResult>({ operation: 'SEND', conversationId: id, send: payload });
   }
 
   react(id: string, messageId: string, emoji: ChatReactionEmoji | null) {
-    const url = `${this.conversation(id)}/messages/${encodeURIComponent(messageId)}/reaction`;
-    return emoji
-      ? this.http.put<{ reactions?: ChatReaction[] }>(url, { emoji }, { transferCache: false })
-      : this.http.delete<{ reactions?: ChatReaction[] }>(url, { transferCache: false });
+    return this.socket.command<{ reactions?: ChatReaction[] }>(emoji
+      ? { operation: 'REACT', conversationId: id, messageId, reaction: { emoji } }
+      : { operation: 'UNREACT', conversationId: id, messageId });
   }
 
   mediaCapabilities() {
@@ -315,19 +317,13 @@ export class ChatsApi {
   }
 
   start(recipientId: string, payload: DraftPayload) {
-    return this.http.post<MessageResult>(
-      this.conversations,
-      { recipientId, ...payload },
-      { transferCache: false },
-    );
+    return this.socket.command<MessageResult>({ operation: 'START', start: { recipientId, ...payload } });
   }
 
   advanceRead(id: string, throughSequence: number) {
-    return this.http.put<{ lastReadSequence: number; unreadCount?: number }>(
-      `${this.conversation(id)}/read`,
-      { throughSequence },
-      { transferCache: false },
-    );
+    return this.socket.command<{ lastReadSequence: number; unreadCount?: number }>({
+      operation: 'READ', conversationId: id, read: { throughSequence },
+    });
   }
 
   pendingRequest(id: string) {
