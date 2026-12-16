@@ -4,6 +4,7 @@ import {
   effect,
   inject,
   Injector,
+  linkedSignal,
   Service,
   signal,
   type Signal,
@@ -182,6 +183,7 @@ function safeError(error: unknown, fallback: string): string {
 export class ChatsStore {
   private readonly api = inject(ChatsApi);
   private readonly cancel$ = new Subject<void>();
+  private readonly cancelHistory$ = new Subject<void>();
   private epoch = 0;
   private historyEpoch = 0;
   private refreshQueued = false;
@@ -191,7 +193,7 @@ export class ChatsStore {
   private historyEstablished = false;
   private serverSequence: number | null = null;
   // A stable seed for WATCH; live appends must not re-register the subscription.
-  private readonly watchSeed = signal<number | null>(null);
+  private readonly watchSeed = signal<{ afterSequence: number } | null>(null);
   readonly watchAfter = this.watchSeed.asReadonly();
   private readonly replies = signal(new Map<string, ChatReply>());
   private readonly drafts = signal(new Map<string, string>());
@@ -209,7 +211,12 @@ export class ChatsStore {
   private readonly outbox = signal(new Map<string, ChatItem>());
   // A stale inbox refresh must not override an explicit read denial or confirmed block.
   private readonly denied = signal(new Map<string, symbol>());
-  private readonly history = signal<ChatItem[]>([]);
+  private readonly account = signal<string | null>(null);
+  private readonly active = signal<string | null>(null);
+  private readonly history = linkedSignal({
+    source: () => ({ account: this.account(), conversation: this.active() }),
+    computation: (): ChatItem[] => [],
+  });
   private readonly historyKeys = computed(() => new Set(this.history().map((item) => item.key)));
   private readonly visibleReactionMessages = computed(() => {
     const rows = new Map<string, ChatItem>();
@@ -240,8 +247,6 @@ export class ChatsStore {
   > | null>(null);
   private readonly olderCursor = signal<number | null>(null);
 
-  private readonly account = signal<string | null>(null);
-  private readonly active = signal<string | null>(null);
   private readonly inboxItems = signal<InboxItem[]>([]);
   private readonly recentInboxValue = signal<InboxItem[]>([]);
   private readonly requestItems = signal<PendingRequest[]>([]);
@@ -317,9 +322,8 @@ export class ChatsStore {
   readonly canKeepVoiceDraft = computed(
     () => this.voiceDraft() !== null || this.voiceDrafts().size < MAX_BACKGROUND_RECORDINGS,
   );
-  readonly activeConversation = computed(() =>
-    this.inbox().find((item) => item.conversationId === this.active()),
-  );
+  private readonly inboxById = computed(() => new Map(this.inbox().map((row) => [row.conversationId, row])));
+  readonly activeConversation = computed(() => this.inboxById().get(this.active() ?? ''));
   readonly activeStatus = computed(() => {
     const known = this.knownStatus();
     if (this.denied().has(this.active() ?? '')) return 'RESTRICTED';
@@ -373,6 +377,7 @@ export class ChatsStore {
     if (id === this.account()) return;
     this.epoch++;
     this.historyEpoch++;
+    this.cancelHistory$.next();
     this.historyEstablished = false;
     this.serverSequence = null;
     this.watchSeed.set(null);
@@ -386,7 +391,6 @@ export class ChatsStore {
     this.selectedRequest.set(null);
     this.requestSeenPending.clear();
     this.reactionIntents.set(new Map());
-    this.history.set([]);
     this.drafts.set(new Map());
     this.replies.set(new Map());
     this.voiceDrafts.set(new Map());
@@ -846,6 +850,7 @@ export class ChatsStore {
   async open(id: string | null): Promise<void> {
     if (!this.account() || id === this.active()) return;
     this.historyEpoch++;
+    this.cancelHistory$.next();
     this.historyEstablished = false;
     this.serverSequence = null;
     this.watchSeed.set(null);
@@ -862,7 +867,6 @@ export class ChatsStore {
     this.loadingOlder.set(false);
     this.historyError.set(null);
     this.reactionIntents.set(new Map());
-    this.history.set([]);
     this.olderCursor.set(null);
     if (id) await this.fetchHistory('initial');
   }
@@ -989,6 +993,7 @@ export class ChatsStore {
         try {
           const page = await this.call(this.api.historyAfter(id, after).pipe(
             timeout({ first: RECONCILE_READ_TIMEOUT_MS }),
+            takeUntil(this.cancelHistory$),
           ));
           if (!historyCurrent()) return false;
           if (page?.hasMore === false && Array.isArray(page.messages) &&
@@ -1021,6 +1026,7 @@ export class ChatsStore {
         historyCurrent,
         retryTransient,
         silentRecovery,
+        this.cancelHistory$,
       );
       let messages = pageList(page.messages);
       const newestServer = Math.max(0, ...messages.map((row) => row.sequence));
@@ -1042,6 +1048,7 @@ export class ChatsStore {
           historyCurrent,
           retryTransient,
           silentRecovery,
+          this.cancelHistory$,
         );
         const batch = pageList(older.messages);
         if (pages === 1) messages = messages.slice();
@@ -1134,7 +1141,7 @@ export class ChatsStore {
       if (mode !== 'older') {
         this.historyEstablished = true;
         this.serverSequence = Number.isSafeInteger(newestServer) && newestServer >= 0 ? newestServer : null;
-        this.watchSeed.set(this.serverSequence);
+        this.watchSeed.set(this.serverSequence === null ? null : { afterSequence: this.serverSequence });
       }
       this.acknowledge(messages);
       return mode === 'older' && messages.length > 0;
