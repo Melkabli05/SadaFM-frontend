@@ -282,6 +282,21 @@ describe('ChatsStore', () => {
     expect(new Set(all.map((m) => m.key)).size).toBe(2);
   });
 
+  it('merges ordered appends, overlapping older pages and authoritative replacements', () => {
+    const initial = mergeChatMessages([], [message(3, 'third'), message(4, 'fourth')]);
+    const appended = mergeChatMessages(initial, [message(5, 'fifth')]);
+    expect(appended.map((item) => item.sequence)).toEqual([3, 4, 5]);
+    expect(appended[0]).toBe(initial[0]);
+
+    const revised = { ...message(4, 'fourth'), text: 'Edited' };
+    const reconciled = mergeChatMessages(appended, [
+      message(2, 'second'), revised, message(1, 'first'), revised,
+    ]);
+    expect(reconciled.map((item) => item.sequence)).toEqual([1, 2, 3, 4, 5]);
+    expect(reconciled[3]?.text).toBe('Edited');
+    expect(reconciled[2]).toBe(initial[0]);
+  });
+
   it('prioritizes failed over draft over sending over the server preview without changing rows', async () => {
     await connected();
     const server = { ...row, lastMessagePreview: 'From the server' };
