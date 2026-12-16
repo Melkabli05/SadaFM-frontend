@@ -42,12 +42,16 @@ describe('ChatsStore', () => {
   let store: ChatsStore;
   let http: HttpTestingController;
 
-  function lists(items = [row]) {
+  function inbox(items = [row]) {
     http.expectOne(conversation).flush({
       items,
       nextBeforeActivityAt: null,
       nextBeforeConversationId: null,
     });
+  }
+
+  function lists(items = [row]) {
+    inbox(items);
     http.expectOne(requests).flush({ items: [], nextExpiresAt: null, nextConversationId: null });
   }
 
@@ -379,7 +383,8 @@ describe('ChatsStore', () => {
     expect(store.messages().filter((msg) => msg.key === item.key)).toHaveLength(1);
     expect(store.messages().at(-1)?.delivery).toBe('sent');
     expect(store.messages().at(-1)?.recording).toBeUndefined();
-    lists();
+    inbox();
+    http.expectNone(requests);
     http.expectOne(url).flush({ messages: [] });
   });
 
@@ -445,6 +450,26 @@ describe('ChatsStore', () => {
     store.setAccount(null);
     expect(store.getRecipientDraft('alice')).toBe('');
     expect(store.getRecipientDraft('bob')).toBe('');
+  });
+
+  it('does not add duplicate conversation rows from an overlapping inbox page', async () => {
+    store.setAccount('me');
+    http.expectOne(conversation).flush({
+      items: [row],
+      nextBeforeActivityAt: row.lastActivityAt,
+      nextBeforeConversationId: row.conversationId,
+    });
+    http.expectOne(requests).flush({ items: [] });
+    await Promise.resolve();
+    const page = store.loadMoreInbox();
+    const second = { ...row, conversationId: 'next' };
+    http
+      .expectOne((req) => req.url === conversation)
+      .flush({
+        items: [row, second, second],
+      });
+    await page;
+    expect(store.inbox()).toEqual([row, second]);
   });
 
   it('keeps inbox search and scroll scoped to the signed-in account and view', async () => {
@@ -786,11 +811,12 @@ describe('ChatsStore', () => {
     });
     await Promise.all([second, retry]);
     expect(store.messages().map((m) => m.sequence)).toEqual([2, 3, 4]);
-    lists();
+    inbox();
+    http.expectNone(requests);
     http.expectOne(url).flush({ messages: [], nextBeforeSequence: null });
   });
 
-  it('reconciles an incoming refresh before its pending HTTP acknowledgement', async () => {
+  it('keeps a newer history edit when the original send response arrives late', async () => {
     await connected();
     store.setDraft('Text');
     const sending = store.send();
@@ -808,13 +834,20 @@ describe('ChatsStore', () => {
       store.messages().filter((item) => item.clientMessageId === body.clientMessageId),
     ).toHaveLength(1);
     expect(store.messages().at(-1)?.delivery).toBe('sent');
+    const edited = { ...saved, text: 'Edited on another device', editedAt: '2026-12-15T20:02:00Z' };
+    const newer = store.refresh();
+    lists();
+    http.expectOne({ method: 'GET', url }).flush({ messages: [edited] });
+    await newer;
     post.flush({ conversationId: 'room', status: 'ACTIVE', message: saved });
     expect(await sending).toBe(true);
     expect(
       store.messages().filter((item) => item.clientMessageId === body.clientMessageId),
     ).toHaveLength(1);
-    lists();
-    http.expectOne(url).flush({ messages: [saved], nextBeforeSequence: null });
+    expect(store.messages().at(-1)?.text).toBe(edited.text);
+    http.expectNone(conversation);
+    http.expectNone(requests);
+    http.expectNone(url);
   });
 
   it('cancels account-specific requests and clears drafts and history during account switch', async () => {
@@ -1020,6 +1053,43 @@ describe('ChatsStore', () => {
     http.expectOne(conversation).flush({ items: [newer] });
     await reading;
     expect(store.inbox()[0]?.unreadCount).toBe(2);
+  });
+
+  it('revalidates only until the oldest loaded history boundary is reached', async () => {
+    store.setAccount('me');
+    lists();
+    await Promise.resolve();
+    const open = store.open('room');
+    const entries = (...sequences: number[]) =>
+      sequences.map((sequence) => message(sequence, `peer-${sequence}`, 'peer'));
+    http.expectOne(url).flush({ messages: entries(91, 90), nextBeforeSequence: 90 });
+    await open;
+    const older = store.loadOlder();
+    http.expectOne(`${url}?beforeSequence=90`).flush({
+      messages: entries(70, 60),
+      nextBeforeSequence: 60,
+    });
+    await older;
+    store.onSync(false, true, false);
+    await Promise.resolve();
+    inbox();
+    http.expectOne(url).flush({ messages: entries(101, 100), nextBeforeSequence: 100 });
+    await Promise.resolve();
+    http.expectOne(`${url}?beforeSequence=100`).flush({
+      messages: entries(90, 80),
+      nextBeforeSequence: 80,
+    });
+    await Promise.resolve();
+    const [seventy, sixty] = entries(70, 60);
+    http.expectOne(`${url}?beforeSequence=80`).flush({
+      messages: [seventy, { ...sixty, text: 'Updated' }],
+      nextBeforeSequence: 60,
+    });
+    await Promise.resolve();
+    http.expectNone(`${url}?beforeSequence=60`);
+    expect(store.messages().map((item) => item.sequence)).toEqual([60, 70, 80, 90, 100, 101]);
+    expect(store.messages()[0]?.text).toBe('Updated');
+    expect(store.hasOlder()).toBe(true);
   });
 
   it('loads older messages using a server cursor and never marks inbox browsing read', async () => {
