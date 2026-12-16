@@ -53,7 +53,7 @@ import { CountBadge } from '../../../shared/ui/count-badge/count-badge';
 import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
 import { UsersApi } from '../../../core/auth/users-api';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
-import { NotificationStreamService } from '../../notifications/data-access/notification-stream.service';
+import { ChatSocketService } from '../data-access/chat-socket.service';
 import { ChatsStore, type ChatItem } from '../data-access/chats.store';
 import { ChatGifPlayback } from '../ui/chat-gif-media/chat-gif-playback';
 import { ChatGifMedia } from '../ui/chat-gif-media/chat-gif-media';
@@ -175,7 +175,7 @@ interface EditSession {
 export class ChatsPage {
   readonly store = inject(ChatsStore);
   readonly availability = inject(ChatsAvailability);
-  private readonly stream = inject(NotificationStreamService);
+  private readonly stream = inject(ChatSocketService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly privateAudio = signal<HTMLAudioElement | null>(null);
   private readonly privateAttention = inject(PrivateChatAttention);
@@ -636,16 +636,16 @@ export class ChatsPage {
       const revision = this.stream.messagingRefresh();
       const single = lastRefresh > 0 && revision === lastRefresh + 1;
       lastRefresh = revision;
-      const historyRevision = this.stream.messagingHistoryRevision?.() ?? 0;
+      const historyRevision = this.stream.messagingHistoryRevision();
       const refreshHistory = historyRevision !== lastHistoryRevision;
       lastHistoryRevision = historyRevision;
       if (revision > 0 && this.availability.accountId()) {
         untracked(() => {
-          const live = this.stream.messagingRefreshLive?.() === true;
+          const live = this.stream.messagingRefreshLive();
           const needsDetails = !live || refreshHistory || this.store.activeStatus() !== 'ACTIVE';
           // Ordinary live frames aren't permission changes. A restriction uses a history
           // invalidation, and a silent reconciliation or pending thread still rechecks.
-          const scoped = single && !needsDetails && this.stream.messagingConversation?.();
+          const scoped = single && !needsDetails && this.stream.messagingConversation();
           this.store.onSync(
             live, refreshHistory,
             !scoped && (needsDetails || this.requestsVisible()),
