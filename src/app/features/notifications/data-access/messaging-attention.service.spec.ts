@@ -58,11 +58,13 @@ describe('authoritative unread attention', () => {
   let http: HttpTestingController;
   const account = signal<string | null>('A');
   const revision = signal(0);
+  const liveSummary = signal<ReturnType<typeof totals> | null>(null);
 
   beforeEach(() => {
     vi.useFakeTimers();
     account.set('A');
     revision.set(0);
+    liveSummary.set(null);
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -76,6 +78,7 @@ describe('authoritative unread attention', () => {
           provide: ChatSocketService,
           useValue: {
             messagingRefresh: revision,
+            messagingUnreadSummary: liveSummary,
             streamHealthy: signal(false),
             onNotice: () => () => undefined,
           },
@@ -97,6 +100,23 @@ describe('authoritative unread attention', () => {
     vi.advanceTimersByTime(ms);
     TestBed.tick();
   }
+
+  it('applies authoritative live totals and cancels an older HTTP summary', () => {
+    const initial = http.expectOne(endpoint);
+    liveSummary.set(totals(4, 2));
+    revision.set(1);
+    TestBed.tick();
+    expect(service.badgeCount()).toBe(6);
+    expect(initial.cancelled).toBe(true);
+    advance(1000);
+    http.expectNone(endpoint);
+    liveSummary.set(null);
+    revision.set(2);
+    TestBed.tick();
+    advance(1000);
+    http.expectOne(endpoint).flush(totals(1));
+    expect(service.badgeCount()).toBe(1);
+  });
 
   it('does not refresh authoritative totals when only the chat context changes', () => {
     http.expectOne(endpoint).flush(totals(2, 1));
