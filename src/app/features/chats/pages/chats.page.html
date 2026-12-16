@@ -561,7 +561,7 @@
                               @defer (on viewport) {
                                 <app-chat-gif-media [gif]="gif" />
                               } @placeholder {
-                                <span class="media-placeholder">GIF</span>
+                                <span class="media-placeholder gif-placeholder">GIF</span>
                               }
                             } @else {
                               <span>GIF</span>
@@ -584,7 +584,7 @@
                                 [waveform]="msg.voice.waveform || []"
                               />
                             } @placeholder {
-                              <span class="media-placeholder">Voice message</span>
+                              <span class="media-placeholder voice-placeholder">Voice message</span>
                             }
                             @if (msg.delivery === 'uploading') {
                               <mat-progress-bar
