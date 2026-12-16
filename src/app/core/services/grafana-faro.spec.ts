@@ -28,17 +28,27 @@ describe('Grafana Faro helpers', () => {
 
   it('accepts the Grafana wizard URL with the app key already embedded', () => {
     const url = 'https://faro-collector-us-central-0.grafana.net/collect/abc123';
-    expect(resolveFaroCollectorUrl(url, '')).toBe(url);
+    expect(resolveFaroCollectorUrl(url, '')).toBe(url + '?ngsw-bypass=1');
     // A separate key must not be appended twice.
-    expect(resolveFaroCollectorUrl(url, 'other-key')).toBe(url);
+    expect(resolveFaroCollectorUrl(url, 'other-key')).toBe(url + '?ngsw-bypass=1');
   });
 
   it('appends a separately configured app key to a bare /collect URL', () => {
     expect(
       resolveFaroCollectorUrl('https://faro-collector-eu-west-0.grafana.net/collect', 'abc123'),
-    ).toBe('https://faro-collector-eu-west-0.grafana.net/collect/abc123');
+    ).toBe('https://faro-collector-eu-west-0.grafana.net/collect/abc123?ngsw-bypass=1');
     expect(resolveFaroCollectorUrl('http://localhost:12347/collect', '')).toBe(
-      'http://localhost:12347/collect',
+      'http://localhost:12347/collect?ngsw-bypass=1',
+    );
+  });
+
+  it('bypasses the Angular worker without dropping collector parameters or introducing a header', () => {
+    const endpoint = resolveFaroCollectorUrl(
+      'https://collector.example.com/collect?region=eu&ngsw-bypass=old#ignored',
+      'app-key',
+    );
+    expect(endpoint).toBe(
+      'https://collector.example.com/collect/app-key?region=eu&ngsw-bypass=1',
     );
   });
 

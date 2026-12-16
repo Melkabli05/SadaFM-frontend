@@ -71,6 +71,10 @@ export function resolveFaroCollectorUrl(collectorUrl: string, appKey: string): s
   if (key && /\/collect\/?$/.test(url.pathname)) {
     url.pathname = `${url.pathname.replace(/\/$/, '')}/${encodeURIComponent(key)}`;
   }
+  // Telemetry is a cross-origin POST, not app-shell data. The query form
+  // bypasses Angular's worker without introducing another CORS header.
+  url.searchParams.set('ngsw-bypass', '1');
+  url.hash = '';
   return url.toString();
 }
 
@@ -245,7 +249,7 @@ export class GrafanaFaroService {
   }
 
   private async start(collectorUrl: string): Promise<void> {
-    const [{ getWebInstrumentations, initializeFaro }, { TracingInstrumentation }] =
+    const [{ FetchTransport, getWebInstrumentations, initializeFaro }, { TracingInstrumentation }] =
       await Promise.all([import('@grafana/faro-web-sdk'), import('@grafana/faro-web-tracing')]);
 
     // Same-origin /api calls (Vercel rewrites them to the two Render
@@ -259,7 +263,15 @@ export class GrafanaFaroService {
     ];
 
     const faro: Faro = initializeFaro({
-      url: collectorUrl,
+      // Keep Grafana's built-in delivery and idempotency, but don't multiply
+      // optional telemetry traffic when the collector or network is down.
+      transports: [
+        new FetchTransport({
+          url: collectorUrl,
+          concurrency: 1,
+          retry: { maxAttempts: 2 },
+        }),
+      ],
       app: {
         name: 'sadafm-frontend',
         namespace: 'sadafm',
