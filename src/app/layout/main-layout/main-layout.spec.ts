@@ -7,7 +7,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { Component } from '@angular/core';
 import { NavigationEnd, provideRouter, Router } from '@angular/router';
 import { AuthService } from '@auth0/auth0-angular';
-import { BehaviorSubject, filter, firstValueFrom, from, Subject } from 'rxjs';
+import { BehaviorSubject, EMPTY, filter, firstValueFrom, from, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { LiveRoomStore } from '../../features/room/store/live-room-store';
 import { VoiceRoomDto } from '../../shared/models/voice-room.model';
@@ -139,11 +139,15 @@ describe('MainLayout', () => {
     TestBed.overrideProvider(ChatsAvailability, {
       useValue: { available: computed(() => !!accountId()), accountId },
     });
+    TestBed.overrideProvider(NotificationStreamService, {
+      useValue: { start: () => () => undefined, stop: () => undefined },
+    });
     TestBed.overrideProvider(ChatSocketService, {
       useValue: {
         messagingNotices: notices.asObservable(),
         messagingRefresh: signal(0),
         streamHealthy: signal(false),
+        command: () => EMPTY,
       },
     });
     const fixture = TestBed.createComponent(MainLayout);
