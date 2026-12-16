@@ -1,4 +1,5 @@
 import { DOCUMENT, DatePipe, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
+import { httpResource } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -42,6 +43,7 @@ import {
   type ConversationMuteDuration,
   type MessageActionCapabilities,
   type MessageUpdates,
+  type MediaCapabilities,
   type MessageDeleteScope,
   type Participant,
 } from '../data-access/chats.api';
@@ -521,11 +523,10 @@ export class ChatsPage {
   readonly gifs = inject(KlipyGifSearch);
   readonly app = inject(AppStore);
   private readonly api = inject(ChatsApi);
-  private readonly capabilityResource = rxResource({
-    params: () => this.store.accountId() ?? undefined,
-    stream: () => this.api.mediaCapabilities().pipe(catchError(() => of(null))),
-  });
-  readonly media = computed(() => this.capabilityResource.value() ?? null);
+  private readonly capabilityResource = httpResource<MediaCapabilities>(() =>
+    this.store.accountId() ? this.api.mediaCapabilitiesRequest() : undefined,
+  );
+  readonly media = computed(() => this.capabilityResource.hasValue() ? this.capabilityResource.value() : null);
   private readonly lookupRecipient = rxResource({
     params: () => {
       const account = this.store.accountId(),
@@ -633,33 +634,41 @@ export class ChatsPage {
     });
     // Consume every live append before the coalesced signal effect handles the inbox.
     let appliedRevision = 0;
+    let watched: { account: string; conversation: string } | null = null;
     this.stream.messageUpdates.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
-      if (this.store.applyLiveUpdates(event.account, event.conversationId, event.updates))
+      if (watched?.account === event.account && watched.conversation === event.conversationId &&
+          this.store.applyLiveUpdates(event.account, event.conversationId, event.updates))
         appliedRevision = event.revision;
     });
 
     // Register the active thread only once per recovered history window/socket connection.
     effect((onCleanup) => {
       const scope = this.activeThreadScope();
-      const after = this.store.watchAfter();
+      const seed = this.store.watchAfter();
+      watched = null;
       if (!this.stream.streamHealthy()) return;
-      if (!scope || after === null) {
+      if (!scope || seed === null) {
         const request = this.stream.command<void>({ operation: 'UNWATCH' }).subscribe({ error: () => undefined });
         onCleanup(() => request.unsubscribe());
         return;
       }
       const request = this.stream.command<MessageUpdates>({
-        operation: 'WATCH', conversationId: scope.conversation, afterSequence: after,
+        operation: 'WATCH', conversationId: scope.conversation, afterSequence: seed.afterSequence,
       }).subscribe({
         next: (updates) => {
-          if (!this.store.applyLiveUpdates(scope.account, scope.conversation, updates, false) &&
-              updates?.hasMore && this.store.activeId() === scope.conversation)
+          if (this.store.applyLiveUpdates(scope.account, scope.conversation, updates, false)) {
+            watched = scope;
+          } else if (updates?.hasMore && this.store.activeId() === scope.conversation) {
             this.store.onSync(false, true, false, true);
+          }
         },
         // A failed WATCH leaves the revision/HTTP recovery path available.
         error: () => undefined,
       });
-      onCleanup(() => request.unsubscribe());
+      onCleanup(() => {
+        watched = null;
+        request.unsubscribe();
+      });
     });
     this.destroyRef.onDestroy(() => {
       if (this.stream.streamHealthy())
@@ -2175,7 +2184,11 @@ export class ChatsPage {
   changeComposerText(text: string): void {
     const edit = this.editMessage();
     if (edit) this.editMessage.set({ ...edit, text });
-    else this.store.setDraft(text);
+    else {
+      this.store.setDraft(text);
+      const scope = this.activeThreadScope();
+      if (scope && text.trim() && this.canSend()) this.stream.sendTyping(scope.conversation);
+    }
   }
 
   dismissComposerContext(): void {
