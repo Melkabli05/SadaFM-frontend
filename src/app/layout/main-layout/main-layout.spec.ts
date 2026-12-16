@@ -7,7 +7,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { Component } from '@angular/core';
 import { NavigationEnd, provideRouter, Router } from '@angular/router';
 import { AuthService } from '@auth0/auth0-angular';
-import { BehaviorSubject, EMPTY, filter, firstValueFrom, from, Subject } from 'rxjs';
+import { BehaviorSubject, EMPTY, filter, firstValueFrom, from } from 'rxjs';
 import { vi } from 'vitest';
 import { LiveRoomStore } from '../../features/room/store/live-room-store';
 import { VoiceRoomDto } from '../../shared/models/voice-room.model';
@@ -134,7 +134,7 @@ describe('MainLayout', () => {
   it('renders chat attention in both shell navigations and opens the chat only on activation', async () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(true);
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
-    const notices = new Subject<MessagingNoticeDto>();
+    let receiveNotice: (notice: MessagingNoticeDto) => void = () => undefined;
     const accountId = signal<string | null>('u-1');
     TestBed.overrideProvider(ChatsAvailability, {
       useValue: { available: computed(() => !!accountId()), accountId },
@@ -144,7 +144,10 @@ describe('MainLayout', () => {
     });
     TestBed.overrideProvider(ChatSocketService, {
       useValue: {
-        messagingNotices: notices.asObservable(),
+        onNotice: (listener: (notice: MessagingNoticeDto) => void) => {
+          receiveNotice = listener;
+          return () => { receiveNotice = () => undefined; };
+        },
         messagingRefresh: signal(0),
         streamHealthy: signal(false),
         command: () => EMPTY,
@@ -177,7 +180,7 @@ describe('MainLayout', () => {
     const conversationId = '0265dcec-2633-4f90-b2d0-41729bdea014';
     const messageId = 'e6965f27-3f6c-466f-ad65-2768ff609495';
     host.querySelector('main')?.focus();
-    notices.next({
+    receiveNotice({
       id: messageId,
       messageId,
       conversationId,
@@ -211,7 +214,7 @@ describe('MainLayout', () => {
     expect(router.url).toBe(`/chats/${conversationId}`);
     expect(banner.querySelector('.open')).toBeNull();
 
-    notices.next({
+    receiveNotice({
       id: 'later',
       messageId,
       conversationId,
