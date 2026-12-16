@@ -2,10 +2,11 @@ import { isPlatformBrowser } from '@angular/common';
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject, PLATFORM_ID } from '@angular/core';
 import { AuthService } from '@auth0/auth0-angular';
-import { catchError, type Observable, switchMap, take, throwError } from 'rxjs';
+import { catchError, defer, type Observable, switchMap, take, throwError } from 'rxjs';
 import type { HttpEvent } from '@angular/common/http';
 import { API_BASE_URL } from '../http/api-base-url.token';
 import { SessionExpiryHandler } from '../http/session-expiry';
+import { PRIVATE_MESSAGING_API } from '../http/private-messaging-path';
 import { buildAuthHeaders$ } from './dpop-headers';
 
 const PUBLIC_AVATAR_PATH_RE = /\/v1\/users\/[^/]+\/avatar\/[^/]+$/;
@@ -34,15 +35,21 @@ export const authBearerInterceptor: HttpInterceptorFn = (req, next) => {
   }
 
   const sessionExpiry = inject(SessionExpiryHandler);
+  const privateMessaging = PRIVATE_MESSAGING_API.test(req.url);
+  const socketTicket = req.method === 'POST' && /\/conversations\/socket-ticket(?:\?|$)/.test(req.url);
+  // Private API traffic must go straight to the network; keep PWA asset caching intact.
+  const request = privateMessaging ? req.clone({
+    setHeaders: { 'ngsw-bypass': 'true' }, transferCache: false, cache: 'no-store',
+  }) : req;
 
   return auth.isAuthenticated$.pipe(
     take(1),
     switchMap((authenticated) => {
       if (!authenticated) {
-        return next(req);
+        return next(request);
       }
-      const attempt = (retried: boolean): Observable<HttpEvent<unknown>> =>
-        buildAuthHeaders$(auth, retried, { method: req.method, url: req.url }).pipe(
+      const attempt = (stage: 0 | 1 | 2): Observable<HttpEvent<unknown>> =>
+        defer(() => buildAuthHeaders$(auth, stage === 2, { method: request.method, url: request.url })).pipe(
           switchMap((headers) => {
             const setHeaders: Record<string, string> = {};
             if (headers.Authorization) {
@@ -51,15 +58,13 @@ export const authBearerInterceptor: HttpInterceptorFn = (req, next) => {
             if (headers.DPoP) {
               setHeaders['DPoP'] = headers.DPoP;
             }
-            return next(req.clone({ setHeaders })).pipe(
+            return next(request.clone({ setHeaders })).pipe(
               catchError((error: unknown) => {
                 if (error instanceof HttpErrorResponse && error.status === 401) {
-                  if (!retried) {
-                    // One retry with a fresh token (cacheMode 'off') and a
-                    // fresh proof before treating this as session expiry:
-                    // a stale/bound first token must not log the user out.
-                    return attempt(true);
-                  }
+                  // A rejected proof does not necessarily mean the access token expired.
+                  // For the single-use ticket endpoint, try a fresh proof before refreshing Auth0.
+                  if (stage === 0 && socketTicket) return attempt(1);
+                  if (stage !== 2) return attempt(2);
                   sessionExpiry.handle();
                 }
                 return throwError(() => error);
@@ -67,7 +72,7 @@ export const authBearerInterceptor: HttpInterceptorFn = (req, next) => {
             );
           }),
         );
-      return attempt(false);
+      return attempt(0);
     }),
   );
 };
