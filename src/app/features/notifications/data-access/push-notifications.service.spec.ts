@@ -258,13 +258,13 @@ describe('PushNotificationsService', () => {
     });
 
     it('does not open a thread if the account switches while checking access', async () => {
-      const details = Promise.withResolvers<{ conversationId: string; status: string }>();
-      chats.details.mockReturnValue(details.promise);
+      let resolveDetails!: (detail: { conversationId: string; status: string }) => void;
+      chats.details.mockReturnValue(new Promise((resolve) => { resolveDetails = resolve; }));
       const push = TestBed.inject(PushNotificationsService);
       push.setMessagingPushAccount('account-a');
       await vi.waitFor(() => expect(chats.details).toHaveBeenCalled());
       push.setMessagingPushAccount('account-b');
-      details.resolve({ conversationId: 'thread-1', status: 'ACTIVE' });
+      resolveDetails({ conversationId: 'thread-1', status: 'ACTIVE' });
       await Promise.resolve();
       expect(route.navigate).not.toHaveBeenCalled();
     });
