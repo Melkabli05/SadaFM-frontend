@@ -41,13 +41,6 @@ interface Ack {
   retryAfter?: string | null;
 }
 
-export interface LiveMessageUpdates {
-  readonly revision: number;
-  readonly account: string;
-  readonly conversationId: string;
-  readonly updates: MessageUpdates;
-}
-
 export interface UnreadSummary {
   readonly unreadMessages: number;
   readonly unreadConversations: number;
@@ -88,8 +81,6 @@ export interface ChatTypingEvent {
 interface SyncState {
   readonly revision: number;
   readonly historyRevision: number;
-  readonly live: boolean;
-  readonly conversationId: string | null;
 }
 
 /** A single command outcome, never a state stream or a queued write. */
@@ -209,12 +200,10 @@ export class ChatSocketService {
   private readonly directMutationState = signal(false);
   readonly mutationUpdates = computed(() => this.readyState() && this.directMutationState());
   private readonly sync = signal<SyncState>({
-    revision: 0, historyRevision: 0, live: false, conversationId: null,
+    revision: 0, historyRevision: 0,
   });
   readonly messagingRefresh = computed(() => this.sync().revision);
   readonly messagingHistoryRevision = computed(() => this.sync().historyRevision);
-  readonly messagingRefreshLive = computed(() => this.sync().live);
-  readonly messagingConversation = computed(() => this.sync().conversationId);
   private readonly events = new EventTarget();
   private readonly unreadState = signal<{ account: string; summary: UnreadSummary } | null>(null);
   readonly unreadSummary = this.unreadState.asReadonly();
@@ -237,14 +226,6 @@ export class ChatSocketService {
   }
   private readonly typingState = signal<ChatTypingEvent | null>(null);
   readonly typing = this.typingState.asReadonly();
-
-  // Message windows and notices are lossless events, not UI state. Signal effects
-  // may coalesce multiple writes; native events deliver each frame synchronously.
-  onMessageUpdates(listener: (value: LiveMessageUpdates) => void): () => void {
-    const handler = (event: Event) => listener((event as CustomEvent<LiveMessageUpdates>).detail);
-    this.events.addEventListener('messages', handler);
-    return () => this.events.removeEventListener('messages', handler);
-  }
 
   onNotice(listener: (value: MessagingNoticeDto) => void): () => void {
     const handler = (event: Event) => listener((event as CustomEvent<MessagingNoticeDto>).detail);
@@ -395,12 +376,6 @@ export class ChatSocketService {
                   account, live: !gap, invalidateHistory: gap || (invalidated && !mutation),
                   conversationId: scope, readOnly, updates: window, mutation, inboxState,
                 });
-                if (scope && window) {
-                  this.events.dispatchEvent(new CustomEvent<LiveMessageUpdates>('messages', {
-                    detail: { revision: this.messagingRefresh(), account, conversationId: scope,
-                      updates: window },
-                  }));
-                }
               } else if (frame['type'] === 'typing') {
                 const { conversationId, senderId, expiresAt } = frame;
                 if (isUuid(conversationId) && isUuid(senderId) && senderId !== account &&
@@ -460,7 +435,7 @@ export class ChatSocketService {
         this.lastTypingAt = -Infinity;
         this.seen.clear();
         this.unreadState.set(null);
-        this.sync.set({ revision: 0, historyRevision: 0, live: false, conversationId: null });
+        this.sync.set({ revision: 0, historyRevision: 0 });
       });
     });
   }
@@ -525,13 +500,11 @@ export class ChatSocketService {
   }
 
   private reconcile(event: ChatRevision): void {
-    const { account, live, invalidateHistory, conversationId, inboxState } = event;
+    const { account, invalidateHistory, inboxState } = event;
     this.unreadState.set(inboxState ? { account, summary: inboxState.unreadSummary } : null);
     this.sync.update((state) => ({
       revision: state.revision + 1,
       historyRevision: state.historyRevision + Number(invalidateHistory),
-      live,
-      conversationId,
     }));
     this.events.dispatchEvent(new CustomEvent<ChatRevision>('revision', { detail: event }));
   }
