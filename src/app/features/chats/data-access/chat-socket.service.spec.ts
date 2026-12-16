@@ -6,7 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
-import { ChatSocketService, chatSocketUrl } from './chat-socket.service';
+import { ChatSocketService, chatSocketUrl } from './chats.api';
 
 class FakeSocket {
   static readonly OPEN = 1;
