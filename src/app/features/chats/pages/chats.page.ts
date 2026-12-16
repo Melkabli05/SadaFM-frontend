@@ -1,4 +1,3 @@
-import { describeChatUpdate } from '../utils/chat-announcement';
 import { DOCUMENT, DatePipe, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -48,7 +47,16 @@ import {
 import { EmptyState } from '../../../shared/ui/empty-state/empty-state';
 import { PageHeader } from '../../../shared/ui/page-header/page-header';
 import { displayLanguageName } from '../../profile/utils/profile-format.utils';
-import { groupMessages, latestSentIndicator } from './chat-message-groups';
+import {
+  createInboxTimestampFormatter,
+  describeChatUpdate,
+  gifRenditionSize,
+  groupMessages,
+  latestSentIndicator,
+  mayHoldMessage,
+  messageHoldMoved,
+  replySwipeDistance,
+} from '../chats.utils';
 import { CountBadge } from '../../../shared/ui/count-badge/count-badge';
 import { UserAvatar } from '../../../shared/ui/user-avatar/user-avatar';
 import { UsersApi } from '../../../core/auth/users-api';
@@ -80,9 +88,6 @@ import {
   SegmentedControl,
   type SegmentedOption,
 } from '../../../shared/ui/segmented-control/segmented-control';
-import { mayHoldMessage, messageHoldMoved, replySwipeDistance } from './message-hold';
-import { gifRenditionSize } from '../utils/gif-rendition-size';
-import { createInboxTimestampFormatter } from '../utils/inbox-timestamp';
 import { KlipyGifSearch } from '../../../shared/data-access/klipy-gifs';
 import type { GifItem } from '../../../shared/models/gif.model';
 import type { VoiceDraft } from '../../../shared/ui/voice-message/voice-recorder';
