@@ -149,6 +149,7 @@ describe('MainLayout', () => {
           return () => { receiveNotice = () => undefined; };
         },
         messagingRefresh: signal(0),
+        messagingUnreadSummary: signal(null),
         streamHealthy: signal(false),
         command: (_command: unknown, complete?: (result: { ok: true; value: undefined }) => void) => complete?.({ ok: true, value: undefined }),
       },
