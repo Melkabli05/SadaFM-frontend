@@ -56,6 +56,7 @@
   }
 
   <div class="user-actions">
+    <ng-content select="[userSecondaryAction]" />
     @if (followState(); as state) {
       <app-follow-button
         [state]="state"
