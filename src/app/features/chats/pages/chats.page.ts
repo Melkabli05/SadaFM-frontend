@@ -26,7 +26,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatBottomSheet, type MatBottomSheetRef } from '@angular/material/bottom-sheet';
-import { catchError, debounceTime, firstValueFrom, map, of } from 'rxjs';
+import { catchError, debounceTime, firstValueFrom, of } from 'rxjs';
 import { MessageComposer } from '../../../shared/ui/message-composer/message-composer';
 import { rxResource, takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
