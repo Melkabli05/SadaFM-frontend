@@ -1,5 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, computed, effect, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { MatRippleModule } from '@angular/material/core';
@@ -335,7 +335,6 @@ function parseSettingsCategory(value: string | null): SettingsCategory | null {
                   [preferencesOnline]="preferences.online()"
                   [preferencesError]="!!preferences.error()"
                   [messagingPolicySaving]="preferences.messagingPolicySaving()"
-                  [messagingPolicyLoadError]="preferences.messagingPolicyLoadError()"
                   [pushCapability]="push.capability()"
                   [pushEnabled]="push.isSubscribed()"
                   [pushBusy]="push.subscribing()"
@@ -391,12 +390,6 @@ export class ProfileAccountPage {
       category === 'activities'
       ? category
       : null;
-  });
-
-  private readonly syncPrivacyPanel = effect((onCleanup) => {
-    if (this.preferencesCategory() !== 'privacy') return;
-    this.preferences.setPrivacyPanel(true);
-    onCleanup(() => this.preferences.setPrivacyPanel(false));
   });
 
   onPushToggle(enabled: boolean): void {
