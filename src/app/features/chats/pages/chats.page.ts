@@ -1062,7 +1062,7 @@ export class ChatsPage {
   async chooseRecipient(): Promise<void> {
     const account = this.store.accountId();
     if (!account) return;
-    const { openChatsRecipientPicker } = await import('../ui/chats-recipient-picker');
+    const { openChatsRecipientPicker } = await import('../ui/chats-recipient-picker/chats-recipient-picker');
     if (this.destroyRef.destroyed || account !== this.store.accountId()) return;
     const recent = this.store
       .recentInbox()
