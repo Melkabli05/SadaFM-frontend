@@ -844,10 +844,11 @@ export class ChatsStore {
 
   /** Apply a complete server projection to an already loaded unfiltered inbox.
    * Search results and unfinished page reads retain authoritative REST recovery. */
-  applyLiveInbox(account: string, id: string, item: InboxItem): boolean {
+  applyLiveInbox(account: string, id: string, item: InboxItem, lastReadSequence?: number): boolean {
     const filter = this.inboxFilter();
     if (account !== this.account() || item.conversationId !== id ||
         this.denied().has(id) || filter.query || filter.unreadOnly ||
+        (lastReadSequence !== undefined && lastReadSequence < (this.advanced.get(id) ?? 0)) ||
         this.loadingInbox() || !this.inboxPage() || this.pendingRefresh()?.inbox ||
         this.liveInboxTimer !== undefined) return false;
 
@@ -1783,6 +1784,16 @@ export class ChatsStore {
       if (!result.ok) this.actionError.set(safeError(result.error, fallback));
       complete(result.ok);
     });
+  }
+
+  applyLiveRead(account: string, id: string, cursor: number): boolean {
+    if (account !== this.account() || this.denied().has(id) ||
+        !Number.isSafeInteger(cursor) || cursor < 0) return false;
+    this.rememberReadCursor(id, cursor);
+    const detail = this.activeDetails();
+    if (detail?.conversationId === id && cursor > (detail.lastReadSequence ?? 0))
+      this.detailValue.set({ ...detail, lastReadSequence: cursor });
+    return true;
   }
 
   private rememberReadCursor(id: string, cursor: number): void {
