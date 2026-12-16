@@ -167,7 +167,12 @@ interface EditSession {
   ],
   providers: [KlipyGifSearch, ChatGifPlayback],
   templateUrl: './chats.page.html',
-  styleUrl: './chats.page.scss',
+  styleUrls: [
+    './chats.page.scss',
+    './chats.thread.scss',
+    './chats.mobile.scss',
+    './chats.message-actions.scss',
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(window:online)': 'updateConnectivity()',
