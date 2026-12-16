@@ -42,8 +42,13 @@ export default {
       return unavailable(404, 'Not found');
     }
 
-    const upstream = new URL(USER_ROUTE.test(path) ? USER_ORIGIN : LIVE_ORIGIN);
-    upstream.pathname = incoming.pathname;
+    const chatSocket = path === '/api/ws/chat';
+    if (chatSocket && (request.method !== 'GET' ||
+        request.headers.get('Upgrade')?.toLowerCase() !== 'websocket' || incoming.search)) {
+      return unavailable(400, 'Invalid chat WebSocket upgrade');
+    }
+    const upstream = new URL(chatSocket || USER_ROUTE.test(path) ? USER_ORIGIN : LIVE_ORIGIN);
+    upstream.pathname = chatSocket ? '/ws/chat' : incoming.pathname;
     upstream.search = incoming.search;
     const forwarded = new Request(upstream, request);
     forwarded.headers.delete('host');
@@ -54,6 +59,9 @@ export default {
     } catch {
       return unavailable(502, 'Upstream unavailable');
     }
+
+    // Preserve the platform's WebSocket upgrade object. Rewrapping a 101 Response drops it.
+    if (chatSocket && response.status === 101) return response;
 
     // Never follow a redirect with the caller's Authorization header.
     if (response.status >= 300 && response.status < 400 && response.headers.has('Location')) {
