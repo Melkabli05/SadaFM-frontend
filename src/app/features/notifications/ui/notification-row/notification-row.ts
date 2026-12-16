@@ -45,6 +45,7 @@ export class NotificationRow {
   readonly inRoom = input(false);
   readonly joiningRoom = input(false);
   readonly actorAccessible = input(true);
+  readonly messagingAvailable = input(false);
   readonly followBusy = input(false);
   readonly followBackAvailable = input<boolean | undefined>(undefined);
   /** Per-host live-alert mute; null while unknown/not applicable. */
@@ -53,6 +54,7 @@ export class NotificationRow {
 
   readonly open = output<NotificationDto>();
   readonly openProfile = output<NotificationDto>();
+  readonly messageActor = output<NotificationDto>();
   readonly followBack = output<NotificationDto>();
   readonly unfollow = output<NotificationDto>();
   readonly toggleLiveMute = output<NotificationDto>();
@@ -76,6 +78,10 @@ export class NotificationRow {
   readonly clickable = computed(() => canOpenNotification(this.action()));
   readonly canOpenProfile = computed(
     () => this.actorAccessible() && Boolean(this.item().actorId?.trim()),
+  );
+  readonly canMessage = computed(() =>
+    this.messagingAvailable() && this.canOpenProfile() &&
+    (this.item().type === 'NEW_FOLLOWER' || this.item().type === 'ROOM_DIRECT_INVITE'),
   );
   readonly isCommentType = computed(() => {
     const type = this.item().type;
@@ -106,6 +112,11 @@ export class NotificationRow {
     event.stopPropagation();
     if (!this.canOpenProfile()) return;
     this.openProfile.emit(this.item());
+  }
+
+  onMessageClick(event: Event): void {
+    event.stopPropagation();
+    if (this.canMessage()) this.messageActor.emit(this.item());
   }
 
   onRemoveClick(event: Event): void {
