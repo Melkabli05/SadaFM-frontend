@@ -295,7 +295,7 @@
               }
             </h2>
           </div>
-          @if (person && canSend() && app.inRoom()) {
+          @if (person && canSend() && app.inRoom() && !app.activeRoomParticipantIds().has(person.id)) {
             @if (app.activeRoomId(); as roomId) {
               @if (store.accountId(); as accountId) {
                 <app-chat-room-invite
