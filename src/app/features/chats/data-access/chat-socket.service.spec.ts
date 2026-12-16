@@ -2,7 +2,6 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
@@ -85,7 +84,7 @@ describe('ChatSocketService', () => {
 
   it('correlates command acknowledgements and detects revision gaps', async () => {
     const socket = await connect();
-    const result = firstValueFrom(service.command({ operation: 'READ', conversationId, read: { throughSequence: 4 } }));
+    const result = service.command({ operation: 'READ', conversationId, read: { throughSequence: 4 } });
     TestBed.tick();
     const sent = JSON.parse(socket.send.mock.calls[0]![0]);
     expect(sent.operation).toBe('READ');
@@ -150,9 +149,19 @@ describe('ChatSocketService', () => {
     expect(FakeSocket.instances).toHaveLength(0);
   });
 
+  it('rejects commands when disconnected and cancels a pending acknowledgement', async () => {
+    await expect(service.command({ operation: 'PING' })).rejects.toMatchObject({ status: 0 });
+    const socket = await connect();
+    const abort = new AbortController();
+    const result = service.command({ operation: 'READ', conversationId, read: { throughSequence: 4 } }, abort.signal);
+    abort.abort();
+    await expect(result).rejects.toMatchObject({ status: 0 });
+    expect(socket.send).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects pending writes on logout rather than replaying them', async () => {
     const socket = await connect();
-    const result = firstValueFrom(service.command({ operation: 'SEND', conversationId, send: { clientMessageId: ticket, text: 'Hello' } }));
+    const result = service.command({ operation: 'SEND', conversationId, send: { clientMessageId: ticket, text: 'Hello' } });
     const rejected = expect(result).rejects.toMatchObject({ status: 0 });
     TestBed.tick();
     accountId.set(null);
