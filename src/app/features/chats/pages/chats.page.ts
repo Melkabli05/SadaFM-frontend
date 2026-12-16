@@ -1059,10 +1059,13 @@ export class ChatsPage {
 
       const item = event.inboxState?.item;
       const inboxApplied = !!scope && !!item &&
-        this.store.applyLiveInbox(event.account, scope, item);
-      const historyApplied = activeScope && !!event.updates &&
+        this.store.applyLiveInbox(event.account, scope, item, event.inboxState?.lastReadSequence);
+      const readApplied = !!scope && event.readOnly === true &&
+        event.inboxState?.lastReadSequence !== undefined &&
+        this.store.applyLiveRead(event.account, scope, event.inboxState.lastReadSequence);
+      const historyApplied = activeScope && (readApplied || (!!event.updates &&
         this.store.watchedConversationId() === scope &&
-        this.store.applyLiveUpdates(event.account, scope, event.updates);
+        this.store.applyLiveUpdates(event.account, scope, event.updates)));
 
       if (activeScope && !historyApplied) {
         this.store.setWatchReady(event.account, scope, false);
