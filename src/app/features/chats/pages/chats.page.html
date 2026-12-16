@@ -842,6 +842,8 @@
                   [contextDismissAriaLabel]="editMessage() ? 'Cancel edit' : 'Cancel reply'"
                   (contextDismiss)="dismissComposerContext()"
                   gifSelection="preview"
+                  [selectedGif]="store.gifDraft()"
+                  (selectedGifChange)="changeGifDraft(scope, $event)"
                   [gifEnabled]="!editMessage() && media()?.gif === true && !offline()"
                   [gifResults]="gifs.results()"
                   [gifLoading]="gifs.loading()"
@@ -859,7 +861,8 @@
                   (gifSearch)="gifs.search($event)"
                   (gifSelect)="sendGif($event, threadComposer)"
                   (submitVoice)="sendVoice($event, threadComposer)"
-                  [sending]="savingEdit()"
+                  [disabled]="!!editMessage() && savingEdit()"
+                  [sending]="!!editMessage() && savingEdit()"
                   [submitDisabled]="offline() || !!editMessage()?.conflict"
                   (valueChange)="changeComposerText($event)"
                   (submitMessage)="submitComposer($event)"
@@ -967,7 +970,8 @@
                 [maxLength]="maxLength"
                 [charCountThreshold]="maxLength - 100"
                 [value]="draftStart()"
-                [submitDisabled]="offline()"
+                [disabled]="starting()"
+                [submitDisabled]="offline() || store.starting()"
                 [sending]="starting()"
                 (valueChange)="setStartDraft($event)"
                 (submitMessage)="start($event)"
@@ -975,8 +979,8 @@
             } @else {
               <p class="notice">This conversation is not available.</p>
             }
-            @if (store.startError()) {
-              <p role="alert" class="notice">{{ store.startError() }}</p>
+            @if (startError(); as error) {
+              <p role="alert" class="notice">{{ error }}</p>
             }
           }
         }
