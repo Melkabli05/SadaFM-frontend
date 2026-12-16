@@ -17,6 +17,7 @@
       type="button"
       class="reply-banner-close"
       [attr.aria-label]="contextDismissAriaLabel()"
+      [disabled]="sending()"
       (click)="contextDismiss.emit()"
     >
       <mat-icon>close</mat-icon>
@@ -115,7 +116,7 @@
       type="button"
       [disabled]="!canStartVoice() && !canSubmit()"
       [attr.aria-label]="
-        canStartVoice() ? 'Record voice note' : sending() ? 'Sending message' : sendAriaLabel()
+        canStartVoice() ? 'Record voice note' : sendAriaLabel()
       "
       [attr.aria-busy]="sending()"
       (click)="onPrimaryAction($event)"
