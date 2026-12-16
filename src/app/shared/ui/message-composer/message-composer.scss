@@ -19,24 +19,38 @@
 }
 
 .composer.is-tonal {
-  border-color: transparent;
-  background: var(--mat-sys-surface-container-low);
+  gap: var(--sp-s);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.composer-field {
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  min-inline-size: 0;
+}
+
+.is-tonal .composer-field {
+  border-radius: var(--r-xl);
+  background: var(--mat-sys-surface-container);
+}
+
+.is-tonal .composer-field:has(textarea:focus-visible) {
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
 }
 
 .composer.is-tonal textarea {
   max-block-size: 5.5rem;
 }
 
-.composer:has(textarea:focus) {
+.composer:not(.is-tonal):has(textarea:focus) {
   border-color: var(--focus-ring);
 }
 
-.composer:has(textarea:focus-visible) {
+.composer:not(.is-tonal):has(textarea:focus-visible) {
   box-shadow: inset 0 0 0 1px var(--focus-ring);
-}
-
-.composer.is-tonal:has(textarea:focus) {
-  background: var(--mat-sys-surface-container-lowest);
 }
 
 .composer textarea {
@@ -61,7 +75,12 @@
 }
 
 @media (forced-colors: active) {
-  .composer:has(textarea:focus-visible) {
+  .composer:not(.is-tonal):has(textarea:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .composer-field:has(textarea:focus-visible) {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
@@ -75,12 +94,6 @@
   color: var(--placeholder);
 }
 
-.composer-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-xxs);
-}
-
 .send-btn {
   @include mat.fab-overrides(
     (
@@ -89,6 +102,7 @@
       small-disabled-state-container-color: var(--mat-sys-surface-container-high),
     )
   );
+  flex: none;
   min-inline-size: var(--touch-min);
   min-block-size: var(--touch-min);
 }
@@ -179,12 +193,24 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .send-btn {
+    transition: none;
+  }
+
   .send-btn[aria-busy='true'] mat-icon {
     animation: none;
   }
 }
 
+.gif-preview {
+  align-items: center;
+  padding: var(--sp-xs);
+  gap: var(--sp-xs);
+  border-radius: var(--r-xl);
+}
+
 .gif-preview img {
+  flex: none;
   inline-size: var(--touch-min);
   block-size: var(--touch-min);
   border-radius: var(--r-m);

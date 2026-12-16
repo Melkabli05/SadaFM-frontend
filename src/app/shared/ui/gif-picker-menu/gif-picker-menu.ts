@@ -32,8 +32,8 @@ import { SearchField } from '../search-field/search-field';
       min-inline-size: var(--touch-min);
       min-block-size: var(--touch-min);
       padding-inline: var(--sp-s);
-      color: var(--mat-sys-on-surface-variant);
-      font-size: 0.75rem;
+      color: var(--mat-sys-primary);
+      font-size: 0.8125rem;
     }
 
     .gif-trigger-btn[aria-expanded='true'] {
@@ -60,6 +60,12 @@ import { SearchField } from '../search-field/search-field';
       padding-block-end: max(var(--sp-m), env(safe-area-inset-bottom));
       border-end-start-radius: 0;
       border-end-end-radius: 0;
+    }
+
+    @media (min-width: 32rem) {
+      .gif-picker.is-sheet .gif-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
     }
 
     .gif-heading {
@@ -122,10 +128,10 @@ import { SearchField } from '../search-field/search-field';
       matButton="text"
       type="button"
       class="gif-trigger-btn"
-      aria-label="Send a GIF"
+      aria-label="Choose a GIF"
       aria-haspopup="dialog"
       [attr.aria-expanded]="isOpen()"
-      matTooltip="Send GIF"
+      matTooltip="Choose GIF"
       (click)="open()"
     >
       GIF

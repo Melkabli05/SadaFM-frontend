@@ -61,4 +61,23 @@ describe('groupMessages', () => {
     expect(groupMessages([first, second]).map((row) => row.startsDay)).toEqual([true, true]);
     expect(groupMessages([first, second]).map((row) => row.connectsBefore)).toEqual([false, false]);
   });
+
+  it('keeps text and media together unless the unread boundary separates them', () => {
+    const text = message('1', 'A', '2026-07-12T08:00:00');
+    const gif: ChatItem = { ...message('2', 'A', '2026-07-12T08:00:30'), kind: 'GIF', text: null };
+    expect(
+      groupMessages([text, gif]).map(({ connectsBefore, connectsAfter }) => [
+        connectsBefore,
+        connectsAfter,
+      ]),
+    ).toEqual([
+      [false, true],
+      [true, false],
+    ]);
+    expect(
+      groupMessages([text, gif], gif.key).every(
+        ({ connectsBefore, connectsAfter }) => !connectsBefore && !connectsAfter,
+      ),
+    ).toBe(true);
+  });
 });

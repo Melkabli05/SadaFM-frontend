@@ -442,6 +442,8 @@
                 @for (row of messageRows(); track row.message.key) {
                   @let msg = row.message;
                   @let own = msg.senderId === store.accountId();
+                  @let canAct =
+                    !msg.deletedAt && (msg.text || (!own && msg.delivery === 'sent' && msg.id));
                   @let showTimestamp = !row.connectsAfter && msg.delivery === 'sent';
                   @let mediaMessage =
                     !msg.deletedAt &&
@@ -450,7 +452,7 @@
                   @if (row.startsDay) {
                     <li class="message-date">
                       <time [attr.datetime]="msg.createdAt">{{
-                        msg.createdAt | date: 'mediumDate'
+                        isToday(msg.createdAt) ? 'Today' : (msg.createdAt | date: 'mediumDate')
                       }}</time>
                     </li>
                   }
@@ -463,6 +465,10 @@
                     [class.connects-before]="row.connectsBefore"
                     [class.connects-after]="row.connectsAfter"
                     [class.entering]="enteringMessage() === msg.key"
+                    [class.has-actions]="canAct"
+                    [class.voice-message]="mediaMessage && msg.kind === 'VOICE'"
+                    [class.actions-revealed]="revealedActions() === msg.key"
+                    (pointerup)="canAct && revealMessageActions($event, msg.key)"
                     [attr.data-sequence]="msg.sequence"
                   >
                     <span class="sr-only"
@@ -474,21 +480,28 @@
                     </span>
                     <div class="message-main">
                       @if (!msg.deletedAt && msg.kind === 'GIF') {
-                        <div class="bubble media-bubble">
-                          @if (msg.gif; as gif) {
-                            @if (gifDisplayUrl(gif); as url) {
-                              <img
-                                [src]="url"
-                                [alt]="gif.altText || 'GIF'"
-                                loading="lazy"
-                                decoding="async"
-                                referrerpolicy="no-referrer"
-                              />
-                            } @else {
-                              <span>{{ gif.altText || 'GIF' }}</span>
-                            }
+                        @let gif = msg.gif;
+                        @let rendition = gif ? gifDisplay(gif) : null;
+                        <div class="bubble media-bubble" [class.gif-bubble]="rendition !== null">
+                          @if (rendition) {
+                            <img
+                              [src]="rendition.url"
+                              [alt]="gif?.altText || 'GIF'"
+                              [attr.width]="rendition.width"
+                              [attr.height]="rendition.height"
+                              [class.gif-sized]="rendition.width && rendition.height"
+                              [style.--gif-width]="rendition.width ? rendition.width + 'px' : null"
+                              [style.--gif-ratio]="
+                                rendition.width && rendition.height
+                                  ? rendition.width / rendition.height
+                                  : null
+                              "
+                              loading="lazy"
+                              decoding="async"
+                              referrerpolicy="no-referrer"
+                            />
                           } @else {
-                            <span>GIF</span>
+                            <span>{{ gif?.altText || 'GIF' }}</span>
                           }
                         </div>
                       } @else if (
@@ -522,9 +535,7 @@
                           }
                         </div>
                       }
-                      @if (
-                        !msg.deletedAt && (msg.text || (!own && msg.delivery === 'sent' && msg.id))
-                      ) {
+                      @if (canAct) {
                         <button
                           mat-icon-button
                           type="button"

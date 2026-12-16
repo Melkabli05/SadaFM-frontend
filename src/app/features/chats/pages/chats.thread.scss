@@ -1,15 +1,16 @@
 .thread-header {
-  min-block-size: 64px;
+  min-block-size: 56px;
   flex: none;
-  padding-inline: var(--sp-s);
-  border: 0;
-  border-radius: var(--r-l-max);
-  background: var(--mat-sys-surface-container-low);
+  padding-inline: var(--sp-xs);
+  background: var(--mat-sys-surface);
 }
 
 .thread-header h2 {
   font-size: 1.125rem;
   font-weight: 500;
+}
+.thread {
+  background: var(--mat-sys-surface);
 }
 
 .thread-header > button,
@@ -87,12 +88,8 @@
   gap: var(--sp-xxs);
   margin-block-start: var(--sp-xxs);
   color: var(--mat-sys-on-surface-variant);
-  font-size: var(--type-size-caption, 0.75rem);
+  font-size: var(--type-size-label);
   line-height: 1.33;
-}
-
-.mine .bubble .bubble-timestamp {
-  color: inherit;
 }
 
 .intro-scroll {
@@ -206,14 +203,14 @@
 
 .mute-options {
   display: grid;
-  gap: var(--sp-1);
+  gap: var(--sp-xxs);
   min-inline-size: 0;
   mat-radio-button {
     background: var(--mat-sys-surface-container);
-    border-radius: var(--mat-sys-corner-small);
+    border-radius: var(--r-xs);
     &:has(input:checked) {
       background: var(--mat-sys-primary-container);
-      border-radius: var(--mat-sys-corner-large);
+      border-radius: var(--r-l);
     }
   }
 }

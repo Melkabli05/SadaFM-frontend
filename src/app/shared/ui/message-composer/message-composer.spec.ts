@@ -130,9 +130,13 @@ describe('MessageComposer', () => {
     fixture.detectChanges();
     expect(sends).toHaveBeenCalledOnce();
     expect(fixture.nativeElement.textContent).toContain('GIF ready to send');
+    expect(fixture.nativeElement.querySelectorAll('.send-btn')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('textarea')).toBeNull();
     fixture.nativeElement.querySelector('[aria-label="Send GIF"]').click();
     expect(sends).toHaveBeenCalledTimes(2);
     expect(composer.value()).toBe('Unsent words');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('textarea')?.value).toBe('Unsent words');
   });
 
   it('reopens a completed voice draft without requesting microphone access or clearing it on destroy', () => {

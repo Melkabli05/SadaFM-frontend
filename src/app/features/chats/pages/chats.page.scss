@@ -32,10 +32,7 @@
 .thread-header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-block-size: 56px;
-  padding: 4px 12px;
-  border-block-end: 1px solid var(--mat-sys-outline-variant);
+  gap: var(--sp-xs);
 }
 .inbox-header {
   flex: none;
@@ -142,7 +139,7 @@
   align-self: start;
   display: grid;
   justify-items: start;
-  gap: 2px;
+  gap: var(--sp-xxs);
   max-inline-size: min(85%, 35rem);
   min-inline-size: 0;
 }
@@ -153,7 +150,22 @@
 .message.connects-before {
   margin-block-start: calc(var(--sp-xxs) - var(--sp-m));
 }
+.message.has-actions {
+  max-inline-size: min(85%, calc(100% - var(--touch-min)), 35rem);
+}
+.message.voice-message {
+  // Establish a definite width before the shared player's inline-size container is measured.
+  inline-size: min(90%, 22rem);
+  max-inline-size: 100%;
+}
+.message.voice-message.has-actions {
+  max-inline-size: calc(100% - var(--touch-min));
+}
+.voice-message .message-main {
+  inline-size: 100%;
+}
 .message-main {
+  position: relative;
   display: flex;
   align-items: center;
   min-inline-size: 0;
@@ -164,15 +176,15 @@
   overflow-wrap: anywhere;
   min-inline-size: 0;
   unicode-bidi: isolate;
-  border-radius: var(--r-l-inc);
+  border-radius: var(--r-l);
   background: var(--mat-sys-surface-container);
-  padding: var(--sp-m);
-  font-size: var(--type-size-body);
+  color: var(--mat-sys-on-surface);
+  padding: var(--sp-xs) var(--sp-s);
+  font-size: var(--type-size-supporting);
   line-height: 1.5;
 }
 .mine .bubble {
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
+  background: var(--mat-sys-surface-container-high);
 }
 .message:not(.mine).connects-before .bubble {
   border-start-start-radius: var(--r-xs);
@@ -358,7 +370,7 @@ button[mat-icon-button] {
   align-self: center;
   color: var(--mat-sys-on-surface-variant);
   font-size: var(--type-size-label);
-  padding-block: var(--sp-s);
+  padding-block: var(--sp-xxs);
 }
 .sent-icon {
   inline-size: 1rem;
@@ -407,21 +419,50 @@ button[mat-icon-button] {
   max-inline-size: min(100%, 22rem);
   min-inline-size: 0;
 }
-.media-bubble img {
+.bubble.gif-bubble,
+.mine .bubble.gif-bubble {
+  padding: 0;
+  background: transparent;
+  overflow: clip;
+}
+.gif-bubble img {
   display: block;
-  inline-size: min(100%, 16rem);
-  aspect-ratio: 4 / 3;
+  inline-size: auto;
   block-size: auto;
-  max-block-size: 18rem;
+  max-inline-size: min(100%, 13rem);
+  max-block-size: 13rem;
   object-fit: contain;
-  border-radius: var(--r-m);
+}
+.gif-bubble img.gif-sized {
+  inline-size: min(var(--gif-width), 13rem, calc(13rem * var(--gif-ratio)));
+  aspect-ratio: var(--gif-ratio);
 }
 .voice-bubble {
   inline-size: min(100%, 22rem);
 }
 .media-actions {
-  flex: none;
-  align-self: flex-end;
+  position: absolute;
+  inset-inline-start: 100%;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  opacity: 0;
+  pointer-events: none;
+}
+.mine .media-actions {
+  inset-inline-start: auto;
+  inset-inline-end: 100%;
+}
+.message:focus-within .media-actions,
+.message.actions-revealed .media-actions,
+.media-actions[aria-expanded='true'] {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: hover) {
+  .message-main:hover .media-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 .voice-room-note {
   margin: 0;
@@ -479,9 +520,9 @@ button[mat-icon-button] {
   align-self: stretch;
   gap: var(--sp-s);
   margin-block: var(--sp-xs);
-  color: var(--mat-sys-primary);
-  font-size: 0.75rem;
-  font-weight: 600;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: var(--type-size-label);
+  font-weight: 500;
 }
 .unread-divider::before,
 .unread-divider::after {

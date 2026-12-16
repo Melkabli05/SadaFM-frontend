@@ -113,15 +113,23 @@ export class MessageComposer {
   selectGif(item: GifItem): void {
     if (!this.gifEnabled() || this.disabled()) return;
     if (this.gifSelection() === 'immediate') this.gifSelect.emit(item);
-    else this.selectedGif.set(item);
+    else {
+      this.selectedGif.set(item);
+      afterNextRender(() => this.primary()?.nativeElement.focus(), { injector: this.injector });
+    }
   }
 
   sendSelectedGif(): void {
     const item = this.selectedGif();
-    if (!item || !this.gifEnabled() || this.disabled() || this.submitDisabled()) return;
+    if (!item || !this.gifEnabled() || this.disabled() || this.sending() || this.submitDisabled())
+      return;
     this.gifSelect.emit(item);
+    this.clearSelectedGif();
+  }
+
+  clearSelectedGif(): void {
     this.selectedGif.set(null);
-    this.focus();
+    afterNextRender(() => this.focus(), { injector: this.injector });
   }
   readonly gifResults = input<readonly GifItem[]>([]);
   readonly gifLoading = input(false);

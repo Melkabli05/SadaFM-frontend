@@ -12,6 +12,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
 @Injectable({ providedIn: 'root' })
@@ -36,7 +37,7 @@ export function voiceTime(seconds: number): string {
 @Component({
   selector: 'app-voice-player',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatIconModule],
+  imports: [MatButtonModule, MatIconModule],
   template: `
     <audio
       #audio
@@ -53,10 +54,11 @@ export function voiceTime(seconds: number): string {
     ></audio>
     <div class="player">
       <button
+        matIconButton
         type="button"
         class="play"
         [class.playing]="playing()"
-        [disabled]="(!src() && !loadSource()) || loading()"
+        [attr.aria-disabled]="playDisabled()"
         [attr.aria-label]="
           failed()
             ? 'Retry voice message'
@@ -67,49 +69,50 @@ export function voiceTime(seconds: number): string {
         (click)="toggle()"
       >
         <mat-icon aria-hidden="true">{{
-          failed() ? 'refresh' : playing() ? 'pause' : 'play_arrow'
+          failed() ? 'refresh' : playing() ? 'pause' : loading() ? 'hourglass_empty' : 'play_arrow'
         }}</mat-icon>
       </button>
-      <div class="content">
-        <div class="seek" dir="ltr">
-          <div class="wave" aria-hidden="true">
-            @for (level of bars(); track $index) {
-              <span
-                [class.elapsed]="($index + 1) / bars().length <= progress()"
-                [style.height.%]="level"
-              ></span>
-            }
-          </div>
-          <input
-            type="range"
-            min="0"
-            [max]="total()"
-            step="0.1"
-            [value]="cursor()"
-            [disabled]="total() <= 0 || !seekable()"
-            aria-label="Voice message position"
-            [attr.aria-valuetext]="elapsedLabel() + ' of ' + totalLabel()"
-            (input)="seek($event)"
-          />
+      <div class="seek" dir="ltr">
+        <div class="wave" aria-hidden="true">
+          @for (level of bars(); track $index) {
+            <span
+              [class.elapsed]="($index + 1) / bars().length <= progress()"
+              [style.height.%]="level"
+            ></span>
+          }
         </div>
-        <div class="meta">
-          <span dir="ltr">{{ elapsedLabel() }} / {{ totalLabel() }}</span>
-          <button
-            type="button"
-            class="rate"
-            [attr.aria-label]="'Playback speed ' + rate() + ' times. Change speed'"
-            (click)="cycleRate()"
-          >
-            {{ rate() }}×
-          </button>
-        </div>
-        @if (loading()) {
-          <span role="status">Loading audio…</span>
-        }
-        @if (failed()) {
-          <span role="status">Couldn’t play audio</span>
-        }
+        <input
+          type="range"
+          min="0"
+          [max]="total()"
+          step="0.1"
+          [value]="cursor()"
+          [disabled]="total() <= 0 || !seekable()"
+          aria-label="Voice message position"
+          [attr.aria-valuetext]="elapsedLabel() + ' of ' + totalLabel()"
+          (input)="seek($event)"
+        />
       </div>
+      <span class="time" dir="ltr">
+        <span class="sr-only">{{ playing() ? 'Elapsed' : 'Duration' }}:</span>
+        {{ playing() ? elapsedLabel() : totalLabel() }}
+      </span>
+      <button
+        matButton
+        type="button"
+        class="rate"
+        [attr.aria-label]="'Playback speed ' + rate() + ' times. Change speed'"
+        (click)="cycleRate()"
+      >
+        <bdi>{{ rate() }}×</bdi>
+      </button>
+      <span class="status" role="status" [class.failed]="failed()">
+        @if (failed()) {
+          Couldn’t play audio
+        } @else if (loading() && !playing()) {
+          Loading audio…
+        }
+      </span>
     </div>
   `,
   styles: `
@@ -117,55 +120,57 @@ export function voiceTime(seconds: number): string {
       display: block;
       min-inline-size: 0;
       inline-size: min(100%, 20rem);
+      container-type: inline-size;
     }
     .player {
       display: grid;
-      grid-template-columns: 48px minmax(0, 1fr);
-      align-items: start;
-      gap: var(--sp-s);
+      grid-template:
+        'play seek time rate' auto
+        'status status status status' auto
+        / var(--touch-min) minmax(0, 1fr) max-content max-content;
+      align-items: center;
+      column-gap: var(--sp-xxs);
+      color: var(--mat-sys-on-surface);
     }
-    button {
-      border: 0;
-      font: inherit;
-      cursor: pointer;
-      display: grid;
-      place-items: center;
-      min-inline-size: 48px;
-      min-block-size: 48px;
+    .player button {
+      min-inline-size: var(--touch-min);
+      min-block-size: var(--touch-min);
+      padding: 0;
     }
     .play {
-      border-radius: var(--r-full);
-      background: var(--mat-sys-primary);
-      color: var(--mat-sys-on-primary);
-      transition: border-radius var(--motion-effects) var(--motion-standard-easing);
+      grid-area: play;
+      inline-size: var(--touch-min);
+      block-size: var(--touch-min);
+      border-radius: var(--shape-full);
+      background: var(--mat-sys-primary-container);
+      color: var(--mat-sys-on-primary-container);
+      transition: border-radius var(--motion-standard) var(--motion-standard-easing);
     }
     .play.playing {
-      border-radius: var(--r-m);
+      border-radius: var(--shape-m);
     }
-    button:disabled {
-      opacity: 0.55;
+    .play[aria-disabled='true'] {
       cursor: default;
     }
-    .content {
-      min-inline-size: 0;
-    }
     .seek {
+      grid-area: seek;
       position: relative;
       display: grid;
       align-items: center;
-      min-block-size: 48px;
+      min-inline-size: 0;
+      min-block-size: var(--touch-min);
     }
     .wave {
       display: flex;
-      gap: var(--sp-xxs);
+      gap: min(var(--sp-xxs), 2%);
       align-items: center;
-      block-size: 32px;
+      block-size: 1.5rem;
       pointer-events: none;
     }
     .wave span {
       flex: 1;
-      min-inline-size: 1px;
-      border-radius: var(--r-full);
+      min-inline-size: 0;
+      border-radius: var(--shape-full);
       background: var(--mat-sys-outline);
     }
     .wave .elapsed {
@@ -183,29 +188,56 @@ export function voiceTime(seconds: number): string {
     input:disabled {
       cursor: default;
     }
-    .seek:focus-within,
+    .seek:has(input:focus-visible),
     button:focus-visible {
-      outline: 2px solid var(--mat-sys-primary);
-      outline-offset: 3px;
-      border-radius: 4px;
+      outline: 2px solid var(--focus-ring);
+      outline-offset: -2px;
     }
-    .meta {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--sp-xs);
-      font-size: 0.8rem;
+    .time,
+    .status,
+    .rate {
+      font-size: var(--mat-sys-label-medium-size, 0.75rem);
       color: var(--mat-sys-on-surface-variant);
     }
+    .time {
+      grid-area: time;
+      font-variant-numeric: tabular-nums;
+    }
     .rate {
-      border-radius: var(--r-full);
-      padding: 0 6px;
-      background: var(--mat-sys-surface-container-low);
-      color: var(--mat-sys-on-surface);
+      grid-area: rate;
+      padding-inline: var(--sp-xxs);
+      background: transparent;
+    }
+    .status {
+      grid-area: status;
+    }
+    .status.failed {
+      color: var(--mat-sys-error);
+    }
+    @container (max-width: 13rem) {
+      .player {
+        grid-template:
+          'play seek rate' auto
+          'play time rate' auto
+          'status status status' auto
+          / var(--touch-min) minmax(0, 1fr) max-content;
+      }
     }
     @media (prefers-reduced-motion: reduce) {
       .play {
         transition: none;
+      }
+    }
+    @media (forced-colors: active) {
+      .wave span {
+        background: GrayText;
+      }
+      .wave .elapsed {
+        background: CanvasText;
+      }
+      .seek:has(input:focus-visible),
+      button:focus-visible {
+        outline-color: Highlight;
       }
     }
   `,
@@ -228,6 +260,9 @@ export class VoicePlayer implements OnDestroy {
   readonly loading = signal(false);
   readonly failed = signal(false);
   readonly rate = signal(1);
+  readonly playDisabled = computed(
+    () => (!this.src() && !this.loadSource()) || (this.loading() && !this.playing()),
+  );
   readonly total = computed(() => this.actualDuration() || Math.max(0, this.durationMs() / 1000));
   readonly progress = computed(() => (this.total() > 0 ? this.cursor() / this.total() : 0));
   readonly elapsedLabel = computed(() => voiceTime(this.cursor()));
@@ -262,6 +297,7 @@ export class VoicePlayer implements OnDestroy {
   }
 
   async toggle(): Promise<void> {
+    if (this.playDisabled()) return;
     const audio = this.audio().nativeElement;
     if (this.playing() || !audio.paused) {
       audio.pause();

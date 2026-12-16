@@ -30,6 +30,8 @@ describe('RoomDiscussion', () => {
   it('hides starter chat while the host is alone without hiding the composer', () => {
     const fixture = TestBed.createComponent(RoomDiscussion);
     fixture.componentRef.setInput('hideEmptyChat', true);
+    fixture.componentRef.setInput('messages', []);
+    fixture.componentRef.setInput('chatError', false);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('#chatEmpty')).toBeNull();

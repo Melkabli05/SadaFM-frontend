@@ -30,26 +30,22 @@
       <img [src]="still" alt="" referrerpolicy="no-referrer" />
     }
     <span class="reply-banner-copy" role="status">GIF ready to send</span>
-    <button
-      matIconButton
-      type="button"
-      aria-label="Remove GIF"
-      (click)="selectedGif.set(null); focus()"
-    >
+    <button matIconButton type="button" aria-label="Remove GIF" (click)="clearSelectedGif()">
       <mat-icon aria-hidden="true">close</mat-icon>
     </button>
     <button
-      matIconButton
+      #primaryAction
+      matMiniFab
+      class="send-btn"
       type="button"
       aria-label="Send GIF"
-      [disabled]="disabled() || submitDisabled() || !gifEnabled()"
+      [disabled]="disabled() || sending() || submitDisabled() || !gifEnabled()"
       (click)="sendSelectedGif()"
     >
       <mat-icon aria-hidden="true">arrow_upward</mat-icon>
     </button>
   </div>
-}
-@if (voiceOpen() || voiceDraft()) {
+} @else if (voiceOpen() || voiceDraft()) {
   <app-voice-recorder
     [mayRecord]="voiceEnabled() && !disabled()"
     [sending]="voiceSending()"
@@ -69,36 +65,36 @@
     [attr.aria-label]="formAriaLabel()"
     (submit)="onSubmit($event)"
   >
-    <textarea
-      #composerInput
-      dir="auto"
-      rows="1"
-      cdkTextareaAutosize
-      [cdkTextareaAutosize]="autosize()"
-      [cdkAutosizeMinRows]="1"
-      [cdkAutosizeMaxRows]="5"
-      [class.is-autosized]="autosize()"
-      (input)="onInput($event)"
-      (click)="onSyncCaret()"
-      (keyup)="onSyncCaret()"
-      (keydown)="onKeydown($event)"
-      (paste)="onPaste($event)"
-      (drop)="onDrop($event)"
-      (dragover)="$event.preventDefault()"
-      [attr.id]="inputId()"
-      [formField]="messageField"
-      [placeholder]="placeholder()"
-      [attr.aria-label]="ariaLabel()"
-      [attr.aria-controls]="
-        comboboxControlsId() && comboboxExpanded() ? comboboxControlsId() : null
-      "
-      [attr.aria-activedescendant]="comboboxControlsId() ? comboboxActiveDescendant() : null"
-      [attr.aria-autocomplete]="comboboxControlsId() ? 'list' : null"
-      autocomplete="off"
-      enterkeyhint="send"
-    ></textarea>
+    <div class="composer-field">
+      <textarea
+        #composerInput
+        dir="auto"
+        rows="1"
+        cdkTextareaAutosize
+        [cdkTextareaAutosize]="autosize()"
+        [cdkAutosizeMinRows]="1"
+        [cdkAutosizeMaxRows]="5"
+        [class.is-autosized]="autosize()"
+        (input)="onInput($event)"
+        (click)="onSyncCaret()"
+        (keyup)="onSyncCaret()"
+        (keydown)="onKeydown($event)"
+        (paste)="onPaste($event)"
+        (drop)="onDrop($event)"
+        (dragover)="$event.preventDefault()"
+        [attr.id]="inputId()"
+        [formField]="messageField"
+        [placeholder]="placeholder()"
+        [attr.aria-label]="ariaLabel()"
+        [attr.aria-controls]="
+          comboboxControlsId() && comboboxExpanded() ? comboboxControlsId() : null
+        "
+        [attr.aria-activedescendant]="comboboxControlsId() ? comboboxActiveDescendant() : null"
+        [attr.aria-autocomplete]="comboboxControlsId() ? 'list' : null"
+        autocomplete="off"
+        enterkeyhint="send"
+      ></textarea>
 
-    <div class="composer-actions">
       @if (!disabled() && gifEnabled()) {
         <app-gif-picker-menu
           [results]="gifResults()"
@@ -108,25 +104,25 @@
           (selectGif)="selectGif($event)"
         />
       }
-
-      <button
-        #primaryAction
-        matMiniFab
-        class="send-btn"
-        [class.is-record]="canStartVoice()"
-        type="button"
-        [disabled]="!canStartVoice() && !canSubmit()"
-        [attr.aria-label]="
-          canStartVoice() ? 'Record voice note' : sending() ? 'Sending message' : sendAriaLabel()
-        "
-        [attr.aria-busy]="sending()"
-        (click)="onPrimaryAction($event)"
-      >
-        <mat-icon aria-hidden="true">{{
-          canStartVoice() ? 'mic' : sending() ? 'progress_activity' : sendIcon()
-        }}</mat-icon>
-      </button>
     </div>
+
+    <button
+      #primaryAction
+      matMiniFab
+      class="send-btn"
+      [class.is-record]="canStartVoice()"
+      type="button"
+      [disabled]="!canStartVoice() && !canSubmit()"
+      [attr.aria-label]="
+        canStartVoice() ? 'Record voice note' : sending() ? 'Sending message' : sendAriaLabel()
+      "
+      [attr.aria-busy]="sending()"
+      (click)="onPrimaryAction($event)"
+    >
+      <mat-icon aria-hidden="true">{{
+        canStartVoice() ? 'mic' : sending() ? 'progress_activity' : sendIcon()
+      }}</mat-icon>
+    </button>
   </form>
 }
 

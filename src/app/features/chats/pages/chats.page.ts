@@ -61,6 +61,7 @@ import {
   SegmentedControl,
   type SegmentedOption,
 } from '../../../shared/ui/segmented-control/segmented-control';
+import { gifRenditionSize } from '../utils/gif-rendition-size';
 import { createInboxTimestampFormatter } from '../utils/inbox-timestamp';
 import { KlipyGifSearch } from '../../../shared/data-access/klipy-gifs';
 import type { GifItem } from '../../../shared/models/gif.model';
@@ -349,6 +350,9 @@ export class ChatsPage {
     return !!key && this.storage.getString('local', key) === '1';
   });
   readonly showStarters = computed(() => !this.startersDismissed() && this.draftStart() === '');
+  readonly revealedActions = signal<string | null>(null);
+  readonly isToday = (value: string) =>
+    new Date(value).toDateString() === new Date(this.now()).toDateString();
   readonly unseen = signal(false);
   readonly offline = signal(this.doc.defaultView?.navigator.onLine === false);
   readonly maxLength = MESSAGE_MAX_LENGTH;
@@ -477,6 +481,7 @@ export class ChatsPage {
       this.store.accountId();
       this.id();
       this.reportNotice.set('');
+      this.revealedActions.set(null);
     });
     if (this.supportBrowser) {
       const clock = setInterval(() => this.now.set(Date.now()), 60_000);
@@ -931,17 +936,25 @@ export class ChatsPage {
       previewUrl: gif.previewUrl,
       stillUrl: gif.stillUrl,
       altText: gif.title,
+      ...gifRenditionSize(gif.previewUrl, gif.stillUrl || gif.previewUrl, gif.width, gif.height),
+      previewWidth: gif.width,
+      previewHeight: gif.height,
     });
   }
 
-  gifDisplayUrl(gif: ChatGif): string | null {
+  gifDisplay(gif: ChatGif): { url: string; width: number | null; height: number | null } | null {
     const still = this.reducesMotion()?.matches;
     const value = still ? gif.stillUrl || gif.previewUrl : gif.url;
     if (!value) return null;
     try {
       const url = new URL(value);
       if (url.origin !== 'https://static.klipy.com' || url.username || url.password) return null;
-      return !still || /\.(?:png|jpe?g)$/i.test(url.pathname) ? url.href : null;
+      if (still && !/\.(?:png|jpe?g)$/i.test(url.pathname)) return null;
+      const size =
+        value === gif.url
+          ? gifRenditionSize(gif.url, value, gif.width, gif.height)
+          : gifRenditionSize(gif.previewUrl ?? '', value, gif.previewWidth, gif.previewHeight);
+      return { url: url.href, ...size };
     } catch {
       return null;
     }
@@ -1026,6 +1039,15 @@ export class ChatsPage {
 
   retryRecipientLookup(): void {
     this.lookupRecipient.reload();
+  }
+
+  revealMessageActions(event: PointerEvent, key: string): void {
+    // Touch users can reveal the existing action button without stealing browser selection,
+    // playback or links. Mouse hover and ordinary keyboard focus are handled in CSS.
+    if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+    if (event.target instanceof Element && event.target.closest('button, a')) return;
+    if (this.doc.getSelection()?.isCollapsed === false) return;
+    this.revealedActions.set(key);
   }
 
   async copyMessage(text: string): Promise<void> {

@@ -60,7 +60,7 @@ export function isVoiceRecordingSupported(): boolean {
           <mat-icon aria-hidden="true">arrow_upward</mat-icon>
         </button>
         @if (sending()) {
-          <span role="status">Sending voice message…</span>
+          <span class="sr-only" role="status">Sending voice message…</span>
         }
       } @else {
         <button type="button" class="discard" aria-label="Cancel recording" (click)="dismiss()">
@@ -110,7 +110,7 @@ export function isVoiceRecordingSupported(): boolean {
       align-items: center;
       gap: var(--sp-xs);
       padding: var(--sp-xs);
-      border-radius: var(--r-l-max);
+      border-radius: var(--r-xl);
       background: var(--mat-sys-surface-container);
       color: var(--mat-sys-on-surface);
     }
@@ -119,7 +119,8 @@ export function isVoiceRecordingSupported(): boolean {
       color: var(--mat-sys-on-primary-container);
     }
     app-voice-player {
-      flex: 1 1 124px;
+      flex: 1 1 8rem;
+      min-inline-size: 0;
     }
     button {
       display: grid;
@@ -140,8 +141,11 @@ export function isVoiceRecordingSupported(): boolean {
       background: transparent;
       color: inherit;
     }
+    .primary:disabled {
+      background: var(--mat-sys-surface-container-high);
+      color: var(--mat-sys-on-surface-variant);
+    }
     button:disabled {
-      opacity: 0.55;
       cursor: default;
     }
     button:focus-visible {
@@ -149,12 +153,23 @@ export function isVoiceRecordingSupported(): boolean {
       outline-offset: 2px;
     }
     .time {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--sp-xs);
       font-size: 0.8rem;
       color: var(--mat-sys-error);
       font-variant-numeric: tabular-nums;
     }
+    .time::before {
+      content: '';
+      inline-size: 0.5rem;
+      block-size: 0.5rem;
+      border-radius: var(--r-full);
+      background: currentColor;
+    }
     .status {
       flex: 1;
+      min-inline-size: 0;
       font-size: 0.85rem;
     }
     .wave {

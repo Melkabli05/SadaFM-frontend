@@ -53,6 +53,11 @@ export interface ChatGif {
   previewUrl?: string | null;
   stillUrl?: string | null;
   altText?: string | null;
+  /** Intrinsic size of url, not automatically shared by thumbnails or stills. */
+  width?: number | null;
+  height?: number | null;
+  previewWidth?: number | null;
+  previewHeight?: number | null;
 }
 
 export interface ChatVoice {
