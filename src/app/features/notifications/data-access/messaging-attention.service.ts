@@ -217,7 +217,9 @@ export class MessagingAttentionService {
       const wasForeground = this.foreground();
       const foreground = this.isForeground();
       this.foreground.set(foreground);
-      if (foreground && !wasForeground) this.invalidateUnread();
+      // A healthy socket already delivers revision changes and detects missed hints via PING.
+      // Only use foreground REST recovery when realtime is unavailable.
+      if (foreground && !wasForeground && !this.stream.streamHealthy()) this.invalidateUnread();
     };
     syncForeground();
     const lifecycle = new AbortController();
