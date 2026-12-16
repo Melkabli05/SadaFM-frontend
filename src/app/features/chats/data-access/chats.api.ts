@@ -278,10 +278,8 @@ export class ChatsApi {
       : { operation: 'UNREACT', conversationId: id, messageId });
   }
 
-  mediaCapabilities() {
-    return this.http.get<MediaCapabilities>(`${this.conversations}/media-capabilities`, {
-      transferCache: false,
-    });
+  mediaCapabilitiesRequest() {
+    return { url: `${this.conversations}/media-capabilities`, transferCache: false };
   }
 
   sendGif(id: string, clientMessageId: string, providerId: string, replyToMessageId?: string) {
