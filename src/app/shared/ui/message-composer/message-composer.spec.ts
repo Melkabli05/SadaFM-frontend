@@ -32,6 +32,24 @@ describe('MessageComposer', () => {
     expect(submitSpy).toHaveBeenCalledWith('Hello friend!');
   });
 
+  it('sends exactly once on a primary-button click, without a native form submit', () => {
+    const fixture = TestBed.createComponent(MessageComposer);
+    const submit = vi.fn();
+    fixture.componentInstance.submitMessage.subscribe(submit);
+    fixture.componentInstance.value.set('  Hello from the send button  ');
+    fixture.detectChanges();
+
+    const button = fixture.nativeElement.querySelector('.send-btn') as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    button.click();
+    expect(submit).toHaveBeenCalledExactlyOnceWith('Hello from the send button');
+
+    fixture.componentRef.setInput('submitDisabled', true);
+    fixture.detectChanges();
+    button.click();
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+
   it('does not send Enter during IME composition', () => {
     const fixture = TestBed.createComponent(MessageComposer);
     const submit = vi.fn();

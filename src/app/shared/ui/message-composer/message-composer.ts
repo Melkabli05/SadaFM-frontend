@@ -209,6 +209,14 @@ export class MessageComposer {
     blockDroppedImage(event);
   }
 
+  onPrimaryAction(event: MouseEvent): void {
+    if (this.canStartVoice()) {
+      this.openVoice();
+    } else {
+      this.onSubmit(event);
+    }
+  }
+
   onSubmit(event: Event): void {
     event.preventDefault();
     if (

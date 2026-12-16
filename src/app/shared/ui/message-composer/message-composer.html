@@ -114,13 +114,13 @@
         matMiniFab
         class="send-btn"
         [class.is-record]="canStartVoice()"
-        [type]="canStartVoice() ? 'button' : 'submit'"
+        type="button"
         [disabled]="!canStartVoice() && !canSubmit()"
         [attr.aria-label]="
           canStartVoice() ? 'Record voice note' : sending() ? 'Sending message' : sendAriaLabel()
         "
         [attr.aria-busy]="sending()"
-        (click)="canStartVoice() && openVoice()"
+        (click)="onPrimaryAction($event)"
       >
         <mat-icon aria-hidden="true">{{
           canStartVoice() ? 'mic' : sending() ? 'progress_activity' : sendIcon()
