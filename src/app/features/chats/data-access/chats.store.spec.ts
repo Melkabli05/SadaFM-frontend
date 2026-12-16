@@ -723,7 +723,7 @@ describe('ChatsStore', () => {
     await settleResources();
     expect(store.incomingAnnouncement()).toEqual({ count: 0, revision: 0 });
 
-    store.onSync(true);
+    store.onSync({ announceIncoming: true });
     await settleResources();
     lists();
     TestBed.tick();
@@ -740,7 +740,7 @@ describe('ChatsStore', () => {
 
   it('skips hidden request data during ordinary live sync, but preserves an overlapping full refresh', async () => {
     await connected();
-    store.onSync(true, false, false);
+    store.onSync({ announceIncoming: true, includeRequests: false });
     await settleResources();
     TestBed.tick();
     const inbox = http.expectOne(conversation);
@@ -748,7 +748,7 @@ describe('ChatsStore', () => {
     const history = http.expectOne(url);
     TestBed.tick();
     http.expectNone(requests);
-    store.onSync(false, false, true);
+    store.onSync();
     await settleResources();
     inbox.flush({ items: [row] });
     history.flush({ messages: [message(2, 'existing', 'peer'), message(3, 'live', 'peer')] });
@@ -762,7 +762,7 @@ describe('ChatsStore', () => {
 
   it('refreshes only the inbox for another chat without dropping a queued active refresh', async () => {
     await connected();
-    store.onSync(true, false, false, false);
+    store.onSync({ announceIncoming: true, includeRequests: false, includeHistory: false });
     await settleResources();
     TestBed.tick();
     const inbox = http.expectOne(conversation);
@@ -771,8 +771,8 @@ describe('ChatsStore', () => {
     TestBed.tick();
     http.expectNone(requests);
 
-    store.onSync(true, false, false);
-    store.onSync(true, false, false, false);
+    store.onSync({ announceIncoming: true, includeRequests: false });
+    store.onSync({ announceIncoming: true, includeRequests: false, includeHistory: false });
     await settleResources();
     inbox.flush({ items: [row] });
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -852,8 +852,8 @@ describe('ChatsStore', () => {
 
   it('coalesces repeated hints for the same chat into a single incremental history request', async () => {
     await connected();
-    store.onSync(true, false, false, true, 'room');
-    store.onSync(true, false, false, true, 'room');
+    store.onSync({ announceIncoming: true, includeRequests: false, deltaConversationId: 'room' });
+    store.onSync({ announceIncoming: true, includeRequests: false, deltaConversationId: 'room' });
     await settleResources();
     TestBed.tick();
     http.expectOne(conversation).flush({ items: [row] });
@@ -905,7 +905,7 @@ describe('ChatsStore', () => {
     expect(store.messages().at(-1)?.sequence).toBe(4);
     scheduled.mockRestore();
 
-    store.onSync(true, false, false, true, 'room');
+    store.onSync({ announceIncoming: true, includeRequests: false, deltaConversationId: 'room' });
     await settleResources();
     inbox();
     TestBed.tick();
@@ -928,7 +928,7 @@ describe('ChatsStore', () => {
     expect(await sending).toBe(true);
     scheduled.mockRestore();
 
-    store.onSync(true, false, false, true, 'room');
+    store.onSync({ announceIncoming: true, includeRequests: false, deltaConversationId: 'room' });
     await settleResources();
     inbox();
     TestBed.tick();
@@ -940,7 +940,7 @@ describe('ChatsStore', () => {
     http.expectOne(url).flush({ messages: [message(39, 'latest', 'peer'), saved], nextBeforeSequence: 39 });
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     expect(store.messages().map((row) => row.sequence)).toEqual([39, 40]);
-    store.onSync(true, false, false, true, 'room');
+    store.onSync({ announceIncoming: true, includeRequests: false, deltaConversationId: 'room' });
     await settleResources();
     inbox();
     TestBed.tick();
@@ -964,7 +964,7 @@ describe('ChatsStore', () => {
     store.setDraft('Keep composing');
     vi.useFakeTimers();
     try {
-      store.onSync(true, false, false);
+      store.onSync({ announceIncoming: true, includeRequests: false });
       await settleResources();
       TestBed.tick();
       http.expectOne(conversation).flush({ items: [row] });
@@ -974,7 +974,7 @@ describe('ChatsStore', () => {
       expect(store.historyError()).toBeNull();
 
       // An independent revision that arrives during retry must still be applied.
-      store.onSync(true, false, false);
+      store.onSync({ announceIncoming: true, includeRequests: false });
       await settleResources();
       TestBed.tick();
       http.expectNone(url);
@@ -1009,7 +1009,7 @@ describe('ChatsStore', () => {
     await connected();
     vi.useFakeTimers();
     try {
-      store.onSync(true, false, false);
+      store.onSync({ announceIncoming: true, includeRequests: false });
       await settleResources();
       TestBed.tick();
       http.expectOne(conversation).flush({ items: [row] });
@@ -1024,7 +1024,7 @@ describe('ChatsStore', () => {
       await vi.advanceTimersByTimeAsync(400);
       TestBed.tick();
       http.expectNone(url);
-      store.onSync(true, false, false);
+      store.onSync({ announceIncoming: true, includeRequests: false });
       await settleResources();
       TestBed.tick();
       http.expectOne(conversation).flush({ items: [row] });
@@ -1329,7 +1329,7 @@ describe('ChatsStore', () => {
     http.expectOne(`${url}?beforeSequence=2`).flush({ messages: [message(1, 'old', 'peer')] });
     await settleResources();
     expect(store.incomingAnnouncement().revision).toBe(0);
-    store.onSync(true);
+    store.onSync({ announceIncoming: true });
     await settleResources();
     lists();
     TestBed.tick();
@@ -1454,7 +1454,7 @@ describe('ChatsStore', () => {
       nextBeforeSequence: 60,
     });
     await settleResources();
-    store.onSync(false, true, false);
+    store.onSync({ revalidateHistory: true, includeRequests: false });
     await settleResources();
     inbox();
     TestBed.tick();
