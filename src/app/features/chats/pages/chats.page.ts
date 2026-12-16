@@ -41,6 +41,7 @@ import {
   type ConversationMute,
   type ConversationMuteDuration,
   type MessageActionCapabilities,
+  type MessageUpdates,
   type MessageDeleteScope,
   type Participant,
 } from '../data-access/chats.api';
@@ -630,6 +631,40 @@ export class ChatsPage {
       requestPanelWasVisible = visible;
       if (visible && !before) untracked(() => void this.store.reloadRequests());
     });
+    // Consume every live append before the coalesced signal effect handles the inbox.
+    let appliedRevision = 0;
+    this.stream.messageUpdates.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
+      if (this.store.applyLiveUpdates(event.account, event.conversationId, event.updates))
+        appliedRevision = event.revision;
+    });
+
+    // Register the active thread only once per recovered history window/socket connection.
+    effect((onCleanup) => {
+      const scope = this.activeThreadScope();
+      const after = this.store.watchAfter();
+      if (!this.stream.streamHealthy()) return;
+      if (!scope || after === null) {
+        const request = this.stream.command<void>({ operation: 'UNWATCH' }).subscribe({ error: () => undefined });
+        onCleanup(() => request.unsubscribe());
+        return;
+      }
+      const request = this.stream.command<MessageUpdates>({
+        operation: 'WATCH', conversationId: scope.conversation, afterSequence: after,
+      }).subscribe({
+        next: (updates) => {
+          if (!this.store.applyLiveUpdates(scope.account, scope.conversation, updates, false) &&
+              updates?.hasMore && this.store.activeId() === scope.conversation)
+            this.store.onSync(false, true, false, true);
+        },
+        // A failed WATCH leaves the revision/HTTP recovery path available.
+        error: () => undefined,
+      });
+      onCleanup(() => request.unsubscribe());
+    });
+    this.destroyRef.onDestroy(() => {
+      if (this.stream.streamHealthy())
+        void firstValueFrom(this.stream.command<void>({ operation: 'UNWATCH' })).catch(() => undefined);
+    });
     let lastHistoryRevision = 0;
     let lastRefresh = 0;
     effect(() => {
@@ -646,11 +681,12 @@ export class ChatsPage {
           // Ordinary live frames aren't permission changes. A restriction uses a history
           // invalidation, and a silent reconciliation or pending thread still rechecks.
           const scoped = single && !needsDetails && this.stream.messagingConversation();
+          const historyApplied = single && !needsDetails && appliedRevision === revision;
           this.store.onSync(
             live, refreshHistory,
             !scoped && (needsDetails || this.requestsVisible()),
-            !scoped || this.store.activeId() === scoped,
-            scoped && this.store.activeId() === scoped ? scoped : null,
+            !historyApplied && (!scoped || this.store.activeId() === scoped),
+            !historyApplied && scoped && this.store.activeId() === scoped ? scoped : null,
           );
           if (needsDetails) this.scheduleDetailsRefresh();
         });
