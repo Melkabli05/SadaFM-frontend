@@ -264,9 +264,7 @@ export class MessagingAttentionService {
       )
       .subscribe();
 
-    this.stream.messagingNotices
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((notice) => this.receive(notice));
+    this.destroyRef.onDestroy(this.stream.onNotice((notice) => this.receive(notice)));
     let previousAccount: string | null = null;
     let previousRevision = 0;
     let wasHealthy = false;
