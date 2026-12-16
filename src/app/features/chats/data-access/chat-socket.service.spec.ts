@@ -132,6 +132,27 @@ describe('ChatSocketService', () => {
     remove();
   });
 
+  it('delivers revision-consistent inbox state and rejects a mismatched snapshot', async () => {
+    const socket = await connect();
+    const receive = vi.fn();
+    const remove = service.onRevision(receive);
+    const unreadSummary = { unreadMessages: 2, unreadConversations: 1, pendingRequests: 0, unseenRequests: 0 };
+    const item = { conversationId, status: 'ACTIVE', participant: { id: ticket },
+      lastActivityAt: '2026-12-16T18:00:00Z', unreadCount: 2 };
+    socket.frame({ type: 'revision', revision: 8, invalidateHistory: false, conversationId,
+      inboxState: { revision: 8, unreadSummary, item } });
+    expect(receive).toHaveBeenCalledWith(expect.objectContaining({
+      conversationId, inboxState: { item, unreadSummary },
+    }));
+    expect(service.unreadSummary()).toEqual({ account: 'user-1', summary: unreadSummary });
+
+    socket.frame({ type: 'revision', revision: 9, invalidateHistory: false, conversationId,
+      inboxState: { revision: 8, unreadSummary, item } });
+    expect(service.unreadSummary()).toBeNull();
+    expect(receive.mock.lastCall?.[0].inboxState).toBeUndefined();
+    remove();
+  });
+
   it('emits only valid, unexpired peer typing events', async () => {
     const socket = await connect();
     const expiresAt = Math.floor(Date.now() / 1000) + 5;
