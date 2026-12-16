@@ -61,21 +61,22 @@ describe('ChatSocketService', () => {
     vi.unstubAllGlobals();
   });
 
-  function connect(): FakeSocket {
+  async function connect(): Promise<FakeSocket> {
     accountId.set('user-1');
     TestBed.tick();
     const request = http.expectOne('/api/v1/conversations/socket-ticket');
     expect(request.request.method).toBe('POST');
     request.flush({ ticket });
+    await Promise.resolve();
     const socket = FakeSocket.instances[0]!;
     socket.frame({ type: 'ready', revision: 7 });
     TestBed.tick();
     return socket;
   }
 
-  it('uses a single-use subprotocol credential, not a URL token', () => {
+  it('uses a single-use subprotocol credential, not a URL token', async () => {
     http.expectNone('/api/v1/conversations/socket-ticket');
-    const socket = connect();
+    const socket = await connect();
     expect(socket.protocols).toEqual(['sadafm-chat-v1', 'ticket.' + ticket]);
     expect(socket.url).not.toContain(ticket);
     expect(service.streamHealthy()).toBe(true);
@@ -83,7 +84,7 @@ describe('ChatSocketService', () => {
   });
 
   it('correlates command acknowledgements and detects revision gaps', async () => {
-    const socket = connect();
+    const socket = await connect();
     const result = firstValueFrom(service.command({ operation: 'READ', conversationId, read: { throughSequence: 4 } }));
     TestBed.tick();
     const sent = JSON.parse(socket.send.mock.calls[0]![0]);
@@ -98,8 +99,8 @@ describe('ChatSocketService', () => {
     expect(service.messagingConversation()).toBeNull();
   });
 
-  it('emits complete scoped updates only for consecutive non-invalidating revisions', () => {
-    const socket = connect();
+  it('emits complete scoped updates only for consecutive non-invalidating revisions', async () => {
+    const socket = await connect();
     const received = vi.fn();
     const subscription = service.messageUpdates.subscribe(received);
     const updates = { messages: [], hasMore: false };
@@ -111,8 +112,8 @@ describe('ChatSocketService', () => {
     subscription.unsubscribe();
   });
 
-  it('throttles ephemeral typing without creating acknowledgement requests', () => {
-    const socket = connect();
+  it('throttles ephemeral typing without creating acknowledgement requests', async () => {
+    const socket = await connect();
     const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
     try {
       service.sendTyping(conversationId);
@@ -127,8 +128,19 @@ describe('ChatSocketService', () => {
     }
   });
 
+  it('cancels ticket acquisition on logout and never opens a stale socket', async () => {
+    accountId.set('user-1');
+    TestBed.tick();
+    const request = http.expectOne('/api/v1/conversations/socket-ticket');
+    accountId.set(null);
+    TestBed.tick();
+    expect(request.cancelled).toBe(true);
+    await Promise.resolve();
+    expect(FakeSocket.instances).toHaveLength(0);
+  });
+
   it('rejects pending writes on logout rather than replaying them', async () => {
-    const socket = connect();
+    const socket = await connect();
     const result = firstValueFrom(service.command({ operation: 'SEND', conversationId, send: { clientMessageId: ticket, text: 'Hello' } }));
     const rejected = expect(result).rejects.toMatchObject({ status: 0 });
     TestBed.tick();
