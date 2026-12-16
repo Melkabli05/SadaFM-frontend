@@ -194,7 +194,9 @@ export class ChatsPage {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly privateAudio = signal<HTMLAudioElement | null>(null);
   private readonly privateAttention = inject(PrivateChatAttention);
-  readonly pendingRequestCount = inject(MessagingAttentionService).pendingRequests;
+  private readonly attention = inject(MessagingAttentionService);
+  readonly pendingRequestCount = this.attention.pendingRequests;
+  readonly unreadConversationCount = this.attention.unreadConversations;
   private readonly reviewingRequest = viewChild<ElementRef<HTMLElement>>('reviewingRequest');
   private readonly threadComposer = viewChild<MessageComposer>('threadComposer');
   private lastReviewedRequest = '';
@@ -373,7 +375,9 @@ export class ChatsPage {
     const count = this.pendingRequestCount();
     return [
       { value: 'all', label: 'All' },
-      ...(this.media()?.inboxFilters ? [{ value: 'unread' as const, label: 'Unread' }] : []),
+      ...(this.media()?.inboxFilters
+        ? [{ value: 'unread' as const, label: 'Unread', count: this.unreadConversationCount() || null }]
+        : []),
       {
         value: 'requests',
         label: 'Requests',
