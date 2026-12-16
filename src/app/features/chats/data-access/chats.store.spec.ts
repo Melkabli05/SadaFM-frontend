@@ -139,27 +139,36 @@ describe('ChatsStore', () => {
 
   it('returns an exact authorized old window without mixing it into live history', async () => {
     await connected();
-    const read = store.loadReplyContext('msg-1');
+    store.selectReplyContext('msg-1');
+    TestBed.tick();
     const context = http.expectOne({ method: 'GET', url: `${url}/msg-1/context` });
     context.flush({ messages: [message(1, 'target', 'peer')], anchorMessageId: 'msg-1' });
-    expect((await read).map((item) => item.id)).toEqual(['msg-1']);
+    await Promise.resolve();
+    TestBed.tick();
+    expect(store.replyContextMessages()?.map((item) => item.id)).toEqual(['msg-1']);
     expect(store.messages().map((item) => item.id)).toEqual(['msg-2']);
-    const wrong = store.loadReplyContext('msg-1');
+    store.selectReplyContext(null);
+    TestBed.tick();
+    store.selectReplyContext('msg-1');
+    TestBed.tick();
     http.expectOne(`${url}/msg-1/context`).flush({
       messages: [{ ...message(1, 'target', 'peer'), conversationId: 'different' }],
       anchorMessageId: 'msg-1',
     });
-    expect(await wrong).toEqual([]);
+    await Promise.resolve();
+    TestBed.tick();
+    expect(store.replyContextMessages()).toEqual([]);
   });
 
   it('aborts an older reply lookup when the caller leaves the context', async () => {
     await connected();
-    const controller = new AbortController();
-    const lookup = store.loadReplyContext('msg-1', controller.signal);
+    store.selectReplyContext('msg-1');
+    TestBed.tick();
     const pending = http.expectOne({ method: 'GET', url: `${url}/msg-1/context` });
-    controller.abort();
+    store.selectReplyContext(null);
+    TestBed.tick();
     expect(pending.cancelled).toBe(true);
-    await expect(lookup).rejects.toBeDefined();
+    expect(store.replyContextMessages()).toBeUndefined();
     expect(store.messages().map((item) => item.id)).toEqual(['msg-2']);
   });
 
