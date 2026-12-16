@@ -359,7 +359,7 @@ export class ChatsApi {
   }
 
   start(recipientId: string, payload: DraftPayload, signal?: AbortSignal) {
-    return this.socket.command<MessageResult>({ operation: 'START', start: { recipientId, ...payload }, signal);
+    return this.socket.command<MessageResult>({ operation: 'START', start: { recipientId, ...payload } }, signal);
   }
 
   advanceRead(id: string, throughSequence: number, signal?: AbortSignal) {
