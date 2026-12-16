@@ -110,10 +110,10 @@ export class MessageComposer {
 
   readonly gifEnabled = input(false);
   readonly gifSelection = input<'immediate' | 'preview'>('immediate');
-  readonly selectedGif = signal<GifItem | null>(null);
+  readonly selectedGif = model<GifItem | null>(null);
 
   selectGif(item: GifItem): void {
-    if (!this.gifEnabled() || this.disabled()) return;
+    if (!this.gifEnabled() || this.disabled() || this.sending() || this.submitDisabled()) return;
     if (this.gifSelection() === 'immediate') this.gifSelect.emit(item);
     else {
       this.selectedGif.set(item);
@@ -207,7 +207,7 @@ export class MessageComposer {
 
     if (event.key === 'Enter' && !event.shiftKey) {
       this.onSubmit(event);
-    } else if (event.key === 'Escape') {
+    } else if (event.key === 'Escape' && !this.sending()) {
       this.contextDismiss.emit();
     }
   }
