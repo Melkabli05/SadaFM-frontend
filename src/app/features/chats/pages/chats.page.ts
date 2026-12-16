@@ -667,7 +667,7 @@ export class ChatsPage {
           watched = scope;
           this.store.setWatchReady(scope.account, scope.conversation, true);
         } else if (updates?.hasMore && this.store.activeId() === scope.conversation) {
-          this.store.onSync(false, true, false, true);
+          this.store.onSync({ revalidateHistory: true, includeRequests: false });
         }
       }).catch(() => undefined);
       onCleanup(() => {
@@ -701,12 +701,14 @@ export class ChatsPage {
           const scoped = single && !needsDetails && this.stream.messagingConversation();
           const historyApplied = single && !needsDetails && scoped === this.store.activeId() &&
             watched?.conversation === scoped && appliedRevision === revision;
-          this.store.onSync(
-            live, refreshHistory,
-            !scoped && (needsDetails || this.requestsVisible()),
-            !historyApplied && (!scoped || this.store.activeId() === scoped),
-            !historyApplied && scoped && this.store.activeId() === scoped ? scoped : null,
-          );
+          const activeScope = scoped !== null && this.store.activeId() === scoped;
+          this.store.onSync({
+            announceIncoming: live,
+            revalidateHistory: refreshHistory,
+            includeRequests: !scoped && (needsDetails || this.requestsVisible()),
+            includeHistory: !historyApplied && (!scoped || activeScope),
+            deltaConversationId: !historyApplied && activeScope ? scoped : null,
+          });
           if (needsDetails) this.scheduleDetailsRefresh();
         });
       }
@@ -2168,7 +2170,7 @@ export class ChatsPage {
     const expectedEditedAt = value.actions.editedAt ?? null;
     if (expectedEditedAt !== (message.editedAt ?? null)) {
       this.reportNotice.set('This message changed. Open its actions again once it refreshes.');
-      this.store.onSync(false, true);
+      this.store.onSync({ revalidateHistory: true });
       return;
     }
     this.reportNotice.set('');
@@ -2242,7 +2244,7 @@ export class ChatsPage {
       const code = mutationStatus(error);
       if (code === 409 || code === 403 || code === 404 || code === 410) {
         this.editMessage.update((session) => (session ? { ...session, conflict: true } : null));
-        this.store.onSync(false, true);
+        this.store.onSync({ revalidateHistory: true });
         this.reportNotice.set(
           code === 409
             ? 'This message changed. Copy your edit, then reopen the message.'
