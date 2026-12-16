@@ -79,7 +79,7 @@ import {
   SegmentedControl,
   type SegmentedOption,
 } from '../../../shared/ui/segmented-control/segmented-control';
-import { mayHoldMessage, messageHoldMoved } from './message-hold';
+import { mayHoldMessage, messageHoldMoved, replySwipeDistance } from './message-hold';
 import { gifRenditionSize } from '../utils/gif-rendition-size';
 import { createInboxTimestampFormatter } from '../utils/inbox-timestamp';
 import { KlipyGifSearch } from '../../../shared/data-access/klipy-gifs';
@@ -135,7 +135,12 @@ interface EditSession {
   ],
   providers: [KlipyGifSearch, ChatGifPlayback],
   templateUrl: './chats.page.html',
-  styleUrls: ['./chats.page.scss', './chats.thread.scss', './chats.mobile.scss', './chats.message-actions.scss'],
+  styleUrls: [
+    './chats.page.scss',
+    './chats.thread.scss',
+    './chats.mobile.scss',
+    './chats.message-actions.scss',
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(window:online)': 'updateConnectivity()',
@@ -239,6 +244,16 @@ export class ChatsPage {
     const current = new Map(latest.map((item) => [item.id, item]));
     return context.messages.map((item) => current.get(item.id) ?? item);
   });
+  private readonly deletedOriginals = computed(
+    () =>
+      new Set(
+        this.renderedMessages()
+          .filter((item) => item.deletedAt)
+          .map((item) => item.id),
+      ),
+  );
+  readonly selectedMessageActions = signal<string | null>(null);
+
   readonly messageRows = computed(() =>
     groupMessages(this.renderedMessages(), this.firstUnreadMessage()),
   );
@@ -432,6 +447,7 @@ export class ChatsPage {
     timer: ReturnType<typeof setTimeout>;
     listeners: AbortController;
     gifFrame: Element | null;
+    swipe?: { message: ChatItem; rtl: boolean; content: HTMLElement };
   };
   private openedMessageMenu?: { key: string; trigger: MatMenuTrigger };
   private openedMessageSheet?: {
@@ -553,7 +569,9 @@ export class ChatsPage {
     };
   });
   private previous: string | null = null;
-  private newest: string | undefined;
+  private previousTimelineAccount: string | null = null;
+  private priorTimeline: readonly ChatItem[] = [];
+  readonly fadingTombstones = signal<ReadonlySet<string>>(new Set());
   private anchor: { element: HTMLElement; top: number } | null = null;
   private docking = true;
   private restoreDistance: number | undefined;
@@ -826,12 +844,16 @@ export class ChatsPage {
       const current = this.id() ?? this.recipient();
       const entries = this.store.messages(),
         el = this.log()?.nativeElement;
-      if (current !== this.previous) {
+      const account = this.store.accountId();
+      if (current !== this.previous || account !== this.previousTimelineAccount) {
         this.previous = current;
+        this.previousTimelineAccount = account;
         this.restoreDistance = this.id() ? this.store.readingPosition(this.id()!) : undefined;
         this.docking = this.restoreDistance === undefined;
-        this.newest = undefined;
+        this.priorTimeline = [];
+        this.fadingTombstones.set(new Set());
         this.enteringMessage.set(null);
+        this.selectedMessageActions.set(null);
         this.anchor = null;
         this.unseen.set(false);
         this.heading()?.nativeElement.focus({ preventScroll: true });
@@ -872,16 +894,52 @@ export class ChatsPage {
         if (el.contains(element)) el.scrollTop += element.getBoundingClientRect().top - top;
         this.anchor = null;
       }
-      const newest = entries.at(-1)?.key;
-      if (this.docking) {
-        this.bottom(el);
-        if (this.newest && newest && newest !== this.newest && !this.anchor) {
-          this.enteringMessage.set(newest);
+      if (entries !== this.priorTimeline) {
+        const previous = this.priorTimeline;
+        this.priorTimeline = entries;
+        const newest = entries.at(-1);
+        const priorNewest = previous.at(-1);
+        if (
+          newest &&
+          (priorNewest || newest.delivery !== 'sent') &&
+          newest.key !== priorNewest?.key &&
+          !newest.deletedAt &&
+          !newest.locallyDeleted &&
+          !previous.some(({ key }) => key === newest.key)
+        ) {
+          if (this.docking) this.enteringMessage.set(newest.key);
+          else this.unseen.set(true);
         }
-      } else if (this.newest && newest && newest !== this.newest) {
-        this.unseen.set(true);
+        if (previous.length) {
+          const active = new Set(
+            previous
+              .filter((item) => !item.deletedAt && !item.locallyDeleted)
+              .map(({ key }) => key),
+          );
+          const deleted = entries.filter(
+            (item) => (item.deletedAt || item.locallyDeleted) && active.has(item.key),
+          );
+          if (deleted.length) {
+            this.fadingTombstones.set(new Set(deleted.map(({ key }) => key)));
+            const peerDeleted = deleted.filter(
+              (item) => !item.locallyDeleted && item.senderId !== this.store.accountId(),
+            ).length;
+            if (
+              peerDeleted &&
+              this.doc.hasFocus() &&
+              this.doc.visibilityState === 'visible' &&
+              !this.hasReadOverlay()
+            ) {
+              void this.liveAnnouncer.announce(
+                peerDeleted === 1 ? 'Message deleted' : `${peerDeleted} messages deleted`,
+                'polite',
+                1800,
+              );
+            }
+          }
+        }
       }
-      this.newest = newest;
+      if (this.docking) this.bottom(el);
       if (!this.store.loadingHistory()) this.markVisible(el);
     });
   }
@@ -1249,12 +1307,18 @@ export class ChatsPage {
   }
 
   beginReply(message: ChatItem): void {
-    if (!this.canReplyTo(message) || !this.store.selectReply(message)) return;
+    if (!this.selectReply(message)) return;
     this.doc.defaultView?.requestAnimationFrame(() => {
       if (!this.destroyRef.destroyed && this.store.replyDraft()?.messageId === message.id) {
         this.threadComposer()?.focus();
       }
     });
+  }
+
+  private selectReply(message: ChatItem): boolean {
+    if (!this.canReplyTo(message) || !this.store.selectReply(message)) return false;
+    void this.liveAnnouncer.announce('Reply selected', 'polite', 1800);
+    return true;
   }
 
   replySender(reply: ChatReply): string {
@@ -1263,7 +1327,22 @@ export class ChatsPage {
     return this.threadParticipant()?.displayName || 'Other participant';
   }
 
+  isOriginalDeleted(reply: ChatReply): boolean {
+    return this.deletedOriginals().has(reply.messageId);
+  }
+
+  revealMessageActions(event: MouseEvent, key: string): void {
+    if (
+      !(event.target instanceof Element) ||
+      event.target.closest('button, a, input, textarea, audio, video, [contenteditable]') ||
+      this.doc.getSelection()?.isCollapsed === false
+    )
+      return;
+    this.selectedMessageActions.set(key);
+  }
+
   replyText(reply: ChatReply): string {
+    if (this.isOriginalDeleted(reply)) return 'Original message deleted';
     if (!reply.available) return 'Original message unavailable';
     if (reply.kind === 'GIF') return 'GIF';
     if (reply.kind === 'VOICE') return 'Voice message';
@@ -1720,15 +1799,23 @@ export class ChatsPage {
     }
   }
 
-  startMessageHold(event: PointerEvent): void {
+  startMessageHold(event: PointerEvent, message?: ChatItem): void {
     this.cancelMessageHold();
     this.heldGifFrame = null;
     const target = event.target;
     const gifFrame = this.gifHoldFrame(target);
+    const canHold = target instanceof Element && (target.classList.contains('bubble') || gifFrame);
+    const canSwipe =
+      !!message &&
+      this.canReplyTo(message) &&
+      target instanceof Element &&
+      !target.closest(
+        'button, a, input, textarea, video, audio, [contenteditable], [role="button"]',
+      );
     // Keep browser-native selection and media controls. Only inert padding or GIF frames hold.
     if (
       !(target instanceof Element) ||
-      (!target.classList.contains('bubble') && !gifFrame) ||
+      (!canHold && !canSwipe) ||
       !this.hasMessageActions() ||
       this.hasReadOverlay() ||
       !mayHoldMessage(
@@ -1738,8 +1825,10 @@ export class ChatsPage {
       )
     )
       return;
-    const button = target.closest('.message')?.querySelector<HTMLButtonElement>('.media-actions');
+    const row = target.closest<HTMLElement>('.message');
+    const button = row?.querySelector<HTMLButtonElement>('.media-actions');
     if (!button) return;
+    const content = row?.querySelector<HTMLElement>('.message-content');
     const scope = this.id();
     const { pointerId: id, clientX: x, clientY: y } = event;
     const listeners = new AbortController();
@@ -1747,15 +1836,42 @@ export class ChatsPage {
     const window = this.doc.defaultView;
     window?.addEventListener('pointermove', (event) => this.moveMessageHold(event), opts);
     window?.addEventListener('pointerdown', (event) => this.interruptMessageHold(event), opts);
-    window?.addEventListener('pointerup', () => this.cancelMessageHold(), opts);
+    window?.addEventListener('pointerup', (event) => this.finishMessageHold(event), opts);
     window?.addEventListener('pointercancel', () => this.cancelMessageHold(), opts);
+    if (canSwipe) {
+      row?.addEventListener(
+        'touchmove',
+        (event) => {
+          const hold = this.messageHold;
+          const point = event.touches[0];
+          if (
+            hold?.swipe &&
+            event.cancelable &&
+            event.touches.length === 1 &&
+            point &&
+            replySwipeDistance(hold, point, hold.swipe.rtl) > 10
+          ) {
+            // Claim only the horizontal swipe. Leaving it to browser pan can swallow
+            // the next tap on the composer, particularly if a draft already exists.
+            event.preventDefault();
+          }
+        },
+        { passive: false, signal: listeners.signal },
+      );
+    }
+
     this.messageHold = {
       id,
       x,
       y,
       listeners,
       gifFrame,
+      swipe:
+        canSwipe && content
+          ? { message, rtl: getComputedStyle(button).direction === 'rtl', content }
+          : undefined,
       timer: setTimeout(() => {
+        if (!canHold) return;
         this.cancelMessageHold();
         if (
           this.id() !== scope ||
@@ -1777,6 +1893,9 @@ export class ChatsPage {
     if (this.messageHold) {
       clearTimeout(this.messageHold.timer);
       this.messageHold.listeners.abort();
+      const content = this.messageHold.swipe?.content;
+      content?.classList.remove('reply-swipe-tracking');
+      content?.style.removeProperty('--reply-swipe-x');
     }
     this.messageHold = undefined;
   }
@@ -1786,11 +1905,33 @@ export class ChatsPage {
   }
 
   moveMessageHold(event: PointerEvent): void {
-    if (
-      this.messageHold &&
-      (this.messageHold.id !== event.pointerId || messageHoldMoved(this.messageHold, event))
-    ) {
+    const hold = this.messageHold;
+    if (!hold || hold.id !== event.pointerId || !messageHoldMoved(hold, event)) return;
+    clearTimeout(hold.timer);
+    const swipe = hold.swipe;
+    const distance = swipe ? replySwipeDistance(hold, event, swipe.rtl) : 0;
+    if (!swipe || !distance || this.doc.getSelection()?.isCollapsed === false) {
       this.cancelMessageHold();
+      return;
+    }
+    swipe.content.classList.add('reply-swipe-tracking');
+    const displacement = Math.min(distance * 0.4, 26) * (swipe.rtl ? -1 : 1);
+    swipe.content.style.setProperty('--reply-swipe-x', `${displacement}px`);
+  }
+
+  private finishMessageHold(event: PointerEvent): void {
+    const hold = this.messageHold;
+    this.cancelMessageHold();
+    if (
+      hold?.id === event.pointerId &&
+      hold.swipe &&
+      replySwipeDistance(hold, event, hold.swipe.rtl) >= 56 &&
+      this.doc.getSelection()?.isCollapsed !== false &&
+      !this.hasReadOverlay()
+    ) {
+      const current = this.renderedMessages().find((row) => row.key === hold.swipe?.message.key);
+      // Do not open the software keyboard inside a touch gesture.
+      if (current) this.selectReply(current);
     }
   }
 
@@ -1973,8 +2114,10 @@ export class ChatsPage {
       if (!this.mutationScopeCurrent(target)) return;
       this.store.acceptMessageDeletion(target.account, target.conversation, target.message, scope);
       if (this.editMessage()?.target.message === target.message) this.editMessage.set(null);
-      this.reportNotice.set(
+      void this.liveAnnouncer.announce(
         scope === 'for-me' ? 'Message deleted for you' : 'Message deleted for everyone',
+        'polite',
+        1800,
       );
       afterNextRender(
         () => {

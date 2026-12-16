@@ -405,7 +405,6 @@
             <div
               class="history"
               #history
-              (keydown)="handleMessageActionKey($event)"
               (scroll)="onScroll(history)"
               role="region"
               aria-label="Message history"
@@ -445,7 +444,7 @@
                 @for (row of messageRows(); track row.message.key) {
                   @let msg = row.message;
                   @let own = msg.senderId === store.accountId();
-                  @let deleted = !!msg.deletedAt || !!msg.locallyDeleted;
+                  @let deleted = row.deleted;
                   @let canAct = hasMessageActions() && canActOnMessage(msg);
                   @let showTimestamp =
                     (!row.connectsAfter || (!!msg.editedAt && !deleted)) && msg.delivery === 'sent';
@@ -469,9 +468,15 @@
                     [class.connects-before]="row.connectsBefore"
                     [class.connects-after]="row.connectsAfter"
                     [class.entering]="enteringMessage() === msg.key"
+                    [class.tombstone-row]="deleted"
+                    [class.tombstone-changing]="fadingTombstones().has(msg.key)"
+                    [class.actions-selected]="selectedMessageActions() === msg.key"
+                    [class.swipe-reply]="canAct && canReplyTo(msg)"
                     [class.has-actions]="canAct"
                     [class.voice-message]="mediaMessage && msg.kind === 'VOICE'"
-                    (pointerdown)="canAct && startMessageHold($event)"
+                    (pointerdown)="canAct && startMessageHold($event, msg)"
+                    (click)="canAct && revealMessageActions($event, msg.key)"
+                    (keydown)="handleMessageActionKey($event)"
                     (contextmenu)="onMessageContextMenu($event)"
                     [attr.data-sequence]="msg.sequence"
                     [attr.data-message-id]="msg.id"
@@ -493,7 +498,7 @@
                       <div class="message-content">
                         <ng-template #quotedMessage>
                           @if (msg.reply; as quote) {
-                            @if (!deleted && quote.available) {
+                            @if (quote.available && !isOriginalDeleted(quote)) {
                               <button
                                 type="button"
                                 class="quote-preview"
@@ -506,14 +511,24 @@
                                 <strong>{{ replySender(quote) }}</strong>
                                 <span dir="auto">{{ replyText(quote) }}</span>
                               </button>
-                            } @else if (!deleted) {
+                            } @else {
                               <div class="quote-preview quote-unavailable">
                                 {{ replyText(quote) }}
                               </div>
                             }
                           }
                         </ng-template>
-                        @if (!deleted && msg.kind === 'GIF') {
+                        @if (deleted) {
+                          <div class="message-tombstone">
+                            <mat-icon aria-hidden="true">block</mat-icon>
+                            <span>Message deleted</span>
+                            @if (showTimestamp) {
+                              <time [attr.datetime]="msg.createdAt">{{
+                                msg.createdAt | date: 'shortTime'
+                              }}</time>
+                            }
+                          </div>
+                        } @else if (msg.kind === 'GIF') {
                           <ng-container [ngTemplateOutlet]="quotedMessage" />
                           <div class="bubble media-bubble" [class.gif-bubble]="msg.gif">
                             @if (msg.gif; as gif) {
@@ -523,7 +538,7 @@
                             }
                           </div>
                         } @else if (
-                          !deleted && msg.kind === 'VOICE' && msg.voice && (msg.id || msg.recording)
+                          msg.kind === 'VOICE' && msg.voice && (msg.id || msg.recording)
                         ) {
                           <div class="bubble media-bubble voice-bubble">
                             <ng-container [ngTemplateOutlet]="quotedMessage" />
@@ -540,12 +555,15 @@
                                 aria-label="Uploading voice note"
                               />
                             }
+                            @if (showTimestamp) {
+                              <ng-container [ngTemplateOutlet]="messageTimestamp" />
+                            }
                           </div>
                         } @else {
                           <div class="bubble">
                             <ng-container [ngTemplateOutlet]="quotedMessage" />
                             <span class="message-text" dir="auto">{{
-                              deleted ? 'Message deleted' : msg.text || 'Message unavailable'
+                              msg.text || 'Message unavailable'
                             }}</span>
                             @if (showTimestamp) {
                               <ng-container [ngTemplateOutlet]="messageTimestamp" />
@@ -676,7 +694,10 @@
                         }
                       </ul>
                     }
-                    @if (msg.delivery !== 'sent' || (mediaMessage && showTimestamp)) {
+                    @if (
+                      msg.delivery !== 'sent' ||
+                      (mediaMessage && msg.kind === 'GIF' && showTimestamp)
+                    ) {
                       <div class="message-meta">
                         @switch (msg.delivery) {
                           @case ('pending') {

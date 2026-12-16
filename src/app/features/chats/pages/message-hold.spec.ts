@@ -1,4 +1,4 @@
-import { mayHoldMessage, messageHoldMoved } from './message-hold';
+import { mayHoldMessage, messageHoldMoved, replySwipeDistance } from './message-hold';
 
 describe('message touch hold', () => {
   const touch = { pointerType: 'touch', isPrimary: true, button: 0, clientX: 120 };
@@ -14,5 +14,21 @@ describe('message touch hold', () => {
     expect(messageHoldMoved({ x: 120, y: 205 }, { clientX: 122, clientY: 210 })).toBe(false);
     expect(messageHoldMoved({ x: 120, y: 205 }, { clientX: 120, clientY: 217 })).toBe(true);
     expect(messageHoldMoved({ x: 120, y: 205 }, { clientX: 132, clientY: 205 })).toBe(true);
+  });
+});
+
+describe('replySwipeDistance', () => {
+  const start = { x: 140, y: 220 };
+
+  it('mirrors the positive inline direction', () => {
+    expect(replySwipeDistance(start, { clientX: 201, clientY: 226 }, false)).toBe(61);
+    expect(replySwipeDistance(start, { clientX: 79, clientY: 226 }, true)).toBe(61);
+    expect(replySwipeDistance(start, { clientX: 201, clientY: 226 }, true)).toBe(0);
+    expect(replySwipeDistance(start, { clientX: 79, clientY: 226 }, false)).toBe(0);
+  });
+
+  it('yields to vertical and diagonal travel', () => {
+    expect(replySwipeDistance(start, { clientX: 144, clientY: 280 }, false)).toBe(0);
+    expect(replySwipeDistance(start, { clientX: 201, clientY: 270 }, false)).toBe(0);
   });
 });

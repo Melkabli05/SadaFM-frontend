@@ -1,5 +1,5 @@
 .thread-header {
-  min-block-size: 56px;
+  min-block-size: var(--touch-min);
   flex: none;
   padding-inline: var(--sp-xs);
   background: var(--mat-sys-surface);
@@ -222,6 +222,7 @@
   inset-block-start: var(--sp-xs);
   block-size: 0;
   z-index: 3;
+  overflow-anchor: none;
   pointer-events: none;
 }
 
@@ -234,4 +235,65 @@
   background: var(--mat-sys-inverse-surface);
   color: var(--mat-sys-inverse-on-surface);
   font: var(--mat-sys-label-medium);
+}
+
+.message-tombstone {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-xs);
+  padding-inline: var(--sp-xs);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-medium);
+  font-style: italic;
+}
+
+.tombstone-changing .message-tombstone {
+  animation: tombstone-reveal var(--motion-effects) var(--motion-standard-easing) both;
+}
+
+.message-tombstone mat-icon {
+  font-size: var(--icon-s);
+  inline-size: var(--icon-s);
+  block-size: var(--icon-s);
+  font-style: normal;
+}
+
+.message-tombstone time {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes tombstone-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tombstone-changing .message-tombstone {
+    animation: none;
+  }
+}
+
+.message.swipe-reply {
+  touch-action: pan-y pinch-zoom;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .message.swipe-reply .message-content {
+    translate: var(--reply-swipe-x, 0px) 0;
+    transition: translate var(--motion-standard) var(--motion-standard-easing);
+  }
+
+  .message.swipe-reply .reply-swipe-tracking {
+    transition: none;
+  }
+}
+
+.message:has(.media-actions:is(:focus, [aria-expanded='true'])) .bubble:not(.gif-bubble) {
+  box-shadow: 0 0 0 1px var(--mat-sys-outline-variant);
 }

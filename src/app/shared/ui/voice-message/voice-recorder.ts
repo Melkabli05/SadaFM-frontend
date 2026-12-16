@@ -128,13 +128,12 @@ export function isVoiceRecordingSupported(): boolean {
       align-items: center;
       gap: var(--sp-xs);
       padding: var(--sp-xs);
-      border-radius: var(--r-xl);
+      border-radius: var(--r-l-max, var(--r-xl));
       background: var(--mat-sys-surface-container);
       color: var(--mat-sys-on-surface);
     }
     .preview {
-      background: var(--mat-sys-primary-container);
-      color: var(--mat-sys-on-primary-container);
+      background: var(--mat-sys-surface-container-high);
     }
     .preview-focus {
       flex: 1 1 8rem;
@@ -206,7 +205,7 @@ export function isVoiceRecordingSupported(): boolean {
       display: flex;
       gap: var(--sp-xxs);
       align-items: center;
-      block-size: 32px;
+      block-size: 1.5rem;
       justify-content: center;
       min-inline-size: 20px;
     }

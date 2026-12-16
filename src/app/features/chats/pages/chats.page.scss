@@ -119,8 +119,10 @@
 }
 .history {
   position: relative;
-  padding: 12px;
-  overflow-anchor: none;
+  display: flex;
+  flex-direction: column;
+  padding: var(--sp-s) var(--sp-m);
+  overflow-anchor: auto;
 }
 .older {
   display: block;
@@ -129,8 +131,9 @@
 .messages {
   list-style: none;
   padding: 0;
-  margin: 0 auto;
+  margin: auto auto 0;
   inline-size: min(100%, 720px);
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: var(--sp-m);
@@ -198,7 +201,7 @@
 .mine.connects-after .bubble {
   border-end-end-radius: var(--r-xs);
 }
-.message.entering .bubble {
+.message.entering .message-content {
   animation: chat-message-arrive var(--motion-standard) var(--motion-standard-easing) both;
 }
 @keyframes chat-message-arrive {
@@ -256,8 +259,7 @@
   gap: 8px;
 }
 .composer {
-  padding: 8px 12px;
-  margin-block-start: 0;
+  padding: var(--sp-xs) var(--sp-m) var(--sp-s);
   flex: 0 0 auto;
 }
 a[mat-icon-button],
@@ -299,7 +301,7 @@ button[mat-icon-button] {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .message.entering .bubble {
+  .message.entering .message-content {
     animation: none;
   }
 }
@@ -370,7 +372,7 @@ button[mat-icon-button] {
   align-self: center;
   color: var(--mat-sys-on-surface-variant);
   font-size: var(--type-size-label);
-  padding-block: var(--sp-xxs);
+  line-height: 1.35;
 }
 .sent-icon {
   inline-size: 1rem;
@@ -438,6 +440,7 @@ button[mat-icon-button] {
   color: var(--mat-sys-on-surface-variant);
   opacity: 0;
   pointer-events: none;
+  transition: opacity var(--motion-effects) var(--motion-standard-easing);
 }
 .media-actions mat-icon {
   font-size: var(--icon-m);
@@ -450,6 +453,7 @@ button[mat-icon-button] {
   inset-inline-end: 100%;
 }
 .message:focus-within .media-actions,
+.message.actions-selected .media-actions,
 .media-actions[aria-expanded='true'] {
   opacity: 1;
   pointer-events: auto;
@@ -458,10 +462,6 @@ button[mat-icon-button] {
   // Gutter controls stay inline with their message and cannot overlap neighboring targets.
   .message.has-actions .message-main {
     min-block-size: var(--touch-min);
-  }
-  .media-actions {
-    opacity: 1;
-    pointer-events: auto;
   }
 }
 @media (any-hover: hover) {
@@ -525,10 +525,8 @@ button[mat-icon-button] {
   align-items: center;
   align-self: stretch;
   gap: var(--sp-s);
-  margin-block: var(--sp-xs);
   color: var(--mat-sys-on-surface-variant);
   font-size: var(--type-size-label);
-  font-weight: 500;
 }
 .unread-divider::before,
 .unread-divider::after {

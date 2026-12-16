@@ -62,6 +62,26 @@ describe('groupMessages', () => {
     expect(groupMessages([first, second]).map((row) => row.connectsBefore)).toEqual([false, false]);
   });
 
+  it('keeps same-sender tombstones compact without connecting them to real content', () => {
+    const first = message('1', 'A', '2026-07-12T08:00:00');
+    const second = {
+      ...message('2', 'A', '2026-07-12T08:00:30'),
+      deletedAt: '2026-07-12T08:01:00',
+    };
+    const third = { ...message('3', 'A', '2026-07-12T08:01:00'), locallyDeleted: true as const };
+    const fourth = message('4', 'A', '2026-07-12T08:02:00');
+    expect(
+      groupMessages([first, second, third, fourth]).map(
+        ({ deleted, connectsBefore, connectsAfter }) => [deleted, connectsBefore, connectsAfter],
+      ),
+    ).toEqual([
+      [false, false, false],
+      [true, false, true],
+      [true, true, false],
+      [false, false, false],
+    ]);
+  });
+
   it('keeps text and media together unless the unread boundary separates them', () => {
     const text = message('1', 'A', '2026-07-12T08:00:00');
     const gif: ChatItem = { ...message('2', 'A', '2026-07-12T08:00:30'), kind: 'GIF', text: null };

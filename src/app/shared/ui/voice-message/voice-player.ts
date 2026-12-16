@@ -166,10 +166,16 @@ function spokenTime(seconds: number): string {
       border-radius: var(--shape-full);
       background: var(--mat-sys-primary-container);
       color: var(--mat-sys-on-primary-container);
-      transition: border-radius var(--motion-standard) var(--motion-standard-easing);
+      transition:
+        border-radius var(--motion-standard) var(--motion-standard-easing),
+        background-color var(--motion-effects) var(--motion-standard-easing),
+        transform var(--motion-effects) var(--motion-standard-easing);
     }
     .play.playing {
       border-radius: var(--shape-m);
+    }
+    .play:active:not([aria-disabled='true']) {
+      transform: scale(0.94);
     }
     .play[aria-disabled='true'] {
       cursor: default;
@@ -192,6 +198,7 @@ function spokenTime(seconds: number): string {
     .wave span {
       flex: 1;
       min-inline-size: 0;
+      min-block-size: 2px;
       border-radius: var(--shape-full);
       background: var(--mat-sys-outline);
     }
@@ -248,6 +255,9 @@ function spokenTime(seconds: number): string {
     @media (prefers-reduced-motion: reduce) {
       .play {
         transition: none;
+      }
+      .play:active:not([aria-disabled='true']) {
+        transform: none;
       }
     }
     @media (forced-colors: active) {
