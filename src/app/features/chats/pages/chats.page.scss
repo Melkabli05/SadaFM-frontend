@@ -1168,3 +1168,21 @@ button.quote-preview {
     scale: none;
   }
 }
+
+/* Keep deferred media visible and reserve a compact placeholder before loading. */
+.media-placeholder {
+  display: grid;
+  place-items: center;
+  color: var(--mat-sys-on-surface-variant);
+  background: var(--mat-sys-surface-container);
+  border-radius: var(--shape-m);
+  font: var(--mat-sys-label-medium);
+}
+.gif-placeholder {
+  inline-size: min(10rem, 50vw);
+  min-block-size: 5rem;
+}
+.voice-placeholder {
+  inline-size: min(12rem, 55vw);
+  min-block-size: var(--touch-min);
+}

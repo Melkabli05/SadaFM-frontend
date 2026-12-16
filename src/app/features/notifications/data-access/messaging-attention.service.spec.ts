@@ -3,7 +3,6 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { EMPTY } from 'rxjs';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import { PreferencesStore } from '../../../core/preferences/preferences.store';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
@@ -78,7 +77,7 @@ describe('authoritative unread attention', () => {
           useValue: {
             messagingRefresh: revision,
             streamHealthy: signal(false),
-            messagingNotices: EMPTY,
+            onNotice: () => () => undefined,
           },
         },
       ],

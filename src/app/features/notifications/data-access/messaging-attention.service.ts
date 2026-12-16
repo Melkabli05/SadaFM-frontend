@@ -12,17 +12,12 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { rxResource } from '@angular/core/rxjs-interop';
 import {
-  catchError,
-  EMPTY,
   firstValueFrom,
   fromEvent,
-  merge,
   retry,
-  Subject,
-  Subscription,
-  switchMap,
+  takeUntil,
   tap,
   throwError,
   timeout,
@@ -151,12 +146,7 @@ export class MessagingAttentionService {
     const permitted = this.messagingPreferences()?.messagePreviews === true;
     return permitted ? candidate : { ...candidate, preview: undefined };
   });
-  private readonly refreshLease = new Subject<{
-    account: string;
-    clientId: string;
-    context: MessagingContext;
-    foreground: boolean;
-  }>();
+  private leaseRequest?: AbortController;
   private clientId: string | undefined;
   private leaseAccount: string | null = null;
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
@@ -168,7 +158,8 @@ export class MessagingAttentionService {
   readonly announcement = this.announcementState.asReadonly();
   private readonly openingState = signal(false);
   readonly opening = this.openingState.asReadonly();
-  private previewRequest: Subscription | undefined;
+  private previewRequest?: AbortController;
+  private readonly lifetime = new AbortController();
   private alertAudio: HTMLAudioElement | undefined;
   private lastSound = 0;
   private readonly interacting = signal(false);
@@ -227,18 +218,11 @@ export class MessagingAttentionService {
       if (this.foreground()) this.invalidateUnread();
     };
     syncForeground();
-    merge(
-      fromEvent(window, 'focus'),
-      fromEvent(window, 'blur'),
-      fromEvent(window, 'online'),
-      fromEvent(window, 'pageshow'),
-      fromEvent(this.document, 'visibilitychange'),
-    )
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(syncForeground);
-    fromEvent(window, 'pagehide')
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
+    const lifecycle = new AbortController();
+    for (const event of ['focus', 'blur', 'online', 'pageshow'])
+      window.addEventListener(event, syncForeground, { signal: lifecycle.signal });
+    this.document.addEventListener('visibilitychange', syncForeground, { signal: lifecycle.signal });
+    window.addEventListener('pagehide', () => {
         this.foreground.set(false);
         this.dismiss();
         const context = this.scope();
@@ -246,27 +230,15 @@ export class MessagingAttentionService {
         const clientId = this.clientId;
         this.leaseAccount = null;
         if (context && account && clientId)
-          this.refreshLease.next({ account, clientId, context, foreground: false });
-      });
-    this.refreshLease
-      .pipe(
-        switchMap(({ account, clientId, context, foreground }) =>
-          account && account === this.availability.accountId()
-            ? this.stream
-                .command<void>({ operation: 'ACTIVITY', activity: { clientId, ...context, foreground } })
-                .pipe(
-                  timeout(8_000),
-                  catchError(() => EMPTY),
-                )
-            : EMPTY,
-        ),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe();
+          this.renewLease(account, clientId, context, false);
+    }, { signal: lifecycle.signal });
+    this.destroyRef.onDestroy(() => {
+      lifecycle.abort();
+      this.lifetime.abort();
+      this.leaseRequest?.abort();
+    });
 
-    this.stream.messagingNotices
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((notice) => this.receive(notice));
+    this.destroyRef.onDestroy(this.stream.onNotice((notice) => this.receive(notice)));
     let previousAccount: string | null = null;
     let previousRevision = 0;
     let wasHealthy = false;
@@ -292,7 +264,7 @@ export class MessagingAttentionService {
         return;
       }
       if (!foreground && this.leaseAccount !== account) return;
-      const renew = () => this.refreshLease.next({ account, clientId, context, foreground });
+      const renew = () => this.renewLease(account, clientId, context, foreground);
       this.leaseAccount = foreground ? account : null;
       renew();
       if (foreground) {
@@ -312,7 +284,7 @@ export class MessagingAttentionService {
       }
       if (candidate && !this.banner()) untracked(() => this.dismiss());
       else if (candidate && this.messagingPreferences()?.messagePreviews !== true) {
-        this.previewRequest?.unsubscribe();
+        this.previewRequest?.abort();
         if (candidate.preview) this.current.set({ ...candidate, preview: undefined });
       }
       if (
@@ -330,6 +302,18 @@ export class MessagingAttentionService {
       clearTimeout(this.refreshTimer);
       this.dismiss();
     });
+  }
+
+  private renewLease(account: string, clientId: string, context: MessagingContext, foreground: boolean): void {
+    this.leaseRequest?.abort();
+    if (account !== this.availability.accountId()) return;
+    const request = new AbortController();
+    this.leaseRequest = request;
+    this.stream.command<void>({
+      operation: 'ACTIVITY', activity: { clientId, ...context, foreground },
+    }, () => {
+      if (this.leaseRequest === request) this.leaseRequest = undefined;
+    }, request.signal);
   }
 
   updateContext(context: MessagingContext | null): void {
@@ -352,7 +336,7 @@ export class MessagingAttentionService {
 
   dismiss(): void {
     clearTimeout(this.dismissTimer);
-    this.previewRequest?.unsubscribe();
+    this.previewRequest?.abort();
     this.current.set(null);
     this.clearPendingNotices();
     this.announcementState.set('');
@@ -414,7 +398,7 @@ export class MessagingAttentionService {
     const notice = notices.at(-1);
     if (!notice || account !== this.account() || !this.isForeground()) return;
     const previous = this.banner();
-    this.previewRequest?.unsubscribe();
+    this.previewRequest?.abort();
     const grouped =
       !!previous?.grouped ||
       [...(previous ? [previous.notice] : []), ...notices].some(
@@ -445,18 +429,17 @@ export class MessagingAttentionService {
       preferences?.messagePreviews === true &&
       UUID.test(notice.messageId)
     ) {
-      this.previewRequest = this.http
+      const request = new AbortController();
+      this.previewRequest = request;
+      void firstValueFrom(this.http
         .get<MessagingPreview>(
           `${this.endpoint}/${notice.conversationId}/notification-preview/${notice.messageId}`,
           { transferCache: false, cache: 'no-store' },
         )
-        .pipe(
-          catchError(() => EMPTY),
-          takeUntilDestroyed(this.destroyRef),
-        )
-        .subscribe((preview) => {
+        .pipe(takeUntil(fromEvent(request.signal, 'abort'))))
+        .then((preview) => {
           if (
-            this.current() !== next ||
+            request.signal.aborted || this.current() !== next ||
             this.account() !== account ||
             !this.isForeground() ||
             !this.canShow(notice) ||
@@ -464,7 +447,7 @@ export class MessagingAttentionService {
           )
             return;
           this.current.set({ ...next, preview });
-        });
+        }).catch(() => undefined);
     }
     if (notice.soundAllowed && preferences?.messageSounds && this.scope()?.voice === 'NONE') {
       this.playSound();
@@ -482,9 +465,7 @@ export class MessagingAttentionService {
     }
     this.openingState.set(true);
     try {
-      const detail = await firstValueFrom(
-        this.chatsApi.details(item.notice.conversationId).pipe(timeout(8_000)),
-      );
+      const detail = await this.chatsApi.details(item.notice.conversationId, { timeoutMs: 8000, signal: this.lifetime.signal });
       if (
         item.account !== this.account() ||
         this.router.url !== priorUrl ||
@@ -517,19 +498,15 @@ export class MessagingAttentionService {
   private revalidateBanner(): void {
     const item = this.banner();
     if (!item || item.grouped || this.opening()) return;
-    this.chatsApi
-      .details(item.notice.conversationId)
-      .pipe(timeout(8_000), takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (detail) => {
+    void this.chatsApi.details(item.notice.conversationId, { timeoutMs: 8000, signal: this.lifetime.signal })
+      .then((detail) => {
           if (this.current()?.notice.id !== item.notice.id || item.account !== this.account())
             return;
           const active = this.current();
           if (detail.status === 'ACTIVE' && active?.notice.kind === 'REQUEST') {
             this.current.set({ ...active, notice: { ...active.notice, kind: 'MESSAGE' } });
           } else if (detail.status !== 'ACTIVE' && detail.status !== 'PENDING') this.dismiss();
-        },
-        error: (error) => {
+      }).catch((error) => {
           if (
             this.current()?.notice.id === item.notice.id &&
             item.account === this.account() &&
@@ -537,7 +514,6 @@ export class MessagingAttentionService {
           ) {
             this.dismiss();
           }
-        },
       });
   }
 

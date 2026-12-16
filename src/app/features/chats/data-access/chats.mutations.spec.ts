@@ -27,6 +27,13 @@ function message(sequence: number, patch: Partial<ChatMessage> = {}): ChatMessag
   };
 }
 
+async function settleResources(): Promise<void> {
+  await Promise.resolve();
+  TestBed.tick();
+  await Promise.resolve();
+  TestBed.tick();
+}
+
 describe('private chat mutations', () => {
   let api: ChatsApi;
   let store: ChatsStore;
@@ -34,7 +41,9 @@ describe('private chat mutations', () => {
   let commands: ChatCommandTestTransport;
 
   function finishLists() {
+    TestBed.tick();
     http.expectOne({ method: 'GET', url: collection }).flush({ items: [] });
+    TestBed.tick();
     http.expectOne({ method: 'GET', url: requests }).flush({ items: [] });
   }
 
@@ -42,16 +51,18 @@ describe('private chat mutations', () => {
     store.setAccount('me');
     finishLists();
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    const opened = store.open('thread');
+    store.open('thread');
+    TestBed.tick();
     http.expectOne({ method: 'GET', url }).flush({ messages, nextBeforeSequence });
-    await opened;
+    await settleResources();
   }
 
   async function finishReconcile(messages: ChatMessage[], nextBeforeSequence?: number) {
-    await Promise.resolve();
+    await settleResources();
     finishLists();
+    TestBed.tick();
     http.expectOne({ method: 'GET', url }).flush({ messages, nextBeforeSequence });
-    await Promise.resolve();
+    await settleResources();
   }
 
   beforeEach(() => {
@@ -74,21 +85,27 @@ describe('private chat mutations', () => {
     http.verify({ ignoreCancelled: true });
   });
 
-  it('uses REST capabilities and socket edit and personal/shared delete commands', () => {
-    api.messageActions('thread', 'm1').subscribe();
+  it('uses REST capabilities and socket edit and personal/shared delete commands', async () => {
+    const actions = api.messageActions('thread', 'm1');
+    TestBed.tick();
     http.expectOne({ method: 'GET', url: `${url}/m1/actions` }).flush({
       canEdit: true,
       canDeleteForMe: true,
       canDeleteForEveryone: true,
       editedAt: serverTimestamp,
     });
-    api.editMessage('thread', 'm1', 'Revised', serverTimestamp).subscribe();
+    await expect(actions).resolves.toMatchObject({ canEdit: true });
+    const edited = vi.fn();
+    api.editMessage('thread', 'm1', 'Revised', serverTimestamp, edited);
     const update = commands.expectOne('EDIT');
     expect(update.command).toEqual({ operation: 'EDIT', conversationId: 'thread', messageId: 'm1', edit: { text: 'Revised', expectedEditedAt: serverTimestamp } });
     update.flush({ editedAt: serverTimestamp });
+    expect(edited).toHaveBeenCalledExactlyOnceWith({ ok: true, value: { editedAt: serverTimestamp } });
     for (const scope of ['for-me', 'for-everyone'] as const) {
-      api.deleteMessage('thread', 'm1', scope).subscribe();
+      const deleted = vi.fn();
+      api.deleteMessage('thread', 'm1', scope, deleted);
       commands.expectOne(scope === 'for-me' ? 'DELETE_FOR_ME' : 'DELETE_FOR_EVERYONE').flush(undefined);
+      expect(deleted).toHaveBeenCalledExactlyOnceWith({ ok: true, value: undefined });
     }
   });
 
@@ -152,29 +169,32 @@ describe('private chat mutations', () => {
 
   it('revalidates already loaded older windows on mutation but not on an ordinary incoming revision', async () => {
     await ready([message(4), message(5)], 4);
-    const loading = store.loadOlder();
+    store.loadOlder();
+    TestBed.tick();
     http
       .expectOne((req) => req.url === url && req.params.get('beforeSequence') === '4')
       .flush({ messages: [message(2), message(3)], nextBeforeSequence: 2 });
-    await loading;
-    store.onSync(true);
+    await settleResources();
+    store.onSync({ announceIncoming: true });
     await finishReconcile([message(5), message(6)], 5);
     expect(store.messages().map((entry) => entry.id)).toEqual(['m2', 'm3', 'm4', 'm5', 'm6']);
 
-    store.onSync(false, true);
+    store.onSync({ revalidateHistory: true });
     await finishReconcile([message(6)], 6);
+    TestBed.tick();
     http
       .expectOne((req) => req.url === url && req.params.get('beforeSequence') === '6')
       .flush({
         messages: [message(3, { text: 'Edited remotely', editedAt: serverTimestamp }), message(5)],
         nextBeforeSequence: 3,
       });
-    await Promise.resolve();
+    await settleResources();
+    TestBed.tick();
     http
       .expectOne((req) => req.url === url && req.params.get('beforeSequence') === '3')
       .flush({ messages: [message(1)], nextBeforeSequence: null });
-    await Promise.resolve();
-    await Promise.resolve();
+    await settleResources();
+    await settleResources();
     expect(store.messages().map((entry) => entry.id)).toEqual(['m1', 'm3', 'm5', 'm6']);
     expect(store.messages()[1]?.text).toBe('Edited remotely');
   });

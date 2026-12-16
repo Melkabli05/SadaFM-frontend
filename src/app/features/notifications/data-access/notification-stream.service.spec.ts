@@ -37,28 +37,9 @@ describe('NotificationStreamService & SSE parser', () => {
     expect(parseSseFrames(':ping\r\r', true).heartbeat).toBe(true);
   });
 
-  it('parses only an unambiguous canonical conversation scope', () => {
-    const conversationId = '9a1cf65b-7916-4619-a3db-c8c011f01cf3';
-    const frame = 'event: messaging.refresh\ndata: 4\n\n';
-    expect(parseSseFrames(`:live chat ${conversationId}\n${frame}`).events).toEqual([
-      { id: null, event: 'messaging.refresh', data: '4', live: true, conversationId },
-    ]);
-    expect(parseSseFrames(`:live chat wrong\n${frame}`).events).toEqual([
+  it('treats legacy messaging comments as ordinary SSE comments', () => {
+    expect(parseSseFrames(':live history\nevent: messaging.refresh\ndata: 4\n\n').events).toEqual([
       { id: null, event: 'messaging.refresh', data: '4' },
-    ]);
-    expect(parseSseFrames(`:live chat ${conversationId}\n:live chat ${conversationId}\n${frame}`).events).toEqual([
-      { id: null, event: 'messaging.refresh', data: '4' },
-    ]);
-  });
-
-  it('keeps reconciliation quiet and recognizes only live messaging refresh hints', () => {
-    const { events } = parseSseFrames(
-      'event: messaging.refresh\ndata: 3\n\n:live\nevent: messaging.refresh\ndata: 4\n\n:live history\nevent: messaging.refresh\ndata: 5\n\n',
-    );
-    expect(events).toEqual([
-      { id: null, event: 'messaging.refresh', data: '3' },
-      { id: null, event: 'messaging.refresh', data: '4', live: true },
-      { id: null, event: 'messaging.refresh', data: '5', live: true, history: true },
     ]);
   });
 
@@ -150,8 +131,6 @@ describe('NotificationStreamService & SSE parser', () => {
 
     const service = TestBed.inject(NotificationStreamService);
     const received: string[] = [];
-    const messagingReceived = vi.fn();
-    const messagingSubscription = service.messagingNotices.subscribe(messagingReceived);
     const openSpy = vi.fn();
     const reconnectSpy = vi.fn();
     let current = true;
@@ -170,14 +149,7 @@ describe('NotificationStreamService & SSE parser', () => {
     try {
       await vi.waitFor(() => expect(received).toEqual(['n1']));
       expect(channels).toEqual(['sadafm-notifications:account-1']);
-      expect(service.messagingRefresh()).toBe(1);
-      expect(messagingReceived.mock.calls).toEqual([[notice]]);
-      expect(
-        posted.filter((event) => (event as { type: string }).type === 'MESSAGING_NOTICE'),
-      ).toEqual([{ type: 'MESSAGING_NOTICE', item: notice }]);
-      expect(
-        posted.filter((event) => (event as { type: string }).type === 'MESSAGING_REFRESH'),
-      ).toEqual([{ type: 'MESSAGING_REFRESH', revision: '9007199254740993' }]);
+      expect(posted.filter((event) => (event as { type: string }).type.startsWith('MESSAGING_'))).toEqual([]);
       expect(openSpy).toHaveBeenCalledTimes(1);
       expect(service.streamHealthy()).toBe(true);
       expect(capturedHeaders[0]?.['Authorization']).toBe('DPoP jwt-1');
@@ -212,38 +184,12 @@ describe('NotificationStreamService & SSE parser', () => {
         },
       } as MessageEvent);
       expect(received).toEqual(['n1', 'n2']);
-      const siblingNotice = { ...notice, id: 'sibling' };
-      listeners.get('message')?.({
-        data: { type: 'MESSAGING_NOTICE', item: siblingNotice },
-      } as MessageEvent);
-      expect(messagingReceived.mock.calls).toEqual([[notice], [siblingNotice]]);
-      const beforeGap = service.messagingHistoryRevision();
-      const conversationId = '9a1cf65b-7916-4619-a3db-c8c011f01cf3';
-      // A follower can miss a cross-tab broadcast even when its leader's stream was contiguous.
-      listeners.get('message')?.({
-        data: { type: 'MESSAGING_REFRESH', revision: '9007199254740996', live: true, conversationId },
-      } as MessageEvent);
-      expect(service.messagingRefresh()).toBe(2);
-      expect(service.messagingConversation()).toBeNull();
-      expect(service.messagingHistoryRevision()).toBe(beforeGap + 1);
-      expect(service.messagingRefreshLive()).toBe(false);
-      listeners.get('message')?.({
-        data: { type: 'MESSAGING_REFRESH', revision: '9007199254740997', live: true, conversationId },
-      } as MessageEvent);
-      expect(service.messagingRefresh()).toBe(3);
-      expect(service.messagingRefreshLive()).toBe(true);
-      expect(service.messagingConversation()).toBe(conversationId);
       current = false;
       listeners.get('message')?.({
-        data: { type: 'MESSAGING_NOTICE', item: { ...notice, id: 'stale-account' } },
+        data: { type: 'NEW_NOTIFICATION', eventId: 'stale-account', item: { id: 'stale' } },
       } as MessageEvent);
-      expect(messagingReceived).toHaveBeenCalledTimes(2);
-      listeners.get('message')?.({
-        data: { type: 'MESSAGING_REFRESH', revision: '9007199254740998' },
-      } as MessageEvent);
-      expect(service.messagingRefresh()).toBe(3);
+      expect(received).toEqual(['n1', 'n2']);
     } finally {
-      messagingSubscription.unsubscribe();
       stop();
       expect(service.streamHealthy()).toBe(false);
       Reflect.set(globalThis, 'fetch', originalFetch);
@@ -369,8 +315,8 @@ describe('SSE wire health and recovery', () => {
       expect(events.onOpen).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(2_600);
       expect(fetch.mock.calls.map(([url]) => url)).toEqual([
-        'https://proxy.invalid/stream?region=eu&messagingScope=true',
-        '/api/v1/notifications/stream?messagingScope=true',
+        'https://proxy.invalid/stream?region=eu',
+        '/api/v1/notifications/stream',
       ]);
       expect(client.streamEstablished()).toBe(true);
       expect(client.streamHealthy()).toBe(false);
@@ -412,7 +358,6 @@ describe('SSE wire health and recovery', () => {
       expect(sse?.signal?.aborted).toBe(true);
       expect(client.streamEstablished()).toBe(false);
       expect(events.onOpen).not.toHaveBeenCalled();
-      expect(client.messagingRefresh()).toBe(0);
     } finally {
       stop();
     }
@@ -449,8 +394,6 @@ describe('SSE wire health and recovery', () => {
       expect(client.streamHealthy()).toBe(true);
       expect(events.onOpen).toHaveBeenCalledOnce();
       expect(events.onReconnect).toHaveBeenCalledOnce();
-      expect(client.messagingRefresh()).toBe(1);
-      expect(client.messagingRefreshLive()).toBe(false);
     } finally {
       stop();
     }

@@ -1,7 +1,8 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { firstValueFrom, fromEvent, map, retry, takeUntil, throwError, timeout, timer, type Observable } from 'rxjs';
 import { inject, Service } from '@angular/core';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
-import { ChatSocketService } from './chat-socket.service';
+import { ChatSocketService, type CommandResult } from './chat-socket.service';
 
 export const MESSAGE_MAX_LENGTH = 4000;
 export type ConversationStatus = 'ACTIVE' | 'PENDING' | 'CLOSED' | 'RESTRICTED';
@@ -161,11 +162,33 @@ export interface HistoryPage {
   nextBeforeSequence: number | null;
 }
 
+export interface MessageUpdates {
+  readonly messages: readonly ChatMessage[];
+  readonly hasMore: boolean;
+}
+
 export interface DraftPayload {
   readonly clientMessageId: string;
   readonly text: string;
   readonly replyToMessageId?: string;
 }
+
+interface ReadOptions {
+  signal?: AbortSignal;
+  timeoutMs?: number;
+}
+
+/** A history read is either a backward page or a forward catch-up, never both. */
+export type HistoryQuery = {
+  readonly conversationId: string;
+  readonly retry: boolean;
+} & (
+  | { readonly beforeSequence?: number; readonly afterSequence?: never }
+  | { readonly afterSequence: number; readonly beforeSequence?: never }
+);
+
+const READ_TIMEOUT_MS = 8_000;
+const RETRY_DELAYS_MS = [400, 1_200, 3_000] as const;
 
 @Service()
 export class ChatsApi {
@@ -175,11 +198,41 @@ export class ChatsApi {
   private readonly conversations = `${this.base}/conversations`;
   private readonly requests = `${this.base}/message-requests`;
 
+  // HttpClient's single-result boundary for existing mutations.
+  private request<T>(source: Observable<T>, { signal, timeoutMs }: ReadOptions = {}): Promise<T> {
+    if (signal?.aborted) return Promise.reject(signal.reason);
+    const operation = timeoutMs ? source.pipe(timeout({ first: timeoutMs })) : source;
+    return firstValueFrom(signal ? operation.pipe(takeUntil(fromEvent(signal, 'abort'))) : operation);
+  }
+
+  // A mutation has one terminal result. Resources are reserved for cancellable reads.
+  private execute<T>(
+    source: Observable<T>,
+    complete: (result: CommandResult<T>) => void,
+    signal?: AbortSignal,
+  ): void {
+    let settled = false;
+    const finish = (result: CommandResult<T>) => {
+      if (settled) return;
+      settled = true;
+      complete(result);
+    };
+    const cancelled = () => finish({ ok: false, error: new HttpErrorResponse({ status: 0 }) });
+    if (signal?.aborted) { cancelled(); return; }
+    (signal ? source.pipe(takeUntil(fromEvent(signal, 'abort'))) : source).subscribe({
+      next: (value) => finish({ ok: true, value }),
+      error: (error: unknown) => finish({
+        ok: false, error: error instanceof HttpErrorResponse ? error : new HttpErrorResponse({ error }),
+      }),
+      complete: cancelled,
+    });
+  }
+
   private conversation(id: string) {
     return `${this.conversations}/${encodeURIComponent(id)}`;
   }
 
-  inbox(beforeActivityAt?: string, beforeConversationId?: string, filter: InboxFilter = {}) {
+  inboxRequest(beforeActivityAt?: string, beforeConversationId?: string, filter: InboxFilter = {}) {
     const params: Record<string, string> = {};
     if (beforeActivityAt && beforeConversationId) {
       params['beforeActivityAt'] = beforeActivityAt;
@@ -187,50 +240,64 @@ export class ChatsApi {
     }
     if (filter.unreadOnly) params['unreadOnly'] = 'true';
     if (filter.query) params['query'] = filter.query;
-    return this.http.get<InboxPage>(this.conversations, { transferCache: false, params });
+    return { url: this.conversations, transferCache: false, params, timeout: READ_TIMEOUT_MS };
   }
 
-  details(id: string) {
-    return this.http.get<ConversationDetails>(this.conversation(id), { transferCache: false });
+  detailsRequest(id: string) {
+    return { url: this.conversation(id), transferCache: false };
   }
 
-  setMute(id: string, duration: ConversationMuteDuration) {
-    return this.http.put<ConversationMute>(`${this.conversation(id)}/mute`, { duration });
+  details(id: string, options?: ReadOptions) {
+    const { url } = this.detailsRequest(id);
+    return this.request(this.http.get<ConversationDetails>(url, { transferCache: false }), options);
   }
 
-  existingWith(recipientId: string) {
-    return this.http.get<ConversationDetails>(
-      `${this.conversations}/with/${encodeURIComponent(recipientId)}`,
-      { transferCache: false },
+  setMute(id: string, duration: ConversationMuteDuration, complete: (result: CommandResult<ConversationMute>) => void, signal?: AbortSignal): void {
+    this.execute(this.http.put<ConversationMute>(`${this.conversation(id)}/mute`, { duration }), complete, signal);
+  }
+
+  existingWithRequest(recipientId: string) {
+    return { url: `${this.conversations}/with/${encodeURIComponent(recipientId)}`, transferCache: false };
+  }
+
+  pendingPageRequest(afterExpiresAt?: string, afterConversationId?: string) {
+    const params: Record<string, string> = afterExpiresAt && afterConversationId
+      ? { afterExpiresAt, afterConversationId } : {};
+    return { url: `${this.requests}/page`, transferCache: false, params, timeout: READ_TIMEOUT_MS };
+  }
+
+  // Angular rxResource owns subscription, cancellation and read status.
+  historyPage(query: HistoryQuery) {
+    const { conversationId, beforeSequence, afterSequence } = query;
+    const base = `${this.conversation(conversationId)}/messages`;
+    const params: Record<string, number> = {};
+    if (afterSequence !== undefined) params['afterSequence'] = afterSequence;
+    else if (beforeSequence !== undefined) params['beforeSequence'] = beforeSequence;
+    let recovered = false;
+    const source = this.http.get<HistoryPage | MessageUpdates>(
+      afterSequence === undefined ? base : `${base}/after`,
+      { transferCache: false, params, timeout: READ_TIMEOUT_MS },
     );
+    const read = query.retry ? source.pipe(retry({
+      count: RETRY_DELAYS_MS.length,
+      delay: (error: unknown, attempt) => {
+        if (!(error instanceof HttpErrorResponse) || ![0, 408, 500, 502, 503, 504].includes(error.status))
+          return throwError(() => error);
+        recovered = true;
+        return timer(RETRY_DELAYS_MS[attempt - 1] ?? RETRY_DELAYS_MS[2]);
+      },
+    })) : source;
+    return read.pipe(map(page => ({ query, page, recovered })));
   }
 
-  pending(afterExpiresAt?: string, afterConversationId?: string) {
-    return this.http.get<RequestPage>(`${this.requests}/page`, {
-      transferCache: false,
-      params: afterExpiresAt && afterConversationId ? { afterExpiresAt, afterConversationId } : {},
-    });
+  messageActionsRequest(conversationId: string, messageId: string) {
+    return { url: `${this.message(conversationId, messageId)}/actions`,
+      transferCache: false, cache: 'no-store' as const };
   }
 
-  history(id: string, beforeSequence?: number) {
-    return this.http.get<HistoryPage>(`${this.conversation(id)}/messages`, {
-      transferCache: false,
-      params: beforeSequence === undefined ? {} : { beforeSequence },
-    });
-  }
-
-  historyAfter(id: string, afterSequence: number) {
-    return this.http.get<{ messages: HistoryPage['messages']; hasMore: boolean }>(
-      `${this.conversation(id)}/messages/after`,
-      { transferCache: false, params: { afterSequence } },
-    );
-  }
-
-  messageActions(conversationId: string, messageId: string) {
-    return this.http.get<MessageActionCapabilities>(
-      `${this.message(conversationId, messageId)}/actions`,
-      { transferCache: false, cache: 'no-store' },
-    );
+  messageActions(conversationId: string, messageId: string, signal?: AbortSignal) {
+    const { url, ...options } = this.messageActionsRequest(conversationId, messageId);
+    return this.request(this.http.get<MessageActionCapabilities>(url, options), { signal });
   }
 
   editMessage(
@@ -238,53 +305,53 @@ export class ChatsApi {
     messageId: string,
     text: string,
     expectedEditedAt: string | null,
-  ) {
-    return this.socket.command<{ readonly editedAt: string }>({
+    complete: (result: CommandResult<{ readonly editedAt: string }>) => void,
+    signal?: AbortSignal,
+  ): void {
+    this.socket.command<{ readonly editedAt: string }>({
       operation: 'EDIT', conversationId, messageId, edit: { text, expectedEditedAt },
-    });
+    }, complete, signal);
   }
 
-  deleteMessage(conversationId: string, messageId: string, scope: MessageDeleteScope) {
-    return this.socket.command<void>({
+  deleteMessage(conversationId: string, messageId: string, scope: MessageDeleteScope,
+    complete: (result: CommandResult<void>) => void, signal?: AbortSignal): void {
+    this.socket.command<void>({
       operation: scope === 'for-me' ? 'DELETE_FOR_ME' : 'DELETE_FOR_EVERYONE',
       conversationId,
       messageId,
-    });
+    }, complete, signal);
   }
 
   private message(conversationId: string, messageId: string): string {
     return `${this.conversation(conversationId)}/messages/${encodeURIComponent(messageId)}`;
   }
 
-  replyContext(id: string, messageId: string) {
-    return this.http.get<ChatReplyContext>(
-      `${this.conversation(id)}/messages/${encodeURIComponent(messageId)}/context`,
-      { transferCache: false },
-    );
+  replyContextRequest(id: string, messageId: string) {
+    return { url: `${this.message(id, messageId)}/context`, transferCache: false };
   }
 
-  send(id: string, payload: DraftPayload) {
-    return this.socket.command<MessageResult>({ operation: 'SEND', conversationId: id, send: payload });
+  send(id: string, payload: DraftPayload, complete: (result: CommandResult<MessageResult>) => void, signal?: AbortSignal): void {
+    this.socket.command<MessageResult>({ operation: 'SEND', conversationId: id, send: payload }, complete, signal);
   }
 
-  react(id: string, messageId: string, emoji: ChatReactionEmoji | null) {
-    return this.socket.command<{ reactions?: ChatReaction[] }>(emoji
+  react(id: string, messageId: string, emoji: ChatReactionEmoji | null,
+    complete: (result: CommandResult<{ reactions?: ChatReaction[] }>) => void, signal?: AbortSignal): void {
+    this.socket.command<{ reactions?: ChatReaction[] }>(emoji
       ? { operation: 'REACT', conversationId: id, messageId, reaction: { emoji } }
-      : { operation: 'UNREACT', conversationId: id, messageId });
+      : { operation: 'UNREACT', conversationId: id, messageId }, complete, signal);
   }
 
-  mediaCapabilities() {
-    return this.http.get<MediaCapabilities>(`${this.conversations}/media-capabilities`, {
-      transferCache: false,
-    });
+  mediaCapabilitiesRequest() {
+    return { url: `${this.conversations}/media-capabilities`, transferCache: false };
   }
 
-  sendGif(id: string, clientMessageId: string, providerId: string, replyToMessageId?: string) {
-    return this.http.post<MessageResult>(
+  sendGif(id: string, clientMessageId: string, providerId: string, replyToMessageId: string | undefined,
+    complete: (result: CommandResult<MessageResult>) => void, signal?: AbortSignal): void {
+    this.execute(this.http.post<MessageResult>(
       `${this.conversation(id)}/messages/gif`,
       { clientMessageId, providerId, ...(replyToMessageId ? { replyToMessageId } : {}) },
       { transferCache: false },
-    );
+    ), complete, signal);
   }
 
   sendVoice(
@@ -292,9 +359,11 @@ export class ChatsApi {
     clientMessageId: string,
     recording: Blob,
     durationMs: number,
-    waveform?: readonly number[],
-    replyToMessageId?: string,
-  ) {
+    waveform: readonly number[] | undefined,
+    replyToMessageId: string | undefined,
+    complete: (result: CommandResult<MessageResult>) => void,
+    signal?: AbortSignal,
+  ): void {
     const body = new FormData();
     body.set('clientMessageId', clientMessageId);
     body.set('durationMs', String(Math.round(durationMs)));
@@ -303,52 +372,58 @@ export class ChatsApi {
     const format = recording.type.toLowerCase();
     const extension = format.includes('mp4') ? 'm4a' : format.includes('ogg') ? 'ogg' : 'webm';
     body.set('file', recording, `voice-note.${extension}`);
-    return this.http.post<MessageResult>(`${this.conversation(id)}/messages/voice`, body, {
+    this.execute(this.http.post<MessageResult>(`${this.conversation(id)}/messages/voice`, body, {
       transferCache: false,
       timeout: 60_000,
-    });
+    }), complete, signal);
   }
 
-  voice(id: string, messageId: string) {
-    return this.http.get(
-      `${this.conversation(id)}/messages/${encodeURIComponent(messageId)}/voice`,
+  voice(id: string, messageId: string, signal?: AbortSignal) {
+    return this.request(this.http.get(
+      `${this.message(id, messageId)}/voice`,
       { responseType: 'blob', transferCache: false },
-    );
+    ), { signal });
   }
 
-  start(recipientId: string, payload: DraftPayload) {
-    return this.socket.command<MessageResult>({ operation: 'START', start: { recipientId, ...payload } });
+  start(recipientId: string, payload: DraftPayload, complete: (result: CommandResult<MessageResult>) => void, signal?: AbortSignal): void {
+    this.socket.command<MessageResult>({ operation: 'START', start: { recipientId, ...payload } }, complete, signal);
   }
 
-  advanceRead(id: string, throughSequence: number) {
-    return this.socket.command<{ lastReadSequence: number; unreadCount?: number }>({
+  advanceRead(id: string, throughSequence: number,
+    complete: (result: CommandResult<{ lastReadSequence: number; unreadCount?: number }>) => void,
+    signal?: AbortSignal): void {
+    this.socket.command<{ lastReadSequence: number; unreadCount?: number }>({
       operation: 'READ', conversationId: id, read: { throughSequence },
-    });
+    }, complete, signal);
   }
 
-  pendingRequest(id: string) {
-    return this.http.get<PendingRequest>(`${this.requests}/${encodeURIComponent(id)}`, {
-      transferCache: false,
-    });
+  pendingRequestUrl(id: string) {
+    return { url: `${this.requests}/${encodeURIComponent(id)}`, transferCache: false };
   }
 
-  markRequestSeen(id: string) {
-    return this.http.put<void>(`${this.requests}/${encodeURIComponent(id)}/seen`, null);
+  pendingRequest(id: string, options?: ReadOptions) {
+    const { url } = this.pendingRequestUrl(id);
+    return this.request(this.http.get<PendingRequest>(url, { transferCache: false }), options);
   }
 
-  decide(id: string, action: 'accept' | 'decline') {
-    return this.http.post<void>(
+  markRequestSeen(id: string, complete: (result: CommandResult<void>) => void, signal?: AbortSignal): void {
+    this.execute(this.http.put<void>(`${this.requests}/${encodeURIComponent(id)}/seen`, null), complete, signal);
+  }
+
+  decide(id: string, action: 'accept' | 'decline', complete: (result: CommandResult<void>) => void, signal?: AbortSignal): void {
+    this.execute(this.http.post<void>(
       `${this.requests}/${encodeURIComponent(id)}/${action}`,
       {},
       { transferCache: false },
-    );
+    ), complete, signal);
   }
 
-  report(conversationId: string, messageId: string, reason: ReportReason) {
-    return this.http.post<void>(
-      `${this.conversation(conversationId)}/messages/${encodeURIComponent(messageId)}/report`,
+  report(conversationId: string, messageId: string, reason: ReportReason,
+    complete: (result: CommandResult<void>) => void, signal?: AbortSignal): void {
+    this.execute(this.http.post<void>(
+      `${this.message(conversationId, messageId)}/report`,
       { reason },
       { transferCache: false },
-    );
+    ), complete, signal);
   }
 }

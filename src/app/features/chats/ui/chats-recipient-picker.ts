@@ -4,14 +4,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  debounced,
   effect,
   ElementRef,
   inject,
   signal,
   viewChildren,
 } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { debounceTime } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -92,13 +91,10 @@ export class ChatsRecipientPicker {
   readonly query = signal('');
   protected readonly term = computed(() => sanitizeUserText(this.query()));
   protected readonly canSearch = computed(() => this.term().length >= PEOPLE_MIN_SEARCH_LENGTH);
-  private readonly debouncedTerm = toSignal(
-    toObservable(this.term).pipe(debounceTime(PEOPLE_SEARCH_DEBOUNCE_MS)),
-    { initialValue: '' },
-  );
+  private readonly debouncedTerm = debounced(this.term, PEOPLE_SEARCH_DEBOUNCE_MS);
   private readonly queryToRequest = computed(() => {
     const term = this.term();
-    return this.sameAccount() && this.canSearch() && term === this.debouncedTerm()
+    return this.sameAccount() && this.canSearch() && term === this.debouncedTerm.value()
       ? term
       : undefined;
   });

@@ -2,7 +2,6 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
@@ -61,21 +60,22 @@ describe('ChatSocketService', () => {
     vi.unstubAllGlobals();
   });
 
-  function connect(): FakeSocket {
+  async function connect(): Promise<FakeSocket> {
     accountId.set('user-1');
     TestBed.tick();
     const request = http.expectOne('/api/v1/conversations/socket-ticket');
     expect(request.request.method).toBe('POST');
     request.flush({ ticket });
+    await Promise.resolve();
     const socket = FakeSocket.instances[0]!;
     socket.frame({ type: 'ready', revision: 7 });
     TestBed.tick();
     return socket;
   }
 
-  it('uses a single-use subprotocol credential, not a URL token', () => {
+  it('uses a single-use subprotocol credential, not a URL token', async () => {
     http.expectNone('/api/v1/conversations/socket-ticket');
-    const socket = connect();
+    const socket = await connect();
     expect(socket.protocols).toEqual(['sadafm-chat-v1', 'ticket.' + ticket]);
     expect(socket.url).not.toContain(ticket);
     expect(service.streamHealthy()).toBe(true);
@@ -83,13 +83,14 @@ describe('ChatSocketService', () => {
   });
 
   it('correlates command acknowledgements and detects revision gaps', async () => {
-    const socket = connect();
-    const result = firstValueFrom(service.command({ operation: 'READ', conversationId, read: { throughSequence: 4 } }));
+    const socket = await connect();
+    const result = vi.fn();
+    service.command({ operation: 'READ', conversationId, read: { throughSequence: 4 } }, result);
     TestBed.tick();
     const sent = JSON.parse(socket.send.mock.calls[0]![0]);
     expect(sent.operation).toBe('READ');
     socket.frame({ type: 'ack', requestId: sent.requestId, status: 200, body: { read: 4 } });
-    await expect(result).resolves.toEqual({ read: 4 });
+    expect(result).toHaveBeenCalledExactlyOnceWith({ ok: true, value: { read: 4 } });
     socket.frame({ type: 'revision', revision: 8, invalidateHistory: false, conversationId });
     expect(service.messagingConversation()).toBe(conversationId);
     const history = service.messagingHistoryRevision();
@@ -98,14 +99,91 @@ describe('ChatSocketService', () => {
     expect(service.messagingConversation()).toBeNull();
   });
 
+  it('ignores malformed acknowledgements and settles only a valid matching response', async () => {
+    const socket = await connect();
+    const result = vi.fn();
+    service.command({ operation: 'PING' }, result);
+    const frame = JSON.parse(socket.send.mock.calls[0]![0]);
+    socket.frame({ type: 'ack', requestId: frame.requestId, status: '200', body: { revision: 99 } });
+    socket.frame({ type: 'ack', requestId: frame.requestId, status: 200, retryAfter: 5 });
+    socket.frame({ type: 'ack', requestId: frame.requestId, status: 700 });
+    socket.frame({ type: 'ack', requestId: ticket, status: 200, body: { revision: 99 } });
+    socket.frame({ type: 'ack', requestId: frame.requestId, status: 200, body: { revision: 8 } });
+    expect(result).toHaveBeenCalledExactlyOnceWith({ ok: true, value: { revision: 8 } });
+  });
+
+  it('emits complete scoped updates only for consecutive non-invalidating revisions', async () => {
+    const socket = await connect();
+    const received = vi.fn();
+    const remove = service.onMessageUpdates(received);
+    const updates = { messages: [], hasMore: false };
+    socket.frame({ type: 'revision', revision: 8, invalidateHistory: false, conversationId, updates });
+    expect(received).toHaveBeenCalledWith(expect.objectContaining({ conversationId, updates }));
+    socket.frame({ type: 'revision', revision: 10, invalidateHistory: false, conversationId, updates });
+    socket.frame({ type: 'revision', revision: 11, invalidateHistory: true, conversationId, updates });
+    expect(received).toHaveBeenCalledTimes(1);
+    remove();
+  });
+
+  it('emits only valid, unexpired peer typing events', async () => {
+    const socket = await connect();
+    const expiresAt = Math.floor(Date.now() / 1000) + 5;
+    socket.frame({ type: 'typing', conversationId, senderId: ticket, expiresAt });
+    const typing = service.typing();
+    expect(typing).toEqual({ account: 'user-1', conversationId, senderId: ticket, expiresAt });
+    socket.frame({ type: 'typing', conversationId, senderId: ticket, expiresAt: 1 });
+    socket.frame({ type: 'typing', conversationId, senderId: 'invalid', expiresAt });
+    expect(service.typing()).toBe(typing);
+  });
+
+  it('throttles ephemeral typing without creating acknowledgement requests', async () => {
+    const socket = await connect();
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    try {
+      service.sendTyping(conversationId);
+      service.sendTyping(conversationId);
+      expect(socket.send).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(socket.send.mock.calls[0]![0])).toMatchObject({ operation: 'TYPING', conversationId });
+      clock.mockReturnValue(4000);
+      service.sendTyping(conversationId);
+      expect(socket.send).toHaveBeenCalledTimes(2);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('cancels ticket acquisition on logout and never opens a stale socket', async () => {
+    accountId.set('user-1');
+    TestBed.tick();
+    const request = http.expectOne('/api/v1/conversations/socket-ticket');
+    accountId.set(null);
+    TestBed.tick();
+    expect(request.cancelled).toBe(true);
+    await Promise.resolve();
+    expect(FakeSocket.instances).toHaveLength(0);
+  });
+
+  it('rejects commands when disconnected and cancels a pending acknowledgement', async () => {
+    const offline = vi.fn();
+    service.command({ operation: 'PING' }, offline);
+    expect(offline).toHaveBeenCalledExactlyOnceWith({ ok: false, error: expect.objectContaining({ status: 0 }) });
+    const socket = await connect();
+    const abort = new AbortController();
+    const result = vi.fn();
+    service.command({ operation: 'READ', conversationId, read: { throughSequence: 4 } }, result, abort.signal);
+    abort.abort();
+    expect(result).toHaveBeenCalledExactlyOnceWith({ ok: false, error: expect.objectContaining({ status: 0 }) });
+    expect(socket.send).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects pending writes on logout rather than replaying them', async () => {
-    const socket = connect();
-    const result = firstValueFrom(service.command({ operation: 'SEND', conversationId, send: { clientMessageId: ticket, text: 'Hello' } }));
-    const rejected = expect(result).rejects.toMatchObject({ status: 0 });
+    const socket = await connect();
+    const result = vi.fn();
+    service.command({ operation: 'SEND', conversationId, send: { clientMessageId: ticket, text: 'Hello' } }, result);
     TestBed.tick();
     accountId.set(null);
     TestBed.tick();
-    await rejected;
+    expect(result).toHaveBeenCalledExactlyOnceWith({ ok: false, error: expect.objectContaining({ status: 0 }) });
     expect(socket.close).toHaveBeenCalled();
     expect(socket.send).toHaveBeenCalledTimes(1);
     expect(service.streamHealthy()).toBe(false);
