@@ -56,9 +56,8 @@
 }
 .rows {
   display: grid;
-  gap: 3px;
-  border-radius: var(--r-l-max);
-  overflow: clip;
+  gap: var(--sp-xxs);
+  padding: 2px;
 }
 .row {
   display: grid;
@@ -67,13 +66,15 @@
   gap: 10px;
   min-block-size: 72px;
   padding: 8px 10px;
-  background: var(--mat-sys-surface-container-low);
+  background: transparent;
   color: var(--mat-sys-on-surface);
   text-decoration: none;
-  border-radius: var(--r-xs);
-}
-.row {
+  border-radius: var(--r-l);
   transition: background-color var(--motion-fast) var(--motion-standard-easing);
+}
+.row:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
 @container (inline-size < 19rem) {
   .row:has(.meta) {
@@ -123,7 +124,7 @@
 .summary strong {
   color: var(--mat-sys-on-surface);
   font-size: 1rem;
-  font-weight: 550;
+  font-weight: var(--type-weight-medium, 500);
 }
 .summary span,
 .meta,
@@ -211,12 +212,16 @@
   border-radius: var(--r-l);
   background: var(--mat-sys-surface-container);
   color: var(--mat-sys-on-surface);
-  padding: var(--sp-xs) var(--sp-s);
-  font-size: var(--type-size-supporting);
+  padding: var(--sp-s) var(--sp-m);
+  font: var(--mat-sys-body-medium);
   line-height: 1.5;
 }
 .mine .bubble {
-  background: var(--mat-sys-surface-container-high);
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+.mine .bubble .bubble-timestamp {
+  color: var(--mat-sys-on-primary-container);
 }
 .message:not(.mine).connects-before .bubble {
   border-start-start-radius: var(--r-xs);
@@ -345,7 +350,7 @@ button[mat-icon-button] {
   --empty-state-icon-ink: var(--mat-sys-on-secondary-container);
 }
 .row.unread-row {
-  background: var(--mat-sys-surface-container);
+  background: var(--mat-sys-surface-container-low);
 }
 .row.unread-row strong {
   font-weight: var(--type-weight-semibold, 600);
@@ -355,10 +360,10 @@ button[mat-icon-button] {
 }
 .row[aria-current='page'] {
   background: var(--mat-sys-primary-container);
-  box-shadow: inset 3px 0 var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary-container);
 }
-:host-context([dir='rtl']) .row[aria-current='page'] {
-  box-shadow: inset -3px 0 var(--mat-sys-primary);
+.row[aria-current='page'] :is(.summary strong, .summary span, .meta) {
+  color: inherit;
 }
 @media (hover: hover) {
   .row:not([aria-current]):hover {
