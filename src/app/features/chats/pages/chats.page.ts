@@ -25,7 +25,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatBottomSheet, type MatBottomSheetRef } from '@angular/material/bottom-sheet';
-import { catchError, debounceTime, firstValueFrom, map, of } from 'rxjs';
+import { catchError, debounceTime, firstValueFrom, fromEvent, map, of, takeUntil } from 'rxjs';
 import { MessageComposer } from '../../../shared/ui/message-composer/message-composer';
 import { rxResource, takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -636,10 +636,12 @@ export class ChatsPage {
       requestPanelWasVisible = visible;
       if (visible && !before) untracked(() => void this.store.reloadRequests());
     });
-    this.stream.typing.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
+    effect(() => {
+      const event = this.stream.typing();
       const scope = this.activeThreadScope();
-      if (scope?.account === event.account && scope.conversation === event.conversationId &&
-          this.threadParticipant()?.id === event.senderId)
+      if (!event) this.peerTyping.set(null);
+      else if (scope?.account === event.account && scope.conversation === event.conversationId &&
+          this.threadParticipant()?.id === event.senderId && event.expiresAt * 1000 > Date.now())
         this.peerTyping.set(event.expiresAt);
     });
     effect((onCleanup) => {
@@ -653,7 +655,7 @@ export class ChatsPage {
     let appliedRevision = 0;
     let watched: { account: string; conversation: string } | null = null;
     let watchRequested = false;
-    this.stream.messageUpdates.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((event) => {
+    this.destroyRef.onDestroy(this.stream.onMessageUpdates((event) => {
       if (watched?.account !== event.account || watched.conversation !== event.conversationId) return;
       if (this.store.applyLiveUpdates(event.account, event.conversationId, event.updates)) {
         appliedRevision = event.revision;
@@ -663,7 +665,7 @@ export class ChatsPage {
         this.store.setWatchReady(event.account, event.conversationId, false);
         watched = null;
       }
-    });
+    }));
 
     // Register the active thread only once per recovered history window/socket connection.
     effect((onCleanup) => {
@@ -677,29 +679,26 @@ export class ChatsPage {
       if (!scope || seed === null) {
         if (!watchRequested) return;
         watchRequested = false;
-        const request = this.stream.command<void>({ operation: 'UNWATCH' }).subscribe({ error: () => undefined });
-        onCleanup(() => request.unsubscribe());
+        void firstValueFrom(this.stream.command<void>({ operation: 'UNWATCH' })).catch(() => undefined);
         return;
       }
       watchRequested = true;
-      const request = this.stream.command<MessageUpdates>({
+      const controller = new AbortController();
+      void firstValueFrom(this.stream.command<MessageUpdates>({
         operation: 'WATCH', conversationId: scope.conversation, afterSequence: seed.afterSequence,
-      }).subscribe({
-        next: (updates) => {
-          if (this.store.applyLiveUpdates(scope.account, scope.conversation, updates, false)) {
-            watched = scope;
-            this.store.setWatchReady(scope.account, scope.conversation, true);
-          } else if (updates?.hasMore && this.store.activeId() === scope.conversation) {
-            this.store.onSync(false, true, false, true);
-          }
-        },
-        // A failed WATCH leaves the revision/HTTP recovery path available.
-        error: () => undefined,
-      });
+      }).pipe(takeUntil(fromEvent(controller.signal, 'abort')))).then((updates) => {
+        if (controller.signal.aborted) return;
+        if (this.store.applyLiveUpdates(scope.account, scope.conversation, updates, false)) {
+          watched = scope;
+          this.store.setWatchReady(scope.account, scope.conversation, true);
+        } else if (updates?.hasMore && this.store.activeId() === scope.conversation) {
+          this.store.onSync(false, true, false, true);
+        }
+      }).catch(() => undefined);
       onCleanup(() => {
+        controller.abort();
         watched = null;
         this.store.setWatchReady(scope.account, scope.conversation, false);
-        request.unsubscribe();
       });
     });
     this.destroyRef.onDestroy(() => {
