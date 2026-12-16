@@ -261,7 +261,7 @@ export class ChatsStore {
   }, {
     parse: (raw) => {
       const page = raw as InboxPage;
-      return { ...page, items: pageList(page.items) };
+      return { ...page, items: append([], pageList(page.items)) };
     },
   });
   readonly requestsResource = httpResource<RequestPage>(() => {
@@ -272,7 +272,7 @@ export class ChatsStore {
   }, {
     parse: (raw) => {
       const page = raw as RequestPage;
-      return { ...page, items: pageList(page.items) };
+      return { ...page, items: append([], pageList(page.items)) };
     },
   });
 
@@ -401,8 +401,10 @@ export class ChatsStore {
     revision: number;
   }>({ kind: 'TEXT', status: 'sent', revision: 0 });
   readonly actionError = signal<string | null>(null);
-  readonly hasMoreInbox = computed(() => Boolean(this.inboxCursor()));
-  readonly hasMoreRequests = computed(() => Boolean(this.requestsCursor()));
+  readonly hasMoreInbox = computed(() => Boolean(this.inboxCursor() ||
+    (this.inboxBefore() && !this.inboxDenied() && (this.loadingInbox() || this.inboxResource.error()))));
+  readonly hasMoreRequests = computed(() => Boolean(this.requestsCursor() ||
+    (this.requestsAfter() && !this.requestsDenied() && (this.loadingRequests() || this.requestsResource.error()))));
   readonly hasOlder = computed(() => this.olderCursor() !== null);
   readonly replyDraft = computed(() => this.replies().get(this.active() ?? '') ?? null);
   readonly draft = computed(() => this.drafts().get(this.active() ?? '') ?? '');
@@ -494,6 +496,8 @@ export class ChatsStore {
       const page = this.inboxPage();
       const denied = this.inboxDenied();
       untracked(() => {
+        // Capture the unfiltered page even if the recent-chat picker has not been opened.
+        this.recentInboxValue();
         if (denied || page?.items.some((item) => item.conversationId === this.knownStatus()?.id))
           this.knownStatus.set(null);
       });
@@ -519,9 +523,6 @@ export class ChatsStore {
     this.account.set(id);
     this.permissionRevision.set(0);
     this.active.set(null);
-    this.inboxItems.set([]);
-    this.recentInboxValue.set([]);
-    this.requestItems.set([]);
     this.selectedRequest.set(null);
     this.requestSeenPending.clear();
     this.reactionIntents.set(new Map());
@@ -722,6 +723,7 @@ export class ChatsStore {
     if (appendPage) {
       const cursor = this.inboxCursor();
       if (cursor) this.inboxBefore.set(cursor);
+      else if (this.inboxBefore() && this.inboxResource.error() && !this.inboxDenied()) this.inboxResource.reload();
     } else if (this.inboxBefore()) {
       this.inboxBefore.set(null);
     } else {
@@ -734,6 +736,7 @@ export class ChatsStore {
     if (appendPage) {
       const cursor = this.requestsCursor();
       if (cursor) this.requestsAfter.set(cursor);
+      else if (this.requestsAfter() && this.requestsResource.error() && !this.requestsDenied()) this.requestsResource.reload();
     } else if (this.requestsAfter()) {
       this.requestsAfter.set(null);
     } else {
