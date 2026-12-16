@@ -15,7 +15,7 @@ import { ToastNotifier } from '../../core/services/toast-notifier';
 import { ChatsAvailability } from '../../core/services/chats-availability';
 import type { MessagingNoticeDto } from '../../features/notifications/models/notification.model';
 import { NotificationStreamService } from '../../features/notifications/data-access/notification-stream.service';
-import { ChatSocketService } from '../../features/chats/data-access/chat-socket.service';
+import { ChatSocketService } from '../../features/chats/data-access/chats.api';
 import { MainLayout } from './main-layout';
 
 @Component({ selector: 'app-test-stub', template: '' })
