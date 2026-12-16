@@ -1040,81 +1040,49 @@ export class ChatsPage {
   }
 
   private bindRealtimeUpdates(): void {
-    // Consume every live append before the coalesced signal effect handles the inbox.
-    let lastAppliedRevision = 0;
-    let lastHistoryRevision = 0;
-    let lastRefreshRevision = 0;
-    this.destroyRef.onDestroy(this.stream.onMessageUpdates((event) => {
-      const matchesWatch =
-        this.store.accountId() === event.account &&
-        this.store.watchedConversationId() === event.conversationId;
-      if (!matchesWatch) return;
-      const historyUnchanged = this.stream.messagingHistoryRevision() === lastHistoryRevision;
-      if (
-        historyUnchanged &&
-        this.store.applyLiveUpdates(event.account, event.conversationId, event.updates)
-      ) {
-        // Only a contiguous batch can bypass history reconciliation.
-        const expectedRevision = Math.max(lastRefreshRevision, lastAppliedRevision) + 1;
-        if (event.revision === expectedRevision) {
-          lastAppliedRevision = event.revision;
-        }
-      } else {
-        // A server cursor may advance even if our local history was busy. Do not accept later
-        // windows until recovery re-registers WATCH from our own cursor.
-        this.store.setWatchReady(event.account, event.conversationId, false);
+    // Each frame is handled once, without a second signal-driven refresh pipeline.
+    this.destroyRef.onDestroy(this.stream.onRevision(event => {
+      if (event.account !== this.store.accountId()) return;
+
+      const activeId = this.store.activeId();
+      const scope = event.live && !event.invalidateHistory ? event.conversationId : null;
+      const activeScope = scope !== null && activeId === scope;
+      const needsDetails = !!activeId && (!scope ||
+        (activeScope && this.store.activeStatus() !== 'ACTIVE'));
+
+      if (event.invalidateHistory) this.store.clearWatch();
+
+      const item = event.inboxState?.item;
+      const inboxApplied = !!scope && !!item &&
+        this.store.applyLiveInbox(event.account, scope, item);
+      const historyApplied = activeScope && !!event.updates &&
+        this.store.watchedConversationId() === scope &&
+        this.store.applyLiveUpdates(event.account, scope, event.updates);
+
+      if (activeScope && !historyApplied) {
+        this.store.setWatchReady(event.account, scope, false);
       }
+
+      const includeInbox = !inboxApplied;
+      const includeRequests = !scope && this.requestsView();
+      const includeHistory = !!activeId && (!scope || activeScope) && !historyApplied;
+
+      if (includeInbox && !includeRequests && !includeHistory && !needsDetails && scope) {
+        this.store.scheduleLiveInboxSync();
+      } else if (includeInbox || includeRequests || includeHistory) {
+        this.store.onSync({
+          includeInbox,
+          includeRequests,
+          includeHistory,
+          announceIncoming: event.live,
+          revalidateHistory: event.invalidateHistory,
+          deltaConversationId: activeScope ? scope : null,
+        });
+      }
+      if (needsDetails) this.scheduleDetailsRefresh();
     }));
 
     this.bindThreadWatch();
-
-    effect(() => {
-      const revision = this.stream.messagingRefresh();
-      const singleRevision = lastRefreshRevision > 0 && revision === lastRefreshRevision + 1;
-      const allRevisionsApplied =
-        lastRefreshRevision > 0 &&
-        revision > lastRefreshRevision &&
-        lastAppliedRevision === revision;
-      if (revision <= lastRefreshRevision) lastAppliedRevision = revision;
-      lastRefreshRevision = revision;
-      const historyRevision = this.stream.messagingHistoryRevision();
-      const refreshHistory = historyRevision !== lastHistoryRevision;
-      lastHistoryRevision = historyRevision;
-      if (revision > 0 && this.availability.accountId()) {
-        untracked(() => {
-          if (refreshHistory) this.store.clearWatch();
-          const live = this.stream.messagingRefreshLive();
-          const needsDetails = !live || refreshHistory || this.store.activeStatus() !== 'ACTIVE';
-          // Ordinary live frames aren't permission changes. A restriction uses a history
-          // invalidation, and a silent reconciliation or pending thread still rechecks.
-          const scopedConversationId =
-            (singleRevision || allRevisionsApplied) && !needsDetails
-              ? this.stream.messagingConversation()
-              : null;
-          const isActiveScope =
-            scopedConversationId !== null && this.store.activeId() === scopedConversationId;
-          const historyApplied =
-            allRevisionsApplied &&
-            isActiveScope &&
-            this.store.watchedConversationId() === scopedConversationId;
-          const includeRequests =
-            !scopedConversationId && this.requestsView();
-          const includeHistory = !historyApplied && (!scopedConversationId || isActiveScope);
-          if (live && !needsDetails && !includeRequests && !includeHistory) {
-            this.store.scheduleLiveInboxSync();
-          } else {
-            this.store.onSync({
-              announceIncoming: live,
-              revalidateHistory: refreshHistory,
-              includeRequests,
-              includeHistory,
-              deltaConversationId: !historyApplied && isActiveScope ? scopedConversationId : null,
-            });
-          }
-          if (needsDetails) this.scheduleDetailsRefresh();
-        });
-      }
-    });
   }
 
   private bindThreadWatch(): void {
