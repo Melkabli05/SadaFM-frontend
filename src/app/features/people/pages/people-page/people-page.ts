@@ -19,6 +19,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
+import { ChatsAvailability } from '../../../../core/services/chats-availability';
 import { FilterTrigger } from '../../../../shared/ui/filter-trigger/filter-trigger';
 import { EmptyState } from '../../../../shared/ui/empty-state/empty-state';
 import { SearchField } from '../../../../shared/ui/search-field/search-field';
@@ -64,6 +65,7 @@ import { PersonRow } from '../../ui/person-row/person-row';
 })
 export class PeoplePage {
   readonly facade = inject(PeopleFacade);
+  readonly chats = inject(ChatsAvailability);
   readonly matchInfo =
     "Match fit uses the language and profile details available for both people. It doesn't measure anyone's language ability.";
   readonly peopleSections: readonly SegmentedOption[] = [
