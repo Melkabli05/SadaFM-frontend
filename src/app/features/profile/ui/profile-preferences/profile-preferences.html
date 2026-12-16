@@ -295,6 +295,76 @@
 
   @if (category() === 'privacy') {
     <section class="pp-privacy" aria-label="Privacy controls">
+      @if (selectedMessagePolicy(); as messagePolicy) {
+        <details class="pp-privacy-card pp-message-card">
+          <summary class="pp-privacy-line pp-message-summary">
+            <span
+              class="pp-privacy-icon pp-policy-icon"
+              [attr.data-policy]="messagePolicy.value"
+              aria-hidden="true"
+            >
+              <mat-icon>{{ messagePolicy.icon }}</mat-icon>
+            </span>
+            <span class="pp-privacy-copy">
+              <strong id="messaging-policy-label">Who can message me?</strong>
+              <span>Saved for future use. Messaging is currently open to all active accounts.</span>
+              <span role="status">{{
+                messagingPolicySaving() ? 'Saving…' : messagePolicy.label
+              }}</span>
+            </span>
+            <mat-icon class="pp-message-chevron" aria-hidden="true">expand_more</mat-icon>
+          </summary>
+          <fieldset
+            class="pp-message-options"
+            aria-labelledby="messaging-policy-label"
+            [disabled]="!preferencesOnline() || messagingPolicySaving()"
+            [attr.aria-busy]="messagingPolicySaving()"
+          >
+            @for (option of messagePolicyOptions; track option.value) {
+              <label class="pp-message-choice">
+                <input
+                  class="sr-only"
+                  type="radio"
+                  name="messaging-policy"
+                  [value]="option.value"
+                  [checked]="messagePolicy.value === option.value"
+                  [attr.aria-labelledby]="'messaging-option-' + option.value"
+                  [attr.aria-describedby]="'messaging-detail-' + option.value"
+                  (change)="setMessagePolicy(option.value)"
+                />
+                <span
+                  class="pp-privacy-icon pp-policy-icon"
+                  [attr.data-policy]="option.value"
+                  aria-hidden="true"
+                >
+                  <mat-icon>{{ option.icon }}</mat-icon>
+                </span>
+                <span class="pp-privacy-copy">
+                  <strong [id]="'messaging-option-' + option.value">{{ option.label }}</strong>
+                  <span [id]="'messaging-detail-' + option.value">{{ option.description }}</span>
+                </span>
+                <mat-icon class="pp-message-mark" aria-hidden="true">{{
+                  messagePolicy.value === option.value ? 'check_circle_outline' : 'circle'
+                }}</mat-icon>
+              </label>
+            }
+          </fieldset>
+        </details>
+      } @else if (messagingPolicyLoadError()) {
+        <section class="pp-privacy-card">
+          <h3>Who can message me?</h3>
+          <p>Couldn’t load your messaging preference.</p>
+          <button
+            matButton
+            type="button"
+            [disabled]="!preferencesOnline()"
+            (click)="preferencesRetry.emit()"
+          >
+            Try again
+          </button>
+        </section>
+      }
+
       <section class="pp-privacy-card" aria-labelledby="invites-policy-label">
         <div class="pp-privacy-line">
           <span class="pp-privacy-icon pp-icon-invites" aria-hidden="true"

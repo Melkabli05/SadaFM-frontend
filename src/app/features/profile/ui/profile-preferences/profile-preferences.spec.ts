@@ -143,7 +143,44 @@ describe('ProfilePreferences', () => {
     expect(blockedSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('does not render a messaging contact restriction', () => {
+  it('loads the saved messaging choice in Privacy and changes only this preference', () => {
+    const fixture = TestBed.createComponent(ProfilePreferences);
+    fixture.componentRef.setInput('category', 'privacy');
+    fixture.componentRef.setInput(
+      'preferences',
+      makePrefs({
+        privacy: {
+          allowRoomInvites: 'NOBODY',
+          showOnlineStatus: true,
+          messagingContactPolicy: 'ALLOW_REQUESTS',
+        },
+      }),
+    );
+    const changes = vi.fn();
+    fixture.componentInstance.messagingPolicyChange.subscribe(changes);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const label = host.querySelector('#messaging-policy-label');
+    expect(label?.textContent?.trim()).toBe('Who can message me?');
+    const disclosure = label!.closest('details')!;
+    expect(disclosure.open).toBe(false);
+    expect(disclosure.querySelector('summary')?.textContent).toContain('Everyone');
+    disclosure.querySelector('summary')!.click();
+    expect(disclosure.open).toBe(true);
+    const choices = label!
+      .closest('.pp-privacy-card')!
+      .querySelectorAll<HTMLInputElement>('input[type="radio"]');
+    expect(choices[2]?.checked).toBe(true);
+    choices[1]!.click();
+    expect(changes).toHaveBeenCalledExactlyOnceWith('MUTUALS');
+
+    fixture.componentRef.setInput('category', 'notifications');
+    fixture.detectChanges();
+    expect(host.querySelector('#messaging-policy-label')).toBeNull();
+  });
+
+  it('hides the messaging preference on an older backend instead of showing an invented choice', () => {
     const fixture = TestBed.createComponent(ProfilePreferences);
     fixture.componentRef.setInput('category', 'privacy');
     fixture.componentRef.setInput('preferences', makePrefs());
