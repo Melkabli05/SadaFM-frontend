@@ -12,22 +12,47 @@ type InviteState = 'idle' | 'sending' | 'sent' | 'failed';
   imports: [MatButtonModule, MatIconModule, MatMenuModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <button matIconButton type="button" [matMenuTriggerFor]="inviteMenu"
-      [disabled]="state() === 'sending'"
-      [attr.aria-label]="'Room invitation for ' + participantName()"
+    <button matButton="tonal" type="button" class="invite-trigger" [matMenuTriggerFor]="inviteMenu"
+      [disabled]="state() === 'sending' || disabled()"
+      [attr.aria-label]="inviteLabel() + ' for ' + participantName()"
       [attr.aria-busy]="state() === 'sending'"
-      [title]="state() === 'sent' ? 'Invite sent' : state() === 'failed' ? 'Retry room invitation' : 'Invite to current room'">
-      <mat-icon aria-hidden="true">{{ state() === 'sent' ? 'check' : state() === 'sending' ? 'hourglass_top' : state() === 'failed' ? 'error_outline' : 'person_add' }}</mat-icon>
+      [title]="inviteLabel()">
+      <span class="invite-label" [class.invite-label-wide]="state() === 'idle'" dir="auto">
+        {{ inviteLabel() }}
+      </span>
+      @if (state() === 'idle') {
+        <span class="invite-label-compact" aria-hidden="true">Invite</span>
+      }
     </button>
     <mat-menu #inviteMenu="matMenu">
       <button mat-menu-item type="button" [disabled]="state() === 'sent' || disabled()" (click)="invite()">
         <mat-icon aria-hidden="true">headphones</mat-icon>
-        <span>{{ state() === 'sent' ? 'Invite sent' : state() === 'failed' ? 'Retry invitation to ' + roomTitle() : 'Invite to ' + roomTitle() }}</span>
+        <span class="invite-menu-label" dir="auto">{{ state() === 'failed' ? 'Try again' : inviteLabel() }}</span>
       </button>
     </mat-menu>
     <span class="sr-only" role="status" aria-atomic="true">{{ announcement() }}</span>
   `,
-  styles: `:host { display: inline-flex; flex: none; }`,
+  styles: `
+    :host { display: inline-flex; flex: none; }
+    .invite-trigger { min-block-size: var(--touch-min); padding-inline: var(--sp-s); }
+    .invite-label {
+      display: block;
+      max-inline-size: 8rem;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .invite-label-compact { display: none; }
+    .invite-menu-label { overflow-wrap: anywhere; }
+    @media (width < 400px) {
+      .invite-label-wide { display: none; }
+      .invite-label-compact {
+        display: block;
+        max-inline-size: 6rem;
+        white-space: normal;
+      }
+    }
+  `,
 })
 export class ChatRoomInvite {
   private readonly api = inject(VoiceRoomApi);
@@ -42,6 +67,14 @@ export class ChatRoomInvite {
     account: this.accountId(), room: this.roomId(), participant: this.participantId(),
   }));
   readonly state = linkedSignal({ source: this.scope, computation: (): InviteState => 'idle' });
+  readonly inviteLabel = computed(() => {
+    switch (this.state()) {
+      case 'sending': return 'Inviting…';
+      case 'sent': return 'Invite sent';
+      case 'failed': return 'Retry invite';
+      default: return this.roomTitle() ? 'Invite to ' + this.roomTitle() : 'Invite to room';
+    }
+  });
   readonly announcement = computed(() => {
     switch (this.state()) {
       case 'sending': return 'Sending room invitation.';

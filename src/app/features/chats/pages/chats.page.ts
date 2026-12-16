@@ -258,18 +258,15 @@ export class ChatsPage {
   readonly spokenLanguage = computed(() =>
     displayLanguageName(this.threadParticipant()?.nativeLanguage),
   );
-  readonly conversationStarters = computed(() => {
+  readonly conversationStarter = computed(() => {
     const learning = this.app.me()?.learningLanguages ?? [];
     const language = this.recipientProfile()?.nativeLanguage;
     const shared = learning.some((entry) => entry.languageCode === language)
       ? displayLanguageName(language)
       : '';
-    return [
-      shared
-        ? `Would you like to practise ${shared} together?`
-        : 'Hi! Would you like to practise together?',
-      'What language are you working on?',
-    ];
+    return shared
+      ? `Would you like to practise ${shared} together?`
+      : 'Hi! Would you like to practise together?';
   });
   private readonly threadScope = computed(() => {
     const account = this.store.accountId();
@@ -372,17 +369,9 @@ export class ChatsPage {
       : this.inboxView() + ':' + (this.debouncedSearch.value() ?? '').trim(),
   );
   readonly inboxViews = computed<readonly SegmentedOption<InboxView>[]>(() => {
-    const count = this.pendingRequestCount();
     return [
       { value: 'all', label: 'All' },
-      ...(this.media()?.inboxFilters
-        ? [{ value: 'unread' as const, label: 'Unread', count: this.unreadConversationCount() || null }]
-        : []),
-      {
-        value: 'requests',
-        label: 'Requests',
-        count: count || null,
-      },
+      { value: 'unread', label: 'Unread', count: this.unreadConversationCount() || null },
     ];
   });
   readonly visibleRequests = computed(() =>
@@ -905,6 +894,12 @@ export class ChatsPage {
           (entry) => entry.dataset['conversationId'] === segments[1]?.path,
         );
         (row ?? pane).focus({ preventScroll: true });
+      } else if (
+        requests !== (prior?.queryParams['view'] === 'requests') &&
+        this.doc.activeElement === this.doc.body
+      ) {
+        const requestLink = this.host.nativeElement.querySelector<HTMLElement>('.requests-entry');
+        (requests ? pane : requestLink ?? pane).focus({ preventScroll: true });
       }
     });
     afterRenderEffect(() => {
@@ -928,6 +923,16 @@ export class ChatsPage {
         this.olderTrigger = null;
         this.unseen.set(false);
         this.heading()?.nativeElement.focus({ preventScroll: true });
+      }
+      const firstMessageComposer = this.startComposer();
+      // Wait until the recipient lookup has ruled out an existing chat.
+      // Don’t interrupt touch users with a keyboard or take focus from another control.
+      if (
+        firstMessageComposer &&
+        this.doc.defaultView?.matchMedia?.('(pointer: fine)').matches &&
+        this.doc.activeElement === this.heading()?.nativeElement
+      ) {
+        firstMessageComposer.focus();
       }
       this.markReviewedRequest();
       const around = this.replyContext();
@@ -1390,9 +1395,9 @@ export class ChatsPage {
     this.startComposer()?.focus();
   }
 
-  useStarter(value: string): void {
-    if (!this.showStarters() || !this.conversationStarters().includes(value)) return;
-    this.setStartDraft(value);
+  useStarter(): void {
+    if (!this.showStarters()) return;
+    this.setStartDraft(this.conversationStarter());
     this.startComposer()?.focus();
   }
 
@@ -2449,7 +2454,12 @@ export class ChatsPage {
       if (choice === 'decline') {
         void this.router.navigate(['/chats'], { queryParams: { view: 'requests' } });
       } else {
+        // Accept returns no permissions. Refresh them before enabling the composer.
+        this.refreshDetails();
         this.heading()?.nativeElement.focus({ preventScroll: true });
+        if (this.requestsView()) {
+          void this.router.navigate(['/chats', row.conversationId], { replaceUrl: true });
+        }
       }
     });
   }

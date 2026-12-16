@@ -536,21 +536,30 @@ button[mat-icon-button] {
   margin: 0 var(--sp-s) var(--sp-s);
   flex: none;
 }
+.inbox-header [headerActions] {
+  min-block-size: var(--touch-min);
+}
 .requests-entry {
   display: flex;
   align-items: center;
   gap: var(--sp-s);
-  padding: var(--sp-s);
+  padding-inline: var(--sp-m);
   margin: 0 var(--sp-s) var(--sp-xs);
   min-block-size: var(--touch-min);
-  border-radius: var(--r-l-inc);
-  background: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
+  border-radius: var(--r-l);
+  background: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface);
   text-decoration: none;
 }
-.requests-entry strong,
-.requests-entry small {
-  display: block;
+.requests-entry:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.requests-entry .request-entry-icon {
+  color: var(--mat-sys-secondary);
+}
+.requests-entry mat-icon {
+  flex: none;
 }
 .request-chevron {
   margin-inline-start: auto;

@@ -1347,6 +1347,7 @@ describe('ChatsStore', () => {
     http.expectOne({ method: 'POST', url }).flush(null, { status: 503, statusText: 'Unavailable' });
     expect(complete).toHaveBeenCalledExactlyOnceWith(false);
     expect(store.messages().at(-1)?.delivery).toBe('unknown');
+    expect(store.inboxPreviews().get('room')).toEqual({ kind: 'unknown' });
     await settleResources();
     lists();
     TestBed.tick();

@@ -112,7 +112,7 @@ interface HistoryRead {
 }
 
 export type InboxPreview =
-  | { kind: 'restricted' | 'failed' }
+  | { kind: 'restricted' | 'failed' | 'unknown' }
   | { kind: 'draft'; text: string }
   | { kind: 'pending'; source: 'request' | 'send' }
   | { kind: 'latest'; text: string | null };
@@ -458,8 +458,10 @@ export class ChatsStore {
     const known = this.knownStatus();
     const failed = new Set<string>();
     const pending = new Set<string>();
+    const unconfirmed = new Set<string>();
     for (const item of this.outbox().values()) {
       if (item.delivery === 'failed') failed.add(item.conversationId);
+      else if (item.delivery === 'unknown') unconfirmed.add(item.conversationId);
       else if (item.delivery !== 'sent') pending.add(item.conversationId);
     }
     const previews = new Map<string, InboxPreview>();
@@ -471,6 +473,7 @@ export class ChatsStore {
       if (denied.has(id) || item.status === 'RESTRICTED' || status === 'RESTRICTED')
         preview = { kind: 'restricted' };
       else if (status === 'ACTIVE' && failed.has(id)) preview = { kind: 'failed' };
+      else if (status === 'ACTIVE' && unconfirmed.has(id)) preview = { kind: 'unknown' };
       else if (status === 'ACTIVE' && draft) preview = { kind: 'draft', text: draft };
       else if (status === 'PENDING') preview = { kind: 'pending', source: 'request' };
       else if (status === 'ACTIVE' && pending.has(id))
@@ -1772,7 +1775,7 @@ export class ChatsStore {
       this.putOutbox({
         ...item,
         delivery: uncertain ? 'unknown' : 'failed',
-        deliveryError: uncertain ? 'Delivery not confirmed' : safeError(error, 'Message not sent'),
+        deliveryError: uncertain ? undefined : safeError(error, 'Not sent'),
       });
       // A refused write doesn't establish that the account may no longer read this chat.
       // Keep local bytes/text and reconcile against the history endpoint.

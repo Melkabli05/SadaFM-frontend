@@ -22,6 +22,15 @@ describe('ChatRoomInvite', () => {
     return { fixture, inviteToRoom, response, component: fixture.componentInstance };
   }
 
+  it('names the room on the trigger without sending just by opening the menu', () => {
+    const { fixture, inviteToRoom } = setup();
+    const trigger = fixture.nativeElement.querySelector('.invite-trigger') as HTMLButtonElement;
+    expect(trigger.querySelector('.invite-label')?.textContent?.trim()).toBe('Invite to Language café');
+    expect(trigger.getAttribute('aria-label')).toBe('Invite to Language café for Peer');
+    trigger.click();
+    expect(inviteToRoom).not.toHaveBeenCalled();
+  });
+
   it('uses the existing invite endpoint exactly once while pending or sent', () => {
     const { component, inviteToRoom, response } = setup();
     component.invite();

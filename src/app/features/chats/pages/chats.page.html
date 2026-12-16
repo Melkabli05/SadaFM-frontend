@@ -7,20 +7,27 @@
 } @else {
   <div class="workspace" [class.focused]="focused()">
     <aside class="inbox" aria-label="Chats inbox">
-      <app-page-header class="inbox-header" title="Chats">
-        <button
-          headerActions
-          matIconButton
-          type="button"
-          aria-label="New message"
-          aria-haspopup="dialog"
-          (click)="chooseRecipient()"
-        >
-          <mat-icon aria-hidden="true">edit</mat-icon>
-        </button>
+      <app-page-header class="inbox-header" [title]="requestsView() ? 'Requests' : 'Chats'">
+        @if (requestsView()) {
+          <a headerActions matButton="text" routerLink="/chats">
+            <mat-icon class="back-icon" aria-hidden="true">arrow_back</mat-icon>
+            Back to chats
+          </a>
+        } @else {
+          <button
+            headerActions
+            matButton="filled"
+            type="button"
+            aria-haspopup="dialog"
+            (click)="chooseRecipient()"
+          >
+            <mat-icon aria-hidden="true">edit</mat-icon>
+            New chat
+          </button>
+        }
       </app-page-header>
-      <div class="inbox-controls">
-        @if (media()?.inboxFilters && !requestsView()) {
+      @if (media()?.inboxFilters && !requestsView()) {
+        <div class="inbox-controls">
           <app-search-field
             class="inbox-search search-field--pill"
             [value]="inboxSearch()"
@@ -28,25 +35,25 @@
             ariaLabel="Search chats by name"
             (valueChange)="inboxSearch.set($event)"
           />
-        }
-        <app-segmented-control
-          class="inbox-views"
-          ariaLabel="Chat views"
-          [options]="inboxViews()"
-          [value]="inboxView()"
-          [slidingIndicator]="true"
-          (valueChange)="selectInboxView($event)"
-        />
-      </div>
-      @if (!requestsView() && pendingRequestCount()) {
-        <a class="requests-entry" routerLink="/chats" [queryParams]="{ view: 'requests' }">
-          <span class="request-icon"><mat-icon aria-hidden="true">mail_outline</mat-icon></span>
-          <span
-            ><strong>Message requests</strong
-            ><small
-              >{{ pendingRequestCount() }} pending</small
-            ></span
-          >
+          <app-segmented-control
+            class="inbox-views"
+            ariaLabel="Chat views"
+            [options]="inboxViews()"
+            [value]="inboxView()"
+            [slidingIndicator]="true"
+            (valueChange)="selectInboxView($event)"
+          />
+        </div>
+      }
+      @if (!requestsView() && pendingRequestCount(); as count) {
+        <a
+          class="requests-entry"
+          routerLink="/chats"
+          [queryParams]="{ view: 'requests' }"
+          [attr.aria-label]="'Message requests: ' + count + ' pending'"
+        >
+          <mat-icon class="request-entry-icon" aria-hidden="true">mail_outline</mat-icon>
+          <strong>Requests · {{ count }}</strong>
           <mat-icon class="request-chevron" aria-hidden="true">chevron_right</mat-icon>
         </a>
       }
@@ -155,9 +162,11 @@
                     }
                     @case ('failed') {
                       <span class="failed-preview"
-                        ><mat-icon aria-hidden="true">error_outline</mat-icon> Message not
-                        sent</span
+                        ><mat-icon aria-hidden="true">error_outline</mat-icon> Not sent</span
                       >
+                    }
+                    @case ('unknown') {
+                      <span>Couldn’t confirm delivery</span>
                     }
                     @case ('draft') {
                       <span class="draft-preview"
@@ -233,7 +242,6 @@
                     title="Start a conversation"
                     message="Find a language partner and say hello."
                   >
-                    <button matButton="filled" type="button" (click)="chooseRecipient()">New message</button>
                     <a matButton="text" routerLink="/people">Explore people</a>
                   </app-empty-state>
                 }
@@ -256,8 +264,8 @@
             class="back"
             routerLink="/chats"
             [queryParams]="inboxParams()"
-            aria-label="Back to chats"
-            ><mat-icon class="back-icon">arrow_back</mat-icon></a
+            [attr.aria-label]="requestsView() ? 'Back to requests' : 'Back to chats'"
+            ><mat-icon class="back-icon" aria-hidden="true">arrow_back</mat-icon></a
           >
           @let person = threadParticipant();
           <div class="thread-identity">
@@ -366,7 +374,7 @@
                 >
                 <div>
                   <h3>Message request</h3>
-                  <span>Accept to let them keep messaging you.</span>
+                  <span>Accept to reply and let them keep messaging you.</span>
                 </div>
               </div>
               <p class="request-message" dir="auto">{{ request.initialMessage.text }}</p>
@@ -751,7 +759,7 @@
                     @if (msg.delivery === 'unknown' || msg.delivery === 'failed') {
                       <div class="message-meta delivery-recovery">
                         <span [class.failed-preview]="msg.delivery === 'failed'">
-                          {{ msg.deliveryError ?? (msg.delivery === 'unknown' ? 'Delivery not confirmed' : 'Message not sent') }}
+                          {{ msg.delivery === 'unknown' ? 'Couldn’t confirm delivery' : (msg.deliveryError ?? 'Not sent') }}
                         </span>
                         <button
                           mat-button
@@ -759,7 +767,7 @@
                           [disabled]="!canRetryOutgoing(msg)"
                           (click)="retryOutgoing(msg)"
                         >
-                          Retry
+                          Try again
                         </button>
                         <button
                           mat-button
@@ -943,32 +951,24 @@
                   />
                   <h3 dir="auto">{{ participant.displayName }}</h3>
                 }
-                <p>Every conversation starts with a hello.</p>
+                <p>Say hello to start a conversation.</p>
               </div>
 
               @if (showStarters()) {
-                <section class="starter-panel" aria-label="Conversation starters">
-                  <div class="starter-heading">
+                <div class="starter-panel" role="group" aria-label="Suggested first message">
+                  <button class="starter-suggestion" type="button" (click)="useStarter()">
                     <mat-icon aria-hidden="true">auto_awesome</mat-icon>
-                    <h3>Say hello</h3>
-                    <button
-                      mat-icon-button
-                      type="button"
-                      aria-label="Dismiss conversation starters"
-                      (click)="dismissStarters()"
-                    >
-                      <mat-icon aria-hidden="true">close</mat-icon>
-                    </button>
-                  </div>
-                  <div class="starter-list">
-                    @for (starter of conversationStarters(); track starter) {
-                      <button type="button" (click)="useStarter(starter)">
-                        <span dir="auto">{{ starter }}</span>
-                        <mat-icon aria-hidden="true">arrow_downward</mat-icon>
-                      </button>
-                    }
-                  </div>
-                </section>
+                    <span dir="auto">{{ conversationStarter() }}</span>
+                  </button>
+                  <button
+                    mat-icon-button
+                    type="button"
+                    aria-label="Dismiss suggestion"
+                    (click)="dismissStarters()"
+                  >
+                    <mat-icon aria-hidden="true">close</mat-icon>
+                  </button>
+                </div>
               }
             </section>
             <ng-container [ngTemplateOutlet]="threadRoomPlayer" />
