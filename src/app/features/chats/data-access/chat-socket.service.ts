@@ -2,7 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { computed, effect, inject, Service, signal } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
-import { defer, filter, firstValueFrom, Observable, Subject, switchMap, take, timeout } from 'rxjs';
+import { defer, filter, firstValueFrom, fromEvent, Observable, Subject, switchMap, take, takeUntil, timeout } from 'rxjs';
 import { API_BASE_URL } from '../../../core/http/api-base-url.token';
 import { ChatsAvailability } from '../../../core/services/chats-availability';
 import type { MessagingNoticeDto } from '../../notifications/models/notification.model';
@@ -126,7 +126,7 @@ export class ChatSocketService {
       let handshakeTimer: ReturnType<typeof setTimeout> | undefined;
       let pingTimer: ReturnType<typeof setInterval> | undefined;
       let attempt = 0;
-      let ticketRequest: { unsubscribe(): void } | undefined;
+      let ticketRequest: AbortController | undefined;
 
       const disconnect = () => {
         clearTimeout(handshakeTimer);
@@ -148,7 +148,7 @@ export class ChatSocketService {
         const delay = Math.min(30_000, 1_000 * 2 ** Math.min(attempt++, 5));
         retryTimer = setTimeout(() => {
           retryTimer = undefined;
-          connect();
+          void connect();
         }, Math.round(delay * (0.8 + Math.random() * 0.4)));
       };
 
@@ -157,110 +157,118 @@ export class ChatSocketService {
         retry();
       };
 
-      const connect = () => {
+      const connect = async () => {
         if (stopped || this.socket || ticketRequest) return;
+        const request = new AbortController();
+        ticketRequest = request;
         // Existing interceptor authenticates this POST (including DPoP when enabled).
-        ticketRequest = this.http.post<{ ticket: string }>(
-          `${this.base}/v1/conversations/socket-ticket`, null,
-          { transferCache: false, cache: 'no-store' },
-        ).pipe(timeout({ first: COMMAND_TIMEOUT_MS })).subscribe({
-          next: (response) => {
-            const ticket = response?.ticket;
+        let ticket: string | undefined;
+        try {
+          const response = await firstValueFrom(this.http.post<{ ticket: string }>(
+            `${this.base}/v1/conversations/socket-ticket`, null,
+            { transferCache: false, cache: 'no-store' },
+          ).pipe(timeout({ first: COMMAND_TIMEOUT_MS }), takeUntil(fromEvent(request.signal, 'abort'))));
+          ticket = response?.ticket;
+        } catch {
+          if (ticketRequest === request) {
             ticketRequest = undefined;
-            if (stopped || account !== this.availability.accountId()) return;
-            if (typeof ticket !== 'string' || !UUID.test(ticket)) { retry(); return; }
-            let socket: WebSocket;
-            try {
-              socket = new WebSocket(chatSocketUrl(this.base, window.location.origin), [PROTOCOL, `ticket.${ticket}`]);
-            } catch {
-              retry();
-              return;
-            }
-            this.socket = socket;
-            handshakeTimer = setTimeout(reconnect, COMMAND_TIMEOUT_MS);
-            socket.onmessage = (event) => {
-              if (stopped || socket !== this.socket || account !== this.availability.accountId()) return;
-              if (typeof event.data !== 'string' || event.data.length > MAX_FRAME_LENGTH) {
-                reconnect();
-                return;
-              }
-              let frame: Record<string, unknown>;
-              try {
-                const value: unknown = JSON.parse(event.data);
-                if (!value || typeof value !== 'object') return;
-                frame = value as Record<string, unknown>;
-              } catch { return; }
+            retry();
+          }
+          return;
+        }
+        if (ticketRequest !== request) return;
+        ticketRequest = undefined;
+        if (stopped || account !== this.availability.accountId()) return;
+        if (typeof ticket !== 'string' || !UUID.test(ticket)) { retry(); return; }
+        let socket: WebSocket;
+        try {
+          socket = new WebSocket(chatSocketUrl(this.base, window.location.origin), [PROTOCOL, `ticket.${ticket}`]);
+        } catch {
+          retry();
+          return;
+        }
+        this.socket = socket;
+        handshakeTimer = setTimeout(reconnect, COMMAND_TIMEOUT_MS);
+        socket.onmessage = (event) => {
+          if (stopped || socket !== this.socket || account !== this.availability.accountId()) return;
+          if (typeof event.data !== 'string' || event.data.length > MAX_FRAME_LENGTH) {
+            reconnect();
+            return;
+          }
+          let frame: Record<string, unknown>;
+          try {
+            const value: unknown = JSON.parse(event.data);
+            if (!value || typeof value !== 'object') return;
+            frame = value as Record<string, unknown>;
+          } catch { return; }
 
-              if (frame['type'] === 'ready' && !this.readyState() && isRevision(frame['revision'])) {
-                if (socket.protocol !== PROTOCOL) { reconnect(); return; }
-                clearTimeout(handshakeTimer);
-                attempt = 0;
-                this.serverRevision = frame['revision'];
-                this.connectedAccount = account;
-                this.reconcile(false, true, null);
-                this.readyState.set(true);
-                pingTimer = setInterval(() => {
-                  void firstValueFrom(this.command<{ revision: number }>({ operation: 'PING' }))
-                    .then((body) => {
-                      if (socket === this.socket && isRevision(body?.revision) &&
-                          body.revision > (this.serverRevision ?? -1)) {
-                        this.serverRevision = body.revision;
-                        this.reconcile(false, true, null);
-                      }
-                    }).catch(() => { if (socket === this.socket) reconnect(); });
-                }, PING_INTERVAL_MS);
-                return;
-              }
-              if (!this.readyState()) return;
-              if (frame['type'] === 'ack' && typeof frame['requestId'] === 'string' &&
-                  Number.isInteger(frame['status'])) {
-                this.pending.get(frame['requestId'])?.resolve(frame as unknown as Ack);
-              } else if (frame['type'] === 'revision' && isRevision(frame['revision'])) {
-                const revision = frame['revision'];
-                const prior = this.serverRevision;
-                if (prior !== null && revision <= prior) return;
-                const gap = prior === null || revision !== prior + 1;
-                const invalidated = frame['invalidateHistory'] !== false;
-                this.serverRevision = revision;
-                const id = frame['conversationId'];
-                const scope = !gap && !invalidated && typeof id === 'string' && UUID.test(id) ? id : null;
-                this.reconcile(!gap, gap || invalidated, scope);
-                const updates = frame['updates'];
-                if (scope && updates && typeof updates === 'object' &&
-                    'messages' in updates && Array.isArray(updates.messages) &&
-                    'hasMore' in updates && typeof updates.hasMore === 'boolean') {
-                  this.updateEvents.next({
-                    revision: this.messagingRefresh(), account, conversationId: scope,
-                    updates: updates as MessageUpdates,
-                  });
-                }
-              } else if (frame['type'] === 'notice') {
-                const notice = noticeFrom(frame['body']);
-                if (!notice || this.seen.has(notice.id)) return;
-                this.seen.add(notice.id);
-                if (this.seen.size > 256) {
-                  const oldest = this.seen.values().next().value;
-                  if (oldest !== undefined) this.seen.delete(oldest);
-                }
-                this.noticeEvents.next(notice);
-              }
-            };
-            socket.onclose = reconnect;
-            socket.onerror = reconnect;
-          },
-          error: () => { ticketRequest = undefined; retry(); },
-        });
+          if (frame['type'] === 'ready' && !this.readyState() && isRevision(frame['revision'])) {
+            if (socket.protocol !== PROTOCOL) { reconnect(); return; }
+            clearTimeout(handshakeTimer);
+            attempt = 0;
+            this.serverRevision = frame['revision'];
+            this.connectedAccount = account;
+            this.reconcile(false, true, null);
+            this.readyState.set(true);
+            pingTimer = setInterval(() => {
+              void firstValueFrom(this.command<{ revision: number }>({ operation: 'PING' }))
+                .then((body) => {
+                  if (socket === this.socket && isRevision(body?.revision) &&
+                      body.revision > (this.serverRevision ?? -1)) {
+                    this.serverRevision = body.revision;
+                    this.reconcile(false, true, null);
+                  }
+                }).catch(() => { if (socket === this.socket) reconnect(); });
+            }, PING_INTERVAL_MS);
+            return;
+          }
+          if (!this.readyState()) return;
+          if (frame['type'] === 'ack' && typeof frame['requestId'] === 'string' &&
+              Number.isInteger(frame['status'])) {
+            this.pending.get(frame['requestId'])?.resolve(frame as unknown as Ack);
+          } else if (frame['type'] === 'revision' && isRevision(frame['revision'])) {
+            const revision = frame['revision'];
+            const prior = this.serverRevision;
+            if (prior !== null && revision <= prior) return;
+            const gap = prior === null || revision !== prior + 1;
+            const invalidated = frame['invalidateHistory'] !== false;
+            this.serverRevision = revision;
+            const id = frame['conversationId'];
+            const scope = !gap && !invalidated && typeof id === 'string' && UUID.test(id) ? id : null;
+            this.reconcile(!gap, gap || invalidated, scope);
+            const updates = frame['updates'];
+            if (scope && updates && typeof updates === 'object' &&
+                'messages' in updates && Array.isArray(updates.messages) &&
+                'hasMore' in updates && typeof updates.hasMore === 'boolean') {
+              this.updateEvents.next({
+                revision: this.messagingRefresh(), account, conversationId: scope,
+                updates: updates as MessageUpdates,
+              });
+            }
+          } else if (frame['type'] === 'notice') {
+            const notice = noticeFrom(frame['body']);
+            if (!notice || this.seen.has(notice.id)) return;
+            this.seen.add(notice.id);
+            if (this.seen.size > 256) {
+              const oldest = this.seen.values().next().value;
+              if (oldest !== undefined) this.seen.delete(oldest);
+            }
+            this.noticeEvents.next(notice);
+          }
+        };
+        socket.onclose = reconnect;
+        socket.onerror = reconnect;
       };
 
       const resume = () => {
         if (!this.socket && !ticketRequest) {
           clearTimeout(retryTimer);
           retryTimer = undefined;
-          connect();
+          void connect();
         }
       };
       const suspend = () => {
-        ticketRequest?.unsubscribe();
+        ticketRequest?.abort();
         ticketRequest = undefined;
         clearTimeout(retryTimer);
         retryTimer = undefined;
@@ -269,7 +277,7 @@ export class ChatSocketService {
       window.addEventListener('online', resume);
       window.addEventListener('pageshow', resume);
       window.addEventListener('pagehide', suspend);
-      connect();
+      void connect();
 
       onCleanup(() => {
         stopped = true;
