@@ -469,7 +469,14 @@ export class ChatsPage {
 
     return { conversation, account, userId, name: person?.displayName || 'this user' };
   });
-  readonly starting = this.store.starting;
+  readonly starting = computed(() => {
+    const recipient = this.recipient();
+    return recipient !== null && this.store.startingRecipient() === recipient;
+  });
+  readonly startError = computed(() => {
+    const failure = this.store.startError();
+    return failure && failure.recipientId === this.recipient() ? failure.message : null;
+  });
   readonly deciding = signal(false);
   readonly reportNotice = signal('');
   readonly copyConfirmed = signal(false);
@@ -1449,6 +1456,10 @@ export class ChatsPage {
     this.followOutgoingMessage();
   }
 
+  changeGifDraft(scope: string, draft: GifItem | null): void {
+    if (scope && this.composerScope() === scope) this.store.setGifDraft(draft);
+  }
+
   changeVoiceDraft(scope: string, draft: VoiceDraft | null): void {
     if (scope && this.composerScope() === scope) this.store.setVoiceDraft(draft);
   }
@@ -1473,7 +1484,7 @@ export class ChatsPage {
       this.offline() ||
       !recipient ||
       !text ||
-      this.starting() ||
+      this.store.starting() ||
       this.recipientLookup() !== 'new' ||
       !account ||
       account !== this.availability.accountId()
@@ -2181,7 +2192,7 @@ export class ChatsPage {
       (message.kind == null || message.kind === 'TEXT') &&
       !this.store.voiceDraft() &&
       !composer?.voiceOpen() &&
-      !composer?.selectedGif()
+      !this.store.gifDraft()
     );
   }
 
