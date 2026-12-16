@@ -63,7 +63,7 @@ describe('ChatSocketService', () => {
   async function connect(): Promise<FakeSocket> {
     accountId.set('user-1');
     TestBed.tick();
-    const request = http.expectOne('/api/v1/conversations/socket-ticket');
+    const request = http.expectOne('/api/v1/conversations/socket-ticket?ngsw-bypass=true');
     expect(request.request.method).toBe('POST');
     request.flush({ ticket });
     await Promise.resolve();
@@ -74,12 +74,19 @@ describe('ChatSocketService', () => {
   }
 
   it('uses a single-use subprotocol credential, not a URL token', async () => {
-    http.expectNone('/api/v1/conversations/socket-ticket');
+    http.expectNone('/api/v1/conversations/socket-ticket?ngsw-bypass=true');
     const socket = await connect();
     expect(socket.protocols).toEqual(['sadafm-chat-v1', 'ticket.' + ticket]);
     expect(socket.url).not.toContain(ticket);
     expect(service.streamHealthy()).toBe(true);
     expect(chatSocketUrl('/api', 'https://sadafm.com')).toBe('wss://sadafm.com/api/ws/chat');
+    expect(
+      chatSocketUrl(
+        '/api',
+        'https://jtalk-mocha.vercel.app',
+        'https://sadafm-user-service.onrender.com',
+      ),
+    ).toBe('wss://sadafm-user-service.onrender.com/ws/chat');
   });
 
   it('correlates command acknowledgements and detects revision gaps', async () => {
@@ -155,7 +162,7 @@ describe('ChatSocketService', () => {
   it('cancels ticket acquisition on logout and never opens a stale socket', async () => {
     accountId.set('user-1');
     TestBed.tick();
-    const request = http.expectOne('/api/v1/conversations/socket-ticket');
+    const request = http.expectOne('/api/v1/conversations/socket-ticket?ngsw-bypass=true');
     accountId.set(null);
     TestBed.tick();
     expect(request.cancelled).toBe(true);
